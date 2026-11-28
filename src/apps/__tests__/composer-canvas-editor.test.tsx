@@ -910,6 +910,17 @@ describe('the controls dock (asked 14 October 2026)', () => {
     expect(readDock()?.floating).toBe(true);
   });
 
+  it('stays docked on the editor’s right when pinned, whatever a reader left in the cookie (28 November 2026)', () => {
+    // A reader left it floating somewhere: a pinned picture (a slide) still shows it docked beside the editor.
+    document.cookie = `${DOCK_COOKIE}=${encodeURIComponent(JSON.stringify({ floating: true, position: { x: 40, y: 300 } }))}; path=/`;
+    act(() => {
+      root.render(<AppCanvasEditor mock wide initialDock="pinned" />);
+    });
+    expect($('[data-designer-dock]').getAttribute('data-designer-dock')).toBe(
+      'docked',
+    );
+  });
+
   it('moves with the arrow keys on its grip, floating once moved', () => {
     draw();
     const grip = $('[data-designer-dock-grip="footer"]');

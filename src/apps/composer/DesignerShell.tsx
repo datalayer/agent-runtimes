@@ -274,7 +274,12 @@ const DOCK_MARGIN = 8;
 const DOCK_GAP = 16;
 
 /** Where a dock first stands: on the right of the surface, or floating beside the editor. */
-export type InitialDock = 'docked' | 'right';
+/**
+ * Where the dock first stands: `docked` (the default) and `right` follow where the reader last left it (a cookie
+ * every canvas editor shares); `pinned` is docked in its column on the editor's right whatever was left — a picture
+ * of the designer on a slide always shows it so (the user, 28 November 2026).
+ */
+export type InitialDock = 'docked' | 'right' | 'pinned';
 
 /**
  * A spread editor with its dock floating: its width — its own, or less, so
@@ -765,7 +770,7 @@ export function DesignerShell({
   // Where the dock was left is remembered for the next visit, in one cookie for every canvas editor: the
   // application's, the one the agent's footer opens, a picture of the designer (the user, 25 November 2026).
   // Never chosen, the dock floats beside the editor (the user, 24 November 2026).
-  const [kept] = useState(readDock);
+  const [kept] = useState(() => (initialDock === 'pinned' ? null : readDock()));
   const [dock, setDock] = useState(
     () => kept ?? { floating: false, position: null },
   );
@@ -773,9 +778,10 @@ export function DesignerShell({
   // 2026); the cookie keeps whether it floats, and where it was moved to until the next visit.
   const [follows, setFollows] = useState(
     () =>
-      kept === null ||
-      kept.floating ||
-      (initialDock === 'right' && !dock.floating),
+      initialDock !== 'pinned' &&
+      (kept === null ||
+        kept.floating ||
+        (initialDock === 'right' && !dock.floating)),
   );
   const onDock = useCallback(
     (floating: boolean, position: DockPosition | null) => {
