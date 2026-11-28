@@ -164,6 +164,8 @@ export type ChatPluginConfig = {
   showSkillsMenu?: boolean;
   /** Whether MCP and skills shortcuts are repeated inside the input box. */
   showInlineEquipmentMenus?: boolean;
+  /** Whether the footer's model control shows the model's name beside its icon; off unless said, its tooltip naming it. */
+  showModelName?: boolean;
   /** Whether the footer lists runtime and frontend tools. */
   showToolsMenu?: boolean;
   /**

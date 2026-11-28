@@ -735,10 +735,21 @@ describe('a refused switch', () => {
 });
 
 describe('an application’s model, to read', () => {
-  it('names the one in use, of all it may run on', () => {
-    render(
+  it('names the one in use, of all it may run on: in its name and tooltip, its icon alone unless the name is asked for (28 November 2026)', () => {
+    const { unmount } = render(
       <ThemeProvider>
         <EquipmentModelMenu equipment={live()} />
+      </ThemeProvider>,
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Model — Claude Sonnet, of 2 it may run on',
+      }).textContent,
+    ).toBe('');
+    unmount();
+    render(
+      <ThemeProvider>
+        <EquipmentModelMenu equipment={live()} showName />
       </ThemeProvider>,
     );
     expect(

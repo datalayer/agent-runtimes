@@ -2519,6 +2519,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     showSkillsMenu: config?.showSkillsMenu ?? true,
     // The footer alone, unless a host asks for the dots (27 November 2026).
     showInlineEquipmentMenus: config?.showInlineEquipmentMenus ?? false,
+    // The model's icon alone, unless a host asks for its name (28 November 2026).
+    showModelName: config?.showModelName ?? false,
     skills: skillsQuery.data?.skills ?? [],
     skillsLoading: skillsQuery.isLoading,
     enabledSkills,

@@ -749,8 +749,11 @@ export function EquipmentMenu({
  */
 export function EquipmentModelMenu({
   equipment,
+  showName = false,
 }: {
   equipment: Pick<Equipment, 'models' | 'modelsSource'>;
+  /** The model's name beside its icon; the icon alone unless said, the tooltip naming it either way. */
+  showName?: boolean;
 }): JSX.Element | null {
   const models = equipment.models.map(modelRow);
   const current = equipment.models.find(model => model.current);
@@ -775,22 +778,24 @@ export function EquipmentModelMenu({
             data-equipment-menu="model"
             data-equipment-source={declared ? 'declared' : 'live'}
           >
-            <Text
-              sx={{
-                fontSize: 0,
-                maxWidth: 160,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                display: 'inline-block',
-                verticalAlign: 'bottom',
-                // A model's name is long: on a phone its icon stands alone,
-                // and the tooltip and the menu say which.
-                '@media (max-width: 480px)': { display: 'none' },
-              }}
-            >
-              {current?.name ?? String(models.length)}
-            </Text>
+            {showName ? (
+              <Text
+                sx={{
+                  fontSize: 0,
+                  maxWidth: 160,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  display: 'inline-block',
+                  verticalAlign: 'bottom',
+                  // A model's name is long: on a phone its icon stands alone,
+                  // and the tooltip and the menu say which.
+                  '@media (max-width: 480px)': { display: 'none' },
+                }}
+              >
+                {current?.name ?? String(models.length)}
+              </Text>
+            ) : null}
           </Button>
         </Tooltip>
       </ActionMenu.Anchor>

@@ -269,6 +269,12 @@ export interface InputPromptProps {
    */
   showInlineEquipmentMenus?: boolean;
   /**
+   * Whether the footer's model control shows the model's name beside its
+   * icon; off unless said, the tooltip naming it either way (the user, 28
+   * November 2026).
+   */
+  showModelName?: boolean;
+  /**
    * Whether the footer offers the agent's suggestions.
    *
    * True by default: beside agents, tools, skills and model, a menu of the
@@ -415,6 +421,7 @@ export function InputPrompt({
   // Off unless asked: the footer carries MCP and skills (the user, 27 November 2026: "don't show the
   // mcp nor skill indicators in the input prompt, show them only in the footer").
   showInlineEquipmentMenus = false,
+  showModelName = false,
   showSuggestionsMenu = true,
   suggestions,
   codemodeEnabled,
@@ -779,7 +786,10 @@ export function InputPrompt({
 
                           {/* An application's model, to read. */}
                           {equipmentModelShown && equipment && (
-                            <EquipmentModelMenu equipment={equipment} />
+                            <EquipmentModelMenu
+                              equipment={equipment}
+                              showName={showModelName}
+                            />
                           )}
 
                           {/* Model Selector */}
@@ -790,6 +800,7 @@ export function InputPrompt({
                               selectedModel={selectedModel}
                               onModelSelect={onModelSelect}
                               isA2AProtocol={isA2AProtocol}
+                              showName={showModelName}
                             />
                           )}
 
