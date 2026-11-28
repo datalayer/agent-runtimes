@@ -170,10 +170,14 @@ describe('the identity plugin', () => {
     expect(view).toContain(
       "import { Truncate } from '@datalayer/core/lib/components/truncate';",
     );
-    expect(view).toContain(
-      "[`@container (max-width: ${IDENTITY_DESCRIPTION_NARROW}px)`]: { display: 'none' }",
+    expect(view).toMatch(
+      /\[`@container \(max-width: \$\{IDENTITY_DESCRIPTION_NARROW\}px\)`\]: \{\s*display: 'none',?\s*\}/,
     );
     expect(view).not.toContain('data-agent-identity-description-box');
+    // A block, so its ellipsis shows: inherited, its display was the row's flex.
+    expect(view).toMatch(
+      /<Truncate[\s\S]*?display: 'block',[\s\S]*?data-agent-identity-description=""/,
+    );
     expect(view).toContain('<Truncate');
     expect(view).toContain('title={agent.description}');
     expect(view).not.toContain('flexDirection="column"');

@@ -72,6 +72,9 @@ export function AgentIdentity({
         title={agent.description}
         maxWidth="100%"
         sx={{
+          // A block, not Truncate's `display: inherit`: inherited, it is the row's flex, where text-overflow does not
+          // apply, and the description was cut with no trailing "…" (the user, 28 November 2026).
+          display: 'block',
           flex: '1 1 auto',
           minWidth: 0,
           fontSize: 1,
