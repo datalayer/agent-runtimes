@@ -28,7 +28,6 @@ import {
   TextInput,
   Flash,
   Timeline,
-  Truncate,
   Tooltip,
 } from '@primer/react';
 import {
@@ -70,6 +69,7 @@ import type { AgentEvent } from '../types';
 import { type AgentStreamToolApprovalPayload } from '../types/stream';
 import { AGUIAdapter, VercelAIAdapter } from '../protocols';
 import { createUserMessage } from '../types/messages';
+import { Truncate } from '@datalayer/core/lib/components/truncate';
 
 const AGENT_PLUGINS_AGENTTRI = [AgentTriggersPlugin];
 

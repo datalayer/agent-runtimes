@@ -18,11 +18,12 @@
  */
 
 import type { JSX } from 'react';
-import { Heading, Truncate } from '@primer/react';
+import { Heading } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { FluentEmoji } from '@datalayer/core/lib/components/emoji';
 import type { AgentWorkspaceContext } from '../../core';
 import { presentationOrFail, useWorkspaceAgentId } from './agentOfWorkspace';
+import { Truncate } from '@datalayer/core/lib/components/truncate';
 
 /** Under this width of the header's row, in pixels, the description is left out; the name and the (i) keep the room. */
 export const IDENTITY_DESCRIPTION_NARROW = 480;
@@ -65,28 +66,24 @@ export function AgentIdentity({
       >
         {agent.name}
       </Heading>
-      {/* A row too short to say it leaves it out, rather than show its first letter ("W…"): the rule on a Box,
-          since Truncate's own styles drop a container query. */}
-      <Box
-        display="flex"
-        minWidth={0}
-        flex="1 1 auto"
+      {/* A row too short to say it leaves it out, rather than show its first letter ("W…"): core's Truncate keeps
+          the container query in its sx. */}
+      <Truncate
+        title={agent.description}
+        maxWidth="100%"
         sx={{
+          flex: '1 1 auto',
+          minWidth: 0,
+          fontSize: 1,
+          color: 'fg.muted',
           [`@container (max-width: ${IDENTITY_DESCRIPTION_NARROW}px)`]: {
             display: 'none',
           },
         }}
-        data-agent-identity-description-box=""
+        data-agent-identity-description=""
       >
-        <Truncate
-          title={agent.description}
-          maxWidth="100%"
-          sx={{ flex: '1 1 auto', minWidth: 0, fontSize: 1, color: 'fg.muted' }}
-          data-agent-identity-description=""
-        >
-          {agent.description}
-        </Truncate>
-      </Box>
+        {agent.description}
+      </Truncate>
     </Box>
   );
 }

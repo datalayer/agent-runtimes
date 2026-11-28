@@ -13,19 +13,14 @@
  */
 
 import { type KeyboardEvent, type ReactNode } from 'react';
-import {
-  Text,
-  LabelGroup,
-  Label,
-  Truncate,
-  ThemeProvider,
-} from '@primer/react';
+import { Text, LabelGroup, Label, ThemeProvider } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { AiAgentIcon } from '@datalayer/icons-react';
 
 import type { EmptyStateConfig, Suggestion } from '../../types/chat';
 import { groupSuggestions } from './groupSuggestions';
 import { useChatWords } from '../ChatLanguage';
+import { Truncate } from '@datalayer/core/lib/components/truncate';
 
 export { groupSuggestions } from './groupSuggestions';
 

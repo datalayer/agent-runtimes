@@ -22,7 +22,7 @@
  */
 
 import { type ReactNode, useState } from 'react';
-import { Heading, IconButton, Text, Truncate } from '@primer/react';
+import { Heading, IconButton, Text } from '@primer/react';
 import { Box, Toolbar, type ToolbarItem } from '@datalayer/primer-addons';
 import {
   KernelIndicator,
@@ -47,6 +47,7 @@ import type {
 import type { SandboxStatusData } from '../../types/context';
 import type { SandboxWsStatus } from '../../types/sandbox';
 import { EphemeralSurfaceControl } from '../EphemeralSurfaceControl';
+import { Truncate } from '@datalayer/core/lib/components/truncate';
 
 type RuntimeStatus = SandboxStatusData | SandboxWsStatus;
 

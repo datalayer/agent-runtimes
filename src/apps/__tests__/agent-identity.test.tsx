@@ -165,9 +165,15 @@ describe('the identity plugin', () => {
 
   it('draws the name and the description on one line, the description cut by Truncate to the room (28 November 2026)', () => {
     const view = source('plugins/agent-identity/AgentIdentity.tsx');
+    expect(view).toContain("import { Heading } from '@primer/react';");
+    // Core's Truncate, whose sx keeps the container query that leaves the description out of a short row.
     expect(view).toContain(
-      "import { Heading, Truncate } from '@primer/react';",
+      "import { Truncate } from '@datalayer/core/lib/components/truncate';",
     );
+    expect(view).toContain(
+      "[`@container (max-width: ${IDENTITY_DESCRIPTION_NARROW}px)`]: { display: 'none' }",
+    );
+    expect(view).not.toContain('data-agent-identity-description-box');
     expect(view).toContain('<Truncate');
     expect(view).toContain('title={agent.description}');
     expect(view).not.toContain('flexDirection="column"');
