@@ -21,7 +21,7 @@
  * @module chat/header/ChatHeaderBase
  */
 
-import { type ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Heading, IconButton, Text, Truncate } from '@primer/react';
 import { Box, Toolbar, type ToolbarItem } from '@datalayer/primer-addons';
 import {
@@ -261,6 +261,8 @@ export function ChatBaseHeader({
    * then the chat's controls, the given items, and the host's own actions —
    * pinned, since a host puts its close button there.
    */
+  // The least room the actions need, as the toolbar measures it.
+  const [toolbarMinimum, setToolbarMinimum] = useState(0);
   const toolbarItems: ToolbarItem[] = [
     { key: 'chat-header-lead', type: 'spacer' },
   ];
@@ -455,14 +457,23 @@ export function ChatBaseHeader({
         </Box>
 
         {/* A box of its own: its width, what the row leaves after the
-            title, is the room the toolbar measures. */}
-        <Box flex="1 1 0" minWidth="40px" ml={2}>
+            title, is the room the toolbar measures — and never less than
+            what never leaves the line (its pinned controls, the menu's
+            button), which the toolbar tells: the title gives way, truncated,
+            rather than the agent chooser running under "…" (28 November 2026). */}
+        <Box
+          flex="1 1 0"
+          minWidth={`${Math.max(40, toolbarMinimum)}px`}
+          ml={2}
+          data-chat-header-toolbar=""
+        >
           <Toolbar
             items={toolbarItems}
             variant="inline"
             gap={4}
             ariaLabel="Chat actions"
             overflowAriaLabel="More chat actions"
+            onMinimumWidth={setToolbarMinimum}
           />
         </Box>
       </Box>

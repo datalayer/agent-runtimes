@@ -24,6 +24,9 @@ import { FluentEmoji } from '@datalayer/core/lib/components/emoji';
 import type { AgentWorkspaceContext } from '../../core';
 import { presentationOrFail, useWorkspaceAgentId } from './agentOfWorkspace';
 
+/** Under this width of the header's row, in pixels, the description is left out; the name and the (i) keep the room. */
+export const IDENTITY_DESCRIPTION_NARROW = 480;
+
 export function AgentIdentity({
   workspace,
 }: {
@@ -62,14 +65,28 @@ export function AgentIdentity({
       >
         {agent.name}
       </Heading>
-      <Truncate
-        title={agent.description}
-        maxWidth="100%"
-        sx={{ flex: '1 1 auto', minWidth: 0, fontSize: 1, color: 'fg.muted' }}
-        data-agent-identity-description=""
+      {/* A row too short to say it leaves it out, rather than show its first letter ("W…"): the rule on a Box,
+          since Truncate's own styles drop a container query. */}
+      <Box
+        display="flex"
+        minWidth={0}
+        flex="1 1 auto"
+        sx={{
+          [`@container (max-width: ${IDENTITY_DESCRIPTION_NARROW}px)`]: {
+            display: 'none',
+          },
+        }}
+        data-agent-identity-description-box=""
       >
-        {agent.description}
-      </Truncate>
+        <Truncate
+          title={agent.description}
+          maxWidth="100%"
+          sx={{ flex: '1 1 auto', minWidth: 0, fontSize: 1, color: 'fg.muted' }}
+          data-agent-identity-description=""
+        >
+          {agent.description}
+        </Truncate>
+      </Box>
     </Box>
   );
 }
