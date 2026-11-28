@@ -11,12 +11,13 @@ from agent_runtimes.specs.ui import (
 from agent_runtimes.types import Agentspec
 
 
-def test_the_catalogue_lists_every_plugin_and_whether_it_is_enabled() -> None:
-    assert {"a2ui", "mcp-apps", "mcp-ui"} <= set(UI_CATALOGUE)
+def test_the_catalogue_lists_every_plugin_with_its_implementation() -> None:
+    # The A2UI renderer is two plugins since agentspecs 0.0.196: surfaces in the conversation, and views.
+    assert {"a2ui-surface", "a2ui-view"} <= set(UI_CATALOGUE)
     for plugin in list_ui():
-        assert plugin.name and plugin.docs_url.startswith("https://")
-    a2ui = get_ui("a2ui")
-    assert a2ui is not None and a2ui.enabled is True
+        assert plugin.name and plugin.implementation.module, plugin.id
+    surface = get_ui("a2ui-surface")
+    assert surface is not None and "a2ui" in surface.renderers
     assert get_ui("nope") is None
 
 
@@ -25,11 +26,13 @@ def test_an_agent_spec_names_its_ui_and_an_older_key_is_refused() -> None:
     from pydantic import ValidationError
 
     base = {"id": "x", "name": "X", "description": "x"}
-    assert Agentspec.model_validate({**base, "ui": "a2ui"}).ui == "a2ui"
-    assert (
-        Agentspec.model_validate({**base, "ui": "a2ui"}).model_dump(by_alias=True)["ui"]
-        == "a2ui"
-    )
+    # A list of the UI plugins it brings, each by its id (and the renderer it is exposed through, when it is).
+    spec = Agentspec.model_validate({**base, "ui": [{"plugin": "a2ui-surface", "renderer": "a2ui"}]})
+    assert [choice.plugin for choice in spec.ui] == ["a2ui-surface"]
+    assert spec.model_dump(by_alias=True)["ui"][0]["plugin"] == "a2ui-surface"
+    # One plugin's name alone, as before, is refused: it is a list.
+    with pytest.raises(ValidationError):
+        Agentspec.model_validate({**base, "ui": "a2ui-surface"})
     # `ui_plugin` (and the UI extension before it) is `ui`: never read.
     for old in ("ui_plugin", "uiPlugin", "ui_extension", "uiExtension"):
         with pytest.raises(ValidationError, match="says `ui`"):
