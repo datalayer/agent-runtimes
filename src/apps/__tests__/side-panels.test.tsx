@@ -713,3 +713,26 @@ describe('notices', () => {
     expect(board.notices()).toEqual([]);
   });
 });
+
+describe('a panel open at start (28 November 2026)', () => {
+  it('is open before anything opened or closed it, and a person or a call decides after', () => {
+    expect(sidePanelOpen(undefined, undefined, true)).toBe(true);
+    expect(sidePanelOpen(undefined, undefined)).toBe(false);
+    expect(
+      sidePanelOpen(undefined, { open: false, order: 0, seq: 1 }, true),
+    ).toBe(false);
+    expect(
+      sidePanelOpen({ open: false, order: 1, seq: 0 }, undefined, true),
+    ).toBe(false);
+  });
+
+  it('is what the presentation plugin asks when its host says so, and not otherwise', async () => {
+    const { agentPresentationComponent } =
+      await import('../plugins/agent-presentation');
+    expect(
+      agentPresentationComponent(undefined, { openAtStart: true }).panel
+        ?.openAtStart,
+    ).toBe(true);
+    expect(agentPresentationComponent().panel?.openAtStart).toBeUndefined();
+  });
+});

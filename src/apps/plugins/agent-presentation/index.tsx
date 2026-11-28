@@ -107,6 +107,7 @@ function CloseCross({ close }: { close: () => void }): JSX.Element {
 /** The left panel's component for what a host says of the links. */
 export function agentPresentationComponent(
   links?: PresentationLinks,
+  options: { openAtStart?: boolean } = {},
 ): AgentLeftPanelComponent {
   function AgentPresentationPanel({
     application,
@@ -151,6 +152,8 @@ export function agentPresentationComponent(
       when: application => presentationOf(application) !== '',
       // Its own Close cross: the shell draws none.
       closes: true,
+      // Open when the workspace starts, when the host asks (the home page and /agents, 28 November 2026).
+      ...(options.openAtStart ? { openAtStart: true } : {}),
     },
   };
 }
@@ -167,8 +170,10 @@ const pluginOf = (component: AgentLeftPanelComponent) =>
   });
 
 /** The plugin, for what a host says of the links: make it once, outside a render. */
-export const agentPresentationPlugin = (links?: PresentationLinks) =>
-  pluginOf(agentPresentationComponent(links));
+export const agentPresentationPlugin = (
+  links?: PresentationLinks,
+  options: { openAtStart?: boolean } = {},
+) => pluginOf(agentPresentationComponent(links, options));
 
 /** The left panel's component with no word of a host's: addresses of the site navigated to. */
 export const AGENT_PRESENTATION_COMPONENT = agentPresentationComponent();

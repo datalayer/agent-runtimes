@@ -123,6 +123,12 @@ export type AgentSidePanel = {
    * server's prefix is allowed.
    */
   follows?: readonly string[];
+  /**
+   * Whether it is open when the workspace starts, before anything opened or
+   * closed it (the home page's agent, its presentation shown: the user, 28
+   * November 2026). Not on a narrow workspace, where it would cover the view.
+   */
+  openAtStart?: boolean;
 };
 
 /** A component as the panel and the agent name it in the tabs. */
@@ -284,12 +290,16 @@ export function sidePanelCallEvent(
 export function sidePanelOpen(
   fromCalls: SidePanelEvent | undefined,
   fromPerson: SidePanelEvent | undefined,
+  atStart = false,
 ): boolean {
   if (fromPerson && (!fromCalls || laterThan(fromPerson, fromCalls))) {
     return fromPerson.open;
   }
-  return fromCalls?.open ?? false;
+  return fromCalls?.open ?? atStart;
 }
+
+/** Narrower than this, in pixels, a panel opens over the view: none opens at start. */
+const NARROW_AT_START = 768;
 
 /** A side panel of a workspace, as its shell keeps it. */
 export type SidePanelState = {
@@ -418,7 +428,14 @@ export function useSidePanel(side: SidePanelSide): SidePanelState {
   );
   const panelId = `agent-${side}-panel-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   const toggleRef = useRef<HTMLButtonElement | null>(null);
-  const open = sidePanelOpen(fromCalls, person);
+  // Open at start when a component asks, on a workspace wide enough to keep the view beside it.
+  // The width read once, when the workspace starts; the components as they arrive (a slot may fill after the first render).
+  const [wideAtStart] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= NARROW_AT_START,
+  );
+  const atStart =
+    wideAtStart && components.some(component => component.panel?.openAtStart);
+  const open = sidePanelOpen(fromCalls, person, atStart);
   const latest =
     person && (!fromCalls || laterThan(person, fromCalls)) ? person : fromCalls;
   const tabs = useMemo<SidePanelTab[]>(

@@ -38,7 +38,6 @@ import {
   bareAgentId,
   presentationOrFail,
 } from '../plugins/agent-identity';
-import { IDENTITY_WIDE } from '../plugins/agent-identity/AgentIdentity';
 import { ChatBaseHeader } from '../../chat/header/ChatHeaderBase';
 import { getAgentPresentation } from '../../specs/agentPresentations';
 
@@ -129,9 +128,8 @@ describe('the identity plugin', () => {
     expect(
       identity.querySelector('[data-agent-identity-description]')?.textContent,
     ).toBe(shopper.description);
-    expect(
-      identity.querySelector('[data-agent-identity-tagline]')?.textContent,
-    ).toBe(shopper.tagline);
+    // One line since 28 November 2026: the name, then the description cut to the room; no tagline line.
+    expect(identity.querySelector('[data-agent-identity-tagline]')).toBeNull();
     expect(
       identity.querySelector(`[title="${shopper.description}"]`),
     ).not.toBeNull();
@@ -165,16 +163,15 @@ describe('the identity plugin', () => {
     expect(bareAgentId('worker-shopper:0.0.1')).toBe('worker-shopper');
   });
 
-  it('draws the description where the title row is wide and the tagline where it is narrow, on one line each', () => {
+  it('draws the name and the description on one line, the description cut by Truncate to the room (28 November 2026)', () => {
     const view = source('plugins/agent-identity/AgentIdentity.tsx');
-    expect(IDENTITY_WIDE).toBe(720);
     expect(view).toContain(
-      '[`@container (max-width: ${IDENTITY_WIDE - 1}px)`]',
+      "import { Heading, Truncate } from '@primer/react';",
     );
-    expect(view).toContain('[`@container (min-width: ${IDENTITY_WIDE}px)`]');
-    expect(view).toContain("whiteSpace: 'nowrap'");
-    expect(view).toContain("textOverflow: 'ellipsis'");
-    expect(view).toContain("maxWidth: 'min(72ch, 40cqi)'");
+    expect(view).toContain('<Truncate');
+    expect(view).toContain('title={agent.description}');
+    expect(view).not.toContain('flexDirection="column"');
+    expect(view).not.toContain('agent.tagline');
     expect(view).toContain("import { Box } from '@datalayer/primer-addons';");
     expect(view).not.toMatch(/from '@primer\/react'[^\n]*\bBox\b/);
   });
