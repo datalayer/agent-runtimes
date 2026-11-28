@@ -315,8 +315,15 @@ function serverRows(sources: EquipmentSources): ServerRow[] {
     }
   };
   declared.forEach(each => add(each.id));
-  config.forEach(each => add(each.id));
-  status.forEach(each => add(each.id));
+  // An application that says its servers lists those alone: a runtime that
+  // others share (the visitors' runtime of the home page) runs the other
+  // agents' servers too, and the Accountant listed Terra's earthdata (the
+  // user, 28 November 2026). The runtime's config and status then only say
+  // the state and the tools of the application's own.
+  if (!sources.equipment) {
+    config.forEach(each => add(each.id));
+    status.forEach(each => add(each.id));
+  }
   return ids.map(id => {
     const said = declared.find(each => bare(each.id) === id);
     const configured = config.find(each => bare(each.id) === id);

@@ -1233,3 +1233,32 @@ describe('the dots beside Send, or the footer (27 November 2026)', () => {
     );
   });
 });
+
+describe('the servers of an application on a shared runtime (28 November 2026)', () => {
+  it('lists the application’s own servers alone, not the others the runtime runs (the Accountant listed Terra’s earthdata)', () => {
+    const lists = traveller({
+      mcpStatus: {
+        ...STATUS,
+        servers: [
+          ...STATUS.servers,
+          {
+            id: 'earthdata',
+            status: 'started' as const,
+            tools: [{ name: 'search_datasets' }],
+          },
+        ],
+      } as never,
+    });
+    expect(lists.servers.map(row => row.id)).not.toContain('earthdata');
+  });
+
+  it('still lists the runtime’s servers when no application says its own', () => {
+    const lists = equipmentLists({
+      mcpStatus: {
+        ...STATUS,
+        servers: [{ id: 'earthdata', status: 'started' as const, tools: [] }],
+      } as never,
+    });
+    expect(lists.servers.map(row => row.id)).toContain('earthdata');
+  });
+});
