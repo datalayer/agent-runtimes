@@ -5045,10 +5045,15 @@ WORKER_ACCOUNTANT_AGENTSPEC_0_0_1 = Agentspec(
     domain="accounting",
     enabled=True,
     listed=True,
+    optional={"mcp_servers": ["belgium-minfin"], "skills": [], "at_least_one": []},
     model="bedrock:us.anthropic.claude-sonnet-5-5",
     model_additionals=["bedrock:us.anthropic.claude-sonnet-4-6", "alibaba:qwen-max"],
     inference_provider=None,
-    mcp_servers=[MCP_SERVER_CATALOG["odoo"], MCP_SERVER_CATALOG["odoo-accounting"]],
+    mcp_servers=[
+        MCP_SERVER_CATALOG["odoo"],
+        MCP_SERVER_CATALOG["odoo-accounting"],
+        MCP_SERVER_CATALOG["belgium-minfin"],
+    ],
     skills=["accounting:0.0.1"],
     backend_tools=[
         "runtime-echo:0.0.1",
@@ -7693,10 +7698,18 @@ WORKER_DATA_ANALYST_AGENTSPEC_0_0_2 = Agentspec(
     domain=None,
     enabled=True,
     listed=True,
+    optional={
+        "mcp_servers": ["belgium-open-data", "belgium-transport"],
+        "skills": [],
+        "at_least_one": [],
+    },
     model="bedrock:us.anthropic.claude-sonnet-5-5",
     model_additionals=["bedrock:us.anthropic.claude-sonnet-4-6", "alibaba:qwen-max"],
     inference_provider=None,
-    mcp_servers=[],
+    mcp_servers=[
+        MCP_SERVER_CATALOG["belgium-open-data"],
+        MCP_SERVER_CATALOG["belgium-transport"],
+    ],
     skills=["datalayer-library-publish:0.0.1"],
     backend_tools=["runtime-echo:0.0.1"],
     frontend_tools=[
@@ -9032,10 +9045,18 @@ WORKER_FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1 = Agentspec(
     domain=None,
     enabled=True,
     listed=True,
+    optional={
+        "mcp_servers": ["belgium-open-data", "belgium-transport"],
+        "skills": [],
+        "at_least_one": [],
+    },
     model="bedrock:us.anthropic.claude-sonnet-5-5",
     model_additionals=["bedrock:us.anthropic.claude-sonnet-4-6", "alibaba:qwen-max"],
     inference_provider=None,
-    mcp_servers=[],
+    mcp_servers=[
+        MCP_SERVER_CATALOG["belgium-open-data"],
+        MCP_SERVER_CATALOG["belgium-transport"],
+    ],
     skills=["datalayer-library-publish:0.0.1"],
     backend_tools=[],
     frontend_tools=[
@@ -13979,7 +14000,7 @@ WORKER_TRAVELLER_AGENTSPEC_0_0_1 = Agentspec(
     enabled=True,
     listed=True,
     optional={
-        "mcp_servers": ["overture", "booking-com", "google-maps"],
+        "mcp_servers": ["overture", "belgium-transport", "booking-com", "google-maps"],
         "skills": [],
         "at_least_one": [],
     },
@@ -13989,6 +14010,7 @@ WORKER_TRAVELLER_AGENTSPEC_0_0_1 = Agentspec(
     mcp_servers=[
         MCP_SERVER_CATALOG["kiwi"],
         MCP_SERVER_CATALOG["overture"],
+        MCP_SERVER_CATALOG["belgium-transport"],
         MCP_SERVER_CATALOG["booking-com"],
         MCP_SERVER_CATALOG["google-maps"],
     ],

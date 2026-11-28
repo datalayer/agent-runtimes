@@ -107,6 +107,42 @@ export const SERVER_ACTIONS: Record<string, ServerActionsSpec> = {
     conditions: {},
     signs: {},
   },
+  'belgium-minfin': {
+    checked: '2026-11-28',
+    default: [],
+    tools: {
+      vies_check_vat: ['read'],
+    },
+    conditions: {},
+    signs: {},
+  },
+  'belgium-open-data': {
+    checked: '2026-11-28',
+    default: [],
+    tools: {
+      open_data_search: ['read'],
+      open_data_get: ['read'],
+      open_data_preview: ['read'],
+      statbel_find_views: ['read'],
+      statbel_get_view: ['read'],
+      best_search_addresses: ['read'],
+      best_addresses_near: ['read'],
+      best_get_address: ['read'],
+    },
+    conditions: {},
+    signs: {},
+  },
+  'belgium-transport': {
+    checked: '2026-11-28',
+    default: [],
+    tools: {
+      transit_disruptions: ['read'],
+      traffic_events: ['read'],
+      shared_bikes_near: ['read'],
+    },
+    conditions: {},
+    signs: {},
+  },
   bluesky: {
     checked: '2026-11-07',
     default: [],

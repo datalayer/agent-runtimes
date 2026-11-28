@@ -83,6 +83,121 @@ export const ALPHAVANTAGE_MCP_SERVER_0_0_1: MCPServer = {
   },
 };
 
+export const BELGIUM_MINFIN_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'belgium-minfin',
+  version: '0.0.1',
+  name: 'Belgian Finance (MinFin)',
+  description:
+    "Belgian companies and their taxes through the Datalayer MCP server: an EU VAT number checked in VIES today; the company's MyMinfin documents and VAT returns once Datalayer's FPS Finance registration is granted",
+  icon: '@primer/octicons-react:law',
+  emoji: '🇧🇪',
+  url: 'https://mcp.datalayer.run/mcp?only=belgium-companies',
+  args: [],
+  headers: { Authorization: 'Bearer ${DATALAYER_API_KEY}' },
+  transport: 'streamable-http',
+  enabled: true,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: ['DATALAYER_API_KEY:0.0.1'],
+  tags: ['belgium', 'finance', 'vat', 'companies'],
+  documentationUrl: 'https://datalayer.ai/docs/mcp/toolsets',
+  signupUrl: 'https://finances.belgium.be/fr/E-services/apis-myminfin-intervat',
+  apiKeyUrl: 'https://datalayer.ai/settings/api-keys',
+  setup:
+    "Nothing to set beyond your [Datalayer API key](https://datalayer.ai/settings/api-keys) in `DATALAYER_API_KEY`. VIES' answers are for your own business only: not to be passed on or published.",
+  install: {
+    type: 'remote',
+    command: '',
+    note: "Nothing to install: Datalayer's MCP gateway with its belgium-companies toolset, reached at its URL.",
+  },
+  actions: {
+    tools: { vies_check_vat: 'read' },
+    checked: '2026-11-28',
+    note: "Read off the gateway's own code (datalayer-mcp-server's extensions/belgium, its tool_policy): one read of the European Commission's VIES. Nothing here writes or sends.",
+  },
+};
+
+export const BELGIUM_OPEN_DATA_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'belgium-open-data',
+  version: '0.0.1',
+  name: 'Belgian Open Data',
+  description:
+    "Belgium's open data through the Datalayer MCP server: search data.gov.be and transportdata.be, read a dataset and preview its files, Statbel's statistics and the official addresses, with no key",
+  icon: '@primer/octicons-react:database',
+  emoji: '🇧🇪',
+  url: 'https://mcp.datalayer.run/mcp?only=belgium-open-data,belgium-statistics,belgium-addresses',
+  args: [],
+  headers: { Authorization: 'Bearer ${DATALAYER_API_KEY}' },
+  transport: 'streamable-http',
+  enabled: true,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: ['DATALAYER_API_KEY:0.0.1'],
+  tags: ['belgium', 'open-data', 'statistics', 'addresses'],
+  documentationUrl: 'https://datalayer.ai/docs/mcp/toolsets',
+  signupUrl: 'https://data.gov.be/en',
+  apiKeyUrl: 'https://datalayer.ai/settings/api-keys',
+  setup:
+    "Nothing to set beyond your [Datalayer API key](https://datalayer.ai/settings/api-keys) in `DATALAYER_API_KEY`. Each dataset keeps its own licence: show each answer's source and licence with what you use.",
+  install: {
+    type: 'remote',
+    command: '',
+    note: "Nothing to install: Datalayer's MCP gateway with its belgium-open-data, belgium-statistics and belgium-addresses toolsets, reached at its URL.",
+  },
+  actions: {
+    tools: {
+      open_data_search: 'read',
+      open_data_get: 'read',
+      open_data_preview: 'read',
+      statbel_find_views: 'read',
+      statbel_get_view: 'read',
+      best_search_addresses: 'read',
+      best_addresses_near: 'read',
+      best_get_address: 'read',
+    },
+    checked: '2026-11-28',
+    note: "Read off the gateway's own code (datalayer-mcp-server's extensions/belgium, its tool_policy): reads of public catalogues, files, statistics and address registers. Nothing here writes or sends.",
+  },
+};
+
+export const BELGIUM_TRANSPORT_MCP_SERVER_0_0_1: MCPServer = {
+  id: 'belgium-transport',
+  version: '0.0.1',
+  name: 'Belgian Transport',
+  description:
+    "Belgium's transport now through the Datalayer MCP server: SNCB, De Lijn and TEC disruptions, Brussels road events and Blue-bike stations, with no key",
+  icon: '@primer/octicons-react:rocket',
+  emoji: '🚆',
+  url: 'https://mcp.datalayer.run/mcp?only=belgium-transport',
+  args: [],
+  headers: { Authorization: 'Bearer ${DATALAYER_API_KEY}' },
+  transport: 'streamable-http',
+  enabled: true,
+  isAvailable: false,
+  tools: [],
+  requiredEnvVars: ['DATALAYER_API_KEY:0.0.1'],
+  tags: ['belgium', 'transport', 'mobility', 'open-data'],
+  documentationUrl: 'https://datalayer.ai/docs/mcp/toolsets',
+  signupUrl: 'https://transportdata.be/',
+  apiKeyUrl: 'https://datalayer.ai/settings/api-keys',
+  setup:
+    'Nothing to set beyond your [Datalayer API key](https://datalayer.ai/settings/api-keys) in `DATALAYER_API_KEY`. Show the operator\'s attribution ("Source: SNCB/NMBS – Open Data – date") with what you use.',
+  install: {
+    type: 'remote',
+    command: '',
+    note: "Nothing to install: Datalayer's MCP gateway with its belgium-transport toolset, reached at its URL.",
+  },
+  actions: {
+    tools: {
+      transit_disruptions: 'read',
+      traffic_events: 'read',
+      shared_bikes_near: 'read',
+    },
+    checked: '2026-11-28',
+    note: "Read off the gateway's own code (datalayer-mcp-server's extensions/belgium, its tool_policy): reads of public real-time feeds. Nothing here writes or sends.",
+  },
+};
+
 export const BLUESKY_MCP_SERVER_0_0_1: MCPServer = {
   id: 'bluesky',
   version: '0.0.1',
@@ -1611,6 +1726,9 @@ export const X_MCP_SERVER_0_0_1: MCPServer = {
 export const MCP_SERVER_LIBRARY: Record<string, MCPServer> = {
   'agentcore-gateway-example': AGENTCORE_GATEWAY_EXAMPLE_MCP_SERVER_0_0_1,
   alphavantage: ALPHAVANTAGE_MCP_SERVER_0_0_1,
+  'belgium-minfin': BELGIUM_MINFIN_MCP_SERVER_0_0_1,
+  'belgium-open-data': BELGIUM_OPEN_DATA_MCP_SERVER_0_0_1,
+  'belgium-transport': BELGIUM_TRANSPORT_MCP_SERVER_0_0_1,
   bluesky: BLUESKY_MCP_SERVER_0_0_1,
   'booking-com': BOOKING_COM_MCP_SERVER_0_0_1,
   chart: CHART_MCP_SERVER_0_0_1,

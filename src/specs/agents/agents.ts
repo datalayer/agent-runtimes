@@ -15,6 +15,9 @@ import type { Agentspec } from '../../types';
 import { isAgentspecComponentOptional } from '../../types/agentspecs';
 import {
   ALPHAVANTAGE_MCP_SERVER_0_0_1,
+  BELGIUM_MINFIN_MCP_SERVER_0_0_1,
+  BELGIUM_OPEN_DATA_MCP_SERVER_0_0_1,
+  BELGIUM_TRANSPORT_MCP_SERVER_0_0_1,
   BOOKING_COM_MCP_SERVER_0_0_1,
   CHART_MCP_SERVER_0_0_1,
   DISCORD_MCP_SERVER_0_0_1,
@@ -134,6 +137,12 @@ import {
 const MCP_SERVER_MAP: Record<string, any> = {
   'alphavantage:0.0.1': ALPHAVANTAGE_MCP_SERVER_0_0_1,
   alphavantage: ALPHAVANTAGE_MCP_SERVER_0_0_1,
+  'belgium-minfin:0.0.1': BELGIUM_MINFIN_MCP_SERVER_0_0_1,
+  'belgium-minfin': BELGIUM_MINFIN_MCP_SERVER_0_0_1,
+  'belgium-open-data:0.0.1': BELGIUM_OPEN_DATA_MCP_SERVER_0_0_1,
+  'belgium-open-data': BELGIUM_OPEN_DATA_MCP_SERVER_0_0_1,
+  'belgium-transport:0.0.1': BELGIUM_TRANSPORT_MCP_SERVER_0_0_1,
+  'belgium-transport': BELGIUM_TRANSPORT_MCP_SERVER_0_0_1,
   'booking-com:0.0.1': BOOKING_COM_MCP_SERVER_0_0_1,
   'booking-com': BOOKING_COM_MCP_SERVER_0_0_1,
   'chart:0.0.1': CHART_MCP_SERVER_0_0_1,
@@ -5518,6 +5527,7 @@ export const WORKER_ACCOUNTANT_AGENTSPEC_0_0_1: Agentspec = {
   domain: 'accounting',
   enabled: true,
   listed: true,
+  optional: { mcpServers: ['belgium-minfin'], skills: [], atLeastOne: [] },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
@@ -5526,6 +5536,7 @@ export const WORKER_ACCOUNTANT_AGENTSPEC_0_0_1: Agentspec = {
   mcpServers: [
     MCP_SERVER_MAP['odoo:0.0.1'],
     MCP_SERVER_MAP['odoo-accounting:0.0.1'],
+    MCP_SERVER_MAP['belgium-minfin:0.0.1'],
   ],
   skills: [
     SKILL_MAP['accounting:0.0.1']
@@ -8573,12 +8584,20 @@ export const WORKER_DATA_ANALYST_AGENTSPEC_0_0_2: Agentspec = {
   domain: undefined,
   enabled: true,
   listed: true,
+  optional: {
+    mcpServers: ['belgium-open-data', 'belgium-transport'],
+    skills: [],
+    atLeastOne: [],
+  },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
   ],
-  mcpServers: [],
+  mcpServers: [
+    MCP_SERVER_MAP['belgium-open-data:0.0.1'],
+    MCP_SERVER_MAP['belgium-transport:0.0.1'],
+  ],
   skills: [
     SKILL_MAP['datalayer-library-publish:0.0.1']
       ? toAgentSkillSpec(SKILL_MAP['datalayer-library-publish:0.0.1'])
@@ -10092,12 +10111,20 @@ export const WORKER_FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1: Agentspec = {
   domain: undefined,
   enabled: true,
   listed: true,
+  optional: {
+    mcpServers: ['belgium-open-data', 'belgium-transport'],
+    skills: [],
+    atLeastOne: [],
+  },
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
     'alibaba:qwen-max',
   ],
-  mcpServers: [],
+  mcpServers: [
+    MCP_SERVER_MAP['belgium-open-data:0.0.1'],
+    MCP_SERVER_MAP['belgium-transport:0.0.1'],
+  ],
   skills: [
     SKILL_MAP['datalayer-library-publish:0.0.1']
       ? toAgentSkillSpec(SKILL_MAP['datalayer-library-publish:0.0.1'])
@@ -15627,7 +15654,7 @@ export const WORKER_TRAVELLER_AGENTSPEC_0_0_1: Agentspec = {
   enabled: true,
   listed: true,
   optional: {
-    mcpServers: ['overture', 'booking-com', 'google-maps'],
+    mcpServers: ['overture', 'belgium-transport', 'booking-com', 'google-maps'],
     skills: [],
     atLeastOne: [],
   },
@@ -15639,6 +15666,7 @@ export const WORKER_TRAVELLER_AGENTSPEC_0_0_1: Agentspec = {
   mcpServers: [
     MCP_SERVER_MAP['kiwi:0.0.1'],
     MCP_SERVER_MAP['overture:0.0.1'],
+    MCP_SERVER_MAP['belgium-transport:0.0.1'],
     MCP_SERVER_MAP['booking-com:0.0.1'],
     MCP_SERVER_MAP['google-maps:0.0.1'],
   ],

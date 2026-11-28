@@ -86,6 +86,46 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
     "alphavantage": ServerActionsSpec.model_validate(
         {"checked": None, "default": [], "tools": {}, "conditions": {}, "signs": {}}
     ),
+    "belgium-minfin": ServerActionsSpec.model_validate(
+        {
+            "checked": "2026-11-28",
+            "default": [],
+            "tools": {"vies_check_vat": ["read"]},
+            "conditions": {},
+            "signs": {},
+        }
+    ),
+    "belgium-open-data": ServerActionsSpec.model_validate(
+        {
+            "checked": "2026-11-28",
+            "default": [],
+            "tools": {
+                "open_data_search": ["read"],
+                "open_data_get": ["read"],
+                "open_data_preview": ["read"],
+                "statbel_find_views": ["read"],
+                "statbel_get_view": ["read"],
+                "best_search_addresses": ["read"],
+                "best_addresses_near": ["read"],
+                "best_get_address": ["read"],
+            },
+            "conditions": {},
+            "signs": {},
+        }
+    ),
+    "belgium-transport": ServerActionsSpec.model_validate(
+        {
+            "checked": "2026-11-28",
+            "default": [],
+            "tools": {
+                "transit_disruptions": ["read"],
+                "traffic_events": ["read"],
+                "shared_bikes_near": ["read"],
+            },
+            "conditions": {},
+            "signs": {},
+        }
+    ),
     "bluesky": ServerActionsSpec.model_validate(
         {
             "checked": "2026-11-07",
