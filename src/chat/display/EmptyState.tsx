@@ -227,10 +227,19 @@ export function ChatEmptyState({
             <Text sx={{ fontSize: 2 }}>
               {emptyState?.title || chatText.startConversation}
             </Text>
+            {/* One line, the whole introduction in its tooltip: a welcome
+                runs to a paragraph ("I'm the Accountant, in a demo on…")
+                and pushed the openers under the fold. */}
             {(emptyState?.subtitle || description) && (
-              <Text sx={{ fontSize: 1 }}>
+              <Truncate
+                inline
+                data-empty-state-description
+                title={emptyState?.subtitle || description}
+                maxWidth="100%"
+                sx={{ fontSize: 1, minWidth: 0 }}
+              >
                 {emptyState?.subtitle || description}
-              </Text>
+              </Truncate>
             )}
           </>
         )}
