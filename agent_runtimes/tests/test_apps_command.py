@@ -191,9 +191,9 @@ def test_every_application_of_the_catalogue_is_valid_and_says_its_setup() -> Non
     # Gmail's server is offered since agentspecs 0.0.128; Inbox triage's worker is out of
     # the picker since agentspecs 0.0.164 (enabled: false), so its setup names it.
     assert reports["inbox-triage"].setup == [
-        "The agent 'worker-mail-triage:0.0.1' is not enabled."
+        "The agent 'mail-triage:0.0.1' is not enabled."
     ]
-    # The team over A2A: each ready; worker-sales-pipeline-board-report is enabled (and kept
+    # The team over A2A: each ready; sales-pipeline-board-report is enabled (and kept
     # out of the pickers) since agentspecs 0.1.6, so the sales team asks no setup.
     assert reports["sales"].setup == []
     # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.

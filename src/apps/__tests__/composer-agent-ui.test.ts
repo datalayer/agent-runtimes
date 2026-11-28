@@ -29,7 +29,7 @@ const plugin = (part: { example: unknown }): string =>
 
 describe('the toolbox’s UI parts for an application with an agent', () => {
   it('lists the agent’s own first, as its agent’s, the others after', () => {
-    const own = agentUiIdsOf('worker-shopper:0.0.1');
+    const own = agentUiIdsOf('shopper:0.0.1');
     expect(own).toContain('shop-header');
     const parts = withAgentsOwnUiFirst(UI_PARTS, own);
     const families = partFamilies(parts);
@@ -45,7 +45,7 @@ describe('the toolbox’s UI parts for an application with an agent', () => {
 
   it('offers the Analyst its title bar and the sheet it builds', () => {
     const families = partFamilies(
-      withAgentsOwnUiFirst(UI_PARTS, agentUiIdsOf('worker-data-analyst')),
+      withAgentsOwnUiFirst(UI_PARTS, agentUiIdsOf('data-analyst')),
     );
     expect(families[0].parts.map(plugin)).toEqual(
       expect.arrayContaining(['notebook-header', 'page-sheet']),
@@ -55,7 +55,7 @@ describe('the toolbox’s UI parts for an application with an agent', () => {
   it('changes nothing without an agent, and adds nothing to the application by itself', () => {
     expect(withAgentsOwnUiFirst(UI_PARTS, [])).toEqual(UI_PARTS);
     const app = emptyAppspec('chat');
-    app.agent = 'worker-shopper:0.0.1';
+    app.agent = 'shopper:0.0.1';
     // The application lists what its kind is drawn with: no header until the Maker drops one.
     expect(app.ui.map(choice => choice.plugin)).not.toContain('shop-header');
     const header = withAgentsOwnUiFirst(UI_PARTS, agentUiIdsOf(app.agent)).find(

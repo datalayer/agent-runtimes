@@ -5,7 +5,7 @@
 
 A tool call that needs a person's approval leaves the run silent until it is
 decided. ``agent --prompt`` read that silence as a dead stream after 60 s and
-stopped with an empty "Request error" (worker-crawler on r1, 8 November 2026).
+stopped with an empty "Request error" (crawler on r1, 8 November 2026).
 Now the AG-UI client keeps a silent run open while an approval is awaited, and
 the TUX says the approval, how to decide it, and the decision. ai-agents and
 the runtime's stream are faked.

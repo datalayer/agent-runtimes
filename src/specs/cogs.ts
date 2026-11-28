@@ -677,7 +677,7 @@ export const COG_CRAWLER_0_0_1: CogSpec = {
   name: 'Crawler Cog',
   description:
     'Researches the web and public repositories under the Web Research Frame: every finding rests on a source that was opened, is cited, and is checked before it is reported.',
-  agent: 'worker-crawler',
+  agent: 'crawler',
   frames: ['web-research'],
   lineage: ['datalayer', 'web-research'],
   kind: 'context',
@@ -721,7 +721,7 @@ export const COG_CUSTOMER_INTERVIEWER_0_0_1: CogSpec = {
   name: 'Customer Interviewer Cog',
   description:
     "Conducts adaptive customer interviews under the Customer Research Frame: consent first, no leading question, and insights that each cite the interviewee's own words.",
-  agent: 'worker-customer-interviewer',
+  agent: 'customer-interviewer',
   frames: ['customer-research'],
   lineage: ['datalayer', 'customer-research'],
   kind: 'context',
@@ -764,7 +764,7 @@ export const COG_SALES_PIPELINE_BOARD_REPORT_0_0_1: CogSpec = {
   name: 'Sales Pipeline Board Report Cog',
   description:
     "Builds the board's sales pipeline report under the Sales Pipeline and the Board Reporting Frames: figures computed by the definitions the sales organization uses, written the way the board reads.",
-  agent: 'worker-sales-pipeline-board-report',
+  agent: 'sales-pipeline-board-report',
   frames: ['sales-pipeline', 'board-reporting'],
   lineage: ['datalayer', 'sales-pipeline', 'board-reporting'],
   kind: 'context',

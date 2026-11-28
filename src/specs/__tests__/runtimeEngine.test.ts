@@ -49,7 +49,7 @@ describe('runtimeEngine', () => {
     const onAgentCore = specs.filter(
       spec => spec.runtimeEngine === 'agentcore',
     );
-    expect(onAgentCore.map(spec => spec.id)).toEqual(['worker-steward-aws']);
+    expect(onAgentCore.map(spec => spec.id)).toEqual(['steward-aws']);
     expect(onAgentCore[0].harness).toBe('pydantic-ai');
   });
 

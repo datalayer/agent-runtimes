@@ -149,7 +149,7 @@ def test_servers_go_to_the_runtime_and_skills_also_to_the_kernel() -> None:
 def test_the_library_s_crop_monitoring_declares_its_servers_and_skills() -> None:
     from agent_runtimes.routes.agents import get_library_agent_spec
 
-    spec = get_library_agent_spec("worker-crop-monitoring")
+    spec = get_library_agent_spec("crop-monitoring")
     declared = declared_secrets(spec, resolve_agent=get_library_agent_spec)
     # earthdata's bearer and tavily's key. The crawl skill asks no key (agentspecs,
     # 25 November 2026): Tavily's is its MCP server's, sent from this process, and

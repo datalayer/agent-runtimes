@@ -37,7 +37,7 @@ const VIEW: AgentView = {
   role: 'company',
   acts_for: '',
   agent: {
-    id: 'worker-shopper',
+    id: 'shopper',
     name: 'Shopper',
     description: 'Finds things.',
     model: 'bedrock:us.anthropic.claude-sonnet-4-6',

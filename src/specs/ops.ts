@@ -26,7 +26,7 @@ export const OP_SALES_PIPELINE_BOARD_REPORT_0_0_1: OpSpec = {
   cogs: [
     {
       id: 'cog-sales-pipeline-board-report',
-      agent: 'worker-sales-pipeline-board-report',
+      agent: 'sales-pipeline-board-report',
       frames: ['sales-pipeline', 'board-reporting'],
       kind: 'context',
     },

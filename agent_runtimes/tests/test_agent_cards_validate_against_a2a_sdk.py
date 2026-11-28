@@ -89,7 +89,7 @@ def test_every_worker_specs_card_validates(spec_id: str) -> None:
 def test_a_card_with_more_than_one_endpoint_names_the_rest_as_additional() -> None:
     from agent_runtimes.specs.agents import get_agent_spec
 
-    spec = get_agent_spec("worker-extract-data-from-files")
+    spec = get_agent_spec("extract-data-from-files")
     assert spec is not None
     mapping = from_agentspec(spec.model_dump(by_alias=False))
     second = _ENDPOINT.model_copy(

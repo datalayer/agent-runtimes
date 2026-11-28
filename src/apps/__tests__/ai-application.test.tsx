@@ -253,7 +253,7 @@ describe('AIApplication in visitor mode', () => {
 
 describe('AIApplication in runtime mode', () => {
   it('keeps a notebook placed in a side-panel tab out of the middle editor column', () => {
-    const spec = getAgentspecs('worker-data-analyst');
+    const spec = getAgentspecs('data-analyst');
     expect(spec?.version).toBe('0.0.2');
     expect(spec?.systemPrompt).toMatch(
       /They are available in a\s+public demo too\./,
@@ -280,7 +280,7 @@ describe('AIApplication in runtime mode', () => {
 
     const demo = getApp('data-analyst-tryout');
     expect(demo?.version).toBe('0.0.8');
-    expect(demo?.agent).toBe('worker-data-analyst:0.0.2');
+    expect(demo?.agent).toBe('data-analyst:0.0.2');
     expect(demo?.instructions).toContain(
       'They require no account and no filesystem.',
     );
@@ -289,7 +289,7 @@ describe('AIApplication in runtime mode', () => {
   });
 
   it('does not infer a work surface from a frontend tool declaration alone', () => {
-    const spec = getAgentspecs('worker-data-analyst')!;
+    const spec = getAgentspecs('data-analyst')!;
     const toolOnly = {
       id: 'worker-tool-only',
       name: 'Tool only',
@@ -304,7 +304,7 @@ describe('AIApplication in runtime mode', () => {
   it('talks to the agent already on the person’s runtime, by its name there, and goes on with its session', async () => {
     iamStore.setState({ token: 'jwt' } as never);
     const spec = {
-      id: 'worker-marketer',
+      id: 'marketer',
       name: 'Marketer',
       description: 'Plans and drafts social posts.',
       emoji: '📣',
@@ -313,8 +313,8 @@ describe('AIApplication in runtime mode', () => {
     };
     const app = agentAppspec(spec);
     expect(app).toMatchObject({
-      id: 'worker-marketer',
-      agent: 'worker-marketer',
+      id: 'marketer',
+      agent: 'marketer',
       kind: 'chat',
       interface: {
         layout: 'chat',
@@ -351,10 +351,7 @@ describe('AIApplication in runtime mode', () => {
     expect(agentProps.runAsAnonymous).toBeUndefined();
     // Its page plugin requires nothing of a runtime that holds no plugin of
     // the application, and nothing follows it there.
-    const appPlugin = pluginNamed(
-      agentProps.plugins,
-      'agent-app-worker-marketer',
-    );
+    const appPlugin = pluginNamed(agentProps.plugins, 'agent-app-marketer');
     expect(appPlugin).toBeDefined();
     expect(appPlugin.requiredBackendPlugins).toBeUndefined();
     expect(namesOf(agentProps.plugins)).not.toContain(
@@ -390,7 +387,8 @@ describe('AIApplication at an application’s address (/apps/<slug>)', () => {
     expect(agentProps).toMatchObject({
       agentId: 'month-end-close',
       datalayerKept: { url: 'https://r1.example/agent-runtimes/pool/kept-1' },
-      autoFocusPrompt: true,
+      // Never focused in someone else's page, whatever the renderer asks: the page would scroll to it (27 November 2026).
+      autoFocusPrompt: false,
     });
     expect(agentProps.plugins).toContain(own);
     // Its own agent, the application's pair whole: its page plugin requires its runtime's.

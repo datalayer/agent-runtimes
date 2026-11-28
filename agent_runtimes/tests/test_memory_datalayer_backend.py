@@ -88,7 +88,7 @@ class Service:
 
 
 def _backend(
-    service: Service, agent_id: str = "worker-marketer", key: str = "ada-key"
+    service: Service, agent_id: str = "marketer", key: str = "ada-key"
 ) -> DatalayerMemory:
     return DatalayerMemory(
         agent_id=agent_id,
@@ -136,7 +136,7 @@ def test_it_keeps_finds_lists_corrects_and_forgets_the_persons_own():
     first = service.seen[0]
     assert first.headers["Authorization"] == "Bearer ada-key"
     assert json.loads(first.content) == {
-        "agent_id": "worker-marketer",
+        "agent_id": "marketer",
         "content": "Brand mascot is Quill",
         "metadata": None,
     }
@@ -168,11 +168,11 @@ def test_on_a_persons_machine_with_a_key_mem0_remembers_on_datalayer(monkeypatch
     monkeypatch.setenv("DATALAYER_API_KEY", "ada-key")
     monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "https://runtimes.example/")
     backend = registry.create_memory_backend(
-        "mem0", user_id="default", agent_id="worker-marketer"
+        "mem0", user_id="default", agent_id="marketer"
     )
     assert isinstance(backend, DatalayerMemory)
     assert (backend.agent_id, backend.base_url) == (
-        "worker-marketer",
+        "marketer",
         "https://runtimes.example",
     )
 
@@ -181,13 +181,13 @@ def test_on_a_datalayer_pod_or_without_a_key_mem0_stays(monkeypatch):
     monkeypatch.setenv("DATALAYER_API_KEY", "ada-key")
     monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
     pod = registry.create_memory_backend(
-        "mem0", user_id="ada", agent_id="worker-marketer"
+        "mem0", user_id="ada", agent_id="marketer"
     )
     assert not isinstance(pod, DatalayerMemory)
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST")
     monkeypatch.delenv("DATALAYER_API_KEY")
     local = registry.create_memory_backend(
-        "mem0", user_id="default", agent_id="worker-marketer"
+        "mem0", user_id="default", agent_id="marketer"
     )
     assert not isinstance(local, DatalayerMemory)
 
@@ -195,7 +195,7 @@ def test_on_a_datalayer_pod_or_without_a_key_mem0_stays(monkeypatch):
 def test_the_picker_offers_the_marketer_without_its_social_credentials(monkeypatch):
     from agent_runtimes.chat import cli
 
-    assert "worker-marketer" in cli.offered_agentspec_ids()
+    assert "marketer" in cli.offered_agentspec_ids()
     for name in (
         "X_BEARER_TOKEN",
         "BLUESKY_HANDLE",

@@ -270,13 +270,13 @@ describe('the Scenes example', () => {
       'Disaster Assessment is not reachable at http://127.0.0.1:8771/api/v1/a2a/agents/disaster-assessment: fetch failed',
     );
     expect(needs[0].textContent).toContain(
-      "The agent 'worker-disaster-assessment:0.0.1' is not enabled.",
+      "The agent 'disaster-assessment:0.0.1' is not enabled.",
     );
     expect(needs[0].textContent).toContain('serve_scenes.py');
     // What the scene needs, from the catalogue.
     expect(
       container.querySelector('[data-scene-setup]')?.textContent,
-    ).toContain("The agent 'worker-event-response:0.0.1' is not enabled.");
+    ).toContain("The agent 'event-response:0.0.1' is not enabled.");
     // The composer offers the first cue.
     expect(
       container.querySelector('textarea')?.getAttribute('placeholder'),

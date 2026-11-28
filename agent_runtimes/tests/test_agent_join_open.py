@@ -33,7 +33,7 @@ def _open(**fields: Any) -> Paused:
     given: dict[str, Any] = {
         "uid": "01M78A",
         "kind": "application",
-        "agent": "worker-steward-aws",
+        "agent": "steward-aws",
         "title": "Cost check",
         "where": ON_DATALAYER,
         "store": "record",

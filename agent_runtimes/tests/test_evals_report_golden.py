@@ -58,7 +58,7 @@ EVALSET: dict[str, Any] = {
     ],
     "report_evaluators": [],
     "tags": ["reference"],
-    "metadata": {"agentspec_ids": ["worker-data-analyst", "text-normalizer"]},
+    "metadata": {"agentspec_ids": ["data-analyst", "text-normalizer"]},
     "cases": [
         {
             "id": f"case-{index}",
@@ -173,13 +173,13 @@ def _run(
     }
 
 
-EXPERIMENTS = [_experiment(1, "worker-data-analyst"), _experiment(2, "text-normalizer")]
+EXPERIMENTS = [_experiment(1, "data-analyst"), _experiment(2, "text-normalizer")]
 RUNS: dict[str, list[dict[str, Any]]] = {
     # Newest first, the way the store lists them.
     "experiment-1": [
-        _run(1, 3, [True, True, False, True, True, True], "worker-data-analyst"),
-        _run(1, 2, [True, True, False, False, True, True], "worker-data-analyst"),
-        _run(1, 1, [True, True, False, False, True, False], "worker-data-analyst"),
+        _run(1, 3, [True, True, False, True, True, True], "data-analyst"),
+        _run(1, 2, [True, True, False, False, True, True], "data-analyst"),
+        _run(1, 1, [True, True, False, False, True, False], "data-analyst"),
     ],
     "experiment-2": [
         _run(2, 2, [True, False, False, False, True, False], "text-normalizer"),

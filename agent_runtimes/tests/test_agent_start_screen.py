@@ -55,13 +55,13 @@ def _rows() -> List[Paused]:
         Paused(
             "72a52412b51f401ab91555394f4ef82c",
             "agent",
-            "worker-marketer",
+            "marketer",
             "The autumn campaign",
             ON_DATALAYER,
             "record",
             "2026-11-11T09:00:00Z",
             turns=4,
-            app_uid="agent:worker-marketer",
+            app_uid="agent:marketer",
         ),
     ]
 

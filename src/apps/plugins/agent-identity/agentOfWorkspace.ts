@@ -23,7 +23,7 @@ import {
 } from '../../../specs/agentPresentations';
 import { AgentBlueprint, type AgentWorkspaceContext } from '../../core';
 
-/** An agent's id without its version (`worker-shopper:0.0.1` → `worker-shopper`). */
+/** An agent's id without its version (`shopper:0.0.1` → `shopper`). */
 export const bareAgentId = (agentId: string): string => agentId.split(':')[0];
 
 /** The agent a workspace runs: its application's, else its own id. */

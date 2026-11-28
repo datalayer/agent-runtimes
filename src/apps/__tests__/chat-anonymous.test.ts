@@ -71,7 +71,7 @@ describe('the limited preview', () => {
   });
 
   it('names what a visitor does not get of the agent’s UI', () => {
-    expect(disabledUiOf(agentUiChoicesOf('worker-marketer'))).toEqual(
+    expect(disabledUiOf(agentUiChoicesOf('marketer'))).toEqual(
       expect.arrayContaining(['X budget']),
     );
     expect(disabledUiOf(['shopping-basket'])).toEqual([]);
@@ -82,7 +82,7 @@ describe('the limited preview', () => {
     const { workspace } = appPreset(app, { visitor: true });
     // What the app's own `ui` and its agent's keep from a visitor…
     expect(workspace.disabledUi).toEqual(
-      expect.arrayContaining(agentUiChoicesOf('worker-marketer')),
+      expect.arrayContaining(agentUiChoicesOf('marketer')),
     );
     // …named by the indicator, though the workspace's spec is the bootstrap one.
     expect(
@@ -106,8 +106,8 @@ describe('the limited preview', () => {
 
   it('names the agent’s, when no app says otherwise', () => {
     expect(
-      limitedPreviewDisabled({ datalayerAgentSpecId: 'worker-marketer' }),
-    ).toEqual(disabledUiOf(agentUiChoicesOf('worker-marketer')));
+      limitedPreviewDisabled({ datalayerAgentSpecId: 'marketer' }),
+    ).toEqual(disabledUiOf(agentUiChoicesOf('marketer')));
   });
 });
 

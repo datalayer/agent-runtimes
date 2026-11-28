@@ -48,10 +48,10 @@ def x_budget(spec: Any) -> dict[str, Any]:
             and entry.get("api_budget", {}).get("id") == "x-api-budget"
         ):
             return entry["api_budget"]
-    raise AssertionError("worker-marketer declares no x-api-budget guardrail")
+    raise AssertionError("marketer declares no x-api-budget guardrail")
 
 
-_MARKETER = get_agent_spec("worker-marketer")
+_MARKETER = get_agent_spec("marketer")
 assert _MARKETER is not None
 MARKETER = _MARKETER
 X = x_budget(MARKETER)
@@ -162,7 +162,7 @@ class TestTheSpec:
         built = [
             c
             for c in build_capabilities_from_agent_spec(
-                MARKETER, agent_id="worker-marketer"
+                MARKETER, agent_id="marketer"
             )
             if isinstance(c, ApiBudgetCapability)
         ]
@@ -873,7 +873,7 @@ class TestSupportIsMailed:
         built = [
             c
             for c in build_capabilities_from_agent_spec(
-                MARKETER, agent_id="worker-marketer"
+                MARKETER, agent_id="marketer"
             )
             if isinstance(c, ApiBudgetCapability)
         ]

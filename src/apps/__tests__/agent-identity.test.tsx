@@ -110,18 +110,18 @@ describe('the identity plugin', () => {
 
   it('names the application’s agent: its emoji, its name, its description and its tagline, the whole description on hover', async () => {
     withPlatform([
-      applicationOf('worker-shopper:0.0.1'),
+      applicationOf('shopper:0.0.1'),
       AgentIdentityPlugin as PluginRef,
     ]);
     header(workspaceOf('shopper-tryout-instance'));
-    const shopper = getAgentPresentation('worker-shopper')!;
+    const shopper = getAgentPresentation('shopper')!;
     const name = await screen.findByText(shopper.name);
     expect(name.hasAttribute('data-agent-identity-name')).toBe(true);
     expect(name.tagName).toBe('H3');
     const identity = document.querySelector(
       '[data-agent-identity]',
     ) as HTMLElement;
-    expect(identity.getAttribute('data-agent-identity')).toBe('worker-shopper');
+    expect(identity.getAttribute('data-agent-identity')).toBe('shopper');
     expect(identity.querySelector('[data-emoji]')?.textContent).toBe(
       shopper.emoji,
     );
@@ -144,7 +144,7 @@ describe('the identity plugin', () => {
 
   it('names the workspace’s own agent when no application says one', async () => {
     withPlatform([AgentIdentityPlugin as PluginRef]);
-    header(workspaceOf('worker-marketer:0.0.1'));
+    header(workspaceOf('marketer:0.0.1'));
     expect(
       (await screen.findByText('Marketer')).hasAttribute(
         'data-agent-identity-name',
@@ -157,10 +157,8 @@ describe('the identity plugin', () => {
       /worker-nobody says no presentation/,
     );
     expect(() => presentationOrFail(undefined)).toThrow(/no presentation/);
-    expect(presentationOrFail('worker-traveller:0.0.1').id).toBe(
-      'worker-traveller',
-    );
-    expect(bareAgentId('worker-shopper:0.0.1')).toBe('worker-shopper');
+    expect(presentationOrFail('traveller:0.0.1').id).toBe('traveller');
+    expect(bareAgentId('shopper:0.0.1')).toBe('shopper');
   });
 
   it('draws the name and the description on one line, the description cut by Truncate to the room (28 November 2026)', () => {

@@ -487,7 +487,7 @@ def _linked(monkeypatch, *accounts: str) -> None:
 
 
 class TestTheMarketersNetworks:
-    marketer = get_agent_spec("worker-marketer")
+    marketer = get_agent_spec("marketer")
 
     def test_a_linked_account_counts_for_one_network(self, monkeypatch):
         declared = declared_secrets(self.marketer)
@@ -745,7 +745,7 @@ class TestBlueskyEverything:
             assert callable(getattr(social, tools[tool_id].runtime.method))
 
     def test_the_marketer_reads_bluesky_without_its_server(self):
-        marketer = get_agent_spec("worker-marketer")
+        marketer = get_agent_spec("marketer")
         assert "bluesky" not in [server.id for server in marketer.mcp_servers]
 
 
@@ -839,7 +839,7 @@ class TestXEverything:
             assert callable(getattr(social, tools[tool_id].runtime.method))
 
     def test_the_marketer_reads_x_without_its_server_or_a_pasted_key(self):
-        marketer = get_agent_spec("worker-marketer")
+        marketer = get_agent_spec("marketer")
         assert "x" not in [server.id for server in marketer.mcp_servers]
         assert "X_BEARER_TOKEN" not in json.dumps(marketer.model_dump(), default=str)
 

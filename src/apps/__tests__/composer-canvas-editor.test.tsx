@@ -1025,7 +1025,7 @@ describe('the mock designer (`mock`): a picture of the Accounting example', () =
       $('[data-designer-node="agent"] [data-designer-avatar="paperclip"]'),
     ).not.toBeNull();
     expect($('[data-designer-part="agent"]').textContent).toContain(
-      'worker-accountant',
+      'accountant',
     );
     expect($('[data-designer-frame="connection"]').textContent).toContain(
       'odoo-accounting',

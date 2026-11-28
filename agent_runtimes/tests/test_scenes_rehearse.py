@@ -899,7 +899,7 @@ def test_what_the_runtime_says_is_to_set_up_is_the_member_s_notes(
         configured={
             "a2a": {"url": "https://r1.example/api/v1/a2a/agents/accounting/"},
             "setup": [
-                "The agent 'worker-accountant:0.0.1' is not enabled.",
+                "The agent 'accountant:0.0.1' is not enabled.",
                 "The MCP server 'odoo-accounting:0.0.1' is not enabled.",
             ],
         },
@@ -915,7 +915,7 @@ def test_what_the_runtime_says_is_to_set_up_is_the_member_s_notes(
     assert accounting.reason == "" and accounting.key == "k"
     assert accounting.address == "https://r1.example/api/v1/a2a/agents/accounting/"
     assert accounting.notes == [
-        "The agent 'worker-accountant:0.0.1' is not enabled.",
+        "The agent 'accountant:0.0.1' is not enabled.",
         "The MCP server 'odoo-accounting:0.0.1' is not enabled.",
     ]
 

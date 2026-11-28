@@ -260,9 +260,9 @@ def steward(model: Any) -> Any:
     from agent_runtimes.specs.agents import get_agent_spec
     from agent_runtimes.tools import aws_account, recommendations
 
-    spec = get_agent_spec("worker-steward-aws")
+    spec = get_agent_spec("steward-aws")
     if spec is None:
-        raise LookupError("The catalogue has no worker-steward-aws agentspec.")
+        raise LookupError("The catalogue has no steward-aws agentspec.")
     return Agent(
         model,
         instructions=spec.system_prompt,
@@ -328,9 +328,9 @@ def _model(name: Optional[str] = None) -> Any:
     from agent_runtimes.models.models import resolve_model_for_inference_provider
     from agent_runtimes.specs.agents import get_agent_spec
 
-    spec = get_agent_spec("worker-steward-aws")
+    spec = get_agent_spec("steward-aws")
     if spec is None:
-        raise LookupError("The catalogue has no worker-steward-aws agentspec.")
+        raise LookupError("The catalogue has no steward-aws agentspec.")
     return resolve_model_for_inference_provider(
         name or str(spec.model), "datalayer", timeout=300.0
     )

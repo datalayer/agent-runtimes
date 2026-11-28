@@ -131,7 +131,7 @@ Two fields, one after the other, say what runs an agent:
     agent-runtimes image serves the agentspec (`agent-runtimes serve --target
     agentcore`) as an AgentCore agent runtime, which AgentCore starts on each
     invocation and bills to that account. It takes the `pydantic-ai` harness
-    only. The catalogue's AgentCore agent is `worker-steward-aws`.
+    only. The catalogue's AgentCore agent is `steward-aws`.
 
 The spec's engine is the default, not a rule: a launch may run the agent on
 another engine (`runtime_engine` on `POST /runtimes`, which Datalayer's

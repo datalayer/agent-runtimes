@@ -755,7 +755,7 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
   actors: [],
   lines: [],
   live: '',
-  setup: ["The agent 'worker-crop-monitoring:0.0.1' is not enabled."],
+  setup: ["The agent 'crop-monitoring:0.0.1' is not enabled."],
   played: {
     at: '2026-10-29T14:24:34+00:00',
     where: 'on Datalayer',
@@ -1204,9 +1204,9 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
   lines: [],
   live: '',
   setup: [
-    "The agent 'worker-event-response:0.0.1' is not enabled.",
-    "The agent 'worker-disaster-assessment:0.0.1' is not enabled.",
-    "The agent 'worker-change-detection:0.0.1' is not enabled.",
+    "The agent 'event-response:0.0.1' is not enabled.",
+    "The agent 'disaster-assessment:0.0.1' is not enabled.",
+    "The agent 'change-detection:0.0.1' is not enabled.",
   ],
   played: {
     at: '2026-10-29T14:31:19+00:00',
@@ -1535,7 +1535,7 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
   actors: [],
   lines: [],
   live: '',
-  setup: ["The agent 'worker-month-end-close:0.0.1' is not enabled."],
+  setup: ["The agent 'month-end-close:0.0.1' is not enabled."],
   played: {
     at: '2026-10-29T14:17:04+00:00',
     where: 'on Datalayer',

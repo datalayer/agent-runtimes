@@ -19,14 +19,14 @@ import { isAgentspecOffered } from '../../types/agentspecs';
 import { getAgentspecs, listAgentspecs } from '../agents';
 
 const SEED = [
-  'worker-accountant',
-  'worker-data-analyst',
-  'worker-functional-analyst',
-  'worker-marketer',
-  'worker-shopper',
-  'worker-steward-aws',
-  'worker-terra',
-  'worker-traveller',
+  'accountant',
+  'data-analyst',
+  'functional-analyst',
+  'marketer',
+  'shopper',
+  'steward-aws',
+  'terra',
+  'traveller',
 ];
 
 describe('the agents the catalogue offers', () => {

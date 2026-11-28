@@ -18,7 +18,7 @@ import {
 import { getAgentspecRequiredEnvVars, getAgentspecs } from '../agents';
 
 describe('an agent’s optional servers and skills', () => {
-  const marketer = getAgentspecs('worker-marketer')!;
+  const marketer = getAgentspecs('marketer')!;
 
   it('are the catalogue’s: one network at least, neither search nor the repositories', () => {
     expect(marketer.optional).toEqual({
@@ -68,11 +68,11 @@ describe('an agent’s optional servers and skills', () => {
     expect(marketer.mcpServers.map(server => server.id)).not.toContain('x');
     expect(isAgentspecComponentOptional(marketer, 'skill', 'pdf')).toBe(false);
     // Nothing of the Shopper's is optional since its crawl skill asks no key.
-    expect(getAgentspecs('worker-shopper')!.optional).toBeUndefined();
+    expect(getAgentspecs('shopper')!.optional).toBeUndefined();
     expect(isAgentspecComponentOptional(marketer, 'skill', 'crawl')).toBe(
       false,
     );
-    expect(getAgentspecs('worker-terra')!.optional).toBeUndefined();
+    expect(getAgentspecs('terra')!.optional).toBeUndefined();
   });
 
   it('keep their secrets out of what the agent requires', () => {
@@ -87,7 +87,7 @@ describe('an agent’s optional servers and skills', () => {
       expect(required).not.toContain(name);
     }
     expect(
-      getAgentspecRequiredEnvVars(getAgentspecs('worker-shopper')!),
+      getAgentspecRequiredEnvVars(getAgentspecs('shopper')!),
     ).not.toContain('TAVILY_API_KEY');
   });
 

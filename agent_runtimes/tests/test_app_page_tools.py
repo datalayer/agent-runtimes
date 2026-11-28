@@ -143,7 +143,7 @@ def test_a_tool_of_the_server_under_a_page_tools_name_is_refused() -> None:
 def test_a_visitor_calls_a_tool_of_the_specs_frontend_tool_sets() -> None:
     # The Shopper's agent brings the notices; nothing declared by the run.
     rules = AppRulesCapability(
-        app=load_app({**ASSISTANT, "agent": "worker-shopper:0.0.1"})
+        app=load_app({**ASSISTANT, "agent": "shopper:0.0.1"})
     )
     assert _call(rules, "noticeShow") == {"basket": {"value": 2, "label": "$39.98"}}
 
@@ -152,7 +152,7 @@ def test_the_page_tools_of_a_spec_are_its_frontend_sets_and_its_headers() -> Non
     app = AppSpec.model_validate(
         {
             **ASSISTANT,
-            "agent": "worker-shopper:0.0.1",
+            "agent": "shopper:0.0.1",
             "ui": [
                 {"plugin": "chat"},
                 {"plugin": "shop-header"},

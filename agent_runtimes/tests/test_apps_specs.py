@@ -119,8 +119,8 @@ class TestTheCatalogue:
         assert triage.connections[0].only == ["*gmail*"]
         # Gmail's server is offered since agentspecs 0.0.128; its worker is out of the
         # picker since agentspecs 0.0.164 (enabled: false), so the setup names it.
-        assert triage.setup == ["The agent 'worker-mail-triage:0.0.1' is not enabled."]
-        # worker-accountant is enabled since agentspecs 0.0.184; worker-data-analyst
+        assert triage.setup == ["The agent 'mail-triage:0.0.1' is not enabled."]
+        # accountant is enabled since agentspecs 0.0.184; data-analyst
         # is enabled, and offered by the pickers since 0.0.215 (the seventh seed agent).
         assert APP_CATALOGUE["accounting"].setup == []
         assert APP_CATALOGUE["quote-calculator"].setup == []

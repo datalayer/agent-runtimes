@@ -1089,7 +1089,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * Looked up through `getAgentspecs`, not by subscripting the record.
    *
    * Agent ids reach this component versioned as often as not —
-   * `worker-data-analyst:0.0.1` — and the record is keyed on the bare id, so
+   * `data-analyst:0.0.1` — and the record is keyed on the bare id, so
    * a raw subscript on a versioned id silently misses. What follows from a
    * miss is not an error but a quiet wrong answer: no model, no openers, no
    * name. `getAgentspecs` strips the version and retries, which is the whole
@@ -3435,7 +3435,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
  * Rendered only when a plugin contributed one — a chat on its own has nothing
  * to pick between, and a control with a single option is noise.
  */
-/** The agent an application's spec names (`worker-shopper:0.0.1`), if it names one. */
+/** The agent an application's spec names (`shopper:0.0.1`), if it names one. */
 function appAgentOf(appSpec: unknown): string | undefined {
   const agent = (appSpec as { agent?: unknown } | null | undefined)?.agent;
   return typeof agent === 'string' && agent ? agent : undefined;

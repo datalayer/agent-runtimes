@@ -338,7 +338,7 @@ async def test_the_record_keeps_the_press_before_the_agent_reads_the_turn(
     session.added.clear()
 
     class Recorder(_Recorder):
-        app = SimpleNamespace(id="aws-steward-agent", agent="worker-steward-aws:0.0.1")
+        app = SimpleNamespace(id="aws-steward-agent", agent="steward-aws:0.0.1")
 
         def start(self, uid: str, **_: object) -> None:
             pass
@@ -390,7 +390,7 @@ class _AppRecorder(_Recorder):
                 "id": "aws-steward-agent",
                 "name": "Cloud Steward",
                 "kind": "worker",
-                "agent": "worker-steward-aws:0.0.1",
+                "agent": "steward-aws:0.0.1",
                 "emoji": "☁️",
                 "notifications": ["email"],
             }
@@ -1022,7 +1022,7 @@ def test_writing_the_report_is_what_the_tool_says_it_does_and_its_rule_decides()
                 "id": "another",
                 "name": "Another",
                 "kind": "worker",
-                "agent": "worker-steward-aws:0.0.1",
+                "agent": "steward-aws:0.0.1",
                 "permissions": {"spaces": [{"space": "sp-1", "access": "write"}]},
                 "rules": rules,
             }

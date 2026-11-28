@@ -78,9 +78,9 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
     return [
         {
             "uid": "cloud-agent-1",
-            "app_uid": "agent:worker-marketer",
+            "app_uid": "agent:marketer",
             "state": "paused",
-            "agent": "worker-marketer",
+            "agent": "marketer",
             "title": "The autumn campaign",
             "runs_on": {"kind": "runtime", "uid": "01m6gfaf"},
             "started_at": "2026-11-11T11:00:00+00:00",
@@ -226,14 +226,14 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
     row = Paused(
         uid="u",
         kind="agent",
-        agent="worker-marketer",
+        agent="marketer",
         title="The autumn campaign",
         where="cloud",
         store="record",
         started_at="2026-11-11T09:00:00+00:00",
     )
     assert paused_line(row, NOW) == (
-        "Agent session · worker-marketer · “The autumn campaign” · u · started 3 hours ago"
+        "Agent session · marketer · “The autumn campaign” · u · started 3 hours ago"
     )
     here = Paused(
         "u",
@@ -300,7 +300,7 @@ def test_each_session_is_resumed_where_it_lives(files: FileSessionStore) -> None
     plan = resume_plan(by_uid["cloud-agent-1"])
     assert (plan.uid, plan.agent, plan.cloud, plan.session_store) == (
         "cloud-agent-1",
-        "worker-marketer",
+        "marketer",
         True,
         "",
     )

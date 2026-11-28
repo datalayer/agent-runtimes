@@ -82,7 +82,7 @@ def test_a_member_cast_in_the_browser_is_not_served(serve_scenes) -> None:
 
 def test_what_a_member_needs_is_its_applications_setup(serve_scenes) -> None:
     assert serve_scenes.member_setup("change-detection") == [
-        "The agent 'worker-change-detection:0.0.1' is not enabled."
+        "The agent 'change-detection:0.0.1' is not enabled."
     ]
     # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.
     assert not any(
@@ -103,4 +103,4 @@ def test_a_member_refused_is_said_not_raised(serve_scenes, monkeypatch, capsys) 
     out = capsys.readouterr().out
     assert "Change detection is not served on http://127.0.0.1:8770" in out
     assert "earthdata did not start" in out
-    assert "worker-change-detection:0.0.1" in out
+    assert "change-detection:0.0.1" in out

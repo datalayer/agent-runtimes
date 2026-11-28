@@ -312,7 +312,7 @@ describe('the application, said to its host’s plugins', () => {
 
   it('is its agent’s, for a person’s own agent', () => {
     const app = agentAppspec({
-      id: 'worker-marketer',
+      id: 'marketer',
       name: 'Marketer',
       description: 'Plans.',
       presentation: 'Plans.\n\n- Drafts',

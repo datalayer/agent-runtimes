@@ -65,16 +65,11 @@ const source = (path: string) =>
 
 /** The landing's eight, by category. */
 const GROUPS: AgentChooserGroup[] = [
-  { name: 'Personal', agents: ['worker-shopper', 'worker-traveller'] },
-  { name: 'Business', agents: ['worker-accountant', 'worker-marketer'] },
+  { name: 'Personal', agents: ['shopper', 'traveller'] },
+  { name: 'Business', agents: ['accountant', 'marketer'] },
   {
     name: 'Technology',
-    agents: [
-      'worker-functional-analyst',
-      'worker-data-analyst',
-      'worker-terra',
-      'worker-steward-aws',
-    ],
+    agents: ['functional-analyst', 'data-analyst', 'terra', 'steward-aws'],
   },
 ];
 const ALL = agentOrderOf(GROUPS);
@@ -94,7 +89,7 @@ const shopperApplication = () =>
     key: 'app-test',
     displayName: 'Shopper application',
     description: 'The Shopper, for its agent.',
-    specId: 'worker-shopper:0.0.1',
+    specId: 'shopper:0.0.1',
   }) as PluginRef;
 
 const workspace = {
@@ -278,15 +273,13 @@ describe('the agent chooser', () => {
       ).toBe(groupToneOf(index).fg);
     });
     // Each agent in its presentation's words.
-    const traveller = getAgentPresentation('worker-traveller')!;
-    expect(tile('worker-traveller').textContent).toContain(traveller.name);
-    expect(tile('worker-traveller').textContent).toContain(traveller.tagline);
-    expect(document.activeElement).toBe(tile('worker-shopper'));
-    expect(tile('worker-shopper').getAttribute('aria-current')).toBe('true');
-    expect(tile('worker-shopper').textContent).toContain(
-      AGENT_CHOOSER_WORDS.current,
-    );
-    expect(tile('worker-traveller').hasAttribute('aria-current')).toBe(false);
+    const traveller = getAgentPresentation('traveller')!;
+    expect(tile('traveller').textContent).toContain(traveller.name);
+    expect(tile('traveller').textContent).toContain(traveller.tagline);
+    expect(document.activeElement).toBe(tile('shopper'));
+    expect(tile('shopper').getAttribute('aria-current')).toBe('true');
+    expect(tile('shopper').textContent).toContain(AGENT_CHOOSER_WORDS.current);
+    expect(tile('traveller').hasAttribute('aria-current')).toBe(false);
     expect(document.body.style.overflow).toBe('hidden');
   });
 
@@ -294,8 +287,8 @@ describe('the agent chooser', () => {
     const chosen: string[] = [];
     chooser(one => chosen.push(one));
     fireEvent.click(launcher());
-    fireEvent.click(tile('worker-accountant'));
-    expect(chosen).toEqual(['worker-accountant']);
+    fireEvent.click(tile('accountant'));
+    expect(chosen).toEqual(['accountant']);
     expect(launcher().getAttribute('aria-expanded')).toBe('false');
     expect(dialog().closest('[hidden]')).not.toBeNull();
     expect(document.activeElement).toBe(launcher());
@@ -335,12 +328,12 @@ describe('the agent chooser', () => {
     expect(document.activeElement).toBe(focusables[0]);
     fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(focusables[focusables.length - 1]);
-    tile('worker-shopper').focus();
-    fireEvent.keyDown(tile('worker-shopper'), { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(tile('worker-traveller'));
-    fireEvent.keyDown(tile('worker-traveller'), { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(tile('worker-shopper'));
-    fireEvent.keyDown(tile('worker-shopper'), { key: 'End' });
+    tile('shopper').focus();
+    fireEvent.keyDown(tile('shopper'), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tile('traveller'));
+    fireEvent.keyDown(tile('traveller'), { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(tile('shopper'));
+    fireEvent.keyDown(tile('shopper'), { key: 'End' });
     expect(document.activeElement).toBe(tile(ALL[ALL.length - 1]));
     fireEvent.keyDown(document.activeElement!, { key: 'Home' });
     expect(document.activeElement).toBe(tile(ALL[0]));

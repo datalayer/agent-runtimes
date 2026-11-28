@@ -148,7 +148,7 @@ The Datalayer IAM and Runtimes services read it as
 
 ## The roles of Cloud Steward
 
-Cloud Steward, the Steward (the agentspec `worker-steward-aws`),
+Cloud Steward, the Steward (the agentspec `steward-aws`),
 runs in AgentCore
 in your account and reads the account's cost recommendations and spend. It
 reads with a role of its own, never with its execution role's permissions.

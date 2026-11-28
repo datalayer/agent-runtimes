@@ -47,7 +47,7 @@ ROWS = [
         "01LOCALFILES",
         where=ON_THIS_MACHINE,
         store=FILE,
-        app_uid="agent:worker-marketer",
+        app_uid="agent:marketer",
         started_at="2026-11-10T09:00:00+00:00",
     ),
     _row("01APPSESSION", kind="application", app_uid="app-1", agent="desk"),
@@ -96,7 +96,7 @@ def test_continue_with_prompt_takes_the_most_recent_and_reads_its_files(
     _, options = called[0]
     assert options["resume"] == "01LOCALFILES"
     assert options["local"] and not options["cloud"]
-    assert options["agent_id"] == "worker-marketer"
+    assert options["agent_id"] == "marketer"
     assert os.environ["AGENT_RUNTIMES_SESSION_STORE"] == FILE
 
     called.clear()
@@ -173,7 +173,7 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
     monkeypatch.setattr(resume_command, "session_of", lambda tux: None)
     monkeypatch.setattr(CliTux, "run_line", run_line)
     code = cli.run_prompts(
-        ["Which word?"], agent_id="worker-marketer", resume="01LOCALFILES"
+        ["Which word?"], agent_id="marketer", resume="01LOCALFILES"
     )
     assert code == 1
     assert ran == ["/resume 01LOCALFILES"]
@@ -184,7 +184,7 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
     )
     assert (
         cli.run_prompts(
-            ["Which word?"], agent_id="worker-marketer", resume="01LOCALFILES"
+            ["Which word?"], agent_id="marketer", resume="01LOCALFILES"
         )
         == 0
     )

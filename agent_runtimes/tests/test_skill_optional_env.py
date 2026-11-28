@@ -82,7 +82,7 @@ def test_without_a_key_it_is_left_out_whether_the_agent_says_it_optional_or_not(
 
 @pytest.mark.parametrize("key", KEYS)
 def test_one_key_sets_it_up(key: str):
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     assert "image-stock" not in declared.left_out(_having([key])).skills
     assert "image-stock" in declared.left_out(_having([])).skills
 
@@ -199,7 +199,7 @@ def test_the_skills_listing_says_what_it_needs(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_what_was_left_out_is_said_by_name_for_a_page():
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     left = declared.left_out(_having([]))
     said = left.as_names()
     assert said["skills"]["image-stock"] == {

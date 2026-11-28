@@ -55,13 +55,13 @@ def _row(uid: str, state: str = "paused", **more: Any) -> Paused:
     facts: Dict[str, Any] = dict(
         uid=uid,
         kind="agent",
-        agent="worker-marketer",
+        agent="marketer",
         title="The autumn campaign",
         where=ON_DATALAYER,
         store="record",
         started_at="2026-11-12T09:00:00+00:00",
         turns=4,
-        app_uid="agent:worker-marketer",
+        app_uid="agent:marketer",
         state=state,
     )
     return Paused(**{**facts, **more})
@@ -232,7 +232,7 @@ def test_piped_the_table_is_markdown_with_nothing_cut() -> None:
     )
     assert len({len(line) for line in lines}) == 1, "aligned"
     assert (
-        f"| {UID} | paused | agent | worker-marketer |     4 | 3h  | {LONG} |"
+        f"| {UID} | paused | agent | marketer |     4 | 3h  | {LONG} |"
         in lines[2]
     )
     # A pipe in a title is escaped: the row keeps its eight cells.
@@ -308,7 +308,7 @@ def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
     assert lines[2].rstrip(" |").endswith("…") and LONG not in lines[2]
     # With room for it, nothing but the title is cut.
     wide = table_lines(_cells([LONG, "Short"]), 140)[2]
-    assert f"| {UID} | paused | agent | worker-marketer |     4 | 3h " in wide
+    assert f"| {UID} | paused | agent | marketer |     4 | 3h " in wide
     assert table_lines(_cells(["Short"]), 140)[2].rstrip().endswith("| Short |")
 
 

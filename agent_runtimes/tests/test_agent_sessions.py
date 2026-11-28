@@ -46,7 +46,7 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
 )
 
 AGENT = "default"
-SPEC = "worker-marketer"
+SPEC = "marketer"
 PATH = f"/api/v1/apps/agents/{AGENT}/ag-ui/"
 SESSIONS = "/api/v1/apps/sessions"
 
@@ -123,8 +123,8 @@ def _run(
 
 
 def test_the_kind_is_said_by_the_applications_uid() -> None:
-    assert agent_app_uid("worker-marketer") == "agent:worker-marketer"
-    assert session_kind("agent:worker-marketer") == "agent"
+    assert agent_app_uid("marketer") == "agent:marketer"
+    assert session_kind("agent:marketer") == "agent"
     assert session_kind("app-1") == "application"
     assert session_kind("") == "application"
 
@@ -139,7 +139,7 @@ def test_an_agent_made_as_such_is_the_application_of_that_one_agent(
         "chat",
         SPEC,
     )
-    assert instance == {"app_uid": "agent:worker-marketer"}
+    assert instance == {"app_uid": "agent:marketer"}
     assert "conversations" in app.record.include
     with pytest.raises(sessions.SessionRefused) as refused:
         sessions.session_app("nobody")
@@ -168,7 +168,7 @@ def test_a_run_opens_a_session_listed_paused_resumed_and_ended(
         "open",
         SPEC,
     )
-    assert listed["instance"]["app_uid"] == "agent:worker-marketer"
+    assert listed["instance"]["app_uid"] == "agent:marketer"
     assert listed["turns"] == 2
     assert listed["title"] == "My name is Ada."
     # It runs as the person, never as a Preview of an application.
@@ -402,7 +402,7 @@ def test_the_machine_itself_lists_the_record_as_the_person_whose_token_it_sends(
             "sessions": [
                 {
                     "uid": "session-a007",
-                    "app_uid": "agent:worker-marketer",
+                    "app_uid": "agent:marketer",
                     "state": "paused",
                     "agent": SPEC,
                     "turns": 2,

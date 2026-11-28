@@ -52,7 +52,7 @@ def desk(contents: List[str] | None = None) -> AppSpec:
             "id": "support-desk",
             "name": "Support Desk",
             "kind": "chat",
-            "agent": "worker-document-qa:0.0.1",
+            "agent": "document-qa:0.0.1",
             "contents": contents
             if contents is not None
             else [RETURNS, f"/{RETURNS}", PLANS, " "],

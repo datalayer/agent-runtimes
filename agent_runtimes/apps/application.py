@@ -8,7 +8,7 @@ An `Application` is an Appspec and the code that reacts to its sessions::
     from agent_runtimes.apps import Application, Session
 
     app = Application(id="customer-interview", kind="chat",
-                      agent="worker-customer-interviewer:0.0.1")
+                      agent="customer-interviewer:0.0.1")
     app.starter("Onboarding", "Interview me about my onboarding.")
     app.rule("send the summary by email", applies_to="send", behaviour="ask_first")
 

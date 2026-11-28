@@ -129,7 +129,7 @@ APP = {
     "name": "Shop",
     "kind": "chat",
     "description": "Sells things.",
-    "agent": "worker-shopper",
+    "agent": "shopper",
     "openapi": OPENAPI,
 }
 
@@ -795,7 +795,7 @@ async def test_a_runtimes_own_agent_is_a_persons_at_its_addresses(
     monkeypatch.delenv("AGENT_RUNTIMES_ADDRESS_VISIBILITY", raising=False)
     agent = await addressed_in_runtime(
         "marketer",
-        agent_spec_id="worker-marketer",
+        agent_spec_id="marketer",
         name="Marketer",
         description="Posts for you.",
     )

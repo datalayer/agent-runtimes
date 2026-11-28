@@ -30,7 +30,7 @@ KEYS = ["FREEPIK_API_KEY", "PEXELS_API_KEY", "PIXABAY_API_KEY", "UNSPLASH_ACCESS
 
 
 def _marketer(having: set[str], status: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    spec = get_agent_spec("worker-marketer")
+    spec = get_agent_spec("marketer")
     declared = declared_secrets(spec)
     prefix = "the skill "
     return equipment(
@@ -46,7 +46,7 @@ def _by_id(rows: list[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
 
 
 def test_every_server_and_skill_the_spec_declares_is_listed_in_its_order() -> None:
-    spec = get_agent_spec("worker-marketer")
+    spec = get_agent_spec("marketer")
     assert spec is not None
     said = _marketer(set())
     assert [row["id"] for row in said["mcp_servers"]] == [
@@ -154,7 +154,7 @@ def test_the_page_of_an_application_reads_it(
     from agent_runtimes.routes import agents
 
     runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
-    agents._agentspecs["notes-assistant"]["agent_spec_id"] = "worker-marketer"
+    agents._agentspecs["notes-assistant"]["agent_spec_id"] = "marketer"
     answer = local.get("/api/v1/apps/agents/notes-assistant/equipment")
     assert answer.status_code == 200, answer.text
     said = answer.json()

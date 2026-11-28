@@ -198,7 +198,7 @@ describe('reading what the runtime says', () => {
 
 describe('before the runtime answers', () => {
   it('lists what the agent’s spec declares, with no state', () => {
-    const declared = declaredEquipment('worker-marketer:0.0.1');
+    const declared = declaredEquipment('marketer:0.0.1');
     expect(declared.source).toBe('declared');
     expect(declared.servers.map(server => server.id)).toEqual(
       expect.arrayContaining(['discord', 'linkedin']),
@@ -225,7 +225,7 @@ describe('before the runtime answers', () => {
           kind="servers"
           trigger="button"
           lists={equipmentLists({
-            equipment: declaredEquipment('worker-marketer'),
+            equipment: declaredEquipment('marketer'),
           })}
           switches={switches()}
         />
@@ -829,7 +829,7 @@ describe('useEquipment', () => {
         agentServerUrl="https://r"
         agentId="at-marketer-tryout"
         token="visitor-token"
-        specId="worker-marketer:0.0.1"
+        specId="marketer:0.0.1"
         enabled
       />,
     );
@@ -869,14 +869,14 @@ describe('useEquipment', () => {
         agentServerUrl="https://r"
         agentId="at-marketer-tryout"
         token="visitor-token"
-        specId="worker-marketer"
+        specId="marketer"
         enabled
       />,
     );
     await waitFor(() => expect(read().source).toBe('live'));
     expect(read().modelsSource).toBe('declared');
     expect(read().models).toEqual(
-      declaredEquipment('worker-marketer').models.map(each => each.id),
+      declaredEquipment('marketer').models.map(each => each.id),
     );
   });
 
@@ -890,7 +890,7 @@ describe('useEquipment', () => {
         agentServerUrl="https://r"
         agentId="a"
         token={undefined}
-        specId="worker-marketer"
+        specId="marketer"
         enabled
       />,
     );
@@ -903,7 +903,7 @@ describe('useEquipment', () => {
         agentServerUrl="https://r"
         agentId="b"
         token={undefined}
-        specId="worker-marketer"
+        specId="marketer"
         enabled={false}
       />,
     );

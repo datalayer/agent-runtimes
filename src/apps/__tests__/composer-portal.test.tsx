@@ -71,14 +71,14 @@ afterEach(() => {
 
 /** The agents of the public home, and their demos. */
 const SEED_AGENTS: Record<string, string> = {
-  'worker-marketer': 'marketer-tryout',
-  'worker-shopper': 'shopper-tryout',
-  'worker-accountant': 'accountant-tryout',
-  'worker-traveller': 'traveller-tryout',
-  'worker-terra': 'terra-tryout',
-  'worker-steward-aws': 'aws-steward-tryout',
-  'worker-data-analyst': 'data-analyst-tryout',
-  'worker-functional-analyst': 'functional-analyst-tryout',
+  marketer: 'marketer-tryout',
+  shopper: 'shopper-tryout',
+  accountant: 'accountant-tryout',
+  traveller: 'traveller-tryout',
+  terra: 'terra-tryout',
+  'steward-aws': 'aws-steward-tryout',
+  'data-analyst': 'data-analyst-tryout',
+  'functional-analyst': 'functional-analyst-tryout',
 };
 
 const themed = (node: React.ReactNode) => (
@@ -127,7 +127,7 @@ describe('the Composer’s button', () => {
   });
 
   it('opens the agent’s application full screen in a `Chat`, and Escape closes it, the focus back on the button', async () => {
-    render(themed(<ComposerPortalButton agentSpecId="worker-marketer" />));
+    render(themed(<ComposerPortalButton agentSpecId="marketer" />));
     const button = screen.getByRole('button', {
       name: COMPOSER_PORTAL_WORDS.open,
     });
@@ -141,7 +141,7 @@ describe('the Composer’s button', () => {
     ).toBe(COMPOSER_PORTAL_WORDS.title('Marketer'));
     // Its own content: no host contributed one.
     expect(
-      dialog.querySelector('[data-composer-canvas="worker-marketer"]'),
+      dialog.querySelector('[data-composer-canvas="marketer"]'),
     ).toBeTruthy();
     // Escape closes it (the focus held inside it is Primer's trap, which
     // jsdom cannot lay out: the browser check proves it).
@@ -194,7 +194,7 @@ describe('the Composer’s button', () => {
     render(
       themed(
         <ComposerViewProvider value={HostView}>
-          <ComposerPortalButton agentSpecId="worker-terra" />
+          <ComposerPortalButton agentSpecId="terra" />
         </ComposerViewProvider>,
       ),
     );
@@ -203,7 +203,7 @@ describe('the Composer’s button', () => {
     );
     const dialog = await screen.findByRole('dialog');
     expect(dialog.querySelector('[data-context-composer]')?.textContent).toBe(
-      'worker-terra',
+      'terra',
     );
     expect(dialog.querySelector('[data-composer-canvas]')).toBeNull();
   });
@@ -260,7 +260,7 @@ describe('the Composer’s own content', () => {
 
   it('knows the Python of the catalogue’s applications only', () => {
     expect(composerPython({ id: 'marketer-tryout' }).how).toBe('ejected');
-    expect(composerPython({ id: 'worker-marketer' })).toEqual({
+    expect(composerPython({ id: 'accountant' })).toEqual({
       code: null,
       how: 'none',
     });
@@ -268,10 +268,8 @@ describe('the Composer’s own content', () => {
 
   it('shows the workspace’s application, else the chat’s agent as one', () => {
     const app = APP_CATALOGUE['shopper-tryout'];
-    expect(composedApplication(app, 'worker-marketer')).toBe(app);
-    expect(composedApplication(undefined, 'worker-marketer')?.agent).toBe(
-      'worker-marketer',
-    );
+    expect(composedApplication(app, 'marketer')).toBe(app);
+    expect(composedApplication(undefined, 'marketer')?.agent).toBe('marketer');
     expect(composedApplication(undefined, undefined)).toBeUndefined();
   });
 });

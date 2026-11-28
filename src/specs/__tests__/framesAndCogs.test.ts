@@ -54,9 +54,9 @@ describe('the Cog catalogue', () => {
     expect(
       Object.fromEntries(listCogs().map(cog => [cog.id, cog.agent])),
     ).toEqual({
-      'cog-crawler': 'worker-crawler',
-      'cog-sales-pipeline-board-report': 'worker-sales-pipeline-board-report',
-      'cog-customer-interviewer': 'worker-customer-interviewer',
+      'cog-crawler': 'crawler',
+      'cog-sales-pipeline-board-report': 'sales-pipeline-board-report',
+      'cog-customer-interviewer': 'customer-interviewer',
     });
     for (const cog of listCogs()) {
       expect(getAgentspecs(cog.agent)).toBeDefined();
@@ -76,7 +76,7 @@ describe('the Cog catalogue', () => {
   });
 
   it('gives a Cog as the agent it extends, with its Frames', () => {
-    const agent = getAgentspecs('worker-crawler')!;
+    const agent = getAgentspecs('crawler')!;
     const cog = getCog('cog-crawler')!;
     expect(cog.spec.id).toBe('cog-crawler');
     expect(cog.spec.model).toBe(agent.model);

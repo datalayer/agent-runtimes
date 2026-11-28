@@ -6,7 +6,7 @@
 ``agent`` switches the agent's transport before its first turn. Unregistering
 the old transport purged the agent's stream state, and its spec's skills read
 "available" afterwards: every skill call was refused as "disabled by user
-selection" (worker-crawler on r1, 8 November 2026). Removing the agent still
+selection" (crawler on r1, 8 November 2026). Removing the agent still
 purges it.
 """
 

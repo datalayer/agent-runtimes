@@ -22,7 +22,7 @@ On Datalayer (2)
    A session is in your Datalayer account's record, seen on the web, in the desktop app and from any machine signed in, and resumed on a runtime Datalayer launches. Signed out, only the sessions on this machine are listed.
   |   # | Session                    | State  | Kind  | Agent           | Turns | Age | Title                           |
   | --: | -------------------------- | ------ | ----- | --------------- | ----: | --- | ------------------------------- |
-  |   2 | 01M74THECPG6V21NCRD2TD1FQH | paused | agent | worker-marketer |     4 | 3h  | The autumn campaign             |
+  |   2 | 01M74THECPG6V21NCRD2TD1FQH | paused | agent | marketer |     4 | 3h  | The autumn campaign             |
   |   3 | 01M780EXBBXNNH629KKJJ3PR62 | open   | app   | Exchange Desk   |     1 | 5m  | Which rate applies to an order… |
 ↑↓ or a number: choose · PgUp/PgDn: a page · Home/End: first, last · type: filter · Enter: resume · Ctrl-P: pause · Ctrl-E: end · Ctrl-T: transfer to the other place · Ctrl-X: export to a file · Ctrl-D: delete · Ctrl-N: start over (a new session of the same agent or application, with nothing of this conversation; this one is left as it is) · Esc: leave
 ```
@@ -120,7 +120,7 @@ A session is in your Datalayer account's record, seen on the web, in the desktop
 
 |   # | Session                    | State  | Kind  | Agent           | Turns | Age | Title               |
 | --: | -------------------------- | ------ | ----- | --------------- | ----: | --- | ------------------- |
-|   1 | 01M74THECPG6V21NCRD2TD1FQH | paused | agent | worker-marketer |     4 | 3h  | The autumn campaign |
+|   1 | 01M74THECPG6V21NCRD2TD1FQH | paused | agent | marketer |     4 | 3h  | The autumn campaign |
 
 Listed: the sessions that run (open) and those you can go on with (paused). Ended ones are not: `agent sessions --all` lists them too; `agent sessions show|clone|export <uid>` still act on one.
 ```
@@ -311,16 +311,16 @@ handing the conversation to the browser, and `/context-export` exports the
 context (it was `/export` before).
 
 ```text
-$ agent -a worker-marketer
+$ agent -a marketer
 > My name is Ada and I sell tea.
 …
 > /pause
-Paused 3f6c… (worker-marketer, 1 turn): it is kept in the record.
+Paused 3f6c… (marketer, 1 turn): it is kept in the record.
 Its memory was given 2 messages of the conversation.
-Resume it: `agent` lists it as it starts; or `agent --resume 3f6c…`; or `agent -a worker-marketer`, then `/resume 3f6c…`.
-$ agent -a worker-marketer
+Resume it: `agent` lists it as it starts; or `agent --resume 3f6c…`; or `agent -a marketer`, then `/resume 3f6c…`.
+$ agent -a marketer
 > /resume 3f6c…
-Resumed 3f6c… (worker-marketer): 1 turn replayed. Your next message goes on with it; /pause, /swap, /clone and /export act on it.
+Resumed 3f6c… (marketer): 1 turn replayed. Your next message goes on with it; /pause, /swap, /clone and /export act on it.
 > What do I sell?
 ```
 
@@ -367,7 +367,7 @@ On Datalayer (2)
   |   # | Session                    | State  | Kind  | Agent           | Turns | Age | Title                         |
   | --: | -------------------------- | ------ | ----- | --------------- | ----: | --- | ----------------------------- |
   |   2 | 01M780EXBBXNNH629KKJJ3PR62 | open   | app   | Exchange Desk   |     1 | 5m  | Which rate applies to an ord… |
-  |   3 | 01M74THECPG6V21NCRD2TD1FQH | paused | agent | worker-marketer |     4 | 3h  | The autumn campaign           |
+  |   3 | 01M74THECPG6V21NCRD2TD1FQH | paused | agent | marketer |     4 | 3h  | The autumn campaign           |
 ↑↓ or a number: choose · PgUp/PgDn: a page · Home/End: first, last · type: filter · Enter: resume · Ctrl-P: pause · …
 ```
 

@@ -51,14 +51,12 @@ const runtime = (
 
 describe('the agent that answers on a runtime', () => {
   it('is the record’s when the runtime lists it, else default, else the first', () => {
-    expect(runtimeAgentAnswering(['default'], 'worker-crawler')).toBe(
-      'default',
+    expect(runtimeAgentAnswering(['default'], 'crawler')).toBe('default');
+    expect(runtimeAgentAnswering(['default', 'crawler'], 'crawler')).toBe(
+      'crawler',
     );
-    expect(
-      runtimeAgentAnswering(['default', 'worker-crawler'], 'worker-crawler'),
-    ).toBe('worker-crawler');
     expect(runtimeAgentAnswering(['a', 'b'], '')).toBe('a');
-    expect(runtimeAgentAnswering([], 'worker-crawler')).toBe('');
+    expect(runtimeAgentAnswering([], 'crawler')).toBe('');
   });
 });
 

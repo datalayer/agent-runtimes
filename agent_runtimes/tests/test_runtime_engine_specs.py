@@ -202,8 +202,8 @@ class TestTheStewardOnAgentCore:
         on_agentcore = [
             s.id for s in list_agentspecs() if s.runtime_engine == "agentcore"
         ]
-        assert on_agentcore == ["worker-steward-aws"]
-        spec = get_agent_spec("worker-steward-aws")
+        assert on_agentcore == ["steward-aws"]
+        spec = get_agent_spec("steward-aws")
         assert spec is not None and spec.harness == "pydantic-ai"
 
 

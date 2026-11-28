@@ -61,7 +61,7 @@ export function agentUiChoicesOf(
   specId: string | undefined,
   components: AgentUiComponents = {},
 ): AgentUiChoice[] {
-  // By its id, with or without its version (`worker-marketer:0.0.1`).
+  // By its id, with or without its version (`marketer:0.0.1`).
   const spec = specId
     ? (AGENTSPECS[specId] ?? AGENTSPECS[bare(specId)])
     : undefined;

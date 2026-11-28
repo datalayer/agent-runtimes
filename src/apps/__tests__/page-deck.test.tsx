@@ -554,8 +554,8 @@ describe('the page-deck plugin', () => {
       '@datalayer/agent-plugin-page-deck',
       '@datalayer/agent-plugin-page-sheet',
     ]);
-    expect(agentUiIdsOf('worker-marketer')).toContain('page-deck');
-    expect(agentUiIdsOf('worker-accountant')).toContain('page-sheet');
+    expect(agentUiIdsOf('marketer')).toContain('page-deck');
+    expect(agentUiIdsOf('accountant')).toContain('page-sheet');
   });
 
   it('draws the deck at the last call that changed it, and a line at each call before', async () => {

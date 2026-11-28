@@ -7,7 +7,7 @@ agentspecs 0.1.22 made the catalogue's ``tavily`` Tavily's hosted server
 (Streamable HTTP, the key in a header). Codemode's registry takes a server's
 address only for ``transport == "http"`` and agent-codemode's server config
 carries no headers, so every codemode agent saw Tavily with no tool
-(``worker-crawler``, ``web-researcher-codemode``). agentspecs 0.1.24 puts back
+(``crawler``, ``web-researcher-codemode``). agentspecs 0.1.24 puts back
 ``npx -y tavily-mcp`` with ``TAVILY_API_KEY`` in its environment (the user,
 26 November 2026), and every agent that names it lists it optional: started
 whenever the key is there, left out without it, never refused.
@@ -114,7 +114,7 @@ async def test_a_codemode_registry_has_tavily_s_tools_when_the_key_is_there(
     ]
 
 
-@pytest.mark.parametrize("agent_id", ["worker-crawler", "web-researcher-codemode"])
+@pytest.mark.parametrize("agent_id", ["crawler", "web-researcher-codemode"])
 def test_an_agent_that_names_it_starts_it_with_the_key_and_without_it_otherwise(
     agent_id: str,
 ) -> None:
@@ -200,7 +200,7 @@ def test_serve_with_an_agent_leaves_tavily_out_without_the_key_and_says_so(
 
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     monkeypatch.setenv("GITHUB_TOKEN", "a-token")
-    spec = get_agent_spec("worker-crawler")
+    spec = get_agent_spec("crawler")
     assert spec is not None
     left_out, skills, sentence = startup_left_out(spec, list(spec.skills))
     assert left_out.servers == {"tavily": ["TAVILY_API_KEY"]}
@@ -215,7 +215,7 @@ def test_serve_with_an_agent_keeps_tavily_with_the_key(
 
     monkeypatch.setenv("TAVILY_API_KEY", KEY)
     monkeypatch.setenv("GITHUB_TOKEN", "a-token")
-    spec = get_agent_spec("worker-crawler")
+    spec = get_agent_spec("crawler")
     assert spec is not None
     left_out, _, sentence = startup_left_out(spec, list(spec.skills))
     assert not left_out and sentence == ""

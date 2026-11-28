@@ -190,7 +190,7 @@ describe('the scene catalogue', () => {
 
   it('carries what a scene needs as setup', () => {
     expect(SCENE_CATALOGUE['crop-monitoring'].setup).toEqual([
-      "The agent 'worker-crop-monitoring:0.0.1' is not enabled.",
+      "The agent 'crop-monitoring:0.0.1' is not enabled.",
     ]);
   });
 });

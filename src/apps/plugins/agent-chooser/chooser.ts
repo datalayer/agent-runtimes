@@ -13,7 +13,7 @@
 /** A category of the agents offered: its name and its agents' ids, in order. */
 export type AgentChooserGroup = {
   name: string;
-  /** Agentspec ids (`worker-shopper`), each one an agent that presents itself. */
+  /** Agentspec ids (`shopper`), each one an agent that presents itself. */
   agents: readonly string[];
 };
 

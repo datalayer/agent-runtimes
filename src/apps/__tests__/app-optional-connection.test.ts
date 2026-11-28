@@ -20,7 +20,7 @@ const app = (connections: unknown[]) => ({
   id: 'posting',
   name: 'Posting',
   kind: 'chat',
-  agent: 'worker-marketer:0.0.1',
+  agent: 'marketer:0.0.1',
   connections,
   ui: [{ plugin: 'chat' }],
 });

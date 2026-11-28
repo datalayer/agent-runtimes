@@ -35,7 +35,7 @@ def _having(names: Iterable[str]):
 
 
 def test_the_catalogue_says_what_the_marketer_and_the_shopper_start_without():
-    marketer = get_agent_spec("worker-marketer")
+    marketer = get_agent_spec("marketer")
     assert marketer is not None and marketer.optional is not None
     # The linkedin server, on a browser session signed in from the chat (agentspecs 0.0.191).
     # No bluesky server (agentspecs 0.0.192) nor x server (0.0.194): Bluesky and X
@@ -76,11 +76,11 @@ def test_the_catalogue_says_what_the_marketer_and_the_shopper_start_without():
     # signed in from the chat (0.0.191): without it, it reads nothing back.
     assert "linkedin" in [server.id for server in marketer.mcp_servers]
     assert "read nothing back" in " ".join((marketer.system_prompt or "").split())
-    shopper = get_agent_spec("worker-shopper")
+    shopper = get_agent_spec("shopper")
     # Nothing of the Shopper's is optional since its crawl skill asks no key.
     assert shopper is not None and shopper.optional is None
     assert "crawl" in [skill.split(":")[0] for skill in shopper.skills]
-    assert get_agent_spec("worker-terra").optional is None
+    assert get_agent_spec("terra").optional is None
 
 
 @pytest.fixture(autouse=True)
@@ -92,7 +92,7 @@ def nothing_linked(monkeypatch):
 
 
 def test_an_optional_one_is_never_refused_and_the_group_wants_one_network():
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     nothing = declared.missing(_having([]), who="Marketer")
     for name in (
         "X_BEARER_TOKEN",
@@ -133,7 +133,7 @@ def test_linkedin_counts_for_the_group_once_its_browser_session_is_held(
     from agent_runtimes.mcp import browser_session
 
     monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / ".linkedin-mcp" / "profile"))
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     assert "linkedin" not in declared.left_out(_having([])).servers
     assert any("one at least of" in s for s in declared.missing(_having([]), who="M"))
     browser_session.write_linkedin_session(
@@ -149,7 +149,7 @@ def test_linkedin_counts_for_the_group_with_its_session_from_settings(
 ):
     """LINKEDIN_LI_AT (15 November 2026): given, never required, and the Marketer's one network."""
     monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / ".linkedin-mcp" / "profile"))
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     assert "LINKEDIN_LI_AT" in declared.runtime
     assert "LINKEDIN_LI_AT" not in declared.kernel
     assert "linkedin" not in declared.left_out(_having([])).servers
@@ -160,7 +160,7 @@ def test_linkedin_counts_for_the_group_with_its_session_from_settings(
 
 
 def test_what_is_not_set_up_is_left_out_and_said():
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     left = declared.left_out(_having([]))
     assert left.servers == {"discord": NETWORKS["discord"]}
     # image-stock requires nothing and has none of its provider keys (agentspecs 0.0.218).
@@ -193,7 +193,7 @@ def test_what_is_not_set_up_is_left_out_and_said():
 
 
 def test_a_required_one_still_refuses_the_start():
-    declared = declared_secrets(get_agent_spec("worker-terra"))
+    declared = declared_secrets(get_agent_spec("terra"))
     assert declared.optional == frozenset()
     assert any(
         "needs DATALAYER_API_KEY" in sentence

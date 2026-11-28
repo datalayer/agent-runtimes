@@ -129,7 +129,7 @@ def _instance(owner: str = DEMO_ACCOUNT) -> dict[str, Any]:
 async def _make(spy: dict, instance: dict[str, Any]) -> tuple[list[str], str]:
     request = CreateAgentRequest(
         name="at-traveller-tryout",
-        agent_spec_id="worker-traveller",
+        agent_spec_id="traveller",
         app_spec=_demo_traveller(),
         app_instance=instance,
     )

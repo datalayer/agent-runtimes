@@ -27,7 +27,7 @@ import {
 vi.mock('../../specs/agents', async importOriginal => {
   const actual = await importOriginal<typeof import('../../specs/agents')>();
   const onHarness = (id: string, harness: string) => ({
-    ...actual.getAgentspecs('worker-mail-triage'),
+    ...actual.getAgentspecs('mail-triage'),
     id,
     harness,
     enabled: true,
@@ -67,7 +67,7 @@ describe('the instant checks', () => {
     // Its agent is out of the picker since agentspecs 0.0.164: it still runs
     // it, and names it as setup.
     expect(checks['inbox-triage'].setup).toEqual([
-      'The agent “worker-mail-triage:0.0.1” is not enabled.',
+      'The agent “mail-triage:0.0.1” is not enabled.',
     ]);
     // Its MCP server is on since agentspecs 0.0.162, its agent since 0.0.184.
     expect(checks['accounting'].setup).toEqual([]);

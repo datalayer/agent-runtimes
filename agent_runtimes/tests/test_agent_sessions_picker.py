@@ -187,7 +187,7 @@ def test_a_runtime_on_this_machine_keeps_its_sessions_in_files() -> None:
 def _rows(files: FileSessionStore) -> List[Paused]:
     _kept(files, "local-paused", "paused")
     _kept(files, "local-ended", "ended")
-    _kept(files, "local-open", "open", agent="worker-marketer")
+    _kept(files, "local-open", "open", agent="marketer")
 
     def cloud(token: str) -> Dict[str, Any]:
         return {
@@ -203,7 +203,7 @@ def _rows(files: FileSessionStore) -> List[Paused]:
             "sessions": [
                 {
                     "uid": "cloud-agent",
-                    "app_uid": "agent:worker-marketer",
+                    "app_uid": "agent:marketer",
                     "state": "paused",
                     "agent": "default",
                     "title": "The autumn campaign",
@@ -510,7 +510,7 @@ def test_what_resumes_and_what_starts_over() -> None:
         "cloud",
         "record",
         "",
-        app_uid="agent:worker-marketer",
+        app_uid="agent:marketer",
     )
     assert resume_command(agent) == ["--resume", "01M7AGENT"]
     assert start_over_command(

@@ -292,13 +292,13 @@ def test_a_new_runtime_asks_for_an_environment_then_an_agentspec(
         assert datalayer.created == {
             "environment": "ai-agents-env",
             "time_reservation": 10,
-            "agent_spec_id": "worker-accountant",
+            "agent_spec_id": "accountant",
         }
         # The catalogue's offered agents (the eight seed agents), by id, the first
-        # proposed: the Accountant since the Data Analyst is worker-data-analyst
+        # proposed: the Accountant since the Data Analyst is data-analyst
         # (23 November 2026). Picked, so not said as a default.
-        assert not any("worker-accountant" in line for line in notes)
-        assert started.agent_spec_id == "worker-accountant"
+        assert not any("accountant" in line for line in notes)
+        assert started.agent_spec_id == "accountant"
         assert started.credits == pytest.approx(0.0008 * 60 * 10)
     finally:
         started.relay.stop()
@@ -784,7 +784,7 @@ def test_a_launch_carries_how_its_agent_is_configured(
 ) -> None:
     setup = {"without_mcp_servers": True, "without_skills": ["github"]}
     started = launch.launch_cloud(
-        "worker-marketer", reconnect=False, can_ask=False, minutes=5, agent_setup=setup
+        "marketer", reconnect=False, can_ask=False, minutes=5, agent_setup=setup
     )
     try:
         assert datalayer.created["agent_setup"] == setup
@@ -801,7 +801,7 @@ def test_a_launch_carries_how_its_agent_is_configured(
         ),
     )
     back = launch.launch_cloud(
-        "worker-marketer", runtime="runtime-9", can_ask=False, agent_setup=setup
+        "marketer", runtime="runtime-9", can_ask=False, agent_setup=setup
     )
     try:
         assert asked == [setup]
@@ -824,7 +824,7 @@ def test_the_agentspecs_offered_on_datalayer_are_the_enabled_ones() -> None:
 
     specs = [
         Spec(
-            id="worker-crawler",
+            id="crawler",
             enabled=True,
             description="Crawls.",
             runtime_engine="datalayer",
@@ -848,15 +848,15 @@ def test_the_agentspecs_offered_on_datalayer_are_the_enabled_ones() -> None:
     assert launch.agentspec_choices(specs) == [
         ("chat-agent — Simple.", "chat-agent"),
         ("kagent-chat (runs on kagent)", "kagent-chat"),
-        ("worker-crawler — Crawls.", "worker-crawler"),
+        ("crawler — Crawls.", "crawler"),
     ]
     seen: List[str] = []
 
     def ask(question: str, choices: list, default: str) -> str:
         seen.append(default)
-        return "worker-crawler"
+        return "crawler"
 
-    assert launch.choose_agentspec(specs, can_ask=True, ask=ask) == "worker-crawler"
+    assert launch.choose_agentspec(specs, can_ask=True, ask=ask) == "crawler"
     assert seen == ["chat-agent"]
     assert launch.choose_agentspec(specs, can_ask=False) == "chat-agent"
     with pytest.raises(KeyboardInterrupt):
@@ -873,14 +873,14 @@ def test_agent_offers_the_eight_agents_the_catalogue_enables() -> None:
     from agent_runtimes.specs.agents import get_agent_spec, list_agentspecs
 
     seed = [
-        "worker-accountant",
-        "worker-data-analyst",
-        "worker-functional-analyst",
-        "worker-marketer",
-        "worker-shopper",
-        "worker-steward-aws",
-        "worker-terra",
-        "worker-traveller",
+        "accountant",
+        "data-analyst",
+        "functional-analyst",
+        "marketer",
+        "shopper",
+        "steward-aws",
+        "terra",
+        "traveller",
     ]
     assert [value for _, value in launch.agentspec_choices(list_agentspecs())] == seed
     assert cli.offered_agentspec_ids() == seed

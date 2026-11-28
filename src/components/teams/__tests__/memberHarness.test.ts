@@ -23,21 +23,22 @@ describe('a member’s harness', () => {
   });
 
   it('is Pydantic AI for an agent that runs on ours', () => {
-    expect(
-      memberHarnessOf({ agent: 'worker-accountant:0.0.1' }, 'runtime'),
-    ).toEqual({ id: 'pydantic-ai', name: 'Pydantic AI' });
+    expect(memberHarnessOf({ agent: 'accountant:0.0.1' }, 'runtime')).toEqual({
+      id: 'pydantic-ai',
+      name: 'Pydantic AI',
+    });
   });
 
   it('is the page’s loop in the browser', () => {
-    expect(
-      memberHarnessOf({ agent: 'worker-accountant:0.0.1' }, 'browser'),
-    ).toBe(BROWSER_HARNESS);
+    expect(memberHarnessOf({ agent: 'accountant:0.0.1' }, 'browser')).toBe(
+      BROWSER_HARNESS,
+    );
   });
 
   it('comes with the application’s words and its agent’s model', () => {
     const details = memberAppDetails(
       {
-        agent: 'worker-accountant:0.0.1',
+        agent: 'accountant:0.0.1',
         description: 'Reads the books.',
         model: '',
       },

@@ -63,9 +63,9 @@ class TestTheFrameCatalogue:
 class TestTheCogCatalogue:
     def test_it_lists_the_three_worker_cogs(self) -> None:
         assert {cog.id: cog.agent for cog in list_cogs()} == {
-            "cog-crawler": "worker-crawler",
-            "cog-sales-pipeline-board-report": "worker-sales-pipeline-board-report",
-            "cog-customer-interviewer": "worker-customer-interviewer",
+            "cog-crawler": "crawler",
+            "cog-sales-pipeline-board-report": "sales-pipeline-board-report",
+            "cog-customer-interviewer": "customer-interviewer",
         }
         assert get_cog("cog-crawler:0.0.1") is COG_CATALOGUE["cog-crawler"]
         assert get_cog("nope") is None
@@ -83,7 +83,7 @@ class TestTheCogCatalogue:
         assert get_agent_spec(cog.id) is None
 
     def test_a_cog_is_the_agent_it_extends_with_its_frames(self) -> None:
-        agent = get_agent_spec("worker-crawler")
+        agent = get_agent_spec("crawler")
         assert agent is not None
         cog = COG_CATALOGUE["cog-crawler"]
         assert isinstance(cog.spec, Agentspec)

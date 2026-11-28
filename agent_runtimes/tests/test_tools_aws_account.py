@@ -300,7 +300,7 @@ def test_the_assumed_session_is_reused(stubs: _Stubs) -> None:
 def _spec_egress() -> List[str]:
     from agent_runtimes.specs.agents import get_agent_spec
 
-    spec = get_agent_spec("worker-steward-aws")
+    spec = get_agent_spec("steward-aws")
     assert spec is not None and spec.policy is not None
     return list(spec.policy["shield"]["egress"])
 
