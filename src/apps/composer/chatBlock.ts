@@ -162,7 +162,8 @@ export const MAX_STARTERS = 6;
 /** The block's words, in one place for the page and its test. */
 export const CHAT_BLOCK_WORDS = {
   heading: 'The chat',
-  about: 'What a person meets before they write. Click any part to change it.',
+  about:
+    'What a person meets before they write, and what they may choose while they talk to it: one card each, a row opened in place to change it.',
   face: 'Its face',
   welcome: 'What it says first',
   welcomeEmpty: 'It says nothing first: its description stands in.',
@@ -199,6 +200,31 @@ export const CHAT_BLOCK_WORDS = {
   optionInstructions: 'The agent is told',
   addOption: 'Add an option',
   addMode: 'Add a mode',
+  // The Configuration tab's cards (the user, 29 November 2026): one per concern.
+  welcomeCard: 'Welcome',
+  welcomeCardAbout: 'Its face and the first words a person reads.',
+  questionsCard: 'Questions',
+  questionsCardAbout:
+    'The questions a person sees first, as buttons: choosing one sends its message.',
+  questionsEmpty:
+    'No suggested questions yet: a person starts from a blank box.',
+  addQuestion: 'Add a question',
+  commandsCardAbout:
+    'Shortcuts listed when / is typed; {input} stands for the words after the command.',
+  commandsEmpty: 'No commands yet: typing / lists nothing.',
+  modesCardAbout:
+    'Switches beside the chat: the option chosen tells the agent how to answer.',
+  modesEmpty: 'No modes yet: every message is answered the same way.',
+  optionDescription: 'What the switch says of it',
+  settingsCard: 'Settings',
+  settingsCardAbout:
+    'A form beside the chat: what a person may set, read by the application.',
+  settingsEmpty: 'No settings yet: a person sets nothing beside the chat.',
+  preview: 'How it looks',
+  startsHere: 'Starts here',
+  edit: 'Edit',
+  done: 'Done',
+  cancel: 'Cancel',
 } as const;
 
 /** The parts of a chat a person meets first, as its spec holds them. */
@@ -476,6 +502,26 @@ export const removeCommand = (spec: AppSpec, index: number): AppSpec => {
     commands: commands.filter((_, i) => i !== index),
   });
 };
+
+/** A command moved by one place: the order the slash lists them in. */
+export const moveCommand = (
+  spec: AppSpec,
+  index: number,
+  delta: -1 | 1,
+): AppSpec =>
+  withInterface(spec, {
+    commands: moved(spec.interface.commands ?? [], index, delta),
+  });
+
+/** A mode moved by one place: the order its switches stand beside the chat. */
+export const moveMode = (
+  spec: AppSpec,
+  index: number,
+  delta: -1 | 1,
+): AppSpec =>
+  withInterface(spec, {
+    modes: moved(spec.interface.modes ?? [], index, delta),
+  });
 
 /** The id a mode or an option is sent as: its label in lower-case words, unique among the others. */
 export function modeIdOf(label: string, taken: string[]): string {

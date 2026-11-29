@@ -10,29 +10,55 @@
  * profile's picker. Everything is a field or a button: nothing needs
  * a pointer.
  *
+ * One card per concern, in a grid of two columns when there is room for
+ * them and one when not (the user, 29 November 2026): *Welcome* (its face
+ * and its first words), *Questions*, *Commands*, *Modes* and *Settings*.
+ * Each says what it is for and how many it holds, draws what a person sees
+ * of it, lists its items as rows opened in place to be changed, and offers
+ * one action when it is empty. Every change goes through `onChange` at once,
+ * so the page knows it has something to save.
+ *
  * @module apps/composer/CanvasChatBlock
  */
 
-import type { FormEvent, JSX } from 'react';
+import type { FormEvent, JSX, ReactNode } from 'react';
 import { useState } from 'react';
 import {
-  Button,
   Checkbox,
-  Flash,
   FormControl,
   Heading,
-  IconButton,
+  Label,
   Select,
   Text,
   TextInput,
   Textarea,
 } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
-import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from '@primer/octicons-react';
+import { Box, Truncate } from '@datalayer/primer-addons';
+import {
+  ArrowSwitchIcon,
+  CheckIcon,
+  CommentDiscussionIcon,
+  GearIcon,
+  LightBulbIcon,
+  TerminalIcon,
+} from '@primer/octicons-react';
 import { PrincipalAvatarPicker } from '@datalayer/core/lib/components/principal';
 import type { AppSpec } from '../../types/agentspecs';
 import { AppAvatar, faceOfAppspec } from './AppAvatar';
 import type { AppDraft } from './draft';
+import {
+  ConfigAddButton,
+  ConfigAddForm,
+  ConfigCard,
+  ConfigEmpty,
+  ConfigGrid,
+  ConfigPreview,
+  ConfigProblems,
+  ConfigRemove,
+  ConfigRow,
+  ConfigRows,
+  ConfigSubmit,
+} from './ConfigCard';
 import { VERDICT_TONES } from './tones';
 import {
   CHAT_BLOCK_WORDS as WORDS,
@@ -45,6 +71,8 @@ import {
   addStarter,
   chatBlockOf,
   chatBlockProblems,
+  moveCommand,
+  moveMode,
   moveSetting,
   moveStarter,
   optionsOf,
@@ -70,23 +98,8 @@ export type CanvasChatBlockProps = {
   onChange: (next: AppDraft) => void;
 };
 
-/*
-  One part of the chat — a suggested question, a command, a mode, a setting —
-  in its own box inside the block.
-
-  `borderRadius: 'control'` is this theme's pill (999px): right on a control
-  the height of one line, wrong on a box. A row two lines tall was drawn with
-  78px corners and the settings block, 224px tall, bulged like a capsule
-  (seen 2026-10-09). A part is a box, so it takes the box radius the blocks
-  around it take, one step inside the section's own.
-*/
-const partSx = {
-  border: '1px solid',
-  borderColor: 'border.default',
-  borderRadius: 'medium',
-  p: 2,
-  bg: 'canvas.default',
-} as const;
+/** The cards, each the place its refusals are said. */
+type Concern = 'welcome' | 'questions' | 'commands' | 'modes' | 'settings';
 
 /** A number as typed: nothing typed is no number. */
 const numberOf = (text: string): number | undefined => {
@@ -94,65 +107,44 @@ const numberOf = (text: string): number | undefined => {
   return text.trim() === '' || Number.isNaN(value) ? undefined : value;
 };
 
-function Problems({ problems }: { problems: string[] }): JSX.Element | null {
-  return problems.length ? (
-    <Box
-      as="ul"
-      m={0}
-      mt={1}
-      pl={3}
-      color={VERDICT_TONES['Not ready'].fg}
-      fontSize={0}
-    >
-      {problems.map(problem => (
-        <li key={problem}>{problem}</li>
-      ))}
-    </Box>
-  ) : null;
-}
-
-function Order({
-  what,
-  index,
-  count,
-  disabled,
-  onMove,
-  onRemove,
+/** One line of a row's summary: cut at the row's width, the whole in its tooltip. */
+function Line({
+  text,
+  empty,
+  muted = false,
+  mono = false,
+  strong = false,
+  missing = false,
 }: {
-  what: string;
-  index: number;
-  count: number;
-  disabled: boolean;
-  onMove: (delta: -1 | 1) => void;
-  onRemove: () => void;
+  text: string;
+  empty: string;
+  muted?: boolean;
+  mono?: boolean;
+  strong?: boolean;
+  /** Its emptiness is a problem: said in the Studio's red. */
+  missing?: boolean;
 }): JSX.Element {
+  const words = text.trim();
   return (
-    <Box display="flex" gap={1} flexShrink={0}>
-      <IconButton
-        icon={ArrowUpIcon}
-        size="small"
-        variant="invisible"
-        aria-label={`Move ${what} up`}
-        disabled={disabled || index === 0}
-        onClick={() => onMove(-1)}
-      />
-      <IconButton
-        icon={ArrowDownIcon}
-        size="small"
-        variant="invisible"
-        aria-label={`Move ${what} down`}
-        disabled={disabled || index === count - 1}
-        onClick={() => onMove(1)}
-      />
-      <IconButton
-        icon={TrashIcon}
-        size="small"
-        variant="invisible"
-        aria-label={`Remove ${what}`}
-        disabled={disabled}
-        onClick={onRemove}
-      />
-    </Box>
+    <Truncate
+      title={words || empty}
+      maxWidth="100%"
+      sx={{
+        display: 'block',
+        fontSize: muted ? 0 : 1,
+        color:
+          !words && missing
+            ? VERDICT_TONES['Not ready'].fg
+            : muted || !words
+              ? 'fg.muted'
+              : 'fg.default',
+        fontStyle: words ? 'normal' : 'italic',
+        fontWeight: strong ? 'semibold' : 'normal',
+        fontFamily: mono ? 'mono' : 'inherit',
+      }}
+    >
+      {words || empty}
+    </Truncate>
   );
 }
 
@@ -200,6 +192,7 @@ function SettingDefault({
       <FormControl disabled={disabled}>
         <FormControl.Label>{WORDS.settingDefault}</FormControl.Label>
         <TextInput
+          block
           value={typeof setting.default === 'string' ? setting.default : ''}
           onChange={event => onChange(event.target.value || undefined)}
         />
@@ -221,13 +214,44 @@ function SettingDefault({
   );
 }
 
+/** What a setting starts at, in words, for its row. */
+const settingStart = (setting: ChatSetting): string => {
+  if (setting.type === 'toggle') {
+    return setting.default === true ? 'on' : 'off';
+  }
+  if (setting.default === undefined || setting.default === '') {
+    return 'nothing';
+  }
+  return `“${String(setting.default)}”`;
+};
+
+/** Fields side by side, folded under each other when narrow. */
+function Fields({ children }: { children: ReactNode }): JSX.Element {
+  return (
+    <Box
+      display="flex"
+      flexDirection="row"
+      gap={2}
+      alignItems="flex-end"
+      flexWrap="wrap"
+      sx={{ '& > *': { flex: '1 1 160px', minWidth: 0 } }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 export function CanvasChatBlock({
   definition,
   disabled = false,
   onChange,
 }: CanvasChatBlockProps): JSX.Element {
-  const [refusal, setRefusal] = useState('');
+  const [refusal, setRefusal] = useState<{
+    where: Concern;
+    text: string;
+  } | null>(null);
   const [status, setStatus] = useState('');
+  const [adding, setAdding] = useState<Partial<Record<Concern, boolean>>>({});
   const [starter, setStarter] = useState({ label: '', message: '' });
   const [setting, setSetting] = useState<{ label: string; type: SettingType }>({
     label: '',
@@ -254,35 +278,42 @@ export function CanvasChatBlock({
     problems.filter(found => found.where === where).map(found => found.problem);
   const face = faceOfAppspec(spec);
 
-  /** Do it, or say why it cannot be done. */
-  const attempt = (work: (spec: AppSpec) => AppSpec, said = ''): boolean => {
+  /** Do it, or say why it cannot be done, in the card it was done in. */
+  const attempt = (
+    where: Concern,
+    work: (spec: AppSpec) => AppSpec,
+    said = '',
+  ): boolean => {
     try {
       onChange({ ...definition, spec: work(spec) });
-      setRefusal('');
+      setRefusal(null);
       setStatus(said);
       return true;
     } catch (error) {
-      setRefusal(error instanceof Error ? error.message : String(error));
+      setRefusal({
+        where,
+        text: error instanceof Error ? error.message : String(error),
+      });
       return false;
+    }
+  };
+  const refusalIn = (where: Concern) =>
+    refusal?.where === where ? refusal.text : undefined;
+  const open = (where: Concern, value: boolean) => {
+    setAdding(previous => ({ ...previous, [where]: value }));
+    if (!value && refusal?.where === where) {
+      setRefusal(null);
     }
   };
 
   const starterName = (index: number) => `suggested question ${index + 1}`;
   const settingName = (index: number) =>
     `setting “${block.settings[index].label || index + 1}”`;
+  const modeName = (index: number) =>
+    `the mode “${block.modes[index].label || index + 1}”`;
 
   return (
-    <Box
-      as="section"
-      aria-labelledby="canvas-chat-block"
-      border="1px solid"
-      borderColor="accent.emphasis"
-      borderRadius="large"
-      // The application's stage, flat: no gradient on a surface of the builder.
-      background="var(--theme-stage)"
-      p={3}
-      mb={3}
-    >
+    <Box as="section" aria-labelledby="canvas-chat-block" mb={4}>
       <Box
         role="status"
         aria-live="polite"
@@ -294,679 +325,1075 @@ export function CanvasChatBlock({
       >
         {status}
       </Box>
-      <Heading as="h3" id="canvas-chat-block" sx={{ fontSize: 2, mb: 1 }}>
-        {WORDS.heading}
-      </Heading>
-      <Text as="p" sx={{ color: 'fg.muted', fontSize: 1, mt: 0 }}>
-        {WORDS.about}
-      </Text>
-      {refusal ? (
-        <Flash role="alert" sx={{ mb: 2 }}>
-          {refusal}
-        </Flash>
-      ) : null}
-
-      {/* Its face and what it says first: the welcome, as its bubble. */}
-      <Box
-        display="flex"
-        gap={3}
-        alignItems="flex-start"
-        flexWrap="wrap"
-        mb={3}
-      >
-        <Box display="flex" flexDirection="column" alignItems="center" gap={2}>
-          <AppAvatar face={face} size="medium" ring />
-          <PrincipalAvatarPicker
-            value={block.avatar || undefined}
-            disabled={disabled}
-            onChange={value =>
-              attempt(
-                current => writeAvatar(current, value),
-                'Its face is changed.',
-              )
-            }
-          />
-        </Box>
-        <Box flex="1 1 260px" minWidth={0}>
-          <FormControl disabled={disabled}>
-            <FormControl.Label>{WORDS.welcome}</FormControl.Label>
-            <Textarea
-              block
-              rows={3}
-              value={block.welcome}
-              placeholder={WORDS.welcomeEmpty}
-              sx={{ borderRadius: 'var(--borderRadius-large)' }}
-              onChange={event =>
-                attempt(current => writeWelcome(current, event.target.value))
-              }
-            />
-          </FormControl>
-        </Box>
-      </Box>
-
-      {/* Its suggested questions, as the buttons a person sees. */}
-      <Heading as="h4" sx={{ fontSize: 1, mb: 1 }}>
-        {WORDS.starters}
-      </Heading>
-      <Text as="p" sx={{ color: 'fg.muted', fontSize: 0, mt: 0 }}>
-        {WORDS.startersAbout}
-      </Text>
-      <Box display="flex" flexDirection="column" gap={2} mb={2}>
-        {block.starters.map((item, index) => (
-          <Box key={index} {...partSx}>
-            <Box display="flex" gap={2} alignItems="flex-end" flexWrap="wrap">
-              <FormControl disabled={disabled} sx={{ flex: '0 1 180px' }}>
-                <FormControl.Label>{WORDS.starterLabel}</FormControl.Label>
-                <TextInput
-                  block
-                  value={item.label}
-                  sx={{ borderRadius: 'var(--borderRadius-full)' }}
-                  onChange={event =>
-                    attempt(current =>
-                      writeStarter(current, index, {
-                        label: event.target.value,
-                      }),
-                    )
-                  }
-                />
-              </FormControl>
-              <FormControl disabled={disabled} sx={{ flex: '1 1 240px' }}>
-                <FormControl.Label>{WORDS.starterMessage}</FormControl.Label>
-                <TextInput
-                  block
-                  value={item.message}
-                  onChange={event =>
-                    attempt(current =>
-                      writeStarter(current, index, {
-                        message: event.target.value,
-                      }),
-                    )
-                  }
-                />
-              </FormControl>
-              <Order
-                what={starterName(index)}
-                index={index}
-                count={block.starters.length}
-                disabled={disabled}
-                onMove={delta =>
-                  attempt(
-                    current => moveStarter(current, index, delta),
-                    `${starterName(index)} moved ${delta < 0 ? 'up' : 'down'}.`,
-                  )
-                }
-                onRemove={() =>
-                  attempt(
-                    current => removeStarter(current, index),
-                    `${starterName(index)} removed.`,
-                  )
-                }
-              />
-            </Box>
-            <Problems problems={problemsAt(`starter:${index}`)} />
-          </Box>
-        ))}
-        <Problems problems={problemsAt('starters')} />
-      </Box>
-      {block.starters.length < MAX_STARTERS ? (
-        <Box
-          as="form"
-          onSubmit={(event: FormEvent) => {
-            event.preventDefault();
-            if (
-              attempt(
-                current => addStarter(current, starter),
-                `Suggested question “${starter.label.trim()}” added.`,
-              )
-            ) {
-              setStarter({ label: '', message: '' });
-            }
-          }}
-          display="flex"
-          gap={2}
-          alignItems="flex-end"
-          flexWrap="wrap"
-          mb={3}
-        >
-          <FormControl disabled={disabled} sx={{ flex: '0 1 180px' }}>
-            <FormControl.Label>{WORDS.starterLabel}</FormControl.Label>
-            <TextInput
-              block
-              value={starter.label}
-              onChange={event =>
-                setStarter({ ...starter, label: event.target.value })
-              }
-            />
-          </FormControl>
-          <FormControl disabled={disabled} sx={{ flex: '1 1 240px' }}>
-            <FormControl.Label>{WORDS.starterMessage}</FormControl.Label>
-            <TextInput
-              block
-              value={starter.message}
-              onChange={event =>
-                setStarter({ ...starter, message: event.target.value })
-              }
-            />
-          </FormControl>
-          <Button type="submit" disabled={disabled}>
-            {WORDS.addStarter}
-          </Button>
-        </Box>
-      ) : (
-        <Text as="p" sx={{ color: 'fg.muted', fontSize: 0, mb: 3 }}>
-          {`A chat offers at most ${MAX_STARTERS} suggested questions.`}
+      <Box mb={3}>
+        <Heading as="h3" id="canvas-chat-block" sx={{ fontSize: 3, m: 0 }}>
+          {WORDS.heading}
+        </Heading>
+        <Text as="p" sx={{ color: 'fg.muted', fontSize: 1, m: 0, mt: 1 }}>
+          {WORDS.about}
         </Text>
-      )}
+      </Box>
 
-      {/* Its commands, listed when / is typed. */}
-      <Heading as="h4" sx={{ fontSize: 1, mb: 1 }}>
-        {WORDS.commands}
-      </Heading>
-      <Text as="p" sx={{ color: 'fg.muted', fontSize: 0, mt: 0 }}>
-        {WORDS.commandsAbout}
-      </Text>
-      <Box display="flex" flexDirection="column" gap={2} mb={2}>
-        {block.commands.map((item, index) => (
-          <Box key={item.name} {...partSx}>
-            <Box display="flex" gap={2} alignItems="flex-end" flexWrap="wrap">
-              <Text
-                sx={{
-                  fontFamily: 'mono',
-                  fontSize: 1,
-                  flex: '0 0 auto',
-                  pb: 1,
-                }}
-              >
-                /{item.name}
-              </Text>
-              <FormControl disabled={disabled} sx={{ flex: '1 1 180px' }}>
-                <FormControl.Label>
-                  {WORDS.commandDescription}
-                </FormControl.Label>
-                <TextInput
-                  block
-                  value={item.description}
-                  onChange={event =>
-                    attempt(current =>
-                      writeCommand(current, index, {
-                        description: event.target.value,
-                      }),
-                    )
-                  }
-                />
-              </FormControl>
-              <FormControl disabled={disabled} sx={{ flex: '2 1 240px' }}>
-                <FormControl.Label>{WORDS.commandPrompt}</FormControl.Label>
-                <TextInput
-                  block
-                  value={item.prompt}
-                  onChange={event =>
-                    attempt(current =>
-                      writeCommand(current, index, {
-                        prompt: event.target.value,
-                      }),
-                    )
-                  }
-                />
-              </FormControl>
-              <IconButton
-                icon={TrashIcon}
-                size="small"
-                variant="invisible"
-                aria-label={`Remove the command /${item.name}`}
+      <ConfigGrid label={WORDS.heading}>
+        {/* Welcome: its face and what it says first, as its bubble. */}
+        <ConfigCard
+          icon={CommentDiscussionIcon}
+          title={WORDS.welcomeCard}
+          about={WORDS.welcomeCardAbout}
+          refusal={refusalIn('welcome')}
+        >
+          <Box
+            display="flex"
+            flexDirection="row"
+            gap={3}
+            alignItems="flex-start"
+            flexWrap="wrap"
+          >
+            <Box
+              display="flex"
+              flexDirection="column"
+              alignItems="center"
+              gap={2}
+            >
+              <AppAvatar face={face} size="medium" ring />
+              <PrincipalAvatarPicker
+                value={block.avatar || undefined}
                 disabled={disabled}
-                onClick={() =>
+                onChange={value =>
                   attempt(
-                    current => removeCommand(current, index),
-                    `The command /${item.name} removed.`,
+                    'welcome',
+                    current => writeAvatar(current, value),
+                    'Its face is changed.',
                   )
                 }
               />
             </Box>
-            <Problems problems={problemsAt(`command:${index}`)} />
+            <Box flex="1 1 200px" minWidth={0}>
+              <FormControl disabled={disabled}>
+                <FormControl.Label>{WORDS.welcome}</FormControl.Label>
+                <Textarea
+                  block
+                  rows={4}
+                  value={block.welcome}
+                  placeholder={WORDS.welcomeEmpty}
+                  sx={{ borderRadius: 'var(--borderRadius-large)' }}
+                  onChange={event =>
+                    attempt('welcome', current =>
+                      writeWelcome(current, event.target.value),
+                    )
+                  }
+                />
+              </FormControl>
+            </Box>
           </Box>
-        ))}
-      </Box>
-      <Box
-        as="form"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          if (
-            attempt(
-              current => addCommand(current, command),
-              `The command /${command.name.trim()} added.`,
-            )
-          ) {
-            setCommand({ name: '', description: '', prompt: '' });
-          }
-        }}
-        display="flex"
-        gap={2}
-        alignItems="flex-end"
-        flexWrap="wrap"
-        mb={3}
-      >
-        <FormControl disabled={disabled} sx={{ flex: '0 1 140px' }}>
-          <FormControl.Label>{WORDS.commandName}</FormControl.Label>
-          <TextInput
-            block
-            leadingVisual="/"
-            value={command.name}
-            onChange={event =>
-              setCommand({ ...command, name: event.target.value })
-            }
-          />
-        </FormControl>
-        <FormControl disabled={disabled} sx={{ flex: '1 1 180px' }}>
-          <FormControl.Label>{WORDS.commandDescription}</FormControl.Label>
-          <TextInput
-            block
-            value={command.description}
-            onChange={event =>
-              setCommand({ ...command, description: event.target.value })
-            }
-          />
-        </FormControl>
-        <FormControl disabled={disabled} sx={{ flex: '2 1 240px' }}>
-          <FormControl.Label>{WORDS.commandPrompt}</FormControl.Label>
-          <TextInput
-            block
-            placeholder="Summarise the conversation in five bullets. {input}"
-            value={command.prompt}
-            onChange={event =>
-              setCommand({ ...command, prompt: event.target.value })
-            }
-          />
-        </FormControl>
-        <Button type="submit" disabled={disabled}>
-          {WORDS.addCommand}
-        </Button>
-      </Box>
+        </ConfigCard>
 
-      {/* Its modes, a switch beside the chat. */}
-      <Heading as="h4" sx={{ fontSize: 1, mb: 1 }}>
-        {WORDS.modes}
-      </Heading>
-      <Text as="p" sx={{ color: 'fg.muted', fontSize: 0, mt: 0 }}>
-        {WORDS.modesAbout}
-      </Text>
-      <Box display="flex" flexDirection="column" gap={2} mb={2}>
-        {block.modes.map((item, index) => (
-          <Box key={item.id} {...partSx}>
-            <Box display="flex" gap={2} alignItems="flex-end" flexWrap="wrap">
-              <FormControl disabled={disabled} sx={{ flex: '1 1 160px' }}>
-                <FormControl.Label>{WORDS.modeLabel}</FormControl.Label>
-                <TextInput
-                  block
-                  value={item.label}
-                  onChange={event =>
-                    attempt(current =>
-                      writeMode(current, index, { label: event.target.value }),
+        {/* Questions: the buttons a person sees before the first message. */}
+        <ConfigCard
+          icon={LightBulbIcon}
+          title={WORDS.questionsCard}
+          about={WORDS.questionsCardAbout}
+          count={block.starters.length}
+          max={MAX_STARTERS}
+          refusal={refusalIn('questions')}
+        >
+          {block.starters.length ? (
+            <ConfigPreview label={WORDS.preview}>
+              <Box display="flex" flexDirection="row" flexWrap="wrap" gap={2}>
+                {block.starters.slice(0, MAX_STARTERS).map((item, index) => (
+                  <Box
+                    key={index}
+                    px={3}
+                    py={1}
+                    border="1px solid"
+                    borderColor="border.default"
+                    borderRadius="full"
+                    bg="canvas.default"
+                    fontSize={1}
+                    maxWidth="100%"
+                  >
+                    <Truncate title={item.label} maxWidth={220}>
+                      {item.label || '…'}
+                    </Truncate>
+                  </Box>
+                ))}
+              </Box>
+            </ConfigPreview>
+          ) : null}
+          {block.starters.length ? (
+            <ConfigRows label={WORDS.starters}>
+              {block.starters.map((item, index) => (
+                <ConfigRow
+                  key={index}
+                  what={starterName(index)}
+                  index={index}
+                  count={block.starters.length}
+                  disabled={disabled}
+                  problems={problemsAt(`starter:${index}`)}
+                  summary={
+                    <>
+                      <Line text={item.label} empty="No words" strong missing />
+                      <Line
+                        text={item.message}
+                        empty="Sends nothing"
+                        muted
+                        missing
+                      />
+                    </>
+                  }
+                  editor={
+                    <Fields>
+                      <FormControl disabled={disabled}>
+                        <FormControl.Label>
+                          {WORDS.starterLabel}
+                        </FormControl.Label>
+                        <TextInput
+                          block
+                          autoFocus
+                          value={item.label}
+                          sx={{ borderRadius: 'var(--borderRadius-full)' }}
+                          onChange={event =>
+                            attempt('questions', current =>
+                              writeStarter(current, index, {
+                                label: event.target.value,
+                              }),
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <FormControl disabled={disabled}>
+                        <FormControl.Label>
+                          {WORDS.starterMessage}
+                        </FormControl.Label>
+                        <TextInput
+                          block
+                          value={item.message}
+                          onChange={event =>
+                            attempt('questions', current =>
+                              writeStarter(current, index, {
+                                message: event.target.value,
+                              }),
+                            )
+                          }
+                        />
+                      </FormControl>
+                    </Fields>
+                  }
+                  onMove={delta =>
+                    attempt(
+                      'questions',
+                      current => moveStarter(current, index, delta),
+                      `${starterName(index)} moved ${delta < 0 ? 'up' : 'down'}.`,
+                    )
+                  }
+                  onRemove={() =>
+                    attempt(
+                      'questions',
+                      current => removeStarter(current, index),
+                      `${starterName(index)} removed.`,
                     )
                   }
                 />
-                <FormControl.Caption>Sent as “{item.id}”</FormControl.Caption>
-              </FormControl>
-              <FormControl disabled={disabled} sx={{ flex: '0 1 160px' }}>
-                <FormControl.Label>{WORDS.modeDefault}</FormControl.Label>
-                <Select
-                  value={item.default ?? ''}
-                  onChange={event =>
-                    attempt(current =>
-                      writeMode(current, index, {
-                        default: event.target.value || undefined,
-                      }),
-                    )
-                  }
-                >
-                  <Select.Option value="">Its first</Select.Option>
-                  {item.options.map(option => (
-                    <Select.Option key={option.id} value={option.id}>
-                      {option.label}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </FormControl>
-              <IconButton
-                icon={TrashIcon}
-                size="small"
-                variant="invisible"
-                aria-label={`Remove the mode “${item.label}”`}
-                disabled={disabled}
-                onClick={() =>
-                  attempt(
-                    current => removeMode(current, index),
-                    `The mode “${item.label}” removed.`,
-                  )
-                }
-              />
-            </Box>
-            <Box display="flex" flexDirection="column" gap={2} mt={2}>
-              {item.options.map((option, optionIndex) => (
-                <Box
-                  key={option.id}
-                  display="flex"
-                  gap={2}
-                  alignItems="flex-end"
-                  flexWrap="wrap"
-                >
-                  <FormControl disabled={disabled} sx={{ flex: '0 1 160px' }}>
-                    <FormControl.Label>{WORDS.optionLabel}</FormControl.Label>
-                    <TextInput
-                      block
-                      value={option.label}
-                      onChange={event =>
-                        attempt(current =>
-                          writeModeOption(current, index, optionIndex, {
-                            label: event.target.value,
-                          }),
-                        )
-                      }
-                    />
-                  </FormControl>
-                  <FormControl disabled={disabled} sx={{ flex: '1 1 240px' }}>
-                    <FormControl.Label>
-                      {WORDS.optionInstructions}
-                    </FormControl.Label>
-                    <TextInput
-                      block
-                      value={option.instructions ?? ''}
-                      onChange={event =>
-                        attempt(current =>
-                          writeModeOption(current, index, optionIndex, {
-                            instructions: event.target.value,
-                          }),
-                        )
-                      }
-                    />
-                  </FormControl>
-                  <IconButton
-                    icon={TrashIcon}
-                    size="small"
-                    variant="invisible"
-                    aria-label={`Remove the option “${option.label}”`}
-                    disabled={disabled || item.options.length <= 2}
-                    onClick={() =>
-                      attempt(
-                        current =>
-                          removeModeOption(current, index, optionIndex),
-                        `The option “${option.label}” removed.`,
-                      )
-                    }
-                  />
-                </Box>
               ))}
-              <Box
-                as="form"
-                onSubmit={(event: FormEvent) => {
-                  event.preventDefault();
-                  const label = newOption[item.id] ?? '';
-                  if (
-                    attempt(
-                      current => addModeOption(current, index, label),
-                      `The option “${label.trim()}” added.`,
-                    )
-                  ) {
-                    setNewOption(previous => ({ ...previous, [item.id]: '' }));
-                  }
-                }}
-                display="flex"
-                gap={2}
-                alignItems="flex-end"
-                flexWrap="wrap"
-              >
-                <FormControl disabled={disabled} sx={{ flex: '0 1 160px' }}>
-                  <FormControl.Label>{WORDS.optionLabel}</FormControl.Label>
+            </ConfigRows>
+          ) : null}
+          <ConfigProblems problems={problemsAt('starters')} />
+          {adding.questions ? (
+            <ConfigAddForm
+              label={WORDS.addStarter}
+              submit={WORDS.addQuestion}
+              disabled={disabled}
+              onCancel={() => open('questions', false)}
+              onSubmit={() => {
+                if (
+                  attempt(
+                    'questions',
+                    current => addStarter(current, starter),
+                    `Suggested question “${starter.label.trim()}” added.`,
+                  )
+                ) {
+                  setStarter({ label: '', message: '' });
+                  open('questions', false);
+                }
+              }}
+            >
+              <Fields>
+                <FormControl disabled={disabled}>
+                  <FormControl.Label>{WORDS.starterLabel}</FormControl.Label>
                   <TextInput
                     block
-                    value={newOption[item.id] ?? ''}
+                    autoFocus
+                    value={starter.label}
+                    placeholder="Pricing"
                     onChange={event =>
-                      setNewOption(previous => ({
-                        ...previous,
-                        [item.id]: event.target.value,
-                      }))
+                      setStarter({ ...starter, label: event.target.value })
                     }
                   />
                 </FormControl>
-                <Button type="submit" size="small" disabled={disabled}>
-                  {WORDS.addOption}
-                </Button>
-              </Box>
-            </Box>
-            <Problems problems={problemsAt(`mode:${index}`)} />
-          </Box>
-        ))}
-      </Box>
-      <Box
-        as="form"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          if (
-            attempt(
-              current => addMode(current, mode.label, optionsOf(mode.options)),
-              `The mode “${mode.label.trim()}” added.`,
-            )
-          ) {
-            setMode({ label: '', options: '' });
-          }
-        }}
-        display="flex"
-        gap={2}
-        alignItems="flex-end"
-        flexWrap="wrap"
-        mb={3}
-      >
-        <FormControl disabled={disabled} sx={{ flex: '0 1 180px' }}>
-          <FormControl.Label>{WORDS.modeLabel}</FormControl.Label>
-          <TextInput
-            block
-            value={mode.label}
-            onChange={event => setMode({ ...mode, label: event.target.value })}
-          />
-        </FormControl>
-        <FormControl disabled={disabled} sx={{ flex: '1 1 220px' }}>
-          <FormControl.Label>{WORDS.modeOptions}</FormControl.Label>
-          <Textarea
-            block
-            rows={2}
-            value={mode.options}
-            onChange={event =>
-              setMode({ ...mode, options: event.target.value })
-            }
-          />
-        </FormControl>
-        <Button type="submit" disabled={disabled}>
-          {WORDS.addMode}
-        </Button>
-      </Box>
+                <FormControl disabled={disabled}>
+                  <FormControl.Label>{WORDS.starterMessage}</FormControl.Label>
+                  <TextInput
+                    block
+                    value={starter.message}
+                    placeholder="What does it cost for a team of five?"
+                    onChange={event =>
+                      setStarter({ ...starter, message: event.target.value })
+                    }
+                  />
+                </FormControl>
+              </Fields>
+            </ConfigAddForm>
+          ) : block.starters.length === 0 ? (
+            <ConfigEmpty
+              says={WORDS.questionsEmpty}
+              action={WORDS.addQuestion}
+              disabled={disabled}
+              onAction={() => open('questions', true)}
+            />
+          ) : block.starters.length < MAX_STARTERS ? (
+            <ConfigAddButton
+              label={WORDS.addQuestion}
+              disabled={disabled}
+              onClick={() => open('questions', true)}
+            />
+          ) : (
+            <Text as="p" sx={{ color: 'fg.muted', fontSize: 0, m: 0 }}>
+              {`A chat offers at most ${MAX_STARTERS} suggested questions.`}
+            </Text>
+          )}
+        </ConfigCard>
 
-      {/* What a person may set, beside the chat. */}
-      <Heading as="h4" sx={{ fontSize: 1, mb: 1 }}>
-        {WORDS.settings}
-      </Heading>
-      <Text as="p" sx={{ color: 'fg.muted', fontSize: 0, mt: 0 }}>
-        {WORDS.settingsAbout}
-      </Text>
-      <Box display="flex" flexDirection="column" gap={2} mb={2}>
-        {block.settings.map((item, index) => (
-          <Box key={item.id} {...partSx}>
-            <Box display="flex" gap={2} alignItems="flex-end" flexWrap="wrap">
-              <FormControl disabled={disabled} sx={{ flex: '1 1 160px' }}>
-                <FormControl.Label>{WORDS.settingLabel}</FormControl.Label>
-                <TextInput
-                  block
-                  value={item.label}
-                  onChange={event =>
-                    attempt(current =>
-                      writeSetting(current, index, {
-                        label: event.target.value,
-                      }),
+        {/* Commands: listed when / is typed. */}
+        <ConfigCard
+          icon={TerminalIcon}
+          title={WORDS.commands}
+          about={WORDS.commandsCardAbout}
+          count={block.commands.length}
+          refusal={refusalIn('commands')}
+        >
+          {block.commands.length ? (
+            <ConfigPreview label={WORDS.preview}>
+              <Box
+                bg="canvas.overlay"
+                border="1px solid"
+                borderColor="border.default"
+                borderRadius="medium"
+                py={1}
+              >
+                {block.commands.map(item => (
+                  <Box
+                    key={item.name}
+                    display="flex"
+                    flexDirection="row"
+                    alignItems="baseline"
+                    gap={2}
+                    px={2}
+                    py={1}
+                    minWidth={0}
+                  >
+                    <Text
+                      sx={{ fontFamily: 'mono', fontSize: 1, flexShrink: 0 }}
+                    >
+                      /{item.name}
+                    </Text>
+                    <Box flex={1} minWidth={0}>
+                      <Line
+                        text={item.description}
+                        empty="Says nothing"
+                        muted
+                      />
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            </ConfigPreview>
+          ) : null}
+          {block.commands.length ? (
+            <ConfigRows label={WORDS.commands}>
+              {block.commands.map((item, index) => (
+                <ConfigRow
+                  key={item.name}
+                  what={`the command /${item.name}`}
+                  index={index}
+                  count={block.commands.length}
+                  disabled={disabled}
+                  problems={problemsAt(`command:${index}`)}
+                  summary={
+                    <>
+                      <Line text={`/${item.name}`} empty="" mono strong />
+                      <Line
+                        text={item.prompt}
+                        empty="Sends nothing"
+                        muted
+                        missing
+                      />
+                    </>
+                  }
+                  editor={
+                    <>
+                      <FormControl disabled={disabled}>
+                        <FormControl.Label>
+                          {WORDS.commandDescription}
+                        </FormControl.Label>
+                        <TextInput
+                          block
+                          autoFocus
+                          value={item.description}
+                          onChange={event =>
+                            attempt('commands', current =>
+                              writeCommand(current, index, {
+                                description: event.target.value,
+                              }),
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <FormControl disabled={disabled}>
+                        <FormControl.Label>
+                          {WORDS.commandPrompt}
+                        </FormControl.Label>
+                        <Textarea
+                          block
+                          rows={2}
+                          value={item.prompt}
+                          onChange={event =>
+                            attempt('commands', current =>
+                              writeCommand(current, index, {
+                                prompt: event.target.value,
+                              }),
+                            )
+                          }
+                        />
+                      </FormControl>
+                    </>
+                  }
+                  onMove={delta =>
+                    attempt(
+                      'commands',
+                      current => moveCommand(current, index, delta),
+                      `The command /${item.name} moved ${delta < 0 ? 'up' : 'down'}.`,
+                    )
+                  }
+                  onRemove={() =>
+                    attempt(
+                      'commands',
+                      current => removeCommand(current, index),
+                      `The command /${item.name} removed.`,
                     )
                   }
                 />
-                <FormControl.Caption>Read as “{item.id}”</FormControl.Caption>
-              </FormControl>
-              <FormControl disabled={disabled} sx={{ flex: '0 1 140px' }}>
-                <FormControl.Label>{WORDS.settingType}</FormControl.Label>
-                <Select
-                  value={item.type}
+              ))}
+            </ConfigRows>
+          ) : null}
+          {adding.commands ? (
+            <ConfigAddForm
+              label={WORDS.addCommand}
+              submit={WORDS.addCommand}
+              disabled={disabled}
+              onCancel={() => open('commands', false)}
+              onSubmit={() => {
+                if (
+                  attempt(
+                    'commands',
+                    current => addCommand(current, command),
+                    `The command /${command.name.trim()} added.`,
+                  )
+                ) {
+                  setCommand({ name: '', description: '', prompt: '' });
+                  open('commands', false);
+                }
+              }}
+            >
+              <Fields>
+                <FormControl disabled={disabled}>
+                  <FormControl.Label>{WORDS.commandName}</FormControl.Label>
+                  <TextInput
+                    block
+                    autoFocus
+                    leadingVisual="/"
+                    value={command.name}
+                    placeholder="summarise"
+                    onChange={event =>
+                      setCommand({ ...command, name: event.target.value })
+                    }
+                  />
+                </FormControl>
+                <FormControl disabled={disabled}>
+                  <FormControl.Label>
+                    {WORDS.commandDescription}
+                  </FormControl.Label>
+                  <TextInput
+                    block
+                    value={command.description}
+                    placeholder="Summarise the conversation"
+                    onChange={event =>
+                      setCommand({
+                        ...command,
+                        description: event.target.value,
+                      })
+                    }
+                  />
+                </FormControl>
+              </Fields>
+              <FormControl disabled={disabled}>
+                <FormControl.Label>{WORDS.commandPrompt}</FormControl.Label>
+                <Textarea
+                  block
+                  rows={2}
+                  placeholder="Summarise the conversation in five bullets. {input}"
+                  value={command.prompt}
                   onChange={event =>
-                    attempt(current =>
-                      writeSetting(current, index, {
-                        type: event.target.value as SettingType,
-                      }),
-                    )
+                    setCommand({ ...command, prompt: event.target.value })
                   }
-                >
-                  {SETTING_TYPES.map(option => (
-                    <Select.Option key={option.type} value={option.type}>
-                      {option.says}
-                    </Select.Option>
-                  ))}
-                </Select>
+                />
               </FormControl>
-              {item.type === 'number' ? (
-                <>
-                  <FormControl disabled={disabled}>
-                    <FormControl.Label>{WORDS.settingMin}</FormControl.Label>
-                    <TextInput
-                      type="number"
-                      sx={{ width: 80 }}
-                      value={
-                        typeof item.min === 'number' ? String(item.min) : ''
-                      }
-                      onChange={event =>
-                        attempt(current =>
-                          writeSetting(current, index, {
-                            min: numberOf(event.target.value),
-                          }),
-                        )
-                      }
-                    />
-                  </FormControl>
-                  <FormControl disabled={disabled}>
-                    <FormControl.Label>{WORDS.settingMax}</FormControl.Label>
-                    <TextInput
-                      type="number"
-                      sx={{ width: 80 }}
-                      value={
-                        typeof item.max === 'number' ? String(item.max) : ''
-                      }
-                      onChange={event =>
-                        attempt(current =>
-                          writeSetting(current, index, {
-                            max: numberOf(event.target.value),
-                          }),
-                        )
-                      }
-                    />
-                  </FormControl>
-                </>
-              ) : null}
-              <SettingDefault
-                setting={item}
-                disabled={disabled}
-                onChange={value =>
-                  attempt(current =>
-                    writeSetting(current, index, { default: value }),
-                  )
-                }
-              />
-              <Order
-                what={settingName(index)}
-                index={index}
-                count={block.settings.length}
-                disabled={disabled}
-                onMove={delta =>
+            </ConfigAddForm>
+          ) : block.commands.length === 0 ? (
+            <ConfigEmpty
+              says={WORDS.commandsEmpty}
+              action={WORDS.addCommand}
+              disabled={disabled}
+              onAction={() => open('commands', true)}
+            />
+          ) : (
+            <ConfigAddButton
+              label={WORDS.addCommand}
+              disabled={disabled}
+              onClick={() => open('commands', true)}
+            />
+          )}
+        </ConfigCard>
+
+        {/* Modes: a switch beside the chat, its options and what each tells the agent. */}
+        <ConfigCard
+          icon={ArrowSwitchIcon}
+          title={WORDS.modes}
+          about={WORDS.modesCardAbout}
+          count={block.modes.length}
+          refusal={refusalIn('modes')}
+        >
+          {block.modes.length ? (
+            <ConfigRows label={WORDS.modes}>
+              {block.modes.map((item, index) => {
+                const starts = item.default ?? item.options[0]?.id;
+                return (
+                  <ConfigRow
+                    key={item.id}
+                    what={modeName(index)}
+                    index={index}
+                    count={block.modes.length}
+                    disabled={disabled}
+                    problems={problemsAt(`mode:${index}`)}
+                    summary={
+                      <Box display="flex" flexDirection="column" gap={1}>
+                        <Line
+                          text={item.label}
+                          empty="No name"
+                          strong
+                          missing
+                        />
+                        {/* Its switch as a person sees it, the option it starts on marked. */}
+                        <Box
+                          display="flex"
+                          flexDirection="row"
+                          flexWrap="wrap"
+                          gap={1}
+                          role="list"
+                          aria-label={`The options of ${modeName(index)}`}
+                        >
+                          {item.options.map(option => {
+                            const first = option.id === starts;
+                            return (
+                              <Label
+                                key={option.id}
+                                role="listitem"
+                                variant={first ? 'accent' : 'secondary'}
+                                title={
+                                  [
+                                    option.description,
+                                    option.instructions
+                                      ? `The agent is told: ${option.instructions}`
+                                      : '',
+                                    option.model
+                                      ? `Runs on ${option.model}`
+                                      : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' — ') || undefined
+                                }
+                              >
+                                {first ? (
+                                  <CheckIcon
+                                    size={12}
+                                    aria-label={WORDS.startsHere}
+                                  />
+                                ) : null}
+                                <Box as="span" ml={first ? 1 : 0}>
+                                  {option.label || '…'}
+                                </Box>
+                                {option.model ? (
+                                  <Box as="span" ml={1} color="fg.muted">
+                                    · {option.model}
+                                  </Box>
+                                ) : null}
+                              </Label>
+                            );
+                          })}
+                        </Box>
+                      </Box>
+                    }
+                    editor={
+                      <>
+                        <Fields>
+                          <FormControl disabled={disabled}>
+                            <FormControl.Label>
+                              {WORDS.modeLabel}
+                            </FormControl.Label>
+                            <TextInput
+                              block
+                              autoFocus
+                              value={item.label}
+                              onChange={event =>
+                                attempt('modes', current =>
+                                  writeMode(current, index, {
+                                    label: event.target.value,
+                                  }),
+                                )
+                              }
+                            />
+                            <FormControl.Caption>
+                              Sent as “{item.id}”
+                            </FormControl.Caption>
+                          </FormControl>
+                          <FormControl disabled={disabled}>
+                            <FormControl.Label>
+                              {WORDS.modeDefault}
+                            </FormControl.Label>
+                            <Select
+                              block
+                              value={item.default ?? ''}
+                              onChange={event =>
+                                attempt('modes', current =>
+                                  writeMode(current, index, {
+                                    default: event.target.value || undefined,
+                                  }),
+                                )
+                              }
+                            >
+                              <Select.Option value="">Its first</Select.Option>
+                              {item.options.map(option => (
+                                <Select.Option
+                                  key={option.id}
+                                  value={option.id}
+                                >
+                                  {option.label}
+                                </Select.Option>
+                              ))}
+                            </Select>
+                          </FormControl>
+                        </Fields>
+                        <Box
+                          as="ol"
+                          m={0}
+                          p={0}
+                          display="flex"
+                          flexDirection="column"
+                          gap={2}
+                          sx={{ listStyle: 'none' }}
+                          aria-label={`The options of ${modeName(index)}`}
+                        >
+                          {item.options.map((option, optionIndex) => (
+                            <Box
+                              as="li"
+                              key={option.id}
+                              display="flex"
+                              flexDirection="column"
+                              gap={2}
+                              p={2}
+                              borderLeft="3px solid"
+                              borderColor={
+                                option.id === starts
+                                  ? 'accent.emphasis'
+                                  : 'border.default'
+                              }
+                              bg="canvas.default"
+                              borderRadius="small"
+                            >
+                              <Box
+                                display="flex"
+                                flexDirection="row"
+                                alignItems="flex-end"
+                                gap={2}
+                              >
+                                <FormControl
+                                  disabled={disabled}
+                                  sx={{ flex: 1, minWidth: 0 }}
+                                >
+                                  <FormControl.Label>
+                                    {WORDS.optionLabel}
+                                  </FormControl.Label>
+                                  <TextInput
+                                    block
+                                    value={option.label}
+                                    onChange={event =>
+                                      attempt('modes', current =>
+                                        writeModeOption(
+                                          current,
+                                          index,
+                                          optionIndex,
+                                          { label: event.target.value },
+                                        ),
+                                      )
+                                    }
+                                  />
+                                </FormControl>
+                                {option.id === starts ? (
+                                  <Label variant="accent" sx={{ mb: 2 }}>
+                                    {WORDS.startsHere}
+                                  </Label>
+                                ) : null}
+                                <ConfigRemove
+                                  what={`the option “${option.label}”`}
+                                  disabled={
+                                    disabled || item.options.length <= 2
+                                  }
+                                  onRemove={() =>
+                                    attempt(
+                                      'modes',
+                                      current =>
+                                        removeModeOption(
+                                          current,
+                                          index,
+                                          optionIndex,
+                                        ),
+                                      `The option “${option.label}” removed.`,
+                                    )
+                                  }
+                                />
+                              </Box>
+                              <FormControl disabled={disabled}>
+                                <FormControl.Label>
+                                  {WORDS.optionDescription}
+                                </FormControl.Label>
+                                <TextInput
+                                  block
+                                  value={option.description ?? ''}
+                                  onChange={event =>
+                                    attempt('modes', current =>
+                                      writeModeOption(
+                                        current,
+                                        index,
+                                        optionIndex,
+                                        { description: event.target.value },
+                                      ),
+                                    )
+                                  }
+                                />
+                              </FormControl>
+                              <FormControl disabled={disabled}>
+                                <FormControl.Label>
+                                  {WORDS.optionInstructions}
+                                </FormControl.Label>
+                                <Textarea
+                                  block
+                                  rows={2}
+                                  value={option.instructions ?? ''}
+                                  onChange={event =>
+                                    attempt('modes', current =>
+                                      writeModeOption(
+                                        current,
+                                        index,
+                                        optionIndex,
+                                        { instructions: event.target.value },
+                                      ),
+                                    )
+                                  }
+                                />
+                              </FormControl>
+                            </Box>
+                          ))}
+                        </Box>
+                        <Box
+                          as="form"
+                          aria-label={`${WORDS.addOption} to ${modeName(index)}`}
+                          onSubmit={(event: FormEvent) => {
+                            event.preventDefault();
+                            const label = newOption[item.id] ?? '';
+                            if (
+                              attempt(
+                                'modes',
+                                current => addModeOption(current, index, label),
+                                `The option “${label.trim()}” added.`,
+                              )
+                            ) {
+                              setNewOption(previous => ({
+                                ...previous,
+                                [item.id]: '',
+                              }));
+                            }
+                          }}
+                          display="flex"
+                          flexDirection="row"
+                          gap={2}
+                          alignItems="flex-end"
+                        >
+                          <FormControl
+                            disabled={disabled}
+                            sx={{ flex: 1, minWidth: 0 }}
+                          >
+                            <FormControl.Label>
+                              {WORDS.optionLabel}
+                            </FormControl.Label>
+                            <TextInput
+                              block
+                              value={newOption[item.id] ?? ''}
+                              onChange={event =>
+                                setNewOption(previous => ({
+                                  ...previous,
+                                  [item.id]: event.target.value,
+                                }))
+                              }
+                            />
+                          </FormControl>
+                          <ConfigSubmit
+                            label={WORDS.addOption}
+                            disabled={disabled}
+                          />
+                        </Box>
+                      </>
+                    }
+                    onMove={delta =>
+                      attempt(
+                        'modes',
+                        current => moveMode(current, index, delta),
+                        `${modeName(index)} moved ${delta < 0 ? 'up' : 'down'}.`,
+                      )
+                    }
+                    onRemove={() =>
+                      attempt(
+                        'modes',
+                        current => removeMode(current, index),
+                        `The mode “${item.label}” removed.`,
+                      )
+                    }
+                  />
+                );
+              })}
+            </ConfigRows>
+          ) : null}
+          {adding.modes ? (
+            <ConfigAddForm
+              label={WORDS.addMode}
+              submit={WORDS.addMode}
+              disabled={disabled}
+              onCancel={() => open('modes', false)}
+              onSubmit={() => {
+                if (
                   attempt(
-                    current => moveSetting(current, index, delta),
-                    `${settingName(index)} moved ${delta < 0 ? 'up' : 'down'}.`,
+                    'modes',
+                    current =>
+                      addMode(current, mode.label, optionsOf(mode.options)),
+                    `The mode “${mode.label.trim()}” added.`,
                   )
+                ) {
+                  setMode({ label: '', options: '' });
+                  open('modes', false);
                 }
-                onRemove={() =>
-                  attempt(
-                    current => removeSetting(current, index),
-                    `${settingName(index)} removed.`,
-                  )
-                }
-              />
-            </Box>
-            {item.type === 'select' ? (
-              <FormControl disabled={disabled} sx={{ mt: 2 }}>
-                <FormControl.Label>{WORDS.settingOptions}</FormControl.Label>
+              }}
+            >
+              <FormControl disabled={disabled}>
+                <FormControl.Label>{WORDS.modeLabel}</FormControl.Label>
+                <TextInput
+                  block
+                  autoFocus
+                  value={mode.label}
+                  placeholder="Depth"
+                  onChange={event =>
+                    setMode({ ...mode, label: event.target.value })
+                  }
+                />
+              </FormControl>
+              <FormControl disabled={disabled}>
+                <FormControl.Label>{WORDS.modeOptions}</FormControl.Label>
                 <Textarea
                   block
                   rows={3}
-                  value={optionsText[item.id] ?? item.options.join('\n')}
-                  onChange={event => {
-                    const text = event.target.value;
-                    setOptionsText(previous => ({
-                      ...previous,
-                      [item.id]: text,
-                    }));
-                    attempt(current =>
-                      writeSetting(current, index, {
-                        options: optionsOf(text),
-                      }),
-                    );
-                  }}
+                  placeholder={'Quick\nThorough'}
+                  value={mode.options}
+                  onChange={event =>
+                    setMode({ ...mode, options: event.target.value })
+                  }
                 />
               </FormControl>
-            ) : null}
-            <Problems problems={problemsAt(`setting:${index}`)} />
-          </Box>
-        ))}
-      </Box>
-      <Box
-        as="form"
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          if (
-            attempt(
-              current => addSetting(current, setting.label, setting.type),
-              `Setting “${setting.label.trim()}” added.`,
-            )
-          ) {
-            setSetting({ label: '', type: setting.type });
-          }
-        }}
-        display="flex"
-        gap={2}
-        alignItems="flex-end"
-        flexWrap="wrap"
-      >
-        <FormControl disabled={disabled} sx={{ flex: '1 1 160px' }}>
-          <FormControl.Label>{WORDS.settingLabel}</FormControl.Label>
-          <TextInput
-            block
-            value={setting.label}
-            onChange={event =>
-              setSetting({ ...setting, label: event.target.value })
-            }
-          />
-        </FormControl>
-        <FormControl disabled={disabled} sx={{ flex: '0 1 140px' }}>
-          <FormControl.Label>{WORDS.settingType}</FormControl.Label>
-          <Select
-            value={setting.type}
-            onChange={event =>
-              setSetting({
-                ...setting,
-                type: event.target.value as SettingType,
-              })
-            }
-          >
-            {SETTING_TYPES.map(option => (
-              <Select.Option key={option.type} value={option.type}>
-                {option.says}
-              </Select.Option>
-            ))}
-          </Select>
-        </FormControl>
-        <Button type="submit" disabled={disabled}>
-          {WORDS.addSetting}
-        </Button>
-      </Box>
+            </ConfigAddForm>
+          ) : block.modes.length === 0 ? (
+            <ConfigEmpty
+              says={WORDS.modesEmpty}
+              action={WORDS.addMode}
+              disabled={disabled}
+              onAction={() => open('modes', true)}
+            />
+          ) : (
+            <ConfigAddButton
+              label={WORDS.addMode}
+              disabled={disabled}
+              onClick={() => open('modes', true)}
+            />
+          )}
+        </ConfigCard>
+
+        {/* Settings: what a person may set, beside the chat. */}
+        <ConfigCard
+          icon={GearIcon}
+          title={WORDS.settingsCard}
+          about={WORDS.settingsCardAbout}
+          count={block.settings.length}
+          refusal={refusalIn('settings')}
+        >
+          {block.settings.length ? (
+            <ConfigRows label={WORDS.settings}>
+              {block.settings.map((item, index) => (
+                <ConfigRow
+                  key={item.id}
+                  what={settingName(index)}
+                  index={index}
+                  count={block.settings.length}
+                  disabled={disabled}
+                  problems={problemsAt(`setting:${index}`)}
+                  summary={
+                    <>
+                      <Line text={item.label} empty="No name" strong missing />
+                      <Line
+                        text={`${
+                          SETTING_TYPES.find(type => type.type === item.type)
+                            ?.says ?? item.type
+                        }, at ${settingStart(item)} at the start · read as “${item.id}”`}
+                        empty=""
+                        muted
+                      />
+                    </>
+                  }
+                  editor={
+                    <>
+                      <Fields>
+                        <FormControl disabled={disabled}>
+                          <FormControl.Label>
+                            {WORDS.settingLabel}
+                          </FormControl.Label>
+                          <TextInput
+                            block
+                            autoFocus
+                            value={item.label}
+                            onChange={event =>
+                              attempt('settings', current =>
+                                writeSetting(current, index, {
+                                  label: event.target.value,
+                                }),
+                              )
+                            }
+                          />
+                          <FormControl.Caption>
+                            Read as “{item.id}”
+                          </FormControl.Caption>
+                        </FormControl>
+                        <FormControl disabled={disabled}>
+                          <FormControl.Label>
+                            {WORDS.settingType}
+                          </FormControl.Label>
+                          <Select
+                            block
+                            value={item.type}
+                            onChange={event =>
+                              attempt('settings', current =>
+                                writeSetting(current, index, {
+                                  type: event.target.value as SettingType,
+                                }),
+                              )
+                            }
+                          >
+                            {SETTING_TYPES.map(option => (
+                              <Select.Option
+                                key={option.type}
+                                value={option.type}
+                              >
+                                {option.says}
+                              </Select.Option>
+                            ))}
+                          </Select>
+                        </FormControl>
+                      </Fields>
+                      <Fields>
+                        {item.type === 'number' ? (
+                          <>
+                            <FormControl disabled={disabled}>
+                              <FormControl.Label>
+                                {WORDS.settingMin}
+                              </FormControl.Label>
+                              <TextInput
+                                type="number"
+                                sx={{ width: 96 }}
+                                value={
+                                  typeof item.min === 'number'
+                                    ? String(item.min)
+                                    : ''
+                                }
+                                onChange={event =>
+                                  attempt('settings', current =>
+                                    writeSetting(current, index, {
+                                      min: numberOf(event.target.value),
+                                    }),
+                                  )
+                                }
+                              />
+                            </FormControl>
+                            <FormControl disabled={disabled}>
+                              <FormControl.Label>
+                                {WORDS.settingMax}
+                              </FormControl.Label>
+                              <TextInput
+                                type="number"
+                                sx={{ width: 96 }}
+                                value={
+                                  typeof item.max === 'number'
+                                    ? String(item.max)
+                                    : ''
+                                }
+                                onChange={event =>
+                                  attempt('settings', current =>
+                                    writeSetting(current, index, {
+                                      max: numberOf(event.target.value),
+                                    }),
+                                  )
+                                }
+                              />
+                            </FormControl>
+                          </>
+                        ) : null}
+                        <SettingDefault
+                          setting={item}
+                          disabled={disabled}
+                          onChange={value =>
+                            attempt('settings', current =>
+                              writeSetting(current, index, { default: value }),
+                            )
+                          }
+                        />
+                      </Fields>
+                      {item.type === 'select' ? (
+                        <FormControl disabled={disabled}>
+                          <FormControl.Label>
+                            {WORDS.settingOptions}
+                          </FormControl.Label>
+                          <Textarea
+                            block
+                            rows={3}
+                            value={
+                              optionsText[item.id] ?? item.options.join('\n')
+                            }
+                            onChange={event => {
+                              const text = event.target.value;
+                              setOptionsText(previous => ({
+                                ...previous,
+                                [item.id]: text,
+                              }));
+                              attempt('settings', current =>
+                                writeSetting(current, index, {
+                                  options: optionsOf(text),
+                                }),
+                              );
+                            }}
+                          />
+                        </FormControl>
+                      ) : null}
+                    </>
+                  }
+                  onMove={delta =>
+                    attempt(
+                      'settings',
+                      current => moveSetting(current, index, delta),
+                      `${settingName(index)} moved ${delta < 0 ? 'up' : 'down'}.`,
+                    )
+                  }
+                  onRemove={() =>
+                    attempt(
+                      'settings',
+                      current => removeSetting(current, index),
+                      `${settingName(index)} removed.`,
+                    )
+                  }
+                />
+              ))}
+            </ConfigRows>
+          ) : null}
+          {adding.settings ? (
+            <ConfigAddForm
+              label={WORDS.addSetting}
+              submit={WORDS.addSetting}
+              disabled={disabled}
+              onCancel={() => open('settings', false)}
+              onSubmit={() => {
+                if (
+                  attempt(
+                    'settings',
+                    current => addSetting(current, setting.label, setting.type),
+                    `Setting “${setting.label.trim()}” added.`,
+                  )
+                ) {
+                  setSetting({ label: '', type: setting.type });
+                  open('settings', false);
+                }
+              }}
+            >
+              <Fields>
+                <FormControl disabled={disabled}>
+                  <FormControl.Label>{WORDS.settingLabel}</FormControl.Label>
+                  <TextInput
+                    block
+                    autoFocus
+                    value={setting.label}
+                    placeholder="Tone"
+                    onChange={event =>
+                      setSetting({ ...setting, label: event.target.value })
+                    }
+                  />
+                </FormControl>
+                <FormControl disabled={disabled}>
+                  <FormControl.Label>{WORDS.settingType}</FormControl.Label>
+                  <Select
+                    block
+                    value={setting.type}
+                    onChange={event =>
+                      setSetting({
+                        ...setting,
+                        type: event.target.value as SettingType,
+                      })
+                    }
+                  >
+                    {SETTING_TYPES.map(option => (
+                      <Select.Option key={option.type} value={option.type}>
+                        {option.says}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Fields>
+            </ConfigAddForm>
+          ) : block.settings.length === 0 ? (
+            <ConfigEmpty
+              says={WORDS.settingsEmpty}
+              action={WORDS.addSetting}
+              disabled={disabled}
+              onAction={() => open('settings', true)}
+            />
+          ) : (
+            <ConfigAddButton
+              label={WORDS.addSetting}
+              disabled={disabled}
+              onClick={() => open('settings', true)}
+            />
+          )}
+        </ConfigCard>
+      </ConfigGrid>
     </Box>
   );
 }
