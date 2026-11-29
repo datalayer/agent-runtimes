@@ -304,7 +304,7 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
 def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
     lines = table_lines(_cells([LONG, "Short"]), 100)
     assert all(len(line) <= 100 for line in lines)
-    assert UID in lines[2] and "worker-ma…" in lines[2]
+    assert UID in lines[2] and "| marketer |" in lines[2]
     assert lines[2].rstrip(" |").endswith("…") and LONG not in lines[2]
     # With room for it, nothing but the title is cut.
     wide = table_lines(_cells([LONG, "Short"]), 140)[2]

@@ -9,6 +9,8 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.1** (29 November 2026): 1.10.0 as tagged, which never published — its gate failed on four tests the rename moved (a list sorted with `crawler` before `kagent-chat`, a session's agent no longer cut to `worker-ma…`, the evals report's golden files naming the plain ids); those fixed.
+
 - **1.10.0** (29 November 2026), agents by their plain names:
   - **no `worker-` prefix** (agentspecs 0.3.0; the user, 28 November 2026): every agent's id is its plain name (`accountant`, `data-analyst`, `traveller`, `ai-analyst`…), in the specs, the code, the tests and the docs; the old ids fail, with no alias. Seven applications share their agent's name (`marketer`, `shopper`, `month-end-close`, `crop-monitoring`, `change-detection`, `disaster-assessment`, `event-response`): an id is read by the kind its place asks for.
   - **an agent's model settings from its spec**: its `max_tokens` and `temperature` reach the model, else the model's own output capacity is asked — a provider's default cut a long-thinking answer before it began. Tests: test_model_settings_from_spec (4).

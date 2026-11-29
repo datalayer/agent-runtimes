@@ -847,8 +847,8 @@ def test_the_agentspecs_offered_on_datalayer_are_the_enabled_ones() -> None:
     ]
     assert launch.agentspec_choices(specs) == [
         ("chat-agent — Simple.", "chat-agent"),
-        ("kagent-chat (runs on kagent)", "kagent-chat"),
         ("crawler — Crawls.", "crawler"),
+        ("kagent-chat (runs on kagent)", "kagent-chat"),
     ]
     seen: List[str] = []
 
