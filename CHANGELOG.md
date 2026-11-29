@@ -9,6 +9,8 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.3** (29 November 2026): 1.10.2 as tagged, which never published — CI resolved agentspecs before PyPI's index served 0.4.0.
+
 - **1.10.2** (29 November 2026), PAP is Poppy:
   - **Poppy** (agentspecs 0.4.0): the protocol `poppy`, the identities `poppy-company`, `poppy-person` and `poppy-personal-agent`, the stages and scenes `poppy-…`, the UI plugins `poppy-sign-in` and `poppy-purchase` (packages `@datalayer/agent-plugin-poppy-*`); the Appspec's `pap:` block, the `pap:<domain>` connections and the gateway's `pap` toolset keep their names.
   - **the Belgian MCP servers' new tools** (agentspecs 0.4.0): `belgium-regional-data` on the analysts, `belgium-tax` in `belgium-minfin`.
