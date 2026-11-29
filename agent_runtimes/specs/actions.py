@@ -88,21 +88,22 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
     ),
     "belgium-minfin": ServerActionsSpec.model_validate(
         {
-            "checked": "2026-11-28",
+            "checked": "2026-11-29",
             "default": [],
-            "tools": {"vies_check_vat": ["read"]},
+            "tools": {"vies_check_vat": ["read"], "intervat_validate_return": ["read"]},
             "conditions": {},
             "signs": {},
         }
     ),
     "belgium-open-data": ServerActionsSpec.model_validate(
         {
-            "checked": "2026-11-28",
+            "checked": "2026-11-29",
             "default": [],
             "tools": {
                 "open_data_search": ["read"],
                 "open_data_get": ["read"],
                 "open_data_preview": ["read"],
+                "open_data_stats": ["read"],
                 "statbel_find_views": ["read"],
                 "statbel_get_view": ["read"],
                 "best_search_addresses": ["read"],
@@ -113,14 +114,28 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
             "signs": {},
         }
     ),
+    "belgium-regional-data": ServerActionsSpec.model_validate(
+        {
+            "checked": "2026-11-29",
+            "default": [],
+            "tools": {
+                "regional_data_search": ["read"],
+                "regional_data_query": ["read"],
+            },
+            "conditions": {},
+            "signs": {},
+        }
+    ),
     "belgium-transport": ServerActionsSpec.model_validate(
         {
-            "checked": "2026-11-28",
+            "checked": "2026-11-29",
             "default": [],
             "tools": {
                 "transit_disruptions": ["read"],
                 "traffic_events": ["read"],
                 "shared_bikes_near": ["read"],
+                "shared_mobility_near": ["read"],
+                "parking_availability": ["read"],
             },
             "conditions": {},
             "signs": {},
@@ -232,6 +247,12 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
                 "transit_disruptions": ["read"],
                 "traffic_events": ["read"],
                 "shared_bikes_near": ["read"],
+                "open_data_stats": ["read"],
+                "shared_mobility_near": ["read"],
+                "parking_availability": ["read"],
+                "regional_data_search": ["read"],
+                "regional_data_query": ["read"],
+                "intervat_validate_return": ["read"],
                 "odoo_get_context": ["read"],
                 "odoo_get_account": ["read"],
                 "odoo_get_settings": ["read"],

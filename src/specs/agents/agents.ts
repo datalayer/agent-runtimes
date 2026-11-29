@@ -17,6 +17,7 @@ import {
   ALPHAVANTAGE_MCP_SERVER_0_0_1,
   BELGIUM_MINFIN_MCP_SERVER_0_0_1,
   BELGIUM_OPEN_DATA_MCP_SERVER_0_0_1,
+  BELGIUM_REGIONAL_DATA_MCP_SERVER_0_0_1,
   BELGIUM_TRANSPORT_MCP_SERVER_0_0_1,
   BOOKING_COM_MCP_SERVER_0_0_1,
   CHART_MCP_SERVER_0_0_1,
@@ -141,6 +142,8 @@ const MCP_SERVER_MAP: Record<string, any> = {
   'belgium-minfin': BELGIUM_MINFIN_MCP_SERVER_0_0_1,
   'belgium-open-data:0.0.1': BELGIUM_OPEN_DATA_MCP_SERVER_0_0_1,
   'belgium-open-data': BELGIUM_OPEN_DATA_MCP_SERVER_0_0_1,
+  'belgium-regional-data:0.0.1': BELGIUM_REGIONAL_DATA_MCP_SERVER_0_0_1,
+  'belgium-regional-data': BELGIUM_REGIONAL_DATA_MCP_SERVER_0_0_1,
   'belgium-transport:0.0.1': BELGIUM_TRANSPORT_MCP_SERVER_0_0_1,
   'belgium-transport': BELGIUM_TRANSPORT_MCP_SERVER_0_0_1,
   'booking-com:0.0.1': BOOKING_COM_MCP_SERVER_0_0_1,
@@ -4582,7 +4585,11 @@ export const DATA_ANALYST_AGENTSPEC_0_0_2: Agentspec = {
   enabled: true,
   listed: true,
   optional: {
-    mcpServers: ['belgium-open-data', 'belgium-transport'],
+    mcpServers: [
+      'belgium-open-data',
+      'belgium-regional-data',
+      'belgium-transport',
+    ],
     skills: [],
     atLeastOne: [],
   },
@@ -4593,6 +4600,7 @@ export const DATA_ANALYST_AGENTSPEC_0_0_2: Agentspec = {
   ],
   mcpServers: [
     MCP_SERVER_MAP['belgium-open-data:0.0.1'],
+    MCP_SERVER_MAP['belgium-regional-data:0.0.1'],
     MCP_SERVER_MAP['belgium-transport:0.0.1'],
   ],
   skills: [
@@ -6416,7 +6424,11 @@ export const FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1: Agentspec = {
   enabled: true,
   listed: true,
   optional: {
-    mcpServers: ['belgium-open-data', 'belgium-transport'],
+    mcpServers: [
+      'belgium-open-data',
+      'belgium-regional-data',
+      'belgium-transport',
+    ],
     skills: [],
     atLeastOne: [],
   },
@@ -6427,6 +6439,7 @@ export const FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1: Agentspec = {
   ],
   mcpServers: [
     MCP_SERVER_MAP['belgium-open-data:0.0.1'],
+    MCP_SERVER_MAP['belgium-regional-data:0.0.1'],
     MCP_SERVER_MAP['belgium-transport:0.0.1'],
   ],
   skills: [

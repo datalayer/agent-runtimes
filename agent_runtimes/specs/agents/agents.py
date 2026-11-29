@@ -3780,7 +3780,11 @@ DATA_ANALYST_AGENTSPEC_0_0_2 = Agentspec(
     enabled=True,
     listed=True,
     optional={
-        "mcp_servers": ["belgium-open-data", "belgium-transport"],
+        "mcp_servers": [
+            "belgium-open-data",
+            "belgium-regional-data",
+            "belgium-transport",
+        ],
         "skills": [],
         "at_least_one": [],
     },
@@ -3789,6 +3793,7 @@ DATA_ANALYST_AGENTSPEC_0_0_2 = Agentspec(
     inference_provider=None,
     mcp_servers=[
         MCP_SERVER_CATALOG["belgium-open-data"],
+        MCP_SERVER_CATALOG["belgium-regional-data"],
         MCP_SERVER_CATALOG["belgium-transport"],
     ],
     skills=["datalayer-library-publish:0.0.1"],
@@ -5434,7 +5439,11 @@ FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1 = Agentspec(
     enabled=True,
     listed=True,
     optional={
-        "mcp_servers": ["belgium-open-data", "belgium-transport"],
+        "mcp_servers": [
+            "belgium-open-data",
+            "belgium-regional-data",
+            "belgium-transport",
+        ],
         "skills": [],
         "at_least_one": [],
     },
@@ -5443,6 +5452,7 @@ FUNCTIONAL_ANALYST_AGENTSPEC_0_0_1 = Agentspec(
     inference_provider=None,
     mcp_servers=[
         MCP_SERVER_CATALOG["belgium-open-data"],
+        MCP_SERVER_CATALOG["belgium-regional-data"],
         MCP_SERVER_CATALOG["belgium-transport"],
     ],
     skills=["datalayer-library-publish:0.0.1"],
