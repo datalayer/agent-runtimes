@@ -40,6 +40,17 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       'Work with Odoo accounting data to reconcile invoices and payments, analyze\njournal balances, and prepare close-ready summaries.\n\n- Reads your Odoo books: invoices, payments, journals and ledgers\n- Lists unpaid invoices and the customers behind them\n- Matches payments against open invoices and flags what does not reconcile\n- Prepares a close summary with the balances that moved\n- Changes nothing in the books without a person\n\n[Watch it in the Sales and Accounting Stage](/stages?stage=sales-and-accounting)',
   },
+  'belgian-federal': {
+    id: 'belgian-federal',
+    version: '0.0.1',
+    name: 'Belgian Federal Assistant',
+    emoji: '🇧🇪',
+    description:
+      "Your guide to Belgium's federal services: checks a company and its VAT number, finds official addresses, Statbel's figures and open datasets, follows transport now, and checks your VAT return, listings and AC4 declarations before you file them. It files nothing.",
+    tagline: 'Companies, tax checks, open data and transport in Belgium',
+    presentation:
+      "Your guide to Belgium's federal services: checks a company and its VAT\nnumber, finds official addresses, Statbel's figures and open datasets,\nfollows transport now, and checks your VAT return, listings and AC4\ndeclarations before you file them. It files nothing.\n\n- Checks a VAT number in the EU's VIES, with the registered name and address\n- Finds official addresses (BeST), Statbel's statistics and datasets on data.gov.be, and previews their files\n- Follows train, bus and tram disruptions, road events, shared bikes and car parks now\n- Checks a VAT return, a customer listing, a special declaration or an AC4 excise declaration against FPS Finance's published schemas\n- Proposes the organization with a valid enterprise number as the company it acts for\n\n[Connect your company](/docs/mcp/connect-your-company)",
+  },
   'data-analyst': {
     id: 'data-analyst',
     version: '0.0.2',

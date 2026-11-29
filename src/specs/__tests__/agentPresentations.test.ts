@@ -19,6 +19,7 @@ describe('the agents’ presentations', () => {
   it('are the seed agents’, each with a tagline and a Markdown document', () => {
     expect(Object.keys(AGENT_PRESENTATIONS).sort()).toEqual([
       'accountant',
+      'belgian-federal',
       'data-analyst',
       'functional-analyst',
       'marketer',

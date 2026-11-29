@@ -60,6 +60,7 @@ export const UI_PLUGIN_MODULES: Record<
   'aws-savings': () => import('./plugins/aws-savings'),
   'aws-savings-badge': () => import('./plugins/aws-savings-badge'),
   'bank-reconciliation': () => import('./plugins/bank-reconciliation'),
+  'belgian-federal': () => import('./plugins/belgian-federal'),
   'basket-total': () => import('./plugins/basket-total'),
   'bluesky-post-preview': () => import('./plugins/bluesky-post-preview'),
   'books-header': () => import('./plugins/books-header'),

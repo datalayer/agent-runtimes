@@ -1611,6 +1611,39 @@ export const BASKET_TOTAL_UI_0_0_1: UISpec = {
   components: [],
 };
 
+export const BELGIAN_FEDERAL_UI_0_0_1: UISpec = {
+  id: 'belgian-federal',
+  version: '0.0.1',
+  name: 'Belgian federal services',
+  description:
+    "Your organizations with their Belgian enterprise number, a picker that proposes the one with a valid number, and what the Belgian tools do by task; the company chosen in the chat's title bar.",
+  emoji: '🇧🇪',
+  octicon: 'organization',
+  plugin: '@datalayer/agent-plugin-belgian-federal',
+  folder: 'belgian-federal',
+  implementation: {
+    package: '@datalayer/agent-runtimes',
+    module: 'lib/apps/plugins/belgian-federal',
+    export: 'BelgianFederalPlugin',
+    kind: 'plugin',
+  },
+  contributions: {
+    slots: ['agent.chatHeader'],
+    points: [
+      'agent.chat.extras',
+      'reactor.ui.renderer',
+      'reactor.ui.toolBinding',
+    ],
+    commands: [],
+  },
+  contributionPoints: [],
+  settings: {},
+  renderers: [],
+  placements: ['message'],
+  catalog: '',
+  components: [],
+};
+
 export const BLUESKY_POST_PREVIEW_UI_0_0_1: UISpec = {
   id: 'bluesky-post-preview',
   version: '0.0.1',
@@ -3960,6 +3993,7 @@ export const UI_CATALOGUE: Record<string, UISpec> = {
   'aws-savings': AWS_SAVINGS_UI_0_0_1,
   'bank-reconciliation': BANK_RECONCILIATION_UI_0_0_1,
   'basket-total': BASKET_TOTAL_UI_0_0_1,
+  'belgian-federal': BELGIAN_FEDERAL_UI_0_0_1,
   'bluesky-post-preview': BLUESKY_POST_PREVIEW_UI_0_0_1,
   'books-header': BOOKS_HEADER_UI_0_0_1,
   'browser-session': BROWSER_SESSION_UI_0_0_1,

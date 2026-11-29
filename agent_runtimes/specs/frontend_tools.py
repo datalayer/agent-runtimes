@@ -43,6 +43,18 @@ ARENA_PONG_FRONTEND_TOOL_SPEC_0_0_1 = FrontendToolSpec(
     emoji="🏓",
 )
 
+BELGIAN_FEDERAL_FRONTEND_TOOL_SPEC_0_0_1 = FrontendToolSpec(
+    id="belgian-federal",
+    version="0.0.1",
+    name="Belgian federal services",
+    description="List the person's organizations with their Belgian enterprise number, let them pick the company the agent acts for (a valid number proposed first), and show what the Belgian tools do; run in the page.",
+    tags=["frontend", "belgium", "organizations", "business-id"],
+    enabled=True,
+    toolset=["listOrganizations", "pickOrganization", "showBelgianServices"],
+    icon="@primer/octicons-react:organization",
+    emoji="🇧🇪",
+)
+
 CELLS_FRONTEND_TOOL_SPEC_0_0_1 = FrontendToolSpec(
     id="cells",
     version="0.0.1",
@@ -340,6 +352,7 @@ SPACES_FRONTEND_TOOL_SPEC_0_0_1 = FrontendToolSpec(
 FRONTEND_TOOL_CATALOG: Dict[str, FrontendToolSpec] = {
     "arena-invaders": ARENA_INVADERS_FRONTEND_TOOL_SPEC_0_0_1,
     "arena-pong": ARENA_PONG_FRONTEND_TOOL_SPEC_0_0_1,
+    "belgian-federal": BELGIAN_FEDERAL_FRONTEND_TOOL_SPEC_0_0_1,
     "cells": CELLS_FRONTEND_TOOL_SPEC_0_0_1,
     "decks": DECKS_FRONTEND_TOOL_SPEC_0_0_1,
     "jupyter-notebook-edit": JUPYTER_NOTEBOOK_EDIT_FRONTEND_TOOL_SPEC_0_0_1,

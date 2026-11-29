@@ -863,17 +863,19 @@ def test_the_agentspecs_offered_on_datalayer_are_the_enabled_ones() -> None:
         launch.choose_agentspec(specs, can_ask=True, ask=lambda *a: None)
 
 
-def test_agent_offers_the_eight_agents_the_catalogue_enables() -> None:
+def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
     """agentspecs 0.0.187 (the user, 14 November 2026): the cloud picker and the
     local one offer the agents the catalogue enables and lists, the eight seed
     agents (the Traveller since 15 November 2026, the Data Analyst since
-    18 November 2026, the Functional Analyst since 19 November 2026); chat-agent,
+    18 November 2026, the Functional Analyst since 19 November 2026, the Belgian
+    Federal Assistant since 29 November 2026); chat-agent,
     enabled and not listed, stays the neutral default."""
     from agent_runtimes.chat import cli
     from agent_runtimes.specs.agents import get_agent_spec, list_agentspecs
 
     seed = [
         "accountant",
+        "belgian-federal",
         "data-analyst",
         "functional-analyst",
         "marketer",

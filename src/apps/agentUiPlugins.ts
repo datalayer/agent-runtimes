@@ -55,6 +55,7 @@ import {
   awsSavingsBadgePlugin,
 } from './plugins/aws-savings-badge';
 import { BankReconciliationPlugin } from './plugins/bank-reconciliation';
+import { BelgianFederalPlugin } from './plugins/belgian-federal';
 import {
   ComposerPortalButton,
   composerPortalPlugin,
@@ -217,6 +218,10 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     chrome: odooContextPlugin,
     Chrome: OdooContextChip,
   },
+  // The Belgian Federal Assistant (29 November 2026): the person's
+  // organizations, the company picker and the services by task. A visitor
+  // has it: signed out, the picker says to sign in, and the services need none.
+  'belgian-federal': { needsConnection: false, message: BelgianFederalPlugin },
   // The Traveller.
   'trip-options': { needsConnection: false, message: TripOptionsPlugin },
   'trip-itinerary': { needsConnection: false, message: TripItineraryPlugin },
