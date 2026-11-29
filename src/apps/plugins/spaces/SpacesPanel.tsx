@@ -9,7 +9,7 @@
  * conversation, opened by the person from the list or by the agent
  * (`spacesOpenItem`). An item's tab saves it back to its space and closes.
  *
- * The tabs are a tablist as core's `ViewTabs` draws one (which has no close
+ * The tabs are a tablist as primer-addons' `ViewTabs` draws one (which has no close
  * button on a tab): the shown tab alone in the Tab order, Left and Right
  * moving to the tab before or after and showing it, Home and End to the
  * first and the last; each tab controls the one tab panel, labelled by the
