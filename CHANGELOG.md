@@ -9,6 +9,10 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.6** (29 November 2026), the Belgian Federal Assistant:
+  - **`belgian-federal`** (agentspecs 0.4.3) with its plugin: the organization picker (the one with a valid Business ID proposed first), the Belgian services by task, the company pill in the title bar; frontend tools `listOrganizations`, `pickOrganization`, `showBelgianServices`.
+  - the Belgian tax checks' specs regenerated (intervat_validate_listing, intervat_validate_declaration, ac4_validate_declaration).
+
 - **1.10.5** (29 November 2026): 1.10.4 with `datalayer-core>=1.2.34`, which never published — CI installed datalayer-core 1.2.33, whose default runtimes URL is still r1.
 
 - **1.10.4** (29 November 2026), core1 and run1:
