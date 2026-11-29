@@ -9,6 +9,11 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.7** (29 November 2026), an application adds to its agent:
+  - **cumulative specs** (agentspecs 0.4.4): an app's `ui`, skills, backend tools, tags and protocols add to its agent's; mappings merge; empty texts and memory inherit; `null` resets — on the page (`effectiveAppOf`) and in the runtime.
+  - **the Canvas Configuration tab as cards**: Welcome, Questions, Commands, Modes, Settings.
+  - built against core 1.2.36 and primer-addons 1.0.57, where the generic components and the tabs now live.
+
 - **1.10.6** (29 November 2026), the Belgian Federal Assistant:
   - **`belgian-federal`** (agentspecs 0.4.3) with its plugin: the organization picker (the one with a valid Business ID proposed first), the Belgian services by task, the company pill in the title bar; frontend tools `listOrganizations`, `pickOrganization`, `showBelgianServices`.
   - the Belgian tax checks' specs regenerated (intervat_validate_listing, intervat_validate_declaration, ac4_validate_declaration).
