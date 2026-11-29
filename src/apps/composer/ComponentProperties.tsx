@@ -18,7 +18,7 @@
 import type { JSX } from 'react';
 import { useState } from 'react';
 import { Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Card } from '@datalayer/primer-addons';
 import { Form } from '@datalayer/primer-rjsf';
 import validator from '@rjsf/validator-ajv8';
 import type { ComponentSpec } from '../../types/agentspecs';
@@ -121,12 +121,7 @@ export function OwnPropertiesForm({
   const [values, setValues] = useState<Record<string, unknown>>(initial);
   const uiSchema = propertiesUiSchema(component, hidden);
   return (
-    <Box
-      p={3}
-      border="1px solid"
-      borderColor="border.default"
-      borderRadius="var(--theme-radius-card, 6px)"
-    >
+    <Card border shadow="none" p={3}>
       <Form
         schema={component.properties as never}
         formData={values}
@@ -141,6 +136,6 @@ export function OwnPropertiesForm({
           onChange(next, event.errors?.length ?? 0);
         }}
       />
-    </Box>
+    </Card>
   );
 }
