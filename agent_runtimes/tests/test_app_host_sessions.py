@@ -294,7 +294,7 @@ def _ai_agents(
         "AsyncClient",
         lambda **kwargs: real(transport=httpx.MockTransport(handle)),
     )
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.example")
     return asked
 
 
@@ -328,7 +328,7 @@ def test_a_host_token_is_the_person_ai_agents_says_it_stands_for(
         scopes=("session", "decide"),
         deployment_uid="dep-1",
     )
-    assert str(asked[0].url) == "https://r1.example/api/ai-agents/v1/apps/hosts/whoami"
+    assert str(asked[0].url) == "https://run1.example/api/ai-agents/v1/apps/hosts/whoami"
     asyncio.run(verifier.verify(HOST_TOKEN, "app-1"))
     assert len(asked) == 1  # remembered, a minute at most
 

@@ -64,7 +64,7 @@ import {
 } from '../ownRoutes';
 import { createServiceManagerFromAgentSandbox } from '../useAgentRuntimes';
 
-const RUNTIME = 'https://r1.example/agent-runtimes/pool/01rt';
+const RUNTIME = 'https://run1.example/agent-runtimes/pool/01rt';
 
 describe('the routes a page asks besides an application’s own', () => {
   it('are none on a deployment’s runtime', () => {
@@ -96,7 +96,8 @@ describe('the routes a page asks besides an application’s own', () => {
 });
 
 describe('what a page says of itself to a runtime', () => {
-  const SOCKET = 'wss://r1.example/agent-runtimes/pool/01rt/api/v1/acp/ws/desk';
+  const SOCKET =
+    'wss://run1.example/agent-runtimes/pool/01rt/api/v1/acp/ws/desk';
 
   it('is the token it holds, as a bearer', () => {
     expect(runtimeAuthHeaders('a-token')).toEqual({
@@ -140,7 +141,7 @@ describe('the sandbox of an agent on its runtime', () => {
   });
 
   const info = {
-    baseUrl: 'https://r1.example/jupyter/01rt?token=ingress-token',
+    baseUrl: 'https://run1.example/jupyter/01rt?token=ingress-token',
     agentId: 'desk',
     agentBaseUrl: RUNTIME,
   };
@@ -154,7 +155,7 @@ describe('the sandbox of an agent on its runtime', () => {
     )) as unknown as { serverSettings: { baseUrl: string; token: string } };
     expect(fetched).not.toHaveBeenCalled();
     expect(manager.serverSettings.baseUrl).toBe(
-      'https://r1.example/jupyter/01rt',
+      'https://run1.example/jupyter/01rt',
     );
     expect(manager.serverSettings.token).toBe('ingress-token');
   });

@@ -392,10 +392,10 @@ describe('fetchUserToken', () => {
         }),
     );
     await expect(
-      fetchUserToken('https://r1.datalayer.run/', 'd 1', 'tok', fetcher),
+      fetchUserToken('https://run1.datalayer.run/', 'd 1', 'tok', fetcher),
     ).resolves.toEqual({ token: 'u.t.k', exp: 2000 });
     expect(fetcher).toHaveBeenCalledWith(
-      'https://r1.datalayer.run/api/ai-agents/v1/apps/deployments/d%201/user-token',
+      'https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/d%201/user-token',
       { method: 'POST', headers: { Authorization: 'Bearer tok' } },
     );
     const refusing = async () =>
@@ -404,11 +404,11 @@ describe('fetchUserToken', () => {
         { status: 403 },
       );
     await expect(
-      fetchUserToken('https://r1', 'd', 'tok', refusing),
+      fetchUserToken('https://run1', 'd', 'tok', refusing),
     ).rejects.toThrow('Only a person is signed as themselves.');
     const empty = async () => new Response('{}', { status: 200 });
     await expect(
-      fetchUserToken('https://r1', 'd', 'tok', empty),
+      fetchUserToken('https://run1', 'd', 'tok', empty),
     ).rejects.toThrow('ai-agents answered no user token.');
   });
 });

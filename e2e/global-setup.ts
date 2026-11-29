@@ -34,7 +34,7 @@ export const landingUrl = (): string =>
 export const embedUrl = (): string =>
   (process.env.E2E_EMBED_URL || `${landingUrl()}/embed`).replace(/\/+$/, '');
 export const apiUrl = (): string =>
-  (process.env.E2E_DATALAYER_API || 'https://r1.datalayer.run').replace(
+  (process.env.E2E_DATALAYER_API || 'https://run1.datalayer.run').replace(
     /\/+$/,
     '',
   );

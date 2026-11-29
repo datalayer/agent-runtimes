@@ -49,7 +49,7 @@ const contracts = JSON.parse(
   headers: Record<string, string>;
 };
 
-const API = 'https://r1.datalayer.run';
+const API = 'https://run1.datalayer.run';
 
 type Thread = { app: string; guild: string; channel: string; thread: string };
 
@@ -139,7 +139,7 @@ describe('the host agent client', () => {
       assertTrustedStreamUrl(API, 'https://attacker.example/collect'),
     ).toThrow(/untrusted stream URL/);
     expect(() =>
-      assertTrustedStreamUrl(API, 'http://r1.datalayer.run/x'),
+      assertTrustedStreamUrl(API, 'http://run1.datalayer.run/x'),
     ).toThrow(/untrusted stream URL/);
   });
 
@@ -675,7 +675,7 @@ describe('DevelopmentCredentials', () => {
 
   it('refuses a deployment not always on, with its own reason, as a refusal the host says', async () => {
     const credentials = new DevelopmentCredentials(
-      'https://r1.example',
+      'https://run1.example',
       't',
       answering(200, {
         deployment: {
@@ -697,7 +697,7 @@ describe('DevelopmentCredentials', () => {
 
   it('refuses without a reason when the deployment gives none, and on a failed answer', async () => {
     const notAlwaysOn = await new DevelopmentCredentials(
-      'https://r1.example',
+      'https://run1.example',
       't',
       answering(200, { deployment: {} }),
     )
@@ -707,7 +707,7 @@ describe('DevelopmentCredentials', () => {
       'The deployment is not always on: turn it on under Ship.',
     );
     const missing = await new DevelopmentCredentials(
-      'https://r1.example',
+      'https://run1.example',
       't',
       answering(404, {}),
     )
@@ -719,7 +719,7 @@ describe('DevelopmentCredentials', () => {
 
   it('answers the always-on runtime when the deployment is always on', async () => {
     const session = await new DevelopmentCredentials(
-      'https://r1.example',
+      'https://run1.example',
       't',
       answering(200, {
         deployment: {
@@ -741,7 +741,7 @@ describe('a refused turn', () => {
       new Response(
         JSON.stringify({
           deployment: {
-            always_on_record: { agent_id: 'a', url: 'https://r1.example/rt' },
+            always_on_record: { agent_id: 'a', url: 'https://run1.example/rt' },
           },
         }),
         { status: 200 },
@@ -757,8 +757,8 @@ describe('a refused turn', () => {
     const fetchImpl = (async () =>
       answers.shift() as Response) as unknown as typeof fetch;
     const client = new HttpAgentClient(
-      'https://r1.example',
-      new DevelopmentCredentials('https://r1.example', 't', fetchImpl),
+      'https://run1.example',
+      new DevelopmentCredentials('https://run1.example', 't', fetchImpl),
       {
         placeOf: () => 'p',
         targetOf: () => ({}),

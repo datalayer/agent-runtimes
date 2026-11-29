@@ -238,7 +238,7 @@ def test_the_scheduler_s_start_session_runs_the_handler_on_the_runtime(
             )
 
     started = start_session(
-        ingress="https://r1.example/jupyter/server/rt-1",
+        ingress="https://run1.example/jupyter/server/rt-1",
         token="owner",
         payload={
             "name": "digest",

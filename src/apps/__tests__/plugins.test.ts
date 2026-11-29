@@ -382,7 +382,7 @@ describe('moving the sandbox', () => {
     );
     expect(
       (configured[1].body as { jupyter_url?: string }).jupyter_url,
-    ).toContain('prod1.datalayer.run');
+    ).toContain('core1.datalayer.run');
     expect(restarted).toHaveLength(2);
   });
 

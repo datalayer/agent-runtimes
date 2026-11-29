@@ -11,7 +11,7 @@
  * configured service moved to `r1`, Local mode accepted the cloud URL as its
  * own and the browser dialled it from `localhost`, where CORS refused it.
  *
- * The set of remote hosts is open — `prod1`, `r1`, whatever a deployment adds
+ * The set of remote hosts is open — `core1`, `run1`, whatever a deployment adds
  * next — while the set of local ones is not, so the closed set is the one
  * worth enumerating.
  *

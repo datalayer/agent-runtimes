@@ -377,7 +377,7 @@ export function ChatLexicalAgentExampleInner({
  * this example used to do — did not merely risk showing a document on a
  * different runtime than the picker says: with no `<Jupyter>` provider above
  * it there was nothing ambient to read, so the hook fell back to
- * `DEFAULT_JUPYTER_SERVER_URL` (`prod1.datalayer.run/api/jupyter-server`).
+ * `DEFAULT_JUPYTER_SERVER_URL` (`core1.datalayer.run/api/jupyter-server`).
  * That URL is what the example then handed the agent runtime as its sandbox,
  * and validating it is what came back as "Failed to connect to Jupyter
  * sandbox: Jupyter server returned HTTP 404" — a server that was running all

@@ -23,7 +23,7 @@ const normalizeBaseUrl = (value?: string): string | undefined => {
 };
 
 const LOCAL_DEFAULT = 'http://localhost:8765';
-const CLOUD_DEFAULT = 'https://r1.datalayer.run';
+const CLOUD_DEFAULT = 'https://run1.datalayer.run';
 
 export function resolveExampleAgentRuntimesUrl(
   target: ExampleRuntimeTarget,
@@ -44,9 +44,9 @@ export function resolveExampleAgentRuntimesUrl(
    * `VITE_DATALAYER_AGENT_RUNTIMES_URL` serves both targets, and the
    * `examples:vite` script sets it to the cloud host by default — so taking
    * it here unconditionally, which is what this used to do, answered "where
-   * is the local agent-runtimes server?" with `https://r1.datalayer.run`.
+   * is the local agent-runtimes server?" with `https://run1.datalayer.run`.
    * The summary then read `Location: local` beside `Agent base URL:
-   * https://r1.datalayer.run`, every agent call was cross-origin, and the
+   * https://run1.datalayer.run`, every agent call was cross-origin, and the
    * chat failed with a bare "Failed to fetch".
    *
    * `main.tsx` already learned this for the Jupyter server URL — see

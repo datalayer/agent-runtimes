@@ -155,7 +155,7 @@ def _joined() -> launch.CloudLaunch:
         runtime_name="pool-runtime-7",
         environment="ai-agents-env",
         minutes=20,
-        ingress="https://r1.example/pool-runtime-7",
+        ingress="https://run1.example/pool-runtime-7",
         relay=_Relay(),  # type: ignore[arg-type]
         client=_Client(),
         jupyter_token="t",

@@ -145,7 +145,7 @@ def _sse(*events: dict[str, Any]) -> StreamingBody:
 
 def _authorizer(audience: list[str] | None) -> dict[str, Any]:
     authorizer: dict[str, Any] = {
-        "discoveryUrl": "https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
+        "discoveryUrl": "https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
     }
     if audience is not None:
         authorizer["allowedAudience"] = audience
@@ -185,7 +185,7 @@ def test_deploy_creates_an_agui_runtime_then_tells_it_its_arn_and_audience(
                 "AGENT_SPEC_ID": "crawler",
                 "AGENT_RUNTIMES_TARGET": "agentcore",
                 # Told where IAM is, read from the authorizer's discovery URL.
-                "DATALAYER_IAM_URL": "https://prod1.datalayer.run",
+                "DATALAYER_IAM_URL": "https://core1.datalayer.run",
             },
             "authorizerConfiguration": _authorizer(None),
             # The validated bearer passed through to the runtime.
@@ -209,7 +209,7 @@ def test_deploy_creates_an_agui_runtime_then_tells_it_its_arn_and_audience(
                 "LOG_LEVEL": "INFO",
                 "AGENT_SPEC_ID": "crawler",
                 "AGENT_RUNTIMES_TARGET": "agentcore",
-                "DATALAYER_IAM_URL": "https://prod1.datalayer.run",
+                "DATALAYER_IAM_URL": "https://core1.datalayer.run",
                 "AGENTCORE_RUNTIME_URL": RUNTIME_URL,
                 "AGENTCORE_RUNTIME_ARN": ARN,
             },
@@ -221,7 +221,7 @@ def test_deploy_creates_an_agui_runtime_then_tells_it_its_arn_and_audience(
         description="The Crawler",
         environment={"LOG_LEVEL": "INFO"},
         authorizer=JwtAuthorizer(
-            discovery_url="https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
+            discovery_url="https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
             allowed_clients=("datalayer-platform",),
             custom_claims={"org_uid": "org-1"},
         ),
@@ -728,9 +728,9 @@ def test_iam_url_of_reads_only_datalayer_iams_discovery_document() -> None:
 
     assert (
         iam_url_of(
-            "https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration"
+            "https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration"
         )
-        == "https://prod1.datalayer.run"
+        == "https://core1.datalayer.run"
     )
     assert (
         iam_url_of("https://login.example.com/.well-known/openid-configuration") == ""

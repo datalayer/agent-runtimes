@@ -314,7 +314,7 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
         seen,
     )
     started = start_session(
-        ingress="https://r1.example/jupyter/server/rt-1",
+        ingress="https://run1.example/jupyter/server/rt-1",
         token="tok",
         payload=WOKEN_PAYLOAD,
         prompt="Write the Monday digest.",
@@ -327,9 +327,9 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
         "result": {"status": "completed", "output": {"text": "Done."}},
     }
     assert [str(request.url) for request in seen] == [
-        "https://r1.example/agent-runtimes/rt-1/api/v1/agents",
-        "https://r1.example/agent-runtimes/rt-1/api/v1/agents",
-        "https://r1.example/agent-runtimes/rt-1/api/v1/apps/sessions",
+        "https://run1.example/agent-runtimes/rt-1/api/v1/agents",
+        "https://run1.example/agent-runtimes/rt-1/api/v1/agents",
+        "https://run1.example/agent-runtimes/rt-1/api/v1/apps/sessions",
     ]
     assert {request.headers["authorization"] for request in seen} == {"Bearer tok"}
     assert json.loads(seen[2].content) == {
@@ -521,7 +521,7 @@ def test_a_kept_agent_is_created_once_and_one_already_there_is_kept():
 
     seen: list[httpx.Request] = []
     made = create_agent(
-        ingress="https://r1.example/jupyter/server/rt-1",
+        ingress="https://run1.example/jupyter/server/rt-1",
         token="tok",
         payload={"name": "digest"},
         wait_seconds=0,
@@ -531,7 +531,7 @@ def test_a_kept_agent_is_created_once_and_one_already_there_is_kept():
     )
     assert made == "digest" and len(seen) == 2
     there = create_agent(
-        ingress="https://r1.example/jupyter/server/rt-1",
+        ingress="https://run1.example/jupyter/server/rt-1",
         token="tok",
         payload={"name": "Digest"},
         client=_runtime([httpx.Response(409)], seen),

@@ -29,8 +29,8 @@ aws cloudformation deploy \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
       DatalayerApiKey=$DATALAYER_API_KEY \
-      DatalayerIamUrl=https://prod1.datalayer.run \
-      DatalayerRuntimesUrl=https://r1.datalayer.run \
+      DatalayerIamUrl=https://core1.datalayer.run \
+      DatalayerRuntimesUrl=https://run1.datalayer.run \
       KeyName=$EC2_KEY_PAIR
 ```
 
@@ -59,8 +59,8 @@ aws cloudformation deploy \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
       DatalayerApiKey=$DATALAYER_API_KEY \
-      DatalayerIamUrl=https://prod1.datalayer.run \
-      DatalayerRuntimesUrl=https://r1.datalayer.run
+      DatalayerIamUrl=https://core1.datalayer.run \
+      DatalayerRuntimesUrl=https://run1.datalayer.run
 ```
 
 The Application Load Balancer URL is printed in the stack outputs:

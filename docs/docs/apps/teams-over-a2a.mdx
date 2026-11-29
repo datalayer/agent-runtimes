@@ -333,7 +333,7 @@ and every caller has to be told the new one. An always-on **deployment**
 answers over A2A at an address that names its slug, not a runtime:
 
 ```text
-https://r1.datalayer.run/api/ai-agents/v1/apps/deployments/at/<slug>/a2a/
+https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/at/<slug>/a2a/
 ```
 
 ai-agents keeps the deployment on a runtime of its own. Each
@@ -362,7 +362,7 @@ deploying it:
 agent apps push accounting.yaml --app <application uid>
 agent apps deploy <application uid> --slug accounting-stage \
   --visibility public --always-on --spend-limit 50 --a2a --visitors
-#  A2A: https://r1.datalayer.run/api/ai-agents/v1/apps/deployments/at/accounting-stage/a2a/  (open to visitors)
+#  A2A: https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/at/accounting-stage/a2a/  (open to visitors)
 ```
 
 `--no-a2a` and `--no-visitors` turn each off; `--not-always-on` stops keeping

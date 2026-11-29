@@ -359,7 +359,7 @@ class TestThePushSocket:
     def test_the_url_is_read_now_and_never_carries_an_expired_token(
         self, iam: Iam, kept: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.test")
+        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.test")
         policies = runtime_policies()
         lasting = owners_key(exp=time.time() + 3600)
         iam.taken = {lasting}
@@ -382,7 +382,7 @@ class TestThePushSocket:
         self, iam: Iam, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         policies = runtime_policies()
-        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.test")
+        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.test")
         assert policies.socket_url() is None
         monkeypatch.delenv("DATALAYER_AI_AGENTS_URL")
         key = owners_key()

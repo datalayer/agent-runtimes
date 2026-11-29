@@ -179,8 +179,8 @@ class TestManagedFromIam:
         )
 
         assert ai_agents_socket_url(
-            "https://r1.datalayer.run/api/ai-agents/v1", "t"
-        ) == ("wss://r1.datalayer.run/api/ai-agents/v1/ws?token=t")
+            "https://run1.datalayer.run/api/ai-agents/v1", "t"
+        ) == ("wss://run1.datalayer.run/api/ai-agents/v1/ws?token=t")
         connected: asyncio.Event = asyncio.Event()
         sockets_seen: List[Any] = []
 
@@ -432,7 +432,7 @@ class TestAdmittedHarnesses:
     ) -> None:
         """A harness there calls through ai-inference, on the platform's credentials."""
         monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
-        monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+        monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
         platform = Policy(
             scope="organization", harnesses=Harnesses(credentials="platform")
         )

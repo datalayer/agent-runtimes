@@ -4091,7 +4091,7 @@ async def delete_agent(
         runtimes_base_url = (
             os.environ.get("DATALAYER_RUNTIMES_URL")
             or os.environ.get("RUNTIMES_URL")
-            or "https://r1.datalayer.run"
+            or "https://run1.datalayer.run"
         )
         # The runtime's uid, which the Operator sets on the pod: what the
         # platform knows this runtime by. The pod's own name is not it.
@@ -5364,7 +5364,7 @@ def _emit_agent_assigned_event(
     base_url = (
         os.environ.get("DATALAYER_AI_AGENTS_URL")
         or os.environ.get("AI_AGENTS_URL")
-        or "https://r1.datalayer.run"
+        or "https://run1.datalayer.run"
     )
     assigned_at = datetime.now(timezone.utc).isoformat()
     try:
@@ -6581,12 +6581,12 @@ async def trigger_run(
     events_base_url = (
         os.environ.get("DATALAYER_AI_AGENTS_URL")
         or os.environ.get("AI_AGENTS_URL")
-        or "https://r1.datalayer.run"
+        or "https://run1.datalayer.run"
     )
     runtimes_base_url = (
         os.environ.get("DATALAYER_RUNTIMES_URL")
         or os.environ.get("RUNTIMES_URL")
-        or "https://r1.datalayer.run"
+        or "https://run1.datalayer.run"
     )
     runtime_id = os.environ.get("DATALAYER_RUNTIME_ID")
 

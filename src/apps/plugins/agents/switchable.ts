@@ -58,7 +58,7 @@ export type SandboxTarget = 'browser' | 'local' | 'jupyter' | 'datalayer';
  * and nobody signed in.
  */
 export const ANONYMOUS_JUPYTER_URL =
-  'https://prod1.datalayer.run/api/jupyter-server';
+  'https://core1.datalayer.run/api/jupyter-server';
 export const ANONYMOUS_JUPYTER_TOKEN =
   '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6';
 
@@ -158,7 +158,7 @@ export const TARGET_SPECS: Record<SandboxTarget, SandboxTargetSpec> = {
   jupyter: {
     label: 'Jupyter',
     // Named, unlike Local and Datalayer, whose servers belong to their agent.
-    hint: 'A named Jupyter server: the anonymous one on prod1.datalayer.run.',
+    hint: 'A named Jupyter server: the anonymous one on core1.datalayer.run.',
     hasAgent: false,
     noAgentReason: 'No agent on an anonymous Jupyter server',
     configure: {

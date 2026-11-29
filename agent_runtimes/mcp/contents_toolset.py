@@ -210,7 +210,7 @@ def _contents_url() -> str:
     except Exception:  # pragma: no cover - datalayer_core is a hard dependency
         import os
 
-        return os.environ.get("DATALAYER_CONTENTS_URL", "https://prod1.datalayer.run")
+        return os.environ.get("DATALAYER_CONTENTS_URL", "https://core1.datalayer.run")
 
 
 _client: ContentsMcpApi | None = None

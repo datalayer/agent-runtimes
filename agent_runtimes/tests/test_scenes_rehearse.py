@@ -758,7 +758,7 @@ def test_a_browser_member_is_played_as_the_browser_plays_it(scene: Any) -> None:
 
 class _Launch:
     runtime_name = "rt-1"
-    ingress = "https://r1.example/agent-runtimes/rt-1"
+    ingress = "https://run1.example/agent-runtimes/rt-1"
     server_url = "http://127.0.0.1:1"
     attached = False
 
@@ -819,9 +819,9 @@ def test_a_runtime_member_is_launched_for_its_application_and_needs_a_key(
     assert [launch.runtime_name for launch in launches] == ["rt-1"]
     accounting = stage.members["accounting"]
     assert accounting.address.endswith("/api/v1/a2a/agents/accounting/")
-    assert accounting.reason.startswith("Accounting is served at https://r1.example")
+    assert accounting.reason.startswith("Accounting is served at https://run1.example")
     assert "--key accounting=<key>" in accounting.reason
-    assert "--address accounting=https://r1.example" in accounting.reason
+    assert "--address accounting=https://run1.example" in accounting.reason
     # Sales, in the browser, is played here.
     assert stage.members["sales"].reason == ""
 
@@ -897,7 +897,7 @@ def test_what_the_runtime_says_is_to_set_up_is_the_member_s_notes(
     _cloud(
         monkeypatch,
         configured={
-            "a2a": {"url": "https://r1.example/api/v1/a2a/agents/accounting/"},
+            "a2a": {"url": "https://run1.example/api/v1/a2a/agents/accounting/"},
             "setup": [
                 "The agent 'accountant:0.0.1' is not enabled.",
                 "The MCP server 'odoo-accounting:0.0.1' is not enabled.",
@@ -913,7 +913,7 @@ def test_what_the_runtime_says_is_to_set_up_is_the_member_s_notes(
     )
     accounting = stage.members["accounting"]
     assert accounting.reason == "" and accounting.key == "k"
-    assert accounting.address == "https://r1.example/api/v1/a2a/agents/accounting/"
+    assert accounting.address == "https://run1.example/api/v1/a2a/agents/accounting/"
     assert accounting.notes == [
         "The agent 'accountant:0.0.1' is not enabled.",
         "The MCP server 'odoo-accounting:0.0.1' is not enabled.",

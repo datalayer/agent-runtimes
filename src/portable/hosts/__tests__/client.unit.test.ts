@@ -31,7 +31,7 @@ const contracts = JSON.parse(
   routes: Record<string, string>;
 };
 
-const API = 'https://r1.datalayer.run';
+const API = 'https://run1.datalayer.run';
 
 describe('DatalayerHostClient.bind', () => {
   it("asserts the provider the contract's requests name", async () => {

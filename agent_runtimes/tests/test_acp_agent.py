@@ -1252,7 +1252,7 @@ class TestMcpLentThroughTheGateway:
             and os.environ.get("DATALAYER_MCP_SERVER_URL")
         ),
         reason=(
-            "the gateway drill runs under the r1 rc with its key in "
+            "the gateway drill runs under the run1 rc with its key in "
             "DATALAYER_LIVE_GATEWAY_TOKEN (conftest scrubs DATALAYER_API_KEY)"
         ),
     )
@@ -1535,7 +1535,7 @@ class TestResolvingACatalogueHarness:
         assert claude is not None
         datalayer = {
             "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-            "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+            "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
             # A key in the environment anyway is not passed on.
             "ANTHROPIC_API_KEY": "sk-ant-not-given",
         }
@@ -1605,7 +1605,7 @@ class TestResolvingACatalogueHarness:
             harness=claude,
             command=["/nonexistent/claude-agent-acp"],
             workspace=tmp_path,
-            environment={"ANTHROPIC_BASE_URL": "https://r1.example/a"},
+            environment={"ANTHROPIC_BASE_URL": "https://run1.example/a"},
         )
         agent._give_routed_token()
         assert agent.agent_env["ANTHROPIC_AUTH_TOKEN"] != "the-inference-token"
@@ -1633,7 +1633,7 @@ class TestResolvingACatalogueHarness:
             codex,
             {
                 "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-                "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+                "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
                 "OPENAI_API_KEY": "sk-not-given",
             },
         )
@@ -1764,7 +1764,7 @@ class TestResolvingACatalogueHarness:
         from agent_runtimes.adapters import harness_inference
 
         directory = harness_inference.write_config_directory(
-            harness_inference.ROUTES["pi"], tmp_path, "https://r1.example/a"
+            harness_inference.ROUTES["pi"], tmp_path, "https://run1.example/a"
         )
         extension = (directory / "extensions" / "shield.ts").read_text()
         assert 'pi.on("tool_call"' in extension
@@ -1866,7 +1866,7 @@ class TestResolvingACatalogueHarness:
                 harness,
                 {
                     "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-                    "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+                    "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
                     "ANTHROPIC_API_KEY": "sk-ant-not-given",
                     "GEMINI_API_KEY": "not-given",
                     "LLM_API_KEY": "not-given",
@@ -1882,7 +1882,7 @@ class TestResolvingACatalogueHarness:
         goose = get_harness("goose")
         assert goose is not None
         monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
-        monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+        monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
 
         def lent(*_args: object, **_kwargs: object) -> None:
             raise AssertionError("nothing is lent to a harness that is refused")
@@ -1911,7 +1911,7 @@ class TestResolvingACatalogueHarness:
             pi,
             {
                 "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-                "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+                "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
                 "ANTHROPIC_API_KEY": "sk-ant-not-given",
             },
         )
@@ -1995,7 +1995,7 @@ class TestResolvingACatalogueHarness:
         assert opencode is not None
         datalayer = {
             "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-            "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+            "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
             "ANTHROPIC_API_KEY": "sk-ant-not-given",
         }
         monkeypatch.setattr(
@@ -2021,7 +2021,7 @@ class TestResolvingACatalogueHarness:
         headed = json.loads(
             harness_inference.inline_config(
                 route,
-                "https://r1.example/api/ai-inference/v1",
+                "https://run1.example/api/ai-inference/v1",
                 "t",
                 model="bedrock:a-model",
                 headers={"X-Datalayer-App-Uid": "app-1"},
@@ -2065,7 +2065,7 @@ class TestResolvingACatalogueHarness:
         assert all(agent["permission"] == permission for agent in agents.values())
         routed = json.loads(
             harness_inference.opencode_config(
-                "https://r1.example/api/ai-inference/v1", "t", model="bedrock:a-model"
+                "https://run1.example/api/ai-inference/v1", "t", model="bedrock:a-model"
             )
         )
         assert routed["permission"] == permission and routed["agent"] == agents
@@ -2130,7 +2130,7 @@ class TestResolvingACatalogueHarness:
             command=["/nonexistent/claude-agent-acp"],
             workspace=tmp_path,
             environment={
-                "ANTHROPIC_BASE_URL": "https://r1.example/api/ai-inference/v1/anthropic"
+                "ANTHROPIC_BASE_URL": "https://run1.example/api/ai-inference/v1/anthropic"
             },
         )
         with pytest.raises(
@@ -2156,7 +2156,7 @@ class TestResolvingACatalogueHarness:
             command=["/nonexistent/claude-agent-acp"],
             workspace=tmp_path,
             environment={
-                "ANTHROPIC_BASE_URL": "https://r1.example/api/ai-inference/v1/anthropic"
+                "ANTHROPIC_BASE_URL": "https://run1.example/api/ai-inference/v1/anthropic"
             },
         )
 
@@ -2422,10 +2422,10 @@ class TestPapThroughTheShield:
         assert shield_authorizer.runtime_subject("").id == "local"
         monkeypatch.delenv("DATALAYER_IAM_URL", raising=False)
         assert shield_authorizer.runtime_authorizer(person) is None
-        monkeypatch.setenv("DATALAYER_IAM_URL", "https://prod1.datalayer.run")
+        monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
         authorizer = shield_authorizer.runtime_authorizer(person)
         assert authorizer is not None and authorizer.name == "openfga-through-iam"
-        assert authorizer.url == "https://prod1.datalayer.run/api/iam/v1/authz/evaluate"
+        assert authorizer.url == "https://core1.datalayer.run/api/iam/v1/authz/evaluate"
         assert shield_authorizer.runtime_authorizer("") is None
 
     def test_the_authorizer_reads_the_held_principal_token_at_each_decision(
@@ -2441,7 +2441,7 @@ class TestPapThroughTheShield:
         from agent_runtimes.apps import principal
         from agent_runtimes.models.models import remember_app_instance
 
-        monkeypatch.setenv("DATALAYER_IAM_URL", "https://prod1.datalayer.run")
+        monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
         remember_app_instance("fake", {"deployment_uid": "d-9"})
         principal.give_principal_token("d-9", "principal-1", expires_in=3600)
         try:
@@ -2486,7 +2486,7 @@ class TestPapThroughTheShield:
         from agent_runtimes.apps import principal
         from agent_runtimes.models.models import remember_app_instance
 
-        monkeypatch.setenv("DATALAYER_IAM_URL", "https://prod1.datalayer.run")
+        monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
         remember_app_instance("fake", None)
         agent = an_agent(workspace, credential="owner-key-minted")
         assert agent.subject is not None and agent.subject.type == "account"
@@ -2518,7 +2518,7 @@ class TestPapThroughTheShield:
         monkeypatch.setenv(
             "AGENT_RUNTIMES_WORKSPACE_ROOT", "/mnt/shared-agent/workspace/"
         )
-        monkeypatch.setenv("DATALAYER_IAM_URL", "https://prod1.datalayer.run")
+        monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
         monkeypatch.delenv("DATALAYER_SHIELD_AUTHORIZE_WORKSPACE", raising=False)
         assert datalayer_default().authorize == [
             "read",

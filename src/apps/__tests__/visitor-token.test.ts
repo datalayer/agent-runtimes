@@ -58,7 +58,7 @@ describe('a visitor token', () => {
       turns_unlimited: true,
     });
     const minted = await fetchVisitorToken(
-      'https://prod1.datalayer.run/',
+      'https://core1.datalayer.run/',
       'web-research',
       '',
       fetcher,
@@ -69,7 +69,7 @@ describe('a visitor token', () => {
     const [url, init] = (fetcher as unknown as { mock: { calls: unknown[][] } })
       .mock.calls[0] as [string, RequestInit];
     expect(url).toBe(
-      'https://prod1.datalayer.run/api/ai-inference/v1/anonymous/token',
+      'https://core1.datalayer.run/api/ai-inference/v1/anonymous/token',
     );
     expect(JSON.parse(String(init.body))).toEqual({ app: 'web-research' });
     // Renewed before it runs out.
@@ -79,7 +79,7 @@ describe('a visitor token', () => {
   it("says ai-inference's sentence when it refuses", async () => {
     await expect(
       fetchVisitorToken(
-        'https://prod1.datalayer.run',
+        'https://core1.datalayer.run',
         'web-research',
         'no',
         answer(422, {
@@ -126,7 +126,7 @@ describe("a Battle's token", () => {
       expires_in: 299,
     });
     const minted = await fetchBattleToken(
-      'https://r1.test',
+      'https://run1.test',
       'pong',
       '',
       fetcher,
@@ -144,7 +144,7 @@ describe("a Battle's token", () => {
       expires_in: 300,
     });
     await fetchVisitorToken(
-      'https://r1.test',
+      'https://run1.test',
       'accounting',
       'tab-0002-visitor',
       fetcher,
@@ -159,11 +159,11 @@ describe("a Battle's token", () => {
 
   it("refuses a mint for no Battle, and says ai-inference's refusal", async () => {
     await expect(
-      fetchBattleToken('https://r1.test', '', '', answer(200, {})),
+      fetchBattleToken('https://run1.test', '', '', answer(200, {})),
     ).rejects.toThrow('for a Battle');
     await expect(
       fetchBattleToken(
-        'https://r1.test',
+        'https://run1.test',
         'Pong',
         '',
         answer(422, {
@@ -188,14 +188,14 @@ function answers(
 }
 
 const VISITORS = {
-  url: 'https://r1.datalayer.run/api/runtime-visitors/',
+  url: 'https://run1.datalayer.run/api/runtime-visitors/',
   app: 'at:desk',
-  inferenceUrl: 'https://r1.datalayer.run',
+  inferenceUrl: 'https://run1.datalayer.run',
 };
 const TOKEN_URL =
-  'https://r1.datalayer.run/api/ai-inference/v1/anonymous/token';
+  'https://run1.datalayer.run/api/ai-inference/v1/anonymous/token';
 const AGENT_URL =
-  'https://r1.datalayer.run/api/runtime-visitors/api/v1/apps/visitors/agent';
+  'https://run1.datalayer.run/api/runtime-visitors/api/v1/apps/visitors/agent';
 
 describe("a visitor's agent", () => {
   it('is the one the runtime names: an example by its id, an address by at-<slug>', () => {

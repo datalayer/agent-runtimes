@@ -73,7 +73,7 @@ describe('the session the chat asks for', () => {
     const fetcher = vi.fn(async () => answer({ page: {} }));
     await stepSession(
       {
-        serverUrl: 'https://r1.example/runtime/',
+        serverUrl: 'https://run1.example/runtime/',
         token: 'T',
         fetcher: fetcher as never,
       },
@@ -85,7 +85,7 @@ describe('the session the chat asks for', () => {
       RequestInit,
     ];
     expect(url).toBe(
-      'https://r1.example/runtime/api/v1/configure/browser-sessions/linkedin/type',
+      'https://run1.example/runtime/api/v1/configure/browser-sessions/linkedin/type',
     );
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body))).toEqual({ text: 'me@example.com' });
@@ -117,7 +117,7 @@ function draw(
     <ThemeProvider>
       <BaseStyles>
         <BrowserSessionButton
-          place={{ serverUrl: 'https://r1.example/runtime', token: 'T' }}
+          place={{ serverUrl: 'https://run1.example/runtime', token: 'T' }}
         />
       </BaseStyles>
     </ThemeProvider>,

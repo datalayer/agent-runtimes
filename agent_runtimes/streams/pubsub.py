@@ -1048,7 +1048,7 @@ async def _flush_otel_service(auth_token: str | None = None) -> None:
     otel_url = (
         os.environ.get("DATALAYER_OTEL_URL")
         or os.environ.get("DATALAYER_OTEL_RUN_URL")
-        or "https://prod1.datalayer.run"
+        or "https://core1.datalayer.run"
     )
     token = auth_token or os.environ.get("DATALAYER_API_KEY")
 

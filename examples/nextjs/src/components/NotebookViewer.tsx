@@ -105,8 +105,8 @@ export default function NotebookViewer({
         ).trim();
         const shouldSetRuntimesUrl =
           !currentRuntimesUrl ||
-          currentRuntimesUrl.includes('prod1.datalayer.run') ||
-          currentRuntimesUrl.includes('r1.datalayer.run');
+          currentRuntimesUrl.includes('core1.datalayer.run') ||
+          currentRuntimesUrl.includes('run1.datalayer.run');
         if (!currentConfig.token || shouldSetRuntimesUrl) {
           coreStore.setConfiguration({
             ...currentConfig,

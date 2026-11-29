@@ -75,10 +75,10 @@ export const AT_PREFIX = 'at:';
  * read, and beside it the visitors' runtime — the AI plane, as core's plane
  * table says it, never a literal of this bundle's own. Not Spacer's address,
  * which reads an application with its embed token: the two live on different
- * planes (ai-agents on r1, Spacer on prod1), found 15 October 2026 on
+ * planes (ai-agents on run1, Spacer on core1), found 15 October 2026 on
  * datalayer.ai's embed; a bundle whose literal still said prod1 failed to
  * mint a visitor's token there on 28 October 2026 ("Failed to fetch"),
- * ai-inference being on r1 with the agents that call it.
+ * ai-inference being on run1 with the agents that call it.
  */
 export const DEFAULT_API: string = DEFAULT_PLANE_URLS.aiAgentsUrl;
 

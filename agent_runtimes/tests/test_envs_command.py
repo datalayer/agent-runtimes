@@ -505,8 +505,8 @@ def test_show_a_version_renders_its_promotion_record(registry: Registry) -> None
     assert lines_with(out, "Acknowledged", "modal")
     assert lines_with(out, "Policy decision ", " made ")
     datalayer, e2b = by_variant["datalayer"], by_variant["e2b"]
-    assert lines_with(out, "datalayer", "r1", datalayer["artifactUid"], "pass")
-    assert lines_with(out, "e2b", "r1", e2b["artifactUid"], "none made")
+    assert lines_with(out, "datalayer", "run1", datalayer["artifactUid"], "pass")
+    assert lines_with(out, "e2b", "run1", e2b["artifactUid"], "none made")
     assert datalayer["immutableReference"] in out
 
     as_json = json.loads(invoke("show", f"{GEO_UID}@3", "-o", "json").stdout)
@@ -763,7 +763,7 @@ def test_try_sends_its_credits_limit_and_renders_the_runtime_launched(
     out = table.stdout
     assert lines_with(out, "Runtime", runtime["runtime_name"])
     assert lines_with(out, "Version", f"2 ({TRIED_UID})")
-    assert lines_with(out, "Variant", "datalayer on r1")
+    assert lines_with(out, "Variant", "datalayer on run1")
     assert lines_with(out, "Artifact", artifact["uid"])
     assert lines_with(out, "Reference", artifact["immutable_reference"])
     assert lines_with(out, "Contract", artifact["contract_version"])
@@ -1114,7 +1114,7 @@ def test_build_follow_exits_1_when_the_build_did_not_succeed(
     result = build_follow()
     assert result.exit_code == 1
     assert "".join(BUILD_LOG) in result.stdout
-    words = f"Build {LOGGED_UID} (datalayer, r1) ended {status}"
+    words = f"Build {LOGGED_UID} (datalayer, run1) ended {status}"
     assert result.stderr.strip() == (
         f"{words}: {error_code} {detail}" if error_code else words
     )
@@ -1472,7 +1472,7 @@ A_PUBLICATION = {
         "variants": {
             "datalayer": {
                 "immutableReference": "registry/environments/u/owner/geo@sha256:abc",
-                "region": "r1",
+                "region": "run1",
                 "sbomRef": "registry/environments/u/owner/geo@sha256:abc.sbom",
                 "signatureRef": "registry/environments/u/owner/geo@sha256:abc",
             }
@@ -1558,7 +1558,7 @@ AN_ARTIFACT = {
     "versionUid": READY_UID,
     "ownerUid": "01JV1VE1T5VG22Z05F6EFBMW8E",
     "variant": "datalayer",
-    "region": "r1",
+    "region": "run1",
     "status": "ready",
     "retentionState": "retained",
     "referenceCount": 2,

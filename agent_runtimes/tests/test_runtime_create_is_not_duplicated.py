@@ -40,7 +40,7 @@ class _Transport:
 
     def __init__(self, *, made: bool) -> None:
         self.urls = SimpleNamespace(
-            runtimes_url="https://r1.example", iam_url="https://iam.example"
+            runtimes_url="https://run1.example", iam_url="https://iam.example"
         )
         self.made = made
         self.posts = 0

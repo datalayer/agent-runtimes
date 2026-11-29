@@ -761,7 +761,7 @@ export interface ICreateEnvironmentBuildsRequest {
   variants?: string[];
   /** A subset of `variants`. */
   requiredVariants?: string[];
-  /** The spec's regions when absent, else `r1`. */
+  /** The spec's regions when absent, else `run1`. */
   regions?: string[];
   force?: boolean;
 }

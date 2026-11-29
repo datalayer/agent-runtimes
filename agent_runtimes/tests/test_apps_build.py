@@ -315,7 +315,7 @@ class _Attached:
     attached = True
     runtime_name = "runtime-9"
     server_url = "http://127.0.0.1:5555"
-    ingress = "https://r1.example/runtime-9"
+    ingress = "https://run1.example/runtime-9"
 
 
 @pytest.mark.parametrize(

@@ -65,7 +65,7 @@ class Env:
 class Running:
     runtime_name: str
     environment: str
-    ingress: str = "https://r1.example/jupyter/server/pool/runtime-9"
+    ingress: str = "https://run1.example/jupyter/server/pool/runtime-9"
     jupyter_token: str = "the-jupyter-token"
     expired_at: Any = None
     uid: str = ""
@@ -399,7 +399,7 @@ def test_a_runtime_gone_back_to_is_left_running_without_somebody_to_ask() -> Non
         "runtime-9",
         "ai-agents-env",
         10,
-        "https://r1.example/jupyter/server/p/runtime-9",
+        "https://run1.example/jupyter/server/p/runtime-9",
         relay,
         client,
         "the-jupyter-token",

@@ -110,7 +110,7 @@ describe('the agent.session.action point', () => {
     const shown: { title: string; render: () => unknown }[] = [];
     const said: string[] = [];
     const client = {
-      serverUrl: 'https://r1.example/agent-runtimes/pool/01m5',
+      serverUrl: 'https://run1.example/agent-runtimes/pool/01m5',
       accessToken: () => 'a-token',
     } as never;
     expect(SESSION_RULES.when(SESSION)).toBe(true);
@@ -129,7 +129,7 @@ describe('the agent.session.action point', () => {
     }>;
     expect(drawn.type).toBe(SessionRules);
     expect(drawn.props).toEqual({
-      agentServerUrl: 'https://r1.example/agent-runtimes/pool/01m5',
+      agentServerUrl: 'https://run1.example/agent-runtimes/pool/01m5',
       token: 'a-token',
       sessionUid: SESSION.uid,
     });

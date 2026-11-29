@@ -28,9 +28,9 @@ export const AWS_AGENTCORE_GATEWAY_IDENTITY_0_0_1: IdentitySpec = {
   protocols: ['mcp'],
   inbound: {
     kind: 'jwt',
-    issuer: 'https://prod1.datalayer.run/api/iam/v1/oauth',
+    issuer: 'https://core1.datalayer.run/api/iam/v1/oauth',
     discoveryUrl:
-      'https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration',
+      'https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration',
     algorithms: ['RS256'],
     audiences: [
       'arn:aws:bedrock-agentcore:<region>:<account>:gateway/<gateway-id>',
@@ -87,9 +87,9 @@ export const AWS_AGENTCORE_RUNTIME_IDENTITY_0_0_1: IdentitySpec = {
   protocols: ['ag-ui', 'a2a', 'mcp'],
   inbound: {
     kind: 'jwt',
-    issuer: 'https://prod1.datalayer.run/api/iam/v1/oauth',
+    issuer: 'https://core1.datalayer.run/api/iam/v1/oauth',
     discoveryUrl:
-      'https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration',
+      'https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration',
     algorithms: ['RS256'],
     audiences: [
       'arn:aws:bedrock-agentcore:<region>:<account>:runtime/<runtime-id>',
@@ -154,9 +154,9 @@ export const AWS_AGENTCORE_VAULT_IDENTITY_0_0_1: IdentitySpec = {
   protocols: [],
   inbound: {
     kind: 'jwt',
-    issuer: 'https://prod1.datalayer.run/api/iam/v1/oauth',
+    issuer: 'https://core1.datalayer.run/api/iam/v1/oauth',
     discoveryUrl:
-      'https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration',
+      'https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration',
     algorithms: ['RS256'],
     audiences: [],
     clients: ['datalayer-platform'],
@@ -205,7 +205,7 @@ export const DATALAYER_ACTING_AGENT_IDENTITY_0_0_1: IdentitySpec = {
   protocols: [],
   inbound: {
     kind: 'jwt',
-    issuer: 'https://prod1.datalayer.run/api/iam/v1/oauth',
+    issuer: 'https://core1.datalayer.run/api/iam/v1/oauth',
     discoveryUrl: '',
     algorithms: ['HS256'],
     audiences: [],
@@ -248,7 +248,7 @@ export const DATALAYER_PERSON_IDENTITY_0_0_1: IdentitySpec = {
   protocols: [],
   inbound: {
     kind: 'session',
-    issuer: 'https://prod1.datalayer.run/api/iam/v1/oauth',
+    issuer: 'https://core1.datalayer.run/api/iam/v1/oauth',
     discoveryUrl: '',
     algorithms: ['HS256'],
     audiences: [],
@@ -304,7 +304,7 @@ export const DATALAYER_SERVICE_AGENT_IDENTITY_0_0_1: IdentitySpec = {
   protocols: [],
   inbound: {
     kind: 'jwt',
-    issuer: 'https://prod1.datalayer.run/api/iam/v1/oauth',
+    issuer: 'https://core1.datalayer.run/api/iam/v1/oauth',
     discoveryUrl: '',
     algorithms: ['HS256'],
     audiences: [],
@@ -347,7 +347,7 @@ export const DATALAYER_VISITOR_IDENTITY_0_0_1: IdentitySpec = {
   protocols: [],
   inbound: {
     kind: 'jwt',
-    issuer: 'https://prod1.datalayer.run/api/iam/v1/oauth',
+    issuer: 'https://core1.datalayer.run/api/iam/v1/oauth',
     discoveryUrl: '',
     algorithms: ['HS256'],
     audiences: [],

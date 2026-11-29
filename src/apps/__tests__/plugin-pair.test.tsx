@@ -159,10 +159,10 @@ describe('the runtime a page follows', () => {
     expect(
       appRuntimeOf({
         target: 'datalayer',
-        snapshot: { state: 'idle', agentBaseUrl: 'https://r1/agent' },
+        snapshot: { state: 'idle', agentBaseUrl: 'https://run1/agent' },
         serverUrl: '',
       }),
-    ).toBe('https://r1/agent');
+    ).toBe('https://run1/agent');
     expect(
       appRuntimeOf({
         target: 'local',
@@ -170,8 +170,8 @@ describe('the runtime a page follows', () => {
         serverUrl: 'http://x',
       }),
     ).toBe('http://x');
-    expect(appPluginsBase('https://r1/agent/', 'web research')).toBe(
-      'https://r1/agent/api/v1/apps/web%20research',
+    expect(appPluginsBase('https://run1/agent/', 'web research')).toBe(
+      'https://run1/agent/api/v1/apps/web%20research',
     );
   });
 });

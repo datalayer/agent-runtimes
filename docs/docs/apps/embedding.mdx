@@ -117,7 +117,7 @@ The element looks in three places and uses the first one it finds:
 | `theme`   | `light`, `dark` or `auto` (the visitor's system setting). `auto` by default.                    |
 | `font`    | A CSS font family for the application's text. By default, Inter, then the system's sans-serif.  |
 | `server`  | An agent-runtimes server that runs the application's agent. By default, a Datalayer runtime.    |
-| `api`     | Datalayer's services, where an application is read with its token (Spacer) and, without one, read and run for a visitor (ai-agents, ai-inference, the visitors' runtime beside them). By default, the platform's: for a visitor, Datalayer's AI plane (`https://r1.datalayer.run`), where ai-agents, ai-inference and the visitors' runtime answer, read from the plane table (`DEFAULT_PLANE_URLS` in `@datalayer/core`), never a literal. ai-inference is resolved on its own: `api`, else the platform's `aiInferenceUrl`, else the plane's. `api` overrides both. |
+| `api`     | Datalayer's services, where an application is read with its token (Spacer) and, without one, read and run for a visitor (ai-agents, ai-inference, the visitors' runtime beside them). By default, the platform's: for a visitor, Datalayer's AI plane (`https://run1.datalayer.run`), where ai-agents, ai-inference and the visitors' runtime answer, read from the plane table (`DEFAULT_PLANE_URLS` in `@datalayer/core`), never a literal. ai-inference is resolved on its own: `api`, else the platform's `aiInferenceUrl`, else the plane's. `api` overrides both. |
 | `height`  | The height of an inline application in pixels. 640 by default; never less than 240.             |
 | `resume`  | `true` or `false`: pick the visit's conversation up again after a reload. `true` by default.     |
 | `user-token` | A token your server signed with the deployment's secret, naming your user: what an application that says `user: signed` opens its session with. See [Who your user is](#who-your-user-is-when-it-matters). |
@@ -212,7 +212,7 @@ application and **the deployment the visit runs**. The host's server is issued
 one for each visit, with the owner's API key, which stays on the server:
 
 ```bash
-curl -X POST "https://prod1.datalayer.run/api/spacer/v1/apps/<id>/embed-token" \
+curl -X POST "https://core1.datalayer.run/api/spacer/v1/apps/<id>/embed-token" \
   -H "Authorization: Bearer $DATALAYER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"ttlSeconds": 3600, "visit": "<your visit id>", "deployment": "<its embedded deployment uid>"}'
@@ -227,7 +227,7 @@ its spend limit. The element reads the application with the token and raises
 
 **What is not ready yet:**
 
-- The app embed token is issued by Spacer on prod1 (naming its deployment
+- The app embed token is issued by Spacer on core1 (naming its deployment
   since 15 October 2026).
 - The token reads the application, asks a decision's typed questions, and
   **runs a session of its deployment**: on the host's own
@@ -551,7 +551,7 @@ beside the bundle and open it:
 
 ```bash
 python3 -m http.server 8788 --directory examples/embed-host
-# http://127.0.0.1:8788/?embed=http://localhost:3063/embed/datalayer-app.js&app=web-research&api=https://r1.datalayer.run
+# http://127.0.0.1:8788/?embed=http://localhost:3063/embed/datalayer-app.js&app=web-research&api=https://run1.datalayer.run
 ```
 
 Its query names the script, the origin, Datalayer's services, the

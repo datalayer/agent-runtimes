@@ -45,7 +45,7 @@ export const DATALAYER_VOICE_ENGINES: VoiceEngines = {
 
 /** Where a chat's voice runs, as its host knows it. */
 export interface ChatVoicePlace {
-  /** ai-agents' origin, whose speech service says the answers (`https://r1.datalayer.run`). */
+  /** ai-agents' origin, whose speech service says the answers (`https://run1.datalayer.run`). */
   speechUrl?: string;
   /** The token the speech service is asked with: the person's, or the application's. */
   token?: string;

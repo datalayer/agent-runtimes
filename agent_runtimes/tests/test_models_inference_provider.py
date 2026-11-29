@@ -15,7 +15,7 @@ def test_a_model_with_no_provider_follows_the_process(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     monkeypatch.setenv("DATALAYER_API_KEY", "key")
     resolved = models.resolve_model_for_inference_provider(
         "bedrock:us.anthropic.claude-sonnet-4-6", None
@@ -28,7 +28,7 @@ def test_the_process_wins_over_a_spec_that_says_local(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     monkeypatch.setenv("DATALAYER_API_KEY", "key")
     resolved = models.resolve_model_for_inference_provider(
         "bedrock:us.anthropic.claude-sonnet-4-6", "local"

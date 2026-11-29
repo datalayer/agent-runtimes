@@ -35,7 +35,7 @@ import {
 } from '../runtimes/browser';
 
 /** The inference plane used when the host provides no configuration. */
-const DEFAULT_INFERENCE_URL = 'https://r1.datalayer.run';
+const DEFAULT_INFERENCE_URL = 'https://run1.datalayer.run';
 
 export type BrowserInference = {
   /** Where to reach the inference service, and with whose token. */

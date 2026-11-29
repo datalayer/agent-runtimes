@@ -735,7 +735,7 @@ export function useAgentRuntimes(
     return (
       configuration?.runtimesUrl ||
       import.meta.env.VITE_DATALAYER_AGENT_RUNTIMES_URL ||
-      'https://r1.datalayer.run'
+      'https://run1.datalayer.run'
     );
   }, [configuration?.runtimesUrl, runtimeCreationBaseUrl, variant]);
 

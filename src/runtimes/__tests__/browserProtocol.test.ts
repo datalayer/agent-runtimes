@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import { browserProtocolConfig } from '../browser/protocol';
 
-const INFERENCE = { inferenceUrl: 'https://prod1.example', token: 'tok' };
+const INFERENCE = { inferenceUrl: 'https://core1.example', token: 'tok' };
 
 describe('the in-page protocol config', () => {
   it('addresses nothing, and carries the agent instead', () => {

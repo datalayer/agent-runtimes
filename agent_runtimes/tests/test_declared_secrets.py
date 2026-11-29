@@ -238,7 +238,7 @@ def test_on_datalayer_no_harness_declares_a_key(monkeypatch) -> None:
     # On Datalayer, a harness's model calls go through ai-inference, to Bedrock
     # or Alibaba, or it is not offered: the runtime is never given a key.
     monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     for harness, key in (
         ("claude-code", "ANTHROPIC_API_KEY"),
         ("opencode", "ANTHROPIC_API_KEY"),

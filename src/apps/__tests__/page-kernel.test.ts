@@ -53,7 +53,7 @@ describe('usePageKernel', () => {
       snapshot: signal({
         state: 'running',
         kernelId: 'k-9',
-        jupyterUrl: 'https://r1/jupyter',
+        jupyterUrl: 'https://run1/jupyter',
         jupyterToken: 't',
       }),
       getServiceManager: () => null,
@@ -61,7 +61,7 @@ describe('usePageKernel', () => {
     const { result } = renderHook(() => usePageKernel());
     expect(result.current).toMatchObject({
       source: 'workspace',
-      runtimeOverride: { baseUrl: 'https://r1/jupyter', token: 't' },
+      runtimeOverride: { baseUrl: 'https://run1/jupyter', token: 't' },
     });
   });
 

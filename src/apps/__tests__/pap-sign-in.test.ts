@@ -131,13 +131,13 @@ describe('pap_sign_in in the chat', () => {
       readPapSignIn({
         status: 'waiting_for_the_person',
         mode: 'direct',
-        open: 'https://prod1.datalayer.run/api/iam/v1/pap/start?ticket=t',
+        open: 'https://core1.datalayer.run/api/iam/v1/pap/start?ticket=t',
         company: 'manzanita.example',
       }),
     ).toEqual({
       mode: 'direct',
-      open: 'https://prod1.datalayer.run/api/iam/v1/pap/start?ticket=t',
-      host: 'prod1.datalayer.run',
+      open: 'https://core1.datalayer.run/api/iam/v1/pap/start?ticket=t',
+      host: 'core1.datalayer.run',
       company: 'manzanita.example',
     });
     // A company that is not a domain is not named.

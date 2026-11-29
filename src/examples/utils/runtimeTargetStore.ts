@@ -33,7 +33,7 @@ export type ExampleRuntimeTarget =
   | 'browser'
   /** A local agent-runtimes server and the Jupyter server beside it. */
   | 'local'
-  /** An anonymous Jupyter server on prod1.datalayer.run. Sandbox only. */
+  /** An anonymous Jupyter server on core1.datalayer.run. Sandbox only. */
   | 'jupyter'
   /** An authenticated Datalayer agent runtime. */
   | 'datalayer';
@@ -82,7 +82,7 @@ const CAPABILITIES: Record<ExampleRuntimeTarget, RuntimeTargetCapabilities> = {
   },
   jupyter: {
     label: 'Jupyter',
-    hint: 'An anonymous Jupyter server on prod1.datalayer.run. Sandbox only — no agent.',
+    hint: 'An anonymous Jupyter server on core1.datalayer.run. Sandbox only — no agent.',
     hasAgent: false,
     requiresAuth: false,
     noAgentReason: 'No agent on an anonymous Jupyter server',

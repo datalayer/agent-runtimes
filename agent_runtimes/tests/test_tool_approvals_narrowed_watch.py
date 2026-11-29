@@ -83,7 +83,7 @@ async def test_a_narrowed_tokens_approval_is_read_until_decided(monkeypatch):
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
     watch = asyncio.create_task(
-        listener._watch_approvals(PREVIEW, "https://r1.test/api/ai-agents/v1", client)
+        listener._watch_approvals(PREVIEW, "https://run1.test/api/ai-agents/v1", client)
     )
     try:
         for _ in range(200):
@@ -127,7 +127,7 @@ async def test_a_narrowed_token_never_opens_the_websocket(monkeypatch):
         opened.append(url)
         raise asyncio.CancelledError
 
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.test")
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.test")
     monkeypatch.setattr(listener, "_watch_approvals", watch)
     monkeypatch.setattr("websockets.asyncio.client.connect", connect)
     with pytest.raises(asyncio.CancelledError):

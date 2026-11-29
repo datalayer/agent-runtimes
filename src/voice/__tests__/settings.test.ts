@@ -30,7 +30,7 @@ const APPLICATION: ChatVoice = {
   voice: 'kokoro-ff-siwis',
   modelsUrl: 'https://cdn.datalayer.run/voice',
   engines: {} as ChatVoice['engines'],
-  speechUrl: 'https://r1.datalayer.run',
+  speechUrl: 'https://run1.datalayer.run',
   token: 'a-token',
 };
 

@@ -76,7 +76,7 @@ def inference(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[httpx.Request]]:
         return REAL_CLIENT(*args, **kwargs)
 
     monkeypatch.setattr(decisions.httpx, "AsyncClient", client)
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     monkeypatch.delenv("DATALAYER_AI_INFERENCE_API_KEY", raising=False)
     monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
     give_inference_token("given-token")
@@ -102,7 +102,7 @@ def test_a_noul_question_is_asked_of_jev_with_the_runtimes_token(
         "answers": {"urgent": {"type": "noul", "probability": 0.93}},
     }
     (request,) = inference
-    assert str(request.url) == "https://r1.example/api/ai-inference/v1/decisions"
+    assert str(request.url) == "https://run1.example/api/ai-inference/v1/decisions"
     assert request.headers["Authorization"] == "Bearer given-token"
     assert json.loads(request.content) == {
         "model": "cloudflare:wrk/typesafe/jev",

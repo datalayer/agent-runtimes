@@ -96,7 +96,7 @@ class TestEndpoints:
         runtime = {
             "where": "datalayer",
             "name": "ai-agents-pool-abc",
-            "jupyter_url": "https://r1.example/jupyter/server/pool/abc",
+            "jupyter_url": "https://run1.example/jupyter/server/pool/abc",
             "jupyter_token": "secret-runtime-token",
         }
         response = asyncio.run(
@@ -155,14 +155,14 @@ class TestHandoffRuntime:
             self._tux(
                 where="abc on Datalayer (ai-agents)",
                 cloud_runtime="abc",
-                jupyter_url="https://r1.example/jupyter/server/pool/abc/?token=tok",
+                jupyter_url="https://run1.example/jupyter/server/pool/abc/?token=tok",
             )
         )
 
         assert runtime == {
             "where": "datalayer",
             "name": "abc",
-            "jupyter_url": "https://r1.example/jupyter/server/pool/abc",
+            "jupyter_url": "https://run1.example/jupyter/server/pool/abc",
             "jupyter_token": "tok",
         }
 

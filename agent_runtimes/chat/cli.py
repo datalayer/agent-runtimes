@@ -2197,7 +2197,7 @@ def connect(
 
         agent connect ws://localhost:8000/api/v1/acp/ws/my-agent -t acp
 
-        agent connect https://r1.datalayer.run/agent-runtimes/ai-agents-pool/<uid>/api/v1/ag-ui/default/
+        agent connect https://run1.datalayer.run/agent-runtimes/ai-agents-pool/<uid>/api/v1/ag-ui/default/
     """
     from agent_runtimes.agent.launch import runtime_of_url
 

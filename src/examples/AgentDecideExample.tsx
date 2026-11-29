@@ -18,7 +18,7 @@
  *
  * The server needs ai-inference: start it with
  * `AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE=datalayer`,
- * `DATALAYER_AI_INFERENCE_URL=https://r1.datalayer.run` and
+ * `DATALAYER_AI_INFERENCE_URL=https://run1.datalayer.run` and
  * `DATALAYER_AI_INFERENCE_API_KEY` set from `DATALAYER_API_KEY`. Another
  * server than `http://localhost:8765` is named with `?agentRuntimesUrl=`.
  *

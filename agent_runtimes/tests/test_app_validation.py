@@ -575,13 +575,13 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
 
     class Store:
         http = httpx.Client(transport=httpx.MockTransport(keep))
-        base = "https://prod1.datalayer.run/api/spacer/v1"
+        base = "https://core1.datalayer.run/api/spacer/v1"
 
         def item(self, uid: str) -> Item:
             return Item()
 
     monkeypatch.setattr(apps_command, "_store", lambda: Store())
-    # ai-agents answers at its own origin, not Spacer's (r1 and prod1).
+    # ai-agents answers at its own origin, not Spacer's (run1 and core1).
     from types import SimpleNamespace
 
     import agent_runtimes.agent.launch as launch_module
@@ -591,7 +591,7 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
         "make_client",
         lambda: (
             SimpleNamespace(
-                urls=SimpleNamespace(ai_agents_url="https://r1.datalayer.run")
+                urls=SimpleNamespace(ai_agents_url="https://run1.datalayer.run")
             ),
             "token",
         ),
@@ -614,7 +614,7 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
     assert report["tests_says"].endswith("Attached to version 4 of Greeter.")
     assert kept[0]["version"] == 4 and kept[0]["report"]["app"] == "greeter"
     assert urls == [
-        "https://r1.datalayer.run/api/ai-agents/v1/evals/apps/app-1/validation"
+        "https://run1.datalayer.run/api/ai-agents/v1/evals/apps/app-1/validation"
     ]
     assert kept[0]["report"]["cases"][1]["state"] == "passed"
     refused = runner.invoke(apps_cli, ["validate", str(spec), "--tests", "--attach"])
@@ -633,7 +633,7 @@ def test_attach_says_the_refusal_in_its_sentence() -> None:
     with pytest.raises(AttachRefused, match="Version 3 is not the current version, 4."):
         attach(
             http,
-            "https://prod1.datalayer.run",
+            "https://core1.datalayer.run",
             app_uid="app-1",
             version=3,
             report=report,
@@ -646,7 +646,7 @@ def test_attach_says_the_refusal_in_its_sentence() -> None:
     with pytest.raises(AttachRefused, match="could not be reached"):
         attach(
             down,
-            "https://prod1.datalayer.run",
+            "https://core1.datalayer.run",
             app_uid="app-1",
             version=3,
             report=report,

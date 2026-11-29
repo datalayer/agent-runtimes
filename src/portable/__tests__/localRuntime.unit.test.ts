@@ -252,11 +252,11 @@ describe('the environment handed', () => {
       folder: '/p',
       declared: [],
       secrets: {},
-      signedIn: { token: 'jwt', iamUrl: 'https://prod1.datalayer.run' },
+      signedIn: { token: 'jwt', iamUrl: 'https://core1.datalayer.run' },
       sessionsPath: '/tmp/sessions',
     });
     expect(environment.DATALAYER_API_KEY).toBe('jwt');
-    expect(environment.DATALAYER_IAM_URL).toBe('https://prod1.datalayer.run');
+    expect(environment.DATALAYER_IAM_URL).toBe('https://core1.datalayer.run');
     expect(environment.AGENT_RUNTIMES_SESSIONS_PATH).toBe('/tmp/sessions');
     // Signed in, the runtime would pick the record.
     expect(environment.AGENT_RUNTIMES_SESSION_STORE).toBe('file');

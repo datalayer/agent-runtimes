@@ -33,7 +33,7 @@ export interface SpeakerState {
 }
 
 export interface SpeakerOptions {
-  /** ai-agents' origin, `https://r1.datalayer.run` or a local one. */
+  /** ai-agents' origin, `https://run1.datalayer.run` or a local one. */
   speechUrl: string;
   /** The voice of the catalogue. */
   voice: string;

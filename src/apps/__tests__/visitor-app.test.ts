@@ -222,14 +222,14 @@ describe('a visitor’s application', () => {
       fetcher: answer(200, {
         success: true,
         runs_code: true,
-        always_on_runtime: { url: 'https://r1.example/kept/demo' },
+        always_on_runtime: { url: 'https://run1.example/kept/demo' },
         session: { opens: true },
         spec: {},
       }),
     });
     expect(kept.kind).toBe('visitors');
     if (kept.kind !== 'visitors') return;
-    expect(kept.visitors.url).toBe('https://r1.example/kept/demo');
+    expect(kept.visitors.url).toBe('https://run1.example/kept/demo');
     expect(kept.app.id).toBe('marketer-tryout');
   });
 
@@ -282,13 +282,13 @@ describe('a visitor’s application', () => {
     };
     const fetcher = answer(200, opened(spec));
     const read = await readVisitorApp({
-      api: 'https://r1.datalayer.run/',
+      api: 'https://run1.datalayer.run/',
       app: 'research',
       fetcher,
       catalogue: () => undefined,
     });
     expect(calledWith(fetcher)).toBe(
-      'https://r1.datalayer.run/api/ai-agents/v1/apps/deployments/at/research',
+      'https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/at/research',
     );
     // No credentials: a visitor nobody knows.
     const init = (fetcher as unknown as { mock: { calls: unknown[][] } }).mock
@@ -300,7 +300,7 @@ describe('a visitor’s application', () => {
     expect(read.app.name).toBe('Research desk');
     expect(read.app.agent).toBe('research-agent');
     expect(read.visitors).toEqual(
-      visitorsAt('https://r1.datalayer.run', `${AT_PREFIX}research`),
+      visitorsAt('https://run1.datalayer.run', `${AT_PREFIX}research`),
     );
     expect(read.visitors.app).toBe('at:research');
   });
@@ -314,14 +314,14 @@ describe('a visitor’s application', () => {
       agent: 'research-agent',
     };
     const read = await readVisitorApp({
-      api: 'https://r1.datalayer.run/',
+      api: 'https://run1.datalayer.run/',
       app: 'research',
       fetcher: answer(
         200,
         opened(spec, {
           runs_code: true,
           always_on_runtime: {
-            url: 'https://r1.datalayer.run/jupyter/server/pool/kept-1/',
+            url: 'https://run1.datalayer.run/jupyter/server/pool/kept-1/',
           },
         }),
       ),
@@ -330,9 +330,9 @@ describe('a visitor’s application', () => {
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
     expect(read.visitors).toEqual({
-      url: 'https://r1.datalayer.run/jupyter/server/pool/kept-1',
+      url: 'https://run1.datalayer.run/jupyter/server/pool/kept-1',
       app: 'at:research',
-      inferenceUrl: 'https://r1.datalayer.run',
+      inferenceUrl: 'https://run1.datalayer.run',
     });
     expect(read.visitors.url).not.toContain(VISITORS_PATH);
   });

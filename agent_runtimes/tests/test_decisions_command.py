@@ -111,7 +111,7 @@ def session(
         "AsyncClient",
         lambda *args, **kwargs: REAL_CLIENT(transport=_Routed(app, seen), **kwargs),
     )
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     give_inference_token("the-runtime-token")
     tux = SimpleNamespace(
         console=Console(file=io.StringIO(), width=300),
@@ -178,7 +178,7 @@ def test_jev_is_asked_through_the_runtime_with_its_token(
     assert "is_it_urgent: yes (0.93 that it holds)" in said
     assert "which_team: Billing (confidence 1.00)" in said
     [asked] = seen
-    assert str(asked.url) == "https://r1.example/api/ai-inference/v1/decisions"
+    assert str(asked.url) == "https://run1.example/api/ai-inference/v1/decisions"
     assert asked.headers["Authorization"] == "Bearer the-runtime-token"
     body = json.loads(asked.content)
     assert body["model"] == "cloudflare:wrk/typesafe/jev"

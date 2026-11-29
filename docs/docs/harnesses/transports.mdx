@@ -184,7 +184,7 @@ An IDE connects to the runtime's ACP endpoint (`routes/acp.py`,
 Proved with a real ACP client — agent-shield's WebSocket channel on the SDK's
 `Connection` — against the route served by uvicorn: the edit done without the
 IDE, the push asked of it, its filesystem never touched
-(`test_acp_route_harness.py`). Zed or `vscode-acp` against a runtime on r1 is
+(`test_acp_route_harness.py`). Zed or `vscode-acp` against a runtime on run1 is
 not yet drilled. The standalone Shield is the same proxy without a runtime:
 `examples/shield/proxy_from_python.py` drives `agent-shield run` from Python
 as an editor would.

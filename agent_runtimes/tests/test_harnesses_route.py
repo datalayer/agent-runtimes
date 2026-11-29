@@ -70,7 +70,7 @@ def test_on_datalayer_only_what_goes_through_ai_inference_is_offered(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     listed = {
         item["id"] for item in client.get("/api/v1/harnesses").json()["harnesses"]
     }

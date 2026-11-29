@@ -30,7 +30,7 @@ vi.mock('@datalayer/core/lib/api', () => ({
 vi.mock('../../state/substates', () => ({
   iamStore: { getState: () => ({ token: 'a-token', externalToken: '' }) },
   runtimesStore: {
-    getState: () => ({ runtimesUrl: 'https://r1.example' }),
+    getState: () => ({ runtimesUrl: 'https://run1.example' }),
   },
 }));
 
@@ -51,7 +51,7 @@ describe('an application’s launch from the browser', () => {
     vi.mocked(requestDatalayerAPI).mockResolvedValue({
       success: true,
       message: '',
-      runtime: { runtime_name: 'runtime-01', ingress: 'https://r1/x' },
+      runtime: { runtime_name: 'runtime-01', ingress: 'https://run1/x' },
     } as any);
   });
 
@@ -229,7 +229,7 @@ describe('one runtime per visit to a deployment (13 November 2026)', () => {
     const { reusesAppRuntime } = await import('../../hooks/useAgentRuntimes');
     const now = 1_794_588_000;
     const mine = {
-      ingress: 'https://r1/jupyter/server/pool/01',
+      ingress: 'https://run1/jupyter/server/pool/01',
       deployment_uid: 'deployment-1',
       expired_at: String(now + 3600),
     };

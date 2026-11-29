@@ -980,8 +980,8 @@ export function ChatFloating({
       typeof protocolProp === 'string' ? protocolProp : undefined;
 
     // Extract base URL from endpoint - everything before /api/v1/
-    // e.g., https://prod1.datalayer.run/agent-runtimes/pool1/rt123/api/v1/ag-ui/default/
-    //     -> https://prod1.datalayer.run/agent-runtimes/pool1/rt123
+    // e.g., https://core1.datalayer.run/agent-runtimes/pool1/rt123/api/v1/ag-ui/default/
+    //     -> https://core1.datalayer.run/agent-runtimes/pool1/rt123
     const baseUrl =
       endpoint.match(/^(.*?)\/api\/v1\//)?.[1] ||
       endpoint.match(/^(https?:\/\/[^/]+)/)?.[1] ||

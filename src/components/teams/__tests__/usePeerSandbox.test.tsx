@@ -22,9 +22,9 @@ describe('usePeerSandbox', () => {
     expect(runtimeBaseOfA2AUrl(A2A)).toBe('http://localhost:8767');
     expect(
       runtimeBaseOfA2AUrl(
-        'https://r1.datalayer.run/agent-runtimes/pool/abc/api/v1/a2a/agents/accounting',
+        'https://run1.datalayer.run/agent-runtimes/pool/abc/api/v1/a2a/agents/accounting',
       ),
-    ).toBe('https://r1.datalayer.run/agent-runtimes/pool/abc');
+    ).toBe('https://run1.datalayer.run/agent-runtimes/pool/abc');
   });
 
   it('reads the sandbox the runtime reports', async () => {

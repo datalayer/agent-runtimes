@@ -115,8 +115,8 @@ ACCOUNTANT_AGENTSPEC_0_0_1 = Agentspec(
         "shield": {
             "egress": [
                 "mcp.datalayer.run:443",
-                "r1.datalayer.run:443",
-                "prod1.datalayer.run:443",
+                "run1.datalayer.run:443",
+                "core1.datalayer.run:443",
                 "openaipublic.blob.core.windows.net:443",
             ]
         }
@@ -12782,8 +12782,8 @@ The person's Datalayer Spaces are in the Spaces tab of the right panel: spacesLi
                 "compute-optimizer.ap-southeast-1.amazonaws.com:443",
                 "sts.ap-southeast-2.amazonaws.com:443",
                 "compute-optimizer.ap-southeast-2.amazonaws.com:443",
-                "r1.datalayer.run:443",
-                "prod1.datalayer.run:443",
+                "run1.datalayer.run:443",
+                "core1.datalayer.run:443",
                 "openaipublic.blob.core.windows.net:443",
             ]
         }
@@ -13334,8 +13334,8 @@ The person's Datalayer Spaces are in the Spaces tab of the right panel: spacesLi
                 "d1nklfio7vscoe.cloudfront.net:443",
                 "pypi.org:443",
                 "files.pythonhosted.org:443",
-                "r1.datalayer.run:443",
-                "prod1.datalayer.run:443",
+                "run1.datalayer.run:443",
+                "core1.datalayer.run:443",
                 "openaipublic.blob.core.windows.net:443",
             ]
         }

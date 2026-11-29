@@ -565,12 +565,12 @@ export function defineDatalayerAppElement(
       return visitorInferenceOf({ api: this.getAttribute('api') || undefined });
     }
 
-    /** Spacer, where an application is read with its embed token: the `api` attribute, else the platform's, else prod1's. */
+    /** Spacer, where an application is read with its embed token: the `api` attribute, else the platform's, else core1's. */
     private spacerUrl(): string {
       return (
         this.getAttribute('api') ||
         coreStore.getState().configuration?.spacerUrl ||
-        'https://prod1.datalayer.run'
+        'https://core1.datalayer.run'
       ).replace(/\/+$/, '');
     }
 

@@ -119,7 +119,7 @@ const APPEARANCE_MENU_SX = {
   [APPEARANCE_WIDE]: { display: 'none' },
 };
 
-const DEFAULT_RUNTIMES_URL = 'https://r1.datalayer.run';
+const DEFAULT_RUNTIMES_URL = 'https://run1.datalayer.run';
 const DEFAULT_LOCAL_JUPYTER_SERVER_URL =
   'http://localhost:8888/api/jupyter-server';
 const DEFAULT_LOCAL_JUPYTER_SERVER_TOKEN =
@@ -261,7 +261,7 @@ const resolveRuntimesUrl = (configured?: string): string => {
   if (!candidate) {
     return DEFAULT_RUNTIMES_URL;
   }
-  if (candidate.includes('prod1.datalayer.run')) {
+  if (candidate.includes('core1.datalayer.run')) {
     return DEFAULT_RUNTIMES_URL;
   }
   return candidate.replace(/\/$/, '');
@@ -287,7 +287,7 @@ const toAgentRuntimesBaseUrl = (value?: string | null): string | undefined => {
  * there, which is why that target shows the chat switched off.
  */
 const ANONYMOUS_JUPYTER_SERVER_URL =
-  'https://prod1.datalayer.run/api/jupyter-server';
+  'https://core1.datalayer.run/api/jupyter-server';
 const ANONYMOUS_JUPYTER_SERVER_TOKEN =
   '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6';
 
@@ -341,7 +341,7 @@ let browserServiceManager: Promise<ServiceManager.IManager> | null = null;
 const createBrowserServiceManager =
   async (): Promise<ServiceManager.IManager> => {
     // The in-page server is this page. Whichever target ran before left the
-    // Jupyter base url pointing at its own server — `prod1`, or localhost —
+    // Jupyter base url pointing at its own server — `core1`, or localhost —
     // and JupyterLite builds its kernel WebSocket addresses from that, so
     // without this the browser sandbox dials a remote host for a kernel that
     // only exists here.
@@ -1189,7 +1189,7 @@ export const ExampleApp: React.FC = () => {
        * so it built one; and that page config defaults to
        * `<VITE_DATALAYER_RUNTIMES_URL>/api/jupyter-server`, which is the
        * cloud. The Document Agent Sidebar was therefore opening a second
-       * service manager against `r1.datalayer.run` while the shell's own
+       * service manager against `run1.datalayer.run` while the shell's own
        * pointed at localhost — twenty-odd cross-origin requests, all refused,
        * on the target whose whole meaning is "this machine".
        *

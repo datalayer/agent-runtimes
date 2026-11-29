@@ -43,16 +43,16 @@ DOCKER_PLATFORM ?=
 
 # Production defaults (see DEFAULT_DATALAYER_* in datalayer_core/utils/urls.py).
 # One URL per service; they share the same production host by default.
-DATALAYER_DEFAULT_URL      ?= https://prod1.datalayer.run
+DATALAYER_DEFAULT_URL      ?= https://core1.datalayer.run
 DATALAYER_IAM_URL          ?= $(DATALAYER_DEFAULT_URL)
-DATALAYER_RUNTIMES_URL     ?= https://r1.datalayer.run
+DATALAYER_RUNTIMES_URL     ?= https://run1.datalayer.run
 DATALAYER_AGENT_RUNTIMES_URL ?= $(DATALAYER_RUNTIMES_URL)
 DATALAYER_SPACER_URL       ?= $(DATALAYER_DEFAULT_URL)
 DATALAYER_LIBRARY_URL      ?= $(DATALAYER_DEFAULT_URL)
 DATALAYER_MANAGER_URL      ?= $(DATALAYER_DEFAULT_URL)
-DATALAYER_AI_AGENTS_URL    ?= https://r1.datalayer.run
-DATALAYER_AI_INFERENCE_URL ?= https://r1.datalayer.run
-DATALAYER_MCP_SERVER_URL ?= https://r1.datalayer.run/mcp
+DATALAYER_AI_AGENTS_URL    ?= https://run1.datalayer.run
+DATALAYER_AI_INFERENCE_URL ?= https://run1.datalayer.run
+DATALAYER_MCP_SERVER_URL ?= https://run1.datalayer.run/mcp
 # DATALAYER_OTEL_URL is the *export* endpoint (where runtimes/agents SEND
 # telemetry). DATALAYER_OTEL_IN_URL is the *consume* endpoint (where the UI
 # READS telemetry from). They usually match, but differ for local dev: when
@@ -86,7 +86,7 @@ PLANE_LOCAL_RUN_URL          ?= $(PLANE_LOCAL_IAM_URL)
 PLANE_LOCAL_OTEL_URL         ?= http://localhost:7800
 # Consume telemetry from PROD in local dev: cloud runtimes export to prod, so
 # the local UI must READ metrics/traces from prod (localhost:7800 has no data).
-PLANE_LOCAL_OTEL_IN_URL      ?= https://prod1.datalayer.run
+PLANE_LOCAL_OTEL_IN_URL      ?= https://core1.datalayer.run
 PLANE_LOCAL_JUPYTER_SERVER_URL ?= http://localhost:8686/api/jupyter-server
 
 # Env var block exported to both Python (agent-runtimes server) and Vite UI.
@@ -154,9 +154,9 @@ EXAMPLE_LOCAL_ENV = \
 # plane, runtimes and inference on the runtimes plane. Inference was pinned
 # to prod1 here after it moved to r1, and every in-page agent failed to reach it.
 EXAMPLES_LOCAL_ENV = \
-	VITE_DATALAYER_IAM_URL=https://prod1.datalayer.run \
-	VITE_DATALAYER_RUNTIMES_URL=https://r1.datalayer.run \
-	VITE_DATALAYER_AI_INFERENCE_URL=https://r1.datalayer.run \
+	VITE_DATALAYER_IAM_URL=https://core1.datalayer.run \
+	VITE_DATALAYER_RUNTIMES_URL=https://run1.datalayer.run \
+	VITE_DATALAYER_AI_INFERENCE_URL=https://run1.datalayer.run \
 	DATALAYER_AGENT_RUNTIMES_URL=http://localhost:8765 \
 	VITE_DATALAYER_AGENT_RUNTIMES_URL=http://localhost:8765 \
 	VITE_BASE_URL=http://localhost:8765 \
@@ -291,7 +291,7 @@ examples: ## examples – local-first (local agent-runtimes + local jupyter-serv
 	$(EXAMPLES_LOCAL_ENV) \
 		npm run examples
 
-examples\:prod: ## examples – dev server pointed at prod1.datalayer.run (and r1 for datalayer-runtimes)
+examples\:prod: ## examples – dev server pointed at core1.datalayer.run (and run1.datalayer.run for datalayer-runtimes)
 	$(BEDROCK_ENV) \
 	$(EXAMPLES_PROD_ENV) \
 		npm run examples

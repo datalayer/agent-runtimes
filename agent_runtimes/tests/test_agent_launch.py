@@ -196,7 +196,7 @@ class FakeClient:
             (),
             {
                 "runtime_name": "runtime-1",
-                "ingress": "https://r1.example/jupyter/server/pool/runtime-1",
+                "ingress": "https://run1.example/jupyter/server/pool/runtime-1",
                 "jupyter_token": "the-jupyter-token",
             },
         )()
@@ -222,7 +222,7 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
             "agent_spec_id": "crawler",
         }
         assert (
-            started.relay.target == "https://r1.example/agent-runtimes/pool/runtime-1"
+            started.relay.target == "https://run1.example/agent-runtimes/pool/runtime-1"
         )
         assert started.agent_url == f"{started.relay.url}/api/v1/ag-ui/default/"
         assert started.credits == pytest.approx(0.02 * 60 * 15)
@@ -261,7 +261,7 @@ def _launched(client: FakeClient) -> CloudLaunch:
         "runtime-1",
         "ai-agents-env",
         10,
-        "https://r1.example/jupyter/server/p/runtime-1",
+        "https://run1.example/jupyter/server/p/runtime-1",
         relay,
         client,
         "the-jupyter-token",
@@ -285,7 +285,7 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     )
     assert client.stopped == []
     assert (
-        "agent connect https://r1.example/agent-runtimes/p/runtime-1/api/v1/ag-ui/default/"
+        "agent connect https://run1.example/agent-runtimes/p/runtime-1/api/v1/ag-ui/default/"
         in said[-1]
     )
 
@@ -354,7 +354,7 @@ def test_a_running_agent_runtime_is_offered_before_a_new_one(
         Running(
             "runtime-9",
             "ai-agents-env",
-            "https://r1.example/jupyter/server/p/runtime-9",
+            "https://run1.example/jupyter/server/p/runtime-9",
             time.time() + 900,
         ),
     ]
@@ -389,7 +389,7 @@ def test_a_running_agent_runtime_is_offered_before_a_new_one(
         # Nothing launched: the runtime that runs is the one reached.
         assert client.created == {}
         assert back.runtime_name == "runtime-9" and back.minutes >= 14
-        assert back.relay.target == "https://r1.example/agent-runtimes/p/runtime-9"
+        assert back.relay.target == "https://run1.example/agent-runtimes/p/runtime-9"
     finally:
         back.relay.stop()
 

@@ -31,7 +31,7 @@ Parameters:
 
   DatalayerIamUrl:
     Type: String
-    Default: https://prod1.datalayer.run
+    Default: https://core1.datalayer.run
     Description: Datalayer IAM base URL.
 
   DatalayerAiInferenceUrl:

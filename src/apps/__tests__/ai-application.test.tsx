@@ -90,7 +90,7 @@ const pluginNamed = (plugins: unknown[], name: string): any =>
 const atDemoMarketer = () =>
   vi.fn(async (url: string) => {
     expect(url).toBe(
-      'https://r1.example/api/ai-agents/v1/apps/deployments/at/marketer-tryout',
+      'https://run1.example/api/ai-agents/v1/apps/deployments/at/marketer-tryout',
     );
     return new Response(
       JSON.stringify({
@@ -135,7 +135,7 @@ describe('AIApplication in visitor mode', () => {
         app="marketer-tryout"
         runsOn={{
           kind: 'visitor',
-          api: 'https://r1.example/',
+          api: 'https://run1.example/',
           maxTurns: 10,
           onSignIn,
         }}
@@ -155,9 +155,9 @@ describe('AIApplication in visitor mode', () => {
       runAsAnonymous: true,
       maxTurns: 10,
       datalayerVisitors: {
-        url: 'https://r1.example/api/runtime-visitors',
+        url: 'https://run1.example/api/runtime-visitors',
         app: 'at:marketer-tryout',
-        inferenceUrl: 'https://r1.example',
+        inferenceUrl: 'https://run1.example',
       },
     });
     expect(agentProps.onSignIn).toBeTypeOf('function');
@@ -178,7 +178,7 @@ describe('AIApplication in visitor mode', () => {
         app="marketer-tryout"
         runsOn={{
           kind: 'visitor',
-          api: 'https://r1.example/',
+          api: 'https://run1.example/',
           maxTurns: 10,
           callToAction: {
             says: 'Make it yours: open your own Marketer.',
@@ -220,7 +220,7 @@ describe('AIApplication in visitor mode', () => {
     const { container, root } = await render(
       <AIApplication
         app="private-desk"
-        runsOn={{ kind: 'visitor', api: 'https://r1.example' }}
+        runsOn={{ kind: 'visitor', api: 'https://run1.example' }}
       />,
     );
     const said = container.querySelector<HTMLElement>(
@@ -328,7 +328,7 @@ describe('AIApplication in runtime mode', () => {
         app={app}
         runsOn={{
           kind: 'runtime',
-          url: 'https://r1.example/agent-runtimes/pool/rt-1/',
+          url: 'https://run1.example/agent-runtimes/pool/rt-1/',
           agentId: 'default',
           name: 'rt-1',
           thread,
@@ -342,7 +342,7 @@ describe('AIApplication in runtime mode', () => {
       agentId: 'default',
       target: 'datalayer',
       datalayerKept: {
-        url: 'https://r1.example/agent-runtimes/pool/rt-1',
+        url: 'https://run1.example/agent-runtimes/pool/rt-1',
         name: 'rt-1',
       },
       thread,
@@ -372,7 +372,7 @@ describe('AIApplication at an application’s address (/apps/<slug>)', () => {
         app={app}
         runsOn={{
           kind: 'runtime',
-          url: 'https://r1.example/agent-runtimes/pool/kept-1',
+          url: 'https://run1.example/agent-runtimes/pool/kept-1',
         }}
         instance={{ appUid: '01APP', deploymentUid: 'dep-1', version: 3 }}
         renderer={{
@@ -386,7 +386,7 @@ describe('AIApplication at an application’s address (/apps/<slug>)', () => {
     const agentProps = seen.agent.at(-1)!;
     expect(agentProps).toMatchObject({
       agentId: 'month-end-close',
-      datalayerKept: { url: 'https://r1.example/agent-runtimes/pool/kept-1' },
+      datalayerKept: { url: 'https://run1.example/agent-runtimes/pool/kept-1' },
       // Never focused in someone else's page, whatever the renderer asks: the page would scroll to it (27 November 2026).
       autoFocusPrompt: false,
     });
@@ -435,7 +435,7 @@ describe('the element', () => {
   it('hands a public name to AIApplication’s visitor mode, the preview on', async () => {
     const element = document.createElement('datalayer-app');
     element.setAttribute('app', 'web-research');
-    element.setAttribute('api', 'https://r1.example');
+    element.setAttribute('api', 'https://run1.example');
     element.setAttribute('max-turns', '10');
     await act(async () => {
       document.body.appendChild(element);
@@ -447,7 +447,7 @@ describe('the element', () => {
       maxTurns: 10,
       visitors: {
         app: 'web-research',
-        url: 'https://r1.example/api/runtime-visitors',
+        url: 'https://run1.example/api/runtime-visitors',
       },
     });
     await act(async () => element.remove());

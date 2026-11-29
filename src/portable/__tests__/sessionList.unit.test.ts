@@ -165,11 +165,11 @@ describe('the places', () => {
   });
 
   it('lists on Datalayer by opener, and on the control plane by account', () => {
-    expect(datalayerSessionsUrl('https://r1.datalayer.run/', '01jq')).toBe(
-      'https://r1.datalayer.run/api/ai-agents/v1/apps/sessions?opened_by=01jq',
+    expect(datalayerSessionsUrl('https://run1.datalayer.run/', '01jq')).toBe(
+      'https://run1.datalayer.run/api/ai-agents/v1/apps/sessions?opened_by=01jq',
     );
-    expect(executionsUrl('https://r1.datalayer.run')).toBe(
-      'https://r1.datalayer.run/api/ai-agents/v1/orchestration/executions',
+    expect(executionsUrl('https://run1.datalayer.run')).toBe(
+      'https://run1.datalayer.run/api/ai-agents/v1/orchestration/executions',
     );
   });
 

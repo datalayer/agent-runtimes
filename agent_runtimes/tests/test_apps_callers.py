@@ -175,11 +175,11 @@ def test_the_platform_names_its_origins(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv(
         "AGENT_RUNTIMES_APP_ORIGINS", "https://datalayer.ai, https://datalayer.app/"
     )
-    monkeypatch.setenv("DATALAYER_RUN_URL", "https://r1.datalayer.run/api")
+    monkeypatch.setenv("DATALAYER_RUN_URL", "https://run1.datalayer.run/api")
     assert callers.platform_origins() == (
         "https://datalayer.ai",
         "https://datalayer.app",
-        "https://r1.datalayer.run",
+        "https://run1.datalayer.run",
     )
 
 

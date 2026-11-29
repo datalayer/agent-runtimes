@@ -180,9 +180,9 @@ describe('the stage of a scene', () => {
     );
     expect(
       sceneMemberUrl('change-detection', {
-        VITE_A2A_CHANGE_DETECTION_URL: 'https://r1.datalayer.run/x',
+        VITE_A2A_CHANGE_DETECTION_URL: 'https://run1.datalayer.run/x',
       }),
-    ).toBe('https://r1.datalayer.run/x');
+    ).toBe('https://run1.datalayer.run/x');
     expect(() => sceneMemberUrl('sales', {})).toThrow('VITE_A2A_SALES_URL');
   });
 });

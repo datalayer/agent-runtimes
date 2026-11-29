@@ -41,7 +41,7 @@ const SPEAKS: ChatVoice = {
   language: 'en-US',
   input: 'push_to_talk',
   output: 'on_request',
-  speechUrl: 'https://r1.datalayer.run',
+  speechUrl: 'https://run1.datalayer.run',
   consentKey: 'menu-test',
 };
 

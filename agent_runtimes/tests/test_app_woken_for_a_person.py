@@ -373,7 +373,7 @@ def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_
 
     token = token_of()
     started = start_session(
-        ingress="https://r1.example/jupyter/server/rt-1",
+        ingress="https://run1.example/jupyter/server/rt-1",
         token=OWNER_KEY,
         payload={
             "name": "inbox-triage",

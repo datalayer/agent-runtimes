@@ -1090,7 +1090,7 @@ class EnvironmentsListMixin:
         required_variants : Optional[Sequence[str]]
             A subset of ``variants``.
         regions : Optional[Sequence[str]]
-            The regions; the spec's, else ``r1``, by default.
+            The regions; the spec's, else ``run1``, by default.
         force : Optional[bool]
             Build even when a cached artifact would do.
         idempotency_key : Optional[str]

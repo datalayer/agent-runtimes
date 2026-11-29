@@ -90,7 +90,7 @@ class TestWhatAiInferenceLists:
                 **kwargs,
             ),
         )
-        monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+        monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
         set_inference_models(None)
         state = asyncio.run(offered.load_inference_models())
         assert state.served == (SONNET, QWEN)

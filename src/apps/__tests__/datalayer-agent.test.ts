@@ -156,10 +156,10 @@ describe('the server a workspace’s agent is on', () => {
     ).toBeUndefined();
     expect(
       agentServerOf(
-        { target: 'datalayer', agentBaseUrl: 'https://r1.example/rt' },
+        { target: 'datalayer', agentBaseUrl: 'https://run1.example/rt' },
         'http://localhost:3063',
       ),
-    ).toBe('https://r1.example/rt');
+    ).toBe('https://run1.example/rt');
   });
 
   it('is the host’s elsewhere, unless its sandbox names one', () => {

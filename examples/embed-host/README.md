@@ -20,7 +20,7 @@ query, each with a default:
 | -------- | ---------------------------------------------- | -------------------------------------------------------------- |
 | `embed`  | `http://localhost:3063/embed/datalayer-app.js` | The script a host writes, where the bundle is served           |
 | `origin` | `http://localhost:3063`                        | Where Datalayer is (the landing)                               |
-| `api`    | `https://r1.datalayer.run`                     | Datalayer's services: ai-agents, ai-inference                  |
+| `api`    | `https://run1.datalayer.run`                   | Datalayer's services: ai-agents, ai-inference                  |
 | `app`    | `web-research`                                 | A public example, an application's address, or a decision's id |
 | `mode`   | `inline`                                       | `inline`, `bubble`, `panel` or `assistant`                     |
 | `token`  | —                                              | An embed token, for a private application                      |

@@ -33,7 +33,7 @@ const RELAY = 'http://127.0.0.1:43123';
 const RUNTIME = {
   where: 'datalayer',
   name: 'abc',
-  jupyter_url: 'https://r1.example/jupyter/server/pool/abc',
+  jupyter_url: 'https://run1.example/jupyter/server/pool/abc',
   jupyter_token: 'runtime-token',
 };
 

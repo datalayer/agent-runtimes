@@ -755,8 +755,8 @@ def _attach_report(path: Path, report: Report, app_uid: str) -> bool:
     )
     from agent_runtimes.agent.launch import make_client
 
-    # ai-agents' own origin: Spacer and ai-agents need not share one (r1's
-    # ai-agents keeps it, Spacer answers on prod1).
+    # ai-agents' own origin: Spacer and ai-agents need not share one (run1's
+    # ai-agents keeps it, Spacer answers on core1).
     base_url = str(make_client()[0].urls.ai_agents_url).rstrip("/")
     try:
         validation.attach(

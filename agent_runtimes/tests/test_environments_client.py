@@ -570,7 +570,7 @@ def test_a_trial_launches_the_version_pinned_and_answers_its_runtime() -> None:
     assert artifact is not None
     assert (artifact.variant, artifact.region, artifact.contract_version) == (
         "datalayer",
-        "r1",
+        "run1",
         environment.contract_version,
     )
     assert artifact.immutable_reference.endswith("@" + artifact.digest)
@@ -600,7 +600,7 @@ def test_create_builds() -> None:
         DRAFT,
         variants=["datalayer"],
         required_variants=["datalayer"],
-        regions=["r1"],
+        regions=["run1"],
         force=False,
         idempotency_key="build-1",
         correlation_id="trace-2",
@@ -611,7 +611,7 @@ def test_create_builds() -> None:
     assert (build.uid, build.status, build.idempotency_key, build.correlation_id) == (
         QUEUED,
         "queued",
-        "build-1:datalayer:r1",
+        "build-1:datalayer:run1",
         "trace-2",
     )
 
@@ -634,7 +634,7 @@ def test_list_artifacts() -> None:
         artifact.region,
         artifact.status,
         artifact.reference_count,
-    ) == ("datalayer", "r1", "ready", 0)
+    ) == ("datalayer", "run1", "ready", 0)
 
 
 def test_get_build() -> None:

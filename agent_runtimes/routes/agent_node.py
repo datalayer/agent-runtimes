@@ -488,7 +488,7 @@ _BOOTSTRAP_CACHE: dict[str, Any] = {"key": None, "result": None}
 
 def _bootstrap_iam_url() -> str:
     return (
-        os.environ.get("DATALAYER_IAM_URL") or "https://prod1.datalayer.run"
+        os.environ.get("DATALAYER_IAM_URL") or "https://core1.datalayer.run"
     ).rstrip("/")
 
 

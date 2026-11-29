@@ -255,7 +255,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--iam-url",
-        default=os.environ.get("DATALAYER_IAM_URL") or "https://prod1.datalayer.run",
+        default=os.environ.get("DATALAYER_IAM_URL") or "https://core1.datalayer.run",
         help="IAM's host.",
     )
     parser.add_argument("--yes", action="store_true", help="Mint without asking.")

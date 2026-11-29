@@ -100,7 +100,7 @@ const LOCAL_JUPYTER_SANDBOX = (() => {
   }
 })();
 
-const DEFAULT_DATALAYER_SERVICE_URL = 'https://prod1.datalayer.run';
+const DEFAULT_DATALAYER_SERVICE_URL = 'https://core1.datalayer.run';
 
 /**
  * localStorage key recording that the user explicitly signed out. When set, the
@@ -1138,11 +1138,11 @@ export function AgentNode() {
       const aiInferenceUrl =
         getConfigUrlFromDocument('aiInferenceUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_AI_INFERENCE_URL ||
-        'https://r1.datalayer.run';
+        'https://run1.datalayer.run';
       const aiAgentsUrl =
         getConfigUrlFromDocument('aiAgentsUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_AI_AGENTS_URL ||
-        'https://r1.datalayer.run';
+        'https://run1.datalayer.run';
       const datalayerMcpServerUrl =
         getConfigUrlFromDocument('datalayerMcpServerUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_MCP_SERVER_URL ||

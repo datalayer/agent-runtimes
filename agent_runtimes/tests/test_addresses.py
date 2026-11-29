@@ -938,7 +938,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
 
     monkeypatch.setattr(principal, "launched_for", lambda: "dep-1")
     monkeypatch.setattr(principal, "_asked_with_proof", with_proof)
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.example")
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
     store = DatalayerCompanyStore("shop", http=client)
     assert await store.get("session", "s1") is None

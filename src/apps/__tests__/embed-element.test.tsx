@@ -58,7 +58,7 @@ vi.mock('../../hooks/useAgentRuntimes', () => ({
     seen.runtimes.push(options);
     return {
       runtime: options.autoStart
-        ? { agentBaseUrl: 'https://r1.example/agent-runtimes/pod' }
+        ? { agentBaseUrl: 'https://run1.example/agent-runtimes/pod' }
         : null,
       error: null,
     };
@@ -296,7 +296,7 @@ describe('AppEmbed, the React component', () => {
 
   it('floats as the character alone for an application’s address, on the visitors’ runtime too', async () => {
     const app = chatApp();
-    const visitors = { url: 'https://r1.example/visitors', token: 'v' };
+    const visitors = { url: 'https://run1.example/visitors', token: 'v' };
     const { root } = await render(
       <AppFloating
         app={app}
@@ -667,7 +667,7 @@ deployment:
       seen.floating.length = 0;
       const element = document.createElement('datalayer-app');
       element.setAttribute('app', 'web-research');
-      element.setAttribute('api', 'https://r1.datalayer.run');
+      element.setAttribute('api', 'https://run1.datalayer.run');
       element.setAttribute('mode', mode);
       await act(async () => {
         document.body.appendChild(element);
@@ -679,9 +679,9 @@ deployment:
       expect(props).toMatchObject({
         target: 'datalayer',
         datalayerVisitors: {
-          url: 'https://r1.datalayer.run/api/runtime-visitors',
+          url: 'https://run1.datalayer.run/api/runtime-visitors',
           app: 'web-research',
-          inferenceUrl: 'https://r1.datalayer.run',
+          inferenceUrl: 'https://run1.datalayer.run',
         },
       });
       expect(props.app.id).toBe('web-research');
@@ -692,7 +692,7 @@ deployment:
 
   it('asks the AI plane for a visitor’s token when the snippet names no api, the platform’s configuration over it, api over both', async () => {
     // A bare <datalayer-app app="…">: ai-inference is on the AI plane with
-    // the agents that call it (r1); a bundle that asked prod1 for the
+    // the agents that call it (run1); a bundle that asked prod1 for the
     // visitor's token got "Failed to fetch" (28 October 2026).
     const configuration = coreStore.getState().configuration;
     const visitorsOf = async (attributes: Record<string, string>) => {
@@ -712,9 +712,9 @@ deployment:
     };
     try {
       expect(await visitorsOf({})).toEqual({
-        url: 'https://r1.datalayer.run/api/runtime-visitors',
+        url: 'https://run1.datalayer.run/api/runtime-visitors',
         app: 'web-research',
-        inferenceUrl: 'https://r1.datalayer.run',
+        inferenceUrl: 'https://run1.datalayer.run',
       });
       // The platform's configuration, when the page says it.
       coreStore.setState({
@@ -746,7 +746,7 @@ deployment:
       'fetch',
       vi.fn(async (url: string) => {
         expect(url).toBe(
-          'https://r1.datalayer.run/api/ai-agents/v1/apps/deployments/at/private-desk',
+          'https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/at/private-desk',
         );
         return new Response(
           JSON.stringify({ detail: 'No application is at this address.' }),
@@ -756,7 +756,7 @@ deployment:
     );
     const element = document.createElement('datalayer-app');
     element.setAttribute('app', 'private-desk');
-    element.setAttribute('api', 'https://r1.datalayer.run/');
+    element.setAttribute('api', 'https://run1.datalayer.run/');
     element.setAttribute('mode', 'bubble');
     await act(async () => {
       document.body.appendChild(element);
@@ -816,7 +816,7 @@ describe('reading an application on Datalayer with its token', () => {
   it('draws a chat from its spec, and frames a decision', async () => {
     const spec = dumpAppspec(chatApp());
     const chat = await readEmbeddedApp({
-      api: 'https://prod1.datalayer.run/',
+      api: 'https://core1.datalayer.run/',
       origin: 'https://datalayer.app',
       app: '01M',
       token: tokenNaming({ app_uid: '01M', deployment_uid: '01DEP' }),
@@ -824,7 +824,7 @@ describe('reading an application on Datalayer with its token', () => {
     });
     expect(chat.kind).toBe('spec');
     const decision = await readEmbeddedApp({
-      api: 'https://prod1.datalayer.run',
+      api: 'https://core1.datalayer.run',
       origin: 'https://datalayer.app',
       app: '01M',
       token: 't',
@@ -847,7 +847,7 @@ describe('reading an application on Datalayer with its token', () => {
     expect(embedTokenDeployment('a.%%%.b')).toBe(undefined);
     expect(EMBED_ATTRIBUTES).not.toHaveProperty('deployment');
     const refused = await readEmbeddedApp({
-      api: 'https://prod1.datalayer.run',
+      api: 'https://core1.datalayer.run',
       origin: 'https://datalayer.app',
       app: '01M',
       token: tokenNaming({ app_uid: '01M' }),
@@ -861,7 +861,7 @@ describe('reading an application on Datalayer with its token', () => {
 
   it('says the token lapsed, so that the host hands over a new one', async () => {
     const lapsed = await readEmbeddedApp({
-      api: 'https://prod1.datalayer.run',
+      api: 'https://core1.datalayer.run',
       origin: 'https://datalayer.app',
       app: '01M',
       token: 't',
