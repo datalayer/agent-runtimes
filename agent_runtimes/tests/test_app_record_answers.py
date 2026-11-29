@@ -161,6 +161,47 @@ def test_a_run_starts_in_the_record_at_once() -> None:
     assert sent[0]["entries"][1]["summary"] == "Inbox Triage is working"
 
 
+def test_a_start_that_names_no_agent_names_its_applications() -> None:
+    """Every start that gave no facts — a harness's session, a schedule's
+    tick, a question asked — wrote an opening naming an agent of ``""``, and
+    the record listed such a session nowhere (run1, 29 November 2026: a Code
+    Explainer's sessions). The application's agent is named, without its
+    version; what the facts do say is kept; an application with no agent
+    names itself, as the record's re-index does."""
+    sent: list = []
+
+    async def send(body: dict) -> None:
+        sent.append(body)
+
+    async def settle() -> None:
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+    explainer = APP_CATALOGUE["code-explainer"]
+    bare = AppSpec.model_validate({**explainer.model_dump(), "id": "bare", "agent": ""})
+
+    async def started(spec: AppSpec, session: str, **facts: Any) -> None:
+        recorder = AppRecorder(app=spec, send=send)
+        recorder.start(session, **facts)
+        recorder.ran(session)
+        await settle()
+
+    async def run() -> None:
+        await started(explainer, "s-5")
+        await started(
+            explainer,
+            "s-6",
+            facts={"agent": "", "title": "Explain it", "runs_on": {"kind": "runtime", "uid": "rt-9"}},
+        )
+        await started(bare, "s-7")
+
+    asyncio.run(run())
+    openings = [body["entries"][0]["payload"] for body in sent]
+    assert [opening["agent"] for opening in openings] == ["coding-agent-opencode", "coding-agent-opencode", "bare"]
+    assert openings[1]["title"] == "Explain it"
+    assert openings[1]["runs_on"] == {"kind": "runtime", "uid": "rt-9"}
+
+
 def test_a_swapped_in_recorder_goes_on_with_the_session_without_a_second_opening() -> (
     None
 ):
