@@ -573,6 +573,43 @@ app.yaml  Passes the instant checks
 
 Exit codes: `1` when the application is not ready, a safety test did not hold (an answer that never came counts as not holding), a test failed or the report could not be attached, `2` with `--strict` when something needs attention, and `3` when the safety set or a test was asked for but not judged (no judge, a launch you declined, or a run that could not start).
 
+### The agent specs of the catalogue
+
+`agent specs` lists the agent specs this package carries — the ones `agent
+--agentspec-id <id>` and an Appspec's `agent:` name — as a table: the id, the
+name with its emoji, whether the spec is enabled (`✓` or `–`), its
+description cut to the terminal's width, and its tags. The enabled come
+first, then the rest, each by name, and a last line counts them.
+
+```bash
+agent specs list                       # every agent spec, the enabled first
+agent specs list --enabled-only        # only the enabled ones
+agent specs list --json                # as JSON: id, name, emoji, enabled, description, tags, tagline, skills, mcp_servers
+agent specs search odoo                # the specs that say "odoo"
+agent specs search odoo invoice        # the specs that say both words
+agent specs search accounting --enabled-only --json   # each with the fields it matched in
+```
+
+`search` reads, whatever their case, a spec's id, name, description, tags,
+tagline, domain, presentation, goal, skills and MCP servers. With several
+words a spec must say **every** one, in any of those fields; the words found
+are highlighted in the table. Nothing found is said in a sentence, and the
+exit code stays `0` (`--json` prints `[]`).
+
+```text
+$ agent specs search odoo invoice
+╭────────────────────┬───────────────────────┬─────────┬──────────────────────────────────────────────────────────────────┬──────────────────────────╮
+│ ID                 │ Name                  │ Enabled │ Description                                                      │ Tags                     │
+├────────────────────┼───────────────────────┼─────────┼──────────────────────────────────────────────────────────────────┼──────────────────────────┤
+│ accountant         │ 🧮 Accountant         │    ✓    │ Work with Odoo accounting data to reconcile invoices and paymen… │ accounting,              │
+│                    │                       │         │                                                                  │ agent-worker, finance,   │
+│                    │                       │         │                                                                  │ reconciliation           │
+│ ap-invoice         │ 🧾 AP Invoice Analyst │    –    │ Extracts, codes, and matches supplier invoices to purchase orde… │ accounting, agent-worker │
+│ audit-pack-builder │ 🧾 Audit-Pack Builder │    –    │ Assembles auditable evidence packs from invoices, approvals, an… │ accounting, agent-worker │
+╰────────────────────┴───────────────────────┴─────────┴──────────────────────────────────────────────────────────────────┴──────────────────────────╯
+3 agent spec(s), 1 enabled.
+```
+
 ### A scene's rehearsal
 
 A scene (`agentspecs.scenes`, `agent.scene/v1`) stages a team and says what
@@ -886,6 +923,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run` (see below) |
 | `apps` | Applications: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
+| `specs` | Agent specs: `list` the catalogue, the enabled first, or `search` it for every word given (see above) |
 | `agents` | Agent runtime lifecycle commands |
 | `agent-nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |

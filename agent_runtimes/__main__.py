@@ -99,6 +99,7 @@ from agent_runtimes.commands.serve import (
     serve_server,
 )
 from agent_runtimes.commands.sessions import app as sessions_app
+from agent_runtimes.commands.specs import app as specs_app
 from agent_runtimes.commands.tool_approvals import app as tool_approvals_app
 from agent_runtimes.utils.logs import AWS_LOGGERS, asked_verbose, quiet_loggers
 
@@ -654,6 +655,7 @@ app.add_typer(agentcore_app)
 app.add_typer(kagent_app)
 app.add_typer(sessions_app)
 app.add_typer(scenes_app)
+app.add_typer(specs_app)
 app.command("events-list")(events_list)
 app.command("event-ls")(events_ls)
 app.command("events-ls")(events_ls)
