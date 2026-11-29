@@ -12,7 +12,7 @@
  * Shopper's `show_basket`, the Accountant's `show_reconciliation`, the
  * Marketer's `post_to_x` — where the call lands in the transcript. It binds
  * that tool (`ToolBindings`, with or without a server's prefix) to a display
- * type of its own and renders that type (`Renderers`), as `pap-sign-in` does:
+ * type of its own and renders that type (`Renderers`), as `poppy-sign-in` does:
  * no plugin silences another, and a tool nobody claims keeps the chat's row.
  *
  * A card reads what the agent passed (`args`) while the call runs and what

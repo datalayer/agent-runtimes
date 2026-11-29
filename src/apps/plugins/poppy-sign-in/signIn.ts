@@ -7,7 +7,7 @@
  * What the gateway's `pap_sign_in` answers, read and checked: kept in
  * `portable/signIn`, which Datalayer Mobile reads too.
  *
- * @module apps/plugins/pap-sign-in/signIn
+ * @module apps/plugins/poppy-sign-in/signIn
  */
 
 export * from '../../../portable/signIn';

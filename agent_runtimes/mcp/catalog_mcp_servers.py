@@ -372,7 +372,7 @@ DATALAYER_MCP_SERVER_0_0_1 = MCPServer(
     },
     required_env_vars=["DATALAYER_API_KEY:0.0.1"],
     ui=[
-        {"plugin": "pap-sign-in"},
+        {"plugin": "poppy-sign-in"},
         {"plugin": "earth-scenes", "renderer": "a2ui"},
         {"plugin": "earth-index", "renderer": "a2ui"},
         {"plugin": "bank-reconciliation", "renderer": "a2ui"},

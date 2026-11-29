@@ -148,74 +148,6 @@ export const PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_STAGE_0_0_1: StageSpec = {
   emoji: '✈️',
 };
 
-export const PAP_A_PERSON_AND_A_COMPANY_STAGE_0_0_1: StageSpec = {
-  id: 'pap-a-person-and-a-company',
-  version: '0.0.1',
-  name: 'A Person and a Company',
-  description:
-    'Ada’s agent asks a shop about her order, and she signs in at the shop itself.',
-  scene: 'pap-a-person-and-a-company:0.0.1',
-  app: '',
-  battle: '',
-  deployments: {},
-  public: true,
-  enabled: true,
-  tags: ['example', 'scripted', 'pap', 'slice-1'],
-  icon: 'people',
-  emoji: '🧥',
-};
-
-export const PAP_APPROVE_ONCE_STAGE_0_0_1: StageSpec = {
-  id: 'pap-approve-once',
-  version: '0.0.1',
-  name: 'A Change, Approved Once',
-  description:
-    'The shop proposes an exchange; Ada approves its exact terms, and it is done once.',
-  scene: 'pap-approve-once:0.0.1',
-  app: '',
-  battle: '',
-  deployments: {},
-  public: true,
-  enabled: true,
-  tags: ['example', 'scripted', 'pap', 'slice-2'],
-  icon: 'people',
-  emoji: '🔁',
-};
-
-export const PAP_TWO_COMPANIES_STAGE_0_0_1: StageSpec = {
-  id: 'pap-two-companies',
-  version: '0.0.1',
-  name: 'Two Companies Together',
-  description:
-    'An accounting firm pays a bill at Ada’s bank, and every payment is Ada’s approval.',
-  scene: 'pap-two-companies:0.0.1',
-  app: '',
-  battle: '',
-  deployments: {},
-  public: true,
-  enabled: true,
-  tags: ['example', 'scripted', 'pap', 'slice-4'],
-  icon: 'people',
-  emoji: '🏦',
-};
-
-export const PAP_YOUR_APPLICATION_A_COMPANY_STAGE_0_0_1: StageSpec = {
-  id: 'pap-your-application-a-company',
-  version: '0.0.1',
-  name: 'Your Application, a Company',
-  description:
-    'An application built in the Studio answers people’s own agents as a company does.',
-  scene: 'pap-your-application-a-company:0.0.1',
-  app: '',
-  battle: '',
-  deployments: {},
-  public: true,
-  enabled: true,
-  tags: ['example', 'scripted', 'pap', 'slice-3'],
-  icon: 'people',
-  emoji: '🏪',
-};
-
 export const PONG_STAGE_0_0_1: StageSpec = {
   id: 'pong',
   version: '0.0.1',
@@ -231,6 +163,74 @@ export const PONG_STAGE_0_0_1: StageSpec = {
   tags: ['example', 'battle'],
   icon: 'play',
   emoji: '🏓',
+};
+
+export const POPPY_A_PERSON_AND_A_COMPANY_STAGE_0_0_1: StageSpec = {
+  id: 'poppy-a-person-and-a-company',
+  version: '0.0.1',
+  name: 'A Person and a Company',
+  description:
+    'Ada’s agent asks a shop about her order, and she signs in at the shop itself.',
+  scene: 'poppy-a-person-and-a-company:0.0.1',
+  app: '',
+  battle: '',
+  deployments: {},
+  public: true,
+  enabled: true,
+  tags: ['example', 'scripted', 'poppy', 'slice-1'],
+  icon: 'people',
+  emoji: '🧥',
+};
+
+export const POPPY_APPROVE_ONCE_STAGE_0_0_1: StageSpec = {
+  id: 'poppy-approve-once',
+  version: '0.0.1',
+  name: 'A Change, Approved Once',
+  description:
+    'The shop proposes an exchange; Ada approves its exact terms, and it is done once.',
+  scene: 'poppy-approve-once:0.0.1',
+  app: '',
+  battle: '',
+  deployments: {},
+  public: true,
+  enabled: true,
+  tags: ['example', 'scripted', 'poppy', 'slice-2'],
+  icon: 'people',
+  emoji: '🔁',
+};
+
+export const POPPY_TWO_COMPANIES_STAGE_0_0_1: StageSpec = {
+  id: 'poppy-two-companies',
+  version: '0.0.1',
+  name: 'Two Companies Together',
+  description:
+    'An accounting firm pays a bill at Ada’s bank, and every payment is Ada’s approval.',
+  scene: 'poppy-two-companies:0.0.1',
+  app: '',
+  battle: '',
+  deployments: {},
+  public: true,
+  enabled: true,
+  tags: ['example', 'scripted', 'poppy', 'slice-4'],
+  icon: 'people',
+  emoji: '🏦',
+};
+
+export const POPPY_YOUR_APPLICATION_A_COMPANY_STAGE_0_0_1: StageSpec = {
+  id: 'poppy-your-application-a-company',
+  version: '0.0.1',
+  name: 'Your Application, a Company',
+  description:
+    'An application built in the Studio answers people’s own agents as a company does.',
+  scene: 'poppy-your-application-a-company:0.0.1',
+  app: '',
+  battle: '',
+  deployments: {},
+  public: true,
+  enabled: true,
+  tags: ['example', 'scripted', 'poppy', 'slice-3'],
+  icon: 'people',
+  emoji: '🏪',
 };
 
 export const SALES_AND_ACCOUNTING_STAGE_0_0_1: StageSpec = {
@@ -278,11 +278,12 @@ export const STAGE_CATALOGUE: Record<string, StageSpec> = {
   'month-end-close': MONTH_END_CLOSE_STAGE_0_0_1,
   'pact-a-personal-agent-at-a-business':
     PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_STAGE_0_0_1,
-  'pap-a-person-and-a-company': PAP_A_PERSON_AND_A_COMPANY_STAGE_0_0_1,
-  'pap-approve-once': PAP_APPROVE_ONCE_STAGE_0_0_1,
-  'pap-two-companies': PAP_TWO_COMPANIES_STAGE_0_0_1,
-  'pap-your-application-a-company': PAP_YOUR_APPLICATION_A_COMPANY_STAGE_0_0_1,
   pong: PONG_STAGE_0_0_1,
+  'poppy-a-person-and-a-company': POPPY_A_PERSON_AND_A_COMPANY_STAGE_0_0_1,
+  'poppy-approve-once': POPPY_APPROVE_ONCE_STAGE_0_0_1,
+  'poppy-two-companies': POPPY_TWO_COMPANIES_STAGE_0_0_1,
+  'poppy-your-application-a-company':
+    POPPY_YOUR_APPLICATION_A_COMPANY_STAGE_0_0_1,
   'sales-and-accounting': SALES_AND_ACCOUNTING_STAGE_0_0_1,
   'ucp-a-purchase-approved': UCP_A_PURCHASE_APPROVED_STAGE_0_0_1,
 };

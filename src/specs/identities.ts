@@ -422,15 +422,15 @@ export const ORGANIZATION_OIDC_IDENTITY_0_0_1: IdentitySpec = {
   emoji: '🏢',
 };
 
-export const PAP_COMPANY_IDENTITY_0_0_1: IdentitySpec = {
-  id: 'pap-company',
+export const POPPY_COMPANY_IDENTITY_0_0_1: IdentitySpec = {
+  id: 'poppy-company',
   version: '0.0.1',
-  name: 'PAP company',
+  name: 'Poppy company',
   description:
     'A business answering the personal agents its customers bring: it verifies their client assertions and DPoP proofs against the published keys, signs the person in by itself or mediated, and holds one Account Token per person and application.',
   subject: 'organization',
-  provider: 'pap',
-  protocols: ['pap', 'pact'],
+  provider: 'poppy',
+  protocols: ['poppy', 'pact'],
   inbound: {
     kind: 'dpop',
     issuer: '',
@@ -466,20 +466,20 @@ export const PAP_COMPANY_IDENTITY_0_0_1: IdentitySpec = {
     dpop: true,
   },
   enabled: true,
-  tags: ['pap', 'company'],
+  tags: ['poppy', 'company'],
   icon: 'briefcase',
   emoji: '🏪',
 };
 
-export const PAP_PERSON_IDENTITY_0_0_1: IdentitySpec = {
-  id: 'pap-person',
+export const POPPY_PERSON_IDENTITY_0_0_1: IdentitySpec = {
+  id: 'poppy-person',
   version: '0.0.1',
-  name: 'PAP person, for themselves',
+  name: 'Poppy person, for themselves',
   description:
     'A person who connects their own account at a company, with no application acting for them: the tenant is the person, pairwise and DPoP-bound as an application is.',
   subject: 'person',
-  provider: 'pap',
-  protocols: ['pap'],
+  provider: 'poppy',
+  protocols: ['poppy'],
   inbound: {
     kind: 'dpop',
     issuer: '',
@@ -515,20 +515,20 @@ export const PAP_PERSON_IDENTITY_0_0_1: IdentitySpec = {
     dpop: true,
   },
   enabled: true,
-  tags: ['pap', 'person'],
+  tags: ['poppy', 'person'],
   icon: 'person',
   emoji: '🧑‍💼',
 };
 
-export const PAP_PERSONAL_AGENT_IDENTITY_0_0_1: IdentitySpec = {
-  id: 'pap-personal-agent',
+export const POPPY_PERSONAL_AGENT_IDENTITY_0_0_1: IdentitySpec = {
+  id: 'poppy-personal-agent',
   version: '0.0.1',
-  name: 'PAP personal agent',
+  name: 'Poppy personal agent',
   description:
     'An application acting for a person at a company, under the Personal Agent Protocol: one client id per application published with its keys, a pairwise user id per company that companies cannot link, DPoP-bound tokens, keys signed in Vault transit and never handed to a runtime.',
   subject: 'application',
-  provider: 'pap',
-  protocols: ['pap', 'web-bot-auth'],
+  provider: 'poppy',
+  protocols: ['poppy', 'web-bot-auth'],
   inbound: {
     kind: 'dpop',
     issuer: '',
@@ -564,7 +564,7 @@ export const PAP_PERSONAL_AGENT_IDENTITY_0_0_1: IdentitySpec = {
     dpop: true,
   },
   enabled: true,
-  tags: ['pap', 'personal-agent'],
+  tags: ['poppy', 'personal-agent'],
   icon: 'person',
   emoji: '🙋',
 };
@@ -621,9 +621,9 @@ export const IDENTITY_CATALOGUE: Record<string, IdentitySpec> = {
   'datalayer-service-agent': DATALAYER_SERVICE_AGENT_IDENTITY_0_0_1,
   'datalayer-visitor': DATALAYER_VISITOR_IDENTITY_0_0_1,
   'organization-oidc': ORGANIZATION_OIDC_IDENTITY_0_0_1,
-  'pap-company': PAP_COMPANY_IDENTITY_0_0_1,
-  'pap-person': PAP_PERSON_IDENTITY_0_0_1,
-  'pap-personal-agent': PAP_PERSONAL_AGENT_IDENTITY_0_0_1,
+  'poppy-company': POPPY_COMPANY_IDENTITY_0_0_1,
+  'poppy-person': POPPY_PERSON_IDENTITY_0_0_1,
+  'poppy-personal-agent': POPPY_PERSONAL_AGENT_IDENTITY_0_0_1,
   'web-bot-auth-agent': WEB_BOT_AUTH_AGENT_IDENTITY_0_0_1,
 };
 

@@ -23,7 +23,7 @@ app = Application(
     "pap-company-connection",
     "chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
-    ui=[{"plugin": "chat"}, {"plugin": "pap-sign-in"}],
+    ui=[{"plugin": "chat"}, {"plugin": "poppy-sign-in"}],
     agent="blank:0.0.1",
     name="PAP Company Connection",
     description=(

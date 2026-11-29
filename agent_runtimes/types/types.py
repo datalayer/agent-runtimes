@@ -552,7 +552,7 @@ class ProtocolSpec(BaseModel):
     names the ones it speaks.
     """
 
-    id: str = Field(..., description="What `protocols` lists (e.g. 'pap')")
+    id: str = Field(..., description="What `protocols` lists (e.g. 'poppy')")
     version: str = Field(default="0.0.1", description="Specification version")
     name: str = Field(..., description="Display name")
     description: str = Field(default="", description="What it does")

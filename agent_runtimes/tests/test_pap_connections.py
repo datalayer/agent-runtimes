@@ -246,7 +246,7 @@ def test_the_pap_tools_are_classed_as_agentspecs_classes_them() -> None:
             for name in protocol_tool_names(protocol)
         }
 
-    assert TOOL_CLASSES == of("pap")
+    assert TOOL_CLASSES == of("poppy")
     assert TOOL_CLASSES["pap_confirm"] == ("write", "buy")
     # The tables name the gateway's tools; the clients' operations are the same without the prefix.
     assert {f"ucp_{name}": (cls,) for name, cls in UCP_CLASSES.items()} == of("ucp")

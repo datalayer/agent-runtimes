@@ -754,10 +754,15 @@ BOOKKEEPING_DESK_APP_0_0_3 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [
             {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
-            {"plugin": "pap-sign-in", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "poppy-sign-in",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
         ],
         "pap": {
             "profile": "draft-01",
@@ -2770,7 +2775,7 @@ EXCHANGE_DESK_APP_0_0_3 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pap": {
             "profile": "draft-01",
@@ -3468,10 +3473,15 @@ LIVE_SHOP_CHAT_APP_0_0_2 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [
             {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
-            {"plugin": "pap-sign-in", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "poppy-sign-in",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
         ],
         "pap": {
             "profile": "draft-01",
@@ -4719,7 +4729,7 @@ ONLINE_SHOP_APP_0_0_1 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [{"plugin": "chat", "renderer": None, "placement": None, "tab": None}],
         "pap": {
             "profile": "draft-01",
@@ -4897,10 +4907,15 @@ ORDER_DESK_APP_0_0_2 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [
             {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
-            {"plugin": "pap-sign-in", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "poppy-sign-in",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
         ],
         "pap": {
             "profile": "draft-01",
@@ -5077,10 +5092,15 @@ ORDER_TRACKER_APP_0_0_2 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [
             {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
-            {"plugin": "pap-sign-in", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "poppy-sign-in",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
         ],
         "pap": {
             "profile": "draft-01",
@@ -6124,10 +6144,15 @@ RETURNS_DESK_APP_0_0_2 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [
             {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
-            {"plugin": "pap-sign-in", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "poppy-sign-in",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
         ],
         "pap": {
             "profile": "draft-01",
@@ -6774,10 +6799,15 @@ SHOP_CONCIERGE_APP_0_0_2 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [
             {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
-            {"plugin": "pap-sign-in", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "poppy-sign-in",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
         ],
         "pap": {
             "profile": "draft-01",
@@ -7082,10 +7112,15 @@ SHOPPER_TRYOUT_APP_0_0_13 = AppSpec.model_validate(
                 "optional": False,
             }
         ],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [
             {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
-            {"plugin": "pap-sign-in", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "poppy-sign-in",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
             {"plugin": "shop-header", "renderer": None, "placement": None, "tab": None},
             {"plugin": "notices", "renderer": None, "placement": None, "tab": None},
             {
@@ -7430,10 +7465,15 @@ SIGN_IN_DESK_APP_0_0_2 = AppSpec.model_validate(
         "context": [],
         "contents": [],
         "connections": [],
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "ui": [
             {"plugin": "chat", "renderer": None, "placement": None, "tab": None},
-            {"plugin": "pap-sign-in", "renderer": None, "placement": None, "tab": None},
+            {
+                "plugin": "poppy-sign-in",
+                "renderer": None,
+                "placement": None,
+                "tab": None,
+            },
         ],
         "pap": {
             "profile": "draft-01",

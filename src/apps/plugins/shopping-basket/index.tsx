@@ -8,7 +8,7 @@
  * message drawn by the A2UI renderer: each item with its seller, quantity
  * and price, the shipping, the total summed here. **Buy** sends *buy this
  * basket* as the person's next turn: the agent then proposes the purchase at
- * the company, which is approved on its exact terms (`pap-purchase`), or
+ * the company, which is approved on its exact terms (`poppy-purchase`), or
  * gives the seller's checkout. Nothing is bought from the card itself.
  * Draws `show_basket`, the items' photos in a row under it when they have
  * them.

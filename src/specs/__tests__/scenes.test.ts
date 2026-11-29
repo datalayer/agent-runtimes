@@ -138,7 +138,7 @@ describe('the scene catalogue', () => {
       'month-end-close/recording.json',
     );
     expect(
-      SCENE_CATALOGUE['pap-approve-once'].rehearsal.recording,
+      SCENE_CATALOGUE['poppy-approve-once'].rehearsal.recording,
     ).toBeUndefined();
     const pair = SCENE_CATALOGUE['sales-and-accounting'];
     expect(pair.cast[0].talksTo).toEqual([

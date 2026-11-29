@@ -99,14 +99,14 @@ class PapPlugin:
             DESCRIPTIONS,
             ProtocolDescription(
                 id="pap",
-                name="Personal Agent Protocol",
+                name="Poppy",
                 layer="consent",
                 version=_version(),
-                roles=protocol_roles("pap"),
+                roles=protocol_roles("poppy"),
                 status="implemented",
                 specification="https://personalagentprotocol.org/docs/spec",
                 plugin=PLUGIN,
-                catalogue="pap",
+                catalogue="poppy",
                 points=POINTS,
             ),
             contribution_id="pap",
@@ -124,7 +124,7 @@ def plugin() -> tuple[PluginManifest, PapPlugin]:
     """The PAP plugin, as the ``agent-protocols`` Extension delivers it."""
     return (
         protocol_manifest(
-            "pap",
+            "poppy",
             name=PLUGIN,
             contribution_points=list(POINTS),
             points_file=Path(__file__).with_name("reactor-points.json"),

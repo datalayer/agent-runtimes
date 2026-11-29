@@ -4,7 +4,7 @@
  */
 
 /**
- * `@datalayer/agent-plugin-pap-sign-in` — *Sign in at a company*, drawn where
+ * `@datalayer/agent-plugin-poppy-sign-in` — *Sign in at a company*, drawn where
  * the gateway's `pap_sign_in` answers.
  *
  * Its own renderer, for its own display type
@@ -20,7 +20,7 @@
  * through the workspace's `send`, held by a silent component in the chat's
  * title-bar slot, as the A2UI surface plugin holds its own.
  *
- * @module apps/plugins/pap-sign-in
+ * @module apps/plugins/poppy-sign-in
  */
 
 import { createElement, useEffect, type JSX } from 'react';
@@ -37,7 +37,7 @@ import { PapSignInCard } from './PapSignInCard';
 import { PAP_SIGN_IN_TOOL } from './signIn';
 import { uiManifestOf } from '../../uiManifest';
 
-export const PAP_SIGN_IN_PLUGIN_NAME = '@datalayer/agent-plugin-pap-sign-in';
+export const PAP_SIGN_IN_PLUGIN_NAME = '@datalayer/agent-plugin-poppy-sign-in';
 
 /** The display type of a sign-in waiting for the person. */
 export const PAP_SIGN_IN_TYPE = 'application/vnd.datalayer.pap.sign-in+json';
@@ -111,17 +111,17 @@ export function createPapSignInPlugin(): ReactorPlugin<
 
   const plugin = definePlugin({
     name: PAP_SIGN_IN_PLUGIN_NAME,
-    ...uiManifestOf('pap-sign-in'),
+    ...uiManifestOf('poppy-sign-in'),
     contributes: [
       contribution(
         Renderers,
         defineRenderer({ type: PAP_SIGN_IN_TYPE, component: SignIn }),
-        { id: 'pap-sign-in' },
+        { id: 'poppy-sign-in' },
       ),
       contribution(
         ToolBindings,
         { tool: PAP_SIGN_IN_TOOL, type: PAP_SIGN_IN_TYPE },
-        { id: 'pap-sign-in' },
+        { id: 'poppy-sign-in' },
       ),
     ],
     build() {
@@ -129,7 +129,7 @@ export function createPapSignInPlugin(): ReactorPlugin<
         components: [
           {
             slot: AgentSlots.chatHeader,
-            id: 'pap-sign-in',
+            id: 'poppy-sign-in',
             Component: Capture as never,
           },
         ],

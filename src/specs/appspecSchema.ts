@@ -1301,7 +1301,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     AppPapAlternative: {
       additionalProperties: false,
       description:
-        'Another way to do an excluded task (PAP draft 0.3 §8.2): instructions, references, or both.',
+        'Another way to do an excluded task (Poppy draft 0.3 §8.2): instructions, references, or both.',
       properties: {
         instructions: {
           anyOf: [
@@ -1332,7 +1332,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     AppPapCompany: {
       additionalProperties: false,
       description:
-        "The application is a company personal agents work with.\n\nPublished at PAP 0.3 as published: the application's `avatar` is served to personal agents\nas the company's logo (`organization.logo_uri`), and `sign_in_disabled` turns sign-in off\nfor them (`auth.disabled`), the company then answering them signed out only. At PAP draft 0.4\nits website says two things of itself (§6): `web_unscoped`, a browser signed in for the person\nhas everything the account can do there (`web.unscoped`), and `web_disabled`, personal agents\nare asked to use its agent and APIs rather than its website (`web.disabled`). The protocol\nversions it serves are the platform's, never an Appspec's.",
+        "The application is a company personal agents work with.\n\nPublished at Poppy 0.3 as published: the application's `avatar` is served to personal agents\nas the company's logo (`organization.logo_uri`), and `sign_in_disabled` turns sign-in off\nfor them (`auth.disabled`), the company then answering them signed out only. At Poppy draft 0.4\nits website says two things of itself (§6): `web_unscoped`, a browser signed in for the person\nhas everything the account can do there (`web.unscoped`), and `web_disabled`, personal agents\nare asked to use its agent and APIs rather than its website (`web.disabled`). The protocol\nversions it serves are the platform's, never an Appspec's.",
       properties: {
         enabled: {
           default: false,
@@ -1356,27 +1356,27 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         web_unscoped: {
           default: false,
           description:
-            'Whether a browser signed in for the person on its website has everything the account can do there, not only what the person approved (`web.unscoped`, PAP draft 0.4 §6): the person is told so when they sign in. Needs the `web` interface',
+            'Whether a browser signed in for the person on its website has everything the account can do there, not only what the person approved (`web.unscoped`, Poppy draft 0.4 §6): the person is told so when they sign in. Needs the `web` interface',
           title: 'Web Unscoped',
           type: 'boolean',
         },
         web_disabled: {
           default: false,
           description:
-            'Whether it asks personal agents not to use its website, but its agent and APIs (`web.disabled`, PAP draft 0.4 §6): a preference, not enforced. It then lists no `web` interface, and offers `agent` or `openapi`',
+            'Whether it asks personal agents not to use its website, but its agent and APIs (`web.disabled`, Poppy draft 0.4 §6): a preference, not enforced. It then lists no `web` interface, and offers `agent` or `openapi`',
           title: 'Web Disabled',
           type: 'boolean',
         },
         publish_skills: {
           default: false,
           description:
-            "Whether it publishes the application's skills to personal agents as a `skill_index` (PAP 0.3 §9.4, the pinned Agent Skills revision): only the skills whose SKILL.md says it is public and that need no secret are listed, Company content granting no access",
+            "Whether it publishes the application's skills to personal agents as a `skill_index` (Poppy 0.3 §9.4, the pinned Agent Skills revision): only the skills whose SKILL.md says it is public and that need no secret are listed, Company content granting no access",
           title: 'Publish Skills',
           type: 'boolean',
         },
         interfaces: {
           description:
-            "How personal agents reach it: `agent`, `openapi`, `mcp`, and `web` — its pages, a browser joining the person's Session through the one-time-code form (PAP draft 0.3 §6)",
+            "How personal agents reach it: `agent`, `openapi`, `mcp`, and `web` — its pages, a browser joining the person's Session through the one-time-code form (Poppy draft 0.3 §6)",
           items: {
             $ref: '#/$defs/PapInterface',
           },
@@ -1430,7 +1430,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     AppPapCompanyScope: {
       additionalProperties: false,
       description:
-        'A scope the company offers: its name, what it allows, and its hints (PAP draft 0.3 §4.4).\n\nThe description is published in `auth.scopes`; the hints, when given, in\n`auth.scope_hints`. Without them the hints are derived from the Rules\nclasses of the tools behind the scope.',
+        'A scope the company offers: its name, what it allows, and its hints (Poppy draft 0.3 §4.4).\n\nThe description is published in `auth.scopes`; the hints, when given, in\n`auth.scope_hints`. Without them the hints are derived from the Rules\nclasses of the tools behind the scope.',
       properties: {
         name: {
           description: 'The scope, in OAuth syntax: `orders:read`',
@@ -1542,7 +1542,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     AppPapExcludedTask: {
       additionalProperties: false,
       description:
-        'A task the company chose not to offer through the protocol (PAP draft 0.3 §8.1).',
+        'A task the company chose not to offer through the protocol (Poppy draft 0.3 §8.1).',
       properties: {
         task: {
           description: 'The task, as a person says it, at most 200 characters',
@@ -2727,20 +2727,20 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     },
     PapInterface: {
       description:
-        'How a Personal Agent Protocol company is reached (PAP §3.1).',
+        'How a Personal Agent Protocol company is reached (Poppy §3.1).',
       enum: ['agent', 'openapi', 'mcp', 'web'],
       title: 'PapInterface',
       type: 'string',
     },
     PapReferenceType: {
-      description: 'Where an alternative points (PAP draft 0.3 §8.2).',
+      description: 'Where an alternative points (Poppy draft 0.3 §8.2).',
       enum: ['openapi', 'mcp', 'web'],
       title: 'PapReferenceType',
       type: 'string',
     },
     PapScopeChanges: {
       description:
-        'The most consequential thing a scope lets an agent do (PAP draft 0.3 §4.4).',
+        'The most consequential thing a scope lets an agent do (Poppy draft 0.3 §4.4).',
       enum: ['none', 'reversible', 'irreversible'],
       title: 'PapScopeChanges',
       type: 'string',

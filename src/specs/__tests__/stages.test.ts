@@ -62,7 +62,7 @@ describe('the Stage catalogue', () => {
       'change-detection': 'change-detection-stage',
     });
     // A scripted scene and a Battle play on no deployment of their own.
-    expect(getStage('pap-approve-once')?.deployments).toEqual({});
+    expect(getStage('poppy-approve-once')?.deployments).toEqual({});
     expect(getStage('pong')?.deployments).toEqual({});
     expect(getStage('pong')?.emoji).toBe('🏓');
     expect(getStage('nobody')).toBeUndefined();

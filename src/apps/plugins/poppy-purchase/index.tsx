@@ -4,7 +4,7 @@
  */
 
 /**
- * `@datalayer/agent-plugin-pap-purchase` — a company's operation the person
+ * `@datalayer/agent-plugin-poppy-purchase` — a company's operation the person
  * approves, in the chat: the company by its name and domain, its own
  * summary, every term, what the terms check found, the operation and its
  * exact revision, until when it holds. Drawn above the chat's own approval
@@ -16,7 +16,7 @@
  * reading of the operation for Slack, the phone and the web chat. A field it
  * cannot show says so, and the reason is drawn.
  *
- * @module apps/plugins/pap-purchase
+ * @module apps/plugins/poppy-purchase
  */
 
 import type { JSX } from 'react';
@@ -35,7 +35,8 @@ import {
 } from '../../toolCards/kit';
 import { PhotoStrip } from '../../toolCards/productPhoto';
 
-export const PAP_PURCHASE_PLUGIN_NAME = '@datalayer/agent-plugin-pap-purchase';
+export const PAP_PURCHASE_PLUGIN_NAME =
+  '@datalayer/agent-plugin-poppy-purchase';
 
 export const PAP_PURCHASE_WORDS = {
   title: (company: string) => `Approve at ${company}`,
@@ -193,7 +194,7 @@ export function PapPurchaseCard({
 }
 
 export const PapPurchasePlugin = defineToolCardPlugin({
-  id: 'pap-purchase',
+  id: 'poppy-purchase',
   displayName: 'Approve a purchase',
   description:
     'A company’s operation the person approves: the company, its terms, the exact revision and until when it holds, with the photos of the products it is about.',

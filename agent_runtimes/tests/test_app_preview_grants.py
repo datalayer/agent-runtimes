@@ -251,7 +251,7 @@ def test_its_companies_are_asked_for_with_its_spaces(
     companies its Appspec works with beside its Spaces."""
     shop: dict[str, Any] = {
         **DESK,
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "pap": {
             "profile": "draft-01",
             "connections": [

@@ -1098,7 +1098,7 @@ export const PROTOCOL_TOOL_CLASSES: Record<
       pact_disconnect: ['write'],
     },
   },
-  pap: {
+  poppy: {
     connection: 'pap',
     tools: {
       pap_company: ['read'],

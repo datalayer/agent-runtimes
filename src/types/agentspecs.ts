@@ -320,7 +320,7 @@ export type ProtocolLayer =
  * An agent spec's or an application's `protocols` names the ones it speaks.
  */
 export interface ProtocolSpec {
-  /** What `protocols` lists (e.g. 'pap'). */
+  /** What `protocols` lists (e.g. 'poppy'). */
   id: string;
   version: string;
   name: string;
@@ -886,7 +886,7 @@ export interface IdentitySpec {
   description: string;
   subject:
     'person' | 'agent' | 'application' | 'organization' | 'visitor' | 'service';
-  provider: 'datalayer' | 'pap' | 'aws-agentcore' | 'oidc';
+  provider: 'datalayer' | 'poppy' | 'aws-agentcore' | 'oidc';
   /** Protocols of the catalogue it speaks, by id. */
   protocols: string[];
   /** How a caller proves it on the way in. */

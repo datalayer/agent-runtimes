@@ -16,7 +16,7 @@ import {
   readPapSignIn,
   safeSignInUrl,
   signInReturnOf,
-} from '../plugins/pap-sign-in/signIn';
+} from '../plugins/poppy-sign-in/signIn';
 
 const DEVICE = {
   status: 'waiting_for_the_person',

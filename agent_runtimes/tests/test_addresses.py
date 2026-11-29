@@ -135,7 +135,7 @@ APP = {
 
 COMPANY: dict[str, Any] = {
     **APP,
-    "protocols": ["pap"],
+    "protocols": ["poppy"],
     "pap": {
         "profile": "draft-01",
         "company": {

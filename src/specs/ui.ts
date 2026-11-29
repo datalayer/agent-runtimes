@@ -2969,64 +2969,6 @@ export const PAGE_SHEET_UI_0_0_1: UISpec = {
   components: [],
 };
 
-export const PAP_PURCHASE_UI_0_0_1: UISpec = {
-  id: 'pap-purchase',
-  version: '0.0.1',
-  name: 'Approve a purchase',
-  description:
-    "A company's operation you approve, in the chat: the company, its summary and every term, the exact revision and until when it holds, above the chat's own approval (pap_confirm).",
-  emoji: '💳',
-  octicon: 'credit-card',
-  plugin: '@datalayer/agent-plugin-pap-purchase',
-  folder: 'pap-purchase',
-  implementation: {
-    package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/pap-purchase',
-    export: 'PapPurchasePlugin',
-    kind: 'plugin',
-  },
-  contributions: {
-    slots: [],
-    points: ['reactor.ui.renderer', 'reactor.ui.toolBinding'],
-    commands: [],
-  },
-  contributionPoints: [],
-  settings: {},
-  renderers: [],
-  placements: ['message'],
-  catalog: '',
-  components: [],
-};
-
-export const PAP_SIGN_IN_UI_0_0_1: UISpec = {
-  id: 'pap-sign-in',
-  version: '0.0.1',
-  name: 'Sign in at a company',
-  description:
-    'Where your agent asks you to sign in at a company: its page, the code, and until when.',
-  emoji: '🔑',
-  octicon: 'sign-in',
-  plugin: '@datalayer/agent-plugin-pap-sign-in',
-  folder: 'pap-sign-in',
-  implementation: {
-    package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/pap-sign-in',
-    export: 'PapSignInPlugin',
-    kind: 'plugin',
-  },
-  contributions: {
-    slots: ['agent.chatHeader'],
-    points: ['reactor.ui.renderer', 'reactor.ui.toolBinding'],
-    commands: [],
-  },
-  contributionPoints: [],
-  settings: {},
-  renderers: ['mcp-ui'],
-  placements: ['message'],
-  catalog: '',
-  components: [],
-};
-
 export const PLUGIN_MANAGER_UI_0_0_1: UISpec = {
   id: 'plugin-manager',
   version: '0.0.1',
@@ -3052,6 +2994,64 @@ export const PLUGIN_MANAGER_UI_0_0_1: UISpec = {
   settings: {},
   renderers: [],
   placements: ['footer', 'header'],
+  catalog: '',
+  components: [],
+};
+
+export const POPPY_PURCHASE_UI_0_0_1: UISpec = {
+  id: 'poppy-purchase',
+  version: '0.0.1',
+  name: 'Approve a purchase',
+  description:
+    "A company's operation you approve, in the chat: the company, its summary and every term, the exact revision and until when it holds, above the chat's own approval (pap_confirm).",
+  emoji: '💳',
+  octicon: 'credit-card',
+  plugin: '@datalayer/agent-plugin-poppy-purchase',
+  folder: 'poppy-purchase',
+  implementation: {
+    package: '@datalayer/agent-runtimes',
+    module: 'lib/apps/plugins/poppy-purchase',
+    export: 'PapPurchasePlugin',
+    kind: 'plugin',
+  },
+  contributions: {
+    slots: [],
+    points: ['reactor.ui.renderer', 'reactor.ui.toolBinding'],
+    commands: [],
+  },
+  contributionPoints: [],
+  settings: {},
+  renderers: [],
+  placements: ['message'],
+  catalog: '',
+  components: [],
+};
+
+export const POPPY_SIGN_IN_UI_0_0_1: UISpec = {
+  id: 'poppy-sign-in',
+  version: '0.0.1',
+  name: 'Sign in at a company',
+  description:
+    'Where your agent asks you to sign in at a company: its page, the code, and until when.',
+  emoji: '🔑',
+  octicon: 'sign-in',
+  plugin: '@datalayer/agent-plugin-poppy-sign-in',
+  folder: 'poppy-sign-in',
+  implementation: {
+    package: '@datalayer/agent-runtimes',
+    module: 'lib/apps/plugins/poppy-sign-in',
+    export: 'PapSignInPlugin',
+    kind: 'plugin',
+  },
+  contributions: {
+    slots: ['agent.chatHeader'],
+    points: ['reactor.ui.renderer', 'reactor.ui.toolBinding'],
+    commands: [],
+  },
+  contributionPoints: [],
+  settings: {},
+  renderers: ['mcp-ui'],
+  placements: ['message'],
   catalog: '',
   components: [],
 };
@@ -3996,9 +3996,9 @@ export const UI_CATALOGUE: Record<string, UISpec> = {
   'page-notebook': PAGE_NOTEBOOK_UI_0_0_1,
   'page-react-flow': PAGE_REACT_FLOW_UI_0_0_1,
   'page-sheet': PAGE_SHEET_UI_0_0_1,
-  'pap-purchase': PAP_PURCHASE_UI_0_0_1,
-  'pap-sign-in': PAP_SIGN_IN_UI_0_0_1,
   'plugin-manager': PLUGIN_MANAGER_UI_0_0_1,
+  'poppy-purchase': POPPY_PURCHASE_UI_0_0_1,
+  'poppy-sign-in': POPPY_SIGN_IN_UI_0_0_1,
   'product-cards': PRODUCT_CARDS_UI_0_0_1,
   'product-comparison': PRODUCT_COMPARISON_UI_0_0_1,
   prompt: PROMPT_UI_0_0_1,

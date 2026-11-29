@@ -263,7 +263,7 @@ class Application:
         then the version of a code that says none (`declared_version`).
     protocols : Sequence[str]
         The agent protocols it speaks, ids of agentspecs' ``protocols``
-        (``["mcp", "pap"]``); a block of a protocol it writes lists it too.
+        (``["mcp", "poppy"]``); a block of a protocol it writes lists it too.
     ui : Sequence[Mapping[str, str]]
         Its UI plugins, each with the renderer it is exposed through when it is
         one (R8): ``[{"plugin": "a2ui-surface", "renderer": "a2ui"}]``.
@@ -947,8 +947,8 @@ class Application:
         pap = self._document.setdefault("pap", {"profile": PAP_PROFILES[-1]})
         # Its `pap` block is read only with the protocol listed: a builder that writes the block says the application speaks it.
         protocols = self._document.setdefault("protocols", [])
-        if "pap" not in protocols:
-            protocols.append("pap")
+        if "poppy" not in protocols:
+            protocols.append("poppy")
         self._spec = None
         return pap
 

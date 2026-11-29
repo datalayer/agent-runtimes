@@ -102,7 +102,7 @@ describe('the chat’s UI, merged', () => {
       anonymous: true,
     }).map(nameOf);
     expect(shopper).toContain('@datalayer/agent-plugin-shopping-basket');
-    expect(shopper).not.toContain('@datalayer/agent-plugin-pap-purchase');
+    expect(shopper).not.toContain('@datalayer/agent-plugin-poppy-purchase');
   });
 
   it('passes over the UI every chat has and an id it does not know', () => {
@@ -134,7 +134,7 @@ describe('the seed agents’ UI', () => {
   it('comes from what each uses', () => {
     expect(agentUiIdsOf('shopper')).toEqual(
       expect.arrayContaining([
-        'pap-purchase',
+        'poppy-purchase',
         'product-comparison',
         'shopping-basket',
       ]),

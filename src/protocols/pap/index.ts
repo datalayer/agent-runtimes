@@ -26,21 +26,21 @@ export const PapPlugin = definePlugin({
   name: PAP_PLUGIN,
   version: '1.0.0',
   description:
-    "Personal Agent Protocol: a person's agent at companies, and an application as a company, over the PAP SDK.",
+    "Poppy: a person's agent at companies, and an application as a company, over the Poppy SDK.",
   contributionPoints: [],
   contributes: [
     contribution(
       ProtocolDescriptions,
       {
         id: 'pap',
-        name: 'Personal Agent Protocol',
+        name: 'Poppy',
         layer: 'consent',
         version: DEFAULT_PROTOCOL_VERSION,
         roles: ['personal-agent', 'company'],
         status: 'implemented',
         specification: 'https://personalagentprotocol.org/docs/spec',
         plugin: PAP_PLUGIN,
-        catalogue: 'pap',
+        catalogue: 'poppy',
         points: [],
       },
       { id: 'pap', order: DEFAULT_ORDER },

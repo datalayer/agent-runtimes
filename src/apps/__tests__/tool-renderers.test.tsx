@@ -38,7 +38,7 @@ import type { DisplayItem, ToolCallRenderContext } from '../../types/chat';
 import {
   PAP_SIGN_IN_TYPE,
   createPapSignInPlugin,
-} from '../plugins/pap-sign-in';
+} from '../plugins/poppy-sign-in';
 
 const WEATHER_TYPE = 'application/vnd.tests.weather+json';
 

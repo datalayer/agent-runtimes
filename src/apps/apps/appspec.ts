@@ -242,7 +242,7 @@ export function uiFor(kind: AppKind, facts: AppUiFacts = {}): UiChoice[] {
     drawn.push({ plugin: 'a2ui-surface', renderer: 'a2ui' });
   }
   if (facts.signsIn) {
-    drawn.push({ plugin: 'pap-sign-in' });
+    drawn.push({ plugin: 'poppy-sign-in' });
   }
   if ((facts.layout ?? DEFAULT_LAYOUTS[kind]) !== 'chat') {
     drawn.push(

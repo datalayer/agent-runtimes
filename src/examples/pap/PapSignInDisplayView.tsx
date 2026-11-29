@@ -12,7 +12,7 @@
  * page the same result with the whole display in `_meta["reactor.ui/display"]`
  * (`agent_runtimes/transports/agui_displays.py`). The page finds it with
  * `resolveToolResult` and draws it with `ReactorDisplay`, which picks the
- * renderer the `pap-sign-in` plugin contributes. A plain `pap_sign_in` result,
+ * renderer the `poppy-sign-in` plugin contributes. A plain `pap_sign_in` result,
  * with no display, is found through the plugin's tool binding instead.
  */
 

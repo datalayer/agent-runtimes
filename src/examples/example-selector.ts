@@ -60,7 +60,7 @@ function inferTags(id: string): string[] {
   if (id.startsWith('AgUi')) tags.add('ag-ui');
   if (id.startsWith('A2Ui')) tags.add('a2ui');
   if (id.startsWith('AgentA2A')) tags.add('a2a');
-  if (id.startsWith('Pap')) tags.add('pap');
+  if (id.startsWith('Pap')) tags.add('poppy');
   if (id.includes('Notebook')) tags.add('notebook');
   if (id.includes('Lexical') || id.includes('Document')) tags.add('document');
   if (id.includes('Chat')) tags.add('chat');

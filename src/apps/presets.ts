@@ -49,7 +49,7 @@ import {
 } from './plugins/chat';
 import { ChatHeaderPlugin } from './plugins/chat-header';
 import { A2uiSurfacePlugin } from './plugins/a2ui-surface';
-import { PapSignInPlugin } from './plugins/pap-sign-in';
+import { PapSignInPlugin } from './plugins/poppy-sign-in';
 import { BrowserSessionPlugin } from './plugins/browser-session';
 import { ShieldDisplaysPlugin } from './plugins/shield-displays';
 import { AgentOutputsXlsxPlugin } from './plugins/agent-outputs/xlsx';

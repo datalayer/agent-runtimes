@@ -14,11 +14,11 @@
 import * as React from 'react';
 import { act, cleanup, render, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PapSignInCard } from '../plugins/pap-sign-in/PapSignInCard';
+import { PapSignInCard } from '../plugins/poppy-sign-in/PapSignInCard';
 import {
   PAP_SIGN_IN_CHANNEL,
   PAP_SIGN_IN_WORDS,
-} from '../plugins/pap-sign-in/signIn';
+} from '../plugins/poppy-sign-in/signIn';
 import type { ToolCallRenderContext } from '../../types/chat';
 
 afterEach(() => {

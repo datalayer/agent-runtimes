@@ -738,11 +738,11 @@ describe('a part dragged from the toolbox: dropped on the node of its kind, nowh
       protocols.filter(tool => tool.textContent?.includes('Not enabled today')),
     ).toEqual([]);
     fire(
-      $('[data-designer-tool="protocol:pap"]'),
+      $('[data-designer-tool="protocol:poppy"]'),
       new MouseEvent('click', { bubbles: true }),
     );
     expect(onChange.mock.calls[0][1]).toBe('designer:add:protocol-0');
-    expect(onChange.mock.calls[0][0].spec.protocols).toEqual(['pap']);
+    expect(onChange.mock.calls[0][0].spec.protocols).toEqual(['poppy']);
   });
 
   it('says on the Protocols node what a block configures and it does not list, as stored before `protocols`', () => {

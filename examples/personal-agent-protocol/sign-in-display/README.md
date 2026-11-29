@@ -22,7 +22,7 @@ it through the same plumbing a deployed agent uses:
   the same result with the whole display in `_meta`, the shape
   `resolveToolResult` (`@datalayer/reactor/ui`) reads; the chat then draws it
   with `ReactorDisplay` and the _Sign in at a company_ card of the
-  `pap-sign-in` plugin (see the **PAP Sign-In Display** gallery example).
+  `poppy-sign-in` plugin (see the **PAP Sign-In Display** gallery example).
 
 The tool returns which fields each side received and whether the model read the
 link or the code (it did not); it returns neither itself. A scripted model

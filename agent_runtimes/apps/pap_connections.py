@@ -45,13 +45,13 @@ from urllib.parse import quote
 from agent_runtimes.specs.actions import PROTOCOL_TOOL_CLASSES
 
 #: What each tool of the gateway's `pap` toolset can do: agentspecs'
-#: ``protocol-tools/pap.yaml``, as the gateway reads it.
+#: ``protocol-tools/poppy.yaml``, as the gateway reads it; by connection prefix.
 TOOL_CLASSES_BY_PROTOCOL: Dict[str, Dict[str, Tuple[str, ...]]] = {
-    protocol: {
+    prefix: {
         name: tuple(classes)
-        for name, classes in PROTOCOL_TOOL_CLASSES[protocol]["tools"].items()
+        for name, classes in PROTOCOL_TOOL_CLASSES[table]["tools"].items()
     }
-    for protocol in ("pap", "pact")
+    for prefix, table in (("pap", "poppy"), ("pact", "pact"))
 }
 # A merchant's tools, by its protocol (`ucp`, `acp`): agentspecs' tables name the toolsets' tools.
 TOOL_CLASSES_BY_PROTOCOL.update(

@@ -131,7 +131,7 @@ in which a secret survives.
 **PAP Sign-In Display** draws a `pap_sign_in` result the way the chat does:
 the AG-UI result carries the `PapSignIn` display in `_meta`,
 `resolveToolResult` (`@datalayer/reactor/ui`) finds it, and `ReactorDisplay`
-draws it with the renderer the `pap-sign-in` plugin contributes for
+draws it with the renderer the `poppy-sign-in` plugin contributes for
 `application/vnd.datalayer.pap.sign-in+json`: the company's domain, the page
 to open, the code for a device sign-in, and until when. A plain result of the
 same tool, with no display, is read by the plugin's tool binding.

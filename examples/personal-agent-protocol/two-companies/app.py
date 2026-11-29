@@ -50,7 +50,7 @@ TENANT = "atlas-example"
 PAIRWISE = "usr_ada_at_ledgerly_00000000"
 
 app = Application(
-    id="pap-two-companies",
+    id="poppy-two-companies",
     name="PAP Two Companies",
     description="Ledgerly is a company to Ada's agent and her personal agent at Northwind Bank.",
     kind="chat",

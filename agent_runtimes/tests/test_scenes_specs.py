@@ -33,10 +33,10 @@ DEMO_SCENES = (*HOME_SCENES, "coding-agent-behind-the-shield", "buy-from-a-shop"
 
 #: The Personal Agent Protocol's Stages, scripted.
 PAP_STAGES = (
-    "pap-a-person-and-a-company",
-    "pap-approve-once",
-    "pap-your-application-a-company",
-    "pap-two-companies",
+    "poppy-a-person-and-a-company",
+    "poppy-approve-once",
+    "poppy-your-application-a-company",
+    "poppy-two-companies",
 )
 #: The other protocols' Stages, scripted.
 PROTOCOL_STAGES = ("ucp-a-purchase-approved", "pact-a-personal-agent-at-a-business")

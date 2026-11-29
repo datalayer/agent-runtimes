@@ -62,7 +62,7 @@ const VIEW: AgentView = {
     },
   ],
   declares_openapi: true,
-  protocols: ['pap', 'a2a'],
+  protocols: ['poppy', 'a2a'],
   visibility: 'private',
   addresses: {
     agent: {

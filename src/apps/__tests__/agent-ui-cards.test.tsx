@@ -33,7 +33,7 @@ import { readEarthScenes } from '../plugins/earth-scenes';
 import { readIndexResult } from '../plugins/earth-index';
 import { readSavings } from '../plugins/aws-savings';
 import { readSocialAccounts } from '../plugins/social-accounts';
-import { papPurchasePhotos, readPapPurchase } from '../plugins/pap-purchase';
+import { papPurchasePhotos, readPapPurchase } from '../plugins/poppy-purchase';
 import { linkedInAsks } from '../plugins/linkedin-link';
 import { xBudgetLeft } from '../plugins/x-budget/xBudget';
 import {

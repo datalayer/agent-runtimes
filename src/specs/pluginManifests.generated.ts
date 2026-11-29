@@ -1429,7 +1429,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "deactivation_events": [],
       "dependencies": [],
       "description": "A person's agent working with a company for them — signed out, then signed in at the company, its changes confirmed by the person — and an application being a company personal agents reach.",
-      "display_name": "Personal Agent Protocol",
+      "display_name": "Poppy",
       "emoji": "",
       "extension": "agent-protocols",
       "frontend_dependencies": [],
@@ -1445,9 +1445,9 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           "appspec_block": "pap",
           "connects": "Companies, as a person's agent there, or being one",
           "description": "A person's agent working with a company for them — signed out, then signed in at the company, its changes confirmed by the person — and an application being a company personal agents reach.",
-          "id": "pap",
+          "id": "poppy",
           "layer": "consent",
-          "name": "Personal Agent Protocol",
+          "name": "Poppy",
           "packages": {
             "python": [
               "personal-agent-protocol"
@@ -1457,7 +1457,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             ]
           },
           "protocol_tools": [
-            "pap"
+            "poppy"
           ],
           "publisher": "Sierra, Meta",
           "roles": [

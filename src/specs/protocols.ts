@@ -137,10 +137,10 @@ export const PACT_PROTOCOL_0_0_1: ProtocolSpec = {
   appspecBlock: 'pact',
 };
 
-export const PAP_PROTOCOL_0_0_1: ProtocolSpec = {
-  id: 'pap',
+export const POPPY_PROTOCOL_0_0_1: ProtocolSpec = {
+  id: 'poppy',
   version: '0.0.1',
-  name: 'Personal Agent Protocol',
+  name: 'Poppy',
   description:
     "A person's agent working with a company for them — signed out, then signed in at the company, its changes confirmed by the person — and an application being a company personal agents reach.",
   publisher: 'Sierra, Meta',
@@ -154,7 +154,7 @@ export const PAP_PROTOCOL_0_0_1: ProtocolSpec = {
     python: ['personal-agent-protocol'],
     typescript: ['@datalayer/personal-agent-protocol'],
   },
-  protocolTools: ['pap'],
+  protocolTools: ['poppy'],
   appspecBlock: 'pap',
 };
 
@@ -229,7 +229,7 @@ export const PROTOCOL_CATALOGUE: Record<string, ProtocolSpec> = {
   'ag-ui': AG_UI_PROTOCOL_0_0_1,
   mcp: MCP_PROTOCOL_0_0_1,
   pact: PACT_PROTOCOL_0_0_1,
-  pap: PAP_PROTOCOL_0_0_1,
+  poppy: POPPY_PROTOCOL_0_0_1,
   tap: TAP_PROTOCOL_0_0_1,
   ucp: UCP_PROTOCOL_0_0_1,
   'web-bot-auth': WEB_BOT_AUTH_PROTOCOL_0_0_1,

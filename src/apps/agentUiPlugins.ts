@@ -93,7 +93,7 @@ import {
   pageReactFlowSidePlugin,
 } from './plugins/page-react-flow';
 import { PageSheetPlugin, pageSheetSidePlugin } from './plugins/page-sheet';
-import { PapPurchasePlugin } from './plugins/pap-purchase';
+import { PapPurchasePlugin } from './plugins/poppy-purchase';
 import { ProductCardsPlugin } from './plugins/product-cards';
 import { ProductComparisonPlugin } from './plugins/product-comparison';
 import { PublicLibraryPlugin } from './plugins/public-library';
@@ -202,7 +202,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     chrome: basketTotalPlugin,
     Chrome: BasketTotalChip,
   },
-  'pap-purchase': { needsConnection: true, message: PapPurchasePlugin },
+  'poppy-purchase': { needsConnection: true, message: PapPurchasePlugin },
   // The online shop, in its own chat and in the Shopper's.
   'product-cards': { needsConnection: false, message: ProductCardsPlugin },
   // The Accountant.
@@ -341,7 +341,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
 export const PRESET_UI = new Set([
   'chat',
   'a2ui-surface',
-  'pap-sign-in',
+  'poppy-sign-in',
   'browser-session',
 ]);
 

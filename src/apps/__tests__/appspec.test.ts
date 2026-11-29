@@ -479,7 +479,7 @@ describe('writing an Appspec', () => {
         },
       }),
     ).toEqual([
-      "Its `pap` block configures Personal Agent Protocol, which it does not list: add 'pap' to `protocols`.",
+      "Its `pap` block configures Poppy, which it does not list: add 'poppy' to `protocols`.",
     ]);
     expect(said({ a2a: { extensions: [{ uri: 'urn:x' }] } })[0]).toMatch(
       /add 'a2a' to `protocols`/,
@@ -541,7 +541,7 @@ describe('writing an Appspec', () => {
     };
     const { app, problems } = parseAppspec({
       kind: 'chat',
-      protocols: ['pap'],
+      protocols: ['poppy'],
       pap: { profile: 'draft-01', company },
     });
     expect(problems).toEqual([]);
@@ -552,7 +552,7 @@ describe('writing an Appspec', () => {
   it('reads and writes Personal Agent Protocol', () => {
     const { app, problems } = parseAppspec({
       kind: 'chat',
-      protocols: ['pap'],
+      protocols: ['poppy'],
       pap: {
         profile: 'draft-01',
         connections: [
@@ -697,7 +697,7 @@ describe('writing an Appspec', () => {
   it('refuses a Personal Agent Protocol profile it does not speak, in a sentence', () => {
     const connections = [{ id: 'orders', company: 'manzanita.example' }];
     const read = (pap: Record<string, unknown>) =>
-      parseAppspec({ kind: 'chat', protocols: ['pap'], pap });
+      parseAppspec({ kind: 'chat', protocols: ['poppy'], pap });
     expect(PAP_PROFILES).toEqual(['draft-01']);
     expect(read({ profile: 'draft-01', connections }).problems).toEqual([]);
     const unknown = read({ profile: 'draft-02', connections });
@@ -913,7 +913,7 @@ describe('writing an Appspec', () => {
     };
     const source = {
       kind: 'chat',
-      protocols: ['pap'],
+      protocols: ['poppy'],
       pap: {
         profile: 'draft-01',
         company: { enabled: true, extensions: ['operations'] },

@@ -230,12 +230,12 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
   });
 
   it('lists a protocol or a UI once: added again, the one there is selected', () => {
-    const pap = OFFERED.find(part => part.id === 'protocol:pap')!;
+    const pap = OFFERED.find(part => part.id === 'protocol:poppy')!;
     const once = withPartAdded(fresh(), pap);
     const again = withPartAdded(once.data, pap);
     expect(again.data).toBe(once.data);
     expect(again.id).toBe('protocol-0');
-    expect(parseAppspec(once.data).app.protocols).toEqual(['pap']);
+    expect(parseAppspec(once.data).app.protocols).toEqual(['poppy']);
     // No protocol is planned any more: TAP, the last, ships as a draft at test merchants
     // (14 October 2026), so every protocol is offered to add, and TAP added is taken.
     const protocols = OFFERED.filter(part => part.id.startsWith('protocol:'));
