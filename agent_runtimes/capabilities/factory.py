@@ -114,6 +114,34 @@ def build_usage_limits_from_agent_spec(agent_spec: Any) -> UsageLimits | None:
     )
 
 
+def model_settings_from(
+    model_configuration: dict[str, Any] | None, model_id: str | None
+) -> dict[str, Any] | None:
+    """The model settings an agent's spec asks for: its ``max_tokens`` and ``temperature``.
+
+    ``max_tokens`` is the most one answer may take, thinking included. Unsaid, a
+    provider applies its own default (Bedrock's is small), and an answer that thinks
+    long ended as *Model token limit (provider default) exceeded before any response
+    was generated* (the disaster-assessment rehearsal, 29 November 2026): the model's
+    own output capacity (its spec's ``tokens_limit``) is then asked for instead.
+    """
+    settings: dict[str, Any] = {}
+    config = model_configuration or {}
+    asked = config.get("max_tokens") or config.get("maxTokens")
+    if asked:
+        settings["max_tokens"] = int(asked)
+    elif model_id:
+        from ..specs.models import get_model
+
+        spec = get_model(model_id)
+        tokens_limit = getattr(spec, "tokens_limit", None) if spec is not None else None
+        if tokens_limit:
+            settings["max_tokens"] = int(tokens_limit)
+    if config.get("temperature") is not None:
+        settings["temperature"] = float(config["temperature"])
+    return settings or None
+
+
 def apply_model_output_tokens_limit(
     usage_limits: UsageLimits | None, model_id: str | None
 ) -> UsageLimits | None:

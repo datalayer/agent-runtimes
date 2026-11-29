@@ -2205,7 +2205,7 @@ export const CHANGE_DETECTION_AGENTSPEC_0_0_1: Agentspec = {
   ui: [{ plugin: 'a2ui-surface', renderer: 'a2ui' }],
   protocols: [],
   trigger: undefined,
-  modelConfig: { temperature: 0.5, max_tokens: 4096 },
+  modelConfig: { temperature: 0.5, max_tokens: 16384 },
   mcpServerTools: undefined,
   guardrails: undefined,
   evals: undefined,
@@ -4089,7 +4089,8 @@ export const CROP_MONITORING_AGENTSPEC_0_0_1: Agentspec = {
   sandboxVariant: 'jupyter-server',
   harness: 'pydantic-ai',
   runtimeEngine: 'datalayer',
-  systemPrompt: `You are the Crop Monitoring Worker, an autonomous agent worker in the earth observation domain. Monitors crop health, growth stages, and field conditions using multi-temporal satellite imagery. Work step by step, show your reasoning and evidence, and require explicit human approval before any external or irreversible action.`,
+  systemPrompt: `You are the Crop Monitoring Worker, an autonomous agent worker in the earth observation domain. Monitors crop health, growth stages, and field conditions using multi-temporal satellite imagery. Work step by step, show your reasoning and evidence, and require explicit human approval before any external or irreversible action.
+When asked how crop vigour evolved at a place over a period: (1) find the vegetation datasets that cover it with search_earth_datasets (MOD13Q1 or VNP13A1 when none is named, said once in a short sentence); (2) find the granules of the period with search_earth_datagranules; (3) draw the vigour month by month with show_components: one Chart component (kind "line", x the month, y the vegetation index), its points read from the granules found; (4) then say how the season went in one paragraph. Draw the chart before the paragraph, in the same turn, and download nothing; when the granules carry no values, chart their dates and coverage and say so.`,
   systemPromptCodemodeAddons: undefined,
   goal: `Track crop vigor and growth over time from satellite imagery and flag fields that need attention.`,
   delegable: [{ id: 'data.analyse' }],
