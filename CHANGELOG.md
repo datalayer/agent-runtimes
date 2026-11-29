@@ -9,6 +9,11 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.2** (29 November 2026), PAP is Poppy:
+  - **Poppy** (agentspecs 0.4.0): the protocol `poppy`, the identities `poppy-company`, `poppy-person` and `poppy-personal-agent`, the stages and scenes `poppy-…`, the UI plugins `poppy-sign-in` and `poppy-purchase` (packages `@datalayer/agent-plugin-poppy-*`); the Appspec's `pap:` block, the `pap:<domain>` connections and the gateway's `pap` toolset keep their names.
+  - **the Belgian MCP servers' new tools** (agentspecs 0.4.0): `belgium-regional-data` on the analysts, `belgium-tax` in `belgium-minfin`.
+  - the Composer's own properties in Primer Addons' Card; built against core 1.2.32 and primer-addons 1.0.55, which 1.10.0 and 1.10.1 never published without.
+
 - **1.10.1** (29 November 2026): 1.10.0 as tagged, which never published — its gate failed on four tests the rename moved (a list sorted with `crawler` before `kagent-chat`, a session's agent no longer cut to `worker-ma…`, the evals report's golden files naming the plain ids); those fixed.
 
 - **1.10.0** (29 November 2026), agents by their plain names:
