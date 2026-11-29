@@ -70,7 +70,7 @@ export function defineAppKeptPlugin(
     contributes: [
       contribution(
         AgentPromptPanel,
-        { id: 'app-kept', placement: 'below', order: 30, Component: Panel },
+        { id: 'app-kept', placement: 'above', order: 30, Component: Panel },
         { id: 'app-kept' },
       ),
     ],

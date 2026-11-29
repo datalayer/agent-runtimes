@@ -102,7 +102,7 @@ describe('what an application keeps, before the first message', () => {
     expect(panels).toHaveLength(1);
     expect(panels[0].value).toMatchObject({
       id: 'app-kept',
-      placement: 'below',
+      placement: 'above',
     });
   });
 
