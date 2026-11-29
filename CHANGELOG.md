@@ -9,6 +9,12 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.0** (29 November 2026), agents by their plain names:
+  - **no `worker-` prefix** (agentspecs 0.3.0; the user, 28 November 2026): every agent's id is its plain name (`accountant`, `data-analyst`, `traveller`, `ai-analyst`…), in the specs, the code, the tests and the docs; the old ids fail, with no alias. Seven applications share their agent's name (`marketer`, `shopper`, `month-end-close`, `crop-monitoring`, `change-detection`, `disaster-assessment`, `event-response`): an id is read by the kind its place asks for.
+  - **an agent's model settings from its spec**: its `max_tokens` and `temperature` reach the model, else the model's own output capacity is asked — a provider's default cut a long-thinking answer before it began. Tests: test_model_settings_from_spec (4).
+  - **the Belgian MCP servers** (agentspecs 0.2.1): `belgium-minfin` on the Accountant, `belgium-open-data` and `belgium-transport` on the analysts, transport on the Traveller, each optional.
+  - the chat empty state's welcome on one line, core's Truncate in every view, the chat header keeping the room its toolbar needs, the identity's description ending in its …, the canvas editor's pinned dock.
+
 - **1.9.1** (27 November 2026), every application's session in its opener's list:
   - **a session a run starts names its agent**: a hosted page's chat sends its first turn before its session is opened, and the record started the session with no facts, an agent of `""`; ai-agents then listed it nowhere, not in its opener's Open sessions nor as theirs to read. The run now writes the live session's facts, else its application's agent, for every application (found on r1 with crop-monitoring).
   - **Poppy in the chat**: the Personal Agent Protocol's tools read *Poppy <action> · <company>*, their ids kept, and what the company answered is drawn under the row: products as cards, a quote or a test order with its total.
