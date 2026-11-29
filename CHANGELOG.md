@@ -9,6 +9,8 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.5** (29 November 2026): 1.10.4 with `datalayer-core>=1.2.34`, which never published — CI installed datalayer-core 1.2.33, whose default runtimes URL is still r1.
+
 - **1.10.4** (29 November 2026), core1 and run1:
   - **the default hosts are core1.datalayer.run and run1.datalayer.run** (core 1.2.34, agentspecs 0.4.1): the service URLs' defaults, the Shield egress allowlists and the identities' issuer; the region default `run1`.
   - the Shield docs say run1 and core1 enforce `NetworkPolicy` through Calico.

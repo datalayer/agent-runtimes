@@ -196,7 +196,7 @@ dependencies = [
     # `datalayer secrets create` writes with.
     # 1.2.31 imports jupyter_server (and jsonschema) only where used: the CLI starts
     # without them (test_cli_start_imports).
-    "datalayer-core>=1.2.31",
+    "datalayer-core>=1.2.34",  # its default URLs on core1 and run1 (1.2.34)
     "fastapi",
     "filelock>=3.20.3",
     "httpx",
