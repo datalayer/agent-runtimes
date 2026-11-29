@@ -88,7 +88,7 @@ export const BELGIUM_MINFIN_MCP_SERVER_0_0_1: MCPServer = {
   version: '0.0.1',
   name: 'Belgian Finance (MinFin)',
   description:
-    "Belgian companies and their taxes through the Datalayer MCP server: an EU VAT number checked in VIES and a VAT return checked against Intervat's schemas today; the company's MyMinfin documents and filing once Datalayer's FPS Finance registration is granted",
+    "Belgian companies and their taxes through the Datalayer MCP server: an EU VAT number checked in VIES, and a VAT return, the VAT listings, Intervat's other declarations and an AC4 excise declaration checked against FPS Finance's published schemas before they are filed, today; the company's MyMinfin documents and filing once Datalayer's FPS Finance registration is granted",
   icon: '@primer/octicons-react:law',
   emoji: '🇧🇪',
   url: 'https://mcp.datalayer.run/mcp?only=belgium-companies,belgium-tax',
@@ -111,9 +111,15 @@ export const BELGIUM_MINFIN_MCP_SERVER_0_0_1: MCPServer = {
     note: "Nothing to install: Datalayer's MCP gateway with its belgium-companies and belgium-tax toolsets, reached at its URL.",
   },
   actions: {
-    tools: { vies_check_vat: 'read', intervat_validate_return: 'read' },
+    tools: {
+      vies_check_vat: 'read',
+      intervat_validate_return: 'read',
+      intervat_validate_listing: 'read',
+      intervat_validate_declaration: 'read',
+      ac4_validate_declaration: 'read',
+    },
     checked: '2026-11-29',
-    note: "Read off the gateway's own code (datalayer-mcp-server's extensions/belgium, its tool_policy): one read of the European Commission's VIES, and a VAT return the caller gives checked on the server. Nothing here writes, sends or files.",
+    note: "Read off the gateway's own code (datalayer-mcp-server's extensions/belgium, its tool_policy): one read of the European Commission's VIES, and the tax files the caller gives (a VAT return, a listing, a declaration, an excise declaration) checked on the server. Nothing here writes, sends or files.",
   },
 };
 
@@ -476,6 +482,9 @@ export const DATALAYER_MCP_SERVER_0_0_1: MCPServer = {
       regional_data_search: 'read',
       regional_data_query: 'read',
       intervat_validate_return: 'read',
+      intervat_validate_listing: 'read',
+      intervat_validate_declaration: 'read',
+      ac4_validate_declaration: 'read',
       odoo_get_context: 'read',
       odoo_get_account: 'read',
       odoo_get_settings: 'read',

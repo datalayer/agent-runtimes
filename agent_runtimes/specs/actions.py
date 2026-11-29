@@ -90,7 +90,13 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
         {
             "checked": "2026-11-29",
             "default": [],
-            "tools": {"vies_check_vat": ["read"], "intervat_validate_return": ["read"]},
+            "tools": {
+                "vies_check_vat": ["read"],
+                "intervat_validate_return": ["read"],
+                "intervat_validate_listing": ["read"],
+                "intervat_validate_declaration": ["read"],
+                "ac4_validate_declaration": ["read"],
+            },
             "conditions": {},
             "signs": {},
         }
@@ -253,6 +259,9 @@ SERVER_ACTIONS: Dict[str, ServerActionsSpec] = {
                 "regional_data_search": ["read"],
                 "regional_data_query": ["read"],
                 "intervat_validate_return": ["read"],
+                "intervat_validate_listing": ["read"],
+                "intervat_validate_declaration": ["read"],
+                "ac4_validate_declaration": ["read"],
                 "odoo_get_context": ["read"],
                 "odoo_get_account": ["read"],
                 "odoo_get_settings": ["read"],
