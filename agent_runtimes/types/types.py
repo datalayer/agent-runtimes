@@ -4086,6 +4086,27 @@ class AppSpec(BaseModel):
         default="",
         description="Its banner, by name, from the set people choose theirs from; the one its id seeds when unsaid",
     )
+    resets: List[str] = Field(
+        default_factory=list,
+        exclude=True,
+        description=(
+            "The attributes it says `null`: what its agent says of them is reset, "
+            "not inherited (agentspecs `AppSpec.resets`, `effective_app`)"
+        ),
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _resets_from_nulls(cls, data: Any) -> Any:
+        """An attribute said `null` kept apart from one left out, as agentspecs reads it."""
+        if not isinstance(data, dict):
+            return data
+        nulls = [key for key, value in data.items() if value is None and key != "resets"]
+        if not nulls:
+            return data
+        kept = {key: value for key, value in data.items() if value is not None}
+        kept["resets"] = sorted({*(data.get("resets") or []), *nulls})
+        return kept
 
     @model_validator(mode="after")
     def _pap_operations_of_its_openapi(self) -> "AppSpec":

@@ -3980,6 +3980,7 @@ MARKETER_TRYOUT_APP_0_0_8 = AppSpec.model_validate(
         "banner": "",
         "presentation": "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n*Try it here: it plans and drafts for an example coffee roaster, or for your\nbrand, and posts nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
         "setup": [],
+        "resets": ["memory"],
     }
 )
 
@@ -7281,6 +7282,7 @@ SHOPPER_TRYOUT_APP_0_0_13 = AppSpec.model_validate(
         "banner": "",
         "presentation": "Finds products on Shopify stores, compares prices, variants and sellers,\nbuilds the basket, and buys for you through the Personal Agent Protocol only\nonce you approve the exact purchase.\n\n- Searches products across Shopify stores\n- Compares price, shipping, rating and seller, and says which it would pick\n- Builds the basket and shows its total\n- Remembers your sizes, budgets and the stores you like\n- Buys through the Personal Agent Protocol only once you approve the exact purchase\n\n*Try it here: it searches Shopify's stores, and shops at the Online Shop, an\nexample shop of real products with their photos, where it quotes the basket\nand places a test order: nothing is charged and nothing ships.*\n\n**[Start building](/signin)**\n[How a personal agent acts for you](/docs/applications/personal-agent-protocol)",
         "setup": [],
+        "resets": ["memory"],
     }
 )
 
@@ -8429,6 +8431,7 @@ TERRA_TRYOUT_APP_0_0_9 = AppSpec.model_validate(
         "banner": "",
         "presentation": "Analyses satellite images and Earth observation data: finds the scenes in NASA\nEarthdata, computes indices such as NDVI and change between dates in a\nnotebook, and reports what the pixels show with their dates and cloud cover.\n\n- Finds satellite scenes in NASA Earthdata by place, date and cloud cover\n- Downloads the images and analyses them in a notebook\n- Computes indices such as NDVI and the change between two dates\n- Names each scene by its sensor, date and cloud cover\n- Says what the images cannot tell\n\n*Try it here: it searches NASA Earthdata's live catalogue, reasons over the\nfigures of an example near Lleida and downloads no imagery.*\n\n**[Start building](/signin)**\n[The Earthdata connection it uses](/docs/mcp/toolsets)",
         "setup": [],
+        "resets": ["memory"],
     }
 )
 
@@ -8746,6 +8749,7 @@ TRAVELLER_TRYOUT_APP_0_0_9 = AppSpec.model_validate(
         "banner": "",
         "presentation": "A travel companion: finds flights, stays, restaurants and things to do, and\nputs them together into three practical trip options, each with a map, a daily\nschedule, a budget with its total and the booking links. It books nothing: you\nbook on the provider's site.\n\n- Asks your dates, places, travellers, preferences and budget\n- Compares flights on Kiwi.com by fare, baggage, connections and travel time\n- Finds restaurants, cafés and sights in Overture Maps' open data, travel times with Google Maps, and stays on Booking.com with your partner access\n- Plans three options, each with a map, a daily schedule and a budget with its total\n- Hands you the booking links: it books and pays nothing\n\n*Try it here: it plans a weekend in Lisbon with real flights from Kiwi.com,\nreal restaurants and sights from Overture Maps on a map, and example stays,\nand books nothing.*\n\n**[Start building](/signin)**\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
         "setup": [],
+        "resets": ["memory"],
     }
 )
 

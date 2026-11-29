@@ -135,6 +135,9 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         spec["interface"]["layout"] = app.layout.value
         spec["record"]["retention_days"] = app.record.retention_days
         spec["setup"] = apps_module.app_setup(app)
+        # What it says `null`: its agent's is reset, not inherited (`effective_app`).
+        if app.resets:
+            spec["resets"] = list(app.resets)
         # What TypeScript reads only when it is said: off, or none.
         deployment = spec.get("deployment") or {}
         if (deployment.get("hosted") or {}).get("avatar_alone") is False:

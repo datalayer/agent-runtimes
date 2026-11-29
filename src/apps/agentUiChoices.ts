@@ -126,21 +126,73 @@ export function uiPluginIdsOfSpec(specId: string | undefined): string[] {
 }
 
 /**
- * The UI plugins an application is drawn with, said over its agent's (the
- * user, 29 November 2026: "if ui is defined in an app that extends an agent,
- * the sum of ui plugins is resolved"): its agent's `ui` first — a Cog's, as
- * resolved over the agent it extends — then its own, each plugin once, its
- * own entry replacing its agent's for the same plugin (`mergeAppOntoAgent`,
- * agentspecs' `effective_app`). Its own alone for a team, or an agent this
- * page does not know.
+ * The attributes an application and its agent both have, in the same shape,
+ * that the page reads of an application: said over its agent's here. Its
+ * skills and backend tools are the runtime's to say over its agent's, from
+ * its Appspec (agentspecs' `effective_app`): the page has its agent's as
+ * resolved specs.
  */
-export function effectiveUiOf(app: Pick<AppSpec, 'agent' | 'ui'>): UiChoice[] {
-  const ref = app.agent ?? '';
+export const SAID_OVER_AGENT = [
+  'ui',
+  'tags',
+  'protocols',
+  'description',
+  'presentation',
+  'goal',
+  'memory',
+  'model',
+] as const;
+
+/** An application's agent as the page knows it: a Cog's resolved spec, else the agent's. */
+function agentOfApp(ref: string): Record<string, unknown> | undefined {
   const agent = ref
     ? (getCog(ref)?.spec ?? AGENTSPECS[ref] ?? AGENTSPECS[bare(ref)])
     : undefined;
+  return agent as unknown as Record<string, unknown> | undefined;
+}
+
+/**
+ * An application said over its agent (the user, 29 November 2026: "if ui is
+ * defined in an app that extends an agent, the sum of ui plugins is
+ * resolved"), for what the page reads (`SAID_OVER_AGENT`): its agent's `ui`
+ * first — a Cog's, as resolved over the agent it extends — then its own, each
+ * plugin once, its own entry replacing its agent's for the same plugin; its
+ * agent's tags and protocols then its own; its agent's description,
+ * presentation, goal, memory and model where it says nothing; what it says
+ * `null` (`resets`) not inherited (`mergeAppOntoAgent`, agentspecs'
+ * `effective_app`). As it is for a team, or an agent this page does not know.
+ */
+export function effectiveAppOf<
+  T extends Pick<AppSpec, 'agent'> & Partial<AppSpec>,
+>(app: T): T {
+  const agent = agentOfApp(app.agent ?? '');
   if (!agent) {
-    return [...(app.ui ?? [])];
+    return app;
   }
-  return mergeAppOntoAgent({ ui: agent.ui ?? [] }, { ui: app.ui ?? [] }).ui;
+  const own = app as unknown as Record<string, unknown>;
+  const base: Record<string, unknown> = {};
+  const over: Record<string, unknown> = {};
+  for (const key of SAID_OVER_AGENT) {
+    if (agent[key] === undefined || agent[key] === null) {
+      continue;
+    }
+    base[key] = agent[key];
+    over[key] = (app.resets ?? []).includes(key) ? null : own[key];
+  }
+  const merged = mergeAppOntoAgent(base, over);
+  const result: Record<string, unknown> = { ...own };
+  for (const key of Object.keys(base)) {
+    // Reset: its own default stays.
+    if (key in merged) {
+      result[key] = merged[key];
+    }
+  }
+  return result as T;
+}
+
+/** The UI plugins an application is drawn with: its agent's, then its own (`effectiveAppOf`). */
+export function effectiveUiOf(
+  app: Pick<AppSpec, 'agent' | 'ui'> & Partial<AppSpec>,
+): UiChoice[] {
+  return [...(effectiveAppOf(app).ui ?? [])];
 }

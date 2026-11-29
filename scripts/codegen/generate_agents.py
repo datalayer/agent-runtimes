@@ -17,7 +17,6 @@ from typing import Any, Dict, List
 
 import yaml
 from agentspecs_clone import import_from_clone  # noqa: E402
-from compose import resolve_spec  # noqa: E402  (sibling module, same folder)
 from generate_decisions import apply_agent_decisions
 from versioning import (
     ensure_spec_version,
@@ -298,10 +297,12 @@ def load_yaml_specs(specs_dir: Path) -> List[tuple[str, Dict[str, Any]]]:
     by_id = {str(spec.get("id")): spec for _, spec in specs if spec.get("id")}
     fragments_by_id = {str(f.get("id")): f for f in fragments if f.get("id")}
 
+    # agentspecs' own rules (`agentspecs.compose`), from the clone.
+    compose = import_from_clone(specs_dir, "compose")
     resolved: List[tuple[str, Dict[str, Any]]] = []
     for subfolder, spec in specs:
         if spec.get("extends") or spec.get("includes"):
-            spec = resolve_spec(spec, by_id, fragments_by_id)
+            spec = compose.resolve_spec(spec, by_id, fragments_by_id)
         resolved.append((subfolder, spec))
 
     check_model_additionals(resolved, load_model_ids(specs_dir))

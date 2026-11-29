@@ -80,6 +80,7 @@ import type { AgentPresetOptions } from '../presets';
 import {
   agentUiChoicesOf,
   agentUiPluginsFor,
+  effectiveAppOf,
   effectiveUiOf,
   lockedUiPluginsFor,
 } from '../agentUiPlugins';
@@ -243,7 +244,12 @@ export function applicationPlugin(app: AppSpec, shown: AppSpec): PluginRef {
     octicon: 'apps',
     emoji: app.emoji,
     contributes: [
-      contribution(AgentApplication, { app: shown }, { id: 'application' }),
+      contribution(
+        AgentApplication,
+        // Its presentation its agent's where it says none (`effectiveAppOf`).
+        { app: effectiveAppOf(shown) },
+        { id: 'application' },
+      ),
     ],
   }) as PluginRef;
 }
@@ -478,7 +484,9 @@ export function appPreset(
     };
   }
   const withPage = hasAppPage(app);
-  const shown = options.shown ?? app;
+  // Its words said over its agent's: its agent's description and
+  // presentation where it says none (`effectiveAppOf`).
+  const shown = effectiveAppOf(options.shown ?? app);
   // The blocks its Canvas offers: those of the UI plugins not turned off.
   const off = new Set((options.pluginsOff ?? []).map(canvasBlocksPluginName));
   const blocks = CANVAS_BLOCK_PLUGINS.filter(plugin => !off.has(plugin.name));

@@ -62,3 +62,20 @@ async def test_the_runtime_gives_the_agent_its_agents_skills_then_the_applicatio
     tool_ids = [str(tool) for tool in creation_spy["tool_ids"] or []]
     assert tool_ids.index("show-basket:0.0.1") < tool_ids.index("runtime-echo:0.0.1")
     assert sum(1 for tool in tool_ids if tool.startswith("runtime-echo")) == 1
+
+
+def test_the_runtime_runs_the_application_said_over_its_agent() -> None:
+    from agentspecs.apps import effective_app
+
+    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.apps.memory import agent_memory
+
+    shopper = yaml.safe_load(
+        (Path(agentspecs.__file__).parent / "apps" / "shopper.yaml").read_text()
+    )
+    # Its agent's memory where it says none; reset where it says `null`.
+    assert agent_memory(effective_app(load_app(shopper)))[0] == "mem0"
+    assert (
+        agent_memory(effective_app(load_app({**shopper, "memory": None})))[0]
+        == "ephemeral"
+    )

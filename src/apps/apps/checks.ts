@@ -950,6 +950,18 @@ const ENUMS = {
  * default. `agent apps validate` refuses these; so does this.
  */
 export function documentShapeProblems(document: unknown): string[] {
+  // An attribute said `null` resets its agent's (`mergeAppOntoAgent`): no
+  // shape of its own to check.
+  return shapeProblemsOf(
+    isRaw(document)
+      ? Object.fromEntries(
+          Object.entries(document).filter(([, value]) => value !== null),
+        )
+      : document,
+  );
+}
+
+function shapeProblemsOf(document: unknown): string[] {
   const problems: string[] = [];
   if (!isRaw(document)) return problems;
   const at = (path: string, what: string) => problems.push(`${path}: ${what}.`);

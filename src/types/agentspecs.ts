@@ -2109,6 +2109,12 @@ export interface AppSpec {
    * actions, the main one in bold. Unsaid or empty, nothing is presented.
    */
   presentation?: string;
+  /**
+   * The attributes it says `null` (YAML `null`, `~`): what its agent says of
+   * them is reset, not inherited (`mergeAppOntoAgent`). Read from its
+   * document, written back as `null`. agentspecs' `AppSpec.resets`.
+   */
+  resets?: string[];
 }
 
 /**

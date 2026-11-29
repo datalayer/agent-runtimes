@@ -194,8 +194,9 @@ class MemoryNotKept(RuntimeError):
 def remembers_with(app: AppSpec) -> str:
     """The memory an application remembers with, or '' when it remembers nothing.
 
-    Its Appspec's own ``memory``, never its agent's: an application has
-    what it names.
+    Its ``memory`` as it runs, said over its agent (agentspecs'
+    ``effective_app``): its own, else its agent's; ``memory: null`` resets
+    it, and it remembers nothing.
     """
     reference = (app.memory or "").strip()
     base, _, version = reference.rpartition(":")
@@ -223,7 +224,7 @@ def agent_memory(
     """The memory the agent of an application is made with, and its config.
 
     ``("mem0", config)`` remembering under its key, or ``("ephemeral",
-    None)``: remembering nothing — whatever its agent's spec says.
+    None)``: remembering nothing. ``app`` is the application as it runs (``effective_app``).
     """
     if not remembers_with(app):
         return "ephemeral", None

@@ -15,8 +15,14 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
-import { drawnUiOf, mergeAppOntoAgent, mergeOnto } from '../apps/appspec';
-import { effectiveUiOf } from '../agentUiChoices';
+import {
+  drawnUiOf,
+  dumpAppspec,
+  mergeAppOntoAgent,
+  mergeOnto,
+  parseAppspec,
+} from '../apps/appspec';
+import { effectiveAppOf, effectiveUiOf } from '../agentUiChoices';
 import { getApp } from '../../specs/apps';
 import { getAgentspecs } from '../../specs/agents';
 
@@ -111,5 +117,63 @@ describe('the UI plugins an application is drawn with, over its agent', () => {
     expect(drawn.filter(p => p === 'composer-portal')).toHaveLength(1);
     expect(drawn).toContain('social-header');
     expect(drawn).toContain('chat');
+  });
+});
+
+describe('null resets, left out inherits', () => {
+  const marketer = {
+    schema: 'agent.app/v1',
+    id: 'm',
+    name: 'M',
+    kind: 'chat',
+    agent: 'marketer:0.0.1',
+  };
+
+  it('keeps null apart from left out, and writes it back', () => {
+    const { app, problems } = parseAppspec({
+      ...marketer,
+      memory: null,
+      ui: null,
+    });
+    expect(problems).toEqual([]);
+    expect(app.resets).toEqual(['memory', 'ui']);
+    expect(app.memory).toBe('');
+    const dumped = dumpAppspec(app);
+    expect(dumped.memory).toBeNull();
+    expect(dumped.ui).toBeNull();
+    expect(parseAppspec(dumped).app.resets).toEqual(['memory', 'ui']);
+    expect(parseAppspec(marketer).app.resets).toBeUndefined();
+  });
+
+  it("inherits its agent's memory, tags, protocols and empty texts, unless it resets them", () => {
+    const agent = getAgentspecs('marketer')!;
+    const unsaid = effectiveAppOf(parseAppspec(marketer).app);
+    expect(unsaid.memory).toBe(agent.memory);
+    expect(unsaid.description).toBe(agent.description);
+    expect(unsaid.tags).toEqual(agent.tags);
+    expect(plugins(unsaid.ui)).toEqual(plugins(agent.ui ?? []));
+    const reset = effectiveAppOf(
+      parseAppspec({ ...marketer, memory: null, ui: null }).app,
+    );
+    expect(reset.memory).toBe('');
+    expect(reset.ui).toEqual([]);
+    // An empty list adds nothing: its agent's stay.
+    const empty = effectiveAppOf(parseAppspec({ ...marketer, ui: [] }).app);
+    expect(plugins(empty.ui)).toEqual(plugins(agent.ui ?? []));
+  });
+
+  it('resets its agent memory in a public demo', () => {
+    const app = getApp('marketer-tryout')!;
+    expect(app.resets).toContain('memory');
+    expect(effectiveAppOf(app).memory).toBe('');
+  });
+
+  it('says a decision over its agent too', () => {
+    const app = getApp('data-quality')!;
+    expect(app.kind).toBe('decision');
+    expect(plugins(effectiveUiOf(app))).toEqual([
+      ...plugins(getAgentspecs('data-analyst')?.ui ?? []),
+      'app-page',
+    ]);
   });
 });

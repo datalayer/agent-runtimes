@@ -2173,13 +2173,21 @@ async def create_agent(
             )
             from agent_runtimes.apps.plugins import register_app
 
+            from agentspecs.apps import effective_app
+
             try:
-                running_app = load_app(request.app_spec)
+                written_app = load_app(request.app_spec)
             except AppNotRunnable as refused:
                 raise HTTPException(
                     status_code=422,
                     detail={"problems": refused.problems},
                 ) from None
+            # It runs as it is said over its agent (agentspecs'
+            # `effective_app`, the user, 29 November 2026): its agent's `ui`,
+            # tags and protocols and then its own, its agent's memory,
+            # presentation, goal and description where it says nothing, and
+            # what it says `null` reset.
+            running_app = effective_app(written_app)
             # Its own skills and backend tools said over its agent's (the
             # Online Shop's online-shop-* tools), as agentspecs resolves an
             # application over its agent: its agent's first, then its own,
@@ -2195,11 +2203,13 @@ async def create_agent(
                     "backend_tools": [str(tool) for tool in request.backend_tools],
                 },
                 {
+                    # As written: the agent's are the request's, which the
+                    # caller may have narrowed.
                     "skills": []
                     if caller_disabled_skills
-                    else [str(skill) for skill in running_app.skills],
+                    else [str(skill) for skill in written_app.skills],
                     "backend_tools": [
-                        str(tool) for tool in running_app.backend_tools
+                        str(tool) for tool in written_app.backend_tools
                     ],
                 },
             )
@@ -2331,9 +2341,9 @@ async def create_agent(
                 for server in connected_server_ids(running_app)
             ]
             request.selected_mcp_servers = selected_mcp_servers
-            # It remembers what its Appspec says, never what its agent's spec
-            # does: per person and application, its Preview and its
-            # deployments together.
+            # It remembers what it says, else what its agent says
+            # (`effective_app`; `memory: null` remembers nothing): per person
+            # and application, its Preview and its deployments together.
             from agent_runtimes.apps.memory import agent_memory
 
             request.memory, request.memory_config = agent_memory(

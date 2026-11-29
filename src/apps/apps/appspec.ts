@@ -351,20 +351,22 @@ function identityOf(entry: unknown): string {
   return `value:${canonical(entry)}`;
 }
 
-/** A value that says nothing: none, or an empty text. */
+/**
+ * A value that says nothing: none, or an empty text. An explicit `null` in a
+ * mapping resets (`mergeOnto`), and an empty list adds nothing.
+ */
 const unsaid = (value: unknown): boolean =>
-  value === undefined ||
-  value === null ||
-  (typeof value === 'string' && value.trim() === '');
+  value === undefined || (typeof value === 'string' && value.trim() === '');
 
 /**
  * One value said over another: what an application says over its agent.
  * Lists are cumulative — the base's entries first, then the other's, each
  * once, the other's entry known by the same identity replacing the base's,
- * whole, in its place; mappings merge key by key by the same rule, a key only
- * one has kept; anything else — a scalar, two values of different shapes — is
- * the other's, unless it says nothing (none, an empty text). agentspecs'
- * `merge_onto`.
+ * whole, in its place, an empty list adding nothing; mappings merge key by
+ * key by the same rule, a key only one has kept and a key the other says
+ * `null` reset (the base's removed); anything else — a scalar, two values of
+ * different shapes — is the other's, unless it says nothing (an empty text).
+ * agentspecs' `merge_onto`.
  */
 export function mergeOnto(base: unknown, over: unknown): unknown {
   if (Array.isArray(base) && Array.isArray(over)) {
@@ -392,9 +394,14 @@ export function mergeOnto(base: unknown, over: unknown): unknown {
   if (isRecord(base) && isRecord(over)) {
     const merged: Record<string, unknown> = { ...base };
     for (const [key, value] of Object.entries(over)) {
-      merged[key] = Object.prototype.hasOwnProperty.call(base, key)
-        ? mergeOnto(base[key], value)
-        : value;
+      if (value === null) {
+        // An explicit `null` resets what the base said.
+        delete merged[key];
+      } else {
+        merged[key] = Object.prototype.hasOwnProperty.call(base, key)
+          ? mergeOnto(base[key], value)
+          : value;
+      }
     }
     return merged;
   }
@@ -1774,6 +1781,16 @@ export function parseAppspec(document: unknown): ParsedAppspec {
   if (presentation) {
     app.presentation = presentation;
   }
+  // Said `null`, kept apart from left out: it resets its agent's.
+  const resets = Object.keys(data)
+    .filter(
+      key =>
+        data[key] === null && (KNOWN_KEYS as readonly string[]).includes(key),
+    )
+    .sort();
+  if (resets.length > 0) {
+    app.resets = resets;
+  }
   if (isData(data.decision)) {
     app.decision = parseDecision(data.decision);
   }
@@ -2569,8 +2586,24 @@ export function dumpAppspec(app: AppSpec): Data {
     .text('avatar', app.avatar ?? '', '')
     .text('banner', app.banner ?? '', '')
     .text('presentation', app.presentation ?? '', '');
-  return writer.data;
+  if ((app.resets ?? []).length === 0) {
+    return writer.data;
+  }
+  // Said `null`, written `null`, where the spec declares it.
+  const resets = new Set(app.resets);
+  const keys = [...new Set([...Object.keys(writer.data), ...resets])].sort(
+    (a, b) => keyRank(a) - keyRank(b),
+  );
+  return Object.fromEntries(
+    keys.map(key => [key, resets.has(key) ? null : writer.data[key]]),
+  );
 }
+
+/** Where a key of a document is written: its place in the spec, unknown keys last. */
+const keyRank = (key: string): number => {
+  const at = (KNOWN_KEYS as readonly string[]).indexOf(key);
+  return at < 0 ? KNOWN_KEYS.length : at;
+};
 
 /** The keys of a document in the order they are written. */
 export const APPSPEC_KEY_ORDER: readonly string[] = KNOWN_KEYS;
