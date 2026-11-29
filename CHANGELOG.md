@@ -9,6 +9,10 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.4** (29 November 2026), core1 and run1:
+  - **the default hosts are core1.datalayer.run and run1.datalayer.run** (core 1.2.34, agentspecs 0.4.1): the service URLs' defaults, the Shield egress allowlists and the identities' issuer; the region default `run1`.
+  - the Shield docs say run1 and core1 enforce `NetworkPolicy` through Calico.
+
 - **1.10.3** (29 November 2026): 1.10.2 as tagged, which never published — CI resolved agentspecs before PyPI's index served 0.4.0.
 
 - **1.10.2** (29 November 2026), PAP is Poppy:
