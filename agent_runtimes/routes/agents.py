@@ -2180,14 +2180,38 @@ async def create_agent(
                     status_code=422,
                     detail={"problems": refused.problems},
                 ) from None
-            # Its own backend tools beside its agent's (the Online Shop's
-            # online-shop-* tools): a local process refuses an application
-            # with backend tools and sends it to a runtime, which brings them.
-            known_tools = {_ref_id_of(tool) for tool in request.backend_tools}
-            request.backend_tools = list(request.backend_tools) + [
-                str(tool)
-                for tool in running_app.backend_tools or []
-                if _ref_id_of(str(tool)) not in known_tools
+            # Its own skills and backend tools said over its agent's (the
+            # Online Shop's online-shop-* tools), as agentspecs resolves an
+            # application over its agent: its agent's first, then its own,
+            # each once (`merge_app_onto_agent`). A local process refuses an
+            # application with either and sends it to a runtime, which brings
+            # them. Not where the caller turned skills off; not what it
+            # declares optional and is not set up for.
+            from agentspecs.compose import merge_app_onto_agent
+
+            said = merge_app_onto_agent(
+                {
+                    "skills": [str(skill) for skill in request.skills],
+                    "backend_tools": [str(tool) for tool in request.backend_tools],
+                },
+                {
+                    "skills": []
+                    if caller_disabled_skills
+                    else [str(skill) for skill in running_app.skills],
+                    "backend_tools": [
+                        str(tool) for tool in running_app.backend_tools
+                    ],
+                },
+            )
+            request.skills = [
+                skill
+                for skill in said["skills"]
+                if not (left_out and _ref_id_of(skill) in left_out.skills)
+            ]
+            request.backend_tools = [
+                tool
+                for tool in said["backend_tools"]
+                if not (left_out and _ref_id_of(tool) in left_out.tools)
             ]
             # The runtime was launched for it and a secret it declares was not
             # given: refused in the sentence its launch was.

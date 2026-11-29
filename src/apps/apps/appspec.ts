@@ -301,6 +301,121 @@ export function drawnUiOf(
   return drawn;
 }
 
+/**
+ * What names an object in a list, the first of these it has: an
+ * application's version of an object its agent's list has under the same
+ * name replaces it. agentspecs' `IDENTITY_KEYS`.
+ */
+export const IDENTITY_KEYS = [
+  'id',
+  'plugin',
+  'name',
+  'tool',
+  'server',
+] as const;
+
+/** A reference without its version: `crawl` for `crawl:0.0.1`. */
+const refIdOf = (ref: string): string => {
+  const at = ref.lastIndexOf(':');
+  return at > 0 && ref.slice(at + 1).includes('.') ? ref.slice(0, at) : ref;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A JSON value written the same whatever order its keys were read in (Python's `repr` of equal values agrees). */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, inner: unknown) =>
+    isRecord(inner)
+      ? Object.fromEntries(
+          Object.keys(inner)
+            .sort()
+            .map(key => [key, inner[key]]),
+        )
+      : inner,
+  );
+
+/** What an entry of a list is known by: its reference without its version, its first identity key, else itself. */
+function identityOf(entry: unknown): string {
+  if (typeof entry === 'string') {
+    return `ref:${refIdOf(entry)}`;
+  }
+  if (isRecord(entry)) {
+    for (const key of IDENTITY_KEYS) {
+      const value = entry[key];
+      if (value !== undefined && value !== null && value !== '') {
+        return `${key}:${refIdOf(String(value))}`;
+      }
+    }
+  }
+  return `value:${canonical(entry)}`;
+}
+
+/** A value that says nothing: none, or an empty text. */
+const unsaid = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' && value.trim() === '');
+
+/**
+ * One value said over another: what an application says over its agent.
+ * Lists are cumulative — the base's entries first, then the other's, each
+ * once, the other's entry known by the same identity replacing the base's,
+ * whole, in its place; mappings merge key by key by the same rule, a key only
+ * one has kept; anything else — a scalar, two values of different shapes — is
+ * the other's, unless it says nothing (none, an empty text). agentspecs'
+ * `merge_onto`.
+ */
+export function mergeOnto(base: unknown, over: unknown): unknown {
+  if (Array.isArray(base) && Array.isArray(over)) {
+    const merged: unknown[] = [];
+    const where = new Map<string, number>();
+    for (const entry of base) {
+      const identity = identityOf(entry);
+      if (!where.has(identity)) {
+        where.set(identity, merged.length);
+        merged.push(entry);
+      }
+    }
+    for (const entry of over) {
+      const identity = identityOf(entry);
+      const at = where.get(identity);
+      if (at === undefined) {
+        where.set(identity, merged.length);
+        merged.push(entry);
+      } else {
+        merged[at] = entry;
+      }
+    }
+    return merged;
+  }
+  if (isRecord(base) && isRecord(over)) {
+    const merged: Record<string, unknown> = { ...base };
+    for (const [key, value] of Object.entries(over)) {
+      merged[key] = Object.prototype.hasOwnProperty.call(base, key)
+        ? mergeOnto(base[key], value)
+        : value;
+    }
+    return merged;
+  }
+  return unsaid(over) ? base : over;
+}
+
+/**
+ * What an application is, said over the agent it names (the user, 29
+ * November 2026: "the app spec ui is cumulative to the agent spec ui"):
+ * every attribute both say under the same name is `mergeOnto` the agent's —
+ * its agent's `ui` plugins and then its own, each once; an attribute only one
+ * says kept. agentspecs' `merge_app_onto_agent`: both are held to
+ * `agent_runtimes/tests/fixtures/app_over_agent.json`.
+ */
+export function mergeAppOntoAgent<
+  A extends Record<string, unknown>,
+  B extends Record<string, unknown>,
+>(agent: A, app: B): A & B {
+  return mergeOnto(agent, app) as A & B;
+}
+
 /** The UI plugins an application is drawn with, by what its spec says (`uiFor`). */
 export function uiOf(
   app: Pick<AppSpec, 'kind' | 'interface' | 'pap'>,

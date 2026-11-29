@@ -14,9 +14,11 @@
  */
 
 import { AGENTSPECS } from '../specs/agents';
+import { getCog } from '../specs/cogs';
 import { getSkillSpec } from '../specs/skills';
 import { UI_CATALOGUE } from '../specs/ui';
-import type { UiChoice } from '../types/agentspecs';
+import type { AppSpec, UiChoice } from '../types/agentspecs';
+import { mergeAppOntoAgent } from './apps/appspec';
 import type { UiPlacement } from './toolCards/chrome';
 
 /** A UI the chat injects, where it goes. */
@@ -121,4 +123,24 @@ export function agentUiIdsOf(
 /** The UI plugin ids of an agent spec: its own and its components'. */
 export function uiPluginIdsOfSpec(specId: string | undefined): string[] {
   return agentUiIdsOf(specId);
+}
+
+/**
+ * The UI plugins an application is drawn with, said over its agent's (the
+ * user, 29 November 2026: "if ui is defined in an app that extends an agent,
+ * the sum of ui plugins is resolved"): its agent's `ui` first — a Cog's, as
+ * resolved over the agent it extends — then its own, each plugin once, its
+ * own entry replacing its agent's for the same plugin (`mergeAppOntoAgent`,
+ * agentspecs' `effective_app`). Its own alone for a team, or an agent this
+ * page does not know.
+ */
+export function effectiveUiOf(app: Pick<AppSpec, 'agent' | 'ui'>): UiChoice[] {
+  const ref = app.agent ?? '';
+  const agent = ref
+    ? (getCog(ref)?.spec ?? AGENTSPECS[ref] ?? AGENTSPECS[bare(ref)])
+    : undefined;
+  if (!agent) {
+    return [...(app.ui ?? [])];
+  }
+  return mergeAppOntoAgent({ ui: agent.ui ?? [] }, { ui: app.ui ?? [] }).ui;
 }

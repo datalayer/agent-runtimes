@@ -26,6 +26,7 @@ import { CANVAS_BLOCK_PLUGINS } from '../plugins/canvas-blocks';
 import { CHAT_PLUGIN_NAME } from '../plugins/chat';
 import { AgentViewType } from '../core';
 import { agentPlugins } from '../presets';
+import { effectiveUiOf } from '../agentUiChoices';
 import { APP_CATALOGUE } from '../../specs/apps';
 import { listUI } from '../../specs/ui';
 import type { AppSpec } from '../../types/agentspecs';
@@ -207,7 +208,13 @@ describe('the UI plugins an application of the catalogue lists', () => {
     id => {
       const app = APP_CATALOGUE[id];
       const drawn = uiDrawnWith(app);
-      const listed = app.ui.map(choice => choice.plugin);
+      // What it lists, said over what its agent lists (`effectiveUiOf`,
+      // the user, 29 November 2026): its agent's UI plugins, then its own.
+      // A decision has no conversation for its agent's to go in: its host's
+      // page alone is drawn.
+      const listed = (
+        app.kind === 'decision' ? app.ui : effectiveUiOf(app)
+      ).map(choice => choice.plugin);
       // Nothing it lists is left out of its workspace…
       expect(listed.filter(plugin => !drawn.has(plugin))).toEqual([]);
       // …it lists the conversation when it has one…

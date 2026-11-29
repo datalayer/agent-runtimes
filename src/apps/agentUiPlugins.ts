@@ -366,6 +366,7 @@ import { placementOf, type AgentUiChoice } from './agentUiChoices';
 export {
   agentUiChoicesOf,
   agentUiIdsOf,
+  effectiveUiOf,
   placementOf,
   uiPluginIdsOfSpec,
   type AgentUiChoice,

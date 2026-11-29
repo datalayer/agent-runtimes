@@ -80,6 +80,7 @@ import type { AgentPresetOptions } from '../presets';
 import {
   agentUiChoicesOf,
   agentUiPluginsFor,
+  effectiveUiOf,
   lockedUiPluginsFor,
 } from '../agentUiPlugins';
 import { drawnUiOf, dumpAppspec } from './appspec';
@@ -537,12 +538,15 @@ export function appPreset(
       // What its code opens beside the conversation: a side
       // panel, a page of its own; nothing drawn while nothing is open.
       AppElementsPlugin,
-      // Its agent's own UI plugins, as its `ui` names them (the Marketer's
-      // post previews, the Shopper's basket…): to a visitor, only those
-      // that need no connection of theirs.
+      // Its UI plugins, said over its agent's (`effectiveUiOf`, the user,
+      // 29 November 2026): its agent's `ui` first (the Marketer's post
+      // previews, the Shopper's basket…), then its own, each once — to a
+      // visitor, only those that need no connection of theirs.
       // The Composer button besides, every chat's unless it leaves it out
       // (`drawnUiOf`, the user, 21 November 2026).
-      ...agentUiPluginsFor(drawnUiOf(app), { anonymous: visitor }),
+      ...agentUiPluginsFor(drawnUiOf({ ...app, ui: effectiveUiOf(app) }), {
+        anonymous: visitor,
+      }),
       // To a visitor, what of it needs their own connection, locked in the
       // title bar, each signing them in (the user, 15 November 2026: the
       // Marketer's *Sign in to LinkedIn*).

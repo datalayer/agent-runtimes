@@ -315,15 +315,16 @@ export const toolboxGroupsOf = (
 /** The heading of the UI parts that are the application's agent's own. */
 export const AGENTS_OWN_UI = {
   label: 'Its agent’s',
-  note: 'What its agent brings to its own chat: its title bar, the deck or the sheet it builds. Nothing is added until you drop it.',
+  note: 'What its agent brings to its own chat: its title bar, the deck or the sheet it builds. Those its agent lists are drawn already; drop one to place it differently.',
 } as const;
 
 /**
  * The UI parts with the application's agent's own first (the user, 18
- * November 2026: a Studio application does not inherit its agent's header;
- * the Maker is offered it): those its agent's spec and components name
+ * November 2026; since 29 November 2026 an application is drawn with its
+ * agent's `ui` and then its own, `effectiveUiOf`, and dropping one places it
+ * differently): those its agent's spec and components name
  * (`agentUiIdsOf`), as one family at the top of the UI group, each said to be
- * its agent's. Nothing is added: the Maker drops what they want. Without an
+ * its agent's. Nothing is added to its spec: the Maker drops what they want. Without an
  * agent, or one that names no UI, the parts as they were.
  */
 export function withAgentsOwnUiFirst(
