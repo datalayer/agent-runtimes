@@ -1069,6 +1069,12 @@ function Designer({
           ? 'layout'
           : 'agent',
   );
+  // Asked for later, on a Canvas already drawn (a fix button that leads to its layout): opened then too.
+  useEffect(() => {
+    if (openOnLayout) {
+      setSurface('layout');
+    }
+  }, [openOnLayout]);
   // The part dragged from the toolbox, while it is: its node is lit, every other place refuses it.
   const [draggedTool, setDraggedTool] = useState<CanvasPartContribution | null>(
     null,

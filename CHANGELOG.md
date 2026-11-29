@@ -9,6 +9,11 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.10.8** (29 November 2026), the layout chosen on the Canvas:
+  - **the layout chooser** on the Canvas's Configuration: Chat, Page and Split, each a picture of the application's own blocks, the one in use checked, its kind's default said; a page hidden by a Chat layout explained in plain words with its fix in one click (`AppLayoutChooser`, replacing `AppLayoutUnshown`); `layoutFixOf` explains the refusal wherever it is read, `APP_LAYOUT_ID` is where a fix button leads.
+  - **every session names its agent** (`agent_runtimes.apps.record`): the live session's, else the application's agent, else the application.
+  - **the PAP files are named poppy** (`agent_runtimes.apps.poppy_company`, `poppy_connections`, `protocols/poppy`, …; agentspecs 0.4.5).
+  - **the CLI**: `agent specs list` and `agent specs search <words>`; `list-events` (was `events-list`), the `event-ls` and `events-ls` aliases removed.
 - **1.10.7** (29 November 2026), an application adds to its agent:
   - **cumulative specs** (agentspecs 0.4.4): an app's `ui`, skills, backend tools, tags and protocols add to its agent's; mappings merge; empty texts and memory inherit; `null` resets — on the page (`effectiveAppOf`) and in the runtime.
   - **the Canvas Configuration tab as cards**: Welcome, Questions, Commands, Modes, Settings.

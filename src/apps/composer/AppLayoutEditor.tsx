@@ -24,6 +24,9 @@
  *   the block it is about.
  * - Every block has *Add*, *Move up*, *Move down* and *Remove*; a
  *   palette component is added with Enter or a click: nothing needs a pointer.
+ * - Its layout (Chat, Page or Split) is chosen above the blocks, each a
+ *   picture of its own blocks (`AppLayoutChooser`); a page hidden by a Chat
+ *   layout is said there, with its fix.
  * - A chat has its own block above the layout: its face, its welcome,
  *   its suggested questions and its settings, edited where they are seen
  *   (`CanvasChatBlock`).
@@ -109,7 +112,7 @@ import {
   type KindInterface,
 } from './appInterface';
 import type { AppDraft } from './draft';
-import { AppLayoutUnshown } from './AppLayoutUnshown';
+import { AppLayoutChooser } from './AppLayoutChooser';
 import { CanvasAsk } from './CanvasAsk';
 import { actionDecidedBy, codeOf, momentWords, type AppCode } from './appCode';
 import { CodeWhere } from './AppCodeWhere';
@@ -916,6 +919,8 @@ export type AppLayoutEditorProps = {
    * Without one, there is no *More*.
    */
   componentsHref?: string;
+  /** A fix button asked for its layout: the chooser is scrolled to and focused. */
+  focusLayout?: boolean;
 };
 
 export function AppLayoutEditor({
@@ -927,6 +932,7 @@ export function AppLayoutEditor({
   ask,
   openLine,
   componentsHref,
+  focusLayout = false,
 }: AppLayoutEditorProps): JSX.Element {
   // A decision unless its spec says otherwise.
   const kind = definition.spec?.kind ?? 'decision';
@@ -1304,10 +1310,11 @@ export function AppLayoutEditor({
         {status}
       </Box>
       {chatBlock}
-      <AppLayoutUnshown
+      <AppLayoutChooser
         definition={definition}
         disabled={disabled}
         onChange={onChange}
+        focus={focusLayout}
       />
       {code ? <CodeDecides code={code} openLine={openLine} /> : null}
       {ask ? (
