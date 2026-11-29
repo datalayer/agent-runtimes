@@ -46,12 +46,12 @@ from agent_runtimes.addresses.operations import (
     NEEDS_APPROVAL,
     OperationError,
 )
-from agent_runtimes.pap import (
+from agent_runtimes.poppy import (
     A2AApplication,
-    PapCompanyCapability,
-    PapPersonalAgentCapability,
+    PoppyCompanyCapability,
+    PoppyPersonalAgentCapability,
 )
-from agent_runtimes.pap.company import ApprovedOperationsApi
+from agent_runtimes.poppy.company import ApprovedOperationsApi
 from agent_runtimes.tests.test_addresses import (
     COMPANY,
     OPENAPI,
@@ -325,7 +325,7 @@ async def test_a_personal_agent_gets_the_operation_approves_it_and_it_is_done_on
     a2a = httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: httpx.Response(500))
     )
-    company = PapCompanyCapability(
+    company = PoppyCompanyCapability(
         name="Shop",
         domain=DOMAIN,
         company=agent.app.pap.company,
@@ -353,7 +353,7 @@ async def test_a_personal_agent_gets_the_operation_approves_it_and_it_is_done_on
         http_client=http,
         plugins=[(PluginManifest(name="host", version="1"), _Host(tmp_path))],
     )
-    pap = PapPersonalAgentCapability(
+    pap = PoppyPersonalAgentCapability(
         reactor=reactor, http_client=http, client_id=atlas.client_id
     )
     try:

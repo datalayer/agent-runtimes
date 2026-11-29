@@ -131,10 +131,10 @@ def test_the_exchange_desk_exchanges_at_manzanita_once_per_confirmed_operation(
 
     import httpx
 
-    from agent_runtimes.apps.pap_company import (
-        PapTurn,
-        enter_pap_turn,
-        leave_pap_turn,
+    from agent_runtimes.apps.poppy_company import (
+        PoppyTurn,
+        enter_poppy_turn,
+        leave_poppy_turn,
     )
 
     loaded = importlib.util.spec_from_file_location(
@@ -173,14 +173,14 @@ def test_the_exchange_desk_exchanges_at_manzanita_once_per_confirmed_operation(
     )
 
     async def scenario() -> tuple:
-        token = enter_pap_turn(PapTurn(ticket="ticket-1"))
+        token = enter_poppy_turn(PoppyTurn(ticket="ticket-1"))
         try:
             first = await module.exchange_order("ord_7Hk2", "L")
             again = await module.exchange_order("ord_7Hk2", "L")
             with pytest.raises(ValueError, match="no such order"):
                 await module.exchange_order("ord_0000", "L")
         finally:
-            leave_pap_turn(token)
+            leave_poppy_turn(token)
         return first, again
 
     first, again = asyncio.run(scenario())

@@ -60,10 +60,10 @@ def test_a_cold_gateway_worker_has_time_to_answer_the_handshake() -> None:
 
 
 def test_the_gateway_toolsets_of_a_run_wait_for_a_cold_worker(monkeypatch) -> None:
-    from agent_runtimes.apps import pap_connections
+    from agent_runtimes.apps import poppy_connections
 
     monkeypatch.setenv("DATALAYER_MCP_SERVER_URL", "https://mcp.example/mcp")
-    pap_connections.forget()
+    poppy_connections.forget()
     app = type(
         "App",
         (),
@@ -79,16 +79,16 @@ def test_the_gateway_toolsets_of_a_run_wait_for_a_cold_worker(monkeypatch) -> No
             )()
         },
     )()
-    pap_connections.remember(app)
+    poppy_connections.remember(app)
     try:
-        sid = pap_connections.server_id("manzanita.example")
+        sid = poppy_connections.server_id("manzanita.example")
         (company,) = toolsets_for_the_run(
             [], "run-token", users_token="user-token", companies=((sid, "user"),)
         )
         inner = company.wrapped
         assert inner.client._init_timeout == MCP_INIT_TIMEOUT
     finally:
-        pap_connections.forget()
+        poppy_connections.forget()
 
 
 @pytest.mark.asyncio

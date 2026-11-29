@@ -897,9 +897,13 @@ class A2AWorker(_FastA2AWorker):
         battling = enter_battle_run(battle_of_a2a(meta) if visitor else "")
         # A turn asked by a personal agent through the company service: its
         # declared operations are proposed, or performed once confirmed.
-        from ..apps.pap_company import enter_pap_turn, leave_pap_turn, pap_turn_of
+        from ..apps.poppy_company import (
+            enter_poppy_turn,
+            leave_poppy_turn,
+            poppy_turn_of,
+        )
 
-        pap_turn = enter_pap_turn(pap_turn_of(params["message"].get("metadata")))
+        pap_turn = enter_poppy_turn(poppy_turn_of(params["message"].get("metadata")))
         # What it may give besides words: what its card declares and the
         # caller accepts. Its output tools are offered for those only.
         outputs = RunOutputs(
@@ -912,7 +916,7 @@ class A2AWorker(_FastA2AWorker):
             await self._stream_run(task_id, context_id, params, cancel, turn, outputs)
         finally:
             leave_run_outputs(composing)
-            leave_pap_turn(pap_turn)
+            leave_poppy_turn(pap_turn)
             leave_battle_run(battling)
             leave_visitor_run(visiting)
             if self.cancellation:
@@ -993,14 +997,14 @@ class A2AWorker(_FastA2AWorker):
             )
         if credential:
             set_request_user_jwt(credential)
-        from ..apps.pap_company import current_pap_turn, perform_prompt, redeem
+        from ..apps.poppy_company import current_poppy_turn, perform_prompt, redeem
 
-        company_turn = current_pap_turn()
+        company_turn = current_poppy_turn()
         if company_turn is not None and company_turn.ticket:
             # What the person confirmed, as the company service recorded it:
             # the run makes that call, with those terms, and nothing else.
             prompt = perform_prompt(await redeem(company_turn, credential or ""))
-        from ..apps.pap_company import asked_for_said
+        from ..apps.poppy_company import asked_for_said
 
         # Asked of its company or its PACT business: which personal agent asks,
         # for whom and with what the person granted, as ai-agents marked it.
@@ -1258,11 +1262,11 @@ class A2AWorker(_FastA2AWorker):
             artifact_id=artifact_id, name="result", parts=[Part(text=output)]
         )
         # What it composed besides words, each an artifact of its media type.
-        from ..apps.pap_company import pap_artifacts
+        from ..apps.poppy_company import poppy_artifacts
 
         composed = [
             *artifacts_of(outputs),
-            *pap_artifacts(current_pap_turn()),
+            *poppy_artifacts(current_poppy_turn()),
             *([plan] if plan is not None else []),
             *diffs.values(),
         ]

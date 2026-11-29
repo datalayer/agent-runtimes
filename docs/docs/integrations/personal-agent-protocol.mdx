@@ -16,14 +16,14 @@ Mediated Sign-In extension version 1 (retiring on 2027-03-17); see the SDKs'
 Every agent's `poppy.json` says, in each `agent.protocols` entry's `description`
 (required by 1.0), what its agent can help with: the Appspec's `description`, or
 *Anything about* its name when the Appspec says nothing.
-`agent_runtimes.protocols.pap.pap_protocol_version()` (TypeScript:
-`PAP_PROTOCOL_VERSION`) names it.
+`agent_runtimes.protocols.poppy.poppy_protocol_version()` (TypeScript:
+`POPPY_PROTOCOL_VERSION`) names it.
 
 - **One version, both roles.** As a personal agent, discovery asks for that
   version alone (the SDK's default `DiscoveryClient`): a company that serves
   only an older one is refused with `unsupported_protocol_version`, naming the
   version spoken, and nothing is sent; it is never negotiated down to. As a
-  company (`PapCompanyCapability`), `poppy.json` is that version's document and a
+  company (`PoppyCompanyCapability`), `poppy.json` is that version's document and a
   request in another `Poppy-Version` is refused.
 - Every request with the Session header names that version in `Poppy-Version`
   and the extensions its Session declares in `Poppy-Extensions`.
@@ -56,24 +56,24 @@ The integration divides responsibility explicitly:
 
 ## Python
 
-Without a host, `PapPersonalAgentCapability` exposes two credential-free
+Without a host, `PoppyPersonalAgentCapability` exposes two credential-free
 methods:
 
 ```python
-from agent_runtimes.pap import PapPersonalAgentCapability
+from agent_runtimes.poppy import PoppyPersonalAgentCapability
 
-async with PapPersonalAgentCapability() as pap:
+async with PoppyPersonalAgentCapability() as pap:
     company = await pap.discover_company("example.com")
     identity = await pap.inspect_agent("https://agent.example/agent.json")
 ```
 
-`PapCompanySummary` contains the verified organization, domain, protocol
+`PoppyCompanySummary` contains the verified organization, domain, protocol
 version, issuer, sign-in choices (Direct and Device as the issuer's
 `grant_types_supported` offers them, Mediated when the company offers that
 extension and its grant), the company's own scopes with what each allows and their hints
 (`auth.scopes`, `auth.scope_hints`), the issuer's `protected_resources`,
 interface kinds, and extension versions.
-`PapAgentIdentitySummary` contains the verified client identity, redirect
+`PoppyAgentIdentitySummary` contains the verified client identity, redirect
 count, signing algorithms, and extension versions. Neither contains endpoint
 operational endpoint URLs, response bodies, JWK coordinates, assertions,
 Session JWTs, or tokens. The verified issuer and client ID remain visible because
@@ -89,7 +89,7 @@ personal agent: it uses the SDK's `SessionClient`, `ConversationClient`,
 from personal_agent_protocol import build_pap_reactor
 
 reactor, _ = build_pap_reactor(http_client=http, plugins=[host_plugin])
-pap = PapPersonalAgentCapability(
+pap = PoppyPersonalAgentCapability(
     reactor=reactor, http_client=http,
     client_id="https://atlas.example/agent.json", tenant_id="local",
 )
@@ -111,15 +111,15 @@ signing key (`pap.signer`), the delegated keys that sign each Session JWT
 (`pap.authorizationStateStore`), pairwise identities
 (`pap.pairwiseUserIdStore`) and the person's approval surface
 (`pap.approvalSurface`). The capability fails closed without them: no
-reactor, every session call raises `PapCapabilityError("no_host")`; no
+reactor, every session call raises `PoppyCapabilityError("no_host")`; no
 approval surface, `confirm` sends nothing (`no_approval_surface`).
 
 | Method | Answers | What never crosses |
 | --- | --- | --- |
-| `ask(domain, text, user_id=)` | `PapAnswer`: the company's words, each with its `author` (`agent` or `human`) and name, what it asks for (`insufficient_scope` and the scopes: signed out, to sign in for; signed in, to ask for again), the operations it returned | the access token, Session JWTs, the delegated key, the pairwise id |
-| `sign_in(domain, user_id=, scopes=)` | `PapSignInSummary`: the company's link and the code the person types there; offered when the issuer's `grant_types_supported` lists Device Sign-In, only scopes in its `scopes_supported` | the private device code |
+| `ask(domain, text, user_id=)` | `PoppyAnswer`: the company's words, each with its `author` (`agent` or `human`) and name, what it asks for (`insufficient_scope` and the scopes: signed out, to sign in for; signed in, to ask for again), the operations it returned | the access token, Session JWTs, the delegated key, the pairwise id |
+| `sign_in(domain, user_id=, scopes=)` | `PoppySignInSummary`: the company's link and the code the person types there; offered when the issuer's `grant_types_supported` lists Device Sign-In, only scopes in its `scopes_supported` | the private device code |
 | `sign_in_status(domain, user_id=)` | `pending`, `signed_in` with granted and missing scopes | the access and refresh tokens |
-| `confirm(domain, operation_ref, revision, user_id=)` | `PapConfirmSummary`: `confirmed` with what the company said, in its words; `not_approved`, nothing sent; `new_revision`, other terms to ask the person about; `in_progress`; `not_decided`, the revision expired | the approval itself is the person's, on the host's surface |
+| `confirm(domain, operation_ref, revision, user_id=)` | `PoppyConfirmSummary`: `confirmed` with what the company said, in its words; `not_approved`, nothing sent; `new_revision`, other terms to ask the person about; `in_progress`; `not_decided`, the revision expired | the approval itself is the person's, on the host's surface |
 | `session_of(domain, user_id=)` | a one-way reference to the Session and whether someone is signed in | the `sid` |
 
 Only Device Sign-In is offered locally: Direct Sign-In needs a page the
@@ -135,11 +135,11 @@ A runtime speaks PAP 1.0 as published and announces nothing else. Upstream's
 draft 1.1 adds to it and says of itself that it can change until it is
 published. Two of its additions concern a personal agent's sign-in; a host may
 turn each on, and both are off by default
-(`agent_runtimes.pap.draft`):
+(`agent_runtimes.poppy.draft`):
 
 | Setting | Turned on by | What it does |
 | --- | --- | --- |
-| `offline_access` | `PapPersonalAgentCapability(offline_access=True)`, or `AGENT_RUNTIMES_PAP_OFFLINE_ACCESS=true` | a sign-in also names the `offline_access` scope when the company's issuer lists it in `scopes_supported` (some issuers give a refresh token only then); it is never one of the scopes granted, and never a scope a caller asks for by name |
+| `offline_access` | `PoppyPersonalAgentCapability(offline_access=True)`, or `AGENT_RUNTIMES_PAP_OFFLINE_ACCESS=true` | a sign-in also names the `offline_access` scope when the company's issuer lists it in `scopes_supported` (some issuers give a refresh token only then); it is never one of the scopes granted, and never a scope a caller asks for by name |
 | operator signatures at the authorization server | `operator_signer(key, signature_agent=..., oauth_endpoints=True)`, or `AGENT_RUNTIMES_PAP_OPERATOR_SIGNS_OAUTH=true` | the `pap.operatorSigner` a host contributes also signs the agent's requests to a company's pushed authorization request, token, device authorization and revocation endpoints, over their content digest |
 
 Both need a PAP SDK that has them: its pre-release, which an installation
@@ -151,7 +151,7 @@ pip install agent-runtimes "personal-agent-protocol==1.1.0a1"
 
 On the stable SDK (1.0.x), which a plain `pip install agent-runtimes` gives,
 both stay off and nothing changes; a setting turned on there is refused when
-the host starts (`PapDraftUnavailable`, naming the SDK it needs), never
+the host starts (`PoppyDraftUnavailable`, naming the SDK it needs), never
 silently off.
 
 ## TypeScript
@@ -159,9 +159,9 @@ silently off.
 The TypeScript package provides the same boundary and vocabulary:
 
 ```typescript
-import { PapPersonalAgentCapability } from '@datalayer/agent-runtimes';
+import { PoppyPersonalAgentCapability } from '@datalayer/agent-runtimes';
 
-const pap = new PapPersonalAgentCapability();
+const pap = new PoppyPersonalAgentCapability();
 const company = await pap.discoverCompany('example.com');
 const identity = await pap.inspectAgent('https://agent.example/agent.json');
 ```
@@ -280,7 +280,7 @@ In Python, `app.company_connection("orders", "manzanita.example",
 scopes=["orders:read"], interfaces=["agent", "mcp"], sign_in=["device",
 "direct"])` writes the same block, checked by agentspecs at the call.
 No endpoint, issuer or credential is ever part of the spec. In the runtime
-(`agent_runtimes.apps.pap_connections`) each company is one server of
+(`agent_runtimes.apps.poppy_connections`) each company is one server of
 Datalayer's MCP gateway, named from its domain (`pap_manzanita_example`,
 reached with `?only=pap&pap-company=manzanita.example`) and prefixing its
 tools, so two companies' tools never collide. The token sent is the person's
@@ -429,7 +429,7 @@ names is refused.
 
 Datalayer's company service publishes the application and asks it over A2A,
 marking the message `metadata.pap`. In such a turn the runtime
-(`agent_runtimes.apps.pap_company`):
+(`agent_runtimes.apps.poppy_company`):
 
 1. **proposes** a declared operation instead of making it. The model's call
    of `exchange_order` does not run: its arguments become the terms, the
@@ -472,15 +472,15 @@ sequenceDiagram
 
 ### A company in a local runtime
 
-`PapCompanyCapability` is the open-source form of that company service, for a
+`PoppyCompanyCapability` is the open-source form of that company service, for a
 local runtime: the SDK's reference company (`build_company`) with
 `pap.company.agent` being the application over its A2A route.
 
 ```python
-from agent_runtimes.pap import A2AApplication, PapCompanyCapability
+from agent_runtimes.poppy import A2AApplication, PoppyCompanyCapability
 from agent_runtimes.protocols import protocols_platform
 
-company = PapCompanyCapability(
+company = PoppyCompanyCapability(
     name="Order Desk", domain="orders.example",
     company=app_spec.pap.company,          # agentspecs AppPapCompany
     application=A2AApplication("https://runtime.local/api/v1/a2a/order-desk/", http_client=http),
@@ -497,7 +497,7 @@ person's account is read, write scopes before an operation is proposed,
 nothing proposed for nobody signed in); each declared operation's executor
 issues a one-use ticket and asks the application to perform; the runtime
 redeems it at `pap.company.operationTickets` — a point of the
-`agent-runtimes.protocols.pap` plugin whose default is Datalayer's company
+`agent-runtimes.protocols.poppy` plugin whose default is Datalayer's company
 service — and makes that one call, then says `pap_performed`; with
 `personal_agents: registered` only the listed agents are admitted. A local
 company offers the `agent` interface and Device Sign-In; an Appspec asking
@@ -511,7 +511,7 @@ Each example in
 [`examples/personal-agent-protocol`](https://github.com/datalayer/agent-runtimes/tree/main/examples/personal-agent-protocol)
 is a small `Application` that runs against the PAP SDK, most of them in the
 SDK's self-contained demo worlds (real keys, Session JWTs and HTTP over ASGI
-in one process, no network, no model). `python scripts/validate_pap_examples.py`
+in one process, no network, no model). `python scripts/validate_poppy_examples.py`
 builds every one, rejects duplicate IDs and tools that take a host-only value,
 checks that a company's operations name its own tools, and runs every
 argument-free read tool once.
@@ -524,9 +524,9 @@ an account, and none reaches a Datalayer service.
 
 | Example | Shows | Runs on |
 | --- | --- | --- |
-| `company-discovery`, `agent-identity` | `PapPersonalAgentCapability`: verified public summaries | live |
-| `local-personal-agent` | `PapPersonalAgentCapability` with the host's reactor: Session, Device Sign-In, conversation, an operation the person approves | demo worlds |
-| `local-company` | `PapCompanyCapability`: the application as a company over A2A, an operation performed once through its ticket | in process |
+| `company-discovery`, `agent-identity` | `PoppyPersonalAgentCapability`: verified public summaries | live |
+| `local-personal-agent` | `PoppyPersonalAgentCapability` with the host's reactor: Session, Device Sign-In, conversation, an operation the person approves | demo worlds |
+| `local-company` | `PoppyCompanyCapability`: the application as a company over A2A, an operation performed once through its ticket | in process |
 | `shop` | The Online Shop (`online-shop`) as a company and a personal agent buying from it: products with their photos, a quote, a test order approved and placed once — nothing charged, nothing shipped | in process |
 | `delegation`, `session-lifecycle`, `browser-session` | Sessions: delegated keys, a random `sid`, `invalid_session`, browser join | in process |
 | `direct-sign-in-boundary`, `direct-sign-in-lifecycle` | Direct Sign-In: state, PKCE, partial consent | in process |

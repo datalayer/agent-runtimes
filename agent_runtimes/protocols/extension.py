@@ -30,7 +30,7 @@ def extension() -> ReactorExtension:
     from .listed import listed_plugins
     from .mcp import plugin as mcp
     from .pact.plugin import plugin as pact
-    from .pap import plugin as pap
+    from .poppy import plugin as poppy
     from .ucp.plugin import plugin as ucp
     from .web_bot_auth.plugin import plugin as web_bot_auth
 
@@ -50,7 +50,7 @@ def extension() -> ReactorExtension:
             ucp(),
             agentic_commerce(),
             pact(),
-            pap(),
+            poppy(),
             *listed_plugins(),
         ],
     )

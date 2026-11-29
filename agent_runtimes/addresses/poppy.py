@@ -29,8 +29,8 @@ from personal_agent_protocol.models import DiscoveryDocument
 
 from agent_runtimes.addresses.addressed import AddressedAgent
 from agent_runtimes.addresses.hosts import consent_page
-from agent_runtimes.pap.company import agent_description, company_config
-from agent_runtimes.protocols.pap import pap_protocol_version
+from agent_runtimes.poppy.company import agent_description, company_config
+from agent_runtimes.protocols.poppy import poppy_protocol_version
 
 #: The extension saying what a Datalayer agent is (its role, whom it acts for).
 AGENT_EXTENSION = "datalayer.ai/agent"
@@ -111,7 +111,7 @@ def agent_document(addressed: AddressedAgent) -> Dict[str, Any]:
     if addressed.role == "personal":
         entry["acts_for"] = addressed.acts_for
     return {
-        "protocol_version": pap_protocol_version(),
+        "protocol_version": poppy_protocol_version(),
         "organization": {"name": addressed.app.name, "domain": hosts.host("agent")},
         "agent": {
             "protocols": [

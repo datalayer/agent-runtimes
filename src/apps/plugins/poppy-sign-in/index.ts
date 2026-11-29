@@ -33,7 +33,7 @@ import {
 } from '@datalayer/reactor/ui/react';
 import type { ToolCallRenderContext } from '../../../types/chat';
 import { AgentSlots, type AgentWorkspaceContext } from '../../core';
-import { PapSignInCard } from './PapSignInCard';
+import { PoppySignInCard } from './PoppySignInCard';
 import { PAP_SIGN_IN_TOOL } from './signIn';
 import { uiManifestOf } from '../../uiManifest';
 
@@ -93,7 +93,7 @@ export function createPapSignInPlugin(): ReactorPlugin<
     context,
   }: RendererProps<ToolCallRenderContext>): JSX.Element {
     const result = resultOf(display, context);
-    return createElement(PapSignInCard, {
+    return createElement(PoppySignInCard, {
       key: display.id,
       context: context
         ? { ...context, result }
@@ -146,7 +146,7 @@ export function createPapSignInPlugin(): ReactorPlugin<
 /** The instance the preset mounts. */
 export const PapSignInPlugin = createPapSignInPlugin();
 
-export { PapSignInCard, type PapSignInCardProps } from './PapSignInCard';
+export { PoppySignInCard, type PoppySignInCardProps } from './PoppySignInCard';
 export {
   PAP_SIGN_IN_TOOL,
   PAP_SIGN_IN_WORDS,

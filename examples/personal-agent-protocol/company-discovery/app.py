@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from agent_runtimes.apps import Application
-from agent_runtimes.pap import PapPersonalAgentCapability
+from agent_runtimes.poppy import PoppyPersonalAgentCapability
 
 app = Application(
     id="pap-company-discovery",
@@ -29,6 +29,6 @@ app = Application(
 async def discover_pap_company(domain: str) -> dict[str, Any]:
     """Return a verified, credential-free PAP company summary."""
 
-    async with PapPersonalAgentCapability() as capability:
+    async with PoppyPersonalAgentCapability() as capability:
         summary = await capability.discover_company(domain)
     return summary.model_dump()

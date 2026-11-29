@@ -27,8 +27,8 @@ feature while keeping protocol secrets outside model context.
 | [`sign-in-display`](./sign-in-display/)                   | The sign-in card as a display (`PapSignIn`)               | Display's model view; no link, no code            |
 | [`company-connection`](./company-connection/)             | `pap.connections`: gateway server, level, scopes          | Tools given and withheld; credentials elsewhere   |
 | [`company-role`](./company-role/)                         | `pap.company`: propose, approve, perform once             | Proposals, revisions and gate decisions           |
-| [`local-personal-agent`](./local-personal-agent/)         | `PapPersonalAgentCapability` with the host's reactor      | Summaries only; tokens and device code withheld   |
-| [`local-company`](./local-company/)                       | `PapCompanyCapability`: the application as a company      | What the person was shown; ticket used once       |
+| [`local-personal-agent`](./local-personal-agent/)         | `PoppyPersonalAgentCapability` with the host's reactor    | Summaries only; tokens and device code withheld   |
+| [`local-company`](./local-company/)                       | `PoppyCompanyCapability`: the application as a company    | What the person was shown; ticket used once       |
 | [`shop`](./shop/)                                         | The Online Shop and a personal agent buying from it       | Products, a quote, a test order approved once     |
 
 Every example runs against the PAP Python SDK 0.37 — Agent Runtimes pins
@@ -42,7 +42,7 @@ The demo companies serve that version alone and the personal agents discover
 them at it alone, on the SDK's defaults: no example names a version; every
 request with the Session header names `1.0` in `Poppy-Version`. All of them ran
 on 17 November 2026 at the SDK 0.37.0
-(`python scripts/validate_pap_examples.py`). Most run
+(`python scripts/validate_poppy_examples.py`). Most run
 the SDK's self-contained `demo` worlds: real keys, proofs and HTTP over ASGI in
 one process, with no network and no model.
 
@@ -59,7 +59,7 @@ The last three show what Agent Runtimes itself adds to PAP:
   person at its exact revision, and performed once.
 
 The first two examples use Agent Runtimes' Python
-`PapPersonalAgentCapability`. The remaining examples use PAP primitives inside
+`PoppyPersonalAgentCapability`. The remaining examples use PAP primitives inside
 a deterministic read-only tool and deliberately return no assertion,
 authorization URL, verifier, state, proof, or token.
 
@@ -78,7 +78,7 @@ From the Agent Runtimes repository:
 
 ```bash
 agent apps run examples/personal-agent-protocol/company-discovery/app.py
-python scripts/validate_pap_examples.py
+python scripts/validate_poppy_examples.py
 ```
 
 The validator builds every example, rejects duplicate application and tool
@@ -121,7 +121,7 @@ function: they read redacted traces generated from the Python demo worlds:
 python examples/personal-agent-protocol/traces/generate.py
 ```
 
-The script writes `src/examples/pap/traces/<slug>.json`, replaces every token,
+The script writes `src/examples/poppy/traces/<slug>.json`, replaces every token,
 code, proof, assertion and credential with a placeholder such as
 `‹session token›`, renumbers random identifiers, and refuses to write a trace
 in which a secret survives.

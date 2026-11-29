@@ -59,7 +59,7 @@ async def approved_through_the_company(
     addressed: AddressedAgent, request: Request
 ) -> Response:
     """A personal agent's call of an operation a person approves, answered by the
-    company's own service (``PapCompanyCapability.api_call``): the request as it came,
+    company's own service (``PoppyCompanyCapability.api_call``): the request as it came,
     its answer as it is — the operation to approve, what the approved action came to,
     or the SDK's refusal with its challenge.
     """

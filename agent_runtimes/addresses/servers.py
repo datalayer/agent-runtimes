@@ -545,7 +545,7 @@ class UnsignedRequestsCap:
 
 def build_company_of(addressed: AddressedAgent, agent_id: str) -> Any:
     """The PAP company of an agent that is one, at its agent host (the SDK's, as
-    :class:`PapCompanyCapability` assembles it), its turns asked over its own A2A route.
+    :class:`PoppyCompanyCapability` assembles it), its turns asked over its own A2A route.
     """
     import httpx
     from reactor import PluginManifest
@@ -553,7 +553,7 @@ def build_company_of(addressed: AddressedAgent, agent_id: str) -> Any:
     from agent_runtimes.addresses.accounts import DatalayerAccounts
     from agent_runtimes.addresses.agent_host import DEVICE_PATH
     from agent_runtimes.apps.principal import launched_for
-    from agent_runtimes.pap.company import A2AApplication, PapCompanyCapability
+    from agent_runtimes.poppy.company import A2AApplication, PoppyCompanyCapability
 
     assert addressed.hosts is not None
     port = int(os.environ.get("AGENT_RUNTIMES_PORT") or 8765)
@@ -570,7 +570,7 @@ def build_company_of(addressed: AddressedAgent, agent_id: str) -> Any:
                 DatalayerStoresPlugin(addressed.hosts.name),
             )
         )
-    company = PapCompanyCapability(
+    company = PoppyCompanyCapability(
         name=addressed.app.name,
         domain=addressed.hosts.host("agent"),
         company=addressed.app.pap.company,

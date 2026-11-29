@@ -94,7 +94,7 @@ says each does (`protocol-tools/pact.yaml`): `pact_brand`, `pact_ask`,
 `pact_sign_in` and `pact_sign_in_status` read; `pact_ask_for_person` and
 `pact_disconnect` write. A connection that reads gives only what reads.
 PAP companies are reached the same way (`pap_<domain>`,
-`agent_runtimes.apps.pap_connections`).
+`agent_runtimes.apps.poppy_connections`).
 
 ## Answering as a business
 
@@ -176,11 +176,11 @@ change, and verifies the two receipts the Python Brand signed.
 `test_protocols_pact_two_languages.py` serves the Provider and runs it.
 
 ```bash
-python examples/protocols/pap_and_pact/app.py
+python examples/protocols/poppy_and_pact/app.py
 ```
 
 asks a PAP company and a PACT Brand one question and keeps
-one record: see [PAP and PACT](./pap-and-pact).
+one record: see [PAP and PACT](./poppy-and-pact).
 
 ## Conformance
 

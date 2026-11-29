@@ -248,7 +248,7 @@ def operation_scopes(addressed: AddressedAgent) -> Dict[str, tuple[str, ...]]:
 
 def _offered_scopes(addressed: AddressedAgent) -> tuple[str, ...]:
     """The scopes the company offers, as its issuer publishes them."""
-    from agent_runtimes.pap.company import company_config
+    from agent_runtimes.poppy.company import company_config
 
     assert addressed.hosts is not None
     return tuple(

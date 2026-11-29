@@ -4,7 +4,7 @@
 """A shop and a person's own agent, both in a local runtime.
 
 The company is the Online Shop, the catalogue's ``online-shop`` application,
-published as a PAP company by ``PapCompanyCapability`` with the scopes and
+published as a PAP company by ``PoppyCompanyCapability`` with the scopes and
 the one operation its Appspec declares (``orders.place``, derived from its
 ``openapi``). Its A2A route answers from the shop's own tools
 (``agent_runtimes.tools.online_shop``), as the shop's agent does on a runtime,
@@ -13,7 +13,7 @@ order, proposes it rather than placing it. Once the person confirmed that
 exact revision, the perform turn redeems its one-use ticket and places the
 test order once — nothing is charged and nothing ships.
 
-The other side is Ada's personal agent (``PapPersonalAgentCapability``): it
+The other side is Ada's personal agent (``PoppyPersonalAgentCapability``): it
 discovers the shop, asks for tennis gear before signing in, signs in, has a
 basket quoted and places the test order with Ada's approval.
 """
@@ -45,11 +45,11 @@ from personal_agent_protocol.demo.kit import (
 from reactor import PluginManifest
 
 from agent_runtimes.apps import Application
-from agent_runtimes.apps.pap_company import pap_turn_of, redeem
-from agent_runtimes.pap import (
+from agent_runtimes.apps.poppy_company import poppy_turn_of, redeem
+from agent_runtimes.poppy import (
     A2AApplication,
-    PapCompanyCapability,
-    PapPersonalAgentCapability,
+    PoppyCompanyCapability,
+    PoppyPersonalAgentCapability,
 )
 from agent_runtimes.protocols import protocols_platform
 from agent_runtimes.tools import online_shop
@@ -108,7 +108,7 @@ def _said(answer: Any) -> str:
 async def shop_route(request: httpx.Request) -> httpx.Response:
     """The Online Shop's A2A route, answering as its agent does in a company turn."""
     message = json.loads(request.content)["params"]["message"]
-    turn = pap_turn_of(message["metadata"])
+    turn = poppy_turn_of(message["metadata"])
     assert turn is not None
     text = message["parts"][0]["text"]
     if turn.ticket:
@@ -193,7 +193,7 @@ async def walk_through() -> dict[str, Any]:
     atlas = AgentIdentity(domain="atlas.example", name="Atlas")
     network.add(atlas.domain, atlas.website())
     async with httpx.AsyncClient(transport=httpx.MockTransport(shop_route)) as a2a:
-        company = PapCompanyCapability(
+        company = PoppyCompanyCapability(
             name=SHOP.name,
             domain=DOMAIN,
             company=COMPANY,
@@ -219,7 +219,7 @@ async def walk_through() -> dict[str, Any]:
                     http_client=http,
                     plugins=[(PluginManifest(name="persons-host", version="1"), host)],
                 )
-                pap = PapPersonalAgentCapability(
+                pap = PoppyPersonalAgentCapability(
                     reactor=reactor, http_client=http, client_id=atlas.client_id
                 )
                 discovered = await pap.discover_company(DOMAIN)

@@ -480,12 +480,12 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
     # (``?only=pap&pap-company=<domain>``), reached with the execution credential
     # as any other — the harness calls pap_sign_in, pap_ask, pap_propose as tools
     # and never speaks PAP; custody, identity and the record are the gateway's.
-    from agent_runtimes.apps import pap_connections  # noqa: PLC0415
+    from agent_runtimes.apps import poppy_connections  # noqa: PLC0415
 
-    for sid in pap_connections.remember(app) if app is not None else []:
+    for sid in poppy_connections.remember(app) if app is not None else []:
         if sid in {item.name for item in lent}:
             continue
-        query = pap_connections.gateway_query(sid)
+        query = poppy_connections.gateway_query(sid)
         if query:
             lent.append(LentToolset(name=sid, url=f"{gateway_url()}?{query}"))
     return lent

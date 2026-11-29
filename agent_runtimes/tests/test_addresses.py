@@ -968,7 +968,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
 async def test_a_pap_operation_is_performed_through_the_call_contract() -> None:
     from personal_agent_protocol.company import OperationFailed
 
-    from agent_runtimes.pap.company import (
+    from agent_runtimes.poppy.company import (
         OpenApiOperationExecutor,
         openapi_operation_of,
     )
@@ -1315,7 +1315,7 @@ def test_the_companys_issuer_lists_its_mcp_server_and_would_issue_for_it() -> No
     document (§3.2), and the company is configured to issue tokens for it (§4.5)."""
     from personal_agent_protocol.company import build_company
 
-    from agent_runtimes.pap.company import company_config
+    from agent_runtimes.poppy.company import company_config
 
     agent = _company_agent(PRIVATE)
     config = company_config(
@@ -1512,7 +1512,7 @@ def test_a_company_offers_other_mcp_clients_nothing_unless_its_owner_said_so() -
     from personal_agent_protocol.company import build_company
 
     from agent_runtimes.addresses.hosts import consent_page
-    from agent_runtimes.pap.company import company_config
+    from agent_runtimes.poppy.company import company_config
 
     agent = _company_agent(PRIVATE)
     assert agent.mcp_clients is False
@@ -1658,7 +1658,7 @@ async def test_another_mcp_clients_token_is_nobodys_at_the_other_addresses() -> 
 async def test_a_company_that_lists_its_personal_agents_takes_other_clients_apart() -> (
     None
 ):
-    from agent_runtimes.pap.company import RegisteredAgents
+    from agent_runtimes.poppy.company import RegisteredAgents
 
     listed = RegisteredAgents(["https://atlas.example/agent"])
     assert await listed.allows("https://atlas.example/agent") is True

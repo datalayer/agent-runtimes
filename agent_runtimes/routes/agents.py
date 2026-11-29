@@ -3186,7 +3186,7 @@ async def create_agent(
             )
             # The companies it works with as a personal agent, each the
             # gateway's `pap` toolset for it (ADR-1).
-            from agent_runtimes.apps.pap_connections import remember_agent
+            from agent_runtimes.apps.poppy_connections import remember_agent
 
             remember_agent(agent_id, running_app)
             # In whose name it reaches Gmail, with a token IAM mints per run

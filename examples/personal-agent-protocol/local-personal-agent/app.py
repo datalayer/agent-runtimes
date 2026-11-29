@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A local runtime's personal agent: PapPersonalAgentCapability with the host's PAP reactor.
+"""A local runtime's personal agent: PoppyPersonalAgentCapability with the host's PAP reactor.
 
 The capability opens a pairwise Session at Manzanita (the SDK's demo company),
 talks in one conversation, signs Ada in with Device Sign-In on the company's
@@ -33,7 +33,7 @@ from personal_agent_protocol.demo.manzanita import CONFIG, manzanita
 from reactor import PluginManifest
 
 from agent_runtimes.apps import Application
-from agent_runtimes.pap import PapPersonalAgentCapability
+from agent_runtimes.poppy import PoppyPersonalAgentCapability
 
 DOMAIN = "manzanita.example"
 
@@ -95,7 +95,7 @@ async def walk_through() -> dict[str, Any]:
                 http_client=http,
                 plugins=[(PluginManifest(name="local-host", version="1"), host)],
             )
-            pap = PapPersonalAgentCapability(
+            pap = PoppyPersonalAgentCapability(
                 reactor=reactor,
                 http_client=http,
                 client_id=atlas.client_id,

@@ -2317,7 +2317,7 @@ class TestPapThroughTheShield:
     GATEWAY = "https://mcp.datalayer.run/mcp"
 
     def test_the_companies_are_lent_as_the_gateways_pap_toolset(self) -> None:
-        from agent_runtimes.apps import pap_connections
+        from agent_runtimes.apps import poppy_connections
 
         app = SimpleNamespace(
             connections=[SimpleNamespace(server="earthdata")],
@@ -2333,7 +2333,7 @@ class TestPapThroughTheShield:
             ),
         )
         lent = lent_toolsets(fake_harness(), app)
-        sid = pap_connections.server_id("manzanita.examples.datalayer.run")
+        sid = poppy_connections.server_id("manzanita.examples.datalayer.run")
         assert lent == [
             LentToolset("earthdata", f"{self.GATEWAY}?only=earthdata"),
             LentToolset(
@@ -2359,7 +2359,7 @@ class TestPapThroughTheShield:
     def test_a_companys_tool_is_classed_by_agentspecs_table_and_names_the_company(
         self,
     ) -> None:
-        from agent_runtimes.apps import pap_connections
+        from agent_runtimes.apps import poppy_connections
         from agent_runtimes.guardrails import shield_authorizer
 
         app = SimpleNamespace(
@@ -2367,7 +2367,7 @@ class TestPapThroughTheShield:
                 connections=[{"id": "o", "company": "acme.example", "access": "read"}]
             )
         )
-        sid = pap_connections.remember(app)[0]
+        sid = poppy_connections.remember(app)[0]
         assert shield_authorizer.lent_tool_class(f"{sid}_pap_confirm") == (
             "buy",
             "connection:acme.example",

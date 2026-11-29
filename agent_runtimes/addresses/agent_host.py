@@ -11,7 +11,7 @@ For people, the hosted chat at ``/``; for agents:
 - ``/a2a/…`` — A2A, the agent's route on this runtime
   (``/api/v1/a2a/agents/{agent_id}/…``);
 - for a company, PAP sign-in, Sessions, conversations and operations: the SDK's
-  company (``company_app``), assembled by :class:`PapCompanyCapability` at this
+  company (``company_app``), assembled by :class:`PoppyCompanyCapability` at this
   host; its device link (``/pap/device``) sends the person on to Studio's page;
 - ``/.datalayer/…`` — a person's browser signs in with Datalayer for a private
   agent's chat (:mod:`.browser_sign_in`); a page asked for without, there first.

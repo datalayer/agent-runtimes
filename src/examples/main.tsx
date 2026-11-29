@@ -163,23 +163,23 @@ const ANONYMOUS_EXAMPLES = new Set([
   // PAP protocol examples are deterministic browser views. They validate
   // fixtures and generate local Web Crypto material without allocating a
   // runtime or authenticating to Datalayer.
-  'PapCompanyDiscoveryExample',
-  'PapAgentIdentityExample',
-  'PapAuthorizationBoundaryExample',
-  'PapSessionJwtExample',
-  'PapSessionLifecycleExample',
-  'PapGuidedJourneyExample',
+  'PoppyCompanyDiscoveryExample',
+  'PoppyAgentIdentityExample',
+  'PoppyAuthorizationBoundaryExample',
+  'PoppySessionJwtExample',
+  'PoppySessionLifecycleExample',
+  'PoppyGuidedJourneyExample',
   // Replays of redacted traces the PAP Python demo worlds generate: static
   // JSON, no SDK call, no runtime.
-  'PapUserWithACompanyExample',
-  'PapTwoCompaniesExample',
-  'PapAccountTokensExample',
-  'PapMediatedSignInExample',
-  'PapConversationStreamingExample',
-  'PapConversationControlExample',
-  'PapOperationsExample',
+  'PoppyUserWithACompanyExample',
+  'PoppyTwoCompaniesExample',
+  'PoppyAccountTokensExample',
+  'PoppyMediatedSignInExample',
+  'PoppyConversationStreamingExample',
+  'PoppyConversationControlExample',
+  'PoppyOperationsExample',
   // The sign-in card drawn from a tool result's display: fixtures, no runtime.
-  'PapSignInDisplayExample',
+  'PoppySignInDisplayExample',
   // The floating assistant: the character, its balloon and its motions need
   // no runtime; a conversation does, and says so when there is none.
   'AvatarExample',

@@ -140,7 +140,7 @@ def toolsets_for_the_run(
     company_tools : frozenset[str] | None
         The only tools of a company's toolset the run is offered, by the
         gateway's own names (`pap_read`); every tool when unsaid. A visitor's
-        run is offered three (`visitors_pap.VISITOR_COMPANY_TOOLS`): the model
+        run is offered three (`visitors_poppy.VISITOR_COMPANY_TOOLS`): the model
         never sees the others, so it cannot reach a company's operation
         around the approval the gateway records.
     renew : Callable[[str], Awaitable[str]] | None
@@ -199,10 +199,10 @@ def toolsets_for_the_run(
                 renew_token=renews,
             )
         )
-    from agent_runtimes.apps.pap_connections import (
+    from agent_runtimes.apps.poppy_connections import (
         gateway_query as company_query,
     )
-    from agent_runtimes.apps.pap_connections import (
+    from agent_runtimes.apps.poppy_connections import (
         tool_prefix,
     )
 

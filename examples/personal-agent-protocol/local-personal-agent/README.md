@@ -1,6 +1,6 @@
 # PAP Local Personal Agent
 
-`PapPersonalAgentCapability` given the host's PAP reactor is a local
+`PoppyPersonalAgentCapability` given the host's PAP reactor is a local
 runtime's personal agent. Against Manzanita
 Outfitters, the SDK's demo company, it:
 
@@ -15,8 +15,8 @@ Outfitters, the SDK's demo company, it:
   surface (`pap.approvalSurface`), and sends their approval of that exact
   revision in the conversation.
 
-Every answer is a summary (`PapAnswer`, `PapSignInSummary`,
-`PapConfirmSummary`): no access token, Session JWT, device code or pairwise
+Every answer is a summary (`PoppyAnswer`, `PoppySignInSummary`,
+`PoppyConfirmSummary`): no access token, Session JWT, device code or pairwise
 id. In Datalayer the same journey runs through the gateway's `pap` toolset.
 
 ```bash

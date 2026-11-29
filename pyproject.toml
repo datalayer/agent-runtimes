@@ -40,9 +40,9 @@ dependencies = [
     # orchestration and a root-published TypeScript package.
     # 0.7.0: `personal_agent_protocol.ui.PapSignIn`, the gateway's sign-in
     # display, read back here for its model view (the `ui` extra).
-    # 0.15.0: the release PapPersonalAgentCapability's local personal agent is
+    # 0.15.0: the release PoppyPersonalAgentCapability's local personal agent is
     # tested against (Sessions, Device Sign-In, conversations, Operations,
-    # the reference company of PapCompanyCapability).
+    # the reference company of PoppyCompanyCapability).
     # 0.25.0: PAP draft 0.2 (Device Sign-In names the company, assertions name
     # its issuer, token_for_mcp); a 0.2 personal agent uses only 0.2 companies.
     # 0.27.0: PAP draft 0.3 (a DPoP key per Session, its thumbprint the
@@ -65,7 +65,7 @@ dependencies = [
     # 0.37.0: 1.0 as published (frozen 2026-11-14): each agent.protocols entry needs a
     # description (CompanyConfig.agent_description), prompt=consent, PAR, ports.
     # <1.2: the SDK's pre-release 1.1.0a1 (upstream's unpublished draft 1.1, its additions off
-    # until turned on; `agent_runtimes.pap.draft`) installs beside a runtime when an
+    # until turned on; `agent_runtimes.poppy.draft`) installs beside a runtime when an
     # installation names it (`personal-agent-protocol==1.1.0a1`). Nothing takes it otherwise:
     # pip never chooses a pre-release, so a plain install keeps the stable 1.0.x, and the
     # protocol a runtime speaks stays 1.0 on both.

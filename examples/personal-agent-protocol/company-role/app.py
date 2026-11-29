@@ -13,13 +13,13 @@ from personal_agent_protocol.demo.kit import AgentIdentity
 from personal_agent_protocol.models import Approval, Operation
 
 from agent_runtimes.apps import Application
-from agent_runtimes.apps.pap_company import (
-    PapTurn,
+from agent_runtimes.apps.poppy_company import (
     Performing,
-    enter_pap_turn,
-    leave_pap_turn,
-    pap_artifacts,
+    PoppyTurn,
+    enter_poppy_turn,
+    leave_poppy_turn,
     performs,
+    poppy_artifacts,
     propose,
 )
 
@@ -98,8 +98,8 @@ async def explain_company_role() -> dict[str, Any]:
 
     # 1. A conversation turn asked by a personal agent: the model's call of the
     #    declared tool is proposed, never made.
-    asked = PapTurn()
-    token = enter_pap_turn(asked)
+    asked = PoppyTurn()
+    token = enter_poppy_turn(asked)
     try:
         first_said = propose(
             spec, "exchange_order", {"order_id": "A-1001", "size": "L"}
@@ -107,8 +107,8 @@ async def explain_company_role() -> dict[str, Any]:
         # Size L is out of stock: the next turn proposes the terms again, with XL.
         propose(spec, "exchange_order", {"order_id": "A-1001", "size": "XL"})
     finally:
-        leave_pap_turn(token)
-    [artifact] = pap_artifacts(asked)
+        leave_poppy_turn(token)
+    [artifact] = poppy_artifacts(asked)
     first, second = asked.proposals
 
     # 2. The company service shows the person each revision; they approved the
@@ -129,13 +129,13 @@ async def explain_company_role() -> dict[str, Any]:
 
     # 3. The perform turn, redeemed for the confirmed revision: the declared
     #    tool, with exactly those terms, once.
-    performing = PapTurn(
+    performing = PoppyTurn(
         ticket="ticket-redeemed-once",
         performing=Performing(
             action=second["action"], tool="exchange_order", terms=second["terms"]
         ),
     )
-    token = enter_pap_turn(performing)
+    token = enter_poppy_turn(performing)
     try:
         other_terms = performs(
             spec, "exchange_order", {"order_id": "A-1001", "size": "L"}
@@ -145,8 +145,8 @@ async def explain_company_role() -> dict[str, Any]:
             await exchange_order(**second["terms"])
         retried = performs(spec, "exchange_order", second["terms"])
     finally:
-        leave_pap_turn(token)
-    [performed] = pap_artifacts(performing)
+        leave_poppy_turn(token)
+    [performed] = poppy_artifacts(performing)
 
     return {
         "company_enabled": company.enabled,

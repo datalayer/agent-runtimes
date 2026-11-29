@@ -196,7 +196,7 @@ async def test_another_mcp_client_of_somebody_removed_is_refused_its_tools() -> 
 
 @pytest.mark.asyncio
 async def test_a_personal_agent_of_somebody_removed_is_proposed_nothing() -> None:
-    from agent_runtimes.pap.company import ApprovedOperationsApi
+    from agent_runtimes.poppy.company import ApprovedOperationsApi
 
     deployment = _Deployment()
     api = ApprovedOperationsApi(_company(deployment, _with_an_approved_operation()))

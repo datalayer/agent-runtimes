@@ -298,7 +298,7 @@ class TestAnApplicationsRunOverA2AReachesItsCompanies:
     ) -> None:
         from agent_runtimes.adapters.base import AgentContext
         from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
-        from agent_runtimes.apps import pap_connections, principal
+        from agent_runtimes.apps import poppy_connections, principal
         from agent_runtimes.models.models import remember_app_instance
         from agent_runtimes.tests.test_pydantic_ai_adapter_model_budget import _Agent
 
@@ -333,7 +333,7 @@ class TestAnApplicationsRunOverA2AReachesItsCompanies:
         remember_app_instance(
             "agent-kept", {"app_uid": "01APP", "deployment_uid": "dep-kept"}
         )
-        pap_connections.remember_agent("agent-kept", app)
+        poppy_connections.remember_agent("agent-kept", app)
         principal.give_principal_token("dep-kept", "principal-token", expires_in=3600)
         try:
             [
@@ -347,7 +347,7 @@ class TestAnApplicationsRunOverA2AReachesItsCompanies:
             ]
         finally:
             remember_app_instance("agent-kept", None)
-            pap_connections.forget()
+            poppy_connections.forget()
             principal.forget_principal_token("dep-kept")
         [company] = agent.calls[0]["toolsets"]
         assert (

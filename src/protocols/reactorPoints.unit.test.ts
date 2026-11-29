@@ -21,7 +21,7 @@ import agenticCommercePoints from '../../agent_runtimes/protocols/agentic_commer
 import a2aPoints from '../../agent_runtimes/protocols/a2a/reactor-points.json';
 import mcpPoints from '../../agent_runtimes/protocols/mcp/reactor-points.json';
 import pactPoints from '../../agent_runtimes/protocols/pact/reactor-points.json';
-import papPoints from '../../agent_runtimes/protocols/pap/reactor-points.json';
+import papPoints from '../../agent_runtimes/protocols/poppy/reactor-points.json';
 import ucpPoints from '../../agent_runtimes/protocols/ucp/reactor-points.json';
 import webBotAuthPoints from '../../agent_runtimes/protocols/web_bot_auth/reactor-points.json';
 import * as a2a from './a2a';
@@ -34,7 +34,7 @@ import { getProtocol } from '../specs/protocols';
 import * as core from './core';
 import * as mcp from './mcp';
 import * as pact from './pact';
-import * as pap from './pap';
+import * as pap from './poppy';
 import * as ucp from './ucp';
 import * as webBotAuth from './web-bot-auth';
 
@@ -64,7 +64,7 @@ const FILES = [
     plugin: 'agent-runtimes.protocols.agentic-commerce',
   },
   { file: pactPoints, module: pact, plugin: 'agent-runtimes.protocols.pact' },
-  { file: papPoints, module: pap, plugin: 'agent-runtimes.protocols.pap' },
+  { file: papPoints, module: pap, plugin: 'agent-runtimes.protocols.poppy' },
 ];
 /** The points declared in TypeScript (a Python-only one names no export). */
 function declaredHere(file: { points: unknown[] }): Entry[] {

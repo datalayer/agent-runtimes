@@ -103,18 +103,18 @@ from agent_runtimes.apps.host_user import (
     host_tools,
 )
 from agent_runtimes.apps.page_tools import runs_in_the_page
-from agent_runtimes.apps.pap_company import performs, propose
-from agent_runtimes.apps.pap_connections import (
+from agent_runtimes.apps.poppy_company import performs, propose
+from agent_runtimes.apps.poppy_connections import (
     acts_as,
     connections_of,
     domain_of,
     is_purchase,
     pap_tool,
 )
-from agent_runtimes.apps.pap_connections import (
+from agent_runtimes.apps.poppy_connections import (
     classes_of as company_classes,
 )
-from agent_runtimes.apps.pap_connections import (
+from agent_runtimes.apps.poppy_connections import (
     connection_actions as company_actions,
 )
 from agent_runtimes.apps.rules import (

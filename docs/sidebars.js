@@ -82,7 +82,7 @@ const sidebars = {
           label: 'PAP',
         },
         { type: 'doc', id: 'protocols/pact', label: 'PACT' },
-        { type: 'doc', id: 'protocols/pap-and-pact', label: 'PAP and PACT' },
+        { type: 'doc', id: 'protocols/poppy-and-pact', label: 'PAP and PACT' },
         { type: 'doc', id: 'protocols/ucp', label: 'UCP' },
         {
           type: 'doc',

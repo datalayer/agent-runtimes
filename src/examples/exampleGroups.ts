@@ -57,7 +57,7 @@ export const getExampleGroup = (id: string): string => {
   if (id.startsWith('A2Ui')) return 'A2UI';
   // Agents reached over the A2A protocol: their own category, after A2UI.
   if (id.startsWith('AgentA2A')) return 'A2A';
-  if (id.startsWith('Pap')) return 'Personal Agent Protocol';
+  if (id.startsWith('Poppy')) return 'Personal Agent Protocol';
   // The other agent protocols' examples, a group per protocol (the user,
   // 22 November 2026): signed requests, a UCP checkout.
   if (id === 'ProtocolSignedRequestsExample') return 'Web Bot Auth';

@@ -1277,10 +1277,10 @@ def _visitors_renewal(deployment_uid: str) -> Callable[[], Awaitable[None]]:
     """The visitors' runtime's: the ended token dropped, then asked for once."""
 
     async def ask_fresh() -> None:
-        from agent_runtimes.apps import visitors_pap
+        from agent_runtimes.apps import visitors_poppy
 
         forget_principal_token(deployment_uid)
-        await visitors_pap.ensure(deployment_uid)
+        await visitors_poppy.ensure(deployment_uid)
         logger.info(
             "Deployment %s's execution ended: its visitors' principal token %s.",
             deployment_uid,
@@ -1355,7 +1355,7 @@ async def gateway_toolsets_of_the_run(
     list[Any]
         The toolsets, the gateway's reached with the application's token.
     """
-    from agent_runtimes.apps.pap_connections import companies_of_agent
+    from agent_runtimes.apps.poppy_connections import companies_of_agent
     from agent_runtimes.mcp.datalayer_gateway import toolsets_for_the_run
     from agent_runtimes.models.models import app_instance_of
 
@@ -1391,17 +1391,17 @@ async def gateway_toolsets_of_the_run(
     if visitors_runtime():
         # A visitor acts in nobody's name: only a company the deployment lets its
         # visitors use, in its owner's account, with the principal's token ai-agents
-        # gave this runtime for it (`visitors_pap`); every other one is left out.
+        # gave this runtime for it (`visitors_poppy`); every other one is left out.
         # Of that company's tools the run is offered three — read, propose, confirm —
         # and no other: `pap_mcp_call` could reach the company's order operation
         # around the approval the gateway records, so the model never sees it.
-        from agent_runtimes.apps import visitors_pap
-        from agent_runtimes.apps.pap_connections import domain_of
+        from agent_runtimes.apps import visitors_poppy
+        from agent_runtimes.apps.poppy_connections import domain_of
 
         let_in: dict[str, tuple[str, ...]] = {}
-        if await visitors_pap.ensure(deployment):
-            visitors_pap.enter_run(deployment)
-            let_in = dict(visitors_pap.companies_of(deployment))
+        if await visitors_poppy.ensure(deployment):
+            visitors_poppy.enter_run(deployment)
+            let_in = dict(visitors_poppy.companies_of(deployment))
         # A public demo of the account that keeps the demo books reaches the
         # gateway's servers it connects to read only in its owner's account
         # with that account's own key (`battle_books`): the Accountant's demo
@@ -1418,7 +1418,7 @@ async def gateway_toolsets_of_the_run(
                 for sid, acting in companies_of_agent(agent_id)
                 if acting == "owner" and domain_of(sid) in let_in
             ),
-            company_tools=visitors_pap.VISITOR_COMPANY_TOOLS,
+            company_tools=visitors_poppy.VISITOR_COMPANY_TOOLS,
             renew=renewer_after_execution_ended(
                 deployment, _visitors_renewal(deployment)
             ),

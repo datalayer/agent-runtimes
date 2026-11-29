@@ -1,6 +1,6 @@
 # PAP Local Company
 
-`PapCompanyCapability` publishes an application whose
+`PoppyCompanyCapability` publishes an application whose
 Appspec enables `pap.company` as a PAP company, through the SDK's reference
 company (`personal_agent_protocol.company`):
 

@@ -158,7 +158,7 @@ export const NOT_UI: Record<string, string> = {
   'checkpoints-sidebar':
     'A sidebar of the checkpoints example, not mounted by the Agent editor or an application.',
   'a2ui-scene': 'A scene of the A2UI examples, cast per example.',
-  'pap-example': 'A page of the PAP examples, cast per example.',
+  'poppy-example': 'A page of the PAP examples, cast per example.',
   'locked-ui':
     'What a visitor sees locked of the UI an agent brings (each its own UI spec), cast per agent with their words.',
   'limited-preview':

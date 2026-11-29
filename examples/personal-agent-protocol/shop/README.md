@@ -2,8 +2,8 @@
 
 A shop and a person's own agent, both in a local runtime: the Online Shop
 (the catalogue's `online-shop` application) published as a PAP company by
-`PapCompanyCapability`, and Ada's personal agent buying from it with
-`PapPersonalAgentCapability`.
+`PoppyCompanyCapability`, and Ada's personal agent buying from it with
+`PoppyPersonalAgentCapability`.
 
 - the company's scopes and its one operation, `orders.place`, are the
   Appspec's: the operation is derived from its `openapi` (`placeOrder`,

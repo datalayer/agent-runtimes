@@ -81,27 +81,27 @@ describe('the Avatar group', () => {
 
 describe('the Personal Agent Protocol group', () => {
   it('contains the PAP examples beside the protocol groups', () => {
-    const papIds = getExampleEntries()
+    const poppyIds = getExampleEntries()
       .map(entry => entry.id)
-      .filter(id => id.startsWith('Pap'));
+      .filter(id => id.startsWith('Poppy'));
 
-    expect(papIds).toEqual([
-      'PapCompanyDiscoveryExample',
-      'PapAgentIdentityExample',
-      'PapAuthorizationBoundaryExample',
-      'PapSessionJwtExample',
-      'PapSessionLifecycleExample',
-      'PapGuidedJourneyExample',
-      'PapUserWithACompanyExample',
-      'PapTwoCompaniesExample',
-      'PapAccountTokensExample',
-      'PapMediatedSignInExample',
-      'PapConversationStreamingExample',
-      'PapConversationControlExample',
-      'PapOperationsExample',
-      'PapSignInDisplayExample',
+    expect(poppyIds).toEqual([
+      'PoppyCompanyDiscoveryExample',
+      'PoppyAgentIdentityExample',
+      'PoppyAuthorizationBoundaryExample',
+      'PoppySessionJwtExample',
+      'PoppySessionLifecycleExample',
+      'PoppyGuidedJourneyExample',
+      'PoppyUserWithACompanyExample',
+      'PoppyTwoCompaniesExample',
+      'PoppyAccountTokensExample',
+      'PoppyMediatedSignInExample',
+      'PoppyConversationStreamingExample',
+      'PoppyConversationControlExample',
+      'PoppyOperationsExample',
+      'PoppySignInDisplayExample',
     ]);
-    for (const id of papIds) {
+    for (const id of poppyIds) {
       expect(getExampleGroup(id)).toBe('Personal Agent Protocol');
     }
     const a2a = EXAMPLE_GROUP_ORDER.indexOf('A2A');

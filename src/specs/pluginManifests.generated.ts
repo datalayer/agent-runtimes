@@ -1470,7 +1470,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           "version": "0.0.1"
         }
       },
-      "name": "agent-runtimes.protocols.pap",
+      "name": "agent-runtimes.protocols.poppy",
       "octicon": "globe",
       "optional_frontend_dependencies": [],
       "package": "agent-runtimes",

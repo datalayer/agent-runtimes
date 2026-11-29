@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from agent_runtimes.apps import Application
-from agent_runtimes.pap import PapPersonalAgentCapability
+from agent_runtimes.poppy import PoppyPersonalAgentCapability
 
 app = Application(
     id="pap-agent-identity",
@@ -29,6 +29,6 @@ app = Application(
 async def inspect_pap_agent(client_id: str) -> dict[str, Any]:
     """Return verified identity metadata without JWK coordinates or secrets."""
 
-    async with PapPersonalAgentCapability() as capability:
+    async with PoppyPersonalAgentCapability() as capability:
         summary = await capability.inspect_agent(client_id)
     return summary.model_dump()

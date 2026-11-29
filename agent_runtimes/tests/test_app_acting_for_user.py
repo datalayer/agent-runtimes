@@ -136,7 +136,7 @@ def test_a_company_in_each_persons_name_is_left_out_of_a_turn_nobody_signed_in_t
         seen.append(dict(headers or {}))
         return httpx.AsyncClient(headers=headers)
 
-    from agent_runtimes.apps import pap_connections
+    from agent_runtimes.apps import poppy_connections
 
     monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
     app = SimpleNamespace(
@@ -147,14 +147,14 @@ def test_a_company_in_each_persons_name_is_left_out_of_a_turn_nobody_signed_in_t
             ]
         )
     )
-    pap_connections.remember(app)
+    poppy_connections.remember(app)
     try:
-        mine = pap_connections.server_id("manzanita.example")
-        owners = pap_connections.server_id("ledgerly.example")
+        mine = poppy_connections.server_id("manzanita.example")
+        owners = poppy_connections.server_id("ledgerly.example")
         toolsets = toolsets_for_the_run(
             [], PRINCIPAL, companies=((mine, "user"), (owners, "owner"))
         )
     finally:
-        pap_connections.forget()
+        poppy_connections.forget()
     assert [toolset.wrapped.id for toolset in toolsets] == [owners]
     assert seen == [{"Authorization": f"Bearer {PRINCIPAL}"}]

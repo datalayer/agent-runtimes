@@ -17,7 +17,7 @@ made, and a ``propose`` at a company the person did not connect is refused at
 the Rules through the authorizer, as the gateway refuses it at the toolset.
 
 The lent tools of a company are classed by agentspecs' table
-(:mod:`agent_runtimes.apps.pap_connections`), the strictest class when a
+(:mod:`agent_runtimes.apps.poppy_connections`), the strictest class when a
 tool may do two things, and name the company as the resource.
 """
 
@@ -29,7 +29,7 @@ from typing import Any, Callable, Optional, Tuple
 
 from agent_shield.policy import Subject, strictest
 
-from agent_runtimes.apps import pap_connections
+from agent_runtimes.apps import poppy_connections
 
 logger = logging.getLogger(__name__)
 
@@ -131,11 +131,11 @@ def runtime_authorizer(credential: "str | Callable[[], str]") -> Optional[Any]:
 
 def lent_tool_class(tool_name: str) -> Optional[Tuple[str, Optional[str]]]:
     """A company's tool as the model names it: its strictest class and the company as the resource."""
-    classes = pap_connections.classes_of(tool_name)
+    classes = poppy_connections.classes_of(tool_name)
     if classes is None:
         return None
-    found = pap_connections.pap_tool(tool_name)
-    domain = pap_connections.domain_of(found[0]) if found else None
+    found = poppy_connections.pap_tool(tool_name)
+    domain = poppy_connections.domain_of(found[0]) if found else None
     cls = strictest(classes)
     if cls is None:
         return None
@@ -144,7 +144,9 @@ def lent_tool_class(tool_name: str) -> Optional[Tuple[str, Optional[str]]]:
 
 def companies_of(app: Any) -> list[str]:
     """The companies' domains an application connects, every protocol (PAP, PACT, the merchants, the sites)."""
-    return sorted({c["company"] for c in pap_connections.connections_of(app).values()})
+    return sorted(
+        {c["company"] for c in poppy_connections.connections_of(app).values()}
+    )
 
 
 ToolClass = Callable[[str], Optional[Tuple[str, Optional[str]]]]
