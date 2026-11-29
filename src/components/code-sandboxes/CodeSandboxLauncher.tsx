@@ -16,7 +16,7 @@ import {
   ToggleSwitch,
 } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Timer } from '@datalayer/primer-addons';
 import { useJupyterReactStore } from '@datalayer/jupyter-react';
 import { useNavigate } from '@datalayer/core/lib/hooks';
 import { NO_RUNTIME_AVAILABLE_LABEL } from '@datalayer/core/lib/i18n';
@@ -57,7 +57,6 @@ import {
 import { createRuntime as createRuntimeRecord } from '../../runtimes/actions';
 import { createNotebook, sleep } from '@datalayer/core/lib/utils';
 import { Markdown } from '@datalayer/core/lib/components/display';
-import { Timer } from '@datalayer/core/lib/components/progress';
 import { FlashClosable } from '@datalayer/core/lib/components/flashes';
 import {
   creditsLimitFor,

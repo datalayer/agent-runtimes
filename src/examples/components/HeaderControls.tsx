@@ -4,11 +4,7 @@
  */
 
 import React from 'react';
-import { Box } from '@datalayer/primer-addons';
-import {
-  Sparklines,
-  SparklinesLine,
-} from '@datalayer/core/lib/components/sparklines';
+import { Box, Sparklines, SparklinesLine } from '@datalayer/primer-addons';
 
 export interface HeaderControlsProps {
   onToggleContextTree: () => void;

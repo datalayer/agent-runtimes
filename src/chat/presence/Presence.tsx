@@ -15,9 +15,8 @@
  */
 
 import type { ReactNode } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, FluentEmoji } from '@datalayer/primer-addons';
 import { Text } from '@primer/react';
-import { FluentEmoji } from '@datalayer/core/lib/components/emoji';
 import { presenceLine, type PresenceLineProps } from '../../portable/views';
 import type { PresenceState } from './presenceStatus';
 

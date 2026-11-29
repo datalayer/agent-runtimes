@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { Button, Label, Text } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Truncate } from '@datalayer/primer-addons';
 import {
   ChevronDownIcon,
   DownloadIcon,
@@ -23,7 +23,6 @@ import { Streamdown } from 'streamdown';
 import { REHYPE_PLUGINS_WITHOUT_HTML } from '../../chat/messages/markdownWithoutHtml';
 
 import { streamdownMarkdownStyles } from '../../chat/styles/streamdownStyles';
-import { Truncate } from '@datalayer/core/lib/components/truncate';
 
 export interface NotificationEventCardProps {
   event: any;

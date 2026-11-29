@@ -43,7 +43,7 @@ import {
   TrashIcon,
   CopyIcon,
 } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Truncate } from '@datalayer/primer-addons';
 import { AuthRequiredView, ErrorView } from './components';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
@@ -69,7 +69,6 @@ import type { AgentEvent } from '../types';
 import { type AgentStreamToolApprovalPayload } from '../types/stream';
 import { AGUIAdapter, VercelAIAdapter } from '../protocols';
 import { createUserMessage } from '../types/messages';
-import { Truncate } from '@datalayer/core/lib/components/truncate';
 
 const AGENT_PLUGINS_AGENTTRI = [AgentTriggersPlugin];
 

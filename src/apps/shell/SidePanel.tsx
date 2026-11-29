@@ -63,8 +63,7 @@ import {
 } from 'react';
 import { IconButton } from '@primer/react';
 import { SidebarExpandIcon, XIcon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
-import { ViewTabs } from '@datalayer/core/lib/components/tabs';
+import { Box, ViewTabs } from '@datalayer/primer-addons';
 import {
   useContributions,
   useSlotComponents,

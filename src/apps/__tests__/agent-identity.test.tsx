@@ -20,8 +20,9 @@ import { join } from 'node:path';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Core's Fluent drawings load lazily: the emoji as text stands in.
-vi.mock('@datalayer/core/lib/components/emoji', () => ({
+// primer-addons' Fluent drawings load lazily: the emoji as text stands in.
+vi.mock('@datalayer/primer-addons', async importOriginal => ({
+  ...(await importOriginal<typeof import('@datalayer/primer-addons')>()),
   FluentEmoji: ({ emoji }: { emoji: string }) => (
     <span data-emoji="">{emoji}</span>
   ),
@@ -164,9 +165,9 @@ describe('the identity plugin', () => {
   it('draws the name and the description on one line, the description cut by Truncate to the room (28 November 2026)', () => {
     const view = source('plugins/agent-identity/AgentIdentity.tsx');
     expect(view).toContain("import { Heading } from '@primer/react';");
-    // Core's Truncate, whose sx keeps the container query that leaves the description out of a short row.
+    // primer-addons' Truncate, whose sx keeps the container query that leaves the description out of a short row.
     expect(view).toContain(
-      "import { Truncate } from '@datalayer/core/lib/components/truncate';",
+      "import { Box, FluentEmoji, Truncate } from '@datalayer/primer-addons';",
     );
     expect(view).toMatch(
       /\[`@container \(max-width: \$\{IDENTITY_DESCRIPTION_NARROW\}px\)`\]: \{\s*display: 'none',?\s*\}/,
@@ -180,7 +181,6 @@ describe('the identity plugin', () => {
     expect(view).toContain('title={agent.description}');
     expect(view).not.toContain('flexDirection="column"');
     expect(view).not.toContain('agent.tagline');
-    expect(view).toContain("import { Box } from '@datalayer/primer-addons';");
     expect(view).not.toMatch(/from '@primer\/react'[^\n]*\bBox\b/);
   });
 

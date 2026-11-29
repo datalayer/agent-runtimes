@@ -26,10 +26,9 @@ import { createContext, useContext } from 'react';
 import { Button, Heading, Link, Text } from '@primer/react';
 import { ArrowRightIcon, CheckCircleFillIcon } from '@primer/octicons-react';
 import type { Icon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, FluentEmoji } from '@datalayer/primer-addons';
 import { Streamdown } from 'streamdown';
 import { useNavigate } from '@datalayer/core/lib/hooks';
-import { FluentEmoji } from '@datalayer/core/lib/components/emoji';
 import { REHYPE_PLUGINS_WITHOUT_HTML } from '../../../chat/messages/markdownWithoutHtml';
 import {
   actionsOf,

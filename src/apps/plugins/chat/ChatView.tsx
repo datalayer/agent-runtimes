@@ -26,7 +26,12 @@ import { NO_SURFACE, surfaceChoice } from './surfaceChoice';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, IconButton, SegmentedControl, Text } from '@primer/react';
-import { Box, agentShapeVars, useColorPalette } from '@datalayer/primer-addons';
+import {
+  Box,
+  agentShapeVars,
+  useColorPalette,
+  Truncate,
+} from '@datalayer/primer-addons';
 import { ScreenFullIcon, ScreenNormalIcon } from '@primer/octicons-react';
 import { computed, signal } from '@datalayer/reactor';
 import type { ChatLayoutContribution } from '../../core';
@@ -225,7 +230,6 @@ import { ComposerVoice } from '../../../voice/ComposerVoice';
 import { settledVoice, voiceAskedAs } from '../../../voice/chatVoice';
 import { useVoiceSettings } from '../../../voice/useVoiceSettings';
 import type { SpokenMetadata } from '../../../voice/types';
-import { Truncate } from '@datalayer/core/lib/components/truncate';
 
 type ChatControls = {
   send: (message: string, forwardedProps?: Record<string, unknown>) => void;

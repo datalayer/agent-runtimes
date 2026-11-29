@@ -52,8 +52,8 @@ import type { CSSProperties, JSX, ReactNode } from 'react';
 import { contribution, definePlugin, type PluginRef } from '@datalayer/reactor';
 import { Text, registerPortalRoot } from '@primer/react';
 import { useIAMStore } from '@datalayer/core/lib/state/substates/IAMState';
-import { FluentEmoji } from '@datalayer/core/lib/components/emoji';
 import {
+  FluentEmoji,
   DatalayerThemeProvider,
   getThemeConfig,
   themeAccentVars,

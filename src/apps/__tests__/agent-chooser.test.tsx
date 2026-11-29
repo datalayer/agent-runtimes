@@ -28,8 +28,9 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Core's Fluent drawings load lazily: the emoji as text stands in.
-vi.mock('@datalayer/core/lib/components/emoji', () => ({
+// primer-addons' Fluent drawings load lazily: the emoji as text stands in.
+vi.mock('@datalayer/primer-addons', async importOriginal => ({
+  ...(await importOriginal<typeof import('@datalayer/primer-addons')>()),
   FluentEmoji: ({ emoji }: { emoji: string }) => (
     <span data-emoji="">{emoji}</span>
   ),

@@ -39,7 +39,7 @@ import {
 import { createPortal } from 'react-dom';
 import { XIcon } from '@primer/octicons-react';
 import AppsGridIcon from '@datalayer/icons-react/data1/AppsGridIcon';
-import { FluentEmoji } from '@datalayer/core/lib/components/emoji';
+import { FluentEmoji } from '@datalayer/primer-addons';
 import { getAgentPresentation } from '../../../specs/agentPresentations';
 import type { AgentWorkspaceContext } from '../../core';
 import {
