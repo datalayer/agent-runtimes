@@ -55,7 +55,7 @@ from agent_runtimes.commands.console import app as console_app
 from agent_runtimes.commands.envs import app as envs_app
 from agent_runtimes.commands.evals import app as evals_app
 from agent_runtimes.commands.events import app as events_app
-from agent_runtimes.commands.events import events_list, events_ls
+from agent_runtimes.commands.events import events_list
 from agent_runtimes.commands.exec import main as exec_main
 from agent_runtimes.commands.executions import app as executions_app
 from agent_runtimes.commands.kagent import app as kagent_app
@@ -656,9 +656,7 @@ app.add_typer(kagent_app)
 app.add_typer(sessions_app)
 app.add_typer(scenes_app)
 app.add_typer(specs_app)
-app.command("events-list")(events_list)
-app.command("event-ls")(events_ls)
-app.command("events-ls")(events_ls)
+app.command("list-events")(events_list)
 app.command("exec")(exec_main)
 
 
