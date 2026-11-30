@@ -85,16 +85,10 @@ def anonymous_shared_runtime(
     monkeypatch.setenv(anonymous_shared.ANONYMOUS_SHARED_ENV, "notes-assistant")
     monkeypatch.setenv(anonymous_shared.TURNS_ENV, "3")
     monkeypatch.setattr(routes, "VERIFIER", Visitors())
-    # Nothing to warm in process: the test makes its agents itself.
-    monkeypatch.setattr(anonymous_shared, "warm", _nothing_to_warm)
     anonymous_shared.forget_turns()
     with TestClient(create_app(), client=("10.0.0.4", 50000)) as client:
         yield client
     anonymous_shared.forget_turns()
-
-
-async def _nothing_to_warm(base_url: str, *, attempts: int = 60) -> List[str]:
-    return []
 
 
 def as_visitor(visitor: str, app: str = "notes-assistant") -> Dict[str, str]:
@@ -693,8 +687,10 @@ def test_what_a_visitor_may_not_have_made_is_refused_in_its_sentence(
         AGENT, headers=as_visitor("tab-ada-0001", "at:elsewhere")
     )
     assert missing.status_code == 404
-    # An example this runtime does not keep: no agent of it here.
-    absent = anonymous_shared_runtime.post(AGENT, headers=as_visitor("tab-ada-0001"))
+    # An example this runtime does not keep: no agent of it here, none made.
+    absent = anonymous_shared_runtime.post(
+        AGENT, headers=as_visitor("tab-ada-0001", "elsewhere-example")
+    )
     assert absent.status_code == 404
     nobody = anonymous_shared_runtime.post(AGENT)
     assert nobody.status_code == 401
@@ -906,3 +902,33 @@ def test_nothing_is_kept_of_the_agent_only_visitors_talk_to() -> None:
         # What any other agent of the runtime always keeps, this one does not.
         assert AppRecorder(app=app).kept(kind)
         assert not AppRecorder(app=app, visitors=True).kept(kind)
+
+
+def test_an_example_it_keeps_is_made_when_asked_for_and_not_twice(
+    runtime: Runtime, anonymous_shared_runtime: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What the Operator asks when it warms a runtime and checks it again: a kept example's agent,
+    made if it is not (the user, 30 November 2026)."""
+    made: List[str] = []
+
+    async def make(name: str, body: Any) -> Any:
+        made.append(name)
+        make_example(runtime)
+        return 200, ""
+
+    monkeypatch.setattr(anonymous_shared, "example_spec", lambda example: {"id": example})
+    monkeypatch.setattr(anonymous_shared, "_create_body", lambda name, spec, instance: {"name": name})
+    monkeypatch.setitem(anonymous_shared._maker, "make", make)
+    first = anonymous_shared_runtime.post(AGENT, headers=as_visitor("tab-ada-0001"))
+    assert first.json() == {"agent": "notes-assistant", "app_id": "notes-assistant"}
+    again = anonymous_shared_runtime.post(AGENT, headers=as_visitor("tab-ada-0002"))
+    assert again.status_code == 200 and made == ["notes-assistant"]
+
+
+def test_an_example_that_cannot_be_made_is_said_in_its_sentence(
+    anonymous_shared_runtime: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(anonymous_shared, "example_spec", lambda example: None)
+    said = anonymous_shared_runtime.post(AGENT, headers=as_visitor("tab-ada-0001"))
+    assert said.status_code == 503
+    assert said.json()["detail"] == "There is no example notes-assistant in the catalogue."

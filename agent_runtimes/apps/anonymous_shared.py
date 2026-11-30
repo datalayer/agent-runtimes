@@ -1271,61 +1271,38 @@ async def ensure_address_agent(app_key: str) -> str:
         return name
 
 
-async def warm(base_url: str, *, attempts: int = 60) -> List[str]:
-    """Make the agents of the examples this runtime keeps, through its own API.
+class ExampleRefused(Exception):
+    """A kept example whose agent cannot be made here: why."""
 
-    As the companion configures a pooled runtime over its loopback: each
-    example's agent made under its id, with its Appspec, over AG-UI. What
-    could not be made is logged and said back; the others run.
+
+async def ensure_example_agent(example: str) -> bool:
+    """The agent of an example this runtime keeps (`AGENT_RUNTIMES_ANONYMOUS_SHARED`), made here if it
+    is not: what the Operator asks for each example when it warms a runtime and checks it again every
+    minute, so a runtime restarted in place has them back (the user, 30 November 2026: the Operator
+    warms and keeps them). `False` for an example it does not keep; `ExampleRefused` when it cannot be made.
     """
     import asyncio
-    import logging
 
-    import httpx
-
-    from agent_runtimes.apps.callers import runtime_auth_headers
     from agent_runtimes.apps.loading import AppNotRunnable
+    from agent_runtimes.routes import agents as agent_routes
 
-    logger = logging.getLogger(__name__)
-    made: List[str] = []
-    # Signed as the runtime itself: the loopback is no proof of anybody.
-    async with httpx.AsyncClient(
-        base_url=base_url, timeout=120.0, headers=runtime_auth_headers()
-    ) as client:
-        for _ in range(attempts):
-            try:
-                if (await client.get("/health/ready")).status_code == 200:
-                    break
-            except httpx.HTTPError:
-                pass
-            await asyncio.sleep(1.0)
-        for example in kept_examples():
-            spec = example_spec(example)
-            if spec is None:
-                logger.warning(
-                    "The Anonymous Shared Runtime keeps no example %s: none in the catalogue.",
-                    example,
-                )
-                continue
-            try:
-                body = _create_body(example, spec, {"visitor_app": example})
-            except AppNotRunnable as refused:
-                logger.warning(
-                    "The example %s is not runnable: %s", example, refused.problems
-                )
-                continue
-            response = await client.post("/api/v1/agents", json=body)
-            if response.status_code >= 300:
-                logger.warning(
-                    "The agent of the example %s was not made (%s): %s",
-                    example,
-                    response.status_code,
-                    response.text[:300],
-                )
-                continue
-            made.append(example)
-            logger.info("The Anonymous Shared Runtime keeps %s warm.", example)
-    return made
+    if example not in kept_examples():
+        return False
+    lock = _making.setdefault(f"example:{example}", asyncio.Lock())
+    async with lock:
+        if agent_routes._agentspecs.get(example):
+            return True
+        spec = example_spec(example)
+        if spec is None:
+            raise ExampleRefused(f"There is no example {example} in the catalogue.")
+        try:
+            body = _create_body(example, spec, {"visitor_app": example})
+        except AppNotRunnable as refused:
+            raise ExampleRefused(f"The example {example} is not runnable: {refused.problems}") from None
+        made, why = await _maker["make"](example, body)
+        if made >= 300:
+            raise ExampleRefused(f"The agent of the example {example} could not be made here ({made}): {why}")
+        return True
 
 
 def example_spec(example: str) -> Optional[Dict[str, Any]]:

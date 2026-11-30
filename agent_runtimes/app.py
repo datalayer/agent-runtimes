@@ -1569,15 +1569,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         else:
             logger.info("Agent Node mode disabled (use --node to enable)")
 
-        # The Anonymous Shared Runtime: the examples it keeps warm, their
-        # agents made through its own API once it listens.
-        from .apps.anonymous_shared import loopback_url, anonymous_shared_runtime, warm
-
-        _visitors_task = (
-            asyncio.create_task(warm(loopback_url()), name="anonymous-shared-warm")
-            if anonymous_shared_runtime()
-            else None
-        )
+        # The Anonymous Shared Runtime makes no agent at start: the Operator makes the examples it
+        # keeps and the platform's anonymous shared agents before it serves, and keeps them.
 
         # AgentCore's A2A contract: the configured agent as a team seat, on
         # port 9000 at `/`, through the runtime's A2A transport. A runtime
@@ -1622,9 +1615,6 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 logger.info("Paused %d session(s) as the runtime stops", len(paused))
         except Exception as exc:  # noqa: BLE001
             logger.warning("The held sessions were not paused: %s", exc)
-
-        if _visitors_task is not None and not _visitors_task.done():
-            _visitors_task.cancel()
 
         if _node_enabled:
             _agent_node_stop_event.set()

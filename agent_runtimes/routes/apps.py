@@ -335,7 +335,9 @@ async def _visitors_agent(agent: str, request: Request) -> None:
         AT_PREFIX,
         OTHER_APPLICATION,
         AddressRefused,
+        ExampleRefused,
         ensure_address_agent,
+        ensure_example_agent,
         anonymous_shared_runtime,
     )
 
@@ -357,6 +359,12 @@ async def _visitors_agent(agent: str, request: Request) -> None:
             raise HTTPException(
                 status_code=refused.status, detail=refused.reason
             ) from None
+    elif anonymous_shared_runtime():
+        # An example it keeps, made if it is not (the Operator warms and keeps them).
+        try:
+            await ensure_example_agent(caller.app_uid)
+        except ExampleRefused as refused:
+            raise HTTPException(status_code=503, detail=str(refused)) from None
 
 
 @router.post("/visitors/agent")
@@ -384,8 +392,10 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
         ONLY_VISITORS,
         OTHER_APPLICATION,
         AddressRefused,
+        ExampleRefused,
         agent_of,
         ensure_address_agent,
+        ensure_example_agent,
         anonymous_shared_runtime,
     )
 
@@ -408,6 +418,12 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
             raise HTTPException(
                 status_code=refused.status, detail=refused.reason
             ) from None
+    elif anonymous_shared_runtime():
+        # An example it keeps, made if it is not (the Operator warms and keeps them).
+        try:
+            await ensure_example_agent(caller.app_uid)
+        except ExampleRefused as refused:
+            raise HTTPException(status_code=503, detail=str(refused)) from None
     try:
         app, _ = agent_app(agent)
     except SessionRefused as refused:
