@@ -4,8 +4,19 @@
 """
 Serve command for the Agent Runtimes CLI.
 
-This module provides the serve command that starts the agent-runtimes server.
-It can be used directly by other libraries or through the CLI.
+``agent serve [local:|cloud:]<spec>`` says where the agent is served, and
+which:
+
+- ``local:<spec>`` starts the agent-runtimes server on this machine hosting
+  that agentspec; ``local:`` alone hosts no agent (the form every container
+  uses: ``agent-runtimes serve local: --target ate``);
+- ``cloud:<spec>`` launches a runtime on Datalayer with that agentspec, keeps
+  it, and says its address;
+- ``<spec>`` with no prefix is ``cloud:<spec>``; nothing at all is
+  ``cloud:`` with your default agentspec (``agent specs default``).
+
+`parse_place` reads the word, `serve_cloud` launches on Datalayer,
+`serve_server` runs the local server.
 
 Usage as library:
     from agent_runtimes.commands.serve import serve_server, LogLevel
@@ -23,8 +34,9 @@ Usage as library:
 import logging
 import os
 import socket
+from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
+from typing import Callable, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +72,113 @@ class Target(str, Enum):
     agentcore = "agentcore"
     kagent = "kagent"
     ate = "ate"
+
+
+#: The prefix of a place on this machine.
+LOCAL_PREFIX = "local:"
+
+#: The prefix of a place on Datalayer.
+CLOUD_PREFIX = "cloud:"
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where ``agent serve`` serves, and which agentspec: ``spec`` is
+    ``""`` for a local server hosting no agent.
+    """
+
+    where: str  # "local" or "cloud"
+    spec: str
+
+    @property
+    def local(self) -> bool:
+        return self.where == "local"
+
+
+def parse_place(word: Optional[str], default_spec: Callable[[], str]) -> Place:
+    """The place of ``agent serve``'s one argument.
+
+    ``local:<spec>`` and ``local:`` (no agent) are this machine;
+    ``cloud:<spec>`` is Datalayer, ``cloud:`` alone and nothing at all
+    with the default agentspec (``default_spec()``, asked only then); a
+    word with no prefix is ``cloud:<word>``. Any other ``<prefix>:`` is
+    refused (`ServeError`): an agentspec id has no colon.
+    """
+    said = (word or "").strip()
+    if said.startswith(LOCAL_PREFIX):
+        return Place("local", said[len(LOCAL_PREFIX) :].strip())
+    if said.startswith(CLOUD_PREFIX):
+        spec = said[len(CLOUD_PREFIX) :].strip()
+        return Place("cloud", spec or default_spec())
+    if ":" in said:
+        raise ServeError(
+            f"{said!r} is no place to serve: local:<spec>, local: (no agent), "
+            "cloud:<spec>, or an agentspec id (on Datalayer)."
+        )
+    return Place("cloud", said or default_spec())
+
+
+def serve_cloud(
+    spec: str,
+    *,
+    environment: Optional[str] = None,
+    minutes: Optional[int] = None,
+    can_ask: Optional[bool] = None,
+    say: Callable[[str], None] = print,
+) -> object:
+    """Launch a runtime on Datalayer serving ``spec``, keep it, and say how
+    to reach it and stop it. The launch, as `CloudLaunch`.
+
+    The launch goes through the Datalayer runtimes API, as ``agent --cloud``
+    launches one (`launch_cloud`), never back to a running runtime. Once the
+    Operator records what a runtime runs (its kind, ``agent``, and its
+    agentspec), this is where the launch asks for a runtime of kind agent.
+
+    Raises
+    ------
+    ServeError
+        Signed out, or Datalayer refused the launch: the sentence to say.
+    """
+    from agent_runtimes.agent.launch import (
+        CloudRefused,
+        NotSignedIn,
+        build_url,
+        launch_cloud,
+    )
+
+    try:
+        launch = launch_cloud(
+            spec,
+            reconnect=False,
+            environment=environment,
+            minutes=minutes,
+            can_ask=can_ask,
+            status=say,
+            note=say,
+        )
+    except NotSignedIn:
+        raise ServeError(
+            "Not signed in to Datalayer: run `datalayer login`, or set "
+            "DATALAYER_API_KEY; `agent serve local:<spec>` serves on this machine."
+        ) from None
+    except (CloudRefused, RuntimeError, ValueError) as refused:
+        raise ServeError(str(refused)) from None
+    # The relay was this process's way in while the runtime came up: the
+    # runtime is kept, reached at its own address.
+    launch.relay.stop()
+    reserved = (
+        "not billed, it runs until stopped"
+        if launch.unmetered
+        else f"reserved {launch.minutes} min, at most {launch.credits:.2f} credits"
+    )
+    say(
+        f"{spec} is served on Datalayer by runtime {launch.runtime_name} "
+        f"({launch.environment}, {reserved})."
+    )
+    say(f"Its address: {build_url(launch)}")
+    say(f"Chat with it: `agent --runtime {launch.runtime_name}`.")
+    say(f"Stop it: `agent runtimes terminate {launch.runtime_name}`.")
+    return launch
 
 
 def is_port_free(host: str, port: int) -> bool:

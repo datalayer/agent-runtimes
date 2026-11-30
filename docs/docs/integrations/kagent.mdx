@@ -20,7 +20,7 @@ and is not supported.
 ## How it works
 
 ```
-kagent A2A gateway ──A2A v1, gRPC :80──▶ kagent bridge ──A2A 1.0 JSON-RPC──▶ agent-runtimes serve --target kagent
+kagent A2A gateway ──A2A v1, gRPC :80──▶ kagent bridge ──A2A 1.0 JSON-RPC──▶ agent-runtimes serve local: --target kagent
                                           │  /readyz :8081                      (127.0.0.1:8765, the agentspec
                                           └─ kagent's task store (gRPC)          of AGENT_SPEC_ID, as `default`)
 ```
@@ -35,7 +35,7 @@ The image (`docker/Dockerfile.kagent`) holds two Python environments:
   task store. Each task is forwarded to the agent-runtimes server beside it,
   and its artifacts and final state are relayed back.
 - **agent-runtimes**, started by the bridge with
-  `agent-runtimes serve --target kagent`. It serves the agentspec named by
+  `agent-runtimes serve local: --target kagent`. It serves the agentspec named by
   `AGENT_SPEC_ID` over its usual A2A transport, on loopback.
 
 The agent card Kagent serves is the one Kagent compiles from the Agent.

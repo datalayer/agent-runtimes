@@ -4,7 +4,7 @@
 # The image Amazon Bedrock AgentCore Runtime runs: one image for
 # every agentspec, started with the agentspec id in AGENT_SPEC_ID.
 #
-# It answers AgentCore's runtime contract (`agent-runtimes serve --target
+# It answers AgentCore's runtime contract (`agent-runtimes serve local: --target
 # agentcore`): /invocations, /ping and /ws on 0.0.0.0:8080 (AGENTCORE_PORT to
 # move it), and the A2A seat on port 9000.
 #
@@ -58,4 +58,4 @@ LABEL org.opencontainers.image.title="agent-runtimes-agentcore" \
 # 8080: /invocations, /ping, /ws. 9000: A2A.
 EXPOSE 8080 9000
 
-CMD ["agent-runtimes", "serve", "--target", "agentcore"]
+CMD ["agent-runtimes", "serve", "local:", "--target", "agentcore"]

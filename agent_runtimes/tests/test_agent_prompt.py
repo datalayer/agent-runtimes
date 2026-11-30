@@ -276,6 +276,10 @@ def test_a_cloud_run_stops_the_runtime_unless_kept(
     assert on_datalayer.stopped == []
     assert "keeps running until its reservation ends" in capsys.readouterr().err
 
+    # No flag at all: on Datalayer too, as `agent` alone.
+    assert cli.run_prompts(["/help"], agent_id=None) == 0
+    assert len(on_datalayer.stopped) == 1
+
 
 def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
     on_datalayer: FakeDatalayer,
@@ -355,7 +359,7 @@ def test_on_this_machine_the_agent_is_named_and_the_server_stopped(
         cli, "_start_agent_runtime_server", lambda agent_id, **kwargs: (process, 9)
     )
     monkeypatch.setattr(cli, "_wait_for_server", lambda host, port, timeout: False)
-    assert cli.run_prompts(["/models"], agent_id="chat-agent") == 1
+    assert cli.run_prompts(["/models"], agent_id="chat-agent", local=True) == 1
     assert "did not start on this machine" in capsys.readouterr().err
     assert process.terminated
 

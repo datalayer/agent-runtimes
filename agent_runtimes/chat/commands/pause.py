@@ -48,9 +48,9 @@ def remembered_line(remembered: Dict[str, Any]) -> str:
 def resume_line(tux: "CliTux", uid: str, agent: str) -> str:
     """How the session is gone on with, in a sentence."""
     on_datalayer = bool(getattr(tux, "cloud_runtime", None))
-    start = f"agent{' --cloud' if on_datalayer else ''} -a {agent}"
+    start = f"agent{'' if on_datalayer else ' --local'} -a {agent}"
     return (
-        f"Resume it: `agent` lists it as it starts; or `agent --resume {uid}`; "
+        f"Resume it: `agents` lists it; or `agent --resume {uid}`; "
         f"or `{start}`, then `/resume {uid}`."
     )
 

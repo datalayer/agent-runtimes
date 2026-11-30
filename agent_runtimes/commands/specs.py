@@ -15,6 +15,12 @@ The catalogue of agent specs this package carries
   found are highlighted. Nothing found is said, and is not an error.
 
 Both take ``--enabled-only`` and ``--json``.
+
+- ``agent specs default`` shows your default agentspec: the one ``agent``,
+  ``agent serve`` and ``agents`` start when none is named, and says when it
+  is the shipped one (``chat-agent``). ``agent specs default <id>`` sets it,
+  checked against the catalogue. It is kept in ``~/.datalayer/agent.json``
+  as ``{"default_agentspec": "<id>"}``.
 """
 
 from __future__ import annotations
@@ -30,7 +36,7 @@ from rich.text import Text
 
 app = typer.Typer(
     name="specs",
-    help="Agent specs: list the catalogue, or search it.",
+    help="Agent specs: list the catalogue, search it, or show and set your default.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -217,3 +223,57 @@ def specs_search(
         )
         return
     print_specs(specs, words)
+
+
+@app.command(name="default")
+def specs_default(
+    spec_id: str = typer.Argument(
+        "", help="The agentspec to make your default; without one, yours is shown."
+    ),
+) -> None:
+    """Show your default agentspec, or set it.
+
+    The default agentspec is what `agent`, `agent serve` and `agents` start
+    when no agentspec is named; until you set one it is the shipped one,
+    chat-agent. `agent specs default crawler` sets it, refused in a sentence
+    when the catalogue has no such agent spec. It is kept in
+    ~/.datalayer/agent.json.
+    """
+    from agent_runtimes.agent.launch import (
+        PREFERENCES,
+        SHIPPED_AGENTSPEC,
+        default_agentspec,
+        default_agentspec_is_set,
+        set_default_agentspec,
+    )
+
+    wanted = spec_id.strip()
+    if not wanted:
+        current = default_agentspec()
+        if default_agentspec_is_set():
+            typer.echo(f"Your default agentspec is {current}.")
+        else:
+            typer.echo(
+                f"Your default agentspec is {current}, the shipped one: "
+                "`agent specs default <id>` sets another."
+            )
+        return
+    known = {spec.id for spec in catalogue()}
+    if wanted not in known:
+        typer.echo(
+            f"There is no agent spec {wanted} in the catalogue: "
+            "`agent specs list` lists them. Your default is still "
+            f"{default_agentspec()}.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    try:
+        set_default_agentspec(wanted)
+    except OSError as error:
+        typer.echo(
+            f"Your default agentspec could not be kept in {PREFERENCES}: {error}",
+            err=True,
+        )
+        raise typer.Exit(1)
+    said = " (the shipped one)" if wanted == SHIPPED_AGENTSPEC else ""
+    typer.echo(f"Your default agentspec is now {wanted}{said}.")

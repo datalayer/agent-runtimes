@@ -5,7 +5,7 @@ title: Agent CLI
 
 # Agent CLI
 
-The `agent-runtimes` package provides a command-line interface for starting and managing the Agent Runtimes server. It is installed as `agent` (and as `agent-runtimes`: the same commands). Below, `agent --local -a chat-agent` starts a local server with the `chat-agent` agent and chats with it in the terminal:
+The `agent-runtimes` package provides a command-line interface for starting and managing the Agent Runtimes server. It is installed as `agent` (and as `agent-runtimes`: the same commands), beside `agents`, which lists your sessions to join one or start one ([`agents`](#agents-join-a-session-or-start-one)). Below, `agent --local -a chat-agent` starts a local server with the `chat-agent` agent and chats with it in the terminal:
 
 ![The agent CLI: a question, a code execution, the answer](https://images.datalayer.io/products/agent-runtimes/agent-runtimes-agent-cli.gif)
 
@@ -62,14 +62,12 @@ For several lines in one session, slash commands among them, see [Run without in
 
 ### Here, or on Datalayer
 
-`agent` asks **where** the agent runs first — among the launch rows of its start screen when you have sessions to go on with ([As `agent` starts](../sessions/cli.mdx#as-agent-starts)), else as its own question: *on this machine* (a local server, with your own model keys) or *on Datalayer* (a cloud runtime, billed by the second). Datalayer is offered once you are signed in (`datalayer login`, or `DATALAYER_API_KEY`). Otherwise `agent` says so in one line and runs here. Without a terminal it always runs here unless a flag says otherwise, so a script never starts something billed by surprise.
+`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer login`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. The sessions to go on with are not drawn as `agent` starts: [`agents`](#agents-join-a-session-or-start-one) lists them.
 
-On this machine, `agent` then lists the agentspecs your local model keys allow, as before. On Datalayer it lists **no agentspecs**. Launching an agent in the cloud needs an environment that supports it, so you pick an environment instead. The list is read through the Datalayer SDK (`AgentClient.list_environments`):
+The default agentspec is `chat-agent`, the shipped one, until you set another with `agent specs default <id>` ([The default agentspec](#the-default-agentspec)); `-a <agentspec>` names another for one launch. On Datalayer no agentspec list is shown; launching an agent in the cloud needs an environment that supports it, so you pick an environment instead. The list is read through the Datalayer SDK (`AgentClient.list_environments`):
 
 ```text
-? Where should the agent run?
-    On this machine — a local server, with your own model keys
-  ❯ On Datalayer — a cloud runtime with Datalayer's models, billed by the second
+$ agent
 
 Credits: 12,808.98 left.
 31 of your environments say nothing about agents and are not listed: --environment <name> to try one.
@@ -81,28 +79,28 @@ Models: the runtime's own, through Datalayer — not this machine's keys; /model
     - kaggle-cpu — Kaggle notebook sessions, interactively against..., not priced  (cannot launch an agent (no agent capability))
     - modal-gpu — Containers on Modal, with or without a GPU atta..., not priced  (cannot launch an agent (no agent capability))
     …
-The runtime's agent is chat-agent, the agent loop starts with: a runtime is configured from an agentspec. -a <agentspec> for another.
+The runtime's agent is chat-agent, your default agentspec (`agent specs default <id>` sets another); -a <agentspec> for this launch.
 ? For how many minutes? (0.05 credits a minute; stopped when you leave, if you say so) [30]
 Launching chat-agent on Datalayer (ai-agents-env, 30 min, at most 1.44 credits)…
 ● Runtime 01k… on Datalayer — ai-agents-env, reserved 30 min (at most 1.44 credits)
 ```
 
 - **Environments**: every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--environment`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--environment`. Naming one that says it cannot hold an agent is refused.
-- **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is `chat-agent`, the agent `agent` starts with, and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
+- **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`chat-agent` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
 - **Running runtimes**: if you already have an agent runtime running, `agent` offers to go back to it before launching a new one, so you do not pay twice. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
 - **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. Unset, nothing is sent. The key is never printed or logged.
-- **At the end**: `agent` asks whether to stop the runtime, because it is billed until it is stopped or its reservation ends. `--keep` leaves it running, and `agent` prints how to reconnect (`agent connect <url>`, which goes back to it as `agent --runtime <name>` does) and how to stop it (`agent agents terminate <name>`). A one-shot query (`agent --cloud -a crawler "…"`) stops the runtime it launched once the query is answered. A runtime you attached to without a terminal is left as it was found. Every such line says where it runs and what it is: `Stop the cloud agent runtime <name>? It is billed until you do.`, then `Stopped cloud agent runtime <name>.`; `cloud app runtime` when `agent` runs an application; an unmetered runtime is said not billed. A runtime on this machine says `Stopped local agent runtime.`, or `Stopped local app runtime.` for an application.
+- **At the end**: `agent` asks whether to stop the runtime, because it is billed until it is stopped or its reservation ends. `--keep` leaves it running, and `agent` prints how to reconnect (`agent connect <url>`, which goes back to it as `agent --runtime <name>` does) and how to stop it (`agent runtimes terminate <name>`). A one-shot query (`agent -a crawler "…"`) stops the runtime it launched once the query is answered. A runtime you attached to without a terminal is left as it was found. Every such line says where it runs and what it is: `Stop the cloud agent runtime <name>? It is billed until you do.`, then `Stopped cloud agent runtime <name>.`; `cloud app runtime` when `agent` runs an application; an unmetered runtime is said not billed. A runtime on this machine says `Stopped local agent runtime.`, or `Stopped local app runtime.` for an application.
 
 Each refusal is one sentence, and nothing is launched: not signed in, no credits (or not enough for the reservation), an environment that cannot hold an agent, a runtime that is not running, the launch refused by the platform, or an agentspec the runtime's library does not have.
 
 ```bash
-agent --local                          # on this machine, without asking
-agent --cloud                          # on Datalayer: pick an environment; the agent is chat-agent
-agent --cloud -a crawler               # on Datalayer, a new runtime for the crawler agent
-agent --cloud -a crawler -m 15 --keep  # reserved for 15 minutes, left running at the end
+agent                                  # on Datalayer: your default agentspec, an environment picked
+agent --local                          # on this machine: the agentspec picked among those your keys allow
+agent -a crawler                       # on Datalayer, a new runtime for the crawler agent
+agent -a crawler -m 15 --keep          # reserved for 15 minutes, left running at the end
 agent --runtime 01k…                   # back to a running agent runtime
-agent --cloud -a crawler "Summarize the news"  # one query, then the runtime is stopped
+agent -a crawler "Summarize the news"  # one query, then the runtime is stopped
 ```
 
 #### Models on a cloud runtime
@@ -175,11 +173,11 @@ To check a runtime's models from a script or CI, without typing them in, see [Ru
 - A line that starts with `/` runs that **slash command**, the same as at the prompt: `/models`, `/models <id>`, `/skills`, `/tools`, `/status` and the others. A command that would ask something does not: `/suggestions` lists the suggestions and sends none, and the next line runs next.
 - Any other line is a **message** to the agent, and its answer is printed.
 
-It runs **on this machine** unless you say `--cloud`:
+It runs **on Datalayer**, as `agent` alone does, unless you say `--local`:
 
-- **On this machine** (`--local`, the default), name the agent with `-a <agentspec>`. The local server `agent` starts is stopped at the end.
-- **On Datalayer** (`--cloud`), a new cloud runtime is launched for the run, as interactive `agent --cloud` launches one. `-a` names its agent (`chat-agent` when you leave it out), `-e` its environment (`ai-agents-env` by default) and `-m` how many minutes to reserve (30 by default). `-r <name>` runs the lines on a runtime that is already running instead, and nothing is launched.
-- **At the end** the cloud runtime is stopped, also when a line fails or you press Ctrl-C. `--keep` leaves it running, and `agent` prints how to stop it (`agent agents terminate <name>`). A runtime you attached to with `-r` was running before, so it is left running.
+- **On Datalayer** (the default), a new cloud runtime is launched for the run, as interactive `agent` launches one. `-a` names its agent (your default agentspec when you leave it out), `-e` its environment (`ai-agents-env` by default) and `-m` how many minutes to reserve (30 by default). `-r <name>` runs the lines on a runtime that is already running instead, and nothing is launched.
+- **On this machine** (`--local`), name the agent with `-a <agentspec>`. The local server `agent` starts is stopped at the end.
+- **At the end** the cloud runtime is stopped, also when a line fails or you press Ctrl-C. `--keep` leaves it running, and `agent` prints how to stop it (`agent runtimes terminate <name>`). A runtime you attached to with `-r` was running before, so it is left running.
 
 **Nothing is asked.** Every choice comes from the options or their defaults. When a choice would need a person, the run stops before anything starts and says why in one sentence: no `-a` on this machine, several environments that could hold the agent and none named, or a number of minutes out of range.
 
@@ -610,6 +608,26 @@ $ agent specs search odoo invoice
 3 agent spec(s), 1 enabled.
 ```
 
+### The default agentspec
+
+Your **default agentspec** is what `agent`, `agent serve` and `agents` start when no agentspec is named: `chat-agent`, the shipped one, until you set another.
+
+```bash
+agent specs default            # shows it, and says when it is the shipped one
+agent specs default crawler    # sets it, checked against the catalogue
+```
+
+```text
+$ agent specs default
+Your default agentspec is chat-agent, the shipped one: `agent specs default <id>` sets another.
+$ agent specs default crawler
+Your default agentspec is now crawler.
+$ agent specs default nobody
+There is no agent spec nobody in the catalogue: `agent specs list` lists them. Your default is still crawler.
+```
+
+It is kept in `~/.datalayer/agent.json`, as `{"default_agentspec": "<id>"}`. `-a <agentspec>` still names another for one launch.
+
 ### A scene's rehearsal
 
 A scene (`agentspecs.scenes`, `agent.scene/v1`) stages a team and says what
@@ -745,18 +763,30 @@ In `agent`'s prompt the conversation is a **session** from its first message:
 it is kept in the record, listed, paused and resumed — on this machine and on
 Datalayer (`--cloud`) alike. The whole of it is on the [`agent sessions`](../sessions/cli.mdx) page; in short:
 
-- **As `agent` starts**, with nothing on the command line that says what to run, it opens the screen `agent sessions` opens, with its launch rows first: *Start a new session on this machine* and *on Datalayer* (where it runs, asked there; one *Start a new session* row with `--local`, `--cloud` or signed out), highlighted, and under them your sessions in the same two groups and table. Enter on a launch row starts a new session; on a session, resumes it where it lives, as `agent --resume <uid>` does; Esc leaves. With no session listed, nothing is drawn. See [As `agent` starts](../sessions/cli.mdx#as-agent-starts).
+- **`agents`** opens the screen `agent sessions` opens, with its launch rows first: *Start a new session on Datalayer* with your default agentspec, highlighted, and *on this machine* (this machine's only, signed out), and under them your sessions in the same two groups and table. Enter on a launch row starts a new session (`agent`, or `agent --local`); on a session, resumes it where it lives, as `agent --resume <uid>` does; Esc leaves. See [`agents`](#agents-join-a-session-or-start-one).
 - **`/sessions`** lists your sessions, numbered, each with its kind (`agent` or `app`) and its state (`open`, `paused`, `ended`).
 - **`/pause`** pauses this session and leaves. What the conversation holds is given to the agent's memory first, when its agentspec has one. Under `--cloud` the runtime is given back without asking; on this machine the server stops with the prompt. It prints the way back.
 - **`/resume <n or uid>`** goes on with a session, by its number in the last `/sessions` or by its id: its conversation is loaded and your next message is its next turn.
 - **`/sessions <n or uid>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
 - **`/transfer`** moves this session to the other place — from this machine to Datalayer, or back — under the same uid, and goes on with it there.
-- **`agent sessions`**, alone, is the picker: your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, pause, end, transfer, export, delete or start over. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <uid>`** with the one named, and `agent --resume` alone opens the picker.
+- **`agent sessions`**, alone, is the picker of `agents`: your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, pause, end, transfer, export, delete or start over, or a new one to start. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <uid>`** with the one named, and `agent --resume` alone opens the picker.
 - **Outside the prompt**: `agent sessions list`, `agent sessions pause <uid>` and `agent sessions resume <uid>` do the same against a runtime (`--server`, or the local one), and `--cloud` signs the calls with the token `datalayer login` left, for a runtime on Datalayer. `agent sessions transfer <uid> --to cloud|local` and `agent sessions delete <uid>` need no runtime.
 
-A session on this machine is a folder of `~/.datalayer/sessions`, named by its uid, kept until you delete it and seen only here. A session on Datalayer is in your account's record, seen on the web, in the desktop app and from any machine signed in. Signed out, only those on this machine are listed. A session keeps its uid for its whole life, wherever it lives.
+A session on this machine is a folder of `~/.datalayer/sessions`, named by its uid, kept until you delete it and seen only here; an ended one is deleted as a listing reads it, 30 days after its last entry, and the listing's index (`index.json`) is written under a lock (`index.json.lock`). A session on Datalayer is in your account's record, seen on the web, in the desktop app and from any machine signed in. Signed out, only those on this machine are listed. A session keeps its uid for its whole life, wherever it lives.
 
 An agent is paused through its session. Runtime checkpoints are switched off on Datalayer: no checkpoint is taken by a pause, and none is needed to resume.
+
+### `agents`: join a session, or start one
+
+`agents` is a program of its own, installed with `agent`: your sessions on this machine (the folders of `~/.datalayer/sessions`) and on Datalayer (your account's record) in one picker, and above them the launch rows, *Start a new session on Datalayer* with your default agentspec, highlighted, and *Start a new session on this machine*. Enter on a session goes on with it where it lives, as `agent --resume <uid>` does; on a launch row, `agent` (or `agent --local`) starts. The other keys are `agent sessions`' own (pause, end, transfer, export, delete, start over).
+
+```bash
+agents             # the picker: join a session, or start a new one
+agents --json      # the sessions as JSON, nothing started
+agents --all       # the ended sessions too
+```
+
+Signed out, only the sessions of this machine are listed, and only this machine is offered. Piped, the tables are printed and nothing starts. `agent sessions` alone and `agent --resume` alone open the same picker. The sessions on Datalayer are read from ai-agents' record today. The whole screen is described on the [`agent sessions`](../sessions/cli.mdx#agents-join-a-session-or-start-one) page.
 
 ### Slash Commands
 
@@ -796,15 +826,15 @@ agent-runtimes chat --eggs
 
 | Option | Short | Default | Description |
 |--------|-------|---------|-------------|
-| `--agentspec-id` | `-a` | interactive picker | Agent spec ID to start |
+| `--agentspec-id` | `-a` | your default agentspec (`--local`: a picker) | Agent spec ID to start |
 | `--port` | `-p` | `0` | Runtime port (`0` means random free port) |
 | `--banner` | `-b` | off | Show Matrix rain animation |
 | `--banner-all` | `-B` | off | Show Matrix rain + black hole animations |
 | `--debug` | `-d` | off | Verbose logging |
 | `--no-codemode` | | off | Disable codemode |
 | `--eggs` | | off | Enable Easter egg slash commands |
-| `--local` | | asked | Run the agent on this machine, without asking where |
-| `--cloud` | | asked | Run the agent on Datalayer, in a new or running cloud runtime |
+| `--local` | | off | Run the agent on this machine |
+| `--cloud` | | on | Run the agent on Datalayer, in a new or running cloud runtime: what `agent` does unless `--local` |
 | `--continue` | `-c` | | Go on with your most recent session that is not ended, without asking |
 | `--resume` | | | Go on with the session of the uid given, where it lives; alone, pick one (`agent sessions`) |
 | `--runtime` | `-r` | | Attach to an agent runtime running on Datalayer, by name (implies `--cloud`) |
@@ -875,7 +905,7 @@ The interactive CLI is built on Pydantic AI and Agent Runtimes.
 ### Runtime Flow
 
 1. `agent-runtimes chat` resolves an agent spec (provided or interactive picker).
-2. It starts an embedded `agent-runtimes serve` process.
+2. It starts an embedded `agent-runtimes serve local:` process.
 3. It waits for `/health` then fetches `/health/startup`.
 4. Interactive mode launches TUX and streams responses over AG-UI.
 5. On exit or signal, child processes are terminated cleanly.
@@ -913,7 +943,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 
 | Command | Description |
 |---------|-------------|
-| `serve` | Start the agent-runtimes server |
+| `serve` | Serve an agent: `local:<spec>` (or `local:`, no agent) on this machine, `cloud:<spec>` or a spec alone on Datalayer, nothing at all your default agentspec on Datalayer (see [`serve` Command](#serve-command)) |
 | `list-agents` | Query running agents from a server |
 | `list-specs` | List available agent specs from the library |
 | `mcp-servers-catalog` | Display MCP servers from the catalog |
@@ -923,11 +953,11 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run` (see below) |
 | `apps` | Applications: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
-| `specs` | Agent specs: `list` the catalogue, the enabled first, or `search` it for every word given (see above) |
-| `agents` | Agent runtime lifecycle commands |
+| `specs` | Agent specs: `list` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
+| `runtimes` | Agent runtimes: `ls`, `create`, `get`, `update`, `terminate` (`delete`), `inspect`, `health` |
 | `agent-nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |
-| `sessions` | Alone, the picker of your sessions on this machine and on Datalayer. A session's verbs: `list`, `show`, `pause`, `resume`, `swap`, `clone`, `export`, `import`, `end`, `transfer`, `delete`; `--cloud` for a runtime on Datalayer. See [`agent sessions`](../sessions/cli.mdx) |
+| `sessions` | Alone, the picker of `agents`: your sessions on this machine and on Datalayer, or a new one. A session's verbs: `list`, `show`, `pause`, `resume`, `swap`, `clone`, `export`, `import`, `end`, `transfer`, `delete`; `--cloud` for a runtime on Datalayer. See [`agent sessions`](../sessions/cli.mdx) |
 | `checkpoints` | Runtime checkpoint commands. Checkpoints are switched off on Datalayer: an agent is paused and resumed through its session (`sessions pause`, `sessions resume`) |
 | `console` | Runtime console commands |
 | `envs` | Environment management commands |
@@ -1083,13 +1113,33 @@ stop_agent_mcp_servers(agent_id="my-agent")
 
 ## `serve` Command
 
-Start the agent-runtimes server.
+Serve an agent, on this machine or on Datalayer. Its one argument says where, and which agentspec:
 
 ```bash
-agent-runtimes serve [OPTIONS]
+agent serve [local:|cloud:]<spec> [OPTIONS]
 ```
 
-### Options
+| Argument | Where | What |
+|----------|-------|------|
+| `local:<spec>` | This machine | The agent-runtimes server, hosting that agentspec |
+| `local:` | This machine | The server, hosting no agent: the form every container uses (`agent-runtimes serve local: --target ate`) |
+| `cloud:<spec>` | Datalayer | A runtime launched with that agentspec, kept, its address said |
+| `<spec>` | Datalayer | `cloud:<spec>` |
+| nothing, or `cloud:` | Datalayer | Your default agentspec (`agent specs default`) |
+
+```text
+$ agent serve crawler --minutes 60
+Launching crawler on Datalayer (ai-agents-env, 60 min, at most 2.88 credits)…
+Waiting for runtime 01k…
+crawler is served on Datalayer by runtime 01k… (ai-agents-env, reserved 60 min, at most 2.88 credits).
+Its address: https://run1.datalayer.run/agent-runtimes/ai-agents-pool/01k…/api/v1/ag-ui/default/
+Chat with it: `agent --runtime 01k…`.
+Stop it: `agent runtimes terminate 01k…`.
+```
+
+On Datalayer the runtime is launched through the Datalayer runtimes API, as `agent` launches one, never a running one gone back to; `--environment` (default: the first that can launch an agent, `ai-agents-env`) and `--minutes` (default 30) are its options. It runs until its reservation ends or `agent runtimes terminate` stops it. Every other option is for `local:`: given on the command line for a place on Datalayer, it is refused in a sentence, and `--environment` or `--minutes` for `local:` too. `-a/--agent-id` and `AGENT_RUNTIMES_DEFAULT_AGENT` are no input of `serve`: `local:<spec>` names the agent.
+
+### Options of `local:`
 
 | Option | Short | Default | Environment Variable | Description |
 |--------|-------|---------|---------------------|-------------|
@@ -1099,12 +1149,11 @@ agent-runtimes serve [OPTIONS]
 | `--debug` | `-d` | `false` | `AGENT_RUNTIMES_DEBUG` | Enable debug mode with verbose logging |
 | `--workers` | `-w` | `1` | `AGENT_RUNTIMES_WORKERS` | Number of worker processes |
 | `--log-level` | `-l` | `info` | `AGENT_RUNTIMES_LOG_LEVEL` | Log level (`debug`, `info`, `warning`, `error`, `critical`) |
-| `--agent-id` | `-a` | - | `AGENT_RUNTIMES_DEFAULT_AGENT` | Agent spec ID from the library to start |
-| `--agent-name` | `-n` | `default` | `AGENT_RUNTIMES_AGENT_NAME` | Custom name for the agent (requires `--agent-id`) |
+| `--agent-name` | `-n` | `default` | `AGENT_RUNTIMES_AGENT_NAME` | Custom name for the agent (requires `local:<spec>`) |
 | `--orchestrator-root` | - | - | `AGENT_RUNTIMES_ORCHESTRATOR_ROOT` | Register the orchestrator as the ACP agent `orchestrator`, delegating each turn to this agent: an agentspec ID, or an A2A (`http`) or ACP (`ws`) endpoint |
 | `--protocol` | `-t` | `ag-ui` | `AGENT_RUNTIMES_PROTOCOL` | Transport protocol (`ag-ui`, `vercel-ai`, `vercel-ai-jupyter`, `a2a`) |
 | `--no-config-mcp-servers` | - | `false` | `AGENT_RUNTIMES_NO_CONFIG_MCP_SERVERS` | Skip starting config MCP servers from `~/.datalayer/mcp.json` |
-| `--no-catalog-mcp-servers` | - | `false` | `AGENT_RUNTIMES_NO_CATALOG_MCP_SERVERS` | Skip starting catalog MCP servers defined in the agent spec (requires `--agent-id`) |
+| `--no-catalog-mcp-servers` | - | `false` | `AGENT_RUNTIMES_NO_CATALOG_MCP_SERVERS` | Skip starting catalog MCP servers defined in the agent spec (requires `local:<spec>`) |
 | `--mcp-servers` | `-m` | - | `AGENT_RUNTIMES_MCP_SERVERS` | Comma-separated list of MCP server IDs from the catalog to start |
 | `--codemode` | `-c` | `false` | `AGENT_RUNTIMES_CODEMODE` | Enable Codemode: MCP servers become programmatic tools via CodemodeToolset |
 | `--skills` | `-s` | - | `AGENT_RUNTIMES_SKILLS` | Comma-separated list of skills to enable (requires `--codemode`) |
@@ -1115,29 +1164,29 @@ agent-runtimes serve [OPTIONS]
 
 ```bash
 # Start with defaults (localhost:8000)
-agent-runtimes serve
+agent-runtimes serve local:
 
 # Start on all interfaces
-agent-runtimes serve --host 0.0.0.0
+agent-runtimes serve local: --host 0.0.0.0
 
 # Start on a custom port
-agent-runtimes serve --port 8080
+agent-runtimes serve local: --port 8080
 
 # Combine both
-agent-runtimes serve -h 0.0.0.0 -p 8080
+agent-runtimes serve local: -h 0.0.0.0 -p 8080
 ```
 
 ### Development Mode
 
 ```bash
 # Enable auto-reload for development
-agent-runtimes serve --reload
+agent-runtimes serve local: --reload
 
 # Enable debug logging
-agent-runtimes serve --debug
+agent-runtimes serve local: --debug
 
 # Both with short options
-agent-runtimes serve -r -d
+agent-runtimes serve local: -r -d
 ```
 
 ### Start with an Agent Spec
@@ -1146,41 +1195,41 @@ Agent specs are predefined agent configurations that include MCP servers and oth
 
 ```bash
 # Start with a specific agent
-agent-runtimes serve --agent-id data-acquisition
+agent-runtimes serve local:data-acquisition
 
 # Start with a custom agent name
-agent-runtimes serve --agent-id crawler --agent-name my-crawler
+agent-runtimes serve local:crawler --agent-name my-crawler
 
 # Using short options
-agent-runtimes serve -a crawler -n my-crawler
+agent-runtimes serve local:crawler -n my-crawler
 ```
 
 ### MCP Server Control
 
 By default, the server automatically starts:
 - **Config MCP servers** from `~/.datalayer/mcp.json`
-- **Agent spec MCP servers** when using `--agent-id`
+- **Agent spec MCP servers** when serving `local:<spec>`
 
 You can control which MCP servers are started:
 
 ```bash
 # Start with specific MCP servers from the catalog
-agent-runtimes serve --mcp-servers tavily,github
+agent-runtimes serve local: --mcp-servers tavily,github
 
 # Combine with an agent spec (agent spec servers + additional servers)
-agent-runtimes serve --agent-id crawler --mcp-servers filesystem
+agent-runtimes serve local:crawler --mcp-servers filesystem
 
 # Start WITHOUT config MCP servers (from ~/.datalayer/mcp.json)
-agent-runtimes serve --no-config-mcp-servers
+agent-runtimes serve local: --no-config-mcp-servers
 
 # Start with agent but without config MCP servers
-agent-runtimes serve --agent-id crawler --no-config-mcp-servers
+agent-runtimes serve local:crawler --no-config-mcp-servers
 
 # Start with agent but WITHOUT its catalog MCP servers (from agent spec)
-agent-runtimes serve --agent-id data-acquisition --no-catalog-mcp-servers
+agent-runtimes serve local:data-acquisition --no-catalog-mcp-servers
 
 # Start with neither config nor catalog MCP servers (minimal startup)
-agent-runtimes serve --agent-id crawler --no-config-mcp-servers --no-catalog-mcp-servers
+agent-runtimes serve local:crawler --no-config-mcp-servers --no-catalog-mcp-servers
 ```
 
 :::tip Managing MCP Servers at Runtime
@@ -1203,19 +1252,19 @@ Codemode transforms MCP servers into programmatic tools that can be composed thr
 
 ```bash
 # Start with Codemode enabled (uses config MCP servers)
-agent-runtimes serve --codemode
+agent-runtimes serve local: --codemode
 
 # Start with Codemode and specific MCP servers
-agent-runtimes serve --codemode --mcp-servers tavily,github
+agent-runtimes serve local: --codemode --mcp-servers tavily,github
 
 # Start with Codemode and an agent spec
-agent-runtimes serve --agent-id crawler --codemode
+agent-runtimes serve local:crawler --codemode
 
 # Start with Codemode and skills
-agent-runtimes serve --agent-id crawler --codemode --skills web_search,github_lookup
+agent-runtimes serve local:crawler --codemode --skills web_search,github_lookup
 
 # Using short options
-agent-runtimes serve -a crawler -c -s web_search,github_lookup
+agent-runtimes serve local:crawler -c -s web_search,github_lookup
 ```
 
 :::info How Codemode Works
@@ -1239,15 +1288,15 @@ By default, Codemode uses a local Python `exec()` sandbox for code execution. Yo
 
 ```bash
 # Start with Codemode using a Jupyter sandbox
-agent-runtimes serve --codemode --jupyter-sandbox "http://localhost:8888?token=my-token"
+agent-runtimes serve local: --codemode --jupyter-sandbox "http://localhost:8888?token=my-token"
 
 # Combine with MCP servers and skills
-agent-runtimes serve --codemode --mcp-servers tavily --skills web_search \
+agent-runtimes serve local: --codemode --mcp-servers tavily --skills web_search \
   --jupyter-sandbox "http://localhost:8888?token=my-token"
 
 # Using environment variable
 AGENT_RUNTIMES_JUPYTER_SANDBOX="http://localhost:8888?token=xxx" \
-  agent-runtimes serve --codemode
+  agent-runtimes serve local: --codemode
 ```
 
 :::tip Setting Up a Jupyter Server
@@ -1280,13 +1329,13 @@ Skills are reusable agent capabilities that extend Codemode functionality. They 
 
 ```bash
 # Start with a single skill
-agent-runtimes serve --codemode --skills web_search
+agent-runtimes serve local: --codemode --skills web_search
 
 # Start with multiple skills (comma-separated)
-agent-runtimes serve --codemode --skills web_search,github_lookup,file_operations
+agent-runtimes serve local: --codemode --skills web_search,github_lookup,file_operations
 
 # Combine with an agent spec
-agent-runtimes serve --agent-id crawler --codemode --skills web_search,data_analysis
+agent-runtimes serve local:crawler --codemode --skills web_search,data_analysis
 ```
 
 :::note Skills Require Codemode
@@ -1299,16 +1348,16 @@ Choose the transport protocol used for agent communication with `--protocol`:
 
 ```bash
 # Default: AG-UI protocol (CopilotKit compatible)
-agent-runtimes serve --agent-id crawler --protocol ag-ui
+agent-runtimes serve local:crawler --protocol ag-ui
 
 # Vercel AI SDK protocol
-agent-runtimes serve --agent-id crawler --protocol vercel-ai
+agent-runtimes serve local:crawler --protocol vercel-ai
 
 # Vercel AI Jupyter protocol (for notebook integration)
-agent-runtimes serve --agent-id data-acquisition --protocol vercel-ai-jupyter
+agent-runtimes serve local:data-acquisition --protocol vercel-ai-jupyter
 
 # A2A (Agent-to-Agent) protocol
-agent-runtimes serve --agent-id crawler --protocol a2a
+agent-runtimes serve local:crawler --protocol a2a
 ```
 
 #### Available Protocols
@@ -1324,13 +1373,13 @@ agent-runtimes serve --agent-id crawler --protocol a2a
 
 ```bash
 # Multiple workers (not compatible with --reload)
-agent-runtimes serve --workers 4
+agent-runtimes serve local: --workers 4
 
 # Custom log level
-agent-runtimes serve --log-level warning
+agent-runtimes serve local: --log-level warning
 
 # Production setup
-agent-runtimes serve -h 0.0.0.0 -p 8000 -w 4 -l warning
+agent-runtimes serve local: -h 0.0.0.0 -p 8000 -w 4 -l warning
 ```
 
 ---
@@ -1440,7 +1489,7 @@ except ListAgentsError as e:
 
 ## `list-specs` Command
 
-List available agent specs from the library. Agent specs are predefined agent configurations that can be used with `--agent-id` when starting the server.
+List available agent specs from the library. Agent specs are predefined agent configurations that `agent-runtimes serve local:<spec>` starts the server with.
 
 ```bash
 agent-runtimes list-specs [OPTIONS]
@@ -2099,21 +2148,20 @@ All CLI options can be configured via environment variables. These variables ser
 # Configure host and port via environment variables
 export AGENT_RUNTIMES_HOST=0.0.0.0
 export AGENT_RUNTIMES_PORT=8080
-agent-runtimes serve  # Uses 0.0.0.0:8080
+agent-runtimes serve local:  # Uses 0.0.0.0:8080
 
 # CLI arguments override env vars
-agent-runtimes serve --port 9000  # Uses 0.0.0.0:9000
+agent-runtimes serve local: --port 9000  # Uses 0.0.0.0:9000
 
-# Configure agent via environment variable
-export AGENT_RUNTIMES_DEFAULT_AGENT=crawler
-agent-runtimes serve  # Starts with crawler agent
+# The agent is named on the command line, never by a variable
+agent-runtimes serve local:crawler
 
 # Configure multiple settings at once
 export AGENT_RUNTIMES_HOST=0.0.0.0
 export AGENT_RUNTIMES_PORT=8080
 export AGENT_RUNTIMES_WORKERS=4
 export AGENT_RUNTIMES_LOG_LEVEL=warning
-agent-runtimes serve  # Production-ready configuration
+agent-runtimes serve local:  # Production-ready configuration
 ```
 
 ### Environment Variable Reference
@@ -2126,7 +2174,6 @@ agent-runtimes serve  # Production-ready configuration
 | `AGENT_RUNTIMES_DEBUG` | `--debug` | Enable debug mode (`true`/`false`) |
 | `AGENT_RUNTIMES_WORKERS` | `--workers` | Number of worker processes |
 | `AGENT_RUNTIMES_LOG_LEVEL` | `--log-level` | Log level |
-| `AGENT_RUNTIMES_DEFAULT_AGENT` | `--agent-id` | Agent spec ID to start |
 | `AGENT_RUNTIMES_AGENT_NAME` | `--agent-name` | Custom name for the agent |
 | `AGENT_RUNTIMES_NO_CONFIG_MCP_SERVERS` | `--no-config-mcp-servers` | Skip config MCP servers (`true`/`false`) |
 | `AGENT_RUNTIMES_NO_CATALOG_MCP_SERVERS` | `--no-catalog-mcp-servers` | Skip catalog MCP servers from agent spec (`true`/`false`) |
@@ -2142,7 +2189,7 @@ Environment variables are particularly useful for containerized deployments wher
 ENV AGENT_RUNTIMES_HOST=0.0.0.0
 ENV AGENT_RUNTIMES_PORT=8000
 ENV AGENT_RUNTIMES_WORKERS=4
-CMD ["agent-runtimes", "serve"]
+CMD ["agent-runtimes", "serve", "local:"]
 ```
 
 ```yaml
@@ -2154,7 +2201,6 @@ metadata:
 data:
   AGENT_RUNTIMES_HOST: "0.0.0.0"
   AGENT_RUNTIMES_PORT: "8000"
-  AGENT_RUNTIMES_DEFAULT_AGENT: "crawler"
 ```
 :::
 

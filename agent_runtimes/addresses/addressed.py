@@ -213,7 +213,7 @@ def local_addressed(
     policy: Optional[AddressPolicy] = None,
     access: Optional[AddressAccess] = None,
 ) -> AddressedAgent:
-    """An application served by ``agent-runtimes serve --mode`` in this process."""
+    """An application served by ``agent-runtimes serve local: --mode`` in this process."""
     from agent_runtimes.addresses.access import policy_from_environment
 
     app = app_from(reference)

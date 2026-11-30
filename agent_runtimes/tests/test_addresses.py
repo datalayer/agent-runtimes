@@ -758,10 +758,15 @@ def test_serve_mode_needs_an_application() -> None:
 
     from agent_runtimes.__main__ import app
 
-    result = CliRunner().invoke(app, ["serve", "--mode", "mcp"])
+    result = CliRunner().invoke(app, ["serve", "local:", "--mode", "mcp"])
     assert result.exit_code == 1
-    result = CliRunner().invoke(app, ["serve", "--mode", "nope", "--app", "x"])
+    result = CliRunner().invoke(
+        app, ["serve", "local:", "--mode", "nope", "--app", "x"]
+    )
     assert result.exit_code == 1
+    # A mode serves on this machine: refused for Datalayer (bare serve).
+    result = CliRunner().invoke(app, ["serve", "--mode", "mcp", "--app", "x"])
+    assert result.exit_code == 2
 
 
 # --- in a runtime ----------------------------------------------------------------------

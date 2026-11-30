@@ -8,7 +8,7 @@
 #
 # - /opt/agent-runtimes: agent-runtimes from PyPI at AGENT_RUNTIMES_VERSION,
 #   which serves the agentspec over A2A on loopback
-#   (`agent-runtimes serve --target kagent`);
+#   (`agent-runtimes serve local: --target kagent`);
 # - /opt/kagent-bridge: kagent-core and a2a-sdk 1.x, which agent-runtimes'
 #   own a2a-sdk pin excludes, running the bridge (agent_runtimes/kagent/bridge.py):
 #   A2A v1 over gRPC on 80, /readyz on 8081, kagent's task store, each task
@@ -25,8 +25,8 @@ ARG PYTHON_VERSION=3.11
 
 FROM python:${PYTHON_VERSION}-slim
 
-# No default: the release named must have `serve --target kagent` (1.6.35 or
-# later; 1.6.36 is the one built and checked with kagent 1.0.1).
+# No default: the release named must have `serve local: --target kagent`, the
+# first release with `local:`, or later (its bridge starts the server so).
 ARG AGENT_RUNTIMES_VERSION
 # `ui` (ag-ui-protocol) is not optional: agent_runtimes.app imports the AG-UI
 # transport whatever the protocol served.
@@ -42,7 +42,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN test -n "${AGENT_RUNTIMES_VERSION}" || { echo "Set --build-arg AGENT_RUNTIMES_VERSION=<a release with serve --target kagent>" >&2; exit 1; } \
+RUN test -n "${AGENT_RUNTIMES_VERSION}" || { echo "Set --build-arg AGENT_RUNTIMES_VERSION=<a release with serve local: --target kagent>" >&2; exit 1; } \
     && python -m venv /opt/agent-runtimes \
     && /opt/agent-runtimes/bin/pip install \
         "agent-runtimes[${AGENT_RUNTIMES_EXTRAS}]==${AGENT_RUNTIMES_VERSION}" \

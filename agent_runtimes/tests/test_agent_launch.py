@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from agent_runtimes.agent.launch import (
     CLOUD,
     DEFAULT_MINUTES,
     LOCAL,
+    SHIPPED_AGENTSPEC,
     CloudLaunch,
     NotSignedIn,
     Relay,
@@ -27,6 +29,7 @@ from agent_runtimes.agent.launch import (
     choose_where,
     finish_cloud,
     minutes_problem,
+    where_of_agent,
 )
 
 #: What the platform's agents environment declares (``ai-agents-env``).
@@ -41,20 +44,27 @@ class Env:
     metadata: Any = None
 
 
-def test_the_flags_answer_where_and_a_script_runs_here(tmp_path: Path) -> None:
-    prefs = tmp_path / "agent.json"
-    assert choose_where(local=True, preferences=prefs) == LOCAL
-    assert choose_where(cloud=True, preferences=prefs) == CLOUD
+def test_agent_runs_on_datalayer_unless_local() -> None:
+    """`agent` alone is the cloud; --local is this machine; nothing is asked."""
+    assert where_of_agent() == CLOUD
+    assert where_of_agent(cloud=True) == CLOUD
+    assert where_of_agent(local=True) == LOCAL
     with pytest.raises(ValueError):
-        choose_where(local=True, cloud=True, preferences=prefs)
-    # Nobody at the terminal: never something billed by surprise.
-    assert choose_where(can_ask=False, preferences=prefs) == LOCAL
+        where_of_agent(local=True, cloud=True)
 
 
-def test_a_person_is_asked_where_and_the_answer_is_offered_first_next_time(
-    tmp_path: Path,
+def test_an_application_is_asked_where_and_nothing_is_remembered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """`agent apps run` asks, this machine proposed each time; no `where` kept."""
     prefs = tmp_path / "agent.json"
+    monkeypatch.setattr(launch, "PREFERENCES", prefs)
+    assert choose_where(local=True) == LOCAL
+    assert choose_where(cloud=True) == CLOUD
+    with pytest.raises(ValueError):
+        choose_where(local=True, cloud=True)
+    # Nobody at the terminal: never something billed by surprise.
+    assert choose_where(can_ask=False) == LOCAL
     defaults: List[str] = []
 
     def ask(question: str, choices: list, default: str) -> str:
@@ -62,11 +72,24 @@ def test_a_person_is_asked_where_and_the_answer_is_offered_first_next_time(
         assert [value for _, value in choices] == [LOCAL, CLOUD]
         return CLOUD
 
-    assert choose_where(can_ask=True, ask=ask, preferences=prefs) == CLOUD
-    assert choose_where(can_ask=True, ask=ask, preferences=prefs) == CLOUD
-    assert defaults == [LOCAL, CLOUD]
+    assert choose_where(can_ask=True, ask=ask) == CLOUD
+    assert choose_where(can_ask=True, ask=ask) == CLOUD
+    assert defaults == [LOCAL, LOCAL]
+    assert not prefs.exists()
     with pytest.raises(KeyboardInterrupt):
-        choose_where(can_ask=True, ask=lambda *_: None, preferences=prefs)
+        choose_where(can_ask=True, ask=lambda *_: None)
+
+
+def test_the_default_agentspec_is_kept_in_the_preferences(tmp_path: Path) -> None:
+    prefs = tmp_path / "agent.json"
+    assert launch.default_agentspec(prefs) == SHIPPED_AGENTSPEC == "chat-agent"
+    assert not launch.default_agentspec_is_set(prefs)
+    # An old `where` is dropped as the file is written again.
+    prefs.write_text(json.dumps({"where": "cloud", "other": 1}))
+    launch.set_default_agentspec("crawler", prefs)
+    assert launch.default_agentspec(prefs) == "crawler"
+    assert launch.default_agentspec_is_set(prefs)
+    assert json.loads(prefs.read_text()) == {"other": 1, "default_agentspec": "crawler"}
 
 
 def test_the_environment_and_the_minutes() -> None:
@@ -277,7 +300,7 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
 
     client = FakeClient()
     finish_cloud(_launched(client), keep=True, say=said.append)
-    assert client.stopped == [] and "agent agents terminate runtime-1" in said[-1]
+    assert client.stopped == [] and "agent runtimes terminate runtime-1" in said[-1]
 
     client = FakeClient()
     finish_cloud(

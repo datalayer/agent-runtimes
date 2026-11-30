@@ -155,7 +155,7 @@ they own the application whatever "People I invite" says, and an outage should
 not lock them out of it. An outage ends no sign-in: only a record read that no
 longer admits somebody does.
 
-A runtime served locally (`agent-runtimes serve --mode`) keeps the
+A runtime served locally (`agent-runtimes serve local: --mode`) keeps the
 configuration's policy, below, for as long as it runs.
 
 ### A company's MCP server: OAuth
@@ -292,13 +292,13 @@ process that runs its agent:
 
 ```bash
 # Its MCP server, at http://127.0.0.1:8766/mcp
-agent-runtimes serve --mode mcp --app ./shop.yaml
+agent-runtimes serve local: --mode mcp --app ./shop.yaml
 
 # Its REST API, at http://127.0.0.1:8767 (/openapi.json, /docs)
-agent-runtimes serve --mode api --app ./shop.yaml --name shop
+agent-runtimes serve local: --mode api --app ./shop.yaml --name shop
 
 # Its page, at http://127.0.0.1:8768, and its poppy.json
-agent-runtimes serve --mode web --app exchange-desk --name exchange-desk
+agent-runtimes serve local: --mode web --app exchange-desk --name exchange-desk
 ```
 
 `--app` is a path to an Appspec (its `openapi` may be a file beside it) or a

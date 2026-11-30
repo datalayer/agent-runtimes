@@ -47,7 +47,6 @@ from agent_runtimes.commands.agent_mcp_servers import (
 )
 from agent_runtimes.commands.agent_nodes import app as agent_nodes_app
 from agent_runtimes.commands.agentcore import app as agentcore_app
-from agent_runtimes.commands.agents import app as agents_app
 from agent_runtimes.commands.apps import app as apps_app
 from agent_runtimes.commands.benchmarks import app as benchmarks_app
 from agent_runtimes.commands.checkpoints import app as checkpoints_app
@@ -87,6 +86,7 @@ from agent_runtimes.commands.memory import app as memory_app
 from agent_runtimes.commands.plugins import app as plugins_app
 from agent_runtimes.commands.pools import app as pools_app
 from agent_runtimes.commands.ray import app as ray_app
+from agent_runtimes.commands.runtimes import app as runtimes_app
 from agent_runtimes.commands.sandbox_snapshots import app as snapshots_app
 from agent_runtimes.commands.sandboxes import app as sandboxes_app
 from agent_runtimes.commands.scenes import app as scenes_app
@@ -348,15 +348,15 @@ def main_callback(
     local: bool = typer.Option(
         False,
         "--local",
-        help="Run the agent on this machine, without asking where (chat mode).",
+        help="Run the agent on this machine (chat mode); without it, on Datalayer.",
     ),
     cloud: bool = typer.Option(
         False,
         "--cloud",
         help=(
-            "Run the agent on Datalayer, in a cloud runtime billed by the second, "
-            "without asking where (chat mode): an environment is picked, not an "
-            "agentspec; the agent is chat-agent unless -a names another. "
+            "Run the agent on Datalayer, in a cloud runtime billed by the second "
+            "(chat mode), what `agent` does unless --local: the agent is your "
+            "default agentspec (`agent specs default`) unless -a names another. "
             "Needs `datalayer login` or DATALAYER_API_KEY."
         ),
     ),
@@ -634,7 +634,7 @@ def harnesses_command() -> None:
 # Register events command group and root aliases.
 app.add_typer(events_app)
 app.add_typer(executions_app)
-app.add_typer(agents_app)
+app.add_typer(runtimes_app)
 app.add_typer(agent_nodes_app)
 app.add_typer(benchmarks_app)
 app.add_typer(checkpoints_app)
@@ -679,8 +679,81 @@ def about() -> None:
 # ============================================================================
 
 
+#: The options of `serve` that only a server on this machine reads: refused,
+#: when said on the command line, for a place on Datalayer.
+LOCAL_ONLY_SERVE_OPTIONS = (
+    "host",
+    "port",
+    "reload",
+    "debug",
+    "workers",
+    "log_level",
+    "agent_name",
+    "no_config_mcp_servers",
+    "no_catalog_mcp_servers",
+    "mcp_servers",
+    "codemode",
+    "skills",
+    "jupyter_sandbox",
+    "generated_code_folder",
+    "skills_folder",
+    "sandbox_variant",
+    "protocol",
+    "orchestrator_root",
+    "find_free_port",
+    "node",
+    "disable_tool_approvals",
+    "target",
+    "mode",
+    "app_reference",
+    "address_name",
+)
+
+#: The options of `serve` that only a place on Datalayer reads.
+CLOUD_ONLY_SERVE_OPTIONS = ("environment", "minutes")
+
+
+def _said_on_the_command_line(ctx: typer.Context, names: tuple[str, ...]) -> list[str]:
+    """The options among ``names`` given on the command line, as typed (``--port``)."""
+    from click.core import ParameterSource
+
+    said = []
+    for parameter in ctx.command.params:
+        if parameter.name in names and (
+            ctx.get_parameter_source(parameter.name) == ParameterSource.COMMANDLINE
+        ):
+            said.append(parameter.opts[0])
+    return said
+
+
 @app.command()
 def serve(
+    ctx: typer.Context,
+    place: Annotated[
+        Optional[str],
+        typer.Argument(
+            metavar="[local:|cloud:]SPEC",
+            help="Where, and which agentspec: local:<spec> on this machine, local: "
+            "with no agent, cloud:<spec> on Datalayer; a spec alone is cloud:<spec>, "
+            "nothing is cloud: with your default agentspec (`agent specs default`).",
+            show_default=False,
+        ),
+    ] = None,
+    environment: Annotated[
+        Optional[str],
+        typer.Option(
+            "--environment",
+            help="cloud: the Datalayer environment of the runtime "
+            "(default: the first that can launch an agent, ai-agents-env).",
+        ),
+    ] = None,
+    minutes: Annotated[
+        Optional[int],
+        typer.Option(
+            "--minutes",
+            help="cloud: how long to reserve the runtime for, in minutes (default 30).",
+        ),
+    ] = None,
     host: Annotated[
         str,
         typer.Option(
@@ -726,22 +799,13 @@ def serve(
             "--log-level", "-l", envvar="AGENT_RUNTIMES_LOG_LEVEL", help="Log level"
         ),
     ] = LogLevel.info,
-    agent_id: Annotated[
-        Optional[str],
-        typer.Option(
-            "--agent-id",
-            "-a",
-            envvar="AGENT_RUNTIMES_DEFAULT_AGENT",
-            help="Agent spec ID from the library to start (e.g., 'data-acquisition', 'crawler')",
-        ),
-    ] = None,
     agent_name: Annotated[
         Optional[str],
         typer.Option(
             "--agent-name",
             "-n",
             envvar="AGENT_RUNTIMES_AGENT_NAME",
-            help="Custom name for the agent (defaults to 'default' if --agent-id is specified)",
+            help="local: the name of the agent hosted (default 'default')",
         ),
     ] = None,
     no_config_mcp_servers: Annotated[
@@ -757,7 +821,7 @@ def serve(
         typer.Option(
             "--no-catalog-mcp-servers",
             envvar="AGENT_RUNTIMES_NO_CATALOG_MCP_SERVERS",
-            help="Skip starting catalog MCP servers defined in the agent spec (requires --agent-id)",
+            help="Skip starting catalog MCP servers defined in the agent spec (with local:<spec>)",
         ),
     ] = False,
     mcp_servers: Annotated[
@@ -912,79 +976,110 @@ def serve(
     ] = None,
 ) -> None:
     """
-    Start the agent-runtimes server.
+    Serve an agent: on this machine (local:) or on Datalayer (cloud:).
+
+    local:<spec> starts the agent-runtimes server here hosting that
+    agentspec, local: alone hosts no agent; every option but --environment
+    and --minutes is for local:. cloud:<spec> launches a runtime on Datalayer
+    with that agentspec, keeps it and says its address; a spec with no
+    prefix is cloud:<spec>, and `agent serve` alone serves your default
+    agentspec (`agent specs default`) on Datalayer.
 
     Examples:
 
-        # Start with defaults (localhost:8000)
-        agent-runtimes serve
+        # Your default agentspec, on Datalayer
+        agent serve
 
-        # Start on all interfaces
-        agent-runtimes serve --host 0.0.0.0
+        # crawler on Datalayer, reserved for an hour
+        agent serve crawler --minutes 60
 
-        # Start on custom port
-        agent-runtimes serve --port 8080
+        # The server on this machine, no agent (localhost:8000)
+        agent-runtimes serve local:
 
-        # Start with auto-reload for development
-        agent-runtimes serve --reload
+        # On all interfaces, a custom port
+        agent-runtimes serve local: --host 0.0.0.0 --port 8080
 
-        # Start with debug logging
-        agent-runtimes serve --debug
+        # Auto-reload and debug logging, for development
+        agent-runtimes serve local: --reload --debug
 
-        # Start with a specific agent from the library
-        agent-runtimes serve --agent-id data-acquisition
+        # An agent from the library, on this machine
+        agent-runtimes serve local:data-acquisition
 
-        # Start with a custom agent name
-        agent-runtimes serve --agent-id crawler --agent-name my-crawler
+        # With a custom agent name
+        agent-runtimes serve local:crawler --agent-name my-crawler
 
-        # Start without config MCP servers (from ~/.datalayer/mcp.json)
-        agent-runtimes serve --no-config-mcp-servers
+        # Without the config MCP servers (from ~/.datalayer/mcp.json)
+        agent-runtimes serve local: --no-config-mcp-servers
 
-        # Start with an agent but without its catalog MCP servers
-        agent-runtimes serve --agent-id data-acquisition --no-catalog-mcp-servers
+        # An agent without its catalog MCP servers
+        agent-runtimes serve local:data-acquisition --no-catalog-mcp-servers
 
-        # Start with specific MCP servers from the catalog
-        agent-runtimes serve --mcp-servers tavily,github
+        # Specific MCP servers from the catalog
+        agent-runtimes serve local: --mcp-servers tavily,github
 
-        # Start with Codemode (MCP servers become programmatic tools)
-        agent-runtimes serve --codemode --mcp-servers tavily,github
+        # Codemode (MCP servers become programmatic tools), with skills
+        agent-runtimes serve local: --codemode --mcp-servers tavily --skills web_search,github_lookup
 
-        # Start with Codemode and skills
-        agent-runtimes serve --codemode --mcp-servers tavily --skills web_search,github_lookup
+        # A Jupyter sandbox for code execution (an existing Jupyter server)
+        agent-runtimes serve local: --codemode --jupyter-sandbox "http://localhost:8888?token=my-token"
 
-        # Start with a Jupyter sandbox for code execution (connects to existing Jupyter server)
-        agent-runtimes serve --codemode --jupyter-sandbox "http://localhost:8888?token=my-token"
+        # Another protocol
+        agent-runtimes serve local:crawler --protocol vercel-ai
 
-        # Start with a per-agent Jupyter sandbox (code_sandboxes starts its own server)
-        agent-runtimes serve --codemode --sandbox-variant jupyter
+        # The next free port if 8000 is taken
+        agent-runtimes serve local: --find-free-port
 
-        # Start with a specific protocol
-        agent-runtimes serve --agent-id crawler --protocol vercel-ai
-
-        # Start with Vercel AI Jupyter protocol for notebook integration
-        agent-runtimes serve --agent-id data-acquisition --protocol vercel-ai-jupyter
-
-        # Start with automatic port finding (if 8000 is taken, tries 8001, 8002, etc.)
-        agent-runtimes serve --find-free-port
-
-        # Using environment variables instead of CLI options
-        AGENT_RUNTIMES_PORT=8080 agent-runtimes serve
-        AGENT_RUNTIMES_DEFAULT_AGENT=data-acquisition agent-runtimes serve
+        # Environment variables instead of options
+        AGENT_RUNTIMES_PORT=8080 agent-runtimes serve local:
 
         # Answer Amazon Bedrock AgentCore Runtime's contract (0.0.0.0:8080)
-        AGENT_SPEC_ID=crawler agent-runtimes serve --target agentcore
+        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target agentcore
 
         # Serve a Kagent BYO actor's agent, for the bridge beside it
-        AGENT_SPEC_ID=crawler agent-runtimes serve --target Kagent
+        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target kagent
 
         # Run as an Agent Substrate actor (port 80, the wakeup probe at /ate/wakeup)
-        AGENT_SPEC_ID=crawler agent-runtimes serve --target ate
+        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target ate
 
         # An application's MCP server, REST API or web page (8766, 8767, 8768)
-        agent-runtimes serve --mode mcp --app exchange-desk
-        agent-runtimes serve --mode api --app ./shop.yaml --name shop
-        agent-runtimes serve --mode web --app ./shop.yaml --name shop
+        agent-runtimes serve local: --mode mcp --app exchange-desk
+        agent-runtimes serve local: --mode api --app ./shop.yaml --name shop
+        agent-runtimes serve local: --mode web --app ./shop.yaml --name shop
     """
+    from agent_runtimes.agent.launch import default_agentspec
+    from agent_runtimes.commands.serve import parse_place, serve_cloud
+
+    try:
+        where = parse_place(place, default_agentspec)
+    except ServeError as e:
+        logger.error(str(e))
+        raise typer.Exit(2)
+    if not where.local:
+        local_only = _said_on_the_command_line(ctx, LOCAL_ONLY_SERVE_OPTIONS)
+        if local_only:
+            one = len(local_only) == 1
+            logger.error(
+                f"{', '.join(local_only)} {'is' if one else 'are'} for a server on this "
+                f"machine: `agent serve local:{where.spec}` with "
+                f"{'it' if one else 'them'}, or drop {'it' if one else 'them'} to serve "
+                "on Datalayer."
+            )
+            raise typer.Exit(2)
+        try:
+            serve_cloud(where.spec, environment=environment, minutes=minutes)
+        except ServeError as e:
+            logger.error(str(e))
+            raise typer.Exit(1)
+        return
+    cloud_only = _said_on_the_command_line(ctx, CLOUD_ONLY_SERVE_OPTIONS)
+    if cloud_only:
+        one = len(cloud_only) == 1
+        logger.error(
+            f"{', '.join(cloud_only)} {'is' if one else 'are'} for a runtime on "
+            f"Datalayer: `agent serve cloud:{where.spec}` with {'it' if one else 'them'}."
+        )
+        raise typer.Exit(2)
+    agent_id = where.spec or None
     if mode is not None:
         import asyncio
 

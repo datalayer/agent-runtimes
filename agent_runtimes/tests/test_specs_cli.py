@@ -189,3 +189,40 @@ def test_specs_without_a_subcommand_shows_its_help() -> None:
     result = runner.invoke(app, ["specs"])
     assert result.exit_code == 0
     assert "list" in result.output and "search" in result.output
+
+
+# --- the default agentspec ------------------------------------------------------
+
+
+def test_default_shows_the_shipped_one_until_one_is_set(tmp_path) -> None:
+    from agent_runtimes.agent import launch
+
+    result = runner.invoke(app, ["specs", "default"])
+    assert result.exit_code == 0, result.output
+    assert "Your default agentspec is chat-agent, the shipped one" in result.output
+    result = runner.invoke(app, ["specs", "default", "books"])
+    assert result.exit_code == 0, result.output
+    assert "Your default agentspec is now books." in result.output
+    assert json.loads(launch.PREFERENCES.read_text()) == {"default_agentspec": "books"}
+    result = runner.invoke(app, ["specs", "default"])
+    assert result.output.strip() == "Your default agentspec is books."
+
+
+def test_default_refuses_a_spec_the_catalogue_does_not_have() -> None:
+    from agent_runtimes.agent import launch
+
+    result = runner.invoke(app, ["specs", "default", "nobody"])
+    assert result.exit_code == 1
+    assert "There is no agent spec nobody in the catalogue" in result.output
+    assert not launch.PREFERENCES.exists()
+
+
+def test_default_says_when_it_cannot_be_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent_runtimes.agent import launch
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(launch, "set_default_agentspec", refuse)
+    result = runner.invoke(app, ["specs", "default", "books"])
+    assert result.exit_code == 1 and "could not be kept" in result.output

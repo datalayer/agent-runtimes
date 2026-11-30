@@ -2296,7 +2296,7 @@ def stop_or_finish(
     else:
         say(
             f"Could not stop {launch.said} {launch.runtime_name}: stop it with "
-            f"`agent agents terminate {launch.runtime_name}`."
+            f"`agent runtimes terminate {launch.runtime_name}`."
         )
 
 

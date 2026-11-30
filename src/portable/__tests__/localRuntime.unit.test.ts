@@ -77,8 +77,8 @@ describe('where agent is looked for', () => {
 });
 
 describe('the version read', () => {
-  it('is 1.5.70 at least: the release that keeps the instructions file and serves the harnesses', () => {
-    expect(AGENT_MIN_VERSION).toBe('1.5.70');
+  it('is 1.10.11 at least: the release whose serve takes local: for a server on this machine', () => {
+    expect(AGENT_MIN_VERSION).toBe('1.10.11');
   });
 
   it('reads agent --version in both of its shapes, colours stripped', () => {
@@ -114,13 +114,13 @@ describe("the refusals, in the host's words", () => {
 
   it('refuses an agent older than the release the host needs', () => {
     const detection = agentDetection(
-      { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.5.69' },
+      { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.10.10' },
       DESKTOP_HOST,
     );
     expect(detection.ok).toBe(false);
     if (!detection.ok) {
       expect(detection.reason).toBe('too-old');
-      expect(detection.sentence).toContain('1.5.69');
+      expect(detection.sentence).toContain('1.10.10');
       expect(detection.sentence).toContain(
         `Datalayer Desktop needs ${AGENT_MIN_VERSION} or later`,
       );
@@ -150,14 +150,14 @@ describe("the refusals, in the host's words", () => {
       agentDetection(
         {
           path: '/usr/bin/agent',
-          versionOutput: 'Agent Runtimes Chat v1.5.70',
+          versionOutput: 'Agent Runtimes Chat v1.10.11',
         },
         DESKTOP_HOST,
       ),
-    ).toEqual({ ok: true, path: '/usr/bin/agent', version: '1.5.70' });
+    ).toEqual({ ok: true, path: '/usr/bin/agent', version: '1.10.11' });
     expect(
       agentDetection(
-        { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.6.0' },
+        { path: '/usr/bin/agent', versionOutput: 'agent_runtimes: 1.11.0' },
         VSCODE_HOST,
       ).ok,
     ).toBe(true);
@@ -165,9 +165,10 @@ describe("the refusals, in the host's words", () => {
 });
 
 describe('the port and the start', () => {
-  it('starts agent serve on loopback with a free port', () => {
+  it('starts agent serve local: on loopback with a free port', () => {
     expect(AGENT_SERVE_ARGUMENTS).toEqual([
       'serve',
+      'local:',
       '--host',
       '127.0.0.1',
       '--port',

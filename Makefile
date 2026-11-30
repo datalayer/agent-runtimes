@@ -334,7 +334,7 @@ agent-node-dist: ## agent-node-dist – run a real Agent Node (Python server + b
 	$(EXAMPLE_LOCAL_ENV) \
 	AGENT_RUNTIMES_NODE=true \
 	AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE=$${AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE:-datalayer} \
-		python -m agent_runtimes serve --node --host 0.0.0.0 --port 8765 --log-level info
+		python -m agent_runtimes serve local: --node --host 0.0.0.0 --port 8765 --log-level info
 
 agent-notebook: # agent-notebook - open agent-notebook.html with vite dev server
 	$(BEDROCK_ENV) npm run start:agent-notebook
@@ -352,8 +352,7 @@ jupyter-server: # jupyter-server
 	npm run jupyter:start
 
 agent-serve: # agent-server
-	@$(BEDROCK_ENV) agent-runtimes serve \
-	  --agent-id $(AGENT_SERVE_ID) \
+	@$(BEDROCK_ENV) agent-runtimes serve local:$(AGENT_SERVE_ID) \
 	  --agent-name $(AGENT_SERVE_NAME) \
 	  --protocol $(AGENT_SERVE_PROTOCOL) \
 	  --mcp-servers tavily \

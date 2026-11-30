@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 from enum import Enum
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, List, Optional
 
 import typer
 from pydantic_ai import Agent
@@ -870,41 +870,6 @@ def _pick_agentspec_interactive() -> str:
             raise typer.Exit(0)
 
 
-def _offer_paused(*, local: bool = False, cloud: bool = False) -> Tuple[Any, str]:
-    """What the person starts with as `agent` starts: ``(session, "")`` for
-    a session to go on with, ``(None, where)`` for a new one — `LOCAL` or
-    `CLOUD` when the start's launch rows asked where it runs, ``""`` when
-    the usual questions still follow.
-
-    The screen is `agent sessions`' (`run_picker`), its launch rows above
-    the sessions; nobody at the terminal, or no session listed, it is not
-    drawn. Esc or Ctrl-C leaves `agent` (KeyboardInterrupt).
-    """
-    from agent_runtimes.agent.launch import (
-        NEW_SESSION,
-        interactive,
-        remember_where,
-        start_choices,
-    )
-    from agent_runtimes.commands.sessions import _token, run_picker
-
-    if not interactive():
-        return None, ""
-    launch, highlighted = start_choices(
-        local=local, cloud=cloud, cloud_offered=local or cloud or bool(_token())
-    )
-    chosen = run_picker(launch=launch, highlighted=highlighted)
-    if chosen is None:
-        raise KeyboardInterrupt
-    picked, session = chosen
-    if session is not None:
-        return session, ""
-    if picked == NEW_SESSION:
-        return None, ""
-    remember_where(picked)
-    return None, picked
-
-
 def _joined_runtime(row: Any) -> str:
     """The runtime an open session is joined on (`joined_runtime`), or
     ``""`` to resume it as a paused one. What a terminal cannot join, and
@@ -941,10 +906,11 @@ def _session_named(
     """
     from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
     from agent_runtimes.agent.picker import why_not
-    from agent_runtimes.commands.sessions import _token, every_session, run_picker
+    from agent_runtimes.commands.agents import pick_or_start
+    from agent_runtimes.commands.sessions import _token, every_session
 
     if uid is not None and not uid.strip():
-        run_picker()
+        pick_or_start()
         raise typer.Exit(0)
     token = _token()
     rows = every_session(token)
@@ -1039,19 +1005,17 @@ def _prompt_session(
 
 
 def _choose_where_at_start(*, local: bool, cloud: bool) -> str:
-    """Here or on Datalayer, asked before the agentspec.
-
-    Datalayer is offered only to somebody signed in; nobody else is asked,
-    and is told in one line how to be offered it.
+    """On this machine with ``--local``, on Datalayer otherwise: `agent`
+    alone is the default agentspec in the cloud, nothing asked. Signed out,
+    the cloud launch says so and offers this machine.
     """
-    from agent_runtimes.agent.launch import choose_where, interactive, signed_in
+    from agent_runtimes.agent.launch import where_of_agent
 
-    offered = local or cloud or signed_in()
-    if not offered and interactive():
-        print(
-            f"{GRAY}Running on this machine. Sign in (`datalayer login`) to be offered Datalayer's cloud runtimes too.{RESET}"
-        )
-    return choose_where(local=local, cloud=cloud, cloud_offered=offered)
+    try:
+        return where_of_agent(local=local, cloud=cloud)
+    except ValueError as error:
+        print(f"{GREEN_DARK}[ERROR]{RESET} {error}", file=sys.stderr)
+        raise typer.Exit(2)
 
 
 def _launch_on_datalayer(
@@ -1219,10 +1183,10 @@ def run_prompts(
         The lines to run, in order.
     agent_id : str or None
         The agentspec (``-a``). Needed on this machine; on Datalayer it
-        defaults to the agent ``agent`` starts with.
+        defaults to the person's default agentspec.
     local, cloud : bool
-        Where the agent runs (``--local``, ``--cloud``); on this machine
-        unless said.
+        Where the agent runs (``--local``, ``--cloud``); on Datalayer
+        unless ``--local``.
     runtime : str or None
         A running Datalayer runtime to attach to (``--runtime``).
     environment : str or None
@@ -1259,9 +1223,9 @@ def run_prompts(
         CLOUD_AGENT_NAME,
         CloudRefused,
         NotSignedIn,
-        choose_where,
         finish_cloud,
         launch_cloud,
+        where_of_agent,
     )
 
     global _subprocess_ref
@@ -1277,9 +1241,7 @@ def run_prompts(
             _say("--runtime attaches on Datalayer: drop --local.")
             return 2
         try:
-            where = choose_where(
-                local=local, cloud=cloud or bool(runtime), can_ask=False
-            )
+            where = where_of_agent(local=local, cloud=cloud or bool(runtime))
         except ValueError as error:
             _say(str(error))
             return 2
@@ -1441,12 +1403,14 @@ def main_callback(
     ),
     eggs: bool = typer.Option(False, "--eggs", help="Enable Easter egg commands"),
     local: bool = typer.Option(
-        False, "--local", help="Run the agent on this machine, without asking where."
+        False,
+        "--local",
+        help="Run the agent on this machine; without it, on Datalayer.",
     ),
     cloud: bool = typer.Option(
         False,
         "--cloud",
-        help="Run the agent on Datalayer, in a cloud runtime, without asking where.",
+        help="Run the agent on Datalayer, in a cloud runtime: what `agent` does unless --local.",
     ),
     environment: Optional[str] = typer.Option(
         None,
@@ -1544,12 +1508,15 @@ def main_callback(
     Run without arguments to start interactive chat mode with slash commands.
     Provide a query as arguments for single-shot mode.
 
-    If no --agentspec-id is given, lists available agent specs and prompts
-    you to choose one interactively.
+    Without --agentspec-id, the agent is your default agentspec
+    (`agent specs default`) on Datalayer; with --local, the agent specs your
+    keys allow are listed to pick one.
 
     Examples:
 
-        agent                        # Pick agent spec interactively
+        agent                        # Your default agentspec, on Datalayer
+
+        agent --local                # On this machine, the agent spec picked
 
         agent --agentspec-id crawler # Use specific agent spec
 
@@ -1557,15 +1524,14 @@ def main_callback(
 
         agent -a crawler "Search for AI trends"  # Single query with specific agent
 
-        agent --cloud -a crawler     # On Datalayer: a cloud runtime, billed by the second
+        agent -a crawler             # On Datalayer: a cloud runtime, billed by the second
 
         agent --runtime <name>       # Back to an agent runtime running on Datalayer
 
-        agent --cloud -a chat-agent --prompt "/models" --prompt "Hello"
+        agent -a chat-agent --prompt "/models" --prompt "Hello"
 
-    Where the agent runs is asked first — on this machine, or on Datalayer
-    when signed in — unless --local, --cloud or --runtime says so. Without a
-    terminal it runs here.
+    The agent runs on Datalayer unless --local says this machine; nothing is
+    asked. `agents` lists your sessions to go on with one.
     """
     # If a subcommand was invoked, don't run the default behavior
     if ctx.invoked_subcommand is not None:
@@ -1670,17 +1636,11 @@ def main_callback(
         )
         preview_tux.show_welcome()
 
-    # Where it runs, asked first: what the flags say, else what
-    # the person answers — on this machine, or on Datalayer. Here the
-    # agentspec is picked from the list this machine's keys allow; on
-    # Datalayer the environment is picked instead, and no agentspec list is
-    # shown.
-    from agent_runtimes.agent.launch import CLOUD, CLOUD_AGENT_NAME, LOCAL
+    # Where it runs: on Datalayer with the default agentspec, unless
+    # --local says this machine, where the agentspec is picked from the list
+    # this machine's keys allow. The sessions to go on with are `agents`'.
+    from agent_runtimes.agent.launch import CLOUD, CLOUD_AGENT_NAME
 
-    # The paused sessions that can be gone on with, offered first when
-    # nothing on the command line says what to run: one picked is resumed
-    # where it lives, without asking where; a new one goes on to the
-    # questions below.
     resume_uid: Optional[str] = None
     paused: Any = None
     if query and (resume is not None or continue_last):
@@ -1696,15 +1656,6 @@ def main_callback(
         paused = _session_named(
             resume, continue_last, agent_id, local=local, cloud=cloud
         )
-    elif agent_id is None and not query and not runtime:
-        try:
-            paused, where_picked = _offer_paused(local=local, cloud=cloud)
-        except (KeyboardInterrupt, EOFError):
-            print()
-            raise typer.Exit(0)
-        # A launch row that said where it runs answers the question.
-        if where_picked:
-            local, cloud = where_picked == LOCAL, where_picked == CLOUD
     joined = ""
     if paused is not None:
         from agent_runtimes.agent.paused import resume_plan

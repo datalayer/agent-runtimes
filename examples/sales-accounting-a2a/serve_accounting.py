@@ -3,7 +3,7 @@
 
 """Serve the Accounting application over A2A on a runtime that is already running.
 
-The examples server's runtime (``agent-runtimes serve --port 8765``) or any
+The examples server's runtime (``agent-runtimes serve local: --port 8765``) or any
 other: its agent becomes Accounting's, and Accounting answers at
 ``<url>/api/v1/a2a/agents/accounting/``. From this machine it needs no key.
 

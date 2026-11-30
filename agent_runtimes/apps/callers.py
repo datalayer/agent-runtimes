@@ -986,7 +986,7 @@ def sandbox_token() -> str:
 
 
 #: Where the runtime's own token is said, for a runtime started on a person's
-#: machine (`agent-runtimes serve`, the CLI's local runtime) or by a client
+#: machine (`agent-runtimes serve local:`, the CLI's local runtime) or by a client
 #: that starts one and signs its calls with it.
 RUNTIME_TOKEN_ENV = "AGENT_RUNTIMES_TOKEN"
 
@@ -999,7 +999,7 @@ def runtime_token() -> str:
     :data:`RUNTIME_TOKEN_ENV` when it is set; else one drawn when first asked,
     held in this process alone and never written to its environment, so that
     nothing it starts inherits it. Whoever holds it proves the runtime is
-    theirs, as the owner does: `agent-runtimes serve` on a person's machine
+    theirs, as the owner does: `agent-runtimes serve local:` on a person's machine
     prints it, and the runtime's own calls to itself send it
     (:func:`runtime_auth_headers`).
     """

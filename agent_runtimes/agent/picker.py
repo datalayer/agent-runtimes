@@ -11,11 +11,11 @@ and the last row), typing filters, Enter resumes the session where it lives, and
 key each does the rest to the highlighted row — pause, end, transfer,
 export, delete, start over — each said in a one-line legend.
 
-`agent`, as it starts, draws the same screen (:func:`agent_runtimes.commands.
+`agents` draws the same screen (:func:`agent_runtimes.commands.
 sessions.run_picker` runs both): its launch rows first — *Start a new
-session*, on this machine or on Datalayer when where it runs is still to be
-asked — highlighted by default, and under them the sessions exactly as
-`agent sessions` lists them.
+session on Datalayer* with the default agentspec, highlighted, then *on this
+machine* — and under them the sessions exactly as `agent sessions` lists
+them.
 
 This module is the picker's model, which needs no terminal (what is
 listed, filtered, highlighted, and whether an action applies to a row, with
@@ -85,8 +85,8 @@ PAGE = 10
 
 #: What an empty group says, by place. Ended sessions are not listed.
 NO_SESSION = {
-    ON_THIS_MACHINE: "No session to go on with: `agent` starts one.",
-    ON_DATALAYER: "No session to go on with: `agent --cloud` starts one.",
+    ON_THIS_MACHINE: "No session to go on with: `agent --local` starts one.",
+    ON_DATALAYER: "No session to go on with: `agent` starts one.",
 }
 
 #: Said under the listing: what is not in it, and how it is seen.
@@ -199,7 +199,7 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
 
 @dataclass(frozen=True)
 class Launch:
-    """A row above the sessions that starts a new one, as `agent` starts."""
+    """A row above the sessions that starts a new one, as `agents` draws it."""
 
     id: str
     label: str
@@ -213,7 +213,7 @@ ON_A_LAUNCH_ROW = "This row starts a new session: Enter starts it. The other key
 class Picker:
     """What is listed, filtered and highlighted.
 
-    ``launch`` rows, when `agent` starts, come first, above the sessions;
+    ``launch`` rows, of `agents`, come first, above the sessions;
     the sessions are numbered from 1 under them, as `agent sessions` numbers
     them. ``index`` counts the launch rows, then the sessions.
     """
@@ -333,7 +333,7 @@ class Picker:
         number = self.number
         if number is None:
             # Filtering highlights the first session that matches; nothing
-            # typed, the first row (a launch row when `agent` starts).
+            # typed, the first row (a launch row of `agents`).
             self.index = len(self.launch) if self.typed and self.visible() else 0
         elif 1 <= number <= len(self.visible()):
             self.index = len(self.launch) + number - 1

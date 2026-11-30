@@ -9,7 +9,7 @@ assessment, Change detection. A runtime serves one application over A2A at a
 time, so each gets a runtime of its own: Accounting on the one already
 running at ``--url`` (``npm run examples`` starts it on 8767, as before), and
 each other member on a runtime this script starts (``python -m agent_runtimes
-serve --port N``), ports from ``--ports-from`` (8768) in the catalogue's
+serve local: --port N``), ports from ``--ports-from`` (8768) in the catalogue's
 order — the same ports the Scenes example reads (``sceneRuntimePorts``)
 unless ``VITE_A2A_<MEMBER>_URL`` says otherwise.
 
@@ -152,6 +152,7 @@ def start_runtime(port: int) -> subprocess.Popen:
             "-m",
             "agent_runtimes",
             "serve",
+            "local:",
             "--port",
             str(port),
             "--log-level",

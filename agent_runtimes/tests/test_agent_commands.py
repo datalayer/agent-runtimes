@@ -289,3 +289,49 @@ class TestAgentSession:
 
     def test_no_sandbox_is_not_running(self) -> None:
         assert AgentSession(server_url="http://x").sandbox_running is False
+
+
+class TestPrograms:
+    """`agents` is a program of its own; the runtime CRUD group is `agent runtimes`."""
+
+    def test_agents_is_a_program_and_agent_agents_is_gone(self) -> None:
+        import tomllib
+        from pathlib import Path
+
+        from typer.testing import CliRunner
+
+        from agent_runtimes.__main__ import app
+
+        pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
+        scripts = tomllib.loads(pyproject.read_text())["project"]["scripts"]
+        assert scripts["agents"] == "agent_runtimes.main:agents"
+        runner = CliRunner(env={"NO_COLOR": "1", "TERM": "dumb"})
+        runtimes = runner.invoke(app, ["runtimes", "--help"])
+        assert runtimes.exit_code == 0
+        for verb in ("ls", "create", "terminate", "inspect"):
+            assert verb in runtimes.output
+        # No alias: `agent agents` is no command.
+        assert runner.invoke(app, ["agents", "--help"]).exit_code != 0
+
+    def test_the_agents_entry_runs_the_picker(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import sys
+
+        from agent_runtimes import main
+        from agent_runtimes.commands import agents
+
+        called: list = []
+        monkeypatch.setattr(
+            agents, "pick_or_start", lambda *args, **kwargs: called.append(args)
+        )
+        monkeypatch.setattr(sys, "argv", ["agents", "--json"])
+        with pytest.raises(SystemExit) as done:
+            main.agents()
+        assert done.value.code == 0 and called == [(True, False)]
+
+    def test_the_datalayer_cli_carries_the_runtimes_group(self) -> None:
+        from agent_runtimes.reactor_extension import _COMMAND_GROUPS
+
+        assert "agent_runtimes.commands.runtimes" in _COMMAND_GROUPS
+        assert "agent_runtimes.commands.agents" not in _COMMAND_GROUPS

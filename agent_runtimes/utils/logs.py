@@ -31,7 +31,7 @@ QUIET_LOGGERS = (
 #: (``botocore.credentials``) before the first command prints anything.
 AWS_LOGGERS = ("botocore", "boto3")
 
-#: The variable that names the log level of ``agent-runtimes serve``.
+#: The variable that names the log level of ``agent-runtimes serve local:``.
 LOG_LEVEL_VARIABLE = "AGENT_RUNTIMES_LOG_LEVEL"
 
 

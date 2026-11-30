@@ -32,7 +32,7 @@ With a model key in the environment (for example `ANTHROPIC_API_KEY`, `OPENAI_AP
 agent --local -a chat-agent
 ```
 
-`agent` starts a local server with the `chat-agent` agent and opens a chat in the terminal. `agent-runtimes serve --port 8765` starts the server on its own, for the web components.
+`agent --local -a chat-agent` starts a local server with the `chat-agent` agent and opens a chat in the terminal; `agent` alone starts your default agentspec on Datalayer (`agent specs default` shows and sets it), and `agents` lists your sessions to join one or start one. `agent-runtimes serve local: --port 8765` starts the server on its own, for the web components.
 
 ![The agent CLI: a question, a code execution, the answer](https://images.datalayer.io/products/agent-runtimes/agent-runtimes-agent-cli.gif)
 

@@ -246,7 +246,8 @@ PLACE_TITLES = {ON_THIS_MACHINE: "On this machine", ON_DATALAYER: "On Datalayer"
 #: place's title by the picker and by `agent sessions` printed.
 MANAGED_BY_PLACE = {
     ON_THIS_MACHINE: "A session is a folder of ~/.datalayer/sessions, named by its uid, "
-    "kept until you delete it, seen only here and resumed by a runtime on this machine.",
+    "kept until you delete it (an ended one, 30 days after its last entry), seen only here "
+    "and resumed by a runtime on this machine.",
     ON_DATALAYER: "A session is in your Datalayer account's record, seen on the web, in the "
     "desktop app and from any machine signed in, and resumed on a runtime Datalayer launches. "
     "Signed out, only the sessions on this machine are listed.",

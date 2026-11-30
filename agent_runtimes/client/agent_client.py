@@ -147,14 +147,13 @@ def start_local_agent_runtime(
     command = [
         "agent-runtimes",
         "serve",
+        f"local:{agent_spec_id}",
         "--host",
         host,
         "--port",
         str(resolved_port),
         "--protocol",
         protocol,
-        "--agent-id",
-        agent_spec_id,
         "--agent-name",
         agent_name,
         "--log-level",
@@ -311,7 +310,7 @@ def ensure_local_agent(
         raise RuntimeError(
             "Agent bootstrap request failed: "
             f"{exc}. Start agent-runtimes first, for example: "
-            f"agent-runtimes serve --host {host} --port {port} "
+            f"agent-runtimes serve local: --host {host} --port {port} "
             f"--agent-id {agent_spec_id} --agent-name {agent_name} "
             f"(base URL: {scheme}://{host}:{port})."
         ) from exc

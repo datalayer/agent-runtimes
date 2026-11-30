@@ -402,3 +402,51 @@ def test_a_session_opened_with_the_file_store_is_kept_whole_and_read_back(
         )
     )
     assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant"]
+
+
+def test_a_listing_prunes_the_ended_sessions_older_than_thirty_days(
+    store: FileSessionStore,
+) -> None:
+    """An ended session whose last entry is older than 30 days is deleted at
+    listing; a recent ended one, and an old paused one, are kept."""
+    import os
+    import time
+
+    ended = {"kind": "ended", "payload": {"state": "ended", "by": "end"}}
+    paused = {"kind": "paused", "payload": {"state": "paused", "cancelled": {}}}
+    _seed(store, "session-old-ended", [OPENED, ended])
+    _seed(store, "session-new-ended", [OPENED, ended])
+    _seed(store, "session-old-paused", [OPENED, paused])
+    old = time.time() - (session_store.PRUNE_ENDED_AFTER_DAYS + 1) * 24 * 3600
+    for uid in ("session-old-ended", "session-old-paused"):
+        os.utime(store.root / uid / "entries.jsonl", (old, old))
+    ada = {"kind": "person", "uid": "ada"}
+    listed = [s["uid"] for s in _run(store.list(ada, state="ended")).sessions]
+    assert listed == ["session-new-ended"]
+    assert not (store.root / "session-old-ended").exists()
+    assert (store.root / "session-old-paused").is_dir()
+    # The index forgets it at the next read.
+    store.described()
+    assert "session-old-ended" not in store._index()
+
+
+def test_the_index_is_written_under_a_lock(
+    store: FileSessionStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The index is read and written again holding `index.json.lock`."""
+    import fcntl
+
+    _seed(store, "session-lock", [OPENED])
+    held: List[str] = []
+    real = fcntl.flock
+
+    def flock(fd: int, operation: int) -> None:
+        held.append("lock" if operation == fcntl.LOCK_EX else "unlock")
+        real(fd, operation)
+
+    monkeypatch.setattr(fcntl, "flock", flock)
+    store.described()
+    assert held == ["lock", "unlock"]
+    assert (store.root / session_store.INDEX_LOCK_FILE).is_file()
+    # The lock file is no session.
+    assert [s["uid"] for s in store.described()] == ["session-lock"]

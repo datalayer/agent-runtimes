@@ -118,17 +118,17 @@ Two fields, one after the other, say what runs an agent:
   on the line after `harness`, and the generator refuses one that names none
   or another:
   - `datalayer`: a Datalayer agent runtime, from the platform's pools or
-    started on your own machine (`agent-runtimes serve`). Every agent of the
+    started on your own machine (`agent-runtimes serve local:`). Every agent of the
     catalogue but two.
   - `kagent`: [kagent](../integrations/kagent). The agent is a Kagent `Agent`
-    whose `Harness` runs `agent-runtimes serve --target kagent` behind the
+    whose `Harness` runs `agent-runtimes serve local: --target kagent` behind the
     Kagent bridge, reached through Kagent's A2A gateway at
     `/agents/{namespace}/{name}`; each conversation is a session actor of
     [Agent Substrate](../integrations/agent-substrate), suspended when idle
     and resumed on the next message. It takes the `pydantic-ai` harness only.
   - `agentcore`: [Amazon Bedrock AgentCore](../integrations/agentcore)
     Runtime, in the AWS account of the organization that launches it. The
-    agent-runtimes image serves the agentspec (`agent-runtimes serve --target
+    agent-runtimes image serves the agentspec (`agent-runtimes serve local: --target
     agentcore`) as an AgentCore agent runtime, which AgentCore starts on each
     invocation and bills to that account. It takes the `pydantic-ai` harness
     only. The catalogue's AgentCore agent is `steward-aws`.

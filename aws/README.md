@@ -230,7 +230,7 @@ nothing is written in your AWS account.
 ## The AgentCore image
 
 AgentCore Runtime runs one image for every agentspec: agent-runtimes from
-PyPI, started with `agent-runtimes serve --target agentcore` and the agentspec
+PyPI, started with `agent-runtimes serve local: --target agentcore` and the agentspec
 id in `AGENT_SPEC_ID` ([`docker/Dockerfile.agentcore`](../docker/Dockerfile.agentcore):
 Python 3.11 on Debian slim, wheels only, a non-root user, ports 8080 and
 9000; no Node.js, so no npm MCP server and no coding-agent harness). The

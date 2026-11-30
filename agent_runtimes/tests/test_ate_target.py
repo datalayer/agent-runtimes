@@ -356,7 +356,13 @@ def test_the_template_is_an_agent_runtimes_actor() -> None:
     assert body["metadata"] == {"atespace": "agents", "name": "crawler"}
     (container,) = body["containers"]
     assert container["image"] == IMAGE
-    assert container["command"] == ["agent-runtimes", "serve", "--target", "ate"]
+    assert container["command"] == [
+        "agent-runtimes",
+        "serve",
+        "local:",
+        "--target",
+        "ate",
+    ]
     assert container["wakeupProbe"] == {
         "httpGet": {"path": "/ate/wakeup", "port": 80},
         "timeoutSeconds": 180,

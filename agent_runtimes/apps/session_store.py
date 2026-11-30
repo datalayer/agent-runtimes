@@ -33,13 +33,25 @@ payload, at}`` (``at`` is Solr's ``created_at``).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+)
 
 from agentspecs.sessions import MAX_ENTRIES
 
@@ -64,8 +76,45 @@ ENTRIES_FILE = "entries.jsonl"
 #: every session's entries, and written again for a session whose file changed.
 INDEX_FILE = "index.json"
 
+#: The lock beside the index: held while the index is read and written
+#: again, so two listings at once (two terminals, a server and `agents`) do
+#: not write it over each other.
+INDEX_LOCK_FILE = "index.json.lock"
+
+#: How long an ended session is kept on this machine after its last entry:
+#: a listing deletes those older.
+PRUNE_ENDED_AFTER_DAYS = 30
+
 #: The most sessions a page lists.
 PAGE_LIMIT = 200
+
+
+@contextlib.contextmanager
+def _locked(path: Path) -> Iterator[None]:
+    """Hold an exclusive lock on ``path`` (made when missing) while inside.
+
+    ``fcntl`` on POSIX, ``msvcrt`` on Windows: one process at a time.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as held:
+        if os.name == "nt":
+            import msvcrt
+
+            held.seek(0)
+            msvcrt.locking(held.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                held.seek(0)
+                msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(held.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(held.fileno(), fcntl.LOCK_UN)
 
 
 class SessionStoreRefused(RuntimeError):
@@ -179,7 +228,9 @@ class FileSessionStore:
     is as the index knew it is listed from the index; one that changed, or
     is new, is read and the index written again; one whose folder is gone
     leaves it. The index holds nothing the entries do not: deleting it
-    costs one full read.
+    costs one full read. The index is read and written under a lock
+    (``index.json.lock``). A listing deletes the ended sessions whose last
+    entry is older than `PRUNE_ENDED_AFTER_DAYS` days (`prune_ended`).
     """
 
     root: Path = field(
@@ -218,7 +269,7 @@ class FileSessionStore:
 
         # As the rule says them (`local_rule`): a seat whose run is over is
         # ended, an open one whose process is gone is paused.
-        sessions = reconciled(self, self.described())
+        sessions = self.prune_ended(reconciled(self, self.described()))
         return _page(
             sessions,
             owner=owner,
@@ -242,10 +293,37 @@ class FileSessionStore:
             return {}
         return dict(kept.get("sessions") or {}) if isinstance(kept, dict) else {}
 
+    def prune_ended(
+        self, sessions: List[Dict[str, Any]], *, now: Optional[float] = None
+    ) -> List[Dict[str, Any]]:
+        """``sessions`` without the ended ones whose last entry is older than
+        `PRUNE_ENDED_AFTER_DAYS` days, each of those deleted (its folder).
+        """
+        cutoff = (time.time() if now is None else now) - (
+            PRUNE_ENDED_AFTER_DAYS * 24 * 3600
+        )
+        kept: List[Dict[str, Any]] = []
+        for session in sessions:
+            uid = str(session.get("uid") or "")
+            file = self._file(uid)
+            if (
+                session.get("state") == "ended"
+                and file.is_file()
+                and file.stat().st_mtime < cutoff
+            ):
+                self.delete(uid)
+                continue
+            kept.append(session)
+        return kept
+
     def described(self) -> List[Dict[str, Any]]:
         """Every session kept, as a listing says it, through the index."""
         if not self.root.is_dir():
             return []
+        with _locked(self.root / INDEX_LOCK_FILE):
+            return self._described()
+
+    def _described(self) -> List[Dict[str, Any]]:
         known = self._index()
         fresh: Dict[str, Any] = {}
         sessions: List[Dict[str, Any]] = []

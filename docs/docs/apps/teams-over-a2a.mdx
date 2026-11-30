@@ -907,7 +907,7 @@ assessment :8770, Change detection :8771, Month-end close :8772.
 `examples/sales-accounting-a2a/serve_scenes.py` serves them by the same rule
 (`npm run examples` runs it as `server:scenes`): Accounting on the runtime
 already running at `--url`, and each other member on a runtime the script
-starts (`python -m agent_runtimes serve --port N`) and keeps up; `--only`
+starts (`python -m agent_runtimes serve local: --port N`) and keeps up; `--only`
 names the members to serve, `--no-start` serves on runtimes already at
 their ports. A member whose setup is incomplete — the Odoo or Earthdata
 keys missing on this machine — is not served, and the script prints what it

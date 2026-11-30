@@ -1,14 +1,15 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The screen `agent` starts on is `agent sessions`' screen.
+"""The screen of `agents` is `agent sessions`' screen.
 
-One function (`run_picker`) draws both: from `agent`, its launch rows come
-first — *Start a new session*, on this machine or on Datalayer when where
-it runs is still to be asked — highlighted by default, and under them the
-sessions exactly as `agent sessions` draws them. Enter on a launch row starts
-a new session; on a session, resumes it as `agent --resume <uid>` does. A
-session is listed once, and only when it can be gone on with.
+One function (`run_picker`) draws both, and `pick_or_start` is both: its
+launch rows come first — *Start a new session on Datalayer* with the default
+agentspec, highlighted, then *on this machine* — and under them the sessions
+exactly as `agent sessions` draws them. Enter on a launch row starts a new
+session (`agent`, or `agent --local`); on a session, resumes it as
+`agent --resume <uid>` does. A session is listed once, and only when it can
+be gone on with.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from typing import Any, List, Optional, Tuple
 import pytest
 
 from agent_runtimes.agent import launch, picker
-from agent_runtimes.agent.launch import CLOUD, LOCAL, NEW_SESSION, start_choices
+from agent_runtimes.agent.launch import CLOUD, LOCAL, start_choices
 from agent_runtimes.agent.paused import (
     DEPLOYMENT_WHY_NOT,
     ON_DATALAYER,
@@ -78,15 +79,15 @@ def test_the_launch_rows_come_first_and_the_sessions_part_is_the_same(
     start = Picker(rows, launch=_launch(tmp_path), now=NOW, width=120)
     alone = Picker(rows, now=NOW, width=120)
     drawn = start.lines()
-    # A new session first, highlighted: Enter starts it.
+    # A new session on Datalayer first, highlighted: Enter starts it.
     assert drawn[0] == (
         "on",
-        "❯ Start a new session on this machine — a local server, with your own model keys",
+        "❯ Start a new session on Datalayer with chat-agent — a cloud runtime with "
+        "Datalayer's models, billed by the second",
     )
     assert drawn[1] == (
         "row",
-        "  Start a new session on Datalayer — a cloud runtime with Datalayer's models, "
-        "billed by the second",
+        "  Start a new session on this machine — a local server, with your own model keys",
     )
     assert start.highlighted() is None and start.highlighted_launch() is not None
     # Under them, byte for byte what `agent sessions` draws, the same session
@@ -100,16 +101,18 @@ def test_the_launch_rows_come_first_and_the_sessions_part_is_the_same(
     assert start.highlighted() is rows[1]
 
 
-def test_one_launch_row_when_where_is_said_or_not_offered(tmp_path: Path) -> None:
-    for flags in ({"local": True}, {"cloud": True}, {"cloud_offered": False}):
-        assert start_choices(preferences=tmp_path / "agent.json", **flags) == (
-            [(NEW_SESSION, "Start a new session")],
-            NEW_SESSION,
-        )
-    # The last answer to where is the row highlighted.
-    launch.remember_where(CLOUD, tmp_path / "agent.json")
-    rows, highlighted = start_choices(preferences=tmp_path / "agent.json")
-    assert [key for key, _ in rows] == [LOCAL, CLOUD] and highlighted == CLOUD
+def test_the_cloud_row_names_the_default_and_signed_out_only_here(
+    tmp_path: Path,
+) -> None:
+    prefs = tmp_path / "agent.json"
+    rows, highlighted = start_choices(preferences=prefs)
+    assert [key for key, _ in rows] == [CLOUD, LOCAL] and highlighted == CLOUD
+    launch.set_default_agentspec("crawler", prefs)
+    rows, _ = start_choices(preferences=prefs)
+    assert "on Datalayer with crawler" in rows[0][1]
+    # Signed out: Datalayer is not offered.
+    rows, highlighted = start_choices(cloud_offered=False, preferences=prefs)
+    assert [key for key, _ in rows] == [LOCAL] and highlighted == LOCAL
 
 
 def test_enter_on_a_launch_row_starts_and_a_sessions_key_says_why_not(
@@ -117,9 +120,9 @@ def test_enter_on_a_launch_row_starts_and_a_sessions_key_says_why_not(
 ) -> None:
     start = Picker(_rows(), launch=_launch(tmp_path), now=NOW)
     assert start.act("transfer") is None and start.said == picker.ON_A_LAUNCH_ROW
-    assert start.act("resume") == (LOCAL, None)
-    start.move(1)
     assert start.act("resume") == (CLOUD, None)
+    start.move(1)
+    assert start.act("resume") == (LOCAL, None)
     start.move(1)
     assert start.act("resume") == ("resume", _rows()[0])
 
@@ -175,29 +178,77 @@ def test_the_start_screen_in_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None
     assert _screen(monkeypatch, [], "") == (LOCAL, None)
 
 
-def test_agent_starts_with_the_screen(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_runtimes.chat import cli
+def test_agents_starts_what_is_picked(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent_runtimes.commands import agents
 
     asked: List[Any] = []
 
-    def screen(**kwargs: Any) -> Optional[Tuple[str, Any]]:
+    def screen(*args: Any, **kwargs: Any) -> Optional[Tuple[str, Any]]:
         asked.append(kwargs)
         return answers.pop(0)
 
     monkeypatch.setattr(launch, "interactive", lambda: True)
     monkeypatch.setattr(sessions, "_token", lambda: "the-token")
     monkeypatch.setattr(sessions, "run_picker", screen)
-    remembered: List[str] = []
-    monkeypatch.setattr(launch, "remember_where", remembered.append)
     row = _rows()[1]
-    answers: List[Any] = [(CLOUD, None), ("resume", row), (NEW_SESSION, None), None]
-    assert cli._offer_paused() == (None, CLOUD) and remembered == [CLOUD]
-    assert [key for key, _ in asked[0]["launch"]] == [LOCAL, CLOUD]
-    assert cli._offer_paused() == (row, "")
-    assert cli._offer_paused(local=True) == (None, "")
-    assert asked[2]["launch"] == [(NEW_SESSION, "Start a new session")]
-    with pytest.raises(KeyboardInterrupt):
-        cli._offer_paused()
+    answers: List[Any] = [(CLOUD, None), ("resume", row), (LOCAL, None), None]
+    ran: List[List[str]] = []
+    # A new session on Datalayer: `agent` alone, the default agentspec there.
+    agents.pick_or_start(run=ran.append)
+    assert ran == [[]]
+    assert [key for key, _ in asked[0]["launch"]] == [CLOUD, LOCAL]
+    assert asked[0]["highlighted"] == CLOUD
+    # A session: joined where it lives.
+    agents.pick_or_start(run=ran.append)
+    assert ran[-1] == ["--resume", row.uid]
+    # On this machine.
+    agents.pick_or_start(run=ran.append)
+    assert ran[-1] == ["--local"]
+    # Esc: nothing.
+    agents.pick_or_start(run=ran.append)
+    assert len(ran) == 3
+    # Signed out: this machine only.
+    monkeypatch.setattr(sessions, "_token", lambda: "")
+    answers.append((LOCAL, None))
+    agents.pick_or_start(run=ran.append)
+    assert [key for key, _ in asked[-1]["launch"]] == [LOCAL]
+
+
+def test_agent_sessions_and_agents_are_one_picker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`agents`, `agent sessions` alone and `agent --resume` alone draw it."""
+    from typer.testing import CliRunner
+
+    from agent_runtimes.__main__ import app
+    from agent_runtimes.commands import agents
+
+    called: List[Any] = []
+    monkeypatch.setattr(
+        agents, "pick_or_start", lambda *args, **kwargs: called.append(args)
+    )
+    assert CliRunner().invoke(agents.app, ["--json"]).exit_code == 0
+    assert CliRunner().invoke(app, ["sessions", "--all"]).exit_code == 0
+    assert called == [(True, False), (False, True)]
+
+
+def test_a_picked_row_goes_on_as_the_agent_program(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """From `agents`, the process becomes `agent` (beside it), never `agents` again."""
+    import os
+    import sys
+
+    agents_program = tmp_path / "agents"
+    agent_program = tmp_path / "agent"
+    agents_program.write_text("")
+    agent_program.write_text("")
+    monkeypatch.setattr(sys, "argv", [str(agents_program)])
+    assert sessions.agent_program() == str(agent_program)
+    became: List[Any] = []
+    monkeypatch.setattr(os, "execvp", lambda file, argv: became.append((file, argv)))
+    sessions._run_loop(["--resume", "01M7"])
+    assert became == [(str(agent_program), [str(agent_program), "--resume", "01M7"])]
 
 
 def _record_session(uid: str, deployment_uid: str, title: str) -> dict:

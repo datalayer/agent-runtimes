@@ -179,7 +179,7 @@ def test_a_runtime_the_application_never_ran_on_is_stopped_without_asking(
     assert attached.stopped == 0 and len(finished) == 3
     # Not stopped: said, with the command that does.
     command.stop_or_finish(Launch(stops=False), started=False, say=said.append)
-    assert "agent agents terminate 01m77xgtbjr5t8q8647ehnpeh4" in said[-1]
+    assert "agent runtimes terminate 01m77xgtbjr5t8q8647ehnpeh4" in said[-1]
 
 
 # --- the list -------------------------------------------------------------------------

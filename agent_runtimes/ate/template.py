@@ -201,7 +201,7 @@ def actor_template(request: TemplateRequest) -> dict[str, Any]:
             {
                 "name": "agent-runtimes",
                 "image": request.image,
-                "command": ["agent-runtimes", "serve", "--target", TARGET],
+                "command": ["agent-runtimes", "serve", "local:", "--target", TARGET],
                 "env": [{"name": name, "value": value} for name, value in env.items()],
                 "wakeupProbe": {
                     "httpGet": {"path": WAKEUP_PATH, "port": request.port},

@@ -112,6 +112,16 @@ def _environment_prices_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> No
 
 
 @pytest.fixture(autouse=True)
+def _agent_preferences_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
+    """Each test keeps `agent`'s preferences (the default agentspec) in a file
+    of its own: never the person's ``~/.datalayer/agent.json``, read or written.
+    """
+    from agent_runtimes.agent import launch
+
+    monkeypatch.setattr(launch, "PREFERENCES", tmp_path / "agent-preferences.json")
+
+
+@pytest.fixture(autouse=True)
 def _no_test_writes_a_scene_s_rehearsal() -> Iterator[None]:
     """No test writes a scene's kept rehearsal in the installed agentspecs (20 November 2026).
 

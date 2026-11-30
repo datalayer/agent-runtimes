@@ -3,11 +3,12 @@
 
 """Sessions: `agent sessions …`.
 
-With nothing else, `agent sessions` is the picker: your sessions in two
+With nothing else, `agent sessions` is the picker of `agents`
+(`agent_runtimes.commands.agents.pick_or_start`): your sessions in two
 groups, **On this machine** and **On Datalayer**, one to choose and resume
 where it lives, pause, end, transfer, export, delete or start over
-(`agent_runtimes.agent.picker`); without a terminal, or with `--json`, the
-same two groups printed. A session on this machine is a folder of
+(`agent_runtimes.agent.picker`), or a new session to start; without a
+terminal, or with `--json`, the same two groups printed. A session on this machine is a folder of
 ``~/.datalayer/sessions`` named by its uid; one on Datalayer is in the
 account's record. `transfer` moves one between the two under the same uid,
 `delete` deletes one, on this machine or, signed in, on Datalayer.
@@ -40,8 +41,8 @@ from rich.console import Console
 app = typer.Typer(
     name="sessions",
     help=(
-        "Sessions. With nothing else: pick one of your sessions, on this machine and on Datalayer, "
-        "to resume, pause, end, transfer, export, delete or start over. "
+        "Sessions. With nothing else: the picker of `agents`, your sessions on this machine and "
+        "on Datalayer to resume, pause, end, transfer, export, delete or start over, or a new one. "
         "Else: list, show, resume, pause, swap, clone, export, import, end, transfer, delete."
     ),
     invoke_without_command=True,
@@ -143,7 +144,7 @@ def _ask(client: Any, method: str, path: str, **kwargs: Any) -> Any:
         # No runtime there: one sentence, never a traceback.
         base = str(getattr(client, "base_url", "") or DEFAULT_SERVER).rstrip("/")
         raise SessionsRefused(
-            f"No runtime answers at {base}. Start one with `agent-runtimes serve`, "
+            f"No runtime answers at {base}. Start one with `agent-runtimes serve local:`, "
             "or name it with --server (or AGENT_RUNTIMES_URL)."
         ) from None
     if response.status_code >= 300:
@@ -154,7 +155,11 @@ def _ask(client: Any, method: str, path: str, **kwargs: Any) -> Any:
 def _record_listing(params: Dict[str, Any]) -> Dict[str, Any]:
     """Your sessions in Datalayer's record, asked with your token: ``{sessions, has_more}``.
 
-    A test installs its own through :func:`use_record`.
+    The cloud half of `agents` and of the picker. Read from ai-agents' sessions
+    route (``/apps/sessions``) until the Operator answers the cloud sessions
+    itself (its sessions API, ``/api/runtimes/v1/sessions?owner=me``): this is
+    where that read slots in. A test installs its own through
+    :func:`use_record`.
     """
     if _clients["record"] is not None:
         return _clients["record"](params)
@@ -334,10 +339,24 @@ def start_over_command(row: Any) -> List[str]:
     return ["apps", "run", row.app_uid] + (["--cloud"] if place == "--cloud" else [])
 
 
+def agent_program() -> str:
+    """The `agent` program: beside the one running (`agents`, `agent`,
+    `agent-runtimes` are installed together), else the one on the PATH.
+    """
+    import shutil
+
+    running = Path(sys.argv[0]) if sys.argv and sys.argv[0] else Path("agent")
+    beside = running.with_name("agent.exe" if running.suffix == ".exe" else "agent")
+    if beside.is_file():
+        return str(beside)
+    return shutil.which("agent") or "agent"
+
+
 def _run_loop(arguments: List[str]) -> None:
     """Go on as `agent <arguments>`: this process becomes it."""
-    console.print(f"agent {' '.join(arguments)}", markup=False, style="dim")
-    os.execvp(sys.argv[0], [sys.argv[0], *arguments])
+    console.print(" ".join(["agent", *arguments]), markup=False, style="dim")
+    program = agent_program()
+    os.execvp(program, [program, *arguments])
 
 
 def export_to_file(row: Any, token: str, folder: Optional[Path] = None) -> str:
@@ -603,7 +622,7 @@ def sessions(
         help="The ended sessions too: they are not resumed, and are cloned, exported or deleted.",
     ),
 ) -> None:
-    """Your sessions. With nothing else: the picker.
+    """Your sessions. With nothing else: the picker of `agents`.
 
     Two groups, each a table: a session's uid, state, kind, agent or
     application, turns, age and title. Listed: the sessions that run (open)
@@ -611,8 +630,8 @@ def sessions(
     is listed with --all. Piped, the tables are markdown.
 
     On this machine: a session is a folder of ~/.datalayer/sessions, named by
-    its uid, kept until you delete it, seen only here and resumed by a
-    runtime on this machine.
+    its uid, kept until you delete it (an ended one, 30 days after its last
+    entry), seen only here and resumed by a runtime on this machine.
 
     On Datalayer: a session is in your Datalayer account's record, seen on
     the web, in the desktop app and from any machine signed in, and resumed
@@ -622,11 +641,14 @@ def sessions(
     A session keeps its uid for its whole life; `transfer` moves it between
     the two places under that uid. Arrow keys or a number choose, typing
     filters, Enter resumes; the keys for pause, end, transfer, export,
-    delete and start over are said under the list. The verbs below act on a
-    runtime's sessions (`--server`, `--cloud`).
+    delete and start over are said under the list. Above the sessions, a new
+    session on Datalayer with your default agentspec, or on this machine.
+    The verbs below act on a runtime's sessions (`--server`, `--cloud`).
     """
     if ctx.invoked_subcommand is None:
-        run_picker(as_json, everything)
+        from agent_runtimes.commands.agents import pick_or_start
+
+        pick_or_start(as_json, everything)
 
 
 @app.command(name="transfer")
