@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The Traveller's demo reaches Google Maps with the demo account's own key (the user, 19 November 2026).
+"""The Traveller's demo reaches Google Maps with the platform account's own key (the user, 19 November 2026).
 
 ``traveller-anonymous-shared`` connects to ``google-maps`` read only, in its owner's account, and
 optional. On the anonymous shared runtime its key is read from one place alone: the secrets of the

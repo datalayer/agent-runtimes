@@ -93,7 +93,7 @@ class Paused:
     app_uid: str = ""
     """The application its record names: a catalogue's id, the Studio's uid, or ``agent:<agentspec>``."""
     app_name: str = ""
-    """An application's name, when the catalogue or the person's deployments say it."""
+    """An application's name, when the catalogue or the caller's deployments say it."""
     deployment_uid: str = ""
     """The deployment it is a session of, or ``""`` for a Preview and an agent's."""
     why_not: str = ""
@@ -401,7 +401,7 @@ def local_paused(
 async def _deployments_of(
     token: str, sessions: Sequence[Mapping[str, Any]]
 ) -> List[Dict[str, Any]]:
-    """The person's deployments, when one of the sessions is a deployment's:
+    """The caller's deployments, when one of the sessions is a deployment's:
     their applications' names and addresses, for what is opened there.
     """
     if not any(session.get("deployment_uid") for session in sessions):

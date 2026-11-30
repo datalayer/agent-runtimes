@@ -130,7 +130,7 @@ def test_agent_connect_to_a_datalayer_runtime_goes_back_as_runtime_does(
         FakeDatalayer(),
         JUPYTER_TOKEN,
     )
-    # What `agent` prints for a kept runtime names it.
+    # What `agent` prints for an always-on runtime names it.
     printed = launch.build_url(kept)
     assert printed == (
         f"https://run1.datalayer.run/agent-runtimes/ai-agents-pool/{uid}"

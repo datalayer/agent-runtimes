@@ -1892,7 +1892,7 @@ def apps_deploy(
         None,
         "--a2a/--no-a2a",
         help=(
-            "Kept always on, serve it over A2A at its stable address, "
+            "Always-on, serve it over A2A at its stable address, "
             "/api/ai-agents/v1/apps/deployments/at/<slug>/a2a/ (A-08)."
         ),
     ),

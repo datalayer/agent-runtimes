@@ -217,7 +217,7 @@ def _left_out(
     """What an agent starts without here: what is not set up in this runtime's
     environment, and a skill whose optional secrets its sandbox may not hold.
 
-    ``fenced`` names the servers whose secrets are the demo account's own
+    ``fenced`` names the servers whose secrets are the platform account's own
     alone on the anonymous shared runtime (`battle_books.owners_secrets_of`): theirs
     count only when ``owners`` holds them, never from the environment.
     """
@@ -1521,7 +1521,7 @@ def _keep_app_recorder(
     keep_agent_recorder(agent_id, recorder)
     # The runtime knows the application this agent runs: what is asked of
     # "the runtime's application" — its feedback, its rules — is answered on
-    # a kept runtime too.
+    # an always-on runtime too.
     keep_running(agent_id, running_app)
     return recorder
 
@@ -1539,7 +1539,7 @@ async def _as_deployed(
     Whoever launched the runtime makes its agent, and it acts as the
     deployment's principal, so nothing they send makes it: not its Appspec, and
     no other field either, each of which would change what runs as the
-    principal. It is made as the keeper makes a kept deployment's
+    principal. It is made as the keeper makes an always-on deployment's
     (`deployment_runtime_payload`), from the version ai-agents answers, which it answers to
     whoever would be let open a session of the deployment.
 
@@ -2099,7 +2099,7 @@ async def create_agent(
 
         # On the anonymous shared runtime, an application's optional read connections
         # in its owner's account to a server outside the gateway take their
-        # secrets from the demo account's own alone, for that account's
+        # secrets from the platform account's own alone, for that account's
         # deployment (`battle_books`): the Traveller's google-maps.
         from agent_runtimes.apps.battle_books import (
             owners_secret_servers,
@@ -2413,7 +2413,7 @@ async def create_agent(
                             logger.info(
                                 f"Starting Catalog MCP server '{server_id}' for agent {agent_id}"
                             )
-                            # The demo account's own secrets, for a server fenced to them.
+                            # The platform account's own secrets, for a server fenced to them.
                             owners_secrets = owners_env.get(server_id)
                             instance = await lifecycle_manager.start_server(
                                 server_id, catalog_server, extra_env=owners_secrets
@@ -3075,7 +3075,7 @@ async def create_agent(
             usage_limits = apply_model_output_tokens_limit(usage_limits, request.model)
 
             agent_kwargs: dict[str, Any] = {
-                # The date per run: a kept runtime outlives the day it started.
+                # The date per run: an always-on runtime outlives the day it started.
                 "instructions": [final_system_prompt, today_instruction],
                 # Don't pass toolsets here - they'll be dynamically provided at run time
             }

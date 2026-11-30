@@ -4,7 +4,7 @@ title: Stages
 
 # Stages
 
-A **stage** is a scene that is shipped and kept running, so that anyone can
+A **stage** is a scene that is shipped and always-on, so that anyone can
 watch it play. The Studio's *Stages* step lists them. A stage is drawn on
 its scene's [backdrop](./index.mdx#the-backdrop), shows the three message views
 and the drill-down, and says whether it is **Live**: whether its last
@@ -12,7 +12,8 @@ rehearsal passed.
 
 ## The demo stages
 
-Five stages are kept running under Datalayer's demo account, all on the
+Five stages are always-on platform deployments, under Datalayer's platform
+account (`datalayer-platform`), all on the
 `hero` backdrop:
 
 | Stage | What happens |
@@ -42,7 +43,7 @@ same JSON a stage exports.
 ## The nightly rehearsal
 
 Datalayer rehearses its demo stages every night, on its own platform. Each
-demo stage is always on under a demo account, and each night every one of
+demo stage is always-on under the platform account, and each night every one of
 them is rehearsed with `agent scenes rehearse --cloud`, one scene at a time,
 at its always-on runtime. A stage whose rehearsal passed says *Live*
 with the time; one that failed says *Needs attention* with the failing beat.

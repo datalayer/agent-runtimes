@@ -7,7 +7,7 @@
  * The runtime routes a page calls besides an application's own, and when it
  * does not (the release gates, decided 14 October 2026).
  *
- * A runtime that serves a deployment — kept always on, or launched by its
+ * A runtime that serves a deployment — always-on, or launched by its
  * hosted page — and the anonymous shared runtime answer only the application's own
  * routes (`OwnRoutesOnly`, the same `ownRoutesOnly` its chat is told). The
  * page then asks nothing else of it: not the agent's status, not deleting

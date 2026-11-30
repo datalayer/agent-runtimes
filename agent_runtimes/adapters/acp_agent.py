@@ -1118,7 +1118,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
     async def _await_routed_token(self) -> float:
         """Wait, bounded, for the runtime's token when a routed harness has none yet.
 
-        A kept deployment's first keep on a fresh runtime starts its harness
+        An always-on deployment's first keep on a fresh runtime starts its harness
         as the companion is still giving the runtime its token (r1, 28
         October 2026: an OpenCode application's keep refused "This runtime
         has no ai-inference token yet", and fine on the next try): the start

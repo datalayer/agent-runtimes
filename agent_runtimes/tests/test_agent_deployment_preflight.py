@@ -28,7 +28,7 @@ from agent_runtimes.commands.apps import ResumeRefused
 
 
 class Store:
-    """The person's deployments, standing in for ai-agents."""
+    """The caller's deployments, standing in for ai-agents."""
 
     def __init__(self, state: str = "paused", refuse: str = "") -> None:
         self.deployment = Deployment(

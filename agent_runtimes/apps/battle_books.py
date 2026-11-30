@@ -327,7 +327,7 @@ async def owners_secrets_of(
         held = await read_own_secrets(books_key())
     except SecretsRefused as refused:
         logger.warning(
-            "  [battle-books] the demo account's secrets were not read: %s",
+            "  [battle-books] the platform account's secrets were not read: %s",
             refused.sentence,
         )
         return {}
@@ -341,7 +341,7 @@ async def owners_secrets_of(
             found[server] = values
     if found:
         logger.info(
-            "  [battle-books] started with the demo account's own secrets: %s",
+            "  [battle-books] started with the platform account's own secrets: %s",
             {server: sorted(values) for server, values in found.items()},
         )
     return found

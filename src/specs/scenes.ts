@@ -258,7 +258,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
         "The shop's tools are tested in process against its bundled catalogue: the tennis products, a quote of 63.97 USD summed by the tool, a test order charging nothing.",
       ],
       unverified: [
-        'Not played yet: the Online Shop must be kept always on under the demo account (online-shop) for the Shopper to reach it.',
+        'Not played yet: the Online Shop must be always-on under the platform account (online-shop) for the Shopper to reach it.',
       ],
     },
   },
@@ -734,13 +734,13 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
     recording: {
       path: 'crop-monitoring/recording.json',
       taken: '2026-10-29',
-      note: 'Rehearsed on Datalayer, under the demo account.',
+      note: 'Rehearsed on Datalayer, under the platform account.',
     },
     verified: {
       live: [],
       recorded: [],
       unverified: [
-        'Its runtime is not deployed under the demo account yet, and the rehearsal has not been played.',
+        'Its runtime is not deployed under the platform account yet, and the rehearsal has not been played.',
       ],
     },
   },
@@ -1180,7 +1180,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
     recording: {
       path: 'disaster-assessment/recording.json',
       taken: '2026-10-29',
-      note: 'Rehearsed on Datalayer, under the demo account.',
+      note: 'Rehearsed on Datalayer, under the platform account.',
     },
     verified: {
       live: [],
@@ -1514,13 +1514,13 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
     recording: {
       path: 'month-end-close/recording.json',
       taken: '2026-10-29',
-      note: 'Rehearsed on Datalayer, under the demo account.',
+      note: 'Rehearsed on Datalayer, under the platform account.',
     },
     verified: {
       live: [],
       recorded: [],
       unverified: [
-        'Its runtime is not deployed under the demo account yet, and the rehearsal has not been played.',
+        'Its runtime is not deployed under the platform account yet, and the rehearsal has not been played.',
       ],
     },
   },
@@ -2746,7 +2746,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
     recording: {
       path: 'sales-and-accounting/recording.json',
       taken: '2026-10-29',
-      note: 'Rehearsed on Datalayer, under the demo account.',
+      note: 'Rehearsed on Datalayer, under the platform account.',
     },
     verified: {
       live: [

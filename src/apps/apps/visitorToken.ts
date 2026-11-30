@@ -345,7 +345,7 @@ export async function fetchVisitorAgent(
   const base = runtimeUrl.replace(/\/+$/, '');
   const response = await reached(
     fetcher,
-    'The visitors’ runtime',
+    'The anonymous shared runtime',
     `${base}/api/v1/apps/visitors/agent`,
     { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
   );
@@ -357,7 +357,7 @@ export async function fetchVisitorAgent(
   if (!response.ok || !body.agent || !body.app_id) {
     throw new Error(
       body.detail ||
-        `The visitors’ runtime at ${base} did not make the application’s agent (HTTP ${response.status}).`,
+        `The anonymous shared runtime at ${base} did not make the application’s agent (HTTP ${response.status}).`,
     );
   }
   return { agent: body.agent, appId: body.app_id };
@@ -384,7 +384,7 @@ export async function ensureVisitorAgent(
   const expected = visitorAgentOf(visitors.app);
   if (held.agent !== expected || held.appId !== appId) {
     throw new Error(
-      `The visitors’ runtime holds ${held.appId} as ${held.agent} for “${visitors.app}”, not ${appId} as ${expected}: reload the page.`,
+      `The anonymous shared runtime holds ${held.appId} as ${held.agent} for “${visitors.app}”, not ${appId} as ${expected}: reload the page.`,
     );
   }
   return held;

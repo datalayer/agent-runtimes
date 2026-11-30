@@ -116,7 +116,7 @@ afterEach(() => {
 });
 
 describe('AIApplication in visitor mode', () => {
-  it('reads marketer-anonymous-shared at its address, a skeleton meanwhile, and runs it on the visitors’ runtime in the anonymous preview, its connections locked', async () => {
+  it('reads marketer-anonymous-shared at its address, a skeleton meanwhile, and runs it on the anonymous shared runtime in the anonymous preview, its connections locked', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>(resolve => {
       release = resolve;
@@ -363,7 +363,7 @@ describe('AIApplication in runtime mode', () => {
 });
 
 describe('AIApplication at an application’s address (/apps/<slug>)', () => {
-  it('hands its renderer the page’s plugins, the UI plugins turned off and its computer, and runs a kept deployment as its own agent', async () => {
+  it('hands its renderer the page’s plugins, the UI plugins turned off and its computer, and runs an always-on deployment as its own agent', async () => {
     iamStore.setState({ token: 'jwt' } as never);
     const own = { name: 'studio-cards-test', build: () => ({}) } as never;
     const app = getApp('month-end-close')!;

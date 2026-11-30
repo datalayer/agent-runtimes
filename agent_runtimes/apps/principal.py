@@ -464,7 +464,7 @@ async def _asked_with_proof(
 def a_deployment_is_served() -> bool:
     """Whether an agent of this runtime serves a deployment (`serves_a_deployment`).
 
-    Such a runtime — a deployment's kept runtime, or the one a hosted page
+    Such a runtime — a deployment's always-on runtime, or the one a hosted page
     launched for it — then answers anybody but itself only on the
     application's own routes (`agent_runtimes.apps.anonymous_shared.path_answered`):
     configuring it, making, changing or listing its agents, its MCP servers,
@@ -690,7 +690,7 @@ def principal_uid_of(deployment_uid: str) -> str:
 def is_held_principal(claims: Mapping[str, Any]) -> bool:
     """Whether a token's claims are those of a principal this runtime acts as, for the
     same deployment: its `agent_uid` and the deployment's live grant (`task_grant_uid`)
-    those of a token held here. What ai-agents sends a kept deployment's agent a
+    those of a token held here. What ai-agents sends an always-on deployment's agent a
     company's turn with — never a person's, never another's.
     """
     agent = str(claims.get("agent_uid") or "")
@@ -1149,9 +1149,9 @@ async def ensure_principal_token(deployment_uid: str, bearer: Optional[str]) -> 
 async def renew_principal_token(deployment_uid: str, bearer: str) -> float:
     """
     Ask for a deployment's principal's token now, whatever is held: what keeps
-    a deployment kept always on acting.
+    an always-on deployment acting.
 
-    A kept deployment is asked mostly by callers whose token is no reason to
+    An always-on deployment is asked mostly by callers whose token is no reason to
     ask for its principal's — a visitor's over A2A, a key granted to its
     route — so the token its agent was made with runs out an hour later and
     nothing asks again. ai-agents, which keeps it on, renews it before then
@@ -1162,7 +1162,7 @@ async def renew_principal_token(deployment_uid: str, bearer: str) -> float:
     deployment_uid : str
         The deployment an agent on this runtime serves.
     bearer : str
-        The token to ask ai-agents with: its owner's key for the kept runtime.
+        The token to ask ai-agents with: its owner's key for the always-on runtime.
 
     Returns
     -------
@@ -1360,7 +1360,7 @@ async def gateway_toolsets_of_the_run(
     from agent_runtimes.models.models import app_instance_of
 
     instance = app_instance_of(agent_id)
-    # A server started with the demo account's own secrets (the Traveller's
+    # A server started with the platform account's own secrets (the Traveller's
     # google-maps) is kept by a run of that account's demo alone (`battle_books`).
     from agent_runtimes.apps.battle_books import (
         owners_secret_servers_of_the_run,

@@ -2225,7 +2225,7 @@ class TestResolvingACatalogueHarness:
     async def test_a_routed_harness_waits_for_the_token_the_companion_is_giving_the_runtime(
         self, monkeypatch, tmp_path: Path
     ) -> None:
-        """A kept deployment's first keep on a fresh runtime (r1, 28 October
+        """An always-on deployment's first keep on a fresh runtime (r1, 28 October
         2026, an OpenCode application) started its harness as the companion
         was still giving the runtime its token: refused "This runtime has no
         ai-inference token yet", and fine on the next try. The start waits,
@@ -2536,7 +2536,7 @@ class TestPapThroughTheShield:
     def test_the_subject_follows_the_held_principal_token(
         self, workspace: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A kept application loads its agent before the keeper hands the
+        """An always-on application loads its agent before the keeper hands the
         deployment's principal token. On r1 (21 October 2026, image 0.0.59)
         the subject stayed the creator's account, bound at creation, while
         the credential moved on to the principal token, and IAM answered

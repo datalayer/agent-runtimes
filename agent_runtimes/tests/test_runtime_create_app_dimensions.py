@@ -4,7 +4,7 @@
 """A runtime launched for an Agent deployment names it.
 
 ``RuntimesClient.create`` sends ``app_uid`` and ``deployment_uid`` in the
-body, the way ai-agents launches a kept runtime: the Operator writes them on
+body, the way ai-agents launches an always-on runtime: the Operator writes them on
 the runtime's reservation, so its running time is counted per application
 and per deployment. Unsaid, neither is sent. A deployment named without its
 application is refused before anything is asked.

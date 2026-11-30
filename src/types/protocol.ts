@@ -98,7 +98,7 @@ export interface ProtocolConfig {
   appSessions?: string;
   /**
    * The runtime answers only the application's own routes (OwnRoutesOnly,
-   * the release gates): it serves a deployment — kept always on,
+   * the release gates): it serves a deployment — always-on,
    * launched by a hosted page for it — or is the anonymous shared runtime. Nothing
    * outside them is opened: not the monitoring stream (an application's
    * session asks its approvals in the conversation, over `uiSocket`), not

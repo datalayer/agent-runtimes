@@ -2148,7 +2148,7 @@ def connect(
     """Connect to a remote agent server.
 
     A Datalayer runtime's address (``…/agent-runtimes/<pool>/<uid>/…``, as
-    ``agent`` prints it for a kept runtime) goes back to that runtime as
+    ``agent`` prints it for an always-on runtime) goes back to that runtime as
     ``agent --runtime <uid>`` does: through a relay with your Datalayer token,
     with every slash command.
 

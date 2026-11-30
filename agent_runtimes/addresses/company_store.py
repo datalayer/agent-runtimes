@@ -10,7 +10,7 @@ them. A runtime launched for a deployment keeps them where Datalayer's own
 company service keeps that deployment's — through ai-agents
 (``POST /api/ai-agents/v1/apps/internal/addresses/{name}/store/{operation}``,
 asked with the runtime's proof), which keeps them at IAM. A restart, a
-relaunched kept runtime and Studio's approval of a personal agent's sign-in
+relaunched always-on runtime and Studio's approval of a personal agent's sign-in
 (which ai-agents writes) all meet the same records. ai-agents not answering is
 :class:`StoreUnavailable`: the company fails rather than forget.
 """

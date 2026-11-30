@@ -91,7 +91,7 @@ _NO_STRANGERS_PAGE = [Depends(refuse_a_strangers_page)]
 
 #: The id of the application each agent of this runtime runs, by agent name:
 #: ``default`` for the one ``/apps/configure`` made, and each agent made for an
-#: application (``POST /api/v1/agents`` with its Appspec — a kept runtime's)
+#: application (``POST /api/v1/agents`` with its Appspec — an always-on runtime's)
 #:under its own id. The application itself is a contribution of
 #: its plugin.
 _RUNNING: Dict[str, str] = {}
@@ -183,7 +183,7 @@ def keep_running(agent: str, app: Optional[AppSpec]) -> None:
     """Say which application an agent of this runtime runs; ``None`` forgets it.
 
     The agent ``/apps/configure`` makes is ``default``; an agent made for an
-    application by the agents route — a kept runtime's — is kept
+    application by the agents route — an always-on runtime's — is kept
     under its own id, so that what is asked of "the runtime's application"
     (its feedback, its rules, which it is) is answered on that runtime too.
     """
@@ -197,7 +197,7 @@ def running_app(agent: str = "") -> Optional[AppSpec]:
     """The application an agent of this runtime runs, or None.
 
     Unnamed, the runtime's application: the one it was configured for, else
-    the one its agents run when they all run the same one — a kept runtime's
+    the one its agents run when they all run the same one — an always-on runtime's
     — and None when they run none, or several
     (`no_running_app` says which).
     """
@@ -667,7 +667,7 @@ async def configure_app(
 
 
 class ServeOverA2ARequest(BaseModel):
-    """What ai-agents sends to serve a kept deployment's agent over A2A."""
+    """What ai-agents sends to serve an always-on deployment's agent over A2A."""
 
     agent: str = Field(
         ...,
@@ -907,7 +907,7 @@ async def owner_secrets(request: Request) -> Dict[str, Any]:
 
 
 class RenewPrincipalRequest(BaseModel):
-    """What ai-agents sends to renew a kept deployment's principal here."""
+    """What ai-agents sends to renew an always-on deployment's principal here."""
 
     deployment: str = Field(
         ...,
@@ -1125,7 +1125,7 @@ async def feedback(body: FeedbackRequest, request: Request) -> Dict[str, Any]:
     """Keep a person's word on a conversation in the application's record.
 
     The application is the conversation's: the one whose agent recorded it on
-    this runtime — a configured runtime's, or a kept runtime's agent made with
+    this runtime — a configured runtime's, or an always-on runtime's agent made with
     the application's code — else the runtime's own.
     """
     recorded = recorder_of(body.session)
@@ -1907,7 +1907,7 @@ async def list_sessions(
     authorized = await _authorize(request, False)
     # The record is read as the caller: the store takes the bearer from the
     # request's context (found on r1, 21 October 2026: `agent sessions list
-    # --cloud` on a kept runtime answered 401, "none was sent").
+    # --cloud` on an always-on runtime answered 401, "none was sent").
     bearer = bearer_of(request.headers.get("authorization")) or ""
     set_request_user_jwt(bearer or None)
     limit = max(1, min(int(limit or 50), 200))

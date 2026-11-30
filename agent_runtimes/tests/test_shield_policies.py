@@ -271,7 +271,7 @@ class TestManagedFromIam:
     def test_the_account_key_is_read_before_a_token_that_lapses(
         self, monkeypatch
     ) -> None:
-        """A kept runtime lives for days: a user's token lapsed within the hour, IAM
+        """An always-on runtime lives for days: a user's token lapsed within the hour, IAM
         answered 401, and the Shield refused every action."""
         policies = runtime_policies()
         token = "x.eyJ1aWQiOiAiYWNjdDEifQ.y"
@@ -1071,7 +1071,7 @@ class TestTheModelBudget:
     ) -> None:
         """The runtime calls ai-inference as an OpenAI-compatible model named
         by the catalogue's id; genai-prices cannot place it under ``openai``,
-        and every second request of a kept deployment was refused as unpriced
+        and every second request of an always-on deployment was refused as unpriced
         (r1, 16 October 2026). The catalogue's price is the one ai-inference
         meters the call with."""
         from pydantic_ai.models.openai import OpenAIChatModel

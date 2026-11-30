@@ -48,7 +48,7 @@ the refusals, the sentence, the record's `swapped` row — is the runtime's.
 
 ## The same against Datalayer
 
-With a kept deployment of an application on Datalayer, the same verbs from
+With an always-on deployment of an application on Datalayer, the same verbs from
 the terminal, signed with the token `datalayer login` left (`--cloud`) and
 pointed at the deployment's runtime (`--server`, as the Studio shows it):
 

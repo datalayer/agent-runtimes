@@ -75,7 +75,7 @@ export const LIMITED_PREVIEW_WORDS = {
   notLimited:
     'This chat is not a limited preview: there is no indicator to update.',
   noCount:
-    'The turns are counted by the visitors’ runtime: this tool sets a note or a flash, never the count.',
+    'The turns are counted by the anonymous shared runtime: this tool sets a note or a flash, never the count.',
   noteTooLong: `"note" is a string of at most ${PREVIEW_NOTE_MAX} characters.`,
   nothing: 'Say what to do: a "note", "flash": true, or "clear": true.',
   unknown: (key: string) =>

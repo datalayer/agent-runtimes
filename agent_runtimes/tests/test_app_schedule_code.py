@@ -595,7 +595,7 @@ def test_the_deployed_version_is_the_authority_over_a_code_that_says_none(
 ) -> None:
     """Drilled 2026-10-08: the Studio stamps the deployed Appspec
     `version: 0.0.4` while the version's ejected `app.py` holds a `SPEC`
-    with no version — the kept runtime refused it 422 three times. A code
+    with no version — the always-on runtime refused it 422 three times. A code
     that says no version is of the version deployed; one that says another
     is refused, in a sentence."""
     from fastapi import HTTPException
@@ -665,7 +665,7 @@ def test_the_deployed_version_is_the_authority_over_a_code_that_says_none(
 def test_the_agent_a_kept_runtime_is_made_with_runs_the_deployments_code(
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
-    """The keeper of a deployment kept always on makes its agent from
+    """The keeper of an always-on deployment makes its agent from
     `deployment_runtime_payload`, and the create route reads the version's `app.py` from
     the deployment as for a tick, and every session of that agent — a visitor's at the
     address, not only a woken one — runs with the code; without it, none."""
@@ -855,7 +855,7 @@ def test_a_woken_session_running_code_keeps_its_run_turn_and_output(
 
 
 def _kept_answering(answers_itself: bool) -> Application:
-    """A deployment's code kept always on: it answers by itself, or its agent does."""
+    """An always-on deployment's code: it answers by itself, or its agent does."""
     application = Application.from_spec(
         {
             "schema": "agent.app/v1",
@@ -973,7 +973,7 @@ def test_the_runtimes_application_is_its_kept_agents(
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
     """The agents route keeps the application an agent is made for, as
-    `/apps/configure` does its own: a kept runtime answers what its
+    `/apps/configure` does its own: an always-on runtime answers what its
     application is, several say which is meant, and an agent
     deleted takes it away."""
     from agent_runtimes.routes import apps as routes

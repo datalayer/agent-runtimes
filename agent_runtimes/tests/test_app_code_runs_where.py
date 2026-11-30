@@ -8,7 +8,7 @@ sandbox a person's agent runs in: the catalogue's — its examples'
 ``app.py``, shipped with agentspecs — and the ``app.py`` of a version
 somebody shipped, kept with its deployment and read from it by the runtime
 (``GET /apps/deployments/{uid}/code``) as the agent of that deployment is
-made — hosted, embedded, woken by a schedule or kept always on alike, never
+made — hosted, embedded, woken by a schedule or always-on alike, never
 from the request that makes the agent. The services import the loaders that
 read a spec (``load_app``, ``schedule_triggers``, ``session_payload``),
 which run no code of the application's, and the scheduler starts a woken
@@ -84,7 +84,7 @@ def test_a_hosted_deployment_not_kept_runs_its_own_code(
     `appDatalayerCreatePayload`: the Appspec and the deployment as its
     instance, nothing woke it, no code) runs the version's own ``app.py``,
     read from the deployment: its handlers answer, not the plain agent —
-    whether or not the deployment is kept always on (drilled on r1, 14
+    whether or not the deployment is always-on (drilled on r1, 14
     October 2026: a shipped app's code ran only when kept)."""
     from agent_runtimes.apps import principal
     from agent_runtimes.apps.application import Application

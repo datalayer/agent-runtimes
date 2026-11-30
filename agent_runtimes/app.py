@@ -1720,7 +1720,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
     # One gate (the release gates, decided 14 October 2026): the
     # anonymous shared runtime, and a runtime that serves a deployment —
-    # kept always on, or launched by a hosted page — answer anybody but the
+    # always-on, or launched by a hosted page — answer anybody but the
     # pod itself only on the application's own routes, websockets and the
     # dynamic AG-UI and A2A mounts included. Inside CORS, so that a page reads
     # the refusal's sentence.

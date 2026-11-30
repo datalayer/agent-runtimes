@@ -347,7 +347,7 @@ class CallerVerifier:
                     "This runtime does not know where IAM is, so it cannot verify a token.",
                 )
             if str(claims.get("task_grant_uid") or "").strip():
-                # A run's key, a deployment's principal, a kept runtime's key:
+                # A run's key, a deployment's principal, an always-on runtime's key:
                 # each exchanged from a task grant, verified where IAM takes
                 # them, and refused once the grant no longer stands.
                 status, live = await self._ask_live(f"{iam}{TASK_GRANT_LIVE}", token)

@@ -164,7 +164,7 @@ describe('preview_indicator_update', () => {
     expect(board.mark.note).toBe('');
   });
 
-  it('cannot change the count: the visitors’ runtime keeps it', async () => {
+  it('cannot change the count: the anonymous shared runtime keeps it', async () => {
     const board = limited();
     for (const key of ['turnsLeft', 'turnsPerDay', 'taken', 'maxTurns']) {
       await expect(toolsOf(board).update({ [key]: 99 })).rejects.toThrow(

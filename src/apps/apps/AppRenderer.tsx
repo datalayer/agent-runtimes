@@ -840,7 +840,7 @@ export function AppRenderer({
    */
   const anonymousProblem =
     embed.runAsAnonymous && !embed.datalayerVisitors
-      ? 'Run as an anonymous visitor, an application runs on the visitors’ runtime: its host names none (datalayerVisitors).'
+      ? 'Run as an anonymous visitor, an application runs on the anonymous shared runtime: its host names none (datalayerVisitors).'
       : agentId && !agentOnRuntime
         ? 'An agent named on its runtime (agentId) answers there: its host names no runtime of a person’s (datalayerKept).'
         : undefined;

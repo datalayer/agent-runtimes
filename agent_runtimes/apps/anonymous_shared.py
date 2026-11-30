@@ -24,8 +24,8 @@ runtime asks IAM who a person is
 
 **An application with code of its own** (an ``app.py``; decided 14 October
 2026) is never talked to here, where its plain agent would answer in its
-code's place: ai-agents points a visitor at the runtime its deployment is
-kept always on, and refuses one not kept on, in a sentence. That runtime
+code's place: ai-agents points a visitor at its deployment's always-on runtime,
+and refuses one not always-on, in a sentence. That runtime
 takes the visitor's token for its own address, makes the address's agent
 with the deployment's code (read from ai-agents as nobody), and holds the
 visitor to all that follows — their own token for its models, read only,
@@ -483,7 +483,7 @@ def sandbox_may_publish(method: str, path: str) -> bool:
     as its tool calls are, and only on a runtime launched for a deployment by
     its owner (`principal.kernel_holds_owner_secrets`), where the person
     talking to it is the one whose work it is. Never on the anonymous shared
-    runtime, on a deployment's kept runtime its visitors talk to, or on a
+    runtime, on a deployment's always-on runtime its visitors talk to, or on a
     runtime a visitor launched: there the owner is not the person asking. The
     route still asks for the person's explicit confirmation.
     """

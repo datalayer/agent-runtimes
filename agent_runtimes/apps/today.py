@@ -4,7 +4,7 @@
 """What day it is, told to an agent on every run.
 
 A model has no clock: asked for the current fiscal year, one took its training
-year and found no invoice. An agent on a kept runtime lives for days, so this
+year and found no invoice. An agent on an always-on runtime lives for days, so this
 is read per run, never written into its prompt once.
 """
 

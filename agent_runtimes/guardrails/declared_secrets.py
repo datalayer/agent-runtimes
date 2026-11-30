@@ -1014,7 +1014,7 @@ def declared_secrets(
         embedded = _get(deployment, "embedded") or {}
         host = _get(embedded, "host") or {}
         # The Appspec says it as `host.user: signed`; a `signed_user`
-        # key no Appspec has was read here, so a kept runtime was never given
+        # key no Appspec has was read here, so an always-on runtime was never given
         # its deployment's secret and refused every signed user (2026-10-10).
         signed = _get(host, "user") == "signed"
         deployment_uid = str((app_instance or {}).get("deployment_uid") or "")

@@ -294,7 +294,7 @@ describe('AppEmbed, the React component', () => {
     await act(async () => root.unmount());
   });
 
-  it('floats as the character alone for an application’s address, on the visitors’ runtime too', async () => {
+  it('floats as the character alone for an application’s address, on the anonymous shared runtime too', async () => {
     const app = chatApp();
     const visitors = { url: 'https://run1.example/visitors', token: 'v' };
     const { root } = await render(
@@ -660,7 +660,7 @@ deployment:
     await act(async () => element.remove());
   });
 
-  it('runs a public example without a token as a visitor, on the visitors’ runtime, in every mode', async () => {
+  it('runs a public example without a token as a visitor, on the anonymous shared runtime, in every mode', async () => {
     // Nobody signed in: the visitor's token is the chat's to mint.
     for (const mode of ['inline', 'bubble', 'panel', 'assistant'] as const) {
       seen.renderer.length = 0;

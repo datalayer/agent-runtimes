@@ -116,7 +116,7 @@ export type AIApplicationAnonymousShared = {
    */
   callToAction?: ChatCallToAction;
   /**
-   * The application is one of this bundle's (a demo agent of the landing):
+   * The application is one of this bundle's (one of the landing's anonymous shared applications):
    * drawn from the catalogue this bundle carries, never from a deployment's
    * copy — one the bundle does not carry is refused in a sentence rather
    * than read from elsewhere (`readVisitorApp`'s `bundled`).
