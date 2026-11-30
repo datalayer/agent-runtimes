@@ -501,7 +501,7 @@ def test_a_seat_whose_run_is_not_named_is_drawn_with_why() -> None:
 
 
 def test_a_team_run_is_resumed_with_the_team_command() -> None:
-    import click
+    import typer
 
     asked: List[List[str]] = []
     assert paused.team_resume_command("exec_400b") == (
@@ -514,7 +514,7 @@ def test_a_team_run_is_resumed_with_the_team_command() -> None:
     # A refusal — a run that is open, or ended — is the command's own
     # sentence and exit code.
     def refused(arguments: List[str]) -> None:
-        raise click.exceptions.Exit(1)
+        raise typer.Exit(1)
 
     assert paused.resume_team_run("exec_400b", run=refused) == 1
     # Run in process, a command that exits answers its code.

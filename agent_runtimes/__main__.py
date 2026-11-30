@@ -714,14 +714,16 @@ CLOUD_ONLY_SERVE_OPTIONS = ("environment", "minutes")
 
 
 def _said_on_the_command_line(ctx: typer.Context, names: tuple[str, ...]) -> list[str]:
-    """The options among ``names`` given on the command line, as typed (``--port``)."""
-    from click.core import ParameterSource
+    """The options among ``names`` given on the command line, as typed (``--port``).
 
+    The source is read by its name: Typer 0.29 and later carry their own copy of
+    Click (``typer._click``), whose ``ParameterSource`` is another enum than
+    ``click.core``'s, so comparing to Click's member never matched there.
+    """
     said = []
     for parameter in ctx.command.params:
-        if parameter.name in names and (
-            ctx.get_parameter_source(parameter.name) == ParameterSource.COMMANDLINE
-        ):
+        source = ctx.get_parameter_source(parameter.name)
+        if parameter.name in names and getattr(source, "name", "") == "COMMANDLINE":
             said.append(parameter.opts[0])
     return said
 

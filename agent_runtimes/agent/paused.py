@@ -187,7 +187,13 @@ def resume_team_run(
     TeamResumeUnavailable
         The team commands, or what they ask Datalayer with, are not installed.
     """
-    import click
+    import importlib
+
+    import typer
+
+    # The Click Typer runs on: its own copy from Typer 0.29 (`typer._click`), Click's before;
+    # a command's exit is `typer.Exit` on both.
+    click_exceptions = importlib.import_module(typer.BadParameter.__module__)
 
     if run is None:
         try:
@@ -208,9 +214,9 @@ def resume_team_run(
     try:
         # Not standalone, a command that exits answers its code.
         code = run(["resume", execution_id])
-    except click.exceptions.Exit as done:
+    except typer.Exit as done:
         return int(done.exit_code or 0)
-    except click.ClickException as refused:
+    except click_exceptions.ClickException as refused:
         refused.show()
         return int(refused.exit_code or 1)
     return code if isinstance(code, int) else 0
