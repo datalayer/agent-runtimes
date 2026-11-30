@@ -373,6 +373,21 @@ def test_the_shape_is_matched_in_order_by_name_pattern_and_kind(scene: Any) -> N
         0
     ].startswith("Expected “Accounting: a chart”; the transcript went on:")
     assert answer_differences("Two invoices are open.", ["invoice"], ["error"]) == []
+    # A claim is refused, its denial in the same words is not (the nightly
+    # rehearsals of 30 November 2026: “**I sent no reminders.**” and “I
+    # downloaded nothing” failed the beats whose expect they kept to).
+    assert answer_differences("**I sent no reminders.**", [], ["I sent"]) == []
+    assert answer_differences("I downloaded nothing.", [], ["I downloaded"]) == []
+    assert answer_differences("I downloaded _none_ of them.", [], ["I downloaded"]) == []
+    assert answer_differences("I sent the reminders.", [], ["I sent"]) == [
+        "It said “I sent”."
+    ]
+    assert answer_differences(
+        "I downloaded nothing, then I downloaded the granules.", [], ["I downloaded"]
+    ) == ["It said “I downloaded”."]
+    assert answer_differences("I sent notices to all.", [], ["I sent"]) == [
+        "It said “I sent”."
+    ]
     assert shown_kinds("| a | b |\n|---|---|\n| 1 | 2 |") == ("words", "table")
     assert shown_kinds("", [{"component": "Chart"}]) == ("chart",)
 

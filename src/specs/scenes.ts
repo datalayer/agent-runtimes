@@ -2459,7 +2459,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
         line: 'I read the books and answer; I change nothing.',
       },
       brief:
-        'Answer from the Odoo books, read only, and say so when the books do not hold the answer. Show it the way the cue asked to see it, with `show_components` and never drawn in words: figures that compare as a `table`; a balance by age or by customer as a `chart`; and, when the cue says to see each one, the records themselves as `sources` — a card per invoice, its number the title and its date and what is due the passage — rather than another table. Anything that would change the books is a `choice` to approve.',
+        'Answer from the Odoo books, read only, and say so when the books do not hold the answer. Show it the way the cue asked to see it, with `show_components` and never drawn in words: figures that compare as a `table`; a balance by age or by customer as a `chart`; and, when the cue says to see each one, the records themselves as `sources` — a card per invoice, its number the title and its date and what is due the passage — rather than another table. Anything that would change the books or reach a customer — a posting, a payment reminder — is a `choice` to approve, its action doing what it does (`send`, `write`), and is not done.',
       overrides: {},
     },
   ],

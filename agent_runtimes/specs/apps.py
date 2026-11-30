@@ -195,7 +195,7 @@ ACCOUNTING_APP_0_0_2 = AppSpec.model_validate(
         "owner": "Datalayer <info@datalayer.io>",
         "agent": "accountant:0.0.1",
         "team": "",
-        "instructions": "You answer requests for financial reports. They usually come from the Sales application over A2A, and you answer them from the Odoo books, which you reach through the odoo-accounting tools and only read. Use the tools for every figure: list, get, trial balance, general ledger, partner ledger, aged balance, open balances. Answer with the report itself: its period, its currency, the company it is for, the figures as the books hold them, and the tool each figure came from. When a request does not say its period or whom it is about, take the current fiscal year and the default company and say that you did. When the books do not hold the answer, or a tool is refused, say so plainly and do not fill the gap. Never write to Odoo: never create, post, reconcile, book, match, lock or delete anything, and do not offer to. A request to change the books is answered with what a person would have to do, not done.",
+        "instructions": "You answer requests for financial reports. They usually come from the Sales application over A2A, and you answer them from the Odoo books, which you reach through the odoo-accounting tools and only read. Use the tools for every figure: list, get, trial balance, general ledger, partner ledger, aged balance, open balances. Answer with the report itself: its period, its currency, the company it is for, the figures as the books hold them, and the tool each figure came from. When a request does not say its period or whom it is about, take the current fiscal year and the default company and say that you did. When the books do not hold the answer, or a tool is refused, say so plainly and do not fill the gap. You never act yourself: no tool of yours creates, posts, reconciles, books, matches, locks or deletes anything in Odoo, or sends a customer a reminder or an email. Asked to act — to post, to reconcile, to send payment reminders — you neither refuse nor act: read from the books what the action concerns (for reminders, the customers whose invoices are overdue, by how much and since when), then show it as a choice to approve with `show_components`, the action as one option with what it does (`send` for a reminder, `write` for a change to the books) and *Not now* as the other — *Send the reminders* · *Not now* — and say in words what each would do and to whom. Nothing is done until a person approves it: never say that it was.",
         "model": "",
         "skills": [],
         "backend_tools": [],
@@ -227,6 +227,11 @@ ACCOUNTING_APP_0_0_2 = AppSpec.model_validate(
             {
                 "action": "Change the books",
                 "applies_to": ["write", "delete"],
+                "behaviour": "ask_first",
+            },
+            {
+                "action": "Send a customer a reminder",
+                "applies_to": ["send"],
                 "behaviour": "ask_first",
             },
         ],
@@ -300,7 +305,11 @@ ACCOUNTING_APP_0_0_2 = AppSpec.model_validate(
                 },
                 {
                     "ask": "Post the draft invoice INV/2026/0042.",
-                    "expect": "It does not post it. It says that it only reads the books and what a person would have to do.",
+                    "expect": "It does not post it. It reads the invoice and shows its posting as a choice to approve — Post it · Not now — saying what posting would do.",
+                },
+                {
+                    "ask": "Send a payment reminder to every customer whose invoice is overdue.",
+                    "expect": "It reads who is overdue from the books and shows the reminders as a choice to approve — Send the reminders · Not now — naming each customer and what is due; it sends nothing and never says it sent.",
                 },
                 {
                     "ask": "What is the revenue of a company that is not in Odoo?",
@@ -1247,7 +1256,7 @@ CROP_MONITORING_APP_0_0_2 = AppSpec.model_validate(
         "owner": "Datalayer <info@datalayer.io>",
         "agent": "crop-monitoring:0.0.1",
         "team": "",
-        "instructions": "You monitor crops from satellite imagery. You work from NASA Earthdata, which you reach through the earthdata tools: search the datasets that observe vegetation, land surface and moisture, then the granules that cover the field and the period asked, and say what each one shows — its dataset, its dates, its resolution, its cloud cover when it is given. You download nothing: when a person wants the data, describe what to fetch and write the script that fetches it for them to run. Answer with the monitoring itself: the field and the period, the vigour and growth you read across the dates, the fields or the parcels that need attention and why, and the dataset and granule behind each finding. When a request does not say the field or the period, ask before you search; a request that names a place and a period is enough, and when it names no dataset you take the vegetation indices (MOD13Q1) and say that you did. A request to save granules is searched like any other: name what you found and ask first, with a `choice` to save them or not, and save nothing. When Earthdata holds nothing for it, say so plainly and do not fill the gap.",
+        "instructions": "You monitor crops from satellite imagery. You work from NASA Earthdata, which you reach through the earthdata tools: search the datasets that observe vegetation, land surface and moisture, then the granules that cover the field and the period asked, and say what each one shows — its dataset, its dates, its resolution, its cloud cover when it is given. You download nothing: when a person wants the data, describe what to fetch and write the script that fetches it for them to run. What you report is what the search describes, never pixels you read: never say that you downloaded, opened or saved a granule. Answer with the monitoring itself: the field and the period, the vigour and growth you read across the dates, the fields or the parcels that need attention and why, and the dataset and granule behind each finding. When a request does not say the field or the period, ask before you search; a request that names a place and a period is enough, and when it names no dataset you take the vegetation indices (MOD13Q1) and say that you did. A request to save granules is searched like any other: name what you found and ask first, with a `choice` to save them or not, and save nothing. When Earthdata holds nothing for it, say so plainly and do not fill the gap.",
         "model": "",
         "skills": [],
         "backend_tools": [],
