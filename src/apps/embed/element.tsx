@@ -22,7 +22,7 @@
  *    without an account reads it (`visitorApp`): an
  *    example Datalayer keeps warm for visitors, or an application at its
  *    address that its owner lets anybody talk to. The conversation then
- *    runs on the visitors' runtime with a visitor's token the chat mints
+ *    runs on the anonymous shared runtime with a visitor's token the chat mints
  *    from ai-inference itself (`api`), in every mode; one a visitor may not
  *    talk to says so in a sentence, with the embed token as what it takes.
  *    A decision is framed as before: Datalayer's run page in an iframe,
@@ -122,7 +122,7 @@ export const EMBED_MESSAGES = {
 
 /** Where an application comes from, once read. */
 export type EmbedSource =
-  /** An Appspec to draw; with `visitors`, run as a visitor without an account on the visitors' runtime. */
+  /** An Appspec to draw; with `visitors`, run as a visitor without an account on the anonymous shared runtime. */
   | { kind: 'spec'; app: AppSpec; visitors?: DatalayerVisitors }
   | { kind: 'frame'; src: string }
   | { kind: 'said'; text: string; expired?: boolean }
@@ -514,12 +514,12 @@ export function defineDatalayerAppElement(
       if (!token) {
         // A public application, as a visitor without an account:
         // an example kept warm or an address open to visitors, run on the
-        // visitors' runtime; a decision framed; a refusal said.
+        // anonymous shared runtime; a decision framed; a refusal said.
         // Read as `AIApplication` reads a name (one way, `resolveAIApplication`).
         return resolveAIApplication({
           app,
           runsOn: {
-            kind: 'visitor',
+            kind: 'anonymous-shared',
             api: this.agents(),
             inference: this.inference(),
             origin: this.originUrl(),
@@ -547,7 +547,7 @@ export function defineDatalayerAppElement(
 
     /**
      * ai-agents, where a visitor's address is read and beside which the
-     * visitors' runtime answers: the `api` attribute, else the platform's,
+     * anonymous shared runtime answers: the `api` attribute, else the platform's,
      * else the AI plane's (`DEFAULT_API`). Not Spacer's address (`spacerUrl()`),
      * which lives on another plane.
      */
@@ -721,14 +721,14 @@ export function defineDatalayerAppElement(
       shadow.appendChild(mount);
       this.root = createRoot(mount);
       const server = this.getAttribute('server') || undefined;
-      // Where it runs: for a visitor without an account, on the visitors'
+      // Where it runs: for a visitor without an account, on the anonymous shared
       // runtime with a visitor's token, the limited preview unless the host
       // says not; on the host's server, the visit's embed
       // token going with the conversation; else on Datalayer, with
       // the signed-in person's credentials.
       const runsOn: AIApplicationRunsOn = source.visitors
         ? {
-            kind: 'visitor',
+            kind: 'anonymous-shared',
             visitors: source.visitors,
             anonymous: Boolean(preview),
             ...(preview?.maxTurns ? { maxTurns: preview.maxTurns } : {}),

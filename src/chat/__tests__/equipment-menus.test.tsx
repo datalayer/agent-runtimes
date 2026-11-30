@@ -270,7 +270,7 @@ describe('the rows', () => {
   });
 });
 
-/** What the visitors' runtime answers for the Traveller's demo. */
+/** What the anonymous shared runtime answers for the Traveller's demo. */
 const TRAVELLER = readEquipment({
   mcp_servers: [
     { id: 'kiwi', name: 'Kiwi.com', state: 'started', tools: 1 },

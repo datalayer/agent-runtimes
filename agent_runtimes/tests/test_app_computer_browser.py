@@ -36,7 +36,7 @@ from agent_runtimes.apps.computer import (
     browser_toolset,
 )
 from agent_runtimes.apps.enforcement import AppRuleBlockedError, AppRulesCapability
-from agent_runtimes.apps.visitors import enter_visitor_run, leave_visitor_run
+from agent_runtimes.apps.anonymous_shared import enter_visitor_run, leave_visitor_run
 from agent_runtimes.routes import agents
 from agent_runtimes.routes import apps as routes
 from agent_runtimes.types import AppSpec

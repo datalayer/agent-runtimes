@@ -764,7 +764,7 @@ def refused_action(message: Any) -> str:
     from collections.abc import Mapping
 
     from agent_runtimes.apps.rules import DO_IT
-    from agent_runtimes.apps.visitors import visitor_refusal
+    from agent_runtimes.apps.anonymous_shared import visitor_refusal
 
     meta = message.get("metadata") if isinstance(message, Mapping) else None
     ours = meta.get("agent") if isinstance(meta, Mapping) else None

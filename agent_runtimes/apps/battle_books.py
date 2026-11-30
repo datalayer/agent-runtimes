@@ -7,7 +7,7 @@ Two Battles of the catalogue race scenes on Odoo books — the invoice race
 (Sales & Accounting) and the month-end report challenge (Month-end Close) —
 whose members reach the gateway's ``odoo-accounting`` toolset. A visitor
 plays them signed out, and the nightly rehearsal plays them too, so the
-runtimes that play their members — the visitors' runtime, and a pool runtime
+runtimes that play their members — the anonymous shared runtime, and a pool runtime
 serving the member's deployment — need a key for the books, and nobody's own
 account is there to give one.
 
@@ -22,13 +22,13 @@ from whatever the model reads; never logged.
 **Who reaches the books with it.** A run of a catalogue Battle's member
 only: the visitor's token names the Battle (ai-inference's ``battle``,
 verified at ``whoami``), the gate marks the run with it
-(:func:`agent_runtimes.apps.visitors.battle_of_the_run`), and only the
+(:func:`agent_runtimes.apps.anonymous_shared.battle_of_the_run`), and only the
 gateway's Odoo servers the Battle's scenes connect to are reached with the
-key, read only as every visitor's run is (`visitors.visitor_refusal`). Any
-other run on the visitors' runtime leaves those servers out. A runtime given
+key, read only as every visitor's run is (`anonymous_shared.visitor_refusal`). Any
+other run on the anonymous shared runtime leaves those servers out. A runtime given
 no key keeps its own rule: a pool runtime reaches the books as its
 deployment's principal (its owner's, which it serves to visitors already),
-and the visitors' runtime, holding no key at all, never starts them.
+and the anonymous shared runtime, holding no key at all, never starts them.
 
 **A public demo of the account that keeps the books.** The key is that
 account's own (datalayer-platform, whose Accounting the Stages show reading the
@@ -41,7 +41,7 @@ the deployment's owner, as ai-agents said it when the address was resolved
 (``owner_uid`` of its instance), must be the account IAM says the key is of
 (:func:`books_account`, asked once). Anybody else's deployment, a write
 connection or one in each user's name never is; every visitor's call is
-still held to reading (`visitors.visitor_refusal`).
+still held to reading (`anonymous_shared.visitor_refusal`).
 
 **A server outside the gateway with the account's own secret.** The same
 demos' optional read connections in their owner's account to a server that
@@ -50,7 +50,7 @@ is not the gateway and is started with secrets of its own — the Traveller's
 2026) — take those secrets from one place alone: the account's own, read at
 IAM with the key (:func:`owners_secrets_of`), for that account's deployment
 alone. The server is started with them, never through the process's
-environment, which is no source for them on the visitors' runtime; and only a
+environment, which is no source for them on the anonymous shared runtime; and only a
 run of that account's demo keeps it (:func:`owners_secrets_left_out`). No
 such secret in the account: the server is left out and nothing is said of it.
 """
@@ -170,7 +170,7 @@ def _said(connection: object, name: str, alias: str = "") -> object:
 def owners_secret_servers(connections: object) -> frozenset[str]:
     """The servers outside the gateway an application connects to optionally, read only in its owner's account.
 
-    Those whose secrets, on the visitors' runtime, are the account's own alone
+    Those whose secrets, on the anonymous shared runtime, are the account's own alone
     (:func:`owners_secrets_of`): never the process's environment.
     """
     found = set()
@@ -277,25 +277,25 @@ async def owners_servers_of_the_run(
 ) -> frozenset[str]:
     """The gateway's servers a visitor's run reaches with the books key: its owner's own.
 
-    On the visitors' runtime holding the key, for a deployment whose owner is
+    On the anonymous shared runtime holding the key, for a deployment whose owner is
     the account the key is of: the servers its application connects to read
     only in its owner's account. None otherwise.
     """
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
     servers = owners_servers(agent_id)
     owner = str((instance or {}).get("owner_uid") or "").strip()
-    if not servers or not owner or not visitors_runtime() or not books_key():
+    if not servers or not owner or not anonymous_shared_runtime() or not books_key():
         return frozenset()
     return servers if await books_account() == owner else frozenset()
 
 
 async def _of_the_books_account(instance: dict | None) -> bool:
-    """Whether a run serves a deployment of the account the key is of, on the visitors' runtime."""
-    from agent_runtimes.apps.visitors import visitors_runtime
+    """Whether a run serves a deployment of the account the key is of, on the anonymous shared runtime."""
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
     owner = str((instance or {}).get("owner_uid") or "").strip()
-    if not owner or not visitors_runtime() or not books_key():
+    if not owner or not anonymous_shared_runtime() or not books_key():
         return False
     return await books_account() == owner
 
@@ -307,7 +307,7 @@ async def owners_secrets_of(
 ) -> dict[str, dict[str, str]]:
     """By server, the account's own secrets its optional read connections are started with.
 
-    On the visitors' runtime holding the key, for a deployment whose owner is
+    On the anonymous shared runtime holding the key, for a deployment whose owner is
     the account the key is of: of the servers :func:`owners_secret_servers`
     names, each whose every secret it is started with (``wanted``, by server:
     `DeclaredSecrets.servers`) is among the account's secrets, read at IAM
@@ -369,15 +369,15 @@ def owners_secret_servers_shown(
 ) -> tuple[frozenset[str], frozenset[str]]:
     """Of an application's servers fenced to the account's own secrets, those hidden and those running.
 
-    For what a page lists on the visitors' runtime: a fenced server is shown,
+    For what a page lists on the anonymous shared runtime: a fenced server is shown,
     as it runs, only when it was started with the account's own secrets for a
     deployment of that account (the account as IAM already said it); hidden
     otherwise, so that a visitor hears nothing of it. Nothing off the
-    visitors' runtime.
+    anonymous shared runtime.
     """
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
-    if not visitors_runtime():
+    if not anonymous_shared_runtime():
         return frozenset(), frozenset()
     fenced = owners_secret_servers(connections)
     owner = str((instance or {}).get("owner_uid") or "").strip()
@@ -427,15 +427,15 @@ def books_servers_of(battle: str) -> frozenset[str]:
 
 
 def books_start_key(server_id: str, env: dict[str, str] | None = None) -> str:
-    """The key a books server is started with on the visitors' runtime, which holds no key of its own.
+    """The key a books server is started with on the anonymous shared runtime, which holds no key of its own.
 
     Started so that its tools are there for a Battle's run, which reaches it
     with the key; every other run leaves it out (:func:`books_bearer`).
     ``""`` elsewhere, for any other server, or with no key given.
     """
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
-    if (env or {}).get("DATALAYER_API_KEY") or not visitors_runtime():
+    if (env or {}).get("DATALAYER_API_KEY") or not anonymous_shared_runtime():
         return ""
     # The books for a Battle, and any of the gateway's toolsets for a demo of
     # the account the key is of (Terra's Earthdata search).
@@ -463,7 +463,7 @@ def books_bearer(server_id: str, owners: frozenset[str] = frozenset()) -> Option
     - Otherwise, a server started with the books key: ``""``, left out.
     - Otherwise ``None``: the run's own rule holds.
     """
-    from agent_runtimes.apps.visitors import battle_of_the_run
+    from agent_runtimes.apps.anonymous_shared import battle_of_the_run
 
     if server_id in owners:
         own = books_key()

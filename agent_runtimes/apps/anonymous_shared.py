@@ -1,12 +1,16 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Signed-out sessions, on the visitors' runtime.
+"""Signed-out sessions, on the anonymous shared runtime.
 
 A visitor without an account talks to an application written as a spec on a
-runtime kept warm for everybody without one: the runtime image the pools run, started with
-``AGENT_RUNTIMES_VISITORS`` — the examples it keeps warm, each one's agent
-made as it starts — and nobody's token. Every other runtime refuses a
+runtime kept warm for everybody without one: an anonymous shared runtime, one
+of the ``anonymous-shared-<i>`` pods the Operator launches and keeps (the
+service ``datalayer-anonymous-shared`` proxies a visitor to one of them at
+``/api/anonymous-shared/v1/runtime`` on ai-agents' host). It runs the image
+the pools run, started with ``AGENT_RUNTIMES_ANONYMOUS_SHARED`` — the examples
+it keeps warm, each one's agent made as it starts — and nobody's token.
+Every other runtime refuses a
 visitor, and this one refuses anybody signed in: a person has runtimes of
 their own.
 
@@ -69,7 +73,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 __all__ = [
     "AT_PREFIX",
     "NOT_HERE",
-    "VISITORS_OWN",
+    "ANONYMOUS_SHARED_OWN",
     "OwnRoutesOnly",
     "OwnersOnly",
     "ACCESS_MODE_ENV",
@@ -97,11 +101,11 @@ __all__ = [
     "turns_a_day",
     "use_turn_token",
     "visitor_refusal",
-    "visitors_runtime",
+    "anonymous_shared_runtime",
 ]
 
-#: The examples a runtime keeps warm for visitors: set, it is the visitors' runtime.
-VISITORS_ENV = "AGENT_RUNTIMES_VISITORS"
+#: The examples a runtime keeps warm for visitors: set, it is the anonymous shared runtime.
+ANONYMOUS_SHARED_ENV = "AGENT_RUNTIMES_ANONYMOUS_SHARED"
 
 #: Turns a visitor may take in a day, and how long a session of theirs lives.
 TURNS_ENV = "AGENT_RUNTIMES_VISITOR_TURNS"
@@ -119,7 +123,7 @@ ONLY_VISITORS = (
     "This runtime holds conversations without an account only: "
     "somebody signed in talks to an application on a runtime of their own."
 )
-NOT_HERE = "A visitor's token is answered by the visitors' runtime only."
+NOT_HERE = "A visitor's token is answered by the anonymous shared runtime only."
 OTHER_APPLICATION = "This visitor's token is for another application."
 NO_TOKEN = (
     "A conversation without an account needs a visitor's token from ai-inference: "
@@ -134,14 +138,14 @@ NOTHING_KEPT = (
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}$")
 
 
-def visitors_runtime() -> bool:
-    """Whether this runtime is the visitors' one."""
-    return bool((os.environ.get(VISITORS_ENV) or "").strip())
+def anonymous_shared_runtime() -> bool:
+    """Whether this runtime is an anonymous shared one."""
+    return bool((os.environ.get(ANONYMOUS_SHARED_ENV) or "").strip())
 
 
 def kept_examples() -> List[str]:
     """The examples this runtime keeps warm, by id."""
-    raw = os.environ.get(VISITORS_ENV) or ""
+    raw = os.environ.get(ANONYMOUS_SHARED_ENV) or ""
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
@@ -203,7 +207,7 @@ def use_turn_token(token: str) -> None:
 
 #: A visitor's run of an application served to visitors over A2A, on its
 #: owner's runtime (`agent_runtimes.apps.a2a`): only reading, as on the
-#: visitors' runtime, while its models are the runtime's.
+#: anonymous shared runtime, while its models are the runtime's.
 _READ_ONLY_RUN: ContextVar[str] = ContextVar("agent_visitor_a2a_run", default="")
 
 #: Where the gate marks an A2A run as a visitor's: ``datalayer.visitor`` in the
@@ -262,12 +266,12 @@ def leave_visitor_run(token: Any) -> None:
 
 
 def in_visitor_turn() -> bool:
-    """Whether the turn under way is a visitor's: on the visitors' runtime, or over A2A."""
+    """Whether the turn under way is a visitor's: on the anonymous shared runtime, or over A2A."""
     return bool(_TURN_TOKEN.get()) or bool(_READ_ONLY_RUN.get())
 
 
 async def turn_api_key() -> str:
-    """The key a model call of the visitors' runtime is made with: the visitor's token.
+    """The key a model call of the anonymous shared runtime is made with: the visitor's token.
 
     Read as each call is made. Outside a visitor's turn there is none, and the
     call is not made: this runtime calls no model with any other key.
@@ -277,14 +281,14 @@ async def turn_api_key() -> str:
     token = _TURN_TOKEN.get()
     if not token:
         raise InferenceTokenMissing(
-            "The visitors' runtime calls a model only in a visitor's turn, with their token."
+            "The anonymous shared runtime calls a model only in a visitor's turn, with their token."
         )
     return token
 
 
 def or_visitors_key(otherwise: Any) -> Any:
     """The key a deployment's model call is made with: in a visitor's turn on
-    the runtime it is kept on, the visitor's own token, as on the visitors'
+    the runtime it is kept on, the visitor's own token, as on the anonymous shared
     runtime (decided 14 October 2026); else ``otherwise()``, its
     principal's. Read as each call is made.
     """
@@ -362,7 +366,7 @@ class Turns:
     """The turns each visitor took today, in this process.
 
     ``limit`` says how many a visitor has in a day, read at each turn:
-    :func:`turns_a_day` on the visitors' runtime; an application served over
+    :func:`turns_a_day` on the anonymous shared runtime; an application served over
     A2A to visitors has its own (`agent_runtimes.apps.a2a`).
     """
 
@@ -478,7 +482,7 @@ def sandbox_may_publish(method: str, path: str) -> bool:
     Only while code the agent was let run is running (`enforcement.code_is_running`),
     as its tool calls are, and only on a runtime launched for a deployment by
     its owner (`principal.kernel_holds_owner_secrets`), where the person
-    talking to it is the one whose work it is. Never on the visitors'
+    talking to it is the one whose work it is. Never on the anonymous shared
     runtime, on a deployment's kept runtime its visitors talk to, or on a
     runtime a visitor launched: there the owner is not the person asking. The
     route still asks for the person's explicit confirmation.
@@ -504,7 +508,7 @@ _AGENTCORE_CONTRACT = ("/invocations", "/ping", "/ws")
 def path_answered(method: str, path: str) -> bool:
     """Whether a request from anybody but the runtime itself is the application's own.
 
-    What the visitors' runtime and a runtime that serves a deployment answer
+    What the anonymous shared runtime and a runtime that serves a deployment answer
     (:class:`OwnRoutesOnly`): the application routes — its sessions, its
     chat, its page's plugins and files, its computer, what it remembers, and
     what ai-agents keeps a deployment with (A2A, its principal) — an
@@ -530,21 +534,23 @@ def path_answered(method: str, path: str) -> bool:
     return path == "/health" or path.startswith("/health/")
 
 
-#: Said of a route that is not the application's own, on the visitors' runtime.
-VISITORS_OWN = "This route of the visitors' runtime is its own."
+#: Said of a route that is not the application's own, on the anonymous shared runtime.
+ANONYMOUS_SHARED_OWN = "This route of the anonymous shared runtime is its own."
 
 
 def held_to_own_routes() -> bool:
     """Whether this runtime answers only the application's own routes (:class:`OwnRoutesOnly`)."""
     from agent_runtimes.apps.principal import a_deployment_is_served, launched_for
 
-    return visitors_runtime() or a_deployment_is_served() or bool(launched_for())
+    return (
+        anonymous_shared_runtime() or a_deployment_is_served() or bool(launched_for())
+    )
 
 
 class OwnRoutesOnly:
     """The one gate: a runtime held to the application's own routes (:func:`path_answered`).
 
-    The visitors' runtime always; any other runtime once one of its
+    The anonymous shared runtime always; any other runtime once one of its
     agents serves a deployment (`a_deployment_is_served`) — a deployment's kept
     runtime, or the one a hosted page launched for it, beside the agent it was
     allocated with. Every other route — configuring it, its inference token,
@@ -585,7 +591,7 @@ class OwnRoutesOnly:
         )
         from agent_runtimes.routes.owner import sandbox_may_ask
 
-        visitors = visitors_runtime()
+        shared = anonymous_shared_runtime()
         served = a_deployment_is_served()
         launched = bool(launched_for())
         method = scope.get("method") or "GET"
@@ -599,7 +605,7 @@ class OwnRoutesOnly:
             None,
         )
         if (
-            not (visitors or served or launched)
+            not (shared or served or launched)
             or path_answered(method, scope["path"])
             or is_the_pod(host, secret)
             or (
@@ -630,7 +636,7 @@ class OwnRoutesOnly:
             await self.app(scope, receive, send)
             return
         refused = JSONResponse(
-            {"detail": VISITORS_OWN if visitors else OWN_ROUTES_ONLY},
+            {"detail": ANONYMOUS_SHARED_OWN if shared else OWN_ROUTES_ONLY},
             status_code=404,
         )
         if scope["type"] == "websocket":
@@ -1171,16 +1177,16 @@ def use_address_resolver(resolver: Any = None, maker: Any = None) -> None:
 use_address_resolver()
 
 
-#: Said by the visitors' runtime of an address whose version has code of its own.
+#: Said by the anonymous shared runtime of an address whose version has code of its own.
 RUNS_ITS_CODE_ELSEWHERE = (
-    "It runs its own code on the runtime it is kept on, not on the visitors' "
+    "It runs its own code on the runtime it is kept on, not on the anonymous shared "
     "runtime: open it at its address again."
 )
 #: Said by a deployment's runtime of an address it does not serve.
 NOT_SERVED_HERE = "This runtime does not run the application at that address."
 #: Said by a deployment's runtime of an address written as a spec.
-SPEC_ON_VISITORS = (
-    "Without an account it is talked to on the visitors' runtime: open it at "
+SPEC_ON_ANONYMOUS_SHARED = (
+    "Without an account it is talked to on the anonymous shared runtime: open it at "
     "its address again."
 )
 
@@ -1189,7 +1195,7 @@ def _where_refused(said: Mapping[str, Any], deployment_uid: str) -> str:
     """Why this runtime does not talk to a visitor of an address, or ``""``
     (decided 14 October 2026). A version with code of its own
     (``runs_code``, as ai-agents answers somebody without an account) runs
-    on the runtime it is kept on, never on the visitors' — where its plain
+    on the runtime it is kept on, never on the anonymous shared one — where its plain
     agent would answer in its code's place; that runtime talks to visitors
     of its own deployment, and only of one with code.
     """
@@ -1198,16 +1204,16 @@ def _where_refused(said: Mapping[str, Any], deployment_uid: str) -> str:
     runs_code = said.get("runs_code")
     if not isinstance(runs_code, bool):
         return "ai-agents did not say whether it runs code of its own: it is not run."
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         return RUNS_ITS_CODE_ELSEWHERE if runs_code else ""
     if deployment_uid not in deployments_served():
         return NOT_SERVED_HERE
-    return "" if runs_code else SPEC_ON_VISITORS
+    return "" if runs_code else SPEC_ON_ANONYMOUS_SHARED
 
 
 async def ensure_address_agent(app_key: str) -> str:
     """The agent of the application at an address, made here if it is not, or made again
-    when its owner moved it to another version: on the visitors'
+    when its owner moved it to another version: on the anonymous shared
     runtime for a version written as a spec; on the runtime its deployment is
     kept on for one with code of its own, which that agent runs — the code
     read from the deployment as nobody, as the agent is made.
@@ -1297,7 +1303,7 @@ async def warm(base_url: str, *, attempts: int = 60) -> List[str]:
             spec = example_spec(example)
             if spec is None:
                 logger.warning(
-                    "The visitors' runtime keeps no example %s: none in the catalogue.",
+                    "The anonymous shared runtime keeps no example %s: none in the catalogue.",
                     example,
                 )
                 continue
@@ -1318,7 +1324,7 @@ async def warm(base_url: str, *, attempts: int = 60) -> List[str]:
                 )
                 continue
             made.append(example)
-            logger.info("The visitors' runtime keeps %s warm.", example)
+            logger.info("The anonymous shared runtime keeps %s warm.", example)
     return made
 
 

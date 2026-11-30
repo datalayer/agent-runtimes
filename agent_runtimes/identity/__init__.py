@@ -130,9 +130,12 @@ def decline_authorization(authorization_id: str) -> bool:
 
 def _a_visitor_s() -> bool:
     """Tell whether the turn under way is a visitor's, or the runtime the visitors'."""
-    from agent_runtimes.apps.visitors import in_visitor_turn, visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import (
+        in_visitor_turn,
+        anonymous_shared_runtime,
+    )
 
-    return visitors_runtime() or in_visitor_turn()
+    return anonymous_shared_runtime() or in_visitor_turn()
 
 
 def active_provider_id() -> str:

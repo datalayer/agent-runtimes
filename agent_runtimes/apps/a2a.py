@@ -37,8 +37,8 @@ application by its id, verified with ai-inference (``GET /anonymous/whoami``).
 A token for another application is refused. A visitor's run never acts with
 the visitor's token, and it only reads: the gate marks it a visitor's
 (``datalayer.visitor``), and its tools are then refused anything that does
-more than read, or that its rules would ask about, as on the visitors'
-runtime (`agent_runtimes.apps.visitors.visitor_refusal`). It keeps the
+more than read, or that its rules would ask about, as on the anonymous shared
+runtime (`agent_runtimes.apps.anonymous_shared.visitor_refusal`). It keeps the
 owner's credential: the runtime's own, or — given as ``visitors_key`` — the
 owner's key granted to this route that reaches the connections read only
 (``make_temp_key.py``'s shape), its delegated credential. The owner pays for these
@@ -68,7 +68,7 @@ from agent_runtimes.apps.callers import (
     bearer_of,
     is_the_pod,
 )
-from agent_runtimes.apps.visitors import (
+from agent_runtimes.apps.anonymous_shared import (
     OTHER_APPLICATION,
     Turns,
     is_anonymous_audience,
@@ -270,7 +270,7 @@ def _with_credential(body: bytes, token: str) -> bytes:
     # not pick the identity its run acts as.
     ours[CREDENTIAL_FIELD] = token
     # Nor the Battle it is played for: only a visitor's token names one.
-    from agent_runtimes.apps.visitors import A2A_BATTLE_FIELD
+    from agent_runtimes.apps.anonymous_shared import A2A_BATTLE_FIELD
 
     ours.pop(A2A_BATTLE_FIELD, None)
     metadata[DELEGATION_META_KEY] = ours
@@ -292,7 +292,7 @@ def as_visitors_run(
         return body
     if not isinstance(request, dict) or request.get("method") not in _RUN_METHODS:
         return body
-    from agent_runtimes.apps.visitors import A2A_BATTLE_FIELD, A2A_VISITOR_FIELD
+    from agent_runtimes.apps.anonymous_shared import A2A_BATTLE_FIELD, A2A_VISITOR_FIELD
     from agent_runtimes.context.delegation import (
         CREDENTIAL_FIELD,
         DELEGATION_META_KEY,

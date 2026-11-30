@@ -35,7 +35,7 @@ from agent_runtimes.apps.session_store import (
     FileSessionStore,
     use_session_store,
 )
-from agent_runtimes.apps.visitors import NOTHING_KEPT
+from agent_runtimes.apps.anonymous_shared import NOTHING_KEPT
 from agent_runtimes.routes import apps as routes
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,

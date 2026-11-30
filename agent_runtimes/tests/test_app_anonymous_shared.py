@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Signed-out sessions, on the visitors' runtime.
+"""Signed-out sessions, on the anonymous shared runtime.
 
 Through the real routes, in process, on agents made as the create route makes
 them: one visitor never reads, drives or lists another's session on the same
@@ -25,13 +25,13 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import callers, opening, visitors
+from agent_runtimes.apps import callers, opening, anonymous_shared
 from agent_runtimes.apps.callers import Caller, CallerRefused
 from agent_runtimes.apps.loading import load_app
 from agent_runtimes.apps.memory import NOT_SIGNED_IN, remember_for, withheld
 from agent_runtimes.apps.record import AppRecorder
 from agent_runtimes.apps.rules import ASK_FIRST, DO_IT
-from agent_runtimes.apps.visitors import (
+from agent_runtimes.apps.anonymous_shared import (
     NOT_HERE,
     ONLY_VISITORS,
     OTHER_APPLICATION,
@@ -77,20 +77,20 @@ class Visitors:
 
 
 @pytest.fixture()
-def visitors_runtime(
+def anonymous_shared_runtime(
     runtime: Runtime, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[TestClient]:
     from agent_runtimes.app import create_app
 
-    monkeypatch.setenv(visitors.VISITORS_ENV, "notes-assistant")
-    monkeypatch.setenv(visitors.TURNS_ENV, "3")
+    monkeypatch.setenv(anonymous_shared.ANONYMOUS_SHARED_ENV, "notes-assistant")
+    monkeypatch.setenv(anonymous_shared.TURNS_ENV, "3")
     monkeypatch.setattr(routes, "VERIFIER", Visitors())
     # Nothing to warm in process: the test makes its agents itself.
-    monkeypatch.setattr(visitors, "warm", _nothing_to_warm)
-    visitors.forget_turns()
+    monkeypatch.setattr(anonymous_shared, "warm", _nothing_to_warm)
+    anonymous_shared.forget_turns()
     with TestClient(create_app(), client=("10.0.0.4", 50000)) as client:
         yield client
-    visitors.forget_turns()
+    anonymous_shared.forget_turns()
 
 
 async def _nothing_to_warm(base_url: str, *, attempts: int = 60) -> List[str]:
@@ -125,18 +125,18 @@ def make_example(runtime: Runtime) -> Any:
 
 
 def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     make_example(runtime)
     ada = events_of(
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json=agui("thread-ada", "My secret plan"),
         )
     )
     assert answer_of(ada)
-    said = visitors_runtime.get(
+    said = anonymous_shared_runtime.get(
         "/api/v1/apps/sessions/thread-ada", headers=as_visitor("tab-ada-0001")
     ).json()
     assert said["opened_by"] == {"kind": "visitor", "uid": "tab-ada-0001"}
@@ -145,13 +145,13 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     bob = as_visitor("tab-bob-0002")
     # Not read, not driven, not listed, not stopped: it is not said to exist.
     assert (
-        visitors_runtime.get(
+        anonymous_shared_runtime.get(
             "/api/v1/apps/sessions/thread-ada", headers=bob
         ).status_code
         == 404
     )
     assert (
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             "/api/v1/apps/sessions/thread-ada/messages",
             headers=bob,
             json={"text": "What did they say?"},
@@ -159,82 +159,91 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
         == 404
     )
     assert (
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI, headers=bob, json=agui("thread-ada", "Go on")
         ).status_code
         == 404
     )
     assert (
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             "/api/v1/apps/sessions/thread-ada/stop", headers=bob
         ).status_code
         == 404
     )
-    assert visitors_runtime.get("/api/v1/apps/sessions", headers=bob).json() == {
+    assert anonymous_shared_runtime.get(
+        "/api/v1/apps/sessions", headers=bob
+    ).json() == {
         "sessions": [],
         "has_more": False,
     }
 
     # Their own, on the same agent, apart.
     own = events_of(
-        visitors_runtime.post(AGUI, headers=bob, json=agui("thread-bob", "Hi"))
+        anonymous_shared_runtime.post(AGUI, headers=bob, json=agui("thread-bob", "Hi"))
     )
     assert "My secret plan" not in answer_of(own)
-    listed = visitors_runtime.get(
+    listed = anonymous_shared_runtime.get(
         "/api/v1/apps/sessions", headers=as_visitor("tab-ada-0001")
     ).json()
     assert [entry["uid"] for entry in listed["sessions"]] == ["thread-ada"]
 
 
 def test_a_token_reaches_the_one_application_it_names(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     make_example(runtime)
     other = as_visitor("tab-ada-0001", "web-research")
-    refused = visitors_runtime.post(AGUI, headers=other, json=agui("thread-x"))
+    refused = anonymous_shared_runtime.post(AGUI, headers=other, json=agui("thread-x"))
     assert refused.status_code == 403 and refused.json()["detail"] == OTHER_APPLICATION
 
 
 def test_nobody_without_a_token_and_nobody_signed_in(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     make_example(runtime)
-    nobody = visitors_runtime.post(AGUI, json=agui("thread-y"))
-    assert nobody.status_code == 401 and nobody.json()["detail"] == visitors.NO_TOKEN
-    person = visitors_runtime.post(
+    nobody = anonymous_shared_runtime.post(AGUI, json=agui("thread-y"))
+    assert (
+        nobody.status_code == 401
+        and nobody.json()["detail"] == anonymous_shared.NO_TOKEN
+    )
+    person = anonymous_shared_runtime.post(
         AGUI, headers={"Authorization": "Bearer ada"}, json=agui("thread-z")
     )
     assert person.status_code == 403 and person.json()["detail"] == ONLY_VISITORS
 
 
 def test_nothing_is_kept_so_nothing_is_resumed_or_judged(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     make_example(runtime)
     headers = as_visitor("tab-ada-0001")
-    resumed = visitors_runtime.post(
+    resumed = anonymous_shared_runtime.post(
         "/api/v1/apps/sessions/gone-0001/resume",
         headers=headers,
         json={"agent": "notes-assistant"},
     )
     assert (
-        resumed.status_code == 404 and resumed.json()["detail"] == visitors.NOTHING_KEPT
+        resumed.status_code == 404
+        and resumed.json()["detail"] == anonymous_shared.NOTHING_KEPT
     )
     recorder = AppRecorder(app=load_app(ASSISTANT))
     assert not recorder.kept("conversation") and not recorder.kept("feedback")
 
 
 def test_only_the_application_routes_answer_anybody_but_itself(
-    visitors_runtime: TestClient,
+    anonymous_shared_runtime: TestClient,
 ) -> None:
     assert path_answered("POST", "/api/v1/apps/agents/web-research/ag-ui/")
     assert path_answered("GET", "/api/v1/configure/models")
     assert path_answered("GET", "/health/ready")
     assert not path_answered("PUT", "/api/v1/configure/inference/provider")
     assert not path_answered("POST", "/api/v1/agents")
-    made = visitors_runtime.post("/api/v1/agents", json={"name": "mine"})
+    made = anonymous_shared_runtime.post("/api/v1/agents", json={"name": "mine"})
     assert made.status_code == 404
-    assert made.json()["detail"] == "This route of the visitors' runtime is its own."
+    assert (
+        made.json()["detail"]
+        == "This route of the anonymous shared runtime is its own."
+    )
 
 
 # --- who it answers, on every runtime ----------------------------------------------
@@ -253,22 +262,22 @@ def _verify(token: str) -> Caller:
 def test_a_visitors_token_is_refused_by_any_other_runtime(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv(visitors.VISITORS_ENV, raising=False)
+    monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV, raising=False)
     with pytest.raises(CallerRefused) as refused:
         _verify(
             _token(
                 sub="anonymous:j",
-                aud=visitors.ANONYMOUS_AUDIENCE,
+                aud=anonymous_shared.ANONYMOUS_AUDIENCE,
                 visitor="tab-ada-0001",
             )
         )
     assert (refused.value.status, refused.value.reason) == (403, NOT_HERE)
 
 
-def test_the_visitors_runtime_refuses_a_person_and_asks_ai_inference_for_a_visitor(
+def test_the_anonymous_shared_runtime_refuses_a_person_and_asks_ai_inference_for_a_visitor(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(visitors.VISITORS_ENV, "web-research")
+    monkeypatch.setenv(anonymous_shared.ANONYMOUS_SHARED_ENV, "web-research")
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
     with pytest.raises(CallerRefused) as refused:
         _verify(_token(sub="u-ada"))
@@ -291,13 +300,16 @@ def test_the_visitors_runtime_refuses_a_person_and_asks_ai_inference_for_a_visit
         "AsyncClient",
         lambda **kwargs: real(transport=httpx.MockTransport(answer), **kwargs),
     )
-    token = _token(sub="anonymous:j", aud=visitors.ANONYMOUS_AUDIENCE)
+    token = _token(sub="anonymous:j", aud=anonymous_shared.ANONYMOUS_AUDIENCE)
     caller = _verify(token)
     assert caller == Caller(kind="visitor", uid="tab-ada-0001", app_uid="web-research")
     assert caller.turns_unlimited is False
     assert asked == ["https://inference.example/api/ai-inference/v1/anonymous/whoami"]
     with pytest.raises(CallerRefused) as lapsed:
-        _verify(_token(sub="anonymous:k", aud=visitors.ANONYMOUS_AUDIENCE) + "lapsed")
+        _verify(
+            _token(sub="anonymous:k", aud=anonymous_shared.ANONYMOUS_AUDIENCE)
+            + "lapsed"
+        )
     assert lapsed.value.status == 401
 
 
@@ -306,7 +318,7 @@ def test_ai_inference_says_whether_a_visitors_address_is_exempt(
 ) -> None:
     """The exemption is decided where the token was minted, from the visitor's
     address and ai-inference's allowlist: the runtime reads it from whoami."""
-    monkeypatch.setenv(visitors.VISITORS_ENV, "web-research")
+    monkeypatch.setenv(anonymous_shared.ANONYMOUS_SHARED_ENV, "web-research")
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -331,7 +343,11 @@ def test_ai_inference_says_whether_a_visitors_address_is_exempt(
 
     def visitor(exempt: Any) -> Caller:
         return _verify(
-            _token(sub="anonymous:x", aud=visitors.ANONYMOUS_AUDIENCE, exempt=exempt)
+            _token(
+                sub="anonymous:x",
+                aud=anonymous_shared.ANONYMOUS_AUDIENCE,
+                exempt=exempt,
+            )
         )
 
     assert visitor(True).turns_unlimited is True
@@ -344,18 +360,18 @@ def test_ai_inference_says_whether_a_visitors_address_is_exempt(
 
 
 def test_a_visitor_has_so_many_turns_a_day_whatever_the_session(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     make_example(runtime)
     ada = as_visitor("tab-ada-0001")
     for turn in range(3):
         thread = "thread-a" if turn < 2 else "thread-b"
-        response = visitors_runtime.post(
+        response = anonymous_shared_runtime.post(
             AGUI, headers=ada, json=agui(thread, f"Turn {turn}")
         )
         assert response.status_code == 200, response.text
         events_of(response)
-    refused = visitors_runtime.post(
+    refused = anonymous_shared_runtime.post(
         AGUI, headers=ada, json=agui("thread-c", "One more")
     )
     assert refused.status_code == 429
@@ -364,7 +380,7 @@ def test_a_visitor_has_so_many_turns_a_day_whatever_the_session(
     )
     # Another visitor's are their own.
     assert (
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI, headers=as_visitor("tab-bob-0002"), json=agui("thread-d")
         ).status_code
         == 200
@@ -372,13 +388,13 @@ def test_a_visitor_has_so_many_turns_a_day_whatever_the_session(
 
 
 def test_an_allowlisted_visitor_is_not_counted_turns(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     """ai-inference's allowlist exempts the address: past the day's 3 turns."""
     make_example(runtime)
     exempt = {"Authorization": "Bearer u:tab-eve-0005:notes-assistant"}
     for turn in range(5):
-        response = visitors_runtime.post(
+        response = anonymous_shared_runtime.post(
             AGUI, headers=exempt, json=agui(f"thread-e{turn}", f"Turn {turn}")
         )
         assert response.status_code == 200, response.text
@@ -388,9 +404,9 @@ def test_an_allowlisted_visitor_is_not_counted_turns(
 def test_an_allowlisted_visitors_session_still_has_its_minutes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(visitors.SESSION_MINUTES_ENV, "15")
-    monkeypatch.setenv(visitors.TURNS_ENV, "1")
-    visitors.forget_turns()
+    monkeypatch.setenv(anonymous_shared.SESSION_MINUTES_ENV, "15")
+    monkeypatch.setenv(anonymous_shared.TURNS_ENV, "1")
+    anonymous_shared.forget_turns()
     now = datetime.now(timezone.utc).isoformat()
     for _ in range(3):
         assert admit_turn("tab-eve-0005", now, unlimited=True) == ""
@@ -400,12 +416,12 @@ def test_an_allowlisted_visitors_session_still_has_its_minutes(
     assert admit_turn("tab-eve-0005", started.isoformat(), unlimited=True) == (
         "This conversation without an account has had its 15 minutes: start a new one, or sign in to keep going."
     )
-    visitors.forget_turns()
+    anonymous_shared.forget_turns()
 
 
 def test_a_session_lives_so_many_minutes(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(visitors.SESSION_MINUTES_ENV, "15")
-    visitors.forget_turns()
+    monkeypatch.setenv(anonymous_shared.SESSION_MINUTES_ENV, "15")
+    anonymous_shared.forget_turns()
     started = datetime.now(timezone.utc) - timedelta(minutes=16)
     assert admit_turn("tab-ada-0001", started.isoformat()) == (
         "This conversation without an account has had its 15 minutes: start a new one, or sign in to keep going."
@@ -416,12 +432,12 @@ def test_a_session_lives_so_many_minutes(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_limits_that_are_not_numbers_are_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv(visitors.TURNS_ENV, "many")
+    monkeypatch.setenv(anonymous_shared.TURNS_ENV, "many")
     with pytest.raises(ValueError, match="is not a whole number"):
-        visitors.turns_a_day()
-    monkeypatch.setenv(visitors.TURNS_ENV, "0")
+        anonymous_shared.turns_a_day()
+    monkeypatch.setenv(anonymous_shared.TURNS_ENV, "0")
     with pytest.raises(ValueError, match="is not a positive number"):
-        visitors.turns_a_day()
+        anonymous_shared.turns_a_day()
 
 
 # --- what a turn is given ----------------------------------------------------------
@@ -517,14 +533,14 @@ class Address:
 
 @pytest.fixture()
 def address(monkeypatch: pytest.MonkeyPatch) -> Iterator[Address]:
-    """An address the visitors' runtime resolves.
+    """An address the anonymous shared runtime resolves.
 
     Yields
     ------
     Address
         The resolver in use, removed after the test.
     """
-    monkeypatch.setenv(visitors.VISITORS_ENV, "notes-assistant")
+    monkeypatch.setenv(anonymous_shared.ANONYMOUS_SHARED_ENV, "notes-assistant")
     found = Address()
     use_address_resolver(found.resolve, found.make)
     yield found
@@ -622,30 +638,30 @@ STATE = "/api/v1/apps/notes-assistant/plugins/state"
 
 
 def test_a_visitors_page_has_its_address_made_before_it_follows_it(
-    made_address: Address, visitors_runtime: TestClient
+    made_address: Address, anonymous_shared_runtime: TestClient
 ) -> None:
     """Made when asked, held then, and the chat speaks to it by the token's name."""
     # Nothing held for the application until its agent is made: the page's
     # plugin would stand down, and its chat have nothing to speak to.
-    assert visitors_runtime.get(STATE).json()["plugins"] == []
+    assert anonymous_shared_runtime.get(STATE).json()["plugins"] == []
     visitor = as_visitor("tab-ada-0001", "at:notes")
-    said = visitors_runtime.post(AGENT, headers=visitor)
+    said = anonymous_shared_runtime.post(AGENT, headers=visitor)
     assert said.status_code == 200, said.text
     # The agent the token reaches, and the application the page follows.
     assert said.json() == {"agent": "at-notes", "app_id": "notes-assistant"}
-    held = visitors_runtime.get(STATE).json()["plugins"]
+    held = anonymous_shared_runtime.get(STATE).json()["plugins"]
     assert [plugin["name"] for plugin in held] == ["agent-app-notes-assistant"]
     # Asked again, it is not made again.
-    assert visitors_runtime.post(AGENT, headers=visitor).status_code == 200
+    assert anonymous_shared_runtime.post(AGENT, headers=visitor).status_code == 200
     assert [name for name, body in made_address.made if body] == ["at-notes"]
     # The chat speaks to that agent, and to no agent named by the application.
-    answered = visitors_runtime.post(
+    answered = anonymous_shared_runtime.post(
         "/api/v1/apps/agents/at-notes/ag-ui/",
         headers=visitor,
         json=agui("thread-at"),
     )
     assert answered.status_code == 200 and answer_of(events_of(answered))
-    named = visitors_runtime.post(
+    named = anonymous_shared_runtime.post(
         "/api/v1/apps/agents/notes-assistant/ag-ui/",
         headers=visitor,
         json=agui("thread-named"),
@@ -655,34 +671,36 @@ def test_a_visitors_page_has_its_address_made_before_it_follows_it(
 
 
 def test_an_example_kept_warm_is_said_as_it_is(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     """An example kept warm is answered as it is, nothing made."""
     make_example(runtime)
-    said = visitors_runtime.post(AGENT, headers=as_visitor("tab-ada-0001"))
+    said = anonymous_shared_runtime.post(AGENT, headers=as_visitor("tab-ada-0001"))
     assert said.json() == {"agent": "notes-assistant", "app_id": "notes-assistant"}
 
 
 def test_what_a_visitor_may_not_have_made_is_refused_in_its_sentence(
-    made_address: Address, visitors_runtime: TestClient
+    made_address: Address, anonymous_shared_runtime: TestClient
 ) -> None:
     """Refused in ai-agents' or the runtime's sentence, and nothing made."""
     made_address.opens = False
-    closed = visitors_runtime.post(
+    closed = anonymous_shared_runtime.post(
         AGENT, headers=as_visitor("tab-ada-0001", "at:notes")
     )
     assert closed.status_code == 401
     assert closed.json()["detail"] == "Without an account it is not run."
-    missing = visitors_runtime.post(
+    missing = anonymous_shared_runtime.post(
         AGENT, headers=as_visitor("tab-ada-0001", "at:elsewhere")
     )
     assert missing.status_code == 404
     # An example this runtime does not keep: no agent of it here.
-    absent = visitors_runtime.post(AGENT, headers=as_visitor("tab-ada-0001"))
+    absent = anonymous_shared_runtime.post(AGENT, headers=as_visitor("tab-ada-0001"))
     assert absent.status_code == 404
-    nobody = visitors_runtime.post(AGENT)
+    nobody = anonymous_shared_runtime.post(AGENT)
     assert nobody.status_code == 401
-    person = visitors_runtime.post(AGENT, headers={"Authorization": "Bearer ada"})
+    person = anonymous_shared_runtime.post(
+        AGENT, headers={"Authorization": "Bearer ada"}
+    )
     assert person.status_code == 403 and person.json()["detail"] == ONLY_VISITORS
     assert made_address.made == []
 
@@ -696,7 +714,7 @@ def test_no_runtime_but_the_visitors_makes_a_visitors_agent(remote: TestClient) 
 # --- a Python application, on the runtime it is kept on (decided 14 October 2026) ---
 
 
-def test_the_visitors_runtime_never_runs_an_address_with_code_of_its_own(
+def test_the_anonymous_shared_runtime_never_runs_an_address_with_code_of_its_own(
     address: Address,
 ) -> None:
     """Its plain agent would answer in its code's place: refused, nothing made."""
@@ -705,7 +723,7 @@ def test_the_visitors_runtime_never_runs_an_address_with_code_of_its_own(
         asyncio.run(ensure_address_agent("at:notes"))
     assert (refused.value.status, refused.value.reason) == (
         409,
-        visitors.RUNS_ITS_CODE_ELSEWHERE,
+        anonymous_shared.RUNS_ITS_CODE_ELSEWHERE,
     )
     assert address.made == []
 
@@ -738,8 +756,8 @@ def kept_runtime(
     """
     from agent_runtimes.app import create_app
 
-    monkeypatch.delenv(visitors.VISITORS_ENV, raising=False)
-    monkeypatch.setenv(visitors.TURNS_ENV, "2")
+    monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV, raising=False)
+    monkeypatch.setenv(anonymous_shared.TURNS_ENV, "2")
     monkeypatch.setattr(routes, "VERIFIER", Visitors())
     from agent_runtimes.models.models import remember_app_instance
 
@@ -758,18 +776,18 @@ def kept_runtime(
         return 200, ""
 
     use_address_resolver(found.resolve, make)
-    visitors.forget_turns()
+    anonymous_shared.forget_turns()
     with TestClient(create_app(), client=("10.0.0.4", 50000)) as client:
         yield client, found
     use_address_resolver()
-    visitors.forget_turns()
+    anonymous_shared.forget_turns()
 
 
 def test_the_kept_runtime_talks_to_a_visitor_of_its_own_address(
     kept_runtime: Tuple[TestClient, Address], runtime: Runtime
 ) -> None:
     """The address's agent made here, for visitors only (nothing kept), the
-    chat answered on it, the visitor's turns counted as on the visitors'
+    chat answered on it, the visitor's turns counted as on the anonymous shared
     runtime; their token reaches nothing else here."""
     client, address = kept_runtime
     visitor = as_visitor("tab-ada-0001", "at:notes")
@@ -791,7 +809,7 @@ def test_the_kept_runtime_talks_to_a_visitor_of_its_own_address(
     # The keeper's own agent is not the token's.
     named = client.post(AGUI, headers=visitor, json=agui("thread-k2"))
     assert named.status_code == 403 and named.json()["detail"] == OTHER_APPLICATION
-    # Its turns a day, as on the visitors' runtime.
+    # Its turns a day, as on the anonymous shared runtime.
     second = client.post(
         "/api/v1/apps/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k3")
     )
@@ -812,7 +830,7 @@ def test_the_kept_runtime_refuses_an_address_it_does_not_run_or_one_written_as_a
     address.runs_code = False
     spec = client.post(AGENT, headers=as_visitor("tab-ada-0001", "at:notes"))
     assert spec.status_code == 409
-    assert spec.json()["detail"] == visitors.SPEC_ON_VISITORS
+    assert spec.json()["detail"] == anonymous_shared.SPEC_ON_ANONYMOUS_SHARED
     address.runs_code = True
     real = address.resolve
 
@@ -824,7 +842,7 @@ def test_the_kept_runtime_refuses_an_address_it_does_not_run_or_one_written_as_a
     use_address_resolver(elsewhere, address.make)
     other = client.post(AGENT, headers=as_visitor("tab-ada-0001", "at:notes"))
     assert other.status_code == 409
-    assert other.json()["detail"] == visitors.NOT_SERVED_HERE
+    assert other.json()["detail"] == anonymous_shared.NOT_SERVED_HERE
     assert address.made == []
 
 
@@ -832,10 +850,10 @@ def test_a_visitors_token_is_verified_where_a_deployment_is_served(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A runtime serving a deployment asks ai-inference who the visitor is,
-    as the visitors' runtime does; one serving none refuses them."""
+    as the anonymous shared runtime does; one serving none refuses them."""
     from agent_runtimes.apps import principal
 
-    monkeypatch.delenv(visitors.VISITORS_ENV, raising=False)
+    monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV, raising=False)
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -849,25 +867,25 @@ def test_a_visitors_token_is_verified_where_a_deployment_is_served(
         "AsyncClient",
         lambda **kwargs: real(transport=httpx.MockTransport(answer), **kwargs),
     )
-    token = _token(sub="anonymous:j", aud=visitors.ANONYMOUS_AUDIENCE)
+    token = _token(sub="anonymous:j", aud=anonymous_shared.ANONYMOUS_AUDIENCE)
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     assert _verify(token) == Caller(
         kind="visitor", uid="tab-ada-0001", app_uid="at:notes"
     )
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: False)
     with pytest.raises(CallerRefused) as refused:
-        _verify(_token(sub="anonymous:k", aud=visitors.ANONYMOUS_AUDIENCE))
+        _verify(_token(sub="anonymous:k", aud=anonymous_shared.ANONYMOUS_AUDIENCE))
     assert (refused.value.status, refused.value.reason) == (403, NOT_HERE)
 
 
 def test_a_visitors_turn_on_a_deployment_calls_its_models_with_their_token() -> None:
-    """In a visitor's turn their own token, as on the visitors' runtime (their
+    """In a visitor's turn their own token, as on the anonymous shared runtime (their
     limits, nobody's account); in anybody else's, the principal's."""
 
     async def principal_key() -> str:
         return "principal-token"
 
-    key = visitors.or_visitors_key(principal_key)
+    key = anonymous_shared.or_visitors_key(principal_key)
 
     async def anybody() -> str:
         return await key()

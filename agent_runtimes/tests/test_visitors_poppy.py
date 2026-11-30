@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A public application's own company connection, on the visitors' runtime.
+"""A public application's own company connection, on the anonymous shared runtime.
 
 ai-agents gives this runtime, with its own key, the principal's token of a
 deployment that lets its visitors use one company in its owner's account: the
@@ -17,7 +17,12 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps import poppy_connections, principal, visitors, visitors_poppy
+from agent_runtimes.apps import (
+    poppy_connections,
+    principal,
+    anonymous_shared,
+    visitors_poppy,
+)
 from agent_runtimes.apps.principal import gateway_toolsets_of_the_run
 from agent_runtimes.apps.rules import ASK_FIRST, DO_IT
 from agent_runtimes.mcp import datalayer_gateway
@@ -59,7 +64,7 @@ def world(monkeypatch: Any) -> Any:
 
     monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
     monkeypatch.setattr(visitors_poppy, "_ask", ask)
-    monkeypatch.setenv(visitors.VISITORS_ENV, "chat-agent")
+    monkeypatch.setenv(anonymous_shared.ANONYMOUS_SHARED_ENV, "chat-agent")
     monkeypatch.setenv(visitors_poppy.KEY_ENV, "visitors-runtime-key")
     visitors_poppy.forget()
     poppy_connections.forget()
@@ -126,14 +131,14 @@ async def test_a_deployment_ai_agents_does_not_let_further_reaches_no_company(
 
 
 @pytest.mark.asyncio
-async def test_without_its_key_or_off_the_visitors_runtime_nothing_is_asked(
+async def test_without_its_key_or_off_the_anonymous_shared_runtime_nothing_is_asked(
     world: Any, monkeypatch: Any
 ) -> None:
     _let_in(world)
     visitors_poppy.forget()
     monkeypatch.delenv(visitors_poppy.KEY_ENV)
     assert await visitors_poppy.ensure("dep-shopper") is False
-    monkeypatch.delenv(visitors.VISITORS_ENV)
+    monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV)
     assert await visitors_poppy.ensure("dep-shopper") is False
     assert world.asked == []
 
@@ -146,39 +151,41 @@ def _tool(domain: str, name: str) -> str:
 async def test_a_visitor_proposes_and_confirms_there_and_nowhere_else(
     world: Any, monkeypatch: Any
 ) -> None:
-    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
+    monkeypatch.setattr(anonymous_shared, "in_visitor_turn", lambda: True)
     visitors_poppy._RUN_COMPANIES.set({SHOP: ("catalog:read", "orders:write")})
     propose, confirm = _tool(SHOP, "pap_propose"), _tool(SHOP, "pap_confirm")
-    assert visitors.visitor_refusal(propose, ["write"], DO_IT) == ""
-    assert visitors.visitor_refusal(confirm, ["write", "buy"], DO_IT) == ""
+    assert anonymous_shared.visitor_refusal(propose, ["write"], DO_IT) == ""
+    assert anonymous_shared.visitor_refusal(confirm, ["write", "buy"], DO_IT) == ""
     # Another company: still only reads.
-    assert "only reads" in visitors.visitor_refusal(
+    assert "only reads" in anonymous_shared.visitor_refusal(
         _tool(OTHER, "pap_propose"), ["write"], DO_IT
     )
     # Another tool of the same company: never a sign-in, a disconnect or a message.
-    assert "only reads" in visitors.visitor_refusal(
+    assert "only reads" in anonymous_shared.visitor_refusal(
         _tool(SHOP, "pap_sign_in"), ["write"], DO_IT
     )
-    assert "only reads" in visitors.visitor_refusal(
+    assert "only reads" in anonymous_shared.visitor_refusal(
         _tool(SHOP, "pap_ask"), ["send"], DO_IT
     )
     # A rule that waits for a person: nobody is there.
-    assert visitors.visitor_refusal(propose, ["write"], ASK_FIRST) != ""
+    assert anonymous_shared.visitor_refusal(propose, ["write"], ASK_FIRST) != ""
     # Any other tool that does more than read.
-    assert "only reads" in visitors.visitor_refusal("gmail.send", ["send"], DO_IT)
+    assert "only reads" in anonymous_shared.visitor_refusal(
+        "gmail.send", ["send"], DO_IT
+    )
 
 
 @pytest.mark.asyncio
 async def test_another_deployments_run_lets_no_visitor_further(
     world: Any, monkeypatch: Any
 ) -> None:
-    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
+    monkeypatch.setattr(anonymous_shared, "in_visitor_turn", lambda: True)
     visitors_poppy._RUN_COMPANIES.set({})
-    assert "only reads" in visitors.visitor_refusal(
+    assert "only reads" in anonymous_shared.visitor_refusal(
         _tool(SHOP, "pap_propose"), ["write"], DO_IT
     )
     visitors_poppy._RUN_COMPANIES.set(None)
-    assert "only reads" in visitors.visitor_refusal(
+    assert "only reads" in anonymous_shared.visitor_refusal(
         _tool(SHOP, "pap_confirm"), ["write", "buy"], DO_IT
     )
 
@@ -251,7 +258,7 @@ async def test_a_visitors_run_is_offered_read_propose_and_confirm_at_that_compan
     world: Any, monkeypatch: Any
 ) -> None:
     """Decided 18 November 2026: `pap_mcp_call` and every company tool outside the three are
-    not offered to the model on the visitors' runtime — it could reach the order operation
+    not offered to the model on the anonymous shared runtime — it could reach the order operation
     around the approval the gateway records."""
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
     _let_in(world)
@@ -311,7 +318,7 @@ async def test_a_deployment_not_let_further_and_another_company_are_offered_no_c
 async def test_a_signed_in_persons_run_keeps_every_company_tool(
     world: Any, monkeypatch: Any
 ) -> None:
-    """Only the visitors' runtime narrows the list: elsewhere the company's toolset is whole."""
+    """Only the anonymous shared runtime narrows the list: elsewhere the company's toolset is whole."""
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
     toolsets = datalayer_gateway.toolsets_for_the_run(
         [],
@@ -343,7 +350,7 @@ async def test_an_ended_execution_drops_the_token_and_asks_ai_agents_once(
     world: Any, monkeypatch: Any
 ) -> None:
     """Decided 19 November 2026: after the deployment moved to a new spec version, the
-    gateway refused every call with the token held; the visitors' runtime drops it,
+    gateway refused every call with the token held; the anonymous shared runtime drops it,
     asks for a new one once, and the call is asked again with it."""
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
     _GatewayTools.made.clear()

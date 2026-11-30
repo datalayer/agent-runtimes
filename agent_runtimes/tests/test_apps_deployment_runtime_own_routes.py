@@ -12,7 +12,7 @@ health). Every other route — configuring it, its inference token, codemode,
 its sandbox and its websocket, making, changing, listing or deleting agents,
 MCP servers, skills, history, the monitoring stream — answers 404 in a
 sentence, whichever agent it names: one gate (`OwnRoutesOnly`), the one the
-visitors' runtime is held by.
+anonymous shared runtime is held by.
 
 Every route the app mounts is walked, so a route added later is refused on
 such a runtime until it is said to be the application's own here.
@@ -38,7 +38,7 @@ from starlette.testclient import WebSocketDenialResponse
 
 from agent_runtimes.app import create_app
 from agent_runtimes.apps.principal import OWN_ROUTES_ONLY
-from agent_runtimes.apps.visitors import OwnRoutesOnly, path_answered
+from agent_runtimes.apps.anonymous_shared import OwnRoutesOnly, path_answered
 from agent_runtimes.models.models import remember_app_instance
 
 SHIPPED = "shop-shipped"
@@ -60,7 +60,7 @@ OWN = {
     ("GET", "/api/v1/apps/{app_id}/plugins/frontend-extensions"),
     ("GET", "/api/v1/apps/{app_id}/reactor-extensions/{extension}/{asset_path:path}"),
     ("GET", "/api/v1/apps/{app_id}/events/stream"),
-    # A visitor's page on the visitors' runtime (refused anywhere else, by itself).
+    # A visitor's page on the anonymous shared runtime (refused anywhere else, by itself).
     ("POST", "/api/v1/apps/visitors/agent"),
     # What ai-agents keeps a deployment with.
     ("PUT", "/api/v1/apps/a2a"),

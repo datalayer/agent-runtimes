@@ -39,7 +39,7 @@ from agent_runtimes.apps import principal
 from agent_runtimes.apps.enforcement import AppRuleBlockedError, AppRulesCapability
 from agent_runtimes.apps.principal import forget_runtime_proof, give_runtime_proof
 from agent_runtimes.apps.rules import Decision
-from agent_runtimes.apps.visitors import (
+from agent_runtimes.apps.anonymous_shared import (
     OwnRoutesOnly,
     enter_visitor_run,
     leave_visitor_run,

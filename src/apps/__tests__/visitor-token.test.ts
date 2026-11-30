@@ -4,7 +4,7 @@
  */
 
 /**
- * A visitor's token for the visitors' runtime: asked of
+ * A visitor's token for the anonymous shared runtime: asked of
  * ai-inference for one application, the tab's visitor kept so that a new
  * token is the same visitor, and a refusal said in ai-inference's sentence.
  */
@@ -188,14 +188,14 @@ function answers(
 }
 
 const VISITORS = {
-  url: 'https://run1.datalayer.run/api/runtime-visitors/',
+  url: 'https://run1.datalayer.run/api/anonymous-shared/v1/runtime/',
   app: 'at:desk',
   inferenceUrl: 'https://run1.datalayer.run',
 };
 const TOKEN_URL =
   'https://run1.datalayer.run/api/ai-inference/v1/anonymous/token';
 const AGENT_URL =
-  'https://run1.datalayer.run/api/runtime-visitors/api/v1/apps/visitors/agent';
+  'https://run1.datalayer.run/api/anonymous-shared/v1/runtime/api/v1/apps/visitors/agent';
 
 describe("a visitor's agent", () => {
   it('is the one the runtime names: an example by its id, an address by at-<slug>', () => {

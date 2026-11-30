@@ -1236,11 +1236,11 @@ class LiveSession:
         self._may_go_on()
         # A host's visitor is capped at ai-agents' exchange, and their
         # turn calls the models as the deployment's principal: not as the
-        # visitors' runtime's visitor, whose own token does.
+        # anonymous shared runtime's visitor, whose own token does.
         host_visitor = is_host_visitor(self.opened_by)
         visitor = self.opened_by.kind == "visitor" and not host_visitor
         if visitor and counts:
-            from agent_runtimes.apps.visitors import admit_turn
+            from agent_runtimes.apps.anonymous_shared import admit_turn
 
             refusal = admit_turn(
                 self.opened_by.uid,
@@ -1259,7 +1259,7 @@ class LiveSession:
             """The turn, framed, its failure said on the stream."""
             from agent_runtimes.apps.memory import remember_for
             from agent_runtimes.apps.switches import enter_conversation_switches
-            from agent_runtimes.apps.visitors import (
+            from agent_runtimes.apps.anonymous_shared import (
                 enter_battle_run,
                 enter_visitor_run,
                 use_turn_token,
@@ -4150,7 +4150,7 @@ async def import_session(
     from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
 
     if caller.kind not in ("person", "host", "local"):
-        from agent_runtimes.apps.visitors import NOTHING_KEPT
+        from agent_runtimes.apps.anonymous_shared import NOTHING_KEPT
 
         raise SessionRefused(404, NOTHING_KEPT)
     text = body.decode("utf-8", "replace")

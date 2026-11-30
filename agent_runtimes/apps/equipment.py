@@ -218,7 +218,7 @@ def equipment_of_agent(agent_id: str) -> Optional[Dict[str, Any]]:
     )
     prefix = "the skill "
     left_out = left_out_of(declared).as_names()
-    # On the visitors' runtime, a server fenced to the demo account's own
+    # On the anonymous shared runtime, a server fenced to the demo account's own
     # secrets (the Traveller's google-maps) is listed only as it runs with
     # them, and not at all otherwise (`battle_books`).
     from agent_runtimes.apps.battle_books import owners_secret_servers_shown

@@ -368,7 +368,7 @@ export {
   type AIApplicationRunsOn,
   type AIApplicationRuntime,
   type AIApplicationServer,
-  type AIApplicationVisitor,
+  type AIApplicationAnonymousShared,
   type ResolvedAIApplication,
 } from './AIApplication';
 // What an application is, from its spec's `presentation`, in the left panel:

@@ -6,7 +6,7 @@
 /**
  * `AIApplication`, the React component of the host's own page (the user,
  * 16 November 2026): in visitor mode it reads a name as the element does —
- * `marketer-anonymous-shared` at its address — and draws it on the visitors' runtime in
+ * `marketer-anonymous-shared` at its address — and draws it on the anonymous shared runtime in
  * the anonymous preview, the Marketer's connections locked in its title
  * bar; in runtime mode it speaks to the agent already on the person's
  * runtime and makes nothing there; and `<datalayer-app>` draws through it.
@@ -134,7 +134,7 @@ describe('AIApplication in visitor mode', () => {
       <AIApplication
         app="marketer-anonymous-shared"
         runsOn={{
-          kind: 'visitor',
+          kind: 'anonymous-shared',
           api: 'https://run1.example/',
           maxTurns: 10,
           onSignIn,
@@ -155,7 +155,7 @@ describe('AIApplication in visitor mode', () => {
       runAsAnonymous: true,
       maxTurns: 10,
       datalayerVisitors: {
-        url: 'https://run1.example/api/runtime-visitors',
+        url: 'https://run1.example/api/anonymous-shared/v1/runtime',
         app: 'at:marketer-anonymous-shared',
         inferenceUrl: 'https://run1.example',
       },
@@ -177,7 +177,7 @@ describe('AIApplication in visitor mode', () => {
       <AIApplication
         app="marketer-anonymous-shared"
         runsOn={{
-          kind: 'visitor',
+          kind: 'anonymous-shared',
           api: 'https://run1.example/',
           maxTurns: 10,
           callToAction: {
@@ -189,7 +189,7 @@ describe('AIApplication in visitor mode', () => {
       />,
     );
     const agentProps = seen.agent.at(-1)!;
-    // Still the visitors' runtime and its turns: only the words and the action change.
+    // Still the anonymous shared runtime and its turns: only the words and the action change.
     expect(agentProps).toMatchObject({
       runAsAnonymous: true,
       maxTurns: 10,
@@ -220,7 +220,7 @@ describe('AIApplication in visitor mode', () => {
     const { container, root } = await render(
       <AIApplication
         app="private-desk"
-        runsOn={{ kind: 'visitor', api: 'https://run1.example' }}
+        runsOn={{ kind: 'anonymous-shared', api: 'https://run1.example' }}
       />,
     );
     const said = container.querySelector<HTMLElement>(
@@ -242,7 +242,7 @@ describe('AIApplication in visitor mode', () => {
   it('frames a decision named by its id', async () => {
     const resolved = await resolveAIApplication({
       app: '01M4DF584YAF36ACJRTYG341E5',
-      runsOn: { kind: 'visitor', origin: 'https://datalayer.ai' },
+      runsOn: { kind: 'anonymous-shared', origin: 'https://datalayer.ai' },
     });
     expect(resolved).toEqual({
       kind: 'frame',
@@ -442,12 +442,12 @@ describe('the element', () => {
     });
     await settle();
     expect(seen.application.at(-1)!.runsOn).toMatchObject({
-      kind: 'visitor',
+      kind: 'anonymous-shared',
       anonymous: true,
       maxTurns: 10,
       visitors: {
         app: 'web-research',
-        url: 'https://run1.example/api/runtime-visitors',
+        url: 'https://run1.example/api/anonymous-shared/v1/runtime',
       },
     });
     await act(async () => element.remove());

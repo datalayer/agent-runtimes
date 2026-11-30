@@ -10,7 +10,7 @@
  * application as `AppRenderer` draws it, the assistant with the
  * application's character; a decision framed as before; a public chat or
  * widget named without a token run as a visitor without an account on the
- * visitors' runtime, in every mode, one a visitor may not talk to
+ * anonymous shared runtime, in every mode, one a visitor may not talk to
  * said in place.
  *
  * `ChatFloating`, `AppRenderer` and the runtime hook are stood in for: what
@@ -311,7 +311,7 @@ describe('AppEmbed, the React component', () => {
       />,
     );
     expect(seen.floating.at(-1)!.defaultViewMode).toBe('assistant');
-    // Signed out, a visitor runs on the visitors' runtime: not refused.
+    // Signed out, a visitor runs on the anonymous shared runtime: not refused.
     expect(held()).toMatchObject({
       app,
       target: 'datalayer',
@@ -679,7 +679,7 @@ deployment:
       expect(props).toMatchObject({
         target: 'datalayer',
         datalayerVisitors: {
-          url: 'https://run1.datalayer.run/api/runtime-visitors',
+          url: 'https://run1.datalayer.run/api/anonymous-shared/v1/runtime',
           app: 'web-research',
           inferenceUrl: 'https://run1.datalayer.run',
         },
@@ -712,7 +712,7 @@ deployment:
     };
     try {
       expect(await visitorsOf({})).toEqual({
-        url: 'https://run1.datalayer.run/api/runtime-visitors',
+        url: 'https://run1.datalayer.run/api/anonymous-shared/v1/runtime',
         app: 'web-research',
         inferenceUrl: 'https://run1.datalayer.run',
       });
@@ -725,13 +725,13 @@ deployment:
         },
       } as never);
       expect(await visitorsOf({})).toEqual({
-        url: 'https://agents.example/api/runtime-visitors',
+        url: 'https://agents.example/api/anonymous-shared/v1/runtime',
         app: 'web-research',
         inferenceUrl: 'https://inference.example',
       });
       // `api` over both.
       expect(await visitorsOf({ api: 'https://own.example/' })).toEqual({
-        url: 'https://own.example/api/runtime-visitors',
+        url: 'https://own.example/api/anonymous-shared/v1/runtime',
         app: 'web-research',
         inferenceUrl: 'https://own.example',
       });

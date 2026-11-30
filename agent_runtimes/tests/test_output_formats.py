@@ -249,7 +249,7 @@ class TestTheRun:
 class TestTheApplicationsRules:
     def test_accounting_writes_its_notebook_as_reading_even_for_a_visitor(self) -> None:
         from agent_runtimes.apps.enforcement import AppRulesCapability
-        from agent_runtimes.apps.visitors import (
+        from agent_runtimes.apps.anonymous_shared import (
             enter_visitor_run,
             leave_visitor_run,
             visitor_refusal,
@@ -421,7 +421,7 @@ class TestTheComponents:
     def test_an_approval_pressed_by_a_visitor_is_refused_and_by_a_person_asked(
         self,
     ) -> None:
-        from agent_runtimes.apps.visitors import (
+        from agent_runtimes.apps.anonymous_shared import (
             enter_visitor_run,
             leave_visitor_run,
         )

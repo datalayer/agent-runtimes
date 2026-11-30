@@ -795,9 +795,9 @@ class AppRecorder:
 
     def kept(self, kind: str) -> bool:
         # Nothing is kept of a conversation without an account.
-        from agent_runtimes.apps.visitors import visitors_runtime
+        from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
-        if visitors_runtime() or self.visitors:
+        if anonymous_shared_runtime() or self.visitors:
             return False
         # What a channel was sent, or why it was not, is always kept: a
         # notification that reached nobody is never silent.

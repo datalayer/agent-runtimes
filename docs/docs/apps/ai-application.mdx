@@ -32,7 +32,7 @@ Marketer demo at its address, with ten turns in the preview:
 <div style={{ height: 560 }}>
   <AIApplication
     app="marketer-anonymous-shared"
-    runsOn={{ kind: 'visitor', maxTurns: 10, onSignIn: () => goToSignIn() }}
+    runsOn={{ kind: 'anonymous-shared', maxTurns: 10, onSignIn: () => goToSignIn() }}
   />
 </div>
 ```
@@ -62,7 +62,7 @@ import {
 | Prop | What it is |
 | --- | --- |
 | `app` | An Appspec, or a name: a catalogue example (`web-research`), an application at its address on Datalayer (`marketer-anonymous-shared`), or a decision's id. A name is read before anything is drawn. |
-| `runsOn` | Where it runs: `visitor`, `runtime`, `server` or `datalayer` (see below). |
+| `runsOn` | Where it runs: `anonymous-shared`, `runtime`, `server` or `datalayer` (see below). |
 | `theme` | `host` (the default) uses the page's primer-addons theme. `own` uses the application's own theme, `agent` unless the Appspec names one, as the element does. |
 | `height` | The height of an inline application. By default it fills its container (`100%`). |
 | `skeleton` | What holds its place while a name is read. A skeleton by default, never a loading sentence. |
@@ -79,9 +79,9 @@ import {
 
 ## Where it runs
 
-### `visitor`
+### `anonymous-shared`
 
-The visitor is not signed in. The application runs on the visitors' runtime
+The visitor is not signed in. The application runs on the anonymous shared runtime
 next to ai-agents. The chat mints a visitor's token from ai-inference for that
 one application, and mints it again before it runs out.
 
@@ -92,7 +92,7 @@ one application, and mints it again before it runs out.
 | `anonymous` | The limited preview, on unless `false`. The preview is an indicator beside the composer's controls, not a box over the chat: *Limited preview* and the turns left today (*7/10 turns today*). A click on it says the rest: *Sign in to save your work*, the turns left, what is disabled (each feature of the application's own UI and its agent's that needs an account, by name), and *Sign in*. It stays usable once the turns or the conversation's minutes are spent and the composer closes, so the refusal and *Sign in* are still reached. Each embed on a page has its own: two anonymous applications never share their turns, notes or disabled features. Nothing else marks the visitor: no *Anonymous* label. The temporary key's clock is in the title bar, or beside the indicator when the chat has no title bar. What the agent would bring that needs one of the visitor's own connections shows as locked chips in the title bar. |
 | `maxTurns` | The turns a visitor has today, as the preview counts them. |
 | `signInUrl` / `onSignIn` | Where *Sign in* goes, or what it does. |
-| `callToAction` | The preview's call to action in the host's words, in place of *Sign in*: `{ says, label, onAction }`, the sentence in the indicator's overlay, its button's word and what the button does. For a viewer the host knows is signed in and who tries the demo on the visitors' runtime all the same: the turns are still counted, only the words and the action change. |
+| `callToAction` | The preview's call to action in the host's words, in place of *Sign in*: `{ says, label, onAction }`, the sentence in the indicator's overlay, its button's word and what the button does. For a viewer the host knows is signed in and who tries the demo on the anonymous shared runtime all the same: the turns are still counted, only the words and the action change. |
 | `origin` | Where Datalayer's run page is, for a decision. Default: the page's origin. |
 | `visitors` | The runtime and token target, when the host has already read them. The element passes this. |
 
@@ -102,7 +102,7 @@ only to a visitor's chat, like the page's other tools:
 | Tool | What it does |
 | --- | --- |
 | `preview_status()` | Read-only. Answers `{ limited, turnsLeft, turnsPerDay, disabled, refused?, note? }`: `limited` is `false` outside a limited preview, `turnsLeft` and `turnsPerDay` are `null` when the host counts no turns, `refused` says why no turn is left once none is. |
-| `preview_indicator_update({ note?, flash?, clear? })` | Puts a short note on the indicator (at most 60 characters), flashes it, or takes the note away. Refused outside a limited preview. It never changes the turns: the visitors' runtime counts them and refuses past them, and a key such as `turnsLeft` is refused. |
+| `preview_indicator_update({ note?, flash?, clear? })` | Puts a short note on the indicator (at most 60 characters), flashes it, or takes the note away. Refused outside a limited preview. It never changes the turns: the anonymous shared runtime counts them and refuses past them, and a key such as `turnsLeft` is refused. |
 
 The note goes when the conversation starts over.
 
@@ -111,7 +111,7 @@ an application that acts through its owner's connections, or one that runs
 code of its own on a runtime that is not running.
 
 Where nothing is at the address (ai-agents answers 404: an address nobody
-deployed, a private one, an example the visitors' runtime does not keep), the
+deployed, a private one, an example the anonymous shared runtime does not keep), the
 person reads *No application is at this address.*, centred in the
 application's frame in the theme's muted text, with no internal name. The
 detail for the developer (which examples are kept for visitors, the embed

@@ -38,12 +38,12 @@ from agent_runtimes.tests.test_app_sessions import (
     remote,  # noqa: F401  (the fixture, registered under its own name)
     runtime,  # noqa: F401  (the fixture, registered under its own name)
 )
-from agent_runtimes.tests.test_app_visitors import (  # noqa: F401
+from agent_runtimes.tests.test_app_anonymous_shared import (  # noqa: F401
     AGUI,
     agui,
     as_visitor,
     make_example,
-    visitors_runtime,
+    anonymous_shared_runtime,
 )
 
 #: cog-crawler's model and its model_additionals, as the library has them.
@@ -128,12 +128,14 @@ def test_the_check_takes_the_agents_models_and_refuses_any_other(
 
 
 def test_a_visitors_run_on_the_agents_own_model_runs_on_it(
-    runtime: Runtime, visitors_runtime: TestClient, on_the_model_asked: List[str]
+    runtime: Runtime,
+    anonymous_shared_runtime: TestClient,
+    on_the_model_asked: List[str],
 ) -> None:
     make_example(runtime)
     made_from_the_library("notes-assistant")
     events = events_of(
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json={**agui("thread-own"), "model": SONNET},
@@ -144,12 +146,14 @@ def test_a_visitors_run_on_the_agents_own_model_runs_on_it(
 
 
 def test_a_visitors_run_on_one_of_its_additional_models_runs_on_it(
-    runtime: Runtime, visitors_runtime: TestClient, on_the_model_asked: List[str]
+    runtime: Runtime,
+    anonymous_shared_runtime: TestClient,
+    on_the_model_asked: List[str],
 ) -> None:
     make_example(runtime)
     made_from_the_library("notes-assistant")
     events = events_of(
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json={**agui("thread-additional"), "model": QWEN},
@@ -160,11 +164,13 @@ def test_a_visitors_run_on_one_of_its_additional_models_runs_on_it(
 
 
 def test_a_visitors_run_on_another_model_is_refused_in_a_sentence(
-    runtime: Runtime, visitors_runtime: TestClient, on_the_model_asked: List[str]
+    runtime: Runtime,
+    anonymous_shared_runtime: TestClient,
+    on_the_model_asked: List[str],
 ) -> None:
     make_example(runtime)
     made_from_the_library("notes-assistant")
-    refused = visitors_runtime.post(
+    refused = anonymous_shared_runtime.post(
         AGUI,
         headers=as_visitor("tab-ada-0001"),
         json={**agui("thread-other"), "model": OPUS},
@@ -175,7 +181,9 @@ def test_a_visitors_run_on_another_model_is_refused_in_a_sentence(
 
 
 def test_a_visitors_run_naming_no_model_runs_on_the_agents_own(
-    runtime: Runtime, visitors_runtime: TestClient, on_the_model_asked: List[str]
+    runtime: Runtime,
+    anonymous_shared_runtime: TestClient,
+    on_the_model_asked: List[str],
 ) -> None:
     make_example(runtime)
     made_from_the_library("notes-assistant")
@@ -184,24 +192,28 @@ def test_a_visitors_run_naming_no_model_runs_on_the_agents_own(
         ("thread-empty", {**agui("thread-empty"), "model": ""}),
     ):
         events = events_of(
-            visitors_runtime.post(AGUI, headers=as_visitor("tab-ada-0001"), json=run)
+            anonymous_shared_runtime.post(
+                AGUI, headers=as_visitor("tab-ada-0001"), json=run
+            )
         )
         assert answer_of(events).startswith("Heard 1: Hello"), thread
     assert on_the_model_asked == []
 
 
 def test_a_visitors_run_on_an_agent_whose_models_are_not_known_names_none(
-    runtime: Runtime, visitors_runtime: TestClient, on_the_model_asked: List[str]
+    runtime: Runtime,
+    anonymous_shared_runtime: TestClient,
+    on_the_model_asked: List[str],
 ) -> None:
     make_example(runtime)
-    refused = visitors_runtime.post(
+    refused = anonymous_shared_runtime.post(
         AGUI,
         headers=as_visitor("tab-ada-0001"),
         json={**agui("thread-unknown"), "model": SONNET},
     )
     assert refused.status_code == 400, refused.text
     assert refused.json()["detail"] == unknown(SONNET)
-    answered = visitors_runtime.post(
+    answered = anonymous_shared_runtime.post(
         AGUI, headers=as_visitor("tab-ada-0001"), json=agui("thread-unknown-2")
     )
     assert answer_of(events_of(answered)).startswith("Heard 1: Hello")

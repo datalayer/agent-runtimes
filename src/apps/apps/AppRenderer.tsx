@@ -643,7 +643,7 @@ export function appThemeOverrides(app: AppSpec): ThemeOverrides | undefined {
 /**
  * The agent an application's chat speaks to: its own, made
  * under its id — or, for a visitor without an account, the one of the
- * visitors' runtime their token reaches (`visitorAgentOf`): an example's by
+ * anonymous shared runtime their token reaches (`visitorAgentOf`): an example's by
  * its id, an application at its address by `at-<slug>`. A token for another
  * example than the one drawn is a problem said in place, never spoken with.
  */
@@ -835,8 +835,8 @@ export function AppRenderer({
   ]);
   /*
    * Run as an anonymous visitor (the user, 15 November 2026): on the
-   * visitors' runtime, where the chat mints the temporary key itself — a host
-   * that says anonymous and names no visitors' runtime is told, not run.
+   * anonymous shared runtime, where the chat mints the temporary key itself — a host
+   * that says anonymous and names no anonymous shared runtime is told, not run.
    */
   const anonymousProblem =
     embed.runAsAnonymous && !embed.datalayerVisitors

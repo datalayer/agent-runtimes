@@ -8,7 +8,7 @@
  * does not (the release gates, decided 14 October 2026).
  *
  * A runtime that serves a deployment — kept always on, or launched by its
- * hosted page — and the visitors' runtime answer only the application's own
+ * hosted page — and the anonymous shared runtime answer only the application's own
  * routes (`OwnRoutesOnly`, the same `ownRoutesOnly` its chat is told). The
  * page then asks nothing else of it: not the agent's status, not deleting
  * its agent, not the runtime's model catalogue. Each is `undefined` there,

@@ -154,9 +154,12 @@ class AppLearningCapability(AbstractCapability[Any]):
             instructions: What to do, step by step, in markdown.
         """
         from agent_runtimes.apps.record import current_session
-        from agent_runtimes.apps.visitors import in_visitor_turn, visitors_runtime
+        from agent_runtimes.apps.anonymous_shared import (
+            in_visitor_turn,
+            anonymous_shared_runtime,
+        )
 
-        if visitors_runtime() or in_visitor_turn():
+        if anonymous_shared_runtime() or in_visitor_turn():
             return (
                 "Nothing is kept of a conversation without an account: no skill is "
                 "proposed from it. Go on without it."

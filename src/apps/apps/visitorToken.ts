@@ -4,7 +4,7 @@
  */
 
 /**
- * A visitor's token, for a conversation without an account on the visitors'
+ * A visitor's token, for a conversation without an account on the anonymous shared
  * runtime.
  *
  * ai-inference mints it (`POST /anonymous/token`) naming the visitor — the id
@@ -28,9 +28,9 @@ import { useEffect, useState } from 'react';
 
 import { tokenLifetimeMs } from '../../runtimes/browser/anonymousToken';
 
-/** Where a conversation without an account runs: the visitors' runtime, and what it is for. */
+/** Where a conversation without an account runs: the anonymous shared runtime, and what it is for. */
 export type DatalayerVisitors = {
-  /** The visitors' runtime, as the chat addresses it. */
+  /** The anonymous shared runtime, as the chat addresses it. */
   url: string;
   /** The application the visitor's token is for: an example's id, or `at:<slug>`. */
   app: string;
@@ -267,8 +267,8 @@ const AT_PREFIX = 'at:';
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 
 /**
- * The agent of the visitors' runtime a visitor's token reaches, as the
- * runtime names it (`agent_of` in `agent_runtimes.apps.visitors`): an
+ * The agent of the anonymous shared runtime a visitor's token reaches, as the
+ * runtime names it (`agent_of` in `agent_runtimes.apps.anonymous_shared`): an
  * example's by its id, an application at its address by `at-<slug>`. The
  * chat speaks to that agent and to no other: the token reaches no other.
  *
@@ -286,7 +286,7 @@ export function visitorAgentOf(app: string): string {
 }
 
 /**
- * The visitors' runtime, or ai-inference beside it, could not be reached —
+ * The anonymous shared runtime, or ai-inference beside it, could not be reached —
  * the network failed (a CORS preflight refused while the runtime rolls) or
  * it answered 5xx: worth trying again, unlike a refusal in its sentence.
  */
@@ -297,7 +297,7 @@ export class VisitorRuntimeUnreachable extends Error {
   }
 }
 
-/** Seconds before the visitors' runtime is asked again, after `attempt` failures: 2, 4, 8, 16, then every 30. */
+/** Seconds before the anonymous shared runtime is asked again, after `attempt` failures: 2, 4, 8, 16, then every 30. */
 export function visitorRetrySeconds(attempt: number): number {
   return Math.min(30, 2 ** Math.max(1, attempt));
 }
@@ -327,11 +327,11 @@ async function reached(
   return response;
 }
 
-/** The agent the visitors' runtime holds for a visitor, and the application it runs. */
+/** The agent the anonymous shared runtime holds for a visitor, and the application it runs. */
 export type VisitorAgent = { agent: string; appId: string };
 
 /**
- * Ask the visitors' runtime for the agent a visitor's token names, made
+ * Ask the anonymous shared runtime for the agent a visitor's token names, made
  * there if it is not (`POST /api/v1/apps/visitors/agent`): an
  * application at its address has its agent made as it is first opened, so
  * that the runtime holds the application before the page follows it.
@@ -364,7 +364,7 @@ export async function fetchVisitorAgent(
 }
 
 /**
- * The application's agent made on the visitors' runtime for this visitor,
+ * The application's agent made on the anonymous shared runtime for this visitor,
  * and checked to be the one the page runs: the agent the token reaches
  * (`visitorAgentOf`) running the application of `appId`. Throws with the
  * sentence a visitor is told otherwise.

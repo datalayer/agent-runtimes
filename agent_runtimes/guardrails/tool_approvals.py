@@ -1128,7 +1128,10 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         # it ended an A2A task whose run takes no `DeferredToolRequests`
         # (Disaster Assessment's *Storm* on the home page).
         from agent_runtimes.apps.rules import ASK_FIRST
-        from agent_runtimes.apps.visitors import in_visitor_turn, visitor_refusal
+        from agent_runtimes.apps.anonymous_shared import (
+            in_visitor_turn,
+            visitor_refusal,
+        )
 
         if in_visitor_turn():
             refused: dict[str, bool | ToolDenied] = {

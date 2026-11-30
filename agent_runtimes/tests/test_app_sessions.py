@@ -493,7 +493,7 @@ def test_nobody_signed_out_holds_a_session_of_a_deployment(
 ) -> None:
     """Whatever the level, a caller with no token holds no session on a
     person's runtime, and ai-agents is not asked: a visitor without an
-    account talks to it on the visitors' runtime."""
+    account talks to it on the anonymous shared runtime."""
     asked: List[str] = []
 
     async def opens(deployment: str, bearer: str) -> Tuple[int, str]:

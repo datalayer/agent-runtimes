@@ -6,7 +6,7 @@
 /**
  * A public application in the element, for a visitor without an account:
  * an example kept warm or an address open to visitors
- * run on the visitors' runtime with a visitor's token for it; a decision
+ * run on the anonymous shared runtime with a visitor's token for it; a decision
  * framed; a private address, one that reaches its owner's connections, or
  * an example not kept, said in one sentence naming the embed token.
  */
@@ -24,8 +24,8 @@ import {
   DEFAULT_INFERENCE,
   MISSING_SENTENCE,
   TOKEN_HINT,
-  VISITORS_PATH,
-  VISITOR_EXAMPLES,
+  ANONYMOUS_SHARED_PATH,
+  ANONYMOUS_SHARED_EXAMPLES,
   isAppUid,
   notBundledSentence,
   readVisitorApp,
@@ -79,7 +79,7 @@ describe('a visitor’s application', () => {
     expect(DEFAULT_INFERENCE).toBe(RUNTIMES_PLANE_URL);
     expect(DEFAULT_API).not.toBe(CONTROL_PLANE_URL);
     expect(visitorsAt(DEFAULT_API, 'web-research')).toEqual({
-      url: `${RUNTIMES_PLANE_URL}${VISITORS_PATH}`,
+      url: `${RUNTIMES_PLANE_URL}${ANONYMOUS_SHARED_PATH}`,
       app: 'web-research',
       inferenceUrl: RUNTIMES_PLANE_URL,
     });
@@ -89,7 +89,7 @@ describe('a visitor’s application', () => {
       api: 'https://own.example/',
     });
     expect(own.kind === 'visitors' && own.visitors).toEqual({
-      url: 'https://own.example/api/runtime-visitors',
+      url: 'https://own.example/api/anonymous-shared/v1/runtime',
       app: 'web-research',
       inferenceUrl: 'https://own.example',
     });
@@ -98,7 +98,7 @@ describe('a visitor’s application', () => {
       inference: 'https://mint.example/',
     });
     expect(minted.kind === 'visitors' && minted.visitors).toEqual({
-      url: `${DEFAULT_API}${VISITORS_PATH}`,
+      url: `${DEFAULT_API}${ANONYMOUS_SHARED_PATH}`,
       app: 'web-research',
       inferenceUrl: 'https://mint.example',
     });
@@ -111,7 +111,7 @@ describe('a visitor’s application', () => {
     expect(read.app.id).toBe('web-research');
     expect(read.app.agent).toBeTruthy();
     expect(read.visitors).toEqual({
-      url: `${DEFAULT_API}${VISITORS_PATH}`,
+      url: `${DEFAULT_API}${ANONYMOUS_SHARED_PATH}`,
       app: 'web-research',
       inferenceUrl: DEFAULT_API,
     });
@@ -249,7 +249,7 @@ describe('a visitor’s application', () => {
     expect(read.detail).toContain(
       '"accounting" is an example Datalayer does not keep ready for visitors',
     );
-    for (const kept of VISITOR_EXAMPLES) {
+    for (const kept of ANONYMOUS_SHARED_EXAMPLES) {
       expect(read.detail).toContain(kept);
     }
     expect(read.detail).toContain(TOKEN_HINT);
@@ -335,7 +335,7 @@ describe('a visitor’s application', () => {
       app: 'at:research',
       inferenceUrl: 'https://run1.datalayer.run',
     });
-    expect(read.visitors.url).not.toContain(VISITORS_PATH);
+    expect(read.visitors.url).not.toContain(ANONYMOUS_SHARED_PATH);
   });
 
   it('does not run an address with code and no runtime, or one that does not say (fail fast)', async () => {

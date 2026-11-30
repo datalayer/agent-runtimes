@@ -153,7 +153,7 @@ def test_a_skill_publishes_through_the_middleware_while_its_code_runs(
 def test_no_skill_publishes_the_owners_work_for_somebody_else(
     runtime_app: FastAPI, launched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Launched by a visitor, or the visitors' runtime: the owner is not the one asking."""
+    """Launched by a visitor, or the anonymous shared runtime: the owner is not the one asking."""
     from agent_runtimes.apps import enforcement, principal
 
     monkeypatch.setattr(enforcement, "code_is_running", lambda: True)
@@ -161,7 +161,7 @@ def test_no_skill_publishes_the_owners_work_for_somebody_else(
     principal._LAUNCHED_BY_OWNER["said"] = False
     assert sandbox.post(ROUTE, json=CONFIRMED).status_code == 404
     principal._LAUNCHED_BY_OWNER["said"] = True
-    from agent_runtimes.apps.visitors import VISITORS_ENV
+    from agent_runtimes.apps.anonymous_shared import ANONYMOUS_SHARED_ENV
 
-    monkeypatch.setenv(VISITORS_ENV, "example")
+    monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")
     assert sandbox.post(ROUTE, json=CONFIRMED).status_code == 404

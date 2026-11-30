@@ -31,7 +31,7 @@ from agent_runtimes.adapters import harness_inference
 from agent_runtimes.adapters.acp_agent import ACPAgent, harness_environment
 from agent_runtimes.apps import principal
 from agent_runtimes.apps.principal import OWN_ROUTES_ONLY
-from agent_runtimes.apps.visitors import OwnRoutesOnly
+from agent_runtimes.apps.anonymous_shared import OwnRoutesOnly
 from agent_runtimes.models import offered
 from agent_runtimes.routes import inference_relay, mcp_lent
 from agent_runtimes.specs.harnesses import get_harness

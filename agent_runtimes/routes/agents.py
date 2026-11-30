@@ -218,7 +218,7 @@ def _left_out(
     environment, and a skill whose optional secrets its sandbox may not hold.
 
     ``fenced`` names the servers whose secrets are the demo account's own
-    alone on the visitors' runtime (`battle_books.owners_secrets_of`): theirs
+    alone on the anonymous shared runtime (`battle_books.owners_secrets_of`): theirs
     count only when ``owners`` holds them, never from the environment.
     """
     from agent_runtimes.apps.principal import kernel_holds_owner_secrets
@@ -2097,7 +2097,7 @@ async def create_agent(
                 Literal["local", "datalayer"], override_provider
             )
 
-        # On the visitors' runtime, an application's optional read connections
+        # On the anonymous shared runtime, an application's optional read connections
         # in its owner's account to a server outside the gateway take their
         # secrets from the demo account's own alone, for that account's
         # deployment (`battle_books`): the Traveller's google-maps.
@@ -2105,12 +2105,12 @@ async def create_agent(
             owners_secret_servers,
             owners_secrets_of,
         )
-        from agent_runtimes.apps.visitors import visitors_runtime
+        from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
         app_connections = (request.app_spec or {}).get("connections") or []
         owners_fenced = (
             owners_secret_servers(app_connections)
-            if visitors_runtime()
+            if anonymous_shared_runtime()
             else frozenset()
         )
         owners_env = (
@@ -2238,16 +2238,16 @@ async def create_agent(
                 ensure_principal_token,
                 read_deployment_code,
             )
-            from agent_runtimes.apps.visitors import visitors_runtime
+            from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
             serving_deployment = deployment_of(request.app_instance)
             # The version's own code is the deployment's, read from it: a request never brings code of its own (`app_code` is
             # refused by the request's model).
             served_code = None
-            # On the visitors' runtime nobody's principal acts: a visitor's
+            # On the anonymous shared runtime nobody's principal acts: a visitor's
             # own token calls its models, and it reaches nothing of its
             # owner's.
-            if serving_deployment and not visitors_runtime():
+            if serving_deployment and not anonymous_shared_runtime():
                 creator = http_request.headers.get("Authorization", "")
                 bearer = (
                     creator[7:].strip()

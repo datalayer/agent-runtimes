@@ -608,16 +608,16 @@ def resolve_model_for_inference_provider(
     # principal's token, and only with it.
     from agent_runtimes.apps import egress_principal
     from agent_runtimes.apps.principal import api_key_for, deployment_of
-    from agent_runtimes.apps.visitors import (
+    from agent_runtimes.apps.anonymous_shared import (
         or_visitors_key,
         principal_key_only,
         turn_api_key,
-        visitors_runtime,
+        anonymous_shared_runtime,
     )
 
     deployment = deployment_of(app_instance)
     principal_at_egress = bool(
-        deployment and not visitors_runtime() and egress_principal.at_egress()
+        deployment and not anonymous_shared_runtime() and egress_principal.at_egress()
     )
     if principal_at_egress:
         # This runtime holds no credential: its deployment's model calls go to
@@ -627,14 +627,14 @@ def resolve_model_for_inference_provider(
         base_url = _normalize_ai_inference_base_url(
             egress_principal.inference_principal_url()
         )
-    # On the visitors' runtime, every call is a visitor's, with their token
+    # On the anonymous shared runtime, every call is a visitor's, with their token
     # and nothing else; on a deployment's runtime, a visitor's
     # turn calls with their token too, so that they are held to the limits
-    # they would be on the visitors' runtime and nobody's account pays, and
+    # they would be on the anonymous shared runtime and nobody's account pays, and
     # every other turn with its principal's.
     api_key = (
         turn_api_key
-        if visitors_runtime()
+        if anonymous_shared_runtime()
         else principal_key_only(api_key_for(deployment))
         if principal_at_egress
         else or_visitors_key(api_key_for(deployment))

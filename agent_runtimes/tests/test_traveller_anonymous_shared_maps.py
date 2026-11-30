@@ -4,7 +4,7 @@
 """The Traveller's demo reaches Google Maps with the demo account's own key (the user, 19 November 2026).
 
 ``traveller-anonymous-shared`` connects to ``google-maps`` read only, in its owner's account, and
-optional. On the visitors' runtime its key is read from one place alone: the secrets of the
+optional. On the anonymous shared runtime its key is read from one place alone: the secrets of the
 account that keeps the demo books (the runtime holds that account's own key,
 ``DATALAYER_BATTLE_BOOKS_API_KEY``), for a public deployment of that very account
 (``battle_books``, as the Accountant's demo reaches the demo Odoo). The server is then
@@ -85,7 +85,7 @@ class _Lifecycle:
 def visitors(monkeypatch: pytest.MonkeyPatch):
     battle_books.forget_books_key()
     monkeypatch.setenv(BOOKS_KEY_ENV, BOOKS)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "traveller-anonymous-shared")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "traveller-anonymous-shared")
     monkeypatch.delenv("GOOGLE_MAPS_API_KEY", raising=False)
 
     async def whoami(key: str) -> str:

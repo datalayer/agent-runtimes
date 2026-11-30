@@ -1569,13 +1569,13 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         else:
             logger.info("Agent Node mode disabled (use --node to enable)")
 
-        # The visitors' runtime: the examples it keeps warm, their
+        # The anonymous shared runtime: the examples it keeps warm, their
         # agents made through its own API once it listens.
-        from .apps.visitors import loopback_url, visitors_runtime, warm
+        from .apps.anonymous_shared import loopback_url, anonymous_shared_runtime, warm
 
         _visitors_task = (
-            asyncio.create_task(warm(loopback_url()), name="runtime-visitors-warm")
-            if visitors_runtime()
+            asyncio.create_task(warm(loopback_url()), name="anonymous-shared-warm")
+            if anonymous_shared_runtime()
             else None
         )
 
@@ -1719,12 +1719,17 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     )
 
     # One gate (the release gates, decided 14 October 2026): the
-    # visitors' runtime, and a runtime that serves a deployment —
+    # anonymous shared runtime, and a runtime that serves a deployment —
     # kept always on, or launched by a hosted page — answer anybody but the
     # pod itself only on the application's own routes, websockets and the
     # dynamic AG-UI and A2A mounts included. Inside CORS, so that a page reads
     # the refusal's sentence.
-    from .apps.visitors import OwnersOnly, OwnRoutesOnly, access_mode, route_templates
+    from .apps.anonymous_shared import (
+        OwnersOnly,
+        OwnRoutesOnly,
+        access_mode,
+        route_templates,
+    )
 
     # The lock, inside that gate: what the gate lets through and is neither
     # public, an application's own nor self-proving answers the runtime's

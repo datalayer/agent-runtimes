@@ -598,7 +598,7 @@ def test_ai_agents_saying_visitor_makes_a_host_token_a_visitor_of_its_one_deploy
         deployment_uid="dep-1",
     )
     assert callers.is_host_visitor(caller)
-    # The visitors' runtime's visitor names no deployment: not a host's.
+    # The anonymous shared runtime's visitor names no deployment: not a host's.
     assert not callers.is_host_visitor(
         Caller(kind="visitor", uid="v-1", app_uid="at:desk")
     )
@@ -610,10 +610,10 @@ def test_ai_agents_saying_visitor_makes_a_host_token_a_visitor_of_its_one_deploy
 def test_a_host_s_visitor_runs_its_deployment_as_its_principal_reading_only_and_kept_nowhere(
     runtime: Runtime, remote: TestClient, hosted: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps import visitors
+    from agent_runtimes.apps import anonymous_shared
 
     entered: List[str] = []
-    real_enter = visitors.enter_visitor_run
+    real_enter = anonymous_shared.enter_visitor_run
 
     def enter(visitor: str) -> Any:
         entered.append(visitor)
@@ -624,8 +624,8 @@ def test_a_host_s_visitor_runs_its_deployment_as_its_principal_reading_only_and_
             "A host's visitor is capped at ai-agents' exchange, not here."
         )
 
-    monkeypatch.setattr(visitors, "enter_visitor_run", enter)
-    monkeypatch.setattr(visitors, "admit_turn", no_admission)
+    monkeypatch.setattr(anonymous_shared, "enter_visitor_run", enter)
+    monkeypatch.setattr(anonymous_shared, "admit_turn", no_admission)
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     started = _start(remote, "visitor:0a1b2c:dep-1", "whatsapp-visitor-0001")
     assert started.status_code == 200, started.text

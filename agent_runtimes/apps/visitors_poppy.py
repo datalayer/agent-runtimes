@@ -1,18 +1,18 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A public application's own company connection, on the visitors' runtime.
+"""A public application's own company connection, on the anonymous shared runtime.
 
-A visitor without an account only reads (`visitors.visitor_refusal`), and acts
-in nobody's name: the visitors' runtime holds no principal for the
+A visitor without an account only reads (`anonymous_shared.visitor_refusal`), and acts
+in nobody's name: the anonymous shared runtime holds no principal for the
 applications it serves. One kind of application is let further: a public
 deployment whose platform keeps a shared demo account at one company — the
 Shopper's public demo buying test orders at Datalayer's Online Shop. For it,
 ai-agents answers this runtime — and nobody else, with this runtime's own key
-(``DATALAYER_RUNTIME_VISITORS_API_KEY``, taken out of the environment the
+(``DATALAYER_RUNTIME_ANONYMOUS_SHARED_API_KEY``, taken out of the environment the
 first time) — the deployment's principal token, narrowed to its grant, and
 the company and the permissions it lets visitors use
-(``POST /api/ai-agents/v1/apps/internal/visitors/deployments/{uid}/principal-token``).
+(``POST /api/ai-agents/v1/apps/internal/anonymous-shared/deployments/{uid}/principal-token``).
 
 With that token held, the gateway's toolsets of the run reach that company in
 the deployment's owner's account (`as: owner`), and a visitor's turn may read,
@@ -34,7 +34,7 @@ import time
 from contextvars import ContextVar
 from typing import Any, Dict, Mapping, Optional, Sequence
 
-KEY_ENV = "DATALAYER_RUNTIME_VISITORS_API_KEY"
+KEY_ENV = "DATALAYER_RUNTIME_ANONYMOUS_SHARED_API_KEY"
 
 #: What a visitor's turn may do at the company it is let into, and nothing more.
 VISITOR_COMPANY_TOOLS = frozenset({"pap_read", "pap_propose", "pap_confirm"})
@@ -99,7 +99,7 @@ async def _ask(deployment_uid: str, key: str) -> dict[str, Any]:
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             answered = await client.post(
-                f"{url}/api/ai-agents/v1/apps/internal/visitors/deployments/{deployment_uid}/principal-token",
+                f"{url}/api/ai-agents/v1/apps/internal/anonymous-shared/deployments/{deployment_uid}/principal-token",
                 headers={"X-API-Key": key},
             )
     except httpx.HTTPError as error:
@@ -127,9 +127,9 @@ async def ensure(deployment_uid: str) -> bool:
         _ensure_held,
         principal_token_refusal,
     )
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
-    if not deployment_uid or not visitors_runtime():
+    if not deployment_uid or not anonymous_shared_runtime():
         return False
     key = take_key()
     if not key:

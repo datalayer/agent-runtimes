@@ -26,7 +26,7 @@ from agent_runtimes.apps.battle_books import (
     books_start_key,
     take_books_key,
 )
-from agent_runtimes.apps.visitors import (
+from agent_runtimes.apps.anonymous_shared import (
     battle_of_a2a,
     battle_of_the_run,
     enter_battle_run,
@@ -41,7 +41,7 @@ BOOKS = "books-key-of-the-demo-account"
 def fresh(monkeypatch: pytest.MonkeyPatch):
     battle_books.forget_books_key()
     monkeypatch.delenv(BOOKS_KEY_ENV, raising=False)
-    monkeypatch.delenv("AGENT_RUNTIMES_VISITORS", raising=False)
+    monkeypatch.delenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", raising=False)
     yield
     battle_books.forget_books_key()
     release(BOOKS)
@@ -81,13 +81,13 @@ def test_the_odoo_battles_play_on_the_books_and_the_others_not() -> None:
         assert books_servers_of(battle) == frozenset()
 
 
-def test_the_visitors_runtime_starts_the_books_server_with_the_key(
+def test_the_anonymous_shared_runtime_starts_the_books_server_with_the_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _given(monkeypatch)
-    # Not the visitors' runtime: nothing.
+    # Not the anonymous shared runtime: nothing.
     assert books_start_key("odoo-accounting", {}) == ""
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     assert books_start_key("odoo-accounting", {}) == BOOKS
     # A key of its own, or a server that is not the books: nothing.
     assert books_start_key("odoo-accounting", {"DATALAYER_API_KEY": "own"}) == ""
@@ -97,7 +97,7 @@ def test_the_visitors_runtime_starts_the_books_server_with_the_key(
 
 def test_only_a_battles_run_reaches_the_books(monkeypatch: pytest.MonkeyPatch) -> None:
     _given(monkeypatch)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     books_start_key("odoo-accounting", {})
     # No Battle: a server started with the key is left out; any other keeps its rule.
     assert books_bearer("odoo-accounting") == ""
@@ -122,7 +122,7 @@ def test_the_process_toolsets_keep_the_books_for_a_battle_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _given(monkeypatch)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     books_start_key("odoo-accounting", {})
     chart, books = SimpleNamespace(id="chart"), SimpleNamespace(id="odoo-accounting")
     assert books_left_out([chart, books]) == [chart]
@@ -214,7 +214,7 @@ def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
 # The user, 19 November 2026: "the demo agents should try to start mcp server
 # as much as possible ... accountant should also use the odoo account mcp
 # server connected to the demo odoo, use the same credential as the Accounting
-# agent in the accounting stage". The key the visitors' runtime holds is that
+# agent in the accounting stage". The key the anonymous shared runtime holds is that
 # account's own: a visitor's run of one of its public deployments reaches the
 # gateway's servers its application connects to, read only and in its owner's
 # account, with it. Nobody else's deployment does.
@@ -238,7 +238,7 @@ def demo(monkeypatch: pytest.MonkeyPatch):
         return DEMO_ACCOUNT
 
     _given(monkeypatch)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     monkeypatch.setattr(battle_books, "_whoami", whoami)
     battle_books.remember_owners_servers(
         DEMO_AGENT, [_connection("odoo-accounting:0.0.1")]
@@ -255,12 +255,12 @@ def demo(monkeypatch: pytest.MonkeyPatch):
     remember_app_instance(DEMO_AGENT, None)
 
 
-def test_the_visitors_runtime_starts_every_gateway_server_with_the_key(
+def test_the_anonymous_shared_runtime_starts_every_gateway_server_with_the_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Earthdata's search is the gateway's too: started so a demo's run can reach it."""
     _given(monkeypatch)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     assert books_start_key("earthdata", {}) == BOOKS
     # Never a server that is not the gateway, nor the gateway's notebook surface itself.
     assert books_start_key("shopify", {}) == ""
@@ -333,14 +333,14 @@ async def test_anybody_elses_deployment_never_reaches_the_books(
 
 
 @pytest.mark.asyncio
-async def test_without_the_key_or_off_the_visitors_runtime_nothing_is_reached(
+async def test_without_the_key_or_off_the_anonymous_shared_runtime_nothing_is_reached(
     demo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_runtimes.apps.battle_books import owners_servers_of_the_run
 
-    monkeypatch.delenv("AGENT_RUNTIMES_VISITORS")
+    monkeypatch.delenv("AGENT_RUNTIMES_ANONYMOUS_SHARED")
     assert await owners_servers_of_the_run(DEMO_AGENT, demo.instance) == frozenset()
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     battle_books.forget_books_key()
     monkeypatch.delenv(BOOKS_KEY_ENV, raising=False)
     battle_books.remember_owners_servers(

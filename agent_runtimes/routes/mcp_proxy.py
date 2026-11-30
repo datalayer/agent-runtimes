@@ -58,7 +58,7 @@ On a runtime held to an application's routes (a deployment's, the visitors') the
 sandbox is the model's code, on the pod's loopback, with no secret. There each
 call is made as a tool call of the run whose code is running
 (`apps.enforcement.through_the_code_run`), and with none running it is not
-answered (`apps.visitors.OwnRoutesOnly`).
+answered (`apps.anonymous_shared.OwnRoutesOnly`).
 """
 
 import logging
@@ -216,7 +216,7 @@ async def _in_the_code_run(
     from pydantic_ai.exceptions import SkipToolExecution
 
     from agent_runtimes.apps.enforcement import through_the_code_run
-    from agent_runtimes.apps.visitors import held_to_own_routes
+    from agent_runtimes.apps.anonymous_shared import held_to_own_routes
 
     if not held_to_own_routes():
         return await call(arguments)

@@ -25,7 +25,7 @@ application's agent made here over A2A, with a card naming the address its
 callers reach it at — what ai-agents asks of the runtime a deployment is kept
 on, so that it answers at the deployment's stable address —
 and `DELETE` serves nothing any more. `POST /api/v1/apps/visitors/agent`, on
-the visitors' runtime, makes the agent a visitor's token names when it is not
+the anonymous shared runtime, makes the agent a visitor's token names when it is not
 made yet — an application at its address — and says it and the application
 it runs: what a visitor's page asks before it follows the application here.
 
@@ -33,8 +33,8 @@ Every route checks who is calling before anything else
 (`agent_runtimes.apps.callers`): a person for `configure`; for the
 others, a person or an embed token for the application — and a browser only
 from the origins its deployment allows. A call from the machine itself needs
-no token. On the visitors' runtime
-(`agent_runtimes.apps.visitors`) a visitor without an account, and only
+no token. On the anonymous shared runtime
+(`agent_runtimes.apps.anonymous_shared`) a visitor without an account, and only
 one, holding a token for the one application they talk to.
 
 An application is a Reactor plugin here as in the page: the
@@ -275,12 +275,15 @@ async def _authorize(
     if token is None:
         token = bearer_of(request.headers.get("authorization"))
     if not token:
-        from agent_runtimes.apps.visitors import NO_TOKEN, visitors_runtime
+        from agent_runtimes.apps.anonymous_shared import (
+            NO_TOKEN,
+            anonymous_shared_runtime,
+        )
 
         raise HTTPException(
             status_code=401,
             detail=NO_TOKEN
-            if visitors_runtime()
+            if anonymous_shared_runtime()
             else "Who is calling is not said: send a token.",
             headers={"WWW-Authenticate": "Bearer"},
         )
@@ -309,7 +312,7 @@ def _reaches(caller: Caller, agent: str) -> None:
     if caller.kind != "visitor" or is_host_visitor(caller):
         # A host's visitor reaches its one deployment: `_acts_as` holds it there.
         return
-    from agent_runtimes.apps.visitors import OTHER_APPLICATION, agent_of
+    from agent_runtimes.apps.anonymous_shared import OTHER_APPLICATION, agent_of
 
     try:
         named = agent_of(caller.app_uid) if caller.app_uid else ""
@@ -320,7 +323,7 @@ def _reaches(caller: Caller, agent: str) -> None:
 
 
 async def _visitors_agent(agent: str, request: Request) -> None:
-    """On the visitors' runtime, or the runtime a deployment with code of its
+    """On the anonymous shared runtime, or the runtime a deployment with code of its
     own is kept on, the agent a visitor's new session is opened on.
 
     The visitor's token names it; an application at its address has its
@@ -328,22 +331,22 @@ async def _visitors_agent(agent: str, request: Request) -> None:
     somebody not signed in.
     """
     from agent_runtimes.apps.principal import a_deployment_is_served
-    from agent_runtimes.apps.visitors import (
+    from agent_runtimes.apps.anonymous_shared import (
         AT_PREFIX,
         OTHER_APPLICATION,
         AddressRefused,
         ensure_address_agent,
-        visitors_runtime,
+        anonymous_shared_runtime,
     )
 
-    if not (visitors_runtime() or a_deployment_is_served()):
+    if not (anonymous_shared_runtime() or a_deployment_is_served()):
         return
     from agent_runtimes.apps.callers import is_host_visitor
 
     caller = (await _authorize(request, False)).caller
     if caller.kind != "visitor" or is_host_visitor(caller):
         return
-    if not visitors_runtime() and not caller.app_uid.startswith(AT_PREFIX):
+    if not anonymous_shared_runtime() and not caller.app_uid.startswith(AT_PREFIX):
         # The runtime a deployment is kept on answers its address only.
         raise HTTPException(status_code=403, detail=OTHER_APPLICATION)
     _reaches(caller, agent)
@@ -358,7 +361,7 @@ async def _visitors_agent(agent: str, request: Request) -> None:
 
 @router.post("/visitors/agent")
 async def visitor_agent(request: Request) -> Dict[str, str]:
-    """The agent a visitor's token names, made if it is not: on the visitors'
+    """The agent a visitor's token names, made if it is not: on the anonymous shared
     runtime, or — for an address whose version has code of its own — on the
     runtime that deployment is kept on, which runs its code (decided 14
     October 2026).
@@ -375,7 +378,7 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
     """
     from agent_runtimes.apps.principal import a_deployment_is_served
     from agent_runtimes.apps.sessions import SessionRefused, agent_app
-    from agent_runtimes.apps.visitors import (
+    from agent_runtimes.apps.anonymous_shared import (
         AT_PREFIX,
         NOT_HERE,
         ONLY_VISITORS,
@@ -383,15 +386,15 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
         AddressRefused,
         agent_of,
         ensure_address_agent,
-        visitors_runtime,
+        anonymous_shared_runtime,
     )
 
-    if not (visitors_runtime() or a_deployment_is_served()):
+    if not (anonymous_shared_runtime() or a_deployment_is_served()):
         raise HTTPException(status_code=404, detail=NOT_HERE)
     caller = (await _authorize(request, False)).caller
     if caller.kind != "visitor":
         raise HTTPException(status_code=403, detail=ONLY_VISITORS)
-    if not visitors_runtime() and not caller.app_uid.startswith(AT_PREFIX):
+    if not anonymous_shared_runtime() and not caller.app_uid.startswith(AT_PREFIX):
         # The runtime a deployment is kept on answers its address only.
         raise HTTPException(status_code=403, detail=OTHER_APPLICATION)
     try:
@@ -962,7 +965,7 @@ async def agent_deployment(
     What `deployments.create_agent` asks when its `POST /api/v1/agents` was
     answered — and the answer lost — before it asked again: the runtime then
     serves a deployment and answers that route to nobody from outside
-    (`visitors.OwnRoutesOnly`), so whether its agent is there is read here.
+    (`anonymous_shared.OwnRoutesOnly`), so whether its agent is there is read here.
     The deployment's owner alone (`its_owner`); 404 when the agent serves no
     deployment here.
     """
@@ -1133,7 +1136,7 @@ async def feedback(body: FeedbackRequest, request: Request) -> Dict[str, Any]:
         recorded.app_uid if recorded is not None else "",
     )
     if authorized.caller.kind == "visitor":
-        from agent_runtimes.apps.visitors import NOTHING_KEPT
+        from agent_runtimes.apps.anonymous_shared import NOTHING_KEPT
 
         raise HTTPException(status_code=409, detail=NOTHING_KEPT)
     if authorized.caller.kind == "embed":
@@ -2076,7 +2079,7 @@ async def _source(uid: str, request: Request) -> Tuple[Any, Caller]:
     `NOTHING_KEPT`; a stranger's — an organization's admin included — 404.
     """
     from agent_runtimes.apps.sessions import recorded_session, session_of
-    from agent_runtimes.apps.visitors import NOTHING_KEPT
+    from agent_runtimes.apps.anonymous_shared import NOTHING_KEPT
 
     if session_of(uid) is not None:
         live, _ = await _held(uid, request)
@@ -2897,7 +2900,7 @@ async def resume_session(uid: str, body: ResumeSessionRequest, request: Request)
             request, False, app, str(instance.get("app_uid") or "")
         )
         if authorized.caller.kind == "visitor":
-            from agent_runtimes.apps.visitors import NOTHING_KEPT
+            from agent_runtimes.apps.anonymous_shared import NOTHING_KEPT
 
             raise SessionRefused(404, NOTHING_KEPT)
         if authorized.caller.kind == "embed":

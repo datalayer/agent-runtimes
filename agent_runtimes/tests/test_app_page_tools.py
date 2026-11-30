@@ -46,7 +46,7 @@ from pydantic_ai.models.test import TestModel
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage
 
-from agent_runtimes.apps import plugins, principal, visitors
+from agent_runtimes.apps import plugins, principal, anonymous_shared
 from agent_runtimes.apps.agent import app_capabilities
 from agent_runtimes.apps.enforcement import AppRuleBlockedError, AppRulesCapability
 from agent_runtimes.apps.loading import load_app
@@ -59,7 +59,7 @@ from agent_runtimes.apps.page_tools import (
     use_run_frontend_tools,
 )
 from agent_runtimes.apps.record import AppRecorder, keep_agent_recorder
-from agent_runtimes.apps.visitors import use_turn_token
+from agent_runtimes.apps.anonymous_shared import use_turn_token
 from agent_runtimes.routes import agents
 from agent_runtimes.routes.agui import register_agui_agent
 from agent_runtimes.tests.test_app_sessions import (
@@ -71,10 +71,10 @@ from agent_runtimes.tests.test_app_sessions import (
     remote,  # noqa: F401  (the fixture, registered under its own name)
     runtime,  # noqa: F401  (the fixture, registered under its own name)
 )
-from agent_runtimes.tests.test_app_visitors import (  # noqa: F401
+from agent_runtimes.tests.test_app_anonymous_shared import (  # noqa: F401
     AGUI,
     as_visitor,
-    visitors_runtime,
+    anonymous_shared_runtime,
 )
 from agent_runtimes.types import AppSpec
 
@@ -275,31 +275,31 @@ def answered(call_id: str, error: Optional[str] = None) -> List[Any]:
 
 
 def test_what_the_page_answers_is_part_of_the_visitors_turn(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     make_page_agent(runtime, {"visitor_app": "notes-assistant"})
     ada = as_visitor("tab-ada-0001")
     thread = "thread-basket"
     asked = UserMessage(id="u1", content="Put a pan and a knife in a basket.")
     first = events_of(
-        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r1", [asked]))
+        anonymous_shared_runtime.post(AGUI, headers=ada, json=run_of(thread, "r1", [asked]))
     )  # 1 of 3
     (call,) = asked_of_the_page(first)
     # The page answers its tool: the same turn, which takes none.
     history = [asked, *answered(call)]
     said = events_of(
-        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r2", history))
+        anonymous_shared_runtime.post(AGUI, headers=ada, json=run_of(thread, "r2", history))
     )
     assert answer_of(said) == "The page said {'set': ['basket']}"
     # What the page answered once is not answered again for free.
     events_of(
-        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r3", history))
+        anonymous_shared_runtime.post(AGUI, headers=ada, json=run_of(thread, "r3", history))
     )  # 2 of 3
     more = [*history, UserMessage(id="u2", content="And a fork.")]
     events_of(
-        visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r4", more))
+        anonymous_shared_runtime.post(AGUI, headers=ada, json=run_of(thread, "r4", more))
     )  # 3 of 3
-    refused = visitors_runtime.post(
+    refused = anonymous_shared_runtime.post(
         AGUI,
         headers=ada,
         json=run_of(thread, "r5", [*more, UserMessage(id="u3", content="More")]),
@@ -308,7 +308,7 @@ def test_what_the_page_answers_is_part_of_the_visitors_turn(
 
 
 def test_a_person_s_message_takes_a_turn_whatever_else_the_run_carries(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     make_page_agent(runtime, {"visitor_app": "notes-assistant"})
     ada = as_visitor("tab-ada-0001")
@@ -316,7 +316,7 @@ def test_a_person_s_message_takes_a_turn_whatever_else_the_run_carries(
     asked = UserMessage(id="u1", content="A basket, please.")
     (first,) = asked_of_the_page(
         events_of(
-            visitors_runtime.post(AGUI, headers=ada, json=run_of(thread, "r1", [asked]))
+            anonymous_shared_runtime.post(AGUI, headers=ada, json=run_of(thread, "r1", [asked]))
         )
     )  # 1 of 3
     # What the page answered, and a message after it: a turn.
@@ -327,21 +327,21 @@ def test_a_person_s_message_takes_a_turn_whatever_else_the_run_carries(
     ]
     (second,) = asked_of_the_page(
         events_of(
-            visitors_runtime.post(
+            anonymous_shared_runtime.post(
                 AGUI, headers=ada, json=run_of(thread, "r2", with_a_message)
             )
         )
     )  # 2 of 3
     # Results for a call the run before never made: a turn.
     events_of(
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI,
             headers=ada,
             json=run_of(thread, "r3", [*with_a_message, *answered("call-never-made")]),
         )
     )  # 3 of 3
     # The call of r2 is no longer the last run's: a turn, and none is left.
-    refused = visitors_runtime.post(
+    refused = anonymous_shared_runtime.post(
         AGUI,
         headers=ada,
         json=run_of(thread, "r4", [*with_a_message, *answered(second)]),
@@ -387,10 +387,10 @@ def _fails_twice(client: TestClient, headers: Dict[str, str], thread: str) -> No
 
 
 def test_the_same_page_tool_failing_twice_ends_a_visitors_turn(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     model = make_page_agent(runtime, {"visitor_app": "notes-assistant"})
-    _fails_twice(visitors_runtime, as_visitor("tab-ada-0001"), "thread-fails-v")
+    _fails_twice(anonymous_shared_runtime, as_visitor("tab-ada-0001"), "thread-fails-v")
     assert model.calls == 2
 
 
@@ -571,15 +571,15 @@ def _first_run(client: TestClient, thread: str) -> Tuple[Any, str, List[Any]]:
 
 
 def test_a_continuation_without_the_runs_server_calls_loops(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     model = make_shopper(runtime)
-    asked, header, done = _first_run(visitors_runtime, "thread-loops")
+    asked, header, done = _first_run(anonymous_shared_runtime, "thread-loops")
     assert [call["name"] for call in done] == [QUOTE]
     # What the chat sent before: the page's call alone. The model cannot see
     # its quote, prices again, and asks the page again.
     again = events_of(
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json=run_of("thread-loops", "r2", [asked, *answered(header)]),
@@ -590,12 +590,12 @@ def test_a_continuation_without_the_runs_server_calls_loops(
 
 
 def test_a_continuation_with_the_runs_server_calls_answers_in_the_same_turn(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     model = make_shopper(runtime)
-    asked, header, done = _first_run(visitors_runtime, "thread-sees")
+    asked, header, done = _first_run(anonymous_shared_runtime, "thread-sees")
     said = events_of(
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json=run_of("thread-sees", "r2", [asked, *continued(header, done)]),
@@ -605,18 +605,18 @@ def test_a_continuation_with_the_runs_server_calls_answers_in_the_same_turn(
     assert answer_of(said) == "The basket: a pan and a knife, $39.98."
     assert (model.quotes, model.headers) == (1, 1)
     # The same turn: one taken, for the message.
-    assert visitors.TURNS._taken["tab-ada-0001"] == 1
+    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 1
 
 
 def test_server_results_the_runtime_did_not_give_take_a_turn(
-    runtime: Runtime, visitors_runtime: TestClient, monkeypatch: pytest.MonkeyPatch
+    runtime: Runtime, anonymous_shared_runtime: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv(visitors.TURNS_ENV, "10")
+    monkeypatch.setenv(anonymous_shared.TURNS_ENV, "10")
     make_shopper(runtime)
-    asked, header, done = _first_run(visitors_runtime, "thread-changed")
+    asked, header, done = _first_run(anonymous_shared_runtime, "thread-changed")
     # A server result changed on the way back: a turn.
     events_of(
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json=run_of(
@@ -626,18 +626,18 @@ def test_server_results_the_runtime_did_not_give_take_a_turn(
             ),
         )
     )
-    assert visitors.TURNS._taken["tab-ada-0001"] == 2
-    asked, header, _ = _first_run(visitors_runtime, "thread-made-up")
+    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 2
+    asked, header, _ = _first_run(anonymous_shared_runtime, "thread-made-up")
     # A server call the run never made: a turn.
     made_up = [{"id": "quote-made-up", "name": QUOTE, "args": "{}", "content": "{}"}]
     events_of(
-        visitors_runtime.post(
+        anonymous_shared_runtime.post(
             AGUI,
             headers=as_visitor("tab-ada-0001"),
             json=run_of("thread-made-up", "r2", [asked, *continued(header, made_up)]),
         )
     )
-    assert visitors.TURNS._taken["tab-ada-0001"] == 4
+    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 4
 
 
 # --- how many rounds of the page's tools a message takes ---------------------------
@@ -774,7 +774,7 @@ def page_answers(events: List[Dict[str, Any]], tools: List[str]) -> List[Any]:
 
 
 def test_a_ten_slide_deck_laid_out_in_one_call_takes_two_rounds(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     model = make_agent_on(runtime, DeckModel(), {"visitor_app": "notes-assistant"})
     tools = [DECK_CREATE, DECK_ADD_SLIDES]
@@ -786,7 +786,7 @@ def test_a_ten_slide_deck_laid_out_in_one_call_takes_two_rounds(
             "tools": [tool.model_dump(mode="json", by_alias=True) for tool in tools],
         }
         return events_of(
-            visitors_runtime.post(AGUI, headers=as_visitor("tab-ada-0001"), json=body)
+            anonymous_shared_runtime.post(AGUI, headers=as_visitor("tab-ada-0001"), json=body)
         )
 
     history: List[Any] = [UserMessage(id="u1", content="A deck of our spring launch.")]
@@ -801,7 +801,7 @@ def test_a_ten_slide_deck_laid_out_in_one_call_takes_two_rounds(
     assert (
         answer_of(events) == "The deck holds ten slides; Present shows it full screen."
     )
-    assert visitors.TURNS._taken["tab-ada-0001"] == 1
+    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 1
 
 
 def _rounds(
@@ -829,10 +829,10 @@ def test_a_message_takes_ten_rounds_of_page_tools() -> None:
 
 
 def test_the_eleventh_round_of_page_tools_ends_a_visitors_turn(
-    runtime: Runtime, visitors_runtime: TestClient
+    runtime: Runtime, anonymous_shared_runtime: TestClient
 ) -> None:
     model = make_agent_on(runtime, LoopingModel(), {"visitor_app": "notes-assistant"})
-    said = _rounds(visitors_runtime, as_visitor("tab-ada-0001"), "thread-rounds-v")
+    said = _rounds(anonymous_shared_runtime, as_visitor("tab-ada-0001"), "thread-rounds-v")
     # The person's run, then ten rounds that each ask the page again: the
     # sixth runs, the eleventh ends the turn.
     assert asked_of_the_page(said[6]) == ["loop-7"]
@@ -844,7 +844,7 @@ def test_the_eleventh_round_of_page_tools_ends_a_visitors_turn(
         rounds=ROUNDS_A_MESSAGE, tool=HEADER.name
     )
     assert model.calls == ROUNDS_A_MESSAGE + 1
-    assert visitors.TURNS._taken["tab-ada-0001"] == 1
+    assert anonymous_shared.TURNS._taken["tab-ada-0001"] == 1
 
 
 def test_the_eleventh_round_of_page_tools_ends_a_signed_in_turn(
@@ -871,6 +871,6 @@ def test_the_eleventh_round_of_page_tools_ends_a_signed_in_turn(
 
 @pytest.fixture(autouse=True)
 def _no_turns_left_over() -> Iterator[None]:
-    visitors.forget_turns()
+    anonymous_shared.forget_turns()
     yield
-    visitors.forget_turns()
+    anonymous_shared.forget_turns()

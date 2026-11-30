@@ -13,7 +13,7 @@ for the deployment is no reason to let anybody else talk to it.
 
 An answer is remembered for a minute, per deployment and caller, so a
 conversation costs one call and a level narrowed reaches a session within a
-minute. A visitor without an account (on the visitors' runtime) is
+minute. A visitor without an account (on the anonymous shared runtime) is
 asked about with no token: ai-agents lets them talk to an application anyone
 with the link or everyone may open when it needs nothing a visitor nobody
 knows may not be given, and says why not otherwise. An embed token is asked

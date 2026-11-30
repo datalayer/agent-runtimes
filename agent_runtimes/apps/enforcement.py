@@ -141,7 +141,7 @@ from agent_runtimes.apps.saving import (
     signed,
 )
 from agent_runtimes.apps.saving import signature as sentence_for
-from agent_runtimes.apps.visitors import visitor_refusal
+from agent_runtimes.apps.anonymous_shared import visitor_refusal
 from agent_runtimes.guardrails.common import GuardrailBlockedError
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
 from agent_runtimes.specs.actions import BACKEND_TOOL_ACTIONS, SERVER_ACTIONS

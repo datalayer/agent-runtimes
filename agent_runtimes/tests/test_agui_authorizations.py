@@ -12,7 +12,7 @@ from typing import Any, AsyncIterator, Callable, Optional, cast
 import pytest
 
 from agent_runtimes import identity
-from agent_runtimes.apps import visitors
+from agent_runtimes.apps import anonymous_shared
 from agent_runtimes.plugins.points import IdentityRefused
 from agent_runtimes.transports.agui_authorizations import stream_with_authorizations
 
@@ -130,7 +130,7 @@ def test_declining_ends_the_tool_call_with_a_sentence() -> None:
 
 
 def test_a_visitor_is_never_asked(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
+    monkeypatch.setattr(anonymous_shared, "in_visitor_turn", lambda: True)
     provider = WaitingProvider()
 
     async def ask() -> str:

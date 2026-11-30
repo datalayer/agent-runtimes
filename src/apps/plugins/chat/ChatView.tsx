@@ -1479,7 +1479,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       ? noRuntimeSaid(workspace.sandbox, chatText)
       : undefined;
   /*
-   * Without an account the application runs on the visitors'
+   * Without an account the application runs on the anonymous shared
    * runtime, which answers a visitor's token for it and nobody signed in.
    */
   const visitors =
@@ -1488,7 +1488,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * Run as an anonymous visitor (the user, 15 November 2026): the prompt
    * closed while the temporary key is asked for and checked — minted, and
-   * the application's agent made on the visitors' runtime — then open until
+   * the application's agent made on the anonymous shared runtime — then open until
    * the turns the host counts or the conversation's minutes are spent.
    */
   const anonymousConfig = config?.anonymous;
@@ -1708,7 +1708,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * Whether its host runs an application here, said by the host — not by
    * whether the application's plugin is up: while its runtime does not hold
    * it, its page plugin stands down, and its chat is then never sent
-   * to the runtime's bare agent route — on the visitors' runtime one that is
+   * to the runtime's bare agent route — on the anonymous shared runtime one that is
    * not published. It speaks to the application's session API,
    * whose refusal says why.
    */
@@ -1721,7 +1721,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const deploymentUid = deploymentOfPayload(hostCreatePayload);
   const memberToken = useIAMStore(state => state.token);
   /*
-   * Without an account the application runs on the visitors'
+   * Without an account the application runs on the anonymous shared
    * runtime, which answers a visitor's token for it and nobody signed in.
    */
   // `visitors` and `visitor` are read above, with the anonymous visitor's state.
@@ -1913,7 +1913,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const [factsTick, setFactsTick] = useState(0);
   // The thread a turn was sent on here: the runtime holds its session from
   // then on. Before it — a visit before its first message — the runtime
-  // holds none, and asking answered an error (a 502 on the visitors'
+  // holds none, and asking answered an error (a 502 on the anonymous shared
   // runtime, 14 November 2026).
   const sentOn = useRef('');
   useEffect(() => {
@@ -2270,7 +2270,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   );
   /*
    * An application's switches through its session API (the user, 19
-   * November 2026), where no monitoring stream is open — the visitors'
+   * November 2026), where no monitoring stream is open — the anonymous shared
    * runtime, a deployment's: for this conversation alone, read once its
    * session is held and again after each turn, a refused one said.
    */

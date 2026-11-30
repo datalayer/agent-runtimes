@@ -351,7 +351,7 @@ def launched_for() -> str:
     """The deployment this runtime was launched for, or ``""`` for a runtime launched for none.
 
     As its proof says, from the moment it holds one, before any agent is made
-    there: what `visitors.OwnRoutesOnly` holds it to, so that the time between
+    there: what `anonymous_shared.OwnRoutesOnly` holds it to, so that the time between
     its launch and its first agent is not one in which its routes answer as a
     person's own runtime's do.
     """
@@ -466,7 +466,7 @@ def a_deployment_is_served() -> bool:
 
     Such a runtime — a deployment's kept runtime, or the one a hosted page
     launched for it — then answers anybody but itself only on the
-    application's own routes (`agent_runtimes.apps.visitors.path_answered`):
+    application's own routes (`agent_runtimes.apps.anonymous_shared.path_answered`):
     configuring it, making, changing or listing its agents, its MCP servers,
     its sandbox and its monitoring stream are nobody's to reach from outside
     (the release gates, decided 14 October 2026).
@@ -1274,7 +1274,7 @@ def renewer_after_execution_ended(
 
 
 def _visitors_renewal(deployment_uid: str) -> Callable[[], Awaitable[None]]:
-    """The visitors' runtime's: the ended token dropped, then asked for once."""
+    """The anonymous shared runtime's: the ended token dropped, then asked for once."""
 
     async def ask_fresh() -> None:
         from agent_runtimes.apps import visitors_poppy
@@ -1386,9 +1386,9 @@ async def gateway_toolsets_of_the_run(
             users_token=bearer or "",
             companies=companies_of_agent(agent_id),
         )
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         # A visitor acts in nobody's name: only a company the deployment lets its
         # visitors use, in its owner's account, with the principal's token ai-agents
         # gave this runtime for it (`visitors_poppy`); every other one is left out.

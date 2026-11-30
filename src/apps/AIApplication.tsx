@@ -11,7 +11,7 @@
  * in the page itself — no custom element, no script of its own to load —
  * and what the element is a thin wrapper around.
  *
- *   <AIApplication app="marketer-anonymous-shared" runsOn={{ kind: 'visitor', maxTurns: 10 }} />
+ *   <AIApplication app="marketer-anonymous-shared" runsOn={{ kind: 'anonymous-shared', maxTurns: 10 }} />
  *
  *   <AIApplication
  *     app={agentAppspec(spec)}
@@ -27,7 +27,7 @@
  *
  * **Where** it runs (`runsOn`):
  *
- * - `visitor` — signed out, on the visitors' runtime beside ai-agents, with
+ * - `anonymous-shared` — signed out, on the anonymous shared runtime beside ai-agents, with
  *   a visitor's token the chat mints from ai-inference for that one
  *   application; in agent-runtimes' anonymous mode unless
  *   `anonymous: false`: the limited preview, the turns left (`maxTurns`),
@@ -83,11 +83,11 @@ import {
   visitorsAt,
 } from './embed/visitorApp';
 
-/** Signed out, on the visitors' runtime. */
-export type AIApplicationVisitor = {
-  kind: 'visitor';
+/** Signed out, on the anonymous shared runtime. */
+export type AIApplicationAnonymousShared = {
+  kind: 'anonymous-shared';
   /**
-   * ai-agents, where an address is read and beside which the visitors'
+   * ai-agents, where an address is read and beside which the anonymous shared
    * runtime answers: the platform's configuration unless given, else the AI
    * plane. Given, it is ai-inference's too unless `inference` says it.
    */
@@ -112,7 +112,7 @@ export type AIApplicationVisitor = {
   /**
    * The preview's call to action in the host's words, in place of *Sign in*:
    * for a viewer the host knows is signed in, who tries the demo on the
-   * visitors' runtime all the same (*Open your own Shopper*).
+   * anonymous shared runtime all the same (*Open your own Shopper*).
    */
   callToAction?: ChatCallToAction;
   /**
@@ -157,14 +157,14 @@ export type AIApplicationDatalayer = {
 };
 
 export type AIApplicationRunsOn =
-  | AIApplicationVisitor
+  | AIApplicationAnonymousShared
   | AIApplicationRuntime
   | AIApplicationServer
   | AIApplicationDatalayer;
 
 /** What a name, or an Appspec, comes to where it runs. */
 export type ResolvedAIApplication =
-  /** An Appspec to draw; with `visitors`, on the visitors' runtime. */
+  /** An Appspec to draw; with `visitors`, on the anonymous shared runtime. */
   | { kind: 'spec'; app: AppSpec; visitors?: DatalayerVisitors }
   /** A decision: Datalayer's run page, framed. */
   | { kind: 'frame'; src: string }
@@ -175,7 +175,7 @@ export type ResolvedAIApplication =
 
 /** ai-agents for a visitor: the host's, else the platform's, else the AI plane's. */
 export function visitorApiOf(
-  runsOn: Pick<AIApplicationVisitor, 'api'>,
+  runsOn: Pick<AIApplicationAnonymousShared, 'api'>,
 ): string {
   return (
     runsOn.api ||
@@ -190,7 +190,7 @@ export function visitorApiOf(
  * the control plane, where none answers.
  */
 export function visitorInferenceOf(
-  runsOn: Pick<AIApplicationVisitor, 'api' | 'inference'>,
+  runsOn: Pick<AIApplicationAnonymousShared, 'api' | 'inference'>,
 ): string {
   return (
     runsOn.inference ||
@@ -205,13 +205,13 @@ const pageOrigin = (): string =>
 
 /**
  * What an Appspec comes to where it runs, at once: for a visitor, on the
- * visitors' runtime — the one the host read, else the example's of its id.
+ * anonymous shared runtime — the one the host read, else the example's of its id.
  */
 export function resolvedSpec(
   app: AppSpec,
   runsOn: AIApplicationRunsOn,
 ): ResolvedAIApplication {
-  if (runsOn.kind !== 'visitor') {
+  if (runsOn.kind !== 'anonymous-shared') {
     return { kind: 'spec', app };
   }
   return {
@@ -246,7 +246,7 @@ export async function resolveAIApplication({
   if (typeof app !== 'string') {
     return resolvedSpec(app, runsOn);
   }
-  if (runsOn.kind === 'visitor') {
+  if (runsOn.kind === 'anonymous-shared') {
     const visitor = await readVisitorApp({
       api: visitorApiOf(runsOn),
       inference: visitorInferenceOf(runsOn),
@@ -497,7 +497,7 @@ export function AIApplication({
       />
     );
   }
-  const visitor = runsOn.kind === 'visitor' ? runsOn : undefined;
+  const visitor = runsOn.kind === 'anonymous-shared' ? runsOn : undefined;
   const anonymous = Boolean(visitor && visitor.anonymous !== false);
   return (
     <AppEmbed

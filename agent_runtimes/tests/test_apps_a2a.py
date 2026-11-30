@@ -95,7 +95,7 @@ class Accounting(BaseAgent):
         raise NotImplementedError
 
     async def stream(self, prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
-        from agent_runtimes.apps.visitors import in_visitor_turn
+        from agent_runtimes.apps.anonymous_shared import in_visitor_turn
 
         self.contexts.append(context)
         self.visiting.append(in_visitor_turn())

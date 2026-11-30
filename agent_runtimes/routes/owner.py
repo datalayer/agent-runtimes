@@ -22,7 +22,7 @@ serves a deployment acts as the application's principal and as nothing else
 (:mod:`agent_runtimes.apps.principal`) — never as whoever launched it — so
 there the answer is its owner's public face (handle, name, avatar; no email,
 no roles: the people talking to a hosted application are not its owner), and
-the events are the principal's. The visitors' runtime runs for nobody.
+the events are the principal's. The anonymous shared runtime runs for nobody.
 
 **No secret crosses.** The sandbox names no token and receives none; the
 caller can only name which of the runtime's agents asks, never whose account.
@@ -39,7 +39,7 @@ segment; the host, the method and the headers are the runtime's.
 **The pod's loopback only**, as the Space and Library routes are, and never a
 browser's page: a request that carries an ``Origin`` or fetch metadata is
 refused, since on a person's own machine a page reaches the loopback too. On a runtime
-held to its application's own routes (`apps.visitors.OwnRoutesOnly`), the
+held to its application's own routes (`apps.anonymous_shared.OwnRoutesOnly`), the
 identity is answered to the sandbox at any time — it is public there — and
 the events only while code the agent was let run is running.
 
@@ -71,7 +71,7 @@ NOBODY = (
     "Sign in and start it from your account."
 )
 
-#: Said on the visitors' runtime, which runs for whoever visits.
+#: Said on the anonymous shared runtime, which runs for whoever visits.
 VISITORS = (
     "This runtime runs for visitors, not for an account: sign in and start an "
     "agent from your account."
@@ -182,11 +182,11 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
         principal_token,
         principal_token_refusal,
     )
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.models.models import app_instance_of
     from agent_runtimes.routes.spaces import owner_token
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         raise IdentityRefused(VISITORS)
     if not _serves_deployments():
         token = owner_token()
@@ -253,8 +253,8 @@ def publication_place_refusal() -> Optional[str]:
     """Why no skill publishes its owner's work from this runtime, or ``None``.
 
     The one predicate of where a publication may be made, read by the gate
-    (`apps.visitors.sandbox_may_publish`) and by readiness alike: never on the
-    visitors' runtime; on a runtime that serves an application, only one
+    (`apps.anonymous_shared.sandbox_may_publish`) and by readiness alike: never on the
+    anonymous shared runtime; on a runtime that serves an application, only one
     launched for a deployment by its owner (its proof held, ai-agents saying
     so), where the person talking to it is the one whose work it is.
     """
@@ -263,9 +263,9 @@ def publication_place_refusal() -> Optional[str]:
         kernel_holds_owner_secrets,
         launched_for,
     )
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         return VISITORS
     launched = bool(launched_for())
     if (launched or a_deployment_is_served()) and not (
@@ -279,12 +279,15 @@ def mail_place_refusal() -> Optional[str]:
     """Why no skill mails from this runtime, or ``None``.
 
     A runtime held to its application's own routes answers the mail route to
-    nobody in its sandbox (`apps.visitors.OwnRoutesOnly`), and mailing an
+    nobody in its sandbox (`apps.anonymous_shared.OwnRoutesOnly`), and mailing an
     owner on a visitor's word is not decided: unavailable there, said.
     """
-    from agent_runtimes.apps.visitors import held_to_own_routes, visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import (
+        held_to_own_routes,
+        anonymous_shared_runtime,
+    )
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         return VISITORS
     if held_to_own_routes():
         return NO_MAIL_HERE
@@ -338,10 +341,10 @@ def _held_identity(agent_id: str = "") -> None:
         principal_token,
         principal_token_refusal,
     )
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.models.models import app_instance_of
 
-    if visitors_runtime() or not _serves_deployments():
+    if anonymous_shared_runtime() or not _serves_deployments():
         runs_for()
         return
     if agent_id:
@@ -361,14 +364,14 @@ def sandbox_may_ask(method: str, path: str) -> bool:
     """Whether a loopback call is a skill asking who the runtime runs for, or for its events.
 
     On a runtime held to its application's own routes
-    (`apps.visitors.OwnRoutesOnly`): the identity at any time — it is the
+    (`apps.anonymous_shared.OwnRoutesOnly`): the identity at any time — it is the
     owner's public face there — and the events only while code the agent was
-    let run is running, as its tool calls are. Never on the visitors' runtime.
+    let run is running, as its tool calls are. Never on the anonymous shared runtime.
     """
     from agent_runtimes.apps.enforcement import code_is_running
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         return False
     if method == "GET" and _IDENTITY_PATH.match(path):
         return True

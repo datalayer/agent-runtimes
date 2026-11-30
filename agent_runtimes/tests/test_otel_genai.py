@@ -31,7 +31,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent_runtimes.apps import visitors
+from agent_runtimes.apps import anonymous_shared
 from agent_runtimes.otel import genai
 from agent_runtimes.otel.genai import (
     SCOPE,
@@ -149,12 +149,12 @@ def test_a_visitor_s_turn_is_never_captured(
     settings = instrumentation_settings(provider, environ={})
     assert settings.include_content is True
 
-    reset = visitors.enter_visitor_run("visitor-1")
+    reset = anonymous_shared.enter_visitor_run("visitor-1")
     try:
         assert settings.include_content is False
         _agent(settings).run_sync("Weather in Paris?")
     finally:
-        visitors.leave_visitor_run(reset)
+        anonymous_shared.leave_visitor_run(reset)
 
     spans = memory.get_finished_spans()
     (tool,) = _by_operation(spans)["execute_tool"]

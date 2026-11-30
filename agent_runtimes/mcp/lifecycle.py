@@ -757,7 +757,7 @@ class MCPLifecycleManager:
             # which the gateway reads as a run with an identity of its own.
             # Seen 6 November 2026: the home page's Accounting could not open
             # `odoo-accounting`, its runtime holding no key at all.
-            # On the visitors' runtime, the gateway's Odoo servers start with
+            # On the anonymous shared runtime, the gateway's Odoo servers start with
             # the demo books' key, for a catalogue Battle's runs alone.
             principal = self._principal_key(server_id, config, env)
             if not principal and self._asks_for_datalayer_key(config):
