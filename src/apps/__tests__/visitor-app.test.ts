@@ -6,7 +6,7 @@
 /**
  * A public application in the element, for a visitor without an account:
  * an example kept warm or an address open to visitors
- * run on the anonymous shared runtime with a visitor's token for it; a decision
+ * run on the Anonymous Shared Runtime with a visitor's token for it; a decision
  * framed; a private address, one that reaches its owner's connections, or
  * an example not kept, said in one sentence naming the embed token.
  */
@@ -104,7 +104,7 @@ describe('a visitor’s application', () => {
     });
   });
 
-  it('runs an example the anonymous shared runtime keeps warm, with a token for its id', async () => {
+  it('runs an example the Anonymous Shared Runtime keeps warm, with a token for its id', async () => {
     const read = await readVisitorApp({ app: 'web-research' });
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
@@ -117,7 +117,7 @@ describe('a visitor’s application', () => {
     });
   });
 
-  it('runs an example the anonymous shared runtime does not keep at the address of its name, drawn from the bundle’s Appspec, never the deployment’s copy (the landing’s marketer-anonymous-shared)', async () => {
+  it('runs an example the Anonymous Shared Runtime does not keep at the address of its name, drawn from the bundle’s Appspec, never the deployment’s copy (the landing’s marketer-anonymous-shared)', async () => {
     // The deployment's copy: an older version, without the title bar's items.
     const deployed = {
       schema: 'agent.app/v1',
@@ -234,7 +234,7 @@ describe('a visitor’s application', () => {
     expect(kept.app.id).toBe('marketer-anonymous-shared');
   });
 
-  it('finds nothing for an example the anonymous shared runtime does not keep when no address of its name is deployed, naming the ones it keeps to the developer', async () => {
+  it('finds nothing for an example the Anonymous Shared Runtime does not keep when no address of its name is deployed, naming the ones it keeps to the developer', async () => {
     const read = await readVisitorApp({
       app: 'accounting',
       fetcher: answer(404, {
@@ -273,7 +273,7 @@ describe('a visitor’s application', () => {
     ).toEqual({ kind: 'decision', app: 'pick-a-laptop' });
   });
 
-  it('reads an address from ai-agents without a token, and runs it on the anonymous shared runtime as at:<slug>', async () => {
+  it('reads an address from ai-agents without a token, and runs it on the Anonymous Shared Runtime as at:<slug>', async () => {
     const spec = {
       schema: 'agent.app/v1',
       id: 'research',

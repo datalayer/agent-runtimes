@@ -42,7 +42,7 @@ runtime).
 What keeps it the person's: the files are the runtime's own, mode 0600 in a
 0700 directory of its home, on the pod's own disk — a runtime is one person's,
 never shared, and its disk is gone when it ends; nothing is logged but the
-session's state, never a cookie; an anonymous shared runtime refuses it outright, and
+session's state, never a cookie; an Anonymous Shared Runtime refuses it outright, and
 so does a deployment's (its routes are its application's alone). The platform
 keeps no browser profile per person, so a new runtime asks again.
 
@@ -564,7 +564,7 @@ def settings_cookie(provider: SessionProvider) -> str:
     """
     The person's session pasted in Settings, as this runtime was given it; ``""`` when none here.
 
-    Never on an anonymous shared runtime nor a deployment's (the catalogue gives it to
+    Never on an Anonymous Shared Runtime nor a deployment's (the catalogue gives it to
     neither: a person's own runtime alone), nor once the person signed out here.
     """
     if not provider.settings_secret or provider.id in _SIGNED_OUT:

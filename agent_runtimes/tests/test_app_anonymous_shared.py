@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Signed-out sessions, on the anonymous shared runtime.
+"""Signed-out sessions, on the Anonymous Shared Runtime.
 
 Through the real routes, in process, on agents made as the create route makes
 them: one visitor never reads, drives or lists another's session on the same
@@ -242,7 +242,7 @@ def test_only_the_application_routes_answer_anybody_but_itself(
     assert made.status_code == 404
     assert (
         made.json()["detail"]
-        == "This route of the anonymous shared runtime is its own."
+        == "This route of the Anonymous Shared Runtime is its own."
     )
 
 
@@ -533,7 +533,7 @@ class Address:
 
 @pytest.fixture()
 def address(monkeypatch: pytest.MonkeyPatch) -> Iterator[Address]:
-    """An address the anonymous shared runtime resolves.
+    """An address the Anonymous Shared Runtime resolves.
 
     Yields
     ------
@@ -809,7 +809,7 @@ def test_the_kept_runtime_talks_to_a_visitor_of_its_own_address(
     # The keeper's own agent is not the token's.
     named = client.post(AGUI, headers=visitor, json=agui("thread-k2"))
     assert named.status_code == 403 and named.json()["detail"] == OTHER_APPLICATION
-    # Its turns a day, as on the anonymous shared runtime.
+    # Its turns a day, as on the Anonymous Shared Runtime.
     second = client.post(
         "/api/v1/apps/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k3")
     )
@@ -850,7 +850,7 @@ def test_a_visitors_token_is_verified_where_a_deployment_is_served(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A runtime serving a deployment asks ai-inference who the visitor is,
-    as the anonymous shared runtime does; one serving none refuses them."""
+    as the Anonymous Shared Runtime does; one serving none refuses them."""
     from agent_runtimes.apps import principal
 
     monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV, raising=False)
@@ -879,7 +879,7 @@ def test_a_visitors_token_is_verified_where_a_deployment_is_served(
 
 
 def test_a_visitors_turn_on_a_deployment_calls_its_models_with_their_token() -> None:
-    """In a visitor's turn their own token, as on the anonymous shared runtime (their
+    """In a visitor's turn their own token, as on the Anonymous Shared Runtime (their
     limits, nobody's account); in anybody else's, the principal's."""
 
     async def principal_key() -> str:

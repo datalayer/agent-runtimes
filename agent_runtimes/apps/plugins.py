@@ -167,7 +167,7 @@ def app_plugins_state(
     ``GET /plugins/state`` says it.
 
     Asked for one application, by whoever already knows its id — the page
-    running it — so that a runtime shared by several (the anonymous shared runtime)
+    running it — so that a runtime shared by several (the Anonymous Shared Runtime)
     says nothing of the others. Its own plugin, ``agent-app-<id>``, when the
     runtime was configured with it, as the platform holds it — enabled and
     activated, or not; nothing otherwise: the page's plugin of that name then

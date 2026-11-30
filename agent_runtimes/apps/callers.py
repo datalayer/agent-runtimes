@@ -17,7 +17,7 @@ conversation costs one call and a revoked token stops within minutes.
 
 A visitor without an account holds a token ai-inference minted for them,
 naming the visitor and the one application it is for: it is what
-ai-inference's ``/anonymous/whoami`` accepts, and only the anonymous shared runtime
+ai-inference's ``/anonymous/whoami`` accepts, and only the Anonymous Shared Runtime
 answers it (`agent_runtimes.apps.anonymous_shared`), which in turn
 answers nobody signed in.
 
@@ -298,7 +298,7 @@ class CallerVerifier:
         visitor = is_anonymous_audience(claims)
         if not visitor and anonymous_shared_runtime():
             raise CallerRefused(403, ONLY_VISITORS)
-        # A visitor is answered by the anonymous shared runtime, and by the runtime a
+        # A visitor is answered by the Anonymous Shared Runtime, and by the runtime a
         # deployment with code of its own is kept on, which runs it for them
         # (decided 14 October 2026): nowhere else.
         if visitor and not (anonymous_shared_runtime() or a_deployment_is_served()):

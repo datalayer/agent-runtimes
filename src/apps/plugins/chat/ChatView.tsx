@@ -1488,7 +1488,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * Run as an anonymous visitor (the user, 15 November 2026): the prompt
    * closed while the temporary key is asked for and checked — minted, and
-   * the application's agent made on the anonymous shared runtime — then open until
+   * the application's agent made on the Anonymous Shared Runtime — then open until
    * the turns the host counts or the conversation's minutes are spent.
    */
   const anonymousConfig = config?.anonymous;
@@ -1708,7 +1708,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * Whether its host runs an application here, said by the host — not by
    * whether the application's plugin is up: while its runtime does not hold
    * it, its page plugin stands down, and its chat is then never sent
-   * to the runtime's bare agent route — on the anonymous shared runtime one that is
+   * to the runtime's bare agent route — on the Anonymous Shared Runtime one that is
    * not published. It speaks to the application's session API,
    * whose refusal says why.
    */

@@ -153,7 +153,7 @@ def test_a_skill_publishes_through_the_middleware_while_its_code_runs(
 def test_no_skill_publishes_the_owners_work_for_somebody_else(
     runtime_app: FastAPI, launched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Launched by a visitor, or the anonymous shared runtime: the owner is not the one asking."""
+    """Launched by a visitor, or the Anonymous Shared Runtime: the owner is not the one asking."""
     from agent_runtimes.apps import enforcement, principal
 
     monkeypatch.setattr(enforcement, "code_is_running", lambda: True)

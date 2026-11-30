@@ -85,7 +85,7 @@ def test_the_anonymous_shared_runtime_starts_the_books_server_with_the_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _given(monkeypatch)
-    # Not the anonymous shared runtime: nothing.
+    # Not the Anonymous Shared Runtime: nothing.
     assert books_start_key("odoo-accounting", {}) == ""
     monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     assert books_start_key("odoo-accounting", {}) == BOOKS
@@ -214,7 +214,7 @@ def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
 # The user, 19 November 2026: "the demo agents should try to start mcp server
 # as much as possible ... accountant should also use the odoo account mcp
 # server connected to the demo odoo, use the same credential as the Accounting
-# agent in the accounting stage". The key the anonymous shared runtime holds is that
+# agent in the accounting stage". The key the Anonymous Shared Runtime holds is that
 # account's own: a visitor's run of one of its public deployments reaches the
 # gateway's servers its application connects to, read only and in its owner's
 # account, with it. Nobody else's deployment does.

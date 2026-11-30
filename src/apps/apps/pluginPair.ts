@@ -62,7 +62,7 @@ export const appPluginsBase = (runtimeUrl: string, appId: string): string =>
  *
  * - **In the browser alone**: none — the page is its own runtime.
  * - **On Datalayer**: the runtime its agent was made on, once reported
- *   (`agent_base_url`) — at its address, embedded, on the anonymous shared runtime.
+ *   (`agent_base_url`) — at its address, embedded, on the Anonymous Shared Runtime.
  * - **Here** (`local`, `jupyter`): the workspace's server, once it runs —
  *   after the agent was made there with the application, never before.
  */

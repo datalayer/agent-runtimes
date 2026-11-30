@@ -12,11 +12,11 @@
  *
  * - **an example Datalayer keeps warm for visitors** (`web-research`,
  *   `customer-interview`): its Appspec from the catalogue this bundle
- *   carries; the anonymous shared runtime answers its id;
+ *   carries; the Anonymous Shared Runtime answers its id;
  * - **an application at its address** (`accounting-stage`): ai-agents'
  *   `GET /apps/deployments/at/<slug>` without a token says what its page is
  *   drawn from — the Appspec of the version it runs — and whether somebody
- *   signed out may talk to it (`session.opens`); the anonymous shared runtime
+ *   signed out may talk to it (`session.opens`); the Anonymous Shared Runtime
  *   answers `at:<slug>`, making the address's agent when first talked to —
  *   or, for a version with code of its own (`runs_code`), its deployment's
  *   always-on runtime (`always_on_runtime.url`), which runs that code;
@@ -37,12 +37,12 @@
  * The conversation then runs as the landing's signed-out one does: the chat
  * mints the visitor's token itself from ai-inference (`useVisitorToken`,
  * `POST /anonymous/token {app}`), minted again before it runs out, and talks
- * to the anonymous shared runtime with it — in every mode, inline or floating.
+ * to the Anonymous Shared Runtime with it — in every mode, inline or floating.
  *
  * What a visitor may not have is said in one sentence, before anything is
  * drawn (fail fast): a private address (ai-agents answers *No application is
  * at this address*), one that acts through its owner's connections or
- * documents (ai-agents' own reason), an example the anonymous shared runtime does
+ * documents (ai-agents' own reason), an example the Anonymous Shared Runtime does
  * not keep. Each says the embed token is what an embed of it takes.
  *
  * Pure but for the one request, given or `fetch`.
@@ -58,13 +58,13 @@ import type { DatalayerVisitors } from '../apps/visitorToken';
 import { runnable } from './embedConfig';
 
 /**
- * Where the anonymous shared runtimes are reached, on ai-agents' host: the
+ * Where the Anonymous Shared Runtimes are reached, on ai-agents' host: the
  * service `datalayer-anonymous-shared`, which proxies a visitor to one of the
  * runtimes the Operator launches and keeps. Runtime paths follow it unchanged.
  */
 export const ANONYMOUS_SHARED_PATH = '/api/anonymous-shared/v1/runtime';
 
-/** The examples the anonymous shared runtimes keep warm (`AGENT_RUNTIMES_ANONYMOUS_SHARED`, the Operator's `operator.anonymousShared.warm`). */
+/** The examples the Anonymous Shared Runtimes keep warm (`AGENT_RUNTIMES_ANONYMOUS_SHARED`, the Operator's `operator.anonymousShared.warm`). */
 export const ANONYMOUS_SHARED_EXAMPLES: readonly string[] = [
   'web-research',
   'customer-interview',
@@ -76,7 +76,7 @@ export const AT_PREFIX = 'at:';
 /**
  * Datalayer's services for a visitor, where the element names none (`api`)
  * and the platform's configuration says none: ai-agents, where an address is
- * read, and beside it the anonymous shared runtime — the AI plane, as core's plane
+ * read, and beside it the Anonymous Shared Runtime — the AI plane, as core's plane
  * table says it, never a literal of this bundle's own. Not Spacer's address,
  * which reads an application with its embed token: the two live on different
  * planes (ai-agents on run1, Spacer on core1), found 15 October 2026 on
@@ -102,7 +102,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 /** What `app` with no token resolves to. */
 export type VisitorApp =
-  /** A chat or a widget a visitor talks to on the anonymous shared runtime. */
+  /** A chat or a widget a visitor talks to on the Anonymous Shared Runtime. */
   | { kind: 'visitors'; app: AppSpec; visitors: DatalayerVisitors }
   /** A decision, framed from Datalayer's run page. */
   | { kind: 'decision'; app: string }
@@ -122,7 +122,7 @@ export const notBundledSentence = (app: string): string =>
 export const MISSING_SENTENCE = 'No application is at this address.';
 
 /**
- * Where a visitor's conversation with `app` runs: the anonymous shared runtime beside
+ * Where a visitor's conversation with `app` runs: the Anonymous Shared Runtime beside
  * ai-agents — or `runtime`, the always-on runtime of a deployment with code
  * of its own — its token from ai-inference, at `inference` when it is
  * named, else beside ai-agents.
@@ -147,7 +147,7 @@ export function visitorsAt(
 export const TOKEN_HINT =
   'Embedded for a visitor it refuses, it takes its embed token (the "token" attribute).';
 
-/** The sentence for an example the anonymous shared runtime does not keep. */
+/** The sentence for an example the Anonymous Shared Runtime does not keep. */
 export const notKeptSentence = (app: string): string =>
   `datalayer-app: "${app}" is an example Datalayer does not keep ready for visitors (${ANONYMOUS_SHARED_EXAMPLES.join(', ')} are); embed it at its address once it is deployed. ${TOKEN_HINT}`;
 
@@ -157,7 +157,7 @@ export const refusedSentence = (reason: string): string =>
 
 /**
  * Read what `app` is for a visitor without an account: a decision to frame,
- * an example or an address to run on the anonymous shared runtime, or a sentence.
+ * an example or an address to run on the Anonymous Shared Runtime, or a sentence.
  *
  * @param api - Datalayer's services (ai-agents, and ai-inference unless
  *   `inference` names it): the `api` attribute; the AI plane unless given.
@@ -207,7 +207,7 @@ export async function readVisitorApp({
         visitors: visitorsAt(agents, example.id, undefined, mints),
       };
     }
-    // An example the anonymous shared runtime does not keep may be deployed at an
+    // An example the Anonymous Shared Runtime does not keep may be deployed at an
     // address of the same name (the landing's marketer-anonymous-shared and the like,
     // whose specs the catalogue carries since 14 November 2026): read it there.
     if (!SLUG.test(named)) {

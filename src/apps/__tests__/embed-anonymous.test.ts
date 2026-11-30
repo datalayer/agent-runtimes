@@ -88,7 +88,7 @@ describe('<datalayer-app anonymous max-turns sign-in>', () => {
     );
   });
 
-  it('hands the preview to the chat only for a visitor on the anonymous shared runtime', () => {
+  it('hands the preview to the chat only for a visitor on the Anonymous Shared Runtime', () => {
     const element = readFileSync(
       join(__dirname, '..', 'embed', 'element.tsx'),
       'utf8',

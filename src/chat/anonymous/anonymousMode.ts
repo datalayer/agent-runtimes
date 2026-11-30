@@ -8,7 +8,7 @@
  * what the chat is told (`runAsAnonymous`, `maxTurns`, where *Sign in* goes),
  * what it says, and the visitor's turns as this browser counts them.
  *
- * The anonymous shared runtime is the authority: it admits so many turns a day per
+ * The Anonymous Shared Runtime is the authority: it admits so many turns a day per
  * visitor and so many minutes per conversation, and refuses past them in
  * its own sentence. The count here is for what the chat shows — the turns
  * left, the prompt closed once they are taken — and for nothing else. With
@@ -33,7 +33,7 @@ export type ChatAnonymous = {
   /**
    * The limited preview's call to action in the host's words, for a viewer
    * who has no reason to sign in (a signed-in person trying a demo on the
-   * anonymous shared runtime): its sentence in place of *Sign in to save your
+   * Anonymous Shared Runtime): its sentence in place of *Sign in to save your
    * work.*, its button's word in place of *Sign in*, and what the button
    * does — in the limited-preview indicator's overlay
    * (`apps/plugins/limited-preview`). The turns left and the rest stay.
@@ -52,7 +52,7 @@ export type ChatCallToAction = {
 };
 
 /**
- * A conversation's minutes on the anonymous shared runtime (its chart's default):
+ * A conversation's minutes on the Anonymous Shared Runtime (its chart's default):
  * the temporary key's clock, held full until the first question.
  */
 export const ANONYMOUS_MINUTES = 15;
@@ -196,7 +196,7 @@ export function anonymousRefusal({
 const AUTH_REFUSAL =
   /\b(401|403)\b|unauthori[sz]ed|forbidden|not authenticated|authentication (required|failed)|requires? (a )?sign[- ]?in|sign in to use|needs you signed in|without an account/i;
 
-/** The anonymous shared runtime's refusal of a tool in a visitor's turn. */
+/** The Anonymous Shared Runtime's refusal of a tool in a visitor's turn. */
 const VISITOR_REFUSAL =
   /^\W*Without an account (it only reads|nobody is asked)/;
 
@@ -248,7 +248,7 @@ export function isAuthRefusal(call: {
     }
   }
   const answer = textOf(call.result);
-  // The anonymous shared runtime's own refusal, returned as the tool's answer
+  // The Anonymous Shared Runtime's own refusal, returned as the tool's answer
   // (`agent_runtimes.apps.anonymous_shared`): "Without an account it only reads: …".
   if (VISITOR_REFUSAL.test(answer)) {
     return true;

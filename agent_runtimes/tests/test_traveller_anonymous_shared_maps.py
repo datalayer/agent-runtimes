@@ -4,7 +4,7 @@
 """The Traveller's demo reaches Google Maps with the platform account's own key (the user, 19 November 2026).
 
 ``traveller-anonymous-shared`` connects to ``google-maps`` read only, in its owner's account, and
-optional. On the anonymous shared runtime its key is read from one place alone: the secrets of the
+optional. On the Anonymous Shared Runtime its key is read from one place alone: the secrets of the
 account that keeps the demo books (the runtime holds that account's own key,
 ``DATALAYER_BATTLE_BOOKS_API_KEY``), for a public deployment of that very account
 (``battle_books``, as the Accountant's demo reaches the demo Odoo). The server is then

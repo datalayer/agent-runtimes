@@ -627,10 +627,10 @@ def resolve_model_for_inference_provider(
         base_url = _normalize_ai_inference_base_url(
             egress_principal.inference_principal_url()
         )
-    # On the anonymous shared runtime, every call is a visitor's, with their token
+    # On the Anonymous Shared Runtime, every call is a visitor's, with their token
     # and nothing else; on a deployment's runtime, a visitor's
     # turn calls with their token too, so that they are held to the limits
-    # they would be on the anonymous shared runtime and nobody's account pays, and
+    # they would be on the Anonymous Shared Runtime and nobody's account pays, and
     # every other turn with its principal's.
     api_key = (
         turn_api_key

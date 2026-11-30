@@ -22,7 +22,7 @@
  *    without an account reads it (`visitorApp`): an
  *    example Datalayer keeps warm for visitors, or an application at its
  *    address that its owner lets anybody talk to. The conversation then
- *    runs on the anonymous shared runtime with a visitor's token the chat mints
+ *    runs on the Anonymous Shared Runtime with a visitor's token the chat mints
  *    from ai-inference itself (`api`), in every mode; one a visitor may not
  *    talk to says so in a sentence, with the embed token as what it takes.
  *    A decision is framed as before: Datalayer's run page in an iframe,
@@ -122,7 +122,7 @@ export const EMBED_MESSAGES = {
 
 /** Where an application comes from, once read. */
 export type EmbedSource =
-  /** An Appspec to draw; with `visitors`, run as a visitor without an account on the anonymous shared runtime. */
+  /** An Appspec to draw; with `visitors`, run as a visitor without an account on the Anonymous Shared Runtime. */
   | { kind: 'spec'; app: AppSpec; visitors?: DatalayerVisitors }
   | { kind: 'frame'; src: string }
   | { kind: 'said'; text: string; expired?: boolean }
@@ -514,7 +514,7 @@ export function defineDatalayerAppElement(
       if (!token) {
         // A public application, as a visitor without an account:
         // an example kept warm or an address open to visitors, run on the
-        // anonymous shared runtime; a decision framed; a refusal said.
+        // Anonymous Shared Runtime; a decision framed; a refusal said.
         // Read as `AIApplication` reads a name (one way, `resolveAIApplication`).
         return resolveAIApplication({
           app,
@@ -547,7 +547,7 @@ export function defineDatalayerAppElement(
 
     /**
      * ai-agents, where a visitor's address is read and beside which the
-     * anonymous shared runtime answers: the `api` attribute, else the platform's,
+     * Anonymous Shared Runtime answers: the `api` attribute, else the platform's,
      * else the AI plane's (`DEFAULT_API`). Not Spacer's address (`spacerUrl()`),
      * which lives on another plane.
      */

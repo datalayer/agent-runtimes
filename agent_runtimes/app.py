@@ -1569,7 +1569,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         else:
             logger.info("Agent Node mode disabled (use --node to enable)")
 
-        # The anonymous shared runtime: the examples it keeps warm, their
+        # The Anonymous Shared Runtime: the examples it keeps warm, their
         # agents made through its own API once it listens.
         from .apps.anonymous_shared import loopback_url, anonymous_shared_runtime, warm
 
@@ -1719,7 +1719,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     )
 
     # One gate (the release gates, decided 14 October 2026): the
-    # anonymous shared runtime, and a runtime that serves a deployment —
+    # Anonymous Shared Runtime, and a runtime that serves a deployment —
     # always-on, or launched by a hosted page — answer anybody but the
     # pod itself only on the application's own routes, websockets and the
     # dynamic AG-UI and A2A mounts included. Inside CORS, so that a page reads

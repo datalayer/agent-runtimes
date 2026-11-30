@@ -151,7 +151,7 @@ class GenAIInstrumentationSettings(InstrumentationSettings):
     """The settings of pydantic-ai, content decided as each span is written.
 
     ``include_content`` is the setting given, except in a visitor's turn
-    and on the anonymous shared runtime, where it is always ``False``.
+    and on the Anonymous Shared Runtime, where it is always ``False``.
     """
 
     @property

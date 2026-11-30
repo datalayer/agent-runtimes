@@ -52,7 +52,7 @@ export function DatalayerAgentBridge(): JSX.Element | null {
     agentsConfig?.datalayerAgentSpecId ?? DEFAULT_DATALAYER_AGENTSPEC;
   const createPayload = agentsConfig?.datalayerCreatePayload;
   // A conversation without an account: the agent is already on
-  // the anonymous shared runtime, kept warm there; nothing is allocated or made.
+  // the Anonymous Shared Runtime, kept warm there; nothing is allocated or made.
   const visitors = agentsConfig?.datalayerVisitors;
   // An always-on deployment, on a runtime of its own: its agent was made
   // there from the deployment record as the runtime started; nothing is
@@ -65,7 +65,7 @@ export function DatalayerAgentBridge(): JSX.Element | null {
   const onDatalayer = target === 'datalayer';
 
   /*
-   * On the anonymous shared runtime, the application's agent made before the page
+   * On the Anonymous Shared Runtime, the application's agent made before the page
    * follows it: an application at its address has none until
    * a visitor opens it, and its runtime holds no plugin of it until then —
    * so the page's plugin of the pair would stand down and its chat
@@ -95,7 +95,7 @@ export function DatalayerAgentBridge(): JSX.Element | null {
     let retry: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     /*
-     * Tried again while the anonymous shared runtime cannot be reached — a reup
+     * Tried again while the Anonymous Shared Runtime cannot be reached — a reup
      * rolling it, a refused preflight, a network change — rather than a
      * dead chat that said "Failed to fetch" until the page was reloaded
      * (14 November 2026). The sentence says what failed and when it is

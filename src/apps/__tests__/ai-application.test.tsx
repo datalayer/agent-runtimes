@@ -6,7 +6,7 @@
 /**
  * `AIApplication`, the React component of the host's own page (the user,
  * 16 November 2026): in visitor mode it reads a name as the element does —
- * `marketer-anonymous-shared` at its address — and draws it on the anonymous shared runtime in
+ * `marketer-anonymous-shared` at its address — and draws it on the Anonymous Shared Runtime in
  * the anonymous preview, the Marketer's connections locked in its title
  * bar; in runtime mode it speaks to the agent already on the person's
  * runtime and makes nothing there; and `<datalayer-app>` draws through it.
@@ -116,7 +116,7 @@ afterEach(() => {
 });
 
 describe('AIApplication in visitor mode', () => {
-  it('reads marketer-anonymous-shared at its address, a skeleton meanwhile, and runs it on the anonymous shared runtime in the anonymous preview, its connections locked', async () => {
+  it('reads marketer-anonymous-shared at its address, a skeleton meanwhile, and runs it on the Anonymous Shared Runtime in the anonymous preview, its connections locked', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>(resolve => {
       release = resolve;
@@ -189,7 +189,7 @@ describe('AIApplication in visitor mode', () => {
       />,
     );
     const agentProps = seen.agent.at(-1)!;
-    // Still the anonymous shared runtime and its turns: only the words and the action change.
+    // Still the Anonymous Shared Runtime and its turns: only the words and the action change.
     expect(agentProps).toMatchObject({
       runAsAnonymous: true,
       maxTurns: 10,

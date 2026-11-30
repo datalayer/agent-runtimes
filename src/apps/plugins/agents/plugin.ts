@@ -159,7 +159,7 @@ export type AgentsConfig = {
   datalayerCreatePayload?: Record<string, unknown>;
   /**
    * A conversation without an account: the application's agent
-   * is already on the anonymous shared runtime, so nothing is allocated or created,
+   * is already on the Anonymous Shared Runtime, so nothing is allocated or created,
    * and the chat speaks to it with a visitor's token for the application.
    */
   datalayerVisitors?: DatalayerVisitors;

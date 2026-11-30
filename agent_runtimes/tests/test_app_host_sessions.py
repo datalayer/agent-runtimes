@@ -598,7 +598,7 @@ def test_ai_agents_saying_visitor_makes_a_host_token_a_visitor_of_its_one_deploy
         deployment_uid="dep-1",
     )
     assert callers.is_host_visitor(caller)
-    # The anonymous shared runtime's visitor names no deployment: not a host's.
+    # The Anonymous Shared Runtime's visitor names no deployment: not a host's.
     assert not callers.is_host_visitor(
         Caller(kind="visitor", uid="v-1", app_uid="at:desk")
     )

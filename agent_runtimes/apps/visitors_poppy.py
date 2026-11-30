@@ -1,10 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A public application's own company connection, on the anonymous shared runtime.
+"""A public application's own company connection, on the Anonymous Shared Runtime.
 
 A visitor without an account only reads (`anonymous_shared.visitor_refusal`), and acts
-in nobody's name: the anonymous shared runtime holds no principal for the
+in nobody's name: the Anonymous Shared Runtime holds no principal for the
 applications it serves. One kind of application is let further: a public
 deployment whose platform keeps a shared demo account at one company — the
 Shopper's public demo buying test orders at Datalayer's Online Shop. For it,

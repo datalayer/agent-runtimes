@@ -10,7 +10,7 @@
  * application as `AppRenderer` draws it, the assistant with the
  * application's character; a decision framed as before; a public chat or
  * widget named without a token run as a visitor without an account on the
- * anonymous shared runtime, in every mode, one a visitor may not talk to
+ * Anonymous Shared Runtime, in every mode, one a visitor may not talk to
  * said in place.
  *
  * `ChatFloating`, `AppRenderer` and the runtime hook are stood in for: what
@@ -294,7 +294,7 @@ describe('AppEmbed, the React component', () => {
     await act(async () => root.unmount());
   });
 
-  it('floats as the character alone for an application’s address, on the anonymous shared runtime too', async () => {
+  it('floats as the character alone for an application’s address, on the Anonymous Shared Runtime too', async () => {
     const app = chatApp();
     const visitors = { url: 'https://run1.example/visitors', token: 'v' };
     const { root } = await render(
@@ -311,7 +311,7 @@ describe('AppEmbed, the React component', () => {
       />,
     );
     expect(seen.floating.at(-1)!.defaultViewMode).toBe('assistant');
-    // Signed out, a visitor runs on the anonymous shared runtime: not refused.
+    // Signed out, a visitor runs on the Anonymous Shared Runtime: not refused.
     expect(held()).toMatchObject({
       app,
       target: 'datalayer',
@@ -660,7 +660,7 @@ deployment:
     await act(async () => element.remove());
   });
 
-  it('runs a public example without a token as a visitor, on the anonymous shared runtime, in every mode', async () => {
+  it('runs a public example without a token as a visitor, on the Anonymous Shared Runtime, in every mode', async () => {
     // Nobody signed in: the visitor's token is the chat's to mint.
     for (const mode of ['inline', 'bubble', 'panel', 'assistant'] as const) {
       seen.renderer.length = 0;

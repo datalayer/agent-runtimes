@@ -218,7 +218,7 @@ def _left_out(
     environment, and a skill whose optional secrets its sandbox may not hold.
 
     ``fenced`` names the servers whose secrets are the platform account's own
-    alone on the anonymous shared runtime (`battle_books.owners_secrets_of`): theirs
+    alone on the Anonymous Shared Runtime (`battle_books.owners_secrets_of`): theirs
     count only when ``owners`` holds them, never from the environment.
     """
     from agent_runtimes.apps.principal import kernel_holds_owner_secrets
@@ -2097,7 +2097,7 @@ async def create_agent(
                 Literal["local", "datalayer"], override_provider
             )
 
-        # On the anonymous shared runtime, an application's optional read connections
+        # On the Anonymous Shared Runtime, an application's optional read connections
         # in its owner's account to a server outside the gateway take their
         # secrets from the platform account's own alone, for that account's
         # deployment (`battle_books`): the Traveller's google-maps.
@@ -2244,7 +2244,7 @@ async def create_agent(
             # The version's own code is the deployment's, read from it: a request never brings code of its own (`app_code` is
             # refused by the request's model).
             served_code = None
-            # On the anonymous shared runtime nobody's principal acts: a visitor's
+            # On the Anonymous Shared Runtime nobody's principal acts: a visitor's
             # own token calls its models, and it reaches nothing of its
             # owner's.
             if serving_deployment and not anonymous_shared_runtime():

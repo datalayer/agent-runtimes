@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A public application's own company connection, on the anonymous shared runtime.
+"""A public application's own company connection, on the Anonymous Shared Runtime.
 
 ai-agents gives this runtime, with its own key, the principal's token of a
 deployment that lets its visitors use one company in its owner's account: the
@@ -258,7 +258,7 @@ async def test_a_visitors_run_is_offered_read_propose_and_confirm_at_that_compan
     world: Any, monkeypatch: Any
 ) -> None:
     """Decided 18 November 2026: `pap_mcp_call` and every company tool outside the three are
-    not offered to the model on the anonymous shared runtime — it could reach the order operation
+    not offered to the model on the Anonymous Shared Runtime — it could reach the order operation
     around the approval the gateway records."""
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
     _let_in(world)
@@ -318,7 +318,7 @@ async def test_a_deployment_not_let_further_and_another_company_are_offered_no_c
 async def test_a_signed_in_persons_run_keeps_every_company_tool(
     world: Any, monkeypatch: Any
 ) -> None:
-    """Only the anonymous shared runtime narrows the list: elsewhere the company's toolset is whole."""
+    """Only the Anonymous Shared Runtime narrows the list: elsewhere the company's toolset is whole."""
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
     toolsets = datalayer_gateway.toolsets_for_the_run(
         [],
@@ -350,7 +350,7 @@ async def test_an_ended_execution_drops_the_token_and_asks_ai_agents_once(
     world: Any, monkeypatch: Any
 ) -> None:
     """Decided 19 November 2026: after the deployment moved to a new spec version, the
-    gateway refused every call with the token held; the anonymous shared runtime drops it,
+    gateway refused every call with the token held; the Anonymous Shared Runtime drops it,
     asks for a new one once, and the call is asked again with it."""
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
     _GatewayTools.made.clear()

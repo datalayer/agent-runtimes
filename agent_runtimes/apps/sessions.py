@@ -1236,7 +1236,7 @@ class LiveSession:
         self._may_go_on()
         # A host's visitor is capped at ai-agents' exchange, and their
         # turn calls the models as the deployment's principal: not as the
-        # anonymous shared runtime's visitor, whose own token does.
+        # Anonymous Shared Runtime's visitor, whose own token does.
         host_visitor = is_host_visitor(self.opened_by)
         visitor = self.opened_by.kind == "visitor" and not host_visitor
         if visitor and counts:

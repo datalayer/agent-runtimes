@@ -22,7 +22,7 @@ serves a deployment acts as the application's principal and as nothing else
 (:mod:`agent_runtimes.apps.principal`) — never as whoever launched it — so
 there the answer is its owner's public face (handle, name, avatar; no email,
 no roles: the people talking to a hosted application are not its owner), and
-the events are the principal's. The anonymous shared runtime runs for nobody.
+the events are the principal's. The Anonymous Shared Runtime runs for nobody.
 
 **No secret crosses.** The sandbox names no token and receives none; the
 caller can only name which of the runtime's agents asks, never whose account.
@@ -71,7 +71,7 @@ NOBODY = (
     "Sign in and start it from your account."
 )
 
-#: Said on the anonymous shared runtime, which runs for whoever visits.
+#: Said on the Anonymous Shared Runtime, which runs for whoever visits.
 VISITORS = (
     "This runtime runs for visitors, not for an account: sign in and start an "
     "agent from your account."
@@ -254,7 +254,7 @@ def publication_place_refusal() -> Optional[str]:
 
     The one predicate of where a publication may be made, read by the gate
     (`apps.anonymous_shared.sandbox_may_publish`) and by readiness alike: never on the
-    anonymous shared runtime; on a runtime that serves an application, only one
+    Anonymous Shared Runtime; on a runtime that serves an application, only one
     launched for a deployment by its owner (its proof held, ai-agents saying
     so), where the person talking to it is the one whose work it is.
     """
@@ -366,7 +366,7 @@ def sandbox_may_ask(method: str, path: str) -> bool:
     On a runtime held to its application's own routes
     (`apps.anonymous_shared.OwnRoutesOnly`): the identity at any time — it is the
     owner's public face there — and the events only while code the agent was
-    let run is running, as its tool calls are. Never on the anonymous shared runtime.
+    let run is running, as its tool calls are. Never on the Anonymous Shared Runtime.
     """
     from agent_runtimes.apps.enforcement import code_is_running
     from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime

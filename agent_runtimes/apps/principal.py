@@ -1274,7 +1274,7 @@ def renewer_after_execution_ended(
 
 
 def _visitors_renewal(deployment_uid: str) -> Callable[[], Awaitable[None]]:
-    """The anonymous shared runtime's: the ended token dropped, then asked for once."""
+    """The Anonymous Shared Runtime's: the ended token dropped, then asked for once."""
 
     async def ask_fresh() -> None:
         from agent_runtimes.apps import visitors_poppy

@@ -4,7 +4,7 @@
  */
 
 /**
- * A visitor's token for the anonymous shared runtime: asked of
+ * A visitor's token for the Anonymous Shared Runtime: asked of
  * ai-inference for one application, the tab's visitor kept so that a new
  * token is the same visitor, and a refusal said in ai-inference's sentence.
  */
@@ -204,7 +204,7 @@ describe("a visitor's agent", () => {
     expect(() => visitorAgentOf('at:')).toThrow('is no application’s address');
   });
 
-  it('is asked of the anonymous shared runtime with the visitor’s token', async () => {
+  it('is asked of the Anonymous Shared Runtime with the visitor’s token', async () => {
     const fetcher = answers({
       [AGENT_URL]: [200, { agent: 'at-desk', app_id: 'helpdesk' }],
     });
@@ -236,7 +236,7 @@ describe("a visitor's agent", () => {
     const network = fetchVisitorAgent(VISITORS.url, 'visitor-token', failed);
     await expect(network).rejects.toBeInstanceOf(VisitorRuntimeUnreachable);
     await expect(network).rejects.toThrow(
-      'The anonymous shared runtime could not be reached (Failed to fetch).',
+      'The Anonymous Shared Runtime could not be reached (Failed to fetch).',
     );
     await expect(
       fetchVisitorAgent(

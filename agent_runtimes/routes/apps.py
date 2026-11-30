@@ -25,7 +25,7 @@ application's agent made here over A2A, with a card naming the address its
 callers reach it at — what ai-agents asks of the runtime a deployment is kept
 on, so that it answers at the deployment's stable address —
 and `DELETE` serves nothing any more. `POST /api/v1/apps/visitors/agent`, on
-the anonymous shared runtime, makes the agent a visitor's token names when it is not
+the Anonymous Shared Runtime, makes the agent a visitor's token names when it is not
 made yet — an application at its address — and says it and the application
 it runs: what a visitor's page asks before it follows the application here.
 
@@ -33,7 +33,7 @@ Every route checks who is calling before anything else
 (`agent_runtimes.apps.callers`): a person for `configure`; for the
 others, a person or an embed token for the application — and a browser only
 from the origins its deployment allows. A call from the machine itself needs
-no token. On the anonymous shared runtime
+no token. On the Anonymous Shared Runtime
 (`agent_runtimes.apps.anonymous_shared`) a visitor without an account, and only
 one, holding a token for the one application they talk to.
 
@@ -323,7 +323,7 @@ def _reaches(caller: Caller, agent: str) -> None:
 
 
 async def _visitors_agent(agent: str, request: Request) -> None:
-    """On the anonymous shared runtime, or the runtime a deployment with code of its
+    """On the Anonymous Shared Runtime, or the runtime a deployment with code of its
     own is kept on, the agent a visitor's new session is opened on.
 
     The visitor's token names it; an application at its address has its

@@ -115,7 +115,7 @@ export function heldTargetReason(
   // A host that names its own agent-runtimes server — `app.mount`, `agent apps
   // run --web` — is not asking for the reader's machine:
   // Local is that server, and it is offered. Held, every message of a page
-  // served by its own server went to the anonymous shared runtime instead
+  // served by its own server went to the Anonymous Shared Runtime instead
   // (seen 2026-10-10 on 1.3.96).
   if (target === 'local' && !serverUrl && !insideJupyterLab()) {
     return 'Not offered on the web for now: a local agent and the Jupyter server it starts run beside JupyterLab, not in a page.';

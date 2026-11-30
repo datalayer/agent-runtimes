@@ -70,7 +70,7 @@ deployed before the file was kept — is refused (409): deploy it again.
 
 **Signed out, on its always-on runtime** (decided 14 October 2026:
 *always-on runtime + refusal*). A visitor without an account never talks to a
-Python application on the shared anonymous shared runtime, whose plain agent would
+Python application on the shared Anonymous Shared Runtime, whose plain agent would
 answer in your code's place. ai-agents points them at the deployment's
 always-on runtime (`runs_code` and `always_on_runtime.url` in what
 `/apps/deployments/at/{slug}` answers somebody signed out); that runtime takes
@@ -85,7 +85,7 @@ them, turning always on off while it is, or moving an open address to a
 Python version not always on is refused (409, *A Python application open to
 people without an account must be always on*). One not always on, or whose
 runtime is not running now, is refused to a visitor in a sentence, never run
-as the plain agent; the anonymous shared runtime refuses such an address too.
+as the plain agent; the Anonymous Shared Runtime refuses such an address too.
 
 The services — ai-agents, durable — import only what reads a spec:
 `load_app`, `schedule_triggers`, `session_payload`; the scheduler starts a

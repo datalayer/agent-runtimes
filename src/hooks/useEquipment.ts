@@ -256,7 +256,7 @@ export function useEquipment({
           if (!signal.aborted && payload) {
             const said = readEquipmentModels(payload, model);
             // A runtime that says none of them usable is not saying which
-            // the chat runs on (the anonymous shared runtime calls the model with
+            // the chat runs on (the Anonymous Shared Runtime calls the model with
             // each visitor's own token, and holds none itself): the spec's
             // list stays, said declared.
             setModels(

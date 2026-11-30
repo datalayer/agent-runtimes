@@ -7,7 +7,7 @@ Two Battles of the catalogue race scenes on Odoo books — the invoice race
 (Sales & Accounting) and the month-end report challenge (Month-end Close) —
 whose members reach the gateway's ``odoo-accounting`` toolset. A visitor
 plays them signed out, and the nightly rehearsal plays them too, so the
-runtimes that play their members — the anonymous shared runtime, and a pool runtime
+runtimes that play their members — the Anonymous Shared Runtime, and a pool runtime
 serving the member's deployment — need a key for the books, and nobody's own
 account is there to give one.
 
@@ -25,10 +25,10 @@ verified at ``whoami``), the gate marks the run with it
 (:func:`agent_runtimes.apps.anonymous_shared.battle_of_the_run`), and only the
 gateway's Odoo servers the Battle's scenes connect to are reached with the
 key, read only as every visitor's run is (`anonymous_shared.visitor_refusal`). Any
-other run on the anonymous shared runtime leaves those servers out. A runtime given
+other run on the Anonymous Shared Runtime leaves those servers out. A runtime given
 no key keeps its own rule: a pool runtime reaches the books as its
 deployment's principal (its owner's, which it serves to visitors already),
-and the anonymous shared runtime, holding no key at all, never starts them.
+and the Anonymous Shared Runtime, holding no key at all, never starts them.
 
 **A public demo of the account that keeps the books.** The key is that
 account's own (datalayer-platform, whose Accounting the Stages show reading the
@@ -50,7 +50,7 @@ is not the gateway and is started with secrets of its own — the Traveller's
 2026) — take those secrets from one place alone: the account's own, read at
 IAM with the key (:func:`owners_secrets_of`), for that account's deployment
 alone. The server is started with them, never through the process's
-environment, which is no source for them on the anonymous shared runtime; and only a
+environment, which is no source for them on the Anonymous Shared Runtime; and only a
 run of that account's demo keeps it (:func:`owners_secrets_left_out`). No
 such secret in the account: the server is left out and nothing is said of it.
 """
@@ -170,7 +170,7 @@ def _said(connection: object, name: str, alias: str = "") -> object:
 def owners_secret_servers(connections: object) -> frozenset[str]:
     """The servers outside the gateway an application connects to optionally, read only in its owner's account.
 
-    Those whose secrets, on the anonymous shared runtime, are the account's own alone
+    Those whose secrets, on the Anonymous Shared Runtime, are the account's own alone
     (:func:`owners_secrets_of`): never the process's environment.
     """
     found = set()
@@ -277,7 +277,7 @@ async def owners_servers_of_the_run(
 ) -> frozenset[str]:
     """The gateway's servers a visitor's run reaches with the books key: its owner's own.
 
-    On the anonymous shared runtime holding the key, for a deployment whose owner is
+    On the Anonymous Shared Runtime holding the key, for a deployment whose owner is
     the account the key is of: the servers its application connects to read
     only in its owner's account. None otherwise.
     """
@@ -291,7 +291,7 @@ async def owners_servers_of_the_run(
 
 
 async def _of_the_books_account(instance: dict | None) -> bool:
-    """Whether a run serves a deployment of the account the key is of, on the anonymous shared runtime."""
+    """Whether a run serves a deployment of the account the key is of, on the Anonymous Shared Runtime."""
     from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
     owner = str((instance or {}).get("owner_uid") or "").strip()
@@ -307,7 +307,7 @@ async def owners_secrets_of(
 ) -> dict[str, dict[str, str]]:
     """By server, the account's own secrets its optional read connections are started with.
 
-    On the anonymous shared runtime holding the key, for a deployment whose owner is
+    On the Anonymous Shared Runtime holding the key, for a deployment whose owner is
     the account the key is of: of the servers :func:`owners_secret_servers`
     names, each whose every secret it is started with (``wanted``, by server:
     `DeclaredSecrets.servers`) is among the account's secrets, read at IAM
@@ -369,11 +369,11 @@ def owners_secret_servers_shown(
 ) -> tuple[frozenset[str], frozenset[str]]:
     """Of an application's servers fenced to the account's own secrets, those hidden and those running.
 
-    For what a page lists on the anonymous shared runtime: a fenced server is shown,
+    For what a page lists on the Anonymous Shared Runtime: a fenced server is shown,
     as it runs, only when it was started with the account's own secrets for a
     deployment of that account (the account as IAM already said it); hidden
     otherwise, so that a visitor hears nothing of it. Nothing off the
-    anonymous shared runtime.
+    Anonymous Shared Runtime.
     """
     from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
 
@@ -427,7 +427,7 @@ def books_servers_of(battle: str) -> frozenset[str]:
 
 
 def books_start_key(server_id: str, env: dict[str, str] | None = None) -> str:
-    """The key a books server is started with on the anonymous shared runtime, which holds no key of its own.
+    """The key a books server is started with on the Anonymous Shared Runtime, which holds no key of its own.
 
     Started so that its tools are there for a Battle's run, which reaches it
     with the key; every other run leaves it out (:func:`books_bearer`).

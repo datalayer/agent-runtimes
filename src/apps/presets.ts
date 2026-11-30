@@ -200,7 +200,7 @@ export type AgentPresetOptions = {
   datalayerAgentSpecId?: string;
   /** What the agent on that runtime is created with besides its spec — an `app_spec`. */
   datalayerCreatePayload?: Record<string, unknown>;
-  /** A conversation without an account, on the anonymous shared runtime. */
+  /** A conversation without an account, on the Anonymous Shared Runtime. */
   datalayerVisitors?: AgentsConfig['datalayerVisitors'];
   /** A deployment's agent, already on its always-on runtime. */
   datalayerKept?: AgentsConfig['datalayerKept'];
@@ -218,7 +218,7 @@ export type AgentPresetOptions = {
   presence?: ChatPresence;
   /**
    * Run as an anonymous visitor (the user, 15 November 2026): the chat
-   * mints the temporary key itself on the anonymous shared runtime
+   * mints the temporary key itself on the Anonymous Shared Runtime
    * (`datalayerVisitors`) and draws the limited preview — see
    * `ChatPluginConfig.anonymous`.
    */

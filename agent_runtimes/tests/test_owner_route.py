@@ -155,7 +155,7 @@ def test_an_identity_iam_no_longer_accepts_is_said(
 
 
 def test_the_anonymous_shared_runtime_runs_for_nobody(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The anonymous shared runtime answers no account."""
+    """The Anonymous Shared Runtime answers no account."""
     from agent_runtimes.apps.anonymous_shared import ANONYMOUS_SHARED_ENV
 
     monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")
@@ -504,7 +504,7 @@ def test_the_sandbox_reaches_the_identity_and_the_events_only_while_code_runs(
     assert outside.get("/api/v1/owner/events?agent_id=a").status_code == 404
     assert sandbox.get("/api/v1/agents").status_code == 404
     assert sandbox.delete("/api/v1/owner/events/evt-1").status_code == 404
-    # The anonymous shared runtime answers neither.
+    # The Anonymous Shared Runtime answers neither.
     monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")
     assert sandbox.get("/api/v1/owner").status_code == 404
     assert sandbox.get("/api/v1/owner/events?agent_id=a").status_code == 404

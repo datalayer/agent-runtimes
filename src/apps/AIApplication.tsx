@@ -27,7 +27,7 @@
  *
  * **Where** it runs (`runsOn`):
  *
- * - `anonymous-shared` — signed out, on the anonymous shared runtime beside ai-agents, with
+ * - `anonymous-shared` — signed out, on the Anonymous Shared Runtime beside ai-agents, with
  *   a visitor's token the chat mints from ai-inference for that one
  *   application; in agent-runtimes' anonymous mode unless
  *   `anonymous: false`: the limited preview, the turns left (`maxTurns`),
@@ -83,7 +83,7 @@ import {
   visitorsAt,
 } from './embed/visitorApp';
 
-/** Signed out, on the anonymous shared runtime. */
+/** Signed out, on the Anonymous Shared Runtime. */
 export type AIApplicationAnonymousShared = {
   kind: 'anonymous-shared';
   /**
@@ -112,7 +112,7 @@ export type AIApplicationAnonymousShared = {
   /**
    * The preview's call to action in the host's words, in place of *Sign in*:
    * for a viewer the host knows is signed in, who tries the demo on the
-   * anonymous shared runtime all the same (*Open your own Shopper*).
+   * Anonymous Shared Runtime all the same (*Open your own Shopper*).
    */
   callToAction?: ChatCallToAction;
   /**
@@ -164,7 +164,7 @@ export type AIApplicationRunsOn =
 
 /** What a name, or an Appspec, comes to where it runs. */
 export type ResolvedAIApplication =
-  /** An Appspec to draw; with `visitors`, on the anonymous shared runtime. */
+  /** An Appspec to draw; with `visitors`, on the Anonymous Shared Runtime. */
   | { kind: 'spec'; app: AppSpec; visitors?: DatalayerVisitors }
   /** A decision: Datalayer's run page, framed. */
   | { kind: 'frame'; src: string }
@@ -205,7 +205,7 @@ const pageOrigin = (): string =>
 
 /**
  * What an Appspec comes to where it runs, at once: for a visitor, on the
- * anonymous shared runtime — the one the host read, else the example's of its id.
+ * Anonymous Shared Runtime — the one the host read, else the example's of its id.
  */
 export function resolvedSpec(
   app: AppSpec,
