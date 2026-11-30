@@ -394,7 +394,8 @@ def test_the_secrets_given_to_the_runtime_are_held() -> None:
         set_runtime_credentials(given[1], None)
         CodeSandboxManager().configure(
             variant="jupyter-server",
-            jupyter_url=f"http://127.0.0.1:1/?token={given[2]}",
+            jupyter_url="http://127.0.0.1:1/",
+            jupyter_token=given[2],
             env_vars={"R19_SANDBOX_TOKEN": SENTINEL},
         )
         _clean(redact(" ".join(given)))

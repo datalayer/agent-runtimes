@@ -145,7 +145,7 @@ async def test_create_agent_from_library_spec_applies_full_defaults(
     )
     monkeypatch.setattr(agents_route, "get_library_agent_spec", lambda _id: spec)
     monkeypatch.setattr(
-        agents_route, "_test_jupyter_sandbox", lambda _url: (True, None)
+        agents_route, "_test_jupyter_sandbox", lambda _url, _token: (True, None)
     )
 
     class _DummySandbox:
@@ -153,6 +153,7 @@ async def test_create_agent_from_library_spec_applies_full_defaults(
 
     class _DummySandboxManager:
         variant = "jupyter-server"
+        config = type("Config", (), {"jupyter_token": "test"})()
 
         def configure_from_url(self, _url: str) -> None:
             pass
@@ -176,7 +177,7 @@ async def test_create_agent_from_library_spec_applies_full_defaults(
     request = CreateAgentRequest(
         name="Spec Agent",
         agent_spec_id="demo/spec",
-        jupyter_sandbox="http://localhost:8888?token=test",
+        jupyter_sandbox="http://localhost:8888",
     )
 
     response = await create_agent(request, _DummyRequest())

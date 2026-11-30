@@ -857,8 +857,8 @@ def serve(
             "--jupyter-sandbox",
             "-j",
             envvar="AGENT_RUNTIMES_JUPYTER_SANDBOX",
-            help="Jupyter sandbox URL with token (e.g., http://localhost:8888?token=xxx). "
-            "If provided, uses a Jupyter kernel for code execution instead of local eval.",
+            help="Jupyter sandbox URL (e.g., http://localhost:8888), its token in JUPYTER_TOKEN, "
+            "never in the URL. If provided, uses a Jupyter kernel for code execution instead of local eval.",
         ),
     ] = None,
     generated_code_folder: Annotated[
@@ -1021,7 +1021,7 @@ def serve(
         agent-runtimes serve local: --codemode --mcp-servers tavily --skills web_search,github_lookup
 
         # A Jupyter sandbox for code execution (an existing Jupyter server)
-        agent-runtimes serve local: --codemode --jupyter-sandbox "http://localhost:8888?token=my-token"
+        JUPYTER_TOKEN=my-token agent-runtimes serve local: --codemode --jupyter-sandbox http://localhost:8888
 
         # Another protocol
         agent-runtimes serve local:crawler --protocol vercel-ai

@@ -404,7 +404,7 @@ def _configure(client: Any, spec_id: str, env_vars: List[Dict[str, str]]) -> Any
         json={
             "agent_spec_id": spec_id,
             "env_vars": env_vars,
-            "jupyter_sandbox": "http://127.0.0.1:2300?token=t",
+            "jupyter_sandbox": "http://127.0.0.1:2300",
             "mcp_proxy_url": "http://127.0.0.1:8765/api/v1/mcp/proxy",
         },
     )
@@ -691,7 +691,7 @@ def _launch_configure(client: Any, spec_id: str, env_vars: List[Dict[str, str]])
         json={
             "agent_spec_id": spec_id,
             "env_vars": env_vars,
-            "jupyter_sandbox": "http://127.0.0.1:2300?token=t",
+            "jupyter_sandbox": "http://127.0.0.1:2300",
             "launch_app_spec": WEB_APP,
             "launch_app_instance": {"app_uid": "app-1", "deployment_uid": "dep-1"},
         },
@@ -757,7 +757,7 @@ def test_mcp_servers_start_sets_a_launched_application_s_secrets_before_its_agen
 
     body = {
         "env_vars": [*ACCOUNT, {"name": "TAVILY_API_KEY", "value": TAVILY}],
-        "jupyter_sandbox": "http://127.0.0.1:2300?token=t",
+        "jupyter_sandbox": "http://127.0.0.1:2300",
         "launch_app_spec": WEB_APP,
     }
     with pytest.MonkeyPatch.context() as patch:
@@ -1299,7 +1299,7 @@ def test_the_owners_stay_out_of_the_sandbox_it_is_given(
         "/api/v1/agents/mcp-servers/start",
         json={
             "env_vars": [{"name": "R19_SKILL_TOKEN", "value": KERNEL_SECRET}],
-            "jupyter_sandbox": "http://127.0.0.1:2300?token=t",
+            "jupyter_sandbox": "http://127.0.0.1:2300",
         },
     )
     assert answered.status_code == 200, answered.text

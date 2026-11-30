@@ -57,7 +57,8 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-#: The Jupyter server of the runtime's Pod, its token in its query.
+#: The Jupyter server of the runtime's Pod, its address alone: its token is
+#: ``JUPYTER_TOKEN`` (the runtime's Secret), never in a URL.
 JUPYTER_SANDBOX_ENV = "AGENT_RUNTIMES_JUPYTER_SANDBOX"
 
 #: Where the sessions are kept in the Jupyter container: never under its home.
@@ -98,10 +99,17 @@ class JupyterHostFailed(RuntimeError):
 
 
 def jupyter_url() -> str:
-    """The runtime's Jupyter server, or ``""`` when its Pod has none."""
+    """The runtime's Jupyter server, its address alone, or ``""`` when its Pod has none.
+
+    A query string the address still carries (a token, from a platform older
+    than WHAT_RUNS 2.4) is dropped: the token is :func:`jupyter_token`'s.
+    """
+    from urllib.parse import urlsplit
+
     named = os.environ.get(JUPYTER_SANDBOX_ENV, "").strip()
     if named:
-        return named
+        parts = urlsplit(named)
+        return f"{parts.scheme}://{parts.netloc}{parts.path}".rstrip("/")
     try:
         from agent_runtimes.services.code_sandbox_manager import (
             get_code_sandbox_manager,
@@ -109,13 +117,37 @@ def jupyter_url() -> str:
 
         config = get_code_sandbox_manager().config
         if config.variant == "jupyter-server" and config.jupyter_url:
-            if config.jupyter_token and "token=" not in config.jupyter_url:
-                separator = "&" if "?" in config.jupyter_url else "?"
-                return f"{config.jupyter_url}{separator}token={config.jupyter_token}"
             return str(config.jupyter_url)
     except Exception:
         pass
     return ""
+
+
+def jupyter_token() -> str:
+    """The token of the runtime's Jupyter server: ``JUPYTER_TOKEN`` (the
+    runtime's Secret) for the server the Pod names, else the one its sandbox
+    manager holds. Never read from a URL.
+
+    Raises
+    ------
+    JupyterHostFailed
+        No token is known for it, in a sentence.
+    """
+    from agent_runtimes.services.code_sandbox_manager import (
+        JupyterTokenMissing,
+        get_code_sandbox_manager,
+        jupyter_token_of_environment,
+    )
+
+    url = jupyter_url()
+    if not os.environ.get(JUPYTER_SANDBOX_ENV, "").strip():
+        held = str(get_code_sandbox_manager().config.jupyter_token or "")
+        if held:
+            return held
+    try:
+        return jupyter_token_of_environment(url)
+    except JupyterTokenMissing as missing:
+        raise JupyterHostFailed(str(missing)) from None
 
 
 def available() -> bool:
@@ -558,10 +590,11 @@ def _run(code: str, timeout: float) -> str:
     url = jupyter_url()
     if not url:
         raise JupyterHostFailed("This runtime has no Jupyter container.")
+    token = jupyter_token()
     from code_sandboxes import CodeSandboxClient
 
     sandbox = CodeSandboxClient.create(
-        variant="jupyter-server", server_url=url, reuse_kernel=False
+        variant="jupyter-server", server_url=url, token=token, reuse_kernel=False
     ).sandbox
     sandbox.start()
     try:

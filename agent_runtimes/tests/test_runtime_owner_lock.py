@@ -692,11 +692,15 @@ def test_the_sandbox_the_pod_names_at_launch_gives_the_runtimes_token(
     monkeypatch.setattr(
         code_sandbox_manager, "get_code_sandbox_manager", lambda: _Unconfigured()
     )
+    # The token is the runtime's Secret's, in JUPYTER_TOKEN: never the URL's.
     monkeypatch.setenv(
         "AGENT_RUNTIMES_JUPYTER_SANDBOX",
-        "http://127.0.0.1:2300/jupyter/server/pool/x?token=from-the-pod",
+        "http://127.0.0.1:2300/jupyter/server/pool/x?token=from-the-url",
     )
-    assert callers.sandbox_token() == "from-the-pod"
+    monkeypatch.delenv("JUPYTER_TOKEN", raising=False)
+    assert callers.sandbox_token() == ""
+    monkeypatch.setenv("JUPYTER_TOKEN", "from-the-secret")
+    assert callers.sandbox_token() == "from-the-secret"
     monkeypatch.delenv("AGENT_RUNTIMES_JUPYTER_SANDBOX")
     assert callers.sandbox_token() == ""
 

@@ -958,10 +958,11 @@ def sandbox_token() -> str:
     """The token of the runtime's own Jupyter sandbox, or ``""`` when it has none.
 
     What its sandbox manager holds; before the companion configures it, the
-    token of the sandbox the pod names at launch
-    (``AGENT_RUNTIMES_JUPYTER_SANDBOX``, whose ``token`` the platform gives
-    the owner with the runtime's record), so that a call signed with it is
-    the owner's from the runtime's first second.
+    token of the sandbox the pod names at launch (``AGENT_RUNTIMES_JUPYTER_SANDBOX``):
+    ``JUPYTER_TOKEN``, which the runtime's Secret sets in this container and
+    the platform gives the owner with the runtime's record, so that a call
+    signed with it is the owner's from the runtime's first second. Never a
+    token read from the sandbox's URL, which carries none.
     """
     try:
         from agent_runtimes.services.code_sandbox_manager import (
@@ -973,15 +974,12 @@ def sandbox_token() -> str:
         held = ""
     if held:
         return held
-    from urllib.parse import parse_qs, urlsplit
-
     from agent_runtimes.apps.egress_principal import is_placeholder
+    from agent_runtimes.services.code_sandbox_manager import JUPYTER_TOKEN_ENV
 
-    named = (os.environ.get("AGENT_RUNTIMES_JUPYTER_SANDBOX") or "").strip()
-    try:
-        said = (parse_qs(urlsplit(named).query).get("token") or [""])[0].strip()
-    except ValueError:
+    if not (os.environ.get("AGENT_RUNTIMES_JUPYTER_SANDBOX") or "").strip():
         return ""
+    said = (os.environ.get(JUPYTER_TOKEN_ENV) or "").strip()
     return "" if not said or is_placeholder(said) else said
 
 

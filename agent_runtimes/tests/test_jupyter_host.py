@@ -296,7 +296,7 @@ class FakeBrowser:
 def alpine_with_jupyter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.delenv("AGENT_RUNTIMES_VISITORS", raising=False)
     monkeypatch.setenv(
-        "AGENT_RUNTIMES_JUPYTER_SANDBOX", "http://127.0.0.1:2300/jupyter?token=t"
+        "AGENT_RUNTIMES_JUPYTER_SANDBOX", "http://127.0.0.1:2300/jupyter"
     )
     monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / "local" / "profile"))
     monkeypatch.setattr(sessions, "on_musl", lambda: True)

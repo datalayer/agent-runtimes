@@ -522,7 +522,7 @@ def serve_server(
         mcp_servers: Comma-separated list of MCP server IDs from the catalog to start
         codemode: Enable Codemode (MCP servers become programmatic tools)
         skills: Comma-separated list of skills to enable (requires codemode)
-        jupyter_sandbox: Jupyter server URL with token (e.g., http://localhost:8888?token=xxx)
+        jupyter_sandbox: Jupyter server URL (e.g., http://localhost:8888), its token in JUPYTER_TOKEN
                         for code execution instead of local eval
         generated_code_folder: Folder for generated code bindings. When using Jupyter sandbox
                               with a shared volume, set to a path accessible by both containers.

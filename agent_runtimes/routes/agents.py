@@ -799,25 +799,25 @@ async def get_agent_spec(agent_id: str) -> dict[str, Any]:
 # ============================================================================
 
 
-def _test_jupyter_sandbox(jupyter_sandbox_url: str) -> tuple[bool, str | None]:
+def _test_jupyter_sandbox(
+    jupyter_sandbox_url: str, token: str | None
+) -> tuple[bool, str | None]:
     """
     Test connection to a Jupyter sandbox by pinging the server.
 
     Args:
-        jupyter_sandbox_url: The Jupyter server URL with optional token
+        jupyter_sandbox_url: The Jupyter server URL (a query string is dropped).
+        token: Its token, as the sandbox manager holds it (never the URL's).
 
     Returns:
         Tuple of (connected: bool, error_message: str | None)
     """
-    from urllib.parse import parse_qs, urlparse
+    from urllib.parse import urlparse
 
     import httpx
 
     try:
-        # Parse URL to extract base URL and token
         parsed = urlparse(jupyter_sandbox_url)
-        query_params = parse_qs(parsed.query)
-        token = query_params.get("token", [None])[0]
 
         # Reconstruct base URL without query params
         path = parsed.path
@@ -1362,7 +1362,7 @@ class CreateAgentRequest(BaseModel):
     )
     jupyter_sandbox: str | None = Field(
         default=None,
-        description="Jupyter server URL with token for code sandbox (e.g., http://localhost:8888?token=xxx). If provided, codemode will use Jupyter kernel instead of eval sandbox.",
+        description="Jupyter server URL for code sandbox (e.g., http://localhost:8888); its token is JUPYTER_TOKEN's, never read from the URL. If provided, codemode will use Jupyter kernel instead of eval sandbox.",
     )
     sandbox_variant: str | None = Field(
         default=None,
@@ -2208,9 +2208,7 @@ async def create_agent(
                     "skills": []
                     if caller_disabled_skills
                     else [str(skill) for skill in written_app.skills],
-                    "backend_tools": [
-                        str(tool) for tool in written_app.backend_tools
-                    ],
+                    "backend_tools": [str(tool) for tool in written_app.backend_tools],
                 },
             )
             request.skills = [
@@ -2453,7 +2451,7 @@ async def create_agent(
 
                 # Validate the Jupyter connection by running a ping execution
                 jupyter_connected, jupyter_error = _test_jupyter_sandbox(
-                    request.jupyter_sandbox
+                    request.jupyter_sandbox, sandbox_manager.config.jupyter_token
                 )
                 if not jupyter_connected:
                     logger.error(
@@ -3088,9 +3086,18 @@ async def create_agent(
             # Its spec's max_tokens and temperature, else the model's own output capacity: a provider's
             # default cut a long-thinking answer before it began (29 November 2026).
             model_settings = model_settings_from(
-                _spec_value("modelConfig", "model_config", "modelConfiguration", "model_configuration")
+                _spec_value(
+                    "modelConfig",
+                    "model_config",
+                    "modelConfiguration",
+                    "model_configuration",
+                )
                 or (
-                    getattr(get_library_agent_spec(request.agent_spec_id), "model_configuration", None)
+                    getattr(
+                        get_library_agent_spec(request.agent_spec_id),
+                        "model_configuration",
+                        None,
+                    )
                     if request.agent_spec_id
                     else None
                 ),
@@ -4444,12 +4451,12 @@ class ConfigureSandboxRequest(BaseModel):
         description=(
             "Optional Jupyter server URL for existing server mode. "
             "If omitted with variant='jupyter-server', a managed local Jupyter sandbox is used. "
-            "Can include token as query param: http://localhost:8888?token=xxx"
+            "Its token is jupyter_token, else JUPYTER_TOKEN's; never read from the URL."
         ),
     )
     jupyter_token: str | None = Field(
         default=None,
-        description="Jupyter server token (optional, overrides token in URL if provided)",
+        description="Jupyter server token (optional: unsaid, JUPYTER_TOKEN's)",
     )
 
 
@@ -4726,7 +4733,8 @@ class StartAgentMcpServersRequest(BaseModel):
     )
     jupyter_sandbox: str | None = Field(
         default=None,
-        description="Jupyter sandbox URL with token (e.g., http://127.0.0.1:8888?token=xxx). "
+        description="Jupyter sandbox URL (e.g., http://127.0.0.1:2300/<base url>), with no token: "
+        "the pod's Jupyter token is JUPYTER_TOKEN's (the runtime's Secret), never read from the URL. "
         "If provided, configures the code sandbox manager to use Jupyter for code execution.",
     )
     mcp_proxy_url: str | None = Field(
@@ -5298,6 +5306,8 @@ async def _setup_env_and_sandbox(
     sandbox_variant: str | None = None
     mcp_proxy_url: str | None = None
     if body.jupyter_sandbox:
+        from ..services.code_sandbox_manager import JupyterTokenMissing
+
         try:
             from ..services.code_sandbox_manager import get_code_sandbox_manager
 
@@ -5334,6 +5344,9 @@ async def _setup_env_and_sandbox(
                 sandbox_block["mcp_proxy_url"] = mcp_proxy_url
             existing_info["sandbox"] = sandbox_block
             request.app.state.startup_info = existing_info
+        except JupyterTokenMissing as missing:
+            # The pod's Jupyter cannot be used without its token: refused.
+            raise HTTPException(status_code=503, detail=str(missing)) from None
         except Exception as e:
             logger.warning(f"Failed to configure Jupyter sandbox: {e}")
 
