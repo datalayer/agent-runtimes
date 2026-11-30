@@ -343,6 +343,10 @@ async def test_the_record_keeps_the_press_before_the_agent_reads_the_turn(
         def start(self, uid: str, **_: object) -> None:
             pass
 
+        def facts_of(self, uid: str) -> Dict[str, Any]:
+            # What a session's start names when nothing said it (its agent).
+            return {"agent": "steward-aws"}
+
         def ran(self, uid: str) -> None:
             pass
 
