@@ -71,14 +71,14 @@ afterEach(() => {
 
 /** The agents of the public home, and their demos. */
 const SEED_AGENTS: Record<string, string> = {
-  marketer: 'marketer-tryout',
-  shopper: 'shopper-tryout',
-  accountant: 'accountant-tryout',
-  traveller: 'traveller-tryout',
-  terra: 'terra-tryout',
-  'steward-aws': 'aws-steward-tryout',
-  'data-analyst': 'data-analyst-tryout',
-  'functional-analyst': 'functional-analyst-tryout',
+  marketer: 'marketer-anonymous-shared',
+  shopper: 'shopper-anonymous-shared',
+  accountant: 'accountant-anonymous-shared',
+  traveller: 'traveller-anonymous-shared',
+  terra: 'terra-anonymous-shared',
+  'steward-aws': 'aws-steward-anonymous-shared',
+  'data-analyst': 'data-analyst-anonymous-shared',
+  'functional-analyst': 'functional-analyst-anonymous-shared',
 };
 
 const themed = (node: React.ReactNode) => (
@@ -151,7 +151,7 @@ describe('the Composer’s button', () => {
   });
 
   it('shows the workspace’s application, drawn by its host’s Composer when it contributes one', async () => {
-    const app = APP_CATALOGUE['terra-tryout'];
+    const app = APP_CATALOGUE['terra-anonymous-shared'];
     const hosted: string[] = [];
     const HostComposer = ({ app: shown }: { app: AppSpec }) => {
       hosted.push(shown.id);
@@ -178,13 +178,13 @@ describe('the Composer’s button', () => {
     );
     const dialog = await screen.findByRole('dialog');
     expect(
-      dialog.querySelector('[data-composer-portal="terra-tryout"]'),
+      dialog.querySelector('[data-composer-portal="terra-anonymous-shared"]'),
     ).toBeTruthy();
     expect(dialog.querySelector('[data-host-composer]')?.textContent).toBe(
       app.name,
     );
     expect(dialog.querySelector('[data-composer-canvas]')).toBeNull();
-    expect(hosted).toContain('terra-tryout');
+    expect(hosted).toContain('terra-anonymous-shared');
   });
 
   it('shows the view its host hands through the context where no workspace hosts the chat', async () => {
@@ -209,7 +209,7 @@ describe('the Composer’s button', () => {
   });
 
   it('closes with its close button', async () => {
-    const app = APP_CATALOGUE['marketer-tryout'];
+    const app = APP_CATALOGUE['marketer-anonymous-shared'];
     withPlatform([applicationPlugin(app, app)]);
     render(themed(<ComposerPortalButton />));
     act(() =>
@@ -224,10 +224,10 @@ describe('the Composer’s button', () => {
 
 describe('the Composer’s own content', () => {
   it('reads the application on the Composer’s own editors: its Canvas, its YAML and its Python, read only', async () => {
-    const app = APP_CATALOGUE['marketer-tryout'];
+    const app = APP_CATALOGUE['marketer-anonymous-shared'];
     const { container } = render(themed(<ComposerSource app={app} />));
     const canvas = container.querySelector(
-      '[data-composer-canvas="marketer-tryout"]',
+      '[data-composer-canvas="marketer-anonymous-shared"]',
     );
     expect(canvas).toBeTruthy();
     // The Canvas editor, loaded on first view, as a picture: its graph and its panels
@@ -244,7 +244,7 @@ describe('the Composer’s own content', () => {
     await waitFor(() =>
       expect(yaml?.querySelector('[data-app-yaml-editor]')).toBeTruthy(),
     );
-    expect(yaml?.textContent).toContain('id: marketer-tryout');
+    expect(yaml?.textContent).toContain('id: marketer-anonymous-shared');
     // Read only: no checks under the text, which is not being written.
     expect(yaml?.querySelector('[role="status"]')).toBeNull();
     act(() => screen.getByRole('button', { name: 'Python' }).click());
@@ -259,7 +259,9 @@ describe('the Composer’s own content', () => {
   }, 30_000);
 
   it('knows the Python of the catalogue’s applications only', () => {
-    expect(composerPython({ id: 'marketer-tryout' }).how).toBe('ejected');
+    expect(composerPython({ id: 'marketer-anonymous-shared' }).how).toBe(
+      'ejected',
+    );
     expect(composerPython({ id: 'accountant' })).toEqual({
       code: null,
       how: 'none',
@@ -267,7 +269,7 @@ describe('the Composer’s own content', () => {
   });
 
   it('shows the workspace’s application, else the chat’s agent as one', () => {
-    const app = APP_CATALOGUE['shopper-tryout'];
+    const app = APP_CATALOGUE['shopper-anonymous-shared'];
     expect(composedApplication(app, 'marketer')).toBe(app);
     expect(composedApplication(undefined, 'marketer')?.agent).toBe('marketer');
     expect(composedApplication(undefined, undefined)).toBeUndefined();

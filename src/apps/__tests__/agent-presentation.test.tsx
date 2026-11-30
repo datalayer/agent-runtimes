@@ -69,7 +69,7 @@ const element = (
 const link = (label: string, href: string) =>
   element('a', [text(label)], { href });
 
-const marketer = APP_CATALOGUE['marketer-tryout'];
+const marketer = APP_CATALOGUE['marketer-anonymous-shared'];
 
 beforeEach(() => navigate.mockClear());
 afterEach(() => cleanup());

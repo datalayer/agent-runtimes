@@ -219,8 +219,8 @@ def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
 # gateway's servers its application connects to, read only and in its owner's
 # account, with it. Nobody else's deployment does.
 
-DEMO_ACCOUNT = "u-datalayer-demo"
-DEMO_AGENT = "at-accountant-tryout"
+DEMO_ACCOUNT = "u-datalayer-platform"
+DEMO_AGENT = "at-accountant-anonymous-shared"
 
 
 def _connection(server: str, access: str = "read", acts_as: str = "owner") -> Any:
@@ -247,7 +247,7 @@ def demo(monkeypatch: pytest.MonkeyPatch):
         "app_uid": "01ACCOUNTANT",
         "deployment_uid": "dep-accountant",
         "version": 7,
-        "visitor_app": "at:accountant-tryout",
+        "visitor_app": "at:accountant-anonymous-shared",
         "owner_uid": DEMO_ACCOUNT,
     }
     remember_app_instance(DEMO_AGENT, instance)

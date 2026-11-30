@@ -80,14 +80,17 @@ const HEADERS = [
 
 /** Each seed agent, its public demo and its header UI. */
 const SEED: Record<string, [string, string]> = {
-  marketer: ['marketer-tryout', 'social-header'],
-  shopper: ['shopper-tryout', 'shop-header'],
-  accountant: ['accountant-tryout', 'books-header'],
-  traveller: ['traveller-tryout', 'trip-header'],
-  terra: ['terra-tryout', 'earth-header'],
-  'steward-aws': ['aws-steward-tryout', 'aws-header'],
-  'data-analyst': ['data-analyst-tryout', 'notebook-header'],
-  'functional-analyst': ['functional-analyst-tryout', 'analysis-header'],
+  marketer: ['marketer-anonymous-shared', 'social-header'],
+  shopper: ['shopper-anonymous-shared', 'shop-header'],
+  accountant: ['accountant-anonymous-shared', 'books-header'],
+  traveller: ['traveller-anonymous-shared', 'trip-header'],
+  terra: ['terra-anonymous-shared', 'earth-header'],
+  'steward-aws': ['aws-steward-anonymous-shared', 'aws-header'],
+  'data-analyst': ['data-analyst-anonymous-shared', 'notebook-header'],
+  'functional-analyst': [
+    'functional-analyst-anonymous-shared',
+    'analysis-header',
+  ],
 };
 
 const item = (ui: string, id: string): UiHeaderItemSpec =>

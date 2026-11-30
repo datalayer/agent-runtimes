@@ -114,7 +114,7 @@ describe('the identity plugin', () => {
       applicationOf('shopper:0.0.1'),
       AgentIdentityPlugin as PluginRef,
     ]);
-    header(workspaceOf('shopper-tryout-instance'));
+    header(workspaceOf('shopper-anonymous-shared-instance'));
     const shopper = getAgentPresentation('shopper')!;
     const name = await screen.findByText(shopper.name);
     expect(name.hasAttribute('data-agent-identity-name')).toBe(true);

@@ -18,10 +18,10 @@ from agent_runtimes.types import AppSpec
 # Application Definitions
 # ============================================================================
 
-ACCOUNTANT_TRYOUT_APP_0_0_9 = AppSpec.model_validate(
+ACCOUNTANT_ANONYMOUS_SHARED_APP_0_0_9 = AppSpec.model_validate(
     {
         "schema": "agent.app/v1",
-        "id": "accountant-tryout",
+        "id": "accountant-anonymous-shared",
         "version": "0.0.9",
         "name": "Accountant",
         "kind": "chat",
@@ -575,10 +575,10 @@ AWS_STEWARD_AGENT_APP_0_0_1 = AppSpec.model_validate(
     }
 )
 
-AWS_STEWARD_TRYOUT_APP_0_0_12 = AppSpec.model_validate(
+AWS_STEWARD_ANONYMOUS_SHARED_APP_0_0_12 = AppSpec.model_validate(
     {
         "schema": "agent.app/v1",
-        "id": "aws-steward-tryout",
+        "id": "aws-steward-anonymous-shared",
         "version": "0.0.12",
         "name": "Cloud Steward",
         "kind": "chat",
@@ -1641,10 +1641,10 @@ CUSTOMER_INTERVIEW_APP_0_0_3 = AppSpec.model_validate(
     }
 )
 
-DATA_ANALYST_TRYOUT_APP_0_0_8 = AppSpec.model_validate(
+DATA_ANALYST_ANONYMOUS_SHARED_APP_0_0_8 = AppSpec.model_validate(
     {
         "schema": "agent.app/v1",
-        "id": "data-analyst-tryout",
+        "id": "data-analyst-anonymous-shared",
         "version": "0.0.8",
         "name": "Data Analyst",
         "kind": "chat",
@@ -2933,10 +2933,10 @@ EXCHANGE_DESK_APP_0_0_3 = AppSpec.model_validate(
     }
 )
 
-FUNCTIONAL_ANALYST_TRYOUT_APP_0_0_3 = AppSpec.model_validate(
+FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_APP_0_0_3 = AppSpec.model_validate(
     {
         "schema": "agent.app/v1",
-        "id": "functional-analyst-tryout",
+        "id": "functional-analyst-anonymous-shared",
         "version": "0.0.3",
         "name": "Functional Analyst",
         "kind": "chat",
@@ -3831,10 +3831,10 @@ MARKETER_APP_0_0_1 = AppSpec.model_validate(
     }
 )
 
-MARKETER_TRYOUT_APP_0_0_8 = AppSpec.model_validate(
+MARKETER_ANONYMOUS_SHARED_APP_0_0_8 = AppSpec.model_validate(
     {
         "schema": "agent.app/v1",
-        "id": "marketer-tryout",
+        "id": "marketer-anonymous-shared",
         "version": "0.0.8",
         "name": "Marketer",
         "kind": "chat",
@@ -7095,10 +7095,10 @@ SHOPPER_APP_0_0_2 = AppSpec.model_validate(
     }
 )
 
-SHOPPER_TRYOUT_APP_0_0_13 = AppSpec.model_validate(
+SHOPPER_ANONYMOUS_SHARED_APP_0_0_13 = AppSpec.model_validate(
     {
         "schema": "agent.app/v1",
-        "id": "shopper-tryout",
+        "id": "shopper-anonymous-shared",
         "version": "0.0.13",
         "name": "Shopper",
         "kind": "chat",
@@ -8278,10 +8278,10 @@ SUPPORT_DESK_APP_0_0_5 = AppSpec.model_validate(
     }
 )
 
-TERRA_TRYOUT_APP_0_0_9 = AppSpec.model_validate(
+TERRA_ANONYMOUS_SHARED_APP_0_0_9 = AppSpec.model_validate(
     {
         "schema": "agent.app/v1",
-        "id": "terra-tryout",
+        "id": "terra-anonymous-shared",
         "version": "0.0.9",
         "name": "Terra",
         "kind": "chat",
@@ -8599,10 +8599,10 @@ TRAVEL_DESK_APP_0_0_2 = AppSpec.model_validate(
     }
 )
 
-TRAVELLER_TRYOUT_APP_0_0_9 = AppSpec.model_validate(
+TRAVELLER_ANONYMOUS_SHARED_APP_0_0_9 = AppSpec.model_validate(
     {
         "schema": "agent.app/v1",
-        "id": "traveller-tryout",
+        "id": "traveller-anonymous-shared",
         "version": "0.0.9",
         "name": "Traveller",
         "kind": "chat",
@@ -8918,16 +8918,16 @@ WEB_RESEARCH_APP_0_0_2 = AppSpec.model_validate(
 # ============================================================================
 
 APP_CATALOGUE: Dict[str, AppSpec] = {
-    "accountant-tryout": ACCOUNTANT_TRYOUT_APP_0_0_9,
+    "accountant-anonymous-shared": ACCOUNTANT_ANONYMOUS_SHARED_APP_0_0_9,
     "accounting": ACCOUNTING_APP_0_0_2,
     "aws-steward-agent": AWS_STEWARD_AGENT_APP_0_0_1,
-    "aws-steward-tryout": AWS_STEWARD_TRYOUT_APP_0_0_12,
+    "aws-steward-anonymous-shared": AWS_STEWARD_ANONYMOUS_SHARED_APP_0_0_12,
     "bookkeeping-desk": BOOKKEEPING_DESK_APP_0_0_3,
     "change-detection": CHANGE_DETECTION_APP_0_0_2,
     "code-explainer": CODE_EXPLAINER_APP_0_0_1,
     "crop-monitoring": CROP_MONITORING_APP_0_0_2,
     "customer-interview": CUSTOMER_INTERVIEW_APP_0_0_3,
-    "data-analyst-tryout": DATA_ANALYST_TRYOUT_APP_0_0_8,
+    "data-analyst-anonymous-shared": DATA_ANALYST_ANONYMOUS_SHARED_APP_0_0_8,
     "data-quality": DATA_QUALITY_APP_0_0_3,
     "decide": DECIDE_APP_0_0_2,
     "deck-maker": DECK_MAKER_APP_0_0_1,
@@ -8935,12 +8935,12 @@ APP_CATALOGUE: Dict[str, AppSpec] = {
     "errand-runner": ERRAND_RUNNER_APP_0_0_2,
     "event-response": EVENT_RESPONSE_APP_0_0_3,
     "exchange-desk": EXCHANGE_DESK_APP_0_0_3,
-    "functional-analyst-tryout": FUNCTIONAL_ANALYST_TRYOUT_APP_0_0_3,
+    "functional-analyst-anonymous-shared": FUNCTIONAL_ANALYST_ANONYMOUS_SHARED_APP_0_0_3,
     "guest-desk": GUEST_DESK_APP_0_0_2,
     "inbox-triage": INBOX_TRIAGE_APP_0_0_2,
     "live-shop-chat": LIVE_SHOP_CHAT_APP_0_0_2,
     "marketer": MARKETER_APP_0_0_1,
-    "marketer-tryout": MARKETER_TRYOUT_APP_0_0_8,
+    "marketer-anonymous-shared": MARKETER_ANONYMOUS_SHARED_APP_0_0_8,
     "model-choice": MODEL_CHOICE_APP_0_0_3,
     "month-end-close": MONTH_END_CLOSE_APP_0_0_2,
     "online-shop": ONLINE_SHOP_APP_0_0_1,
@@ -8956,31 +8956,31 @@ APP_CATALOGUE: Dict[str, AppSpec] = {
     "ship-or-fix": SHIP_OR_FIX_APP_0_0_3,
     "shop-concierge": SHOP_CONCIERGE_APP_0_0_2,
     "shopper": SHOPPER_APP_0_0_2,
-    "shopper-tryout": SHOPPER_TRYOUT_APP_0_0_13,
+    "shopper-anonymous-shared": SHOPPER_ANONYMOUS_SHARED_APP_0_0_13,
     "shopping-desk": SHOPPING_DESK_APP_0_0_2,
     "sign-in-desk": SIGN_IN_DESK_APP_0_0_2,
     "signed-reader": SIGNED_READER_APP_0_0_2,
     "supplier-comparison": SUPPLIER_COMPARISON_APP_0_0_3,
     "support-desk": SUPPORT_DESK_APP_0_0_5,
-    "terra-tryout": TERRA_TRYOUT_APP_0_0_9,
+    "terra-anonymous-shared": TERRA_ANONYMOUS_SHARED_APP_0_0_9,
     "travel-desk": TRAVEL_DESK_APP_0_0_2,
-    "traveller-tryout": TRAVELLER_TRYOUT_APP_0_0_9,
+    "traveller-anonymous-shared": TRAVELLER_ANONYMOUS_SHARED_APP_0_0_9,
     "web-research": WEB_RESEARCH_APP_0_0_2,
 }
 
 #: How each application was built: `python` (its `app.py`), `canvas` (its
 #: page composed on the Canvas) or `written` (its spec written out).
 APP_BUILT: Dict[str, Literal["python", "canvas", "written"]] = {
-    "accountant-tryout": "written",
+    "accountant-anonymous-shared": "written",
     "accounting": "written",
     "aws-steward-agent": "written",
-    "aws-steward-tryout": "written",
+    "aws-steward-anonymous-shared": "written",
     "bookkeeping-desk": "written",
     "change-detection": "written",
     "code-explainer": "written",
     "crop-monitoring": "written",
     "customer-interview": "python",
-    "data-analyst-tryout": "written",
+    "data-analyst-anonymous-shared": "written",
     "data-quality": "written",
     "decide": "written",
     "deck-maker": "written",
@@ -8988,12 +8988,12 @@ APP_BUILT: Dict[str, Literal["python", "canvas", "written"]] = {
     "errand-runner": "written",
     "event-response": "written",
     "exchange-desk": "python",
-    "functional-analyst-tryout": "written",
+    "functional-analyst-anonymous-shared": "written",
     "guest-desk": "written",
     "inbox-triage": "written",
     "live-shop-chat": "written",
     "marketer": "written",
-    "marketer-tryout": "written",
+    "marketer-anonymous-shared": "written",
     "model-choice": "written",
     "month-end-close": "written",
     "online-shop": "written",
@@ -9009,15 +9009,15 @@ APP_BUILT: Dict[str, Literal["python", "canvas", "written"]] = {
     "ship-or-fix": "written",
     "shop-concierge": "written",
     "shopper": "written",
-    "shopper-tryout": "written",
+    "shopper-anonymous-shared": "written",
     "shopping-desk": "written",
     "sign-in-desk": "written",
     "signed-reader": "written",
     "supplier-comparison": "written",
     "support-desk": "canvas",
-    "terra-tryout": "written",
+    "terra-anonymous-shared": "written",
     "travel-desk": "written",
-    "traveller-tryout": "written",
+    "traveller-anonymous-shared": "written",
     "web-research": "written",
 }
 

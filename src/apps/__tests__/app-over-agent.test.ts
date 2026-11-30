@@ -89,7 +89,7 @@ describe('the UI plugins an application is drawn with, over its agent', () => {
   });
 
   it("replaces its agent's entry for the same plugin in place", () => {
-    const app = getApp('aws-steward-tryout')!;
+    const app = getApp('aws-steward-anonymous-shared')!;
     const agentUi = getAgentspecs('steward-aws')?.ui ?? [];
     const drawn = effectiveUiOf(app);
     expect(plugins(drawn)).toEqual(
@@ -163,7 +163,7 @@ describe('null resets, left out inherits', () => {
   });
 
   it('resets its agent memory in a public demo', () => {
-    const app = getApp('marketer-tryout')!;
+    const app = getApp('marketer-anonymous-shared')!;
     expect(app.resets).toContain('memory');
     expect(effectiveAppOf(app).memory).toBe('');
   });

@@ -1085,7 +1085,7 @@ PROTOCOL_TOOL_CLASSES: Dict[str, Dict[str, Any]] = {
 #: servers it connects to, as agentspecs decides it: `do_it`, `if_asked`,
 #: `ask_first` or `leave_to_me`. What the rules engine has to reproduce.
 APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {
-    "accountant-tryout": {
+    "accountant-anonymous-shared": {
         "odoo-accounting.odoo_accounting_aged_balance": "do_it",
         "odoo-accounting.odoo_accounting_attach_document": "leave_to_me",
         "odoo-accounting.odoo_accounting_attach_existing_document": "leave_to_me",
@@ -1236,7 +1236,7 @@ APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {
         "odoo-accounting.odoo_accounting_vat_close_check": "do_it",
     },
     "aws-steward-agent": {},
-    "aws-steward-tryout": {},
+    "aws-steward-anonymous-shared": {},
     "bookkeeping-desk": {},
     "change-detection": {
         "earthdata.download_earth_data_granules": "leave_to_me",
@@ -1250,7 +1250,7 @@ APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {
         "earthdata.search_earth_datasets": "do_it",
     },
     "customer-interview": {},
-    "data-analyst-tryout": {},
+    "data-analyst-anonymous-shared": {},
     "data-quality": {},
     "decide": {},
     "deck-maker": {},
@@ -1262,7 +1262,7 @@ APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "errand-runner": {},
     "event-response": {},
     "exchange-desk": {},
-    "functional-analyst-tryout": {},
+    "functional-analyst-anonymous-shared": {},
     "guest-desk": {},
     "inbox-triage": {
         "google-workspace.append_table_rows": "leave_to_me",
@@ -1470,7 +1470,7 @@ APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {
         "discord.upsert_member_channel_permissions": "ask_first",
         "discord.upsert_role_channel_permissions": "ask_first",
     },
-    "marketer-tryout": {},
+    "marketer-anonymous-shared": {},
     "model-choice": {},
     "month-end-close": {
         "odoo-accounting.odoo_accounting_aged_balance": "do_it",
@@ -1560,7 +1560,7 @@ APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "ship-or-fix": {},
     "shop-concierge": {},
     "shopper": {},
-    "shopper-tryout": {
+    "shopper-anonymous-shared": {
         "shopify.get_product": "do_it",
         "shopify.lookup_catalog": "do_it",
         "shopify.search_catalog": "do_it",
@@ -1570,13 +1570,13 @@ APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {
     "signed-reader": {},
     "supplier-comparison": {},
     "support-desk": {},
-    "terra-tryout": {
+    "terra-anonymous-shared": {
         "earthdata.download_earth_data_granules": "leave_to_me",
         "earthdata.search_earth_datagranules": "do_it",
         "earthdata.search_earth_datasets": "do_it",
     },
     "travel-desk": {},
-    "traveller-tryout": {
+    "traveller-anonymous-shared": {
         "google-maps.compute_routes": "do_it",
         "google-maps.lookup_weather": "do_it",
         "google-maps.resolve_maps_urls": "do_it",
@@ -1601,16 +1601,16 @@ APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {
 #: Where what a tool is asked changes what an application does about it: by
 #: application and tool, each condition and the behaviour when it holds.
 APP_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
-    "accountant-tryout": {},
+    "accountant-anonymous-shared": {},
     "accounting": {},
     "aws-steward-agent": {},
-    "aws-steward-tryout": {},
+    "aws-steward-anonymous-shared": {},
     "bookkeeping-desk": {},
     "change-detection": {},
     "code-explainer": {},
     "crop-monitoring": {},
     "customer-interview": {},
-    "data-analyst-tryout": {},
+    "data-analyst-anonymous-shared": {},
     "data-quality": {},
     "decide": {},
     "deck-maker": {},
@@ -1618,7 +1618,7 @@ APP_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "errand-runner": {},
     "event-response": {},
     "exchange-desk": {},
-    "functional-analyst-tryout": {},
+    "functional-analyst-anonymous-shared": {},
     "guest-desk": {},
     "inbox-triage": {
         "google-workspace.batch_modify_gmail_message_labels": [
@@ -1656,7 +1656,7 @@ APP_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     },
     "live-shop-chat": {},
     "marketer": {},
-    "marketer-tryout": {},
+    "marketer-anonymous-shared": {},
     "model-choice": {},
     "month-end-close": {},
     "online-shop": {},
@@ -1672,14 +1672,14 @@ APP_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
     "ship-or-fix": {},
     "shop-concierge": {},
     "shopper": {},
-    "shopper-tryout": {},
+    "shopper-anonymous-shared": {},
     "shopping-desk": {},
     "sign-in-desk": {},
     "signed-reader": {},
     "supplier-comparison": {},
     "support-desk": {},
-    "terra-tryout": {},
+    "terra-anonymous-shared": {},
     "travel-desk": {},
-    "traveller-tryout": {},
+    "traveller-anonymous-shared": {},
     "web-research": {},
 }

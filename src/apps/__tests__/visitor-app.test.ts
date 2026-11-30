@@ -117,11 +117,11 @@ describe('a visitor’s application', () => {
     });
   });
 
-  it('runs an example the visitors’ runtime does not keep at the address of its name, drawn from the bundle’s Appspec, never the deployment’s copy (the landing’s marketer-tryout)', async () => {
+  it('runs an example the visitors’ runtime does not keep at the address of its name, drawn from the bundle’s Appspec, never the deployment’s copy (the landing’s marketer-anonymous-shared)', async () => {
     // The deployment's copy: an older version, without the title bar's items.
     const deployed = {
       schema: 'agent.app/v1',
-      id: 'marketer-tryout',
+      id: 'marketer-anonymous-shared',
       version: '0.0.3',
       name: 'Marketer (deployed copy)',
       kind: 'chat',
@@ -130,7 +130,7 @@ describe('a visitor’s application', () => {
       presentation: 'The deployed words.',
     };
     const bundled = emptyAppspec('chat');
-    bundled.id = 'marketer-tryout';
+    bundled.id = 'marketer-anonymous-shared';
     bundled.name = 'Marketer';
     bundled.version = '0.0.5';
     bundled.agent = 'marketer:0.0.1';
@@ -138,17 +138,18 @@ describe('a visitor’s application', () => {
     bundled.presentation = 'The bundled words.';
     const fetcher = answer(200, opened(deployed));
     const read = await readVisitorApp({
-      app: 'marketer-tryout',
+      app: 'marketer-anonymous-shared',
       fetcher,
-      catalogue: id => (id === 'marketer-tryout' ? bundled : undefined),
+      catalogue: id =>
+        id === 'marketer-anonymous-shared' ? bundled : undefined,
     });
     // Asked only where it runs and whether a visitor may talk to it.
     expect(calledWith(fetcher)).toBe(
-      `${DEFAULT_API}/api/ai-agents/v1/apps/deployments/at/marketer-tryout`,
+      `${DEFAULT_API}/api/ai-agents/v1/apps/deployments/at/marketer-anonymous-shared`,
     );
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
-    expect(read.visitors.app).toBe('at:marketer-tryout');
+    expect(read.visitors.app).toBe('at:marketer-anonymous-shared');
     expect(read.app.version).toBe('0.0.5');
     expect(read.app.name).toBe('Marketer');
     expect(read.app.presentation).toBe('The bundled words.');
@@ -157,14 +158,14 @@ describe('a visitor’s application', () => {
 
   it('draws each demo agent of the landing from this bundle’s catalogue, whatever its deployment says', async () => {
     const demos = [
-      'marketer-tryout',
-      'shopper-tryout',
-      'accountant-tryout',
-      'traveller-tryout',
-      'terra-tryout',
-      'aws-steward-tryout',
-      'data-analyst-tryout',
-      'functional-analyst-tryout',
+      'marketer-anonymous-shared',
+      'shopper-anonymous-shared',
+      'accountant-anonymous-shared',
+      'traveller-anonymous-shared',
+      'terra-anonymous-shared',
+      'aws-steward-anonymous-shared',
+      'data-analyst-anonymous-shared',
+      'functional-analyst-anonymous-shared',
     ];
     for (const id of demos) {
       const bundled = getApp(id);
@@ -205,7 +206,7 @@ describe('a visitor’s application', () => {
 
   it('still refuses a bundled example its deployment does not open to visitors, or runs elsewhere', async () => {
     const closed = await readVisitorApp({
-      app: 'marketer-tryout',
+      app: 'marketer-anonymous-shared',
       fetcher: answer(200, {
         success: true,
         runs_code: false,
@@ -218,7 +219,7 @@ describe('a visitor’s application', () => {
     });
     expect(closed.kind).toBe('said');
     const kept = await readVisitorApp({
-      app: 'marketer-tryout',
+      app: 'marketer-anonymous-shared',
       fetcher: answer(200, {
         success: true,
         runs_code: true,
@@ -230,7 +231,7 @@ describe('a visitor’s application', () => {
     expect(kept.kind).toBe('visitors');
     if (kept.kind !== 'visitors') return;
     expect(kept.visitors.url).toBe('https://run1.example/kept/demo');
-    expect(kept.app.id).toBe('marketer-tryout');
+    expect(kept.app.id).toBe('marketer-anonymous-shared');
   });
 
   it('finds nothing for an example the visitors’ runtime does not keep when no address of its name is deployed, naming the ones it keeps to the developer', async () => {

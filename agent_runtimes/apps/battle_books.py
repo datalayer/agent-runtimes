@@ -31,7 +31,7 @@ deployment's principal (its owner's, which it serves to visitors already),
 and the visitors' runtime, holding no key at all, never starts them.
 
 **A public demo of the account that keeps the books.** The key is that
-account's own (datalayer-demo, whose Accounting the Stages show reading the
+account's own (datalayer-platform, whose Accounting the Stages show reading the
 same books with its principal). A visitor's run of one of that account's
 public deployments — the Accountant's and Terra's demos (the user, 19
 November 2026: "the demo agents should try to start mcp server as much as

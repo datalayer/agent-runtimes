@@ -159,16 +159,16 @@ def test_every_application_of_the_catalogue_is_valid_and_says_its_setup() -> Non
         # A coding agent behind the Shield, lent one repository to read (agentspecs 0.0.137).
         "code-explainer",
         # The home page's live demos, moved from the landing (agentspecs 0.0.186).
-        "marketer-tryout",
-        "shopper-tryout",
-        "terra-tryout",
-        "traveller-tryout",
-        "accountant-tryout",
-        "aws-steward-tryout",
+        "marketer-anonymous-shared",
+        "shopper-anonymous-shared",
+        "terra-anonymous-shared",
+        "traveller-anonymous-shared",
+        "accountant-anonymous-shared",
+        "aws-steward-anonymous-shared",
         # The seventh seed agent's demo (agentspecs 0.0.215).
-        "data-analyst-tryout",
+        "data-analyst-anonymous-shared",
         # The eighth seed agent's demo, the Functional Analyst (agentspecs 0.1.4).
-        "functional-analyst-tryout",
+        "functional-analyst-anonymous-shared",
         # The Online Shop, a company of DummyJSON's products (agentspecs 0.0.204).
         "online-shop",
     }
@@ -187,7 +187,7 @@ def test_every_application_of_the_catalogue_is_valid_and_says_its_setup() -> Non
         "aws-steward",
         "data-analyst",
     ):
-        assert reports[f"{demo}-tryout"].setup == [], demo
+        assert reports[f"{demo}-anonymous-shared"].setup == [], demo
     # Gmail's server is offered since agentspecs 0.0.128; Inbox triage's worker is out of
     # the picker since agentspecs 0.0.164 (enabled: false), so its setup names it.
     assert reports["inbox-triage"].setup == [

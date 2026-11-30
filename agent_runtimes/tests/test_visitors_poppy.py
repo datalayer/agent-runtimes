@@ -23,7 +23,7 @@ from agent_runtimes.apps.rules import ASK_FIRST, DO_IT
 from agent_runtimes.mcp import datalayer_gateway
 from agent_runtimes.models.models import remember_app_instance
 
-AGENT = "agent-shopper-tryout"
+AGENT = "agent-shopper-anonymous-shared"
 SHOP = "online-shop.agent.datalayer.ai"
 OTHER = "manzanita.examples.datalayer.run"
 TOKEN = "visitors-principal-token"

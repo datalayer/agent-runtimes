@@ -56,7 +56,7 @@ import { iconOf, loadIconPackage, parseIconRef } from '../marks';
 
 /** What the runtime answers for the Marketer with GITHUB_TOKEN alone set up. */
 const ANSWER = {
-  agent: 'at-marketer-tryout',
+  agent: 'at-marketer-anonymous-shared',
   mcp_servers: [
     {
       id: 'discord',
@@ -827,7 +827,7 @@ describe('useEquipment', () => {
     render(
       <Probe
         agentServerUrl="https://r"
-        agentId="at-marketer-tryout"
+        agentId="at-marketer-anonymous-shared"
         token="visitor-token"
         specId="marketer:0.0.1"
         enabled
@@ -843,7 +843,7 @@ describe('useEquipment', () => {
     await waitFor(() => expect(read().modelsSource).toBe('live'));
     expect(read().models).toEqual(['bedrock:claude', 'alibaba:qwen-max']);
     expect(asked.find(each => each.url.endsWith('/equipment'))).toEqual({
-      url: 'https://r/api/v1/apps/agents/at-marketer-tryout/equipment',
+      url: 'https://r/api/v1/apps/agents/at-marketer-anonymous-shared/equipment',
       authorization: 'Bearer visitor-token',
     });
   });
@@ -867,7 +867,7 @@ describe('useEquipment', () => {
     render(
       <Probe
         agentServerUrl="https://r"
-        agentId="at-marketer-tryout"
+        agentId="at-marketer-anonymous-shared"
         token="visitor-token"
         specId="marketer"
         enabled
