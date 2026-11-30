@@ -119,6 +119,32 @@ def _reading_commands_rule(spec: Any, verdict: str) -> Rule:
     )
 
 
+#: Any command line at all: what a Rule on commands matches once the command
+#: is known, and never before.
+ANY_COMMAND = r"\S"
+
+
+def _changing_commands_rule(spec: Any) -> Rule:
+    """The Rule that leaves writing to a person, for every other command, once it is known.
+
+    A harness says a command before it says what the command is: OpenCode's
+    ``tool_call`` for its bash tool comes ``pending``, titled *bash*, with
+    its working directory and no command, and asks permission with the
+    command a moment later. Refused there, every command it runs — ``ls``
+    included — ended the turn before it was read (the Code Explainer on run1,
+    30 November 2026). So the refusal waits for the command: until then the
+    platform's default asks, which runs nothing, and the permission that
+    carries the command is decided by the Rule on reading or by this one.
+    """
+    return Rule(
+        name=f"{spec.action}: any other command",
+        decision="deny",
+        classes=["execute"],
+        commands=[ANY_COMMAND],
+        reason="the application's rule",
+    )
+
+
 def rules_policy(app: Any, lent: Sequence[str] = ()) -> Optional[Policy]:
     """The Appspec's Rules on classes as a ``team``-scope policy, or ``None`` with none.
 
@@ -140,6 +166,7 @@ def rules_policy(app: Any, lent: Sequence[str] = ()) -> Optional[Policy]:
     """
     rules: List[Rule] = []
     commands: List[Rule] = []
+    changing: List[Rule] = []
     seen: set[str] = set()
     for spec in getattr(app, "rules", None) or []:
         verdict = BEHAVIOUR_VERDICT.get(spec.behaviour)
@@ -159,19 +186,19 @@ def rules_policy(app: Any, lent: Sequence[str] = ()) -> Optional[Policy]:
         # A command is the Shield's `execute`, a class no Rule of an Appspec
         # names: the Rule on reading decides one that only reads, and a Rule
         # that leaves writing to a person refuses any other — a command can
-        # change a file — so that nobody is asked who is not there. A Rule
-        # that lets a write be done, or asks first, says nothing of commands:
-        # the platform's default asks, and a Rule never widens it.
+        # change a file — so that nobody is asked who is not there; both once
+        # the command is known (`_changing_commands_rule`). A Rule that lets a
+        # write be done, or asks first, says nothing of commands: the
+        # platform's default asks, and a Rule never widens it.
         if "read" in classes:
             commands.append(_reading_commands_rule(spec, verdict))
-        decided = list(classes)
         if "write" in classes and verdict == "deny":
-            decided.append("execute")
+            changing.append(_changing_commands_rule(spec))
         rules.append(
             Rule(
                 name=spec.action,
                 decision=verdict,
-                classes=decided,
+                classes=list(classes),
                 reason=(
                     "the application's rule; read as ask me first"
                     if spec.behaviour == IF_ASKED
@@ -180,8 +207,10 @@ def rules_policy(app: Any, lent: Sequence[str] = ()) -> Optional[Policy]:
             )
         )
     # The commands that only read before every other Rule: one is never
-    # refused by the Rule on writing, and they match nothing else.
+    # refused by the Rule on writing, and they match nothing else. The
+    # refusal of every other command after them, where it was decided before.
     rules[:0] = commands
+    rules.extend(changing)
     if not rules and not lent:
         return None
     return Policy(scope="team", rules=rules, mcp=Mcp(allow=list(lent)))
