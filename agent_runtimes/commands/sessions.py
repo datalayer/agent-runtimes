@@ -10,7 +10,13 @@ where it lives, pause, end, transfer, export, delete or start over
 (`agent_runtimes.agent.picker`), or a new session to start; without a
 terminal, or with `--json`, the same two groups printed. A session on this machine is a folder of
 ``~/.datalayer/sessions`` named by its uid; one on Datalayer is in the
-account's record. `transfer` moves one between the two under the same uid,
+person's account: open or paused, it is the Operator's (its sessions API,
+``/api/runtimes/v1/sessions`` through Runtimes, read with your token), its
+title and turns joined from the record; ended, it is the record's history
+(ai-agents). The CLI never opens a cloud session at the Operator: the
+opening entry its runtime writes to ai-agents (``POST /apps/records``) is
+what opens its ``AgentSession`` there (ai-agents calls the Operator; one
+writer). `transfer` moves one between the two under the same uid,
 `delete` deletes one, on this machine or, signed in, on Datalayer.
 
 A session is one conversation of one person with one application's agent,
@@ -153,18 +159,21 @@ def _ask(client: Any, method: str, path: str, **kwargs: Any) -> Any:
 
 
 def _record_listing(params: Dict[str, Any]) -> Dict[str, Any]:
-    """Your sessions in Datalayer's record, asked with your token: ``{sessions, has_more}``.
+    """Your sessions on Datalayer, asked with your token: ``{sessions, has_more}``.
 
-    The cloud half of `agents` and of the picker. Read from ai-agents' sessions
-    route (``/apps/sessions``) until the Operator answers the cloud sessions
-    itself (its sessions API, ``/api/runtimes/v1/sessions?owner=me``): this is
-    where that read slots in. A test installs its own through
-    :func:`use_record`.
+    The cloud half of `agent sessions list --cloud`. The open and the paused
+    ones are the Operator's (``GET /api/runtimes/v1/sessions[?state=]``,
+    `agent_runtimes.agent.cloud_sessions`), their titles and turns joined
+    from the record; ``--state ended`` reads the record's history
+    (ai-agents' ``/apps/sessions?state=ended``). An Operator that does not
+    answer is a refusal: nothing falls back to the record. A test installs
+    its own through :func:`use_record`.
     """
     if _clients["record"] is not None:
         return _clients["record"](params)
     import asyncio
 
+    from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused, live_sessions
     from agent_runtimes.agent.launch import NotSignedIn, make_client
     from agent_runtimes.apps.callers import VERIFIER
     from agent_runtimes.apps.session_store import SessionStoreError, _list_sessions
@@ -174,14 +183,30 @@ def _record_listing(params: Dict[str, Any]) -> Dict[str, Any]:
     except NotSignedIn as refused:
         raise SessionsRefused(f"{refused} Sign in with `datalayer login`.") from None
 
-    async def ask() -> Dict[str, Any]:
-        person = await VERIFIER.verify(token, "")
-        return await _list_sessions(token, {"opened_by": person.uid, **params})
+    state = str(params.get("state") or "")
+    if state == "ended":
 
+        async def ended() -> Dict[str, Any]:
+            person = await VERIFIER.verify(token, "")
+            return await _list_sessions(token, {"opened_by": person.uid, **params})
+
+        try:
+            return asyncio.run(ended())
+        except SessionStoreError as refused:
+            raise SessionsRefused(refused.reason) from None
     try:
-        return asyncio.run(ask())
-    except SessionStoreError as refused:
-        raise SessionsRefused(refused.reason) from None
+        live = asyncio.run(live_sessions(token, state))
+    except CloudSessionsRefused as refused:
+        raise SessionsRefused(str(refused)) from None
+    app_id = str(params.get("app") or "")
+    kept = [
+        session
+        for session in live
+        if (not app_id or app_id in (session["app_uid"], session["deployment_uid"]))
+        and (params.get("archived") or not session["archived"])
+    ]
+    limit = int(params.get("limit") or 50)
+    return {"sessions": kept[:limit], "has_more": len(kept) > limit}
 
 
 def _exit(refused: Exception) -> None:
@@ -298,6 +323,26 @@ def every_session(token: str, **stubs: Any) -> List[Any]:
         say=lambda line: errors.print(line, markup=False),
         **stubs,
     )
+
+
+def sessions_named(token: str, uid: str) -> List[Any]:
+    """The sessions of one uid, on this machine and, signed in, on Datalayer:
+    open or paused there as the Operator says it (``GET
+    /api/runtimes/v1/sessions/{uid}``), else ended in the record. What
+    `agent --resume <uid>` goes on with.
+
+    Raises
+    ------
+    SessionsRefused
+        The Operator did not answer, in its sentence.
+    """
+    from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused
+    from agent_runtimes.agent.paused import session_named
+
+    try:
+        return session_named(token, uid)
+    except CloudSessionsRefused as refused:
+        raise SessionsRefused(str(refused)) from None
 
 
 def listed_sessions(token: str, **stubs: Any) -> List[Any]:

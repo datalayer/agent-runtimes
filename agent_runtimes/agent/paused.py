@@ -9,9 +9,12 @@ A session lives in one of two places, and is listed under it:
 - **On this machine**: a folder of ``~/.datalayer/sessions/``, named by the
   session's uid. Kept until it is deleted, seen only here, resumed by a
   runtime on this machine.
-- **On Datalayer**: in the record of the person's Datalayer account. Seen
-  on the web, in the desktop app and from any machine signed in, resumed on
-  a runtime Datalayer launches. Signed out, these are not listed.
+- **On Datalayer**: in the person's Datalayer account. Seen on the web, in
+  the desktop app and from any machine signed in, resumed on a runtime
+  Datalayer launches. Signed out, these are not listed. The open and the
+  paused ones are the Operator's (its sessions API, read through Runtimes:
+  `agent_runtimes.agent.cloud_sessions`), their titles and turns joined from
+  the record; the ended ones are the record's history (ai-agents).
 
 A session has one uid for its whole life, wherever it lives; `transfer`
 moves it from one place to the other under the same uid.
@@ -389,34 +392,60 @@ def local_paused(
     return paused_of(described, FILE, None, names, states)
 
 
-async def _ask_the_record(token: str, state: str = "paused") -> Dict[str, Any]:
-    """The person's sessions in the platform's record — the paused ones, or
-    every state with ``""`` — and their deployments, asked with their
-    token: ``{sessions, deployments}``.
+async def _deployments_of(
+    token: str, sessions: Sequence[Mapping[str, Any]]
+) -> List[Dict[str, Any]]:
+    """The person's deployments, when one of the sessions is a deployment's:
+    their applications' names and addresses, for what is opened there.
     """
+    if not any(session.get("deployment_uid") for session in sessions):
+        return []
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs
 
+    url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        response = await client.get(
+            f"{url.rstrip('/')}/api/ai-agents/v1/apps/deployments",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    if response.status_code < 300:
+        return list((response.json() or {}).get("deployments") or [])
+    return []
+
+
+async def _ended_in_the_record(token: str) -> List[Dict[str, Any]]:
+    """The person's ended sessions: the record's history (ai-agents), never the Operator's."""
     from agent_runtimes.apps.callers import VERIFIER
     from agent_runtimes.apps.session_store import _list_sessions
 
     person = await VERIFIER.verify(token, "")
     answered = await _list_sessions(
-        token, {"opened_by": person.uid, "state": state, "limit": READ}
+        token, {"opened_by": person.uid, "state": "ended", "limit": READ}
     )
-    sessions = [dict(item) for item in answered.get("sessions") or []]
-    deployments: List[Dict[str, Any]] = []
-    if any(session.get("deployment_uid") for session in sessions):
-        # Their applications' names and addresses, for what is opened there.
-        url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(
-                f"{url.rstrip('/')}/api/ai-agents/v1/apps/deployments",
-                headers={"Authorization": f"Bearer {token}"},
-            )
-        if response.status_code < 300:
-            deployments = list((response.json() or {}).get("deployments") or [])
-    return {"sessions": sessions, "deployments": deployments}
+    return [dict(item) for item in answered.get("sessions") or []]
+
+
+async def _ask_datalayer(token: str, states: Tuple[str, ...]) -> Dict[str, Any]:
+    """The person's sessions on Datalayer of the ``states`` named, and their
+    deployments: ``{sessions, deployments}``. The open and the paused ones are
+    the Operator's (`agent_runtimes.agent.cloud_sessions`), each with its
+    record's content; the ended ones the record's.
+    """
+    from agent_runtimes.agent.cloud_sessions import LIVE_STATES, live_sessions
+
+    live = tuple(state for state in states if state in LIVE_STATES)
+    sessions: List[Dict[str, Any]] = []
+    if live:
+        sessions += await live_sessions(token, live[0] if len(live) == 1 else "")
+    if "ended" in states:
+        known = {session.get("uid") for session in sessions}
+        sessions += [
+            session
+            for session in await _ended_in_the_record(token)
+            if session.get("uid") not in known
+        ]
+    return {"sessions": sessions, "deployments": await _deployments_of(token, sessions)}
 
 
 def record_paused(
@@ -425,36 +454,17 @@ def record_paused(
     names: Optional[Mapping[str, str]] = None,
     states: Tuple[str, ...] = ("paused",),
 ) -> List[Paused]:
-    """The person's sessions in the platform's record: the paused ones,
-    unless other ``states`` are named.
+    """The person's sessions on Datalayer: the paused ones, unless other
+    ``states`` are named. The open and the paused ones as the Operator says
+    them, the ended ones from the record.
 
     Raises
     ------
     Exception
-        Whatever kept the record from answering: `paused_sessions` says it
+        Whatever kept Datalayer from answering: `paused_sessions` says it
         in a line and goes on.
     """
-    if asker:
-        answered = asker(token)
-    else:
-        # Unsaid, the record answers the open and the paused ones: the ended
-        # are asked for by their state.
-        only = states[0] if len(states) == 1 else ""
-        answered = asyncio.run(_ask_the_record(token, only))
-        if not only and "ended" in states:
-            ended = asyncio.run(_ask_the_record(token, "ended"))
-            known = {session.get("uid") for session in answered["sessions"]}
-            answered = {
-                "sessions": answered["sessions"]
-                + [s for s in ended["sessions"] if s.get("uid") not in known],
-                "deployments": answered["deployments"]
-                + [
-                    d
-                    for d in ended["deployments"]
-                    if d.get("uid")
-                    not in {one.get("uid") for one in answered["deployments"]}
-                ],
-            }
+    answered = asker(token) if asker else asyncio.run(_ask_datalayer(token, states))
     deployments = {
         str(deployment.get("uid") or ""): deployment
         for deployment in answered.get("deployments") or []
@@ -462,6 +472,46 @@ def record_paused(
     return paused_of(
         list(answered.get("sessions") or []), RECORD, deployments, names, states
     )
+
+
+def session_named(
+    token: str,
+    uid: str,
+    *,
+    store: Any = None,
+    names: Optional[Mapping[str, str]] = None,
+) -> List[Paused]:
+    """The sessions of one uid, wherever they live: on this machine (its
+    files) and, with a token, on Datalayer — read from the Operator
+    (``GET /api/runtimes/v1/sessions/{uid}``) when it is open or paused there,
+    else from the record's history when it ended. A transferred session is
+    listed in each place.
+
+    Raises
+    ------
+    agent_runtimes.agent.cloud_sessions.CloudSessionsRefused
+        The Operator did not answer: nothing falls back to the record.
+    """
+    from agent_runtimes.agent.cloud_sessions import live_session
+
+    names = catalogue_names() if names is None else names
+    rows = [row for row in local_paused(store, names, STATES) if row.uid == uid]
+    if not token:
+        return rows
+    live = asyncio.run(live_session(token, uid))
+    if live is not None:
+        found = [live]
+    else:
+        found = [
+            session
+            for session in asyncio.run(_ended_in_the_record(token))
+            if session.get("uid") == uid
+        ]
+    deployments = {
+        str(deployment.get("uid") or ""): deployment
+        for deployment in asyncio.run(_deployments_of(token, found))
+    }
+    return rows + paused_of(found, RECORD, deployments, names, STATES)
 
 
 def paused_sessions(
@@ -629,6 +679,7 @@ __all__ = [
     "paused_of",
     "paused_sessions",
     "record_paused",
+    "session_named",
     "AGENT_WHY_NOT",
     "DEPLOYMENT_WHY_NOT",
     "agentspec_in_catalogue",

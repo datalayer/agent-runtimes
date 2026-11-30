@@ -462,7 +462,7 @@ _TRANSPORT: Optional[Any] = None
 
 
 def use_record_transport(transport: Optional[Any]) -> None:
-    """What `_read_record` sends its requests through: an ``httpx`` transport
+    """What the reads of ai-agents (`_read_record`, `_list_sessions`, …) send their requests through: an ``httpx`` transport
     standing in for ai-agents in a test; ``None`` puts the network back.
     """
     global _TRANSPORT
@@ -543,7 +543,7 @@ async def _list_sessions(bearer: str, params: Dict[str, Any]) -> Dict[str, Any]:
         raise SessionStoreError(
             503, "Sessions cannot be listed: no ai-agents is configured."
         )
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, transport=_TRANSPORT) as client:
         response = await client.get(
             f"{url.rstrip('/')}/api/ai-agents/v1/apps/sessions",
             params={k: v for k, v in params.items() if v not in ("", None, False)},

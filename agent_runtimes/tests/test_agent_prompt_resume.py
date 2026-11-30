@@ -67,6 +67,11 @@ def called(monkeypatch: pytest.MonkeyPatch) -> List[tuple]:
     monkeypatch.setattr(cli, "run_prompts", run_prompts)
     monkeypatch.setattr(sessions_command, "_token", lambda: "the-token")
     monkeypatch.setattr(sessions_command, "every_session", lambda token: list(ROWS))
+    monkeypatch.setattr(
+        sessions_command,
+        "sessions_named",
+        lambda token, uid: [row for row in ROWS if row.uid == uid],
+    )
     monkeypatch.delenv("AGENT_RUNTIMES_SESSION_STORE", raising=False)
     return recorded
 
@@ -172,9 +177,7 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
     monkeypatch.setattr(resume_command, "ask", refused)
     monkeypatch.setattr(resume_command, "session_of", lambda tux: None)
     monkeypatch.setattr(CliTux, "run_line", run_line)
-    code = cli.run_prompts(
-        ["Which word?"], agent_id="marketer", resume="01LOCALFILES"
-    )
+    code = cli.run_prompts(["Which word?"], agent_id="marketer", resume="01LOCALFILES")
     assert code == 1
     assert ran == ["/resume 01LOCALFILES"]
 
@@ -183,9 +186,7 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
         resume_command, "execute", lambda tux, argv: asyncio.sleep(0, result=None)
     )
     assert (
-        cli.run_prompts(
-            ["Which word?"], agent_id="marketer", resume="01LOCALFILES"
-        )
+        cli.run_prompts(["Which word?"], agent_id="marketer", resume="01LOCALFILES")
         == 0
     )
     assert ran == ["/resume 01LOCALFILES", "Which word?"]

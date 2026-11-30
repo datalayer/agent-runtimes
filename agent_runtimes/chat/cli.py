@@ -907,15 +907,24 @@ def _session_named(
     from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
     from agent_runtimes.agent.picker import why_not
     from agent_runtimes.commands.agents import pick_or_start
-    from agent_runtimes.commands.sessions import _token, every_session
+    from agent_runtimes.commands.sessions import (
+        SessionsRefused,
+        _token,
+        every_session,
+        sessions_named,
+    )
 
     if uid is not None and not uid.strip():
         pick_or_start()
         raise typer.Exit(0)
     token = _token()
-    rows = every_session(token)
     if uid is not None:
-        named = [row for row in rows if row.uid == uid.strip()]
+        # Open or paused on Datalayer, the Operator says it; ended, the record.
+        try:
+            named = sessions_named(token, uid.strip())
+        except SessionsRefused as refused:
+            print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
+            raise typer.Exit(1)
         if not named:
             print(
                 f"{GREEN_DARK}[ERROR]{RESET} There is no session {uid} on this machine"
@@ -932,6 +941,7 @@ def _session_named(
         live = [row for row in named if row.state != "ended"]
         chosen = (live or named)[0]
     else:
+        rows = every_session(token)
         place = ON_THIS_MACHINE if local else ON_DATALAYER if cloud else ""
         candidates = [
             row
