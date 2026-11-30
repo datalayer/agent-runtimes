@@ -138,7 +138,7 @@ export type AgentRuntimeData = {
   deployment_slug?: string;
   /** For a preview deployment's runtime, the version previewed; `0` otherwise. */
   deployment_preview_version?: number;
-  /** Where it is in its life, once the Operator answers it. */
+  /** Where it is in its life, as the Operator answers it (absent only on a remote service's row). */
   phase?: IRuntimePhase;
   /** `remote` on a row announced by a remote runtimes service. */
   location?: string;

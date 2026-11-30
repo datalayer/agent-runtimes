@@ -148,9 +148,11 @@ export interface IRuntimeRecord {
   /** The Kagent Agent it serves, `namespace--agent`; `''` for none. */
   kagent_agent?: string;
   /**
-   * Where it is in its life, once the Operator answers it (the Runtime
-   * CRD): a paused application's runtime is answered with no pod (backend
-   * `pod`, empty ingress and token). An ended runtime is never listed.
+   * Where it is in its life, as the Operator answers it on every record (its
+   * Runtime object): a paused or pending always-on application with no pod
+   * is answered with backend `pod`, empty ingress and token (uid
+   * `deployment-<uid>` when it never ran). An ended runtime is never listed.
+   * Absent only on a remote runtimes service's row.
    */
   phase?: IRuntimePhase;
   /** `remote` on a row announced by a remote runtimes service (federation): it carries no kind. */
