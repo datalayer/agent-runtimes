@@ -122,7 +122,57 @@ export interface IRuntimeRecord {
   deployment_uid?: string;
   /** The application of the deployment this runtime serves, `''` for none. */
   app_uid?: string;
+  /**
+   * Its deployment's slug, `''` for none: an application's runtime is
+   * opened at `/apps/<slug>` (or its preview's).
+   */
+  deployment_slug?: string;
+  /** For a preview deployment's runtime, the version previewed; `0` otherwise. */
+  deployment_preview_version?: number;
+  /**
+   * The agentspec it runs: an agent's, or an application's agent (from its
+   * Appspec); `''` or absent for a sandbox.
+   */
+  agent_spec_id?: string;
+  /**
+   * What it runs, as the Operator decided it at launch and wrote it on the
+   * runtime: read it, never derive it from the other ids. Absent only on a
+   * row announced by a remote runtimes service (`location: 'remote'`),
+   * whose Operator this one cannot read.
+   */
+  kind?: IRuntimeKind;
+  /** What holds it: a Pod, an Agent Substrate actor, Kagent, a local runtime, or an external provider. */
+  backend?: IRuntimeBackend;
+  /** `datalayer`, or the external sandbox's provider (`e2b`, `daytona`, `modal`…). */
+  provider?: string;
+  /** The Kagent Agent it serves, `namespace--agent`; `''` for none. */
+  kagent_agent?: string;
+  /**
+   * Where it is in its life, once the Operator answers it (the Runtime
+   * CRD): a paused application's runtime is answered with no pod (backend
+   * `pod`, empty ingress and token). An ended runtime is never listed.
+   */
+  phase?: IRuntimePhase;
+  /** `remote` on a row announced by a remote runtimes service (federation): it carries no kind. */
+  location?: string;
 }
+
+/** What a runtime runs, as the Operator says it. */
+export type IRuntimeKind = 'application' | 'agent' | 'sandbox';
+
+/** The kinds, in the order lists show them. */
+export const RUNTIME_KINDS: readonly IRuntimeKind[] = [
+  'application',
+  'agent',
+  'sandbox',
+];
+
+/** What holds a runtime. */
+export type IRuntimeBackend = 'pod' | 'ate' | 'kagent' | 'local' | 'external';
+
+/** Where a runtime is in its life (`ended` is never listed). */
+export type IRuntimePhase =
+  'pending' | 'starting' | 'running' | 'paused' | 'stopping';
 
 /**
  * Runtime description (UI layer).

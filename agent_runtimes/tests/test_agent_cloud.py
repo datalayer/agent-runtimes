@@ -70,6 +70,8 @@ class Running:
     expired_at: Any = None
     uid: str = ""
     name: str = ""
+    #: What it runs, as the Operator says it.
+    kind: str = ""
 
 
 ENVIRONMENTS = [
@@ -152,9 +154,10 @@ def test_only_environments_that_hold_an_agent_are_offered(
     assert [e.name for e in offer.agent_environments] == ["ai-agents-env"]
     assert [r.runtime_name for r in offer.agent_runtimes] == ["runtime-9"]
     assert agent_capable(ENVIRONMENTS[0]) and not agent_capable(ENVIRONMENTS[1])
-    # A runtime launched for a deployment serves its application only: not one to go back to.
-    kept = Running("runtime-10", "ai-agents-env", expired_at=time.time() + 900)
-    kept.deployment_uid = "d-1"
+    # An application's runtime (the Operator's kind) serves its application only: not one to go back to.
+    kept = Running(
+        "runtime-10", "ai-agents-env", expired_at=time.time() + 900, kind="application"
+    )
     datalayer.running.append(kept)
     assert [r.runtime_name for r in read_offer(datalayer).agent_runtimes] == [
         "runtime-9"
@@ -263,6 +266,83 @@ def test_attaching_launches_nothing_and_makes_the_agent_the_chosen_one(
 
     with pytest.raises(CloudRefused, match="No agent runtime named runtime-0"):
         launch.launch_cloud("crawler", runtime="runtime-0", can_ask=False)
+
+
+class _Urls:
+    runtimes_url = "https://run1.example/"
+
+
+class _Answer:
+    def __init__(self, status_code: int, text: str = "") -> None:
+        self.status_code = status_code
+        self.text = text
+
+
+def test_an_agent_created_on_a_sandbox_s_runtime_relabels_it_through_the_operator(
+    datalayer: FakeDatalayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx
+
+    posted: List[tuple] = []
+
+    def post(url: str, json: dict, headers: dict, timeout: float) -> _Answer:
+        posted.append((url, json, headers["Authorization"]))
+        return _Answer(200)
+
+    monkeypatch.setattr(httpx, "post", post)
+    datalayer._urls = _Urls()  # type: ignore[attr-defined]
+    sandbox = Running("runtime-9", "ai-agents-env", uid="01sbx", kind="sandbox")
+    datalayer.running = [sandbox]
+    monkeypatch.setattr(
+        launch,
+        "ensure_agentspec",
+        lambda url, spec, runtime_name, token, agent_setup=None: True,
+    )
+    back = launch.launch_cloud("crawler", runtime="runtime-9", can_ask=False)
+    try:
+        assert posted == [
+            (
+                "https://run1.example/api/runtimes/v1/runtimes/01sbx/agent",
+                {"agent_spec_id": "crawler"},
+                "Bearer the-token",
+            )
+        ]
+        assert sandbox.kind == "agent"
+    finally:
+        back.relay.stop()
+
+    # An agent's runtime keeps its kind: the Operator is not asked.
+    posted.clear()
+    back = launch.launch_cloud("crawler", runtime="runtime-9", can_ask=False)
+    try:
+        assert posted == []
+    finally:
+        back.relay.stop()
+
+
+def test_a_refused_relabel_is_said_and_the_relay_stopped(
+    datalayer: FakeDatalayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx
+
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda url, json, headers, timeout: _Answer(409, "an application's runtime"),
+    )
+    datalayer._urls = _Urls()  # type: ignore[attr-defined]
+    datalayer.running = [
+        Running("runtime-9", "ai-agents-env", uid="01sbx", kind="sandbox")
+    ]
+    monkeypatch.setattr(
+        launch,
+        "ensure_agentspec",
+        lambda url, spec, runtime_name, token, agent_setup=None: True,
+    )
+    with pytest.raises(
+        CloudRefused, match=r"refused to note that 01sbx now runs crawler \(409\)"
+    ):
+        launch.launch_cloud("crawler", runtime="runtime-9", can_ask=False)
 
 
 def test_a_new_runtime_asks_for_an_environment_and_runs_the_default_agentspec(

@@ -515,12 +515,14 @@ export function useAgentLifecycle(
             const runtimesUrl =
               coreStore.getState().configuration?.runtimesUrl || '';
             const { listRuntimes } = await import('../api/runtimes/runtimes');
-            const runtimesResponse = await listRuntimes(token, runtimesUrl);
+            // The agents' runtimes, as the Operator says it (`?kind=agent`).
+            const runtimesResponse = await listRuntimes(
+              token,
+              runtimesUrl,
+              'agent',
+            );
             const runtimes = runtimesResponse.runtimes || [];
             const aiAgentRuntimes = runtimes.filter(rt => {
-              if (rt.environment.name !== 'ai-agents-env') {
-                return false;
-              }
               if (!agentSpecId) {
                 return true;
               }

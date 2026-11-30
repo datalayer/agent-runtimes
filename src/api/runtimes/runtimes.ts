@@ -22,6 +22,7 @@ import {
   CreateRuntimeResponse,
   ListRuntimesResponse,
 } from '../../models/RuntimeDTO';
+import type { IRuntimeKind } from '../../models/Runtime';
 import {
   validateToken,
   validateRequiredString,
@@ -105,21 +106,25 @@ export const createRuntime = async (
 };
 
 /**
- * List all runtime instances.
+ * List the runtime instances, of one kind or of every kind.
  * @param token - Authentication token
  * @param baseUrl - Base URL for the API (defaults to production Runtimes URL)
+ * @param kind - Only the runtimes of this kind, as the Operator decided it
+ *   (`?kind=`); every runtime when absent, the rows announced by a remote
+ *   runtimes service included (they carry no kind)
  * @returns Promise resolving to list of runtime instances
  * @throws {Error} If authentication token is missing or invalid
  */
 export const listRuntimes = async (
   token: string,
   baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
+  kind?: IRuntimeKind,
 ): Promise<ListRuntimesResponse> => {
   validateToken(token);
 
   // The API returns { success: true, message: string, runtimes: Runtime[] }
   return await requestDatalayerAPI<ListRuntimesResponse>({
-    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/runtimes`,
+    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/runtimes${kind ? `?kind=${kind}` : ''}`,
     method: 'GET',
     token,
   });

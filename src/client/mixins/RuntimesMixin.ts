@@ -12,6 +12,7 @@ import * as environments from '../../api/runtimes/environments';
 import * as runtimes from '../../api/runtimes/runtimes';
 import * as snapshots from '../../api/runtimes/snapshots';
 import type { CreateRuntimeRequest } from '../../models/RuntimeDTO';
+import type { IRuntimeKind } from '../../models/Runtime';
 import type { CreateCodeSandboxSnapshotRequest } from '../../models/CodeSandboxSnapshotDTO';
 import type {
   RuntimeMemory,
@@ -199,13 +200,14 @@ export function RuntimesMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     /**
-     * List all runtimes.
+     * List the runtimes, of one kind or of every kind.
+     * @param kind - Only the runtimes of this kind, as the Operator says it
      * @returns Array of runtimes
      */
-    async listRuntimes(): Promise<RuntimeDTO[]> {
+    async listRuntimes(kind?: IRuntimeKind): Promise<RuntimeDTO[]> {
       const token = (this as any).getToken();
       const runtimesUrl = (this as any).getRuntimesUrl();
-      const response = await runtimes.listRuntimes(token, runtimesUrl);
+      const response = await runtimes.listRuntimes(token, runtimesUrl, kind);
       return response.runtimes.map(r => new RuntimeDTO(r, this as any));
     }
 

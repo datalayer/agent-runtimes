@@ -588,14 +588,14 @@ class CloudOffer:
     def agent_runtimes(self) -> list[Any]:
         """The running agent runtimes the prompt can go back to.
 
-        One launched for a deployment is left out: it serves that
-        application's own routes only, so going back to it waited for an
-        answer that never came.
+        An application's runtime (the Operator's ``kind``) is left out: it
+        serves that application's own routes only, so going back to it
+        waited for an answer that never came.
         """
         return [
             r
             for r in self.running
-            if is_agent_runtime(r) and not getattr(r, "deployment_uid", "")
+            if is_agent_runtime(r) and getattr(r, "kind", "") != "application"
         ]
 
 
@@ -1020,6 +1020,42 @@ def ensure_agentspec(
     return True
 
 
+def label_agent(client: Any, token: str, runtime: Any, agent_spec_id: str) -> bool:
+    """Tell the Operator a sandbox's runtime now runs an agent. Whether it was told.
+
+    The Operator alone writes what a runtime runs (its ``kind`` label,
+    WHAT_RUNS 2.2): an agent created on a sandbox's runtime turns it into
+    an agent's, through ``POST /api/runtimes/v1/runtimes/{uid}/agent``, so
+    every list reads it as an agent from then on. Only a sandbox's runtime
+    is relabelled: an agent's or an application's keeps its kind (the
+    Operator refuses them), so nothing is asked for one.
+    """
+    import httpx
+
+    if getattr(runtime, "kind", "") != "sandbox":
+        return False
+    uid = str(getattr(runtime, "uid", "") or getattr(runtime, "runtime_name", ""))
+    runtimes_url = str(client._urls.runtimes_url).rstrip("/")
+    try:
+        response = httpx.post(
+            f"{runtimes_url}/api/runtimes/v1/runtimes/{uid}/agent",
+            json={"agent_spec_id": agent_spec_id},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=30.0,
+        )
+    except httpx.HTTPError as error:
+        raise CloudRefused(
+            f"Datalayer was not told that {uid} now runs {agent_spec_id}: {error}"
+        ) from None
+    if response.status_code >= 300:
+        raise CloudRefused(
+            f"Datalayer refused to note that {uid} now runs {agent_spec_id} "
+            f"({response.status_code}): {response.text[:200]}"
+        )
+    runtime.kind = "agent"
+    return True
+
+
 def find_running(offer: CloudOffer, name: str) -> Any:
     """The running agent runtime ``--runtime`` names, by its name, uid or given name."""
     for runtime in offer.running:
@@ -1084,6 +1120,12 @@ def _attach(
         relay.stop()
         return None
     back.agent_spec_id = agent_spec_id or runtime_agentspec(relay.url)
+    if back.agent_spec_id:
+        try:
+            label_agent(client, token, runtime, back.agent_spec_id)
+        except CloudRefused:
+            relay.stop()
+            raise
     return back
 
 

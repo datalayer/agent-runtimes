@@ -1361,6 +1361,7 @@ class AgentClient(
                     unmetered=bool(runtime.get("unmetered", False)),
                     deployment_uid=str(runtime.get("deployment_uid") or ""),
                     egress=list(runtime.get("egress") or []),
+                    kind=str(runtime.get("kind") or ""),
                 )
             )
         return runtime_services

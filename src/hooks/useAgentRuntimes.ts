@@ -40,6 +40,7 @@ import { DEFAULT_AGENT_CONFIG } from '../types/config';
 import type { AgentConfig } from '../types/config';
 import type { AgentConnection } from '../types/connection';
 import type { AgentStatus, AgentRuntimeData } from '../types/agents';
+import type { IRuntimeKind } from '../models/Runtime';
 import type {
   CreateAgentRuntimeRequest,
   AgentLifecycleRecord,
@@ -1024,13 +1025,16 @@ export function useAgentRuntimes(
           return;
         }
         const { listRuntimes } = await import('../api/runtimes/runtimes');
-        const runtimesResponse = await listRuntimes(token, runtimesUrl);
+        // An application's runtime is reused for its deployment, an agent's
+        // for its agentspec: the kind is the Operator's (`?kind=`).
+        const runtimesResponse = await listRuntimes(
+          token,
+          runtimesUrl,
+          deploymentUid ? 'application' : 'agent',
+        );
         const runtimes = runtimesResponse.runtimes || [];
         const nowSeconds = Date.now() / 1000;
         const aiAgentRuntimes = runtimes.filter(rt => {
-          if (rt.environment?.name !== 'ai-agents-env') {
-            return false;
-          }
           if (deploymentUid) {
             return reusesAppRuntime(rt, deploymentUid, nowSeconds);
           }
@@ -1218,10 +1222,14 @@ export function useAgentRuntimes(
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * Hook to fetch user's agent runtimes (running agent instances).
+ * Hook to fetch the user's runtimes, of one kind or of every kind.
  *
- * The backend returns active runtimes from the operator **plus** paused
- * runtimes synthesised from Solr checkpoint records (with ``status="paused"``).
+ * The runtimes service passes the Operator's records on untouched: each one
+ * carries its `kind` (`application`, `agent`, `sandbox`), decided at launch.
+ * `scope.kind` asks the Operator for that kind alone (`?kind=`); without it
+ * every runtime is listed, the rows a remote runtimes service announces
+ * included (`location: 'remote'`, no kind). Nothing here classifies a
+ * runtime.
  */
 export function useAgentRuntimesQuery(
   scope?: {
@@ -1229,6 +1237,8 @@ export function useAgentRuntimesQuery(
     selectedOrganizationUid?: string;
     selectedTeamUid?: string;
     selectedAgentUid?: string;
+    /** Only the runtimes of this kind, as the Operator says it. */
+    kind?: IRuntimeKind;
   },
   queryOptions?: {
     enabled?: boolean;
@@ -1247,9 +1257,13 @@ export function useAgentRuntimesQuery(
       scope?.selectedOrganizationUid || '',
       scope?.selectedTeamUid || '',
       scope?.selectedAgentUid || '',
+      scope?.kind || '',
     ],
     queryFn: async () => {
       const params = new URLSearchParams();
+      if (scope?.kind) {
+        params.set('kind', scope.kind);
+      }
       if (scope?.selectedUserUid) {
         params.set('selected_user_uid', scope.selectedUserUid);
       }
@@ -1269,7 +1283,6 @@ export function useAgentRuntimesQuery(
       });
       if (resp.success && resp.runtimes) {
         const agentRuntimes = (resp.runtimes as Record<string, any>[])
-          .filter(rt => rt.environment?.name === 'ai-agents-env')
           .map(toAgentRuntimeData)
           // Drop stale echoes of pods deleted from this client so consumers
           // never reconnect a ServiceManager to a dead ingress (CORS spam).
@@ -1633,6 +1646,8 @@ export function useAgentsRuntimes(
     selectedOrganizationUid?: string;
     selectedTeamUid?: string;
     selectedAgentUid?: string;
+    /** Only the runtimes of this kind, as the Operator says it (`?kind=`). */
+    kind?: IRuntimeKind;
   },
   queryOptions?: {
     enabled?: boolean;
