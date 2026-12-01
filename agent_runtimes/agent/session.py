@@ -40,7 +40,7 @@ class AgentSession:
     sandbox: dict[str, Any] = field(default_factory=dict)
     #: Free-form extras a front-end wants to carry without subclassing.
     extras: dict[str, Any] = field(default_factory=dict)
-    #: The session this conversation is — an application's, or the session of
+    #: The session this conversation is — an agent's, or the session of
     #: an agent run as such, from its first message: what `/pause`, `/swap`,
     #: `/clone` and `/export` act on; none before the first message.
     session_uid: Optional[str] = None
@@ -82,7 +82,7 @@ class AgentSession:
 
     def with_agent(self, agent_id: str) -> "AgentSession":
         """The same session, its agent swapped in place through the session
-        route: ``POST /api/v1/apps/sessions/{uid}/agent``, the
+        route: ``POST /api/v1/agentspecs/sessions/{uid}/agent``, the
         sentence the new agent was told kept in ``said``.
 
         Raises
@@ -96,12 +96,12 @@ class AgentSession:
 
         if not self.session_uid:
             raise AgentRefused(
-                "This conversation is not an application session: resume one with "
+                "This conversation is not an agent session: resume one with "
                 "`/resume <uid>` or `agent sessions resume <uid>`, then swap."
             )
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         response = httpx.post(
-            f"{self.api_base}/apps/sessions/{self.session_uid}/agent",
+            f"{self.api_base}/agentspecs/sessions/{self.session_uid}/agent",
             json={"agent": agent_id},
             headers=headers,
             timeout=120.0,
@@ -122,7 +122,7 @@ class AgentSession:
 
 
 #: The path of an agent's AG-UI endpoint whose threads are sessions.
-SESSION_AGUI_PATH = "/api/v1/apps/agents/"
+SESSION_AGUI_PATH = "/api/v1/agentspecs/agents/"
 
 
 def session_agui_url(server_url: str, agent: str) -> str:

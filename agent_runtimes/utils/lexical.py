@@ -4,7 +4,7 @@
 """The nodes of a Lexical document, by hand: the shapes the editor writes.
 
 One place for what every document the runtime writes is made of — an eval
-report, an execution's report, an artifact, a page an application saves, the
+report, an execution's report, an artifact, a page an agent saves, the
 week's report of its recommendations: text, a block, a heading, a paragraph,
 a bulleted list, a table, and the document around them.
 

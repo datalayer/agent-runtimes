@@ -43,7 +43,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
         tux.console.print(f"● {LISTENING}", style=STYLE_PRIMARY)
         return None
     tux.console.print("● Hearing what you said…", style=STYLE_MUTED)
-    # An application whose code hears the sound itself (`@app.audio`) is
+    # An agent whose code hears the sound itself (`@app.audio`) is
     # given the turn's sound, not the prompt line.
     hands_over = getattr(tux, "audio_turn", None)
     if callable(hands_over) and tux.hears_audio():

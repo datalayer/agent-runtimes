@@ -28,8 +28,8 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from agent_runtimes.apps.browser import BrowserFailed
-from agent_runtimes.apps.computer import ComputerRefused
+from agent_runtimes.agents.browser import BrowserFailed
+from agent_runtimes.agents.computer import ComputerRefused
 from agent_runtimes.mcp import browser_session as sessions
 
 router = APIRouter(prefix="/configure/browser-sessions", tags=["browser-sessions"])

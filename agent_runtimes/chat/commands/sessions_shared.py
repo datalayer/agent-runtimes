@@ -7,7 +7,7 @@ sentence said when this conversation is no session yet.
 
 The prompt's turns go to its agent's AG-UI endpoint whose threads are
 sessions, so a conversation is a session from its first message — an
-application's, or the session of an agent run as such — and ``/resume <uid>``
+agent's, or the session of an agent run as such — and ``/resume <uid>``
 opens another here, its conversation loaded: ``/pause``, ``/swap``,
 ``/clone`` and ``/export`` act on it.
 """
@@ -50,7 +50,7 @@ def ask(tux: "CliTux", method: str, path: str, **kwargs: Any) -> httpx.Response:
     )
     headers = signing_headers(tux)
     response = httpx.request(
-        method, f"{base}/apps/sessions{path}", headers=headers, timeout=120.0, **kwargs
+        method, f"{base}/agentspecs/sessions{path}", headers=headers, timeout=120.0, **kwargs
     )
     if response.status_code >= 300:
         try:

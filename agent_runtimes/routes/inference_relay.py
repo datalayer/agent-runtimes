@@ -22,7 +22,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from agent_runtimes.adapters import harness_inference
-from agent_runtimes.apps.callers import bearer_of, is_loopback
+from agent_runtimes.agents.callers import bearer_of, is_loopback
 from agent_runtimes.routes.mcp_lent import passed_on
 
 router = APIRouter(prefix="/inference/relay", tags=["inference-relay"])

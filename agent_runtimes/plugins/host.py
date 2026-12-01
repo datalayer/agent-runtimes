@@ -101,7 +101,7 @@ def session_platform(
     """The platform with the ``agent-runtimes`` extension on it, and what is
     installed beside it discovered once.
     """
-    from agent_runtimes.apps.plugins import PLATFORM
+    from agent_runtimes.agents.plugins import PLATFORM
     from agent_runtimes.plugins.extension import extension
 
     platform = PLATFORM if platform is None else platform

@@ -62,7 +62,7 @@ class PromptInjectionCapability(AbstractCapability[Any]):
 
 
 #: What personal data looks like, by name: the PII detector's table, and the
-#: Sensitive Data Guard's (`agent_runtimes.apps.guards`).
+#: Sensitive Data Guard's (`agent_runtimes.agents.guards`).
 PII_PATTERNS: dict[str, str] = {
     "email": r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}",
     "phone": r"(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}",

@@ -210,13 +210,13 @@ class RuntimesClient:
             IAM grants its reservation no more than
             the tree has left, and refuses it once the tree has nothing.
         app_uid : Optional[str]
-            The Agent application the runtime runs for.
+            The agent the runtime runs for.
         deployment_uid : Optional[str]
-            The deployment of that application it runs for — a scheduled
+            The deployment of that agent it runs for — a scheduled
             tick's or an event's session. The Operator writes both on the
             runtime's reservation, so its running time is counted per
-            application and per deployment; they never change who pays. A
-            deployment is always of an application: one named without
+            agent and per deployment; they never change who pays. A
+            deployment is always of an agent: one named without
             ``app_uid`` is refused (`ValueError`).
         deployment_slug : Optional[str]
             That deployment's public address, ``/apps/<slug>``: the Operator
@@ -228,9 +228,9 @@ class RuntimesClient:
             ``/apps/<slug>/preview/<version>``. Only with ``deployment_slug``
             (`ValueError` otherwise).
         app_spec : Optional[dict[str, Any]]
-            The Appspec of the application the runtime is launched for. The Operator passes it to the runtime's companion, which
+            The agent spec of the agent the runtime is launched for. The Operator passes it to the runtime's companion, which
             gives the runtime the secrets its connections declare before its
-            agent is made. An application's launch carries it: ``app_uid``
+            agent is made. An agent's launch carries it: ``app_uid``
             without it is refused (`ValueError`).
         agent_setup : Optional[dict[str, Any]]
             How the runtime's companion configures its agent at launch:
@@ -263,7 +263,7 @@ class RuntimesClient:
         """
         if deployment_uid and not app_uid:
             raise ValueError(
-                f"Deployment {deployment_uid} is named without its application: give app_uid."
+                f"Deployment {deployment_uid} is named without its agent: give app_uid."
             )
         if runtime_engine is not None and runtime_engine not in RUNTIME_ENGINES:
             raise ValueError(
@@ -280,7 +280,7 @@ class RuntimesClient:
             )
         if app_uid and not app_spec:
             raise ValueError(
-                f"Application {app_uid} is launched without its Appspec: give app_spec, "
+                f"Agent {app_uid} is launched without its agent spec: give app_spec, "
                 "so its runtime is given the secrets its connections declare."
             )
         # The launch contract is `environment: {name, version}`, and the

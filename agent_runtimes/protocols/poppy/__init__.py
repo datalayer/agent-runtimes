@@ -8,7 +8,7 @@ PAP's own plugins come with its SDK (``personal-agent-protocol.core`` and
 points), registered on the PAP Reactor each personal agent or company builds
 (``build_pap_reactor``, ``build_company``). This plugin says what a runtime
 implements of PAP on ``protocols.description`` and declares the one point the
-runtime adds between a company service and the application it asks:
+runtime adds between a company service and the agent it asks:
 
 - ``pap.company.operationTickets``: where a perform turn's one-use ticket is
   redeemed for the operation the person confirmed. The

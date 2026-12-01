@@ -366,10 +366,10 @@ def adapters_launch(
     app_uid: str = typer.Option(
         "",
         "--app-uid",
-        help="The application its model calls are metered under, if it has one.",
+        help="The agent its model calls are metered under, if it has one.",
     ),
     deployment_uid: str = typer.Option(
-        "", "--deployment-uid", help="That application's deployment, if it has one."
+        "", "--deployment-uid", help="That agent's deployment, if it has one."
     ),
     raw: bool = typer.Option(False, "--raw", help="Print raw JSON output."),
 ) -> None:

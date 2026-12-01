@@ -11,7 +11,7 @@ protocol spec (``agentspecs/protocols``, generated into
 :mod:`agent_runtimes.specs.protocols`) as ``protocol`` — publisher, layer,
 the specification and the version implemented, shipped or planned, what it
 connects an agent to, the roles a runtime takes in it, the packages that
-implement it, its protocol tools and Appspec block — and its contribution
+implement it, its protocol tools and agent spec block — and its contribution
 points as its ``reactor-points.json`` says them, as ``points`` (the
 extensions it defines, with their URIs). One source: the YAML, the
 generated spec, then this.

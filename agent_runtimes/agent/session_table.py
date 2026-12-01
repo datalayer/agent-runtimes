@@ -5,7 +5,7 @@
 groups, and the listing printed where nobody is at the terminal.
 
 One row a session, one line a row: its number, its uid, its state, its
-kind, its agent or application, its turns, its age and its title. It is a
+kind, its agent or agent, its turns, its age and its title. It is a
 markdown table (`table_lines`) wherever it is drawn:
 
 - in a terminal — `agent sessions list`, and the picker, where a row can be

@@ -4,11 +4,11 @@
 """The three servers beside the main one, in one process: 8766 mcp, 8767 api, 8768 web.
 
 ``agent-runtimes serve local: --mode mcp|api|web --app <path|id>`` serves one of
-them for an application, in this process (:func:`serve_mode`). In a runtime
+them for an agent, in this process (:func:`serve_mode`). In a runtime
 (``AGENT_RUNTIMES_ADDRESSES=1``, as its image sets), the three start with the
 main server (:data:`RUNTIME_ADDRESSES`, from its lifespan) and answer 503
 until the runtime's agent is made; then they answer for it, whatever it is —
-a company's application, a published one, a person's own agent — and the main
+a company's agent, a published one, a person's own agent — and the main
 server answers its agent host (:class:`AgentHostMiddleware`).
 
 What the runtime's agent is at its addresses:
@@ -132,7 +132,7 @@ class _Lifespan:
 
 
 class _Slot:
-    """ASGI: the application of one address, once the runtime's agent is made; 503 before."""
+    """ASGI: the agent of one address, once the runtime's agent is made; 503 before."""
 
     def __init__(self, mode: Mode) -> None:
         self.mode = mode
@@ -231,7 +231,7 @@ class RuntimeAddresses:
         wanted = (os.environ.get(AGENT_VARIABLE) or "").strip()
         if self.addressed is not None or (wanted and wanted != agent_id):
             return False
-        from agent_runtimes.apps.principal import launched_for
+        from agent_runtimes.agents.principal import launched_for
 
         launched = launched_for()
         if (
@@ -294,7 +294,7 @@ def _launched_address() -> str:
     for, as ai-agents said it with what it runs (``address``, when its addresses are
     on); ``""`` otherwise.
     """
-    from agent_runtimes.apps.principal import launched_app
+    from agent_runtimes.agents.principal import launched_app
 
     instance = launched_app()[1] or {}
     return str(instance.get("address") or "").strip()
@@ -458,12 +458,12 @@ async def addressed_in_runtime(
     name: str = "",
     description: str = "",
 ) -> AddressedAgent:
-    """The runtime's agent at its addresses: its application, or an agent of its own
+    """The runtime's agent at its addresses: its agent, or an agent of its own
     wrapped as one (a person's own agent).
     """
-    from agent_runtimes.apps.loading import load_app
-    from agent_runtimes.apps.principal import launched_app, launched_for
-    from agent_runtimes.types import AppSpec
+    from agent_runtimes.agents.loading import load_agent
+    from agent_runtimes.agents.principal import launched_app, launched_for
+    from agent_runtimes.types import AgentSpec
 
     slug = (os.environ.get(NAME_VARIABLE) or "").strip() or (
         _launched_address() if launched_for() else ""
@@ -473,11 +473,11 @@ async def addressed_in_runtime(
         # What a runtime launched for a deployment runs is what ai-agents said, never what it was sent.
         app_spec = launched_app()[0] or app_spec
     if app_spec:
-        app = load_app(app_spec)
+        app = load_agent(app_spec)
         role = role_of(app)
         acts_for = ""
     else:
-        app = AppSpec.model_validate(
+        app = AgentSpec.model_validate(
             {
                 "id": agent_id,
                 "name": name or agent_id,
@@ -552,7 +552,7 @@ def build_company_of(addressed: AddressedAgent, agent_id: str) -> Any:
 
     from agent_runtimes.addresses.accounts import DatalayerAccounts
     from agent_runtimes.addresses.agent_host import DEVICE_PATH
-    from agent_runtimes.apps.principal import launched_for
+    from agent_runtimes.agents.principal import launched_for
     from agent_runtimes.poppy.company import A2AApplication, PoppyCompanyCapability
 
     assert addressed.hosts is not None

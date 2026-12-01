@@ -3,7 +3,7 @@
 
 """The contribution points of the session: what a plugin may offer.
 
-The session — one conversation of one person with one application's agent,
+The session — one conversation of one person with one agent's agent,
 kept in the record — is extended through the reactor and nothing else: the
 harnesses, where sessions are kept, the file formats they travel as, what a
 swap carries, and what runs before each operation are each a named, typed
@@ -254,7 +254,7 @@ class Carried:
     carried: Dict[str, Any]
     dropped: Dict[str, Any]
     said: str
-    #: The mode the clone starts in (the application's default), or ``""``.
+    #: The mode the clone starts in (the agent's default), or ``""``.
     mode: str = ""
 
 

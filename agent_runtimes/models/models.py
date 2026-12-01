@@ -188,13 +188,13 @@ def _normalize_ai_inference_base_url(raw_url: str | None) -> str:
     return f"{base}/api/ai-inference/v1"
 
 
-#: The headers datalayer-ai-inference reads the application and deployment
+#: The headers datalayer-ai-inference reads the agent and deployment
 #: of a call from, and stamps on its usage record. Spelled as
 #: ``datalayer_common.usage_dimensions`` spells them.
 APP_UID_HEADER = "X-Datalayer-App-Uid"
 DEPLOYMENT_UID_HEADER = "X-Datalayer-Deployment-Uid"
 
-#: The application instance each agent of this runtime serves, by agent id:
+#: The agent instance each agent of this runtime serves, by agent id:
 #: what a model resolved again for one request (the Vercel AI transport) is
 #: attributed with, as the agent's own model was at creation.
 _APP_INSTANCES: dict[str, dict[str, Any]] = {}
@@ -203,7 +203,7 @@ _APP_INSTANCES: dict[str, dict[str, Any]] = {}
 def remember_app_instance(
     agent_id: str, app_instance: Mapping[str, Any] | None
 ) -> None:
-    """Keep the application instance an agent serves; ``None`` forgets it."""
+    """Keep the agent instance an agent serves; ``None`` forgets it."""
     if app_instance:
         _APP_INSTANCES[agent_id] = dict(app_instance)
     else:
@@ -211,23 +211,23 @@ def remember_app_instance(
 
 
 def app_instance_of(agent_id: str | None) -> dict[str, Any] | None:
-    """The application instance an agent serves, or ``None``."""
+    """The agent instance an agent serves, or ``None``."""
     return _APP_INSTANCES.get(agent_id or "")
 
 
 def agents_serving_apps() -> list[str]:
-    """The agents of this runtime that serve an application, by id."""
+    """The agents of this runtime that serve an agent, by id."""
     return list(_APP_INSTANCES)
 
 
 def app_usage_headers(app_instance: Mapping[str, Any] | None) -> dict[str, str]:
-    """The headers naming an application's instance on a model call.
+    """The headers naming an agent's instance on a model call.
 
     Its ``app_uid`` and, when it is a deployment's, its ``deployment_uid``:
     ai-inference meters the call on the caller's account with both, so the
-    owner reads what each application and each deployment spent. A Preview
-    or a test has its application and no deployment; an agent no
-    application runs sends neither.
+    owner reads what each agent and each deployment spent. A Preview
+    or a test has its agent and no deployment; an agent no
+    agent runs sends neither.
     """
     if not app_instance:
         return {}
@@ -271,7 +271,7 @@ def inference_usage_headers(
 ) -> dict[str, str]:
     """Every header a model call through ai-inference is metered with.
 
-    The application and deployment it serves (:func:`app_usage_headers`) and
+    The agent and deployment it serves (:func:`app_usage_headers`) and
     the engine it runs on (:func:`runtime_engine_headers`).
     """
     return {**app_usage_headers(app_instance), **runtime_engine_headers(environ)}
@@ -536,7 +536,7 @@ def resolve_model_for_inference_provider(
     - ``local`` (default): preserves existing direct model behavior.
     - ``datalayer``: routes OpenAI-compatible requests through the
       datalayer-ai-inference service URL, naming ``app_instance``'s
-      application and deployment on every call (``app_usage_headers``).
+      agent and deployment on every call (``app_usage_headers``).
     """
     # A local model is routed to the machine it runs on, whatever inference
     # provider was requested: sending a prompt meant for Ollama to a hosted
@@ -604,11 +604,11 @@ def resolve_model_for_inference_provider(
     # The token is read as each call is made, not now: a pooled runtime builds
     # its agent before it is assigned and given its token, and a call without
     # one is refused in a sentence (``InferenceTokenMissing``), never made
-    # with another key. A deployment's agent calls with its application's
+    # with another key. A deployment's agent calls with its agent's
     # principal's token, and only with it.
-    from agent_runtimes.apps import egress_principal
-    from agent_runtimes.apps.principal import api_key_for, deployment_of
-    from agent_runtimes.apps.anonymous_shared import (
+    from agent_runtimes.agents import egress_principal
+    from agent_runtimes.agents.principal import api_key_for, deployment_of
+    from agent_runtimes.agents.anonymous_shared import (
         or_visitors_key,
         principal_key_only,
         turn_api_key,
@@ -623,7 +623,7 @@ def resolve_model_for_inference_provider(
         # This runtime holds no credential: its deployment's model calls go to
         # the address its principal's token is put in for, and only as its
         # principal. A visitor's turn, which pays with the visitor's own
-        # token, is refused there rather than made in the application's name.
+        # token, is refused there rather than made in the agent's name.
         base_url = _normalize_ai_inference_base_url(
             egress_principal.inference_principal_url()
         )
@@ -689,7 +689,7 @@ def model_of_request(agent_id: str | None, model: str) -> Any:
     """A model a chat request names, called as the agent's own model is.
 
     Through the provider the agent was made with (`agent_inference_provider`):
-    on a Datalayer runtime, ai-inference, naming the application instance it
+    on a Datalayer runtime, ai-inference, naming the agent instance it
     serves — never a direct call around it. A direct Bedrock call
     with no region to call is refused here, in a sentence, rather than at the
     model with boto3's.

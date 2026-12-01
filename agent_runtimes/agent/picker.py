@@ -4,7 +4,7 @@
 """`agent sessions`, with nothing else: the sessions to pick one from.
 
 Two groups, **On this machine** and **On Datalayer**; each row a session
-with its uid, its state, its kind, its agent or application, its title or
+with its uid, its state, its kind, its agent or agent, its title or
 first words, its turns and when it started. Arrow keys or a row's number
 choose (Page Up and Page Down move by a page, Home and End go to the first
 and the last row), typing filters, Enter resumes the session where it lives, and one
@@ -68,7 +68,7 @@ ACTIONS: Tuple[Action, ...] = (
         "start_over",
         "c-n",
         "Ctrl-N",
-        "start over (a new session of the same agent or application, with nothing "
+        "start over (a new session of the same agent or agent, with nothing "
         "of this conversation; this one is left as it is)",
     ),
 )
@@ -138,7 +138,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
         if row.state == "open":
             return f"Session {row.uid} is open: pause it first, then end it."
         if row.deployment_uid or row.team_run:
-            return f"Session {row.uid} is ended where it runs: at its application's address, or with its team run."
+            return f"Session {row.uid} is ended where it runs: at its agent's address, or with its team run."
         return ""
     if action == "transfer":
         if not signed_in:

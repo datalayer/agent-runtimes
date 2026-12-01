@@ -179,7 +179,7 @@ def opencode_permission() -> dict[str, str]:
     ``agent.ts``), and a tool it allows never sends ACP's
     ``session/request_permission``: on r1, on 30 October 2026, an edit the
     Shield answered *leave it to me* went through all the same. Asked, the
-    Shield answers each step by the application's Rules, and OpenCode does
+    Shield answers each step by the agent's Rules, and OpenCode does
     only what it allows. The wildcard first, then each tool by name, so a
     tool a project's configuration names is overridden where it stands.
     Nothing is allowed here, ever: fail closed.
@@ -251,7 +251,7 @@ def opencode_config(
     """Write OpenCode's configuration for ai-inference's chat completions: one
     provider, ``datalayer`` on ``@ai-sdk/openai-compatible`` (which adds
     ``/chat/completions`` to its ``baseURL``, ai-inference's v1 root), the
-    runtime's token as its key and as a bearer, ``headers`` (the application
+    runtime's token as its key and as a bearer, ``headers`` (the agent
     and deployment a call is metered under) beside it, ``model`` its only
     model and the one it uses, every other provider off.
     """
@@ -443,7 +443,7 @@ def write_config_directory(
     """Write the configuration directory of a routed harness that reads one; its path.
 
     It holds no token and no handle: only the base URL on the loopback, the
-    model, and the application's headers, which name it and its deployment.
+    model, and the agent's headers, which name it and its deployment.
     ``model`` is the catalogue model the harness calls, the
     platform's default unsaid; ``headers`` go with each call.
     """
@@ -489,7 +489,7 @@ class Route:
     #: The variable the harness reads a configuration directory from, when it
     #: reads no base-URL variable: written by :func:`write_config_directory`.
     directory_variable: str | None = None
-    #: The application's headers go in this variable, when the harness reads
+    #: The agent's headers go in this variable, when the harness reads
     #: them from one rather than from its configuration.
     headers_variable: str | None = None
     #: Fixed variables the harness is given.
@@ -589,7 +589,7 @@ def inference_url(environment: Mapping[str, str] | None = None) -> str | None:
 
 def base_url(route: Route) -> str:
     """Where a harness calls for that route: the relay on the pod's loopback."""
-    from agent_runtimes.apps.anonymous_shared import loopback_url
+    from agent_runtimes.agents.anonymous_shared import loopback_url
 
     return f"{loopback_url()}/api/v1/inference/relay{route.path}"
 

@@ -22,7 +22,7 @@ never taken for a reader).
 
 What else may ask is decided elsewhere and is not loosened by this default:
 an agent spec's approval patterns (``ToolsGuardrailCapability``), an
-application's Rules (``apps.enforcement``) and the Shield's policies each ask
+agent's Rules (``apps.enforcement``) and the Shield's policies each ask
 on their own.
 
 @module agent_runtimes.guardrails.read_only_tools
@@ -145,7 +145,7 @@ def read_only_tools(server_id: str, tool_names: Iterable[str]) -> Set[str]:
 
     Empty for a server the catalogue does not vouch for.
     """
-    from agent_runtimes.apps.rules import classes_of, is_read_only
+    from agent_runtimes.agents.rules import classes_of, is_read_only
 
     catalogue_id = vouched_catalogue_id(server_id)
     if catalogue_id is None:

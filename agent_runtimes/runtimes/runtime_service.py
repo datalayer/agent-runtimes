@@ -120,7 +120,7 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
             web, as the platform answers them.
         kind : str
             What it runs, as the Operator decided it at launch:
-            ``application``, ``agent`` or ``sandbox``; ``''`` for a runtime
+            ``agent``, ``agent`` or ``sandbox``; ``''`` for a runtime
             not read from a listing (one this client launches).
         """
         # Initialize the runtime model with all the data fields
@@ -147,7 +147,7 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
             executing=False,
         )
         #: The deployment the runtime was launched for, '' for none: such a
-        #: runtime serves that application's own routes only.
+        #: runtime serves that agent's own routes only.
         self.deployment_uid = deployment_uid
         #: What it runs, as the Operator says it (never derived here).
         self.kind = kind

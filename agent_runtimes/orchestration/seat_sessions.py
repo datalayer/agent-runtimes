@@ -8,7 +8,7 @@ worker — an agent made from the seat's registration, a harness behind the
 Shield or a model with a prompt. Its task used to run as a bare adapter run
 and keep nothing a person could come back to. Now the task is **a turn of a
 session**: at the seat's first task the worker opens an apps session of the
-team's application (``agent_runtimes.orchestration.teams.team_app``) with
+team's agent (``agent_runtimes.orchestration.teams.team_app``) with
 ``runs_on: {kind: team_run, execution_id, seat}`` and answers its uid to the
 control plane in the task result's metadata; the control plane carries the
 uid on the seat's next task (MH-P05), which the worker resumes — the
@@ -78,7 +78,7 @@ async def _resumed(live: Any) -> None:
     ``LiveSession.resume`` — a ``session`` entry with ``state: open`` and ``runs_on``
     rewritten — without its replay on a socket a seat does not have.
     """
-    from ..apps.sessions import run_hooks
+    from ..agents.sessions import run_hooks
 
     if live.state == "ended":
         raise SeatRefused(
@@ -120,7 +120,7 @@ class SeatRun:
 
     def tool_answered(self, answered: Mapping[str, Any]) -> None:
         """A tool row in the record: the call and its result, as the audit keeps one."""
-        from ..apps.record import _short
+        from ..agents.record import _short
 
         called = self._calls.pop(str(answered.get("id") or ""), {})
         name = str(called.get("name") or answered.get("name") or "")
@@ -141,8 +141,8 @@ class SeatRun:
 
     async def answered(self, text: str) -> Dict[str, Any]:
         """The turn is over: its answer kept, the record sent. What the task result says of the session."""
-        from ..apps.record import _short
-        from ..apps.sessions import _new_id
+        from ..agents.record import _short
+        from ..agents.sessions import _new_id
 
         if text:
             self.live.messages.append(
@@ -157,7 +157,7 @@ class SeatRun:
 
     async def failed(self, reason: str) -> Dict[str, Any]:
         """The turn stopped: said on the record, sent."""
-        from ..apps.record import _short
+        from ..agents.record import _short
 
         recorder = self.live.recorder
         # The task's turn is kept though it stopped: a seat session whose
@@ -184,7 +184,7 @@ def _caller_of(credential: Optional[str]) -> Any:
     session is in; the platform is not asked a second time (a pool pod's
     worker has no IAM to ask in every setting).
     """
-    from ..apps.callers import LOCAL, Caller, _unverified_claims, person_name
+    from ..agents.callers import LOCAL, Caller, _unverified_claims, person_name
 
     if not credential:
         return LOCAL
@@ -243,8 +243,8 @@ async def seat_run(
     root = str(execution.get("rootExecutionId") or execution_of(meta) or "")
     if not root:
         return None
-    from ..apps.loading import load_app
-    from ..apps.sessions import (
+    from ..agents.loading import load_agent
+    from ..agents.sessions import (
         SessionRefused,
         apply_rules,
         new_session,
@@ -263,7 +263,7 @@ async def seat_run(
         one.id != seat["seat"] for one in team.agents
     ):
         raise SeatRefused(f"Team {team.id} has no seat {seat['seat']!r}.")
-    app = load_app(team_app(team))
+    app = load_agent(team_app(team))
     instance = seat_instance(team)
     runs_on = seat_runs_on(root, seat["seat"])
     uid = session_of_meta(meta) or ""

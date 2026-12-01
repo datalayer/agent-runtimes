@@ -7,7 +7,7 @@ A runtime is no longer given the account's whole set of secrets. What it is
 given is what the specs it is configured from **declare**, read off them:
 
 - each MCP server it reaches — the agent's ``mcp_servers`` and an
-  application's ``connections`` — its ``envvars`` and every ``${VAR}`` its
+  agent's ``connections`` — its ``envvars`` and every ``${VAR}`` its
   command line, its environment or its address names;
 - each skill its agent runs — the skill's ``envvars``, and its
   ``optional_env_vars`` (agentspecs 0.0.218: the stock image skill's provider
@@ -29,8 +29,8 @@ given is what the specs it is configured from **declare**, read off them:
   ``sandbox_envvars`` (Earthdata's download script: ``EARTHDATA_USERNAME``,
   ``EARTHDATA_PASSWORD``) — given to the sandbox when the account has them,
   never to the server, never required;
-- the application the runtime was **launched for** (:func:`note_launched`):
-  the Operator passes its Appspec at launch, so its connections' secrets are
+- the agent the runtime was **launched for** (:func:`note_launched`):
+  the Operator passes its agent spec at launch, so its connections' secrets are
   declared before its agent is made;
 - and :data:`PLATFORM_RUNTIME_SECRETS`, the runtime's own, which is empty:
   the runtime calls its models with its ai-inference token and acts with the
@@ -213,7 +213,7 @@ def on_a_deployment(app_instance: Optional[Mapping[str, Any]] = None) -> bool:
     """
     if str((app_instance or {}).get("deployment_uid") or "").strip():
         return True
-    from agent_runtimes.apps.principal import a_deployment_is_served, launched_for
+    from agent_runtimes.agents.principal import a_deployment_is_served, launched_for
 
     return bool(launched_for()) or a_deployment_is_served()
 
@@ -587,8 +587,8 @@ class DeclaredSecrets:
     #: them enough (a backend tool's ``linked_accounts``, agentspecs 0.0.189):
     #: ``the backend tool social-post-x`` → ``{x}``. No secret is theirs.
     linked: Dict[str, FrozenSet[str]] = field(default_factory=dict)
-    #: Whether ``at_least_one`` was decided by an application, through its own
-    #: connections: merged with an agent's alone, the application's wins.
+    #: Whether ``at_least_one`` was decided by an agent, through its own
+    #: connections: merged with an agent's alone, the agent's wins.
     groups_of_an_app: bool = False
     #: Consumers set up by one at least of these (a skill's ``any_of_env_vars``,
     #: agentspecs 0.0.218): ``the skill image-stock`` → its provider keys. With
@@ -811,9 +811,9 @@ def declared_secrets(
     :class:`ReservedSecretName` when a spec read for a deployment declares what
     the runtime reads of its own: what declares it is not configured.
 
-    ``agent_spec`` is the library's (an ``Agentspec``, a Cog's spec, or a
+    ``agent_spec`` is the library's (an ``Agentspec``, or a
     stored creation record); ``forwarded_spec`` the one the platform sent as
-    it is; ``app_spec`` an Appspec (a model or its file's dict) and
+    it is; ``app_spec`` an agent spec (a model or its file's dict) and
     ``app_instance`` where it runs (its ``deployment_uid``). ``mcp_servers``
     and ``skills`` add what a creation request selected beside its spec.
     ``resolve_agent`` finds an agentspec by id for a subagent's ``ref``.
@@ -983,25 +983,27 @@ def declared_secrets(
         add_skill(skill)
 
     if app_spec is not None:
-        app = (
-            app_spec.model_dump(by_alias=True)
-            if hasattr(app_spec, "model_dump")
-            else app_spec
-        )
-        app_optional: Set[str] = set()
-        for connection in _get(app, "connections") or []:
+        from agent_runtimes.agents.loading import connections_of, optional_servers_of
+
+        if hasattr(app_spec, "model_dump"):
+            app = app_spec.model_dump(by_alias=True)
+            connections = list(app.get("mcp_servers") or [])
+            optional_servers: List[str] = []
+        else:
+            app = app_spec
+            connections = connections_of(app)
+            optional_servers = optional_servers_of(app)
+        for connection in connections:
             add_server(_ref_id(_get(connection, "server")))
-            if _get(connection, "optional") is True:
-                app_optional.add(server_consumer(_ref_id(_get(connection, "server"))))
-        optional.update(app_optional)
-        # An application follows its agent's groups through its own connections
+        optional.update(server_consumer(server) for server in optional_servers)
+        # An agent follows its agent's groups through its own connections
         # (agentspecs 0.0.189): a group none of whose servers it connects to is
         # one it reaches none of — the Marketer's demo connects to no network
         # and needs none —, and a group it does connect to keeps its linked
         # accounts beside its connections.
         connected = {
             server_consumer(_ref_id(_get(connection, "server")))
-            for connection in _get(app, "connections") or []
+            for connection in connections
         }
         at_least_one = [
             frozenset(
@@ -1013,13 +1015,13 @@ def declared_secrets(
         deployment = _get(app, "deployment") or {}
         embedded = _get(deployment, "embedded") or {}
         host = _get(embedded, "host") or {}
-        # The Appspec says it as `host.user: signed`; a `signed_user`
-        # key no Appspec has was read here, so an always-on runtime was never given
+        # The agent spec says it as `host.user: signed`; a `signed_user`
+        # key no agent spec has was read here, so an always-on runtime was never given
         # its deployment's secret and refused every signed user (2026-10-10).
         signed = _get(host, "user") == "signed"
         deployment_uid = str((app_instance or {}).get("deployment_uid") or "")
         if signed and deployment_uid:
-            from agent_runtimes.apps.host_user import secret_variable
+            from agent_runtimes.agents.host_user import secret_variable
 
             held.add(secret_variable(deployment_uid))
             platform.add(secret_variable(deployment_uid))
@@ -1050,20 +1052,20 @@ _LOCK = threading.Lock()
 _GIVEN: Set[str] = set()
 
 
-#: What the application the runtime was launched for declares: the Operator
-#: passes its Appspec at launch, and the companion hands it on; every later
+#: What the agent the runtime was launched for declares: the Operator
+#: passes its agent spec at launch, and the companion hands it on; every later
 #: configure declares it too, so its agent finds its connections' secrets.
 _LAUNCHED: List[Optional[DeclaredSecrets]] = [None]
 
 
 def note_launched(declared: Optional[DeclaredSecrets]) -> None:
-    """Remember what the application the runtime was launched for declares."""
+    """Remember what the agent the runtime was launched for declares."""
     with _LOCK:
         _LAUNCHED[0] = declared
 
 
 def launched() -> Optional[DeclaredSecrets]:
-    """What the application the runtime was launched for declares, or None."""
+    """What the agent the runtime was launched for declares, or None."""
     with _LOCK:
         return _LAUNCHED[0]
 

@@ -11,8 +11,8 @@ not a key: it reads the feed, posts, comments and the inbox as the person.
 How a session is made, on the person's own runtime:
 
 1. *Sign in to LinkedIn*, in the chat (the ``browser-session`` reactor plugin),
-   starts the runtime's own headless Chromium — the one an application's
-   computer browses with (``agent_runtimes.apps.browser``); on a cloud runtime,
+   starts the runtime's own headless Chromium — the one an agent's
+   computer browses with (``agent_runtimes.agents.browser``); on a cloud runtime,
    one headful on the Jupyter container's virtual display — at LinkedIn's
    login page, and the chat draws it: its screenshot, and the person's clicks,
    typing and keys sent back (:func:`start`, :func:`step`).
@@ -43,7 +43,7 @@ What keeps it the person's: the files are the runtime's own, mode 0600 in a
 0700 directory of its home, on the pod's own disk — a runtime is one person's,
 never shared, and its disk is gone when it ends; nothing is logged but the
 session's state, never a cookie; an Anonymous Shared Runtime refuses it outright, and
-so does a deployment's (its routes are its application's alone). The platform
+so does a deployment's (its routes are its agent's alone). The platform
 keeps no browser profile per person, so a new runtime asks again.
 
 On a cloud runtime (15 November 2026, the user: "reuse the existing jupyter
@@ -72,7 +72,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
-from agent_runtimes.apps.browser import (
+from agent_runtimes.agents.browser import (
     Browser,
     PageSeen,
     browser_of,
@@ -419,7 +419,7 @@ def forget(provider: SessionProvider, environ: Optional[Dict[str, str]] = None) 
 
 def refuse_here() -> None:
     """Refuse a browser session on a runtime that is nobody's own."""
-    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
 
     if anonymous_shared_runtime():
         raise SessionRefused(
@@ -569,7 +569,7 @@ def settings_cookie(provider: SessionProvider) -> str:
     """
     if not provider.settings_secret or provider.id in _SIGNED_OUT:
         return ""
-    from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.guardrails.declared_secrets import on_a_deployment
 
     try:
@@ -659,7 +659,7 @@ def _factory(provider: SessionProvider) -> Optional[Any]:
     """Where the sign-in browser starts: the Jupyter container, or here."""
     if not in_jupyter(provider):
         return None
-    from agent_runtimes.apps.browser import SIGNIN_FLAGS, ChromiumBrowser
+    from agent_runtimes.agents.browser import SIGNIN_FLAGS, ChromiumBrowser
     from agent_runtimes.mcp import jupyter_host
 
     async def launch() -> Browser:

@@ -52,8 +52,8 @@ from .agui import (
 from .agui import (
     unregister_thread as unregister_agui_thread,
 )
-from .app_plugins import router as app_plugins_router
-from .apps import router as apps_router
+from .agentspec_plugins import router as agentspec_plugins_router
+from .agentspecs import router as agentspecs_router
 from .browser_sessions import router as browser_sessions_router
 from .checkpoints import router as checkpoints_router
 from .configure import router as configure_router
@@ -113,8 +113,8 @@ __all__ = [
     "health_router",
     "history_router",
     "identity_router",
-    "app_plugins_router",
-    "apps_router",
+    "agentspec_plugins_router",
+    "agentspecs_router",
     "protocols_router",
     "handoff_router",
     "inference_relay_router",

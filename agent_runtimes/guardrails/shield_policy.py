@@ -1,15 +1,15 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The Rules of an application, read into the Shield's policy.
+"""The Rules of an agent, read into the Shield's policy.
 
 The engine is the ``agent-shield`` package's — ``agent_shield.policy``: the
 document, the classes, *first decision wins*, the stateful limits — and
 agent-runtimes never keeps a second table of it. What agent-runtimes owns is
-the reading of an Appspec's Rules (the Maker's level) into that document, and
+the reading of an agent spec's Rules (the Maker's level) into that document, and
 the platform's default policy beneath them:
 
-- the Appspec's Rules on **classes** — *do it*, *ask me first*, *leave it to
+- the agent spec's Rules on **classes** — *do it*, *ask me first*, *leave it to
   me* on read, write, send, buy, delete — become a ``team``-scope policy, one
   rule per class, so they decide before the platform's default; a Rule on a
   named tool (``server.tool``) is for the lent MCP tools and the gateway
@@ -17,7 +17,7 @@ the platform's default policy beneath them:
 - ``if_asked`` (*do it if you asked*) is read as **ask me first**: the harness
   acts on its own plan within a turn, and nothing here can tell whether the
   person asked for that one action, so it fails closed;
-- the gateway toolsets the Appspec connects are the ``team`` policy's
+- the gateway toolsets the agent spec connects are the ``team`` policy's
   ``mcp.allow`` list: the package's ``mcpServers`` rewriting lends
   those and cuts every other server from ``session/new``;
 - the ``session`` scope holds the platform's default: read and
@@ -60,7 +60,7 @@ from agent_shield.policy import (
 )
 from agent_shield.saas import PolicyUnavailable
 
-from agent_runtimes.apps.rules import (
+from agent_runtimes.agents.rules import (
     ASK_FIRST,
     DEFAULT_BEHAVIOURS,
     DO_IT,
@@ -69,7 +69,7 @@ from agent_runtimes.apps.rules import (
 )
 from agent_runtimes.guardrails.managed_policies import runtime_policies
 
-#: An application's behaviour, as the Shield's verdict.
+#: An agent's behaviour, as the Shield's verdict.
 BEHAVIOUR_VERDICT: Dict[str, str] = {
     DO_IT: "allow",
     IF_ASKED: "ask",
@@ -84,7 +84,7 @@ VERDICT_BEHAVIOUR: Dict[str, str] = {
     "deny": LEAVE_TO_ME,
 }
 
-#: The classes an application's Rules name that the Shield classes too
+#: The classes an agent's Rules name that the Shield classes too
 #: (``publish`` is a class of the gateway's tools, not of a harness's action).
 SHARED_CLASSES: tuple[str, ...] = tuple(
     item for item in ACTION_CLASSES if item in DEFAULT_BEHAVIOURS
@@ -95,7 +95,7 @@ SHARED_CLASSES: tuple[str, ...] = tuple(
 #: arguments, and nothing that redirects, chains, pipes or substitutes (no
 #: ``; & | < > ` $``), no path that leaves the workspace (``/…``, ``..``,
 #: ``~``), and no ``find`` action that runs or deletes. Decided as the
-#: application's rule on reading decides a file it reads.
+#: agent's rule on reading decides a file it reads.
 _IN_THE_WORKSPACE = r"(?!.*(?:\.\.|~|(?:^|[\s=])/))"
 _PLAIN_ARGUMENTS = r"(?:\s[^;&|<>`$\n]*)?$"
 READING_COMMANDS: tuple[str, ...] = (
@@ -115,7 +115,7 @@ def _reading_commands_rule(spec: Any, verdict: str) -> Rule:
         decision=verdict,
         classes=["execute"],
         commands=list(READING_COMMANDS),
-        reason="the application's rule on reading",
+        reason="the agent's rule on reading",
     )
 
 
@@ -141,20 +141,20 @@ def _changing_commands_rule(spec: Any) -> Rule:
         decision="deny",
         classes=["execute"],
         commands=[ANY_COMMAND],
-        reason="the application's rule",
+        reason="the agent's rule",
     )
 
 
 def rules_policy(app: Any, lent: Sequence[str] = ()) -> Optional[Policy]:
-    """The Appspec's Rules on classes as a ``team``-scope policy, or ``None`` with none.
+    """The agent spec's Rules on classes as a ``team``-scope policy, or ``None`` with none.
 
     Parameters
     ----------
-    app : AppSpec
-        The application; its ``rules`` are read, each with its ``applies_to``
+    app : AgentSpec
+        The agent; its ``rules`` are read, each with its ``applies_to``
         classes and its ``behaviour``.
     lent : Sequence[str]
-        The names of the gateway toolsets the application connects: the
+        The names of the gateway toolsets the agent connects: the
         policy's ``mcp.allow`` list, the only servers the harness is lent.
 
     Returns
@@ -183,7 +183,7 @@ def rules_policy(app: Any, lent: Sequence[str] = ()) -> Optional[Policy]:
         if not classes:
             continue
         seen.update(classes)
-        # A command is the Shield's `execute`, a class no Rule of an Appspec
+        # A command is the Shield's `execute`, a class no Rule of an agent spec
         # names: the Rule on reading decides one that only reads, and a Rule
         # that leaves writing to a person refuses any other — a command can
         # change a file — so that nobody is asked who is not there; both once
@@ -200,9 +200,9 @@ def rules_policy(app: Any, lent: Sequence[str] = ()) -> Optional[Policy]:
                 decision=verdict,
                 classes=list(classes),
                 reason=(
-                    "the application's rule; read as ask me first"
+                    "the agent's rule; read as ask me first"
                     if spec.behaviour == IF_ASKED
-                    else "the application's rule"
+                    else "the agent's rule"
                 ),
             )
         )
@@ -227,14 +227,14 @@ def policies_of(
 
     Parameters
     ----------
-    app : AppSpec, optional
-        The application; none for an agent run outside one (``agent --harness``).
+    app : AgentSpec, optional
+        The agent; none for an agent run outside one (``agent --harness``).
     lent : Sequence[str]
         The gateway toolsets it connects, by name (``mcp.allow``).
     managed : Sequence[Policy], optional
         IAM's documents for the account (the organization's, the teams'),
         placed first: the engine sorts by scope and keeps their order within
-        one, so IAM's ``team`` document decides before the Appspec's.
+        one, so IAM's ``team`` document decides before the agent spec's.
     spend_limit : float
         The deployment's spend limit in credits a day (``app_instance.spend_limit``,
         handed by ai-agents' keeper); above zero, a ``team`` document holding
@@ -268,7 +268,7 @@ def deployment_spend_limit(app_instance: Optional[Mapping[str, Any]]) -> float:
 
     ai-agents' keeper hands it in the ``app_instance`` it launches the
     deployment's agent with (``deployment_runtime_payload``'s ``spend_limit``): its owner's,
-    or the default of a public application whose owner set none. A Preview, a
+    or the default of a public agent whose owner set none. A Preview, a
     test or an agent no deployment runs has none.
     """
     if not app_instance:
@@ -369,7 +369,7 @@ def policies_in_force(
     """
     policies = runtime_policies()
     managed = policies.in_force(token)
-    # Every reader keeps the runtime watching: a pydantic-ai application's
+    # Every reader keeps the runtime watching: a pydantic-ai agent's
     # budget reads the documents at each model request, and the poll keeps the
     # copy fresh for it as for a harness (a change reaches it within a minute).
     policies.ensure_watching()

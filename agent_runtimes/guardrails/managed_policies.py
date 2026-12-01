@@ -33,13 +33,13 @@ no unexpired copy is :class:`agent_shield.saas.PolicyUnavailable`, a
 sentence naming IAM: the harness is refused with it at creation, and every
 further action of a running one is refused with it until IAM answers. A
 runtime with no token at all — the terminal's ``agent``, a test — is
-**unmanaged**: the application's Rules and the platform's default alone, as
+**unmanaged**: the agent's Rules and the platform's default alone, as
 the standalone proxy runs on its file. So is a process with a token but no
 ``DATALAYER_IAM_URL`` — a developer's shell, CI — said once in the log: a
 Datalayer runtime's pod always carries IAM's URL (the operator sets it), so
 on the platform nothing is decided without a readable policy, and off it
 the Rules decide as the proxy's file does. (1.5.37 refused such a process outright, which refused
-every application run in a shell that only held a token.)
+every agent run in a shell that only held a token.)
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ def _expired(token: str) -> bool:
 def account_of_token(token: str) -> str:
     """The account a token is minted for, read unverified: IAM verifies it at the route.
 
-    An application's principal is somebody of its own, a member of nothing:
+    An agent's principal is somebody of its own, a member of nothing:
     the account it acts for is its owner's (``account_uid``, beside its
     ``agent_uid``), never its own uid. Otherwise the claims carry the person
     under ``user`` (the current layout), under a ``sub`` mapping (the earlier
@@ -221,7 +221,7 @@ class RuntimePolicies:
         """
         if not self._account:
             return self._credential
-        from agent_runtimes.apps.principal import (  # noqa: PLC0415
+        from agent_runtimes.agents.principal import (  # noqa: PLC0415
             deployments_served,
             principal_token,
         )
@@ -269,7 +269,7 @@ class RuntimePolicies:
             if not self._said_unmanaged:
                 logger.warning(
                     "The Shield runs unmanaged here: a token is held but %s is not set, "
-                    "so no policy of IAM's is read; the application's Rules decide",
+                    "so no policy of IAM's is read; the agent's Rules decide",
                     IAM_URL_VARIABLE,
                 )
                 self._said_unmanaged = True

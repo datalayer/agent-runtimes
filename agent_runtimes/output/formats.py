@@ -3,7 +3,7 @@
 
 """The formats an answer comes in besides words, as a run is asked for them.
 
-An application says the formats its answers come in, by media type, words
+An agent says the formats its answers come in, by media type, words
 first (agentspecs' ``interface.outputs``); served over A2A they are its agent
 card's output modes. A caller names the ones it accepts with each request
 (``acceptedOutputModes``), which fasta2a hands the worker as the task's
@@ -19,9 +19,9 @@ one part of its media type (:func:`artifacts_of`), beside the text.
 Components of the catalog (``application/json+a2ui``, A2UI's media type) are
 the other: shown with ``show_components`` — the sources as cards that open, a
 comparison as a table, a series as a chart, a choice as buttons that answer
-the application — each call one A2UI surface, the runtime building its nodes
+the agent — each call one A2UI surface, the runtime building its nodes
 from what the agent gave and checking each against the catalog's JSON Schema
-(`agent_runtimes.apps.components`). A button pressed comes back as the
+(`agent_runtimes.agents.components`). A button pressed comes back as the
 reader's next turn, its action in the message's metadata
 (``agent.action``): one whose option does more than read is refused to a
 visitor in a sentence before any model runs (:func:`refused_action`).
@@ -86,7 +86,7 @@ WRITE_NOTEBOOK = "write_notebook"
 
 #: The media type a notebook arrives under, and is written under. Declared
 #: here, a leaf, rather than in `orchestration.documents`: the output formats
-#: are imported by the applications, whose import must not pull the
+#: are imported by the agents, whose import must not pull the
 #: orchestration package and, through it, `agent_teams` (see
 #: `tests/test_sessions_plugin_import_order.py`).
 NOTEBOOK_MEDIA_TYPE = "application/x-ipynb+json"
@@ -549,7 +549,7 @@ def surface_of_components(
         chart's point without its fields, a choice of fewer than two options
         or more than four, or a node the catalog refuses.
     """
-    from agent_runtimes.apps.components import answer_surface, component_node
+    from agent_runtimes.agents.components import answer_surface, component_node
 
     nodes: list[dict[str, Any]] = []
     data: dict[str, Any] = {}
@@ -763,8 +763,8 @@ def refused_action(message: Any) -> str:
     """
     from collections.abc import Mapping
 
-    from agent_runtimes.apps.rules import DO_IT
-    from agent_runtimes.apps.anonymous_shared import visitor_refusal
+    from agent_runtimes.agents.rules import DO_IT
+    from agent_runtimes.agents.anonymous_shared import visitor_refusal
 
     meta = message.get("metadata") if isinstance(message, Mapping) else None
     ours = meta.get("agent") if isinstance(meta, Mapping) else None

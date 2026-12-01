@@ -8,7 +8,7 @@ implements the command — nobody should have to know that the sandboxes live
 here. The Datalayer CLI used to reach them by SPAWNING this package's own
 executable when a command was not its own; now it discovers extensions
 through the reactor instead, and this module is the extension: the command
-groups of agent-runtimes, registered in-process into the host application.
+groups of agent-runtimes, registered in-process into the host agent.
 
 The plugin is advertised by this distribution's entry point::
 

@@ -8,7 +8,7 @@ URI on the Agent Card's ``capabilities.extensions``. Each extension this
 runtime implements is a Contribution Point of this plugin,
 ``a2a.extension.<name>``, whose contributions are :class:`A2AExtension`
 providers; ``a2a.extension.other`` takes any extension a host or an
-application adds by its URI. What a card publishes is what is contributed
+agent adds by its URI. What a card publishes is what is contributed
 there (:func:`card_extensions`); what a client may use with an agent is
 negotiated from the same contributions (:func:`negotiate_extensions`).
 

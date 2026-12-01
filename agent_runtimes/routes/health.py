@@ -116,7 +116,7 @@ async def startup_info(request: Request) -> dict[str, Any]:
 
     # The sandbox's own credentials are said only to a caller that proved the
     # runtime is theirs; the probe of whatever keeps it reads everything else.
-    from agent_runtimes.apps.callers import sandbox_answer
+    from agent_runtimes.agents.callers import sandbox_answer
 
     return {
         "status": "ok",

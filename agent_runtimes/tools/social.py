@@ -47,7 +47,7 @@ Bluesky is read with the person's own session, which IAM holds: no app
 password is pasted. A session connected before 15 November 2026 only posts;
 the tools say to connect Bluesky again in Settings to read.
 
-LinkedIn lets Datalayer's application post and comment as the member and read
+LinkedIn lets Datalayer's agent post and comment as the member and read
 the member's profile, nothing more (14 November 2026): reading the member's
 posts, the comments and reactions on them, or an organization page needs
 LinkedIn's Community Management API, which Datalayer has not been granted. So
@@ -578,7 +578,7 @@ async def comment_on_linkedin(post: str, text: str) -> Any:
 
 # Bluesky, read and acted on as the person (the user, 15 November 2026: "for
 # Bluesky, make it clear we can do everything"). IAM's read routes, one per
-# AppView method, with the person's own session; the answers are made short
+# AgentView method, with the person's own session; the answers are made short
 # here, so a timeline fits in a turn.
 
 #: Each read IAM serves, and the arguments of ``read_bluesky`` it takes, as IAM names them.

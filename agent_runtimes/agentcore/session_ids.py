@@ -13,7 +13,7 @@ whatever its length, so that it is always reversible: the uid behind the
 
 from __future__ import annotations
 
-from agent_runtimes.apps.sessions import SESSION_UID
+from agent_runtimes.agents.sessions import SESSION_UID
 
 #: What every session uid is given in front of it to be an AgentCore session id.
 PADDING = "datalayer-session-padded-"

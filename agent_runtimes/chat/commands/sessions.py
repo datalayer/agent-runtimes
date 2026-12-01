@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """Slash command: /sessions - List your sessions on this runtime: an
-application's and an agent's, each saying its kind and its state.
+agent's and an agent's, each saying its kind and its state.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 NAME = "sessions"
 ALIASES: list[str] = []
 DESCRIPTION = (
-    "List your sessions, numbered: an agent's and an application's, open, paused, ended; "
+    "List your sessions, numbered: an agent's and an agent's, open, paused, ended; "
     "`/sessions <n or uid>` switches the prompt to that one"
 )
 SHORTCUT = None
@@ -30,7 +30,7 @@ ARGS = (
         name="session",
         description="A session's number in the list, or its uid: the prompt switches to it",
     ),
-    CommandArgSpec(name="--app", description="List one application's, by its id"),
+    CommandArgSpec(name="--app", description="List one agent's, by its id"),
 )
 
 

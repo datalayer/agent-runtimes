@@ -19,7 +19,7 @@ it installs and uninstalls them together, and decides nothing.
 
 Each plugin says what it is by contributing a :class:`ProtocolDescription`
 to ``protocols.description``, the one point the ``agent-runtimes.protocols``
-plugin declares; Studio and ``agent apps`` read it. Each protocol has its
+plugin declares; Studio and ``agent specs`` read it. Each protocol has its
 ``reactor-points.json``, which its Python and TypeScript tests hold it to.
 
 Importing this module imports no protocol.
@@ -117,7 +117,7 @@ def build_protocols_reactor(
 
 def protocols_platform() -> PluginPlatform:
     """The runtime's own platform (one per process), the protocols registered on it."""
-    from agent_runtimes.apps.plugins import PLATFORM
+    from agent_runtimes.agents.plugins import PLATFORM
 
     return build_protocols_reactor(platform=PLATFORM)
 

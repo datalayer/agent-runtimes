@@ -65,7 +65,7 @@ async def _refuse_every_visitors(approval_id: str) -> None:
     Anybody reaches the runtime's monitoring stream; the person decides at
     ai-agents, whose decision reaches the run (`serves_a_deployment`).
     """
-    from agent_runtimes.apps.principal import EVERY_VISITORS, serves_a_deployment
+    from agent_runtimes.agents.principal import EVERY_VISITORS, serves_a_deployment
 
     record = await _get_approval(approval_id)
     if serves_a_deployment(record.agent_id):
@@ -643,7 +643,7 @@ async def forward_approval_to_ai_agents(
     the ai-agents service rather than the local agent-runtimes endpoints.
 
     ``deployment_uid`` is said only when the token is that deployment's
-    principal's (a deployment's recommendation, asked as its application):
+    principal's (a deployment's recommendation, asked as its agent):
     the approval then goes to the address that token is put in for, on a
     runtime that does not hold it (`principal.principal_address`). A person's
     own token never says it, and goes to the usual address.
@@ -660,13 +660,13 @@ async def forward_approval_to_ai_agents(
             return None
         ai_agents_url = ai_agents_url.rstrip("/")
         if deployment_uid:
-            from agent_runtimes.apps.principal import principal_address
+            from agent_runtimes.agents.principal import principal_address
 
             ai_agents_url = principal_address(deployment_uid, ai_agents_url).rstrip("/")
         remote_approval_id: str | None = None
         # The session whose turn asks it: a host mapping that session is
         # delivered it.
-        from agent_runtimes.apps.record import current_session
+        from agent_runtimes.agents.record import current_session
 
         session_uid = current_session()
         async with httpx.AsyncClient(

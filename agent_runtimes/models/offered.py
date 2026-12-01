@@ -173,7 +173,7 @@ _given: dict[str, Any] = {"token": None, "expires_at": None}
 #: How long whatever needs the runtime's token at once waits for it, in
 #: seconds (`await_inference_token`): an always-on deployment's first keep on a
 #: fresh runtime starts its harness as the companion is still giving the
-#: runtime its token (r1, 28 October 2026: an OpenCode application's keep
+#: runtime its token (r1, 28 October 2026: an OpenCode agent's keep
 #: refused with the note below, and fine on the next try).
 INFERENCE_TOKEN_WAIT = float(
     os.environ.get("AGENT_RUNTIMES_INFERENCE_TOKEN_WAIT", "30")
@@ -786,7 +786,7 @@ def run_model_refusal(agent_id: str | None, model: Any) -> str | None:
     """Why a run of this agent may not be on ``model``, in a sentence, or ``None``.
 
     The one check of a run's model, wherever the run comes from (AG-UI,
-    Vercel AI, ACP, an application's session): it must be one of the models
+    Vercel AI, ACP, an agent's session): it must be one of the models
     the agent offers — its ``model`` or one of its ``model_additionals``
     (`offered_model_ids`, what ``GET /configure/models`` lists). No model, or
     an empty one, is the agent's own and always answered. Fail closed: when
@@ -823,13 +823,13 @@ def run_model_refusal(agent_id: str | None, model: Any) -> str | None:
 
 
 def mode_model_problems(app: Any, offered: list[str]) -> list[str]:
-    """The modes' options and the profiles of an Appspec that name a model its agent does not offer.
+    """The modes' options and the profiles of an agent spec that name a model its agent does not offer.
 
     A mode's or a profile's model is the Maker's choice, run when a person
     chooses it: it must be one of the agent's models (``offered``, the
     library agent's ``model`` and ``model_additionals`` and the
-    application's own ``model``), as a run that names one must. Said when
-    the Appspec is loaded, never when a run is refused.
+    agent's own ``model``), as a run that names one must. Said when
+    the agent spec is loaded, never when a run is refused.
     """
     said = ", ".join(offered)
     problems: list[str] = []

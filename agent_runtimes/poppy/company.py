@@ -1,29 +1,29 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An Agent application as a PAP company, through the SDK's reference company.
+"""An agent as a PAP company, through the SDK's reference company.
 
 ``PoppyCompanyCapability`` assembles ``personal_agent_protocol.company`` for an
-application whose Appspec enables ``pap.company``. Its Reactor points:
+agent whose agent spec enables ``pap.company``. Its Reactor points:
 
-- ``pap.company.agent`` is the application, asked over its A2A route
+- ``pap.company.agent`` is the agent, asked over its A2A route
   with the message marked ``metadata.pap`` — the turn the runtime reads in
-  :mod:`agent_runtimes.apps.poppy_company`: a declared operation's tool
+  :mod:`agent_runtimes.agents.poppy_company`: a declared operation's tool
   call is proposed rather than made, returned as a ``pap_operation`` data
   part, and the Maker's sentence with the terms is what the person sees;
 - ``pap.company.operationExecutor``, one per declared operation, is the
-  application again: once the person approved the exact revision, a one-use
-  ticket is issued and the application is asked to perform; the runtime
+  agent again: once the person approved the exact revision, a one-use
+  ticket is issued and the agent is asked to perform; the runtime
   redeems the ticket at ``pap.company.operationTickets`` (contributed by
   :meth:`PoppyCompanyCapability.runtime_plugin` on the runtime's platform) and
   makes that one call, then says ``pap_performed``;
 - ``pap.company.clientPolicy`` admits only the registered personal agents
-  when the Appspec says ``personal_agents: registered``;
+  when the agent spec says ``personal_agents: registered``;
 - ``pap.company.accounts`` is the host's: whose account a person signs in to.
 
 Datalayer's company service (ai-agents) is the hosted form of the same
 company; this is the open-source one, for a local runtime. A local company
-offers the ``agent`` interface and Device Sign-In; an Appspec asking for more
+offers the ``agent`` interface and Device Sign-In; an agent spec asking for more
 is refused when the capability is built.
 """
 
@@ -62,7 +62,7 @@ from personal_agent_protocol.models import Operation
 from personal_agent_protocol.reactor import resolve_addresses
 from reactor import PluginManifest
 
-from agent_runtimes.apps.poppy_company import POPPY_META_KEY, summary_of
+from agent_runtimes.agents.poppy_company import POPPY_META_KEY, summary_of
 from agent_runtimes.protocols.poppy import OPERATION_TICKETS, poppy_protocol_version
 
 #: How long a perform turn's ticket can be redeemed.
@@ -112,7 +112,7 @@ def a2a_data(result: Any, key: str) -> list[dict[str, Any]]:
 
 
 class A2AApplication:
-    """The application, asked over its A2A route (``message/send``, JSON-RPC).
+    """The agent, asked over its A2A route (``message/send``, JSON-RPC).
 
     ``credential(opened_by)`` answers the bearer token a message is sent with
     (the host mints one per personal agent, as Datalayer's visitor tokens),
@@ -126,7 +126,7 @@ class A2AApplication:
         http_client: httpx.AsyncClient,
         credential: Callable[[str], Awaitable[str | None]] | None = None,
     ) -> None:
-        """Reach the application at ``url`` with ``http_client``."""
+        """Reach the agent at ``url`` with ``http_client``."""
         self.url = url.rstrip("/") + "/"
         self.http = http_client
         self.credential = credential
@@ -134,7 +134,7 @@ class A2AApplication:
     async def ask(
         self, opened_by: str, text: str, pap: dict[str, Any]
     ) -> dict[str, Any] | None:
-        """The A2A ``result``, or None when the application did not answer."""
+        """The A2A ``result``, or None when the agent did not answer."""
         token = await self.credential(opened_by) if self.credential else None
         body = {
             "jsonrpc": "2.0",
@@ -184,10 +184,10 @@ def _excluded_tasks(company: Any) -> tuple[dict[str, Any], ...]:
 
 
 class ApplicationCompanyAgent:
-    """``pap.company.agent``: the application answers each turn."""
+    """``pap.company.agent``: the agent answers each turn."""
 
     def __init__(self, company: Any, application: A2AApplication) -> None:
-        """Answer for ``company`` through ``application``."""
+        """Answer for ``company`` through ``agent``."""
         self.company = company
         self.application = application
 
@@ -221,11 +221,11 @@ class ApplicationCompanyAgent:
         if result is None:
             return [
                 Reply(
-                    text="The application could not answer just now. Try again in a moment."
+                    text="The agent could not answer just now. Try again in a moment."
                 )
             ]
         text = "\n\n".join(a2a_texts(result)) or "…"
-        # What it proposed, as its Appspec declares it: the wording is the
+        # What it proposed, as its agent spec declares it: the wording is the
         # Maker's, never the model's. Nothing but the terms says what an action
         # is done to, so other terms are another operation, not a new revision.
         proposed = []
@@ -286,7 +286,7 @@ class MemoryOperationTickets:
 
 
 class ApplicationOperationExecutor:
-    """``pap.company.operationExecutor`` for one declared action: the application makes the call.
+    """``pap.company.operationExecutor`` for one declared action: the agent makes the call.
 
     Its outcome is what the runtime says it did (``pap_performed``): made, the
     result is its answer; not made, it failed with nothing changed; anything
@@ -299,7 +299,7 @@ class ApplicationOperationExecutor:
         application: A2AApplication,
         tickets: MemoryOperationTickets,
     ) -> None:
-        """Perform a declared operation through the application."""
+        """Perform a declared operation through the agent."""
         self.action = str(declared.action)
         self.tool = str(declared.tool)
         self.application = application
@@ -325,26 +325,26 @@ class ApplicationOperationExecutor:
         except httpx.HTTPError as error:
             raise OperationOutcomeUnknown(str(error)) from error
         if result is None:
-            raise OperationOutcomeUnknown("the application did not answer")
+            raise OperationOutcomeUnknown("the agent did not answer")
         said = "\n\n".join(a2a_texts(result)).strip()
         performed = a2a_data(result, "pap_performed")
         state = (result.get("status") or {}).get("state")
         if not performed or performed[0].get("action") != self.action:
             raise OperationOutcomeUnknown(
-                "the application did not say whether it made the call"
+                "the agent did not say whether it made the call"
             )
         if not performed[0].get("done"):
             raise OperationFailed(
                 ActionResult(summary=said or "Nothing was done: the call was not made.")
             )
         if state not in (None, "completed"):
-            raise OperationOutcomeUnknown(f"the application's turn ended {state}")
+            raise OperationOutcomeUnknown(f"the agent's turn ended {state}")
         return ActionResult(summary=said or "Done.")
 
 
 class OpenApiOperationExecutor:
-    """``pap.company.operationExecutor`` for an action of the Appspec's ``openapi``: once
-    the person approved its exact terms, the operation is answered by the application's
+    """``pap.company.operationExecutor`` for an action of the agent spec's ``openapi``: once
+    the person approved its exact terms, the operation is answered by the agent's
     agent through the call contract (``agent_runtimes.addresses.call_operation``), the
     terms its inputs — the same answer its MCP and API servers give.
 
@@ -385,7 +385,7 @@ class OpenApiOperationExecutor:
 
 
 class ApprovedOperationsApi:
-    """``pap.company.api`` for the operations of the Appspec's ``openapi`` a person
+    """``pap.company.api`` for the operations of the agent spec's ``openapi`` a person
     approves (those carrying ``x-pap``): what its API address hands the SDK when a
     personal agent calls one in its Session (``addresses.api``).
 
@@ -405,7 +405,7 @@ class ApprovedOperationsApi:
         self.operations = operations
 
     def openapi(self) -> dict[str, Any]:
-        """The application's own document, as its API address publishes it."""
+        """The agent's own document, as its API address publishes it."""
         return dict(self.operations.published_document())
 
     def _found(self, call: ApiCall) -> tuple[Any, dict[str, Any]] | None:
@@ -473,7 +473,7 @@ def openapi_operation_of(operations: Any, action: str) -> str | None:
 
 
 class RegisteredAgents:
-    """``pap.company.clientPolicy``: only the personal agents the Appspec registers.
+    """``pap.company.clientPolicy``: only the personal agents the agent spec registers.
 
     ``public_clients``: whether the company lets other MCP clients sign in. They are
     no personal agents and are on no list: the policy answers for them apart
@@ -592,12 +592,12 @@ def company_config(
     mcp_clients: bool = False,
     consent_page: str | None = None,
 ) -> CompanyConfig:
-    """What a company publishes at ``domain``, from its Appspec's ``pap.company``:
+    """What a company publishes at ``domain``, from its agent spec's ``pap.company``:
     what :class:`PoppyCompanyCapability` serves and the ``poppy.json`` of an agent
     that is a company (``agent_runtimes.addresses.poppy``).
 
-    ``description``: what its agent can help with, the Appspec's ``description``
-    (PAP 1.0 §3.1, §8.1: each ``agent.protocols`` entry says it); an application
+    ``description``: what its agent can help with, the agent spec's ``description``
+    (PAP 1.0 §3.1, §8.1: each ``agent.protocols`` entry says it); an agent
     that says nothing is said to help with anything about it.
 
     ``resource_servers``: its services at URLs of their own that take its access
@@ -619,10 +619,10 @@ def company_config(
             "give both, or leave them out"
         )
     if not company.enabled:
-        raise ValueError("The Appspec does not enable pap.company")
+        raise ValueError("The agent spec does not enable pap.company")
     if not company.scopes:
         raise ValueError(
-            "A company offers at least one scope of its own: the Appspec's pap.company.scopes is empty"
+            "A company offers at least one scope of its own: the agent spec's pap.company.scopes is empty"
         )
     scopes = _scopes(company)
     return CompanyConfig(
@@ -663,10 +663,10 @@ def company_config(
 
 
 class PoppyCompanyCapability:
-    """An application, published as a PAP company at ``domain`` (served by :meth:`asgi`).
+    """An agent, published as a PAP company at ``domain`` (served by :meth:`asgi`).
 
-    ``company`` is the Appspec's ``pap.company`` (agentspecs ``AppPapCompany``);
-    ``application`` reaches its A2A route; ``accounts`` is the host's account
+    ``company`` is the agent spec's ``pap.company`` (agentspecs ``AgentPapCompany``);
+    ``agent`` reaches its A2A route; ``accounts`` is the host's account
     directory. The person approves a personal agent's Device Sign-In on the
     host's own page, which calls :meth:`approve_device`.
     """
@@ -691,7 +691,7 @@ class PoppyCompanyCapability:
         consent_page: str | None = None,
         rate_limit: Any = None,
     ) -> None:
-        """Configure the company's name, domain and application.
+        """Configure the company's name, domain and agent.
 
         ``mcp_clients``, ``consent_page``: other MCP clients sign in
         (:func:`company_config`). ``rate_limit``: the host's ``pap.company.rateLimit``,
@@ -702,7 +702,7 @@ class PoppyCompanyCapability:
 
         ``hosted``: the company at its agent's address (``{name}.agent.<domain>``),
         whose MCP, API and web servers answer beside it: every interface the
-        Appspec lists is offered, its website among them.
+        agent spec lists is offered, its website among them.
 
         ``operations``: the agent at its addresses (``AddressedAgent``), whose
         ``openapi`` operations perform the PAP operations they carry (``x-pap``)
@@ -712,7 +712,7 @@ class PoppyCompanyCapability:
         if not hosted and interfaces != {"agent"}:
             raise ValueError(
                 "A local company offers the agent interface only (its A2A route); "
-                f"the Appspec asks for {', '.join(sorted(interfaces))}"
+                f"the agent spec asks for {', '.join(sorted(interfaces))}"
             )
         self.company = company
         self.application = application

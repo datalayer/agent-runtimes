@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
-from agent_runtimes.apps.callers import is_loopback
+from agent_runtimes.agents.callers import is_loopback
 from agent_runtimes.mcp.lent_stdio import held
 
 router = APIRouter(prefix="/mcp/lent", tags=["mcp-lent"])

@@ -1065,10 +1065,10 @@ class VercelAITransport(BaseTransport):
         effective_inference_provider, inference_provider_source = (
             _resolve_effective_inference_provider(self._agent_id)
         )
-        # A deployment's agent acts as its application's principal: its token
+        # A deployment's agent acts as its agent's principal: its token
         # is asked for again, with this request's, when it runs out, and
         # without one nothing runs.
-        from ..apps.principal import (
+        from ..agents.principal import (
             PrincipalTokenMissing,
             deployment_of,
             ensure_principal_token,
@@ -1121,7 +1121,7 @@ class VercelAITransport(BaseTransport):
                 model = resolve_model_for_inference_provider(
                     model,
                     "datalayer",
-                    # Attributed to the application the agent serves, as
+                    # Attributed to the agent the agent serves, as
                     # its own model is.
                     app_instance=app_instance_of(self._agent_id),
                 )
@@ -1407,12 +1407,12 @@ class VercelAITransport(BaseTransport):
             async with IdentityContextManager(identities_from_request):
                 # Get runtime toolsets from the adapter (includes MCP servers)
                 runtime_toolsets = self._get_runtime_toolsets()
-                # The Datalayer MCP gateway is reached as the application,
+                # The Datalayer MCP gateway is reached as the agent,
                 # never with the process's key: a deployment as its principal,
                 # its servers in each user's name with the token of
                 # the person talking to it, a Preview with its run's
                 # token, narrowed to its granted Spaces.
-                from ..apps.principal import gateway_toolsets_of_the_run
+                from ..agents.principal import gateway_toolsets_of_the_run
 
                 runtime_toolsets = await gateway_toolsets_of_the_run(
                     self._agent_id,

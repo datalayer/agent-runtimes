@@ -5,7 +5,7 @@
 
 The limits are the Shield's — ``limits.model_tokens`` (the budget, in tokens)
 and ``limits.spend`` (credits, 100 a USD) of the policies in force: the
-organization's from IAM, the application's, the session's — and the engine's
+organization's from IAM, the agent's, the session's — and the engine's
 :func:`agent_shield.policy.decide_budget` decides each request against them,
 strictest scope first. Before a model request, what the last one cost is
 taken as what this one will: within every limit it is done; past a **soft**
@@ -134,7 +134,7 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
     """The runtime's id of the agent, for the tool-approval path."""
 
     record: Optional[Callable[[Dict[str, Any]], None]] = None
-    """Told of each decision past a threshold, for the application's record."""
+    """Told of each decision past a threshold, for the agent's record."""
 
     said: Optional[Callable[[Any, Context, int, int], str]] = None
     """The decision's sentence as the person reads it: given the decision, the

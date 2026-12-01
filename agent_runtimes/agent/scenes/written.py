@@ -3,14 +3,14 @@
 
 """A scene and its stage, written in Python.
 
-Beside ``agent.app(...)``, an application, a developer writes the rest of the
+Beside ``agent.Agent(...)``, an agent, a developer writes the rest of the
 lifecycle in code::
 
     from agent_runtimes import agent
 
     scene = agent.scene("desk-and-sales", "Desk & Sales", emoji="🎬")
-    scene.player("desk", app="support-desk", role="initiator", talks_to=["sales"])
-    scene.player("sales", app="sales")
+    scene.player("desk", agent="support-desk", role="initiator", talks_to=["sales"])
+    scene.player("sales", agent="sales")
 
     beat = scene.beat("pipeline", say="How is the pipeline?", expect="Sales answers.")
     beat.asks("desk", "sales", what="the pipeline")
@@ -31,7 +31,7 @@ by agentspecs itself, in agentspecs' sentences (`parse_scene`,
 scene.py`` keeps it in the person's Space, where the Studio opens it as any
 scene of theirs.
 
-A player is an application of the catalogue, by its id, as in a YAML scene.
+A player is an agent of the catalogue, by its id, as in a YAML scene.
 """
 
 from __future__ import annotations
@@ -211,7 +211,7 @@ class Scene:
         self,
         member: str,
         *,
-        app: str = "",
+        agent: str = "",
         ref: str = "",
         server: str = "",
         role: Optional[str] = None,
@@ -240,7 +240,7 @@ class Scene:
         self._cast.append(
             _given(
                 member=member,
-                app=app,
+                agent=agent,
                 ref=ref,
                 server=server,
                 role=role,

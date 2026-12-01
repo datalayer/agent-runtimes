@@ -11,11 +11,11 @@ The lifecycle, written in Python::
 
     from agent_runtimes import agent
 
-    app = agent.app(id="echo-desk", name="Echo Desk", kind="chat", agent="chat-agent:0.0.1")
+    desk = agent.Agent(id="echo-desk", name="Echo Desk", kind="chat", extends="chat-agent:0.0.1")
     scene = agent.scene("desk-and-sales", "Desk & Sales")
     agent.stage(scene, runs_in={"desk": "browser"})
 
-``agent.app`` is `agent_runtimes.apps.Application`; ``agent.scene`` and
+``agent.Agent`` is `agent_runtimes.agents.Agent`; ``agent.scene`` and
 ``agent.stage`` write a scene spec (`agent_runtimes.agent.scenes.written`).
 Each is imported when first named.
 """
@@ -48,14 +48,14 @@ from agent_runtimes.agent.sync import (
 
 #: What ``agent.<name>`` is, imported when first named.
 _LIFECYCLE = {
-    "app": ("agent_runtimes.apps.application", "Application"),
+    "Agent": ("agent_runtimes.agents.application", "Agent"),
     "scene": ("agent_runtimes.agent.scenes.written", "scene"),
     "stage": ("agent_runtimes.agent.scenes.written", "stage"),
 }
 
 
 def __getattr__(name: str) -> Any:
-    """``agent.app``, ``agent.scene`` and ``agent.stage``, imported when first named."""
+    """``agent.Agent``, ``agent.scene`` and ``agent.stage``, imported when first named."""
     if name in _LIFECYCLE:
         import importlib
 

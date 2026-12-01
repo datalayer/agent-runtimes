@@ -457,7 +457,7 @@ def announce_runtime_token(host: str, port: int) -> Optional[str]:
     import secrets
     import sys
 
-    from agent_runtimes.apps.callers import RUNTIME_TOKEN_ENV
+    from agent_runtimes.agents.callers import RUNTIME_TOKEN_ENV
 
     if (os.environ.get("DATALAYER_RUNTIME_ID") or "").strip():
         return None

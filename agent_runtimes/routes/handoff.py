@@ -219,7 +219,7 @@ async def switch_agent(session_id: str, body: SwitchAgentRequest) -> dict[str, A
     raise HTTPException(
         status_code=410,
         detail=(
-            f"A session's agent is swapped at POST /api/v1/apps/sessions/{session_id}/agent; "
+            f"A session's agent is swapped at POST /api/v1/agentspecs/sessions/{session_id}/agent; "
             "this route is gone."
         ),
     )

@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Sequence
 
 from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
-from agent_runtimes.apps.record import session_from_entries, session_kind
+from agent_runtimes.agents.record import session_from_entries, session_kind
 
 #: The most entries the record takes in one write.
 RECORD_WRITE = 200
@@ -97,7 +97,7 @@ class ThisMachine(Place):
     where = ON_THIS_MACHINE
 
     def __init__(self, store: Any = None) -> None:
-        from agent_runtimes.apps.session_store import FileSessionStore
+        from agent_runtimes.agents.session_store import FileSessionStore
 
         self.store = store or FileSessionStore()
 
@@ -127,7 +127,7 @@ async def _write_record(token: str, body: Dict[str, Any]) -> None:
         raise TransferRefused("No Datalayer is configured to transfer a session to.")
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(
-            f"{url.rstrip('/')}/api/ai-agents/v1/apps/records",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/records",
             json=body,
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -153,7 +153,7 @@ class OnDatalayer(Place):
         self.writer = writer or _write_record
 
     async def entries(self, uid: str) -> List[Dict[str, Any]]:
-        from agent_runtimes.apps.session_store import _as_entries, _read_record
+        from agent_runtimes.agents.session_store import _as_entries, _read_record
 
         answered = await (self.reader or _read_record)(uid, self.token)
         return _as_entries(list(answered))
@@ -180,7 +180,7 @@ class OnDatalayer(Place):
             )
 
     async def remove(self, uid: str) -> bool:
-        from agent_runtimes.apps.session_store import _delete_record
+        from agent_runtimes.agents.session_store import _delete_record
 
         await _delete_record(uid, self.token)
         return True
@@ -263,7 +263,7 @@ def check(
 async def _person(token: str) -> str:
     """The uid of the person a token is, or ``""`` when it cannot be asked."""
     try:
-        from agent_runtimes.apps.callers import VERIFIER
+        from agent_runtimes.agents.callers import VERIFIER
 
         return str((await VERIFIER.verify(token, "")).uid or "")
     except Exception:  # noqa: BLE001 - said by nobody: the record names its writer
@@ -312,7 +312,7 @@ async def transfer(
     TransferRefused
         Why it was not moved, in a sentence; nothing was written.
     """
-    from agent_runtimes.apps.session_files import (
+    from agent_runtimes.agents.session_files import (
         SessionFormatRefused,
         digest_of,
         format_named,

@@ -4,7 +4,7 @@
 """The ``decide`` tool: typed questions asked of an agent's decision model.
 
 An agent decides only when its spec names a decisions spec (agentspecs
-``decisions/``, for example ``decisions: jev:0.0.1``). The capability brings
+``decisions/``, for example ``decider: jev:0.0.1``). The capability brings
 this tool: the agent may ask typed questions about a text — the *state* — and
 get typed answers back:
 
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 DECISION_TIMEOUT = 60.0
 
 #: How an agent's spec gets the capability, said wherever it is refused.
-HOW_TO_DECIDE = "add `decisions: jev:0.0.1` to its agentspec"
+HOW_TO_DECIDE = "add `decider: jev:0.0.1` to its agentspec"
 
 
 class NoDecisions(ValueError):

@@ -538,7 +538,7 @@ class PydanticAIAdapter(BaseAgent):
     async def _toolsets_of_the_run(self, user_token: str | None) -> list[Any]:
         """The toolsets of one run, the Datalayer MCP gateway reached as whom the run is.
 
-        An application's run reaches it as its AG-UI runs do
+        An agent's run reaches it as its AG-UI runs do
         (`gateway_toolsets_of_the_run`): a deployment as its principal, with
         the companies it works with — over A2A too, where a company's turn
         reaches its always-on deployment (found on r1, its
@@ -550,8 +550,8 @@ class PydanticAIAdapter(BaseAgent):
         from ..models.models import app_instance_of
 
         if str((app_instance_of(self._agent_id) or {}).get("app_uid") or "").strip():
-            from ..apps.principal import gateway_toolsets_of_the_run
-            from ..apps.sessions import agent_code_toolset
+            from ..agents.principal import gateway_toolsets_of_the_run
+            from ..agents.sessions import agent_code_toolset
 
             # And the tools of its code, when it is written in Python: a session adds them itself, a run over A2A only here.
             own = agent_code_toolset(self._agent_id)
@@ -564,7 +564,7 @@ class PydanticAIAdapter(BaseAgent):
 
             return toolsets_for_the_run(toolsets, user_token)
         # As the process holds them, but the books only for a Battle's run.
-        from ..apps.battle_books import books_left_out
+        from ..agents.battle_books import books_left_out
 
         return books_left_out(toolsets)
 

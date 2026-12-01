@@ -4,7 +4,7 @@
 """Recommendations an agent makes about what it read, each with its evidence.
 
 ``record_recommendation`` keeps one recommendation — a technical fix or a
-cost saving — in the session's outputs: the application's record (under
+cost saving — in the session's outputs: the agent's record (under
 ``outputs``, when its ``record.include`` names them) and the session's list,
 which ``list_recommendations`` reads for a report or a page.
 
@@ -28,12 +28,12 @@ apply, as the card says.
 ``recommendations_report`` counts a period's recommendations — the week's —
 from the deployment's record, writes the report as a document of the
 Datalayer editor (`recommendations_report_document`: a serialized Lexical
-state, a page of the Space the application is granted to write, the same page
+state, a page of the Space the agent is granted to write, the same page
 when the same period is reported again) and sends it through the
-application's channels with the page's link. The page is the application's
+agent's channels with the page's link. The page is the agent's
 own report, built here from its record and not by its model, written as
 itself and signed (`apps.saving`'s authorship and signature); the tool says
-that it writes, so an application does it alone only under a rule naming the
+that it writes, so an agent does it alone only under a rule naming the
 tool. With no Space granted to write, the report is text only and its answer
 says so.
 """
@@ -139,7 +139,7 @@ class Recommendation(BaseModel):
     estimate: Estimate
     confidence: Literal["high", "medium", "low"]
     #: How soon the person should see it: ``high`` is told through the
-    #: application's channels as it is recorded.
+    #: agent's channels as it is recorded.
     severity: Literal["high", "medium", "low"] = "medium"
     fix: Fix
     state: Literal["open", "approved", "applied", "dismissed", "expired"] = "open"
@@ -152,7 +152,7 @@ _kept: Dict[str, List[Dict[str, Any]]] = {}
 
 
 def _session() -> str:
-    from agent_runtimes.apps.record import current_session
+    from agent_runtimes.agents.record import current_session
 
     return current_session() or "local"
 
@@ -229,7 +229,7 @@ def keep_recommendation(
     session = _session()
     with _lock:
         _kept.setdefault(session, []).append(kept)
-    from agent_runtimes.apps.record import recorder_of
+    from agent_runtimes.agents.record import recorder_of
 
     recorder = recorder_of(session)
     if recorder is not None and written:
@@ -280,7 +280,7 @@ async def record_recommendation(
             ``write-role``, ``cluster-write`` or ``none``.
         severity: ``high`` for what the person should see today (a security
             or reliability risk, a large waste), told through the
-            application's channels as it is recorded; ``medium`` (default)
+            agent's channels as it is recorded; ``medium`` (default)
             or ``low`` otherwise.
 
     Returns:
@@ -315,7 +315,7 @@ async def record_recommendation(
                     item["approval"] = answer["waiting"]["approval"]
                     kept = dict(item)
         answer["recommendation"] = kept
-    from agent_runtimes.apps.record import recorder_of
+    from agent_runtimes.agents.record import recorder_of
 
     recorder = recorder_of(session)
     if recorder is not None:
@@ -338,16 +338,16 @@ async def ask_the_person(
 ) -> Dict[str, Any]:
     """Put the recommendation where the person's other approvals wait (*Waiting for you*).
 
-    Through the tool-approval path every question of an application goes
+    Through the tool-approval path every question of an agent goes
     through: a pending approval of `APPROVAL_TOOL` at ai-agents, naming the
     session, carrying the recommendation; decided there or on the card, the
     decision is kept in the session's record. Asked with the token the
-    application writes its record with. Never raised: whether it was asked,
+    agent writes its record with. Never raised: whether it was asked,
     and why not, is answered.
     """
     import datetime as _dt
 
-    from agent_runtimes.apps.record import recorder_of, token_for
+    from agent_runtimes.agents.record import recorder_of, token_for
     from agent_runtimes.routes.tool_approvals import (
         ToolApprovalRecord,
         forward_approval_to_ai_agents,
@@ -392,20 +392,20 @@ async def ask_the_person(
 
 
 async def tell_high_severity(recommendation: Mapping[str, Any], session: str) -> Any:
-    """Tell the application's channels of a high-severity recommendation, as it asks before it acts."""
-    from agent_runtimes.apps import notifications
-    from agent_runtimes.apps.notifications import AppNotifier
-    from agent_runtimes.apps.record import recorder_of
+    """Tell the agent's channels of a high-severity recommendation, as it asks before it acts."""
+    from agent_runtimes.agents import notifications
+    from agent_runtimes.agents.notifications import AgentNotifier
+    from agent_runtimes.agents.record import recorder_of
 
     recorder = recorder_of(session)
     if recorder is None:
         return {
             "notified": False,
-            "why": "No application records this session: nobody to tell.",
+            "why": "No agent records this session: nobody to tell.",
         }
     app = recorder.app.name.strip() or "Cloud Steward"
     saving = _money((recommendation.get("estimate") or {}).get("monthly_saving_usd"))
-    outcomes = await AppNotifier(
+    outcomes = await AgentNotifier(
         app=recorder.app,
         recorder=recorder,
         app_uid=recorder.app_uid,
@@ -426,7 +426,7 @@ async def tell_high_severity(recommendation: Mapping[str, Any], session: str) ->
     }
 
 
-#: The event a high-severity recommendation is told as, through the application's channels.
+#: The event a high-severity recommendation is told as, through the agent's channels.
 HIGH_SEVERITY = "recommendation.high_severity"
 #: The event the week's report is sent as.
 WEEKLY_REPORT = "recommendations.weekly"
@@ -486,7 +486,7 @@ def recommendation_card(recommendation: Mapping[str, Any]) -> Dict[str, Any]:
         ``{surfaceId, catalogId, title, messages}``, the surface's id the
         recommendation's.
     """
-    from agent_runtimes.apps.components import answer_components, answer_surface
+    from agent_runtimes.agents.components import answer_components, answer_surface
 
     rec_id = str(recommendation["id"])
     resource = recommendation.get("resource") or {}
@@ -639,7 +639,7 @@ async def decided_in(text: str, session: str = "") -> Optional[Dict[str, Any]]:
     # keeps the decision in the session's record, once.
     if await _decided_at_ai_agents(session, rec_id, decision):
         return decided
-    from agent_runtimes.apps.record import recorder_of
+    from agent_runtimes.agents.record import recorder_of
 
     recorder = recorder_of(session)
     if recorder is not None:
@@ -725,7 +725,7 @@ async def _deployment_recommendations(
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs
 
-    from agent_runtimes.apps.record import token_for
+    from agent_runtimes.agents.record import token_for
 
     token, why = token_for(deployment_uid)
     if not token:
@@ -735,13 +735,13 @@ async def _deployment_recommendations(
         raise LookupError(
             "The week's recommendations are not read: no ai-agents to read them from."
         )
-    from agent_runtimes.apps.principal import principal_address
+    from agent_runtimes.agents.principal import principal_address
 
     # Read as the deployment's principal: where its token is put in, on a runtime that does not hold it.
     url = principal_address(deployment_uid, url)
     async with httpx.AsyncClient(timeout=30.0) as client:
         answered = await client.get(
-            f"{url.rstrip('/')}/api/ai-agents/v1/apps/deployments/{deployment_uid}/recommendations",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments/{deployment_uid}/recommendations",
             params={"days": days},
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -895,7 +895,7 @@ def recommendations_report_document(
     not yet applied), largest first, each with the evidence it recorded, its
     estimate a month and its state; *Fixes to plan*, the technical fixes still
     to act on, most severe first, each with its evidence's sources; and the
-    closing sentence with who wrote it (``signed``, the application's
+    closing sentence with who wrote it (``signed``, the agent's
     signature). A section with nothing in it says so in a sentence. Every word
     of a row is the recommendation's own: no value is computed but the sums.
 
@@ -1005,7 +1005,7 @@ def recommendations_report_document(
 
 #: Why the report was sent as text only: no Space to write its document in.
 NO_SPACE = (
-    "No Space is granted to this application to write the report in: it is "
+    "No Space is granted to this agent to write the report in: it is "
     "text only. Its owner grants it a Space to write (its permissions) for a document."
 )
 
@@ -1013,16 +1013,16 @@ NO_SPACE = (
 async def _write_report(
     recorder: Any, listed: Sequence[Mapping[str, Any]], period: int
 ) -> Dict[str, Any]:
-    """Write the period's report as a page of the first Space the application
+    """Write the period's report as a page of the first Space the agent
     may write, as itself; ``{"document": {uid, link}}`` or ``{"no_document": why}``.
 
-    The application's own report, of its own record, built here and not by
-    its model: written without asking, only where its Appspec grants a Space
+    The agent's own report, of its own record, built here and not by
+    its model: written without asking, only where its agent spec grants a Space
     to write, and only by the tool its rules class as writing. One page per
     deployment, Space and period: a rerun is answered the page the first made.
     """
-    from agent_runtimes.apps import saving
-    from agent_runtimes.apps.record import token_for
+    from agent_runtimes.agents import saving
+    from agent_runtimes.agents.record import token_for
 
     app = recorder.app
     spaces = saving.writable_spaces(app)
@@ -1089,14 +1089,14 @@ async def recommendations_report(days: int = 7, send: bool = True) -> Any:
     recommendation as last kept: open, approved or dismissed), counted by
     state with the estimated monthly savings approved and still open and the
     largest open ones. When ``send``: written as a document — a page of the
-    Space the application is granted to write, the same page when the same
-    period is reported again — and sent through the application's channels
+    Space the agent is granted to write, the same page when the same
+    period is reported again — and sent through the agent's channels
     with the page's link. With no Space granted to write, it is sent as text
     only, and the answer says so.
 
     Args:
         days: The period, in days (default 7: the week).
-        send: Write its document and send it through the application's
+        send: Write its document and send it through the agent's
             channels (default true); false only counts.
 
     Returns:
@@ -1104,9 +1104,9 @@ async def recommendations_report(days: int = 7, send: bool = True) -> Any:
         written, or ``no_document``, why none was — or a sentence saying why
         it could not be read.
     """
-    from agent_runtimes.apps import notifications
-    from agent_runtimes.apps.notifications import AppNotifier
-    from agent_runtimes.apps.record import recorder_of
+    from agent_runtimes.agents import notifications
+    from agent_runtimes.agents.notifications import AgentNotifier
+    from agent_runtimes.agents.record import recorder_of
 
     recorder = recorder_of(_session())
     if recorder is None or not recorder.deployment_uid:
@@ -1123,7 +1123,7 @@ async def recommendations_report(days: int = 7, send: bool = True) -> Any:
         answer.update(await _write_report(recorder, listed, period))
         link = (answer.get("document") or {}).get("link")
         app = recorder.app.name.strip() or "Cloud Steward"
-        answer["sent"] = await AppNotifier(
+        answer["sent"] = await AgentNotifier(
             app=recorder.app,
             recorder=recorder,
             app_uid=recorder.app_uid,

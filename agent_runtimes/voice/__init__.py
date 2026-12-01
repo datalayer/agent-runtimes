@@ -6,9 +6,9 @@
 On the web the page listens, transcribes and speaks; the runtime sees text,
 as it always has. It knows three things more:
 
-- **an application's voice** (`voice_settings`): the block of its Appspec,
+- **an agent's voice** (`voice_settings`): the block of its agent spec,
   resolved against the voice catalogue — the voice it speaks with and the
-  language — answered by ``/apps/configure`` and ``/apps/current`` so that a
+  language — answered by ``/agentspecs/configure`` and ``/agentspecs/current`` so that a
   page knows it before the first answer;
 - **that a message was spoken** (`SpokenInput`): the page sends a transcript
   as text, with ``metadata.input == "voice"``, and the record keeps
@@ -19,7 +19,7 @@ as it always has. It knows three things more:
 
 Over AG-UI it says two things only the runtime knows, as custom events:
 ``voice.settings`` — the voice and language of the running
-application — at a run's start, and ``voice.say`` — a short line the agent
+agent — at a run's start, and ``voice.say`` — a short line the agent
 wants heard, not written (*One moment*), shown as a caption. Nothing else:
 the page transcribes and speaks, and AG-UI carries text.
 """
@@ -124,19 +124,18 @@ def heard() -> Optional[SpokenInput]:
 
 
 def voice_settings(app: Any) -> Dict[str, Any]:
-    """An application's voice, resolved against the catalogue.
+    """An agent's voice, resolved against the catalogue.
 
     Off when it has none. The voice is its own when it names one that speaks
     its language, else the first of the catalogue that speaks it; the
     language is its own, else the voice's first, else unsaid — the page
     takes the person's then.
     """
-    interface = getattr(app, "interface", None)
-    return settings_of(getattr(interface, "voice", None))
+    return settings_of(getattr(app, "voice", None))
 
 
 def settings_of(voice: Any) -> Dict[str, Any]:
-    """A voice block (an Appspec's `interface.voice`, an agent spec's `voice`), resolved against the catalogue."""
+    """A voice block (an agent spec's `voice`), resolved against the catalogue."""
     if voice is None or not voice.enabled:
         return {"enabled": False}
     language = voice.language
@@ -190,7 +189,7 @@ def data_part_of(event: Any) -> Any:
 
 
 def settings_event(settings: Mapping[str, Any]) -> Any:
-    """`voice.settings`: the running application's voice, said at a run's start."""
+    """`voice.settings`: the running agent's voice, said at a run's start."""
     from ag_ui.core import CustomEvent
 
     return CustomEvent(name=VOICE_SETTINGS_EVENT, value=dict(settings))
@@ -253,7 +252,7 @@ def voice_of_agent(agent: Any) -> Optional[Dict[str, Any]]:
 
 
 def voice_capability(app: Any) -> Optional[VoiceCapability]:
-    """The capability for an application whose answers may be heard; None otherwise."""
+    """The capability for an agent whose answers may be heard; None otherwise."""
     return _capability_of(voice_settings(app))
 
 

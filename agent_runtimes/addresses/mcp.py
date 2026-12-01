@@ -22,7 +22,7 @@ private one.
 
 A private company whose owner lets other MCP clients sign in also takes the token
 of such a client (the SDK's public clients: an MCP client that is no personal agent),
-issued for this server after somebody who may open the application allowed it. It
+issued for this server after somebody who may open the agent allowed it. It
 calls the tools its scopes allow, as that person, except those that act for them on
 approval (an operation carrying ``x-pap``): only a personal agent asks a person to
 approve, so those are refused to it (:data:`NEEDS_A_PERSONAL_AGENT`).

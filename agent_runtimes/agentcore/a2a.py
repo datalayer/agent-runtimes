@@ -7,9 +7,9 @@ AgentCore's A2A protocol contract calls a container on port 9000, JSON-RPC
 2.0 at ``/``, its agent card at ``/.well-known/agent-card.json``. The agent
 an AgentCore runtime serves (the agentspec of ``AGENT_SPEC_ID``, configured
 at start) is registered with the runtime's own A2A transport
-(`agent_runtimes.routes.a2a.register_a2a_agent`: the FastA2A application and
+(`agent_runtimes.routes.a2a.register_a2a_agent`: the FastA2A agent and
 the ``A2AWorker`` every A2A agent of agent-runtimes has), and
-:class:`SeatApp` serves that application at the root of a second listener,
+:class:`SeatApp` serves that agent at the root of a second listener,
 :data:`A2A_PORT`, beside the AG-UI contract on 8080. There is no second A2A
 server here.
 
@@ -17,7 +17,7 @@ server here.
   Its URL is ``AGENTCORE_RUNTIME_URL`` when set (the address callers reach
   the runtime at), else the listener's own.
 - **The token.** Behind Datalayer IAM's authorizer, the token AgentCore
-  validated is exchanged as an invocation's is: the A2A application
+  validated is exchanged as an invocation's is: the A2A agent
   is given the caller's platform token as its bearer. A refused exchange
   answers 401 in IAM's sentence.
 - **Busy.** ``/ping`` answers on this port too, and a request in flight
@@ -127,7 +127,7 @@ def register_seat(environ: Optional[Mapping[str, str]] = None) -> None:
 
 
 def _seat_application() -> Any:
-    """Return the A2A application registered for the agent, as its mount serves it."""
+    """Return the A2A agent registered for the agent, as its mount serves it."""
     from agent_runtimes.routes.a2a import get_a2a_mounts
 
     return next(
@@ -204,7 +204,7 @@ def session_of_call(headers: Mapping[str, str], body: bytes) -> str:
 
 
 class SeatApp:
-    """Serve the agent's A2A application at the root, with ``/ping`` beside it."""
+    """Serve the agent's A2A agent at the root, with ``/ping`` beside it."""
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         """Answer one ASGI connection."""
@@ -233,7 +233,7 @@ class SeatApp:
             bytes(k).decode("latin-1").lower(): bytes(v).decode("latin-1")
             for k, v in scope.get("headers") or []
         }
-        from agent_runtimes.apps.a2a import read_body, replay
+        from agent_runtimes.agents.a2a import read_body, replay
 
         body = await read_body(receive) if scope.get("method") == "POST" else b""
         receive = replay(body, receive) if body else receive

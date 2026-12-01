@@ -331,7 +331,7 @@ class AgentCoreAdapter(ExternalAdapter):
         from agent_runtimes.otel.genai import instrumentation_settings
 
         chosen = evaluator_ids(evaluators)
-        from agent_runtimes.apps.sessions import new_session_uid
+        from agent_runtimes.agents.sessions import new_session_uid
 
         session = session_id or new_session_uid()
         memory = InMemorySpanExporter()

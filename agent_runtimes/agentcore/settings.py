@@ -28,7 +28,7 @@ SPEC_VARIABLE = "AGENT_SPEC_ID"
 #: The port, when the runtime's ``protocolConfiguration`` changes it.
 PORT_VARIABLE = "AGENTCORE_PORT"
 
-#: The deployment the runtime runs, when the platform deployed an application
+#: The deployment the runtime runs, when the platform deployed an agent
 #: on AgentCore: its agent is the deployment's, made as an always-on runtime's is.
 DEPLOYMENT_VARIABLE = "AGENTCORE_DEPLOYMENT_UID"
 

@@ -3,7 +3,7 @@
 
 """An agent's four addresses and the ports that answer them.
 
-Every agent — a company's application, a published one, a person's own — is
+Every agent — a company's agent, a published one, a person's own — is
 reached at four hosts under one name (``{name}`` a DNS label):
 
 - ``https://{name}.agent.<domain>`` — the runtime's main server (8765): A2A,

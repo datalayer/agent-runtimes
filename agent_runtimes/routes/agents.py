@@ -28,8 +28,8 @@ from pydantic_ai import Agent as PydanticAgent
 from pydantic_ai import DeferredToolRequests
 
 from ..adapters.pydantic_ai_adapter import PydanticAIAdapter
-from ..apps.callers import refuse_a_strangers_page
-from ..apps.today import today_instruction
+from ..agents.callers import refuse_a_strangers_page
+from ..agents.today import today_instruction
 from ..capabilities import (
     LLMContextUsageCapability,
     ToolApprovalConfig,
@@ -194,7 +194,7 @@ def _nothing_reserved(names: Any, declared: DeclaredSecrets) -> None:
 
 def _kernel_names(declared: DeclaredSecrets) -> frozenset[str]:
     """What the sandbox gets: nothing of an owner's, on a runtime they did not launch."""
-    from agent_runtimes.apps.principal import kernel_holds_owner_secrets
+    from agent_runtimes.agents.principal import kernel_holds_owner_secrets
 
     return declared.kernel if kernel_holds_owner_secrets() else frozenset()
 
@@ -221,7 +221,7 @@ def _left_out(
     alone on the Anonymous Shared Runtime (`battle_books.owners_secrets_of`): theirs
     count only when ``owners`` holds them, never from the environment.
     """
-    from agent_runtimes.apps.principal import kernel_holds_owner_secrets
+    from agent_runtimes.agents.principal import kernel_holds_owner_secrets
 
     from_owners = {name for values in (owners or {}).values() for name in values}
     fenced_names = {
@@ -240,7 +240,7 @@ def _kernel_refused(
     declared: DeclaredSecrets, available: Callable[[str], bool], who: str
 ) -> list[str]:
     """Why what needs an owner's secret in the sandbox does not run for a visitor."""
-    from agent_runtimes.apps.principal import kernel_holds_owner_secrets
+    from agent_runtimes.agents.principal import kernel_holds_owner_secrets
 
     if kernel_holds_owner_secrets():
         return []
@@ -295,12 +295,12 @@ def _catalogue_tools_deferred(approvals_disabled: bool, running_app: Any) -> boo
     """Whether a catalogue tool marked for approval is deferred to the
     websocket approval flow (its run's output takes ``DeferredToolRequests``).
 
-    Never for an application's agent: its Rules decide every tool call, and
+    Never for the agent an agent extends: its Rules decide every tool call, and
     *Ask me first* asks the person through the tool-approvals service before
     the call runs (`apps.enforcement`). Deferred, the call ended its run
-    with pydantic-ai's error instead, since an application's agent takes no
+    with pydantic-ai's error instead, since the agent an agent extends takes no
     ``DeferredToolRequests`` (seen 16 October 2026 with ``runtime-send-mail``
-    on a hosted application).
+    on a hosted agent).
     """
     return not approvals_disabled and running_app is None
 
@@ -677,15 +677,15 @@ def get_stored_agent_spec(agent_id: str) -> dict[str, Any] | None:
 
 
 def _application_code_of(code: dict[str, Any], app: Any) -> Any:
-    """The `Application` a deployment's ``app.py`` defines, loaded
+    """The `Agent` a deployment's ``app.py`` defines, loaded
     from the text the request carries: refused (422) when it is not an
-    ``app.py``, does not load, defines another application than the
-    Appspec the agent runs, or says itself another version. A code that
+    ``app.py``, does not load, defines another agent than the
+    agent spec the agent runs, or says itself another version. A code that
     says no version takes the deployed one: the stored version is the
     authority.
     """
-    from agent_runtimes.apps.application import load_application_source
-    from agent_runtimes.apps.deployments import DeployRefused, code_carried
+    from agent_runtimes.agents.application import load_agent_source
+    from agent_runtimes.agents.deployments import DeployRefused, code_carried
 
     try:
         carried = code_carried(code)
@@ -693,22 +693,22 @@ def _application_code_of(code: dict[str, Any], app: Any) -> Any:
         raise HTTPException(status_code=422, detail=str(refused)) from None
     assert carried is not None
     try:
-        application = load_application_source(carried["text"], carried["file"])
+        application = load_agent_source(carried["text"], carried["file"])
     except ValueError as wrong:
         raise HTTPException(
-            status_code=422, detail=f"The application's code does not load: {wrong}"
+            status_code=422, detail=f"The agent's code does not load: {wrong}"
         ) from None
     except Exception as wrong:  # noqa: BLE001 - said to the caller, never run
         raise HTTPException(
             status_code=422,
-            detail=f"The application's code does not load: {type(wrong).__name__}: {wrong}",
+            detail=f"The agent's code does not load: {type(wrong).__name__}: {wrong}",
         ) from None
     if application.id != app.id:
         raise HTTPException(
             status_code=422,
             detail=(
                 f"The code defines {application.id}, not {app.id} the agent "
-                "runs: its code is another application's."
+                "runs: its code is another agent's."
             ),
         )
     # The deployment's stored version is the authority: a code
@@ -720,7 +720,7 @@ def _application_code_of(code: dict[str, Any], app: Any) -> Any:
             status_code=422,
             detail=(
                 f"The code says it is {app.id} {declared}, not {app.version} the "
-                "agent runs: its code and its Appspec are of different versions."
+                "agent runs: its code and its agent spec are of different versions."
             ),
         )
     application.at_version(app.version)
@@ -1398,16 +1398,16 @@ class CreateAgentRequest(BaseModel):
     app_spec: dict[str, Any] | None = Field(
         default=None,
         description=(
-            "An application's Appspec (`agent.app/v1`), when the agent is the one "
-            "an application runs: it reaches only the MCP servers the application "
-            "connects to, its instructions are added, and its rules are enforced "
+            "The agent's spec (`agent/v1`), as it was written: it runs flat, over "
+            "the agent it extends; it reaches only the MCP servers it names, what "
+            "it says over that agent's prompt is added, and its rules are enforced "
             "before every tool call in place of the default approvals (R-03, R-05)."
         ),
     )
     app_instance: dict[str, Any] | None = Field(
         default=None,
         description=(
-            "Which instance of the application this agent runs, as the platform "
+            "Which instance of the agent this agent runs, as the platform "
             "knows it: `app_uid` (its Spacer item), `deployment_uid`, `version`, "
             "and `purpose` `test` with its `launch_uid` when the session tests it "
             "(the Evals engine's runs), and `woken_by` when nobody opened the "
@@ -1496,16 +1496,16 @@ class AgentListResponse(BaseModel):
 def _keep_app_recorder(
     agent_id: str, running_app: Any, request: "CreateAgentRequest"
 ) -> Any:
-    """The record of the application this agent runs, kept for it."""
-    from agent_runtimes.apps.record import AppRecorder, keep_agent_recorder
-    from agent_runtimes.routes.apps import keep_running
+    """The record of the agent this agent runs, kept for it."""
+    from agent_runtimes.agents.record import AgentRecorder, keep_agent_recorder
+    from agent_runtimes.routes.agentspecs import keep_running
 
     serving = request.app_instance or {}
     # What woke a deployment's session is said with the session, by who may
-    # (`routes.apps._woken_by`): never of the agent every session of it runs on.
+    # (`routes.agentspecs._woken_by`): never of the agent every session of it runs on.
     deployment = str(serving.get("deployment_uid") or "")
     # What it did, session by session, kept by ai-agents.
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=running_app,
         app_uid=str(serving.get("app_uid") or ""),
         deployment_uid=str(serving.get("deployment_uid") or ""),
@@ -1519,8 +1519,8 @@ def _keep_app_recorder(
     )
     # The session API writes a session's start to it.
     keep_agent_recorder(agent_id, recorder)
-    # The runtime knows the application this agent runs: what is asked of
-    # "the runtime's application" — its feedback, its rules — is answered on
+    # The runtime knows the agent this agent runs: what is asked of
+    # "the runtime's agent" — its feedback, its rules — is answered on
     # an always-on runtime too.
     keep_running(agent_id, running_app)
     return recorder
@@ -1537,7 +1537,7 @@ async def _as_deployed(
     """The agent a runtime launched for a deployment makes, as ai-agents says it.
 
     Whoever launched the runtime makes its agent, and it acts as the
-    deployment's principal, so nothing they send makes it: not its Appspec, and
+    deployment's principal, so nothing they send makes it: not its agent spec, and
     no other field either, each of which would change what runs as the
     principal. It is made as the keeper makes an always-on deployment's
     (`deployment_runtime_payload`), from the version ai-agents answers, which it answers to
@@ -1548,13 +1548,13 @@ async def _as_deployed(
     tuple
         The request it is made from, and what ai-agents answered.
     """
-    from agent_runtimes.apps.callers import bearer_of
-    from agent_runtimes.apps.deployments import (
+    from agent_runtimes.agents.callers import bearer_of
+    from agent_runtimes.agents.deployments import (
         DeployRefused,
         deployment_runtime_payload,
     )
-    from agent_runtimes.apps.loading import AppNotRunnable
-    from agent_runtimes.apps.principal import (
+    from agent_runtimes.agents.loading import AgentNotRunnable
+    from agent_runtimes.agents.principal import (
         DeploymentCodeUnread,
         launched_for,
         read_deployment,
@@ -1581,7 +1581,7 @@ async def _as_deployed(
             spend_limit=float(answer.get("spend_limit") or 0.0),
             runs="launched for it",
         )
-    except AppNotRunnable as refused:
+    except AgentNotRunnable as refused:
         raise HTTPException(
             status_code=422, detail={"problems": refused.problems}
         ) from None
@@ -1603,7 +1603,7 @@ async def _harness_agent_of(
     """An agent on a catalogue harness, launched and negotiated.
 
     Its permissions are raised through the runtime's tool approvals with the
-    caller's token; its record is the application's; its
+    caller's token; its record is the agent's; its
     sessions are kept in the protocol state store so a restarted runtime
     loads them. What refuses it — an adapter not installed, a
     declared secret missing, no workspace, an agent that lacks what its spec
@@ -1639,7 +1639,7 @@ async def _harness_agent_of(
             description=request.description or "",
             state_store=protocol_state_store(),
             # An organization's own harness is read for the organization the
-            # application belongs to.
+            # agent belongs to.
             organization_uid=str(
                 (request.app_instance or {}).get("organization_uid") or ""
             ).strip(),
@@ -1679,7 +1679,7 @@ async def create_agent(
     # A runtime launched for a deployment makes that deployment's agent and
     # nothing else (`principal.agent_refused_here`), as ai-agents says it
     # (`_as_deployed`), whoever asks: its sandbox shares the pod's loopback.
-    from agent_runtimes.apps.principal import (
+    from agent_runtimes.agents.principal import (
         agent_refused_here,
         deployment_of,
         launched_for,
@@ -1734,7 +1734,7 @@ async def create_agent(
             resolve_agent=get_library_agent_spec,
         )
         # Who launched this runtime, learnt before deciding what its sandbox may hold (7 November 2026).
-        from agent_runtimes.apps.principal import ensure_launcher_known
+        from agent_runtimes.agents.principal import ensure_launcher_known
 
         await ensure_launcher_known()
         problems = _kernel_refused(
@@ -1840,19 +1840,19 @@ async def create_agent(
                 library_spec, "memory_config", None
             ):
                 request.memory_config = library_spec.memory_config
-            if request.decisions is None and getattr(library_spec, "decisions", None):
-                request.decisions = library_spec.decisions
+            if request.decisions is None and getattr(library_spec, "decider", None):
+                request.decisions = library_spec.decider
             # Use the sandbox_variant from the spec if not set in the request
             if not request.sandbox_variant and library_spec.sandbox_variant:
                 request.sandbox_variant = library_spec.sandbox_variant
             # Apply protocol/transport from spec when request keeps default
-            if request.transport == "vercel-ai" and library_spec.protocol in {
+            if request.transport == "vercel-ai" and library_spec.transport in {
                 "ag-ui",
                 "vercel-ai",
                 "acp",
                 "a2a",
             }:
-                request.transport = library_spec.protocol  # type: ignore[assignment]
+                request.transport = library_spec.transport  # type: ignore[assignment]
             # Apply MCP servers from spec when not explicitly selected
             if (
                 not selected_mcp_servers_explicit
@@ -1951,11 +1951,11 @@ async def create_agent(
                 if isinstance(memory_cfg_from_spec, dict):
                     request.memory_config = memory_cfg_from_spec
             if request.decisions is None:
-                decisions_from_spec = _spec_value("decisions")
+                decisions_from_spec = _spec_value("decider")
                 if isinstance(decisions_from_spec, str) and decisions_from_spec:
                     request.decisions = decisions_from_spec
             if request.transport == "ag-ui":
-                protocol = _spec_value("protocol")
+                protocol = _spec_value("transport")
                 if protocol in {"ag-ui", "vercel-ai", "acp", "a2a"}:
                     request.transport = protocol
             if not selected_mcp_servers_explicit and not request.selected_mcp_servers:
@@ -2097,17 +2097,19 @@ async def create_agent(
                 Literal["local", "datalayer"], override_provider
             )
 
-        # On the Anonymous Shared Runtime, an application's optional read connections
+        # On the Anonymous Shared Runtime, an agent's optional read connections
         # in its owner's account to a server outside the gateway take their
         # secrets from the platform account's own alone, for that account's
         # deployment (`battle_books`): the Traveller's google-maps.
-        from agent_runtimes.apps.battle_books import (
+        from agent_runtimes.agents.battle_books import (
             owners_secret_servers,
             owners_secrets_of,
         )
-        from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
+        from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
 
-        app_connections = (request.app_spec or {}).get("connections") or []
+        from agent_runtimes.agents.loading import connections_of
+
+        app_connections = connections_of(request.app_spec)
         owners_fenced = (
             owners_secret_servers(app_connections)
             if anonymous_shared_runtime()
@@ -2161,54 +2163,49 @@ async def create_agent(
         # Determine which MCP servers to use and ensure they are running
         # These will be dynamically fetched at run time, not stored at creation time
         selected_mcp_servers = request.selected_mcp_servers or []
-        # An application reaches nothing it does not name: its connections,
+        # An agent reaches nothing it does not name: its connections,
         # in place of the servers its agent would bring.
         running_app = None
         app_frames_section = ""
         if request.app_spec is not None:
-            from agent_runtimes.apps.loading import (
-                AppNotRunnable,
+            from agent_runtimes.agents.loading import (
+                AgentNotRunnable,
+                agent_id_of,
                 connected_server_ids,
-                load_app,
+                load_agent,
             )
-            from agent_runtimes.apps.plugins import register_app
-
-            from agentspecs.apps import effective_app
+            from agent_runtimes.agents.plugins import register_app
 
             try:
-                written_app = load_app(request.app_spec)
-            except AppNotRunnable as refused:
+                running_app = load_agent(request.app_spec)
+            except AgentNotRunnable as refused:
                 raise HTTPException(
                     status_code=422,
                     detail={"problems": refused.problems},
                 ) from None
-            # It runs as it is said over its agent (agentspecs'
-            # `effective_app`, the user, 29 November 2026): its agent's `ui`,
-            # tags and protocols and then its own, its agent's memory,
-            # presentation, goal and description where it says nothing, and
-            # what it says `null` reset.
-            running_app = effective_app(written_app)
-            # Its own skills and backend tools said over its agent's (the
-            # Online Shop's online-shop-* tools), as agentspecs resolves an
-            # application over its agent: its agent's first, then its own,
-            # each once (`merge_app_onto_agent`). A local process refuses an
-            # application with either and sends it to a runtime, which brings
-            # them. Not where the caller turned skills off; not what it
+            # It runs flat, as agentspecs resolves it over the agent it
+            # extends (the user, 29 November 2026): its `ui`, tags and
+            # protocols after those it extends, its memory, presentation, goal
+            # and description where it says nothing, what it says `null`
+            # reset. Its skills and backend tools (the Online Shop's
+            # online-shop-* tools) said after the request's — the run view's,
+            # which the caller may have narrowed — each once, known without
+            # its version (agentspecs `merge_spec`). A local process
+            # refuses an agent with either and sends it to a runtime, which
+            # brings them. Not where the caller turned skills off; not what it
             # declares optional and is not set up for.
-            from agentspecs.compose import merge_app_onto_agent
+            from agentspecs.compose import merge_spec
 
-            said = merge_app_onto_agent(
+            said = merge_spec(
                 {
                     "skills": [str(skill) for skill in request.skills],
                     "backend_tools": [str(tool) for tool in request.backend_tools],
                 },
                 {
-                    # As written: the agent's are the request's, which the
-                    # caller may have narrowed.
                     "skills": []
                     if caller_disabled_skills
-                    else [str(skill) for skill in written_app.skills],
-                    "backend_tools": [str(tool) for tool in written_app.backend_tools],
+                    else [str(skill) for skill in running_app.skills],
+                    "backend_tools": [str(tool) for tool in running_app.backend_tools],
                 },
             )
             request.skills = [
@@ -2228,17 +2225,17 @@ async def create_agent(
                 raise HTTPException(
                     status_code=422, detail={"problems": [launch_refused]}
                 )
-            # A deployment's agent acts as its application's principal, with
+            # A deployment's agent acts as its agent's principal, with
             # the token ai-agents mints for it from the caller's: it is not
             # made without one.
-            from agent_runtimes.apps.principal import (
+            from agent_runtimes.agents.principal import (
                 DeploymentCodeUnread,
                 PrincipalTokenMissing,
                 deployment_of,
                 ensure_principal_token,
                 read_deployment_code,
             )
-            from agent_runtimes.apps.anonymous_shared import anonymous_shared_runtime
+            from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
 
             serving_deployment = deployment_of(request.app_instance)
             # The version's own code is the deployment's, read from it: a request never brings code of its own (`app_code` is
@@ -2298,8 +2295,8 @@ async def create_agent(
             if running_app.context:
                 from datalayer_core.utils.urls import DatalayerURLs
 
-                from agent_runtimes.apps.callers import bearer_of
-                from agent_runtimes.apps.frames import (
+                from agent_runtimes.agents.callers import bearer_of
+                from agent_runtimes.agents.frames import (
                     FramesUnread,
                     frames_instructions,
                     read_organization_frames,
@@ -2323,14 +2320,14 @@ async def create_agent(
                     raise HTTPException(
                         status_code=422, detail={"problems": [str(unread)]}
                     ) from None
-                except AppNotRunnable as refused:
+                except AgentNotRunnable as refused:
                     raise HTTPException(
                         status_code=422, detail={"problems": refused.problems}
                     ) from None
-            # The application runs as a Reactor plugin of its own.
+            # The agent runs as a Reactor plugin of its own.
             register_app(running_app)
             # Codemode calls every tool through `execute_code`, which an
-            # application without a shell is refused (rules.py): its tools are
+            # agent without a shell is refused (rules.py): its tools are
             # called one by one instead, each decided by its rules.
             if not running_app.permissions.computer.shell:
                 request.enable_codemode = False
@@ -2340,9 +2337,9 @@ async def create_agent(
             ]
             request.selected_mcp_servers = selected_mcp_servers
             # It remembers what it says, else what its agent says
-            # (`effective_app`; `memory: null` remembers nothing): per person
-            # and application, its Preview and its deployments together.
-            from agent_runtimes.apps.memory import agent_memory
+            # (flat; `memory: null` remembers nothing): per person
+            # and agent, its Preview and its deployments together.
+            from agent_runtimes.agents.memory import agent_memory
 
             request.memory, request.memory_config = agent_memory(
                 running_app, request.app_instance
@@ -2419,7 +2416,7 @@ async def create_agent(
                                 server_id, catalog_server, extra_env=owners_secrets
                             )
                             if instance and owners_secrets:
-                                from agent_runtimes.apps.battle_books import (
+                                from agent_runtimes.agents.battle_books import (
                                     note_started_with_owners_secrets,
                                 )
 
@@ -2893,19 +2890,25 @@ async def create_agent(
         # installed skills, their scripts, parameters, and usage.
         if skills_prompt_section:
             final_system_prompt = final_system_prompt + "\n\n" + skills_prompt_section
-        # The contexts the application works under, then what it tells its
-        # agent, on top of the agent's own.
+        # The contexts the agent works under, then, when it runs on the run
+        # view of the agent it extends, what it says over that agent's prompt.
         if app_frames_section:
             final_system_prompt = final_system_prompt + "\n\n" + app_frames_section
-        if running_app is not None and running_app.instructions.strip():
+        if (
+            running_app is not None
+            and agent_id_of(running_app) != running_app.id
+            and running_app.system_prompt_append.strip()
+        ):
             final_system_prompt = (
-                final_system_prompt + "\n\n" + running_app.instructions.strip()
+                final_system_prompt
+                + "\n\n"
+                + running_app.system_prompt_append.strip()
             )
 
         # Create the agent based on the library — or the harness:
         # an agent whose spec names a catalogue harness is launched over ACP
         # in this runtime, the Shield deciding its actions by the
-        # application's Rules and the platform's default; nothing of pydantic-ai
+        # agent's Rules and the platform's default; nothing of pydantic-ai
         # runs in its place.
         harness_id = str(
             _spec_value("harness")
@@ -3013,14 +3016,14 @@ async def create_agent(
             # approvals used to get them back from here.
             if tool_approvals_disabled:
                 capabilities = _without_approval_capabilities(capabilities)
-            # An application's rules decide every tool call, in place of the
+            # An agent's rules decide every tool call, in place of the
             # default approvals: asking twice for one call is not a rule.
             if running_app is not None:
-                from agent_runtimes.apps.agent import app_capabilities
+                from agent_runtimes.agents.agent import app_capabilities
                 from agent_runtimes.notifications import NotificationsCapability
 
                 capabilities = _without_approval_capabilities(capabilities)
-                # Its channels are the application's, not its agent's: the
+                # Its channels are the agent's, not its agent's: the
                 # agent's own `notifications` give it no tools.
                 capabilities = [
                     capability
@@ -3029,10 +3032,10 @@ async def create_agent(
                 ]
                 recorder = _keep_app_recorder(agent_id, running_app, request)
                 # And runs its sessions with the deployment's code.
-                from agent_runtimes.apps.sessions import serve_agent_code
+                from agent_runtimes.agents.sessions import serve_agent_code
 
                 serve_agent_code(agent_id, served_code)
-                # Exactly what the terminal's agent of the application runs
+                # Exactly what the terminal's agent of the agent runs
                 # with — its rules, checks and record first, what its agent's
                 # spec gave it, then its documents, saving and learning tools:
                 # one builder, so a cloud runtime's agent lacks
@@ -3045,7 +3048,7 @@ async def create_agent(
                     organization=organization_frames,
                 )
                 logger.info(
-                    "Application %s on agent %s: its rules, checks and record attached.",
+                    "Agent %s on agent %s: its rules, checks and record attached.",
                     running_app.id,
                     agent_id,
                 )
@@ -3160,9 +3163,9 @@ async def create_agent(
                     agent_id,
                 )
 
-            # The application instance it serves names every model call it
+            # The agent instance it serves names every model call it
             # makes through ai-inference, so its owner reads what each
-            # application and deployment spent.
+            # agent and deployment spent.
             serving_app = request.app_instance if running_app is not None else None
             # A typed-decision model, or a model ai-inference said it does
             # not serve, is refused here, in a sentence, rather than at the
@@ -3178,22 +3181,22 @@ async def create_agent(
             remember_app_instance(agent_id, serving_app)
             # Which of its gateway's servers it reaches in each user's name,
             # with the token of who talks to it.
-            from agent_runtimes.apps.acting import remember_servers_in_users_name
+            from agent_runtimes.agents.acting import remember_servers_in_users_name
 
             remember_servers_in_users_name(
-                agent_id, running_app.connections if running_app is not None else None
+                agent_id, running_app.mcp_servers if running_app is not None else None
             )
             # Which it connects to read only in its owner's account: a visitor's
             # run of a demo of the account that keeps the demo books reaches
             # them with that account's key (`battle_books`).
-            from agent_runtimes.apps.battle_books import remember_owners_servers
+            from agent_runtimes.agents.battle_books import remember_owners_servers
 
             remember_owners_servers(
-                agent_id, running_app.connections if running_app is not None else None
+                agent_id, running_app.mcp_servers if running_app is not None else None
             )
             # The companies it works with as a personal agent, each the
             # gateway's `pap` toolset for it (ADR-1).
-            from agent_runtimes.apps.poppy_connections import remember_agent
+            from agent_runtimes.agents.poppy_connections import remember_agent
 
             remember_agent(agent_id, running_app)
             # In whose name it reaches Gmail, with a token IAM mints per run
@@ -3201,7 +3204,7 @@ async def create_agent(
             from agent_runtimes.mcp.google_workspace import remember_gmail_connection
 
             remember_gmail_connection(
-                agent_id, running_app.connections if running_app is not None else None
+                agent_id, running_app.mcp_servers if running_app is not None else None
             )
             # Credentials are never shown to the model: last, so
             # it wraps every tool call innermost and reads every request last.
@@ -4048,15 +4051,15 @@ async def delete_agent(
     # Remove the stored creation spec
     _agentspecs.pop(agent_id, None)
     # And what the session API knew of it, and the code it ran.
-    from agent_runtimes.apps.record import keep_agent_recorder
-    from agent_runtimes.apps.sessions import serve_agent_code
-    from agent_runtimes.routes.apps import keep_running
+    from agent_runtimes.agents.record import keep_agent_recorder
+    from agent_runtimes.agents.sessions import serve_agent_code
+    from agent_runtimes.routes.agentspecs import keep_running
 
     keep_agent_recorder(agent_id, None)
     serve_agent_code(agent_id, None)
     keep_running(agent_id, None)
     # The browser of its computer, when it opened one.
-    from agent_runtimes.apps.browser import close_browser
+    from agent_runtimes.agents.browser import close_browser
 
     await close_browser(agent_id)
 
@@ -4614,7 +4617,7 @@ async def configure_sandbox(request: ConfigureSandboxRequest) -> SandboxStatusRe
     Raises:
         HTTPException: If configuration fails.
     """
-    from agent_runtimes.apps.principal import (
+    from agent_runtimes.agents.principal import (
         NO_SANDBOX_IN_THIS_PROCESS,
         launched_for,
     )
@@ -4745,13 +4748,13 @@ class StartAgentMcpServersRequest(BaseModel):
     )
     launch_app_spec: dict[str, Any] | None = Field(
         default=None,
-        description="The Appspec of the application the runtime was launched "
+        description="The agent spec of the agent the runtime was launched "
         "for, passed by the Operator: its connections' secrets are declared "
         "before its agent is made (R-19).",
     )
     launch_app_instance: dict[str, Any] | None = Field(
         default=None,
-        description="Where that application runs: its app_uid and deployment_uid.",
+        description="Where that agent runs: its app_uid and deployment_uid.",
     )
 
 
@@ -5205,20 +5208,20 @@ def _declared_for_agents(agent_ids: list[str]) -> DeclaredSecrets:
 def _declared_for_app(
     app_spec: dict[str, Any], app_instance: dict[str, Any] | None = None
 ) -> DeclaredSecrets:
-    """What an application declares as its agent will be made from it: its
+    """What an agent declares as its agent will be made from it: its
     agent's agentspec, its connections, its signed user's secret.
 
-    422 when the runtime's own loader refuses the Appspec.
+    422 when the runtime's own loader refuses the agent spec.
     """
-    from agent_runtimes.apps.loading import AppNotRunnable, agent_id_of, load_app
+    from agent_runtimes.agents.loading import AgentNotRunnable, agent_id_of, load_agent
 
     try:
-        app = load_app(app_spec)
-    except AppNotRunnable as refused:
+        app = load_agent(app_spec)
+    except AgentNotRunnable as refused:
         raise HTTPException(
             status_code=422, detail={"problems": refused.problems}
         ) from None
-    agent_id = agent_id_of(app) if app.agent else ""
+    agent_id = agent_id_of(app)
     return declared_secrets(
         get_library_agent_spec(agent_id) if agent_id else None,
         app_spec=app_spec,
@@ -5230,12 +5233,12 @@ def _declared_for_app(
 def _launch_of(
     app_spec: dict[str, Any] | None, app_instance: dict[str, Any] | None
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    """The application the runtime was launched for: the one sent, except on a
+    """The agent the runtime was launched for: the one sent, except on a
     runtime launched for a deployment, where it is the deployment's, as
     ai-agents said it (`principal.read_launched_app`), and what was sent is not
     read.
     """
-    from agent_runtimes.apps.principal import launched_app, launched_for
+    from agent_runtimes.agents.principal import launched_app, launched_for
 
     return launched_app() if launched_for() else (app_spec, app_instance)
 
@@ -5243,7 +5246,7 @@ def _launch_of(
 def _note_launched_app(
     app_spec: dict[str, Any] | None, app_instance: dict[str, Any] | None
 ) -> DeclaredSecrets | None:
-    """Remember the application the runtime was launched for, when the
+    """Remember the agent the runtime was launched for, when the
     companion names it: its secrets are declared from then on.
     """
     if not app_spec:
@@ -5472,7 +5475,7 @@ async def start_all_agents_mcp_servers(
     Returns:
         Aggregated status of server start operations across all agents.
     """
-    # The application the runtime was launched for: its secrets are
+    # The agent the runtime was launched for: its secrets are
     # set now, before its agent is made, and a missing one is refused here.
     launch_spec, launch_instance = _launch_of(
         body.launch_app_spec, body.launch_app_instance
@@ -5494,7 +5497,7 @@ async def start_all_agents_mcp_servers(
             )
 
         who = str((launch_spec or {}).get("name") or app_id)
-        from agent_runtimes.apps.principal import ensure_launcher_known
+        from agent_runtimes.agents.principal import ensure_launcher_known
 
         await ensure_launcher_known()
         problems = [
@@ -5922,17 +5925,17 @@ class ConfigureFromSpecRequest(BaseModel):
     app_spec: dict[str, Any] | None = None
     app_instance: dict[str, Any] | None = None
     transport: Literal["ag-ui", "vercel-ai", "acp", "a2a"] | None = None
-    """An application's Appspec, when the agent is the one it runs."""
+    """An agent's agent spec, when the agent is the one it runs."""
     model: str | None = None
     """The model, when it is not the agent spec's own."""
     agent_id: str = "default"
     """The agent to (re)create: ``default``, or the one ``agent`` talks to."""
     launch_app_spec: dict[str, Any] | None = None
-    """The Appspec of the application the runtime was launched for, passed by
+    """The agent spec of the agent the runtime was launched for, passed by
     the Operator: declared with this spec, so its agent made later finds its
     connections' secrets. Not the agent's own ``app_spec``."""
     launch_app_instance: dict[str, Any] | None = None
-    """Where that application runs: its app_uid and deployment_uid."""
+    """Where that agent runs: its app_uid and deployment_uid."""
     owner_uid: str | None = None
     """Who the runtime is assigned to, named by its companion alone, once: its
     agent's memories are kept under them (`_take_owner`)."""
@@ -5983,7 +5986,7 @@ def _take_address(http_request: Request, address: dict[str, str]) -> None:
     only the pod names it (`callers.is_the_pod`), before its agent is made.
     """
     from agent_runtimes.addresses.servers import take_address
-    from agent_runtimes.apps.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
 
     host = http_request.client.host if http_request.client else None
     if not is_the_pod(host, http_request.headers.get(POD_SECRET_HEADER)):
@@ -6010,7 +6013,7 @@ def _take_owner(http_request: Request, owner_uid: str) -> None:
     runtime it was assigned. Only the pod names it (`callers.is_the_pod`),
     and only once: a runtime is never given another owner.
     """
-    from agent_runtimes.apps.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
 
     host = http_request.client.host if http_request.client else None
     if not is_the_pod(host, http_request.headers.get(POD_SECRET_HEADER)):
@@ -6035,7 +6038,7 @@ class DeclaredSecretsRequest(BaseModel):
     """The agentspec it will configure; none: the agents running now."""
     agent_spec: dict[str, Any] | None = None
     app_spec: dict[str, Any] | None = None
-    """The application the runtime is launched for: its agent's agentspec and
+    """The agent the runtime is launched for: its agent's agentspec and
     its connections are declared too."""
     app_instance: dict[str, Any] | None = None
 
@@ -6052,7 +6055,7 @@ async def declared_secrets_endpoint(body: DeclaredSecretsRequest) -> dict[str, A
     A runtime launched for a deployment answers what that deployment declares,
     whatever it is asked about (`_launch_of`).
     """
-    from agent_runtimes.apps.principal import launched_for
+    from agent_runtimes.agents.principal import launched_for
 
     if launched_for():
         declared = _declared_for_agents(list(_agents))
@@ -6146,7 +6149,7 @@ async def configure_from_spec_endpoint(
        that unblocks ``request_and_wait()`` — resuming or rejecting the
        tool call.
     """
-    from agent_runtimes.apps.principal import DEPLOYMENT_RUNS_ITS_OWN, launched_for
+    from agent_runtimes.agents.principal import DEPLOYMENT_RUNS_ITS_OWN, launched_for
 
     if launched_for():
         raise HTTPException(status_code=403, detail=DEPLOYMENT_RUNS_ITS_OWN)

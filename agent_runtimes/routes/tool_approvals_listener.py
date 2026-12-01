@@ -22,7 +22,7 @@ Lifecycle:
   once an approval is decided. When the refcount reaches zero the WS
   task is cancelled.
 
-A narrowed token (a Preview's, held to its application; a run's; one acting
+A narrowed token (a Preview's, held to its agent; a run's; one acting
 in a person's name — any carrying ``authorization_details`` or a task grant)
 is refused by ai-agents' ``/ws``, which takes no narrowed token (fail closed,
 the release gates, decided 2026-10-14). Its approvals are read one

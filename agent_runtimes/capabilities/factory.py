@@ -469,12 +469,12 @@ def build_capabilities_from_agent_spec(
             datalayer_overrides = memory_config.get("datalayer")
             if isinstance(datalayer_overrides, dict):
                 override = datalayer_overrides.get("memory_agent_id")
-                # An application's memory: per person, shared as they allow.
+                # An agent's memory: per person, shared as they allow.
                 if datalayer_overrides.get("app_memory"):
                     app_memory_key = str(override or "").strip()
                     if not app_memory_key:
                         raise ValueError(
-                            "An application's memory is kept under its key: none was given."
+                            "An agent's memory is kept under its key: none was given."
                         )
             if override is None:
                 override = memory_config.get("memory_agent_id")
@@ -490,7 +490,7 @@ def build_capabilities_from_agent_spec(
 
         memory_capability: MemoryCapability | None
         if app_memory_key:
-            from ..apps.memory import app_memory_capability
+            from ..agents.memory import app_memory_capability
 
             memory_capability = app_memory_capability(app_memory_key)
         else:
@@ -594,7 +594,7 @@ def build_capabilities_from_agent_spec(
         )
 
     # Answers that may be heard are written for the ear too: an agent spec's
-    # own voice; an application's is joined by
+    # own voice; an agent's is joined by
     # app_capabilities.
     from ..voice import agent_voice_capability
 

@@ -946,7 +946,7 @@ async def _handle_new_session(
     )
     if harness_workspace is not None:
         # ACP in, ACP out: the harness's session is
-        # the adapter's, in the runtime's workspace, lent the application's
+        # the adapter's, in the runtime's workspace, lent the agent's
         # connections; the IDE's cwd and mcpServers are not what it gets.
         logger.info(
             "ACP session %s drives the harness in the runtime's workspace %s; the "

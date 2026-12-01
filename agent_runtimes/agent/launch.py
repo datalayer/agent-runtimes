@@ -126,7 +126,7 @@ def choose_where(
     can_ask: Optional[bool] = None,
     cloud_offered: bool = True,
 ) -> str:
-    """Where an application runs (`agent apps run`): what the flags say,
+    """Where an agent runs (`agent specs run`): what the flags say,
     else what the person answers, this machine proposed.
 
     Without a person to ask, on this machine — a script never starts
@@ -309,7 +309,7 @@ _HOP_HEADERS = frozenset(
 
 
 def relay_app(target: str, token: str) -> Any:
-    """An application that forwards every request to ``target``, as the person."""
+    """An agent that forwards every request to ``target``, as the person."""
     import httpx
     from starlette.applications import Starlette
     from starlette.background import BackgroundTask
@@ -460,8 +460,8 @@ class CloudLaunch:
     attached: bool = False
     #: The agentspec the runtime's agent was created from, when known.
     agent_spec_id: Optional[str] = None
-    #: Whether it runs an application (`agent apps run --cloud`, an
-    #: application's session resumed, a deployment's) rather than an agent.
+    #: Whether it runs an agent (`agent specs run --cloud`, an
+    #: agent's session resumed, a deployment's) rather than an agent.
     app: bool = False
     #: Whether it is not billed: an unmetered launch.
     unmetered: bool = False
@@ -588,8 +588,8 @@ class CloudOffer:
     def agent_runtimes(self) -> list[Any]:
         """The running agent runtimes the prompt can go back to.
 
-        An application's runtime (the Operator's ``kind``) is left out: it
-        serves that application's own routes only, so going back to it
+        An agent's runtime (the Operator's ``kind``) is left out: it
+        serves that agent's own routes only, so going back to it
         waited for an answer that never came.
         """
         return [
@@ -826,7 +826,7 @@ def wait_until_set_up(relay_url: str, timeout: float = 180.0) -> bool:
     """Whether Datalayer has set the runtime up before the timeout.
 
     Its agent answers from the moment the pod starts, before the runtime is
-    set up for the account: an application configured on it then finds none
+    set up for the account: an agent configured on it then finds none
     of the account's secrets (an owner's connection does not start), and is
     replaced by the platform's own configuration when it comes.
     """
@@ -1027,7 +1027,7 @@ def label_agent(client: Any, token: str, runtime: Any, agent_spec_id: str) -> bo
     WHAT_RUNS 2.2): an agent created on a sandbox's runtime turns it into
     an agent's, through ``POST /api/runtimes/v1/runtimes/{uid}/agent``, so
     every list reads it as an agent from then on. Only a sandbox's runtime
-    is relabelled: an agent's or an application's keeps its kind (the
+    is relabelled: an agent's or an agent's keeps its kind (the
     Operator refuses them), so nothing is asked for one.
     """
     import httpx
@@ -1130,16 +1130,16 @@ def _attach(
 
 
 def attached_refusal(runtime_name: str, app_name: str) -> str:
-    """Why an application refused on a runtime it was attached to cannot be
+    """Why an agent refused on a runtime it was attached to cannot be
     set up there, and what to do.
 
     Secrets reach a runtime once, from its companion, when it is launched:
     a runtime launched for something else was given that one's, and nothing
-    can give it the application's afterwards.
+    can give it the agent's afterwards.
     """
     return (
         f"{runtime_name} was not launched for {app_name}: a runtime is given "
-        "an application's secrets when it is launched for it. Run it without "
+        "an agent's secrets when it is launched for it. Run it without "
         "--runtime to launch one for it."
     )
 
@@ -1168,13 +1168,13 @@ def launch_cloud(
     for: the runtime's agent is ``agent_id``, else the person's default
     agentspec (`default_agentspec`), said through ``note``.
 
-    ``app_spec`` is the Appspec of the application the runtime is launched
-    for (`agent apps run --cloud`): sent with the launch, so the runtime is
+    ``app_spec`` is the agent spec of the agent the runtime is launched
+    for (`agent specs run --cloud`): sent with the launch, so the runtime is
     given the secrets its connections declare and a missing one is said
-    before the application is configured. A running runtime is
-    not offered for it: one not launched for the application was not given
+    before the agent is configured. A running runtime is
+    not offered for it: one not launched for the agent was not given
     its secrets. ``runtime`` still attaches to the one the person names; its
-    configure then declares the application's secrets and refuses, in a
+    configure then declares the agent's secrets and refuses, in a
     sentence, one the runtime was not given (`attached_refusal`).
 
     ``agent_setup`` is how the runtime's agent is configured, at its launch

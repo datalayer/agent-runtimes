@@ -16,6 +16,10 @@ The catalogue of agent specs this package carries
 
 Both take ``--enabled-only`` and ``--json``.
 
+Its lifecycle, from `agent_runtimes.commands.agentspecs`: ``validate``,
+``init``, ``eject``, ``build``, ``package``, ``run``, ``deploy``, ``pull``,
+``protocols``, ``push``, ``threads`` and ``feedback`` (was ``agent apps …``).
+
 - ``agent specs default`` shows your default agentspec: the one ``agent``,
   ``agent serve`` and ``agents`` start when none is named, and says when it
   is the shipped one (``chat-agent``). ``agent specs default <id>`` sets it,
@@ -36,7 +40,10 @@ from rich.text import Text
 
 app = typer.Typer(
     name="specs",
-    help="Agent specs: list the catalogue, search it, or show and set your default.",
+    help=(
+        "Agent specs: list the catalogue, search it, show and set your default; "
+        "validate, build, run and deploy an agent spec."
+    ),
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -277,3 +284,16 @@ def specs_default(
         raise typer.Exit(1)
     said = " (the shipped one)" if wanted == SHIPPED_AGENTSPEC else ""
     typer.echo(f"Your default agentspec is now {wanted}{said}.")
+
+
+def _with_the_lifecycle() -> None:
+    """`agent specs` takes the lifecycle commands (`validate`, `build`, `run`, …) beside its own."""
+    from agent_runtimes.commands.agentspecs import app as lifecycle
+
+    own = {command.name for command in app.registered_commands}
+    app.registered_commands.extend(
+        command for command in lifecycle.registered_commands if command.name not in own
+    )
+
+
+_with_the_lifecycle()

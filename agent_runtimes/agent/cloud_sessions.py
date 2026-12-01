@@ -12,10 +12,10 @@ and their last activity come from there only. What a session *says* — its
 title, turns, lineage, whether it is archived, when it started — is the
 record's content (Solr, through ai-agents), joined by uid from one listing of
 ai-agents. An ended session is not the Operator's: it is the record's
-history, still read from ai-agents (``/apps/sessions?state=ended``).
+history, still read from ai-agents (``/agentspecs/sessions?state=ended``).
 
 The CLI never opens a cloud session at the Operator: a session's opening
-entry, written by its runtime to ai-agents (``POST /apps/records``), is what
+entry, written by its runtime to ai-agents (``POST /agentspecs/records``), is what
 opens its ``AgentSession`` (ai-agents calls the Operator; one writer).
 
 Nothing falls back to ai-agents for the live sessions: an Operator that does
@@ -176,7 +176,7 @@ def as_listed(
 
 async def _contents(token: str, person_uid: str) -> Dict[str, Dict[str, Any]]:
     """The record's content of the person's sessions, by uid: one listing of ai-agents."""
-    from agent_runtimes.apps.session_store import SessionStoreError, _list_sessions
+    from agent_runtimes.agents.session_store import SessionStoreError, _list_sessions
 
     if not person_uid:
         raise CloudSessionsRefused(

@@ -30,10 +30,10 @@ listed nothing is drawn and the usual questions follow.
 What `agent` resumes from a terminal:
 
 - **an agent's session**: its agent is started, here or on Datalayer;
-- **an application's session that is a Preview** — the person trying an
-  application, a catalogue's or their own in the Studio, with no deployment:
-  the application is started as `agent apps run` starts it, from the
-  catalogue's Appspec or the one the Studio keeps, and the session resumed.
+- **an agent's session that is a Preview** — the person trying an
+  agent, a catalogue's or their own in the Studio, with no deployment:
+  the agent is started as `agent specs run` starts it, from the
+  catalogue's agent spec or the one the Studio keeps, and the session resumed.
 
 A **seat of a team run** is offered too: its session goes on with its run,
 so picking it lets the paused run go on, as `agent-teams sessions resume
@@ -47,7 +47,7 @@ What it does not, listed all the same with the reason and where to open it:
 
 A session of **one of the person's own deployments** is resumed from here
 too: a runtime is launched on Datalayer for the deployment, its agent made
-as its page makes it (its Appspec and the instance it runs), so the runtime
+as its page makes it (its agent spec and the instance it runs), so the runtime
 lets the person in as the deployment decides and acts as its principal.
 
 The platform's list failing — offline, a key
@@ -61,7 +61,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from agent_runtimes.apps.record import session_kind
+from agent_runtimes.agents.record import session_kind
 
 #: How many are read to say how many more there are.
 READ = 50
@@ -81,7 +81,7 @@ class Paused:
 
     uid: str
     kind: str
-    """``agent`` or ``application``."""
+    """``agent`` or ``agent``."""
     agent: str
     title: str
     where: str
@@ -91,9 +91,9 @@ class Paused:
     started_at: str
     turns: int = 0
     app_uid: str = ""
-    """The application its record names: a catalogue's id, the Studio's uid, or ``agent:<agentspec>``."""
+    """The agent its record names: a catalogue's id, the Studio's uid, or ``agent:<agentspec>``."""
     app_name: str = ""
-    """An application's name, when the catalogue or the caller's deployments say it."""
+    """An agent's name, when the catalogue or the caller's deployments say it."""
     deployment_uid: str = ""
     """The deployment it is a session of, or ``""`` for a Preview and an agent's."""
     why_not: str = ""
@@ -135,7 +135,7 @@ class ResumePlan:
     ``""`` for the one the environment names: a session kept in files is
     read from the files, signed in or not."""
     application: str = ""
-    """For an application's session, the application to start (its uid in
+    """For an agent's session, the agent to start (its uid in
     the record); ``""`` for an agent's, whose agentspec is started."""
     deployment: str = ""
     """For a deployment's session, the deployment a runtime is launched for."""
@@ -145,7 +145,7 @@ class ResumePlan:
 
 def resume_plan(row: Paused) -> ResumePlan:
     """A paused session resumed where it lives."""
-    # An agent's session names its agentspec in its application's uid; the
+    # An agent's session names its agentspec in its agent's uid; the
     # agent of its record is the one its runtime called it by.
     agent = (
         row.app_uid[len("agent:") :]
@@ -222,7 +222,7 @@ def resume_team_run(
     return code if isinstance(code, int) else 0
 
 
-#: Where Datalayer serves an application's address.
+#: Where Datalayer serves an agent's address.
 SITE = "https://datalayer.ai"
 
 DEPLOYMENT_WHY_NOT = (
@@ -274,12 +274,12 @@ SEPARATOR = "\x00separator"
 
 
 def catalogue_names() -> Dict[str, str]:
-    """The catalogue's applications, by id: their names."""
-    from agentspecs.apps import load_raw_apps
+    """The catalogue's agents, by id: their names."""
+    from agentspecs.agents import load_raw_agents
 
     return {
-        str(app_id): str(document.get("name") or app_id)
-        for app_id, document in load_raw_apps().items()
+        str(agent_id): str(document.get("name") or agent_id)
+        for agent_id, document in load_raw_agents().items()
     }
 
 
@@ -294,8 +294,8 @@ def paused_of(
     """The sessions among described ones, as a store lists them: the paused
     ones, unless other ``states`` are named.
 
-    ``deployments`` are the person's, by uid (their application's name, their
-    address, whether it is paused); ``names`` the catalogue's applications'
+    ``deployments`` are the person's, by uid (their agent's name, their
+    address, whether it is paused); ``names`` the catalogue's agents'
     names by id; ``in_catalogue`` says whether an agentspec is one of the
     catalogue's (what a runtime on Datalayer can start).
     """
@@ -330,7 +330,7 @@ def paused_of(
                 why_not = DEPLOYMENT_WHY_NOT
             slug = str(deployment.get("slug") or "")
             if slug and deployment.get("target") == "hosted":
-                address = f"{SITE}/apps/{slug}?thread={session.get('uid') or ''}"
+                address = f"{SITE}/agents/{slug}?thread={session.get('uid') or ''}"
         elif kind == "agent" and store == RECORD:
             # On Datalayer a runtime starts an agentspec of the catalogue:
             # one that left it cannot be started again.
@@ -386,8 +386,8 @@ def local_paused(
     """The sessions kept in files on this machine: the paused ones, unless
     other ``states`` are named.
     """
-    from agent_runtimes.apps.local_rule import reconciled
-    from agent_runtimes.apps.session_store import FileSessionStore
+    from agent_runtimes.agents.local_rule import reconciled
+    from agent_runtimes.agents.session_store import FileSessionStore
 
     files = store or FileSessionStore()
     described = files.described()
@@ -402,7 +402,7 @@ async def _deployments_of(
     token: str, sessions: Sequence[Mapping[str, Any]]
 ) -> List[Dict[str, Any]]:
     """The caller's deployments, when one of the sessions is a deployment's:
-    their applications' names and addresses, for what is opened there.
+    their agents' names and addresses, for what is opened there.
     """
     if not any(session.get("deployment_uid") for session in sessions):
         return []
@@ -412,7 +412,7 @@ async def _deployments_of(
     url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
     async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.get(
-            f"{url.rstrip('/')}/api/ai-agents/v1/apps/deployments",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments",
             headers={"Authorization": f"Bearer {token}"},
         )
     if response.status_code < 300:
@@ -422,8 +422,8 @@ async def _deployments_of(
 
 async def _ended_in_the_record(token: str) -> List[Dict[str, Any]]:
     """The person's ended sessions: the record's history (ai-agents), never the Operator's."""
-    from agent_runtimes.apps.callers import VERIFIER
-    from agent_runtimes.apps.session_store import _list_sessions
+    from agent_runtimes.agents.callers import VERIFIER
+    from agent_runtimes.agents.session_store import _list_sessions
 
     person = await VERIFIER.verify(token, "")
     answered = await _list_sessions(
@@ -665,7 +665,7 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
         part
         for part in (
             f"{'Agent' if row.kind == 'agent' else 'Application'} session",
-            # An agent's by its agentspec; an application's by its name.
+            # An agent's by its agentspec; an agent's by its name.
             row.agent if row.kind == "agent" else (row.app_name or row.app_uid),
             f"“{title}”",
             # Its uid, the same wherever it lives: what `--resume` takes.

@@ -381,7 +381,7 @@ def registration(seat: TeamSeat) -> dict[str, Any]:
     return fields
 
 
-#: What a team's application records of its seats' sessions: the conversation,
+#: What a team's agent records of its seats' sessions: the conversation,
 #: the harnesses' actions and decisions, their diffs and terminals.
 TEAM_RECORD_INCLUDE = (
     "conversations",
@@ -395,12 +395,12 @@ TEAM_RECORD_INCLUDE = (
 
 def team_app(team: TeamSpec) -> dict[str, Any]:
     """
-    The application a team's seats' sessions are of.
+    The agent a team's seats' sessions are of.
 
-    A seat's task is a turn of an apps session; a session is of an
-    application, and a team's is the team itself: a ``agent.app/v1`` document
-    naming the team (``team:``), whose record keeps what the seats say and
-    do. Loaded by ``agent_runtimes.apps.loading.load_app``.
+    A seat's task is a turn of a session; a session is of an agent, and a
+    team's is the team itself: an ``agent/v1`` document named for the team,
+    whose record keeps what the seats say and do. Loaded by
+    ``agent_runtimes.agents.loading.load_agent``.
 
     Parameters
     ----------
@@ -410,14 +410,13 @@ def team_app(team: TeamSpec) -> dict[str, Any]:
     Returns
     -------
     dict[str, Any]
-        The application's document.
+        The agent's document.
     """
     return {
-        "schema": "agent.app/v1",
+        "schema": "agent/v1",
         "id": f"team-{team.id}",
         "name": team.name,
         "kind": "chat",
-        "team": team.id,
         "record": {"keep_for": "30_days", "include": list(TEAM_RECORD_INCLUDE)},
     }
 

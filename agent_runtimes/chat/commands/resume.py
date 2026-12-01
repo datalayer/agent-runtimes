@@ -65,11 +65,11 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         tux.console.print(f"[red]{refused}[/red]")
         tux.last_error = str(refused)
         if "is not a session of" in str(refused):
-            # Another agent's or application's: `agent` starts what it is a
+            # Another agent's or agent's: `agent` starts what it is a
             # session of when it is picked as it starts.
             tux.console.print(
                 "Start `agent` with nothing else and pick it among your paused sessions: "
-                "its agent, or its application, is started and it is resumed there.",
+                "its agent, or its agent, is started and it is resumed there.",
                 markup=False,
             )
         return None

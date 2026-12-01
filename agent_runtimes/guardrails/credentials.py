@@ -19,7 +19,7 @@ Two things are withheld, each as :data:`WITHHELD`:
   user secret;
 - **what looks like a credential**, by its shape (:data:`CREDENTIALS`): a
   private key, an AWS key, a GitHub or Slack token, an API key, a signed
-  token — the built-in check of every application.
+  token — the built-in check of every agent.
 
 :class:`CredentialsWithheldCapability` is given to every agent the runtime
 makes; :func:`redact` is what everything else said or kept goes through.

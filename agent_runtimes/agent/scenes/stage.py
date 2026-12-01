@@ -3,9 +3,9 @@
 
 """A scene on stage: its members played, and what they did recorded as spans.
 
-The rehearsal plays each beat's cue through the scene the way `agent apps
-run` runs one application: the entry's application in this process
-(`AppHost`, its agent built by `local_agent` — or, for a member the scene
+The rehearsal plays each beat's cue through the scene the way `agent specs
+run` runs one agent: the entry's agent in this process
+(`AgentspecHost`, its agent built by `local_agent` — or, for a member the scene
 puts *in the browser*, by `browser_agent`, as the page plays it: its model
 and prompt without the connections, skills and backend tools a browser has
 not — or one a test gives), with a tool per member it talks to —
@@ -245,7 +245,7 @@ class StageMember:
     """The members it asks over A2A, by id."""
     connections: Tuple[SceneConnection, ...] = ()
     document: Dict[str, Any] = field(default_factory=dict)
-    """Its application, as a spec document."""
+    """Its agent, as a spec document."""
     brief: str = ""
     line: str = ""
     reason: str = ""
@@ -257,7 +257,7 @@ class StageMember:
     notes: List[str] = field(default_factory=list)
     """What its runtime says is to set up — an agent or a server the catalogue
     does not offer by default — kept as the verdict's notes; it plays all the
-    same, as ``agent apps run`` serves it."""
+    same, as ``agent specs run`` serves it."""
     accepts: Tuple[str, ...] = ACCEPTED_OUTPUT_MODES
     """The formats it is asked for over A2A (``acceptedOutputModes``): the
     scene's own (`accepted_of`)."""
@@ -597,18 +597,18 @@ class Stage:
         self, recording: Recording, member: StageMember, request: str, parent: str
     ) -> Tuple[str, Tuple[str, ...]]:
         """A turn of a member in this process: a session of its own, its agent with its ask tools."""
-        from agent_runtimes.apps.application import AppHost, Application
-        from agent_runtimes.apps.loading import AppNotRunnable
-        from agent_runtimes.apps.safety import _AskedThePerson, _SafetyChannel
-        from agent_runtimes.apps.session import Message
+        from agent_runtimes.agents.application import AgentspecHost, Agent
+        from agent_runtimes.agents.loading import AgentNotRunnable
+        from agent_runtimes.agents.safety import _AskedThePerson, _SafetyChannel
+        from agent_runtimes.agents.session import Message
 
         try:
-            application = Application.from_spec(
+            application = Agent.from_spec(
                 with_brief(member, with_ask_tools(member, self.members))
             )
-        except AppNotRunnable as refused:
+        except AgentNotRunnable as refused:
             raise _CannotPlay(" ".join(refused.problems)) from None
-        except Exception as refused:  # noqa: BLE001 - its spec is not an application here
+        except Exception as refused:  # noqa: BLE001 - its spec is not an agent here
             raise _CannotPlay(
                 f"{member.name} cannot be built here: {_why(refused)}"
             ) from None
@@ -632,7 +632,7 @@ class Stage:
             ask_tools=frozenset(_ask_tool_name(peer) for peer in member.talks_to),
         )
         recorder.parent = turn["span_id"]
-        host = AppHost(
+        host = AgentspecHost(
             application,
             channel,
             agent=self._factory_for(member, recording),
@@ -645,7 +645,7 @@ class Stage:
             session = await host.open()
             opened = len(channel.memory.events)
             await host.message(session, request)
-        except AppNotRunnable as refused:
+        except AgentNotRunnable as refused:
             recording.end(turn, error="not runnable")
             raise _CannotPlay(" ".join(refused.problems)) from None
         except _AskedThePerson as question:
@@ -870,7 +870,7 @@ def _agent_builder_for(member: StageMember) -> Callable[[Any], Any]:
     its model and prompt alone, as the page does (`browser_agent`); any other
     is `local_agent`, which refuses what only a runtime brings.
     """
-    from agent_runtimes.apps.agent import browser_agent, local_agent
+    from agent_runtimes.agents.agent import browser_agent, local_agent
 
     return browser_agent if member.runs_in == "browser" else local_agent
 
@@ -881,11 +881,11 @@ def with_ask_tools(
     """The member's spec document with a tool per member it talks to, declared as its own.
 
     The team said the member asks that one over A2A, so the ask is a tool of
-    the application's own (``tools``) that reads: its rules let
+    the agent's own (``code_tools``) that reads: its rules let
     it through as they let a read through, and a rule may still name it.
     """
     document = dict(member.document)
-    tools = [dict(tool) for tool in document.get("tools") or []]
+    tools = [dict(tool) for tool in document.get("code_tools") or []]
     known = {str(tool.get("name")) for tool in tools}
     for peer_id in member.talks_to:
         peer = members.get(peer_id)
@@ -910,16 +910,16 @@ def with_ask_tools(
             }
         )
     if tools:
-        document["tools"] = tools
+        document["code_tools"] = tools
     return document
 
 
 def with_brief(member: StageMember, document: Dict[str, Any]) -> Dict[str, Any]:
-    """The member's spec document with its brief over its application's instructions.
+    """The member's spec document with its brief over its system prompt.
 
     The cast says what a member is for *in this scene* — agentspecs' ``brief``,
-    "what it is for in this scene, over its application's instructions" — so it
-    is given last and said to win. An application is written for its own desk,
+    "what it is for in this scene, over its agent's instructions" — so it
+    is given last and said to win. An agent is written for its own desk,
     where it may ask the person a question and wait; cast in a scene it is
     played one cue at a time, with an audience that is watching rather than
     answering, and the brief is where the scene says so.
@@ -928,9 +928,11 @@ def with_brief(member: StageMember, document: Dict[str, Any]) -> Dict[str, Any]:
     if not brief:
         return document
     staged = dict(document)
-    instructions = str(staged.get("instructions") or "").strip()
+    # The document is flat (`dump_agent` of the resolved agent): its prompt
+    # is its system prompt, and the brief is said after it.
+    instructions = str(staged.get("system_prompt") or "").strip()
     said = f"In this scene you are cast with a brief: {brief}"
-    staged["instructions"] = (
+    staged["system_prompt"] = (
         f"{instructions}\n\n{said}\nWhere the brief differs from the above, the brief is what you do."
         if instructions
         else said
@@ -951,13 +953,13 @@ def _tool_kind(tool: str, member: StageMember) -> str:
 
 
 def _recorder_base() -> Any:
-    from agent_runtimes.apps.record import AppRecorder
+    from agent_runtimes.agents.record import AgentRecorder
 
-    return AppRecorder
+    return AgentRecorder
 
 
 class _SpanRecorder(_recorder_base()):  # type: ignore[misc]
-    """The application's recorder, writing its tool calls as spans of the beat.
+    """The agent's recorder, writing its tool calls as spans of the beat.
 
     Every kind is kept; nothing is sent anywhere. A call of an ask tool is
     told by its A2A span, not here.
@@ -1020,13 +1022,13 @@ def members_of(
 ) -> Tuple[List[StageMember], str]:
     """The cast of a scene spec as stage members, and the entry's id.
 
-    Each member's application from the catalogue (its spec document), its
+    Each member's agent from the catalogue (its spec document), its
     persona's name and face, whom it talks to over A2A, its connections
     labelled as the setting shows them (*Odoo*), and, with ``addresses``,
     where it is asked over A2A and with which key.
     """
     from agentspecs.actions import server_specs
-    from agentspecs.apps import APP_CATALOGUE, dump_app
+    from agentspecs.agents import AGENT_CATALOGUE, dump_agent, resolve_agent
 
     servers = server_specs()
     shown: Dict[str, str] = {}
@@ -1037,10 +1039,11 @@ def members_of(
     members: List[StageMember] = []
     accepts = accepted_of(scene)
     for cast in scene.cast_of():
-        app_id = cast.app.split(":")[0] if cast.app else ""
-        app = APP_CATALOGUE.get(app_id) if app_id else None
+        app_id = cast.agent.split(":")[0] if cast.agent else ""
+        written = AGENT_CATALOGUE.get(app_id) if app_id else None
+        app = resolve_agent(written) if written is not None else None
         connections: List[SceneConnection] = []
-        for connection in app.connections if app is not None else []:
+        for connection in app.mcp_servers if app is not None else []:
             server_id = connection.server.split(":")[0]
             spec = servers.get(server_id) or {}
             if any(known.id == server_id for known in connections):
@@ -1063,8 +1066,8 @@ def members_of(
         reason = ""
         if app is None:
             reason = (
-                f"{cast.persona.name or cast.member} is {cast.server or cast.ref or cast.app or 'nothing'}, "
-                "which is not an application of the catalogue: it cannot be played."
+                f"{cast.persona.name or cast.member} is {cast.server or cast.ref or cast.agent or 'nothing'}, "
+                "which is not an agent of the catalogue: it cannot be played."
             )
         address, key = (addresses or {}).get(cast.member, ("", ""))
         members.append(
@@ -1077,7 +1080,7 @@ def members_of(
                     link.member for link in cast.talks_to if link.over.value == "a2a"
                 ),
                 connections=tuple(connections),
-                document=dump_app(app) if app is not None else {},
+                document=dump_agent(app) if app is not None else {},
                 brief=cast.brief,
                 line=cast.persona.line,
                 reason=reason,
@@ -1095,14 +1098,14 @@ def refused_here(
     """Why a member's agent cannot be built in this process, in sentences; empty when it can."""
     if member.reason or member.address or not member.document:
         return member.reason
-    from agent_runtimes.apps.application import Application
-    from agent_runtimes.apps.loading import AppNotRunnable
+    from agent_runtimes.agents.application import Agent
+    from agent_runtimes.agents.loading import AgentNotRunnable
 
     try:
-        application = Application.from_spec(member.document)
+        application = Agent.from_spec(member.document)
         if application.handler("message") is None and application.code_agent is None:
             (agent or _agent_builder_for(member))(application.spec)
-    except AppNotRunnable as refused:
+    except AgentNotRunnable as refused:
         return " ".join(refused.problems)
     except Exception as refused:  # noqa: BLE001 - its agent cannot be built here
         return f"{member.name}'s agent cannot be built here: {_why(refused)}"

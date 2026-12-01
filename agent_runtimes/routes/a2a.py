@@ -5,7 +5,7 @@
 A2A (Agent-to-Agent) protocol routes.
 
 Implements the A2A protocol with fasta2a. Every registered agent gets a FastA2A
-application mounted under ``{api_prefix}/a2a/agents/{agent_id}``, run by the
+agent mounted under ``{api_prefix}/a2a/agents/{agent_id}``, run by the
 `A2AWorker` of ``transports/a2a.py`` — the agent adapter with everything it has
 (MCP servers, skills, codemode, guardrails), streamed over ``message/stream``.
 """
@@ -192,7 +192,7 @@ def register_a2a_agent(
     """
     Register an agent with the A2A server.
 
-    Builds a FastA2A application for the agent — its own storage and broker,
+    Builds a FastA2A agent for the agent — its own storage and broker,
     and an `A2AWorker` running the agent adapter — and mounts it under
     ``{api_prefix}/a2a/agents/{agent_id}``. Any `BaseAgent` will do: the worker
     speaks to the adapter, not to the framework agent underneath it, so the
@@ -206,9 +206,9 @@ def register_a2a_agent(
             protocol state store, which runs again the work left unfinished).
         storage: Optional custom storage (defaults to one kept in that store).
         gate: Optional ASGI wrapper the mount is served through, which may
-            refuse a request before the agent sees it: an application's
+            refuse a request before the agent sees it: an agent's
             route admits only the callers it was granted to
-            (`agent_runtimes.apps.a2a`).
+            (`agent_runtimes.agents.a2a`).
 
     fasta2a answers A2A 1.0 JSON-RPC (`SendStreamingMessage`, `TASK_STATE_*`)
     as well as its own method names, as its card says it does.
@@ -244,7 +244,7 @@ def register_a2a_agent(
 
     # It is asked in audio too — what the speech service hears, heard before
     # the task is made and given to the agent as its transcript
-    # — unless its card names what it is asked in (an application's
+    # — unless its card names what it is asked in (an agent's
     # does: text).
     from ..voice.protocol_audio import HEARD_TYPES
 

@@ -555,7 +555,7 @@ def _post_vercel_ai_chat(
     """POST a single prompt to a Vercel AI chat endpoint.
 
     ``chat_id`` is the chat's id, the conversation the runtime records the
-    turn under (an application's session): a caller that reads
+    turn under (an agent's session): a caller that reads
     the record afterwards (the Evals engine) names it; one is
     made up otherwise.
     """
@@ -692,7 +692,7 @@ def run_cloud_agent_chat(
 ) -> dict[str, Any]:
     """Send a single prompt to a cloud runtime agent via Vercel AI.
 
-    ``chat_id`` names the chat — the session an application records the
+    ``chat_id`` names the chat — the session an agent records the
     turn under — for a caller that reads that record afterwards.
     """
     base_url = build_agent_runtimes_base_url(ingress)
@@ -804,15 +804,15 @@ def run_cloud_app_conversation(
     turns: list[Any],
     timeout: int = 300,
 ) -> dict[str, Any]:
-    """Play a test that is a conversation on an application's
+    """Play a test that is a conversation on an agent's
     session, as its page has it: the session opened on the session API
-    (``/api/v1/apps/sessions``, named ``session`` — the record it is kept
+    (``/api/v1/agentspecs/sessions``, named ``session`` — the record it is kept
     under), then each turn sent once the one before was answered — a message
     for what the person says, the option's words for a choice they pick (as
     the chat answers a choice), and for what they press the action the
     session offered under that name, its token and its payload
     (``/sessions/{uid}/press``) — an action it did not offer
-    is a failure. ``agent`` is the application's agent on the runtime, made on
+    is a failure. ``agent`` is the agent it extends on the runtime, made on
     AG-UI, which the session API runs on.
 
     Answers ``status`` ``completed`` with the whole conversation in words
@@ -820,12 +820,12 @@ def run_cloud_app_conversation(
     ``failed`` with ``failure_cause`` when a request was refused or a turn
     failed — a question left waiting is an answer, not a failure.
     """
-    from agent_runtimes.apps.deployments import UNFINISHED, session_result
+    from agent_runtimes.agents.deployments import UNFINISHED, session_result
 
     played = [_conversation_turn(raw) for raw in turns]
     if not played:
         raise ValueError("A test's conversation has at least one turn.")
-    base = build_agent_runtimes_base_url(ingress).rstrip("/") + "/api/v1/apps/sessions"
+    base = build_agent_runtimes_base_url(ingress).rstrip("/") + "/api/v1/agentspecs/sessions"
     headers = {
         "Content-Type": "application/json",
         "Accept": "text/event-stream",
@@ -859,7 +859,7 @@ def run_cloud_app_conversation(
                 url, json=body, headers=headers, timeout=timeout, stream=True
             )
         except requests.exceptions.RequestException as exc:
-            message = f"The application's session could not be reached: {exc}"
+            message = f"The agent's session could not be reached: {exc}"
             return failed("runtime_unreachable", message, message, url)
         with response:
             if response.status_code >= 300:
@@ -881,7 +881,7 @@ def run_cloud_app_conversation(
             lines.append(f"It says: {answer}")
         said.append({"turn": words, "answer": answer, "status": result["status"]})
         cause = str(result.get("failure_cause") or "")
-        # An opening with nothing to say runs nothing of an application
+        # An opening with nothing to say runs nothing of an agent
         # without code: no run frames it, and it is not a failure.
         if result["status"] == "failed" and (framed or cause != UNFINISHED):
             return failed("turn_failed", cause or "The turn failed.", cause, url)
@@ -1135,9 +1135,9 @@ class AgentClient(
             The execution tree the runtime is metered against:
             its reservation gets no more than the tree has left.
         app_spec : Optional[dict[str, Any]], optional
-            The Appspec of the application the runtime is launched for: its
+            The agent spec of the agent the runtime is launched for: its
             connections' secrets are given to it before its agent is made,
-            as `agent apps run --cloud` launches one.
+            as `agent specs run --cloud` launches one.
         agent_setup : Optional[dict[str, Any]], optional
             How its agent is configured at launch: ``without_mcp_servers``,
             ``without_skills`` (``agent --without-mcp-servers``).

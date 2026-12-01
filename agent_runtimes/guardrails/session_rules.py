@@ -10,11 +10,11 @@ Shield's :class:`agent_shield.policy.Rule` — a name, a decision, the classes
 or kinds it names, where, paths, commands — and it may only tighten: one that
 would permit more than the organization's documents say is refused with the
 sentences of :func:`agent_shield.policy.check_tightens`, and one that would
-permit more than the **application's own Rules** (the Appspec's ``rules``,
+permit more than the **agent's own Rules** (the agent spec's ``rules``,
 read as :func:`agent_runtimes.guardrails.shield_policy.rules_policy`) is
-refused when it is added, in a sentence naming the application's rule it
+refused when it is added, in a sentence naming the agent's rule it
 conflicts with — never accepted to be overruled later at decision time. The
-application's **implicit default** is part of that ceiling (decided by the
+agent's **implicit default** is part of that ceiling (decided by the
 user, 21 October 2026): on a class its Rules do not name, reading is done
 and anything else asks first, so *do it* on such a class is refused in a
 sentence naming the default (:data:`IMPLICIT_DEFAULT`).
@@ -24,8 +24,8 @@ One registry per runtime, by session uid, read at every decision:
 - a **harness** session reads it through the Shield's own ``SessionState``
   (``rules_from``), so the package's engine decides with it as with any
   session rule;
-- a **pydantic-ai** session reads it in ``AppRulesCapability.decide``, where
-  the strictest of the application's behaviour and the session's rules on
+- a **pydantic-ai** session reads it in ``AgentRulesCapability.decide``, where
+  the strictest of the agent's behaviour and the session's rules on
   the call's classes wins (:func:`tightened`).
 """
 
@@ -56,7 +56,7 @@ __all__ = [
     "tightened",
 ]
 
-#: The Shield's verdict as the application's behaviour, for the pydantic-ai path.
+#: The Shield's verdict as the agent's behaviour, for the pydantic-ai path.
 _BEHAVIOUR_OF_VERDICT = {"allow": "do_it", "ask": "ask_first", "deny": "leave_to_me"}
 _STRICTNESS = ("do_it", "if_asked", "ask_first", "leave_to_me")
 #: How much a verdict permits: *do it* the most, *leave it to me* the least.
@@ -100,10 +100,10 @@ class SessionRules:
         application: Optional[Policy],
         above: Optional[Sequence[Policy]] = None,
     ) -> List[Rule]:
-        """Add or replace (by name) a rule of ``session``; refused when it loosens the application's Rules or the organization's.
+        """Add or replace (by name) a rule of ``session``; refused when it loosens the agent's Rules or the organization's.
 
-        ``application`` is the application's own Rules as a policy
-        (``rules_policy(app)``), ``None`` for an application with none: a
+        ``agent`` is the agent's own Rules as a policy
+        (``rules_policy(app)``), ``None`` for an agent with none: a
         session rule permitting more than one of them is refused at once.
         ``above`` is the organization's documents to tighten under; unsaid,
         the runtime's managed documents (IAM's), which a managed runtime
@@ -112,7 +112,7 @@ class SessionRules:
         loosened = application_widening(rule, application)
         if loosened:
             raise SessionRuleRefused(
-                "The session rule is refused, it would permit more than the application's Rules: "
+                "The session rule is refused, it would permit more than the agent's Rules: "
                 + "; ".join(loosened)
                 + "."
             )
@@ -157,7 +157,7 @@ class SessionRules:
         ]
 
 
-#: What an application says of a class its Rules do not name — its implicit
+#: What an agent says of a class its Rules do not name — its implicit
 #: default, part of the ceiling a session rule tightens under (decided by the
 #: user, 21 October 2026): reading is done, anything else asks first.
 IMPLICIT_DEFAULT: Dict[str, str] = {
@@ -183,12 +183,12 @@ def _classes_of(rule: Rule) -> List[str]:
 
 
 def application_widening(rule: Rule, application: Optional[Policy]) -> List[str]:
-    """Every rule of the application that ``rule`` would loosen, in sentences; empty when it only tightens.
+    """Every rule of the agent that ``rule`` would loosen, in sentences; empty when it only tightens.
 
-    The application's implicit default is part of its ceiling: on a class its
+    The agent's implicit default is part of its ceiling: on a class its
     Rules do not name, reading is done and anything else asks first, so a
     session rule saying *do it* on writing, sending, buying, deleting or
-    running a command the application said nothing of is refused in a
+    running a command the agent said nothing of is refused in a
     sentence naming that default.
     """
     found: List[str] = []
@@ -200,8 +200,8 @@ def application_widening(rule: Rule, application: Optional[Policy]) -> List[str]
         ):
             found.append(
                 f"the session rule '{rule.name}' says {VERDICT_WORDS[rule.decision]} where the "
-                f"application's rule '{ceiling.name}' says {VERDICT_WORDS[ceiling.decision]}; "
-                "a session rule may only tighten the application's Rules"
+                f"agent's rule '{ceiling.name}' says {VERDICT_WORDS[ceiling.decision]}; "
+                "a session rule may only tighten the agent's Rules"
             )
     for cls in _classes_of(rule):
         if cls in named:
@@ -210,8 +210,8 @@ def application_widening(rule: Rule, application: Optional[Policy]) -> List[str]
         if _PERMITS[rule.decision] > _PERMITS[default]:
             found.append(
                 f"the session rule '{rule.name}' says {VERDICT_WORDS[rule.decision]} on {cls}, "
-                f"of which the application's Rules say nothing, so its default holds: "
-                f"{VERDICT_WORDS[default]}; a session rule may only tighten the application's Rules"
+                f"of which the agent's Rules say nothing, so its default holds: "
+                f"{VERDICT_WORDS[default]}; a session rule may only tighten the agent's Rules"
             )
     return found
 
@@ -227,13 +227,13 @@ def session_rules() -> SessionRules:
 def tightened(
     session: str, classes: Sequence[str], behaviour: str
 ) -> Tuple[str, Optional[str]]:
-    """The application's behaviour on a call, tightened by the session's rules on its classes.
+    """The agent's behaviour on a call, tightened by the session's rules on its classes.
 
     Returns the strictest behaviour and the name of the session rule that
     tightened it, or the behaviour given and ``None`` when no rule did. A
     session rule naming no class names every class; a rule that would
     loosen (``allow`` below *ask me first*) never does here: the panel adds
-    or tightens, and *do it* for a class is the application's to say.
+    or tightens, and *do it* for a class is the agent's to say.
     """
     if not session:
         return behaviour, None
@@ -243,7 +243,7 @@ def tightened(
             continue
         if rule.kinds or rule.paths or rule.commands or rule.where != "any":
             # A rule on a harness's kinds, paths or commands names nothing a
-            # tool call of an application carries: it decides the harness's
+            # tool call of an agent carries: it decides the harness's
             # actions through the Shield, not these.
             continue
         wanted = _BEHAVIOUR_OF_VERDICT[rule.decision]

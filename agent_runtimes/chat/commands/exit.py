@@ -17,7 +17,7 @@ SHORTCUT = "escape q"
 
 
 async def execute(tux: "CliTux") -> Optional[str]:
-    """Exit the application."""
+    """Exit the agent."""
     from ..banner import print_goodbye
 
     # A session open as the prompt leaves is not lost: its runtime pauses it

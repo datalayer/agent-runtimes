@@ -236,7 +236,7 @@ def _markdown_blocks(body: str, mark: dict[str, Any] | None) -> list[dict[str, A
 def markdown_document(title: str, body: str) -> dict[str, Any]:
     """
     A document of a title and a text in markdown, its blocks unmarked — an
-    editable page, anybody's to change: what an application saves once a
+    editable page, anybody's to change: what an agent saves once a
     person approved it.
 
     Parameters

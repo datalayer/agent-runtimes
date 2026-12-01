@@ -333,7 +333,7 @@ async def give_inference_token_endpoint(
     ai-inference serves is asked again with it, so the models offered are
     those it serves rather than the sentence a pooled runtime started with.
     """
-    from agent_runtimes.apps.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
     from agent_runtimes.models.offered import (
         give_inference_token,
         load_inference_models,
@@ -381,7 +381,7 @@ async def give_social_token_endpoint(
     accounts are read with it at once: an optional posting tool counts in its
     group when its account is linked.
     """
-    from agent_runtimes.apps.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
     from agent_runtimes.tools.social import (
         give_social_token,
         refresh_linked_accounts,
@@ -432,7 +432,7 @@ async def mail_me_endpoint(request: Request, body: MailToMeRequest) -> dict[str,
     the runtime or the sandbox. A runtime given no social token (a visitor's, a
     deployment's) sends none.
     """
-    from agent_runtimes.apps.callers import refuse_a_browsers_page
+    from agent_runtimes.agents.callers import refuse_a_browsers_page
     from agent_runtimes.routes.owner import mail_place_refusal
     from agent_runtimes.tools.social import send_mail
 
@@ -440,7 +440,7 @@ async def mail_me_endpoint(request: Request, body: MailToMeRequest) -> dict[str,
     # reaches the runtime's loopback on their own machine, does not.
     refuse_a_browsers_page(request, "Only a skill of this runtime mails its person.")
     # Where a mail may be sent from is one predicate, the skill's readiness
-    # reads it too: never from a runtime that serves an application or
+    # reads it too: never from a runtime that serves an agent or
     # visitors, whoever reaches this route there.
     refusal = mail_place_refusal()
     if refusal:
@@ -470,7 +470,7 @@ async def give_agentcore_workload_token_endpoint(
     inference token. Only the pod itself may. A later call replaces it.
     """
     from agent_runtimes.agentcore.identity import give_workload_token
-    from agent_runtimes.apps.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
 
     if not is_the_pod(
         request.client.host if request.client else None,
@@ -1197,7 +1197,7 @@ async def get_agent_spec_endpoint(
     sandbox_status = _get_sandbox_status()
 
     refused = set_up_refused(agent_id)
-    from agent_runtimes.apps.callers import sandbox_answer
+    from agent_runtimes.agents.callers import sandbox_answer
 
     return {
         **spec,
@@ -1719,7 +1719,7 @@ async def sandbox_status_ws(websocket: WebSocket, agent_id: str | None = None) -
     (`callers.reads_the_sandbox_token`: the ``token`` query parameter of the
     owner or of the runtime); for anybody else the key is not there.
     """
-    from agent_runtimes.apps.callers import (
+    from agent_runtimes.agents.callers import (
         reads_the_sandbox_token,
         without_sandbox_credentials,
     )
@@ -1949,7 +1949,7 @@ async def get_codemode_status_endpoint(
     The sandbox's own credentials are said only to a caller that proved the
     runtime is theirs (`callers.sandbox_answer`).
     """
-    from agent_runtimes.apps.callers import sandbox_answer
+    from agent_runtimes.agents.callers import sandbox_answer
     from agent_runtimes.streams.pubsub import build_codemode_status
 
     status = build_codemode_status(agent_id=agent_id, with_credentials=True)

@@ -111,7 +111,7 @@ __all__ = [
 # runtime's own state, not part of the wire protocol. This module is the one
 # place the runtime imports that package at module level: importing
 # `agent_teams` registers this runtime's reactor extension, whose built-in
-# plugin imports the applications and the adapters, so nothing they import
+# plugin imports the agents and the adapters, so nothing they import
 # at module level may import this module (`guardrails.model_budget` is a
 # leaf for that reason; `tests/test_sessions_plugin_import_order.py` holds it).
 EXTENSION_URI = ORCHESTRATION_EXTENSION_URI

@@ -47,7 +47,6 @@ from agent_runtimes.commands.agent_mcp_servers import (
 )
 from agent_runtimes.commands.agent_nodes import app as agent_nodes_app
 from agent_runtimes.commands.agentcore import app as agentcore_app
-from agent_runtimes.commands.apps import app as apps_app
 from agent_runtimes.commands.benchmarks import app as benchmarks_app
 from agent_runtimes.commands.checkpoints import app as checkpoints_app
 from agent_runtimes.commands.console import app as console_app
@@ -649,7 +648,6 @@ app.add_typer(pools_app)
 app.add_typer(snapshots_app)
 app.add_typer(ray_app)
 app.add_typer(schedules_app)
-app.add_typer(apps_app)
 app.add_typer(plugins_app)
 app.add_typer(agentcore_app)
 app.add_typer(kagent_app)
@@ -955,7 +953,7 @@ def serve(
         Optional[str],
         typer.Option(
             "--mode",
-            help="Serve one of an agent's addresses for the application of --app, in this "
+            help="Serve one of an agent's addresses for the agent of --app, in this "
             "process: 'mcp' its MCP server at /mcp (port 8766), 'api' its REST API with "
             "/openapi.json and /docs (8767), 'web' its page and /.well-known/poppy.json "
             "(8768); each operation of its openapi (or 'ask') answered by its agent",
@@ -965,7 +963,7 @@ def serve(
         Optional[str],
         typer.Option(
             "--app",
-            help="With --mode: the application, a path to its Appspec or a catalogue id",
+            help="With --mode: the agent, a path to its agent spec or a catalogue id",
         ),
     ] = None,
     address_name: Annotated[
@@ -1043,7 +1041,7 @@ def serve(
         # Run as an Agent Substrate actor (port 80, the wakeup probe at /ate/wakeup)
         AGENT_SPEC_ID=crawler agent-runtimes serve local: --target ate
 
-        # An application's MCP server, REST API or web page (8766, 8767, 8768)
+        # An agent's MCP server, REST API or web page (8766, 8767, 8768)
         agent-runtimes serve local: --mode mcp --app exchange-desk
         agent-runtimes serve local: --mode api --app ./shop.yaml --name shop
         agent-runtimes serve local: --mode web --app ./shop.yaml --name shop
@@ -1092,7 +1090,7 @@ def serve(
             logger.error(f"--mode is mcp, api or web, not {mode!r}.")
             raise typer.Exit(1)
         if not app_reference:
-            logger.error("--mode serves an application: name it with --app <path|id>.")
+            logger.error("--mode serves an agent: name it with --app <path|id>.")
             raise typer.Exit(1)
         try:
             addressed = local_addressed(app_reference, name=address_name)

@@ -88,7 +88,7 @@ def agents(
     """Your sessions, on this machine and on Datalayer: join one, or start a new one.
 
     One picker, two groups, each a table: a session's uid, state, kind,
-    agent or application, turns, age and title. Above them, the launch rows:
+    agent or agent, turns, age and title. Above them, the launch rows:
     a new session on Datalayer with your default agentspec (`agent specs
     default`), highlighted, and a new session on this machine. Enter on a
     session goes on with it where it lives (`agent --resume <uid>`); on a
