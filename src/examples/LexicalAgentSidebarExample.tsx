@@ -151,20 +151,13 @@ function LexicalEditor({ serviceManager, endpoint }: LexicalEditorProps) {
           {/*
            * Natural height, and the scrollbar lives further out.
            *
-           * This used to be a `flex: 1` column with `overflow: hidden`, holding
-           * a `flex: 1` `ContentEditable` with `overflow: auto`. None of it
-           * could work: between this and the sizing container sit
+           * Between this and the sizing container sit
            * `DatalayerThemeProvider`'s BaseStyles, `JupyterReactTheme`'s div
-           * and the theme provider's own Box, none of which has a height — so
-           * `flex: 1` resolved against `auto`, the box grew to fit its content
-           * instead of bounding it, and `overflow: auto` never had an overflow
-           * to act on. The document simply ran off the bottom of the page with
-           * no way back up.
-           *
-           * `LexicalAgentExample` never had the bug because it does not try:
-           * the scrolling element is the wrapper *above* the theme providers,
-           * and the editor below them is content of natural height. Same shape
-           * here — see the editor's container in
+           * and the theme provider's own Box, none of which has a height, so a
+           * `flex: 1` column here would resolve against `auto` and never
+           * overflow. The scrolling element is the wrapper *above* the theme
+           * providers, and the editor below them is content of natural height,
+           * as in `LexicalAgentExample` — see the editor's container in
            * `ChatLexicalAgentExampleInner`.
            */}
           <Box position="relative" width="100%">

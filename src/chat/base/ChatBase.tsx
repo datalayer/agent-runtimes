@@ -2160,8 +2160,8 @@ function ChatBaseInner({
        *
        * A server tells the chat which models it can reach and that answer wins.
        * Without one — an in-page agent, or a server that has not answered yet —
-       * this used to offer the single model the protocol was built with, which
-       * is a menu with nothing to choose.
+       * the catalogue's available models are offered, not the single model the
+       * protocol was built with, which would be a menu with nothing to choose.
        *
        * `available` is the filter, not the whole catalogue: twenty-six models,
        * most of them superseded, is a list nobody reads. The specs say which

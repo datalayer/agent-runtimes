@@ -912,13 +912,10 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * An editor that stops being openable — its sandbox went away — should not
    * stay on screen claiming otherwise.
    *
-   * Closed, but remembered. This used to set the surface to none and stop
-   * there, which spent the reader's choice on an interruption: a sandbox
-   * blinking during a target switch closed the notebook, `surfaceChosen`
-   * meant the default could not reopen it, and the control settled on None
-   * for a workspace nobody had asked to empty. What was on screen and what
-   * the control said agreed with each other and with neither the reader nor
-   * the configuration.
+   * Closed, but remembered: a sandbox blinking during a target switch hides
+   * the notebook without spending the reader's choice, so the editor comes
+   * back when it is openable again and the control never settles on None for
+   * a workspace nobody asked to empty.
    */
   /* State, not a ref: the layout below keeps this surface's column while it
      is away, and a ref changing re-renders nothing. */
@@ -927,16 +924,14 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * Full screen: the whole view, on the whole screen.
    *
    * Everything the workspace is showing goes — the editor as well as the
-   * conversation. An earlier version hid the editor, on the theory that a long
-   * transcript wants the room; but somebody working on a notebook who asks for
-   * more room is asking for more room *for the work*, and taking the notebook
-   * away to give it is answering a question they did not ask.
+   * conversation: somebody working on a notebook who asks for more room is
+   * asking for more room *for the work*.
    *
    * Done with the Fullscreen API rather than by drawing a big box, because a
    * component cannot know what it is inside of. `position: fixed` escapes only
    * as far as the nearest ancestor with a transform, and a page that animates
-   * its sections in — the landing does — leaves one behind permanently: the
-   * "full screen" chat then filled the card it was already in. The API
+   * its sections in — the landing does — leaves one behind permanently, and a
+   * fixed box would fill only the card it is in. The API
    * promotes the element to the browser's top layer, where no ancestor can
    * hold it, and unlike a portal it does not move in the DOM — so every
    * inherited theme variable the editors read still resolves.

@@ -116,7 +116,7 @@
     ]
   },
   "visitor_exchange": {
-    "about": "Decided 28 October 2026: a host's user who never linked, answered as a visitor when the installation's owner turned its visitors switch on and the deployment opens to somebody signed out. sub is visitor:<hash of the host's id with the installation's salt>; no link; a daily cap per visitor at the exchange (429).",
+    "about": "A host's user who never linked, answered as a visitor when the installation's owner turned its visitors switch on and the deployment opens to somebody signed out. sub is visitor:<hash of the host's id with the installation's salt>; no link; a daily cap per visitor at the exchange (429).",
     "request": {
       "external_user_id": "US.13491208655302741918",
       "deployment_uid": "dep-1",
@@ -387,7 +387,7 @@
       "retry",
       "was"
     ],
-    "pap_confirm_about": "Decided 28 October 2026: a company's pap_confirm (any gateway prefix) is decided in a host, on its exact revision; every other non-mail action stays in Datalayer."
+    "pap_confirm_about": "A company's pap_confirm (any gateway prefix) is decided in a host, on its exact revision; every other non-mail action stays in Datalayer."
   },
   "decision": {
     "request": {

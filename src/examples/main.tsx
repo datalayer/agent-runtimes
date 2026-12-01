@@ -433,14 +433,11 @@ const loadConfigurations = () => {
           A configured token — `VITE_DATALAYER_API_KEY` — is for a browser
           nobody has signed in to. Somebody's own sign-in wins over it.
 
-          This used to sign the configured token in as a made-up user,
-          `example-id`, on every load. Core claims the browser's session for
-          whoever signs in and forgets it when a *different* person appears —
-          and a made-up user is a different person from whoever really signed
-          in, so every refresh wiped the real session: token, user and the
-          persisted sign-in of the shell. Now the token is only set, and core
-          asks IAM who it belongs to, which claims the session under the real
-          identity or logs the token out if IAM refuses it.
+          Core claims the browser's session for whoever signs in and forgets
+          it when a *different* person appears, so the token is only set, with
+          no made-up user, and core asks IAM who it belongs to, which claims
+          the session under the real identity or logs the token out if IAM
+          refuses it.
         */
         if (datalayerConfig.token && !hasPersistedSignIn()) {
           iamStore.setState({ token: datalayerConfig.token });

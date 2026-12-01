@@ -28,7 +28,7 @@ feature while keeping protocol secrets outside model context.
 | [`company-connection`](./company-connection/)             | `pap.connections`: gateway server, level, scopes          | Tools given and withheld; credentials elsewhere   |
 | [`company-role`](./company-role/)                         | `pap.company`: propose, approve, perform once             | Proposals, revisions and gate decisions           |
 | [`local-personal-agent`](./local-personal-agent/)         | `PoppyPersonalAgentCapability` with the host's reactor    | Summaries only; tokens and device code withheld   |
-| [`local-company`](./local-company/)                       | `PoppyCompanyCapability`: the agent as a company    | What the person was shown; ticket used once       |
+| [`local-company`](./local-company/)                       | `PoppyCompanyCapability`: the agent as a company          | What the person was shown; ticket used once       |
 | [`shop`](./shop/)                                         | The Online Shop and a personal agent buying from it       | Products, a quote, a test order approved once     |
 
 Every example runs against the PAP Python SDK 0.37 — Agent Runtimes pins
@@ -40,9 +40,8 @@ on 2026-11-14 (upstream `8c02b42`), the specification published at
 from [personal-agent-protocol/personal-agent-protocol](https://github.com/personal-agent-protocol/personal-agent-protocol).
 The demo companies serve that version alone and the personal agents discover
 them at it alone, on the SDK's defaults: no example names a version; every
-request with the Session header names `1.0` in `Poppy-Version`. All of them ran
-on 17 November 2026 at the SDK 0.37.0
-(`python scripts/validate_poppy_examples.py`). Most run
+request with the Session header names `1.0` in `Poppy-Version`. All of them run
+under `python scripts/validate_poppy_examples.py`. Most run
 the SDK's self-contained `demo` worlds: real keys, proofs and HTTP over ASGI in
 one process, with no network and no model.
 

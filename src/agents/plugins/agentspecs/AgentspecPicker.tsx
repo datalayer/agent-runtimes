@@ -128,11 +128,10 @@ export function AgentspecPicker({
   if (agents.length === 0) {
     /*
      * Nothing, rather than the raw id.
-
+     *
      * With no catalogue to choose from — an in-page agent has no server to
-     * ask — this used to print the bare agent id ("agent-shell") beside the
-     * agent summary, which already names the agent properly. A picker with
-     * nothing to pick is furniture, and a spec id is not a label.
+     * ask — the agent summary already names the agent. A picker with nothing
+     * to pick is furniture, and a spec id is not a label.
      */
     return null;
   }
