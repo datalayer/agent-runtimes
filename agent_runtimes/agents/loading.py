@@ -60,10 +60,16 @@ def load_agent(
     data["system_prompt_append"] = written.system_prompt_append
     if written.resets:
         data["resets"] = list(written.resets)
-    data["setup"] = [
-        *spec.agent_setup(validated),
-        *plugins_off_setup_notes(validated.interface, plugins_off),
-    ]
+    # What it names, and the agent it extends when that one is not enabled.
+    data["setup"] = list(
+        dict.fromkeys(
+            [
+                *spec.agent_setup(written),
+                *spec.agent_setup(validated),
+                *plugins_off_setup_notes(validated.interface, plugins_off),
+            ]
+        )
+    )
     agent = AgentSpec.model_validate(data)
     run_view = agent_id_of(agent)
     if run_view:
@@ -84,11 +90,15 @@ def runtime_data(agent: Any) -> Dict[str, Any]:
     keys = {
         field.alias or name for name, field in AgentSpec.model_fields.items()
     } - {"resets"}
-    data = {
-        key: value
-        for key, value in agent.model_dump(mode="json", by_alias=True).items()
-        if key in keys
-    }
+    from agentspecs.agents import dump_agent
+
+    # What it says, nothing at its default: the runtime's type fills its own.
+    data = {key: value for key, value in dump_agent(agent).items() if key in keys}
+    # A server reached at its defaults is written as its ref.
+    data["mcp_servers"] = [
+        {"server": entry} if isinstance(entry, str) else entry
+        for entry in data.get("mcp_servers") or []
+    ]
     for rule in data.get("rules") or []:
         if isinstance(rule.get("applies_to"), str):
             rule["applies_to"] = [rule["applies_to"]]

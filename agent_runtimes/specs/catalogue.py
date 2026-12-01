@@ -4495,7 +4495,10 @@ CODE_EXPLAINER_AGENT_0_0_1 = AgentSpec.model_validate(
         "avatar": "",
         "banner": "",
         "presentation": "",
-        "setup": ["The memory 'ephemeral' is not enabled."],
+        "setup": [
+            "The agent 'coding-agent-opencode:0.0.1' it extends is not enabled.",
+            "The memory 'ephemeral' is not enabled.",
+        ],
     }
 )
 
@@ -7151,7 +7154,7 @@ CUSTOMER_INTERVIEW_AGENT_0_0_3 = AgentSpec.model_validate(
         "avatar": "",
         "banner": "",
         "presentation": "",
-        "setup": [],
+        "setup": ["The agent 'customer-interviewer:0.0.1' it extends is not enabled."],
     }
 )
 
@@ -8593,7 +8596,10 @@ DECK_MAKER_AGENT_0_0_1 = AgentSpec.model_validate(
         "avatar": "",
         "banner": "",
         "presentation": "",
-        "setup": ["The memory 'ephemeral' is not enabled."],
+        "setup": [
+            "The agent 'deck-writer:0.0.1' it extends is not enabled.",
+            "The memory 'ephemeral' is not enabled.",
+        ],
     }
 )
 
@@ -12528,7 +12534,7 @@ INBOX_TRIAGE_AGENT_0_0_2 = AgentSpec.model_validate(
         "avatar": "",
         "banner": "",
         "presentation": "",
-        "setup": [],
+        "setup": ["The agent 'mail-triage:0.0.1' it extends is not enabled."],
     }
 )
 
@@ -19451,7 +19457,10 @@ PLAYER_AGENT_0_0_1 = AgentSpec.model_validate(
         "avatar": "",
         "banner": "",
         "presentation": "",
-        "setup": ["The memory 'ephemeral' is not enabled."],
+        "setup": [
+            "The agent 'arena-player:0.0.1' it extends is not enabled.",
+            "The memory 'ephemeral' is not enabled.",
+        ],
     }
 )
 
@@ -24555,7 +24564,10 @@ SHEET_MAKER_AGENT_0_0_1 = AgentSpec.model_validate(
         "avatar": "",
         "banner": "",
         "presentation": "",
-        "setup": ["The memory 'ephemeral' is not enabled."],
+        "setup": [
+            "The agent 'spreadsheet-analyst:0.0.1' it extends is not enabled.",
+            "The memory 'ephemeral' is not enabled.",
+        ],
     }
 )
 
@@ -28056,7 +28068,10 @@ SUPPORT_DESK_AGENT_0_0_5 = AgentSpec.model_validate(
         "avatar": "",
         "banner": "",
         "presentation": "",
-        "setup": ["The memory 'ephemeral' is not enabled."],
+        "setup": [
+            "The agent 'document-qa:0.0.1' it extends is not enabled.",
+            "The memory 'ephemeral' is not enabled.",
+        ],
     }
 )
 

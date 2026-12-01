@@ -321,7 +321,10 @@ def instructions_markdown(
     """
     name = str(getattr(app, "name", "") or getattr(app, "id", "") or "This agent")
     description = str(getattr(app, "description", "") or "")
-    instructions = str(getattr(app, "instructions", "") or "").strip()
+    # What it says over the agent it extends, else its whole prompt.
+    instructions = str(
+        getattr(app, "system_prompt_append", "") or getattr(app, "system_prompt", "") or ""
+    ).strip()
     skills = [
         str(item).partition(":")[0] for item in getattr(app, "skills", None) or []
     ]

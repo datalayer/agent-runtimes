@@ -447,7 +447,7 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
             f"{', '.join(MCP_MODES)}."
         )
     connected: list[str] = []
-    for connection in getattr(app, "connections", None) or []:
+    for connection in getattr(app, "mcp_servers", None) or []:
         server_id = str(getattr(connection, "server", "") or "").partition(":")[0]
         if server_id and server_id not in connected:
             connected.append(server_id)

@@ -155,7 +155,15 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         spec["extends"] = written[identity].extends
         spec["interface"]["layout"] = agent.layout.value
         spec["record"]["retention_days"] = agent.record.retention_days
-        spec["setup"] = agents_module.agent_setup(agent)
+        # What it names, and the agent it extends when that one is not enabled.
+        spec["setup"] = list(
+            dict.fromkeys(
+                [
+                    *agents_module.agent_setup(written[identity]),
+                    *agents_module.agent_setup(agent),
+                ]
+            )
+        )
         # What it says `null`: what it extends is reset, not inherited.
         if written[identity].resets:
             spec["resets"] = list(written[identity].resets)

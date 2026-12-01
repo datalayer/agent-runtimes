@@ -4611,7 +4611,10 @@ export const CODE_EXPLAINER_AGENT_0_0_1: AgentSpec = {
   emoji: '🔦',
   avatar: '',
   banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
+  setup: [
+    "The agent 'coding-agent-opencode:0.0.1' it extends is not enabled.",
+    "The memory 'ephemeral' is not enabled.",
+  ],
 };
 
 export const CODING_AGENT_CLAUDE_CODE_AGENT_0_0_1: AgentSpec = {
@@ -7343,7 +7346,7 @@ export const CUSTOMER_INTERVIEW_AGENT_0_0_3: AgentSpec = {
   emoji: '🎙️',
   avatar: '',
   banner: '',
-  setup: [],
+  setup: ["The agent 'customer-interviewer:0.0.1' it extends is not enabled."],
 };
 
 export const CUSTOMER_INTERVIEWER_AGENT_0_0_1: AgentSpec = {
@@ -8815,7 +8818,10 @@ export const DECK_MAKER_AGENT_0_0_1: AgentSpec = {
   emoji: '🎞️',
   avatar: '',
   banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
+  setup: [
+    "The agent 'deck-writer:0.0.1' it extends is not enabled.",
+    "The memory 'ephemeral' is not enabled.",
+  ],
 };
 
 export const DECK_WRITER_AGENT_0_0_1: AgentSpec = {
@@ -12890,7 +12896,7 @@ export const INBOX_TRIAGE_AGENT_0_0_2: AgentSpec = {
   emoji: '📬',
   avatar: '',
   banner: '',
-  setup: [],
+  setup: ["The agent 'mail-triage:0.0.1' it extends is not enabled."],
 };
 
 export const INFORMATION_ROUTING_AGENT_0_0_1: AgentSpec = {
@@ -20064,7 +20070,10 @@ export const PLAYER_AGENT_0_0_1: AgentSpec = {
   emoji: '🏓',
   avatar: '',
   banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
+  setup: [
+    "The agent 'arena-player:0.0.1' it extends is not enabled.",
+    "The memory 'ephemeral' is not enabled.",
+  ],
 };
 
 export const PORTFOLIO_ACCUMULATION_AGENT_0_0_1: AgentSpec = {
@@ -25321,7 +25330,10 @@ export const SHEET_MAKER_AGENT_0_0_1: AgentSpec = {
   emoji: '📊',
   avatar: '',
   banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
+  setup: [
+    "The agent 'spreadsheet-analyst:0.0.1' it extends is not enabled.",
+    "The memory 'ephemeral' is not enabled.",
+  ],
 };
 
 export const SHIP_OR_FIX_AGENT_0_0_3: AgentSpec = {
@@ -28931,7 +28943,10 @@ export const SUPPORT_DESK_AGENT_0_0_5: AgentSpec = {
   emoji: '🛟',
   avatar: '',
   banner: '',
-  setup: ["The memory 'ephemeral' is not enabled."],
+  setup: [
+    "The agent 'document-qa:0.0.1' it extends is not enabled.",
+    "The memory 'ephemeral' is not enabled.",
+  ],
 };
 
 export const SYNC_CRM_CONTACTS_AGENT_0_0_1: AgentSpec = {

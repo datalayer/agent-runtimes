@@ -386,8 +386,12 @@ def _agent_from_spec(
     # As the runtime's create route builds it: its prompt (what it says over
     # the agent it extends included), then its contexts.
     frames = frames_instructions(app.context, organization or NO_ORGANIZATION)
-    prompt = app.system_prompt or (spec.system_prompt if spec else "") or ""
-    parts = [prompt, frames]
+    if spec is not None and run_view != app.id and app.system_prompt_append:
+        # On the run view of the agent it extends: that agent's prompt, its
+        # contexts, then what it says over that prompt.
+        parts = [spec.system_prompt or "", frames, app.system_prompt_append]
+    else:
+        parts = [app.system_prompt or (spec.system_prompt if spec else "") or "", frames]
     instructions = "\n\n".join(part for part in parts if part)
     provider = spec.inference_provider if spec is not None else None
     return Agent(

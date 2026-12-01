@@ -483,7 +483,12 @@ async def addressed_in_runtime(
                 "name": name or agent_id,
                 "kind": "chat",
                 "description": description,
-                "agent": agent_spec_id or agent_id,
+                # The agentspec it runs on, when it is not its own id.
+                **(
+                    {"extends": agent_spec_id}
+                    if agent_spec_id and agent_spec_id != agent_id
+                    else {}
+                ),
             }
         )
         acts_for = (os.environ.get(ACTS_FOR_VARIABLE) or "").strip()
