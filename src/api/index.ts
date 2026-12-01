@@ -91,19 +91,18 @@ export async function getSandboxSnapshots(
   );
 }
 
+/**
+ * Snapshot a cloud runtime by its pod name. A browser runtime is snapshotted
+ * client-side by `createSandboxSnapshot` of `lib/runtimes`.
+ */
 export async function createSandboxSnapshot(
-  data: CreateCodeSandboxSnapshotRequest | Record<string, any>,
+  data: CreateCodeSandboxSnapshotRequest,
   token?: string,
   baseUrl?: string,
-): Promise<CodeSandboxSnapshotData | Record<string, any>> {
-  // Legacy browser snapshots pass a rich object (connection, metadata, callbacks)
-  // that is handled client-side. Keep compatibility by returning early.
-  if (!('runtime_name' in data)) {
-    return data;
-  }
+): Promise<CodeSandboxSnapshotData> {
   const response = await createSnapshot(
     resolveToken(token),
-    data as CreateCodeSandboxSnapshotRequest,
+    data,
     resolveRuntimesUrl(baseUrl),
   );
   return response.snapshot;

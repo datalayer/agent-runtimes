@@ -295,12 +295,6 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     except httpx.HTTPError as error:
         tux.console.print(f"[red]Unable to ask: {error}[/red]")
         return None
-    if response.status_code == 404:
-        from ..older_runtime import older_runtime
-
-        said = await older_runtime(tux, "decisions (/decisions)")
-        tux.console.print(f"[red]{said}[/red]")
-        return None
     response.raise_for_status()
     body = response.json()
 

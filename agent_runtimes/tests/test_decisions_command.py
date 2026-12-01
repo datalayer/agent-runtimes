@@ -313,34 +313,3 @@ def test_with_nothing_typed_it_shows_how(
     assert '/decisions "<text>" --yes-no "<question>"' in said
     assert "For example: /decisions" in said
     assert seen == []
-
-
-def test_an_older_runtime_is_said_to_be_older(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A runtime without the route answers 404: the command says so, with versions."""
-    older = FastAPI()
-
-    @older.get("/api/v1/runtime/status")
-    async def status() -> dict[str, str]:
-        """Answer as an older runtime does."""
-        return {"version": "1.3.32"}
-
-    monkeypatch.setattr(
-        httpx,
-        "AsyncClient",
-        lambda *args, **kwargs: REAL_CLIENT(
-            transport=httpx.ASGITransport(app=older), **kwargs
-        ),
-    )
-    tux = SimpleNamespace(
-        console=Console(file=io.StringIO(), width=300),
-        server_url="http://runtime",
-        where=None,
-    )
-    said = _run(tux, f'"{TICKET}" --yes-no "Is it urgent?"')
-
-    assert (
-        "This runtime (agent-runtimes 1.3.32) does not say decisions (/decisions): "
-        "it is older than this agent" in said
-    )

@@ -47,10 +47,7 @@ def _resolve_token(token: Optional[str]) -> str:
 
 def _resolve_base_url(base_url: Optional[str]) -> str:
     return (
-        base_url
-        or os.environ.get("DATALAYER_AI_AGENTS_URL")
-        or os.environ.get("AI_AGENTS_URL")
-        or DEFAULT_BASE_URL
+        base_url or os.environ.get("DATALAYER_AI_AGENTS_URL") or DEFAULT_BASE_URL
     ).rstrip("/")
 
 

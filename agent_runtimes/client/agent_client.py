@@ -215,13 +215,8 @@ def terminate_local_agent_runtime(runtime: LocalAgentRuntime) -> None:
 
 
 def _agent_transport(agent: dict[str, Any]) -> str:
-    """The transport an agent listing says an agent answers on.
-
-    The listing calls it ``protocol``; older servers and the create request
-    call it ``transport``. Read both, or an agent is torn down and recreated
-    on every check because its transport read as unknown.
-    """
-    value = agent.get("transport") or agent.get("protocol") or ""
+    """The transport an agent listing says an agent answers on."""
+    value = agent.get("transport") or ""
     return str(value).strip().lower().replace("_", "-")
 
 
@@ -253,7 +248,9 @@ def ensure_local_agent(
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     wanted_transport = str(transport or "").strip().lower().replace("_", "-")
     try:
-        response = requests.get(f"{base}/api/v1/runtime-agents", headers=headers, timeout=30)
+        response = requests.get(
+            f"{base}/api/v1/runtime-agents", headers=headers, timeout=30
+        )
         payload = response.json() if response.content else {}
     except Exception:
         payload = {}
@@ -335,7 +332,9 @@ def delete_local_agents(*, base_url: str, token: str) -> tuple[int, int]:
     base = base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        response = requests.get(f"{base}/api/v1/runtime-agents", headers=headers, timeout=30)
+        response = requests.get(
+            f"{base}/api/v1/runtime-agents", headers=headers, timeout=30
+        )
         payload = response.json() if response.content else {}
     except Exception as exc:
         logger.warning("Unable to list local agents for cleanup: %s", exc)
@@ -374,7 +373,9 @@ def delete_local_agent(*, base_url: str, token: str, agent_name: str) -> bool:
     base = base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        response = requests.get(f"{base}/api/v1/runtime-agents", headers=headers, timeout=30)
+        response = requests.get(
+            f"{base}/api/v1/runtime-agents", headers=headers, timeout=30
+        )
         payload = response.json() if response.content else {}
     except Exception as exc:
         logger.warning("Unable to list local agents for cleanup: %s", exc)
@@ -825,7 +826,9 @@ def run_cloud_app_conversation(
     played = [_conversation_turn(raw) for raw in turns]
     if not played:
         raise ValueError("A test's conversation has at least one turn.")
-    base = build_agent_runtimes_base_url(ingress).rstrip("/") + "/api/v1/agents/sessions"
+    base = (
+        build_agent_runtimes_base_url(ingress).rstrip("/") + "/api/v1/agents/sessions"
+    )
     headers = {
         "Content-Type": "application/json",
         "Accept": "text/event-stream",

@@ -194,9 +194,7 @@ async def _emit_interactive_live_eval_event(
         pass_rate = 1.0
 
     base_url = (
-        os.environ.get("DATALAYER_AI_AGENTS_URL")
-        or os.environ.get("AI_AGENTS_URL")
-        or "https://run1.datalayer.run"
+        os.environ.get("DATALAYER_AI_AGENTS_URL") or "https://run1.datalayer.run"
     ).rstrip("/")
     url = f"{base_url}/api/ai-agents/v1/evals/live/events"
     params: dict[str, Any] = {}
@@ -1328,8 +1326,6 @@ class VercelAITransport(BaseTransport):
                         if token_value:
                             events_base_url = (
                                 os.environ.get("DATALAYER_AI_AGENTS_URL")
-                                or os.environ.get("AI_AGENTS_URL")
-                                or os.environ.get("DATALAYER_AI_AGENTS_URL")
                                 or "https://run1.datalayer.run"
                             )
                             create_event(

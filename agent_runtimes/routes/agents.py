@@ -3359,7 +3359,7 @@ async def create_agent(
             description=request.description,
             # The transport the agent is registered on, so a listing says
             # `a2a` for an A2A agent rather than the model's default.
-            protocol=request.transport,
+            transport=request.transport,
             capabilities=AgentCapabilities(
                 streaming=True,
                 tool_calling=True,
@@ -3764,15 +3764,8 @@ def _get_agent_details(agent: Any, agent_id: str, info: Any) -> dict[str, Any]:
         "name": info.name,
         "description": info.description,
         "status": "running",
-        # The transport the agent answers on. `protocol` is the older name for
-        # the same thing; both are given, and neither is guessed as ag-ui when
-        # the agent was created on another transport.
-        "protocol": getattr(info, "protocol", None)
-        or getattr(info, "transport", None)
-        or "ag-ui",
-        "transport": getattr(info, "transport", None)
-        or getattr(info, "protocol", None)
-        or "ag-ui",
+        # The transport the agent answers on, as it was created.
+        "transport": info.transport,
         "model": model_name,
         "system_prompt": system_prompt,
         "capabilities": info.capabilities.model_dump() if info.capabilities else {},
@@ -4096,9 +4089,7 @@ async def delete_agent(
     if stop_runtime:
         token = (os.environ.get("DATALAYER_API_KEY") or "").strip() or None
         runtimes_base_url = (
-            os.environ.get("DATALAYER_RUNTIMES_URL")
-            or os.environ.get("RUNTIMES_URL")
-            or "https://run1.datalayer.run"
+            os.environ.get("DATALAYER_RUNTIMES_URL") or "https://run1.datalayer.run"
         )
         # The runtime's uid, which the Operator sets on the pod: what the
         # platform knows this runtime by. The pod's own name is not it.
@@ -4149,9 +4140,7 @@ async def update_agent_transport(
         raise HTTPException(status_code=404, detail=f"Agent not found: {agent_id}")
 
     agent, info = _agents[agent_id]
-    current_transport = getattr(info, "transport", None) or getattr(
-        info, "protocol", None
-    )
+    current_transport = info.transport
     new_transport = request.transport
 
     if current_transport == new_transport:
@@ -4254,9 +4243,7 @@ async def update_agent_transport(
             )
 
     # Update the stored info transport field
-    info.protocol = new_transport
-    if hasattr(info, "transport"):
-        info.transport = new_transport
+    info.transport = new_transport
 
     logger.info(
         f"Updated agent {agent_id} transport: {current_transport} -> {new_transport}"
@@ -5368,11 +5355,7 @@ def _emit_agent_assigned_event(
         )
         return
 
-    base_url = (
-        os.environ.get("DATALAYER_AI_AGENTS_URL")
-        or os.environ.get("AI_AGENTS_URL")
-        or "https://run1.datalayer.run"
-    )
+    base_url = os.environ.get("DATALAYER_AI_AGENTS_URL") or "https://run1.datalayer.run"
     assigned_at = datetime.now(timezone.utc).isoformat()
     try:
         logger.info(
@@ -6579,14 +6562,10 @@ async def trigger_run(
     token = auth_header.removeprefix("Bearer ").strip() if auth_header else ""
 
     events_base_url = (
-        os.environ.get("DATALAYER_AI_AGENTS_URL")
-        or os.environ.get("AI_AGENTS_URL")
-        or "https://run1.datalayer.run"
+        os.environ.get("DATALAYER_AI_AGENTS_URL") or "https://run1.datalayer.run"
     )
     runtimes_base_url = (
-        os.environ.get("DATALAYER_RUNTIMES_URL")
-        or os.environ.get("RUNTIMES_URL")
-        or "https://run1.datalayer.run"
+        os.environ.get("DATALAYER_RUNTIMES_URL") or "https://run1.datalayer.run"
     )
     runtime_id = os.environ.get("DATALAYER_RUNTIME_ID")
 

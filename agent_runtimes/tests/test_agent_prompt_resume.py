@@ -158,7 +158,7 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
     monkeypatch.setattr(
         agent_session,
         "conversation_url",
-        lambda server, agent, **signed: (f"{server}/api/v1/ag-ui/{agent}/", ""),
+        lambda server, agent, **signed: f"{server}/api/v1/agents/agents/{agent}/ag-ui/",
     )
     ran: List[str] = []
 
@@ -178,7 +178,9 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
     monkeypatch.setattr(resume_command, "session_of", lambda tux: None)
     monkeypatch.setattr(CliTux, "run_line", run_line)
     # On this machine: `agent` alone is Datalayer, and signed out it stops before any line.
-    code = cli.run_prompts(["Which word?"], agent_id="marketer", local=True, resume="01LOCALFILES")
+    code = cli.run_prompts(
+        ["Which word?"], agent_id="marketer", local=True, resume="01LOCALFILES"
+    )
     assert code == 1
     assert ran == ["/resume 01LOCALFILES"]
 
@@ -187,7 +189,9 @@ def test_the_session_is_resumed_before_the_lines_and_a_refusal_stops_them(
         resume_command, "execute", lambda tux, argv: asyncio.sleep(0, result=None)
     )
     assert (
-        cli.run_prompts(["Which word?"], agent_id="marketer", local=True, resume="01LOCALFILES")
+        cli.run_prompts(
+            ["Which word?"], agent_id="marketer", local=True, resume="01LOCALFILES"
+        )
         == 0
     )
     assert ran == ["/resume 01LOCALFILES", "Which word?"]

@@ -67,12 +67,6 @@ async def execute(tux: "CliTux") -> Optional[str]:
         tux.console.print(f"[red]Error fetching suggestions: {e}[/red]")
         return None
 
-    if "suggestions" not in spec:
-        from ..older_runtime import older_runtime
-
-        said = await older_runtime(tux, "its agent's suggestions")
-        tux.console.print(f"[red]{said}[/red]")
-        return None
     suggestions = _offered(spec, tux.extra_suggestions)
 
     if not suggestions:

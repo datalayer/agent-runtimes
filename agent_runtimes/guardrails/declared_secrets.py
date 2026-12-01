@@ -154,7 +154,6 @@ RESERVED_NAMES: FrozenSet[str] = frozenset(
     {
         "ALL_PROXY",
         "APPDATA",
-        "AI_AGENTS_URL",
         "BASH_ENV",
         "CLOUD_ML_REGION",
         "CO_API_KEY",

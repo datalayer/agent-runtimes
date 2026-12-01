@@ -713,6 +713,34 @@ const KNOWN_KEYS = [
   'presentation',
 ] as const;
 
+/** The keys of `interface`, as agentspecs' AgentInterface knows them. */
+const INTERFACE_KEYS = [
+  'layout',
+  'accent',
+  'theme',
+  'commands',
+  'modes',
+  'actions',
+  'profiles',
+  'settings',
+  'settings_ui',
+  'language',
+  'translations',
+  'uploads',
+  'components',
+  'custom_components',
+  'surface',
+  'page',
+  'avatar',
+  'balloon',
+  'outputs',
+  'composer_portal_disabled',
+  'plugin_manager_disabled',
+] as const;
+
+/** The keys of `deployment.hosted`, as agentspecs' HostedDeployment knows them. */
+const HOSTED_KEYS = ['visibility', 'slug', 'avatar_alone'] as const;
+
 /**
  * What it says of how it runs that the page does not edit (its harness,
  * codemode, policy, identity…): kept as written, written back as read.
@@ -1750,6 +1778,24 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
   for (const key of Object.keys(data)) {
     if (!(KNOWN_KEYS as readonly string[]).includes(key)) {
       problems.push(`\`${key}\` is not a field of the spec.`);
+    }
+  }
+  const sections: Array<[string, unknown, readonly string[]]> = [
+    ['interface', data.interface, INTERFACE_KEYS],
+    [
+      'deployment.hosted',
+      isData(data.deployment) ? data.deployment.hosted : undefined,
+      HOSTED_KEYS,
+    ],
+  ];
+  for (const [where, section, keys] of sections) {
+    if (!isData(section)) {
+      continue;
+    }
+    for (const key of Object.keys(section)) {
+      if (!keys.includes(key)) {
+        problems.push(`\`${where}.${key}\` is not a field of the spec.`);
+      }
     }
   }
   const said = isData(data.interface) ? data.interface : {};

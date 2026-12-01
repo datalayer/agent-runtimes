@@ -541,8 +541,8 @@ def _format_startup_info(
         agent_info = info.get("agent", {})
         sandbox_info = info.get("sandbox", {})
 
-        if agent_info.get("protocol"):
-            add_row("Protocol", str(agent_info["protocol"]))
+        if agent_info.get("transport"):
+            add_row("Transport", str(agent_info["transport"]))
         if agent_info.get("model"):
             add_row("Model", str(agent_info["model"]))
         if agent_info.get("codemode"):
@@ -1309,17 +1309,14 @@ def run_prompts(
         from .tux import CliTux
 
         # Each thread of the prompt is a session of its agent — recorded,
-        # listed, paused and resumed — on a runtime that keeps them; an
-        # older one is talked to as before, and said.
+        # listed, paused and resumed.
         try:
-            agent_url, older = conversation_url(
+            agent_url = conversation_url(
                 server_url, agent_name, headers=runtime_headers()
             )
         except AgentRefused as refused:
             _say(str(refused))
             return 1
-        if older:
-            _say(older)
         tux = CliTux(
             agent_url=agent_url,
             server_url=server_url,
@@ -1990,13 +1987,10 @@ def main_callback(
 
                 server_url = f"http://127.0.0.1:{actual_port}"
                 # Each thread of the prompt is a session of its agent —
-                # recorded, listed, paused and resumed — on a runtime that
-                # keeps them; an older one is talked to as before, and said.
-                url, older = conversation_url(
+                # recorded, listed, paused and resumed.
+                url = conversation_url(
                     server_url, runtime_agent_name, headers=runtime_headers()
                 )
-                if older:
-                    startup_message = f"{startup_message}\n{GRAY}{older}{RESET}"
 
                 try:
                     # Use Rich-based TUX

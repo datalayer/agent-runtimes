@@ -305,7 +305,7 @@ def test_agent_sessions_pause(wired: TestClient, marketer: Said) -> None:  # noq
         command.use_client(None)
 
 
-def test_an_older_runtime_is_talked_to_as_before_and_said() -> None:
+def test_the_prompt_talks_to_the_agents_sessions_endpoint() -> None:
     """A runtime says whether it keeps agent sessions; its version is no proof (a
     checkout says a stale one).
     """
@@ -321,20 +321,14 @@ def test_an_older_runtime_is_talked_to_as_before_and_said() -> None:
     def says(status: int, body: Dict[str, Any]) -> Any:
         return lambda url, timeout: Answer(status, body)
 
-    url, said = conversation_url(
+    url = conversation_url(
         "http://runtime/",
         "default",
-        get=says(200, {"version": "1.5.120", "agent_sessions": True}),
+        get=says(200, {"version": "1.11.0", "agent_sessions": True}),
     )
-    assert (url, said) == ("http://runtime/api/v1/agents/agents/default/ag-ui/", "")
-    url, said = conversation_url(
-        "http://runtime", "default", get=says(200, {"version": "1.5.128"})
-    )
-    assert url == "http://runtime/api/v1/ag-ui/default/"
-    assert said == (
-        "This runtime (agent-runtimes 1.5.128) keeps no session of an agent: the "
-        "conversation goes on as before, and is not listed, paused or resumed."
-    )
+    assert url == "http://runtime/api/v1/agents/agents/default/ag-ui/"
+    with pytest.raises(AgentRefused, match="keeps no session of an agent"):
+        conversation_url("http://runtime", "default", get=says(200, {"version": "x"}))
     # Nothing is guessed of a runtime that does not answer.
     with pytest.raises(AgentRefused, match="did not say what it runs"):
         conversation_url("http://runtime", "default", get=says(503, {}))

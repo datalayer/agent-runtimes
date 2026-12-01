@@ -90,7 +90,7 @@ type RunningAgent = {
   id?: string;
   agent_spec_id?: string;
   name?: string;
-  protocol?: string;
+  transport?: string;
 };
 
 /** The transports a node launches agents with, and the chat can speak. */

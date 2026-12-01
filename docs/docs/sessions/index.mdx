@@ -78,8 +78,8 @@ the same routes. Its record names its agent `agent:<agentspec id>`,
 and every described session says `kind: agent` or `kind: agent`. A
 runtime that keeps agent sessions says so in `GET /api/v1/runtime/status`
 (`agent_sessions: true`); a client asks before it sends an agent's turns to
-`/api/v1/agents/agents/<agent>/ag-ui/`, and talks to an older runtime on its
-plain endpoint.
+`/api/v1/agents/agents/<agent>/ag-ui/`, and refuses a runtime that does not
+say so.
 
 Every refusal is a sentence that says what to do instead; none falls back to
 a default the caller did not ask for:

@@ -141,13 +141,13 @@ def _print_agents(
         table.add_column("ID", style="green", no_wrap=True)
         table.add_column("Name", style="bold white")
         table.add_column("Model", style="cyan")
-        table.add_column("Protocol", style="magenta", justify="center")
+        table.add_column("Transport", style="magenta", justify="center")
         table.add_column("Status", style="yellow", justify="center")
 
         for agent in agents:
             agent_id = agent.get("id", "unknown")
             name = agent.get("name", "unknown")
-            protocol = agent.get("protocol", "ag-ui")
+            transport = agent.get("transport", "ag-ui")
             status = agent.get("status", "unknown")
             model = agent.get("model", "unknown")
 
@@ -161,7 +161,7 @@ def _print_agents(
             else:
                 status_display = f"[dim]{status}[/dim]"
 
-            table.add_row(agent_id, name, model, protocol, status_display)
+            table.add_row(agent_id, name, model, transport, status_display)
 
         console.print()
         console.print(table)

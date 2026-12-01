@@ -154,6 +154,24 @@ describe('reading an Agentspec', () => {
     ]);
   });
 
+  it('refuses a key that interface or deployment.hosted does not know', () => {
+    expect(
+      parseAgentspec({
+        interface: { layout: 'chat', assistant: { name: 'Ada' } },
+        deployment: { hosted: { slug: 'ada', character_alone: true } },
+      }).problems,
+    ).toEqual([
+      '`interface.assistant` is not a field of the spec.',
+      '`deployment.hosted.character_alone` is not a field of the spec.',
+    ]);
+    expect(
+      parseAgentspec({
+        interface: { layout: 'chat' },
+        deployment: { hosted: { slug: 'ada', avatar_alone: true } },
+      }).problems,
+    ).toEqual([]);
+  });
+
   it('reads a rule on one class written alone, or on several things', () => {
     const { app } = parseAgentspec({
       kind: 'chat',

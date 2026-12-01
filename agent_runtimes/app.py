@@ -883,7 +883,6 @@ async def _create_and_register_cli_agent(
         codemode_builder=codemode_builder,
     )
 
-    # Create agent info with protocol
     info = AgentInfo(
         id=agent_id,
         name=agent_spec.name,
@@ -893,7 +892,7 @@ async def _create_and_register_cli_agent(
             tool_calling=True,
             code_execution=enable_codemode,
         ),
-        protocol=protocol,
+        transport=protocol,
     )
 
     # Register with ACP (base registration)
@@ -1050,7 +1049,7 @@ async def _create_and_register_cli_agent(
         "agent": {
             "id": agent_id,
             "name": agent_spec.name,
-            "protocol": protocol,
+            "transport": protocol,
             "model": startup_model,
             "inference_provider": inference_provider,
             "codemode": enable_codemode,
@@ -1509,7 +1508,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                     capabilities=AgentCapabilities(
                         tool_calling=False, code_execution=False
                     ),
-                    protocol="acp",
+                    transport="acp",
                 ),
             )
             logger.info(

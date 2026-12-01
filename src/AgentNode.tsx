@@ -1295,9 +1295,7 @@ export function AgentNode() {
         });
         setIsActiveAgentRunning(Boolean(active));
         if (active) {
-          setActiveAgentProtocol(
-            normalizeChatProtocol(active.protocol ?? active.transport),
-          );
+          setActiveAgentProtocol(normalizeChatProtocol(active.transport));
         }
       } catch {
         // Leave the last known answer; the next tick asks again.

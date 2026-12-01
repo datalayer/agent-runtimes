@@ -1428,7 +1428,7 @@ The table output uses rich formatting with color-coded status indicators:
 ```
 🚀 Running Agents on localhost:8000
 ╭──────────────────┬────────────────────────┬──────────┬───────────┬──────────────────────────────────────────┬─────────────────────────────────╮
-│ ID               │ Name                   │ Protocol │  Status   │ Toolsets                                 │ Description                     │
+│ ID               │ Name                   │ Transport│  Status   │ Toolsets                                 │ Description                     │
 ├──────────────────┼────────────────────────┼──────────┼───────────┼──────────────────────────────────────────┼─────────────────────────────────┤
 │ crawler          │ my-crawler             │ ag-ui    │ ● running │ mcp: tavily, github | codemode           │ Web crawling and research ag... │
 │ data-acquisition │ default                │ vercel-ai│ ● running │ mcp: kaggle, filesystem | skills: web... │ Acquires and manages data fr... │
@@ -1438,7 +1438,7 @@ Total: 2 agent(s)
 
 - **Status indicators**: `● running` (green) or `○ stopped` (red)
 - **ID column**: Green text for easy identification
-- **Protocol column**: Magenta text showing the transport protocol
+- **Transport column**: Magenta text showing the transport the agent answers on
 - **Toolsets column**: Shows MCP servers, codemode status, and skills
   - **mcp**: Yellow label with comma-separated server IDs
   - **codemode**: Magenta badge when enabled
@@ -1453,7 +1453,7 @@ Total: 2 agent(s)
       "id": "crawler",
       "name": "my-crawler",
       "status": "running",
-      "protocol": "ag-ui",
+      "transport": "ag-ui",
       "description": "Web crawling and research agent",
       "capabilities": {
         "streaming": true,

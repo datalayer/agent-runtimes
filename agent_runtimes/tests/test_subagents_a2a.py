@@ -499,7 +499,7 @@ class TestEnsureAgent:
         calls: list[tuple[str, str]] = []
         listing = {
             "agents": [
-                {"id": "a2a-researcher", "name": "a2a-researcher", "protocol": "a2a"}
+                {"id": "a2a-researcher", "name": "a2a-researcher", "transport": "a2a"}
             ]
         }
         monkeypatch.setattr(
@@ -535,7 +535,7 @@ class TestEnsureAgent:
                 {
                     "id": "a2a-researcher",
                     "name": "a2a-researcher",
-                    "protocol": "vercel-ai",
+                    "transport": "vercel-ai",
                 }
             ]
         }
