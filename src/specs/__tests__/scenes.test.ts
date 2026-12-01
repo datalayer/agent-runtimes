@@ -189,8 +189,7 @@ describe('the scene catalogue', () => {
   });
 
   it('carries what a scene needs as setup', () => {
-    expect(SCENE_CATALOGUE['crop-monitoring'].setup).toEqual([
-      "The agent 'crop-monitoring:0.0.1' is not enabled.",
-    ]);
+    // Folded into its agent, which is enabled (agentspecs, 1 December 2026).
+    expect(SCENE_CATALOGUE['crop-monitoring'].setup).toEqual([]);
   });
 });

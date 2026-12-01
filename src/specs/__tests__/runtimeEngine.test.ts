@@ -45,12 +45,18 @@ describe('runtimeEngine', () => {
     expect(onKagent[0].harness).toBe('pydantic-ai');
   });
 
-  it('is agentcore for the AWS Steward alone, on pydantic-ai', () => {
+  it('is agentcore for the AWS Steward and the agents that extend it, on pydantic-ai', () => {
     const onAgentCore = specs.filter(
       spec => spec.runtimeEngine === 'agentcore',
     );
-    expect(onAgentCore.map(spec => spec.id)).toEqual(['steward-aws']);
-    expect(onAgentCore[0].harness).toBe('pydantic-ai');
+    expect(onAgentCore.map(spec => spec.id).sort()).toEqual([
+      'aws-steward-agent',
+      'aws-steward-anonymous-shared',
+      'steward-aws',
+    ]);
+    for (const spec of onAgentCore) {
+      expect(spec.harness).toBe('pydantic-ai');
+    }
   });
 
   it('has a label for each engine', () => {

@@ -17,7 +17,7 @@ import { getAgentspecs } from '../agents';
 
 describe('the agents’ presentations', () => {
   it('are the seed agents’, each with a tagline and a Markdown document', () => {
-    expect(Object.keys(AGENT_PRESENTATIONS).sort()).toEqual([
+    const seeds = [
       'accountant',
       'belgian-federal',
       'data-analyst',
@@ -27,8 +27,12 @@ describe('the agents’ presentations', () => {
       'steward-aws',
       'terra',
       'traveller',
-    ]);
-    for (const one of Object.values(AGENT_PRESENTATIONS)) {
+    ];
+    // And the agents that extend them, which present themselves as they do.
+    expect(Object.keys(AGENT_PRESENTATIONS)).toEqual(
+      expect.arrayContaining(seeds),
+    );
+    for (const one of seeds.map(id => AGENT_PRESENTATIONS[id])) {
       expect(one.tagline).not.toBe('');
       expect(one.tagline).not.toContain('\n');
       // A paragraph (its description), a list, a link: no heading, no HTML.

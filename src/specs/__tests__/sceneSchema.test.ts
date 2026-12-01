@@ -54,7 +54,7 @@ describe('the scene spec’s JSON Schema', () => {
     expect(Object.keys(named('SceneCastMember'))).toEqual(
       expect.arrayContaining([
         'member',
-        'app',
+        'agent',
         'server',
         'role',
         'runs_in',
