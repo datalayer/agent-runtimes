@@ -244,5 +244,5 @@ export const codeCommands = (
   code: AgentCodeFile,
 ): { pull: string; push: string } => ({
   pull: `agent specs pull ${agentspecUid}`,
-  push: `agent specs push ${code.file} --app ${agentspecUid}`,
+  push: `agent specs push ${code.file} --agent ${agentspecUid}`,
 });

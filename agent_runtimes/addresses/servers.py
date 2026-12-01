@@ -3,7 +3,7 @@
 
 """The three servers beside the main one, in one process: 8766 mcp, 8767 api, 8768 web.
 
-``agent-runtimes serve local: --mode mcp|api|web --app <path|id>`` serves one of
+``agent-runtimes serve local: --mode mcp|api|web --agent <path|id>`` serves one of
 them for an agent, in this process (:func:`serve_mode`). In a runtime
 (``AGENT_RUNTIMES_ADDRESSES=1``, as its image sets), the three start with the
 main server (:data:`RUNTIME_ADDRESSES`, from its lifespan) and answer 503

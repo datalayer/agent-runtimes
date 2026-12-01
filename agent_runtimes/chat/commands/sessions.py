@@ -30,7 +30,7 @@ ARGS = (
         name="session",
         description="A session's number in the list, or its uid: the prompt switches to it",
     ),
-    CommandArgSpec(name="--app", description="List one agent's, by its id"),
+    CommandArgSpec(name="--agent", description="List one agent's, by its id"),
 )
 
 
@@ -40,8 +40,8 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     """
     words = (argv or "").split()
     app_id = ""
-    if "--app" in words:
-        at = words.index("--app")
+    if "--agent" in words:
+        at = words.index("--agent")
         app_id = words[at + 1] if at + 1 < len(words) else ""
         words = words[:at] + words[at + 2 :]
     if words:

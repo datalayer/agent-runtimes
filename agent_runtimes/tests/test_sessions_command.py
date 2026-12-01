@@ -237,7 +237,7 @@ def test_the_retired_verbs_answer_with_their_sentence() -> None:
     threads = runner.invoke(apps_app, ["threads"])
     assert threads.exit_code == 1
     assert (
-        "`agent specs threads` is retired: list your conversations with `agent sessions list [--app <id>]`."
+        "`agent specs threads` is retired: list your conversations with `agent sessions list [--agent <id>]`."
         in threads.output
     )
     feedback = runner.invoke(apps_app, ["feedback", "session-x"])

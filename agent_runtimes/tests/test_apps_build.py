@@ -225,7 +225,7 @@ def test_push_saves_the_built_spec_and_the_file(tmp_path: Path, monkeypatch) -> 
         lambda store, uid, text, code=None: (_kept(saved, (text, code), 3), "saved"),
     )
     path = write(tmp_path)
-    result = runner.invoke(app, ["push", str(path), "--app", "app-1"])
+    result = runner.invoke(app, ["push", str(path), "--agent", "app-1"])
     assert result.exit_code == 0, result.output
     text, code = saved[0]
     assert read_code_marks(text) and yaml.safe_load(text)["id"] == "interview"

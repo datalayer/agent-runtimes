@@ -184,7 +184,7 @@ describe('the app.py its item keeps, in the Python tab, and linked from the Canv
   it('says the commands that change it', () => {
     expect(codeCommands('app-1', code)).toEqual({
       pull: 'agent specs pull app-1',
-      push: 'agent specs push app.py --app app-1',
+      push: 'agent specs push app.py --agent app-1',
     });
   });
 });

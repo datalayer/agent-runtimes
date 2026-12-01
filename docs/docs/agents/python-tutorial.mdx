@@ -191,7 +191,7 @@ async def run(session: Session, text: str) -> None:
 ```bash
 agent specs validate app.py                 # the instant checks, on the spec it builds
 agent specs build app.py --out app.yaml     # its agent spec, its code marked at the top
-agent specs push app.py --app <its id>      # saved as the agent's next version
+agent specs push app.py --agent <its id>      # saved as the agent's next version
 ```
 
 `push` keeps the file itself in the agent's item, beside its spec, and

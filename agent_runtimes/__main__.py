@@ -953,16 +953,16 @@ def serve(
         Optional[str],
         typer.Option(
             "--mode",
-            help="Serve one of an agent's addresses for the agent of --app, in this "
+            help="Serve one of an agent's addresses for the agent of --agent, in this "
             "process: 'mcp' its MCP server at /mcp (port 8766), 'api' its REST API with "
             "/openapi.json and /docs (8767), 'web' its page and /.well-known/poppy.json "
             "(8768); each operation of its openapi (or 'ask') answered by its agent",
         ),
     ] = None,
-    app_reference: Annotated[
+    agent_reference: Annotated[
         Optional[str],
         typer.Option(
-            "--app",
+            "--agent",
             help="With --mode: the agent, a path to its agent spec or a catalogue id",
         ),
     ] = None,
@@ -1042,9 +1042,9 @@ def serve(
         AGENT_SPEC_ID=crawler agent-runtimes serve local: --target ate
 
         # An agent's MCP server, REST API or web page (8766, 8767, 8768)
-        agent-runtimes serve local: --mode mcp --app exchange-desk
-        agent-runtimes serve local: --mode api --app ./shop.yaml --name shop
-        agent-runtimes serve local: --mode web --app ./shop.yaml --name shop
+        agent-runtimes serve local: --mode mcp --agent exchange-desk
+        agent-runtimes serve local: --mode api --agent ./shop.yaml --name shop
+        agent-runtimes serve local: --mode web --agent ./shop.yaml --name shop
     """
     from agent_runtimes.agent.launch import default_agentspec
     from agent_runtimes.commands.serve import parse_place, serve_cloud
@@ -1089,11 +1089,11 @@ def serve(
         if mode not in PORTS:
             logger.error(f"--mode is mcp, api or web, not {mode!r}.")
             raise typer.Exit(1)
-        if not app_reference:
-            logger.error("--mode serves an agent: name it with --app <path|id>.")
+        if not agent_reference:
+            logger.error("--mode serves an agent: name it with --agent <path|id>.")
             raise typer.Exit(1)
         try:
-            addressed = local_addressed(app_reference, name=address_name)
+            addressed = local_addressed(agent_reference, name=address_name)
         except ValueError as error:
             logger.error(str(error))
             raise typer.Exit(1)
@@ -1101,8 +1101,8 @@ def serve(
             serve_mode(addressed, mode, host=host, port=None if port == 8000 else port)
         )
         return
-    if app_reference or address_name:
-        logger.error("--app and --name are for --mode mcp|api|web.")
+    if agent_reference or address_name:
+        logger.error("--agent and --name are for --mode mcp|api|web.")
         raise typer.Exit(1)
     try:
         serve_server(

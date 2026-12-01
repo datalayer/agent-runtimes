@@ -365,7 +365,7 @@ def adapters_launch(
     ),
     agentspec_uid: str = typer.Option(
         "",
-        "--app-uid",
+        "--agent-uid",
         help="The agent its model calls are metered under, if it has one.",
     ),
     deployment_uid: str = typer.Option(

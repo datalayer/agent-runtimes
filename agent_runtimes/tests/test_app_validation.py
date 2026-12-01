@@ -603,7 +603,7 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
             str(spec),
             "--tests",
             "--local",
-            "--app",
+            "--agent",
             "app-1",
             "--attach",
             "--json",

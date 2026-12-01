@@ -29,7 +29,7 @@ with its rules, checks and record on. It is tested (see the end of the
 page).
 
 **A Python agent of your own runs on a deployment's runtime** (since
-1.3.9x): pushed with `agent specs push app.py --app <id>`, the
+1.3.9x): pushed with `agent specs push app.py --agent <id>`, the
 file is kept with the version, and the runtime of a deployment — its
 scheduled ticks, its always-on runtime, the hosted page's sessions — is
 handed the code when its agent is made, and runs its `start`, `message` and
@@ -1916,7 +1916,7 @@ reasons of `AgentNotRunnable`).
 as they take a spec: they build it first. `deploy` deploys a saved version
 by its id, so a Python agent reaches it through `push`.
 
-**Where the file lives.** `agent specs push app.py --app <id>` keeps the file
+**Where the file lives.** `agent specs push app.py --agent <id>` keeps the file
 itself in the agent's item, beside the spec it builds — `code`,
 `{"file": "app.py", "text": …}` in the item's content — and versions it with
 the spec: a changed file is the next version, even when the spec it builds

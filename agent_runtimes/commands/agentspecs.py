@@ -32,7 +32,7 @@ checks on — nothing sensitive leaves, the output has its shape, it answers
 from its sources, the catalogue Guards it names — then decided by the
 function its code names (``@app.test``) or by a judge (``--judge``, or
 ``DATALAYER_AI_INFERENCE_URL``). A failed case names the check that stopped
-it. With ``--attach --app <uid>`` the report is kept by ai-agents against the
+it. With ``--attach --agent <uid>`` the report is kept by ai-agents against the
 saved version the file is, as the Studio keeps a run of the Evals engine, so
 Readiness and the Ship tab read it.
 
@@ -374,7 +374,7 @@ def apps_validate(
     ),
     agentspec_uid: str = typer.Option(
         None,
-        "--app",
+        "--agent",
         help="With --cloud or --attach: the agent it is saved as; the file must be its saved version.",
     ),
     yes: bool = typer.Option(
@@ -383,7 +383,7 @@ def apps_validate(
     attach: bool = typer.Option(
         False,
         "--attach",
-        help="With --tests --local --app: keep the report against the saved version, for Readiness and the Ship tab.",
+        help="With --tests --local --agent: keep the report against the saved version, for Readiness and the Ship tab.",
     ),
     organization: str = typer.Option(
         None,
@@ -407,10 +407,10 @@ def apps_validate(
     if attach and not (tests and local):
         raise typer.BadParameter("--attach goes with --tests --local.")
     if agentspec_uid and not (cloud or attach):
-        raise typer.BadParameter("--app goes with --cloud or --attach.")
+        raise typer.BadParameter("--agent goes with --cloud or --attach.")
     if attach and not agentspec_uid:
         raise typer.BadParameter(
-            "The report is attached to a saved agent: name it with --app."
+            "The report is attached to a saved agent: name it with --agent."
         )
     if tests and cloud:
         raise typer.BadParameter(
@@ -424,7 +424,7 @@ def apps_validate(
         )
     if cloud and not agentspec_uid:
         raise typer.BadParameter(
-            "On Datalayer the engine runs a saved agent: name it with --app."
+            "On Datalayer the engine runs a saved agent: name it with --agent."
         )
     plugins_off = organization_plugins_off(organization)
     frames = organization_frames(organization)
@@ -729,7 +729,7 @@ def _attach_report(path: Path, report: Report, agentspec_uid: str) -> bool:
     if _canonical(read_document(path)) != _canonical(item.model.get("spec")):
         report.tests_says += (
             f" Not attached: {path} is not version {item.version} of {item.name}, "
-            f"the saved one: `agent specs push {path} --app {agentspec_uid}` first."
+            f"the saved one: `agent specs push {path} --agent {agentspec_uid}` first."
         )
         return False
     held = report.validation or {}
@@ -995,7 +995,7 @@ def _safety_in_cloud(
     if _canonical(read_document(path)) != _canonical(item.model.get("spec")):
         report.safety_says = (
             f"Safety: not asked. {path} is not version {version} of {item.name}, "
-            f"which the engine would run: `agent specs push {path} --app {agentspec_uid}` first."
+            f"which the engine would run: `agent specs push {path} --agent {agentspec_uid}` first."
         )
         return True
 
@@ -1154,7 +1154,7 @@ def apps_eject(
     )
     console.print(
         f"Next: agent specs run {written.name} --watch, then "
-        f"agent specs push {written.name} --app <its id>.",
+        f"agent specs push {written.name} --agent <its id>.",
         highlight=False,
     )
 
@@ -2598,7 +2598,7 @@ def apps_push(
         dir_okay=False,
         help="The agent spec, a YAML file, or an app.py, built first.",
     ),
-    agentspec_uid: str = typer.Option(..., "--app", help="The agent it is saved as."),
+    agentspec_uid: str = typer.Option(..., "--agent", help="The agent it is saved as."),
 ) -> None:
     """Save a file as an agent, as the Studio saves it.
 

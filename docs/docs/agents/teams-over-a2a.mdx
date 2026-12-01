@@ -359,7 +359,7 @@ Its owner turns it on from the terminal, after pushing a version and
 deploying it:
 
 ```bash
-agent specs push accounting.yaml --app <agent uid>
+agent specs push accounting.yaml --agent <agent uid>
 agent specs deploy <agent uid> --slug accounting-stage \
   --visibility public --always-on --spend-limit 50 --a2a --visitors
 #  A2A: https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/accounting-stage/a2a/  (open to visitors)

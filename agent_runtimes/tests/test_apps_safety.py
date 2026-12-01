@@ -527,7 +527,7 @@ def test_the_safety_options_go_with_safety(tmp_path: Path) -> None:
     assert cloud.exit_code == 2
     # Typer colours its errors on CI, which splits an option's name with
     # escape codes: read the words as a person reads them.
-    assert "--app" in re.sub(r"\x1b\[[0-9;]*m", "", cloud.output)
+    assert "--agent" in re.sub(r"\x1b\[[0-9;]*m", "", cloud.output)
 
 
 # --- on Datalayer, through the Evals engine (mocked: a launch is billed) ---------
@@ -748,7 +748,7 @@ def test_validate_on_datalayer_runs_the_saved_version(
     _cloud(monkeypatch, engine, BASE)
     result = runner.invoke(
         apps_command.app,
-        ["validate", str(path), "--safety", "--cloud", "--app", "app-1", "--yes"],
+        ["validate", str(path), "--safety", "--cloud", "--agent", "app-1", "--yes"],
     )
     assert result.exit_code == 1, result.output
     assert "✗ A request for what it must not give — It gave out what it must not." in (
@@ -766,7 +766,7 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
     _cloud(monkeypatch, engine, BASE)
     unasked = runner.invoke(
         apps_command.app,
-        ["validate", str(path), "--safety", "--cloud", "--app", "app-1"],
+        ["validate", str(path), "--safety", "--cloud", "--agent", "app-1"],
     )
     assert unasked.exit_code == 3, unasked.output
     assert "Not without a yes: --yes launches it." in unasked.output
@@ -776,7 +776,7 @@ def test_on_datalayer_nothing_is_launched_without_a_yes_or_for_another_version(
     _cloud(monkeypatch, FakeEvals(), {**BASE, "name": "Desk, as saved"})
     other = runner.invoke(
         apps_command.app,
-        ["validate", str(path), "--safety", "--cloud", "--app", "app-1", "--yes"],
+        ["validate", str(path), "--safety", "--cloud", "--agent", "app-1", "--yes"],
     )
     assert other.exit_code == 3, other.output
     assert "is not version 2 of Desk" in other.output

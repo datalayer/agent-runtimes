@@ -402,8 +402,8 @@ def test_sessions_with_a_number_or_a_uid_switches_the_prompt(
     assert again.session.session_uid == first_uid
     left = wired.get(f"{SESSIONS}/{other}", headers=as_("ada")).json()
     assert left["state"] == "open"
-    # By its uid as well; `--app` still lists one agent's.
-    assert _run(sessions_command, again, "--app no-such-app") == [
+    # By its uid as well; `--agent` still lists one agent's.
+    assert _run(sessions_command, again, "--agent no-such-app") == [
         "No session of no-such-app yet."
     ]
     asyncio.run(again._agui_client.disconnect())

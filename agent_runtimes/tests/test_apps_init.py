@@ -219,4 +219,4 @@ def test_the_command_says_eject_is_one_way_and_asks(tmp_path: Path) -> None:
     assert done.exit_code == 0, done.output
     assert "Its versions so far are kept." in done.output
     assert (written.folder / "app.py").exists()
-    assert "agent specs push app.py --app" in done.output
+    assert "agent specs push app.py --agent" in done.output

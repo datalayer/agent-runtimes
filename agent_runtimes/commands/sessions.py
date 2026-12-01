@@ -64,7 +64,7 @@ DEFAULT_SERVER = "http://localhost:8000"
 
 #: The old verbs, retired: each answers with this sentence.
 RETIRED = {
-    "threads": "`agent specs threads` is retired: list your conversations with `agent sessions list [--app <id>]`.",
+    "threads": "`agent specs threads` is retired: list your conversations with `agent sessions list [--agent <id>]`.",
     "feedback": "`agent specs feedback` is retired: read what people said of a conversation with `agent sessions feedback <uid>`.",
 }
 
@@ -807,7 +807,7 @@ def _delete_each() -> None:
 @app.command(name="list")
 def list_sessions(
     app_id: str = typer.Option(
-        "", "--app", help="One agent's sessions, by its id."
+        "", "--agent", help="One agent's sessions, by its id."
     ),
     archived: bool = typer.Option(
         False, "--archived", help="The archived ones too; each is marked `archived`."

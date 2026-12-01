@@ -292,16 +292,16 @@ process that runs its agent:
 
 ```bash
 # Its MCP server, at http://127.0.0.1:8766/mcp
-agent-runtimes serve local: --mode mcp --app ./shop.yaml
+agent-runtimes serve local: --mode mcp --agent ./shop.yaml
 
 # Its REST API, at http://127.0.0.1:8767 (/openapi.json, /docs)
-agent-runtimes serve local: --mode api --app ./shop.yaml --name shop
+agent-runtimes serve local: --mode api --agent ./shop.yaml --name shop
 
 # Its page, at http://127.0.0.1:8768, and its poppy.json
-agent-runtimes serve local: --mode web --app exchange-desk --name exchange-desk
+agent-runtimes serve local: --mode web --agent exchange-desk --name exchange-desk
 ```
 
-`--app` is a path to an agent spec (its `openapi` may be a file beside it) or a
+`--agent` is a path to an agent spec (its `openapi` may be a file beside it) or a
 catalogue id; `--name` is its name in its four addresses, which its `poppy.json`
 and its API's `servers` say. `--port` overrides the mode's port. The agent is made
 in this process from the spec, so an agent that needs a runtime's MCP

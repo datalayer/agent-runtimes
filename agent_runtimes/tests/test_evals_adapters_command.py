@@ -281,7 +281,7 @@ def test_a_launch_names_its_budget_application_and_deployment(client):
         "e1",
         "--budget",
         "5",
-        "--app-uid",
+        "--agent-uid",
         "a1",
         "--deployment-uid",
         "d1",
