@@ -213,9 +213,8 @@ def page_meta(part: object) -> dict[str, Any] | None:
 
 #: How long an MCP server has to answer its handshake, in seconds, when the
 #: toolset is not told otherwise. pydantic-ai's own default is 5 s, and a cold
-#: gateway worker takes 7 to 10 s to start and answer `initialize`
-#: (2026-10-12: 9.6 s and 6.9 s): the run failed in 5 s with
-#: "Client failed to connect" before the gateway had answered.
+#: gateway worker takes 7 to 10 s to start and answer `initialize`: in 5 s
+#: the run fails with "Client failed to connect" before the gateway answers.
 MCP_INIT_TIMEOUT = 30.0
 
 

@@ -137,7 +137,7 @@ _NOT_THE_SECRET = frozenset(
 )
 
 #: Secrets whose names no word above gives away: LinkedIn's session cookie,
-#: pasted in Settings › LinkedIn (15 November 2026), is named after the cookie.
+#: pasted in Settings › LinkedIn, is named after the cookie.
 _SECRET_NAMES = frozenset({"LINKEDIN_LI_AT"})
 
 #: A value shorter than this is never withheld by its value: ``true``, a port,

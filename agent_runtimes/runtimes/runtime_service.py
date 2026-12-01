@@ -299,9 +299,8 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
             # `_start` books the runtime first and connects to it second, so a
             # failure to connect leaves a live runtime nobody holds — and
             # because Python does not call `__exit__` when `__enter__` raises,
-            # `with` is no protection here. Each such failure used to burn a
-            # slot in the environment permanently, so one bad start made the
-            # next start likelier to fail, and the one after that certain to.
+            # `with` is no protection here: a failure kept would hold a slot in
+            # the environment for good.
             self._stop()
             print(f"Failed to start runtime: {str(e)}")
             raise
@@ -469,9 +468,7 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
                 self.model.kernel_id = None
 
         # Terminate whatever was booked, whether or not anything ever connected
-        # to it. This used to be nested inside the branch above, so a runtime
-        # that was created but never reached — the common failure — was left
-        # running for good.
+        # to it: a runtime created but never reached is the common failure.
         if self.model.runtime_name and not self._terminated:
             # Flagged rather than clearing `runtime_name`: stopping twice must
             # not send a second termination, but a caller inspecting which

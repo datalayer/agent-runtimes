@@ -85,8 +85,8 @@ CHROMIUM_FLAGS = (
 #: How the sign-in browser is started: headful, on the Jupyter container's
 #: virtual display (``agent_runtimes.mcp.jupyter_host``), its window taller
 #: than the page by the browser's own bars, as a person's is. reCAPTCHA
-#: Enterprise scored the headless one a bot on LinkedIn's sign-in (r1, 15
-#: November 2026). Never ``--enable-automation``.
+#: Enterprise scores a headless one a bot on LinkedIn's sign-in. Never
+#: ``--enable-automation``.
 SIGNIN_FLAGS = tuple(
     f"--window-size={WIDTH},{HEIGHT + 100}"
     if flag.startswith("--window-size")

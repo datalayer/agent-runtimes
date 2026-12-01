@@ -903,8 +903,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
             policies=loaded,
             audit=RecordAudit(
                 recorder,
-                lambda acp: self._recorded_of.get(self._runtime_of.get(acp) or "")
-                or None,
+                lambda acp: (
+                    self._recorded_of.get(self._runtime_of.get(acp) or "") or None
+                ),
             ),
             workspace=workspace,
             agent_env=dict(environment or {}),
@@ -928,12 +929,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         The Shield copies it into each session as the session opens, and
         IAM answers only a token asking about itself. An agent built before
         the keeper hands the deployment's principal token — a kept
-        agent loads its agent first — kept the subject bound at
-        creation, the creator's account, while ``_decision_credential``
-        moved on to the principal token: every decision answered *403, a
-        principal asks what it may do itself* (found on r1, 21 October
-        2026, the first turn on image 0.0.59). The subject follows the
-        credential now, as the credential follows the keeper.
+        agent loads its agent first — would otherwise ask as the creator's
+        account while ``_decision_credential`` holds the principal token. The
+        subject follows the credential, as the credential follows the keeper.
         """
         from agent_runtimes.guardrails import shield_authorizer  # noqa: PLC0415
 
@@ -961,9 +959,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         The deployment's principal token the runtime holds now — renewed by
         its keeper while the deployment is kept on — else the run's own. A
         harness the keeper relaunched starts under the owner's minted key,
-        which lives fifteen minutes: bound at creation it outlived nothing,
-        and every decision after that answered *the authorizer answered 401*
-        (found on r1, 21 October 2026). As ``_bearer_of`` does for
+        which lives fifteen minutes. As ``_bearer_of`` does for
         the gateway, the token is read when it is needed.
         """
         from agent_runtimes.agents.principal import principal_token
@@ -1126,9 +1122,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         """Wait, bounded, for the runtime's token when a routed harness has none yet.
 
         An always-on deployment's first keep on a fresh runtime starts its harness
-        as the companion is still giving the runtime its token (r1, 28
-        October 2026: an OpenCode agent's keep refused "This runtime
-        has no ai-inference token yet", and fine on the next try): the start
+        as the companion is still giving the runtime its token: the start
         waits `INFERENCE_TOKEN_WAIT` for it rather than refusing. An expired
         token is not waited on — a new one is not coming.
 
@@ -2169,11 +2163,7 @@ def _message_of(exc: RequestError) -> str:
 
 def _origin_of(policy: Policy) -> str:
     """Where a policy came from, for the audit."""
-    return (
-        "the agent's Rules"
-        if policy.scope == "team"
-        else "the platform's default"
-    )
+    return "the agent's Rules" if policy.scope == "team" else "the platform's default"
 
 
 def _role_of(message: Any) -> str:

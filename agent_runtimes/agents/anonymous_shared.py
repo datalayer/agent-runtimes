@@ -22,8 +22,7 @@ runtime asks ai-inference who it is for (``GET /anonymous/whoami``), as any
 runtime asks IAM who a person is
 (`agent_runtimes.agents.callers`). A caller is then ``visitor:<id>``.
 
-**An agent with code of its own** (an ``app.py``; decided 14 October
-2026) is never talked to here, where its plain agent would answer in its
+**An agent with code of its own** (an ``app.py``) is never talked to here, where its plain agent would answer in its
 code's place: ai-agents points a visitor at its deployment's always-on runtime,
 and refuses one not always-on, in a sentence. That runtime
 takes the visitor's token for its own address, makes the address's agent
@@ -56,7 +55,7 @@ models answer anybody but the pod itself (:func:`path_answered`): every other
 route of a runtime — making agents, configuring it, its MCP servers — is the
 pod's own, as its ingress publishes nothing else either. One gate
 (:class:`OwnRoutesOnly`) holds a runtime that serves a deployment to the same
-routes (the release gates, decided 14 October 2026).
+routes.
 """
 
 from __future__ import annotations
@@ -289,7 +288,7 @@ async def turn_api_key() -> str:
 def or_visitors_key(otherwise: Any) -> Any:
     """The key a deployment's model call is made with: in a visitor's turn on
     the runtime it is kept on, the visitor's own token, as on the anonymous shared
-    runtime (decided 14 October 2026); else ``otherwise()``, its
+    runtime; else ``otherwise()``, its
     principal's. Read as each call is made.
     """
 
@@ -565,8 +564,7 @@ class OwnRoutesOnly:
     A runtime launched for a deployment is held to this from its launch, as
     soon as it holds its proof, not from its first agent: until then it
     answers the making of that deployment's agent, and nothing else from
-    outside (found 31 October 2026: until its first agent, whoever launched it
-    could configure it as they would a runtime of their own).
+    outside.
     """
 
     def __init__(self, app: Any) -> None:
@@ -1141,9 +1139,7 @@ async def _resolve_at(slug: str) -> Tuple[int, Dict[str, Any]]:
                 f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments/at/{slug}"
             )
     except httpx.HTTPError as error:
-        return 503, {
-            "detail": f"ai-agents could not be asked for the agent: {error}."
-        }
+        return 503, {"detail": f"ai-agents could not be asked for the agent: {error}."}
     try:
         body = response.json()
     except ValueError:
@@ -1192,8 +1188,9 @@ SPEC_ON_ANONYMOUS_SHARED = (
 
 
 def _where_refused(said: Mapping[str, Any], deployment_uid: str) -> str:
-    """Why this runtime does not talk to a visitor of an address, or ``""``
-    (decided 14 October 2026). A version with code of its own
+    """Why this runtime does not talk to a visitor of an address, or ``""``.
+
+    A version with code of its own
     (``runs_code``, as ai-agents answers somebody without an account) runs
     on the runtime it is kept on, never on the anonymous shared one — where its plain
     agent would answer in its code's place; that runtime talks to visitors
@@ -1258,7 +1255,9 @@ async def ensure_address_agent(app_key: str) -> str:
             # account that keeps the demo books reaches them (`battle_books`).
             "owner_uid": str(deployment.get("account_uid") or ""),
         }
-        held = (agent_routes._agentspecs.get(name) or {}).get("agentspec_instance") or {}
+        held = (agent_routes._agentspecs.get(name) or {}).get(
+            "agentspec_instance"
+        ) or {}
         if held and all(held.get(key) == value for key, value in instance.items()):
             return name
         if held:
@@ -1278,8 +1277,7 @@ class ExampleRefused(Exception):
 async def ensure_example_agent(example: str) -> bool:
     """The agent of an example this runtime keeps (`AGENT_RUNTIMES_ANONYMOUS_SHARED`), made here if it
     is not: what the Operator asks for each example when it warms a runtime and checks it again every
-    minute, so a runtime restarted in place has them back (the user, 30 November 2026: the Operator
-    warms and keeps them). `False` for an example it does not keep; `ExampleRefused` when it cannot be made.
+    minute, so a runtime restarted in place has them back. `False` for an example it does not keep; `ExampleRefused` when it cannot be made.
     """
     import asyncio
 
@@ -1298,10 +1296,14 @@ async def ensure_example_agent(example: str) -> bool:
         try:
             body = _create_body(example, spec, {"visitor_app": example})
         except AgentNotRunnable as refused:
-            raise ExampleRefused(f"The example {example} is not runnable: {refused.problems}") from None
+            raise ExampleRefused(
+                f"The example {example} is not runnable: {refused.problems}"
+            ) from None
         made, why = await _maker["make"](example, body)
         if made >= 300:
-            raise ExampleRefused(f"The agent of the example {example} could not be made here ({made}): {why}")
+            raise ExampleRefused(
+                f"The agent of the example {example} could not be made here ({made}): {why}"
+            )
         return True
 
 

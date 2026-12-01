@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-from agent_runtimes.agent.commands import CommandArgSpec
+from reactor.slash import CommandArgSpec
+
 from agent_runtimes.commands.sessions import session_line
 
 from .sessions_shared import ask, current_uid, session_of
@@ -64,7 +65,9 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
             )
         return None
     try:
-        answer = ask(tux, "GET", "", params={"agentspec": app_id} if app_id else None).json()
+        answer = ask(
+            tux, "GET", "", params={"agentspec": app_id} if app_id else None
+        ).json()
     except (RuntimeError, OSError) as refused:
         tux.console.print(f"[red]{refused}[/red]")
         return None

@@ -192,7 +192,7 @@ class TestTheHostedDatalayerServer:
     def test_it_is_reached_by_the_runtime_itself(self) -> None:
         """No command, no bridge: a runtime pod reaches the gateway and no
         package registry, so the `npx -y mcp-remote` shim these went through
-        never started there (28 October 2026). The runtime connects to the
+        never started there. The runtime connects to the
         url over Streamable HTTP and sends the headers itself."""
         for server_id in ("datalayer", "odoo-accounting", "earthdata"):
             server = MCP_SERVER_CATALOG[server_id]

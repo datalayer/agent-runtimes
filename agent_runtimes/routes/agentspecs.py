@@ -375,8 +375,7 @@ async def _visitors_agent(agent: str, request: Request) -> None:
 async def visitor_agent(request: Request) -> Dict[str, str]:
     """The agent a visitor's token names, made if it is not: on the anonymous shared
     runtime, or — for an address whose version has code of its own — on the
-    runtime that deployment is kept on, which runs its code (decided 14
-    October 2026).
+    runtime that deployment is kept on, which runs its code.
 
     What a visitor's page asks before it follows the agent's plugins
     here: an agent at its address has its
@@ -795,8 +794,8 @@ async def pod_secret(body: PodSecretRequest, request: Request) -> Dict[str, Any]
     """Keep the secret the runtime's companion is told by from now on.
 
     Any runtime a companion runs beside: a person's own, which is given no
-    proof, as a deployment's (decided 27 November 2026: a call of the loopback
-    alone proves nothing, so the companion's own calls need this). Given once,
+    proof, as a deployment's (a call of the loopback alone proves nothing, so
+    the companion's own calls need this). Given once,
     by the pod itself, before anything but the platform's images runs in it:
     a call passed on by a proxy, a browser's page, or one that does not send
     the secret already held, is refused; the same secret again is no change. Nobody reads it back.
@@ -1929,8 +1928,7 @@ async def list_sessions(
         raise _refused(refused) from None
     authorized = await _authorize(request, False)
     # The record is read as the caller: the store takes the bearer from the
-    # request's context (found on r1, 21 October 2026: `agent sessions list
-    # --cloud` on an always-on runtime answered 401, "none was sent").
+    # request's context.
     bearer = bearer_of(request.headers.get("authorization")) or ""
     set_request_user_jwt(bearer or None)
     limit = max(1, min(int(limit or 50), 200))
@@ -3012,9 +3010,7 @@ def _said_sound(forwarded: Any) -> Optional[Tuple[bytes, str, float, str]]:
 async def agent_equipment(agent: str, request: Request) -> Dict[str, Any]:
     """What the agent an agent extends is equipped with: its MCP servers and skills, each with its state.
 
-    What the composer of an agent's page lists (the user, 18 November
-    2026: "those selectors should indicate all the available (enabled or
-    disabled)"): every MCP server and skill its agent declares — started,
+    What the composer of an agent's page lists: every MCP server and skill its agent declares — started,
     failed, left out, not activated — with why one is off, by the names of
     the variables it needs and never by a value
     (:mod:`agent_runtimes.agents.equipment`). Read by whoever may talk to the

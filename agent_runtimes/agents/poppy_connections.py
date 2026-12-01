@@ -21,9 +21,9 @@ signs the agent's personal-agent JWT and holds the person's delegation.
 A merchant over UCP or ACP (each `commerce.merchants[]`) is reached through the gateway's `ucp` or `acp` toolset
 (``/mcp?only=ucp&ucp-merchant=<domain>``), in the person's name: the
 gateway shops at test merchants only and asks the person before every
-purchase (decided 2026-10-13).
+purchase.
 
-A site it reads pages of (each `signed_fetch.sites[]`, decided 2026-10-13) is reached through the gateway's `signed-fetch`
+A site it reads pages of (each `signed_fetch.sites[]`) is reached through the gateway's `signed-fetch`
 toolset (``/mcp?only=signed-fetch&signed-fetch-site=<domain>``): GET only at
 that exact site, every request signed with the agent's own Web Bot
 Auth key, its one tool a read under the Rules.
@@ -79,7 +79,7 @@ _BLOCKS: Dict[str, Tuple[str, str]] = {
     "signed-fetch": ("site", "signed-fetch-site"),
 }
 
-#: A merchant's tool that buys: the gateway asks the person before it, always (decided 2026-10-13).
+#: A merchant's tool that buys: the gateway asks the person before it, always.
 PURCHASE_TOOLS = frozenset({"ucp_complete", "acp_complete"})
 
 #: server id -> (protocol, company domain), for every agent this process runs.

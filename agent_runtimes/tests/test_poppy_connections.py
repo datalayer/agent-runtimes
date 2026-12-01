@@ -104,7 +104,7 @@ async def test_the_rules_decide_a_companys_tools_by_what_they_do() -> None:
     assert await harness.call(ask, {"message": "Where is my order?"}) == {
         "message": "Where is my order?"
     }
-    # A message to the company goes out in the person's name: `send` (decided 13 October 2026).
+    # A message to the company goes out in the person's name: `send`.
     assert harness.recorded[-1].decision.classes == ("send",)
     assert poppy_connections.classes_of("pap_manzanita_example_pap_confirm") == (
         "write",

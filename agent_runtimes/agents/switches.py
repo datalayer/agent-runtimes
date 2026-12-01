@@ -2,9 +2,8 @@
 # Distributed under the terms of the Modified BSD License.
 
 """A conversation's switches: its MCP tools, their approvals, its skills
-and their approvals, for that conversation alone (the user, 19 November
-2026: the switches of an agent's page work on its runtime, for
-visitors and people signed in alike).
+and their approvals, for that conversation alone: the switches of an
+agent's page work on its runtime, for visitors and people signed in alike.
 
 An agent's agent is shared: a deployment's by every visitor, a
 Preview's by its builder's conversations. So a conversation's switches are

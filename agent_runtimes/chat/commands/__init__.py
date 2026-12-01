@@ -26,13 +26,14 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional
 
-from agent_runtimes.agent.commands import (
+from reactor.slash import (
     CommandArgSpec,
     CommandCollisionError,
     SlashCommandRegistry,
     SlashCommandSpec,
     spec_from_module,
 )
+
 from agent_runtimes.agent.discovery import discover_slash_commands
 
 if TYPE_CHECKING:

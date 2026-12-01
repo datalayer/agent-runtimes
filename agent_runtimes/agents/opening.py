@@ -186,7 +186,7 @@ async def ensure_may_open(deployment_uid: str, caller: Any, bearer: str) -> None
 
 
 # ---------------------------------------------------------------------------
-# Who sees a deployment's computer (decided 2026-10-06)
+# Who sees a deployment's computer
 # ---------------------------------------------------------------------------
 
 #: (deployment uid, caller uid) -> (refusal or None, until).

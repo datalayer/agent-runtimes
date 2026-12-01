@@ -296,7 +296,7 @@ def test_the_runtime_s_agent_of_a_woken_deployment_knows_nobody_is_present(
         principal.forget_principal_token("dep-1")
 
 
-# --- the deployment's own code travels with the tick (drilled 2026-10-07) ----------
+# --- the deployment's own code travels with the tick ----------
 
 TICK_SOURCE = """
 from agent_runtimes.agents import Agent, Session
@@ -369,7 +369,11 @@ def test_no_payload_that_makes_a_deployments_agent_carries_code() -> None:
     spec = tick_spec()
     woken_by = {"kind": "schedule", "position": 1}
     woken = session_payload(
-        spec, agentspec_uid="app-14", deployment_uid="dep-14", version=2, woken_by=woken_by
+        spec,
+        agentspec_uid="app-14",
+        deployment_uid="dep-14",
+        version=2,
+        woken_by=woken_by,
     )
     assert "app_code" not in woken
     assert woken["agentspec_instance"]["woken_by"] == woken_by
@@ -389,7 +393,11 @@ def test_no_payload_that_makes_a_deployments_agent_carries_code() -> None:
         )
     with pytest.raises(TypeError):
         deployment_runtime_payload(  # type: ignore[call-arg]
-            spec, agentspec_uid="app-14", deployment_uid="dep-14", version=2, code=TICK_CODE
+            spec,
+            agentspec_uid="app-14",
+            deployment_uid="dep-14",
+            version=2,
+            code=TICK_CODE,
         )
 
 
@@ -487,7 +495,10 @@ def test_the_create_route_runs_the_deployments_code_in_its_principals_name_only(
         assert sessions.code_of(load_agent(spec), "r14-preview") is None
         # A deployment's agent that does not say the version it runs.
         with pytest.raises(HTTPException) as refused:
-            create("r14-unversioned", {"agentspec_uid": "app-14", "deployment_uid": "dep-14"})
+            create(
+                "r14-unversioned",
+                {"agentspec_uid": "app-14", "deployment_uid": "dep-14"},
+            )
         assert refused.value.status_code == 422
         assert "agentspec_instance.version" in refused.value.detail
         # Code of another agent, or that does not load, is refused.
@@ -717,9 +728,7 @@ def test_a_woken_session_runs_the_code_the_deployment_carried_not_the_prompt(
     principal.forget_principal_token("dep-14")
     spec = tick_spec()
     runtime.make("r14-tick", spec, TICK_DEPLOYMENT)
-    sessions.serve_agent_code(
-        "r14-tick", load_agent_source(TICK_SOURCE, "app.py")
-    )
+    sessions.serve_agent_code("r14-tick", load_agent_source(TICK_SOURCE, "app.py"))
     try:
         events = events_of(
             remote.post(
@@ -808,9 +817,7 @@ def test_a_woken_session_running_code_keeps_its_run_turn_and_output(
     principal.use_asker(ask)
     principal.forget_principal_token("dep-14")
     runtime.make("r14-tick", tick_spec(), TICK_DEPLOYMENT)
-    sessions.serve_agent_code(
-        "r14-tick", load_agent_source(TICK_SOURCE, "app.py")
-    )
+    sessions.serve_agent_code("r14-tick", load_agent_source(TICK_SOURCE, "app.py"))
     try:
         events = events_of(
             remote.post(

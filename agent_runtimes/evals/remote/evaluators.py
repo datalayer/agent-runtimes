@@ -141,8 +141,8 @@ JudgeCall = Callable[[str, str], str]
 
 _judge_state: dict[str, Any] = {"call": None, "url": "", "token": "", "model": ""}
 
-#: The judge asked when the first judge's model is at its provider's limit
-#: (8 November 2026: Bedrock refused Claude for the day): Qwen-Max, by its
+#: The judge asked when the first judge's model is at its provider's limit:
+#: Qwen-Max, by its
 #: catalogue id. Asked once; the verdict says which model judged and why.
 JUDGE_FALLBACK_MODEL = "alibaba:qwen-max"
 
@@ -414,7 +414,7 @@ def _evaluate_llm_judge(
         record=None if record is None else [str(line) for line in record],
     )
     # At its provider's limit, the judge's model gives way to Qwen-Max, once,
-    # and the verdict says so (8 November 2026; the landing's judge alike).
+    # and the verdict says so (the landing's judge alike).
     judged_by = ""
     try:
         try:
@@ -650,7 +650,7 @@ def evaluate_run(
             # graded nothing and its verdict is in the per-case results.
             # Reported as a result it read "0/0 cases passed" and counted as
             # a failed run in every report of a benchmark whose cases all
-            # passed (2026-09-10).
+            # passed.
             continue
         evaluator_results.append(
             {

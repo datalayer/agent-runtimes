@@ -3,8 +3,7 @@
 
 """What runs in the runtime's Jupyter container: a server, a browser, a session.
 
-The user, 15 November 2026: "OK in the jupyter which is not a sidecar, but a
-container as such - no new sidecar/container, reuse the existing jupyter one."
+No sidecar: the existing Jupyter container is reused.
 
 A cloud runtime's Pod has two containers this module knows: agent-runtimes
 (Alpine, musl) and Jupyter (the environment's image, Debian, glibc), on one
@@ -32,7 +31,7 @@ What runs there:
   agent-runtimes, nor into a cell's code, a log or an answer: the cells carry
   ports, paths and process ids alone;
 - or the person's session pasted in Settings › LinkedIn (``LINKEDIN_LI_AT``,
-  their Vault's, given to this runtime: the user, 15 November 2026), written
+  their Vault's, given to this runtime), written
   there the same way before the server first starts (:func:`seed_session`).
   It is handed over the Pod's 127.0.0.1, once, to the cell that names a
   nonce (:class:`Handoff`): the cell's code — what a kernel's history keeps —
@@ -73,7 +72,7 @@ BROWSERS_GLOB = "/opt/playwright/chromium-*/chrome-linux*/chrome"
 #: The virtual display the sign-in browser runs headful on: Xvfb, its sockets'
 #: directory (its lock files are beside it), and the screen, larger than the
 #: browser's window as a person's is. reCAPTCHA Enterprise scored the headless
-#: browser a bot on LinkedIn's sign-in (r1, 15 November 2026).
+#: browser a bot on LinkedIn's sign-in.
 XVFB_COMMAND = ["Xvfb"]
 X11_SOCKETS = "/tmp/.X11-unix"  # nosec B108 - X's own, in the Jupyter container
 SCREEN = "1920x1080x24"

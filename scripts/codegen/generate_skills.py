@@ -149,7 +149,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             [
                 f"    envvars={_fmt_list(spec.get('envvars', []))},",
                 f"    optional_env_vars={_fmt_list(spec.get('optional_env_vars', []))},",
-                # Its activation rule, when it has one (agentspecs 0.0.218).
+                # Its activation rule, when it has one.
                 *(
                     [f"    any_of_env_vars={_fmt_list(spec['any_of_env_vars'])},"]
                     if spec.get("any_of_env_vars")
@@ -169,7 +169,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
                 f"    icon={icon},",
                 f"    emoji={emoji},",
                 f"    enabled={spec.get('enabled', False)},",
-                # The UI plugins it brings to the chat (agentspecs 0.0.196).
+                # The UI plugins it brings to the chat.
                 *(
                     [f"    ui={json.dumps(list(spec['ui']), ensure_ascii=False)},"]
                     if spec.get("ui")

@@ -1,13 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A team seat's work happens inside an apps session.
+"""A team seat's work happens inside an agent session.
 
 On the platform a seat is a child execution worked by this runtime's A2A
 worker — an agent made from the seat's registration, a harness behind the
-Shield or a model with a prompt. Its task used to run as a bare adapter run
-and keep nothing a person could come back to. Now the task is **a turn of a
-session**: at the seat's first task the worker opens an apps session of the
+Shield or a model with a prompt. Its task is **a turn of a
+session**: at the seat's first task the worker opens an agent session of the
 team's agent (``agent_runtimes.orchestration.teams.team_app``) with
 ``runs_on: {kind: team_run, execution_id, seat}`` and answers its uid to the
 control plane in the task result's metadata; the control plane carries the

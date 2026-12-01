@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A team seat works inside an apps session.
+"""A team seat works inside an agent session.
 
 The runtime's A2A worker, serving the Coder of the catalogue's
 ``coding-agents`` team on the ACP SDK's fake harness: a task the control
-plane delegates to the seat is a turn of an apps session opened at the
+plane delegates to the seat is a turn of an agent session opened at the
 seat's first task with ``runs_on: {kind: team_run, execution_id, seat}``,
 its uid answered in the task result's metadata; the seat's next task, handed
 that uid, resumes it — the session held here, or rebuilt from the record

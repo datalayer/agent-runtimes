@@ -104,8 +104,7 @@ def _lines(text: str) -> list[dict[str, Any]]:
 # `convert/markdown/MarkdownTransformers.ts` is the reference for both the
 # syntax and the priority a marker is tried in, so a heading or an emphasis a
 # worker wrote is a heading or an emphasis here too, not the literal `#` or
-# `**` characters a plain-text paragraph would have shown them as — found
-# live, 2026-09-13, on an execution's own committed answer.
+# `**` characters a plain-text paragraph would show them as.
 # ---------------------------------------------------------------------------
 
 

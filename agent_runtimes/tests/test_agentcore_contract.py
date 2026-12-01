@@ -341,7 +341,7 @@ def test_a_sessions_prompts_carry_its_earlier_turns(
     client: TestClient, model: Said
 ) -> None:
     # A {"prompt"} caller sends only its new message: the session's earlier
-    # turns, kept in this process, go before it (10 November 2026).
+    # turns, kept in this process, go before it.
     first = client.post(
         "/invocations",
         headers={SESSION_HEADER: SID},

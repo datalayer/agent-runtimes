@@ -141,7 +141,9 @@ def test_a_save_is_always_asked_and_only_leave_it_to_me_refuses_it() -> None:
     assert rules_for(digest([])).decide(SAVE_TOOL, {}).decision.because == UNCLASSED
 
 
-def _run(app: AgentSpec, capability: AgentSavingCapability, ask) -> tuple[Agent, List[str]]:
+def _run(
+    app: AgentSpec, capability: AgentSavingCapability, ask
+) -> tuple[Agent, List[str]]:
     returned: List[str] = []
     calls = iter(
         [ToolCallPart(SAVE_TOOL, {"title": "Weekly digest", "content": DIGEST})]
@@ -204,7 +206,9 @@ async def test_declined_nothing_is_kept() -> None:
     written = Written()
     app = digest()
     agent, _ = _run(
-        app, AgentSavingCapability(app=app, agentspec_uid="app-1", write=written), decline
+        app,
+        AgentSavingCapability(app=app, agentspec_uid="app-1", write=written),
+        decline,
     )
     with pytest.raises(AgentRuleBlockedError, match="Declined"):
         await agent.run("Save this week's digest.")
@@ -251,7 +255,7 @@ def test_the_key_and_the_link() -> None:
         == "/eric/my%20notes/documents/d%201"
     )
     assert link_of({}, "d1") == "/documents/d1"
-    # An organization's Space, under the organization (found live, 12 November 2026).
+    # An organization's Space, under the organization.
     assert (
         link_of(
             {

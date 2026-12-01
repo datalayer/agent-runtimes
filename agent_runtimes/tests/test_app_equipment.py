@@ -80,8 +80,8 @@ def test_what_is_off_says_why_by_variable_name() -> None:
     assert skills["image-stock"]["optional"] is True
     assert skills["image-stock"]["one_of_env_vars"] == KEYS
     assert skills["image-stock"]["reason"].startswith("needs one of FREEPIK_API_KEY")
-    # Nothing to set up: active, and nothing to say. Crawling a page asks no key
-    # (agentspecs, 25 November 2026), and it is not something the Marketer starts without.
+    # Nothing to set up: active, and nothing to say. Crawling a page asks no key,
+    # and it is not something the Marketer starts without.
     assert skills["crawl"]["state"] == "active"
     assert skills["crawl"]["reason"] is None
     assert skills["crawl"]["optional"] is False

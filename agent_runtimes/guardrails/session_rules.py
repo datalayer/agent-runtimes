@@ -14,8 +14,7 @@ permit more than the **agent's own Rules** (the agent spec's ``rules``,
 read as :func:`agent_runtimes.guardrails.shield_policy.rules_policy`) is
 refused when it is added, in a sentence naming the agent's rule it
 conflicts with — never accepted to be overruled later at decision time. The
-agent's **implicit default** is part of that ceiling (decided by the
-user, 21 October 2026): on a class its Rules do not name, reading is done
+agent's **implicit default** is part of that ceiling: on a class its Rules do not name, reading is done
 and anything else asks first, so *do it* on such a class is refused in a
 sentence naming the default (:data:`IMPLICIT_DEFAULT`).
 
@@ -158,8 +157,8 @@ class SessionRules:
 
 
 #: What an agent says of a class its Rules do not name — its implicit
-#: default, part of the ceiling a session rule tightens under (decided by the
-#: user, 21 October 2026): reading is done, anything else asks first.
+#: default, part of the ceiling a session rule tightens under: reading is
+#: done, anything else asks first.
 IMPLICIT_DEFAULT: Dict[str, str] = {
     "read": "allow",
     "write": "ask",

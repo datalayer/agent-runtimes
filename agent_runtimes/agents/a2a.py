@@ -59,6 +59,11 @@ import logging
 import os
 from typing import Any, Optional
 
+from agent_runtimes.agents.anonymous_shared import (
+    OTHER_AGENT,
+    Turns,
+    is_anonymous_audience,
+)
 from agent_runtimes.agents.callers import (
     POD_SECRET_HEADER,
     VERIFIER,
@@ -67,11 +72,6 @@ from agent_runtimes.agents.callers import (
     _unverified_claims,
     bearer_of,
     is_the_pod,
-)
-from agent_runtimes.agents.anonymous_shared import (
-    OTHER_AGENT,
-    Turns,
-    is_anonymous_audience,
 )
 
 logger = logging.getLogger(__name__)
@@ -292,7 +292,10 @@ def as_visitors_run(
         return body
     if not isinstance(request, dict) or request.get("method") not in _RUN_METHODS:
         return body
-    from agent_runtimes.agents.anonymous_shared import A2A_BATTLE_FIELD, A2A_VISITOR_FIELD
+    from agent_runtimes.agents.anonymous_shared import (
+        A2A_BATTLE_FIELD,
+        A2A_VISITOR_FIELD,
+    )
     from agent_runtimes.context.delegation import (
         CREDENTIAL_FIELD,
         DELEGATION_META_KEY,
@@ -568,9 +571,8 @@ class A2AGate:
                 "token is another's."
             )
         # The task a grant's token names is its `task_id` claim: what IAM
-        # mints (oauth_provider, since 2026-09-26) and what the gateway reads
-        # (datalayer_common.auth.GRANT_CLAIMS). Read as `task_uid`, no real
-        # key ever passed this gate: every one was "another route's".
+        # mints (oauth_provider) and what the gateway reads
+        # (datalayer_common.auth.GRANT_CLAIMS).
         task = str(claims.get("task_id") or "")
         if caller.kind != "person" or not claims.get("task_grant_uid"):
             return 403, (
@@ -647,7 +649,9 @@ def serve_app_over_a2a(
     register_a2a_agent(
         agent,
         card_of(app, f"{url}/"),
-        gate=lambda inner: A2AGate(inner, app.id, visitors=opened, agentspec_name=app.name),
+        gate=lambda inner: A2AGate(
+            inner, app.id, visitors=opened, agentspec_name=app.name
+        ),
     )
     _SERVED.add(app.id)
     logger.info(

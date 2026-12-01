@@ -152,8 +152,8 @@ async def test_an_empty_bearer_is_refused_without_starting_anything(
 @pytest.fixture()
 def client(monkeypatch: pytest.MonkeyPatch, manager: Any) -> Any:
     """The runtime, with agent creation reduced to what it does with MCP servers."""
-    from agent_runtimes.app import create_app
     from agent_runtimes.agents import plugins
+    from agent_runtimes.app import create_app
     from agent_runtimes.routes import agents
     from agent_runtimes.routes import agentspecs as routes
     from agent_runtimes.routes.acp import _agents
@@ -162,7 +162,7 @@ def client(monkeypatch: pytest.MonkeyPatch, manager: Any) -> Any:
 
     async def create_agent(request: Any, http_request: Any) -> dict:
         # The agent reaches the one server, which the configure starts in
-        # the background (8 November 2026): create_agent no longer starts it.
+        # the background: create_agent no longer starts it.
         assert request.mcp_servers_in_background
         adapter = SimpleNamespace(
             _selected_mcp_servers=[SimpleNamespace(id="hanging", origin="catalog")]

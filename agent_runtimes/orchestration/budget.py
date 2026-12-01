@@ -129,7 +129,7 @@ def delegation_meta(
         }
     if resumed_from:
         ours[CHECKPOINT_FIELD] = {"checkpointId": resumed_from}
-    # A team's seat works inside an apps session: the worker is told
+    # A team's seat works inside an agent session: the worker is told
     # which seat it is, and — on the seat's next task — the session the
     # control plane carries for it on its binding (MH-P05), to resume rather
     # than open.

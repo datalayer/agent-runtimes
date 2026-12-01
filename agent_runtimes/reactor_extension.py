@@ -5,9 +5,8 @@
 
 `datalayer <command>` is the way into the platform, whichever distribution
 implements the command — nobody should have to know that the sandboxes live
-here. The Datalayer CLI used to reach them by SPAWNING this package's own
-executable when a command was not its own; now it discovers extensions
-through the reactor instead, and this module is the extension: the command
+here. The Datalayer CLI discovers extensions through the reactor, and this
+module is the extension: the command
 groups of agent-runtimes, registered in-process into the host application.
 
 The plugin is advertised by this distribution's entry point::

@@ -570,7 +570,7 @@ def check_model_additionals(
 
 
 def optional_of(spec: Dict[str, Any]) -> Dict[str, Any] | None:
-    """What an agent starts without (agentspecs 0.0.188), by id without version.
+    """What an agent starts without, by id without version.
 
     Refuses an entry that is not among the agent's own MCP servers, skills or
     backend tools (a backend tool set up by a linked account, 0.0.189), and a
@@ -1627,7 +1627,7 @@ export function listAgentspecs(prefix?: string): Agentspec[] {
  *
  * Iterates over the spec's MCP servers and skills and returns the
  * deduplicated union of their `requiredEnvVars` arrays, without those of
- * the servers and skills it starts without (`optional`, agentspecs 0.0.188).
+ * the servers and skills it starts without (`optional`).
  */
 export function getAgentspecRequiredEnvVars(spec: Agentspec): string[] {
   const vars = new Set<string>();

@@ -19,7 +19,7 @@ session rules route does — ``POST /api/v1/agents/sessions/{uid}/rules`` calls
    given here as a document) — the agent's own Rules let commands run.
 5. A rule that would allow sending freely, refused because the agent's
    Rules say nothing of sending and its implicit default — reading is done,
-   anything else asks first — is part of the ceiling (decided 21 October 2026).
+   anything else asks first — is part of the ceiling.
 6. The rule taken back (``DELETE …/rules/no reads``): reading is done again.
 
 Run it from this folder::

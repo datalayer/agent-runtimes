@@ -293,10 +293,9 @@ def _catalogue_tools_deferred(approvals_disabled: bool, running_app: Any) -> boo
 
     Never for the agent an agent extends: its Rules decide every tool call, and
     *Ask me first* asks the person through the tool-approvals service before
-    the call runs (`agents.enforcement`). Deferred, the call ended its run
+    the call runs (`agents.enforcement`). Deferred, the call would end its run
     with pydantic-ai's error instead, since the agent an agent extends takes no
-    ``DeferredToolRequests`` (seen 16 October 2026 with ``runtime-send-mail``
-    on a hosted agent).
+    ``DeferredToolRequests``.
     """
     return not approvals_disabled and running_app is None
 
@@ -579,12 +578,9 @@ async def _run_agent_hooks(
                 sandbox = sandbox_manager.get_agent_sandbox(agent_id)
             if sandbox is None:
                 if effective_variant:
-                    # Whatever the agent asked for, not only the two variants
-                    # this branch used to admit. A hook installs packages and
+                    # Whatever the agent asked for. A hook installs packages and
                     # sets variables the agent's code then reads, so it has to
-                    # run where that code runs; for a Kaggle, Modal, Daytona,
-                    # E2B, CoreWeave or Cloudflare agent it ran in whatever
-                    # sandbox the manager happened to be holding instead.
+                    # run where that code runs.
                     sandbox_manager.configure(
                         variant=cast(SandboxVariant, effective_variant)
                     )
@@ -946,11 +942,8 @@ def _build_sandbox_only_system_prompt(
     is not.  The agent can call ``execute_code`` directly; MCP server discovery
     tools are disabled.
 
-    Skills are mentioned only when the agent has them. The line used to be
-    unconditional, and an agent with no skills read it as a promise: asked for
-    a surface, it ran ``await list_skills()`` in the sandbox to find one, and
-    the sandbox answered ``NameError: name 'list_skills' is not defined`` —
-    the bindings that define it are generated only for an agent with skills.
+    Skills are mentioned only when the agent has them: the bindings that
+    define ``list_skills`` are generated only for an agent with skills.
 
     Args:
         variant: The effective sandbox variant.
@@ -1729,7 +1722,7 @@ async def create_agent(
             agentspec_instance=request.agentspec_instance,
             resolve_agent=get_library_agent_spec,
         )
-        # Who launched this runtime, learnt before deciding what its sandbox may hold (7 November 2026).
+        # Who launched this runtime, learnt before deciding what its sandbox may hold.
         from agent_runtimes.agents.principal import ensure_launcher_known
 
         await ensure_launcher_known()
@@ -2118,7 +2111,7 @@ async def create_agent(
             else {}
         )
         # What it declares optional and is not set up for is left out, and
-        # it is told which (agentspecs 0.0.188, the user, 14 November 2026).
+        # it is told which.
         left_out = _left_out(declared_by_it, owners_env, owners_fenced)
         if left_out:
             request.skills = [
@@ -2179,7 +2172,7 @@ async def create_agent(
                     detail={"problems": refused.problems},
                 ) from None
             # It runs flat, as agentspecs resolves it over the agent it
-            # extends (the user, 29 November 2026): its `ui`, tags and
+            # extends: its `ui`, tags and
             # protocols after those it extends, its memory, presentation, goal
             # and description where it says nothing, what it says `null`
             # reset. Its skills and backend tools (the Online Shop's
@@ -2478,7 +2471,7 @@ async def create_agent(
             "jupyter-server" if request.jupyter_sandbox else "eval"
         )
         # The `browser` sandbox is Pyodide in the page: no sandbox of a
-        # runtime is it, and none stands in for it (2026-10-08).
+        # runtime is it, and none stands in for it.
         if effective_variant == BROWSER_SANDBOX:
             raise HTTPException(
                 status_code=422,
@@ -2744,8 +2737,8 @@ async def create_agent(
         if request.enable_codemode:
             # In the background, codemode starts with no MCP binding: its
             # codegen connects to every server, and a server that cannot start
-            # held the configure for as long as its start took (72 s on r1,
-            # 8 November 2026). The bindings of each server are added once it
+            # would hold the configure for as long as its start takes. The
+            # bindings of each server are added once it
             # is up (`_start_mcp_servers_for_agent`).
             disable_mcp_for_codemode = (
                 request.mcp_servers_in_background
@@ -3003,8 +2996,8 @@ async def create_agent(
                 )
             )
             # After the defaults, not before: they carry the MCP and skills
-            # approval guardrails too, and an agent that asked for no
-            # approvals used to get them back from here.
+            # approval guardrails too, which an agent that asked for no
+            # approvals does not get.
             if tool_approvals_disabled:
                 capabilities = _without_approval_capabilities(capabilities)
             # An agent's rules decide every tool call, in place of the
@@ -3076,7 +3069,7 @@ async def create_agent(
             if capabilities:
                 agent_kwargs["capabilities"] = capabilities
             # Its spec's max_tokens and temperature, else the model's own output capacity: a provider's
-            # default cut a long-thinking answer before it began (29 November 2026).
+            # default cut a long-thinking answer before it began.
             model_settings = model_settings_from(
                 _spec_value(
                     "modelConfig",
@@ -4954,8 +4947,7 @@ async def _start_mcp_servers_for_agent(
             return
         if lifecycle_manager.is_start_under_way(server_id):
             # Started once: another start of it is not asked for, its result
-            # is the one said (the user, 8 November 2026 — tavily was started
-            # twice on r1, once without its secrets).
+            # is the one said.
             logger.info(
                 f"_start_mcp_servers_for_agent: Server '{server_id}' is starting already"
             )
@@ -6015,7 +6007,7 @@ async def declared_secrets_endpoint(body: DeclaredSecretsRequest) -> dict[str, A
     Names only, never a value: ``runtime`` (what the process may hold),
     ``kernel`` (what the code sandbox gets: the skills'), ``consumers`` (who
     needs which). The companion gives the runtime those of the account's
-    secrets and no other (decided 2026-10-07).
+    secrets and no other.
 
     A runtime launched for a deployment answers what that deployment declares,
     whatever it is asked about (`_launch_of`).
@@ -6294,8 +6286,7 @@ async def configure_from_spec_endpoint(
         **({"model": body.model} if body.model else {}),
         **({"selected_mcp_servers": []} if body.without_mcp_servers else {}),
         # Its MCP servers are started below, in the background, once, with
-        # their secrets: the agent answers with its model meanwhile (the
-        # user, 8 November 2026).
+        # their secrets: the agent answers with its model meanwhile.
         mcp_servers_in_background=True,
         **(
             (
@@ -6487,7 +6478,7 @@ async def configure_from_spec_endpoint(
                 )
 
     # Said "starting" from now: the page reads the agent ready, its servers
-    # starting, before the background has begun (the user, 8 November 2026).
+    # starting, before the background has begun.
     mcp_server_ids = _mcp_server_ids_of(target_agent_name)
     get_mcp_lifecycle_manager().announce(mcp_server_ids)
     _in_background(_background_mcp_and_sandbox())

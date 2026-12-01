@@ -66,7 +66,7 @@ runs as the same user, so the process is first made undumpable
 The sandbox reaches the MCP proxy without it, and only as a tool call of the run
 whose code is running (`enforcement.through_the_code_run`).
 
-**A Preview is held to the same grants** (decided 2026-10-06):
+**A Preview is held to the same grants**:
 though it runs as the person trying it, it reaches only the Spaces its
 agent is granted, and the companies it works with. As its session opens, and on each of its requests, the runtime asks
 ai-agents with the person's token for a token of theirs narrowed to what the
@@ -198,9 +198,7 @@ def serves_a_deployment(agent_id: Optional[str]) -> bool:
     the runtime's agent-wide reads (the monitoring stream, history, context,
     checkpoints) hand them to nobody, and nobody decides an approval there:
     a person's own conversation is their session's (`/agents/sessions`), their
-    approvals ai-agents' (the release gates, found on r1, 14
-    October 2026: a second account, and a caller with no token at all, read
-    the first person's turns and approved their tool call).
+    approvals ai-agents'.
     """
     from agent_runtimes.models.models import agentspec_instance_of
 
@@ -261,7 +259,7 @@ def pod_secret_is(given: Optional[str]) -> bool:
 def give_pod_secret(pod_secret: str) -> None:
     """
     Keep the secret this runtime's companion is told by from now on, on any
-    runtime a companion runs beside (decided 27 November 2026).
+    runtime a companion runs beside.
 
     A person's own runtime was given none, so its companion's calls were the
     loopback's alone, which proves nothing (`callers.proves_the_runtime`).
@@ -468,8 +466,7 @@ def a_deployment_is_served() -> bool:
     launched for it — then answers anybody but itself only on the
     agent's own routes (`agent_runtimes.agents.anonymous_shared.path_answered`):
     configuring it, making, changing or listing its agents, its MCP servers,
-    its sandbox and its monitoring stream are nobody's to reach from outside
-    (the release gates, decided 14 October 2026).
+    its sandbox and its monitoring stream are nobody's to reach from outside.
     """
     from agent_runtimes.models.models import agents_serving_apps
 
@@ -491,8 +488,8 @@ def owner_of(deployment_uid: str) -> str:
 
     As the token of its principal held here says (``account_uid``, which IAM
     signs and ai-agents handed this runtime as its agent was made) — never as
-    a caller says. What keeps it on this runtime answers its owner alone
-    (the release gates, decided 14 October 2026). ``""`` when no
+    a caller says. What keeps it on this runtime answers its owner alone.
+    ``""`` when no
     token of its principal is held here: nobody's, so nobody is answered.
     """
     held = _HELD.get(deployment_uid)
@@ -1047,7 +1044,7 @@ async def read_owner_secrets() -> dict[str, str]:
 
 async def ensure_launcher_known() -> None:
     """Whether its owner launched this runtime, asked of ai-agents once when it has
-    not been said yet (7 November 2026).
+    not been said yet.
 
     The companion reads the owner's secrets in the start hooks, which is when
     ai-agents says who launched the runtime; the keeper's relaunch of a kept

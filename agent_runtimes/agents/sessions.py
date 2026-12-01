@@ -517,9 +517,6 @@ def agent_code_toolset(agent_id: str) -> Any:
     toolset, for its runs outside a session — a company's or a business's turn
     over A2A, which its agent answers alone; a session adds them itself
     (`AgentspecHost`). ``None`` when it was given no code, or code with no tools.
-
-    Found on r1, 13 October 2026: *Exchange Desk*'s ``exchange_order`` was never
-    offered to a personal agent's turn, so nothing could be proposed.
     """
     application = _AGENT_CODE.get(agent_id)
     if application is None:
@@ -4210,9 +4207,7 @@ async def import_session(
             "digest": digest,
             "exported_at": str(head.get("exported_at") or ""),
             # The schema's ImportedFrom: digest, when, by whom — the
-            # redactions are the `imported` entry's. Found on r1, 22 October
-            # 2026: the export of an imported session was refused at import,
-            # *lineage.imported_from.redactions: Extra inputs are not permitted*.
+            # redactions are the `imported` entry's: the schema refuses them here.
             "exported_by": str((head.get("exported_by") or {}).get("uid") or ""),
         },
     }

@@ -4,7 +4,7 @@
 """PACT 1.0, Personal Agent Consent & Trust.
 
 Implements ``openpactprotocol/openpactprotocol`` ``docs/spec.md`` at 838c6bd
-(2026-10-06), reviewed 2026-10-12 (``protocol/README.md``): the *Identity*
+(2026-10-06) (``protocol/README.md``): the *Identity*
 profile (§2–4) and the *Delegated* profile, on A2A 1.0 HTTP+JSON.
 
 - :mod:`.card` reads a Brand's Agent Card: interface, JWT scheme, delegation,

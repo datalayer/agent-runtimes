@@ -41,7 +41,7 @@ class SceneItem:
 #: The keys agentspecs spells with an underscore, as the Studio's item spells
 #: them (`sceneYaml.ts`'s `TEXT_KEYS`): the item holds the Studio's
 #: `SceneSpec`, and `sceneOfStored` reads it without respelling, so a
-#: `talks_to` kept as written was read as no link at all (seen 2026-10-10).
+#: `talks_to` kept as written was read as no link at all.
 STUDIO_KEYS: Dict[str, str] = {
     "runs_in": "runsIn",
     "talks_to": "talksTo",

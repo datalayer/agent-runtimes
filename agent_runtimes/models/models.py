@@ -136,8 +136,7 @@ def called_directly(model_id: str) -> bool:
     ``via: direct`` in the catalogue — OpenRouter, Anthropic, OpenAI, Ollama),
     wherever this runtime routes its inference: ai-inference holds no account
     with it, so the call goes from the agent to the provider with the
-    person's own key, the model's ``required_env_vars`` (the user, 7 November
-    2026). A provider that says ``ai-inference`` (Bedrock, Azure OpenAI,
+    person's own key, the model's ``required_env_vars``. A provider that says ``ai-inference`` (Bedrock, Azure OpenAI,
     Alibaba, Cloudflare) is reached through the service on Datalayer.
     """
     from agent_runtimes.specs.model_providers import get_model_provider
@@ -607,13 +606,13 @@ def resolve_model_for_inference_provider(
     # with another key. A deployment's agent calls with its agent's
     # principal's token, and only with it.
     from agent_runtimes.agents import egress_principal
-    from agent_runtimes.agents.principal import api_key_for, deployment_of
     from agent_runtimes.agents.anonymous_shared import (
+        anonymous_shared_runtime,
         or_visitors_key,
         principal_key_only,
         turn_api_key,
-        anonymous_shared_runtime,
     )
+    from agent_runtimes.agents.principal import api_key_for, deployment_of
 
     deployment = deployment_of(agentspec_instance)
     principal_at_egress = bool(

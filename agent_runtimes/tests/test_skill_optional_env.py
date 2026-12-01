@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A skill with optional secrets and an any-of rule (agentspecs 0.0.218, the user, 18 November 2026).
+"""A skill with optional secrets and an any-of rule (the user, 18 November 2026).
 
 The stock image skill requires no secret: each provider's key is given to the
 runtime and its sandbox when the account has it, and the skill is activated
@@ -212,7 +212,7 @@ def test_what_was_left_out_is_said_by_name_for_a_page():
         "one_of_env_vars": [],
         "reason": "needs GITHUB_TOKEN",
     }
-    # Crawling a page asks no key (agentspecs, 25 November 2026): never left out.
+    # Crawling a page asks no key: never left out.
     assert "crawl" not in said["skills"] and left.needs("skill", "crawl") is None
     assert (
         said["mcp_servers"]["discord"]["reason"]

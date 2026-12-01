@@ -1405,7 +1405,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                         "No CLI --mcp-servers specified: using agent spec servers"
                     )
                     # What it declares optional and is not set up for here is
-                    # left out, as a created agent's is (agentspecs 0.0.188).
+                    # left out, as a created agent's is.
                     spec_servers = [
                         server
                         for server in agent_spec.mcp_servers
@@ -1579,7 +1579,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
             _agentcore_seat = await start_seat()
 
-        # The agent's addresses (the user, 16 November 2026): its MCP, API and web
+        # The agent's addresses: its MCP, API and web
         # servers beside this one, in this process, on 8766, 8767 and 8768, answering
         # for the runtime's agent once it is made (`agent_runtimes.addresses`).
         from .addresses.servers import RUNTIME_ADDRESSES
@@ -1699,7 +1699,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    # One gate (the release gates, decided 14 October 2026): the
+    # One gate: the
     # Anonymous Shared Runtime, and a runtime that serves a deployment —
     # always-on, or launched by a hosted page — answer anybody but the
     # pod itself only on the agent's own routes, websockets and the

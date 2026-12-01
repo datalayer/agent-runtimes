@@ -3,38 +3,30 @@
 
 """Model functions and configuration types."""
 
-from typing import TYPE_CHECKING, Any
-
-from . import types as _types
 from .types import (
     AGENT_CAPABILITIES,
     BUILTIN_HARNESSES,
     DECIDE_TOOL,
     A2ASubagentConfig,
     ActionConditionSpec,
-    AgentCapability,
-    AgentDecisions,
-    AgentSkillSpec,
-    Agentspec,
-    AgentspecOptional,
-    AgentStatus,
-    AgentSuggestion,
-    AIModel,
-    AIModelRuntime,
-    AIModels,
     AgentA2AExtensionSpec,
     AgentA2ASpec,
     AgentActionSpec,
+    AgentCapability,
     AgentChecksSpec,
     AgentCodeCheckSpec,
+    AgentCodeToolSpec,
     AgentCommandSpec,
     AgentComputerSpec,
     AgentConnectionSpec,
     AgentCriterionSpec,
     AgentCustomComponentSpec,
+    AgentDecisions,
     AgentDecisionSpec,
     AgentDeploymentSpec,
     AgentEmbeddedSpec,
+    AgentEvalsSpec,
+    AgentEvalSuiteSpec,
     AgentHostBridgeSpec,
     AgentHostedSpec,
     AgentHostFunctionSpec,
@@ -52,21 +44,26 @@ from .types import (
     AgentSampleDocumentSpec,
     AgentSamplesSpec,
     AgentScenarioSpec,
+    AgentSkillSpec,
     AgentSpaceGrantSpec,
     AgentSpec,
+    Agentspec,
+    AgentspecOptional,
+    AgentStatus,
+    AgentSuggestion,
     AgentSurfaceSpec,
     AgentTestCaseSpec,
     AgentTestFileSpec,
-    AgentEvalSuiteSpec,
-    AgentEvalsSpec,
     AgentTestTurnSpec,
-    AgentCodeToolSpec,
     AgentTranslationSpec,
     AgentTriggerSpec,
     AgentUploadKindSpec,
     AgentUploadsSpec,
     AgentVerifiedSpec,
     AgentVoiceSpec,
+    AIModel,
+    AIModelRuntime,
+    AIModels,
     BackendToolRuntimeSpec,
     BackendToolSpec,
     BattleContestantSpec,
@@ -174,24 +171,7 @@ from .types import (
     harness_problems,
 )
 
-if TYPE_CHECKING:
-    from .types import RUNTIME_ENGINES
-else:
-
-    def __getattr__(name: str) -> Any:
-        """A name the runtime engine catalogue has now, as ``.types`` finds it."""
-        if name in _types._FROM_RUNTIME_ENGINES:
-            return getattr(_types, name)
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
-def __dir__() -> list[str]:
-    """The package's names, those read from the runtime engine catalogue included."""
-    return sorted({*globals(), *_types._FROM_RUNTIME_ENGINES})
-
-
 __all__ = [
-    "RUNTIME_ENGINES",
     "AgentSkillSpec",
     "Agentspec",
     "AgentspecOptional",

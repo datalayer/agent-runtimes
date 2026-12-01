@@ -4,7 +4,7 @@
 """A protocol plugin's Reactor manifest, from its protocol spec.
 
 What the Agentspecs pages show of a protocol is carried by its plugin's
-manifest (the user, 21 November 2026): its name and description, the
+manifest: its name and description, the
 distribution that ships the plugin, ``agent-protocols`` and its layer as
 tags, the contribution points it declares, and under ``metadata`` the whole
 protocol spec (``agentspecs/protocols``, generated into

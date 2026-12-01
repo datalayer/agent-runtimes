@@ -9,7 +9,7 @@ off is never shown to the model. The tools of its files run on its sandbox,
 inside its working directory. A person takes it over — its agent's calls to
 it wait — runs code on it, and hands it back. The routes show it to whoever
 talks to it in a Preview; a deployment's to its owner and the editors of
-its agent only, as ai-agents answers (decided 2026-10-06).
+its agent only, as ai-agents answers.
 """
 
 import asyncio

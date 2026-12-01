@@ -70,9 +70,8 @@ class TemplateRequest:
     (Agent Substrate's ``resources.limits``); ``worker_labels`` selects the
     ``WorkerPool``s it may run on (``workerSelector.matchLabels``).
     ``wakeup_timeout_seconds`` is how long Agent Substrate waits for the first
-    wakeup probe to answer (its default, 30 s, was too short: on AWS t3 nodes
-    under gVisor the golden actor failed at 30 s with 1 CPU, and passed in
-    44 s with 2 CPUs and 180 s allowed, 13 November 2026).
+    wakeup probe to answer (its default, 30 s, is too short on AWS t3 nodes
+    under gVisor: the golden actor takes 44 s with 2 CPUs).
     """
 
     atespace: str

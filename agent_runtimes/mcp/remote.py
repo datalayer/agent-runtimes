@@ -8,9 +8,7 @@ A catalogue server with ``transport: streamable-http``, a ``url`` and no
 ``earthdata``, ``datalayer``) is connected to here over Streamable HTTP, the
 bearer in its ``headers`` sent with every request. Nothing is fetched and
 nothing is spawned: a runtime pod reaches the gateway and no package registry,
-so the ``npx -y mcp-remote`` shim these servers went through could never start
-there (28 October 2026: the home page's demo scenes answered "the tools could
-not be reached").
+so an ``npx -y mcp-remote`` shim could never start there.
 
 The gateway refuses a handshake in a sentence — a wrong key is *"This request
 carries a token that could not be attributed to a Datalayer user …"*, answered

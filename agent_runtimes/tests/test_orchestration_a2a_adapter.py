@@ -233,7 +233,7 @@ class TestDelegation:
     async def test_a_completed_seat_task_leaves_its_session_on_the_attempt(
         self, monkeypatch
     ):
-        # The seat's apps session, on the completed status, is the
+        # The seat's agent session, on the completed status, is the
         # attempt's — what the run swaps, clones and exports (found on r1, 22
         # October 2026: a completed seat's attempt carried none).
         ended = (

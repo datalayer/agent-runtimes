@@ -113,8 +113,7 @@ def runtime_authorizer(credential: "str | Callable[[], str]") -> Optional[Any]:
     ``credential`` is the token, or a callable read at each decision — the
     deployment's principal token the runtime holds *now*, renewed by its
     keeper — so a harness relaunched under a short-lived minted key does not
-    keep asking IAM with that key once it expired (every decision answered
-    *the authorizer answered 401* after fifteen minutes, as found on r1).
+    keep asking IAM with that key once it expired.
     Every class a policy lists under ``authorize:`` is then refused — never a fail-open.
     """
     iam_url = (os.environ.get(IAM_URL_VARIABLE) or "").strip().rstrip("/")

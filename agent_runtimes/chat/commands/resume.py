@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Optional
 
-from agent_runtimes.agent.commands import CommandArgSpec
+from reactor.slash import CommandArgSpec
 
 from .sessions_shared import ask, load_conversation, session_of
 

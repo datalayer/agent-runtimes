@@ -3,7 +3,7 @@
 
 """What keeps a deployment on its runtime answers its owner alone, and asks again safely.
 
-the release gates, round 19 (decided 14 October 2026):
+the release gates, round 19:
 
 - ai-agents' keeper makes an always-on runtime's agent with ``POST /api/v1/runtime-agents``
   (`deployments.create_agent`). When the answer is lost and it asks again, the
@@ -40,7 +40,6 @@ from datalayer_core.models.iam import MembershipModel
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from agent_runtimes.app import create_app
 from agent_runtimes.agents import a2a as apps_a2a
 from agent_runtimes.agents import callers, plugins, principal
 from agent_runtimes.agents.callers import Caller, CallerRefused
@@ -53,6 +52,7 @@ from agent_runtimes.agents.principal import (
     give_principal_token,
     use_memberships_asker,
 )
+from agent_runtimes.app import create_app
 from agent_runtimes.models.models import remember_agentspec_instance
 from agent_runtimes.routes import a2a as a2a_routes
 from agent_runtimes.routes import acp
@@ -63,7 +63,9 @@ AGENT = "accounting"
 DEPLOYMENT = "dep-7"
 OWNER = "owner-1"
 OUTSIDE = ("203.0.113.9", 50000)
-STABLE = "https://run1.example/api/ai-agents/v1/agents/deployments/at/accounting-stage/a2a"
+STABLE = (
+    "https://run1.example/api/ai-agents/v1/agents/deployments/at/accounting-stage/a2a"
+)
 
 #: Tokens as IAM would verify them: the owner's own, the key IAM mints of the
 #: owner for its always-on runtime (a person's, the owner's uid), another person's,
@@ -467,7 +469,11 @@ def test_a_runtime_serving_another_version_or_deployment_is_a_failure_at_once(
         "dep-other", _principal_token(OWNER), expires_in=3600, principal_uid="p-2"
     )
     try:
-        another = {"agentspec_uid": "01APP", "deployment_uid": "dep-other", "version": 3}
+        another = {
+            "agentspec_uid": "01APP",
+            "deployment_uid": "dep-other",
+            "version": 3,
+        }
         with pytest.raises(SessionNotStarted, match="dep-other at version 3"):
             _create(app, another)
     finally:

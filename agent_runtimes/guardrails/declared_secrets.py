@@ -1,17 +1,16 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Only the secrets its specs declare reach a runtime (decided 2026-10-07).
+"""Only the secrets its specs declare reach a runtime.
 
-A runtime is no longer given the account's whole set of secrets. What it is
+A runtime is never given the account's whole set of secrets. What it is
 given is what the specs it is configured from **declare**, read off them:
 
 - each MCP server it reaches — the agent's ``mcp_servers`` and an
   agent's ``connections`` — its ``envvars`` and every ``${VAR}`` its
   command line, its environment or its address names;
 - each skill its agent runs — the skill's ``envvars``, and its
-  ``optional_env_vars`` (agentspecs 0.0.218: the stock image skill's provider
-  keys), given to the runtime and its sandbox when the account has them, never
+  ``optional_env_vars`` (the stock image skill's provider keys), given to the runtime and its sandbox when the account has them, never
   required; a skill that says ``any_of_env_vars`` is left out, never refused,
   when none of them is there;
 - a subagent the agent *is* by reference (``ref``), the same, read off that
@@ -322,7 +321,7 @@ def optional_env_names(server: Any) -> FrozenSet[str]:
     What an MCP server's runtime is given when the account has it: its ``optional_envvars``.
 
     Never required, never the sandbox's: LinkedIn's ``LINKEDIN_LI_AT``, the
-    person's session pasted in Settings › LinkedIn (15 November 2026), which
+    person's session pasted in Settings › LinkedIn, which
     the runtime writes as the server's session before it starts it.
     """
     return frozenset(
@@ -400,8 +399,7 @@ def skill_optional_env_names(skill_ref: Any) -> FrozenSet[str]:
     What a skill reads when the account has it: its ``optional_env_vars``.
 
     Never required. With the names of its ``any_of_env_vars``, which are
-    optional each by itself (the stock image skill's provider keys, 18
-    November 2026).
+    optional each by itself (the stock image skill's provider keys).
     """
     spec = _skill_spec(skill_ref)
     if spec is None:
@@ -460,10 +458,10 @@ class LeftOut:
     #: By MCP server id and skill id: the secrets it lacks, sorted.
     servers: Dict[str, List[str]] = field(default_factory=dict)
     skills: Dict[str, List[str]] = field(default_factory=dict)
-    #: By backend tool id: the linked account it lacks (agentspecs 0.0.189).
+    #: By backend tool id: the linked account it lacks.
     tools: Dict[str, List[str]] = field(default_factory=dict)
     #: By skill id, also in ``skills``: the secrets of which it has none and
-    #: one would do (its ``any_of_env_vars``, agentspecs 0.0.218).
+    #: one would do (its ``any_of_env_vars``).
     one_of: Dict[str, List[str]] = field(default_factory=dict)
 
     def __bool__(self) -> bool:
@@ -579,19 +577,19 @@ class DeclaredSecrets:
     #: Whether these were read for a deployment: reserved names are refused.
     for_a_deployment: bool = False
     #: Consumers the agent starts without when they are not set up (its spec's
-    #: ``optional``, agentspecs 0.0.188): never refused, left out.
+    #: ``optional``): never refused, left out.
     optional: FrozenSet[str] = frozenset()
     #: Groups of optional consumers: of each, one at least must be set up.
     at_least_one: Tuple[FrozenSet[str], ...] = ()
     #: Consumers set up by an account the person linked in Settings, one of
-    #: them enough (a backend tool's ``linked_accounts``, agentspecs 0.0.189):
+    #: them enough (a backend tool's ``linked_accounts``):
     #: ``the backend tool social-post-x`` → ``{x}``. No secret is theirs.
     linked: Dict[str, FrozenSet[str]] = field(default_factory=dict)
     #: Whether ``at_least_one`` was decided by an agent, through its own
     #: connections: merged with an agent's alone, the agent's wins.
     groups_of_an_app: bool = False
-    #: Consumers set up by one at least of these (a skill's ``any_of_env_vars``,
-    #: agentspecs 0.0.218): ``the skill image-stock`` → its provider keys. With
+    #: Consumers set up by one at least of these (a skill's ``any_of_env_vars``):
+    #: ``the skill image-stock`` → its provider keys. With
     #: none it is left out, never refused, whether the agent says it optional
     #: or not.
     any_of: Dict[str, FrozenSet[str]] = field(default_factory=dict)
@@ -664,11 +662,11 @@ class DeclaredSecrets:
         """
         Whether a group's consumer is set up, for the group.
 
-        A server read through a person's browser session (the linkedin server,
-        15 November 2026) needs no secret, so it would always count: it counts
+        A server read through a person's browser session (the linkedin server)
+        needs no secret, so it would always count: it counts
         once the runtime holds that session, signed in from the chat, or the
         person's session pasted in Settings › LinkedIn was given to it
-        (``LINKEDIN_LI_AT``, 15 November 2026). It is still started, never left
+        (``LINKEDIN_LI_AT``). It is still started, never left
         out, so that the chat offers the sign-in.
         """
         from agent_runtimes.mcp.browser_session import provider_of_server, session_state
@@ -873,7 +871,7 @@ def declared_secrets(
         if not for_a_deployment:
             # Held by the process when the account has it, never required,
             # never the sandbox's nor the server's env: a person's own runtime
-            # alone, never a deployment's (LINKEDIN_LI_AT, 15 November 2026).
+            # alone, never a deployment's (LINKEDIN_LI_AT).
             held.update(unrequired)
         if from_catalogue:
             platform.update((names | sandbox) & CATALOGUE_MAY_DECLARE)
@@ -900,7 +898,7 @@ def declared_secrets(
                 consumers.setdefault(skill_consumer(label), set()).update(names)
             kernel.update(names)
             # Given to the runtime and its sandbox when the account has them,
-            # never required (agentspecs 0.0.218).
+            # never required.
             kernel.update(unrequired)
             offered.update(unrequired)
             skill_offered.update(unrequired - names)
@@ -997,7 +995,7 @@ def declared_secrets(
             add_server(_ref_id(_get(connection, "server")))
         optional.update(server_consumer(server) for server in optional_servers)
         # An agent follows its agent's groups through its own connections
-        # (agentspecs 0.0.189): a group none of whose servers it connects to is
+        #: a group none of whose servers it connects to is
         # one it reaches none of — the Marketer's demo connects to no network
         # and needs none —, and a group it does connect to keeps its linked
         # accounts beside its connections.
@@ -1017,7 +1015,7 @@ def declared_secrets(
         host = _get(embedded, "host") or {}
         # The agent spec says it as `host.user: signed`; a `signed_user`
         # key no agent spec has was read here, so an always-on runtime was never given
-        # its deployment's secret and refused every signed user (2026-10-10).
+        # its deployment's secret and refused every signed user.
         signed = _get(host, "user") == "signed"
         deployment_uid = str((agentspec_instance or {}).get("deployment_uid") or "")
         if signed and deployment_uid:

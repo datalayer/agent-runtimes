@@ -198,8 +198,7 @@ class CostBudgetCapability(AbstractCapability[Any]):
 
 
 # ---------------------------------------------------------------------------
-# What a paid API costs, held to budgets (the user, 15 November 2026: "we want
-# to use a agent guardrail, not a iam cap").
+# What a paid API costs, held to budgets: an agent guardrail, not an IAM cap.
 # ---------------------------------------------------------------------------
 
 #: Where the counters are kept: the runtime's protocol-state store, which on
@@ -303,7 +302,7 @@ class ApiBudgetCapability(AbstractCapability[Any]):
     the budgets reset at 00:00 UTC. A store that cannot be read refuses the
     call: an unknown spend is never taken for none.
 
-    The estimate runs before the person is asked (15 November 2026): a call
+    The estimate runs before the person is asked: a call
     that would pass a budget is refused with its sentence and no approval is
     asked for it (``handle_deferred_tool_calls`` for a tool deferred for
     approval, ``before_tool_execute`` for the others, both ordered before the

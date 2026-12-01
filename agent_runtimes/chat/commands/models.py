@@ -8,8 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional
 
 import httpx
-
-from agent_runtimes.agent.commands import CommandArgSpec
+from reactor.slash import CommandArgSpec
 
 from ..runtime_auth import runtime_headers
 

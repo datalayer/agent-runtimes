@@ -168,7 +168,9 @@ def test_a_host_token_runs_no_other_deployment_and_no_preview(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     refused = _start(remote, "host:alice:dep-2", "slack-thread-0002")
     assert refused.status_code == 403 and "issued for" in refused.json()["detail"]
-    runtime.make("preview-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2})
+    runtime.make(
+        "preview-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2}
+    )
     refused = remote.post(
         "/api/v1/agents/sessions",
         headers=as_("host:alice:dep-1"),
@@ -328,7 +330,9 @@ def test_a_host_token_is_the_person_ai_agents_says_it_stands_for(
         scopes=("session", "decide"),
         deployment_uid="dep-1",
     )
-    assert str(asked[0].url) == "https://run1.example/api/ai-agents/v1/agents/hosts/whoami"
+    assert (
+        str(asked[0].url) == "https://run1.example/api/ai-agents/v1/agents/hosts/whoami"
+    )
     asyncio.run(verifier.verify(HOST_TOKEN, "app-1"))
     assert len(asked) == 1  # remembered, a minute at most
 
@@ -571,7 +575,7 @@ def test_an_external_turn_holds_to_the_shared_contract(
     assert len(model.prompts) == 2
 
 
-# --- a host's visitor (decided 28 October 2026) ------------------------------
+# --- a host's visitor ------------------------------
 
 
 def test_ai_agents_saying_visitor_makes_a_host_token_a_visitor_of_its_one_deployment(
@@ -667,7 +671,9 @@ def test_a_host_s_visitor_runs_no_other_deployment_and_no_preview(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     refused = _start(remote, "visitor:0a1b2c:dep-2", "whatsapp-visitor-0002")
     assert refused.status_code == 403 and "issued for" in refused.json()["detail"]
-    runtime.make("preview-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2})
+    runtime.make(
+        "preview-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2}
+    )
     refused = remote.post(
         "/api/v1/agents/sessions",
         headers=as_("visitor:0a1b2c:dep-1"),

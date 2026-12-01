@@ -108,7 +108,7 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
     reports = {
         path.stem: validate_file(path) for path in sorted(CATALOGUE.glob("*.yaml"))
     }
-    # Every agent: the former applications among them (agentspecs, 1 December 2026).
+    # Every agent: the former applications among them.
     assert {
         "accounting",
         "customer-interview",
@@ -126,6 +126,7 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
         for name, report in reports.items()
         if report.verdict == NOT_READY
     ]
+
     def setup(name: str) -> list:
         # Every step but the memory agentspecs says ephemeral and not enabled.
         return [

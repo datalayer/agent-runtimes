@@ -5,9 +5,7 @@
 
 `AgentClient.create_runtime` prices a launch from the environments listing:
 the credits it reserves are the environment's burning rate times the minutes
-asked for. Every `datalayer sandboxes create` listed every environment for
-that one number before asking for its runtime: a second request, 0.7 to 1 s
-on r1, on every create.
+asked for, which takes a second request.
 
 The listing's prices are kept here, per Runtimes address, and a create naming
 an environment priced in the last hour asks for its runtime at once. Whether

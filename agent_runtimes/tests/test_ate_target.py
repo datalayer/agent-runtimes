@@ -530,7 +530,7 @@ def test_the_docs_page_points_at_the_actor_image() -> None:
 
 def test_the_template_allows_a_slow_first_wake_and_two_cpus_by_default() -> None:
     # On AWS t3 nodes under gVisor the golden actor did not answer within Agent Substrate's
-    # default 30 s with 1 CPU; it passed in 44 s with 2 CPUs and 180 s (13 November 2026).
+    # default 30 s with 1 CPU; it passed in 44 s with 2 CPUs and 180 s.
     from agent_runtimes.ate.template import TemplateRequest, actor_template
 
     image = "registry.example/agent-runtimes-ate@sha256:" + "0" * 64

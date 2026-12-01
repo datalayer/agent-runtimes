@@ -3,8 +3,7 @@
 
 """Where ``agent`` runs its agent: on this machine, or on Datalayer.
 
-Launching ``agent`` asks one question more than it used to — *where?* — and,
-for Datalayer, the few a cloud runtime needs: the environment, how long to
+Launching ``agent`` asks *where?* and, for Datalayer, the few a cloud runtime needs: the environment, how long to
 reserve it for and what that costs at most. When the conversation ends it
 asks whether to stop the runtime, which is billed until its reservation ends.
 
@@ -200,7 +199,7 @@ def select_choices(choices: list[tuple]) -> list[Any]:
 
     A choice with a reason why not is drawn grey with that reason, and
     cannot be picked: a separator row, since questionary prefixes its
-    disabled choices with ``- `` (the user, 13 November 2026: grey, no ``-``).
+    disabled choices with ``- ``: grey, no ``-``.
     """
     import questionary
 

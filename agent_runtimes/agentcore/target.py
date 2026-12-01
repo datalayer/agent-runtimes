@@ -308,10 +308,9 @@ class AgentCoreTarget:
             request["authorizerConfiguration"] = settings.authorizer.configuration()
             # Each invocation's bearer is exchanged at IAM inside the runtime
             # once it knows its own ARN: it must also know where IAM is, or it
-            # refuses to start (10 November 2026: a deploy from `agent` failed so).
+            # refuses to start.
             # AgentCore passes no header through unless it is allowlisted: the
-            # bearer it validated is what the runtime exchanges at IAM
-            # (10 November 2026: without it every invocation answered 401).
+            # bearer it validated is what the runtime exchanges at IAM.
             request["requestHeaderConfiguration"] = {
                 "requestHeaderAllowlist": ["Authorization"]
             }

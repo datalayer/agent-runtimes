@@ -4,8 +4,7 @@
 """Shared runtime lifecycle helpers.
 
 One teardown path, so invokers and routes stop a runtime the same way — and
-one word for it: `stop`, as in `code_sandboxes.lifecycle`, rather than the
-`terminate` this module used to say and nothing else did.
+one word for it: `stop`, as in `code_sandboxes.lifecycle`.
 """
 
 from __future__ import annotations

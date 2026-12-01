@@ -3,9 +3,8 @@
 
 """AG-UI example tool implementations.
 
-These callables replicate the exact feature set of the former
-``/api/v1/examples/*`` AG-UI demo agents, exposed as reusable runtime tools
-that can be attached to agents through agentspecs.
+These callables are the AG-UI demo agents' features, exposed as reusable
+runtime tools that can be attached to agents through agentspecs.
 
 Each function is referenced from a BackendToolSpec ``runtime`` block via
 ``package`` + ``method`` and registered on a ``pydantic_ai.Agent`` through

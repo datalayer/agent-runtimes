@@ -131,8 +131,7 @@ def _changing_commands_rule(spec: Any) -> Rule:
     ``tool_call`` for its bash tool comes ``pending``, titled *bash*, with
     its working directory and no command, and asks permission with the
     command a moment later. Refused there, every command it runs — ``ls``
-    included — ended the turn before it was read (the Code Explainer on run1,
-    30 November 2026). So the refusal waits for the command: until then the
+    included — would end the turn before it was read. So the refusal waits for the command: until then the
     platform's default asks, which runs nothing, and the permission that
     carries the command is decided by the Rule on reading or by this one.
     """

@@ -203,7 +203,7 @@ class TestWhatAHarnessRunsUnasked:
     def test_claude_code_lists_its_read_only_allowlist_and_the_others_nothing(
         self,
     ) -> None:
-        """`capabilities.auto_run` (agentspecs 0.0.123): the commands a harness runs
+        """`capabilities.auto_run`: the commands a harness runs
         without asking its client, as data; the platform reads it from the
         deployed spec so a `cat` Claude Code ran unasked is never an incident."""
         import re

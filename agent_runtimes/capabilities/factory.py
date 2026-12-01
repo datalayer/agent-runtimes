@@ -121,9 +121,8 @@ def model_settings_from(
 
     ``max_tokens`` is the most one answer may take, thinking included. Unsaid, a
     provider applies its own default (Bedrock's is small), and an answer that thinks
-    long ended as *Model token limit (provider default) exceeded before any response
-    was generated* (the disaster-assessment rehearsal, 29 November 2026): the model's
-    own output capacity (its spec's ``tokens_limit``) is then asked for instead.
+    long ends as *Model token limit (provider default) exceeded before any response
+    was generated*: the model's own output capacity (its spec's ``tokens_limit``) is then asked for instead.
     """
     settings: dict[str, Any] = {}
     config = model_configuration or {}
@@ -242,8 +241,7 @@ def build_capabilities_from_agent_spec(
             )
 
         # What a paid API costs Datalayer, held to budgets per person and for
-        # the platform (the user, 15 November 2026: the X budget of the
-        # Marketer, "an agent guardrail, not a iam cap").
+        # the platform: an agent guardrail, not an IAM cap.
         api_budget = entry.get("api_budget") or {}
         if isinstance(api_budget, dict) and api_budget:
             budgets = api_budget.get("budgets") or {}
@@ -631,7 +629,7 @@ def order_before_approvals(capabilities: list[Any]) -> list[Any]:
 
     A capability whose class says ``CHECKS_BEFORE_APPROVAL`` (the API budget
     guardrail) refuses a call before the person is asked to approve it, so a
-    call is never approved and then refused (15 November 2026). Its
+    call is never approved and then refused. Its
     ``before_tool_execute`` must then run before the approval guardrail's:
     pydantic-ai runs them in the capabilities' order. Every other capability
     keeps its place.

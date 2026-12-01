@@ -26,7 +26,7 @@ of that account served here, which its keeper renews for as long as it is kept
 on, else that first credential. A kept harness starts under a key minted for
 its owner, or the owner's own token, which outlive nothing: held for the
 runtime's life, IAM answered 401 and the Shield refused every step once the
-copy it held expired (found on r1, 31 October 2026).
+copy it held expired.
 
 **Fail closed.** With a token and IAM's URL, a policy that cannot be read and
 no unexpired copy is :class:`agent_shield.saas.PolicyUnavailable`, a

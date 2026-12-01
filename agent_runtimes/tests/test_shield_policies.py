@@ -807,7 +807,9 @@ class TestTheApplicationsRulesAreACeiling:
                 }
             ],
         }
-        runtime.make("notes-assistant", guarded, {"agentspec_uid": "app-1", "version": 3})
+        runtime.make(
+            "notes-assistant", guarded, {"agentspec_uid": "app-1", "version": 3}
+        )
         events_of(
             remote.post(
                 "/api/v1/agents/sessions",
@@ -839,7 +841,9 @@ class TestTheSessionRulesRoutes:
     def test_a_person_adds_tightens_reads_and_removes_a_rule_on_a_running_session(
         self, runtime: Runtime, remote: TestClient
     ) -> None:
-        runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
+        runtime.make(
+            "notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3}
+        )
         events_of(
             remote.post(
                 "/api/v1/agents/sessions",
@@ -1070,9 +1074,8 @@ class TestTheModelBudget:
         self,
     ) -> None:
         """The runtime calls ai-inference as an OpenAI-compatible model named
-        by the catalogue's id; genai-prices cannot place it under ``openai``,
-        and every second request of an always-on deployment was refused as unpriced
-        (r1, 16 October 2026). The catalogue's price is the one ai-inference
+        by the catalogue's id; genai-prices cannot place it under ``openai``.
+        The catalogue's price is the one ai-inference
         meters the call with."""
         from pydantic_ai.models.openai import OpenAIChatModel
         from pydantic_ai.providers.openai import OpenAIProvider
@@ -1150,7 +1153,9 @@ class TestTheDeploymentsSpendLimit:
             policies_of,
         )
 
-        assert deployment_spend_limit({"agentspec_uid": "a", "spend_limit": 500}) == 500.0
+        assert (
+            deployment_spend_limit({"agentspec_uid": "a", "spend_limit": 500}) == 500.0
+        )
         assert deployment_spend_limit(None) == 0.0
         assert deployment_spend_limit({"agentspec_uid": "a"}) == 0.0
         with pytest.raises(ValueError, match="below zero"):

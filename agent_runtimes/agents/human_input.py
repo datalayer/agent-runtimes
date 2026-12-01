@@ -3,7 +3,7 @@
 
 """A person's pointer and keys, as DevTools events, for the sign-in browser.
 
-On r1 (15 November 2026) LinkedIn's sign-in met Google's reCAPTCHA Enterprise
+On r1 LinkedIn's sign-in met Google's reCAPTCHA Enterprise
 after the email and the password, and its image challenge came back however
 it was answered: the browser was scored a bot. Three of its signals were the
 browser's own: it ran headless, each click was a move, a press and a release

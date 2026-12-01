@@ -298,7 +298,11 @@ class _Spacer:
 def test_the_studio_keys_are_the_studios_own() -> None:
     """The map is `TEXT_KEYS` in the Studio's reader, key for key."""
     source = (
-        Path(__file__).resolve().parents[2] / "src" / "agents" / "agents" / "sceneYaml.ts"
+        Path(__file__).resolve().parents[2]
+        / "src"
+        / "agents"
+        / "agents"
+        / "sceneYaml.ts"
     ).read_text()
     block = source[source.index("export const TEXT_KEYS") :]
     block = block[: block.index("};")]
@@ -332,7 +336,7 @@ def test_push_keeps_it_as_the_studio_keeps_a_scene(scene_py: Path) -> None:
     stored = json.loads(item["model_s"])
     assert stored["format"] == "agent.scene.item/v1"
     # Spelled as the Studio's item is (`sceneOfStored` reads it as it is):
-    # a link kept as `talks_to` was read in the Studio as none (2026-10-10).
+    # a link kept as `talks_to` was read in the Studio as none.
     inline = agent.scene("desk-and-sales", "Desk & Sales", emoji="🎬", entry="desk")
     inline.player("desk", agent="support-desk", role="initiator", talks_to=["sales"])
     inline.player("sales", agent="sales")

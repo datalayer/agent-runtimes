@@ -5,8 +5,7 @@
 
 An agent's composer lists the MCP servers and the skills its agent
 declares — every one, running or not — each with its state and, when it is
-off, why (the user, 18 November 2026: "those selectors should indicate all
-the available (enabled or disabled)"):
+off, why:
 
 - an **MCP server** is ``started``, ``starting``, ``failed`` (with the
   reason its start gave), ``not_started``, or ``left_out``: optional, and the

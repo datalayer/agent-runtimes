@@ -74,18 +74,8 @@ _MARKS = {"passed": "[green]✓[/green]", "failed": "[red]✗[/red]", "not_run":
 
 
 def _require_scenes() -> Any:
-    try:
-        import agentspecs
-        from agentspecs import scenes as module
-    except ImportError as error:  # pragma: no cover - agentspecs is a dependency
-        raise typer.BadParameter(
-            "Scenes need agentspecs 0.0.61 or later; its scenes module is not installed."
-        ) from error
-    version = tuple(int(part) for part in agentspecs.__version__.split(".")[:3])
-    if version < (0, 0, 61):
-        raise typer.BadParameter(
-            f"Scenes need agentspecs 0.0.61 or later; {agentspecs.__version__} is installed."
-        )
+    from agentspecs import scenes as module
+
     return module
 
 

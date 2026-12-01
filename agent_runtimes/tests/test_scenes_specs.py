@@ -125,7 +125,7 @@ def test_the_demo_stages_say_the_hero_backdrop_and_the_others_the_studio() -> No
 
 
 def test_what_a_scene_needs_arrives_as_setup() -> None:
-    # Folded into its agent, which is enabled (agentspecs, 1 December 2026).
+    # Folded into its agent, which is enabled.
     assert SCENE_CATALOGUE["crop-monitoring"].setup == []
     # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.
     assert not any(

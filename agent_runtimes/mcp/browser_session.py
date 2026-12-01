@@ -3,8 +3,7 @@
 
 """A person's own browser session, for an MCP server that reads through one.
 
-The user, 15 November 2026: "for linkedin, we need to use the embedded browser
-with the mcp server to allow full access". The catalogue's ``linkedin`` server
+The catalogue's ``linkedin`` server
 (stickerdaniel's ``mcp-server-linkedin``) acts on a signed-in LinkedIn session,
 not a key: it reads the feed, posts, comments and the inbox as the person.
 
@@ -25,8 +24,8 @@ How a session is made, on the person's own runtime:
    under ``~/.linkedin-mcp`` — closes the browser, and starts the server again,
    which signs in from them.
 
-Or pasted once, in Settings › LinkedIn (the user, 15 November 2026: LinkedIn's
-reCAPTCHA loops forever on a sign-in made from an AWS address): the ``li_at``
+Or pasted once, in Settings › LinkedIn (LinkedIn's reCAPTCHA loops forever
+on a sign-in made from an AWS address): the ``li_at``
 cookie of the person's own browser, kept in their Vault secrets as
 ``LINKEDIN_LI_AT``, given to each new runtime of theirs whose agent uses the
 server (the catalogue's ``optional_envvars``: never required, never to a
@@ -46,8 +45,7 @@ session's state, never a cookie; an Anonymous Shared Runtime refuses it outright
 so does a deployment's (its routes are its agent's alone). The platform
 keeps no browser profile per person, so a new runtime asks again.
 
-On a cloud runtime (15 November 2026, the user: "reuse the existing jupyter
-one") the server, the sign-in browser and the session are all in the Pod's
+On a cloud runtime the server, the sign-in browser and the session are all in the Pod's
 Jupyter container, the agent-runtimes image (Alpine) running none of them
 (:mod:`agent_runtimes.mcp.jupyter_host`): the browser is driven from here over
 its DevTools port on the Pod's 127.0.0.1, and Done has the Jupyter container read
@@ -222,7 +220,7 @@ def probe_li_at(value: str, timeout: float = 15.0) -> str:
 
     One read of the feed, its redirect not followed: LinkedIn answers a live
     session with the page, and a dead one by deleting it (``Set-Cookie:
-    li_at=delete me``, ``Max-Age=0``; seen 15 November 2026 with a fake value)
+    li_at=delete me``, ``Max-Age=0``)
     or with its login or a checkpoint (``refused``). Anything
     else — its bot wall (999), no network — is ``unchecked``, and
     the session is kept: the server says more when it reads. Its standard
@@ -665,7 +663,7 @@ def _factory(provider: SessionProvider) -> Optional[Any]:
     async def launch() -> Browser:
         # Headful on the Jupyter container's virtual display, clicked and
         # typed as a hand would: reCAPTCHA Enterprise scored the headless one,
-        # clicked in an instant and typed with no key, a bot (r1, 15 November 2026).
+        # clicked in an instant and typed with no key, a bot.
         port = await jupyter_host.start_browser(provider.id, list(SIGNIN_FLAGS))
 
         async def stop() -> None:

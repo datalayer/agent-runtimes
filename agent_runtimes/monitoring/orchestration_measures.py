@@ -228,7 +228,7 @@ class OrchestrationInstruments:
 #: meter provider: its own counter, and nothing its in-memory stores measure.
 #: Those stores run on test clocks — an execution created in a fixture's past
 #: and accepted now — so exporting them put acceptance times of days into a
-#: real account's dashboard on prod1 (2026-09-13).
+#: real account's dashboard on prod1.
 CONFORMANCE_ONLY: frozenset[str] = frozenset({"orchestration.conformance.scenarios"})
 
 _state: dict[str, Any] = {"instruments": None, "recording": False, "only": None}

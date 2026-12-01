@@ -1609,7 +1609,7 @@ def extract_context_snapshot(
         + snapshot.current_assistant_tokens
     )
 
-    # Note: Duration calculation is now done in get_agent_context_snapshot
+    # Note: Duration calculation is done in get_agent_context_snapshot
     # after per_request_usage is merged from tracker data
 
     return snapshot
@@ -2334,13 +2334,8 @@ def get_agent_context_snapshot(agent_id: str) -> ContextSnapshot | None:
                 snapshot.turn_usage.duration_seconds if snapshot.turn_usage else 0.0
             )
 
-            # The *last* request, not the sum of all of them.
-            #
-            # This used to be built from `sum_response_input_tokens` and the
-            # length of the whole history — which is the session, under the
-            # turn's name. The bar therefore printed the same two numbers
-            # twice, once labelled "session" and once "turn", and no reading
-            # of it could be right.
+            # The *last* request, not the sum of all of them: the sum and the
+            # whole history's length are the session's, not the turn's.
             last = (
                 snapshot.per_request_usage[-1] if snapshot.per_request_usage else None
             )

@@ -457,10 +457,9 @@ class PydanticAIAdapter(BaseAgent):
         """
         The toolsets of a run: the MCP servers running now, never waited for.
 
-        A turn no longer waits on a server that is starting: the agent
+        A turn never waits on a server that is starting: the agent
         answers with its model as soon as it is ready, and each server's
-        tools are in the turns after it is up (the user, 8 November 2026 —
-        a turn waited 30 s on a server that was never going to start).
+        tools are in the turns after it is up.
         A server that is not running is started again in the background
         (`MCPLifecycleManager.retry_in_background`).
         """
@@ -531,8 +530,7 @@ class PydanticAIAdapter(BaseAgent):
         An agent's run reaches it as its AG-UI runs do
         (`gateway_toolsets_of_the_run`): a deployment as its principal, with
         the companies it works with — over A2A too, where a company's turn
-        reaches its always-on deployment (found on r1, its
-        agent answered without the company's tools it was given). Any other
+        reaches its always-on deployment. Any other
         run with an identity of its own reaches it with that identity, never
         with the process's key.
         """

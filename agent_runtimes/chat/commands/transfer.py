@@ -12,7 +12,7 @@ import os
 import sys
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
-from agent_runtimes.agent.commands import CommandArgSpec
+from reactor.slash import CommandArgSpec
 
 from .pause import remembered_line
 from .sessions_shared import NOT_A_SESSION, ask, current_uid

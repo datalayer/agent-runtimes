@@ -46,10 +46,6 @@ class A2ATransport(BaseTransport):
     delegate to one, aggregate results across several, or negotiate
     capabilities: those are the orchestration control plane's, and the
     canonical model they will speak lives in `datalayer_core.orchestration`.
-    This docstring used to claim task delegation,
-    result aggregation and capability negotiation, none of which the class
-    has ever done, and a docstring that describes a design rather than a
-    class is how somebody comes to depend on a feature that is not there.
 
     Example:
         ```python
@@ -1031,7 +1027,7 @@ class A2AWorker(_FastA2AWorker):
                     "this runtime, so the run cannot resume from it."
                 )
             conversation = [dict(message) for message in checkpoint.messages]
-        # A team seat works inside an apps session: the task is a
+        # A team seat works inside an agent session: the task is a
         # turn of the seat's session — opened at its first task, resumed at
         # the next from the uid the control plane hands it — and the
         # session's conversation is the run's history. The session's uid is

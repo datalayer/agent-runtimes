@@ -618,8 +618,8 @@ def execute_evalset_spec(
     if target == "cloud":
         # A cloud run is a launch: the platform executes it on
         # a pool of sandboxes as the person and grades it; this process
-        # submits and watches. The runtimes this branch used to create and
-        # the per-case loop it used to drive are the durable workflow's now.
+        # submits and watches: the runtimes and the per-case loop are the
+        # durable workflow's.
         experiment_ids = ensure_experiments(
             client,
             evalset_id=evalset_id,

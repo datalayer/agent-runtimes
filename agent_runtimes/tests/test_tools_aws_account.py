@@ -312,7 +312,7 @@ def test_the_agentspec_names_no_wildcard_host() -> None:
 
 def test_the_agentspec_egress_is_what_the_tools_reach() -> None:
     platform = ["run1.datalayer.run:443", "core1.datalayer.run:443"]
-    # The tokenizer file every runtime fetches (agentspecs 0.0.202, 15 November 2026).
+    # The tokenizer file every runtime fetches.
     tokenizer = ["openaipublic.blob.core.windows.net:443"]
     assert _spec_egress() == aws_account.egress_hosts() + platform + tokenizer
 

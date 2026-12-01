@@ -4,7 +4,7 @@
 """Who this runtime runs for, asked by a skill on the pod's loopback.
 
 A Datalayer skill that needs the platform identity — who the person is, the
-agent's events — used to read ``DATALAYER_API_KEY`` from the sandbox's
+agent's events — reads no ``DATALAYER_API_KEY`` from the sandbox's
 environment. A sandbox holds none: the key is the platform's, no person sets
 it, and a pool runtime handed to a hosted page or kept by the keeper is given
 no key at all. So the skill asks the runtime beside it, as the memory, mail

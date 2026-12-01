@@ -24,154 +24,62 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    # An application is a Reactor plugin on a PluginPlatform:
-    # its contributions, its extension, its commands and routes.
-    # `reactor.ui` (1.1.0): a tool's display, its model view for the model and
-    # its wire for the page; 1.1.1 (unreleased): the ui
-    # channel's WebSocket, `reactor.ui.ws` (RU-W). 1.4.0: a manifest's `package`,
-    # `config_schema` and `metadata`, which the protocol and harness plugins fill
-    # from their specs.
+    # An agent is a Reactor plugin on a PluginPlatform: its contributions, its
+    # extension, its commands and routes. `reactor.ui`: a tool's display, its
+    # model view for the model and its wire for the page, and the ui channel's
+    # WebSocket (`reactor.ui.ws`). A manifest's `package`, `config_schema` and
+    # `metadata`, which the protocol and harness plugins fill from their specs.
     "datalayer_reactor>=1.4.0",
     # An agent's MCP server at its address (`agent_runtimes.addresses.mcp`): one tool
     # per operation of its openapi, contributed to Reactor's MCP server.
     "reactor_mcp_server>=1.3.9",
-    # PAP is a runtime protocol capability, not an example-only dependency.
-    # 0.3.1 is the first release with matching Python/TypeScript Direct Sign-In
-    # orchestration and a root-published TypeScript package.
-    # 0.7.0: `personal_agent_protocol.ui.PapSignIn`, the gateway's sign-in
+    # PAP is a runtime protocol capability, not an example-only dependency: the
+    # 1.0 protocol, the one version a runtime speaks, as a personal agent and as
+    # a company; `personal_agent_protocol.ui.PapSignIn`, the gateway's sign-in
     # display, read back here for its model view (the `ui` extra).
-    # 0.15.0: the release PoppyPersonalAgentCapability's local personal agent is
-    # tested against (Sessions, Device Sign-In, conversations, Operations,
-    # the reference company of PoppyCompanyCapability).
-    # 0.25.0: PAP draft 0.2 (Device Sign-In names the company, assertions name
-    # its issuer, token_for_mcp); a 0.2 personal agent uses only 0.2 companies.
-    # 0.27.0: PAP draft 0.3 (a DPoP key per Session, its thumbprint the
-    # Session Key; insufficient_scope; protected_resources; the issuer's
-    # grant_types_supported; author); a 0.3 personal agent uses only 0.3 companies.
-    # 0.29.0: DPoP proofs, a Company with no issuer (`DiscoveredCompany.identifier`).
-    # 0.31.0: PAP 0.3 as published (upstream 2289293).
-    # 0.32.0: PAP draft 0.4 as of 46beb21 (Poppy-Version, Poppy-Extensions, request ids,
-    # working/handoff/responder/closed); a 0.4 personal agent uses only 0.4 companies.
-    # 0.33.0: PAP 0.4 as published (upstream 4803900) and Operations version 3: every
-    # approval says `approver`, an operation's `terms` are required and its `summary`
-    # optional, a company may decline an approval, task coverage is asked per Session
-    # (`tasks.endpoint`), a Device Sign-In link is shown only on the issuer's host or the
-    # company's domain. No compatibility with 0.32: both sides move together.
-    # 0.34.0: operations on websites (Poppy-Operation, the operations endpoint) and the
-    # Browser Control extension, version 1; nothing these applications use changed.
-    # 0.36.0: the 1.0 draft is the SDK's default, the one version a runtime speaks, as a
-    # personal agent and as a company: older versions are refused. `Organization.label`,
-    # the domain beside a company's name.
-    # 0.37.0: 1.0 as published (frozen 2026-11-14): each agent.protocols entry needs a
-    # description (CompanyConfig.agent_description), prompt=consent, PAR, ports.
-    # <1.2: the SDK's pre-release 1.1.0a1 (upstream's unpublished draft 1.1, its additions off
-    # until turned on; `agent_runtimes.poppy.draft`) installs beside a runtime when an
-    # installation names it (`personal-agent-protocol==1.1.0a1`). Nothing takes it otherwise:
-    # pip never chooses a pre-release, so a plain install keeps the stable 1.0.x, and the
-    # protocol a runtime speaks stays 1.0 on both.
+    # <1.2: the SDK's pre-release 1.1.0a1 (the draft 1.1, its additions off
+    # until turned on; `agent_runtimes.poppy.draft`) installs beside a runtime
+    # when an installation names it (`personal-agent-protocol==1.1.0a1`). pip
+    # never chooses a pre-release otherwise, so a plain install keeps the
+    # stable 1.0.x.
     "personal-agent-protocol[ui]>=1.0.0,<1.2",
-    # The first releases of both on mcp 2; an older one pins mcp<2.
+    # On mcp 2.
     "agent-codemode>=1.1.0",
-    # 1.4.0: agent-skills is the framework alone (and its `jokes` example).
-    # 1.5.0: a skill says the environment it reads (SKILL.md env: required, optional, any_of)
-    # and the toolset keeps one without it out: not listed, not loaded, not run.
+    # The skills framework: a skill says the environment it reads (SKILL.md env:
+    # required, optional, any_of) and the toolset keeps one without it out: not
+    # listed, not loaded, not run.
     "agent-skills>=1.5.0",
-    # 0.3.0: the catalogue's skills (accounting, crawl, events, github, image, pdf,
-    # text-summarizer, video — with its zoom), which the skill specs name as
-    # `datalayer_skills.skills.<name>`; the memory skills since 0.2.0. Each skill's own
-    # dependencies are the extras `datalayer-skills[skills-<name>]`, installed where the
-    # skills' scripts run (docker/Dockerfile.agent-runtime installs `[skills]`).
-    # 1.6.65 with datalayer-skills 0.6.0: the email skill (datalayer-email), through IAM's /social/mail.
-    # 1.6.70 with datalayer-skills 0.6.1: the email skill's unconfirmed delivery said as such.
-    # datalayer-skills 0.7.0: the stock image skill (image-stock), every key optional, one enough.
-    # 1.8.6 with datalayer-skills 0.7.9: every skill says what it does and when to use it.
-    # 1.8.7 with datalayer-skills 0.7.13: datalayer-whoami and events ask the runtime for the identity
-    # (`/api/v1/owner`), no key in the sandbox; no redirect followed, transport failures and settings said (0.7.11 to 0.7.13).
-    "datalayer-skills>=0.7.13",  # the Traveller's travel skills (travel-planning, fare-and-stay-comparison, dining)
-    # The Appspec and its checks (`agent apps validate`): one validation, the spec's own.
-    # The scene spec: agentspecs.scenes; components in answers.
-    # An Appspec's `samples`: an older one refuses the field.
-    # An Appspec's `a2a` extensions: an older one refuses the field.
-    # 1.5.36 with agentspecs 0.0.103: the policies/ kind.
-    # 1.5.38 with agentspecs 0.0.104: the standards/ kind, aiuc-1 and iso-42001.
-    # 1.5.103 with agentspecs 0.0.143: a Guard extends a Policy; the Guardrails kind is gone.
-    # 1.5.42 with agentspecs 0.0.105: the policies/ kind carries authorize: and authorizer:.
-    # agentspecs 0.0.107: the register's listed tier, an organization's own harness, harness team members.
-    # agentspecs 0.0.110: Voice.spoken_as and where: machine, the voice extra on the person's machine.
-    # agentspecs 0.0.116: interface.avatar (was interface.assistant, now refused) and the 3D avatar, {kind: model3d, url};
-    # 0.0.117: the examples' app.py say avatar too.
-    # agentspecs 0.0.120: the sessions/ kind (the datalayer-session/1 file) and every
-    # harness's capabilities table; the schema's entry kinds as an enum.
-    # agentspecs 0.0.124: interface.theme.variant may be vscode, as primer-addons 1.0.41 lists it.
-    # agentspecs 0.0.127: PAP draft 0.3 in the pap block (company scopes with descriptions and hints, excluded tasks, the web interface) and pap_feedback classed send.
-    # agentspecs 0.0.128: Inbox triage offered — google-workspace, mail-triage and inbox-triage enabled.
-    # agentspecs 0.0.130 (0.0.129 unpublished): the catalogue offers four harnesses (Claude Code, Codex, OpenCode, Gemini CLI); a harness
-    # not offered says why (unavailable_because, offered_refusal), which the runtime, `agent` and the Studio say.
-    # agentspecs 0.0.132: the fourth harness is pi (pi-acp 0.0.34), Gemini CLI described and not offered; the
-    # catalogue's Python applications import agent_runtimes.apps.
-    # agentspecs 0.0.137: the coding-agent-behind-the-shield scene and code-explainer, scene recordings, stage.backdrop.
-    # agentspecs 0.0.138: permissions.computer.repository (a repository lent to an application), the space backdrop.
-    # agentspecs 0.0.139: colours by palette name.
-    # agentspecs 0.0.140: the minimal and orb backdrops.
-    # 1.6.17 with agentspecs 0.0.174: the example agent github-repositories, which an application may name.
-    # 1.6.24 with agentspecs 0.0.176: worker-aws-account and AgentCore Memory in the catalogue it validates against.
-    # 1.6.25 with agentspecs 0.0.178: record_recommendation drawn as its card; aws-account-agent keeps approvals,
-    # its week's report (recommendations-report, every Monday) and its email channel.
-    # 1.6.27 with agentspecs 0.0.179: Datalayer Steward for AWS (steward-aws, steward-aws, the tag steward).
-    # 1.6.28 with agentspecs 0.0.180: the odoo-accounting quarter-close tools, second round, classed.
-    # 1.6.29 with agentspecs 0.0.181: the skills load from datalayer_skills.skills.<name>; the Steward's application is aws-steward-agent.
-    # 1.6.37 with agentspecs 0.0.182: runtime_engine on every agent (datalayer or kagent) and example-kagent.
-    # 1.6.40 with agentspecs 0.0.183: runtime_engine agentcore, the third engine; the Steward for AWS runs on it.
-    # 1.6.48 with agentspecs 0.0.186: shopper, terra and shopify in the catalogue an
-    # application is validated against; five agents enabled, the home page's; the home page's demos.
-    # 1.6.49 with agentspecs 0.0.187: `listed` — example-simple and six others enabled, out of the pickers.
-    # 1.6.50 with agentspecs 0.0.188: `optional` — what an agent starts without; the Marketer drops LinkedIn.
-    # 1.6.51 with agentspecs 0.0.189: datalayer-social — posting on the linked accounts through IAM; optional connections.
-    # 1.6.53 with agentspecs 0.0.190: LinkedIn in datalayer-social (social-post-linkedin, social-comment-linkedin).
-    # 1.6.55 with agentspecs 0.0.191: the linkedin server back in the Marketer, on a browser session.
-    # 1.6.56 with agentspecs 0.0.193: Bluesky, everything through the linked account (datalayer-social).
-    # 1.6.58 with agentspecs 0.0.194: X through the linked account, held to the x-api-budget guardrail.
-    # 1.6.65 with agentspecs 0.0.199: datalayer-email, the Marketer's alerts.at.
-    # agentspecs 0.0.203: the Appspec's openapi, the one source of an app's MCP tools, REST endpoints and PAP operations.
-    # 1.8.7 with agentspecs 0.1.21: Claude Sonnet 5.5 on Bedrock the default, Opus 4 and Sonnet 4 retired,
-    # a disabled runtime engine not one an agent may name.
-    # 1.8.8 with agentspecs 0.1.22: Tavily is its hosted MCP server, its key a header; the crawl skill asks no key.
-    # 1.8.10 with agentspecs 0.1.24: Tavily a local process again (codemode reaches it), optional for the agents that name it.
-    "agentspecs>=0.5.0",  # one Agent spec, agent/v1: the applications and the Cogs merged into it (0.5.0); the anonymous shared applications, <agent>-anonymous-shared (0.4.8); the Code Explainer reads with its tools, Event Response names the place first (0.4.7); Accounting offers an action to approve, Crop Monitoring claims no download (0.4.6); Exchange Desk on the poppy files (0.4.5); an app adds to its agent, null resets (0.4.4); the Belgian Federal Assistant (0.4.3); core1 and run1: the egress allowlists and the identities' issuer (0.4.1); PAP is Poppy, the Belgian servers' new tools and belgium-regional-data (0.4.0); agents by their plain names, no worker- prefix (0.3.0); no example- or demo- specs, every agent and application a plain spec for one work (0.2.0); Tavily a local process again, optional for the agents that name it (0.1.24); the Cloud Steward (0.1.23); Tavily its hosted MCP server, where a credential is sent on its env-var (0.1.22); the person's Datalayer Spaces beside the conversation, the spaces UI and tool set on the four seed agents and their demos (0.1.20); the kernel tools under their editor's domain, the page notebook and document side-only (0.1.19); every spec names the frontend tools as the page hands them (0.1.18); the Data Analyst fills its Notebook and Document tabs, the page surfaces, normalized frontend tools, the public Library tools (0.1.17); the Data Analyst, data-analyst (0.1.16); the Traveller starts without Overture Maps (0.1.15); Loop is Agent: agent.app/v1, agent.scene/v1, agent.* slots (0.1.14); a protocol's roles (0.1.12); a UI spec's implementation (package, module, export, kind) and its backend entry point refusing empty dotted segments (0.1.10, 0.1.11); interface.composer_portal_disabled, the Composer on every application unless left out (0.1.9); the composer-portal UI on the public home's agents and demos (0.1.8); example pages in a Maker's words (0.1.7); a rehearsal tool line takes only its move's class, tool_line_fits (0.1.6); the Analyst renamed the Functional Analyst (functional-analyst, demo-functional-analyst) (0.1.5); the Analyst, the eighth seed agent, its demo-analyst, the page-excalidraw and page-mermaid sets and the analysis-header; a fragment saying `tools` refused; the direct providers' keys required on a Datalayer runtime too (0.1.4); Overture Maps for the Traveller (0.1.3); the demos' own read connections and a sheet built a step a response (0.1.2); deck_add_slides and the Marketer's outline in one call (0.1.1); the chat's side panels and the agent's notices, teams on models the platform serves, the seven demo applications' new versions (0.1.0); header UIs and the page-deck and page-sheet frontend tools, with the seven demo applications that carry them (0.0.219); image-stock and a skill's any_of_env_vars (0.0.218); demo-shopper 0.0.9, which orders through an approval at the Demo Shop (0.0.217; 0.0.8 browsed only, 0.0.216); the Jupyter Data Analyst, the seventh seed agent, its demo-jupyter-data-analyst, and demo-shopper 0.0.7 on read, propose, confirm (0.0.215); the Appspec's presentation and the six demos that say theirs (0.0.214); the Traveller (traveller, demo-traveller; 0.0.213); the Demo Shop: its bundled catalogue, read by agent_runtimes.tools.demo_shop (0.0.204); the Buy from a shop Stage (0.0.206); x-datalayer-gallery, OpenApiOperation.gallery (0.0.207); scope descriptions as the protocol's guide asks (0.0.208 to 0.0.210)
+    # The catalogue's skills, which the skill specs name as
+    # `datalayer_skills.skills.<name>`. Each skill's own dependencies are the
+    # extras `datalayer-skills[skills-<name>]`, installed where the skills'
+    # scripts run (docker/Dockerfile.agent-runtime installs `[skills]`). The
+    # skills that need the identity ask the runtime for it (`/api/v1/owner`).
+    "datalayer-skills>=0.7.13",
+    # The specs and their checks (`agent specs validate`): one Agent spec,
+    # agent/v1, its scenes, policies, standards, sessions and harnesses, and the
+    # catalogue an agent is validated against.
+    "agentspecs>=0.5.0",
     # The Datalayer orchestration extension`s wire-level constants
     # (`EXECUTION_FIELD`, `ENVELOPE_KEY`, ...), imported by
     # `context/delegation.py` and `guardrails/model_budget.py` rather than
     # each re-declaring its own copy of the same strings.
     # Unconditional, not under the `a2a` extra below: delegation
-    # metadata is read on the ACP path too. 1.0.0 is the first release under
-    # semver proper (the 0.0.x releases made no compatibility promise across
-    # even a patch bump, hence the one-release-wide pin until then); the
-    # field-name constants it exports are the ones 0.0.3 made public.
-    # 1.1.5: a self-hosted run says which process holds it (`held_by`), which the
-    # local sessions rule reads; resuming an ended team session names its clone command.
+    # metadata is read on the ACP path too. A self-hosted run says which
+    # process holds it (`held_by`), which the local sessions rule reads.
     "agent-teams>=1.1.5,<2",
     # Agent Shield: the Shield's engine —
     # the policy model and `decide`, the ACP channel and proxy, the audit
     # vocabulary, the SaaS client. agent-runtimes hosts it; it never imports
-    # agent-runtimes. Distribution `datalayer-agent-shield`, import `agent_shield`
-    # (PyPI refused `agent-shield`); 0.1.1 is the first real release (the ACP
-    # channel and proxy, the policy, the register, the audit), published from
-    # the v0.1.1 tag on 15 October 2026.
-    # 0.1.6: agent_shield.conformance and agent_shield.report, the evidence map and the
-    # conformance report ai-agents serves.
-    # 0.2.0: the authorizer port, the PAP classes and the company role.
-    # 0.2.4: agent_shield.acp.credential (the lending the adapter reuses), a terminal's
-    # output pushed while it runs, the audit's credential shapes fixed.
-    # 0.2.7: its sentences and the policy schema without decision numbers.
-    # 0.2.11: ShieldProxy.run_turn, the turn inside the `shield.turn` span the
-    # host opened (ACPAgent opens its own; 0.2.9-0.2.10 nested a second one).
+    # agent-runtimes. Distribution `datalayer-agent-shield`, import `agent_shield`:
+    # the conformance report ai-agents serves, the authorizer port, the PAP
+    # classes and the company role, the credential lending the adapter reuses,
+    # and ShieldProxy.run_turn, the turn inside the `shield.turn` span the host
+    # opened.
     "datalayer-agent-shield>=0.2.18,<0.3",
     # `CodeExecutionOutcome.outputs` — the mime bundles the A2UI converter
-    # draws from — arrived in 1.3.0; `code_sandboxes.environments`, the models
-    # the environments client is typed with, in 1.5.0;
-    # one subpackage per provider, and the typed Marimo kernel helper, in
-    # 1.10.0 (the 1.9.x flat module paths are deprecated aliases there); the
-    # agentcore variant (AgentCore Code Interpreter) in 1.12.0.
+    # draws from; `code_sandboxes.environments`, the models the environments
+    # client is typed with; one subpackage per provider, the typed Marimo
+    # kernel helper, and the agentcore variant (AgentCore Code Interpreter).
     "code-sandboxes>=1.12.4",
     "croniter",
     # Web Bot Auth's signature bases: RFC 9651
@@ -182,21 +90,16 @@ dependencies = [
     "ucp-sdk>=0.5.0,<0.6",
     # PACT's JWTs and receipts are verified with it.
     "PyJWT[crypto]>=2.10",
-    # A component placed from Python (`Application.component`) is checked
+    # A component placed from Python (`Agent.component`) is checked
     # against its JSON Schema, as its properties form checks it.
     "jsonschema>=4.18",
     # `datalayer_core.orchestration.Usage`, what an attempt spent as its worker
-    # reported it, arrived in 1.2.2.
-    # 1.2.3 is where a delegable agentspec becomes a discoverable, reachable
-    # descriptor: `from_agentspec` reads the contract and gives it an A2A
-    # endpoint. Below it, every capability query
-    # answers nothing.
-    # 1.2.8 sends a secret's value as it is, with no marker and nothing to
-    # decode: one representation end to end, which is what
-    # `datalayer secrets create` writes with.
-    # 1.2.31 imports jupyter_server (and jsonschema) only where used: the CLI starts
-    # without them (test_cli_start_imports).
-    "datalayer-core>=1.2.34",  # its default URLs on core1 and run1 (1.2.34)
+    # reported it; `from_agentspec`, a delegable agentspec as a discoverable,
+    # reachable descriptor with an A2A endpoint; a secret's value sent as it
+    # is; jupyter_server (and jsonschema) imported only where used, so the CLI
+    # starts without them (test_cli_start_imports); its default URLs on core1
+    # and run1.
+    "datalayer-core>=1.2.34",
     "fastapi",
     "filelock>=3.20.3",
     "httpx",
@@ -217,7 +120,7 @@ dependencies = [
     # requires `opentelemetry-sdk ~= its own version`. So a ceiling here does
     # not narrow a range, it selects one release of the whole stack, and
     # anything else in the environment with an opinion about OTEL then has
-    # nowhere to go. `<0.66` on the two 0.x packages was doing exactly that.
+    # nowhere to go.
     "opentelemetry-api>=1.45.0,<2.0.0",
     "opentelemetry-sdk>=1.45.0,<2.0.0",
     "opentelemetry-semantic-conventions>=0.66b0,<1.0",
@@ -241,8 +144,8 @@ dependencies = [
     "tiktoken>=0.5.0",
     "typer>=0.16.0",
     "urllib3>=2.6.3",
-    # The DevTools protocol of the browser on an application's computer
-    # (`apps/browser.py`).
+    # The DevTools protocol of the browser on an agent's computer
+    # (`agents/browser.py`).
     "websockets>=13",
 ]
 dynamic = ["version"]
@@ -262,13 +165,10 @@ anthropic = [
     "pydantic-ai-slim[anthropic]>=2.35.0,<2.60",
 ]
 openai = [
-    # The ceiling is the next MAJOR of the SDK, not the current one.
-    #
-    # pydantic-ai-slim moved its `openai` extra to `openai>=3.0.0` in 2.32.0,
-    # which our own `<3.0.0` then contradicted: pip could satisfy neither and
-    # the image stopped building. The only thing taken from the SDK directly
-    # is `AsyncAzureOpenAI`, whose arguments are unchanged in 3.x, so the
-    # ceiling was holding back the ecosystem rather than protecting anything.
+    # The ceiling is the next MAJOR of the SDK, not the current one:
+    # pydantic-ai-slim's `openai` extra asks for `openai>=3.0.0`, and the only
+    # thing taken from the SDK directly is `AsyncAzureOpenAI`, whose arguments
+    # are the same in 3.x.
     "openai>=2.29.0,<4.0.0",
     "pydantic-ai-slim[openai]>=2.35.0,<2.60",
 ]
@@ -278,8 +178,8 @@ google = [
     "pydantic-ai-slim[google]>=2.35.0,<2.60",
 ]
 aws = [
-    # pydantic-ai-slim[bedrock] asks for boto3>=1.42.63; capping the minor
-    # collided with litellm 1.98 (boto3>=1.43.1) in a shared environment.
+    # pydantic-ai-slim[bedrock] asks for boto3>=1.42.63; the minor is not
+    # capped, so a shared environment (litellm asks boto3>=1.43.1) resolves.
     "boto3>=1.42.96,<2",
     "pydantic-ai-slim[bedrock]>=2.35.0,<2.60",
 ]
@@ -289,23 +189,16 @@ a2a = [
     # uses, and writes `security_schemes` on the agent card; 2.1.1 takes the
     # card's output modes and hands the worker the modes a request accepts
     # (`accepted_output_modes`), which output formats rest on. The ceiling stays:
-    # a fasta2a minor release has changed its API before (`A2AClient`'s
-    # `base_url` became `agent`), so move it with the call sites.
+    # a fasta2a minor release may change its API, so move it with the call sites.
     "fasta2a>=2.1.1,<2.2",
 ]
-# The ACP client the orchestration adapter speaks, and the route serves.
-#
-# It was imported and declared nowhere — the same defect found in
-# ai-agents, and with the same failure: a dependency reached for at the
-# moment of doing the work is missing in every deployment that did not
-# happen to have it. The durable worker runs both adapters, so it is
-# `agent-runtimes[a2a,acp]` that it needs, and neither extra is optional
-# there.
+# The ACP client the orchestration adapter speaks, and the route serves. The
+# durable worker runs both adapters, so it is `agent-runtimes[a2a,acp]` that
+# it needs, and neither extra is optional there.
 # agent-client-protocol: the code uses names every release from 0.7.1 to
-# 0.12.1 has (McpServerStdio, not StdioMcpServer, which 0.8 removed), and its
-# ACP tests pass on 0.12.1. datalayer-agent-shield, a core dependency, still
-# caps it below 0.8 (its code imports names 0.9 renamed): that cap, not this
-# floor, is what an install resolves until agent-shield moves.
+# 0.12.1 has (McpServerStdio), and its ACP tests pass on 0.12.1.
+# datalayer-agent-shield, a core dependency, caps it below 0.8: that cap, not
+# this floor, is what an install resolves.
 acp = [
     "agent-client-protocol>=0.7.1",
 ]
@@ -324,16 +217,13 @@ voice = [
     "kokoro-onnx>=0.6.1,<0.7",
 ]
 ui = [
-    "ag-ui-protocol>=0.1.19,<1",  # 1.0.0 (17 September 2026) dropped ThinkingEndEvent and the thinking events transports/agui_stream.py writes; found on r1 in image 0.0.44
+    "ag-ui-protocol>=0.1.19,<1",  # 1.0 drops ThinkingEndEvent and the thinking events transports/agui_stream.py writes
     "agent-client-protocol>=0.7.1",
     "mcp-ui-server>=1.0.0,<1.1.0",
 ]
 # The A2UI reference packages: `a2ui-core` holds the protocol's catalogs (the
 # v0.9 basic catalog the renderer registers) and validation, `a2ui-agent-sdk`
-# the agent-side helpers on top of it (`a2ui.utils.validate_payload`). Since
-# 0.8.0 the SDK no longer requires google-adk, and with it the OTEL ceiling
-# that once kept this extra out of `all` and had it installed with --no-deps:
-# it resolves like any other extra now.
+# the agent-side helpers on top of it (`a2ui.utils.validate_payload`).
 #
 # The runtime's converter (`agent_runtimes/a2ui/executions.py`) carries the
 # catalog id as a literal, verified against `a2ui-core` in the tests; the
@@ -373,7 +263,7 @@ examples = [
 ]
 cli = [
     # The CLI talks to its agent over AG-UI (`CliTux.send_message`).
-    "ag-ui-protocol>=0.1.19,<1",  # 1.0.0 (17 September 2026) dropped ThinkingEndEvent and the thinking events transports/agui_stream.py writes; found on r1 in image 0.0.44
+    "ag-ui-protocol>=0.1.19,<1",  # 1.0 drops ThinkingEndEvent and the thinking events transports/agui_stream.py writes
     "agent-client-protocol>=0.7.1",
     "jupyter-nbmodel-client",
     "pillow",
@@ -382,7 +272,7 @@ cli = [
     "requests",
     "rich>=13.0.0",
     "textual",
-    # `agent apps package` builds an application's wheel.
+    # `agent specs package` builds an agent's wheel.
     "build",
     "hatchling",
 ]
@@ -398,9 +288,9 @@ chat = [
 agent-sudo = [
     "agent-sudo>=0.4.0rc14",
 ]
-# An application's agent written with another framework
+# An agent written with another framework
 # (`app.agent`): its runs become the session's steps, its tool calls decided by
-# the application's rules. Opt-in and out of `all`: each brings a framework of
+# the agent's rules. Opt-in and out of `all`: each brings a framework of
 # its own, and `app.agent` refuses one that is missing with the extra to install.
 langchain = [
     "langchain-core>=1.0.0,<2",
@@ -424,7 +314,7 @@ test = [
     # the default agentspecs name `bedrock:` models, which need boto3; the memory
     # tests keep memories with mem0 itself, two of them in a real PostgreSQL.
     "agent_runtimes[a2a,a2ui,aws,cli,memory,openai]",
-    # The app-memory tests keep their memories in mem0's FAISS store.
+    # The agent memory tests keep their memories in mem0's FAISS store.
     "faiss-cpu>=1.8",
     # The Steward's CloudFormation templates are linted and read in tests.
     "cfn-lint>=1.20",
@@ -442,7 +332,7 @@ test = [
     "hatchling",
     # The word error rate of the voice checks.
     "jiwer>=4.0.0",
-    # A notebook an application writes analyses in pandas and charts in
+    # A notebook an agent writes analyses in pandas and charts in
     # matplotlib; its test runs one (test_output_formats).
     "matplotlib",
     "pandas",

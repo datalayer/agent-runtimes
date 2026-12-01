@@ -106,19 +106,8 @@ class Report:
 
 
 def _require_agentspecs() -> Any:
-    try:
-        import agentspecs
-        from agentspecs import agents as module
-    except ImportError as error:  # pragma: no cover - agentspecs is a dependency
-        raise typer.BadParameter(
-            "Validating an agent needs agentspecs 0.0.28 or later."
-        ) from error
-    version = tuple(int(part) for part in agentspecs.__version__.split(".")[:3])
-    if version < (0, 0, 28):
-        raise typer.BadParameter(
-            f"Validating an agent needs agentspecs 0.0.28 or later; "
-            f"{agentspecs.__version__} is installed."
-        )
+    from agentspecs import agents as module
+
     return module
 
 
@@ -754,8 +743,7 @@ def _attach_report(path: Path, report: Report, agentspec_uid: str) -> bool:
     )
     from agent_runtimes.agent.launch import make_client
 
-    # ai-agents' own origin: Spacer and ai-agents need not share one (run1's
-    # ai-agents keeps it, Spacer answers on core1).
+    # ai-agents' own origin: Spacer and ai-agents need not share one.
     base_url = str(make_client()[0].urls.ai_agents_url).rstrip("/")
     try:
         validation.attach(

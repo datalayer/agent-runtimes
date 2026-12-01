@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """A direct provider's model is called by the agent itself, wherever the runtime
-routes its inference (the user, 7 November 2026): OpenRouter goes from the agent to
+routes its inference: OpenRouter goes from the agent to
 openrouter.ai with the person's OPENROUTER_API_KEY, never through ai-inference, which
 holds no account with it; Cloudflare keeps going through ai-inference on Datalayer.
 

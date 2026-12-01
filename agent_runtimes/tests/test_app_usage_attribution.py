@@ -208,7 +208,7 @@ def test_the_runtimes_session_agent_carries_what_its_agent_was_made_with(monkeyp
     )
 
 
-# --- a model the chat request names (drilled 2026-10-08) ---------------------
+# --- a model the chat request names ---------------------
 
 BEDROCK = "bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0"
 

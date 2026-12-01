@@ -153,12 +153,12 @@ def test_the_library_s_crop_monitoring_declares_its_servers_and_skills() -> None
     declared = declared_secrets(spec, resolve_agent=get_library_agent_spec)
     # earthdata's bearer, sent from this process: it never reaches the kernel,
     # where the code the model writes runs. Folded with its application, it
-    # reaches earthdata alone (agentspecs, 1 December 2026).
+    # reaches earthdata alone.
     assert declared.consumers["the MCP server earthdata"] == {"DATALAYER_API_KEY"}
     assert "the MCP server tavily" not in declared.consumers
     assert "DATALAYER_API_KEY" not in declared.kernel
     # The download's script reads the Earthdata login in the sandbox: offered
-    # there when the account has it, never required (agentspecs 0.0.65).
+    # there when the account has it, never required.
     assert {"EARTHDATA_USERNAME", "EARTHDATA_PASSWORD"} <= declared.kernel
     assert not any(
         "EARTHDATA" in name for names in declared.consumers.values() for name in names

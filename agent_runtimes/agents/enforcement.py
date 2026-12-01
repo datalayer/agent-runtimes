@@ -86,6 +86,7 @@ from pydantic_ai.exceptions import SkipToolExecution
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.tools import ToolDefinition
 
+from agent_runtimes.agents.anonymous_shared import visitor_refusal
 from agent_runtimes.agents.computer import (
     COMPUTER_CLASSES,
     SHELL_TOOLS,
@@ -141,7 +142,6 @@ from agent_runtimes.agents.saving import (
     signed,
 )
 from agent_runtimes.agents.saving import signature as sentence_for
-from agent_runtimes.agents.anonymous_shared import visitor_refusal
 from agent_runtimes.guardrails.common import GuardrailBlockedError
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
 from agent_runtimes.specs.actions import BACKEND_TOOL_ACTIONS, SERVER_ACTIONS
@@ -605,7 +605,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 )
             elif is_purchase(tool_name) and decided.behaviour != LEAVE_TO_ME:
                 # A purchase at a merchant is always asked of the person, by the
-                # gateway with the exact checkout (decided 2026-10-13): asked here
+                # gateway with the exact checkout: asked here
                 # too, it would be asked twice, the first time without what is bought.
                 decided = replace(decided, behaviour=DO_IT, because=GATEWAY_ASKS)
             return Enforced(tool_name, decided, inputs=self._company_inputs(tool_name))
@@ -896,14 +896,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
                 )
             proposed = propose(self.app, call.tool_name, args)
             if proposed:
-                # Recorded like any decision (found on r1, 14 October 2026:
-                # Exchange Desk's proposal left no decision in its record).
+                # Recorded like any decision.
                 if self.record is not None:
                     self.record(enforced)
                 # The tool does not run, and the run goes on: the sentence is
-                # its result, the model tells the person (found on r1,
-                # 13 October 2026: raised, it failed Exchange Desk's whole
-                # turn, so nothing proposed reached the person).
+                # its result, the model tells the person (raised, it would fail
+                # the whole turn, and nothing proposed would reach the person).
                 raise SkipToolExecution(proposed)
         # A tool the page runs, as the run or the spec declares it
         # (`page_tools`), never by its name alone: it changes only the screen

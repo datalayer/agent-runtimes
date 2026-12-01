@@ -73,7 +73,9 @@ def recorded(spec: AgentSpec, *turns: Any, **instance: Any) -> tuple[Agent, list
     send = kept_by_session(sent)
 
     instance = {"deployment_uid": "dep-1", **instance}
-    recorder = AgentRecorder(app=spec, agentspec_uid="app-1", version=3, send=send, **instance)
+    recorder = AgentRecorder(
+        app=spec, agentspec_uid="app-1", version=3, send=send, **instance
+    )
     agent: Agent = Agent(
         scripted(*turns),
         capabilities=[
@@ -123,7 +125,7 @@ async def test_a_session_is_sent_with_what_it_did():
 async def test_a_session_a_run_opens_names_its_applications_agent():
     """A hosted page's chat runs before its session is opened: the record's
     ``session`` entry still names the agent, without its version, or the
-    record lists the session nowhere (27 November 2026)."""
+    record lists the session nowhere."""
     agent, sent = recorded(app(["conversations"]), "Hello.")
     await agent.run("hi")
     opened = sent[0]["entries"][0]
@@ -395,7 +397,9 @@ def feedback_recorder(include: list[str]) -> tuple[AgentRecorder, list]:
 
     send = kept_by_session(sent)
 
-    recorder = AgentRecorder(app=app(include), agentspec_uid="app-1", version=3, send=send)
+    recorder = AgentRecorder(
+        app=app(include), agentspec_uid="app-1", version=3, send=send
+    )
     return recorder, sent
 
 
@@ -640,7 +644,7 @@ async def test_a_call_after_its_first_words_is_kept_in_the_record():
     """Words and a call in one response ("let me check…", then the search) do
     not end the turn: the run goes on, and the search and the answer after it
     are on the record — closed at the first words, the call was lost and the
-    judge read the answer as not from its sources (2026-10-10)."""
+    judge read the answer as not from its sources."""
     import asyncio
     import json
 

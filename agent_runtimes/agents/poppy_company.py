@@ -80,7 +80,7 @@ PACT_META_KEY = "pact"
 #: The mark around what the runtime tells the agent of a turn a personal
 #: agent asked (``asked_for_said``): kept in the record for its builder, never
 #: shown to the person — the chat and *Your conversations* leave it out by it
-#: (``askedOf``, agent-runtimes ``src/agents/agents/records.ts``; decided 2026-10-14).
+#: (``askedOf``, agent-runtimes ``src/agents/agents/records.ts``).
 ASKED_FOR_TAG = "asked-for"
 
 
@@ -88,13 +88,13 @@ def _marked(said: str) -> str:
     return f"<{ASKED_FOR_TAG}>{said}</{ASKED_FOR_TAG}>"
 
 
-#: The scope under which a PACT business is told who the person is (decided 2026-10-13).
+#: The scope under which a PACT business is told who the person is.
 PACT_PROFILE_SCOPE = "profile:read"
 
 
 def _profile_said(ours: Mapping[str, Any], scopes: list[str]) -> str:
     """The person's handle and display name, as ai-agents sends them to a PACT business under
-    ``profile:read`` (decided 2026-10-13), or ``""`` — never without that grant, never their email.
+    ``profile:read``, or ``""`` — never without that grant, never their email.
     """
     profile = ours.get("profile")
     if not isinstance(profile, Mapping) or PACT_PROFILE_SCOPE not in scopes:
@@ -117,10 +117,7 @@ def asked_for_said(meta: Any) -> str:
     signed in, what they granted, and under ``profile:read`` their handle and
     display name). The agent is told so before the
     request, in a line of its own marked ``ASKED_FOR_TAG`` (the person is never
-    shown it: decided 2026-10-14), and decides what to answer under its own
-    instructions — found on r1, 13 October 2026: never told, *Guest Desk*
-    answered a person who had signed in and granted ``profile:read`` that
-    nobody had, and *Exchange Desk* asked a signed-in person to sign in.
+    shown it), and decides what to answer under its own instructions.
     A perform turn says nothing here: its prompt is the confirmed operation.
 
     Never from a visitor's message: the gate marks a visitor's run, and a

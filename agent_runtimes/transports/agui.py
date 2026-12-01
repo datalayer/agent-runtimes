@@ -74,10 +74,8 @@ async def watch_run_stream(
     """
     A run's AG-UI stream, passed through, that always ends with a statement.
 
-    A Preview run on Datalayer gave no answer for minutes and nothing in the
-    runtime's logs (PAP browser pass, 2026-10-12): a run that ends in error
-    says so only to the page (`RUN_ERROR`), and a stream cut before its end
-    said so to nobody. Here each end is logged with the agent and how long
+    A run that ends in error says so only to the page (`RUN_ERROR`), and a
+    stream cut before its end says so to nobody. Here each end is logged with the agent and how long
     the run took — an error with its message, a stream the page closed
     before the run ended — and a stream that ends without `RUN_FINISHED` or
     `RUN_ERROR` ends with a `RUN_ERROR` of its own: the page never waits for

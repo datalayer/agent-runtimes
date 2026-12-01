@@ -261,8 +261,8 @@ async def get_mcp_toolsets_status(
 
     The agent answers with its model as soon as it is registered; its MCP
     servers start in the background, each said ``starting``, ``started`` (its
-    tools with it) or ``failed`` with ``reason``, a sentence a page shows
-    (the user, 8 November 2026). The same as a snapshot's ``mcpStatus``.
+    tools with it) or ``failed`` with ``reason``, a sentence a page shows.
+    The same as a snapshot's ``mcpStatus``.
     """
     from agent_runtimes.mcp import get_config_mcp_toolsets_status
     from agent_runtimes.routes.acp import _agents
@@ -364,7 +364,7 @@ async def give_inference_token_endpoint(
 
 
 class SocialTokenRequest(BaseModel):
-    """The runtime's social token, as the companion gives it (14 November 2026)."""
+    """The runtime's social token, as the companion gives it."""
 
     token: str
 
@@ -416,7 +416,7 @@ async def give_social_token_endpoint(
 
 
 class MailToMeRequest(BaseModel):
-    """A mail to the person this runtime runs for (the email skill, 15 November 2026)."""
+    """A mail to the person this runtime runs for (the email skill)."""
 
     subject: str
     text: str
@@ -771,7 +771,7 @@ async def list_catalog_skills(agent_id: str | None = None) -> dict[str, Any]:
         # the part before the colon.
         required = [ref.split(":")[0] for ref in (spec.envvars or [])]
         # Given when the account has them, never required; of `any_of`, one at
-        # least must be set for the skill to be activated (agentspecs 0.0.218).
+        # least must be set for the skill to be activated.
         optional = [
             str(ref).split(":")[0]
             for ref in (getattr(spec, "optional_env_vars", None) or [])
@@ -1522,10 +1522,8 @@ def _sandbox_to_interrupt(agent_id: str | None) -> Any:
     """The sandbox a person's interrupt should reach.
 
     The agent's own sandbox first — the one its code runs in — then the one
-    its codemode toolset holds, then the global sandbox. It used to start at
-    the toolset, whose proxy may resolve to the global sandbox: an interrupt
-    pressed while the agent's sandbox ran a loop was answered with "nothing
-    is executing".
+    its codemode toolset holds, then the global sandbox: the toolset's proxy
+    may resolve to the global sandbox while the agent's own runs the code.
     """
     from agent_runtimes.services.code_sandbox_manager import get_code_sandbox_manager
 
@@ -1632,8 +1630,7 @@ def _build_sandbox_ws_status(agent_id: str | None = None) -> dict[str, Any]:
                         )
                 sandbox_cls = type(agent_sandbox).__name__.lower()
                 # The agent's own sandbox says which variant it runs — an
-                # eval sandbox beside a global Jupyter one used to be reported
-                # as Jupyter. Not asked of the managed proxy: its attributes
+                # eval sandbox beside a global Jupyter one is no Jupyter. Not asked of the managed proxy: its attributes
                 # reach through to the global sandbox, creating it if need be.
                 own_variant = (
                     getattr(agent_sandbox, "variant", None)

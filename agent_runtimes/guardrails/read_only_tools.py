@@ -7,7 +7,7 @@ A tool of an MCP server asks a person before it runs, until that person
 approves it in the chat's tool menu. A tool the catalogue classes ``read``
 only (`agentspecs.actions`: it looks, and changes nothing) is approved by
 default instead: it runs without asking, and a tool that writes or acts
-still asks (the user, 26 November 2026). The person can still turn approval
+still asks. The person can still turn approval
 on for such a tool in the menu, and that choice wins (``streams.pubsub``).
 
 Only the catalogue says what a tool does. A server's own ``readOnlyHint`` is

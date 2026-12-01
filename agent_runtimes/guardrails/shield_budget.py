@@ -19,8 +19,8 @@ its credits from the model's price — the model catalogue's list price
 model, ``genai-prices`` (as pydantic-ai prices it) for any other; a model
 whose price is unknown cannot be held to a spend limit and the next request
 says so rather than spending unmeasured. A call through ai-inference is an
-OpenAI-compatible call genai-prices cannot place (found on r1, 16 October
-2026: ``us.anthropic.claude-sonnet-4-6`` under ``openai``), so the catalogue
+OpenAI-compatible call genai-prices cannot place (such as
+``us.anthropic.claude-sonnet-4-6`` under ``openai``), so the catalogue
 is read first.
 
 The state is per session — ``record.current_session()`` names the one the run
@@ -31,9 +31,7 @@ request); a run that ends before a response is whole — a client that leaves
 the stream as soon as the answer's text has ended, before the provider's
 usage chunk, a cancelled turn — has what pydantic-ai itself counted for the
 run (``ctx.usage``) reconciled into the session at the run's end, so what a
-session spent never stays below what its runs are known to have spent
-(found on r1, 15 October 2026: an abandoned stream's response was never
-counted).
+session spent never stays below what its runs are known to have spent.
 """
 
 from __future__ import annotations

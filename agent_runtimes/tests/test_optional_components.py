@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an agent starts without (agentspecs 0.0.188, the user, 14 November 2026).
+"""What an agent starts without (the user, 14 November 2026).
 
 An agent's spec names the MCP servers and skills it can do without (``optional``) and
 groups of which one at least must be set up (``optional.at_least_one``). One whose
@@ -37,17 +37,17 @@ def _having(names: Iterable[str]):
 def test_the_catalogue_says_what_the_marketer_and_the_shopper_start_without():
     marketer = get_agent_spec("marketer")
     assert marketer is not None and marketer.optional is not None
-    # The linkedin server, on a browser session signed in from the chat (agentspecs 0.0.191).
-    # No bluesky server (agentspecs 0.0.192) nor x server (0.0.194): Bluesky and X
+    # The linkedin server, on a browser session signed in from the chat.
+    # No bluesky server nor x server (0.0.194): Bluesky and X
     # are read and acted on with the linked account.
     assert marketer.optional.mcp_servers == ["discord", "linkedin"]
-    # Crawling a page asks no key (agentspecs, 25 November 2026): never something it starts without.
+    # Crawling a page asks no key: never something it starts without.
     assert marketer.optional.skills == [
         "github",
         "datalayer-email",
         "image-stock",
     ]
-    # Its posting tools, set up by a linked account (agentspecs 0.0.189), count for a network.
+    # Its posting tools, set up by a linked account, count for a network.
     assert marketer.optional.backend_tools == [
         "social-post-x",
         "social-read-x",
@@ -72,7 +72,7 @@ def test_the_catalogue_says_what_the_marketer_and_the_shopper_start_without():
             "social-post-linkedin",
         ]
     ]
-    # LinkedIn through IAM (agentspecs 0.0.190), and the linkedin server on a browser session
+    # LinkedIn through IAM, and the linkedin server on a browser session
     # signed in from the chat (0.0.191): without it, it reads nothing back.
     assert "linkedin" in [server.id for server in marketer.mcp_servers]
     assert "read nothing back" in " ".join((marketer.system_prompt or "").split())
@@ -163,8 +163,8 @@ def test_what_is_not_set_up_is_left_out_and_said():
     declared = declared_secrets(get_agent_spec("marketer"))
     left = declared.left_out(_having([]))
     assert left.servers == {"discord": NETWORKS["discord"]}
-    # image-stock requires nothing and has none of its provider keys (agentspecs 0.0.218).
-    # crawl asks no key (25 November 2026): it is never left out.
+    # image-stock requires nothing and has none of its provider keys.
+    # crawl asks no key: it is never left out.
     assert left.skills == {"github": ["GITHUB_TOKEN"], "image-stock": []}
     assert left.tools == {
         "social-post-bluesky": ["a linked Bluesky account"],

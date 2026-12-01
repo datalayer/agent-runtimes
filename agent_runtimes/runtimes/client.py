@@ -425,7 +425,7 @@ class RuntimesClient:
                         # A create that timed out may have been made all the
                         # same: one launch that took longer than the read
                         # timeout became four sandboxes, each reserving
-                        # credits (found live, 2026-09-19). The runtime this
+                        # credits. The runtime this
                         # request named is looked for before another is asked.
                         made = self._made_as(body.get("given_name"))
                         if made is not None:

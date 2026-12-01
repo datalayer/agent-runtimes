@@ -6,7 +6,7 @@
 Agent Substrate's egress gateway refuses every WebSocket upgrade ("egress
 denied: WebSocket upgrades are not supported"), so the listener of a Kagent
 actor never connected to ai-agents, and a tool that asked for approval waited
-on a decision that could not arrive (the drill of 26 November 2026). On an
+on a decision that could not arrive. On an
 actor, every approval is read at ai-agents one by one over plain HTTP, and a
 decision taken on the runtime's own page is sent to ai-agents over HTTP too:
 with the token that asked it, to ai-agents' usual name, nothing put in.

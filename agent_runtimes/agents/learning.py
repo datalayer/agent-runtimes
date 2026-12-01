@@ -9,7 +9,7 @@ An agent saved on Datalayer is given two tools:
   again — a name, a line saying when it serves, and its instructions. It is
   sent to ai-agents (`/api/ai-agents/v1/agents/skills/proposals`), where it
   queues for the agent's owner, who reviews it on the agent's
-  page in the Studio (decided 2026-10-06). Proposing changes nothing: the
+  page in the Studio. Proposing changes nothing: the
   agent does not use it.
 - ``use_learned_skill``: the skills its owner **approved**, listed, and one
   of them read in full to follow it. Read from ai-agents each time
@@ -156,11 +156,11 @@ class AgentLearningCapability(AbstractCapability[Any]):
             description: One line saying when the skill serves.
             instructions: What to do, step by step, in markdown.
         """
-        from agent_runtimes.agents.record import current_session
         from agent_runtimes.agents.anonymous_shared import (
-            in_visitor_turn,
             anonymous_shared_runtime,
+            in_visitor_turn,
         )
+        from agent_runtimes.agents.record import current_session
 
         if anonymous_shared_runtime() or in_visitor_turn():
             return (

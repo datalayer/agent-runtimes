@@ -720,7 +720,7 @@ def show_components(
     -------
     str
         That it is shown, or why not: a refusal is the call's answer, not its
-        failure, and the answer says it in words (2026-10-08).
+        failure, and the answer says it in words.
     """
     outputs = current_run_outputs()
     if outputs is None or not outputs.accepts(A2UI_MEDIA_TYPE):
@@ -739,8 +739,7 @@ def shown_refusal(refused: SurfaceRefused) -> str:
     """What ``show_components`` answers when the catalog would not draw what was given.
 
     The call succeeds with it: a refused surface is not a failed tool call
-    (the transcript said *show_components failed* when Odoo had no open
-    invoice and the table came empty, 2026-10-08). The agent is told why, and
+    (an empty table, say, when Odoo has no open invoice). The agent is told why, and
     to say it in its answer — or to show it again, corrected, when it read
     what the surface needs.
     """
@@ -763,8 +762,8 @@ def refused_action(message: Any) -> str:
     """
     from collections.abc import Mapping
 
-    from agent_runtimes.agents.rules import DO_IT
     from agent_runtimes.agents.anonymous_shared import visitor_refusal
+    from agent_runtimes.agents.rules import DO_IT
 
     meta = message.get("metadata") if isinstance(message, Mapping) else None
     ours = meta.get("agent") if isinstance(meta, Mapping) else None

@@ -105,14 +105,10 @@ _ROUTER_ALIASES = {"acp_router", "health_router"}
 def __getattr__(name: str) -> Any:
     """Fetch an export the first time it is asked for.
 
-    Importing this package used to build the whole server: the FastAPI app,
-    every route, every transport. A consumer that wanted only
-    `agent_runtimes.client` — a client, over HTTP, to a service somewhere
-    else — paid for all of it, and failed outright when any optional extra
-    was absent. `ag-ui-protocol` is declared under the `ui` extra, so an
-    install without that extra could not import this package AT ALL, and what
-    the user was shown was "agent-runtimes package is required for
-    DatalayerSandbox" — a message about the wrong package entirely.
+    Importing this package builds nothing: a consumer that wants only
+    `agent_runtimes.client` pays for no server, route or transport, and an
+    install without an optional extra (`ag-ui-protocol` is under `ui`) still
+    imports it.
 
     Nothing is imported here. What is asked for is imported then, so a
     missing extra breaks exactly the name that needs it and nothing else.

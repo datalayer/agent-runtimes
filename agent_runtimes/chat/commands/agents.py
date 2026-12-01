@@ -14,7 +14,7 @@ from ..runtime_auth import runtime_headers
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-from agent_runtimes.agent.commands import CommandArgSpec
+from reactor.slash import CommandArgSpec
 
 from .decisions import header_value
 

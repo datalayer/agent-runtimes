@@ -177,8 +177,8 @@ def opencode_permission() -> dict[str, str]:
 
     OpenCode allows every tool by default (``"*": "allow"``, its
     ``agent.ts``), and a tool it allows never sends ACP's
-    ``session/request_permission``: on r1, on 30 October 2026, an edit the
-    Shield answered *leave it to me* went through all the same. Asked, the
+    ``session/request_permission``: an edit the Shield answered *leave it to
+    me* would go through all the same. Asked, the
     Shield answers each step by the agent's Rules, and OpenCode does
     only what it allows. The wildcard first, then each tool by name, so a
     tool a project's configuration names is overridden where it stands.
@@ -195,10 +195,9 @@ def opencode_agents_asking() -> dict[str, dict[str, Any]]:
 def opencode_experimental() -> dict[str, Any]:
     """Keep OpenCode's loop going past a step the Shield refused.
 
-    OpenCode breaks its loop at a denied permission by default: on run1, on
-    1 December 2026, a read-only pipe the Shield answered *leave it to me*
-    ended the Code Explainer's turn before it said a word of its explanation.
-    Told the step was refused, the agent goes on without it. An edit refused
+    OpenCode breaks its loop at a denied permission by default: a step the
+    Shield answered *leave it to me* would end the turn before the agent said
+    a word. Told the step was refused, the agent goes on without it. An edit refused
     under a rule still ends the turn: the Shield fails it, in a sentence.
     """
     return {"continue_loop_on_deny": True}
@@ -519,7 +518,7 @@ ROUTES: dict[str, Route] = {
         AUTH_TOKEN_VARIABLE,
         headers_variable="ANTHROPIC_CUSTOM_HEADERS",
     ),
-    # OpenCode (the user's decision, 29 October 2026): ai-inference's own
+    # OpenCode: ai-inference's own
     # chat completions, on the platform's models and the account's credits,
     # through its own provider configuration.
     "opencode": Route(

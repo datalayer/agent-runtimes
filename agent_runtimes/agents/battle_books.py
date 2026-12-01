@@ -33,9 +33,7 @@ and the Anonymous Shared Runtime, holding no key at all, never starts them.
 **A public demo of the account that keeps the books.** The key is that
 account's own (datalayer-platform, whose Accounting the Stages show reading the
 same books with its principal). A visitor's run of one of that account's
-public deployments — the Accountant's and Terra's demos (the user, 19
-November 2026: "the demo agents should try to start mcp server as much as
-possible") — reaches with the key the gateway's servers its agent
+public deployments — the Accountant's and Terra's demos — reaches with the key the gateway's servers its agent
 connects to read only in its owner's account (`access: read`, `as: owner`):
 the deployment's owner, as ai-agents said it when the address was resolved
 (``owner_uid`` of its instance), must be the account IAM says the key is of
@@ -46,8 +44,7 @@ still held to reading (`anonymous_shared.visitor_refusal`).
 **A server outside the gateway with the account's own secret.** The same
 demos' optional read connections in their owner's account to a server that
 is not the gateway and is started with secrets of its own — the Traveller's
-``google-maps`` and its billed ``GOOGLE_MAPS_API_KEY`` (the user, 19 November
-2026) — take those secrets from one place alone: the account's own, read at
+``google-maps`` and its billed ``GOOGLE_MAPS_API_KEY`` — take those secrets from one place alone: the account's own, read at
 IAM with the key (:func:`owners_secrets_of`), for that account's deployment
 alone. The server is started with them, never through the process's
 environment, which is no source for them on the Anonymous Shared Runtime; and only a

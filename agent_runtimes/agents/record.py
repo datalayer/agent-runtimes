@@ -89,8 +89,8 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.tools import ToolDefinition
 
-from agent_runtimes.guardrails.credentials import redact, redacted
 from agent_runtimes.agents.loading import agent_id_of
+from agent_runtimes.guardrails.credentials import redact, redacted
 from agent_runtimes.types import AgentSpec
 
 logger = logging.getLogger(__name__)
@@ -961,14 +961,13 @@ class AgentRecorder:
                 # agent was swapped and the new agent's recorder goes
                 # on with the same session: no second opening, which said an
                 # agent of "" and had the record refuse every later entry of
-                # the session (found on r1, 21 October 2026).
+                # the session.
                 self._started.add(session)
                 _RECORDERS[session] = self
                 # And who the session is: its opener, as signed, and what woke
                 # it — or every entry of the new agent's turns goes to the
                 # record with no opener, and the person's own read of the
-                # session leaves them out (found on r1, 22 October 2026: a
-                # Codex turn after a swap had its `turn` row unread).
+                # session leaves them out.
                 carried: List[Tuple[Dict[str, Any], Dict[str, Any]]] = [
                     (self._opened, earlier._opened),
                     (self._opener_names, earlier._opener_names),
@@ -1016,11 +1015,10 @@ class AgentRecorder:
         record's re-index names one (``reindex_sessions``).
 
         A run that came before its session was opened (a hosted page's chat
-        sends its first turn at once) wrote a ``session`` entry naming an
-        agent of ``""`` (found on r1, 27 November 2026); so did every start
-        that gave no facts — a harness's session, a schedule's tick, a
-        question asked — (found on run1, 29 November 2026: a Code Explainer's
-        sessions, and most of the record's, listed nowhere).
+        sends its first turn at once) writes a ``session`` entry naming an
+        agent of ``""``; so does every start
+        that gives no facts — a harness's session, a schedule's tick, a
+        question asked.
         """
         from agent_runtimes.agents.sessions import _SESSIONS
 
@@ -1030,13 +1028,22 @@ class AgentRecorder:
             facts["agent"] = agent_id_of(self.app) or str(self.app.id or "")
         return facts
 
-    def _named(self, session: str, facts: Optional[Mapping[str, Any]]) -> Mapping[str, Any]:
+    def _named(
+        self, session: str, facts: Optional[Mapping[str, Any]]
+    ) -> Mapping[str, Any]:
         """``facts``, with an agent: :meth:`facts_of`'s when they name none."""
         given = dict(facts or {})
         if str(given.get("agent") or ""):
             return given
         known = self.facts_of(session)
-        return {**known, **{key: value for key, value in given.items() if key != "agent" and value not in (None, "")}}
+        return {
+            **known,
+            **{
+                key: value
+                for key, value in given.items()
+                if key != "agent" and value not in (None, "")
+            },
+        }
 
     def forget_started(self, session: str) -> None:
         """Let ``start`` say ``session`` started again: a resume on this
@@ -1317,7 +1324,9 @@ class AgentRecorder:
         try:
             await self.send(body)
         except Exception as error:  # noqa: BLE001 - a record is never worth a run
-            logger.warning("The record of %s was not sent: %s", body["agentspec_uid"], error)
+            logger.warning(
+                "The record of %s was not sent: %s", body["agentspec_uid"], error
+            )
 
     def named(
         self,
@@ -1778,7 +1787,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
         # A response that also calls a tool is not the last: words and a call
         # in one response ("let me check…", then the search) carry the run on,
         # and closing the turn at its words lost the call and every answer
-        # after it from the record (2026-10-10).
+        # after it from the record.
         called = False
         try:
             async for event in stream:

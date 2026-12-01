@@ -19,8 +19,8 @@ task grants, and it reaches exactly this:
   prefix**: Earthdata's three tools are ``search_earth_datasets``,
   ``search_earth_datagranules`` and ``download_earth_data_granules``, so the
   read pair is ``search_earth_*`` and ``earthdata_*`` matches nothing — a
-  member keyed from that pattern is refused every tool at the gateway
-  (2026-10-09, a drill). Tavily's happen to be named for it
+  member keyed from that pattern is refused every tool at the gateway.
+  Tavily's happen to be named for it
   (``tavily_search``, ``tavily_extract``, …), so ``tavily_*`` is right. Read
   the names in the catalogue's server (``agentspecs/mcp-servers/<server>.yaml``)
   rather than guessing from the server's name. The gateway lets it call the ``odoo_accounting_*``

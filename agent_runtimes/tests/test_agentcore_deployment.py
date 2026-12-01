@@ -364,7 +364,7 @@ def test_the_declared_secrets_are_read_as_the_caller_and_held_by_the_process(
 def test_an_agent_whose_tavily_is_optional_starts_without_the_key(
     monkeypatch: pytest.MonkeyPatch, deployed: Any, agentcore: TestClient
 ) -> None:
-    """web-researcher names Tavily optional (agentspecs 0.1.24): without the key it is
+    """web-researcher names Tavily optional: without the key it is
     not refused, and no key is given to the process."""
     from agent_runtimes.agentcore import secrets
 

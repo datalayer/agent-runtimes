@@ -939,15 +939,19 @@ class TestCommandsByTheRules:
             ("deny", "Change a file: any other command"),
         ]
 
-    def test_a_command_not_yet_said_is_asked_not_refused(
-        self, tmp_path: Path
-    ) -> None:
+    def test_a_command_not_yet_said_is_asked_not_refused(self, tmp_path: Path) -> None:
         from agent_shield.policy import Action
 
         # OpenCode's bash, pending: titled *bash*, its working directory, no
         # command. Refusing it refused `ls` before it was said.
         decision = decide(
-            Action(kind="execute", title="bash", path=".", inside=True, **{"class": "execute"}),
+            Action(
+                kind="execute",
+                title="bash",
+                path=".",
+                inside=True,
+                **{"class": "execute"},
+            ),
             Context(workspace=str(tmp_path)),
             policies_of(code_explainer_rules()),
         )
@@ -1413,7 +1417,9 @@ class TestSkillsLentInTheHarnessFormat:
         assert lent.protects(page) and lent.protects(tmp_path / "CLAUDE.md")
         assert not lent.protects(tmp_path / "notes.md")
         # Written again: the read-only file is replaced, not refused.
-        write_lent_files(tmp_path, reading_skills(), an_app(system_prompt_append="Terse."))
+        write_lent_files(
+            tmp_path, reading_skills(), an_app(system_prompt_append="Terse.")
+        )
         assert "Terse." in (tmp_path / "CLAUDE.md").read_text()
 
     def test_a_skill_with_secrets_says_datalayer_holds_them(self) -> None:
@@ -1436,7 +1442,7 @@ class TestSkillsLentInTheHarnessFormat:
             HarnessRefused, match="no skill named 'nope' in the catalogue"
         ):
             skill_specs_of(an_app(skills=["nope"]), reading_skills())
-        # Every skill of the catalogue is enabled (7 November 2026), so the
+        # Every skill of the catalogue is enabled, so the
         # disabled one is put there for the test.
         from agent_runtimes.specs import skills as skills_catalogue
         from agent_runtimes.types.types import SkillSpec
@@ -1987,7 +1993,9 @@ class TestResolvingACatalogueHarness:
         # Nothing of pi's own reaches outside the boundary.
         assert given["PI_OFFLINE"] == "1" and given["PI_TELEMETRY"] == "0"
 
-        monkeypatch.setitem(models._AGENTSPEC_INSTANCES, "pi-app", {"agentspec_uid": "app-1"})
+        monkeypatch.setitem(
+            models._AGENTSPEC_INSTANCES, "pi-app", {"agentspec_uid": "app-1"}
+        )
         agent = ACPAgent(
             agent_id="pi-app",
             harness=pi,

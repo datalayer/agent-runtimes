@@ -126,7 +126,7 @@ def tool_fits_of(scene: Any, beat_id: str) -> ToolFits:
     """Return agentspecs' `tool_line_fits` for one beat.
 
     A tool the line's pattern names fits only when its class is the move's
-    (`does: read` takes the system's reads alone, 20 November 2026).
+    (`does: read` takes the system's reads alone).
     """
     from agentspecs.scenes import tool_line_fits
 

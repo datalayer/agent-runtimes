@@ -190,7 +190,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             lines.append(f"    env={env_formatted},")
 
         lines.append(f"    required_env_vars={envvars_formatted},")
-        # The UI plugins it brings to the chat (agentspecs 0.0.196).
+        # The UI plugins it brings to the chat.
         if spec.get("ui"):
             lines.append(f"    ui={json.dumps(list(spec['ui']), ensure_ascii=False)},")
         # What the code its tools write reads in the code sandbox: given there
@@ -203,7 +203,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
                 + "],"
             )
         # What the runtime is given when the account has it, never required
-        # (LinkedIn's LINKEDIN_LI_AT, the person's session, 15 November 2026).
+        # (LinkedIn's LINKEDIN_LI_AT, the person's session).
         optional_envvars = spec.get("optional_envvars", [])
         if optional_envvars:
             lines.append(
@@ -211,7 +211,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
                 + ", ".join(f'"{v}"' for v in optional_envvars)
                 + "],"
             )
-        # The rest of what the spec says (the user, 7 November 2026): its tags,
+        # The rest of what the spec says: its tags,
         # where to read about it and get its key, and what its tools do.
         if spec.get("tags"):
             lines.append(f"    tags={list(spec['tags'])!r},")
@@ -513,7 +513,7 @@ def update_init_file(specs: list[dict[str, Any]], init_file: Path) -> None:
 
     # Generate new import lines - all names sorted alphabetically (ruff/isort order)
     # Only the catalogue and its readers are re-exported: entries are read by
-    # id, never by a version-named constant (decided 14 October 2026), so the
+    # id, never by a version-named constant, so the
     # *_MCP_SERVER_<version> constants stay in catalog_mcp_servers alone and a
     # version bump touches no caller (test_catalogue_by_id.py holds it).
     all_names = sorted(

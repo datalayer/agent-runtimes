@@ -9,7 +9,7 @@ own save does: the version left behind is kept as an `agentspecversion` item, an
 changed specification is the next version; the same one is not.
 
 An agent written in Python keeps its ``app.py`` in its item, beside
-the agent spec it builds (decided 2026-10-06): ``code`` —
+the agent spec it builds: ``code`` —
 ``{"file": "app.py", "text": ...}`` — saved by ``push`` of the file,
 versioned with the spec (a changed file is the next version, and the one
 left behind keeps its own), written back by ``pull``, and read by the

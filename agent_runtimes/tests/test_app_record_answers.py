@@ -178,7 +178,9 @@ def test_a_start_that_names_no_agent_names_its_applications() -> None:
         await asyncio.sleep(0)
 
     explainer = AGENT_CATALOGUE["code-explainer"]
-    bare = AgentSpec.model_validate({**explainer.model_dump(), "id": "bare", "extends": ""})
+    bare = AgentSpec.model_validate(
+        {**explainer.model_dump(), "id": "bare", "extends": ""}
+    )
 
     async def started(spec: AgentSpec, session: str, **facts: Any) -> None:
         recorder = AgentRecorder(app=spec, send=send)
@@ -191,13 +193,21 @@ def test_a_start_that_names_no_agent_names_its_applications() -> None:
         await started(
             explainer,
             "s-6",
-            facts={"agent": "", "title": "Explain it", "runs_on": {"kind": "runtime", "uid": "rt-9"}},
+            facts={
+                "agent": "",
+                "title": "Explain it",
+                "runs_on": {"kind": "runtime", "uid": "rt-9"},
+            },
         )
         await started(bare, "s-7")
 
     asyncio.run(run())
     openings = [body["entries"][0]["payload"] for body in sent]
-    assert [opening["agent"] for opening in openings] == ["code-explainer", "code-explainer", "bare"]
+    assert [opening["agent"] for opening in openings] == [
+        "code-explainer",
+        "code-explainer",
+        "bare",
+    ]
     assert openings[1]["title"] == "Explain it"
     assert openings[1]["runs_on"] == {"kind": "runtime", "uid": "rt-9"}
 
@@ -207,7 +217,7 @@ def test_a_swapped_in_recorder_goes_on_with_the_session_without_a_second_opening
 ):
     """After a swap the new agent's recorder adopts the session another
     recorder started on this runtime: no second opening, which said an agent of
-    ``""`` and had the record refuse every later entry (r1, 21 October 2026).
+    ``""`` and had the record refuse every later entry.
     A resume still writes its own opening."""
     sent: list = []
 

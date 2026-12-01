@@ -29,7 +29,7 @@ made for an agent:
 A Preview's computer is shown to whoever talks to it — the person who
 opened a session on the agent — or the machine itself. A deployment's,
 shared by everyone who opens it, is shown to its owner and the editors of
-its agent only, never to the people it acts for (decided 2026-10-06):
+its agent only, never to the people it acts for:
 ai-agents decides, asked with the caller's own token
 (`opening.ensure_may_see_computer`).
 """

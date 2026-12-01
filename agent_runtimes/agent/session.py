@@ -3,10 +3,8 @@
 
 """What a slash command is allowed to know about the session it runs in.
 
-Commands used to reach into the terminal object for everything: ``tux.agent_id``,
-``tux.server_url``, and whatever else happened to be an attribute. That couples
-every command to one front-end, and there are three (a terminal, a browser
-workspace, a JupyterLab panel).
+There are three front-ends (a terminal, a browser workspace, a JupyterLab
+panel), and a command knows none of them.
 
 :class:`AgentSession` is the seam. A command receives the session, not the UI, so
 the same command can be driven from a prompt_toolkit prompt or from a React

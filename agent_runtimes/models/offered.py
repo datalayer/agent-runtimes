@@ -171,8 +171,7 @@ _given: dict[str, Any] = {"token": None, "expires_at": None}
 #: How long whatever needs the runtime's token at once waits for it, in
 #: seconds (`await_inference_token`): an always-on deployment's first keep on a
 #: fresh runtime starts its harness as the companion is still giving the
-#: runtime its token (r1, 28 October 2026: an OpenCode agent's keep
-#: refused with the note below, and fine on the next try).
+#: runtime its token.
 INFERENCE_TOKEN_WAIT = float(
     os.environ.get("AGENT_RUNTIMES_INFERENCE_TOKEN_WAIT", "30")
 )

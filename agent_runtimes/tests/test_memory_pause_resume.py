@@ -265,8 +265,7 @@ def test_the_agent_s_spec_carries_mem0(agent_spec_id: str) -> None:
 
 @pytest.mark.parametrize("agent_spec_id", REMEMBERING_AGENTS)
 def test_the_agent_can_list_and_forget_what_it_remembers(agent_spec_id: str) -> None:
-    # The datalayer-memory skills: the Marketer's since agentspecs 0.0.167
-    # (9 November 2026), as the Crawler's since 0.0.166.
+    # The datalayer-memory skills, the Marketer's as the Crawler's.
     skills = {str(skill).split(":", 1)[0] for skill in _spec(agent_spec_id).skills}
     for skill in (
         "datalayer-memory-add",
@@ -331,9 +330,7 @@ def test_another_user_reads_none_of_it(
 def test_another_agent_of_the_same_user_reads_none_of_it(
     datalayer_runtime: Dict[str, str], fake_mem0: type[FakeMem0]
 ) -> None:
-    marketer = create_memory_backend(
-        "mem0", user_id="user-ada", agent_id="marketer"
-    )
+    marketer = create_memory_backend("mem0", user_id="user-ada", agent_id="marketer")
     other = create_memory_backend(
         "mem0", user_id="user-ada", agent_id="worker-researcher"
     )
@@ -345,9 +342,7 @@ def test_another_agent_of_the_same_user_reads_none_of_it(
 def test_mem0_is_built_again_when_the_runtime_s_token_is_renewed(
     datalayer_runtime: Dict[str, str], fake_mem0: type[FakeMem0]
 ) -> None:
-    backend = create_memory_backend(
-        "mem0", user_id="user-ada", agent_id="marketer"
-    )
+    backend = create_memory_backend("mem0", user_id="user-ada", agent_id="marketer")
     assert isinstance(backend, Mem0Backend)
     asyncio.run(backend.search("voice"))
     asyncio.run(backend.search("voice"))

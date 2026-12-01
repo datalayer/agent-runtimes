@@ -4,7 +4,7 @@
 """Every agent at its addresses.
 
 The call contract, who may call, the API, the MCP server, the web page and its
-gallery, poppy.json and the agent host (the user, 16 November 2026).
+gallery, poppy.json and the agent host.
 """
 
 from __future__ import annotations

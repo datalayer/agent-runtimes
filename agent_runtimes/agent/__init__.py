@@ -22,7 +22,7 @@ Each is imported when first named.
 
 from typing import Any
 
-from agent_runtimes.agent.commands import (
+from reactor.slash import (
     CommandArgSpec,
     CommandCollisionError,
     CommandHandler,
@@ -30,6 +30,7 @@ from agent_runtimes.agent.commands import (
     SlashCommandSpec,
     spec_from_module,
 )
+
 from agent_runtimes.agent.discovery import (
     ENTRY_POINT_GROUP,
     discover_slash_commands,

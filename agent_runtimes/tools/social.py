@@ -6,7 +6,7 @@
 The person links X, Bluesky and LinkedIn in Datalayer's Settings; IAM keeps the
 accounts' tokens — X's grant, which it refreshes, the Bluesky session bound to a
 key only IAM holds, LinkedIn's posting grant — and hands them to nobody. This runtime holds a **social
-token** instead (decided 14 November 2026): the person's own token, narrowed by
+token** instead: the person's own token, narrowed by
 IAM to its social routes and to this runtime while it runs, given by the
 companion as the runtime is assigned (``PUT /api/v1/configure/social/token``).
 It lasts fifteen minutes; the runtime renews it with itself ahead of its expiry
@@ -21,15 +21,14 @@ The tools, no secret pasted for any:
   word);
 - ``comment_on_linkedin`` comments as the person under a LinkedIn post they
   name (``send``, ``approval: manual``);
-- ``read_bluesky`` reads Bluesky as the person (15 November 2026): their
+- ``read_bluesky`` reads Bluesky as the person: their
   timeline, a person's posts, a thread and its replies, who liked or reposted a
   post, a profile, search of posts and people, their notifications, follows and
   followers (``read``);
 - ``reply_on_bluesky``, ``like_on_bluesky``, ``repost_on_bluesky`` and
   ``follow_on_bluesky`` act as the person on Bluesky, each asked first
   (``approval: manual``);
-- ``read_x`` reads X as the person (the user, 15 November 2026: "move X
-  read/write to iam"): their own profile, someone's, a post, their timeline,
+- ``read_x`` reads X as the person, through IAM: their own profile, someone's, a post, their timeline,
   their posts, their mentions, the replies to a post, a search of recent posts
   (``read``); ``reply_on_x``, ``like_on_x`` and ``repost_on_x`` act as the
   person on X, each asked first (``approval: manual``).
@@ -44,11 +43,11 @@ platform's for the month; ``read_x`` answers how many resources X returned
 (``resources``), which is what X bills.
 
 Bluesky is read with the person's own session, which IAM holds: no app
-password is pasted. A session connected before 15 November 2026 only posts;
-the tools say to connect Bluesky again in Settings to read.
+password is pasted. A session connected without reading only posts; the
+tools say to connect Bluesky again in Settings to read.
 
 LinkedIn lets Datalayer's agent post and comment as the member and read
-the member's profile, nothing more (14 November 2026): reading the member's
+the member's profile, nothing more: reading the member's
 posts, the comments and reactions on them, or an organization page needs
 LinkedIn's Community Management API, which Datalayer has not been granted. So
 there is no tool that reads LinkedIn posts, and the agent says so.
@@ -576,8 +575,7 @@ async def comment_on_linkedin(post: str, text: str) -> Any:
     return {"comment_urn": written.json().get("comment_urn")}
 
 
-# Bluesky, read and acted on as the person (the user, 15 November 2026: "for
-# Bluesky, make it clear we can do everything"). IAM's read routes, one per
+# Bluesky, read and acted on as the person: IAM's read routes, one per
 # AgentView method, with the person's own session; the answers are made short
 # here, so a timeline fits in a turn.
 
@@ -1028,7 +1026,7 @@ async def follow_on_bluesky(actor: str) -> Any:
     )
 
 
-# -- X, read and acted on as the person (15 November 2026) -----------------------
+# -- X, read and acted on as the person -----------------------
 
 #: What ``read_x`` reads, and the arguments each takes.
 X_READS: Dict[str, tuple[str, ...]] = {
@@ -1275,7 +1273,7 @@ async def repost_on_x(post: str) -> Any:
     return await _x_interact("reposts", post, "reposted")
 
 
-# -- A mail through Datalayer's mailer (15 November 2026) ---------------------------
+# -- A mail through Datalayer's mailer ---------------------------
 
 #: Whom a runtime mails: Datalayer's support, or the person it runs for. Never an address.
 MAIL_RECIPIENTS = ("support", "me")

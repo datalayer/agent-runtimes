@@ -650,7 +650,7 @@ def offered_agentspec_ids() -> list[str]:
     """The ids of the agents the catalogue offers, sorted: the ones `agent` offers.
 
     Enabled and listed: an enabled agent kept out of the pickers (``listed:
-    false``, agentspecs 0.0.187), as ``chat-agent``, runs by id only.
+    false``), as ``chat-agent``, runs by id only.
     """
     from agent_runtimes.specs.agents import list_agentspecs
 
