@@ -112,9 +112,9 @@ def test_list_and_show(fake: Runtime, remote: TestClient) -> None:  # noqa: F811
     ]
     assert set("".join(rows[1])) <= set("-:")
     by_uid = {row[1]: row for row in rows[2:]}
-    assert by_uid["session-k001"][2:6] == ["paused", "app", "notes-assistant", "1"]
+    assert by_uid["session-k001"][2:6] == ["paused", "agent", "notes-assistant", "1"]
     assert by_uid["session-k001"][7] == "Refactor the billing module"
-    assert by_uid["session-k002"][2:6] == ["open", "app", "notes-assistant", "1"]
+    assert by_uid["session-k002"][2:6] == ["open", "agent", "notes-assistant", "1"]
     assert by_uid["session-k002"][7] == "Two"
     assert (
         runner.invoke(command.app, ["list", "--state", "paused"]).output.count(

@@ -28,7 +28,7 @@ from agent_runtimes.commands import sessions as sessions_command
 def _row(uid: str, **fields: Any) -> Paused:
     said: dict = {
         "uid": uid,
-        "kind": "agent",
+        "kind": "runtime-agent",
         "agent": "default",
         "title": "A conversation",
         "where": ON_DATALAYER,
@@ -50,7 +50,7 @@ ROWS = [
         agentspec_uid="agent:marketer",
         started_at="2026-11-10T09:00:00+00:00",
     ),
-    _row("01APPSESSION", kind="application", agentspec_uid="app-1", agent="desk"),
+    _row("01APPSESSION", kind="agent", agentspec_uid="app-1", agent="desk"),
     _row("01ENDEDONE", state="ended"),
 ]
 

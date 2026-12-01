@@ -163,7 +163,7 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: FileSessionStore) 
     }
     assert by_uid["local-paused-1"] == Paused(
         uid="local-paused-1",
-        kind="agent",
+        kind="runtime-agent",
         agent="chat-agent",
         title="Title of local-paused-1",
         where="local",
@@ -188,7 +188,7 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: FileSessionStore) 
     # resumed from the terminal, named as its agent.
     preview = by_uid["preview-1"]
     assert (preview.kind, preview.resumable, preview.agentspec_name, preview.where) == (
-        "application",
+        "agent",
         True,
         "Decide",
         "cloud",
@@ -197,7 +197,7 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: FileSessionStore) 
     # terminal too, on Datalayer, where it lives; its address is kept.
     deployed = by_uid["cloud-app-1"]
     assert (deployed.kind, deployed.resumable, deployed.agentspec_name, deployed.where) == (
-        "application",
+        "agent",
         True,
         "Exchange Desk",
         "cloud",
@@ -225,7 +225,7 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: FileSessionStore) 
 def test_a_line_says_kind_agent_title_where_and_when() -> None:
     row = Paused(
         uid="u",
-        kind="agent",
+        kind="runtime-agent",
         agent="marketer",
         title="The autumn campaign",
         where="cloud",
@@ -233,11 +233,11 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
         started_at="2026-11-11T09:00:00+00:00",
     )
     assert paused_line(row, NOW) == (
-        "Agent session · marketer · “The autumn campaign” · u · started 3 hours ago"
+        "Runtime agent session · marketer · “The autumn campaign” · u · started 3 hours ago"
     )
     here = Paused(
         "u",
-        "application",
+        "agent",
         "crawler",
         "",
         "local",
@@ -246,9 +246,9 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
         agentspec_uid="app-1",
         agentspec_name="Exchange Desk",
     )
-    # An agent's session is named by its agent, not its agent.
+    # An agent's session is named by its agent's name, not its agentspec.
     assert paused_line(here, NOW) == (
-        "Application session · Exchange Desk · “(no title)” · u"
+        "Agent session · Exchange Desk · “(no title)” · u"
     )
 
 
@@ -284,15 +284,15 @@ def test_each_session_is_resumed_where_it_lives(files: FileSessionStore) -> None
 
     # A seat of a team run: its run is what is resumed.
     plan = resume_plan(by_uid["seat-1"])
-    assert (plan.team_run, plan.application, plan.uid) == ("exec_400b", "", "seat-1")
+    assert (plan.team_run, plan.agentspec_uid, plan.uid) == ("exec_400b", "", "seat-1")
 
     # A deployment's session is resumed on a runtime launched for it.
     plan = resume_plan(by_uid["cloud-app-1"])
-    assert (plan.application, plan.deployment, plan.cloud) == ("app-1", "dep-1", True)
+    assert (plan.agentspec_uid, plan.deployment, plan.cloud) == ("app-1", "dep-1", True)
 
     # An agent's Preview is resumed by starting its agent.
     plan = resume_plan(by_uid["preview-1"])
-    assert (plan.uid, plan.application, plan.cloud) == ("preview-1", "decide", True)
+    assert (plan.uid, plan.agentspec_uid, plan.cloud) == ("preview-1", "decide", True)
     assert plan.deployment == ""
 
     # A cloud one is resumed on Datalayer, a local one on this machine,
@@ -304,7 +304,7 @@ def test_each_session_is_resumed_where_it_lives(files: FileSessionStore) -> None
         True,
         "",
     )
-    assert plan.application == ""
+    assert plan.agentspec_uid == ""
     plan = resume_plan(by_uid["local-paused-1"])
     # Kept in files: its server reads the files, signed in or not.
     assert (plan.agent, plan.cloud, plan.session_store) == (
@@ -395,8 +395,8 @@ def test_an_application_picked_is_started_and_resumed() -> None:
     from agent_runtimes.commands import agentspecs as apps
 
     wiring = P(cli.__file__).read_text()
-    assert "if plan.application:" in wiring
-    assert "resume_application_session(" in wiring
+    assert "if plan.agentspec_uid:" in wiring
+    assert "resume_agent_session(" in wiring
     source = P(apps.__file__).read_text()
     assert "configure_on(base_url, document, agentspec_uid=studio_uid or None)" in source
     assert "resume=session_uid," in source

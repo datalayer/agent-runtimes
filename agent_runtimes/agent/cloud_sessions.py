@@ -27,7 +27,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional
 
-from agent_runtimes.agents.record import agentspec_uid_of_agent, session_kind
+from agent_runtimes.agents.record import agentspec_uid_of_runtime_agent, session_kind
 
 #: Where Runtimes serves the Operator's sessions API.
 SESSIONS_PATH = "/api/runtimes/v1/sessions"
@@ -155,7 +155,7 @@ def as_listed(
     # Every session runs an agent (`runs.kind` agent): one naming its saved
     # agent spec (`agentspecUid`) is that spec's, the others the agent's own.
     spec = str(runs.get("agentSpecId") or "")
-    agentspec_uid = str(runs.get("agentspecUid") or "") or agentspec_uid_of_agent(spec)
+    agentspec_uid = str(runs.get("agentspecUid") or "") or agentspec_uid_of_runtime_agent(spec)
     kind = session_kind(agentspec_uid)
     last_activity = _moment(answer.get("last_activity_at"))
     return {

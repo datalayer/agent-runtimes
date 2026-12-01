@@ -44,6 +44,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import typer
 from rich.console import Console
 
+from agent_runtimes.agents.record import session_kind_label
+
 app = typer.Typer(
     name="sessions",
     help=(
@@ -237,8 +239,8 @@ def session_line(session: Dict[str, Any]) -> str:
         for part in (
             str(session.get("uid") or ""),
             f"{session.get('state', ''):<6}",
-            # What it is a session of: an agent, or an agent run as such.
-            f"{'agent' if session.get('kind') == 'agent' else 'app':<5}",
+            # What it is a session of: an agent, or a runtime agent.
+            f"{session_kind_label(session.get('kind')):<7}",
             str(session.get("agent") or ""),
             f"{turns} turn{'s' if turns != 1 else ''}",
             where,
@@ -379,7 +381,7 @@ def start_over_command(row: Any) -> List[str]:
     from agent_runtimes.agent.paused import ON_DATALAYER
 
     place = "--cloud" if row.where == ON_DATALAYER else "--local"
-    if row.kind == "agent":
+    if row.kind == "runtime-agent":
         return ["-a", row.agent, place]
     return ["specs", "run", row.agentspec_uid] + (["--cloud"] if place == "--cloud" else [])
 

@@ -278,7 +278,7 @@ def test_two_groups_every_state_and_a_filter(files: FileSessionStore) -> None:
     line = picker.row_line(groups["cloud"][0], NOW)
     assert (
         line
-        == "cloud-agent  paused  agent  default  4 turns  3 hours ago  — The autumn campaign"
+        == "cloud-agent  paused  runtime  default  4 turns  3 hours ago  — The autumn campaign"
     )
     # Typing filters; a number chooses a row; arrows move.
     model.type("autumn")
@@ -393,10 +393,10 @@ def test_the_picker_in_a_terminal_answers_the_key_pressed(
 
 def _many(here: int, there: int) -> List[Paused]:
     return [
-        Paused(f"here-{n}", "agent", "chat-agent", "T", ON_THIS_MACHINE, "file", "")
+        Paused(f"here-{n}", "runtime-agent", "chat-agent", "T", ON_THIS_MACHINE, "file", "")
         for n in range(here)
     ] + [
-        Paused(f"there-{n}", "agent", "chat-agent", "T", ON_DATALAYER, "record", "")
+        Paused(f"there-{n}", "runtime-agent", "chat-agent", "T", ON_DATALAYER, "record", "")
         for n in range(there)
     ]
 
@@ -504,7 +504,7 @@ def test_what_resumes_and_what_starts_over() -> None:
 
     agent = Paused(
         "01M7AGENT",
-        "agent",
+        "runtime-agent",
         "default",
         "T",
         "cloud",
@@ -514,11 +514,11 @@ def test_what_resumes_and_what_starts_over() -> None:
     )
     assert resume_command(agent) == ["--resume", "01M7AGENT"]
     assert start_over_command(
-        Paused("u", "agent", "chat-agent", "T", "local", "file", "")
+        Paused("u", "runtime-agent", "chat-agent", "T", "local", "file", "")
     ) == ["-a", "chat-agent", "--local"]
     assert start_over_command(
         Paused(
-            "u", "application", "decide", "T", "cloud", "record", "", agentspec_uid="decide"
+            "u", "agent", "decide", "T", "cloud", "record", "", agentspec_uid="decide"
         )
     ) == ["specs", "run", "decide", "--cloud"]
 
@@ -809,10 +809,10 @@ def test_delete_without_a_uid_goes_through_every_session_and_asks_each() -> None
     from agent_runtimes.commands import sessions as command
 
     rows = [
-        Paused("01-a", "agent", "chat-agent", "A", ON_THIS_MACHINE, "file", ""),
-        Paused("01-b", "agent", "chat-agent", "B", ON_DATALAYER, "record", ""),
-        Paused("01-c", "agent", "chat-agent", "C", ON_DATALAYER, "record", ""),
-        Paused("01-d", "agent", "chat-agent", "D", ON_THIS_MACHINE, "file", ""),
+        Paused("01-a", "runtime-agent", "chat-agent", "A", ON_THIS_MACHINE, "file", ""),
+        Paused("01-b", "runtime-agent", "chat-agent", "B", ON_DATALAYER, "record", ""),
+        Paused("01-c", "runtime-agent", "chat-agent", "C", ON_DATALAYER, "record", ""),
+        Paused("01-d", "runtime-agent", "chat-agent", "D", ON_THIS_MACHINE, "file", ""),
     ]
     answers = {
         "01-a": command.DELETE_YES,
@@ -853,7 +853,7 @@ def test_stop_ends_the_walk_and_deletes_nothing_more() -> None:
     from agent_runtimes.commands import sessions as command
 
     rows = [
-        Paused(f"01-{n}", "agent", "chat-agent", "T", ON_THIS_MACHINE, "file", "")
+        Paused(f"01-{n}", "runtime-agent", "chat-agent", "T", ON_THIS_MACHINE, "file", "")
         for n in range(3)
     ]
     replies = iter([command.DELETE_YES, command.DELETE_STOP, command.DELETE_YES])

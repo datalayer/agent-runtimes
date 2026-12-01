@@ -88,25 +88,25 @@ describe('what a runtime says it can do', () => {
       [
         {
           uid: 's-old',
-          kind: 'agent',
+          kind: 'runtime-agent',
           state: 'paused',
           started_at: '2026-11-10T00:00:00Z',
         },
         {
           uid: 's-new',
-          kind: 'agent',
+          kind: 'runtime-agent',
           state: 'open',
           started_at: '2026-11-11T00:00:00Z',
         },
         {
           uid: 's-app',
-          kind: 'application',
+          kind: 'agent',
           state: 'open',
           started_at: '2026-11-12T00:00:00Z',
         },
         {
           uid: 's-ended',
-          kind: 'agent',
+          kind: 'runtime-agent',
           state: 'ended',
           started_at: '2026-11-13T00:00:00Z',
         },
@@ -144,7 +144,7 @@ describe('useRuntimeAgent', () => {
       [
         {
           uid: 's-1',
-          kind: 'agent',
+          kind: 'runtime-agent',
           state: 'open',
           started_at: '2026-11-22T00:00:00Z',
         },
@@ -168,7 +168,7 @@ describe('useRuntimeAgent', () => {
 
   it('goes on with the session the host kept, in place of the one held', async () => {
     const { fetcher } = runtime({ version: '1.7.3', agent_sessions: true }, [
-      { uid: 's-1', kind: 'agent', state: 'open' },
+      { uid: 's-1', kind: 'runtime-agent', state: 'open' },
     ]);
     const { result } = renderHook(() =>
       useRuntimeAgent({

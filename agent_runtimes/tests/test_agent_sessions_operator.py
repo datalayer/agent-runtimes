@@ -208,12 +208,12 @@ def test_the_pickers_cloud_group_is_the_operators(
     assert (on_runtime.where, on_runtime.state, on_runtime.kind) == (
         ON_DATALAYER,
         "open",
-        "application",
+        "agent",
     )
     assert (on_runtime.runs_on, on_runtime.runs_on_id) == ("runtime", "01rt")
     assert on_runtime.title == "Quarterly numbers" and on_runtime.turns == 4
     agentcore = by_uid["01PAUSEDAGENTCORE"]
-    assert agentcore.kind == "agent" and agentcore.agentspec_uid == "agent:chat-agent"
+    assert agentcore.kind == "runtime-agent" and agentcore.agentspec_uid == "agent:chat-agent"
     assert (agentcore.runs_on, agentcore.runs_on_id) == (
         "agentcore",
         "arn:aws:bedrock:x",

@@ -121,7 +121,7 @@ from agent_runtimes.agents.pages import AGENT_PAGE, page_values
 from agent_runtimes.agents.record import (
     AgentRecorder,
     agent_recorder,
-    agentspec_uid_of_agent,
+    agentspec_uid_of_runtime_agent,
     runtime_runs_on,
     send_later,
     session_kind,
@@ -785,7 +785,7 @@ class LiveSession:
 
     @property
     def kind(self) -> str:
-        """What it is a session of: an ``agent``, or an ``agent`` run as such."""
+        """What it is a session of: an ``agent`` or a ``runtime-agent`` (`session_kind`)."""
         return session_kind(self.instance.get("agentspec_uid"))
 
     @property
@@ -2597,7 +2597,7 @@ class LiveSession:
         person = str(self.acts_as.get("uid") or "")
         if self.acts_as.get("kind") != "person" or not person:
             return bearer
-        if self.kind == "agent":
+        if self.kind == "runtime-agent":
             # An agent run as such is no Preview: the person's own token, as
             # their agent always ran with.
             return bearer
@@ -2727,7 +2727,7 @@ class LiveSession:
             # A client that has the whole answer stops reading, which
             # cancels the turn while its agent's run winds up: the answer
             # of an agent run as such is the conversation's all the same.
-            if finished and self.kind == "agent":
+            if finished and self.kind == "runtime-agent":
                 keep()
             raise
         if status >= 300:
@@ -2880,7 +2880,7 @@ class LiveSession:
 
         async def work() -> None:
             """The turn."""
-            if self.kind == "agent":
+            if self.kind == "runtime-agent":
                 await self._agent_turn(text, body, bearer, told=header_told)
                 return
             words, parts = await asyncio.to_thread(self._files_for_agent, files)
@@ -3229,7 +3229,7 @@ def agent_as_app(
         description=str(stored.get("description") or ""),
         record=AgentRecordSpec(include=["conversations", "actions"]),
     )
-    return app, {"agentspec_uid": agentspec_uid_of_agent(spec_id)}
+    return app, {"agentspec_uid": agentspec_uid_of_runtime_agent(spec_id)}
 
 
 def _agent_maker(agent_id: str) -> Callable[[Session], SessionAgent]:

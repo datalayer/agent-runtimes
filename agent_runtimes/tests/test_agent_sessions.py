@@ -25,7 +25,7 @@ from pydantic_ai import Agent
 from pydantic_ai.models.function import FunctionModel
 
 from agent_runtimes.agents import sessions
-from agent_runtimes.agents.record import agentspec_uid_of_agent, session_kind
+from agent_runtimes.agents.record import agentspec_uid_of_runtime_agent, session_kind
 from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
 from agent_runtimes.memory.registry import (
     register_memory_backend,
@@ -123,10 +123,10 @@ def _run(
 
 
 def test_the_kind_is_said_by_the_applications_uid() -> None:
-    assert agentspec_uid_of_agent("marketer") == "agent:marketer"
-    assert session_kind("agent:marketer") == "agent"
-    assert session_kind("app-1") == "application"
-    assert session_kind("") == "application"
+    assert agentspec_uid_of_runtime_agent("marketer") == "agent:marketer"
+    assert session_kind("agent:marketer") == "runtime-agent"
+    assert session_kind("app-1") == "agent"
+    assert session_kind("") == "agent"
 
 
 def test_an_agent_made_as_such_is_the_application_of_that_one_agent(
@@ -166,7 +166,7 @@ def test_a_run_opens_a_session_listed_paused_resumed_and_ended(
     [listed] = remote.get(SESSIONS, headers=as_("ada")).json()["sessions"]
     assert (listed["uid"], listed["kind"], listed["state"], listed["agent"]) == (
         "session-a001",
-        "agent",
+        "runtime-agent",
         "open",
         SPEC,
     )
@@ -191,7 +191,7 @@ def test_a_run_opens_a_session_listed_paused_resumed_and_ended(
     [recorded] = remote.get(SESSIONS, headers=as_("ada")).json()["sessions"]
     assert (recorded["held"], recorded["kind"], recorded["state"]) == (
         False,
-        "agent",
+        "runtime-agent",
         "paused",
     )
     assert recorded["turns"] == 2
@@ -249,7 +249,7 @@ def test_a_run_opens_a_session_listed_paused_resumed_and_ended(
     [last] = remote.get(SESSIONS, headers=as_("ada"), params={"state": "ended"}).json()[
         "sessions"
     ]
-    assert (last["uid"], last["kind"], last["turns"]) == ("session-a001", "agent", 3)
+    assert (last["uid"], last["kind"], last["turns"]) == ("session-a001", "runtime-agent", 3)
     gone = remote.post(
         f"{SESSIONS}/session-a001/resume", headers=as_("ada"), json={"agent": AGENT}
     )
@@ -290,7 +290,7 @@ def test_an_applications_session_says_application(
         )
     )
     said = remote.get(f"{SESSIONS}/session-a003", headers=as_("ada")).json()
-    assert said["kind"] == "application"
+    assert said["kind"] == "agent"
 
 
 def test_pausing_gives_the_memory_the_turns_it_was_not_given_yet(
@@ -421,8 +421,8 @@ def test_the_machine_itself_lists_the_record_as_the_person_whose_token_it_sends(
     assert (asked[0]["bearer"], asked[0]["opened_by"]) == ("ada", "ada")
     # The record's rows say their kind too, from the agent they name.
     assert [(s["uid"], s["kind"], s["held"]) for s in listed] == [
-        ("session-a007", "agent", False),
-        ("session-a008", "application", False),
+        ("session-a007", "runtime-agent", False),
+        ("session-a008", "agent", False),
     ]
 
 

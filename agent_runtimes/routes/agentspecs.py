@@ -1501,7 +1501,7 @@ async def _acts_as(
     if not deployment:
         if (
             caller.kind == "person"
-            and session_kind(instance.get("agentspec_uid")) == "agent"
+            and session_kind(instance.get("agentspec_uid")) == "runtime-agent"
         ):
             # An agent run as such is no Preview: it runs as the person,
             # with their own token, as their agent always did.

@@ -81,7 +81,7 @@ class Paused:
 
     uid: str
     kind: str
-    """``agent`` or ``agent``."""
+    """``agent`` or ``runtime-agent`` (`session_kind`)."""
     agent: str
     title: str
     where: str
@@ -118,7 +118,7 @@ class Paused:
         """Whether `agent` resumes it from the terminal."""
         return not self.why_not and bool(
             self.team_run
-            or (self.agent if self.kind == "agent" else self.agentspec_uid)
+            or (self.agent if self.kind == "runtime-agent" else self.agentspec_uid)
         )
 
 
@@ -135,9 +135,9 @@ class ResumePlan:
     """The store its server must read (``AGENT_RUNTIMES_SESSION_STORE``), or
     ``""`` for the one the environment names: a session kept in files is
     read from the files, signed in or not."""
-    application: str = ""
-    """For an agent's session, the agent to start (its uid in
-    the record); ``""`` for an agent's, whose agentspec is started."""
+    agentspec_uid: str = ""
+    """For an agent's session, the agent to start (its uid in the record);
+    ``""`` for a runtime agent's, whose catalogue agentspec is started."""
     deployment: str = ""
     """For a deployment's session, the deployment a runtime is launched for."""
     team_run: str = ""
@@ -150,7 +150,7 @@ def resume_plan(row: Paused) -> ResumePlan:
     # agent of its record is the one its runtime called it by.
     agent = (
         row.agentspec_uid[len("agent:") :]
-        if row.kind == "agent" and row.agentspec_uid.startswith("agent:")
+        if row.kind == "runtime-agent" and row.agentspec_uid.startswith("agent:")
         else row.agent
     )
     return ResumePlan(
@@ -158,8 +158,8 @@ def resume_plan(row: Paused) -> ResumePlan:
         agent=agent,
         cloud=row.where == ON_DATALAYER,
         session_store=FILE if row.store == FILE else "",
-        application=row.agentspec_uid
-        if row.kind == "application" and not row.team_run
+        agentspec_uid=row.agentspec_uid
+        if row.kind == "agent" and not row.team_run
         else "",
         deployment=row.deployment_uid,
         team_run=row.team_run,
@@ -326,7 +326,7 @@ def paused_of(
                 address = f"{SITE}/executions/{team_run}"
             else:
                 why_not = TEAM_WHY_NOT
-        elif kind == "application" and deployment_uid:
+        elif kind == "agent" and deployment_uid:
             # One of the person's own is resumed from here, on a runtime
             # launched for it; somebody else's at its address.
             if not deployment:
@@ -334,7 +334,7 @@ def paused_of(
             slug = str(deployment.get("slug") or "")
             if slug and deployment.get("target") == "hosted":
                 address = f"{SITE}/agents/{slug}?thread={session.get('uid') or ''}"
-        elif kind == "agent" and store == RECORD:
+        elif kind == "runtime-agent" and store == RECORD:
             # On Datalayer a runtime starts an agentspec of the catalogue:
             # one that left it cannot be started again.
             spec = (
@@ -345,7 +345,7 @@ def paused_of(
             if spec and not in_catalogue(spec):
                 why_not = AGENT_WHY_NOT.format(agent=spec)
         agentspec_name = ""
-        if kind == "application":
+        if kind == "agent":
             agentspec_name = (
                 str(deployment.get("agentspec_name") or "")
                 or names.get(agentspec_uid, "")
@@ -667,10 +667,10 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
     return " · ".join(
         part
         for part in (
-            f"{'Agent' if row.kind == 'agent' else 'Application'} session",
+            f"{'Runtime agent' if row.kind == 'runtime-agent' else 'Agent'} session",
             # An agent's by its agentspec; an agent's by its name.
             row.agent
-            if row.kind == "agent"
+            if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),
             f"“{title}”",
             # Its uid, the same wherever it lives: what `--resume` takes.

@@ -2291,7 +2291,7 @@ def stop_or_finish(
         )
 
 
-def resume_application_session(
+def resume_agent_session(
     agentspec_uid: str,
     session_uid: str,
     *,

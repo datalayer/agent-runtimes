@@ -139,22 +139,40 @@ SESSION_KINDS = (
 #: `stopped` is not one: it is refused wherever a state is read or written.
 SESSION_STATES = ("open", "paused", "ended")
 
-#: What the record names as the agent of a session of an agent run as
-#: such, before its agentspec's id: an agent made without an agent spec is the
-#: agent of that one agent, and its sessions say so by this.
-AGENT_APP_PREFIX = "agent:"
+#: What the record names as the agent of a session of a runtime agent — an
+#: agent made in the runtime's process (``/api/v1/runtime-agents``) without a
+#: saved agent spec — before its catalogue agentspec's id. Its sessions are
+#: told from an agent's by this.
+RUNTIME_AGENT_PREFIX = "agent:"
+
+#: What a session is of: an ``agent`` (a saved agent spec, deployed or in a
+#: Preview, named by its uid), or a ``runtime-agent`` (an agent made in the
+#: runtime without one, run as the person with their own token, no Preview).
+SESSION_KINDS_OF = ("agent", "runtime-agent")
+
+#: How a listing's Kind column says each, short enough for a column.
+SESSION_KIND_LABELS = {"agent": "agent", "runtime-agent": "runtime"}
 
 
-def agentspec_uid_of_agent(agent_spec: str) -> str:
-    """The agent uid of the sessions of an agent run as such."""
-    return f"{AGENT_APP_PREFIX}{agent_spec}"
+def session_kind_label(kind: Any) -> str:
+    """A session's kind as a listing's Kind column says it."""
+    return SESSION_KIND_LABELS.get(str(kind or ""), str(kind or ""))
+
+
+def agentspec_uid_of_runtime_agent(agent_spec: str) -> str:
+    """The agent uid the sessions of a runtime agent are recorded under."""
+    return f"{RUNTIME_AGENT_PREFIX}{agent_spec}"
 
 
 def session_kind(agentspec_uid: Any) -> str:
-    """Whether a session is an ``agent``'s, run as such, or an
-    ``agent``'s: said by the agent uid its record names.
+    """Whether a session is an ``agent``'s or a ``runtime-agent``'s: said by
+    the agent uid its record names.
     """
-    return "agent" if str(agentspec_uid or "").startswith(AGENT_APP_PREFIX) else "application"
+    return (
+        "runtime-agent"
+        if str(agentspec_uid or "").startswith(RUNTIME_AGENT_PREFIX)
+        else "agent"
+    )
 
 
 #: Kept whatever `record.include` says: a session's start, a run's start
@@ -1840,7 +1858,10 @@ class AgentRecordCapability(AbstractCapability[Any]):
 
 
 __all__ = [
-    "AGENT_APP_PREFIX",
+    "RUNTIME_AGENT_PREFIX",
+    "SESSION_KINDS_OF",
+    "SESSION_KIND_LABELS",
+    "session_kind_label",
     "ALWAYS_KEPT",
     "invocation_of",
     "invoked",
@@ -1861,7 +1882,7 @@ __all__ = [
     "session_state_of",
     "RecordNotSent",
     "TURN_LIMIT",
-    "agentspec_uid_of_agent",
+    "agentspec_uid_of_runtime_agent",
     "agent_recorder",
     "current_session",
     "keep_agent_recorder",

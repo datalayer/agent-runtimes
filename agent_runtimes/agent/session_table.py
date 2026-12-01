@@ -5,7 +5,7 @@
 groups, and the listing printed where nobody is at the terminal.
 
 One row a session, one line a row: its number, its uid, its state, its
-kind, its agent or agent, its turns, its age and its title. It is a
+kind (an agent's, or a runtime agent's: ``runtime``), its agent, its turns, its age and its title. It is a
 markdown table (`table_lines`) wherever it is drawn:
 
 - in a terminal — `agent sessions list`, and the picker, where a row can be
@@ -15,7 +15,8 @@ markdown table (`table_lines`) wherever it is drawn:
   middle with an ellipsis), the agent's up to 28, and the title takes the
   rest, cut with an ellipsis at its end; in a narrow terminal the agent's
   name gives first, then a long uid, then the title; under 80 columns the
-  Kind column is left out, then Turns;
+  Kind column is left out, then Turns — and Kind at 80 and over too when a
+  row would not fit with it;
 - piped, with no width: pipes and a header separator, nothing cut — it
   pastes as markdown, every uid whole.
 """
@@ -26,6 +27,7 @@ from datetime import datetime
 from typing import Any, List, Mapping, Optional, Sequence
 
 from agent_runtimes.agent.paused import Paused, _ago
+from agent_runtimes.agents.record import session_kind_label
 
 #: The columns, in order. The title is the last, and the one that is cut.
 COLUMNS = ("#", "Session", "State", "Kind", "Agent", "Turns", "Age", "Title")
@@ -82,10 +84,10 @@ def cells_of_row(row: Paused, number: int, now: Optional[datetime] = None) -> Li
         # The session's state alone: a paused deployment is asked about
         # when the session is resumed, not marked here.
         row.state,
-        "agent" if row.kind == "agent" else "app",
+        session_kind_label(row.kind),
         _one_line(
             row.agent
-            if row.kind == "agent"
+            if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid)
         ),
         str(row.turns),
@@ -103,7 +105,7 @@ def cells_of_session(
         str(number),
         str(session.get("uid") or ""),
         f"{state}, archived" if session.get("archived") else state,
-        "agent" if session.get("kind") == "agent" else "app",
+        session_kind_label(session.get("kind")),
         _one_line(str(session.get("agent") or "")),
         str(int(session.get("turns") or 0)),
         age(str(session.get("started_at") or ""), now),
@@ -185,10 +187,17 @@ def table_lines(
         titles = [row[COLUMNS.index("Title")] for row in rows]
         floor = max(TITLE_MIN, len(NO_TITLE) if NO_TITLE in titles else 0)
         floor = min(floor, widths[-1])
+        def overflows() -> bool:
+            return sum(widths) + 3 * (len(names) - 1) + 4 > width
+
         if width < NARROW:
             names.remove("Kind")
         widths = _fit(natural(), names, width, floor)
-        if width < NARROW and sum(widths) + 3 * (len(names) - 1) + 4 > width:
+        if "Kind" in names and overflows():
+            # A row that does not fit at NARROW and over leaves Kind out too.
+            names.remove("Kind")
+            widths = _fit(natural(), names, width, floor)
+        if width < NARROW and overflows():
             names.remove("Turns")
             widths = _fit(natural(), names, width, floor)
     right = [index for index, name in enumerate(names) if name in RIGHT_COLUMNS]

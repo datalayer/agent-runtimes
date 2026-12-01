@@ -105,7 +105,9 @@ export async function readRuntimeSessions({
   const own = (body.sessions ?? [])
     .filter(
       session =>
-        session.kind === 'agent' && session.uid && session.state !== 'ended',
+        session.kind === 'runtime-agent' &&
+        session.uid &&
+        session.state !== 'ended',
     )
     .sort((a, b) =>
       String(b.started_at || '').localeCompare(String(a.started_at || '')),

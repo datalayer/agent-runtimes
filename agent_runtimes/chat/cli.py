@@ -997,7 +997,7 @@ def _prompt_session(
     plan = resume_plan(
         _session_named(uid, continue_last, agent_id, local=local, cloud=cloud)
     )
-    if plan.team_run or plan.application:
+    if plan.team_run or plan.agentspec_uid:
         what = "a team run's seat" if plan.team_run else "an agent's session"
         _say(
             f"Session {plan.uid} is {what}: --prompt goes on with an agent's session only; "
@@ -1690,17 +1690,17 @@ def main_callback(
         if plan.session_store:
             # Kept in files on this machine: its server reads them there.
             os.environ["AGENT_RUNTIMES_SESSION_STORE"] = plan.session_store
-        if plan.application:
+        if plan.agentspec_uid:
             # An agent's session: its agent is started, as
             # `agent specs run` starts it, and the session resumed on it.
             from agent_runtimes.commands.agentspecs import (
                 ResumeRefused,
-                resume_application_session,
+                resume_agent_session,
             )
 
             try:
-                resume_application_session(
-                    plan.application,
+                resume_agent_session(
+                    plan.agentspec_uid,
                     plan.uid,
                     cloud=plan.cloud,
                     deployment_uid=plan.deployment,

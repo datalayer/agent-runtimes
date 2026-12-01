@@ -188,7 +188,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
         "On this machine: a session is a folder of ~/.datalayer/sessions"
     )
     assert line.startswith(
-        f" 1  {uid}  open    agent  {SPEC}  2 turns  on runtime local"
+        f" 1  {uid}  open    runtime  {SPEC}  2 turns  on runtime local"
     )
 
     said = _run(pause, tux)
@@ -212,7 +212,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     sessions._SESSIONS.clear()
     again = _prompt()
     _, listed = _run(sessions_command, again)
-    assert listed.startswith(f" 1  {uid}  paused  agent  {SPEC}  2 turns")
+    assert listed.startswith(f" 1  {uid}  paused  runtime  {SPEC}  2 turns")
     # By its number in the list, as well as by its id.
     [no_such] = _run(resume, again, "7")
     assert no_such.startswith("There is no session 7 in the last /sessions")
@@ -291,7 +291,7 @@ def test_agent_sessions_pause(wired: TestClient, marketer: Said) -> None:  # noq
     command.use_client(lambda server, cloud: Signed())
     try:
         listed = runner.invoke(command.app, ["list"])
-        assert f"| {uid} | open  | agent | {SPEC} |     1 |" in listed.output
+        assert f"| {uid} | open  | runtime | {SPEC} |     1 |" in listed.output
         paused = runner.invoke(command.app, ["pause", uid])
         assert paused.exit_code == 0, paused.output
         assert paused.output.splitlines() == [

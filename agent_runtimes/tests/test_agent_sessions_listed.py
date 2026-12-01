@@ -54,7 +54,7 @@ runner = CliRunner()
 def _row(uid: str, state: str = "paused", **more: Any) -> Paused:
     facts: Dict[str, Any] = dict(
         uid=uid,
-        kind="agent",
+        kind="runtime-agent",
         agent="marketer",
         title="The autumn campaign",
         where=ON_DATALAYER,
@@ -200,7 +200,7 @@ def test_resuming_an_ended_session_names_the_command_that_clones_its_kind() -> N
         f"Session {UID} ended; an ended session is not resumed — clone it to go on from it "
         f"(`agent sessions clone {UID} --cloud`), or start over."
     )
-    seat = _row(UID, "ended", kind="application", agentspec_uid="team:crew")
+    seat = _row(UID, "ended", kind="agent", agentspec_uid="team:crew")
     said = why_not("resume", seat)
     assert "was a seat of a team run that ended; an ended run is not resumed" in said
     assert (
@@ -232,7 +232,7 @@ def test_piped_the_table_is_markdown_with_nothing_cut() -> None:
     )
     assert len({len(line) for line in lines}) == 1, "aligned"
     assert (
-        f"| {UID} | paused | agent | marketer |     4 | 3h  | {LONG} |"
+        f"| {UID} | paused | runtime | marketer |     4 | 3h  | {LONG} |"
         in lines[2]
     )
     # A pipe in a title is escaped: the row keeps its eight cells.
@@ -271,7 +271,8 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
     lines = table_lines(_mixed(), width)
     assert {len(line) for line in lines} == {width}, "one line a row, the width taken"
     header = [cell.strip() for cell in lines[0].strip("|").split("|")]
-    assert header == list(COLUMNS)
+    # At 80 a runtime agent's row does not fit with its Kind: it is left out.
+    assert header == [n for n in COLUMNS if width > 80 or n != "Kind"]
     sessions, agents, titles = (
         _column(lines, "Session"),
         _column(lines, "Agent"),
@@ -288,11 +289,11 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
         # A ULID is whole.
         assert sessions[0] == UID
     if width >= 120:
-        # So is a hexadecimal uid; the agent's name has 20 characters and more
+        # So is a hexadecimal uid; the agent's name has 19 characters and more
         # and the title's column its 20 (a cut never ends on a space).
         assert sessions[1] == HEX
         assert sessions[2] == "scheduled-e63f8642-a01…-20261111"
-        assert len(agents[0]) >= 20 and len(titles[2]) >= 19
+        assert len(agents[0]) >= 19 and len(titles[2]) >= 19
     if width >= 160:
         # Nothing but the long uid and the long title is cut, and the title
         # takes all that is left.
@@ -308,7 +309,7 @@ def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
     assert lines[2].rstrip(" |").endswith("…") and LONG not in lines[2]
     # With room for it, nothing but the title is cut.
     wide = table_lines(_cells([LONG, "Short"]), 140)[2]
-    assert f"| {UID} | paused | agent | marketer |     4 | 3h " in wide
+    assert f"| {UID} | paused | runtime | marketer |     4 | 3h " in wide
     assert table_lines(_cells(["Short"]), 140)[2].rstrip().endswith("| Short |")
 
 
@@ -318,7 +319,9 @@ def test_under_80_columns_kind_is_left_out_then_turns() -> None:
         assert all(len(line) <= max(width, 64) for line in lines), width
         return [cell.strip() for cell in lines[0].strip("|").split("|")]
 
-    assert header(80) == list(COLUMNS)
+    # Kind is kept at 80 and over as long as a row fits with it.
+    assert header(82) == list(COLUMNS)
+    assert header(80) == [name for name in COLUMNS if name != "Kind"]
     assert header(79) == [name for name in COLUMNS if name != "Kind"]
     assert header(72) == [name for name in COLUMNS if name != "Kind"]
     assert header(64) == [name for name in COLUMNS if name not in ("Kind", "Turns")]
@@ -337,7 +340,7 @@ def test_list_in_a_terminal_fits_its_width_and_piped_cuts_nothing() -> None:
     session = {
         "uid": UID,
         "state": "paused",
-        "kind": "agent",
+        "kind": "runtime-agent",
         "agent": "default",
         "turns": 1,
         "title": LONG,
@@ -409,7 +412,7 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
     session = {
         "uid": UID,
         "state": "paused",
-        "kind": "agent",
+        "kind": "runtime-agent",
         "agent": "default",
         "turns": 1,
         "archived": True,
@@ -420,7 +423,7 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
         "3",
         UID,
         "paused, archived",
-        "agent",
+        "runtime",
         "default",
         "1",
         "1h",
@@ -444,14 +447,14 @@ def test_list_leaves_the_ended_out_and_state_ended_lists_them(monkeypatch: Any) 
         {
             "uid": "01a",
             "state": "paused",
-            "kind": "agent",
+            "kind": "runtime-agent",
             "agent": "default",
             "turns": 2,
         },
         {
             "uid": "01b",
             "state": "ended",
-            "kind": "agent",
+            "kind": "runtime-agent",
             "agent": "default",
             "turns": 1,
         },

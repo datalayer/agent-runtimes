@@ -44,7 +44,7 @@ def _rows() -> List[Paused]:
     return [
         Paused(
             "01M75JVX5C26R21YXGM1Q0W204",
-            "agent",
+            "runtime-agent",
             "chat-agent",
             "List my GitHub repositories, names only.",
             ON_THIS_MACHINE,
@@ -55,7 +55,7 @@ def _rows() -> List[Paused]:
         ),
         Paused(
             "72a52412b51f401ab91555394f4ef82c",
-            "agent",
+            "runtime-agent",
             "marketer",
             "The autumn campaign",
             ON_DATALAYER,
@@ -294,7 +294,7 @@ def test_a_session_is_listed_once_and_only_when_it_can_be_gone_on_with() -> None
 def test_a_paused_deployments_session_says_paused_and_gives_the_width_back() -> None:
     row = Paused(
         "72a52412b51f401ab91555394f4ef82c",
-        "application",
+        "agent",
         "mh49-pi",
         "Which coding agent are you?",
         ON_DATALAYER,

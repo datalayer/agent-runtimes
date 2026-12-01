@@ -247,7 +247,7 @@ def check(
         raise TransferRefused(
             f"Session {uid} is a seat of a team run: it goes on with its run."
         )
-    if to == ON_DATALAYER and session_kind(instance.get("agentspec_uid")) == "agent":
+    if to == ON_DATALAYER and session_kind(instance.get("agentspec_uid")) == "runtime-agent":
         agent = str(instance.get("agentspec_uid") or "")[len("agent:") :] or str(
             described.get("agent") or ""
         )

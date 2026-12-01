@@ -32,7 +32,7 @@ from agent_runtimes.agent.picker import why_not
 def _open(**fields: Any) -> Paused:
     given: dict[str, Any] = {
         "uid": "01M78A",
-        "kind": "application",
+        "kind": "agent",
         "agent": "steward-aws",
         "title": "Cost check",
         "where": ON_DATALAYER,
@@ -220,7 +220,7 @@ def test_an_applications_open_session_is_joined_with_no_launch(
 
     monkeypatch.setattr(tux, "run_tux", run_tux)
     monkeypatch.setattr(launch, "interactive", lambda: True)
-    apps.resume_application_session(
+    apps.resume_agent_session(
         "decide", "01M78A", cloud=True, runtime="pool-runtime-7"
     )
     assert ran and ran[0][2:] == ("01M78A", "pool-runtime-7")

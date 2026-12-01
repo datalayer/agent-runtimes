@@ -42,6 +42,7 @@ from agent_runtimes.agent.paused import (
     grouped,
 )
 from agent_runtimes.agent.session_table import cells_of_row, table_lines
+from agent_runtimes.agents.record import session_kind_label
 
 
 @dataclass(frozen=True)
@@ -172,7 +173,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
             return f"A new session of a deployment is opened at its address{': ' + row.address.split('?')[0] if row.address else ''}."
         if row.team_run:
             return "A team run is started over with `agent-teams start`."
-        if not (row.agent if row.kind == "agent" else row.agentspec_uid):
+        if not (row.agent if row.kind == "runtime-agent" else row.agentspec_uid):
             return f"Session {row.uid} names no agent to start again."
         return ""
     return ""
@@ -187,9 +188,9 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
         for part in (
             row.uid,
             f"{row.state:<6}",
-            f"{'agent' if row.kind == 'agent' else 'app':<5}",
+            f"{session_kind_label(row.kind):<7}",
             row.agent
-            if row.kind == "agent"
+            if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),
             f"{row.turns} turn{'s' if row.turns != 1 else ''}",
             when,
@@ -495,9 +496,9 @@ def listing_json(rows: List[Paused], *, signed_in: bool) -> Dict[str, Any]:
             "state": row.state,
             "kind": row.kind,
             "agent": row.agent,
-            "application": row.agentspec_uid if row.kind == "application" else "",
+            "agentspec_uid": row.agentspec_uid if row.kind == "agent" else "",
             "name": row.agent
-            if row.kind == "agent"
+            if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),
             "title": row.title,
             "turns": row.turns,
