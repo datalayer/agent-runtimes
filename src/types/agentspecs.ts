@@ -935,7 +935,7 @@ export interface IdentitySpec {
   /** For a PAP identity: what the protocol binds. */
   pap?: {
     roles: ('personal-agent' | 'company')[];
-    clientIdPerAgent: boolean;
+    clientIdPerApplication: boolean;
     pairwise: boolean;
     dpop: boolean;
   };

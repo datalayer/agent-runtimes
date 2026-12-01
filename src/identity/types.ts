@@ -236,7 +236,7 @@ export const GITHUB_PROVIDER: Partial<OAuthProviderConfig> = {
   authorizationUrl: 'https://github.com/login/oauth/authorize',
   tokenUrl: 'https://github.com/login/oauth/access_token',
   userInfoUrl: 'https://api.github.com/user',
-  revocationUrl: 'https://api.github.com/agents/{client_id}/token',
+  revocationUrl: 'https://api.github.com/applications/{client_id}/token',
   defaultScopes: ['read:user', 'user:email'],
 };
 

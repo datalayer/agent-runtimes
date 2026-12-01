@@ -163,7 +163,7 @@ const at = (uid: string): string =>
  * An application's sessions on the runtime that runs it: start, message,
  * settings, resume (streamed), and stop, end, read (JSON).
  */
-export function appSessionsClient(options: RuntimeClientOptions) {
+export function agentSessionsClient(options: RuntimeClientOptions) {
   const { json, stream, fetcher, headers, refused, root } = clientOf(options);
   return {
     /** The runtime's agent-runtimes address this client speaks to. */
@@ -296,7 +296,7 @@ export function appSessionsClient(options: RuntimeClientOptions) {
   };
 }
 
-export type AppSessionsClient = ReturnType<typeof appSessionsClient>;
+export type AgentSessionsClient = ReturnType<typeof agentSessionsClient>;
 
 /** One turn of a conversation, as an agent's AG-UI run is sent it. */
 export type AgentTurn = {

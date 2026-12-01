@@ -106,7 +106,7 @@ export interface A2uiSurfaceComposedProps {
  * Composed surface wrapper for all A2UI v0.9 consumers.
  *
  * This normalizes class names when upstream CSS modules are absent and applies
- * basic semantic classes so agent-level styles can consistently target
+ * basic semantic classes so application-level styles can consistently target
  * rendered A2UI HTML.
  */
 export function A2uiSurfaceComposed({ surface }: A2uiSurfaceComposedProps) {

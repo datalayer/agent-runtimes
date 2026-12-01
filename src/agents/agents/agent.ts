@@ -18,12 +18,11 @@
  */
 
 import { getAgentspecs } from '../../specs/agents';
-import { getCog } from '../../specs/cogs';
 import type { Agentspec } from '../../types/agentspecs';
 
-/** An agent of the catalogue, or a Cog's agent, by `id` or `id:version`. */
+/** An agent of the catalogue, by `id` or `id:version`. */
 export function resolveAgentspec(reference: string): Agentspec | undefined {
-  return getAgentspecs(reference) ?? getCog(reference)?.spec;
+  return getAgentspecs(reference);
 }
 
 /**

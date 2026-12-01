@@ -32,7 +32,6 @@ import {
 import { AGENTSPEC_SCHEMA, type JsonSchema } from '../../specs/agentspecSchema';
 import { AGENTSPECS } from '../../specs/agents';
 import { TEAM_SPECS } from '../../specs/teams';
-import { COG_CATALOGUE } from '../../specs/cogs';
 import { MCP_SERVER_LIBRARY } from '../../specs/mcpServers';
 import { AI_MODEL_CATALOGUE } from '../../specs/models';
 import { FRAME_CATALOGUE } from '../../specs/frames';
@@ -170,7 +169,7 @@ export function referencesFor(
     Object.keys(catalogue).sort();
   switch (field) {
     case 'agent':
-      return [...ids(AGENTSPECS), ...ids(COG_CATALOGUE)];
+      return ids(AGENTSPECS);
     case 'team':
       return ids(TEAM_SPECS);
     case 'model':

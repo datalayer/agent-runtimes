@@ -13,8 +13,6 @@
 import { describe, expect, it } from 'vitest';
 import { AgentBlueprint } from '../core';
 import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
-import { getCog } from '../../specs/cogs';
-import { getAgentspecs } from '../../specs/agents';
 import { defineAgentPlugin } from '../agents/AgentRenderer';
 import {
   agentInstructions,
@@ -53,34 +51,6 @@ const inPage = (app: (typeof AGENT_CATALOGUE)[string]) => {
 };
 
 describe('an agent’s base agent in the page', () => {
-  it('resolves a Cog through the Cogs catalogue, which the agentspecs do not hold', () => {
-    expect(getAgentspecs('cog-crawler')).toBeUndefined();
-    expect(resolveAgentspec('cog-crawler:0.0.1')).toBe(
-      getCog('cog-crawler')?.spec,
-    );
-  });
-
-  it('gives a Cog-agent agent the Cog’s instructions, Frames and model', () => {
-    const research = AGENT_CATALOGUE['web-research'];
-    expect(research.agent.startsWith('cog-crawler')).toBe(true);
-    const cog = getCog('cog-crawler')!.spec;
-    const { instructions, model, refusal } = inPage(research);
-    expect(refusal).toBeUndefined();
-    expect(instructions).toContain(cog.systemPrompt!.trim());
-    expect(instructions).toContain('You work under these Frames.');
-    expect(model).toBe(cog.model);
-  });
-
-  it('tells the agent the agent’s own instructions after its agent’s, as a runtime does', () => {
-    const interview = AGENT_CATALOGUE['customer-interview'];
-    expect(interview.instructions.trim()).not.toBe('');
-    const cog = getCog('cog-customer-interviewer')!.spec;
-    const { instructions } = inPage(interview);
-    expect(instructions).toBe(
-      `${cog.systemPrompt!.trim()}\n\n${interview.instructions.trim()}${sandboxNote(interview)}`,
-    );
-  });
-
   it('runs on the agent’s model when it names one', () => {
     const research = AGENT_CATALOGUE['web-research'];
     const app = {

@@ -14,7 +14,6 @@
  */
 
 import { AGENTSPECS } from '../specs/agents';
-import { getCog } from '../specs/cogs';
 import { getSkillSpec } from '../specs/skills';
 import { UI_CATALOGUE } from '../specs/ui';
 import type { AgentSpec, UiChoice } from '../types/agentspecs';
@@ -143,11 +142,9 @@ export const SAID_OVER_AGENT = [
   'model',
 ] as const;
 
-/** An agent's base agent as the page knows it: a Cog's resolved spec, else the agent's. */
+/** The agent it extends, as the page knows it. */
 function agentOfSpec(ref: string): Record<string, unknown> | undefined {
-  const agent = ref
-    ? (getCog(ref)?.spec ?? AGENTSPECS[ref] ?? AGENTSPECS[bare(ref)])
-    : undefined;
+  const agent = ref ? (AGENTSPECS[ref] ?? AGENTSPECS[bare(ref)]) : undefined;
   return agent as unknown as Record<string, unknown> | undefined;
 }
 

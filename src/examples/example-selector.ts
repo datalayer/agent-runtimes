@@ -284,7 +284,7 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     'AgentUiExample',
     () => import('./AgentUiExample'),
     'An extensible AI agent: Agent with an Agentspec written in the page or named from the catalogue, run where the header says (Local or Datalayer), composed of the chat, the plugins manager (the plug button in its footer, which lists every plugin it runs), the presentation plugin and a plugin of its own in the title bar and the right panel.',
-    ['example', 'app', 'ai-agent', 'plugins', 'extensible'],
+    ['example', 'app', 'ai-application', 'plugins', 'extensible'],
     { browser: AI_APPLICATION_RUNS_ON, jupyter: AI_APPLICATION_RUNS_ON },
   ),
   makeEntry(

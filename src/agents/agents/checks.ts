@@ -27,7 +27,6 @@
  */
 
 import { getAgentspecs } from '../../specs/agents';
-import { getCog } from '../../specs/cogs';
 import { getFrame } from '../../specs/frames';
 import { getGate } from '../../specs/gates';
 import { GUARD_CATALOGUE } from '../../specs/guards';
@@ -571,8 +570,8 @@ function referenceProblems(
   const problems: string[] = [];
   const missing = (what: string, ref: string) =>
     problems.push(`There is no ${what} named “${ref}”.`);
-  if (app.agent && !getAgentspecs(idOf(app.agent)) && !getCog(app.agent)) {
-    missing('agent or Cog', app.agent);
+  if (app.agent && !getAgentspecs(idOf(app.agent))) {
+    missing('agent', app.agent);
   }
   // An agent on a catalogue harness is served by the runtime's ACP adapter;
   // `custom` and a harness that is none are refused, not run
@@ -829,12 +828,7 @@ function setupNotes(app: AgentSpec): string[] {
     }
   };
   if (app.agent) {
-    const cog = getCog(app.agent);
-    note(
-      cog ? 'Cog' : 'agent',
-      app.agent,
-      cog ?? getAgentspecs(idOf(app.agent)),
-    );
+    note('agent', app.agent, getAgentspecs(idOf(app.agent)));
   }
   if (app.team) note('team', app.team, getTeamSpec(idOf(app.team)));
   for (const ref of app.context) note('Frame', ref, getFrame(idOf(ref)));

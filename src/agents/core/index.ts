@@ -1267,7 +1267,7 @@ export type WorkspaceAgentContribution = {
 
 /** The agent the workspace draws (`WorkspaceAgentContribution`). */
 export const WorkspaceAgent =
-  defineContributionPoint<WorkspaceAgentContribution>('agent.agent');
+  defineContributionPoint<WorkspaceAgentContribution>('agent.application');
 
 /** What goes with every run besides the message (`forwardedProps`). */
 export const AgentRunProps =

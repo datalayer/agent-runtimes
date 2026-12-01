@@ -6,7 +6,7 @@
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { JupyterLabAppAdapter } from '@datalayer/jupyter-react';
-import { JupyterFrontEndPlugin } from '@jupyterlab/agent';
+import { JupyterFrontEndPlugin } from '@jupyterlab/application';
 
 // TODO import the Plugin type from jupyter-react.
 export type Plugin = JupyterFrontEndPlugin<any, any, any> & {

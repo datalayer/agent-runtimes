@@ -43,7 +43,7 @@ import {
 import {
   agentRunClient,
   agentRuntimesUrlOf,
-  appSessionsClient,
+  agentSessionsClient,
   RuntimeRefusal,
 } from '../sessions';
 import { messagesOfThread, snapshotOfStream } from '../thread';
@@ -528,7 +528,7 @@ describe('the runtime clients', () => {
     const fetcher = vi.fn(async () =>
       streamed([sse({ type: 'RUN_STARTED' }, { type: 'RUN_FINISHED' })]),
     );
-    const client = appSessionsClient({
+    const client = agentSessionsClient({
       baseUrl: 'https://r/agent-runtimes/rt/',
       getAccessToken: () => 'tok',
       fetch: fetcher as never,
@@ -570,7 +570,7 @@ describe('the runtime clients', () => {
           { status: 409 },
         ),
     );
-    const client = appSessionsClient({
+    const client = agentSessionsClient({
       baseUrl: 'https://r',
       getAccessToken: () => undefined,
       fetch: fetcher as never,

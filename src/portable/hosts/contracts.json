@@ -190,7 +190,7 @@
       "host_uid",
       "session_uid",
       "deployment_uid",
-      "agent_id",
+      "application_id",
       "link_uid",
       "principal_uid",
       "target",

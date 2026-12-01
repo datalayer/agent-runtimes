@@ -315,11 +315,11 @@ export {
 export {
   agentRunClient,
   agentRuntimesUrlOf,
-  appSessionsClient,
+  agentSessionsClient,
   RuntimeRefusal,
   type AgentRunClient,
   type AgentTurn,
-  type AppSessionsClient,
+  type AgentSessionsClient,
   type ConversationSwitch,
   type ConversationSwitchesState,
   type RuntimeClientOptions,
