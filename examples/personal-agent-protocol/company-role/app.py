@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from agentspecs.agents import parse_app
+from agentspecs.agents import parse_agent
 from personal_agent_protocol.demo.kit import AgentIdentity
 from personal_agent_protocol.models import Approval, Operation
 
@@ -93,7 +93,7 @@ async def explain_company_role() -> dict[str, Any]:
     spec = app.spec
     # The whole block, as agentspecs validates it; the runtime keeps the
     # operations, Datalayer's company service the rest.
-    company = parse_app(app.document).pap.company
+    company = parse_agent(app.document).pap.company
     EXCHANGED.clear()
 
     # 1. A conversation turn asked by a personal agent: the model's call of the

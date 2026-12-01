@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agentspecs.agents import parse_app
+from agentspecs.agents import parse_agent
 
 from agent_runtimes.agents import Agent
 from agent_runtimes.agents.enforcement import AgentRulesCapability
@@ -58,7 +58,7 @@ app.company_connection(
 async def explain_company_connection() -> dict[str, Any]:
     """Show how the runtime reaches the company and which of its tools the model is given."""
 
-    [connection] = parse_app(app.document).pap.connections
+    [connection] = parse_agent(app.document).pap.connections
     spec = app.spec
     [sid] = remember(spec)
     rules = AgentRulesCapability(app=spec)

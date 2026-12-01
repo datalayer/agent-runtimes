@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from agentspecs.agents import get_app
+from agentspecs.agents import get_agent
 from personal_agent_protocol import (
     APPROVAL_SURFACES,
     PAIRWISE_USER_ID_STORES,
@@ -55,7 +55,7 @@ from agent_runtimes.protocols import protocols_platform
 from agent_runtimes.tools import online_shop
 
 DOMAIN = "shop.example"
-SHOP = get_app("online-shop")
+SHOP = get_agent("online-shop")
 assert SHOP is not None and SHOP.pap is not None
 # Its scopes and its operation as its agent spec says them; a local company offers
 # its agent alone (its A2A route): at Datalayer the shop also answers at its

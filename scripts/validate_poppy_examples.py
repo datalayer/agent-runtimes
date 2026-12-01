@@ -46,7 +46,7 @@ def main() -> int:
         if app_id in app_ids:
             raise RuntimeError(f"Duplicate example agent id: {app_id}")
         app_ids.add(app_id)
-        for tool in built.application.spec.tools:
+        for tool in built.application.spec.code_tools:
             key = (app_id, tool.name)
             if key in tool_names:
                 raise RuntimeError(f"Duplicate example tool: {app_id}/{tool.name}")
@@ -58,7 +58,7 @@ def main() -> int:
                 raise RuntimeError(
                     f"Host-only PAP values exposed by {app_id}/{tool.name}: {names}"
                 )
-        declared = {tool.name for tool in built.application.spec.tools}
+        declared = {tool.name for tool in built.application.spec.code_tools}
         for operation in built.application.spec.pap.company.operations:
             if operation.tool not in declared:
                 raise RuntimeError(
@@ -67,7 +67,7 @@ def main() -> int:
                 )
         ran = 0
         handlers = built.application.tools
-        for tool in built.application.spec.tools:
+        for tool in built.application.spec.code_tools:
             if tool.does != ["read"] or tool.parameters.get("required"):
                 continue
             result = asyncio.run(handlers[tool.name]())
@@ -75,7 +75,7 @@ def main() -> int:
                 raise RuntimeError(f"{app_id}/{tool.name} returned {type(result)!r}")
             json.dumps(result)
             ran += 1
-        count = len(built.application.spec.tools)
+        count = len(built.application.spec.code_tools)
         sys.stdout.write(
             f"{path.relative_to(ROOT)}: {app_id} "
             f"({count} tool{'s' if count != 1 else ''}, {ran} run)\n"
