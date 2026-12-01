@@ -136,9 +136,6 @@ export interface AgentStreamMessage<TPayload = Record<string, unknown>> {
   agentId?: string;
   timestamp: string;
   payload: TPayload;
-  // Backward compatibility with existing consumers.
-  event?: string;
-  data?: unknown;
 }
 
 export interface AgentStreamToolApprovalPayload {
@@ -254,7 +251,6 @@ export function parseAgentStreamMessage(
     return null;
   }
 
-  // New envelope format.
   if (typeof raw.type === 'string' && isObject(raw.payload)) {
     return {
       version: typeof raw.version === 'string' ? raw.version : '1.0',
@@ -265,20 +261,6 @@ export function parseAgentStreamMessage(
           ? raw.timestamp
           : new Date().toISOString(),
       payload: raw.payload,
-      event: typeof raw.event === 'string' ? raw.event : undefined,
-      data: raw.data,
-    };
-  }
-
-  // Legacy event/data format.
-  if (typeof raw.event === 'string' && isObject(raw.data)) {
-    return {
-      version: '1.0',
-      type: raw.event,
-      timestamp: new Date().toISOString(),
-      payload: raw.data,
-      event: raw.event,
-      data: raw.data,
     };
   }
 
