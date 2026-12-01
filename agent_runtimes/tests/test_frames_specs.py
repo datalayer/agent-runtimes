@@ -85,13 +85,13 @@ class TestTheGenerators:
         frames = agentspecs_clone.import_from_clone(CLONE / "frames", "frames")
         assert CLONE.parent in Path(frames.__file__).resolve().parents
 
-    def test_a_clone_without_frames_says_which_version_is_needed(
+    def test_a_clone_without_frames_says_it_is_older_than_the_generators(
         self, tmp_path: Path
     ) -> None:
         import agentspecs_clone
 
         (tmp_path / "agentspecs" / "agents").mkdir(parents=True)
-        with pytest.raises(SystemExit, match="agentspecs >= 0.0.12"):
+        with pytest.raises(SystemExit, match="older than the generators"):
             agentspecs_clone.import_from_clone(
                 tmp_path / "agentspecs" / "frames", "frames"
             )

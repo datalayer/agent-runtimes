@@ -21489,7 +21489,6 @@ export const PYTHON_RUNNER_COLAB_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: [
     'system_prompt_codemode_addons',
-    'trigger',
     'welcome_document',
     'welcome_notebook',
   ],
@@ -21606,7 +21605,6 @@ export const PYTHON_RUNNER_DATALAYER_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: [
     'system_prompt_codemode_addons',
-    'trigger',
     'welcome_document',
     'welcome_notebook',
   ],
@@ -21723,7 +21721,6 @@ export const PYTHON_RUNNER_DOCKER_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: [
     'system_prompt_codemode_addons',
-    'trigger',
     'welcome_document',
     'welcome_notebook',
   ],
@@ -21840,7 +21837,6 @@ export const PYTHON_RUNNER_EVAL_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: [
     'system_prompt_codemode_addons',
-    'trigger',
     'welcome_document',
     'welcome_notebook',
   ],
@@ -21957,7 +21953,6 @@ export const PYTHON_RUNNER_JUPYTER_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: [
     'system_prompt_codemode_addons',
-    'trigger',
     'welcome_document',
     'welcome_notebook',
   ],
@@ -22074,7 +22069,6 @@ export const PYTHON_RUNNER_KAGGLE_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: [
     'system_prompt_codemode_addons',
-    'trigger',
     'welcome_document',
     'welcome_notebook',
   ],
@@ -22191,7 +22185,6 @@ export const PYTHON_RUNNER_MODAL_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: [
     'system_prompt_codemode_addons',
-    'trigger',
     'welcome_document',
     'welcome_notebook',
   ],
@@ -22308,7 +22301,6 @@ export const PYTHON_RUNNER_MONTY_AGENT_0_0_1: AgentSpec = {
   setup: ["The memory 'ephemeral' is not enabled."],
   resets: [
     'system_prompt_codemode_addons',
-    'trigger',
     'welcome_document',
     'welcome_notebook',
   ],

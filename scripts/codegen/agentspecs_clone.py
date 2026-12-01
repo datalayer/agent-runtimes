@@ -4,7 +4,7 @@
 """Importing the `agentspecs` package from the clone the specs are read from.
 
 Frames and agents are resolved by `agentspecs` itself — inheritance, composition
-and rendering are its rules (agentspecs >= 0.0.12) — so the generators import
+and rendering are its rules — so the generators import
 it rather than restate them. From the clone `make specs` checked out, not from
 whatever `agentspecs` happens to be installed: the YAML and the code that
 resolves it are then the same version by construction.

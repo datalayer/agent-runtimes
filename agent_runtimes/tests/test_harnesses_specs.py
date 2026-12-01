@@ -125,7 +125,9 @@ class TestTheHarnessCatalogue:
 
         assert harness("claude-code").terms.served_to_third_parties == "api_key_only"
         assert harness("codex").terms.served_to_third_parties == "api_key_only"
-        assert "18 June 2026" in (harness("gemini-cli").terms.tier_restrictions or "")
+        assert "individuals tier is not served" in (
+            harness("gemini-cli").terms.tier_restrictions or ""
+        )
         assert harness("custom").terms.served_to_third_parties == "organizations_own"
 
     def test_every_catalogue_agent_names_a_harness_the_catalogue_knows(self) -> None:
