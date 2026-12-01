@@ -28,15 +28,15 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import sessions
-from agent_runtimes.apps.session_store import (
+from agent_runtimes.agents import sessions
+from agent_runtimes.agents.session_store import (
     RECORD_PAGE,
     RECORD_READ_LIMIT,
     FileSessionStore,
     use_session_store,
 )
-from agent_runtimes.apps.anonymous_shared import NOTHING_KEPT
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
+from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
@@ -81,7 +81,7 @@ def store(tmp_path: Path) -> Iterator[FileSessionStore]:
 
 @pytest.fixture()
 def through_store(runtime: Runtime) -> Runtime:  # noqa: F811 - the fixture
-    from agent_runtimes.apps.record import agent_recorder, send_to_store
+    from agent_runtimes.agents.record import agent_recorder, send_to_store
 
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
     recorder = agent_recorder("notes-assistant")
@@ -100,7 +100,7 @@ def _recorded(store: FileSessionStore, uid: str, opened_by: str) -> None:
 
 def _resume(client: TestClient, uid: str, who: str) -> Any:
     return client.post(
-        f"/api/v1/apps/sessions/{uid}/resume",
+        f"/api/v1/agentspecs/sessions/{uid}/resume",
         headers=as_(who),
         json={"agent": "notes-assistant"},
     )
@@ -109,7 +109,7 @@ def _resume(client: TestClient, uid: str, who: str) -> Any:
 def _open(client: TestClient, uid: str, opener: str = "One") -> None:
     events_of(
         client.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -124,7 +124,7 @@ def _open(client: TestClient, uid: str, opener: str = "One") -> None:
 
 def _import(client: TestClient, text: str, who: str = "bob") -> Any:
     return client.post(
-        "/api/v1/apps/sessions/import",
+        "/api/v1/agentspecs/sessions/import",
         headers={**as_(who), "Content-Type": "application/x-ndjson"},
         content=text,
     )
@@ -136,7 +136,7 @@ def test_a_recorded_session_is_resumed_by_its_opener_alone(
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     _recorded(store, "session-s001", opened_by="ada")
-    # A stranger — the application's owner included, who reads its record —
+    # A stranger — the agent's owner included, who reads its record —
     # is not told the session exists, as a clone or an export tells them.
     for stranger in ("bob", "org-admin"):
         answer = _resume(remote, "session-s001", stranger)
@@ -159,7 +159,7 @@ def test_an_imported_files_rules_are_not_applied_and_its_turns_are_counted(
 ) -> None:
     _open(remote, "session-s002", opener="Hello")
     lines = (
-        remote.get("/api/v1/apps/sessions/session-s002/export", headers=as_("ada"))
+        remote.get("/api/v1/agentspecs/sessions/session-s002/export", headers=as_("ada"))
         .text.strip()
         .splitlines()
     )
@@ -185,7 +185,7 @@ def test_an_imported_files_rules_are_not_applied_and_its_turns_are_counted(
     resumed = events_of(_resume(remote, said["uid"], "bob"))
     assert any(e["type"] == "MESSAGES_SNAPSHOT" for e in resumed)
     rules = remote.get(
-        f"/api/v1/apps/sessions/{said['uid']}/rules", headers=as_("bob")
+        f"/api/v1/agentspecs/sessions/{said['uid']}/rules", headers=as_("bob")
     ).json()["session_rules"]
     assert rules == []
 
@@ -218,7 +218,7 @@ def test_an_import_over_the_cap_is_refused_as_it_is_read(
     # One that does not say (chunked) is read up to the cap and one byte more,
     # never whole.
     chunked = remote.post(
-        "/api/v1/apps/sessions/import",
+        "/api/v1/agentspecs/sessions/import",
         headers={**as_("bob"), "Content-Type": "application/x-ndjson"},
         content=iter([text.encode("utf-8")]),
     )
@@ -261,7 +261,7 @@ class RecordPages:
         }
 
     def handle(self, request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/api/ai-agents/v1/apps/records"
+        assert request.url.path == "/api/ai-agents/v1/agentspecs/records"
         assert request.headers["Authorization"].startswith("Bearer ")
         params = dict(request.url.params)
         assert params["session_uid"] == "session-s005"
@@ -283,7 +283,7 @@ class RecordPages:
 @pytest.fixture()
 def record_pages(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     """The record store on the real reader, ai-agents played by `RecordPages`."""
-    from agent_runtimes.apps.session_store import (
+    from agent_runtimes.agents.session_store import (
         RECORD_STORE,
         use_record_transport,
     )
@@ -328,7 +328,7 @@ def test_a_record_over_the_cap_is_refused_not_cut(
     for operation in ("export", "clone"):
         answer = remote.request(
             "GET" if operation == "export" else "POST",
-            f"/api/v1/apps/sessions/session-s005/{operation}",
+            f"/api/v1/agentspecs/sessions/session-s005/{operation}",
             headers=as_("ada"),
             json=None if operation == "export" else {},
         )
@@ -350,7 +350,7 @@ def test_a_page_that_does_not_say_whether_more_follow_is_refused(
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     record_pages(RecordPages(3, has_more=False))
-    answer = remote.get("/api/v1/apps/sessions/session-s005/export", headers=as_("ada"))
+    answer = remote.get("/api/v1/agentspecs/sessions/session-s005/export", headers=as_("ada"))
     assert answer.status_code == 502, answer.text
     assert answer.json()["detail"] == (
         "The record of session session-s005 could not be read: ai-agents answered "
@@ -364,23 +364,23 @@ def test_a_budget_an_hour_refuses_the_next_clone_export_and_import_and_says_when
     remote: TestClient,  # noqa: F811 - the fixture
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_runtimes.apps.sessions import BUDGET_HOUR, SESSION_BUDGETS
+    from agent_runtimes.agents.sessions import BUDGET_HOUR, SESSION_BUDGETS
 
     assert SESSION_BUDGETS == {"clone": 20, "export": 20, "import": 10}
     # 10:05 UTC, by the budget's clock.
     now = datetime(2026, 10, 28, 10, 5, tzinfo=timezone.utc).timestamp()
     monkeypatch.setattr(sessions, "_CLOCK", lambda: now)
     _open(remote, "session-s007")
-    export = remote.get("/api/v1/apps/sessions/session-s007/export", headers=as_("ada"))
+    export = remote.get("/api/v1/agentspecs/sessions/session-s007/export", headers=as_("ada"))
     assert export.status_code == 200
     text = export.text
     for n in range(SESSION_BUDGETS["clone"]):
         clone = remote.post(
-            "/api/v1/apps/sessions/session-s007/clone", headers=as_("ada"), json={}
+            "/api/v1/agentspecs/sessions/session-s007/clone", headers=as_("ada"), json={}
         )
         assert clone.status_code == 201, (n, clone.text)
     refused = remote.post(
-        "/api/v1/apps/sessions/session-s007/clone", headers=as_("ada"), json={}
+        "/api/v1/agentspecs/sessions/session-s007/clone", headers=as_("ada"), json={}
     )
     assert refused.status_code == 429, refused.text
     assert refused.json()["detail"] == (
@@ -400,7 +400,7 @@ def test_a_budget_an_hour_refuses_the_next_clone_export_and_import_and_says_when
     # Another person's budget is their own; a stranger is still told nothing.
     assert (
         remote.post(
-            "/api/v1/apps/sessions/session-s007/clone", headers=as_("bob"), json={}
+            "/api/v1/agentspecs/sessions/session-s007/clone", headers=as_("bob"), json={}
         ).status_code
         == 404
     )
@@ -408,12 +408,12 @@ def test_a_budget_an_hour_refuses_the_next_clone_export_and_import_and_says_when
     for n in range(SESSION_BUDGETS["export"] - 1):
         assert (
             remote.get(
-                "/api/v1/apps/sessions/session-s007/export", headers=as_("ada")
+                "/api/v1/agentspecs/sessions/session-s007/export", headers=as_("ada")
             ).status_code
             == 200
         ), n
     refused = remote.get(
-        "/api/v1/apps/sessions/session-s007/export", headers=as_("ada")
+        "/api/v1/agentspecs/sessions/session-s007/export", headers=as_("ada")
     )
     assert (
         refused.status_code == 429
@@ -441,7 +441,7 @@ def test_a_budget_an_hour_refuses_the_next_clone_export_and_import_and_says_when
     monkeypatch.setattr(sessions, "_CLOCK", lambda: now + BUDGET_HOUR + 1)
     assert (
         remote.post(
-            "/api/v1/apps/sessions/session-s007/clone", headers=as_("ada"), json={}
+            "/api/v1/agentspecs/sessions/session-s007/clone", headers=as_("ada"), json={}
         ).status_code
         == 201
     )
@@ -456,12 +456,12 @@ def test_the_audit_rows_name_who_did_it(
     _open(remote, "session-s006")
     assert (
         remote.get(
-            "/api/v1/apps/sessions/session-s006/export", headers=as_("ada")
+            "/api/v1/agentspecs/sessions/session-s006/export", headers=as_("ada")
         ).status_code
         == 200
     )
     clone = remote.post(
-        "/api/v1/apps/sessions/session-s006/clone", headers=as_("ada"), json={}
+        "/api/v1/agentspecs/sessions/session-s006/clone", headers=as_("ada"), json={}
     ).json()
     entries = asyncio.run(store.entries("session-s006"))
     [exported] = [e for e in entries if e["kind"] == "exported"]

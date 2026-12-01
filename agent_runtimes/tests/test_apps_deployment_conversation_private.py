@@ -4,15 +4,15 @@
 """What an agent that serves a deployment holds is nobody's to read or decide on its runtime.
 
 the release gates, found on r1 (14 October 2026): a shipped
-always-on application serves every visitor from one agent, whose message
+always-on agent serves every visitor from one agent, whose message
 history in memory is the last run's — whoever ran it. A second account, and a
 caller with no token at all, read the first person's turns from the runtime's
 history route and its monitoring stream, were shown their pending approval
 with its arguments, and approved it there: the first person's tool call ran.
 
-Each person's conversation is their session's (`/apps/sessions`), their
+Each person's conversation is their session's (`/agentspecs/sessions`), their
 approvals ai-agents'; the runtime's agent-wide reads hand a deployment's agent
-to nobody. A Preview's agent (an application, no deployment) is unchanged.
+to nobody. A Preview's agent (an agent, no deployment) is unchanged.
 
 Launch the tests:
 

@@ -1,14 +1,13 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application said over its agent, one rule in two languages (the user, 29 November 2026).
+"""An agent said over the agent it extends, one rule in two languages (the user, 29 November 2026).
 
-agentspecs' ``merge_app_onto_agent`` and agent-runtimes' ``mergeAppOntoAgent``
-(``src/apps/apps/appspec.ts``) are held to the same cases, the fixture
-``fixtures/app_over_agent.json``, which the TypeScript test
-(``src/apps/__tests__/app-over-agent.test.ts``) reads too. On a runtime, the
-create route gives an application's agent its agent's skills and backend
-tools and then the application's, each once.
+agentspecs' ``merge_spec`` (``extends``: lists add, mappings merge, scalars
+override, an explicit ``null`` resets) is held to the cases of the fixture
+``fixtures/app_over_agent.json``, which the TypeScript test reads too. On a
+runtime, the create route gives the agent the run view's skills and backend
+tools and then its own, each once.
 """
 
 from __future__ import annotations
@@ -30,7 +29,7 @@ compose = pytest.importorskip("agentspecs.compose")
 agentspecs = pytest.importorskip("agentspecs")
 
 FIXTURE = Path(__file__).parent / "fixtures" / "app_over_agent.json"
-ONLINE_SHOP = Path(agentspecs.__file__).parent / "apps" / "online-shop.yaml"
+ONLINE_SHOP = Path(agentspecs.__file__).parent / "agents" / "online-shop.yaml"
 
 
 def _cases() -> list:
@@ -38,12 +37,12 @@ def _cases() -> list:
 
 
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
-def test_merge_app_onto_agent_is_the_fixture(case: Dict[str, Any]) -> None:
-    assert compose.merge_app_onto_agent(case["agent"], case["app"]) == case["merged"]
+def test_merge_spec_is_the_fixture(case: Dict[str, Any]) -> None:
+    assert compose.merge_spec(case["agent"], case["app"]) == case["merged"]
 
 
 @pytest.mark.asyncio
-async def test_the_runtime_gives_the_agent_its_agents_skills_then_the_applications(
+async def test_the_runtime_gives_the_agent_the_run_views_skills_then_its_own(
     creation_spy: dict,  # noqa: F811
 ) -> None:
     # Its agent, `blank`, runs on a runtime; the Deck Writer runs in the page.
@@ -64,18 +63,15 @@ async def test_the_runtime_gives_the_agent_its_agents_skills_then_the_applicatio
     assert sum(1 for tool in tool_ids if tool.startswith("runtime-echo")) == 1
 
 
-def test_the_runtime_runs_the_application_said_over_its_agent() -> None:
-    from agentspecs.apps import effective_app
-
-    from agent_runtimes.apps.loading import load_app
-    from agent_runtimes.apps.memory import agent_memory
+def test_the_runtime_runs_the_agent_said_over_what_it_extends() -> None:
+    from agent_runtimes.agents.loading import load_agent
+    from agent_runtimes.agents.memory import agent_memory
 
     shopper = yaml.safe_load(
-        (Path(agentspecs.__file__).parent / "apps" / "shopper.yaml").read_text()
+        (
+            Path(agentspecs.__file__).parent / "agents" / "shop-at-online-shop.yaml"
+        ).read_text()
     )
-    # Its agent's memory where it says none; reset where it says `null`.
-    assert agent_memory(effective_app(load_app(shopper)))[0] == "mem0"
-    assert (
-        agent_memory(effective_app(load_app({**shopper, "memory": None})))[0]
-        == "ephemeral"
-    )
+    # The memory of the agent it extends where it says none; reset where it says `null`.
+    assert agent_memory(load_agent(shopper))[0] == "mem0"
+    assert agent_memory(load_agent({**shopper, "memory": None}))[0] == "ephemeral"

@@ -32,9 +32,9 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps import callers, egress_principal, principal, record
-from agent_runtimes.apps.egress_principal import PLACEHOLDER
-from agent_runtimes.apps.principal import (
+from agent_runtimes.agents import callers, egress_principal, principal, record
+from agent_runtimes.agents.egress_principal import PLACEHOLDER
+from agent_runtimes.agents.principal import (
     PrincipalTokenMissing,
     ensure_principal_token,
     forget_principal_token,
@@ -289,7 +289,7 @@ def test_the_record_of_a_deployment_is_written_as_its_principal_and_a_persons_as
     assert actor.left == [
         (
             "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/apps/records",
+            "/api/ai-agents/v1/agentspecs/records",
             f"Bearer {SECRET}",
         )
     ]
@@ -310,14 +310,14 @@ def test_the_record_of_a_deployment_is_written_as_its_principal_and_a_persons_as
     assert actor.left == [
         (
             "ai-agents-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/apps/records",
+            "/api/ai-agents/v1/agentspecs/records",
             "Bearer a-person's-own-token",
         )
     ]
 
 
 def test_what_a_deployment_tells_its_owner_is_sent_as_its_principal(actor):
-    from agent_runtimes.apps import notifications
+    from agent_runtimes.agents import notifications
 
     asyncio.run(ensure_principal_token("dep-1", None))
     actor.left.clear()
@@ -329,7 +329,7 @@ def test_what_a_deployment_tells_its_owner_is_sent_as_its_principal(actor):
     assert actor.left == [
         (
             "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/apps/notifications",
+            "/api/ai-agents/v1/agentspecs/notifications",
             f"Bearer {SECRET}",
         )
     ]
@@ -341,7 +341,7 @@ def test_what_a_deployment_learns_and_reads_of_its_week_is_asked_as_its_principa
     """Its learned skills and its recommendations are asked as its principal, so to
     the principal's address (review of 1.8.8): at the usual one the placeholder is
     nobody's and every such call was refused."""
-    from agent_runtimes.apps import learning
+    from agent_runtimes.agents import learning
     from agent_runtimes.tools import recommendations
 
     asyncio.run(ensure_principal_token("dep-1", None))
@@ -357,12 +357,12 @@ def test_what_a_deployment_learns_and_reads_of_its_week_is_asked_as_its_principa
     assert actor.left == [
         (
             "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/apps/skills/approved",
+            "/api/ai-agents/v1/agentspecs/skills/approved",
             f"Bearer {SECRET}",
         ),
         (
             "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/apps/deployments/dep-1/recommendations",
+            "/api/ai-agents/v1/agentspecs/deployments/dep-1/recommendations",
             f"Bearer {SECRET}",
         ),
     ]
@@ -448,9 +448,9 @@ def test_what_a_deployment_asks_its_owner_to_approve_is_asked_as_its_principal(a
 #: The modules that send a deployment's principal to ai-agents or ai-inference, and
 #: what each must name to send it where it is put in.
 AS_THE_PRINCIPAL = {
-    "apps/record.py": "principal_address",
-    "apps/notifications.py": "principal_address",
-    "apps/learning.py": "principal_address",
+    "agents/record.py": "principal_address",
+    "agents/notifications.py": "principal_address",
+    "agents/learning.py": "principal_address",
     "routes/owner.py": "principal_address",
     "routes/tool_approvals.py": "principal_address",
     "tools/recommendations.py": "principal_address",
@@ -461,10 +461,10 @@ AS_THE_PRINCIPAL = {
 #: address of its own, or hand it on: where. None of them may name ai-agents or
 #: ai-inference; one that comes to belongs in `AS_THE_PRINCIPAL`.
 THE_PRINCIPAL_ELSEWHERE = {
-    "apps/agent.py": "IAM (the Shield's authorizer)",
-    "apps/grants.py": "IAM (standing approvals)",
-    "apps/saving.py": "Spacer (saving to a Space)",
-    "apps/documents.py": "Contents (an application's documents)",
+    "agents/agent.py": "IAM (the Shield's authorizer)",
+    "agents/grants.py": "IAM (standing approvals)",
+    "agents/saving.py": "Spacer (saving to a Space)",
+    "agents/documents.py": "Contents (an agent's documents)",
     "adapters/acp_agent.py": "IAM (the Shield's authorizer) and the MCP gateway",
     "mcp/google_workspace.py": "IAM (the owner's Gmail)",
     "mcp/lifecycle.py": "an MCP server's DATALAYER_API_KEY",
@@ -475,7 +475,7 @@ THE_PRINCIPAL_ELSEWHERE = {
 READ_APART = {
     # Where the principal is kept, asked for and read at egress: what it sends
     # to ai-agents is a caller's token or this runtime's proof, to ask for it.
-    "apps/principal.py",
+    "agents/principal.py",
     # The policies' socket at ai-agents takes the principal only when it names
     # the account the documents are read for, which the placeholder never does
     # (`test_the_placeholder_names_no_account_for_the_policies_socket`).
@@ -586,7 +586,7 @@ def test_the_placeholder_is_nobodys_credential(actor):
 def test_a_visitors_turn_is_refused_where_every_model_call_leaves_as_the_application(
     actor,
 ):
-    from agent_runtimes.apps import anonymous_shared
+    from agent_runtimes.agents import anonymous_shared
     from agent_runtimes.models.offered import InferenceTokenMissing
 
     async def its_principals() -> str:
@@ -600,7 +600,7 @@ def test_a_visitors_turn_is_refused_where_every_model_call_leaves_as_the_applica
         return await key()
 
     with pytest.raises(
-        InferenceTokenMissing, match="every model call leaves as the application"
+        InferenceTokenMissing, match="every model call leaves as the agent"
     ):
         asyncio.run(a_visitors_turn())
 

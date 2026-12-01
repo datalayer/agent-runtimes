@@ -5,9 +5,9 @@
 
 ``RuntimesClient.create`` sends ``app_uid`` and ``deployment_uid`` in the
 body, the way ai-agents launches an always-on runtime: the Operator writes them on
-the runtime's reservation, so its running time is counted per application
+the runtime's reservation, so its running time is counted per agent
 and per deployment. Unsaid, neither is sent. A deployment named without its
-application is refused before anything is asked.
+agent is refused before anything is asked.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def test_a_deployment_s_runtime_names_its_application_and_deployment() -> None:
         credits_limit=2.0,
         app_uid="app-1",
         deployment_uid="dep-1",
-        # An application's runtime is launched with its Appspec.
+        # An agent's runtime is launched with its agent spec.
         app_spec={"name": "Tick"},
     )
     [body] = transport.bodies
@@ -75,7 +75,7 @@ def test_a_deployment_without_its_application_is_refused_before_anything_is_aske
     None
 ):
     transport = _Transport()
-    with pytest.raises(ValueError, match="without its application"):
+    with pytest.raises(ValueError, match="without its agent"):
         RuntimesClient(transport).create(credits_limit=1.0, deployment_uid="dep-1")
     assert transport.bodies == []
 

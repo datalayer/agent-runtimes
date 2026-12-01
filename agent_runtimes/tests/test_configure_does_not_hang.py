@@ -5,8 +5,8 @@
 
 The demo team's cloud deploy (2026-10-06): the companion's
 ``configure-from-spec`` set the account's secrets and started the default
-agent's MCP servers in the background; the CLI's ``/apps/configure`` then
-started the application's connection, behind one lock every MCP start shared,
+agent's MCP servers in the background; the CLI's ``/agentspecs/configure`` then
+started the agent's connection, behind one lock every MCP start shared,
 and a server that never answers (``mcp-remote`` with an empty bearer waits for
 a browser sign-in) held it for up to 3 x 5 minutes. The CLI gave up after 120s.
 
@@ -33,7 +33,7 @@ from agent_runtimes.mcp import lifecycle
 from agent_runtimes.mcp.lifecycle import MCPLifecycleManager
 from agent_runtimes.types import MCPServer
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 #: How long a server is given to start in these tests, in seconds.
 DEADLINE = 3.0
@@ -49,13 +49,13 @@ HANGING = MCPServer(
 )
 
 APP = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "web-research",
     "name": "Web Research",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
-    "instructions": "Open what you cite.",
-    "connections": [{"server": "tavily:0.0.1"}],
+    "extends": "crawler:0.0.1",
+    "system_prompt_append": "Open what you cite.",
+    "mcp_servers": [{"server": "tavily:0.0.1"}],
 }
 
 
@@ -116,7 +116,7 @@ async def test_one_slow_server_does_not_hold_back_another(
         manager.start_server("hanging", HANGING.model_copy())
     )
     await asyncio.sleep(0.2)
-    # ...and the application's connection, started meanwhile.
+    # ...and the agent's connection, started meanwhile.
     instance = await manager.start_server("answering", _answering_server(tmp_path))
     try:
         assert instance is not None
@@ -153,9 +153,9 @@ async def test_an_empty_bearer_is_refused_without_starting_anything(
 def client(monkeypatch: pytest.MonkeyPatch, manager: Any) -> Any:
     """The runtime, with agent creation reduced to what it does with MCP servers."""
     from agent_runtimes.app import create_app
-    from agent_runtimes.apps import plugins
+    from agent_runtimes.agents import plugins
     from agent_runtimes.routes import agents
-    from agent_runtimes.routes import apps as routes
+    from agent_runtimes.routes import agentspecs as routes
     from agent_runtimes.routes.acp import _agents
 
     deletes: list[dict[str, Any]] = []
@@ -199,7 +199,7 @@ def test_the_cloud_sequence_answers_with_an_error_and_logs_no_secret(
     client: Any, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    # What cog-crawler's skills and the application's connection declare,
+    # What crawler's skills and the agent's connection declare,
     # given here and not read from the machine running the test.
     for name in ("TAVILY_API_KEY", "GITHUB_TOKEN"):
         monkeypatch.setenv(name, "declared-for-this-test")
@@ -209,7 +209,7 @@ def test_the_cloud_sequence_answers_with_an_error_and_logs_no_secret(
     response = client.post(
         "/api/v1/agents/configure-from-spec",
         json={
-            "agent_spec_id": "cog-crawler",
+            "agent_spec_id": "crawler",
             "env_vars": [
                 {"name": "DEMO_SECRET_FOR_THIS_TEST", "value": SECRET},
                 {"name": "TAVILY_API_KEY", "value": "tavily-for-this-test"},
@@ -218,9 +218,9 @@ def test_the_cloud_sequence_answers_with_an_error_and_logs_no_secret(
         },
     )
     assert response.status_code == 200, response.text
-    # 2. The CLI: the application, while the background start still runs.
+    # 2. The CLI: the agent, while the background start still runs.
     started = time.monotonic()
-    response = client.post("/api/v1/apps/configure", json={"app": APP})
+    response = client.post("/api/v1/agentspecs/configure", json={"app": APP})
     took = time.monotonic() - started
     # An answer, and an error that says which connection and why: not a hang.
     assert took < 3 * DEADLINE + 5

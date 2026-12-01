@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The browser of an application's computer.
+"""The browser of an agent's computer.
 
 *Browse* on, its agent is given a browser in the runtime's container: it
 opens a page, reads it, takes a screenshot, clicks and types where a
@@ -27,19 +27,19 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.tools import ToolDefinition
 
-from agent_runtimes.apps import browser as browsing
-from agent_runtimes.apps import computer, sessions
-from agent_runtimes.apps.browser import PageSeen, refusal_of
-from agent_runtimes.apps.computer import (
+from agent_runtimes.agents import browser as browsing
+from agent_runtimes.agents import computer, sessions
+from agent_runtimes.agents.browser import PageSeen, refusal_of
+from agent_runtimes.agents.computer import (
     BROWSE_TOOLS,
     ComputerRefused,
     browser_toolset,
 )
-from agent_runtimes.apps.enforcement import AppRuleBlockedError, AppRulesCapability
-from agent_runtimes.apps.anonymous_shared import enter_visitor_run, leave_visitor_run
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError, AgentRulesCapability
+from agent_runtimes.agents.anonymous_shared import enter_visitor_run, leave_visitor_run
 from agent_runtimes.routes import agents
-from agent_runtimes.routes import apps as routes
-from agent_runtimes.types import AppSpec
+from agent_runtimes.routes import agentspecs as routes
+from agent_runtimes.types import AgentSpec
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
 
@@ -119,13 +119,13 @@ def fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[FakeBrowse
     computer.forget_holders()
 
 
-def app(**parts: bool) -> AppSpec:
-    return AppSpec.model_validate(
+def app(**parts: bool) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
             "permissions": {"computer": parts},
         }
     )
@@ -137,8 +137,8 @@ def app(**parts: bool) -> AppSpec:
 @pytest.mark.asyncio
 async def test_browse_on_gives_its_browser_and_off_gives_none() -> None:
     offered = [ToolDefinition(name=name) for name in sorted(BROWSE_TOOLS)]
-    off = AppRulesCapability(app=app(files=True), agent_id="desk")
-    on = AppRulesCapability(app=app(browse=True), agent_id="desk")
+    off = AgentRulesCapability(app=app(files=True), agent_id="desk")
+    on = AgentRulesCapability(app=app(browse=True), agent_id="desk")
     assert await off.prepare_tools(None, offered) == []
     assert {tool.name for tool in await on.prepare_tools(None, offered)} == set(
         BROWSE_TOOLS
@@ -149,7 +149,7 @@ async def test_browse_on_gives_its_browser_and_off_gives_none() -> None:
 
 
 def test_opening_and_looking_read_clicking_and_typing_act() -> None:
-    capability = AppRulesCapability(app=app(browse=True), agent_id="desk")
+    capability = AgentRulesCapability(app=app(browse=True), agent_id="desk")
     for tool in ("open_page", "read_page", "page_screenshot"):
         assert capability.decide(tool, {}).decision.classes == ("read",)
     for tool in ("click_on_page", "type_on_page"):
@@ -188,7 +188,7 @@ async def test_its_agent_opens_reads_screenshots_and_clicks(fake: FakeBrowser) -
     agent = Agent(
         FunctionModel(model),
         capabilities=[
-            AppRulesCapability(app=app(browse=True), agent_id="desk", ask=_always_yes)
+            AgentRulesCapability(app=app(browse=True), agent_id="desk", ask=_always_yes)
         ],
     )
     await agent.run("go")
@@ -207,7 +207,7 @@ async def test_its_agent_opens_reads_screenshots_and_clicks(fake: FakeBrowser) -
 
 @pytest.mark.asyncio
 async def test_a_visitors_turn_only_reads(fake: FakeBrowser) -> None:
-    capability = AppRulesCapability(app=app(browse=True), agent_id="desk")
+    capability = AgentRulesCapability(app=app(browse=True), agent_id="desk")
     token = enter_visitor_run("visitor-1")
     try:
         assert await capability.before_tool_execute(
@@ -216,7 +216,7 @@ async def test_a_visitors_turn_only_reads(fake: FakeBrowser) -> None:
             tool_def=None,
             args={"url": "https://example.com"},
         ) == {"url": "https://example.com"}
-        with pytest.raises(AppRuleBlockedError, match="only reads"):
+        with pytest.raises(AgentRuleBlockedError, match="only reads"):
             await capability.before_tool_execute(
                 None,
                 call=ToolCallPart("click_on_page", {"selector": "a"}),
@@ -231,7 +231,7 @@ async def test_a_visitors_turn_only_reads(fake: FakeBrowser) -> None:
 async def test_its_agents_browser_waits_while_a_person_has_it(
     fake: FakeBrowser,
 ) -> None:
-    capability = AppRulesCapability(app=app(browse=True), agent_id="desk")
+    capability = AgentRulesCapability(app=app(browse=True), agent_id="desk")
     computer.take_over("desk", "person", "ada")
     waiting = asyncio.ensure_future(
         capability.before_tool_execute(
@@ -258,7 +258,7 @@ async def test_its_browser_stops_with_its_agent(fake: FakeBrowser) -> None:
 @pytest.mark.asyncio
 async def test_it_never_reaches_the_runtimes_own_network() -> None:
     for url in (
-        "http://127.0.0.1:8765/api/v1/apps",
+        "http://127.0.0.1:8765/api/v1/agentspecs",
         "http://localhost:2300/jupyter",
         "http://10.0.0.4/",
         "http://192.168.1.1/",
@@ -295,7 +295,7 @@ async def test_every_request_a_page_makes_is_checked() -> None:
     browser = browsing.ChromiumBrowser(Process(), "/nowhere", Connection(), False)  # type: ignore[arg-type]
     browser._hosts["example.com"] = ""
     for request_id, url in (
-        ("1", "http://127.0.0.1:8765/api/v1/apps/agents/desk/computer/take-over"),
+        ("1", "http://127.0.0.1:8765/api/v1/agentspecs/agents/desk/computer/take-over"),
         ("2", "https://example.com/style.css"),
         ("3", "file:///etc/passwd"),
     ):
@@ -314,14 +314,14 @@ async def test_every_request_a_page_makes_is_checked() -> None:
 
 class Verifier:
     async def verify(self, token: str, app_uid: str = "") -> Any:
-        from agent_runtimes.apps.callers import Caller
+        from agent_runtimes.agents.callers import Caller
 
         return Caller(kind="person", uid=token)
 
 
 class Talking:
     def __init__(self, agent_id: str, uid: str) -> None:
-        from agent_runtimes.apps.callers import Caller
+        from agent_runtimes.agents.callers import Caller
 
         self.agent_id = agent_id
         self.state = "open"
@@ -332,15 +332,15 @@ class Talking:
 
 
 SPEC = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "desk",
     "name": "Desk",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "permissions": {"computer": {"browse": True}},
 }
 
-BASE = "/api/v1/apps/agents/desk/computer"
+BASE = "/api/v1/agentspecs/agents/desk/computer"
 
 
 @pytest.fixture()
@@ -405,7 +405,7 @@ def test_a_person_sees_its_page_takes_it_over_and_hands_it_back(
         assert refused.status_code == 400
         inside = remote.post(
             f"{BASE}/browser/open",
-            json={"url": "http://127.0.0.1:8765/api/v1/apps"},
+            json={"url": "http://127.0.0.1:8765/api/v1/agentspecs"},
             headers=ada,
         )
         assert (
@@ -430,7 +430,7 @@ def test_a_person_sees_its_page_takes_it_over_and_hands_it_back(
 
 def test_a_computer_that_does_not_browse_has_no_browser(held: FakeBrowser) -> None:
     with _client("127.0.0.1") as local:
-        bare = "/api/v1/apps/agents/bare-desk/computer"
+        bare = "/api/v1/agentspecs/agents/bare-desk/computer"
         described = local.get(bare).json()
         assert (described["browser"], described["page"]) == (False, None)
         refused = local.get(f"{bare}/browser")

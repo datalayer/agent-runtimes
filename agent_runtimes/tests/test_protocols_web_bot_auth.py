@@ -389,7 +389,7 @@ async def test_end_to_end_with_rotation(algorithm):
 
 @pytest.mark.asyncio
 async def test_a_key_rotated_after_the_directory_was_cached_is_read_again():
-    """An agent's rotated key signs at once (a Datalayer application's owner's Rotate): a
+    """An agent's rotated key signs at once (a Datalayer agent's owner's Rotate): a
     verifier holding its directory reads it again for a keyid it does not list, no sooner
     than ten seconds after its last read, and keeps a known key's directory cached."""
     import time

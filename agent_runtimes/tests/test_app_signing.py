@@ -5,7 +5,7 @@
 
 A note filed or a message sent through a connection is written by the
 account the connection acts as. The rules sign it: the argument the
-catalogue says carries what a tool sends is closed with the application's
+catalogue says carries what a tool sends is closed with the agent's
 byline — the same sentence a page it saves ends with — naming the person it
 acts for by name, never by uid, before the call is made or asked. What only
 reads is never touched.
@@ -19,20 +19,20 @@ import jwt
 import pytest
 from pydantic_ai.messages import ToolCallPart
 
-from agent_runtimes.apps import sessions
-from agent_runtimes.apps.agent import app_capabilities
-from agent_runtimes.apps.callers import Caller, CallerVerifier, person_name
-from agent_runtimes.apps.enforcement import AppRulesCapability
-from agent_runtimes.apps.record import _SESSION, AppRecorder
-from agent_runtimes.apps.rules import Decision, signs_of
-from agent_runtimes.apps.saving import (
-    AppSavingCapability,
+from agent_runtimes.agents import sessions
+from agent_runtimes.agents.agent import app_capabilities
+from agent_runtimes.agents.callers import Caller, CallerVerifier, person_name
+from agent_runtimes.agents.enforcement import AgentRulesCapability
+from agent_runtimes.agents.record import _SESSION, AgentRecorder
+from agent_runtimes.agents.rules import Decision, signs_of
+from agent_runtimes.agents.saving import (
+    AgentSavingCapability,
     byline,
     signature,
     signed,
 )
 from agent_runtimes.specs.actions import SERVER_ACTIONS
-from agent_runtimes.types import AppSpec, ServerActionsSpec
+from agent_runtimes.types import AgentSpec, ServerActionsSpec
 
 #: A connection of nobody's catalogue: an Odoo whose notes are read and filed.
 NOTES = ServerActionsSpec(
@@ -52,14 +52,14 @@ def notes_server(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(SERVER_ACTIONS, "odoo-notes", NOTES)
 
 
-def desk(**changes: Any) -> AppSpec:
+def desk(**changes: Any) -> AgentSpec:
     data: Dict[str, Any] = {
         "id": "help-desk",
         "name": "Help Desk",
         "emoji": "🧾",
         "kind": "chat",
-        "agent": "cog-crawler:0.0.1",
-        "connections": [
+        "extends": "crawler:0.0.1",
+        "mcp_servers": [
             {"server": "odoo-notes", "access": "write"},
             {"server": "slack", "access": "write"},
             {"server": "google-workspace", "access": "write"},
@@ -73,13 +73,13 @@ def desk(**changes: Any) -> AppSpec:
         ],
     }
     data.update(changes)
-    return AppSpec.model_validate(data)
+    return AgentSpec.model_validate(data)
 
 
 class Run:
-    """An application's rules as its agent runs them, with a person who approves."""
+    """An agent's rules as its agent runs them, with a person who approves."""
 
-    def __init__(self, app: AppSpec, recorder: AppRecorder) -> None:
+    def __init__(self, app: AgentSpec, recorder: AgentRecorder) -> None:
         self.asked: List[Tuple[str, Dict[str, Any]]] = []
 
         async def ask(tool: str, args: Dict[str, Any], decision: Decision) -> None:
@@ -88,7 +88,7 @@ class Run:
         [rules] = [
             capability
             for capability in app_capabilities(app, recorder=recorder, ask_rule=ask)
-            if isinstance(capability, AppRulesCapability)
+            if isinstance(capability, AgentRulesCapability)
         ]
         self.rules = rules
         self.rules.known_mcp_tools = lambda: set()
@@ -106,11 +106,11 @@ class Run:
         return asyncio.run(calling())
 
 
-def recorder_for(app: AppSpec) -> AppRecorder:
+def recorder_for(app: AgentSpec) -> AgentRecorder:
     async def nothing(body: Dict[str, Any]) -> None:
         return None
 
-    return AppRecorder(app=app, send=nothing)
+    return AgentRecorder(app=app, send=nothing)
 
 
 def test_the_catalogue_says_which_argument_a_tool_sends_its_words_in() -> None:
@@ -193,7 +193,7 @@ def test_a_message_through_call_tool_is_signed_in_its_arguments() -> None:
             "arguments": {"channel_id": "C1", "text": "Deploy done."},
         },
     )
-    # Nobody known by name: the application alone, never a uid.
+    # Nobody known by name: the agent alone, never a uid.
     assert sent["arguments"] == {
         "channel_id": "C1",
         "text": "Deploy done.\n\nWritten by 🧾 Help Desk.",
@@ -307,7 +307,7 @@ def test_a_page_it_saves_names_the_person_it_wrote_for() -> None:
     [saving] = [
         capability
         for capability in app_capabilities(app, recorder=recorder)
-        if isinstance(capability, AppSavingCapability)
+        if isinstance(capability, AgentSavingCapability)
     ]
     pages: List[Dict[str, Any]] = []
 

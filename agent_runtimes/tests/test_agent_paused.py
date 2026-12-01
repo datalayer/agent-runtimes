@@ -25,7 +25,7 @@ from agent_runtimes.agent.paused import (
     paused_sessions,
     resume_plan,
 )
-from agent_runtimes.apps.session_store import FileSessionStore
+from agent_runtimes.agents.session_store import FileSessionStore
 
 NOW = datetime(2026, 11, 11, 12, 0, tzinfo=timezone.utc)
 
@@ -91,7 +91,7 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
             "app_uid": "app-1",
             "deployment_uid": "dep-1",
             "state": "paused",
-            "agent": "cog-crawler",
+            "agent": "crawler",
             "title": "Hi",
             "runs_on": {"kind": "runtime", "uid": "01m6gfag"},
             "started_at": "2026-11-11T09:00:00+00:00",
@@ -101,7 +101,7 @@ def _cloud_sessions() -> List[Dict[str, Any]]:
             "app_uid": "app-9",
             "deployment_uid": "dep-of-somebody-else",
             "state": "paused",
-            "agent": "cog-crawler",
+            "agent": "crawler",
             "title": "Shared with me",
             "started_at": "2026-11-11T06:00:00+00:00",
         },
@@ -184,8 +184,8 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: FileSessionStore) 
         "record",
     )
     assert by_uid["cloud-agent-1"].resumable
-    # A Preview of an application — a catalogue's, with no deployment — is
-    # resumed from the terminal, named as its application.
+    # A Preview of an agent — a catalogue's, with no deployment — is
+    # resumed from the terminal, named as its agent.
     preview = by_uid["preview-1"]
     assert (preview.kind, preview.resumable, preview.app_name, preview.where) == (
         "application",
@@ -204,7 +204,7 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: FileSessionStore) 
     )
     assert deployed.deployment_uid == "dep-1"
     assert (
-        deployed.address == "https://datalayer.ai/apps/exchange-desk?thread=cloud-app-1"
+        deployed.address == "https://datalayer.ai/agents/exchange-desk?thread=cloud-app-1"
     )
     # Somebody else's deployment is not: it says why.
     others = by_uid["others-app-1"]
@@ -238,7 +238,7 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
     here = Paused(
         "u",
         "application",
-        "cog-crawler",
+        "crawler",
         "",
         "local",
         "file",
@@ -246,7 +246,7 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
         app_uid="app-1",
         app_name="Exchange Desk",
     )
-    # An application's session is named by its application, not its agent.
+    # An agent's session is named by its agent, not its agent.
     assert paused_line(here, NOW) == (
         "Application session · Exchange Desk · “(no title)” · u"
     )
@@ -290,7 +290,7 @@ def test_each_session_is_resumed_where_it_lives(files: FileSessionStore) -> None
     plan = resume_plan(by_uid["cloud-app-1"])
     assert (plan.application, plan.deployment, plan.cloud) == ("app-1", "dep-1", True)
 
-    # An application's Preview is resumed by starting its application.
+    # An agent's Preview is resumed by starting its agent.
     plan = resume_plan(by_uid["preview-1"])
     assert (plan.uid, plan.application, plan.cloud) == ("preview-1", "decide", True)
     assert plan.deployment == ""
@@ -349,13 +349,13 @@ def test_a_picked_session_is_resumed_before_the_first_prompt() -> None:
 
 
 def test_the_application_of_a_session_is_read_to_start_it_again() -> None:
-    from agent_runtimes.commands.apps import ResumeRefused, resumed_application
+    from agent_runtimes.commands.agentspecs import ResumeRefused, resumed_application
 
     catalogue = {
         "decide": {"id": "decide", "name": "Decide", "kind": "chat"},
         "coded": {"id": "coded", "name": "Coded", "code": {"file": "app.py"}},
     }
-    # A catalogue's application, by its id: recorded under its id.
+    # A catalogue's agent, by its id: recorded under its id.
     assert resumed_application("decide", catalogue) == (catalogue["decide"], "")
     with pytest.raises(ResumeRefused, match="written in Python"):
         resumed_application("coded", catalogue)
@@ -375,9 +375,9 @@ def test_the_application_of_a_session_is_read_to_start_it_again() -> None:
             assert uid == "01M4APP"
             return Item(self.model)
 
-    from agent_runtimes.apps.store import APP_ITEM_FORMAT
+    from agent_runtimes.agents.store import APP_ITEM_FORMAT
 
-    spec = {"schema": "agent.app/v1", "id": "notes", "name": "Notes", "kind": "chat"}
+    spec = {"schema": "agent/v1", "id": "notes", "name": "Notes", "kind": "chat"}
     # One the person keeps in the Studio: recorded under the Studio's uid.
     document, uid = resumed_application(
         "01M4APP", catalogue, Studio({"format": APP_ITEM_FORMAT, "spec": spec})
@@ -388,11 +388,11 @@ def test_the_application_of_a_session_is_read_to_start_it_again() -> None:
 
 
 def test_an_application_picked_is_started_and_resumed() -> None:
-    """The start hands an application's session to what starts its application."""
+    """The start hands an agent's session to what starts its agent."""
     from pathlib import Path as P
 
     from agent_runtimes.chat import cli
-    from agent_runtimes.commands import apps
+    from agent_runtimes.commands import agentspecs as apps
 
     wiring = P(cli.__file__).read_text()
     assert "if plan.application:" in wiring
@@ -410,8 +410,8 @@ def test_an_application_kept_on_datalayer_is_configured_under_its_uid(
     """Its sessions are recorded, and resumed, under the uid Datalayer knows it by."""
     import httpx
 
-    from agent_runtimes.commands.apps import configure_on
-    from agent_runtimes.routes.apps import ConfigureAppRequest
+    from agent_runtimes.commands.agentspecs import configure_on
+    from agent_runtimes.routes.agentspecs import ConfigureAppRequest
 
     sent: List[Dict[str, Any]] = []
 
@@ -429,7 +429,7 @@ def test_an_application_kept_on_datalayer_is_configured_under_its_uid(
     configure_on("http://runtime", {"id": "notes"}, app_uid="01M4APP")
     configure_on("http://runtime", {"id": "decide"})
     assert sent[0] == {
-        "url": "http://runtime/api/v1/apps/configure",
+        "url": "http://runtime/api/v1/agentspecs/configure",
         "app": {"id": "notes"},
         "app_uid": "01M4APP",
     }
@@ -439,11 +439,11 @@ def test_an_application_kept_on_datalayer_is_configured_under_its_uid(
 
 
 def test_a_deployment_of_the_persons_is_read_to_start_its_agent_again() -> None:
-    from agent_runtimes.apps.deployments import Deployment
-    from agent_runtimes.apps.store import APP_ITEM_FORMAT
-    from agent_runtimes.commands.apps import ResumeRefused, deployed_application
+    from agent_runtimes.agents.deployments import Deployment
+    from agent_runtimes.agents.store import APP_ITEM_FORMAT
+    from agent_runtimes.commands.agentspecs import ResumeRefused, deployed_application
 
-    spec = {"schema": "agent.app/v1", "id": "notes", "name": "Notes", "kind": "chat"}
+    spec = {"schema": "agent/v1", "id": "notes", "name": "Notes", "kind": "chat"}
 
     class Item:
         name = "Notes"

@@ -4,9 +4,9 @@
 """The Shield's policies on the runtime.
 
 IAM's documents in force on a managed runtime and fail closed without them;
-the organization's tightening over the Appspec's and the session's; a rule a
+the organization's tightening over the agent spec's and the session's; a rule a
 person adds to a running session, on a harness and on a pydantic-ai
-application alike; the model budget soft then hard; the same action over
+agent alike; the model budget soft then hard; the same action over
 every face, the same answer.
 """
 
@@ -39,11 +39,11 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_runtimes.adapters.acp_agent import HarnessRefused, harness_agent
 from agent_runtimes.adapters.base import AgentContext
-from agent_runtimes.apps import opening, plugins, principal, sessions
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.plugins import rules_for
-from agent_runtimes.apps.record import _SESSION
-from agent_runtimes.apps.rules import SESSION_RULE
+from agent_runtimes.agents import opening, plugins, principal, sessions
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.plugins import rules_for
+from agent_runtimes.agents.record import _SESSION
+from agent_runtimes.agents.rules import SESSION_RULE
 from agent_runtimes.guardrails import managed_policies
 from agent_runtimes.guardrails.managed_policies import (
     account_of_token,
@@ -65,7 +65,7 @@ from agent_runtimes.guardrails.shield_policy import (
     policies_of,
 )
 from agent_runtimes.routes import agents
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.routes.agui import unregister_agui_agent
 from agent_runtimes.tests.test_acp_agent import an_agent, catalogued_fake, fake_harness
 from agent_runtimes.tests.test_app_sessions import (
@@ -290,7 +290,7 @@ class TestManagedFromIam:
     ) -> None:
         """A developer's shell or CI holds a token for the platform's services and no
         IAM URL: the Rules decide, as the proxy's file does, and the log says it once
-        (1.5.37 refused every application run there)."""
+        (1.5.37 refused every agent run there)."""
         managed_policies.use_source(None)
         monkeypatch.delenv("DATALAYER_IAM_URL", raising=False)
         monkeypatch.setenv("DATALAYER_USER_TOKEN", "x.eyJ1aWQiOiAiYWNjdDEifQ.y")
@@ -468,7 +468,7 @@ class TestThreeLevels:
         from itertools import permutations
         from types import SimpleNamespace
 
-        # The Appspec's Rules say *do it* on writing; the organization says writing asks.
+        # The agent spec's Rules say *do it* on writing; the organization says writing asks.
         app = SimpleNamespace(
             rules=[
                 SimpleNamespace(
@@ -492,7 +492,7 @@ class TestThreeLevels:
                 "organization",
                 "writing asks",
             ), order
-        # Without the organization's word, the Appspec's rule decides before the default.
+        # Without the organization's word, the agent spec's rule decides before the default.
         decision = decide(act("edit", path="a.py", inside=True), _ctx(), levels[1:])
         assert (decision.verdict, decision.scope, decision.rule) == (
             "allow",
@@ -516,7 +516,7 @@ class TestSessionRules:
             application=None,
             above=above,
         )
-        # The application lets commands run; the organization's document, above it, asks.
+        # The agent lets commands run; the organization's document, above it, asks.
         permissive = Policy(
             scope="team",
             rules=[Rule(name="Run commands", decision="allow", classes=["execute"])],
@@ -566,7 +566,7 @@ class TestSessionRules:
         assert tightened("s1", ["read"], "leave_to_me") == ("leave_to_me", None)
         assert tightened("", ["write"], "do_it") == ("do_it", None)
         assert tightened("s2", ["write"], "do_it") == ("do_it", None)
-        app = load_app(ASSISTANT)
+        app = load_agent(ASSISTANT)
         token = _SESSION.set("s1")
         try:
             enforced = rules_for(app).decide(
@@ -650,7 +650,7 @@ def remote(runtime: Runtime) -> Iterator[TestClient]:
 
 
 class TestTheApplicationsRulesAreACeiling:
-    """A session rule that loosens the application's own Rules is refused at once."""
+    """A session rule that loosens the agent's own Rules is refused at once."""
 
     APP_RULES = Policy(
         scope="team",
@@ -673,10 +673,10 @@ class TestTheApplicationsRulesAreACeiling:
                 above=[],
             )
         assert str(refused.value) == (
-            "The session rule is refused, it would permit more than the application's Rules: "
-            "the session rule 'delete freely' says do it where the application's rule "
+            "The session rule is refused, it would permit more than the agent's Rules: "
+            "the session rule 'delete freely' says do it where the agent's rule "
             "'Delete files' says leave it to me; a session rule may only tighten the "
-            "application's Rules."
+            "agent's Rules."
         )
         assert rules.of("s") == [], "nothing was added"
 
@@ -701,7 +701,7 @@ class TestTheApplicationsRulesAreACeiling:
             )
 
     def test_the_implicit_default_is_part_of_the_ceiling(self) -> None:
-        """Decided by the user, 21 October 2026: on a class the application's Rules
+        """Decided by the user, 21 October 2026: on a class the agent's Rules
         do not name, reading is done and anything else asks first — a session rule
         that would do more is refused in a sentence naming that default."""
         rules = SessionRules()
@@ -713,10 +713,10 @@ class TestTheApplicationsRulesAreACeiling:
                 above=[],
             )
         assert str(refused.value) == (
-            "The session rule is refused, it would permit more than the application's Rules: "
-            "the session rule 'send freely' says do it on send, of which the application's "
+            "The session rule is refused, it would permit more than the agent's Rules: "
+            "the session rule 'send freely' says do it on send, of which the agent's "
             "Rules say nothing, so its default holds: ask me first; a session rule may only "
-            "tighten the application's Rules."
+            "tighten the agent's Rules."
         )
         # A rule naming no class names every class: *do it* on all of them is refused on each unnamed one.
         with pytest.raises(SessionRuleRefused, match="on buy, of which") as everything:
@@ -729,10 +729,10 @@ class TestTheApplicationsRulesAreACeiling:
         assert "on send, of which" in str(everything.value) and "on read" not in str(
             everything.value
         )
-        # An application with no Rules at all has the same default.
+        # An agent with no Rules at all has the same default.
         with pytest.raises(
             SessionRuleRefused,
-            match="on execute, of which the application's Rules say nothing, so its default holds: ask me first",
+            match="on execute, of which the agent's Rules say nothing, so its default holds: ask me first",
         ):
             rules.add(
                 "s",
@@ -781,7 +781,7 @@ class TestTheApplicationsRulesAreACeiling:
             application=self.APP_RULES,
             above=[],
         )
-        # A class the application's Rules do not name is the application's default to tighten, not a loosening of a rule.
+        # A class the agent's Rules do not name is the agent's default to tighten, not a loosening of a rule.
         rules.add(
             "s",
             Rule(name="read freely", decision="allow", classes=["read"]),
@@ -810,7 +810,7 @@ class TestTheApplicationsRulesAreACeiling:
         runtime.make("notes-assistant", guarded, {"app_uid": "app-1", "version": 3})
         events_of(
             remote.post(
-                "/api/v1/apps/sessions",
+                "/api/v1/agentspecs/sessions",
                 headers=as_("ada"),
                 json={
                     "agent": "notes-assistant",
@@ -822,14 +822,14 @@ class TestTheApplicationsRulesAreACeiling:
             )
         )
         refused = remote.post(
-            "/api/v1/apps/sessions/session-0002/rules",
+            "/api/v1/agentspecs/sessions/session-0002/rules",
             headers=as_("ada"),
             json={"name": "delete freely", "decision": "allow", "classes": ["delete"]},
         )
         assert refused.status_code == 422, refused.text
         assert refused.json()["detail"].startswith(
-            "The session rule is refused, it would permit more than the application's Rules: "
-            "the session rule 'delete freely' says do it where the application's rule "
+            "The session rule is refused, it would permit more than the agent's Rules: "
+            "the session rule 'delete freely' says do it where the agent's rule "
             "'Delete files' says leave it to me"
         )
         assert session_rules().of("session-0002") == []
@@ -842,7 +842,7 @@ class TestTheSessionRulesRoutes:
         runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
         events_of(
             remote.post(
-                "/api/v1/apps/sessions",
+                "/api/v1/agentspecs/sessions",
                 headers=as_("ada"),
                 json={
                     "agent": "notes-assistant",
@@ -854,13 +854,13 @@ class TestTheSessionRulesRoutes:
             )
         )
         before = remote.get(
-            "/api/v1/apps/sessions/session-0001/rules", headers=as_("ada")
+            "/api/v1/agentspecs/sessions/session-0001/rules", headers=as_("ada")
         )
         assert before.status_code == 200, before.text
         assert before.json()["session_rules"] == [] and before.json()["harness"] is None
         assert [p["scope"] for p in before.json()["policies"]] == ["session"]
         added = remote.post(
-            "/api/v1/apps/sessions/session-0001/rules",
+            "/api/v1/agentspecs/sessions/session-0001/rules",
             headers=as_("ada"),
             json={"name": "no sends", "decision": "deny", "classes": ["send"]},
         )
@@ -870,36 +870,36 @@ class TestTheSessionRulesRoutes:
         ]
         assert session_rules().of("session-0001")[0].name == "no sends"
         bad = remote.post(
-            "/api/v1/apps/sessions/session-0001/rules",
+            "/api/v1/agentspecs/sessions/session-0001/rules",
             headers=as_("ada"),
             json={"name": "x", "decision": "maybe", "classes": ["send"]},
         )
         assert bad.status_code == 422 and "decision" in bad.json()["detail"]
         gone = remote.delete(
-            "/api/v1/apps/sessions/session-0001/rules/no%20sends", headers=as_("ada")
+            "/api/v1/agentspecs/sessions/session-0001/rules/no%20sends", headers=as_("ada")
         )
         assert gone.status_code == 200 and gone.json()["session_rules"] == []
         assert (
             remote.delete(
-                "/api/v1/apps/sessions/session-0001/rules/nope", headers=as_("ada")
+                "/api/v1/agentspecs/sessions/session-0001/rules/nope", headers=as_("ada")
             ).status_code
             == 404
         )
         # Somebody else's session is not said to exist.
         assert (
             remote.get(
-                "/api/v1/apps/sessions/session-0001/rules", headers=as_("bob")
+                "/api/v1/agentspecs/sessions/session-0001/rules", headers=as_("bob")
             ).status_code
             == 404
         )
         remote.post(
-            "/api/v1/apps/sessions/session-0001/rules",
+            "/api/v1/agentspecs/sessions/session-0001/rules",
             headers=as_("ada"),
             json={"name": "x", "decision": "deny"},
         )
         assert (
             remote.post(
-                "/api/v1/apps/sessions/session-0001/end", headers=as_("ada")
+                "/api/v1/agentspecs/sessions/session-0001/end", headers=as_("ada")
             ).status_code
             == 200
         )

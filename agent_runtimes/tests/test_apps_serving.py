@@ -1,9 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent apps run --web`: an application served on this machine in
+"""`agent specs run --web`: an agent served on this machine in
 the embed's page, and built again when its file changes — the page told to
-reload, or why the change was refused while the application runs on as it was.
+reload, or why the change was refused while the agent runs on as it was.
 """
 
 import asyncio
@@ -16,7 +16,7 @@ from typing import Any, Dict, Iterator, List
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import mounting, serving
+from agent_runtimes.agents import mounting, serving
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
     answer_of,
@@ -24,20 +24,20 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     runtime,
 )
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 
 def app_py(name: str = "Echo Desk", answer: str = "Echo") -> str:
     """An app.py whose code answers every message."""
     return textwrap.dedent(
         f"""
-        from agent_runtimes.apps import Application, Session
+        from agent_runtimes.agents import Agent, Session
 
-        app = Application(
+        app = Agent(
             id="echo-desk",
             name={name!r},
             kind="chat",
-            agent="cog-crawler:0.0.1",
+            extends="crawler:0.0.1",
         )
 
 
@@ -49,8 +49,8 @@ def app_py(name: str = "Echo Desk", answer: str = "Echo") -> str:
 
 
 def build_of(path: Path) -> Any:
-    """The application an app.py builds."""
-    from agent_runtimes.apps.build import build
+    """The agent an app.py builds."""
+    from agent_runtimes.agents.build import build
 
     return build(path).application
 
@@ -61,7 +61,7 @@ def served(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> Iterator[Dict[str, Any]]:
-    """An app.py served as `agent apps run --web --watch` serves it, the embed from a folder."""
+    """An app.py served as `agent specs run --web --watch` serves it, the embed from a folder."""
     made: List[Dict[str, Any]] = []
 
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:
@@ -76,7 +76,7 @@ def served(
     path.write_text(app_py())
     embed = tmp_path / "dist-embed"
     embed.mkdir()
-    (embed / "datalayer-app.js").write_text("/* the embed */")
+    (embed / "datalayer-agent.js").write_text("/* the embed */")
     told: List[str] = []
     hot_reload = serving.HotReload(path, build_of(path), build_of, say=told.append)
     api = serving.local_server(build_of(path), hot_reload=hot_reload, embed_dir=embed)
@@ -91,7 +91,7 @@ def served(
 
 
 def spec_in(page: str) -> Dict[str, Any]:
-    """The Appspec the page writes in its element."""
+    """The agent spec the page writes in its element."""
     [spec] = re.findall(r'<script type="application/json">(.*?)</script>', page, re.S)
     return json.loads(spec)
 
@@ -101,23 +101,23 @@ def test_the_page_is_the_embed_served_here_with_its_reload(
 ) -> None:
     """The page is the embed, served here, with its reload."""
     client: TestClient = served["client"]
-    # `/` leads to the application.
+    # `/` leads to the agent.
     home = client.get("/", follow_redirects=False)
     assert (home.status_code, home.headers["location"]) == (307, "/app")
     page = client.get("/app").text
     # The embed's script from this server, its build served at /embed/.
     assert (
-        '<script src="http://testserver/embed/datalayer-app.js" async></script>' in page
+        '<script src="http://testserver/embed/datalayer-agent.js" async></script>' in page
     )
-    assert client.get("/embed/datalayer-app.js").text == "/* the embed */"
+    assert client.get("/embed/datalayer-agent.js").text == "/* the embed */"
     # Its agent on this server; a new conversation at each reload.
-    assert '<datalayer-app server="http://testserver/app" resume="false">' in page
+    assert '<datalayer-agent server="http://testserver/app" resume="false">' in page
     assert 'new EventSource("/app/_agent/reload")' in page
     assert spec_in(page)["name"] == "Echo Desk"
     # Its code answers its sessions, as on a runtime.
     started = events_of(
         client.post(
-            "/app/api/v1/apps/sessions",
+            "/app/api/v1/agentspecs/sessions",
             json={"agent": "echo-desk", "session": "session-w-001", "opener": "Hi"},
         )
     )
@@ -137,7 +137,7 @@ def test_a_change_builds_it_again_and_the_page_reads_the_new_one(
     told = client.portal.call(hot_reload.reload)
     assert told["kind"] == "reloaded"
     assert told["says"].startswith("Echo Desk, again was built again from app.py in ")
-    # The page reads the application as it is now…
+    # The page reads the agent as it is now…
     assert spec_in(client.get("/app").text)["name"] == "Echo Desk, again"
     # …its agent made again with the spec it builds…
     assert [payload["app_spec"]["name"] for payload in served["made"]] == [
@@ -147,7 +147,7 @@ def test_a_change_builds_it_again_and_the_page_reads_the_new_one(
     # …and its next session runs the new code.
     started = events_of(
         client.post(
-            "/app/api/v1/apps/sessions",
+            "/app/api/v1/agentspecs/sessions",
             json={"agent": "echo-desk", "session": "session-w-002", "opener": "Hi"},
         )
     )
@@ -166,11 +166,11 @@ def test_a_change_that_does_not_build_is_refused_and_it_runs_on_as_it_was(
     assert told["kind"] == "refused"
     assert told["says"] == "app.py was not taken: Echo Desk runs as it was."
     assert told["problems"][0].startswith("app.py does not load: SyntaxError: ")
-    # Another id is another application.
+    # Another id is another agent.
     path.write_text(app_py().replace('id="echo-desk"', 'id="other-desk"'))
     told = client.portal.call(hot_reload.reload)
     assert told["problems"] == [
-        "Its id changed from 'echo-desk' to 'other-desk': that is another application — "
+        "Its id changed from 'echo-desk' to 'other-desk': that is another agent — "
         "stop this one and run it."
     ]
     # Nothing was made again; the page and the sessions are as they were.
@@ -178,7 +178,7 @@ def test_a_change_that_does_not_build_is_refused_and_it_runs_on_as_it_was(
     assert spec_in(client.get("/app").text)["name"] == "Echo Desk"
     started = events_of(
         client.post(
-            "/app/api/v1/apps/sessions",
+            "/app/api/v1/agentspecs/sessions",
             json={"agent": "echo-desk", "session": "session-w-003", "opener": "Hi"},
         )
     )

@@ -383,7 +383,7 @@ async def test_a_task_says_its_voice_and_its_line_and_its_spoken_message_is_mark
 async def test_a_card_that_names_what_it_is_asked_in_keeps_it_and_hears_no_audio(
     monkeypatch,
 ):
-    """An application's card says text: it is not given audio to hear."""
+    """An agent's card says text: it is not given audio to hear."""
     from fasta2a.broker import InMemoryBroker
     from fasta2a.storage import InMemoryStorage
 

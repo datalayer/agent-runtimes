@@ -20,8 +20,8 @@ from typing import Any, Iterator
 import httpx
 import pytest
 
-from agent_runtimes.apps import callers, principal
-from agent_runtimes.apps.callers import Caller, CallerRefused
+from agent_runtimes.agents import callers, principal
+from agent_runtimes.agents.callers import Caller, CallerRefused
 
 RUNTIME = "01m8c4f8r89ar40pamvbtjxj4h"
 OWNER = "01OWNER"

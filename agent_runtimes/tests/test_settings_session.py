@@ -382,7 +382,7 @@ def test_an_anonymous_shared_runtime_is_never_given_it(
     calls, _, _ = alpine
     monkeypatch.setenv("LINKEDIN_LI_AT", FAKE)
     monkeypatch.setattr(
-        "agent_runtimes.apps.anonymous_shared.anonymous_shared_runtime", lambda: True
+        "agent_runtimes.agents.anonymous_shared.anonymous_shared_runtime", lambda: True
     )
     assert asyncio.run(sessions.seed(sessions.LINKEDIN)) == ""
     assert calls == []

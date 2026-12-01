@@ -1,19 +1,19 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent apps pull` and `push`: the same file in a repository and in the Studio."""
+"""`agent specs pull` and `push`: the same file in a repository and in the Studio."""
 
 import json
 
 import httpx
 import pytest
 
-from agent_runtimes.apps.deployments import DeployRefused
-from agent_runtimes.apps.store import APP_ITEM_FORMAT, AppStore, pull, push
+from agent_runtimes.agents.deployments import DeployRefused
+from agent_runtimes.agents.store import APP_ITEM_FORMAT, AgentStore, pull, push
 from agent_runtimes.tests.test_apps_deployments import FakeSpacer
 
-SOURCE = "# The desk.\nschema: agent.app/v1\nid: desk\nname: Desk\nkind: chat\n"
-SPEC = {"schema": "agent.app/v1", "id": "desk", "name": "Desk", "kind": "chat"}
+SOURCE = "# The desk.\nschema: agent/v1\nid: desk\nname: Desk\nkind: chat\n"
+SPEC = {"schema": "agent/v1", "id": "desk", "name": "Desk", "kind": "chat"}
 
 
 class Spacer(FakeSpacer):
@@ -61,8 +61,8 @@ def spacer() -> Spacer:
 
 
 @pytest.fixture
-def store(spacer: Spacer) -> AppStore:
-    return AppStore(
+def store(spacer: Spacer) -> AgentStore:
+    return AgentStore(
         "http://spacer",
         "t",
         client=httpx.Client(transport=httpx.MockTransport(spacer.handle)),
@@ -105,13 +105,13 @@ def test_an_application_in_the_older_form_is_refused(store, spacer):
         push(store, "app-1", SOURCE)
 
 
-# --- An app.py kept in the application's item ------------------------------
+# --- An app.py kept in the agent's item ------------------------------
 
-CODE = {"file": "app.py", "text": "from agent_runtimes.apps import Application\n"}
+CODE = {"file": "app.py", "text": "from agent_runtimes.agents import Agent\n"}
 
 
 def test_an_app_py_is_kept_beside_its_spec_and_versioned_with_it(store, spacer):
-    built = "# Built from app.py by `agent apps build`\n" + SOURCE
+    built = "# Built from app.py by `agent specs build`\n" + SOURCE
     assert push(store, "app-1", built, code=CODE) == (4, "saved")
     assert spacer.model()["code"] == CODE
     assert pull(store, "app-1") == (built, 4, CODE)

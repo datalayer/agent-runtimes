@@ -31,9 +31,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.principal import OWN_ROUTES_ONLY
-from agent_runtimes.apps.anonymous_shared import OwnRoutesOnly
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.principal import OWN_ROUTES_ONLY
+from agent_runtimes.agents.anonymous_shared import OwnRoutesOnly
 from agent_runtimes.guardrails.shield_policy import policies_of
 from agent_runtimes.mcp import lent_stdio
 from agent_runtimes.routes import mcp_lent
@@ -366,7 +366,7 @@ def a_gateway() -> Iterator[str]:
 
     runtime = _runtime()
     runtime.mount("/", guarded)
-    # Its sessions start with what serves it: a mounted application's do not.
+    # Its sessions start with what serves it: a mounted agent's do not.
     runtime.router.lifespan_context = gateway.router.lifespan_context
     port = _free_port()
     served = uvicorn.Server(

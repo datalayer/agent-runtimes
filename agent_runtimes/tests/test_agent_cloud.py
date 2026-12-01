@@ -5,7 +5,7 @@
 slash commands reading the cloud runtime.
 
 The Datalayer API is a fake client; the cloud runtime is a small Starlette
-application behind the real relay, so every request a slash command makes
+agent behind the real relay, so every request a slash command makes
 crosses the same relay, with the same token, as on Datalayer.
 """
 
@@ -154,7 +154,7 @@ def test_only_environments_that_hold_an_agent_are_offered(
     assert [e.name for e in offer.agent_environments] == ["ai-agents-env"]
     assert [r.runtime_name for r in offer.agent_runtimes] == ["runtime-9"]
     assert agent_capable(ENVIRONMENTS[0]) and not agent_capable(ENVIRONMENTS[1])
-    # An application's runtime (the Operator's kind) serves its application only: not one to go back to.
+    # An agent's runtime (the Operator's kind) serves its agent only: not one to go back to.
     kept = Running(
         "runtime-10", "ai-agents-env", expired_at=time.time() + 900, kind="application"
     )
@@ -328,7 +328,7 @@ def test_a_refused_relabel_is_said_and_the_relay_stopped(
     monkeypatch.setattr(
         httpx,
         "post",
-        lambda url, json, headers, timeout: _Answer(409, "an application's runtime"),
+        lambda url, json, headers, timeout: _Answer(409, "an agent's runtime"),
     )
     datalayer._urls = _Urls()  # type: ignore[attr-defined]
     datalayer.running = [
@@ -390,7 +390,7 @@ def test_a_new_runtime_asks_for_an_environment_and_runs_the_default_agentspec(
 
 
 def test_an_application_s_launch_carries_its_appspec(datalayer: FakeDatalayer) -> None:
-    app = {"schema": "agent.app/v1", "id": "web-research"}
+    app = {"schema": "agent/v1", "id": "web-research"}
     started = launch.launch_cloud(
         "chat-agent", reconnect=False, can_ask=False, minutes=5, app_spec=app
     )
@@ -409,7 +409,7 @@ def test_an_application_s_launch_carries_its_appspec(datalayer: FakeDatalayer) -
 def test_an_application_is_never_offered_a_running_runtime(
     datalayer: FakeDatalayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """One not launched for the application was not given its secrets."""
+    """One not launched for the agent was not given its secrets."""
     datalayer.running = [Running("runtime-9", "ai-agents-env")]
     offered: List[Any] = []
     monkeypatch.setattr(
@@ -417,7 +417,7 @@ def test_an_application_is_never_offered_a_running_runtime(
         "choose_running",
         lambda running, can_ask: _kept(offered, running, None),
     )
-    app = {"schema": "agent.app/v1", "id": "web-research"}
+    app = {"schema": "agent/v1", "id": "web-research"}
     started = launch.launch_cloud("chat-agent", can_ask=False, minutes=5, app_spec=app)
     try:
         assert offered == [] and not started.attached
@@ -436,7 +436,7 @@ def test_an_application_on_a_runtime_attached_to_is_told_to_launch_one() -> None
     said = launch.attached_refusal("runtime-9", "Web research")
     assert said == (
         "runtime-9 was not launched for Web research: a runtime is given an "
-        "application's secrets when it is launched for it. Run it without "
+        "agent's secrets when it is launched for it. Run it without "
         "--runtime to launch one for it."
     )
 

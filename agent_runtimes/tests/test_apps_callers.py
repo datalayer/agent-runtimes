@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Who may call an application's routes."""
+"""Who may call an agent's routes."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ import pytest
 from fastapi.testclient import TestClient
 from reactor import PluginPlatform
 
-from agent_runtimes.apps import callers, plugins
-from agent_runtimes.apps.callers import (
+from agent_runtimes.agents import callers, plugins
+from agent_runtimes.agents.callers import (
     APP_EMBED_AUDIENCE,
     CallerRefused,
     CallerVerifier,
@@ -23,9 +23,9 @@ from agent_runtimes.apps.callers import (
     is_loopback,
     origin_allowed,
 )
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.routes import agentspecs as routes
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 # Signed with a key the runtime never has: it asks the platform instead.
 SECRET = "a-secret-only-the-platform-holds-long-enough"
@@ -132,7 +132,7 @@ def test_an_embed_token_is_whom_spacer_accepts_for_its_application() -> None:
     caller = asyncio.run(verifier.verify(embed, "web-research"))
     assert (caller.kind, caller.app_uid) == ("embed", "web-research")
     assert platform.asked == ["http://spacer/api/spacer/v1/apps/web-research/embedded"]
-    with pytest.raises(CallerRefused, match="another application"):
+    with pytest.raises(CallerRefused, match="another agent"):
         asyncio.run(verifier.verify(embed, "inbox-triage"))
 
 
@@ -230,13 +230,13 @@ def test_the_small_rules() -> None:
 
 
 WEB_RESEARCH = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "web-research",
     "name": "Web research",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "emoji": "\U0001f50e",
-    "connections": [{"server": "tavily:0.0.1"}],
+    "mcp_servers": [{"server": "tavily:0.0.1"}],
 }
 
 
@@ -257,9 +257,9 @@ def remote(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def run(app: dict) -> None:
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
-    loaded = load_app(app)
+    loaded = load_agent(app)
     plugins.register_app(loaded)
     routes._RUNNING["default"] = loaded.id
 
@@ -267,9 +267,9 @@ def run(app: dict) -> None:
 def test_a_remote_call_without_a_token_is_refused(remote: Any) -> None:
     run(WEB_RESEARCH)
     for method, path in (
-        ("post", "/api/v1/apps/configure"),
-        ("get", "/api/v1/apps"),
-        ("get", "/api/v1/apps/current"),
+        ("post", "/api/v1/agentspecs/configure"),
+        ("get", "/api/v1/agentspecs"),
+        ("get", "/api/v1/agentspecs/current"),
     ):
         response = getattr(remote, method)(
             path, **({"json": {"app": WEB_RESEARCH}} if method == "post" else {})
@@ -282,7 +282,7 @@ def test_a_person_reads_and_an_embed_cannot_configure(remote: Any) -> None:
     run(WEB_RESEARCH)
     person = {"Authorization": f"Bearer {token(sub='u1')}"}
     assert (
-        remote.get("/api/v1/apps/current", headers=person).json()["id"]
+        remote.get("/api/v1/agentspecs/current", headers=person).json()["id"]
         == "web-research"
     )
     embed = {
@@ -290,13 +290,13 @@ def test_a_person_reads_and_an_embed_cannot_configure(remote: Any) -> None:
     }
     assert (
         remote.post(
-            "/api/v1/apps/decide", headers=embed, json={"tool": "tavily_search"}
+            "/api/v1/agentspecs/decide", headers=embed, json={"tool": "tavily_search"}
         ).status_code
         == 200
     )
     assert (
         remote.post(
-            "/api/v1/apps/configure", headers=embed, json={"app": WEB_RESEARCH}
+            "/api/v1/agentspecs/configure", headers=embed, json={"app": WEB_RESEARCH}
         ).status_code
         == 403
     )
@@ -312,12 +312,12 @@ def test_a_page_elsewhere_cannot_reach_a_local_runtime_through_the_browser(
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as local:
         hostile = {"Origin": "https://evil.example"}
         response = local.post(
-            "/api/v1/apps/configure", headers=hostile, json={"app": WEB_RESEARCH}
+            "/api/v1/agentspecs/configure", headers=hostile, json={"app": WEB_RESEARCH}
         )
         assert response.status_code == 403
         assert (
             local.get(
-                "/api/v1/apps", headers={"Origin": "http://localhost:3063"}
+                "/api/v1/agentspecs", headers={"Origin": "http://localhost:3063"}
             ).status_code
             == 200
         )
@@ -327,14 +327,14 @@ def test_a_page_elsewhere_cannot_reach_a_local_runtime_through_the_browser(
 def test_an_application_configured_while_a_token_is_checked_is_not_answered_for(
     remote: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
     run(WEB_RESEARCH)
-    other = load_app({**WEB_RESEARCH, "id": "other-app", "name": "Another"})
+    other = load_agent({**WEB_RESEARCH, "id": "other-app", "name": "Another"})
     verify = callers.VERIFIER.verify
 
     async def slow(token: str, app_uid: str = "") -> Any:
-        # Another application is configured while the platform is asked.
+        # Another agent is configured while the platform is asked.
         plugins.register_app(other)
         routes._RUNNING["default"] = other.id
         return await verify(token, app_uid)
@@ -344,7 +344,7 @@ def test_an_application_configured_while_a_token_is_checked_is_not_answered_for(
         "Authorization": f"Bearer {token(sub='u1', aud=APP_EMBED_AUDIENCE, app_uid='web-research')}"
     }
     assert (
-        remote.get("/api/v1/apps/current", headers=embed).json()["id"] == "web-research"
+        remote.get("/api/v1/agentspecs/current", headers=embed).json()["id"] == "web-research"
     )
 
 
@@ -362,16 +362,16 @@ def test_a_public_application_answers_nobody_without_a_token(
             },
         }
     )
-    refused = remote.get("/api/v1/apps/current")
+    refused = remote.get("/api/v1/agentspecs/current")
     assert refused.status_code == 401
     assert refused.json()["detail"] == "Who is calling is not said: send a token."
     assert (
         remote.get(
-            "/api/v1/apps/current", headers={"Origin": "https://evil.example"}
+            "/api/v1/agentspecs/current", headers={"Origin": "https://evil.example"}
         ).status_code
         == 403
     )
     assert (
-        remote.post("/api/v1/apps/configure", json={"app": WEB_RESEARCH}).status_code
+        remote.post("/api/v1/agentspecs/configure", json={"app": WEB_RESEARCH}).status_code
         == 401
     )

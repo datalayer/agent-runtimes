@@ -14,17 +14,17 @@ import pytest
 from pydantic_ai import Agent
 from pydantic_ai.models.test import TestModel
 
-from agent_runtimes.apps import (
-    AppHost,
+from agent_runtimes.agents import (
+    AgentspecHost,
     InvalidAnswer,
     MemoryChannel,
     UploadedFile,
-    load_application,
+    load_agent_file,
 )
-from agent_runtimes.apps.build import build
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents.build import build
+from agent_runtimes.agents.record import AgentRecorder
 
-CATALOGUE = Path(pytest.importorskip("agentspecs.apps").__file__).parent
+CATALOGUE = Path(pytest.importorskip("agentspecs.agents").__file__).parent
 
 PYTHON_EXAMPLES = sorted(path.parent.name for path in CATALOGUE.glob("*/app.py"))
 
@@ -40,12 +40,12 @@ def test_the_catalogue_has_its_three_python_examples() -> None:
 def test_the_catalogue_says_how_each_example_was_built() -> None:
     """Python where an `app.py` sits beside the spec, the Canvas where
     the page says it was composed there, written otherwise."""
-    from agent_runtimes.specs.apps import APP_BUILT, APP_CATALOGUE
+    from agent_runtimes.specs.catalogue import AGENT_BUILT, AGENT_CATALOGUE
 
-    assert set(APP_BUILT) == set(APP_CATALOGUE)
-    assert sorted(i for i, b in APP_BUILT.items() if b == "python") == PYTHON_EXAMPLES
-    assert [i for i, b in APP_BUILT.items() if b == "canvas"] == ["support-desk"]
-    assert set(APP_BUILT.values()) == {"python", "canvas", "written"}
+    assert set(AGENT_BUILT) == set(AGENT_CATALOGUE)
+    assert sorted(i for i, b in AGENT_BUILT.items() if b == "python") == PYTHON_EXAMPLES
+    assert [i for i, b in AGENT_BUILT.items() if b == "canvas"] == ["support-desk"]
+    assert set(AGENT_BUILT.values()) == {"python", "canvas", "written"}
 
 
 @pytest.mark.parametrize("identity", PYTHON_EXAMPLES)
@@ -56,17 +56,17 @@ def test_an_example_s_app_py_builds_the_spec_committed_beside_it(identity: str) 
 
 
 def _host(identity: str, says: str, records: List[Any]) -> tuple:
-    application = load_application(CATALOGUE / identity / "app.py")
+    application = load_agent_file(CATALOGUE / identity / "app.py")
     channel = MemoryChannel()
 
     async def send(body: Any) -> None:
         records.append(body)
 
-    host = AppHost(
+    host = AgentspecHost(
         application,
         channel,
         agent=lambda spec: Agent(TestModel(custom_output_text=says)),
-        recorder=AppRecorder(app=application.spec, send=send),
+        recorder=AgentRecorder(app=application.spec, send=send),
     )
     return host, channel
 
@@ -131,7 +131,7 @@ def test_the_exchange_desk_exchanges_at_manzanita_once_per_confirmed_operation(
 
     import httpx
 
-    from agent_runtimes.apps.poppy_company import (
+    from agent_runtimes.agents.poppy_company import (
         PoppyTurn,
         enter_poppy_turn,
         leave_poppy_turn,

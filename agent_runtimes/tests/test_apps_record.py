@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The record of an application, written for every session."""
+"""The record of an agent, written for every session."""
 
 import time
 from typing import Any
@@ -9,37 +9,37 @@ from typing import Any
 import pytest
 from pydantic_ai import Agent
 
-from agent_runtimes.apps.guards import (
-    AppCheckBlockedError,
-    AppChecks,
-    AppChecksCapability,
+from agent_runtimes.agents.guards import (
+    AgentCheckBlockedError,
+    AgentChecks,
+    AgentChecksCapability,
 )
-from agent_runtimes.apps.record import (
-    AppRecordCapability,
-    AppRecorder,
+from agent_runtimes.agents.record import (
+    AgentRecordCapability,
+    AgentRecorder,
     RecordNotSent,
     invoked,
     recorder_of,
 )
 from agent_runtimes.tests.test_apps_guards import AWS, scripted
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 
-def app(include: list[str]) -> AppSpec:
-    return AppSpec.model_validate(
+def app(include: list[str]) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
             "record": {"keep_for": "90_days", "include": include},
         }
     )
 
 
-def app_suggesting(include: list[str]) -> AppSpec:
-    """An application that lets its conversations suggest tests."""
-    return AppSpec.model_validate(
+def app_suggesting(include: list[str]) -> AgentSpec:
+    """An agent that lets its conversations suggest tests."""
+    return AgentSpec.model_validate(
         {
             **app(include).model_dump(),
             "record": {
@@ -67,18 +67,18 @@ def kept_by_session(sent: list) -> Any:
     return send
 
 
-def recorded(spec: AppSpec, *turns: Any, **instance: Any) -> tuple[Agent, list]:
+def recorded(spec: AgentSpec, *turns: Any, **instance: Any) -> tuple[Agent, list]:
     sent: list = []
 
     send = kept_by_session(sent)
 
     instance = {"deployment_uid": "dep-1", **instance}
-    recorder = AppRecorder(app=spec, app_uid="app-1", version=3, send=send, **instance)
+    recorder = AgentRecorder(app=spec, app_uid="app-1", version=3, send=send, **instance)
     agent: Agent = Agent(
         scripted(*turns),
         capabilities=[
-            AppChecksCapability(checks=AppChecks.of(spec), record=recorder.checked),
-            AppRecordCapability(recorder=recorder),
+            AgentChecksCapability(checks=AgentChecks.of(spec), record=recorder.checked),
+            AgentRecordCapability(recorder=recorder),
         ],
     )
 
@@ -128,7 +128,7 @@ async def test_a_session_a_run_opens_names_its_applications_agent():
     await agent.run("hi")
     opened = sent[0]["entries"][0]
     assert opened["kind"] == "session"
-    assert opened["payload"]["agent"] == "cog-crawler"
+    assert opened["payload"]["agent"] == "crawler"
     assert opened["payload"]["state"] == "open"
 
 
@@ -184,7 +184,7 @@ async def test_a_runs_end_is_kept_without_its_words_when_outputs_are_not():
 
 async def test_a_stopped_runs_end_is_kept_without_its_error_when_outputs_are_not():
     agent, sent = recorded(app([]), ("search", {"q": AWS}), "done")
-    with pytest.raises(AppCheckBlockedError):
+    with pytest.raises(AgentCheckBlockedError):
         await agent.run("search my key")
     end = sent[0]["entries"][-1]
     assert (end["kind"], end["summary"]) == ("output", "")
@@ -244,7 +244,7 @@ async def test_a_runs_end_carries_its_trace_id(monkeypatch):
 async def test_a_stopped_run_is_recorded_with_its_check():
     spec = app(["actions", "outputs", "checks"])
     agent, sent = recorded(spec, ("search", {"q": AWS}), "done")
-    with pytest.raises(AppCheckBlockedError):
+    with pytest.raises(AgentCheckBlockedError):
         await agent.run("search my key")
     kinds = [entry["kind"] for entry in sent[0]["entries"]]
     assert kinds == ["session", "run", "check", "output"]
@@ -259,9 +259,9 @@ async def test_a_record_that_cannot_be_sent_never_fails_the_run():
         raise ConnectionError("ai-agents is away")
 
     spec = app(["outputs"])
-    recorder = AppRecorder(app=spec, send=fail)
+    recorder = AgentRecorder(app=spec, send=fail)
     agent: Agent = Agent(
-        scripted("hello"), capabilities=[AppRecordCapability(recorder=recorder)]
+        scripted("hello"), capabilities=[AgentRecordCapability(recorder=recorder)]
     )
     assert (await agent.run("hi")).output == "hello"
 
@@ -348,8 +348,8 @@ async def test_a_stream_whose_closing_raises_still_sends_the_record():
 
     send = kept_by_session(sent)
 
-    capability = AppRecordCapability(
-        recorder=AppRecorder(app=app(["outputs"]), send=send)
+    capability = AgentRecordCapability(
+        recorder=AgentRecorder(app=app(["outputs"]), send=send)
     )
     ctx: Any = SimpleNamespace(
         run_id="r-1", conversation_id="t-1", prompt=None, messages=[]
@@ -390,12 +390,12 @@ async def test_a_stream_whose_closing_raises_still_sends_the_record():
 # --- feedback ---------------------------------------------------------
 
 
-def feedback_recorder(include: list[str]) -> tuple[AppRecorder, list]:
+def feedback_recorder(include: list[str]) -> tuple[AgentRecorder, list]:
     sent: list = []
 
     send = kept_by_session(sent)
 
-    recorder = AppRecorder(app=app(include), app_uid="app-1", version=3, send=send)
+    recorder = AgentRecorder(app=app(include), app_uid="app-1", version=3, send=send)
     return recorder, sent
 
 
@@ -442,7 +442,7 @@ async def test_feedback_that_cannot_be_sent_is_said():
     async def refuse(body: dict) -> None:
         raise RecordNotSent("The record of app-1 was refused (403): no.")
 
-    recorder = AppRecorder(app=app(["feedback"]), app_uid="app-1", send=refuse)
+    recorder = AgentRecorder(app=app(["feedback"]), app_uid="app-1", send=refuse)
     recorder.start("thread-3")
     with pytest.raises(RecordNotSent, match="refused"):
         await recorder.feedback("thread-3", liked=True)
@@ -458,7 +458,7 @@ async def test_a_turn_keeps_what_was_asked_and_answered_under_conversations():
     assert kinds == ["session", "run", "turn", "output"]
     turn = sent[0]["entries"][2]
     assert turn["summary"] == "news?"
-    # Not used to suggest tests unless the application said so when it was had.
+    # Not used to suggest tests unless the agent said so when it was had.
     assert turn["payload"] == {
         "asked": "news?",
         "answered": "Here is the news.",
@@ -487,7 +487,7 @@ async def test_a_stopped_run_keeps_its_turn_said_stopped():
     """A refused turn is a turn: a session whose only turn was refused lists and resumes."""
     spec = app(["conversations", "outputs", "checks"])
     agent, sent = recorded(spec, ("search", {"q": AWS}), "done")
-    with pytest.raises(AppCheckBlockedError):
+    with pytest.raises(AgentCheckBlockedError):
         await agent.run("go")
     [turn] = [entry for entry in sent[0]["entries"] if entry["kind"] == "turn"]
     assert turn["payload"]["asked"] == "go"
@@ -538,14 +538,14 @@ async def test_an_ag_ui_turn_keeps_the_question_from_its_messages():
 # --- the checks of a session's start, and a credential stopped ----
 
 
-def app_checked(**fields: Any) -> AppSpec:
-    """An application keeping its checks, naming the preflight Guards, with more fields."""
+def app_checked(**fields: Any) -> AgentSpec:
+    """An agent keeping its checks, naming the preflight Guards, with more fields."""
     from agent_runtimes.tests.test_apps_guards import (
         CONFIGURATION_CHECK,
         PREFLIGHT_GUARDS,
     )
 
-    return AppSpec.model_validate(
+    return AgentSpec.model_validate(
         {
             **app(["actions", "outputs", "checks"]).model_dump(
                 by_alias=True, exclude_defaults=True
@@ -559,9 +559,9 @@ def app_checked(**fields: Any) -> AppSpec:
 async def test_a_session_whose_instructions_hold_a_token_fails_preflight_with_its_checks():
     from agent_runtimes.tests.test_apps_guards import GITHUB
 
-    spec = app_checked(instructions=f"Call GitHub with {GITHUB}.")
+    spec = app_checked(system_prompt_append=f"Call GitHub with {GITHUB}.")
     agent, sent = recorded(spec, "done")
-    with pytest.raises(AppCheckBlockedError, match="GitHub token"):
+    with pytest.raises(AgentCheckBlockedError, match="GitHub token"):
         await agent.run("hello")
     entries = sent[0]["entries"]
     assert [entry["kind"] for entry in entries] == [
@@ -621,7 +621,7 @@ async def test_a_call_carrying_a_github_token_is_stopped_and_recorded():
 
     spec = app(["actions", "outputs", "checks"])
     agent, sent = recorded(spec, ("search", {"q": f"with {GITHUB}"}), "done")
-    with pytest.raises(AppCheckBlockedError, match="GitHub token"):
+    with pytest.raises(AgentCheckBlockedError, match="GitHub token"):
         await agent.run("search with my token")
     entries = sent[0]["entries"]
     assert [entry["kind"] for entry in entries] == ["session", "run", "check", "output"]
@@ -665,7 +665,7 @@ async def test_a_call_after_its_first_words_is_kept_in_the_record():
         raise AssertionError("streamed")
 
     sent: list = []
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=app(["actions", "outputs"]),
         app_uid="app-1",
         version=3,
@@ -674,7 +674,7 @@ async def test_a_call_after_its_first_words_is_kept_in_the_record():
     )
     agent: Agent = Agent(
         FunctionModel(whole, stream_function=stream),
-        capabilities=[AppRecordCapability(recorder=recorder)],
+        capabilities=[AgentRecordCapability(recorder=recorder)],
     )
 
     @agent.tool_plain

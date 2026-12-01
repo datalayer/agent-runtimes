@@ -242,7 +242,7 @@ def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
 def test_the_command_prints_the_entry_point_and_the_error(
     monkeypatch: pytest.MonkeyPatch, broken: Path
 ) -> None:
-    from agent_runtimes.apps import plugins as runtime_plugins
+    from agent_runtimes.agents import plugins as runtime_plugins
     from agent_runtimes.commands.plugins import app
 
     fresh = PluginPlatform(extension_group=TEST_GROUP)
@@ -290,7 +290,7 @@ def test_a_plugins_harness_is_listed_by_agent_harnesses_and_resolved_by_harness_
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from agent_runtimes.adapters.acp_agent import HarnessRefused, harness_agent
-    from agent_runtimes.apps import plugins as runtime_plugins
+    from agent_runtimes.agents import plugins as runtime_plugins
     from agent_runtimes.chat.cli import harnesses
 
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)
@@ -356,7 +356,7 @@ def test_an_organizations_harness_is_contributed_for_its_organization_alone(
     platform: PluginPlatform, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_runtimes.adapters.acp_agent import HarnessRefused, harness_agent
-    from agent_runtimes.apps import plugins as runtime_plugins
+    from agent_runtimes.agents import plugins as runtime_plugins
     from agent_runtimes.guardrails import organization_harnesses as org
 
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)

@@ -9,7 +9,7 @@ picker, an environment was asked for, a runtime launched and waited for —
 and only then did the runtime answer that the deployment was paused (its
 principal acts for nobody). The check is made first now, on what the
 person's own list of deployments says; a runtime launched for an
-application that never came up on it is stopped without asking; and a
+agent that never came up on it is stopped without asking; and a
 refusal is a sentence.
 """
 
@@ -22,9 +22,9 @@ import pytest
 from agent_runtimes.agent.paused import AGENT_WHY_NOT, is_listed, paused_of
 from agent_runtimes.agent.picker import why_not
 from agent_runtimes.agent.session_table import cells_of_row
-from agent_runtimes.apps.deployments import Deployment, DeployRefused
-from agent_runtimes.commands import apps as command
-from agent_runtimes.commands.apps import ResumeRefused
+from agent_runtimes.agents.deployments import Deployment, DeployRefused
+from agent_runtimes.commands import agentspecs as command
+from agent_runtimes.commands.agentspecs import ResumeRefused
 
 
 class Store:
@@ -107,11 +107,11 @@ def test_the_check_is_made_before_the_application_is_read_or_anything_launched(
     monkeypatch: Any,
 ) -> None:
     """`deployed_application` is the first thing a resume does: refused there, no environment is asked for."""
-    import agent_runtimes.apps.store as studio
+    import agent_runtimes.agents.store as studio
 
     def pull(store: Any, app_uid: str) -> Any:
         raise AssertionError(
-            "the application is not read for a deployment that stays paused"
+            "the agent is not read for a deployment that stays paused"
         )
 
     monkeypatch.setattr(studio, "pull", pull)
@@ -166,9 +166,9 @@ def test_a_runtime_the_application_never_ran_on_is_stopped_without_asking(
     command.stop_or_finish(launch, started=False, say=said.append)
     assert launch.stopped == 1 and finished == []
     assert said == [
-        "Stopped cloud app runtime 01m77xgtbjr5t8q8647ehnpeh4: the application never ran on it."
+        "Stopped cloud app runtime 01m77xgtbjr5t8q8647ehnpeh4: the agent never ran on it."
     ]
-    # One the application ran on, one asked to be kept, one that was running before: finished as usual, asked.
+    # One the agent ran on, one asked to be kept, one that was running before: finished as usual, asked.
     for facts in ({"started": True}, {"started": False, "keep": True}):
         other = Launch()
         command.stop_or_finish(other, say=said.append, **facts)

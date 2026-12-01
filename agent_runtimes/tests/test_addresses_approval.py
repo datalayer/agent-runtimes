@@ -113,7 +113,7 @@ def _agent(policy: AddressPolicy | None = None) -> Any:
 
 
 def _calls(agent: Any) -> int:
-    """How many times the application's agent was asked."""
+    """How many times the agent it extends was asked."""
     return len(agent.model.prompts)
 
 

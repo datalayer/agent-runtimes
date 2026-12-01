@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The application API: `Application`, `AppHost` and `Session`."""
+"""The agent API: `Agent`, `AgentspecHost` and `Session`."""
 
 import asyncio
 from pathlib import Path
@@ -9,12 +9,12 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel, Field
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 
 from agent_runtimes.agent.session import AgentSession
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    AgentspecHost,
+    Agent,
     AskTimeout,
     ChoiceQuestion,
     Delta,
@@ -26,19 +26,19 @@ from agent_runtimes.apps import (
     Session,
     Step,
     UploadedFile,
-    load_application,
+    load_agent_file,
     local_agent,
 )
-from agent_runtimes.apps.enforcement import AppRuleBlockedError
-from agent_runtimes.apps.loading import AppNotRunnable
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError
+from agent_runtimes.agents.loading import AgentNotRunnable
+from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.tests.test_apps_guards import scripted
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 
-def interview() -> Application:
-    app = Application(id="customer-interview", kind="chat", agent="cog-crawler:0.0.1")
-    app.starter("Onboarding", "Interview me about my onboarding.")
+def interview() -> Agent:
+    app = Agent(id="customer-interview", kind="chat", extends="crawler:0.0.1")
+    app.suggestion("Interview me about my onboarding.", "Onboarding")
     app.rule("send the summary by email", applies_to="send", behaviour="ask_first")
     app.setting(
         "tone",
@@ -52,8 +52,8 @@ def interview() -> Application:
 
 
 def hosted(
-    app: Application, *turns: Any, include: tuple[str, ...] = ("outputs",)
-) -> tuple[AppHost, MemoryChannel, list]:
+    app: Agent, *turns: Any, include: tuple[str, ...] = ("outputs",)
+) -> tuple[AgentspecHost, MemoryChannel, list]:
     sent: list = []
 
     async def send(body: dict) -> None:
@@ -63,9 +63,9 @@ def hosted(
     spec = app.spec.model_copy(
         update={"record": app.spec.record.model_copy(update={"include": list(include)})}
     )
-    recorder = AppRecorder(app=spec, app_uid="app-1", send=send)
-    host = AppHost(
-        app, channel, agent=lambda spec: Agent(scripted(*turns)), recorder=recorder
+    recorder = AgentRecorder(app=spec, app_uid="app-1", send=send)
+    host = AgentspecHost(
+        app, channel, agent=lambda spec: PydanticAgent(scripted(*turns)), recorder=recorder
     )
     return host, channel, sent
 
@@ -75,43 +75,44 @@ def hosted(
 
 def test_an_application_session_is_not_the_workspace_session():
     assert Session is not AgentSession
-    assert Session.__module__ == "agent_runtimes.apps.session"
+    assert Session.__module__ == "agent_runtimes.agents.session"
 
 
-# --- Declarations, attached to an Appspec ------------------------------------
+# --- Declarations, attached to an agent spec ------------------------------------
 
 
 def test_declarations_are_the_spec():
     spec = interview().spec
-    assert isinstance(spec, AppSpec)
+    assert isinstance(spec, AgentSpec)
     assert spec.name == "Customer interview"
-    assert [s.label for s in spec.interface.starters] == ["Onboarding"]
+    # Its own after those of the agent it extends.
+    assert [s.label for s in spec.suggestions][-1] == "Onboarding"
     assert spec.rules[0].applies_to == ["send"]
     assert spec.rules[0].behaviour == "ask_first"
     assert list(spec.interface.settings["properties"]) == ["tone", "depth"]
 
 
 def test_a_connection_and_a_schedule_are_declared():
-    app = Application(
-        id="digest", kind="worker", agent="cog-crawler:0.0.1", goal="A weekly digest"
+    app = Agent(
+        id="digest", kind="worker", extends="crawler:0.0.1", goal="A weekly digest"
     )
-    app.connection("tavily", only=["tavily_search"])
+    app.mcp_server("tavily", only=["tavily_search"])
 
     @app.schedule("0 9 * * 1", description="Monday digest")
     async def monday(session: Session) -> None:
         await session.send("digest")
 
     spec = app.spec
-    assert spec.connections[0].server == "tavily"
-    assert spec.connections[0].only == ["tavily_search"]
+    assert spec.mcp_servers[-1].server == "tavily"
+    assert spec.mcp_servers[-1].only == ["tavily_search"]
     assert spec.triggers[0].type == "schedule"
     assert spec.triggers[0].cron == "0 9 * * 1"
     assert app.schedules == {"monday": monday}
 
 
 def test_a_spec_that_would_not_run_is_refused_with_its_reasons():
-    app = Application(id="nameless", kind="chat")
-    with pytest.raises(AppNotRunnable):
+    app = Agent(id="nameless", kind="sometimes")
+    with pytest.raises(AgentNotRunnable):
         app.spec
     with pytest.raises(ValueError, match="behaviour is one of"):
         interview().rule("buy", applies_to="buy", behaviour="sometimes")
@@ -119,9 +120,9 @@ def test_a_spec_that_would_not_run_is_refused_with_its_reasons():
 
 def test_an_application_attaches_to_an_existing_appspec():
     document = interview().document
-    attached = Application.from_spec(interview().spec)
+    attached = Agent.from_spec(interview().spec)
     assert attached.spec == interview().spec
-    assert Application.from_spec(document).spec == interview().spec
+    assert Agent.from_spec(document).spec == interview().spec
 
 
 def test_one_handler_per_moment():
@@ -237,8 +238,8 @@ async def test_resume_brings_the_state_back():
 
 
 async def test_a_schedule_runs_in_a_session_of_its_own():
-    app = Application(
-        id="digest", kind="worker", agent="cog-crawler:0.0.1", goal="A weekly digest"
+    app = Agent(
+        id="digest", kind="worker", extends="crawler:0.0.1", goal="A weekly digest"
     )
 
     @app.schedule("0 9 * * 1")
@@ -262,7 +263,7 @@ async def test_a_schedule_runs_in_a_session_of_its_own():
 
 def test_a_component_is_placed_on_the_surface_and_checked_against_its_schema():
     document = interview().document
-    app = Application.from_spec(
+    app = Agent.from_spec(
         {**document, "interface": {**document["interface"], "layout": "split"}}
     )
     app.component("root", "Column", children=["runs", "hello"])
@@ -359,7 +360,7 @@ def test_python_yaml_and_back_are_one_surface():
     that text it is the same surface — one component, three editors."""
     import yaml
 
-    app = Application.from_spec(
+    app = Agent.from_spec(
         {**interview().document, "interface": {"layout": "page"}}
     )
     app.ui.column("root", children=["quote", "runs"])
@@ -371,7 +372,7 @@ def test_python_yaml_and_back_are_one_surface():
     )
     app.ui.table("runs", columns=["model"], rows={"path": "/runs"})
     text = yaml.safe_dump(app.document, sort_keys=False)
-    again = Application.from_spec(yaml.safe_load(text))
+    again = Agent.from_spec(yaml.safe_load(text))
     assert again.spec.interface.surface == app.spec.interface.surface
     assert [node["component"] for node in again.spec.interface.surface.components] == [
         "Column",
@@ -380,8 +381,8 @@ def test_python_yaml_and_back_are_one_surface():
     ]
 
 
-def quote_app() -> Application:
-    app = Application.from_spec(
+def quote_app() -> Agent:
+    app = Agent.from_spec(
         {**interview().document, "interface": {"layout": "page"}}
     )
     app.ui.column("root", children=["quote"])
@@ -411,7 +412,7 @@ class Quote(BaseModel):
 
 def test_an_action_is_typed_in_its_appspec():
     """``@app.action(name, payload=Model)`` writes the
-    model's JSON Schema in the Appspec; an action without one takes nothing."""
+    model's JSON Schema in the agent spec; an action without one takes nothing."""
     app = quote_app()
 
     @app.action("price", payload=Quote)
@@ -561,7 +562,7 @@ async def test_an_answer_shows_components_of_the_catalog():
 
 
 def test_an_answers_surface_lays_its_components_in_a_column():
-    from agent_runtimes.apps.components import answer_components, answer_surface
+    from agent_runtimes.agents.components import answer_components, answer_surface
 
     nodes = answer_components(
         [
@@ -648,7 +649,7 @@ async def test_steps_are_kept_in_the_record_with_its_actions():
     assert (failing["error"], failing["output"]) == ("no network", "")
     assert all(e["started_at"] and e["ended_at"] for e in (searching, failing))
 
-    # Not kept by an application whose record does not keep its actions.
+    # Not kept by an agent whose record does not keep its actions.
     host, _, sent = hosted(interview(), include=("outputs",))
     session = await host.open()
     sent.clear()
@@ -739,7 +740,7 @@ async def test_the_agent_runs_with_the_session_history_and_record():
 async def test_a_rule_asks_the_user_of_the_session():
     app = interview()
     app.rule("search the web", applies_to="tavily.tavily_search", behaviour="ask_first")
-    app.connection("tavily")
+    app.mcp_server("tavily")
     host, channel, _ = hosted(app, ("tavily__tavily_search", {"query": "x"}), "Done.")
     session = await host.open()
 
@@ -748,7 +749,7 @@ async def test_a_rule_asks_the_user_of_the_session():
         return "found"
 
     channel.reply("Refuse")
-    with pytest.raises(AppRuleBlockedError):
+    with pytest.raises(AgentRuleBlockedError):
         await session.agent.run("look it up")
     assert isinstance(channel.questions[-1], ChoiceQuestion)
     assert channel.questions[-1].options == ("Allow", "Refuse")
@@ -759,39 +760,41 @@ async def test_a_rule_asks_the_user_of_the_session():
 
 def test_the_local_agent_refuses_what_only_a_runtime_brings():
     app = interview()
-    app.connection("tavily")
-    with pytest.raises(AppNotRunnable, match="connections"):
+    app.mcp_server("tavily")
+    with pytest.raises(AgentNotRunnable, match="connections"):
         local_agent(app.spec)
     # Past validation, as a runtime may hold a spec its catalogue lost.
-    unknown = interview().spec.model_copy(update={"agent": "no-such-agent"})
-    with pytest.raises(AppNotRunnable, match="not known here.*names no model"):
+    unknown = interview().spec.model_copy(
+        update={"id": "unknown", "extends": "no-such-agent", "model": ""}
+    )
+    with pytest.raises(AgentNotRunnable, match="names no model"):
         local_agent(unknown)
 
 
 def test_load_application_finds_the_one_in_the_file(tmp_path: Path):
     file = tmp_path / "app.py"
     file.write_text(
-        "from agent_runtimes.apps import Application\n"
-        "app = Application(id='from-file', kind='chat', agent='cog-crawler:0.0.1')\n"
+        "from agent_runtimes.agents import Agent\n"
+        "app = Agent(id='from-file', kind='chat', extends='crawler:0.0.1')\n"
         "same = app\n"
     )
-    assert load_application(file).id == "from-file"
+    assert load_agent_file(file).id == "from-file"
     file.write_text("x = 1\n")
-    with pytest.raises(ValueError, match="defines 0 applications"):
-        load_application(file)
+    with pytest.raises(ValueError, match="defines 0 agents"):
+        load_agent_file(file)
 
 
 def test_the_local_agent_is_its_agents_prompt_then_the_applications_instructions():
-    app = Application(
+    app = Agent(
         id="writer",
         kind="chat",
-        agent="writer-a2a",
-        instructions="Write short.",
+        extends="writer-a2a",
+        system_prompt_append="Write short.",
     )
     agent = local_agent(app.spec)
-    assert isinstance(agent, Agent)
+    assert isinstance(agent, PydanticAgent)
     assert agent.model is not None
-    # As on a runtime: the agent's own prompt first, then the application's.
+    # As on a runtime: the agent's own prompt first, then the agent's.
     written = "".join(
         part.instruction
         for part in agent._instructions
@@ -857,7 +860,7 @@ async def test_logout_reacts_then_ends():
 
 
 def test_end_and_logout_are_one_handler_each_and_marked_as_code():
-    from agent_runtimes.apps.application import EVENTS
+    from agent_runtimes.agents.application import EVENTS
 
     app = interview()
 
@@ -875,7 +878,7 @@ def test_end_and_logout_are_one_handler_each_and_marked_as_code():
 
 
 async def test_a_message_is_updated_and_removed_where_the_user_reads_it():
-    from agent_runtimes.apps import Removed
+    from agent_runtimes.agents import Removed
 
     host, channel, _ = hosted(interview())
     session = await host.open()
@@ -913,7 +916,7 @@ async def test_a_message_is_updated_and_removed_where_the_user_reads_it():
 async def test_run_sync_and_cache():
     import threading
 
-    from agent_runtimes.apps import cache, run_sync
+    from agent_runtimes.agents import cache, run_sync
 
     main = threading.get_ident()
     assert await run_sync(threading.get_ident) != main
@@ -959,13 +962,13 @@ async def test_run_sync_and_cache():
         await fetch(["a"])
 
 
-# --- An application is a Reactor plugin ----------------------------------------
+# --- An agent is a Reactor plugin ----------------------------------------
 
 
 async def test_an_application_is_its_plugin_each_reaction_a_contribution():
     from reactor import PluginManifest, PluginPlatform
 
-    from agent_runtimes.apps.plugins import (
+    from agent_runtimes.agents.plugins import (
         APP_POINT,
         REACTION_POINTS,
         find_app,
@@ -988,7 +991,7 @@ async def test_an_application_is_its_plugin_each_reaction_a_contribution():
 
     platform = PluginPlatform()
     host, channel, _ = hosted(app)
-    host = AppHost(
+    host = AgentspecHost(
         app, channel, agent=host._agent, recorder=host.recorder, platform=platform
     )
     # Its identity is the plugin's manifest; its spec and every reaction are
@@ -1043,7 +1046,7 @@ async def test_an_application_is_its_plugin_each_reaction_a_contribution():
 
 
 def test_commands_and_modes_are_declared_in_the_spec():
-    from agent_runtimes.apps.build import code_marks
+    from agent_runtimes.agents.build import code_marks
 
     app = interview()
     app.command("summarise", "Summarise what was said", prompt="Summarise: {input}")
@@ -1073,7 +1076,7 @@ def test_commands_and_modes_are_declared_in_the_spec():
         "id": "thorough",
         "label": "Thorough",
     }
-    # What the code answers is marked as code by `agent apps build`.
+    # What the code answers is marked as code by `agent specs build`.
     assert [m.moment for m in code_marks(app)] == ["command export"]
     with pytest.raises(ValueError, match="already has a command /export"):
         app.command("export", "Again")
@@ -1081,7 +1084,7 @@ def test_commands_and_modes_are_declared_in_the_spec():
         app.command("brief", "Brief", prompt="Be brief.")(export)
     # What the spec refuses, it refuses here too.
     app.command("Bad Name", "No")
-    with pytest.raises(AppNotRunnable, match="interface"):
+    with pytest.raises(AgentNotRunnable, match="interface"):
         app.spec  # noqa: B018
 
 
@@ -1089,13 +1092,13 @@ def test_commands_and_modes_are_declared_in_the_spec():
 
 
 async def test_profiles_starters_settings_inputs_and_translations_are_declared():
-    from agent_runtimes.apps.composer import run_effect
+    from agent_runtimes.agents.composer import run_effect
 
     app = interview()
-    app.starter("Hello", "Hello!", category="Start")
+    app.suggestion("Hello!", "Hello", category="Start")
     app.profile("support", "Support", instructions="Answer briefly.")
     app.profile("sales", "Sales", description="Plans", model="alibaba:qwen-max")
-    app.starter("Pricing", "What does it cost?", category="Plans", profile="sales")
+    app.suggestion("What does it cost?", "Pricing", category="Plans", profile="sales")
     app.setting(
         "seats",
         {"type": "integer", "minimum": 1, "maximum": 50, "title": "Seats"},
@@ -1110,7 +1113,7 @@ async def test_profiles_starters_settings_inputs_and_translations_are_declared()
     app.translation(
         "fr",
         {
-            "starters": {"Pricing": {"label": "Tarifs"}},
+            "suggestions": {"Pricing": {"summary": "Tarifs"}},
             "categories": {"Plans": "Offres"},
             "settings": {"seats": {"title": "Places"}},
             "profiles": {"sales": {"label": "Ventes"}},
@@ -1119,10 +1122,10 @@ async def test_profiles_starters_settings_inputs_and_translations_are_declared()
     spec = app.spec
     ui = spec.interface
     assert [p.id for p in ui.profiles] == ["support", "sales"]
-    assert [(s.label, s.category) for s in ui.profiles[1].starters] == [
+    assert [(s.label, s.category) for s in ui.profiles[1].suggestions] == [
         ("Pricing", "Plans")
     ]
-    assert ui.starters[-1].category == "Start"
+    assert spec.suggestions[-1].category == "Start"
     assert ui.settings_ui == {
         "seats": {"ui:widget": "range"},
         "live": {"ui:widget": "switch"},
@@ -1138,7 +1141,7 @@ async def test_profiles_starters_settings_inputs_and_translations_are_declared()
     with pytest.raises(ValueError, match="no profile 'buyer'"):
         await host.open(profile="buyer")
     with pytest.raises(ValueError, match="no profile 'buyer'"):
-        app.starter("Buy", "Buy it", profile="buyer")
+        app.suggestion("Buy it", "Buy", profile="buyer")
     with pytest.raises(ValueError, match="already has a profile 'sales'"):
         app.profile("sales", "Again")
     with pytest.raises(ValueError, match="already translated into 'fr'"):
@@ -1146,7 +1149,7 @@ async def test_profiles_starters_settings_inputs_and_translations_are_declared()
     # What the spec refuses, it refuses here too: a slider without bounds,
     # a translation of what it does not say.
     app.setting("tone", {"type": "string", "title": "Tone"}, widget="range")
-    with pytest.raises(AppNotRunnable, match="is a slider"):
+    with pytest.raises(AgentNotRunnable, match="is a slider"):
         app.spec  # noqa: B018
 
 
@@ -1238,7 +1241,7 @@ async def test_the_mode_the_user_is_in_is_told_to_the_agent(monkeypatch):
 
 
 def test_composer_rules_on_the_runtimes_types():
-    from agent_runtimes.apps.composer import (
+    from agent_runtimes.agents.composer import (
         command_called,
         command_prompt,
         mode_effect,

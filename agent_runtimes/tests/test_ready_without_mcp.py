@@ -177,9 +177,9 @@ def client(monkeypatch: pytest.MonkeyPatch, manager: Any) -> Any:
     from reactor import PluginPlatform
 
     from agent_runtimes.app import create_app
-    from agent_runtimes.apps import plugins
+    from agent_runtimes.agents import plugins
     from agent_runtimes.routes import agents
-    from agent_runtimes.routes import apps as routes
+    from agent_runtimes.routes import agentspecs as routes
     from agent_runtimes.routes.acp import _agents
 
     created: list[Any] = []
@@ -229,7 +229,7 @@ def client(monkeypatch: pytest.MonkeyPatch, manager: Any) -> Any:
 def test_configure_answers_before_the_servers_start_and_says_each_one(
     client: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pytest.importorskip("agentspecs.apps")
+    pytest.importorskip("agentspecs.agents")
     for name in ("TAVILY_API_KEY", "GITHUB_TOKEN"):
         monkeypatch.setenv(name, "declared-for-this-test")
         monkeypatch.delenv(name)
@@ -237,7 +237,7 @@ def test_configure_answers_before_the_servers_start_and_says_each_one(
     response = client.post(
         "/api/v1/agents/configure-from-spec",
         json={
-            "agent_spec_id": "cog-crawler",
+            "agent_spec_id": "crawler",
             "env_vars": [
                 {"name": "TAVILY_API_KEY", "value": "tavily-for-this-test"},
                 {"name": "GITHUB_TOKEN", "value": "github-for-this-test"},

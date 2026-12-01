@@ -3,7 +3,7 @@
 
 """`agent sessions …`: one command per verb against a fake runtime —
 the real session routes in process, the command's client the test's — and
-the retired `agent apps threads|feedback` answering with their sentence.
+the retired `agent specs threads|feedback` answering with their sentence.
 """
 
 from __future__ import annotations
@@ -16,10 +16,10 @@ import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from agent_runtimes.apps import sessions
-from agent_runtimes.apps.session_store import FileSessionStore, use_session_store
+from agent_runtimes.agents import sessions
+from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
 from agent_runtimes.commands import sessions as command
-from agent_runtimes.commands.apps import app as apps_app
+from agent_runtimes.commands.agentspecs import app as apps_app
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
@@ -46,7 +46,7 @@ class Signed:
 
 @pytest.fixture()
 def fake(runtime: Runtime, remote: TestClient, tmp_path: Path) -> Iterator[Runtime]:  # noqa: F811 - the fixtures
-    from agent_runtimes.apps.record import agent_recorder, send_to_store
+    from agent_runtimes.agents.record import agent_recorder, send_to_store
 
     use_session_store(FileSessionStore(root=tmp_path / "sessions"))
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
@@ -72,7 +72,7 @@ def _open(
 ) -> None:
     events_of(
         client.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -87,7 +87,7 @@ def _open(
 
 def test_list_and_show(fake: Runtime, remote: TestClient) -> None:  # noqa: F811 - the fixture
     _open(remote, "session-k001")
-    remote.post("/api/v1/apps/sessions/session-k001/stop", headers=as_("ada"))
+    remote.post("/api/v1/agentspecs/sessions/session-k001/stop", headers=as_("ada"))
     _open(remote, "session-k002", opener="Two")
     # --cloud alone reads Datalayer's record (needs a key): a runtime named by --server is asked.
     result = runner.invoke(
@@ -237,13 +237,13 @@ def test_the_retired_verbs_answer_with_their_sentence() -> None:
     threads = runner.invoke(apps_app, ["threads"])
     assert threads.exit_code == 1
     assert (
-        "`agent apps threads` is retired: list your conversations with `agent sessions list [--app <id>]`."
+        "`agent specs threads` is retired: list your conversations with `agent sessions list [--app <id>]`."
         in threads.output
     )
     feedback = runner.invoke(apps_app, ["feedback", "session-x"])
     assert feedback.exit_code != 0
     assert (
-        "`agent apps feedback` is retired" in feedback.output
+        "`agent specs feedback` is retired" in feedback.output
         or "No such option" in feedback.output
         or "Got unexpected extra argument" in feedback.output
     )

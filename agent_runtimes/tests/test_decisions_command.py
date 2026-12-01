@@ -208,7 +208,7 @@ def test_for_an_agent_whose_spec_names_no_decisions_it_says_so_and_how_to_add_th
     tux.agent_id = PLAIN
     sentence = (
         "The agent plain-agent does not decide: its spec names no decisions. "
-        "To give it the capability, add `decisions: jev:0.0.1` to its agentspec."
+        "To give it the capability, add `decider: jev:0.0.1` to its agentspec."
     )
     assert _run(tux, f'"{TICKET}" --yes-no "Is it urgent?"') == sentence
     tux.console = Console(file=io.StringIO(), width=300)
@@ -243,7 +243,7 @@ def test_the_route_refuses_an_agent_without_decisions_in_its_own_sentence(
         "refusal": (
             "Nothing was decided: the agent plain-agent does not decide, its spec "
             "names no decisions. To give it the capability, add "
-            "`decisions: jev:0.0.1` to its agentspec."
+            "`decider: jev:0.0.1` to its agentspec."
         )
     }
     assert asyncio.run(ask("nobody")) == {

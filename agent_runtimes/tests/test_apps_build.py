@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent apps build` and `agent apps run app.py`."""
+"""`agent specs build` and `agent specs run app.py`."""
 
 import asyncio
 import os
@@ -14,19 +14,19 @@ import yaml
 from rich.console import Console
 from typer.testing import CliRunner
 
-from agent_runtimes.apps import Application
-from agent_runtimes.apps.build import (
+from agent_runtimes.agents import Agent
+from agent_runtimes.agents.build import (
     CodeMark,
     build,
     read_code_marks,
 )
-from agent_runtimes.apps.loading import AppNotRunnable, load_app
-from agent_runtimes.apps.session import ChoiceQuestion, FormQuestion, Session
-from agent_runtimes.apps.terminal import AppTux, TerminalChannel, ask_once
-from agent_runtimes.commands import apps as commands
-from agent_runtimes.commands.apps import NOT_READY, PASSES, app, validate_file
+from agent_runtimes.agents.loading import AgentNotRunnable, load_agent
+from agent_runtimes.agents.session import ChoiceQuestion, FormQuestion, Session
+from agent_runtimes.agents.terminal import AgentTux, TerminalChannel, ask_once
+from agent_runtimes.commands import agentspecs as commands
+from agent_runtimes.commands.agentspecs import NOT_READY, PASSES, app, validate_file
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 runner = CliRunner()
 
@@ -42,15 +42,15 @@ def _kept(store: list[Any], item: Any, result: _T) -> _T:
 APP_PY = """\
 from pydantic import BaseModel
 
-from agent_runtimes.apps import Application, Session
+from agent_runtimes.agents import Agent, Session
 
 
 class Saved(BaseModel):
     a: int
 
 
-app = Application(id="interview", kind="chat", agent="cog-crawler:0.0.1")
-app.starter("Onboarding", "Interview me about my onboarding.")
+app = Agent(id="interview", kind="chat", extends="crawler:0.0.1")
+app.suggestion("Interview me about my onboarding.", "Onboarding")
 app.rule("send the summary", applies_to="send", behaviour="ask_first")
 
 
@@ -89,8 +89,8 @@ def test_build_writes_the_spec_the_file_amounts_to_with_its_code_marked(
     built = build(write(tmp_path))
     document = yaml.safe_load(built.text)
     assert document == built.document
-    assert load_app(document).id == "interview"
-    assert document["interface"]["starters"][0]["label"] == "Onboarding"
+    assert load_agent(document).id == "interview"
+    assert document["suggestions"][-1]["summary"] == "Onboarding"
     assert (
         read_code_marks(built.text)
         == built.marks
@@ -129,8 +129,8 @@ def test_a_workers_schedule_is_marked_as_code(tmp_path: Path) -> None:
     built = build(
         write(
             tmp_path,
-            "from agent_runtimes.apps import Application\n"
-            "app = Application(id='triage', kind='worker', agent='cog-crawler:0.0.1',\n"
+            "from agent_runtimes.agents import Agent\n"
+            "app = Agent(id='triage', kind='worker', extends='crawler:0.0.1',\n"
             "                  goal='Sort the inbox.')\n"
             "@app.schedule('0 8 * * *', description='Every morning')\n"
             "def digest(session):\n"
@@ -145,8 +145,8 @@ def test_code_that_decides_nothing_is_said_so(tmp_path: Path) -> None:
     built = build(
         write(
             tmp_path,
-            "from agent_runtimes.apps import Application\n"
-            "app = Application(id='plain', kind='chat', agent='cog-crawler:0.0.1')\n",
+            "from agent_runtimes.agents import Agent\n"
+            "app = Agent(id='plain', kind='chat', extends='crawler:0.0.1')\n",
         )
     )
     assert built.marks == []
@@ -156,12 +156,12 @@ def test_code_that_decides_nothing_is_said_so(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("text", "said"),
     [
-        ("x = 1\n", "defines 0 applications; it has to define one"),
+        ("x = 1\n", "defines 0 agents; it has to define one"),
         (
-            "from agent_runtimes.apps import Application\n"
-            "a = Application(id='a', agent='cog-crawler:0.0.1')\n"
-            "b = Application(id='b', agent='cog-crawler:0.0.1')\n",
-            "defines 2 applications; it has to define one",
+            "from agent_runtimes.agents import Agent\n"
+            "a = Agent(id='a', extends='crawler:0.0.1')\n"
+            "b = Agent(id='b', extends='crawler:0.0.1')\n",
+            "defines 2 agents; it has to define one",
         ),
         ("def broken(:\n", "app.py does not load: SyntaxError"),
         (
@@ -172,7 +172,7 @@ def test_code_that_decides_nothing_is_said_so(tmp_path: Path) -> None:
 )
 def test_build_refuses_with_a_sentence(tmp_path: Path, text: str, said: str) -> None:
     path = write(tmp_path, text)
-    with pytest.raises(AppNotRunnable, match=said.replace("(", r"\(")):
+    with pytest.raises(AgentNotRunnable, match=said.replace("(", r"\(")):
         build(path)
     result = runner.invoke(app, ["build", str(path)])
     assert result.exit_code == 1
@@ -182,10 +182,10 @@ def test_build_refuses_with_a_sentence(tmp_path: Path, text: str, said: str) -> 
 def test_build_refuses_a_spec_that_does_not_validate(tmp_path: Path) -> None:
     path = write(
         tmp_path,
-        "from agent_runtimes.apps import Application\n"
-        "app = Application(id='lost', kind='chat', agent='no-such-agent:9.9.9')\n",
+        "from agent_runtimes.agents import Agent\n"
+        "app = Agent(id='lost', kind='chat', extends='no-such-agent:9.9.9')\n",
     )
-    with pytest.raises(AppNotRunnable) as refused:
+    with pytest.raises(AgentNotRunnable) as refused:
         build(path)
     result = runner.invoke(app, ["build", str(path)])
     assert result.exit_code == 1
@@ -206,12 +206,12 @@ def test_validate_builds_an_app_py_first(tmp_path: Path) -> None:
     assert good.verdict != NOT_READY, good.problems
     bad = validate_file(write(tmp_path, "x = 1\n", name="empty.py"))
     assert bad.verdict == NOT_READY
-    assert "defines 0 applications" in bad.problems[0]
+    assert "defines 0 agents" in bad.problems[0]
     plain = write(
         tmp_path,
-        "from agent_runtimes.apps import Application\n"
-        "app = Application(id='plain', kind='chat', agent='cog-crawler:0.0.1')\n"
-        "app.connection('tavily:0.0.1')\n",
+        "from agent_runtimes.agents import Agent\n"
+        "app = Agent(id='plain', kind='chat', extends='crawler:0.0.1')\n"
+        "app.mcp_server('tavily:0.0.1')\n",
         name="plain.py",
     )
     assert validate_file(plain).verdict == PASSES
@@ -221,7 +221,7 @@ def test_push_saves_the_built_spec_and_the_file(tmp_path: Path, monkeypatch) -> 
     saved: List[Any] = []
     monkeypatch.setattr(commands, "_store", lambda: object())
     monkeypatch.setattr(
-        "agent_runtimes.apps.store.push",
+        "agent_runtimes.agents.store.push",
         lambda store, uid, text, code=None: (_kept(saved, (text, code), 3), "saved"),
     )
     path = write(tmp_path)
@@ -229,7 +229,7 @@ def test_push_saves_the_built_spec_and_the_file(tmp_path: Path, monkeypatch) -> 
     assert result.exit_code == 0, result.output
     text, code = saved[0]
     assert read_code_marks(text) and yaml.safe_load(text)["id"] == "interview"
-    # The app.py itself, kept in the application's item beside it.
+    # The app.py itself, kept in the agent's item beside it.
     assert code == {"file": path.name, "text": path.read_text()}
 
 
@@ -239,7 +239,7 @@ def test_pull_writes_the_app_py_beside_the_spec_it_builds(
     monkeypatch.setattr(commands, "_store", lambda: object())
     code = {"file": "app.py", "text": "# the code\n"}
     monkeypatch.setattr(
-        "agent_runtimes.apps.store.pull",
+        "agent_runtimes.agents.store.pull",
         lambda store, uid: ("id: interview\n", 4, code),
     )
     out = tmp_path / "app.yaml"
@@ -289,7 +289,7 @@ def local_server(monkeypatch) -> List[Any]:
     async def run_tux(*args: Any, **kwargs: Any) -> None:
         calls.append(("plain tux", args, kwargs))
 
-    monkeypatch.setattr("agent_runtimes.apps.terminal.run_app_tux", run_app_tux)
+    monkeypatch.setattr("agent_runtimes.agents.terminal.run_app_tux", run_app_tux)
     monkeypatch.setattr("agent_runtimes.chat.tux.run_tux", run_tux)
     return calls
 
@@ -302,10 +302,10 @@ def test_run_builds_an_app_py_and_runs_its_code_in_the_renderer(
     (configure, tux) = local_server
     assert configure[0] == "configure" and configure[1] == "http://127.0.0.1:4321"
     assert configure[2]["id"] == "interview"
-    assert tux[0] == "tux" and isinstance(tux[1], Application)
+    assert tux[0] == "tux" and isinstance(tux[1], Agent)
     handler = tux[1].handler("message")
     assert handler is not None and handler.__name__ == "reply"
-    assert tux[2]["extra_suggestions"] == ["Interview me about my onboarding."]
+    assert tux[2]["extra_suggestions"][-1] == "Interview me about my onboarding."
     assert tux[2]["reload"] is None
 
 
@@ -378,7 +378,7 @@ def test_run_refuses_an_app_py_that_does_not_build(
 ) -> None:
     result = runner.invoke(app, ["run", str(write(tmp_path, "x = 1\n")), "--local"])
     assert result.exit_code == 1
-    assert "defines 0 applications" in result.output
+    assert "defines 0 agents" in result.output
     assert local_server == []
 
 
@@ -396,11 +396,11 @@ def test_the_watcher_rebuilds_and_reconfigures_on_a_change(
     stat = path.stat()
     os.utime(path, (stat.st_atime, stat.st_mtime + 5))
     rebuilt = reload()
-    assert isinstance(rebuilt, Application) and configured[0]["id"] == "interview"
+    assert isinstance(rebuilt, Agent) and configured[0]["id"] == "interview"
     assert reload() is None
     path.write_text("x = 1\n")
     os.utime(path, (stat.st_atime, stat.st_mtime + 10))
-    with pytest.raises(AppNotRunnable, match="defines 0 applications"):
+    with pytest.raises(AgentNotRunnable, match="defines 0 agents"):
         reload()
 
 
@@ -451,7 +451,7 @@ def test_the_renderer_routes_to_the_code_and_reloads_with_the_state(
 ) -> None:
     path = write(tmp_path)
     rebuilt: List[Any] = []
-    tux = AppTux(
+    tux = AgentTux(
         build(path).application,
         reload=lambda: rebuilt.pop() if rebuilt else None,
         agent_url="http://runtime/api/v1/ag-ui/default/",
@@ -465,8 +465,8 @@ def test_the_renderer_routes_to_the_code_and_reloads_with_the_state(
             return "hello"
 
         # The first prompt opens the session: the code's start runs.
-        original = AppTux.__mro__[1].show_prompt
-        AppTux.__mro__[1].show_prompt = prompt
+        original = AgentTux.__mro__[1].show_prompt
+        AgentTux.__mro__[1].show_prompt = prompt
         try:
             assert await tux.show_prompt() == "hello"
             await tux.send_message("hello")
@@ -476,7 +476,7 @@ def test_the_renderer_routes_to_the_code_and_reloads_with_the_state(
             await tux.show_prompt()
             await tux.send_message("again")
         finally:
-            AppTux.__mro__[1].show_prompt = original
+            AgentTux.__mro__[1].show_prompt = original
 
     asyncio.run(go())
     said = tux.console.export_text()
@@ -491,9 +491,9 @@ def test_the_renderer_routes_to_the_code_and_reloads_with_the_state(
 
 def test_the_terminal_shows_an_author_an_edit_a_removal_and_ends_the_session() -> None:
     """A terminal does not write over what it printed."""
-    from agent_runtimes.apps import Session
+    from agent_runtimes.agents import Session
 
-    app = Application(id="interview", agent="chat-agent")
+    app = Agent(id="interview", extends="chat-agent")
     ended: List[str] = []
 
     @app.start
@@ -516,7 +516,7 @@ def test_the_terminal_shows_an_author_an_edit_a_removal_and_ends_the_session() -
     def closed(session: Session) -> None:
         ended.append(session.uid)
 
-    tux = AppTux(
+    tux = AgentTux(
         app,
         agent_url="http://runtime/api/v1/ag-ui/default/",
         server_url="http://runtime",
@@ -541,7 +541,7 @@ def test_the_terminal_shows_an_author_an_edit_a_removal_and_ends_the_session() -
 
 def test_the_terminal_runs_an_applications_commands() -> None:
     """``/<command> words`` — the code answers the one it has, else its prompt is sent."""
-    app = Application(id="desk", agent="chat-agent")
+    app = Agent(id="desk", extends="chat-agent")
     app.command("summarise", "Summarise", prompt="Summarise: {input}")
     heard: List[str] = []
 
@@ -549,7 +549,7 @@ def test_the_terminal_runs_an_applications_commands() -> None:
     async def export(session: Session, words: str) -> None:
         heard.append(words)
 
-    tux = AppTux(
+    tux = AgentTux(
         app,
         agent_url="http://runtime/api/v1/ag-ui/default/",
         server_url="http://runtime",

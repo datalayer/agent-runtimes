@@ -3,7 +3,7 @@
 
 """An AG-UI agent recreated under its id is the one that answers.
 
-`configure-from-spec` recreates `default` — with an application's rules,
+`configure-from-spec` recreates `default` — with an agent's rules,
 checks and record. A mount that held the first app kept answering with the
 agent the runtime started with; the mount now finds the agent registered
 when the request comes.

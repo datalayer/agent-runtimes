@@ -41,7 +41,7 @@ from agent_runtimes.agent.scenes.transcript import (  # noqa: E402
     TranscriptLine,
     lines_of_json,
 )
-from agent_runtimes.apps.own import FAILED, PASSED  # noqa: E402
+from agent_runtimes.agents.own import FAILED, PASSED  # noqa: E402
 from agent_runtimes.commands import scenes as scenes_command  # noqa: E402
 
 runner = CliRunner()

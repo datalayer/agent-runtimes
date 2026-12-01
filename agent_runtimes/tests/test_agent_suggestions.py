@@ -82,6 +82,7 @@ def test_the_companions_agent_serves_its_agentspecs_suggestions(
     assert served["suggestions"][0] == {
         "text": "Tell me a joke",
         "summary": "Tell a joke",
+        "category": "",
         "icon": None,
         "emoji": None,
     }

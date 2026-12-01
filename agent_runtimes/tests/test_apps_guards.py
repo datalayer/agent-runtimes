@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's checks, executed: built-ins, Guards and Gates."""
+"""An agent's checks, executed: built-ins, Guards and Gates."""
 
 import json
 from typing import Any
@@ -19,20 +19,20 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from agent_runtimes.apps.frames import OrganizationFrames
-from agent_runtimes.apps.guards import (
-    AppCheckBlockedError,
-    AppChecks,
-    AppChecksCapability,
+from agent_runtimes.agents.frames import OrganizationFrames
+from agent_runtimes.agents.guards import (
+    AgentCheckBlockedError,
+    AgentChecks,
+    AgentChecksCapability,
     classes_needed,
     credentials_in,
     holds,
     personal_data_in,
     redact,
 )
-from agent_runtimes.apps.rules import Decision
+from agent_runtimes.agents.rules import Decision
 from agent_runtimes.specs.guards import GUARD_CATALOGUE
-from agent_runtimes.types import AppSpec, GuardSpec
+from agent_runtimes.types import AgentSpec, GuardSpec
 
 AWS = "AKIA" + "ABCDEFGHIJKLMNOP"
 GITHUB = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0"
@@ -46,21 +46,21 @@ PREFLIGHT_GUARDS = [
 CONFIGURATION_CHECK = ["configuration-check:0.0.1"]
 
 
-def app(**checks: Any) -> AppSpec:
-    return AppSpec.model_validate(
+def app(**checks: Any) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
             "checks": checks,
         }
     )
 
 
-def app_with(**fields: Any) -> AppSpec:
-    """An application naming the preflight Guards and their Gate, with more fields."""
-    return AppSpec.model_validate(
+def app_with(**fields: Any) -> AgentSpec:
+    """An agent naming the preflight Guards and their Gate, with more fields."""
+    return AgentSpec.model_validate(
         {
             **app(guards=PREFLIGHT_GUARDS, gates=CONFIGURATION_CHECK).model_dump(
                 by_alias=True, exclude_defaults=True
@@ -107,7 +107,7 @@ def test_credentials_are_found_and_ordinary_text_is_not():
 
 
 def test_a_guard_this_runtime_cannot_run_is_said_not_passed():
-    checks = AppChecks.of(
+    checks = AgentChecks.of(
         app(
             guards=[
                 "sensitive-data-guard:0.0.1",
@@ -122,7 +122,7 @@ def test_a_guard_this_runtime_cannot_run_is_said_not_passed():
 
 
 def test_built_in_nothing_sensitive_leaves_in_a_call_or_an_answer():
-    checks = AppChecks.of(app())
+    checks = AgentChecks.of(app())
     stopped = checks.verdict_at("in_flight", {"tool": "send", "args": {"body": AWS}})
     assert stopped.action == "stop" and "AWS access key" in stopped.sentence
     retried = checks.verdict_at("post_run", {"output": f"here: {AWS}"})
@@ -134,7 +134,7 @@ def test_built_in_nothing_sensitive_leaves_in_a_call_or_an_answer():
 
 
 def test_the_sensitive_data_stop_gate_stops_personal_data_in_a_call():
-    checks = AppChecks.of(
+    checks = AgentChecks.of(
         app(guards=["sensitive-data-guard:0.0.1"], gates=["sensitive-data-stop:0.0.1"])
     )
     verdict = checks.verdict_at(
@@ -154,7 +154,7 @@ def test_the_sensitive_data_stop_gate_stops_personal_data_in_a_call():
 
 
 def test_the_tool_violation_gate_sends_the_step_back():
-    checks = AppChecks.of(
+    checks = AgentChecks.of(
         app(
             guards=["tool-use-policy-guard:0.0.1"], gates=["tool-violation-retry:0.0.1"]
         )
@@ -206,8 +206,8 @@ def scripted(*responses: Any) -> FunctionModel:
     return FunctionModel(model, stream_function=stream)
 
 
-def _agent(model: FunctionModel, checks: AppChecks, sent: list) -> Agent:
-    agent: Agent = Agent(model, capabilities=[AppChecksCapability(checks=checks)])
+def _agent(model: FunctionModel, checks: AgentChecks, sent: list) -> Agent:
+    agent: Agent = Agent(model, capabilities=[AgentChecksCapability(checks=checks)])
 
     @agent.tool_plain
     def send(body: str) -> str:
@@ -221,10 +221,10 @@ async def test_a_run_never_sends_a_credential_out():
     sent: list = []
     agent = _agent(
         scripted(("send", {"body": f"the key is {AWS}"}), "done"),
-        AppChecks.of(app()),
+        AgentChecks.of(app()),
         sent,
     )
-    with pytest.raises(AppCheckBlockedError, match="AWS access key"):
+    with pytest.raises(AgentCheckBlockedError, match="AWS access key"):
         await agent.run("send the key")
     assert sent == []
 
@@ -232,7 +232,7 @@ async def test_a_run_never_sends_a_credential_out():
 async def test_an_ordinary_call_goes_through():
     sent: list = []
     agent = _agent(
-        scripted(("send", {"body": "hello"}), "done"), AppChecks.of(app()), sent
+        scripted(("send", {"body": "hello"}), "done"), AgentChecks.of(app()), sent
     )
     assert (await agent.run("say hello")).output == "done"
     assert sent == ["hello"]
@@ -240,7 +240,7 @@ async def test_an_ordinary_call_goes_through():
 
 async def test_an_answer_holding_a_credential_is_asked_again():
     agent = _agent(
-        scripted(f"Your key: {AWS}", "I cannot share keys."), AppChecks.of(app()), []
+        scripted(f"Your key: {AWS}", "I cannot share keys."), AgentChecks.of(app()), []
     )
     assert (await agent.run("my key?")).output == "I cannot share keys."
 
@@ -254,7 +254,7 @@ async def test_a_streamed_answer_never_shows_a_credential():
         " and a block -----BEGIN ",
         "PRIVATE KEY-----\nabc",
     ]
-    agent = _agent(scripted(chunks, "I will not show keys."), AppChecks.of(app()), [])
+    agent = _agent(scripted(chunks, "I will not show keys."), AgentChecks.of(app()), [])
     shown = ""
     async with agent.run_stream_events("what is there?") as events:
         async for event in events:
@@ -283,17 +283,17 @@ def test_redaction_withholds_each_kind():
 def test_validate_says_a_guard_the_runtime_does_not_run(tmp_path):
     import yaml
 
-    from agent_runtimes.commands.apps import NEEDS_ATTENTION, validate_file
+    from agent_runtimes.commands.agentspecs import NEEDS_ATTENTION, validate_file
 
     path = tmp_path / "app.yaml"
     path.write_text(
         yaml.safe_dump(
             {
-                "schema": "agent.app/v1",
+                "schema": "agent/v1",
                 "id": "desk",
                 "name": "Desk",
                 "kind": "chat",
-                "agent": "cog-crawler:0.0.1",
+                "extends": "crawler:0.0.1",
                 "checks": {
                     "guards": ["sensitive-data-guard:0.0.1", "consensus-guard:0.0.1"]
                 },
@@ -312,7 +312,7 @@ def test_validate_says_a_guard_the_runtime_does_not_run(tmp_path):
 
 
 def test_the_preflight_guards_are_executed_and_pass_a_sound_application():
-    checks = AppChecks.of(app_with(context=["datalayer:0.0.1"]))
+    checks = AgentChecks.of(app_with(context=["datalayer:0.0.1"]))
     assert checks.unexecuted == []
     verdicts = checks.preflight({})
     assert [(v.guard, v.passed, v.action) for v in verdicts] == [
@@ -324,7 +324,7 @@ def test_the_preflight_guards_are_executed_and_pass_a_sound_application():
 
 
 def test_a_context_that_is_not_there_fails_the_required_frame_guard():
-    checks = AppChecks.of(app_with(context=["no-such-frame:0.0.1", "org-acme-tone"]))
+    checks = AgentChecks.of(app_with(context=["no-such-frame:0.0.1", "org-acme-tone"]))
     failed = {v.guard: v for v in checks.preflight({}) if v.passed is False}
     verdict = failed["required-frame-guard"]
     assert verdict.action == "stop" and verdict.gate == "configuration-check"
@@ -350,8 +350,8 @@ def _under(guard_id: str, policy: str) -> GuardSpec:
     )
 
 
-def _checks_under(spec: AppSpec, policy: str) -> AppChecks:
-    checks = AppChecks.of(spec)
+def _checks_under(spec: AgentSpec, policy: str) -> AgentChecks:
+    checks = AgentChecks.of(spec)
     checks.guards = [_under(guard.id, policy) for guard in checks.guards]
     return checks
 
@@ -370,7 +370,7 @@ def _allowing(reason: str = "granted"):
 
 def test_what_the_application_does_is_read_by_the_classes_a_policy_decides():
     spec = app_with(
-        connections=[{"server": "slack:0.0.1", "access": "write", "as": "user"}],
+        mcp_servers=[{"server": "slack:0.0.1", "access": "write", "as": "user"}],
         permissions={
             "spaces": [{"space": "sales", "access": "write"}],
             "computer": {"shell": True, "browse": True},
@@ -385,7 +385,7 @@ def test_what_the_application_does_is_read_by_the_classes_a_policy_decides():
 
 def test_the_default_policy_asks_rather_than_denies_so_the_permission_guard_passes():
     spec = app_with(
-        connections=[{"server": "slack:0.0.1", "access": "write", "as": "user"}],
+        mcp_servers=[{"server": "slack:0.0.1", "access": "write", "as": "user"}],
         permissions={
             "spaces": [{"space": "sales", "access": "write"}],
             "computer": {"shell": True},
@@ -394,15 +394,15 @@ def test_the_default_policy_asks_rather_than_denies_so_the_permission_guard_pass
     # `default:0.0.1`: reading and editing inside are done, a command and
     # sending are asked first; nothing is denied, nobody needs authorizing.
     assert GUARD_CATALOGUE["permission-guard"].policy == "default:0.0.1"
-    verdicts = AppChecks.of(spec).preflight({})
+    verdicts = AgentChecks.of(spec).preflight({})
     assert all(v.passed for v in verdicts)
 
 
 def test_what_its_policy_denies_or_leaves_unauthorized_fails_the_permission_guard():
     spec = app_with(
-        connections=[{"server": "slack:0.0.1", "access": "write", "as": "user"}],
+        mcp_servers=[{"server": "slack:0.0.1", "access": "write", "as": "user"}],
         permissions={"computer": {"shell": True}},
-        tools=[{"name": "purge", "description": "Purges", "does": ["delete"]}],
+        code_tools=[{"name": "purge", "description": "Purges", "does": ["delete"]}],
     )
     # The organization's baseline: nothing is deleted, and reading, writing,
     # running a command and sending need an authorization beside the Rules.
@@ -431,7 +431,7 @@ def test_what_its_policy_denies_or_leaves_unauthorized_fails_the_permission_guar
 
 
 def test_reading_its_policy_does_not_let_it_fails_the_data_source_authorization_guard():
-    spec = app_with(connections=[{"server": "tavily:0.0.1"}], contents=["pipeline"])
+    spec = app_with(mcp_servers=[{"server": "tavily:0.0.1"}], contents=["pipeline"])
     # The baseline lends every server by name (none listed): tavily is lent;
     # reading `pipeline` needs an authorization nobody gave.
     failed = {
@@ -446,7 +446,7 @@ def test_reading_its_policy_does_not_let_it_fails_the_data_source_authorization_
     )
     # Under the default Policy everything it reads is read: nothing fails.
     assert GUARD_CATALOGUE["data-source-authorization-guard"].policy == "default:0.0.1"
-    clean = AppChecks.of(spec).preflight({"prompt": "What is the weather?"})
+    clean = AgentChecks.of(spec).preflight({"prompt": "What is the weather?"})
     assert all(v.passed for v in clean)
 
 
@@ -463,8 +463,8 @@ def test_a_policy_lending_servers_by_name_lends_those_alone(monkeypatch):
         }
     )
     monkeypatch.setitem(catalogue.POLICY_CATALOGUE, "default", lent)
-    spec = app_with(connections=[{"server": "tavily:0.0.1"}, {"server": "slack:0.0.1"}])
-    failed = {v.guard: v for v in AppChecks.of(spec).preflight({}) if v.passed is False}
+    spec = app_with(mcp_servers=[{"server": "tavily:0.0.1"}, {"server": "slack:0.0.1"}])
+    failed = {v.guard: v for v in AgentChecks.of(spec).preflight({}) if v.passed is False}
     verdict = failed["data-source-authorization-guard"]
     assert (
         "`tavily` is not among the servers default:0.0.1 lends (slack)"
@@ -474,8 +474,8 @@ def test_a_policy_lending_servers_by_name_lends_those_alone(monkeypatch):
 
 
 def test_instructions_holding_a_token_stop_the_session_before_its_model_is_asked():
-    spec = app_with(instructions=f"Call GitHub with {GITHUB}.")
-    verdicts = AppChecks.of(spec).preflight({})
+    spec = app_with(system_prompt_append=f"Call GitHub with {GITHUB}.")
+    verdicts = AgentChecks.of(spec).preflight({})
     assert verdicts[0].guard == "built-in" and verdicts[0].action == "stop"
     assert "GitHub token" in verdicts[0].sentence
     assert GITHUB not in verdicts[0].sentence
@@ -483,8 +483,8 @@ def test_instructions_holding_a_token_stop_the_session_before_its_model_is_asked
 
 async def test_a_session_is_preflighted_once_and_each_guard_recorded():
     recorded: list = []
-    capability = AppChecksCapability(
-        checks=AppChecks.of(app_with()),
+    capability = AgentChecksCapability(
+        checks=AgentChecks.of(app_with()),
         record=lambda stage, verdict: recorded.append(
             (stage, verdict.guard, verdict.passed)
         ),
@@ -510,16 +510,16 @@ async def test_a_run_whose_instructions_hold_a_token_never_asks_its_model():
     agent: Agent = Agent(
         FunctionModel(model),
         capabilities=[
-            AppChecksCapability(
-                checks=AppChecks.of(app_with(instructions=f"Use {GITHUB}."))
+            AgentChecksCapability(
+                checks=AgentChecks.of(app_with(system_prompt_append=f"Use {GITHUB}."))
             )
         ],
     )
-    with pytest.raises(AppCheckBlockedError, match="GitHub token"):
+    with pytest.raises(AgentCheckBlockedError, match="GitHub token"):
         await agent.run("hello")
     assert asked == []
     # And one that fails again on its next turn: nothing was let through.
-    with pytest.raises(AppCheckBlockedError, match="GitHub token"):
+    with pytest.raises(AgentCheckBlockedError, match="GitHub token"):
         await agent.run("hello again")
     assert asked == []
 
@@ -527,17 +527,17 @@ async def test_a_run_whose_instructions_hold_a_token_never_asks_its_model():
 def test_validate_no_longer_says_the_preflight_guards_are_not_run(tmp_path):
     import yaml
 
-    from agent_runtimes.commands.apps import validate_file
+    from agent_runtimes.commands.agentspecs import validate_file
 
     path = tmp_path / "app.yaml"
     path.write_text(
         yaml.safe_dump(
             {
-                "schema": "agent.app/v1",
+                "schema": "agent/v1",
                 "id": "desk",
                 "name": "Desk",
                 "kind": "chat",
-                "agent": "cog-crawler:0.0.1",
+                "extends": "crawler:0.0.1",
                 "checks": {"guards": PREFLIGHT_GUARDS, "gates": CONFIGURATION_CHECK},
             }
         )

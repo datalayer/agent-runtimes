@@ -31,7 +31,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent_runtimes.apps import anonymous_shared
+from agent_runtimes.agents import anonymous_shared
 from agent_runtimes.otel import genai
 from agent_runtimes.otel.genai import (
     SCOPE,

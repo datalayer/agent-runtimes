@@ -20,8 +20,8 @@ from fastapi.testclient import TestClient
 
 from agent_runtimes.agentcore import identity
 from agent_runtimes.agentcore.identity import AgentCoreIdentity, use_workload_token
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.callers import POD_SECRET_HEADER
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.callers import POD_SECRET_HEADER
 from agent_runtimes.routes import configure as configure_route
 
 PATH = "/api/v1/configure/identity/agentcore"

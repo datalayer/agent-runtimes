@@ -77,7 +77,7 @@ def test_no_hand_written_source_names_a_version_named_constant() -> None:
 
 
 def test_the_check_catches_a_constant_and_not_a_string() -> None:
-    assert _version_named("from agent_runtimes.specs.apps import SALES_APP_0_0_3") == [
+    assert _version_named("from agent_runtimes.specs.catalogue import SALES_APP_0_0_3") == [
         (1, "SALES_APP_0_0_3")
     ]
     assert _version_named(

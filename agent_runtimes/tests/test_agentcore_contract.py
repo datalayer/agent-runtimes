@@ -43,10 +43,10 @@ from agent_runtimes.agentcore.session_ids import (
     session_uid_to_agentcore,
 )
 from agent_runtimes.agentcore.settings import AGENT_ID, agentcore_settings
-from agent_runtimes.apps import plugins, sessions
-from agent_runtimes.apps.agent import app_capabilities
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.record import AppRecorder, keep_agent_recorder
+from agent_runtimes.agents import plugins, sessions
+from agent_runtimes.agents.agent import app_capabilities
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.record import AgentRecorder, keep_agent_recorder
 from agent_runtimes.routes import agents
 from agent_runtimes.routes.agui import register_agui_agent, unregister_agui_agent
 
@@ -54,11 +54,11 @@ UID = "session-0001"
 SID = session_uid_to_agentcore(UID)
 
 ASSISTANT: Dict[str, Any] = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "notes-assistant",
     "name": "Notes Assistant",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "record": {"keep_for": "30_days", "include": ["conversations", "outputs"]},
 }
 
@@ -504,7 +504,7 @@ def test_the_websocket_runs_the_same_turn(client: TestClient, model: Said) -> No
 @pytest.fixture()
 def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Said]:
     """
-    An agent running an application whose record is the test's file store.
+    An agent running an agent whose record is the test's file store.
 
     Yields
     ------
@@ -513,10 +513,10 @@ def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Said]:
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(plugins, "PLATFORM", PluginPlatform())
-    app = load_app(ASSISTANT)
+    app = load_agent(ASSISTANT)
     plugins.register_app(app)
     instance = {"app_uid": "app-1"}
-    recorder = AppRecorder(app=app, app_uid="app-1")
+    recorder = AgentRecorder(app=app, app_uid="app-1")
     said = Said()
     agent = Agent(
         FunctionModel(said, stream_function=said.stream),
@@ -567,7 +567,7 @@ def test_each_invocation_is_recorded_with_its_wall_time(
 ) -> None:
     """The run's end in the record carries its invocation: what the usage sums
     as invocation hours, measured from the invocation's arrival to the run's end."""
-    from agent_runtimes.apps.record import agent_recorder
+    from agent_runtimes.agents.record import agent_recorder
 
     recorder = agent_recorder(AGENT_ID)
     assert recorder is not None

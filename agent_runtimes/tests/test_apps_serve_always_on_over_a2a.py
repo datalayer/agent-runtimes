@@ -4,8 +4,8 @@
 """An always-on deployment's agent served over A2A at its stable address.
 
 ai-agents makes a deployment's agent on the runtime it keeps it on, then asks
-the runtime to serve it over A2A (`PUT /api/v1/apps/a2a`): the route is the
-application's, behind its gate, and its card names the deployment's stable
+the runtime to serve it over A2A (`PUT /api/v1/agentspecs/a2a`): the route is the
+agent's, behind its gate, and its card names the deployment's stable
 address — where ai-agents forwards its callers — not the runtime's own.
 """
 
@@ -16,19 +16,19 @@ from typing import Any, Iterator
 
 import httpx
 import pytest
-from agentspecs.apps import APP_CATALOGUE
+from agentspecs.agents import AGENT_CATALOGUE
 from fastapi import HTTPException, Request
 
-from agent_runtimes.apps import a2a as apps_a2a
-from agent_runtimes.apps import plugins
-from agent_runtimes.apps.callers import LOCAL
-from agent_runtimes.apps.deployments import Deployments
+from agent_runtimes.agents import a2a as apps_a2a
+from agent_runtimes.agents import plugins
+from agent_runtimes.agents.callers import LOCAL
+from agent_runtimes.agents.deployments import Deployments
 from agent_runtimes.routes import a2a as a2a_routes
 from agent_runtimes.routes import acp
-from agent_runtimes.routes import apps as apps_routes
+from agent_runtimes.routes import agentspecs as apps_routes
 from agent_runtimes.tests.test_apps_a2a import Accounting
 
-STABLE = "https://run1.example/api/ai-agents/v1/apps/deployments/at/accounting-stage/a2a"
+STABLE = "https://run1.example/api/ai-agents/v1/agentspecs/deployments/at/accounting-stage/a2a"
 AUTHORIZED = apps_routes.Authorized(LOCAL, None)
 #: The pod's own request: no token (the keeper's routes read the caller's bearer).
 REQUEST = Request({"type": "http", "headers": []})
@@ -45,7 +45,7 @@ def runtime(monkeypatch: Any) -> Iterator[Accounting]:
     """
     agent = Accounting()
     monkeypatch.setitem(acp._agents, "accounting", (agent, None))
-    monkeypatch.setattr(plugins, "find_app", lambda app_id: APP_CATALOGUE.get(app_id))
+    monkeypatch.setattr(plugins, "find_app", lambda app_id: AGENT_CATALOGUE.get(app_id))
     a2a_routes._a2a_mounts.clear()
     held = (a2a_routes._app, a2a_routes._api_prefix)
     a2a_routes.set_a2a_app(None)
@@ -85,7 +85,7 @@ async def test_its_card_names_the_stable_address_and_visitors_follow_the_deploym
 async def test_an_agent_not_made_here_or_not_an_application_is_refused(
     runtime: Accounting, monkeypatch: Any
 ) -> None:
-    """An agent not on the runtime, not an application's, or nowhere to name is refused."""
+    """An agent not on the runtime, not an agent's, or nowhere to name is refused."""
     with pytest.raises(HTTPException) as missing:
         await apps_routes.serve_agent_over_a2a(
             apps_routes.ServeOverA2ARequest(agent="month-end-close", url=STABLE),
@@ -101,7 +101,7 @@ async def test_an_agent_not_made_here_or_not_an_application_is_refused(
             AUTHORIZED,
         )
     assert plain.value.status_code == 409
-    monkeypatch.setattr(plugins, "find_app", lambda app_id: APP_CATALOGUE.get(app_id))
+    monkeypatch.setattr(plugins, "find_app", lambda app_id: AGENT_CATALOGUE.get(app_id))
     with pytest.raises(HTTPException) as nowhere:
         await apps_routes.serve_agent_over_a2a(
             apps_routes.ServeOverA2ARequest(agent="accounting", url="r1/a2a"),
@@ -113,7 +113,7 @@ async def test_an_agent_not_made_here_or_not_an_application_is_refused(
 
 
 def test_agent_apps_deploy_changes_the_deployment_as_the_ship_tab_would() -> None:
-    """`agent apps deploy` changes the deployment as the Ship tab would, and reads where it answers."""
+    """`agent specs deploy` changes the deployment as the Ship tab would, and reads where it answers."""
     asked: list[httpx.Request] = []
 
     def ai_agents(request: httpx.Request) -> httpx.Response:
@@ -148,7 +148,7 @@ def test_agent_apps_deploy_changes_the_deployment_as_the_ship_tab_would() -> Non
     )
     assert changed["a2a"] is True
     patch = asked[0]
-    assert str(patch.url) == "https://run1.example/api/ai-agents/v1/apps/deployments/d-1"
+    assert str(patch.url) == "https://run1.example/api/ai-agents/v1/agentspecs/deployments/d-1"
     assert json.loads(patch.content) == {
         "visibility": "public",
         "always_on": True,

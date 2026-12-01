@@ -5,7 +5,7 @@
 #
 # BSD 3-Clause License
 
-"""The companies an application works with as a personal agent.
+"""The companies an agent works with as a personal agent.
 
 Each is the gateway's `pap` toolset for that company, reached in the
 person's name, its tools named with the company; the Rules decide them by
@@ -14,17 +14,17 @@ the gateway's own table, and a connection that reads gives only what reads.
 
 import pytest
 
-from agent_runtimes.apps import poppy_connections
-from agent_runtimes.apps.enforcement import AppRuleBlockedError
+from agent_runtimes.agents import poppy_connections
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError
 from agent_runtimes.mcp.datalayer_gateway import toolsets_for_the_run
-from agent_runtimes.specs.apps import APP_CATALOGUE
+from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 from agent_runtimes.tests.test_apps_enforcement import Harness
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 
-def app() -> AppSpec:
-    triage = APP_CATALOGUE["inbox-triage"]
-    return AppSpec.model_validate(
+def app() -> AgentSpec:
+    triage = AGENT_CATALOGUE["inbox-triage"]
+    return AgentSpec.model_validate(
         {
             **triage.model_dump(by_alias=True),
             "pap": {
@@ -65,12 +65,12 @@ def test_each_company_is_the_gateways_pap_toolset_in_the_persons_name() -> None:
     ]
     transport = built[1].wrapped.client.transport
     assert transport.url.endswith("/mcp?only=pap&pap-company=manzanita.example")
-    # In the person's name: their token, never the application's own.
+    # In the person's name: their token, never the agent's own.
     assert (
         transport.httpx_client_factory().headers["authorization"]
         == "Bearer person-token"
     )
-    # Forgotten with its application.
+    # Forgotten with its agent.
     poppy_connections.remember_agent("agent-1", None)
     assert poppy_connections.companies_of_agent("agent-1") == ()
 
@@ -128,7 +128,7 @@ async def test_a_company_tools_decision_is_recorded_with_what_it_was_taken_on(
     runtime holds — the company, its protocol, the connection's level and in whose account it
     acts, whether that level gives the tool — beside what it does, the Rule and the narrowest
     reason. Never an argument of the call."""
-    from agent_runtimes.apps.record import AppRecorder
+    from agent_runtimes.agents.record import AgentRecorder
 
     spec = app()
     poppy_connections.remember_agent("agent-r01", spec)
@@ -147,7 +147,7 @@ async def test_a_company_tools_decision_is_recorded_with_what_it_was_taken_on(
         "as": "user",
         "given": True,
     }
-    recorder = AppRecorder(app=spec, app_uid="app-r01")
+    recorder = AgentRecorder(app=spec, app_uid="app-r01")
     added: list[tuple] = []
     monkeypatch.setattr(recorder, "add", lambda *entry: added.append(entry))
     recorder.decided(enforced)
@@ -191,7 +191,7 @@ async def test_a_confirmation_is_asked_once_by_the_gateway_with_the_terms() -> N
     spec = app().model_copy(
         update={
             "rules": [
-                AppSpec.model_validate(
+                AgentSpec.model_validate(
                     {
                         **app().model_dump(by_alias=True),
                         "rules": [
@@ -223,7 +223,7 @@ async def test_a_confirmation_is_asked_once_by_the_gateway_with_the_terms() -> N
         assert harness.asked == []
         assert harness.recorded[-1].decision.because == "the_gateway_asks_the_person"
     # What the Maker leaves to the person stays theirs, at the company.
-    with pytest.raises(AppRuleBlockedError) as refused:
+    with pytest.raises(AgentRuleBlockedError) as refused:
         await Harness(app()).call("pap_manzanita_example_pap_confirm", args)
     assert "nothing was confirmed" in str(refused.value)
     assert "https://manzanita.example" in str(refused.value)
@@ -234,7 +234,7 @@ def test_the_pap_tools_are_classed_as_agentspecs_classes_them() -> None:
     generated — the gateway reads the same — and every commerce operation too."""
     from agentspecs.actions import protocol_tool_classes, protocol_tool_names
 
-    from agent_runtimes.apps.poppy_connections import TOOL_CLASSES
+    from agent_runtimes.agents.poppy_connections import TOOL_CLASSES
     from agent_runtimes.protocols.agentic_commerce import (
         ACTION_CLASSES as ACP_CLASSES,
     )
@@ -255,9 +255,9 @@ def test_the_pap_tools_are_classed_as_agentspecs_classes_them() -> None:
     )
 
 
-def business() -> AppSpec:
+def business() -> AgentSpec:
     """Travel Desk: a person's agent at Example Air over PACT."""
-    return APP_CATALOGUE["travel-desk"].model_copy(deep=True)
+    return AGENT_CATALOGUE["travel-desk"].model_copy(deep=True)
 
 
 def test_a_pact_business_is_the_gateways_pact_toolset_in_the_persons_name() -> None:
@@ -324,9 +324,9 @@ def test_a_pact_server_is_named_apart_from_a_pap_one() -> None:
         poppy_connections.server_id("air.example", "tap")
 
 
-def shop() -> AppSpec:
+def shop() -> AgentSpec:
     """Shopping Desk: a person's agent at Example Store over UCP."""
-    spec = APP_CATALOGUE["shopping-desk"].model_copy(deep=True)
+    spec = AGENT_CATALOGUE["shopping-desk"].model_copy(deep=True)
     # Example Outfitters only read: a connection that reads buys nothing.
     store, outfitters = spec.commerce.merchants
     spec.commerce.merchants = [
@@ -405,9 +405,9 @@ async def test_a_purchase_is_always_asked_by_the_gateway_never_twice() -> None:
     )
 
 
-def reader() -> AppSpec:
+def reader() -> AgentSpec:
     """Signed Reader: pages read at Example Verifier, each request signed."""
-    return APP_CATALOGUE["signed-reader"].model_copy(deep=True)
+    return AGENT_CATALOGUE["signed-reader"].model_copy(deep=True)
 
 
 def test_a_site_read_signed_is_the_gateways_signed_fetch_toolset_in_the_persons_name() -> (

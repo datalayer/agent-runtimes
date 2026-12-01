@@ -1,10 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Loading an application, and the payload of its deployment, without the server's extras.
+"""Loading an agent, and the payload of its deployment, without the server's extras.
 
 A service that installs ``agent-runtimes`` without its server extras (no
-``ag_ui``) still asks how to launch a deployment: `load_app` and
+``ag_ui``) still asks how to launch a deployment: `load_agent` and
 `deployment_runtime_payload` must not import the server's routes or
 transports.
 """
@@ -24,11 +24,11 @@ REPO = PACKAGE.parent
 
 
 def test_an_application_and_its_deployment_load_without_ag_ui() -> None:
-    """A catalogue application with code, its agent a Cog, loads with `ag_ui` blocked.
+    """A catalogue agent with code, its agent a Cog, loads with `ag_ui` blocked.
 
     Its document is read from the installed ``agentspecs`` package.
     """
-    pytest.importorskip("agentspecs.apps")
+    pytest.importorskip("agentspecs.agents")
     script = textwrap.dedent(
         """
         import sys
@@ -38,21 +38,21 @@ def test_an_application_and_its_deployment_load_without_ag_ui() -> None:
 
         import yaml
 
-        from agent_runtimes.apps.deployments import deployment_runtime_payload
-        from agent_runtimes.apps.loading import load_app
-        from agent_runtimes.specs.apps import APP_BUILT
+        from agent_runtimes.agents.deployments import deployment_runtime_payload
+        from agent_runtimes.agents.loading import load_agent
+        from agent_runtimes.specs.catalogue import AGENT_BUILT
 
         document = yaml.safe_load(
-            (files("agentspecs") / "apps" / "customer-interview.yaml").read_text()
+            (files("agentspecs") / "agents" / "customer-interview.yaml").read_text()
         )
-        assert APP_BUILT[document["id"]] == "python", "an application with code"
-        app = load_app(document)
-        assert app.agent.startswith("cog-"), app.agent
+        assert AGENT_BUILT[document["id"]] == "python", "an agent with code"
+        app = load_agent(document)
+        assert app.extends.startswith("customer-interviewer:"), app.extends
         payload = deployment_runtime_payload(
             document, app_uid="app-1", deployment_uid="dep-1", version=1
         )
         assert payload["app_spec"] == document
-        assert payload["agent_spec_id"] == "cog-customer-interviewer"
+        assert payload["agent_spec_id"] == "customer-interview"
         assert "agent_runtimes.routes" not in sys.modules, "the routes were imported"
         assert "agent_runtimes.transports" not in sys.modules, "the transports were imported"
         print("ok")
@@ -71,7 +71,7 @@ def test_an_application_and_its_deployment_load_without_ag_ui() -> None:
 
 @pytest.mark.parametrize("module", ["loading.py", "deployments.py"])
 def test_loading_and_deployments_never_import_the_server(module: str) -> None:
-    source = (PACKAGE / "apps" / module).read_text()
+    source = (PACKAGE / "agents" / module).read_text()
     server = re.compile(
         r"^\s*(from|import)\s+(agent_runtimes\.(routes|transports)|\.\.(routes|transports))\b",
         re.MULTILINE,

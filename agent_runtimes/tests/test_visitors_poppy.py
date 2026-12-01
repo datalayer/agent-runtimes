@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A public application's own company connection, on the Anonymous Shared Runtime.
+"""A public agent's own company connection, on the Anonymous Shared Runtime.
 
 ai-agents gives this runtime, with its own key, the principal's token of a
 deployment that lets its visitors use one company in its owner's account: the
@@ -17,14 +17,14 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps import (
+from agent_runtimes.agents import (
     poppy_connections,
     principal,
     anonymous_shared,
     visitors_poppy,
 )
-from agent_runtimes.apps.principal import gateway_toolsets_of_the_run
-from agent_runtimes.apps.rules import ASK_FIRST, DO_IT
+from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
+from agent_runtimes.agents.rules import ASK_FIRST, DO_IT
 from agent_runtimes.mcp import datalayer_gateway
 from agent_runtimes.models.models import remember_app_instance
 
@@ -299,7 +299,7 @@ async def test_a_deployment_not_let_further_and_another_company_are_offered_no_c
         _company_tools(await gateway_toolsets_of_the_run(AGENT, [], "visitors-token"))
         == []
     )
-    # Let in at another company than the one its application names as its owner's: none either.
+    # Let in at another company than the one its agent names as its owner's: none either.
     visitors_poppy.forget()
     monkeypatch.setenv(visitors_poppy.KEY_ENV, "visitors-runtime-key")
     world.answers["dep-shopper"] = {

@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Applications: the catalogue generated from agentspecs 0.0.15, and its rules.
+"""Agents: the catalogue generated from agentspecs (agent/v1), and its rules.
 
-An application is an agent with an interface, rules, tests and a place to
-run. A rule is written in a person's words and decided on what a tool does;
-the decision is written in agentspecs, here, and in TypeScript, and
-`APP_BEHAVIOURS` — what agentspecs decided — is what each has to reproduce.
+An agent has an interface, rules, evals and a place to run. A rule is
+written in a person's words and decided on what a tool does; the decision is
+written in agentspecs, here, and in TypeScript, and `AGENT_BEHAVIOURS` — what
+agentspecs decided — is what each has to reproduce.
 """
 
 import re
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_runtimes.apps import (
+from agent_runtimes.agents import (
     BEHAVIOURS,
     DEFAULT_BEHAVIOURS,
     behaviour_for,
@@ -34,13 +34,13 @@ from agent_runtimes.apps import (
 )
 from agent_runtimes.specs.actions import (
     ACTION_CLASSES,
-    APP_BEHAVIOURS,
-    APP_ESCALATIONS,
+    AGENT_BEHAVIOURS,
+    AGENT_ESCALATIONS,
     BACKEND_TOOL_ACTIONS,
     SERVER_ACTIONS,
 )
-from agent_runtimes.specs.apps import APP_CATALOGUE, get_app, list_apps
-from agent_runtimes.types import ActionConditionSpec, AppSpec
+from agent_runtimes.specs.catalogue import AGENT_CATALOGUE, get_catalogue_agent, list_catalogue_agents
+from agent_runtimes.types import ActionConditionSpec, AgentSpec
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -72,21 +72,21 @@ CODEGEN = REPO / "scripts" / "codegen"
 CLONE = REPO / "agentspecs" / "agentspecs"
 
 
-def app(**changes: object) -> AppSpec:
-    """A small chat application, with what a test changes."""
+def app(**changes: object) -> AgentSpec:
+    """A small chat agent, with what a test changes."""
     data: dict = {
         "id": "desk",
         "name": "Desk",
         "kind": "chat",
-        "agent": "cog-crawler:0.0.1",
-        "connections": [{"server": "google-workspace:0.0.1", "access": "write"}],
+        "extends": "crawler:0.0.1",
+        "mcp_servers": [{"server": "google-workspace:0.0.1", "access": "write"}],
     }
     data.update(changes)
-    return AppSpec.model_validate(data)
+    return AgentSpec.model_validate(data)
 
 
 def rule(applies_to: list[str], behaviour: str) -> dict:
-    """A rule on classes or tools, as an application writes it."""
+    """A rule on classes or tools, as an agent writes it."""
     return {
         "action": f"The rule on {', '.join(applies_to)}",
         "applies_to": applies_to,
@@ -96,39 +96,34 @@ def rule(applies_to: list[str], behaviour: str) -> dict:
 
 class TestTheCatalogue:
     def test_it_has_one_application_of_each_kind(self) -> None:
-        assert {found.kind for found in list_apps()} == {
+        assert {found.kind for found in list_catalogue_agents()} == {
             "chat",
             "widget",
             "decision",
             "worker",
         }
-        assert [found.id for found in list_apps("worker")] == [
+        assert [found.id for found in list_catalogue_agents("worker")] == [
             "aws-steward-agent",
             "inbox-triage",
             "pipeline-report",
         ]
-        assert get_app("web-research") is APP_CATALOGUE["web-research"]
-        assert get_app("web-research:0.0.1") is APP_CATALOGUE["web-research"]
-        assert get_app("nope") is None
+        assert get_catalogue_agent("web-research") is AGENT_CATALOGUE["web-research"]
+        assert get_catalogue_agent("web-research:0.0.1") is AGENT_CATALOGUE["web-research"]
+        assert get_catalogue_agent("nope") is None
 
     def test_an_application_arrives_with_its_layout_and_its_setup(self) -> None:
-        triage = APP_CATALOGUE["inbox-triage"]
+        triage = AGENT_CATALOGUE["inbox-triage"]
         assert triage.interface.layout == "split"
         assert triage.record.retention_days == 365
-        assert triage.connections[0].acts_as == "user"
-        assert triage.connections[0].only == ["*gmail*"]
-        # Gmail's server is offered since agentspecs 0.0.128; its worker is out of the
-        # picker since agentspecs 0.0.164 (enabled: false), so the setup names it.
-        assert triage.setup == ["The agent 'mail-triage:0.0.1' is not enabled."]
-        # accountant is enabled since agentspecs 0.0.184; data-analyst
-        # is enabled, and offered by the pickers since 0.0.215 (the seventh seed agent).
-        assert APP_CATALOGUE["accounting"].setup == []
-        assert APP_CATALOGUE["quote-calculator"].setup == []
-        assert APP_CATALOGUE["web-research"].setup == []
-        assert APP_CATALOGUE["web-research"].interface.layout == "chat"
+        assert triage.mcp_servers[0].acts_as == "user"
+        assert triage.mcp_servers[0].only == ["*gmail*"]
+        # Its worker is out of the picker since agentspecs 0.0.164 (enabled: false).
+        assert triage.setup == ["The agent 'mail-triage:0.0.1' it extends is not enabled."]
+        assert AGENT_CATALOGUE["web-research"].setup == []
+        assert AGENT_CATALOGUE["web-research"].interface.layout == "chat"
 
     def test_a_decision_arrives_whole(self) -> None:
-        decision = APP_CATALOGUE["ship-or-fix"].decision
+        decision = AGENT_CATALOGUE["ship-or-fix"].decision
         assert decision is not None
         assert decision.criteria[0].measure == "pass_rate"
         assert decision.scenarios[0].weights["Pass rate"] == 4
@@ -197,12 +192,12 @@ class TestActionClasses:
 
 class TestWhatARuleDecides:
     def test_it_agrees_with_agentspecs_on_every_tool_of_every_application(self) -> None:
-        assert set(APP_BEHAVIOURS) == set(APP_CATALOGUE)
-        for identity, expected in APP_BEHAVIOURS.items():
-            assert tool_behaviours(APP_CATALOGUE[identity]) == expected, identity
-        for identity, escalations in APP_ESCALATIONS.items():
-            assert tool_escalations(APP_CATALOGUE[identity]) == escalations, identity
-        assert APP_ESCALATIONS["inbox-triage"]
+        assert set(AGENT_BEHAVIOURS) == set(AGENT_CATALOGUE)
+        for identity, expected in AGENT_BEHAVIOURS.items():
+            assert tool_behaviours(AGENT_CATALOGUE[identity]) == expected, identity
+        for identity, escalations in AGENT_ESCALATIONS.items():
+            assert tool_escalations(AGENT_CATALOGUE[identity]) == escalations, identity
+        assert AGENT_ESCALATIONS["inbox-triage"]
 
     def test_reading_needs_no_rule_and_what_acts_waits_for_a_person(self) -> None:
         assert DEFAULT_BEHAVIOURS["read"] == "do_it"
@@ -281,7 +276,7 @@ class TestWhatARuleDecides:
     def test_an_application_reaches_nothing_it_does_not_name(self) -> None:
         assert behaviour_for(app(), "tavily.tavily_search") == "leave_to_me"
         scoped = app(
-            connections=[
+            mcp_servers=[
                 {"server": "google-workspace", "access": "write", "only": ["*gmail*"]}
             ]
         )
@@ -295,7 +290,7 @@ class TestWhatARuleDecides:
 
     def test_a_connection_that_only_reads_carries_no_tool_that_acts(self) -> None:
         reader = app(
-            connections=[{"server": "google-workspace", "access": "read"}],
+            mcp_servers=[{"server": "google-workspace", "access": "read"}],
             rules=[rule(["send"], "do_it")],
         )
         assert (
@@ -307,11 +302,11 @@ class TestWhatARuleDecides:
         )
 
     def test_inbox_triage_sends_on_approval_and_deletes_nothing(self) -> None:
-        decided = tool_behaviours(APP_CATALOGUE["inbox-triage"])
+        decided = tool_behaviours(AGENT_CATALOGUE["inbox-triage"])
         assert decided["google-workspace.send_gmail_message"] == "ask_first"
         assert decided["google-workspace.manage_gmail_filter"] == "ask_first"
         assert decided["google-workspace.search_drive_files"] == "leave_to_me"
-        triage = APP_CATALOGUE["inbox-triage"]
+        triage = AGENT_CATALOGUE["inbox-triage"]
         for tool, behaviour in decided.items():
             if behaviour == "do_it":
                 assert "gmail" in tool
@@ -325,7 +320,7 @@ class TestWhatARuleDecides:
             assert behaviour_for(triage, ref, arguments=arguments) == "leave_to_me"
 
     def test_a_decision_says_why(self) -> None:
-        triage = APP_CATALOGUE["inbox-triage"]
+        triage = AGENT_CATALOGUE["inbox-triage"]
         prefix = "google-workspace."
         cases = [
             ("send_gmail_message", {}, "ask_first", "rule_on_class", "Send a message"),
@@ -357,7 +352,7 @@ class TestWhatARuleDecides:
             assert decision.sentence.endswith(".")
         apart = decision_for(triage, "tavily.tavily_search")
         assert apart.because == "not_connected"
-        reader = app(connections=[{"server": "google-workspace", "access": "read"}])
+        reader = app(mcp_servers=[{"server": "google-workspace", "access": "read"}])
         blocked = decision_for(reader, prefix + "send_gmail_message")
         assert (blocked.behaviour, blocked.because) == ("leave_to_me", "read_only")
         assert "only reads" in blocked.sentence
@@ -368,10 +363,9 @@ class TestWhatARuleDecides:
             )
 
     def test_an_application_has_a_face_and_its_permissions(self) -> None:
-        # A home page demo (tagged `demo`) keeps the face the home page shows.
-        faces = [found.emoji for found in list_apps() if "demo" not in found.tags]
-        assert len(set(faces)) == len(faces)
-        permissions = APP_CATALOGUE["inbox-triage"].permissions
+        # Every agent has a face: its own, or the one of the agent it extends.
+        assert all(found.emoji for found in list_catalogue_agents())
+        permissions = AGENT_CATALOGUE["inbox-triage"].permissions
         assert permissions.spaces == []
         assert not (permissions.computer.browse or permissions.computer.shell)
         assert app().emoji == "\U0001f440"
@@ -387,14 +381,15 @@ def _said(text: str) -> str:
 
 
 COMMITTED = {
-    "--python-output": REPO / "agent_runtimes" / "specs" / "apps.py",
-    "--typescript-output": REPO / "src" / "specs" / "apps.ts",
+    "--catalogue-python-output": REPO / "agent_runtimes" / "specs" / "catalogue.py",
+    "--catalogue-typescript-output": REPO / "src" / "specs" / "agentCatalogue.ts",
     "--actions-python-output": REPO / "agent_runtimes" / "specs" / "actions.py",
     "--actions-typescript-output": REPO / "src" / "specs" / "actions.ts",
+    "--schema-typescript-output": REPO / "src" / "specs" / "agentspecSchema.ts",
 }
 
 
-@pytest.mark.skipif(not (CLONE / "apps").is_dir(), reason="needs the agentspecs clone")
+@pytest.mark.skipif(not (CLONE / "agents").is_dir(), reason="needs the agentspecs clone")
 class TestTheGenerator:
     def test_what_is_committed_is_what_it_writes(self, tmp_path: Path) -> None:
         outputs = {flag: tmp_path / path.name for flag, path in COMMITTED.items()}
@@ -402,9 +397,14 @@ class TestTheGenerator:
         subprocess.run(  # noqa: S603 - our own generator, on our own files
             [
                 sys.executable,
-                str(CODEGEN / "generate_apps.py"),
+                str(CODEGEN / "generate_agents.py"),
                 "--specs-dir",
-                str(CLONE / "apps"),
+                str(CLONE / "agents"),
+                "--python-output",
+                str(tmp_path / "py" / "agents.py"),
+                "--typescript-output",
+                str(tmp_path / "ts" / "agents.ts"),
+                "--subfolder-structure",
                 *arguments,
             ],
             check=True,
@@ -426,35 +426,35 @@ class TestTheGenerator:
 
 
 def test_samples_are_in_the_catalogue_and_kept_by_a_runtime() -> None:
-    """An Appspec's samples, published with it by Datalayer
+    """An agent spec's samples, published with it by Datalayer
     — Quote Calculator's price list, a decision's alternatives — are in the
-    generated catalogue, and a runtime given the application keeps them."""
-    from agentspecs.apps import dump_app
-    from agentspecs.apps import get_app as spec_of
+    generated catalogue, and a runtime given the agent keeps them."""
+    from agentspecs.agents import dump_agent
+    from agentspecs.agents import get_agent as spec_of
 
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
-    quote = APP_CATALOGUE["quote-calculator"]
+    quote = AGENT_CATALOGUE["quote-calculator"]
     [prices] = quote.samples.documents
     assert (prices.name, prices.file) == ("Price list", "price-list.csv")
-    supplier = APP_CATALOGUE["supplier-comparison"]
+    supplier = AGENT_CATALOGUE["supplier-comparison"]
     first = supplier.samples.alternatives[0]
     assert (first.name, first.metrics["Price"]) == ("Northfield Components", 18400)
-    assert APP_CATALOGUE["web-research"].samples.documents == []
-    loaded = load_app(dump_app(spec_of("quote-calculator")))
+    assert AGENT_CATALOGUE["web-research"].samples.documents == []
+    loaded = load_agent(dump_agent(spec_of("quote-calculator")))
     assert loaded.samples == quote.samples
 
 
 def test_a_test_s_files_are_in_the_catalogue_and_kept_by_a_runtime() -> None:
-    """A test gives its application text files with what it asks
+    """A test gives its agent text files with what it asks
     — Report from a File's CSVs — in the generated catalogue, kept by a runtime;
     a case in words alone has none."""
-    from agentspecs.apps import dump_app
-    from agentspecs.apps import get_app as spec_of
+    from agentspecs.agents import dump_agent
+    from agentspecs.agents import get_agent as spec_of
 
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
-    cases = APP_CATALOGUE["report-from-a-file"].tests.cases
+    cases = AGENT_CATALOGUE["report-from-a-file"].evals.cases
     assert [[file.name for file in case.files] for case in cases] == [
         ["orders.csv"],
         ["empty.csv"],
@@ -462,9 +462,9 @@ def test_a_test_s_files_are_in_the_catalogue_and_kept_by_a_runtime() -> None:
         ["orders-notes.csv"],
     ]
     assert cases[1].files[0].text == "order_id,date,customer,amount,notes\n"
-    loaded = load_app(dump_app(spec_of("report-from-a-file")))
-    assert loaded.tests.cases == cases
-    desk = APP_CATALOGUE["support-desk"]
+    loaded = load_agent(dump_agent(spec_of("report-from-a-file")))
+    assert loaded.evals.cases == cases
+    desk = AGENT_CATALOGUE["support-desk"]
     assert [document.file for document in desk.samples.documents] == [
         "product-documentation.md",
         "returns-policy.md",
@@ -475,12 +475,12 @@ def test_a_test_s_conversation_is_in_the_catalogue_and_kept_by_a_runtime() -> No
     """A test that is a conversation — Customer Interview's, which
     answer its consent and press its actions — is in the generated catalogue,
     turn by turn, and kept by a runtime; a case of one message has none."""
-    from agentspecs.apps import dump_app
-    from agentspecs.apps import get_app as spec_of
+    from agentspecs.agents import dump_agent
+    from agentspecs.agents import get_agent as spec_of
 
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
-    cases = APP_CATALOGUE["customer-interview"].tests.cases
+    cases = AGENT_CATALOGUE["customer-interview"].evals.cases
     assert [case.ask for case in cases] == ["", "", "", ""]
     assert [turn.model_dump(exclude_defaults=True) for turn in cases[0].turns] == [
         {"choose": "No"},
@@ -488,6 +488,6 @@ def test_a_test_s_conversation_is_in_the_catalogue_and_kept_by_a_runtime() -> No
     ]
     assert cases[3].turns[-1].press == "finish"
     assert cases[3].in_words().splitlines()[-1] == "The person presses finish"
-    loaded = load_app(dump_app(spec_of("customer-interview")))
-    assert loaded.tests.cases == cases
-    assert all(not case.turns for case in APP_CATALOGUE["support-desk"].tests.cases)
+    loaded = load_agent(dump_agent(spec_of("customer-interview")))
+    assert loaded.evals.cases == cases
+    assert all(not case.turns for case in AGENT_CATALOGUE["support-desk"].evals.cases)

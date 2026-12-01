@@ -6,7 +6,7 @@
 The agent configured from the spec (a pydantic-ai agent on a function model,
 served over AG-UI as ``configure_at_start`` leaves it) is registered with the
 runtime's own A2A transport; :class:`SeatApp` serves that FastA2A
-application at the root. A delegated task is sent as the control plane
+agent at the root. A delegated task is sent as the control plane
 sends one (``message/send``, then ``tasks/get``) and its answer read back;
 the card is the spec's; a refused token exchange answers 401.
 """
@@ -368,8 +368,8 @@ async def test_a_team_seat_on_agentcore_records_its_task_as_a_turn_of_a_seat_ses
     the task result names that session as a Datalayer seat's does."""
     import jwt
 
-    from agent_runtimes.apps import sessions
-    from agent_runtimes.apps.session_store import FileSessionStore, use_session_store
+    from agent_runtimes.agents import sessions
+    from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
     from agent_runtimes.context.delegation import EXTENSION_URI
 
     store = FileSessionStore(root=tmp_path / "sessions")

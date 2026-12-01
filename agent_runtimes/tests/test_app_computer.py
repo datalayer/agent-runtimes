@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's computer.
+"""An agent's computer.
 
 Its three permissions — browse, files, shell — each off until it is turned on,
 gate the tools its agent is given where its connections' are: a part
@@ -9,7 +9,7 @@ off is never shown to the model. The tools of its files run on its sandbox,
 inside its working directory. A person takes it over — its agent's calls to
 it wait — runs code on it, and hands it back. The routes show it to whoever
 talks to it in a Preview; a deployment's to its owner and the editors of
-its application only, as ai-agents answers (decided 2026-10-06).
+its agent only, as ai-agents answers (decided 2026-10-06).
 """
 
 import asyncio
@@ -23,18 +23,18 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.tools import ToolDefinition
 
-from agent_runtimes.apps import computer, sessions
-from agent_runtimes.apps.callers import Caller, CallerRefused
-from agent_runtimes.apps.computer import (
+from agent_runtimes.agents import computer, sessions
+from agent_runtimes.agents.callers import Caller, CallerRefused
+from agent_runtimes.agents.computer import (
     FILE_TOOLS,
     ComputerRefused,
     computer_toolset,
     sandbox_of,
 )
-from agent_runtimes.apps.enforcement import AppRulesCapability
+from agent_runtimes.agents.enforcement import AgentRulesCapability
 from agent_runtimes.routes import agents
-from agent_runtimes.routes import apps as routes
-from agent_runtimes.types import AppSpec
+from agent_runtimes.routes import agentspecs as routes
+from agent_runtimes.types import AgentSpec
 
 OFFERED = [
     "execute_code",
@@ -46,13 +46,13 @@ OFFERED = [
 ]
 
 
-def app(**computer_parts: bool) -> AppSpec:
-    return AppSpec.model_validate(
+def app(**computer_parts: bool) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
             "permissions": {"computer": computer_parts},
         }
     )
@@ -62,8 +62,8 @@ def _defs(*names: str) -> List[ToolDefinition]:
     return [ToolDefinition(name=name) for name in names]
 
 
-async def _given(spec: AppSpec) -> List[str]:
-    capability = AppRulesCapability(app=spec, agent_id="desk")
+async def _given(spec: AgentSpec) -> List[str]:
+    capability = AgentRulesCapability(app=spec, agent_id="desk")
     return [tool.name for tool in await capability.prepare_tools(None, _defs(*OFFERED))]
 
 
@@ -115,7 +115,7 @@ async def test_a_model_is_shown_only_the_parts_turned_on() -> None:
         seen.clear()
         agent = Agent(
             FunctionModel(model),
-            capabilities=[AppRulesCapability(app=spec, agent_id="desk")],
+            capabilities=[AgentRulesCapability(app=spec, agent_id="desk")],
         )
         await agent.run("hello")
         assert sorted(seen) == (
@@ -146,7 +146,7 @@ async def test_its_files_are_written_read_and_listed_on_its_sandbox() -> None:
     agent = Agent(
         FunctionModel(model),
         capabilities=[
-            AppRulesCapability(app=app(files=True), agent_id="desk", ask=_always_yes)
+            AgentRulesCapability(app=app(files=True), agent_id="desk", ask=_always_yes)
         ],
     )
     await agent.run("go")
@@ -171,7 +171,7 @@ def test_a_path_out_of_its_working_directory_is_refused() -> None:
 
 @pytest.mark.asyncio
 async def test_a_call_to_its_computer_waits_while_a_person_has_it() -> None:
-    capability = AppRulesCapability(app=app(files=True), agent_id="desk")
+    capability = AgentRulesCapability(app=app(files=True), agent_id="desk")
     computer.take_over("desk", "person", "ada")
 
     async def call(tool: str) -> Dict[str, Any]:
@@ -227,11 +227,11 @@ class Talking:
 
 
 SPEC = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "desk",
     "name": "Desk",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "permissions": {"computer": {"files": True, "shell": True}},
 }
 
@@ -260,7 +260,7 @@ def _client(host: str) -> TestClient:
     return TestClient(create_app(), client=(host, 50000))
 
 
-BASE = "/api/v1/apps/agents/desk/computer"
+BASE = "/api/v1/agentspecs/agents/desk/computer"
 
 
 def test_the_machine_sees_takes_over_runs_and_hands_back(held: None) -> None:
@@ -321,11 +321,11 @@ def test_a_file_of_its_computer_is_a_download_never_a_page(held: None) -> None:
 
 
 def test_it_says_which_origin_serves_its_files(held: None, monkeypatch) -> None:
-    """The host kept for what applications serve, or none.
+    """The host kept for what agents serve, or none.
 
     The runtimes' host is every runtime's, so a file served there is
     same-origin with all of them. A plane that keeps a host for what
-    applications serve says so in the pod's environment, and the computer
+    agents serve says so in the pod's environment, and the computer
     repeats it, because a page cannot know the name a runtime answers to.
     """
     with _client("127.0.0.1") as local:
@@ -358,7 +358,7 @@ def test_it_is_shown_only_to_whoever_talks_to_it(held: None) -> None:
 def test_a_deployments_computer_is_shown_to_its_owner_and_editors_only(
     held: None,
 ) -> None:
-    from agent_runtimes.apps import opening
+    from agent_runtimes.agents import opening
 
     asked: List[tuple] = []
 
@@ -369,7 +369,7 @@ def test_a_deployments_computer_is_shown_to_its_owner_and_editors_only(
         return 403, opening.COMPUTER_NOT_SHOWN
 
     opening.use_computer_asker(ai_agents)
-    shared = "/api/v1/apps/agents/shared-desk/computer"
+    shared = "/api/v1/agentspecs/agents/shared-desk/computer"
     try:
         with _client("10.0.0.4") as remote:
             # Its owner (ada) and an editor (eve), without a session on it.
@@ -397,8 +397,8 @@ def test_a_deployments_computer_is_shown_to_its_owner_and_editors_only(
 
 
 def test_an_embeds_visitor_never_sees_a_deployments_computer() -> None:
-    from agent_runtimes.apps import opening
-    from agent_runtimes.apps.callers import Caller
+    from agent_runtimes.agents import opening
+    from agent_runtimes.agents.callers import Caller
 
     async def never(deployment_uid: str, bearer: str) -> tuple:
         raise AssertionError("an embed is not asked about")
@@ -418,7 +418,7 @@ def test_an_embeds_visitor_never_sees_a_deployments_computer() -> None:
 
 def test_none_is_none(held: None) -> None:
     with _client("127.0.0.1") as local:
-        bare = "/api/v1/apps/agents/bare-desk/computer"
+        bare = "/api/v1/agentspecs/agents/bare-desk/computer"
         assert local.get(bare).json()["parts"] == {
             "browse": False,
             "files": False,
@@ -428,5 +428,5 @@ def test_none_is_none(held: None) -> None:
         assert refused.status_code == 409
         assert "browse, files and shell are all off" in refused.json()["detail"]
         assert local.post(f"{bare}/take-over").status_code == 409
-        missing = local.get("/api/v1/apps/agents/nobody/computer")
+        missing = local.get("/api/v1/agentspecs/agents/nobody/computer")
         assert missing.status_code == 404

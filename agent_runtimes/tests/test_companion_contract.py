@@ -55,13 +55,13 @@ def _routes() -> set[tuple[str, str]]:
 
 
 def _mounted() -> set[tuple[str, str]]:
-    """Every (method, path) the built application actually serves.
+    """Every (method, path) the built agent actually serves.
 
     Declaring a route on a router is not serving it: `history_router` carried
     `GET /history` for as long as nothing mounted it, and every call for the
     conversation came back 404 while the check below stayed green.
 
-    Read off the application's own schema rather than `app.routes`, which
+    Read off the agent's own schema rather than `app.routes`, which
     holds each included router as one opaque entry, not as the routes inside
     it. Every path here is a public API route, so none is hidden from it.
     """

@@ -46,7 +46,7 @@ from agent_runtimes.addresses.operations import (
 )
 from agent_runtimes.addresses.poppy import AGENT_EXTENSION, poppy_document
 from agent_runtimes.addresses.web import VIEW_ID, agent_view, web_app
-from agent_runtimes.apps.loading import load_app
+from agent_runtimes.agents.loading import load_agent
 
 OPENAPI: Dict[str, Any] = {
     "openapi": "3.1.0",
@@ -129,7 +129,7 @@ APP = {
     "name": "Shop",
     "kind": "chat",
     "description": "Sells things.",
-    "agent": "shopper",
+    "extends": "shopper",
     "openapi": OPENAPI,
 }
 
@@ -184,7 +184,7 @@ def addressed(
     async def source() -> OperationAgent:
         return agent_of(model)
 
-    app = load_app(spec)
+    app = load_agent(spec)
     return AddressedAgent(
         app=app,
         access=AddressAccess(policy or AddressPolicy("public"), **access),
@@ -461,7 +461,7 @@ def test_a_company_apps_poppy_json_is_the_sdks_company_document() -> None:
     assert parsed.agent.protocols[0].endpoint.startswith(
         "https://shop.agent.datalayer.ai/"
     )
-    # What its agent can help with (PAP 1.0 §3.1): the Appspec's description.
+    # What its agent can help with (PAP 1.0 §3.1): the agent spec's description.
     assert parsed.agent.protocols[0].description == COMPANY["description"]
     assert {(api.type, api.url) for api in parsed.apis} == {
         ("openapi", "https://shop.api.datalayer.ai/openapi.json"),
@@ -501,7 +501,8 @@ def test_a_personal_agents_poppy_json_says_whom_it_acts_for() -> None:
 
 
 def test_an_agent_that_says_nothing_helps_with_anything_about_it() -> None:
-    spec = {**COMPANY, "description": ""}
+    # `null` resets the description of the agent it extends.
+    spec = {**COMPANY, "description": None}
     parsed = DiscoveryDocument.model_validate(
         poppy_document(addressed(Answers(), spec))
     )
@@ -911,7 +912,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
         DatalayerReplayCache,
         StoreUnavailable,
     )
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     asked: List[tuple[str, dict, str]] = []
 
@@ -951,7 +952,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
     assert await DatalayerReplayCache(store).mark_once("jti", expires_at=later)
     records = await store.records("session")
     assert (records[0].value, records[0].version) == ({"a": 1}, "7")
-    assert asked[0][0] == "/api/ai-agents/v1/apps/internal/addresses/shop/store/get"
+    assert asked[0][0] == "/api/ai-agents/v1/agentspecs/internal/addresses/shop/store/get"
     assert asked[1][1] == {
         "kind": "replay",
         "key": "jti",

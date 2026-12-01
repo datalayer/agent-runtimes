@@ -16,7 +16,7 @@ from typing import Any, Dict, List
 
 from reactor import PluginManifest, PluginPlatform, hookimpl
 
-from agent_runtimes.apps.session_carry import (
+from agent_runtimes.agents.session_carry import (
     DEFAULT_CARRY,
     carry_policy,
     swap_sentence,
@@ -123,7 +123,7 @@ def test_the_default_policy_resets_a_clones_mode_and_tells_a_start_over() -> Non
     assert same.said == "" and same.mode == "" and same.carried["turns"] == 2
     assert same.dropped == {
         "allow_always": 0,
-        "mode": "reset to the application's default",
+        "mode": "reset to the agent's default",
         "harness_state": "gone",
     }
     other = DEFAULT_CARRY.clone(

@@ -1,10 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's model calls name it, so its owner reads what it spent.
+"""An agent's model calls name it, so its owner reads what it spent.
 
 Routed through datalayer-ai-inference, every call of an agent that serves an
-application instance carries ``X-Datalayer-App-Uid`` and, for a deployment,
+agent instance carries ``X-Datalayer-App-Uid`` and, for a deployment,
 ``X-Datalayer-Deployment-Uid``: ai-inference stamps both on the call's usage
 record on the caller's account.
 """
@@ -44,16 +44,16 @@ def test_a_preview_names_its_application_alone():
 def test_an_agent_no_application_runs_names_nothing():
     assert app_usage_headers(None) == {}
     assert app_usage_headers({}) == {}
-    # A deployment without its application is not sent: ai-inference refuses it.
+    # A deployment without its agent is not sent: ai-inference refuses it.
     assert app_usage_headers({"deployment_uid": "01DEP"}) == {}
 
 
 def test_the_headers_reach_ai_inference_on_every_call(monkeypatch):
-    from agent_runtimes.apps.principal import give_principal_token
+    from agent_runtimes.agents.principal import give_principal_token
 
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
     give_inference_token("the-runtime-token")
-    # A deployment calls as its application's principal.
+    # A deployment calls as its agent's principal.
     give_principal_token("01DEP", "the-principal-token", expires_in=3600)
     model = resolve_model_for_inference_provider(
         "bedrock:x", "datalayer", app_instance=DEPLOYMENT
@@ -133,7 +133,7 @@ def test_the_runtime_remembers_what_each_agent_serves(monkeypatch):
     remember_app_instance("agent-1", DEPLOYMENT)
     assert app_instance_of("agent-1") == DEPLOYMENT
     assert app_instance_of("agent-2") is None
-    # Created again as nobody's application: forgotten.
+    # Created again as nobody's agent: forgotten.
     remember_app_instance("agent-1", None)
     assert app_instance_of("agent-1") is None
 
@@ -149,11 +149,11 @@ def test_the_header_names_are_ai_inference_s():
 def test_a_model_the_persons_modes_choose_names_the_deployment_too(monkeypatch):
     """On a runtime, a model a mode chooses is called
     through the agent's provider, naming the instance it serves — not
-    around ai-inference, unmetered on the application."""
+    around ai-inference, unmetered on the agent."""
     from pydantic_ai import Agent
 
-    from agent_runtimes.apps.agent import AppAgent
-    from agent_runtimes.apps.composer import ModeEffect
+    from agent_runtimes.agents.agent import SessionAgent
+    from agent_runtimes.agents.composer import ModeEffect
 
     asked: list[tuple[Any, ...]] = []
 
@@ -162,7 +162,7 @@ def test_a_model_the_persons_modes_choose_names_the_deployment_too(monkeypatch):
         return "test"
 
     monkeypatch.setattr(models, "resolve_model_for_inference_provider", resolve)
-    agent = AppAgent(
+    agent = SessionAgent(
         app=None,  # what it runs is not read to choose its model
         agent=Agent("test"),
         session_id="s",
@@ -177,7 +177,7 @@ def test_a_model_the_persons_modes_choose_names_the_deployment_too(monkeypatch):
 def test_the_runtimes_session_agent_carries_what_its_agent_was_made_with(monkeypatch):
     """The agent a runtime's session runs is told the provider and the
     instance its agent was created with."""
-    from agent_runtimes.apps import sessions
+    from agent_runtimes.agents import sessions
     from agent_runtimes.routes import agents, agui
 
     class Adapter:

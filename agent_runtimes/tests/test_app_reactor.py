@@ -1,9 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Reactor extensibility, first class in a Python application.
+"""Reactor extensibility, first class in a Python agent.
 
-An `Application` is a Reactor plugin: its manifest, its extension, registered
+An `Agent` is a Reactor plugin: its manifest, its extension, registered
 on a host's `PluginPlatform` with Reactor's public API. Its author extends with
 Reactor's own vocabulary — contributing to any point, declaring points of its
 own that other plugins extend, using other plugins and their agent tools,
@@ -17,7 +17,7 @@ from typing import Any, List
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 from reactor import (
     ExtensionManifest,
     PluginManifest,
@@ -27,13 +27,13 @@ from reactor import (
     hookimpl,
 )
 
-from agent_runtimes.apps import AppHost, Application, MemoryChannel, Session
-from agent_runtimes.apps.own import CommandTool
-from agent_runtimes.apps.plugins import AppPlugin, find_app
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents import AgentspecHost, Agent, MemoryChannel, Session
+from agent_runtimes.agents.own import CommandTool
+from agent_runtimes.agents.plugins import AgentPlugin, find_app
+from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.tests.test_apps_guards import scripted
 
-#: A point of another plugin, which the application contributes to.
+#: A point of another plugin, which the agent contributes to.
 SOURCES = define_contribution_point("crm.sources")
 
 #: The agent tools the CRM plugin offers, as Reactor's ``AgentTools`` says them.
@@ -96,19 +96,19 @@ def crm() -> ReactorExtension:
     )
 
 
-def greeter() -> Application:
-    app = Application(id="greeter", kind="chat", agent="chat-agent")
+def greeter() -> Agent:
+    app = Agent(id="greeter", kind="chat", extends="chat-agent")
     app.contribute(SOURCES, {"name": "greetings"}, id="greetings")
     return app
 
 
-def host_of(app: Application, platform: Any = None) -> tuple[AppHost, MemoryChannel]:
+def host_of(app: Agent, platform: Any = None) -> tuple[AgentspecHost, MemoryChannel]:
     channel = MemoryChannel()
-    host = AppHost(
+    host = AgentspecHost(
         app,
         channel,
-        agent=lambda spec: Agent(scripted("Done.")),
-        recorder=AppRecorder(app=app.spec),
+        agent=lambda spec: PydanticAgent(scripted("Done.")),
+        recorder=AgentRecorder(app=app.spec),
         platform=platform,
     )
     return host, channel
@@ -125,7 +125,7 @@ def test_an_application_is_a_reactor_plugin_and_an_extension() -> None:
     extension = app.extension()
     assert extension.name == "agent-app-greeter" and extension.frontend is None
     ((own, plugin),) = extension.plugins
-    assert own == manifest and isinstance(plugin, AppPlugin)
+    assert own == manifest and isinstance(plugin, AgentPlugin)
     with pytest.raises(ValueError, match="already declares"):
         app.contribution_point("greeter.greetings")
     with pytest.raises(ValueError, match="already uses crm"):
@@ -154,14 +154,14 @@ async def test_what_it_contributes_is_on_the_hosts_platform_and_goes_with_it() -
     host.dispose()
     assert platform.get_contributions(SOURCES) == []
     assert not platform.has_plugin("agent-app-greeter")
-    # What it used, installed on its own, stays: it was not the application's.
+    # What it used, installed on its own, stays: it was not the agent's.
     assert platform.has_plugin("crm")
 
 
 async def test_its_own_point_is_extended_by_another_plugin_and_read_by_its_code() -> (
     None
 ):
-    app = Application(id="greeter", kind="chat", agent="chat-agent")
+    app = Agent(id="greeter", kind="chat", extends="chat-agent")
     greetings = app.contribution_point("greeter.greetings")
 
     @app.start
@@ -235,7 +235,7 @@ async def test_its_commands_are_reactors_listed_and_run_from_the_composer() -> N
 async def test_a_used_plugins_agent_tools_reach_its_agent_as_its_rules_decide() -> None:
     app = greeter()
     app.uses(crm(), tools={"lookup_customer": "read"})
-    (tool,) = app.spec.tools
+    (tool,) = app.spec.code_tools
     assert (tool.name, tool.does) == ("lookup_customer", ["read"])
     assert tool.description == "Find a customer by their email."
     assert tool.parameters["required"] == ["email"]
@@ -297,7 +297,7 @@ async def test_the_example_extends_with_reactor() -> None:
     """``examples/reactor-extensible``: each thing it contributes, honoured."""
     from pathlib import Path
 
-    from agent_runtimes.apps import load_application
+    from agent_runtimes.agents import load_agent_file
 
     example = (
         Path(__file__).resolve().parents[2]
@@ -305,7 +305,7 @@ async def test_the_example_extends_with_reactor() -> None:
         / "reactor-extensible"
         / "app.py"
     )
-    app = load_application(example)
+    app = load_agent_file(example)
     assert app.manifest.dependencies == ["support-crm"]
     assert app.manifest.contribution_points == ["support-desk-plus.greetings"]
     host, channel = host_of(app)
@@ -336,7 +336,7 @@ async def test_the_example_extends_with_reactor() -> None:
 
 
 def test_agent_apps_build_marks_what_a_reactor_command_answers() -> None:
-    from agent_runtimes.apps.build import code_marks
+    from agent_runtimes.agents.build import code_marks
 
     app = greeter()
     app.uses(crm(), tools={"lookup_customer": "read"})

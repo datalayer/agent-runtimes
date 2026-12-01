@@ -134,7 +134,7 @@ async def test_create_agent_from_library_spec_applies_full_defaults(
         description="Spec description",
         model="openai:gpt-4.1",
         sandbox_variant="jupyter-server",
-        protocol="a2a",
+        transport="a2a",
         codemode={
             "enabled": True,
             "allowDirectToolCalls": True,
@@ -267,7 +267,7 @@ async def test_create_agent_retries_without_usage_limits_when_unsupported(
             skills=[],
             backend_tools=["fetch_webpage"],
             sandbox_variant="eval",
-            protocol="vercel-ai",
+            transport="vercel-ai",
             codemode=None,
             mcp_servers=[],
             guardrails=[{"token_limits": {"per_run": "10K"}}],
@@ -417,7 +417,7 @@ async def test_create_agent_disable_tool_approvals_from_library_spec(
         description="Spec description",
         model=None,
         sandbox_variant=None,
-        protocol="vercel-ai",
+        transport="vercel-ai",
         codemode=None,
         mcp_servers=[],
         disable_tool_approvals=True,
@@ -568,9 +568,9 @@ async def test_create_agent_on_a_harness_refuses_vercel_ai_and_says_what_refused
 def test_an_applications_agent_never_defers_a_catalogue_tool_marked_for_approval() -> (
     None
 ):
-    """An application's Rules ask the person before a call runs: its
+    """An agent's Rules ask the person before a call runs: its
     catalogue tools are not deferred to the websocket flow, whose
-    `DeferredToolRequests` output an application's agent does not take."""
+    `DeferredToolRequests` output the agent an agent extends does not take."""
     deferred = agents_route._catalogue_tools_deferred
     application = SimpleNamespace(id="slack-mail-approvals")
     assert deferred(False, None) is True
@@ -595,7 +595,7 @@ def test_runtime_send_mail_is_registered_undeferred_when_approvals_are_the_rules
         assert names == ["runtime_send_mail"]
         return agent._function_toolset.tools["runtime_send_mail"]
 
-    # Marked `approval: manual` in the catalogue: deferred outside an application.
+    # Marked `approval: manual` in the catalogue: deferred outside an agent.
     assert getattr(tool_of(False), "requires_approval") is True
-    # An application's agent: run, its Rules having asked first.
+    # An agent's agent: run, its Rules having asked first.
     assert getattr(tool_of(True), "requires_approval") is False

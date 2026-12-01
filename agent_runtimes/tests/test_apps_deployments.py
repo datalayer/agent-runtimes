@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent apps deploy`: the Studio's deployments, from a terminal."""
+"""`agent specs deploy`: the Studio's deployments, from a terminal."""
 
 import json
 from typing import Any
@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps.deployments import (
+from agent_runtimes.agents.deployments import (
     Deployments,
     DeployRefused,
     deploy,
@@ -44,9 +44,9 @@ class FakeSpacer:
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if path.startswith("/api/ai-agents/v1/apps/deployments"):
+        if path.startswith("/api/ai-agents/v1/agentspecs/deployments"):
             return self.agents(
-                request, path.removeprefix("/api/ai-agents/v1/apps/deployments")
+                request, path.removeprefix("/api/ai-agents/v1/agentspecs/deployments")
             )
         path = path.removeprefix("/api/spacer/v1")
         if request.method == "GET" and path.startswith("/lexicals/"):
@@ -72,7 +72,7 @@ class FakeSpacer:
             body = json.loads(request.content)
             if any(d["slug"] == body["slug"] for d in self.deployments.values()):
                 return httpx.Response(
-                    422, json={"detail": "already the address of an application"}
+                    422, json={"detail": "already the address of an agent"}
                 )
             self.created += 1
             uid = f"dep-{self.created}"
@@ -147,7 +147,7 @@ def test_what_stands_in_the_way_is_said(deployments):
     with pytest.raises(DeployRefused, match="lower-case"):
         deploy(deployments, "app-1", slug="Not A Slug")
     deploy(deployments, "app-1", slug="desk")
-    with pytest.raises(DeployRefused, match="already at /apps/desk"):
+    with pytest.raises(DeployRefused, match="already at /agents/desk"):
         deploy(deployments, "app-1", slug="other")
     with pytest.raises(DeployRefused, match="could not be read"):
         deploy(deployments, "missing")
@@ -187,11 +187,11 @@ def test_a_deployment_is_read_as_ai_agents_answers():
 # --- a session of a deployment, woken by its trigger ----------------
 
 DIGEST = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "digest",
     "name": "Digest",
     "kind": "worker",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "goal": "A digest of the week's news, every Monday.",
     "triggers": [
         {"type": "once", "at": "launch"},
@@ -202,7 +202,7 @@ DIGEST = {
 
 
 def test_the_schedules_of_an_application_are_known_by_their_position():
-    from agent_runtimes.apps.deployments import ScheduleTrigger, schedule_triggers
+    from agent_runtimes.agents.deployments import ScheduleTrigger, schedule_triggers
 
     assert schedule_triggers(DIGEST) == [
         ScheduleTrigger(1, "0 9 * * 1", "Write the Monday digest.", ""),
@@ -217,8 +217,8 @@ def test_the_schedules_of_an_application_are_known_by_their_position():
 
 
 def test_a_woken_session_is_created_with_its_deployment_and_what_woke_it():
-    pytest.importorskip("agentspecs.apps")
-    from agent_runtimes.apps.deployments import session_payload
+    pytest.importorskip("agentspecs.agents")
+    from agent_runtimes.agents.deployments import session_payload
 
     woken = {
         "kind": "schedule",
@@ -230,7 +230,7 @@ def test_a_woken_session_is_created_with_its_deployment_and_what_woke_it():
         DIGEST, app_uid="app-1", deployment_uid="dep-1", version=4, woken_by=woken
     )
     assert payload["name"] == "digest"
-    assert payload["agent_spec_id"] == "cog-crawler"
+    assert payload["agent_spec_id"] == "crawler"
     # The session API's transport: `start_session` opens the session on it.
     assert payload["transport"] == "ag-ui"
     assert payload["app_spec"] == DIGEST
@@ -240,11 +240,11 @@ def test_a_woken_session_is_created_with_its_deployment_and_what_woke_it():
         "version": 4,
         "woken_by": woken,
     }
-    with pytest.raises(DeployRefused, match="run by a team"):
+    with pytest.raises(DeployRefused, match="extends no agent of the catalogue"):
         session_payload(
             {
-                **{k: v for k, v in DIGEST.items() if k != "agent"},
-                "team": "analyze-support-tickets:0.0.1",
+                **{k: v for k, v in DIGEST.items() if k != "extends"},
+                "id": "digest-of-mine",
             },
             app_uid="app-1",
             deployment_uid="dep-1",
@@ -291,7 +291,7 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
     """The agent made, then a session of it on the session API —
     said to be woken, the trigger's prompt its opener — whose stream is read
     to its end."""
-    from agent_runtimes.apps.deployments import start_session
+    from agent_runtimes.agents.deployments import start_session
 
     seen: list[httpx.Request] = []
     # The runtime was just launched: it does not answer at first.
@@ -329,7 +329,7 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
     assert [str(request.url) for request in seen] == [
         "https://run1.example/agent-runtimes/rt-1/api/v1/agents",
         "https://run1.example/agent-runtimes/rt-1/api/v1/agents",
-        "https://run1.example/agent-runtimes/rt-1/api/v1/apps/sessions",
+        "https://run1.example/agent-runtimes/rt-1/api/v1/agentspecs/sessions",
     ]
     assert {request.headers["authorization"] for request in seen} == {"Bearer tok"}
     assert json.loads(seen[2].content) == {
@@ -381,7 +381,7 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
     ],
 )
 def test_a_woken_session_that_fails_asks_or_breaks_off_is_said(events, result):
-    from agent_runtimes.apps.deployments import start_session
+    from agent_runtimes.agents.deployments import start_session
 
     client = _runtime(
         [
@@ -401,11 +401,11 @@ def test_a_woken_session_that_fails_asks_or_breaks_off_is_said(events, result):
 
 
 def test_a_woken_session_the_runtime_refuses_is_said():
-    from agent_runtimes.apps.deployments import SessionNotStarted, start_session
+    from agent_runtimes.agents.deployments import SessionNotStarted, start_session
 
     seen: list[httpx.Request] = []
     refused = _runtime([httpx.Response(422, json={"detail": "no such agent"})], seen)
-    with pytest.raises(SessionNotStarted, match="refused the application"):
+    with pytest.raises(SessionNotStarted, match="refused the agent"):
         start_session(
             ingress="https://rt",
             token="t",
@@ -427,7 +427,7 @@ def test_a_woken_session_the_runtime_refuses_is_said():
     session_refused = _runtime(
         [
             httpx.Response(201, json={"id": "digest"}),
-            httpx.Response(409, json={"detail": "its code and its Appspec differ"}),
+            httpx.Response(409, json={"detail": "its code and its agent spec differ"}),
         ],
         seen,
     )
@@ -444,7 +444,7 @@ def test_a_woken_session_the_runtime_refuses_is_said():
 def test_a_payload_not_made_for_the_session_api_is_refused_before_anything_is_asked():
     """Fail fast: a payload on Vercel AI comes from an ai-agents before
     agent-runtimes 1.3.83, and one nothing woke is not a woken session."""
-    from agent_runtimes.apps.deployments import SessionNotStarted, start_session
+    from agent_runtimes.agents.deployments import SessionNotStarted, start_session
 
     seen: list[httpx.Request] = []
     client = _runtime([], seen)
@@ -469,10 +469,10 @@ def test_a_payload_not_made_for_the_session_api_is_refused_before_anything_is_as
 
 def test_a_kept_deployment_is_made_as_its_hosted_page_would_make_it():
     """The agent on the runtime a deployment is kept on is the
-    one the hosted page's chat addresses — the application's id, over AG-UI —
+    one the hosted page's chat addresses — the agent's id, over AG-UI —
     with the deployment as its instance and nothing woken."""
-    pytest.importorskip("agentspecs.apps")
-    from agent_runtimes.apps.deployments import deployment_runtime_payload
+    pytest.importorskip("agentspecs.agents")
+    from agent_runtimes.agents.deployments import deployment_runtime_payload
 
     payload = deployment_runtime_payload(
         DIGEST,
@@ -504,11 +504,11 @@ def test_a_kept_deployment_is_made_as_its_hosted_page_would_make_it():
         deployment_runtime_payload(
             DIGEST, app_uid="app-1", deployment_uid="dep-1", version=4, spend_limit=-1
         )
-    with pytest.raises(DeployRefused, match="not kept on a runtime yet"):
+    with pytest.raises(DeployRefused, match="extends no agent of the catalogue"):
         deployment_runtime_payload(
             {
-                **{k: v for k, v in DIGEST.items() if k != "agent"},
-                "team": "analyze-support-tickets:0.0.1",
+                **{k: v for k, v in DIGEST.items() if k != "extends"},
+                "id": "digest-of-mine",
             },
             app_uid="app-1",
             deployment_uid="dep-1",
@@ -517,7 +517,7 @@ def test_a_kept_deployment_is_made_as_its_hosted_page_would_make_it():
 
 
 def test_a_kept_agent_is_created_once_and_one_already_there_is_kept():
-    from agent_runtimes.apps.deployments import create_agent
+    from agent_runtimes.agents.deployments import create_agent
 
     seen: list[httpx.Request] = []
     made = create_agent(
@@ -540,9 +540,9 @@ def test_a_kept_agent_is_created_once_and_one_already_there_is_kept():
 
 
 def test_an_application_the_runtime_refuses_is_said_once_in_its_sentence():
-    """A refusal is the application's, not the runtime's: not asked again,
+    """A refusal is the agent's, not the runtime's: not asked again,
     and its sentence is the runtime's own."""
-    from agent_runtimes.apps.deployments import (
+    from agent_runtimes.agents.deployments import (
         ApplicationRefused,
         SessionNotStarted,
         create_agent,

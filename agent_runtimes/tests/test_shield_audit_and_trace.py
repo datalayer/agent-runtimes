@@ -3,7 +3,7 @@
 
 """The Shield's audit in the record and its trace across the chain.
 
-Every Shield row reaches the application's record in its safe vocabulary
+Every Shield row reaches the agent's record in its safe vocabulary
 extended with ACP's kinds; a diff is whole only when the record names
 ``diffs``, a terminal's output only when it names ``terminals``; a credential
 in a row is redacted before anything keeps, logs or counts it. The turn is a
@@ -28,7 +28,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from agent_runtimes.adapters.acp_agent import RecordAudit
-from agent_runtimes.apps.record import INCLUDED_BY
+from agent_runtimes.agents.record import INCLUDED_BY
 from agent_runtimes.guardrails.shield_policy import VERDICT_BEHAVIOUR
 from agent_runtimes.mcp import lent_stdio
 from agent_runtimes.monitoring.otel import TraceContextMiddleware
@@ -76,7 +76,7 @@ def audit(recorder: Recorder | None = None) -> RecordAudit:
 
 @pytest.fixture
 def session_context():
-    from agent_runtimes.apps.record import _SESSION
+    from agent_runtimes.agents.record import _SESSION
 
     token = _SESSION.set("runtime-session")
     yield

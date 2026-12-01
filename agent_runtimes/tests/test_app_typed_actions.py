@@ -3,9 +3,9 @@
 
 """Typed actions.
 
-Each action of an application's code is declared with the pydantic model of
+Each action of an agent's code is declared with the pydantic model of
 its payload (``@app.action(name, payload=Model)``), its JSON Schema in the
-Appspec. The session offers what its code declares on the application's own
+agent spec. The session offers what its code declares on the agent's own
 display (``app``), each with a token it minted — ``agent.session`` says them —
 and a press is checked before anything runs: offered (403), an action its
 code declares (422), with what it takes (422, each field and why). The
@@ -19,7 +19,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_runtimes.apps import sessions
+from agent_runtimes.agents import sessions
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
@@ -29,12 +29,12 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     types_of,
 )
 
-SESSIONS = "/api/v1/apps/sessions"
+SESSIONS = "/api/v1/agentspecs/sessions"
 
 
 def _opened(local: Any, uid: str) -> Dict[str, Any]:  # noqa: F811
     """Open customer-interview, consent and tell its goal: what it is now."""
-    from agentspecs.apps import dump_app, get_app
+    from agentspecs.agents import dump_agent, get_agent
 
     events = events_of(
         local.post(SESSIONS, json={"agent": "customer-interview", "session": uid})
@@ -45,7 +45,7 @@ def _opened(local: Any, uid: str) -> Dict[str, Any]:  # noqa: F811
             f"{SESSIONS}/{uid}/messages", json={"text": "Why people leave the trial."}
         )
     )
-    assert dump_app(get_app("customer-interview"))["interface"]["actions"]
+    assert dump_agent(get_agent("customer-interview"))["interface"]["actions"]
     return events[0]["value"]
 
 
@@ -65,11 +65,11 @@ def test_the_session_offers_what_its_code_declares_and_runs_it_typed(
     runtime: Runtime,
     local: Any,  # noqa: F811 - the fixture
 ) -> None:
-    from agentspecs.apps import dump_app, get_app
+    from agentspecs.agents import dump_agent, get_agent
 
     model = runtime.make(
         "customer-interview",
-        dump_app(get_app("customer-interview")),
+        dump_agent(get_agent("customer-interview")),
         {"app_uid": "app-ci"},
     )
     said = _opened(local, "typed-0001")
@@ -128,7 +128,7 @@ def test_a_run_carries_no_action_and_an_application_without_code_offers_none(
     assert pressed.status_code == 422
     assert "offers nothing to press" in pressed.json()["detail"]
     run = local.post(
-        "/api/v1/apps/agents/notes-assistant/ag-ui/",
+        "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
         json={
             "threadId": "typed-0002",
             "runId": "run-1",
@@ -151,14 +151,14 @@ def test_what_the_session_offers_is_pressed_up_the_ui_socket(
     runtime: Runtime,
     local: Any,  # noqa: F811 - the fixture
 ) -> None:
-    from agentspecs.apps import dump_app, get_app
+    from agentspecs.agents import dump_agent, get_agent
     from reactor.ui import UiAction, UiActionError
 
-    from agent_runtimes.apps.callers import Caller
+    from agent_runtimes.agents.callers import Caller
 
     runtime.make(
         "customer-interview",
-        dump_app(get_app("customer-interview")),
+        dump_agent(get_agent("customer-interview")),
         {"app_uid": "app-ci"},
     )
     said = _opened(local, "typed-0003")

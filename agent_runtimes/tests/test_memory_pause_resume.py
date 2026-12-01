@@ -251,10 +251,10 @@ def _tool(memory: MemoryCapability, name: str) -> Any:
 
 
 def test_the_marketer_s_spec_carries_mem0() -> None:
-    from agent_runtimes.specs.apps import get_app
+    from agent_runtimes.specs.catalogue import get_catalogue_agent
 
     assert _marketer().memory == "mem0"
-    app = get_app("marketer")
+    app = get_catalogue_agent("marketer")
     assert app is not None and app.memory == "mem0"
 
 

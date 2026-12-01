@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an application's agent is equipped with, said to its page.
+"""What the agent an agent extends is equipped with, said to its page.
 
 Every MCP server and skill its agent declares is listed, running or not,
 with its state and why one is off — by the names of the variables it needs,
@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict
 
-from agent_runtimes.apps.equipment import MCP_STATES, SKILL_STATES, equipment
+from agent_runtimes.agents.equipment import MCP_STATES, SKILL_STATES, equipment
 from agent_runtimes.guardrails.declared_secrets import declared_secrets
 from agent_runtimes.specs.agents import get_agent_spec
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
@@ -150,12 +150,12 @@ def test_the_page_of_an_application_reads_it(
     runtime: Runtime,  # noqa: F811 - the fixture
     local: Any,  # noqa: F811 - the fixture
 ) -> None:
-    """``GET /api/v1/apps/agents/{agent}/equipment``: for whoever may talk to the application."""
+    """``GET /api/v1/agentspecs/agents/{agent}/equipment``: for whoever may talk to the agent."""
     from agent_runtimes.routes import agents
 
     runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
     agents._agentspecs["notes-assistant"]["agent_spec_id"] = "marketer"
-    answer = local.get("/api/v1/apps/agents/notes-assistant/equipment")
+    answer = local.get("/api/v1/agentspecs/agents/notes-assistant/equipment")
     assert answer.status_code == 200, answer.text
     said = answer.json()
     assert said["agent"] == "notes-assistant"
@@ -163,12 +163,12 @@ def test_the_page_of_an_application_reads_it(
     assert "image-stock" in _by_id(said["skills"])
     for row in said["skills"]:
         assert row["state"] in SKILL_STATES
-    # An application whose agent names no library spec declares nothing.
+    # An agent whose agent names no library spec declares nothing.
     runtime.make("plain", {**ASSISTANT, "id": "plain"}, {"app_uid": "app-2"})
-    plain = local.get("/api/v1/apps/agents/plain/equipment").json()
+    plain = local.get("/api/v1/agentspecs/agents/plain/equipment").json()
     assert plain == {"agent": "plain", "mcp_servers": [], "skills": []}
     # No such agent.
-    assert local.get("/api/v1/apps/agents/nobody/equipment").status_code == 404
+    assert local.get("/api/v1/agentspecs/agents/nobody/equipment").status_code == 404
 
 
 def test_it_only_reads(
@@ -178,7 +178,7 @@ def test_it_only_reads(
     runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
     for method in ("post", "put", "delete", "patch"):
         refused = getattr(local, method)(
-            "/api/v1/apps/agents/notes-assistant/equipment"
+            "/api/v1/agentspecs/agents/notes-assistant/equipment"
         )
         assert refused.status_code == 405, method
 
@@ -187,9 +187,9 @@ def test_from_elsewhere_it_takes_who_the_application_takes(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: Any,  # noqa: F811 - the fixture
 ) -> None:
-    """Not this machine: nobody unnamed reads it, as nobody unnamed talks to the application."""
+    """Not this machine: nobody unnamed reads it, as nobody unnamed talks to the agent."""
     runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
-    url = "/api/v1/apps/agents/notes-assistant/equipment"
+    url = "/api/v1/agentspecs/agents/notes-assistant/equipment"
     assert remote.get(url).status_code == 401
     assert remote.get(url, headers=as_("expired")).status_code == 401
     assert remote.get(url, headers=as_("ada")).status_code == 200

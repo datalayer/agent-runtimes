@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Gmail, reached in the name of whom a deployed application acts for.
+"""Gmail, reached in the name of whom a deployed agent acts for.
 
 The catalogue's `google-workspace` server runs as a local HTTP process in its
 external OAuth provider mode; each run of a deployment's agent reaches it with
 a toolset of its own whose every request carries an access token IAM minted —
-asked with the person's token naming the application for a connection
+asked with the person's token naming the agent for a connection
 `as: user`, with the principal's for one `as: owner`. Without one, the
 run has no Gmail tool and says why; nobody else's mailbox is reached.
 """
@@ -21,7 +21,7 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps import acting, principal
+from agent_runtimes.agents import acting, principal
 from agent_runtimes.guardrails import credentials
 from agent_runtimes.mcp import google_workspace as gw
 from agent_runtimes.mcp.catalog_mcp_servers import get_catalog_server
@@ -102,7 +102,7 @@ def test_it_remembers_in_whose_name_an_application_reaches_gmail() -> None:
 @pytest.mark.asyncio
 async def test_no_deployment_reaches_nobodys_gmail(iam: list[str]) -> None:
     gw.remember_gmail_connection(AGENT, [_connection("google-workspace", "user")])
-    with pytest.raises(gw.GmailRefused, match="deployed application"):
+    with pytest.raises(gw.GmailRefused, match="deployed agent"):
         await gw.gmail_access_token(AGENT, "persons-own-token")
     assert iam == []
 
@@ -185,7 +185,7 @@ async def test_iams_refusal_is_said_and_nothing_is_held(
 
     async def refuse(bearer: str) -> dict[str, Any]:
         raise gw.GmailRefused(
-            "Gmail is not connected: connect it from the application's Permissions."
+            "Gmail is not connected: connect it from the agent's Permissions."
         )
 
     gw.use_iam(refuse)
@@ -233,7 +233,7 @@ async def test_a_run_nobodys_gmail_is_reached_for_has_no_gmail_tool(
     )
     async with toolset:
         assert await toolset.get_tools(None) == {}
-    assert "deployed application" in toolset.refusal
+    assert "deployed agent" in toolset.refusal
     assert entered == [] and iam == []
     assert toolset.id == "google-workspace"
 

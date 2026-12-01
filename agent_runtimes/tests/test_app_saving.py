@@ -3,7 +3,7 @@
 
 """Approve and save.
 
-An application granted a Space to write is given `save_to_space`; the call is
+An agent granted a Space to write is given `save_to_space`; the call is
 always asked — the whole text shown — whatever its rules say short of
 *Leave it to me*, and never passed by an approval given in advance; approved,
 the result is written as an editable page of the Space and its link answered;
@@ -18,17 +18,17 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent_runtimes.apps.agent import app_capabilities
-from agent_runtimes.apps.enforcement import AppRuleBlockedError, sentence_of
-from agent_runtimes.apps.plugins import rules_for
-from agent_runtimes.apps.record import _SESSION, AppRecorder
-from agent_runtimes.apps.rules import UNCLASSED
-from agent_runtimes.apps.saving import (
+from agent_runtimes.agents.agent import app_capabilities
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError, sentence_of
+from agent_runtimes.agents.plugins import rules_for
+from agent_runtimes.agents.record import _SESSION, AgentRecorder
+from agent_runtimes.agents.rules import UNCLASSED
+from agent_runtimes.agents.saving import (
     APPROVE_AND_SAVE,
     DRAFT_LIMIT,
     SAVE_TOOL,
     SPACE_NOT_GRANTED,
-    AppSavingCapability,
+    AgentSavingCapability,
     NotSaved,
     authorship,
     byline,
@@ -40,20 +40,20 @@ from agent_runtimes.apps.saving import (
     write_on_spacer,
 )
 from agent_runtimes.orchestration.documents import markdown_document
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 DIGEST = "## This week\n\n- Three releases\n- One incident\n\nNothing else."
 
 
 def digest(
     spaces: List[Dict[str, str]] | None = None, rules: List[Any] | None = None
-) -> AppSpec:
-    return AppSpec.model_validate(
+) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "weekly-digest",
             "name": "Weekly Digest",
             "kind": "worker",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
             "permissions": {
                 "spaces": spaces
                 if spaces is not None
@@ -98,15 +98,15 @@ class Written:
 def test_it_saves_only_in_the_spaces_it_may_write() -> None:
     assert writable_spaces(digest()) == ["sp-notes", "sp-reports"]
     assert not saves(digest([{"space": "sp-wiki", "access": "read"}]))
-    recorder = AppRecorder(app=digest())
+    recorder = AgentRecorder(app=digest())
     assert any(
-        isinstance(c, AppSavingCapability)
+        isinstance(c, AgentSavingCapability)
         for c in app_capabilities(digest(), recorder=recorder)
     )
     plain = digest([])
     assert not any(
-        isinstance(c, AppSavingCapability)
-        for c in app_capabilities(plain, recorder=AppRecorder(app=plain))
+        isinstance(c, AgentSavingCapability)
+        for c in app_capabilities(plain, recorder=AgentRecorder(app=plain))
     )
 
 
@@ -141,7 +141,7 @@ def test_a_save_is_always_asked_and_only_leave_it_to_me_refuses_it() -> None:
     assert rules_for(digest([])).decide(SAVE_TOOL, {}).decision.because == UNCLASSED
 
 
-def _run(app: AppSpec, capability: AppSavingCapability, ask) -> tuple[Agent, List[str]]:
+def _run(app: AgentSpec, capability: AgentSavingCapability, ask) -> tuple[Agent, List[str]]:
     returned: List[str] = []
     calls = iter(
         [ToolCallPart(SAVE_TOOL, {"title": "Weekly digest", "content": DIGEST})]
@@ -170,7 +170,7 @@ async def test_approved_it_is_saved_as_a_page_of_the_space_and_its_link_answered
     written = Written()
     app = digest()
     agent, returned = _run(
-        app, AppSavingCapability(app=app, app_uid="app-1", write=written), ask
+        app, AgentSavingCapability(app=app, app_uid="app-1", write=written), ask
     )
     await agent.run("Save this week's digest.")
     # Shown first, whole.
@@ -199,21 +199,21 @@ async def test_approved_it_is_saved_as_a_page_of_the_space_and_its_link_answered
 
 async def test_declined_nothing_is_kept() -> None:
     async def decline(tool: str, args: Dict[str, Any], decision: Any) -> None:
-        raise AppRuleBlockedError(decision, "Declined.")
+        raise AgentRuleBlockedError(decision, "Declined.")
 
     written = Written()
     app = digest()
     agent, _ = _run(
-        app, AppSavingCapability(app=app, app_uid="app-1", write=written), decline
+        app, AgentSavingCapability(app=app, app_uid="app-1", write=written), decline
     )
-    with pytest.raises(AppRuleBlockedError, match="Declined"):
+    with pytest.raises(AgentRuleBlockedError, match="Declined"):
         await agent.run("Save this week's digest.")
     assert written.calls == []
 
 
 async def test_a_retry_after_a_failure_is_the_same_page() -> None:
     written = Written(fail=1)
-    saving = AppSavingCapability(app=digest(), app_uid="app-1", write=written)
+    saving = AgentSavingCapability(app=digest(), app_uid="app-1", write=written)
     failed = await saving.save_to_space("Weekly digest", DIGEST)
     assert failed.startswith(
         "It was approved, but not saved: Spacer did not answer in time."
@@ -227,7 +227,7 @@ async def test_a_retry_after_a_failure_is_the_same_page() -> None:
 
 
 async def test_what_cannot_be_saved_is_said_to_the_model() -> None:
-    saving = AppSavingCapability(app=digest(), app_uid="app-1", write=Written())
+    saving = AgentSavingCapability(app=digest(), app_uid="app-1", write=Written())
     assert "only in sp-notes, sp-reports" in await saving.save_to_space(
         "t", "c", space="sp-wiki"
     )
@@ -236,7 +236,7 @@ async def test_what_cannot_be_saved_is_said_to_the_model() -> None:
     )
     assert "title and the whole text" in await saving.save_to_space(" ", "c")
     assert "at most 20,000" in await saving.save_to_space("t", "x" * (DRAFT_LIMIT + 1))
-    nothing = AppSavingCapability(app=digest([]), write=Written())
+    nothing = AgentSavingCapability(app=digest([]), write=Written())
     assert "No Space is granted" in await nothing.save_to_space("t", "c")
     assert nothing.get_toolset() is None
 
@@ -326,7 +326,7 @@ async def test_a_refusal_of_spacer_is_said(monkeypatch) -> None:
 
 
 async def test_on_a_deployment_it_saves_as_its_principal(monkeypatch) -> None:
-    from agent_runtimes.apps import principal, saving
+    from agent_runtimes.agents import principal, saving
 
     monkeypatch.setattr(
         principal, "principal_token", lambda d: "p-token" if d == "dep-1" else None
@@ -338,7 +338,7 @@ async def test_on_a_deployment_it_saves_as_its_principal(monkeypatch) -> None:
         return {"document": {"uid": "doc-1"}, "space": {}}
 
     monkeypatch.setattr(saving, "write_on_spacer", write)
-    said = await AppSavingCapability(
+    said = await AgentSavingCapability(
         app=digest(), app_uid="app-1", deployment_uid="dep-1"
     ).save_to_space("T", "c")
     assert tokens == ["p-token"] and said == "Saved as “T”: /documents/doc-1"
@@ -380,10 +380,10 @@ def test_the_page_names_the_application_and_the_person_it_acted_for() -> None:
 
 
 async def test_a_save_says_who_it_was_for_or_that_nobody_was_there() -> None:
-    from agent_runtimes.apps.record import _SESSION
+    from agent_runtimes.agents.record import _SESSION
 
     written = Written()
-    saving = AppSavingCapability(
+    saving = AgentSavingCapability(
         app=digest(),
         app_uid="app-1",
         deployment_uid="dep-1",
@@ -412,11 +412,11 @@ async def test_a_save_says_who_it_was_for_or_that_nobody_was_there() -> None:
 
 
 def test_its_capability_knows_who_opened_each_session() -> None:
-    recorder = AppRecorder(app=digest())
+    recorder = AgentRecorder(app=digest())
     [saving] = [
         c
         for c in app_capabilities(digest(), recorder=recorder)
-        if isinstance(c, AppSavingCapability)
+        if isinstance(c, AgentSavingCapability)
     ]
     recorder.opened("s-1", "u-eric")
     assert saving.person is not None and saving.person("s-1") == "u-eric"
@@ -480,7 +480,7 @@ async def test_a_space_not_granted_is_refused_before_anybody_is_asked() -> None:
     # What the record says of it (found in a drill of 2026-10-07: it
     # said `do_it`): refused, not granted — never the behaviour that let the
     # tool run only to refuse it.
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=app.model_copy(
             update={"record": app.record.model_copy(update={"include": ["decisions"]})}
         ),
@@ -488,7 +488,7 @@ async def test_a_space_not_granted_is_refused_before_anybody_is_asked() -> None:
     )
     rules.record = recorder.decided
     _SESSION.set("s-r25")
-    capability = AppSavingCapability(app=app, app_uid="app-1", write=written)
+    capability = AgentSavingCapability(app=app, app_uid="app-1", write=written)
     await Agent(FunctionModel(model), capabilities=[rules, capability]).run(
         "Save it in the wiki."
     )

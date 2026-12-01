@@ -3,7 +3,7 @@
 
 """The lock on a runtime's own routes, and what it says of its sandbox to whom.
 
-Every route of the runtime that is not public, an application's own or
+Every route of the runtime that is not public, an agent's own or
 self-proving answers a caller that proved the runtime is theirs
 (`callers.proves_the_runtime`): the runtime's own token or its owner's
 Datalayer token, from the machine itself as from anywhere else, but for the
@@ -11,7 +11,7 @@ few routes a skill's script calls from the sandbox. `apps.anonymous_shared.Owner
 served and logged in ``log`` mode, refused in ``enforce`` mode; and the
 sandbox's own credentials are said to such a caller alone.
 
-The first tests hold every route of the application to its class: a route
+The first tests hold every route of the agent to its class: a route
 added tomorrow is the owner's unless it is listed here as well as there, so
 none ships open by accident.
 """
@@ -25,8 +25,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient, WebSocketDenialResponse
 
-from agent_runtimes.apps import callers, anonymous_shared
-from agent_runtimes.apps.callers import Caller, CallerRefused
+from agent_runtimes.agents import callers, anonymous_shared
+from agent_runtimes.agents.callers import Caller, CallerRefused
 
 OUTSIDE = ("203.0.113.9", 40000)
 LOOPBACK = ("127.0.0.1", 40001)
@@ -55,10 +55,10 @@ PUBLIC = {
     ("GET", "/agent"),
     ("GET", "/static/{path:path}"),
     ("GET", "/html/{path:path}"),
-    ("GET", "/api/v1/apps/{app_id}/plugins/state"),
-    ("GET", "/api/v1/apps/{app_id}/plugins/frontend-extensions"),
-    ("GET", "/api/v1/apps/{app_id}/events/stream"),
-    ("GET", "/api/v1/apps/{app_id}/reactor-extensions/{extension}/{asset_path:path}"),
+    ("GET", "/api/v1/agentspecs/{app_id}/plugins/state"),
+    ("GET", "/api/v1/agentspecs/{app_id}/plugins/frontend-extensions"),
+    ("GET", "/api/v1/agentspecs/{app_id}/events/stream"),
+    ("GET", "/api/v1/agentspecs/{app_id}/reactor-extensions/{extension}/{asset_path:path}"),
 }
 
 #: Self-proving: what `anonymous_shared.OWN_PROOF_ROUTES` lists, said again.
@@ -76,74 +76,74 @@ OWN_PROOF = {
     ("WS", "/ws"),
 }
 
-#: The application routes, each of which verifies its caller itself
-#: (`routes.apps._authorize`). A route added to the application is added here.
+#: The agent routes, each of which verifies its caller itself
+#: (`routes.agentspecs._authorize`). A route added to the agent is added here.
 APPLICATION = {
-    ("DELETE", "/api/v1/apps/a2a"),
-    ("DELETE", "/api/v1/apps/memories/{app}"),
-    ("DELETE", "/api/v1/apps/memories/{app}/{memory_id}"),
-    ("DELETE", "/api/v1/apps/sessions/{uid}"),
-    ("DELETE", "/api/v1/apps/sessions/{uid}/rules/{name}"),
-    ("GET", "/api/v1/apps"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/browser"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/browser/screenshot"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/file"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/files"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/repository"),
-    ("GET", "/api/v1/apps/agents/{agent}/deployment"),
-    ("GET", "/api/v1/apps/agents/{agent}/equipment"),
-    ("GET", "/api/v1/apps/current"),
-    ("GET", "/api/v1/apps/files/{scope}/{ref}"),
-    ("GET", "/api/v1/apps/memories/{app}"),
-    ("GET", "/api/v1/apps/sessions"),
-    ("GET", "/api/v1/apps/sessions/{uid}"),
-    ("GET", "/api/v1/apps/sessions/{uid}/export"),
-    ("GET", "/api/v1/apps/sessions/{uid}/messages"),
-    ("GET", "/api/v1/apps/sessions/{uid}/rules"),
-    ("GET", "/api/v1/apps/sessions/{uid}/switches"),
-    ("PATCH", "/api/v1/apps/memories/{app}/{memory_id}"),
-    ("POST", "/api/v1/apps/agents/{agent}/ag-ui/"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/click"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/key"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/open"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/scroll"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/type"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/hand-back"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/run"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/take-over"),
-    ("POST", "/api/v1/apps/agents/{agent}/files"),
-    ("POST", "/api/v1/apps/build"),
-    ("POST", "/api/v1/apps/configure"),
-    ("POST", "/api/v1/apps/decide"),
-    ("POST", "/api/v1/apps/eject"),
-    ("POST", "/api/v1/apps/feedback"),
-    ("POST", "/api/v1/apps/owner-secrets"),
-    ("POST", "/api/v1/apps/principal"),
-    ("POST", "/api/v1/apps/sessions"),
-    ("POST", "/api/v1/apps/sessions/import"),
-    ("POST", "/api/v1/apps/sessions/logout"),
-    ("POST", "/api/v1/apps/sessions/{uid}/agent"),
-    ("POST", "/api/v1/apps/sessions/{uid}/audio"),
-    ("POST", "/api/v1/apps/sessions/{uid}/clone"),
-    ("POST", "/api/v1/apps/sessions/{uid}/end"),
-    ("POST", "/api/v1/apps/sessions/{uid}/interrupt"),
-    ("POST", "/api/v1/apps/sessions/{uid}/messages"),
-    ("POST", "/api/v1/apps/sessions/{uid}/page"),
-    ("POST", "/api/v1/apps/sessions/{uid}/press"),
-    ("POST", "/api/v1/apps/sessions/{uid}/resume"),
-    ("POST", "/api/v1/apps/sessions/{uid}/rules"),
-    ("POST", "/api/v1/apps/sessions/{uid}/stop"),
-    ("POST", "/api/v1/apps/sessions/{uid}/window"),
-    ("POST", "/api/v1/apps/visitors/agent"),
-    ("PUT", "/api/v1/apps/a2a"),
-    ("PUT", "/api/v1/apps/pod-secret"),
-    ("PUT", "/api/v1/apps/runtime-proof"),
-    ("PUT", "/api/v1/apps/sessions/{uid}/archived"),
-    ("PUT", "/api/v1/apps/sessions/{uid}/settings"),
-    ("PUT", "/api/v1/apps/sessions/{uid}/switches"),
-    ("PUT", "/api/v1/apps/sessions/{uid}/title"),
-    ("WS", "/api/v1/apps/ui"),
+    ("DELETE", "/api/v1/agentspecs/a2a"),
+    ("DELETE", "/api/v1/agentspecs/memories/{app}"),
+    ("DELETE", "/api/v1/agentspecs/memories/{app}/{memory_id}"),
+    ("DELETE", "/api/v1/agentspecs/sessions/{uid}"),
+    ("DELETE", "/api/v1/agentspecs/sessions/{uid}/rules/{name}"),
+    ("GET", "/api/v1/agentspecs"),
+    ("GET", "/api/v1/agentspecs/agents/{agent}/computer"),
+    ("GET", "/api/v1/agentspecs/agents/{agent}/computer/browser"),
+    ("GET", "/api/v1/agentspecs/agents/{agent}/computer/browser/screenshot"),
+    ("GET", "/api/v1/agentspecs/agents/{agent}/computer/file"),
+    ("GET", "/api/v1/agentspecs/agents/{agent}/computer/files"),
+    ("GET", "/api/v1/agentspecs/agents/{agent}/computer/repository"),
+    ("GET", "/api/v1/agentspecs/agents/{agent}/deployment"),
+    ("GET", "/api/v1/agentspecs/agents/{agent}/equipment"),
+    ("GET", "/api/v1/agentspecs/current"),
+    ("GET", "/api/v1/agentspecs/files/{scope}/{ref}"),
+    ("GET", "/api/v1/agentspecs/memories/{app}"),
+    ("GET", "/api/v1/agentspecs/sessions"),
+    ("GET", "/api/v1/agentspecs/sessions/{uid}"),
+    ("GET", "/api/v1/agentspecs/sessions/{uid}/export"),
+    ("GET", "/api/v1/agentspecs/sessions/{uid}/messages"),
+    ("GET", "/api/v1/agentspecs/sessions/{uid}/rules"),
+    ("GET", "/api/v1/agentspecs/sessions/{uid}/switches"),
+    ("PATCH", "/api/v1/agentspecs/memories/{app}/{memory_id}"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/ag-ui/"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/computer/browser/click"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/computer/browser/key"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/computer/browser/open"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/computer/browser/scroll"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/computer/browser/type"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/computer/hand-back"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/computer/run"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/computer/take-over"),
+    ("POST", "/api/v1/agentspecs/agents/{agent}/files"),
+    ("POST", "/api/v1/agentspecs/build"),
+    ("POST", "/api/v1/agentspecs/configure"),
+    ("POST", "/api/v1/agentspecs/decide"),
+    ("POST", "/api/v1/agentspecs/eject"),
+    ("POST", "/api/v1/agentspecs/feedback"),
+    ("POST", "/api/v1/agentspecs/owner-secrets"),
+    ("POST", "/api/v1/agentspecs/principal"),
+    ("POST", "/api/v1/agentspecs/sessions"),
+    ("POST", "/api/v1/agentspecs/sessions/import"),
+    ("POST", "/api/v1/agentspecs/sessions/logout"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/agent"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/audio"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/clone"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/end"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/interrupt"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/messages"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/page"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/press"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/resume"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/rules"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/stop"),
+    ("POST", "/api/v1/agentspecs/sessions/{uid}/window"),
+    ("POST", "/api/v1/agentspecs/visitors/agent"),
+    ("PUT", "/api/v1/agentspecs/a2a"),
+    ("PUT", "/api/v1/agentspecs/pod-secret"),
+    ("PUT", "/api/v1/agentspecs/runtime-proof"),
+    ("PUT", "/api/v1/agentspecs/sessions/{uid}/archived"),
+    ("PUT", "/api/v1/agentspecs/sessions/{uid}/settings"),
+    ("PUT", "/api/v1/agentspecs/sessions/{uid}/switches"),
+    ("PUT", "/api/v1/agentspecs/sessions/{uid}/title"),
+    ("WS", "/api/v1/agentspecs/ui"),
 }
 
 #: Routes of the owner that this file names, so that the class is not empty by mistake.
@@ -229,7 +229,7 @@ def _app(monkeypatch: pytest.MonkeyPatch, mode: str | None) -> Any:
 
 @pytest.fixture(scope="module")
 def apps() -> dict[str, Any]:
-    """The application in each mode, made once: the mode is read when it starts."""
+    """The agent in each mode, made once: the mode is read when it starts."""
     patch = pytest.MonkeyPatch()
     made = {"log": _app(patch, None), "enforce": _app(patch, "enforce")}
     patch.undo()
@@ -361,7 +361,7 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
         == "application"
     )
     assert anonymous_shared.route_class("GET", card.format("default")) == "owner"
-    # On a runtime that serves an application they are its page's (`path_answered`).
+    # On a runtime that serves an agent they are its page's (`path_answered`).
     assert anonymous_shared.held_to_own_routes()
     assert (
         anonymous_shared.route_class("GET", "/api/v1/configure/models") == "application"
@@ -438,7 +438,7 @@ def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselv
     client = _client(apps["enforce"])
     for path in ("/health", "/health/live", "/health/ready", "/health/startup"):
         assert client.get(path).status_code == 200, path
-    # An application's route answers as it does: its own refusal, never the lock's.
+    # An agent's route answers as it does: its own refusal, never the lock's.
     for token in (
         None,
         "visitor-token",
@@ -447,10 +447,10 @@ def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselv
         "principal-token",
     ):
         answer = client.get(
-            "/api/v1/apps/sessions", headers=_bearer(token) if token else {}
+            "/api/v1/agentspecs/sessions", headers=_bearer(token) if token else {}
         )
         assert answer.json() != {"detail": anonymous_shared.NOT_PROVEN}, token
-    assert client.get("/api/v1/apps/sessions").json() == {
+    assert client.get("/api/v1/agentspecs/sessions").json() == {
         "detail": "Who is calling is not said: send a token."
     }
     # A browser's preflight carries no credential, and is CORS's to answer.
@@ -675,7 +675,7 @@ def test_a_call_a_proxy_really_passed_on_is_judged_by_its_token(
 def test_the_companion_proves_itself_by_the_pods_secret_where_one_is_held(
     apps: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     local = _client(apps["enforce"], LOOPBACK)
     said = {callers.POD_SECRET_HEADER: "the-pods-secret"}
@@ -941,7 +941,7 @@ def test_log_mode_is_quiet_for_a_call_that_proved_itself(
         == 200
     )
     assert client.get("/health").status_code == 200
-    client.get("/api/v1/apps/sessions")
+    client.get("/api/v1/agentspecs/sessions")
     with client.websocket_connect(
         f"/api/v1/configure/sandbox/ws?token={SANDBOX_TOKEN}"
     ) as socket:

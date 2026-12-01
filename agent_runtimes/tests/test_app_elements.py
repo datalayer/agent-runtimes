@@ -11,9 +11,9 @@ from typing import Any, Dict, List
 import pytest
 from rich.console import Console
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    AgentspecHost,
+    Agent,
     Closed,
     MemoryChannel,
     Message,
@@ -21,27 +21,27 @@ from agent_runtimes.apps import (
     Shown,
     sessions,
 )
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.terminal import TerminalChannel
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.terminal import TerminalChannel
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 
 async def _nothing(_body: Any = None) -> None:
     return None
 
 
-def runs_app() -> Application:
-    return Application(id="runs-desk", kind="chat", agent="chat-agent")
+def runs_app() -> Agent:
+    return Agent(id="runs-desk", kind="chat", extends="chat-agent")
 
 
 async def opened(channel: Any) -> Any:
     application = runs_app()
-    host = AppHost(
+    host = AgentspecHost(
         application,
         channel,
-        recorder=AppRecorder(app=application.spec, send=_nothing),
+        recorder=AgentRecorder(app=application.spec, send=_nothing),
     )
     return await host.open()
 
@@ -168,9 +168,9 @@ async def test_over_the_session_api_an_element_is_a_display_with_where_it_shows(
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=_nothing),
+        recorder=AgentRecorder(app=app, send=_nothing),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     queue = live._open_stream()
     session = live.session

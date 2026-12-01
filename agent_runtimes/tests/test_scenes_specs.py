@@ -75,7 +75,7 @@ def test_the_cast_arrives_resolved_from_the_team() -> None:
             agent.id for agent in team.agents
         ]
         for member in scene.cast:
-            assert member.app and member.persona.name and member.persona.face, (
+            assert member.agent and member.persona.name and member.persona.face, (
                 scene_id,
                 member.member,
             )
@@ -125,9 +125,8 @@ def test_the_demo_stages_say_the_hero_backdrop_and_the_others_the_studio() -> No
 
 
 def test_what_a_scene_needs_arrives_as_setup() -> None:
-    assert SCENE_CATALOGUE["crop-monitoring"].setup == [
-        "The agent 'crop-monitoring:0.0.1' is not enabled.",
-    ]
+    # Folded into its agent, which is enabled (agentspecs, 1 December 2026).
+    assert SCENE_CATALOGUE["crop-monitoring"].setup == []
     # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.
     assert not any(
         "odoo-accounting" in step

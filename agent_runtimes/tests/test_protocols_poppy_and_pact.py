@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from personal_agent_protocol.company.service import CompanyService
 
-from agent_runtimes.apps.build import build
+from agent_runtimes.agents.build import build
 from agent_runtimes.protocols.pact.client import InMemoryDelegationStore
 from agent_runtimes.protocols.pact.provider import ExampleAir
 
@@ -51,7 +51,7 @@ def test_one_question_two_protocols_one_record(secrets: list[str]) -> None:
     built = build(str(EXAMPLE))
     spec = built.application.spec
     assert spec.id == "poppy-and-pact-one-task"
-    [tool] = spec.tools
+    [tool] = spec.code_tools
     assert tool.does == ["read"] and not tool.parameters.get("required")
 
     result = asyncio.run(built.application.tools[tool.name]())

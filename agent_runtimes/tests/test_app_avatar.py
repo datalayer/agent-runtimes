@@ -1,9 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The avatar of an application written in Python: ``Application(avatar=…)``.
+"""The avatar of an agent written in Python: ``Agent(avatar=…)``.
 
-It writes the Appspec's ``interface.avatar`` — an id a plugin contributes, or a
+It writes the agent spec's ``interface.avatar`` — an id a plugin contributes, or a
 3D model — and the spec refuses what it refuses in YAML, the old names included.
 """
 
@@ -12,13 +12,13 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from agentspecs.apps import AppError
+from agentspecs.agents import AgentError
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 
-def _app(**kwargs: Any) -> Application:
-    return Application("avatar-py", "chat", agent="blank:0.0.1", **kwargs)
+def _app(**kwargs: Any) -> Agent:
+    return Agent("avatar-py", "chat", extends="blank:0.0.1", **kwargs)
 
 
 def test_an_avatar_by_id_is_written_as_the_spec_says_it() -> None:
@@ -54,5 +54,5 @@ def test_no_avatar_leaves_the_interface_unsaid() -> None:
 def test_an_avatar_the_spec_refuses_is_refused_in_python(
     avatar: object, said: str
 ) -> None:
-    with pytest.raises((AppError, ValueError), match=said):
+    with pytest.raises((AgentError, ValueError), match=said):
         _app(avatar=avatar).spec

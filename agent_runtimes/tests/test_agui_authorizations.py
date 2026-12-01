@@ -12,7 +12,7 @@ from typing import Any, AsyncIterator, Callable, Optional, cast
 import pytest
 
 from agent_runtimes import identity
-from agent_runtimes.apps import anonymous_shared
+from agent_runtimes.agents import anonymous_shared
 from agent_runtimes.plugins.points import IdentityRefused
 from agent_runtimes.transports.agui_authorizations import stream_with_authorizations
 

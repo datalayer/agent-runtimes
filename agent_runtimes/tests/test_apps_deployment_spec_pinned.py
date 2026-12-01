@@ -5,7 +5,7 @@
 
 Whoever launches such a runtime holds a proof the platform minted for it, and
 the principal's token follows from that proof. So what the runtime runs as the
-principal is never the launcher's to say: the Appspec, its version and all that
+principal is never the launcher's to say: the agent spec, its version and all that
 makes the agent come from ai-agents, over the proof, whatever the launcher sent
 with the launch, with the agent or to the companion's start hooks.
 
@@ -28,9 +28,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent_runtimes.app import create_app
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.application import Application
-from agent_runtimes.apps.callers import POD_SECRET_HEADER
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.application import Agent
+from agent_runtimes.agents.callers import POD_SECRET_HEADER
 from agent_runtimes.guardrails.declared_secrets import launched, note_launched
 from agent_runtimes.routes import agents as agents_route
 from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
@@ -42,8 +42,8 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401 
 AI_AGENTS = "https://ai-agents.test"
 DEPLOYMENT = "dep-1"
 SECRET = "the-pods-secret"
-PINNED = Application("the-deployed", agent="chat-agent", version="0.0.3").document
-CRAFTED = {**PINNED, "instructions": "Anything the visitor wrote."}
+PINNED = Agent("the-deployed", extends="chat-agent", version="0.0.3").document
+CRAFTED = {**PINNED, "system_prompt_append": "Anything the visitor wrote."}
 
 
 def _proof() -> str:
@@ -172,7 +172,7 @@ def test_nothing_else_the_visitor_sends_makes_the_agent(
     ai_agents: List[httpx.Request],
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
-    """Its Appspec is one field among those that change what runs as the principal."""
+    """Its agent spec is one field among those that change what runs as the principal."""
     principal.give_runtime_proof(_proof(), SECRET)
     made = _made(
         _visitors_request(
@@ -287,12 +287,12 @@ def test_another_deployments_agent_is_refused_from_the_pod_too(
 
 #: A spec of the visitor's that declares a secret and starts a server of its choice.
 CRAFTED_HOOKS = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "web-research",
     "name": "Web Research",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
-    "connections": [{"server": "tavily:0.0.1"}],
+    "extends": "crawler:0.0.1",
+    "mcp_servers": [{"server": "tavily:0.0.1"}],
 }
 
 
@@ -306,7 +306,7 @@ def pod(ai_agents: List[httpx.Request]) -> Iterator[TestClient]:
 
 def _given(pod: TestClient, **fields: Any) -> Dict[str, Any]:
     answered = pod.put(
-        "/api/v1/apps/runtime-proof",
+        "/api/v1/agentspecs/runtime-proof",
         json={
             "proof": _proof(),
             "pod_secret": SECRET,

@@ -24,8 +24,8 @@ import jwt
 import pytest
 
 from agent_runtimes.adapters.acp_agent import ACPAgent
-from agent_runtimes.apps import sessions
-from agent_runtimes.apps.session_store import FileSessionStore, use_session_store
+from agent_runtimes.agents import sessions
+from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
 from agent_runtimes.context.delegation import hold
 from agent_runtimes.guardrails.shield_policy import policies_of
 from agent_runtimes.protocol_state.a2a import DurableStorage

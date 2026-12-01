@@ -73,7 +73,7 @@ def test_a_passing_verdict_scores_and_explains():
 
 
 def test_a_judge_handed_a_record_reads_it_beside_the_answer():
-    """A test of an application is graded on what it did."""
+    """A test of an agent is graded on what it did."""
     judge = _judge(
         {
             "score": 0,

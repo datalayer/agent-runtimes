@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's own backend tools reach its agent on a runtime.
+"""An agent's own backend tools reach its agent on a runtime.
 
-A local process refuses an application with backend tools and sends it to a
-runtime; the runtime's create route gives the agent the application's tools
+A local process refuses an agent with backend tools and sends it to a
+runtime; the runtime's create route gives the agent the agent's tools
 beside its agent's, each once. Found shipping the Online Shop on r1: its agent,
-`blank`, brings no tools, and without the application's
+`blank`, brings no tools, and without the agent's
 `online-shop-*` tools it answered its operations with products it made up.
 """
 
@@ -23,7 +23,7 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401
 
 agentspecs = pytest.importorskip("agentspecs")
 
-DEMO_SHOP = Path(agentspecs.__file__).parent / "apps" / "online-shop.yaml"
+DEMO_SHOP = Path(agentspecs.__file__).parent / "agents" / "online-shop.yaml"
 
 
 def _demo_shop() -> dict:

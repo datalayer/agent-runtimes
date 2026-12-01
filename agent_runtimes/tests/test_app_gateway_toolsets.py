@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's run reaches the Datalayer MCP gateway as the application.
+"""An agent's run reaches the Datalayer MCP gateway as the agent.
 
 A session's run goes through the agent's AG-UI app, which reached the gateway
-with the runtime's key: whatever its launcher may reach. An application's run
-reaches it with the application's token instead — a deployment's principal's,
+with the runtime's key: whatever its launcher may reach. An agent's run
+reaches it with the agent's token instead — a deployment's principal's,
 a Preview's narrowed to its granted Spaces — which the gateway holds to those
 Spaces. Any other agent's toolsets are left as they are.
 """
@@ -18,8 +18,8 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.principal import gateway_toolsets_of_the_run
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
 from agent_runtimes.mcp import datalayer_gateway
 from agent_runtimes.models.models import remember_app_instance
 

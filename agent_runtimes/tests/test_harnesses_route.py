@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from reactor import PluginPlatform
 
-from agent_runtimes.apps import plugins
+from agent_runtimes.agents import plugins
 from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
 
 

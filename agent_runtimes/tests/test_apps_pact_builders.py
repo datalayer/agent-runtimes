@@ -11,14 +11,14 @@ catalogue's *Travel Desk* is rebuilt here from Python, field for field.
 from __future__ import annotations
 
 import pytest
-from agentspecs.apps import APP_CATALOGUE, parse_app
+from agentspecs.agents import AGENT_CATALOGUE, parse_agent
 from pydantic import ValidationError
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 
-def _travel_desk() -> Application:
-    app = Application("travel-desk-py", "chat", agent="blank:0.0.1")
+def _travel_desk() -> Agent:
+    app = Agent("travel-desk-py", "chat", extends="blank:0.0.1")
     app.business_connection(
         "example-air",
         "air.examples.datalayer.run",
@@ -31,8 +31,8 @@ def _travel_desk() -> Application:
 
 def test_the_block_is_travel_desks() -> None:
     app = _travel_desk()
-    built = parse_app(app.document)
-    assert built.pact == APP_CATALOGUE["travel-desk"].pact
+    built = parse_agent(app.document)
+    assert built.pact == AGENT_CATALOGUE["travel-desk"].pact
     assert built.protocols == ["pact"]
 
 
@@ -41,7 +41,7 @@ def test_a_second_business_keeps_the_first_and_lists_pact_once() -> None:
     app.business_connection(
         "rail", "rail.example", audience="https://provider.example/a2a"
     )
-    built = parse_app(app.document)
+    built = parse_agent(app.document)
     assert [connection.brand for connection in built.pact.connections] == [
         "air.examples.datalayer.run",
         "rail.example",
@@ -73,15 +73,15 @@ def test_what_is_refused_is_never_kept(brand: str, kwargs: dict, says: str) -> N
 
 
 def test_no_audience_no_connection() -> None:
-    app = Application("no-audience", "chat", agent="blank:0.0.1")
+    app = Agent("no-audience", "chat", extends="blank:0.0.1")
     with pytest.raises(TypeError):
         app.business_connection("air", "air.example")  # type: ignore[call-arg]
     assert "pact" not in app.document
 
 
 def test_as_business_writes_the_business_and_lists_pact() -> None:
-    """The application (decided 2026-10-13) as a PACT business."""
-    app = Application("air-desk", "chat", agent="blank:0.0.1")
+    """The agent (decided 2026-10-13) as a PACT business."""
+    app = Agent("air-desk", "chat", extends="blank:0.0.1")
     agent = {
         "issuer": "https://agent.example/pact",
         "jwks_uri": "https://agent.example/pact/jwks.json",
@@ -99,10 +99,10 @@ def test_as_business_writes_the_business_and_lists_pact() -> None:
             "registered_agents": [agent],
         }
     }
-    built = parse_app(app.document)
+    built = parse_agent(app.document)
     assert built.pact.business.enabled and built.protocols == ["pact"]
     # Nobody registered: refused, nothing kept.
-    other = Application("nobody", "chat", agent="blank:0.0.1")
+    other = Agent("nobody", "chat", extends="blank:0.0.1")
     with pytest.raises(ValidationError, match="name at least one"):
         other.as_business(registered_agents=[])
     assert "pact" not in other.document

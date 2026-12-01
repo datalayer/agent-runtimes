@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Threads: what an application's code names its conversation —
+"""Threads: what an agent's code names its conversation —
 ``session.title``, ``session.tags``, ``session.metadata`` — kept as a
 ``thread`` entry of its record; ``@app.feedback`` hearing a person's word on
 an answer; and a person's threads and a thread's feedback read from
-ai-agents, as `agent apps threads` and `agent apps feedback` print them.
+ai-agents, as `agent specs threads` and `agent specs feedback` print them.
 """
 
 from typing import Any, Dict, List
@@ -14,10 +14,10 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from agent_runtimes.apps import AppHost, Application, Feedback, Session
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.session import MemoryChannel
-from agent_runtimes.apps.threads import (
+from agent_runtimes.agents import AgentspecHost, Agent, Feedback, Session
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.session import MemoryChannel
+from agent_runtimes.agents.threads import (
     RECORDS_PATH,
     THREADS_PATH,
     ThreadsRefused,
@@ -28,14 +28,14 @@ from agent_runtimes.apps.threads import (
 )
 
 
-def _host(application: Application) -> tuple[AppHost, List[Dict[str, Any]]]:
+def _host(application: Agent) -> tuple[AgentspecHost, List[Dict[str, Any]]]:
     sent: List[Dict[str, Any]] = []
 
     async def send(body: Dict[str, Any]) -> None:
         sent.append(body)
 
-    recorder = AppRecorder(app=application.spec, app_uid="app-1", send=send)
-    return AppHost(application, MemoryChannel(), recorder=recorder), sent
+    recorder = AgentRecorder(app=application.spec, app_uid="app-1", send=send)
+    return AgentspecHost(application, MemoryChannel(), recorder=recorder), sent
 
 
 def _threads(sent: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -45,7 +45,7 @@ def _threads(sent: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 async def test_its_code_names_tags_and_describes_its_conversation() -> None:
-    application = Application(id="desk", agent="chat-agent")
+    application = Agent(id="desk", extends="chat-agent")
 
     @application.start
     async def opened(session: Session) -> None:
@@ -78,7 +78,7 @@ async def test_its_code_names_tags_and_describes_its_conversation() -> None:
 
 
 async def test_what_a_conversation_is_called_is_refused_beyond_its_limits() -> None:
-    application = Application(id="desk", agent="chat-agent")
+    application = Agent(id="desk", extends="chat-agent")
     host, sent = _host(application)
     session = await host.open(uid="s-2")
     with pytest.raises(ValueError, match="at most 200 characters"):
@@ -102,7 +102,7 @@ async def test_what_a_conversation_is_called_is_refused_beyond_its_limits() -> N
 
 
 async def test_feedback_reaches_its_code() -> None:
-    application = Application(id="desk", agent="chat-agent")
+    application = Agent(id="desk", extends="chat-agent")
     heard: List[Feedback] = []
 
     @application.feedback
@@ -116,7 +116,7 @@ async def test_feedback_reaches_its_code() -> None:
     assert heard == [word]
     assert application.handler("feedback") is said
     # Without one, nothing runs.
-    plain, _ = _host(Application(id="plain", agent="chat-agent"))
+    plain, _ = _host(Agent(id="plain", extends="chat-agent"))
     assert await plain.feedback(await plain.open(uid="s-4"), word) is False
 
 
@@ -213,9 +213,9 @@ def test_a_persons_threads_and_a_threads_feedback_are_read() -> None:
 
 
 def test_agent_apps_threads_and_feedback_are_retired_naming_the_session_verbs() -> None:
-    """`agent apps threads|feedback` are retired: each answers
+    """`agent specs threads|feedback` are retired: each answers
     a sentence naming `agent sessions …`, and forwards to nothing."""
-    from agent_runtimes.commands import apps as commands
+    from agent_runtimes.commands import agentspecs as commands
 
     runner = CliRunner()
     listed = runner.invoke(commands.app, ["threads"])

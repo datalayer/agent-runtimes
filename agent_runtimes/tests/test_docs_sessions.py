@@ -59,7 +59,7 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
     ):
         assert command in page, command
     assert "`agent plugins [<name>]`" in page
-    assert "`agent apps threads` and `agent apps feedback` are retired" in page
+    assert "`agent specs threads` and `agent specs feedback` are retired" in page
 
 
 def test_the_capabilities_page_says_the_catalogue() -> None:

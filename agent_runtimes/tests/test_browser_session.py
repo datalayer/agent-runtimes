@@ -15,8 +15,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import browser as browsers
-from agent_runtimes.apps.browser import PageSeen
+from agent_runtimes.agents import browser as browsers
+from agent_runtimes.agents.browser import PageSeen
 from agent_runtimes.mcp import browser_session as sessions
 from agent_runtimes.routes.browser_sessions import router
 

@@ -23,8 +23,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import browser as browsers
-from agent_runtimes.apps.browser import (
+from agent_runtimes.agents import browser as browsers
+from agent_runtimes.agents.browser import (
     CHROMIUM_FLAGS,
     SIGNIN_FLAGS,
     ChromiumBrowser,

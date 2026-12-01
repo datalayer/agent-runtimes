@@ -4,7 +4,7 @@
 """The folder's own instructions file is kept.
 
 A person's ``CLAUDE.md`` — one Datalayer did not write — is never written
-over: the application's instructions go beside it (``.datalayer/CLAUDE.md``,
+over: the agent's instructions go beside it (``.datalayer/CLAUDE.md``,
 read-only), reach the harness ahead of the session's first prompt, and the
 session's first line says so. A file Datalayer wrote (its first line is the
 mark) is written again in place, as before.
@@ -56,11 +56,11 @@ class TestTheFoldersOwnInstructionsFileIsKept:
         said = kept_said(lent, harness, tmp_path)
         assert said == (
             "Your CLAUDE.md is kept as it is: Fake agent reads it as its own. The "
-            "application's instructions were written beside it, as .datalayer/CLAUDE.md, "
+            "agent's instructions were written beside it, as .datalayer/CLAUDE.md, "
             "and go to Fake agent ahead of this session's first prompt."
         )
         # Written again, the person's file is still untouched.
-        write_lent_files(tmp_path, harness, an_app(instructions="Terse."))
+        write_lent_files(tmp_path, harness, an_app(system_prompt_append="Terse."))
         assert own.read_text(encoding="utf-8") == "# Mine\n\nNever touch this.\n"
         assert "Terse." in lent.instructions.read_text(encoding="utf-8")
 
@@ -73,7 +73,7 @@ class TestTheFoldersOwnInstructionsFileIsKept:
         assert first.instructions == tmp_path / "CLAUDE.md"
         assert first.preface() == ""
         assert kept_said(first, harness, tmp_path) == ""
-        again = write_lent_files(tmp_path, harness, an_app(instructions="Terse."))
+        again = write_lent_files(tmp_path, harness, an_app(system_prompt_append="Terse."))
         assert again.kept is None and again.instructions == tmp_path / "CLAUDE.md"
         assert "Terse." in (tmp_path / "CLAUDE.md").read_text(encoding="utf-8")
         assert not (tmp_path / LENT_DIR).exists()

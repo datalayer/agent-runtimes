@@ -24,11 +24,11 @@ import pytest
 from pydantic import BaseModel
 from reactor.ui import UiAction, UiActionError
 
-from agent_runtimes.apps import AppHost, Application, sessions
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.components import ANSWER_DISPLAY_TYPE, AnswerShows
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.session import Session
+from agent_runtimes.agents import AgentspecHost, Agent, sessions
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.components import ANSWER_DISPLAY_TYPE, AnswerShows
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.session import Session
 
 
 class Row(BaseModel):
@@ -42,7 +42,7 @@ async def _ignore(body: Dict[str, Any]) -> None:
 
 
 async def hosted(uid: str) -> tuple[sessions.LiveSession, List[Any]]:
-    application = Application(id="notes-assistant", agent="chat-agent")
+    application = Agent(id="notes-assistant", extends="chat-agent")
     pressed: List[Any] = []
 
     @application.action("again", payload=Row)
@@ -57,9 +57,9 @@ async def hosted(uid: str) -> tuple[sessions.LiveSession, List[Any]]:
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=application.spec, send=_ignore),
+        recorder=AgentRecorder(app=application.spec, send=_ignore),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     return live, pressed
 

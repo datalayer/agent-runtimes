@@ -5,7 +5,7 @@
 
 Importing ``agent_teams`` builds its app and discovers every extension under
 ``datalayer.reactor.extensions`` — ours among them, whose built-in plugin
-imports the applications and the adapters. A module of theirs that imported
+imports the agents and the adapters. A module of theirs that imported
 ``agent_teams`` at module level was therefore half-initialised when that import
 re-entered it, and the reactor logged ``Plugin agent-runtimes.sessions failed
 to contribute: cannot import name 'DELEGATION_META_KEY' from partially
@@ -26,19 +26,19 @@ import pytest
 
 #: What a cold interpreter imports first: the two modules that were
 #: half-initialised, the leaf that keeps the output formats off the
-#: orchestration package, and the applications themselves.
+#: orchestration package, and the agents themselves.
 FIRST = [
     "agent_runtimes.guardrails.model_budget",
     "agent_runtimes.context.delegation",
     "agent_runtimes.output.formats",
-    "agent_runtimes.apps",
+    "agent_runtimes.agents",
 ]
 
 #: The exit code of a fresh interpreter whose agent-teams has no platform.
 NO_PLATFORM = 77
 
 #: The roots of what the built-in plugin contributes (`plugins.builtin`).
-CONTRIBUTED = ["agent_runtimes.apps", "agent_runtimes.adapters.acp_agent"]
+CONTRIBUTED = ["agent_runtimes.agents", "agent_runtimes.adapters.acp_agent"]
 
 
 def _fresh(script: str) -> subprocess.CompletedProcess[str]:

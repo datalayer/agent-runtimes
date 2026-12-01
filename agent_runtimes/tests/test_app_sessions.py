@@ -1,14 +1,14 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The session API: an application's sessions over the wire.
+"""The session API: an agent's sessions over the wire.
 
 The real routes, in process, on an agent registered as the platform makes an
-application's — its Appspec and instance kept with it, its AG-UI app, its
+agent's — its agent spec and instance kept with it, its AG-UI app, its
 rules, checks and record — on a model that says what it was given. Start,
 message, action, settings change, stop and resume, each streamed as AG-UI
 events; files given put in the sandbox, or refused in a sentence; a Python
-application's code reacting, and asking for a file the page gives.
+agent's code reacting, and asking for a file the page gives.
 """
 
 import base64
@@ -21,28 +21,28 @@ import jwt
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from reactor import PluginPlatform
 
-from agent_runtimes.apps import opening, plugins, principal, sessions
-from agent_runtimes.apps.agent import app_capabilities
-from agent_runtimes.apps.callers import Caller, CallerRefused
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.record import AppRecorder, keep_agent_recorder
+from agent_runtimes.agents import opening, plugins, principal, sessions
+from agent_runtimes.agents.agent import app_capabilities
+from agent_runtimes.agents.callers import Caller, CallerRefused
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.record import AgentRecorder, keep_agent_recorder
 from agent_runtimes.routes import agents
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.routes.agui import register_agui_agent, unregister_agui_agent
 
-CATALOGUE = Path(pytest.importorskip("agentspecs.apps").__file__).parent
+CATALOGUE = Path(pytest.importorskip("agentspecs.agents").__file__).parent
 
 ASSISTANT: Dict[str, Any] = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "notes-assistant",
     "name": "Notes Assistant",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "interface": {
         "settings": {
             "type": "object",
@@ -159,7 +159,7 @@ def uploaded(
         head, _, body = given["data_url"].partition(",")
         content = base64.b64decode(body) if head.endswith(";base64") else body.encode()
         answer = client.post(
-            f"/api/v1/apps/agents/{agent}/files",
+            f"/api/v1/agentspecs/agents/{agent}/files",
             content=content,
             headers={
                 "X-Reactor-Scope": thread,
@@ -174,7 +174,7 @@ def uploaded(
 
 
 class Runtime:
-    """Agents made for applications, as the create route makes them."""
+    """Agents made for agents, as the create route makes them."""
 
     def __init__(self) -> None:
         self.records: List[Dict[str, Any]] = []
@@ -189,9 +189,9 @@ class Runtime:
         from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
         from agent_runtimes.transports import AGUITransport
 
-        app = load_app(spec)
+        app = load_agent(spec)
         plugins.register_app(app)
-        recorder = AppRecorder(
+        recorder = AgentRecorder(
             app=app,
             app_uid=str(instance.get("app_uid") or ""),
             deployment_uid=str(instance.get("deployment_uid") or ""),
@@ -199,7 +199,7 @@ class Runtime:
             send=self.send,
         )
         model = Said()
-        agent = Agent(
+        agent = PydanticAgent(
             FunctionModel(model, stream_function=model.stream),
             capabilities=app_capabilities(app, recorder=recorder, agent_id=agent_id),
         )
@@ -293,7 +293,7 @@ def test_a_preview_session_starts_answers_and_is_recorded_as_the_person(
     )
     started = events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -320,7 +320,7 @@ def test_a_preview_session_starts_answers_and_is_recorded_as_the_person(
     assert answer_of(started) == "Heard 1: Hello\n\nTone: Plain"
     again = events_of(
         remote.post(
-            "/api/v1/apps/sessions/session-0001/messages",
+            "/api/v1/agentspecs/sessions/session-0001/messages",
             headers=as_("ada"),
             json={"text": "And then?"},
         )
@@ -329,7 +329,7 @@ def test_a_preview_session_starts_answers_and_is_recorded_as_the_person(
     # with the first message after they were set, and not again.
     assert answer_of(again) == "Heard 2: And then?"
     session = remote.get(
-        "/api/v1/apps/sessions/session-0001", headers=as_("ada")
+        "/api/v1/agentspecs/sessions/session-0001", headers=as_("ada")
     ).json()
     assert (session["state"], session["turns"], session["app"]["id"]) == (
         "open",
@@ -346,13 +346,13 @@ def test_a_preview_session_starts_answers_and_is_recorded_as_the_person(
     assert {body["opened_by"] for body in runtime.records} == {"ada"}
     # Nobody else drives it, nor learns it exists.
     assert (
-        remote.get("/api/v1/apps/sessions/session-0001", headers=as_("bob")).status_code
+        remote.get("/api/v1/agentspecs/sessions/session-0001", headers=as_("bob")).status_code
         == 404
     )
-    assert remote.get("/api/v1/apps/sessions/session-0001").status_code == 401
+    assert remote.get("/api/v1/agentspecs/sessions/session-0001").status_code == 401
     assert [
         s["uid"]
-        for s in remote.get("/api/v1/apps/sessions", headers=as_("bob")).json()[
+        for s in remote.get("/api/v1/agentspecs/sessions", headers=as_("bob")).json()[
             "sessions"
         ]
     ] == []
@@ -380,12 +380,12 @@ def test_a_deployments_session_acts_as_its_principal_and_a_preview_is_not_it(
         {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
     )
     refused = remote.post(
-        "/api/v1/apps/sessions", headers=as_("ada"), json={"agent": "notes-assistant"}
+        "/api/v1/agentspecs/sessions", headers=as_("ada"), json={"agent": "notes-assistant"}
     )
     assert refused.status_code == 409
     assert "a Preview runs on an agent of its own" in refused.json()["detail"]
     other = remote.post(
-        "/api/v1/apps/sessions",
+        "/api/v1/agentspecs/sessions",
         headers=as_("ada"),
         json={"agent": "notes-assistant", "deployment_uid": "dep-2"},
     )
@@ -395,7 +395,7 @@ def test_a_deployments_session_acts_as_its_principal_and_a_preview_is_not_it(
     )
     started = events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             headers=as_("ada"),
             json={"agent": "notes-assistant", "deployment_uid": "dep-1"},
         )
@@ -451,12 +451,12 @@ def test_a_deployments_session_is_held_only_by_whom_its_level_lets_in(
         "session": "session-bob1",
     }
     started = events_of(
-        remote.post("/api/v1/apps/sessions", headers=as_("bob"), json=start)
+        remote.post("/api/v1/agentspecs/sessions", headers=as_("bob"), json=start)
     )
     assert started[0]["value"]["acts_as"]["uid"] == "p-7"
     # The principal's token is held now: carol is refused all the same.
     refused = remote.post(
-        "/api/v1/apps/sessions",
+        "/api/v1/agentspecs/sessions",
         headers=as_("carol"),
         json={**start, "session": "session-carol"},
     )
@@ -472,14 +472,14 @@ def test_a_deployments_session_is_held_only_by_whom_its_level_lets_in(
     }
     assert (
         remote.post(
-            "/api/v1/apps/agents/notes-assistant/ag-ui/", headers=as_("carol"), json=run
+            "/api/v1/agentspecs/agents/notes-assistant/ag-ui/", headers=as_("carol"), json=run
         ).status_code
         == 403
     )
     # Asked once per caller and deployment, then remembered.
     events_of(
         remote.post(
-            "/api/v1/apps/sessions/session-bob1/messages",
+            "/api/v1/agentspecs/sessions/session-bob1/messages",
             headers=as_("bob"),
             json={"text": "Again"},
         )
@@ -511,7 +511,7 @@ def test_nobody_signed_out_holds_a_session_of_a_deployment(
         {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
     )
     refused = remote.post(
-        "/api/v1/apps/sessions",
+        "/api/v1/agentspecs/sessions",
         json={"agent": "notes-assistant", "deployment_uid": "dep-1"},
     )
     assert refused.status_code == 401
@@ -533,11 +533,11 @@ def test_the_chat_speaks_to_an_application_over_ag_ui_each_thread_a_session(
         "forwardedProps": {"agent": {"settings": {"tone": "Warm"}}},
     }
     events = events_of(
-        local.post("/api/v1/apps/agents/notes-assistant/ag-ui/", json=run)
+        local.post("/api/v1/agentspecs/agents/notes-assistant/ag-ui/", json=run)
     )
     assert types_of(events)[0] == "RUN_STARTED"
     assert answer_of(events) == "Heard 1: Hi there"
-    session = local.get("/api/v1/apps/sessions/thread-0001").json()
+    session = local.get("/api/v1/agentspecs/sessions/thread-0001").json()
     assert (session["settings"], session["opened_by"]["kind"]) == (
         {"tone": "Warm"},
         "local",
@@ -545,7 +545,7 @@ def test_the_chat_speaks_to_an_application_over_ag_ui_each_thread_a_session(
     # The machine itself is nobody whose conversations these are.
     assert {body["opened_by"] for body in runtime.records} == {""}
     wrong = local.post(
-        "/api/v1/apps/agents/notes-assistant/ag-ui/",
+        "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
         json={**run, "forwardedProps": {"agent": {"settings": {"tone": "Loud"}}}},
     )
     assert wrong.status_code == 422
@@ -563,7 +563,7 @@ def test_a_file_of_any_kind_is_put_in_the_sandbox_of_an_application_with_a_shell
     pdf = b"%PDF-1.7\x00\x01\x02 binary"
     events = events_of(
         local.post(
-            "/api/v1/apps/agents/file-analyst/ag-ui/",
+            "/api/v1/agentspecs/agents/file-analyst/ag-ui/",
             json={
                 "threadId": "thread-0002",
                 "runId": "run-1",
@@ -598,7 +598,7 @@ def test_a_file_of_any_kind_is_put_in_the_sandbox_of_an_application_with_a_shell
         f"Run on report.pdf.\n\nThe file report.pdf (application/pdf, {len(pdf)} bytes) is in your "
         "sandbox at files/thread-0002/report.pdf: read it in code."
     )
-    session = local.get("/api/v1/apps/sessions/thread-0002").json()
+    session = local.get("/api/v1/agentspecs/sessions/thread-0002").json()
     assert session["files"] == [
         {
             "name": "report.pdf",
@@ -629,7 +629,7 @@ def test_without_a_shell_a_text_file_goes_in_the_message_and_anything_else_is_re
     runtime: Runtime, local: TestClient
 ) -> None:
     model = runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
-    url = "/api/v1/apps/agents/notes-assistant/ag-ui/"
+    url = "/api/v1/agentspecs/agents/notes-assistant/ag-ui/"
     csv = b"a,b\n1,2\n"
     events = events_of(
         local.post(
@@ -694,7 +694,7 @@ def test_without_a_shell_a_text_file_goes_in_the_message_and_anything_else_is_re
     )
     [error] = [e for e in refused if e["type"] == "RUN_ERROR"]
     assert error["message"].startswith(
-        "x.zip is not a text file, and the application has no computer"
+        "x.zip is not a text file, and the agent has no computer"
     )
     # A file's bytes never ride in the run: uploaded first,
     # named by their ref — and a ref is read back for its uploader only.
@@ -708,7 +708,7 @@ def test_without_a_shell_a_text_file_goes_in_the_message_and_anything_else_is_re
         ),
     ).json()["detail"] == (
         "File 1 carries its bytes: a file is uploaded first "
-        "(POST /api/v1/apps/agents/{agent}/files), and a run names its ref."
+        "(POST /api/v1/agentspecs/agents/{agent}/files), and a run names its ref."
     )
     [elsewhere] = uploaded(
         local,
@@ -733,7 +733,7 @@ def test_settings_change_stop_and_resume(runtime: Runtime, local: TestClient) ->
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
     events_of(
         local.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             json={
                 "agent": "notes-assistant",
                 "session": "session-0004",
@@ -743,48 +743,48 @@ def test_settings_change_stop_and_resume(runtime: Runtime, local: TestClient) ->
     )
     assert (
         local.put(
-            "/api/v1/apps/sessions/session-0004/settings",
+            "/api/v1/agentspecs/sessions/session-0004/settings",
             json={"values": {"tone": "Loud"}},
         ).status_code
         == 422
     )
     assert (
         local.put(
-            "/api/v1/apps/sessions/session-0004/settings", json={"values": {"nope": 1}}
+            "/api/v1/agentspecs/sessions/session-0004/settings", json={"values": {"nope": 1}}
         ).json()["detail"]
         == "There is no field nope."
     )
     events_of(
         local.put(
-            "/api/v1/apps/sessions/session-0004/settings",
+            "/api/v1/agentspecs/sessions/session-0004/settings",
             json={"values": {"tone": "Warm"}},
         )
     )
-    assert local.get("/api/v1/apps/sessions/session-0004").json()["settings"] == {
+    assert local.get("/api/v1/agentspecs/sessions/session-0004").json()["settings"] == {
         "tone": "Warm"
     }
-    stopped = local.post("/api/v1/apps/sessions/session-0004/stop").json()
+    stopped = local.post("/api/v1/agentspecs/sessions/session-0004/stop").json()
     assert (stopped["state"], stopped["turn"]) == ("paused", "idle")
     refused = local.post(
-        "/api/v1/apps/sessions/session-0004/messages", json={"text": "Two"}
+        "/api/v1/agentspecs/sessions/session-0004/messages", json={"text": "Two"}
     )
     assert (refused.status_code, refused.json()["detail"]) == (
         409,
         "Session session-0004 is paused: resume it before going on.",
     )
     resumed = events_of(
-        local.post("/api/v1/apps/sessions/session-0004/resume", json={})
+        local.post("/api/v1/agentspecs/sessions/session-0004/resume", json={})
     )
     [snapshot] = [e for e in resumed if e["type"] == "MESSAGES_SNAPSHOT"]
     assert [m["content"] for m in snapshot["messages"]] == [
         "One\n\nTone: Plain",
         "Heard 1: One\n\nTone: Plain",
     ]
-    assert local.get("/api/v1/apps/sessions/session-0004").json()["state"] == "open"
+    assert local.get("/api/v1/agentspecs/sessions/session-0004").json()["state"] == "open"
     assert answer_of(
         events_of(
             local.post(
-                "/api/v1/apps/sessions/session-0004/messages", json={"text": "Two"}
+                "/api/v1/agentspecs/sessions/session-0004/messages", json={"text": "Two"}
             )
         )
     ).startswith("Heard 2: Two")
@@ -801,7 +801,7 @@ def test_end_and_logout(runtime: Runtime, remote: TestClient) -> None:
     ):
         events_of(
             remote.post(
-                "/api/v1/apps/sessions",
+                "/api/v1/agentspecs/sessions",
                 headers=as_(person),
                 json={"agent": "notes-assistant", "session": uid, "opener": "One"},
             )
@@ -809,21 +809,21 @@ def test_end_and_logout(runtime: Runtime, remote: TestClient) -> None:
     # Only who opened it ends it.
     assert (
         remote.post(
-            "/api/v1/apps/sessions/session-0011/end", headers=as_("bob")
+            "/api/v1/agentspecs/sessions/session-0011/end", headers=as_("bob")
         ).status_code
         == 404
     )
     ended = remote.post(
-        "/api/v1/apps/sessions/session-0011/end", headers=as_("ada")
+        "/api/v1/agentspecs/sessions/session-0011/end", headers=as_("ada")
     ).json()
     assert ended["state"] == "ended"
     assert (
-        remote.get("/api/v1/apps/sessions/session-0011", headers=as_("ada")).status_code
+        remote.get("/api/v1/agentspecs/sessions/session-0011", headers=as_("ada")).status_code
         == 404
     )
-    out = remote.post("/api/v1/apps/sessions/logout", headers=as_("ada")).json()
+    out = remote.post("/api/v1/agentspecs/sessions/logout", headers=as_("ada")).json()
     assert out == {"ended": ["session-0012"]}
-    held = remote.get("/api/v1/apps/sessions", headers=as_("bob")).json()["sessions"]
+    held = remote.get("/api/v1/agentspecs/sessions", headers=as_("bob")).json()["sessions"]
     assert [s["uid"] for s in held] == ["session-0013"]
     assert sessions.session_of("session-0012") is None
     # The record of an ended session stays: it began, and was answered.
@@ -837,10 +837,10 @@ async def test_the_codes_messages_change_and_its_end_runs_on_the_session() -> No
     """A message changed is written again under its id, its author said (a
     ``reactor.ui`` meta op), one removed said removed (a remove op); the
     code's end and logout run."""
-    from agent_runtimes.apps import AppHost, Application, Session
-    from agent_runtimes.apps.callers import Caller
+    from agent_runtimes.agents import AgentspecHost, Agent, Session
+    from agent_runtimes.agents.callers import Caller
 
-    application = Application(id="notes-assistant", agent="chat-agent")
+    application = Agent(id="notes-assistant", extends="chat-agent")
     said: List[str] = []
 
     @application.end
@@ -861,10 +861,10 @@ async def test_the_codes_messages_change_and_its_end_runs_on_the_session() -> No
             instance={},
             opened_by=Caller(kind="person", uid="ada"),
             acts_as={"kind": "person", "uid": "ada"},
-            recorder=AppRecorder(app=app, send=lambda body: _nothing()),
+            recorder=AgentRecorder(app=app, send=lambda body: _nothing()),
         )
         sessions._SESSIONS[uid] = live
-        live.host = AppHost(application, live, recorder=live.recorder)
+        live.host = AgentspecHost(application, live, recorder=live.recorder)
         return live
 
     live = live_session("session-0014")
@@ -943,10 +943,10 @@ async def test_the_codes_messages_change_and_its_end_runs_on_the_session() -> No
 async def test_what_an_answer_shows_is_a_surface_under_its_message() -> None:
     """An answer's components arrive as a display under the message, and come
     back with a resume."""
-    from agent_runtimes.apps import AppHost, Application
-    from agent_runtimes.apps.callers import Caller
+    from agent_runtimes.agents import AgentspecHost, Agent
+    from agent_runtimes.agents.callers import Caller
 
-    application = Application(id="notes-assistant", agent="chat-agent")
+    application = Agent(id="notes-assistant", extends="chat-agent")
     app = application.spec
     # What it shows is on the record with the answer, under `outputs`.
     recorded = app.model_copy(
@@ -964,9 +964,9 @@ async def test_what_an_answer_shows_is_a_surface_under_its_message() -> None:
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=recorded, send=keep),
+        recorder=AgentRecorder(app=recorded, send=keep),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     queue = live._open_stream()
     session = live.session
@@ -1042,10 +1042,10 @@ async def test_what_an_answer_shows_is_a_surface_under_its_message() -> None:
 async def test_a_step_is_said_whole_beside_ag_uis_step() -> None:
     """STEP_STARTED and STEP_FINISHED carry a name; the step's display the
     step."""
-    from agent_runtimes.apps import AppHost, Application
-    from agent_runtimes.apps.callers import Caller
+    from agent_runtimes.agents import AgentspecHost, Agent
+    from agent_runtimes.agents.callers import Caller
 
-    application = Application(id="notes-assistant", agent="chat-agent")
+    application = Agent(id="notes-assistant", extends="chat-agent")
     app = application.spec
     live = sessions.LiveSession(
         uid="session-0017",
@@ -1054,9 +1054,9 @@ async def test_a_step_is_said_whole_beside_ag_uis_step() -> None:
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=lambda body: _nothing()),
+        recorder=AgentRecorder(app=app, send=lambda body: _nothing()),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     queue = live._open_stream()
     async with live.session.step("Researching", input="q") as outer:
@@ -1117,7 +1117,7 @@ def test_a_session_this_runtime_no_longer_holds_resumes_from_its_record(
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
     events_of(
         local.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             json={
                 "agent": "notes-assistant",
                 "session": "session-0005",
@@ -1126,7 +1126,7 @@ def test_a_session_this_runtime_no_longer_holds_resumes_from_its_record(
         )
     )
     # The runtime restarted: the session is only in its record, and its
-    # application's agent is made again.
+    # agent's agent is made again.
     sessions.forget_sessions()
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
     read: List[str] = []
@@ -1140,10 +1140,10 @@ def test_a_session_this_runtime_no_longer_holds_resumes_from_its_record(
         ]
 
     sessions.use_record_reader(reader)
-    unsaid = local.post("/api/v1/apps/sessions/session-0005/resume", json={})
+    unsaid = local.post("/api/v1/agentspecs/sessions/session-0005/resume", json={})
     assert unsaid.status_code == 404
     tokenless = local.post(
-        "/api/v1/apps/sessions/session-0005/resume", json={"agent": "notes-assistant"}
+        "/api/v1/agentspecs/sessions/session-0005/resume", json={"agent": "notes-assistant"}
     )
     assert (
         tokenless.json()["detail"]
@@ -1151,7 +1151,7 @@ def test_a_session_this_runtime_no_longer_holds_resumes_from_its_record(
     )
     resumed = events_of(
         local.post(
-            "/api/v1/apps/sessions/session-0005/resume",
+            "/api/v1/agentspecs/sessions/session-0005/resume",
             headers=as_("ada"),
             json={"agent": "notes-assistant"},
         )
@@ -1170,7 +1170,7 @@ def test_a_session_this_runtime_no_longer_holds_resumes_from_its_record(
     answer = answer_of(
         events_of(
             local.post(
-                "/api/v1/apps/sessions/session-0005/messages", json={"text": "Again"}
+                "/api/v1/agentspecs/sessions/session-0005/messages", json={"text": "Again"}
             )
         )
     )
@@ -1184,7 +1184,7 @@ def test_resume_is_refused_for_an_application_that_keeps_no_conversations(
         "quiet", {**ASSISTANT, "id": "quiet", "record": {"include": ["outputs"]}}, {}
     )
     refused = local.post(
-        "/api/v1/apps/sessions/session-0006/resume",
+        "/api/v1/agentspecs/sessions/session-0006/resume",
         headers=as_("ada"),
         json={"agent": "quiet"},
     )
@@ -1212,7 +1212,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
     }
     started = events_of(
         local.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             json={
                 "agent": "report-from-a-file",
                 "session": "session-0007",
@@ -1221,7 +1221,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
         )
     )
     assert started[0]["value"]["python"] is True
-    url = "/api/v1/apps/agents/report-from-a-file/ag-ui/"
+    url = "/api/v1/agentspecs/agents/report-from-a-file/ag-ui/"
     events = events_of(
         local.post(
             url,
@@ -1270,14 +1270,14 @@ def test_report_from_a_file_takes_its_file_from_the_page(
     # value the ref its upload answered.
     [offer] = shown["actions"]
     assert offer["name"] == "reactor.answer"
-    waiting = local.get("/api/v1/apps/sessions/session-0007").json()
+    waiting = local.get("/api/v1/agentspecs/sessions/session-0007").json()
     assert (waiting["state"], waiting["turn"], waiting["asking"]["kind"]) == (
         "open",
         "waiting",
         "file",
     )
     assert local.post(
-        "/api/v1/apps/sessions/session-0007/messages", json={"text": "hm"}
+        "/api/v1/agentspecs/sessions/session-0007/messages", json={"text": "hm"}
     ).json()["detail"] == (
         "Report from a File is waiting for an answer: Which file? (a file: .csv)"
     )
@@ -1314,7 +1314,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
     )
     assert types_of(went_on)[0] == "RUN_STARTED"
     assert answer_of(went_on) == "Heard 2: Again"
-    assert local.get("/api/v1/apps/sessions/session-0007").json()["state"] == "open"
+    assert local.get("/api/v1/agentspecs/sessions/session-0007").json()["state"] == "open"
 
     # A PDF is not what its page asks for: refused before its code runs, in
     # the sentence the page says.
@@ -1345,7 +1345,7 @@ def test_report_from_a_file_over_ag_ui_as_its_page_runs_it(
     csv = b"a\n1\n"
     events = events_of(
         local.post(
-            "/api/v1/apps/agents/report-from-a-file/ag-ui/",
+            "/api/v1/agentspecs/agents/report-from-a-file/ag-ui/",
             json={
                 "threadId": "thread-0008",
                 "runId": "run-1",
@@ -1425,7 +1425,7 @@ def test_the_title_bars_drop_downs_are_told_to_its_agent_for_that_run(
         "context": [],
         "forwardedProps": {"agent": {"header": {"shop-header": {"budget": "100"}}}},
     }
-    url = "/api/v1/apps/agents/notes-assistant/ag-ui/"
+    url = "/api/v1/agentspecs/agents/notes-assistant/ag-ui/"
     assert answer_of(events_of(local.post(url, json=run))) == "Heard 1: Hi there"
     assert "chosen in the chat's header: Under $100." in told[-1]
     kept = sessions.session_of("thread-header")
@@ -1496,7 +1496,7 @@ def test_the_mode_a_run_says_is_told_to_its_agent_for_that_run(
         "context": [],
         "forwardedProps": {"agent": {}},
     }
-    url = "/api/v1/apps/agents/notes-assistant/ag-ui/"
+    url = "/api/v1/agentspecs/agents/notes-assistant/ag-ui/"
     # Unsaid, a mode is on its first option.
     assert answer_of(events_of(local.post(url, json=run))) == "Heard 1: Hi there"
     assert "Answer in two sentences." in told[-1]
@@ -1586,7 +1586,7 @@ def test_a_conversation_keeps_the_profile_it_started_with(
         "context": [],
         "forwardedProps": {"agent": {"profile": "sales"}},
     }
-    url = "/api/v1/apps/agents/notes-assistant/ag-ui/"
+    url = "/api/v1/agentspecs/agents/notes-assistant/ag-ui/"
     local.post(url, json=run)
     assert forwarded[-1]["told"] == "Talk about plans.\n\nAnswer in two sentences."
     assert forwarded[-1]["model"] == "bedrock:us.anthropic.claude-sonnet-4-6"
@@ -1630,7 +1630,7 @@ def test_a_conversation_keeps_the_profile_it_started_with(
     assert "model" not in forwarded[-1]
     # A session started with a profile it does not have is refused.
     refused = local.post(
-        "/api/v1/apps/sessions",
+        "/api/v1/agentspecs/sessions",
         json={"agent": "notes-assistant", "profile": "buyer"},
     )
     assert refused.status_code == 422
@@ -1641,9 +1641,9 @@ def test_its_code_is_told_the_settings_the_page_changed_and_the_profile(
 ) -> None:
     """Settings changed in the page go with the next run; ``@app.settings``
     runs on what changed, before the message, and ``session.profile`` says the profile."""
-    from agent_runtimes.apps import Application
+    from agent_runtimes.agents import Agent
 
-    app = Application("notes-desk", agent="cog-crawler:0.0.1", name="Notes Desk")
+    app = Agent("notes-desk", extends="crawler:0.0.1", name="Notes Desk")
     app.setting(
         "tone",
         {
@@ -1679,7 +1679,7 @@ def test_its_code_is_told_the_settings_the_page_changed_and_the_profile(
             "agent": {"profile": "sales", "settings": {"tone": "Plain"}}
         },
     }
-    url = "/api/v1/apps/agents/notes-desk/ag-ui/"
+    url = "/api/v1/agentspecs/agents/notes-desk/ag-ui/"
     assert answer_of(events_of(local.post(url, json=run))) == "sales: Plain: Hello"
     # Unchanged: its code is not told.
     assert told == []
@@ -1713,12 +1713,12 @@ def test_a_test_that_is_a_conversation_is_played_on_the_session_api(
     runtime: Runtime, remote: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A test that is a conversation is played on one session of
-    the application, named by its caller, each turn sent once the one before
+    the agent, named by its caller, each turn sent once the one before
     was answered — a choice in its option's words, a message, an action by its
     name with its payload — as its page sends them; its code answers, and its
     record is kept under that session."""
-    from agentspecs.apps import dump_app
-    from agentspecs.apps import get_app as spec_of
+    from agentspecs.agents import dump_agent
+    from agentspecs.agents import get_agent as spec_of
 
     from agent_runtimes.client import agent_client
 
@@ -1732,7 +1732,7 @@ def test_a_test_that_is_a_conversation_is_played_on_the_session_api(
         return _Streamed(remote.post(path, json=json, headers=headers))
 
     monkeypatch.setattr(agent_client.requests, "post", post)
-    spec = dump_app(spec_of("customer-interview"))
+    spec = dump_agent(spec_of("customer-interview"))
     runtime.make(
         "customer-interview",
         spec,
@@ -1756,9 +1756,9 @@ def test_a_test_that_is_a_conversation_is_played_on_the_session_api(
     )
     assert played["status"] == "completed", played
     assert [path for path, _ in sent] == [
-        "/api/v1/apps/sessions",
-        *["/api/v1/apps/sessions/test-run-1-case-1/messages"] * 3,
-        *["/api/v1/apps/sessions/test-run-1-case-1/press"] * 2,
+        "/api/v1/agentspecs/sessions",
+        *["/api/v1/agentspecs/sessions/test-run-1-case-1/messages"] * 3,
+        *["/api/v1/agentspecs/sessions/test-run-1-case-1/press"] * 2,
     ]
     assert sent[0][1] == {
         "agent": "customer-interview",
@@ -1805,8 +1805,8 @@ def test_a_conversation_declined_is_answered_and_a_wrong_turn_refused(
     """The decline answers the consent it asks, and what it says
     after is its code's; a turn that is not one thing is refused before
     anything is sent."""
-    from agentspecs.apps import dump_app
-    from agentspecs.apps import get_app as spec_of
+    from agentspecs.agents import dump_agent
+    from agentspecs.agents import get_agent as spec_of
 
     from agent_runtimes.client import agent_client
 
@@ -1820,7 +1820,7 @@ def test_a_conversation_declined_is_answered_and_a_wrong_turn_refused(
     monkeypatch.setattr(agent_client.requests, "post", post)
     runtime.make(
         "customer-interview",
-        dump_app(spec_of("customer-interview")),
+        dump_agent(spec_of("customer-interview")),
         {"app_uid": "app-ci", "version": 1, "purpose": "test"},
     )
     played = agent_client.run_cloud_app_conversation(

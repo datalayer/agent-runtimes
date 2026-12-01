@@ -19,8 +19,8 @@ from typer.testing import CliRunner
 
 from agent_runtimes.agent import cloud_sessions, launch
 from agent_runtimes.agent.paused import ON_DATALAYER, paused_sessions, session_named
-from agent_runtimes.apps import callers, session_store
-from agent_runtimes.apps.session_store import FileSessionStore
+from agent_runtimes.agents import callers, session_store
+from agent_runtimes.agents.session_store import FileSessionStore
 from agent_runtimes.commands import sessions as command
 
 RUNTIMES = "http://runtimes.test"
@@ -107,7 +107,7 @@ class Datalayer:
                 if one["session_uid"] == uid:
                     return httpx.Response(200, json={"success": True, "session": one})
             return httpx.Response(404, json={"detail": f"No session {uid}."})
-        assert request.url.path == "/api/ai-agents/v1/apps/sessions"
+        assert request.url.path == "/api/ai-agents/v1/agentspecs/sessions"
         if request.url.params.get("state") == "ended":
             return httpx.Response(200, json={"sessions": ENDED, "has_more": False})
         assert request.url.params.get("opened_by") == "u-1"
@@ -299,7 +299,7 @@ def test_placements_in_the_records_words() -> None:
 def test_the_cli_opens_no_session_at_the_operator() -> None:
     source = Path(cloud_sessions.__file__).read_text()
     assert ".post(" not in source and ".patch(" not in source
-    assert "POST /apps/records" in source
+    assert "POST /agentspecs/records" in source
 
 
 def test_signed_out_reads_nothing(tmp_path: Path) -> None:

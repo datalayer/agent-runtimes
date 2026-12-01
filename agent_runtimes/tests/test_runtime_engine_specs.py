@@ -20,7 +20,6 @@ import yaml
 from pydantic import ValidationError
 
 from agent_runtimes.specs.agents import get_agent_spec, list_agentspecs
-from agent_runtimes.specs.cogs import list_cogs
 from agent_runtimes.specs.runtime_engines import (
     DEFAULT_RUNTIME_ENGINE,
     ENGINE_HARNESSES,
@@ -98,9 +97,15 @@ class TestTheCatalogue:
         spec = get_agent_spec("chat-agent")
         assert spec is not None and spec.runtime_engine == "datalayer"
 
-    def test_a_cog_keeps_the_engine_of_the_agent_it_extends(self) -> None:
-        for cog in list_cogs():
-            assert cog.spec.runtime_engine in ("datalayer", "kagent", "agentcore")
+    def test_an_agent_that_extends_another_keeps_its_engine(self) -> None:
+        from agentspecs.agents import load_raw_agents
+
+        for agent_id, raw in load_raw_agents().items():
+            parent = str(raw.get("extends") or "").split(":")[0]
+            if parent and not raw.get("runtime_engine"):
+                spec, of = get_agent_spec(agent_id), get_agent_spec(parent)
+                assert spec is not None and of is not None
+                assert spec.runtime_engine == of.runtime_engine, agent_id
 
     def test_the_generated_engines_are_the_yaml_ones(self) -> None:
         agents_dir = _clone_or_skip()
@@ -108,7 +113,8 @@ class TestTheCatalogue:
         for path in agents_dir.glob("*.yaml"):
             raw = yaml.safe_load(path.read_text())
             spec = generated.get(raw["id"])
-            if spec is not None:
+            # One that extends another and says no engine runs on that one's.
+            if spec is not None and "runtime_engine" in raw:
                 assert spec.runtime_engine == raw["runtime_engine"], raw["id"]
 
     def test_the_engine_is_on_the_line_after_the_harness(self) -> None:
@@ -116,8 +122,10 @@ class TestTheCatalogue:
         for path in agents_dir.glob("*.yaml"):
             lines = path.read_text().splitlines()
             harness = [i for i, line in enumerate(lines) if line.startswith("harness:")]
-            assert len(harness) == 1, path.name
-            assert lines[harness[0] + 1].startswith("runtime_engine: "), path.name
+            # One that extends another and says no harness runs on that one's.
+            assert len(harness) <= 1, path.name
+            if harness:
+                assert lines[harness[0] + 1].startswith("runtime_engine: "), path.name
 
 
 class TestTheModel:
@@ -199,10 +207,18 @@ class TestTheGenerator:
 
 class TestTheStewardOnAgentCore:
     def test_the_aws_steward_is_the_one_agent_on_agentcore(self) -> None:
+        from agentspecs.agents import load_raw_agents
+
         on_agentcore = [
             s.id for s in list_agentspecs() if s.runtime_engine == "agentcore"
         ]
-        assert on_agentcore == ["steward-aws"]
+        # The steward, and the agents that extend it.
+        raw = load_raw_agents()
+        assert "steward-aws" in on_agentcore
+        for agent_id in on_agentcore:
+            assert agent_id == "steward-aws" or str(
+                raw[agent_id].get("extends") or ""
+            ).startswith("steward-aws"), agent_id
         spec = get_agent_spec("steward-aws")
         assert spec is not None and spec.harness == "pydantic-ai"
 

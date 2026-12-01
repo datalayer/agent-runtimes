@@ -1,10 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's notifications go through the channels it names.
+"""An agent's notifications go through the channels it names.
 
 When a rule or a Gate asks a person through the tool-approval path, the
-channels of the application's ``notifications`` are told — through ai-agents,
+channels of the agent's ``notifications`` are told — through ai-agents,
 with the principal's token on a deployment, with the person's in a Preview —
 and each channel's outcome is written to its record; a channel Datalayer does
 not offer is refused here in a sentence. ai-agents is faked over HTTP, the
@@ -20,31 +20,31 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps.enforcement import AppRulesCapability
-from agent_runtimes.apps.guards import AppChecks, AppChecksCapability
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.notifications import (
+from agent_runtimes.agents.enforcement import AgentRulesCapability
+from agent_runtimes.agents.guards import AgentChecks, AgentChecksCapability
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.notifications import (
     APPROVAL_REQUESTED,
-    AppNotifier,
+    AgentNotifier,
     send_to_ai_agents,
 )
-from agent_runtimes.apps.principal import (
+from agent_runtimes.agents.principal import (
     forget_principal_token,
     give_principal_token,
 )
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.rules import ASK_FIRST, Decision
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.rules import ASK_FIRST, Decision
 from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401 - a fixture
     _DummyRequest,
     creation_spy,
 )
 
 APP: dict[str, Any] = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "triage",
     "name": "Inbox triage",
     "kind": "worker",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "goal": "Sort the inbox.",
     "triggers": [{"type": "once", "at": "launch"}],
     "notifications": ["email", "slack:0.0.1", "teams"],
@@ -53,7 +53,7 @@ APP: dict[str, Any] = {
 
 
 class AiAgents:
-    """Fake ai-agents' `/apps/notifications`, over HTTP: what it was asked, what it answers."""
+    """Fake ai-agents' `/agentspecs/notifications`, over HTTP: what it was asked, what it answers."""
 
     def __init__(self) -> None:
         self.asked: list[httpx.Request] = []
@@ -95,24 +95,24 @@ def ai_agents(monkeypatch):
     forget_principal_token("dep-1")
 
 
-def _notifier(deployment: str = "") -> tuple[AppNotifier, AppRecorder]:
-    app = load_app(APP)
+def _notifier(deployment: str = "") -> tuple[AgentNotifier, AgentRecorder]:
+    app = load_agent(APP)
     sent: list[dict] = []
 
     async def keep(body: dict) -> None:
         sent.append(body)
 
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=app, app_uid="app-1", deployment_uid=deployment, send=keep
     )
     recorder.start("s-1")
-    notifier = AppNotifier(
+    notifier = AgentNotifier(
         app=app, recorder=recorder, app_uid="app-1", deployment_uid=deployment
     )
     return notifier, recorder
 
 
-def _recorded(recorder: AppRecorder) -> list[dict]:
+def _recorded(recorder: AgentRecorder) -> list[dict]:
     return [e for e in recorder._pending.get("s-1", []) if e["kind"] == "notification"]
 
 
@@ -123,11 +123,11 @@ def test_a_deployment_sends_as_its_principal_through_the_channels_it_names(ai_ag
     request = ai_agents.asked[0]
     assert (
         str(request.url)
-        == "https://ai-agents.example/api/ai-agents/v1/apps/notifications"
+        == "https://ai-agents.example/api/ai-agents/v1/agentspecs/notifications"
     )
     assert request.headers["authorization"] == "Bearer narrowed"
     body = ai_agents.body()
-    # The application's channels, versions dropped; Teams not sent: not offered.
+    # The agent's channels, versions dropped; Teams not sent: not offered.
     assert body["channels"] == ["email", "slack"]
     assert body["event"] == APPROVAL_REQUESTED
     assert body["app_uid"] == "app-1" and body["deployment_uid"] == "dep-1"
@@ -184,10 +184,10 @@ def test_ai_agents_refusing_is_recorded_not_raised(ai_agents):
 
 
 def test_an_application_that_names_no_channel_sends_nothing(ai_agents):
-    app = load_app({**APP, "notifications": []})
+    app = load_agent({**APP, "notifications": []})
     assert (
         asyncio.run(
-            AppNotifier(app=app).notify(APPROVAL_REQUESTED, title="x", message="y")
+            AgentNotifier(app=app).notify(APPROVAL_REQUESTED, title="x", message="y")
         )
         == []
     )
@@ -227,7 +227,7 @@ def test_a_rule_that_asks_tells_the_channels_before_asking(approvals):
         assert approvals == [], "told before the question waits"
         told.append((tool, sentence))
 
-    rules = AppRulesCapability(app=load_app(APP), notify=notify)
+    rules = AgentRulesCapability(app=load_agent(APP), notify=notify)
     decision = Decision(ASK_FIRST, "gmail_send", ("send",), "rule")
     asyncio.run(rules._ask("gmail_send", {}, decision))
     assert told == [("gmail_send", decision.sentence)]
@@ -243,7 +243,7 @@ def test_a_question_asked_in_the_session_itself_tells_no_channel(approvals):
     async def ask(tool: str, args: dict, decision: Decision) -> None:
         return None
 
-    rules = AppRulesCapability(app=load_app(APP), notify=notify, ask=ask)
+    rules = AgentRulesCapability(app=load_agent(APP), notify=notify, ask=ask)
     asyncio.run(
         rules._ask(
             "gmail_send", {}, Decision(ASK_FIRST, "gmail_send", ("send",), "rule")
@@ -258,13 +258,13 @@ def test_a_gate_that_asks_tells_the_channels(approvals):
     async def notify(tool: str, sentence: str) -> None:
         told.append((tool, sentence))
 
-    checks = AppChecksCapability(checks=AppChecks.of(load_app(APP)), notify=notify)
+    checks = AgentChecksCapability(checks=AgentChecks.of(load_agent(APP)), notify=notify)
     asyncio.run(checks._ask("gmail_send", {}, "A person reads it first."))
     assert told == [("gmail_send", "A person reads it first.")]
     assert approvals == ["gmail_send"]
 
 
-# --- the agent the runtime makes for an application ------------------------------------
+# --- the agent the runtime makes for an agent ------------------------------------
 
 
 def test_an_applications_agent_is_given_its_channels_not_its_agents(
@@ -277,17 +277,17 @@ def test_an_applications_agent_is_given_its_channels_not_its_agents(
     request = CreateAgentRequest(
         name="triage-notifies",
         transport="vercel-ai",
-        # An agent whose own spec names channels: an application's are used instead.
-        app_spec={**APP, "agent": "notifier:0.0.1"},
+        # An agent whose own spec names channels: an agent's are used instead.
+        app_spec={**APP, "extends": "notifier:0.0.1"},
         app_instance={"app_uid": "app-1"},
     )
     asyncio.run(create_agent(request, _DummyRequest()))
     capabilities = spy["pydantic_kwargs"]["capabilities"]
     assert not any(isinstance(c, NotificationsCapability) for c in capabilities)
-    rules = next(c for c in capabilities if isinstance(c, AppRulesCapability))
-    checks = next(c for c in capabilities if isinstance(c, AppChecksCapability))
+    rules = next(c for c in capabilities if isinstance(c, AgentRulesCapability))
+    checks = next(c for c in capabilities if isinstance(c, AgentChecksCapability))
     assert rules.notify is not None and checks.notify is not None
     notifier = rules.notify.__self__
-    assert isinstance(notifier, AppNotifier)
+    assert isinstance(notifier, AgentNotifier)
     assert notifier.channels() == ["email", "slack", "teams"]
     assert notifier.app_uid == "app-1" and notifier.deployment_uid == ""

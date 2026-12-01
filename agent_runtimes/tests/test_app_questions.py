@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an application's code asks is a display; a press of it answers it.
+"""What an agent's code asks is a display; a press of it answers it.
 
 ``session.ask(...)`` says the question in words in the conversation and
 shows a ``QuestionShown`` display under them with an ``ask`` op on the
@@ -22,10 +22,10 @@ from typing import Any, Dict, List, Tuple
 import pytest
 from reactor.ui import ANSWER_ACTION, UiAction, UiActionError
 
-from agent_runtimes.apps import AppHost, Application, sessions
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.session import (
+from agent_runtimes.agents import AgentspecHost, Agent, sessions
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.session import (
     ALLOW,
     REFUSE,
     ChoiceQuestion,
@@ -54,7 +54,7 @@ async def asking(
     uid: str, question: Any
 ) -> Tuple[sessions.LiveSession, List[Any], List[Dict[str, Any]]]:
     """A session whose code asks ``question`` in its turn, waiting for it."""
-    application = Application(id="notes-assistant", agent="chat-agent")
+    application = Agent(id="notes-assistant", extends="chat-agent")
     live = sessions.LiveSession(
         uid=uid,
         agent_id="notes-assistant",
@@ -62,9 +62,9 @@ async def asking(
         instance={},
         opened_by=ADA,
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=application.spec, send=_ignore),
+        recorder=AgentRecorder(app=application.spec, send=_ignore),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     session = await live.host.open(uid=live.uid)
     live.session = session
     got: List[Any] = []
@@ -272,7 +272,7 @@ async def test_a_file_is_answered_by_the_ref_its_upload_answered() -> None:
 
 
 async def test_a_question_asked_is_said_on_the_record_by_its_kind_only() -> None:
-    """The record says the application waits for an answer, whatever
+    """The record says the agent waits for an answer, whatever
     `record.include` keeps, and ai-agents tells whoever opened the session; the
     question's words stay in the conversation."""
     sent: List[Dict[str, Any]] = []
@@ -280,7 +280,7 @@ async def test_a_question_asked_is_said_on_the_record_by_its_kind_only() -> None
     async def send(body: Dict[str, Any]) -> None:
         sent.append(body)
 
-    application = Application(id="notes-assistant", agent="chat-agent")
+    application = Agent(id="notes-assistant", extends="chat-agent")
     live = sessions.LiveSession(
         uid="session-ask-record",
         agent_id="notes-assistant",
@@ -288,9 +288,9 @@ async def test_a_question_asked_is_said_on_the_record_by_its_kind_only() -> None
         instance={},
         opened_by=ADA,
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=application.spec, send=send),
+        recorder=AgentRecorder(app=application.spec, send=send),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     session = await live.host.open(uid=live.uid)
     live.session = session
 

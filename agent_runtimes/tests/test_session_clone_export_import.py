@@ -10,7 +10,7 @@ secret's value, carries a file's entry with its digest and no bytes, leaves a
 running turn out and says so, and writes `exported` with the file's digest;
 an import answers 201 and resumes, refuses version 2, a planted kind, a file
 over the caps, the exported agent missing without `?agent=`, an unknown
-application, and says an older application version.
+agent, and says an older agent version.
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ from typing import Iterator, List
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import sessions
-from agent_runtimes.apps.session_store import FileSessionStore, use_session_store
+from agent_runtimes.agents import sessions
+from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
@@ -49,8 +49,8 @@ def store(tmp_path: Path) -> Iterator[FileSessionStore]:
 
 @pytest.fixture()
 def through_store(runtime: Runtime) -> Runtime:  # noqa: F811 - the fixture
-    """The application's recorder sends through the active store, as a runtime's does."""
-    from agent_runtimes.apps.record import agent_recorder, send_to_store
+    """The agent's recorder sends through the active store, as a runtime's does."""
+    from agent_runtimes.agents.record import agent_recorder, send_to_store
 
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
     recorder = agent_recorder("notes-assistant")
@@ -62,7 +62,7 @@ def through_store(runtime: Runtime) -> Runtime:  # noqa: F811 - the fixture
 def _open(client: TestClient, uid: str, opener: str = "One") -> None:
     events_of(
         client.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -78,7 +78,7 @@ def _open(client: TestClient, uid: str, opener: str = "One") -> None:
 def _say(client: TestClient, uid: str, text: str) -> None:
     events_of(
         client.post(
-            f"/api/v1/apps/sessions/{uid}/messages",
+            f"/api/v1/agentspecs/sessions/{uid}/messages",
             headers=as_("ada"),
             json={"text": text},
         )
@@ -98,13 +98,13 @@ def test_a_clone_at_turn_2_of_4_has_two_turns_and_both_lineage_rows(
     for text in ("Two", "Three", "Four"):
         _say(remote, "session-c001", text)
     added = remote.post(
-        "/api/v1/apps/sessions/session-c001/rules",
+        "/api/v1/agentspecs/sessions/session-c001/rules",
         headers=as_("ada"),
         json={"name": "no-delete", "decision": "deny", "classes": ["delete"]},
     )
     assert added.status_code == 200, added.text
     cloned = remote.post(
-        "/api/v1/apps/sessions/session-c001/clone",
+        "/api/v1/agentspecs/sessions/session-c001/clone",
         headers=as_("ada"),
         json={"up_to_turn": 2, "title": "Before the refactor"},
     )
@@ -127,7 +127,7 @@ def test_a_clone_at_turn_2_of_4_has_two_turns_and_both_lineage_rows(
         "the clone's opening entry comes after the copied ones"
     )
     described = remote.get(
-        f"/api/v1/apps/sessions/{clone['uid']}", headers=as_("ada")
+        f"/api/v1/agentspecs/sessions/{clone['uid']}", headers=as_("ada")
     ).json()
     assert (
         described["state"],
@@ -137,7 +137,7 @@ def test_a_clone_at_turn_2_of_4_has_two_turns_and_both_lineage_rows(
     ) == ("paused", 2, False, "notes-assistant")
     assert described["lineage"]["forked_from"] == {"uid": "session-c001", "at_turn": 2}
     # The source: untouched but for its `cloned {to}` row.
-    source = remote.get("/api/v1/apps/sessions/session-c001", headers=as_("ada")).json()
+    source = remote.get("/api/v1/agentspecs/sessions/session-c001", headers=as_("ada")).json()
     assert source["turns"] == 4 and source["state"] == "open"
     [row] = [
         e for e in asyncio.run(store.entries("session-c001")) if e["kind"] == "cloned"
@@ -146,7 +146,7 @@ def test_a_clone_at_turn_2_of_4_has_two_turns_and_both_lineage_rows(
     # The clone resumes, its two turns and its rule back.
     resumed = events_of(
         remote.post(
-            f"/api/v1/apps/sessions/{clone['uid']}/resume",
+            f"/api/v1/agentspecs/sessions/{clone['uid']}/resume",
             headers=as_("ada"),
             json={"agent": "notes-assistant"},
         )
@@ -159,12 +159,12 @@ def test_a_clone_at_turn_2_of_4_has_two_turns_and_both_lineage_rows(
     assert [
         r["name"]
         for r in remote.get(
-            f"/api/v1/apps/sessions/{clone['uid']}/rules", headers=as_("ada")
+            f"/api/v1/agentspecs/sessions/{clone['uid']}/rules", headers=as_("ada")
         ).json()["session_rules"]
     ] == ["no-delete"]
     # A turn the source lacks.
     refused = remote.post(
-        "/api/v1/apps/sessions/session-c001/clone",
+        "/api/v1/agentspecs/sessions/session-c001/clone",
         headers=as_("ada"),
         json={"up_to_turn": 7},
     )
@@ -180,9 +180,9 @@ def test_a_clone_with_another_agent_carries_the_sentence_and_an_ended_source_clo
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     _open(remote, "session-c002")
-    remote.post("/api/v1/apps/sessions/session-c002/end", headers=as_("ada"))
+    remote.post("/api/v1/agentspecs/sessions/session-c002/end", headers=as_("ada"))
     clone = remote.post(
-        "/api/v1/apps/sessions/session-c002/clone",
+        "/api/v1/agentspecs/sessions/session-c002/clone",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     ).json()
@@ -191,7 +191,7 @@ def test_a_clone_with_another_agent_carries_the_sentence_and_an_ended_source_clo
         "This conversation was with notes-assistant until turn 1; from here, cloned, it is with Codex. "
         "What was said stays; nothing of what the harness kept for itself carries into a clone."
     )
-    assert clone["dropped"]["mode"] == "reset to the application's default"
+    assert clone["dropped"]["mode"] == "reset to the agent's default"
     [swapped] = [
         e for e in asyncio.run(store.entries(clone["uid"])) if e["kind"] == "swapped"
     ]
@@ -200,18 +200,18 @@ def test_a_clone_with_another_agent_carries_the_sentence_and_an_ended_source_clo
         and swapped["payload"]["to"] == HARNESS_AGENT
     )
     # Resumed, the sentence is in the conversation.
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
     rebuilt = asyncio.run(
         sessions.rebuilt_from_record(
-            clone["uid"], load_app(ASSISTANT), {"app_uid": "app-1"}, "ada"
+            clone["uid"], load_agent(ASSISTANT), {"app_uid": "app-1"}, "ada"
         )
     )
     assert [m["content"] for m in rebuilt.messages if m["role"] == "assistant"][
         -1
     ] == clone["said"]
     nope = remote.post(
-        "/api/v1/apps/sessions/session-c002/clone",
+        "/api/v1/agentspecs/sessions/session-c002/clone",
         headers=as_("ada"),
         json={"agent": "nope"},
     )
@@ -228,8 +228,8 @@ def test_export_redacts_counts_carries_files_as_entries_and_writes_the_digest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "plain-secret-value-xyz")
-    # An application that keeps its actions too: the tool row is on the record.
-    from agent_runtimes.apps.record import agent_recorder, send_to_store
+    # An agent that keeps its actions too: the tool row is on the record.
+    from agent_runtimes.agents.record import agent_recorder, send_to_store
 
     acting = {
         **ASSISTANT,
@@ -288,7 +288,7 @@ def test_export_redacts_counts_carries_files_as_entries_and_writes_the_digest(
         },
     )()
     response = remote.get(
-        "/api/v1/apps/sessions/session-e001/export", headers=as_("ada")
+        "/api/v1/agentspecs/sessions/session-e001/export", headers=as_("ada")
     )
     assert response.status_code == 200, response.text
     assert response.headers["content-type"].startswith("application/x-ndjson")
@@ -342,11 +342,11 @@ def test_export_redacts_counts_carries_files_as_entries_and_writes_the_digest(
     assert exported["payload"]["redactions"] == head["redactions"]
     # A running turn is left out: the record holds the complete turns, the session line says so.
     live.turn = "running"
-    again = remote.get("/api/v1/apps/sessions/session-e001/export", headers=as_("ada"))
+    again = remote.get("/api/v1/agentspecs/sessions/session-e001/export", headers=as_("ada"))
     live.turn = "idle"
     assert json.loads(again.text.split("\n")[0])["turns"] == 2
     unknown = remote.get(
-        "/api/v1/apps/sessions/session-e001/export?format=omnigent-jsonl/1",
+        "/api/v1/agentspecs/sessions/session-e001/export?format=omnigent-jsonl/1",
         headers=as_("ada"),
     )
     assert (unknown.status_code, unknown.json()["detail"]) == (
@@ -369,7 +369,7 @@ def test_an_application_keeping_no_conversations_is_not_exported(
     runtime.make("quiet-notes", quiet, {"app_uid": "app-2", "version": 1})
     events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             headers=as_("ada"),
             json={
                 "agent": "quiet-notes",
@@ -381,7 +381,7 @@ def test_an_application_keeping_no_conversations_is_not_exported(
         )
     )
     refused = remote.get(
-        "/api/v1/apps/sessions/session-e002/export", headers=as_("ada")
+        "/api/v1/agentspecs/sessions/session-e002/export", headers=as_("ada")
     )
     assert (refused.status_code, refused.json()["detail"]) == (
         409,
@@ -390,7 +390,7 @@ def test_an_application_keeping_no_conversations_is_not_exported(
 
 
 def _exported(client: TestClient, uid: str, as_who: str = "ada") -> str:
-    return client.get(f"/api/v1/apps/sessions/{uid}/export", headers=as_(as_who)).text
+    return client.get(f"/api/v1/agentspecs/sessions/{uid}/export", headers=as_(as_who)).text
 
 
 def test_import_answers_a_new_paused_session_that_resumes(
@@ -402,7 +402,7 @@ def test_import_answers_a_new_paused_session_that_resumes(
     _say(remote, "session-i001", "Two")
     text = _exported(remote, "session-i001")
     imported = remote.post(
-        "/api/v1/apps/sessions/import",
+        "/api/v1/agentspecs/sessions/import",
         headers={**as_("bob"), "Content-Type": "application/x-ndjson"},
         content=text,
     )
@@ -426,12 +426,12 @@ def test_import_answers_a_new_paused_session_that_resumes(
     # The importer is the author: Bob's, not Ada's.
     assert (
         remote.get(
-            f"/api/v1/apps/sessions/{said['uid']}", headers=as_("ada")
+            f"/api/v1/agentspecs/sessions/{said['uid']}", headers=as_("ada")
         ).status_code
         == 404
     )
     described = remote.get(
-        f"/api/v1/apps/sessions/{said['uid']}", headers=as_("bob")
+        f"/api/v1/agentspecs/sessions/{said['uid']}", headers=as_("bob")
     ).json()
     assert (
         described["opened_by"]["uid"] == "bob"
@@ -447,7 +447,7 @@ def test_import_answers_a_new_paused_session_that_resumes(
     )
     resumed = events_of(
         remote.post(
-            f"/api/v1/apps/sessions/{said['uid']}/resume",
+            f"/api/v1/agentspecs/sessions/{said['uid']}/resume",
             headers={**as_("bob")},
             json={"agent": "notes-assistant"},
         )
@@ -464,7 +464,7 @@ def test_import_answers_a_new_paused_session_that_resumes(
         "exported_by",
     }
     again = remote.post(
-        "/api/v1/apps/sessions/import",
+        "/api/v1/agentspecs/sessions/import",
         headers={**as_("bob"), "Content-Type": "application/x-ndjson"},
         content=_exported(remote, said["uid"], as_who="bob"),
     )
@@ -483,7 +483,7 @@ def test_import_refuses_what_the_spec_refuses_and_says_an_older_version(
 
     def post(body: str, query: str = "") -> object:
         return remote.post(
-            f"/api/v1/apps/sessions/import{query}", headers=headers, content=body
+            f"/api/v1/agentspecs/sessions/import{query}", headers=headers, content=body
         )
 
     v2 = post(
@@ -536,7 +536,7 @@ def test_import_refuses_what_the_spec_refuses_and_says_an_older_version(
     )
     assert (unknown_app.status_code, unknown_app.json()["detail"]) == (
         422,
-        "The file's application 'nope-app' is not on this runtime: a session is imported where its application runs.",
+        "The file's agent 'nope-app' is not on this runtime: a session is imported where its agent runs.",
     )
     older = post(
         json.dumps({**line, "app": {"id": "notes-assistant", "version": 2}})
@@ -552,4 +552,4 @@ def test_import_refuses_what_the_spec_refuses_and_says_an_older_version(
         for e in asyncio.run(store.entries(older.json()["uid"]))
         if e["kind"] == "imported"
     ]
-    assert "the file is version 2 of the application, this is 3" in row["summary"]
+    assert "the file is version 2 of the agent, this is 3" in row["summary"]

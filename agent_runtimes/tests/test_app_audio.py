@@ -8,7 +8,7 @@ A turn's sound comes in chunks and is heard by the engines a page's and
 ``agent --voice``'s are — here, else by Datalayer's speech service — then
 ``@app.audio`` runs with what was heard, or the words are the person's
 message, marked spoken. ``session.say(text)`` says a line aloud with the
-application's voice, and the person speaking over the agent stops what runs
+agent's voice, and the person speaking over the agent stops what runs
 and reaches ``@app.interrupted``. The hearing is a stand-in on the real
 shapes; nothing here needs a microphone or a model.
 """
@@ -22,22 +22,22 @@ from typing import Any, List
 
 import pytest
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    AgentspecHost,
+    Agent,
     HeardSpeech,
     Interrupted,
     MemoryChannel,
     Said,
     sessions,
 )
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT, heard
 from agent_runtimes.voice import cli as voice_cli
 from agent_runtimes.voice.protocol_audio import AudioNotHeard
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 SAID = "What is the weather like in Paris today?"
 
@@ -76,22 +76,22 @@ async def _nothing(_body: Any = None) -> None:
     return None
 
 
-def talker(voice: bool = True) -> Application:
-    application = Application(id="talker", kind="chat", agent="chat-agent")
+def talker(voice: bool = True) -> Agent:
+    application = Agent(id="talker", kind="chat", extends="chat-agent")
     if voice:
-        application.spec.interface.voice = application.spec.interface.voice.model_copy(
+        application.spec.voice = application.spec.voice.model_copy(
             update={"enabled": True, "output": "always", "voice": "kokoro-af-heart"}
         )
     return application
 
 
-def host(application: Application) -> tuple[AppHost, MemoryChannel]:
+def host(application: Agent) -> tuple[AgentspecHost, MemoryChannel]:
     channel = MemoryChannel()
     return (
-        AppHost(
+        AgentspecHost(
             application,
             channel,
-            recorder=AppRecorder(app=application.spec, send=_nothing),
+            recorder=AgentRecorder(app=application.spec, send=_nothing),
         ),
         channel,
     )
@@ -251,9 +251,9 @@ async def test_a_page_hears_the_line_said_and_the_interruption_as_voice_events()
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=_nothing),
+        recorder=AgentRecorder(app=app, send=_nothing),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     queue = live._open_stream()
     await live.session.say("One moment.")
@@ -279,7 +279,7 @@ async def test_a_page_hears_the_line_said_and_the_interruption_as_voice_events()
 
 
 def test_audio_and_interrupted_are_contribution_points_of_the_platform():
-    from agent_runtimes.apps.plugins import REACTION_POINTS
+    from agent_runtimes.agents.plugins import REACTION_POINTS
 
     assert {"audio", "interrupted"} <= set(REACTION_POINTS)
     assert REACTION_POINTS["audio"].id == "agent.app.audio"

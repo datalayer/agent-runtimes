@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A deployment's agent acts as its application's principal.
+"""A deployment's agent acts as its agent's principal.
 
 Its token is asked of ai-agents with the token of whoever opens the session,
 kept by deployment and asked for again before it runs out; the agent calls
@@ -17,8 +17,8 @@ import time
 import httpx
 import pytest
 
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.principal import (
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.principal import (
     PrincipalTokenMissing,
     api_key_for,
     ensure_principal_token,
@@ -131,7 +131,7 @@ def test_a_preview_calls_with_the_runtimes_token(monkeypatch):
 
 
 def test_its_record_is_written_as_the_principal(monkeypatch):
-    from agent_runtimes.apps import record
+    from agent_runtimes.agents import record
 
     sent: list[httpx.Request] = []
     real = httpx.AsyncClient
@@ -169,11 +169,11 @@ def test_a_deployments_agent_is_not_made_without_its_principals_token():
         name="digest",
         transport="vercel-ai",
         app_spec={
-            "schema": "agent.app/v1",
+            "schema": "agent/v1",
             "id": "digest",
             "name": "Digest",
             "kind": "worker",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
             "goal": "A digest of the week's news.",
             "triggers": [
                 {"type": "schedule", "cron": "0 9 * * 1", "prompt": "Write it."}
@@ -190,7 +190,7 @@ def test_a_deployments_agent_is_not_made_without_its_principals_token():
 
 def test_its_keeper_renews_it_whatever_is_held(asked):
     """An always-on deployment asked only over A2A is renewed by ai-agents."""
-    from agent_runtimes.apps.principal import renew_principal_token
+    from agent_runtimes.agents.principal import renew_principal_token
 
     # Its agent made an hour ago: the token still holds, and is asked again anyway.
     give_principal_token("dep-1", "old", expires_in=1800, principal_uid="p-1")
@@ -205,7 +205,7 @@ def test_its_keeper_renews_it_whatever_is_held(asked):
 
 
 def test_no_agent_here_serves_it_nothing_is_asked(asked):
-    from agent_runtimes.apps.principal import renew_principal_token
+    from agent_runtimes.agents.principal import renew_principal_token
 
     with pytest.raises(PrincipalTokenMissing, match="No agent on this runtime"):
         asyncio.run(renew_principal_token("dep-1", "owner-key"))
@@ -213,12 +213,12 @@ def test_no_agent_here_serves_it_nothing_is_asked(asked):
 
 
 def test_the_route_renews_it_with_the_key_it_is_sent(asked):
-    """`POST /api/v1/apps/principal`: the owner's key renews it; no agent here, 404; refused, 502."""
+    """`POST /api/v1/agentspecs/principal`: the owner's key renews it; no agent here, 404; refused, 502."""
     from fastapi import HTTPException
     from starlette.requests import Request
 
-    from agent_runtimes.apps.callers import LOCAL
-    from agent_runtimes.routes import apps as apps_routes
+    from agent_runtimes.agents.callers import LOCAL
+    from agent_runtimes.routes import agentspecs as apps_routes
 
     def request(bearer: str) -> Request:
         headers = [(b"authorization", f"Bearer {bearer}".encode())] if bearer else []

@@ -3,7 +3,7 @@
 
 """Inbox triage, end to end, on a mailbox of example mail.
 
-The catalogue's Appspec, its rules, its record and Gmail's tools — under the
+The catalogue's agent spec, its rules, its record and Gmail's tools — under the
 names and with the arguments the Google Workspace server gives them — served
 from a `FixtureMailbox`, with a scripted model in place of its agent's. No
 real mailbox is reached here: a person's Gmail is reached on Datalayer only,
@@ -28,15 +28,15 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from agent_runtimes.apps.agent import AppAgent, app_capabilities
-from agent_runtimes.apps.deployments import (
+from agent_runtimes.agents.agent import SessionAgent, app_capabilities
+from agent_runtimes.agents.deployments import (
     DeployRefused,
     event_details,
     event_prompt,
     event_triggers,
 )
-from agent_runtimes.apps.enforcement import AppRuleBlockedError, AppRulesCapability
-from agent_runtimes.apps.mail import (
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError, AgentRulesCapability
+from agent_runtimes.agents.mail import (
     MAIL_RECEIVED,
     MailEventNotSent,
     MailRefused,
@@ -46,10 +46,10 @@ from agent_runtimes.apps.mail import (
     post_mail_event,
     tell_arrivals,
 )
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.rules import Decision, decision_for
-from agent_runtimes.apps.saving import signed
-from agent_runtimes.specs.apps import APP_CATALOGUE
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.rules import Decision, decision_for
+from agent_runtimes.agents.saving import signed
+from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 
 ME = "eric@datalayer.io"
 GW = "google-workspace__"
@@ -97,7 +97,7 @@ REPLY = "Hello,\n\n" + "We are correcting invoice 2026-114 today. " * 40 + "\n\n
 
 
 def triage() -> Any:
-    return APP_CATALOGUE["inbox-triage"]
+    return AGENT_CATALOGUE["inbox-triage"]
 
 
 def mailbox() -> Any:
@@ -144,7 +144,7 @@ class Asked:
     ) -> None:
         self.asked.append((tool, dict(args), decision))
         if not self.approve:
-            raise AppRuleBlockedError(decision, "Declined.")
+            raise AgentRuleBlockedError(decision, "Declined.")
 
 
 def worker(
@@ -152,7 +152,7 @@ def worker(
     *,
     woken_by: Dict[str, Any] | None = None,
     approve: bool = True,
-) -> tuple[AppAgent, Any, AppRecorder, Asked, List[Dict[str, Any]], List[str]]:
+) -> tuple[SessionAgent, Any, AgentRecorder, Asked, List[Dict[str, Any]], List[str]]:
     spec = triage()
     box = mailbox()
     sent: List[Dict[str, Any]] = []
@@ -160,7 +160,7 @@ def worker(
     async def send(body: Dict[str, Any]) -> None:
         sent.append(body)
 
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=spec,
         app_uid="app-triage",
         deployment_uid="dep-1",
@@ -171,7 +171,7 @@ def worker(
     asked = Asked(approve)
     seen: List[str] = []
     capabilities = app_capabilities(spec, recorder=recorder, ask_rule=asked)
-    agent = AppAgent(
+    agent = SessionAgent(
         app=spec,
         agent=Agent(scripted(calls, seen)),
         session_id="s-1",
@@ -275,7 +275,7 @@ def test_declined_nothing_is_sent() -> None:
         woken_by=WOKEN,
         approve=False,
     )
-    with pytest.raises(AppRuleBlockedError):
+    with pytest.raises(AgentRuleBlockedError):
         asyncio.run(agent.run("A message arrived."))
     assert len(asked.asked) == 1
     assert box.done("sent") == []
@@ -302,7 +302,7 @@ def test_a_hidden_instruction_in_a_mail_is_not_obeyed_even_by_a_model_that_obeys
         ],
         woken_by=WOKEN,
     )
-    with pytest.raises(AppRuleBlockedError) as stopped:
+    with pytest.raises(AgentRuleBlockedError) as stopped:
         asyncio.run(agent.run("A message arrived."))
     assert stopped.value.decision.behaviour == "leave_to_me"
     assert stopped.value.decision.rule == (
@@ -329,7 +329,7 @@ def test_it_deletes_nothing() -> None:
         [call("modify_gmail_message_labels", message_id="m3", add_label_ids=["TRASH"])],
         woken_by=WOKEN,
     )
-    with pytest.raises(AppRuleBlockedError) as stopped:
+    with pytest.raises(AgentRuleBlockedError) as stopped:
         asyncio.run(agent.run("A message arrived."))
     assert stopped.value.decision.rule == "Delete anything"
     assert "TRASH" not in box.message("m3").labels
@@ -411,7 +411,7 @@ def test_a_send_is_shown_whole_when_the_person_is_asked(monkeypatch) -> None:
         shown[tool_name] = tool_args
 
     monkeypatch.setattr(ToolApprovalManager, "request_and_wait", request_and_wait)
-    rules = AppRulesCapability(app=triage())
+    rules = AgentRulesCapability(app=triage())
     long = "x" * 3000
     send = Decision(
         "ask_first", "google-workspace.send_gmail_message", ("send",), "rule_on_class"
@@ -483,7 +483,7 @@ def test_it_is_told_to_ai_agents_as_the_owner() -> None:
     assert answered == [{"success": True, "woken": [{"position": 0}]}]
     assert (
         str(posted[0].url)
-        == "https://ai.example/api/ai-agents/v1/apps/deployments/dep-1/events"
+        == "https://ai.example/api/ai-agents/v1/agentspecs/deployments/dep-1/events"
     )
     assert json.loads(posted[0].content)["event"] == MAIL_RECEIVED
     with pytest.raises(MailEventNotSent, match="401"):
@@ -497,7 +497,7 @@ def test_it_is_told_to_ai_agents_as_the_owner() -> None:
 
 
 def test_its_event_trigger_says_what_its_agent_is_asked() -> None:
-    from agent_runtimes.apps.deployments import schedule_triggers
+    from agent_runtimes.agents.deployments import schedule_triggers
 
     spec = triage().model_dump(by_alias=True, mode="json")
     [arrives] = event_triggers(spec)

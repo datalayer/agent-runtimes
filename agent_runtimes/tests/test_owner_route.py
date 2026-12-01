@@ -49,8 +49,8 @@ def a_persons_runtime(
     list[dict[str, Any]]
         What was asked of IAM and ai-agents, in order.
     """
-    from agent_runtimes.apps import principal
-    from agent_runtimes.apps.anonymous_shared import ANONYMOUS_SHARED_ENV
+    from agent_runtimes.agents import principal
+    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
 
     principal.forget_runtime_proof()
     monkeypatch.delenv(ANONYMOUS_SHARED_ENV, raising=False)
@@ -156,7 +156,7 @@ def test_an_identity_iam_no_longer_accepts_is_said(
 
 def test_the_anonymous_shared_runtime_runs_for_nobody(monkeypatch: pytest.MonkeyPatch) -> None:
     """The Anonymous Shared Runtime answers no account."""
-    from agent_runtimes.apps.anonymous_shared import ANONYMOUS_SHARED_ENV
+    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
 
     monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")
     answer = client().get("/api/v1/owner")
@@ -181,7 +181,7 @@ def serving(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     str
         The principal's token.
     """
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-1"])
@@ -217,7 +217,7 @@ def test_a_deployments_runtime_without_its_principal_runs_for_nobody(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A served deployment with no principal token held acts in nobody's name."""
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-9"])
@@ -416,7 +416,7 @@ def test_the_skill_catalogue_says_ready_truthfully(
 
 def test_an_applications_equipment_says_an_identity_skill_not_ready_and_why() -> None:
     """An active skill without its identity is not ready, with the sentence."""
-    from agent_runtimes.apps.equipment import equipment
+    from agent_runtimes.agents.equipment import equipment
 
     spec = {"skills": ["datalayer-whoami:1.0.0", "crawl:0.0.1"]}
     said = equipment(
@@ -446,7 +446,7 @@ def _proof() -> str:
 
 @pytest.fixture(scope="module")
 def runtime_app() -> FastAPI:
-    """The runtime's application, with its production middleware."""
+    """The runtime's agent, with its production middleware."""
     from agent_runtimes.app import create_app
 
     return create_app()
@@ -461,10 +461,10 @@ def launched(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     None
         Control to the test, with the launched runtime set up.
     """
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     async def nothing_read(*_: Any) -> None:
-        """Nothing is read of the launched application."""
+        """Nothing is read of the launched agent."""
         return None
 
     monkeypatch.setattr(principal, "read_launched_app", nothing_read)
@@ -482,8 +482,8 @@ def test_the_sandbox_reaches_the_identity_and_the_events_only_while_code_runs(
     runtime_app: FastAPI, launched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Through OwnRoutesOnly: the identity at any time, the events while code runs."""
-    from agent_runtimes.apps import enforcement
-    from agent_runtimes.apps.anonymous_shared import ANONYMOUS_SHARED_ENV
+    from agent_runtimes.agents import enforcement
+    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
 
     sandbox = TestClient(runtime_app, client=POD)
     # Who it runs for is its owner's public face there: answered at any time.
@@ -610,7 +610,7 @@ def two_deployments(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, str]]
     dict[str, str]
         Each agent's principal token, by agent id.
     """
-    from agent_runtimes.apps import enforcement, principal
+    from agent_runtimes.agents import enforcement, principal
 
     tokens = {}
     for agent, deployment, account in (
@@ -650,17 +650,17 @@ def test_the_sandbox_of_one_agent_never_acts_as_another(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The principal is the running agent's: what the caller names selects none."""
-    from agent_runtimes.apps import enforcement
+    from agent_runtimes.agents import enforcement
 
     def upstream() -> list[dict[str, Any]]:
         return [each for each in a_persons_runtime if "/events" in each["url"]]
 
-    # No code running: nothing is done in an application's name, whoever is named.
+    # No code running: nothing is done in an agent's name, whoever is named.
     for named in ("agent-a", "agent-b", "", "notes"):
         idle = client().get("/api/v1/owner/events", params={"agent_id": named})
         assert idle.status_code in (409, 422), (named, idle.text)
     assert upstream() == []
-    # And who it runs for is not said among two applications.
+    # And who it runs for is not said among two agents.
     assert client().get("/api/v1/owner").status_code == 409
 
     # A's code runs: A's sandbox asking for B's events is refused, nothing sent.
@@ -751,8 +751,8 @@ def runtime_kind(
     str
         The kind set up.
     """
-    from agent_runtimes.apps import enforcement, principal
-    from agent_runtimes.apps.anonymous_shared import ANONYMOUS_SHARED_ENV
+    from agent_runtimes.agents import enforcement, principal
+    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
     from agent_runtimes.tools import social
 
     kind = request.param
@@ -799,7 +799,7 @@ def test_a_skill_is_ready_exactly_where_its_route_answers_its_sandbox(
     runs: what is asked is whether the sandbox's call is answered then, by
     the production middleware and the route, with the services faked.
     """
-    from agent_runtimes.apps import enforcement
+    from agent_runtimes.agents import enforcement
     from agent_runtimes.routes import library
     from agent_runtimes.tools import social
 
@@ -837,7 +837,7 @@ def test_mail_is_said_unavailable_where_an_application_is_served(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A social token held there is no way to mail: the route is not the sandbox's."""
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
     from agent_runtimes.tools import social
 
     social.give_social_token("a-social-token")
@@ -851,8 +851,8 @@ def test_a_publication_is_not_ready_without_the_owners_launch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Served with no launch proof: the gate answers no publication, readiness says so."""
-    from agent_runtimes.apps import principal
-    from agent_runtimes.apps.anonymous_shared import sandbox_may_publish
+    from agent_runtimes.agents import principal
+    from agent_runtimes.agents.anonymous_shared import sandbox_may_publish
 
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     assert principal.kernel_holds_owner_secrets() is True
@@ -860,7 +860,7 @@ def test_a_publication_is_not_ready_without_the_owners_launch(
         owner.identity_refusal("datalayer-library-publish")
         == owner.NOT_THE_OWNERS_ASKING
     )
-    monkeypatch.setattr("agent_runtimes.apps.enforcement.code_is_running", lambda: True)
+    monkeypatch.setattr("agent_runtimes.agents.enforcement.code_is_running", lambda: True)
     assert sandbox_may_publish("POST", "/api/v1/library/items/x/publish") is False
 
 
@@ -902,7 +902,7 @@ def test_a_named_agent_that_serves_no_deployment_is_not_ready_on_anothers_princi
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A Preview beside a deployment: its readiness never borrows the deployment's identity."""
-    from agent_runtimes.apps import enforcement, principal
+    from agent_runtimes.agents import enforcement, principal
 
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-1"])

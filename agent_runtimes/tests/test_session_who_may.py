@@ -16,12 +16,12 @@ import pytest
 from fastapi.testclient import TestClient
 from reactor.ui import UiAction
 
-from agent_runtimes.apps import sessions
-from agent_runtimes.apps.callers import Caller, CallerRefused
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.session import TextQuestion
-from agent_runtimes.apps.anonymous_shared import NOTHING_KEPT
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.agents import sessions
+from agent_runtimes.agents.callers import Caller, CallerRefused
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.session import TextQuestion
+from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
+from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
@@ -52,7 +52,7 @@ class KindsVerifier:
 @pytest.fixture()
 def kinds(runtime: Runtime, monkeypatch: pytest.MonkeyPatch) -> Iterator[Runtime]:  # noqa: F811 - the fixture
     monkeypatch.setattr(routes, "VERIFIER", KindsVerifier())
-    # A visitor's token reaches the one application it names, checked
+    # A visitor's token reaches the one agent it names, checked
     # elsewhere: here every caller reaches the test's agent.
     monkeypatch.setattr(routes, "_reaches", lambda caller, agent: None)
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
@@ -63,7 +63,7 @@ def _open_as(uid: str, caller: Caller) -> sessions.LiveSession:
     """A session opened by a caller of any kind, held here."""
     return sessions.new_session(
         agent_id="notes-assistant",
-        app=load_app(ASSISTANT),
+        app=load_agent(ASSISTANT),
         instance={"app_uid": "app-1", "version": 3},
         opened_by=caller,
         acts_as={"kind": "person", "uid": caller.uid},
@@ -88,7 +88,7 @@ OPERATIONS: Dict[str, Any] = {
 def _call(client: TestClient, uid: str, operation: str, token: str) -> Any:
     method, path, body = OPERATIONS[operation]
     return client.request(
-        method, f"/api/v1/apps/sessions/{uid}{path}", headers=as_(token), json=body
+        method, f"/api/v1/agentspecs/sessions/{uid}{path}", headers=as_(token), json=body
     )
 
 
@@ -126,7 +126,7 @@ def test_an_embeds_visitor_is_refused_clone_export_and_resume(
     # Nothing is kept: once this runtime no longer holds it, a resume finds nothing.
     sessions._SESSIONS.pop("session-m002", None)
     answer = remote.post(
-        "/api/v1/apps/sessions/session-m002/resume",
+        "/api/v1/agentspecs/sessions/session-m002/resume",
         headers=as_("visitor-1"),
         json={"agent": "notes-assistant"},
     )
@@ -135,7 +135,7 @@ def test_an_embeds_visitor_is_refused_clone_export_and_resume(
     # An embedded session's record names nobody who opened it: resumed only while held.
     sessions._SESSIONS.pop("session-m003", None)
     embed = remote.post(
-        "/api/v1/apps/sessions/session-m003/resume",
+        "/api/v1/agentspecs/sessions/session-m003/resume",
         headers=as_("embed-1"),
         json={"agent": "notes-assistant"},
     )
@@ -165,7 +165,7 @@ def test_the_first_answer_to_a_pending_question_wins(
         stream = live._answered(first)
         assert stream is not None and live.turn == "running"
         second = remote.post(
-            "/api/v1/apps/sessions/session-m004/messages",
+            "/api/v1/agentspecs/sessions/session-m004/messages",
             headers=as_("ada"),
             json={"text": "that one"},
         )

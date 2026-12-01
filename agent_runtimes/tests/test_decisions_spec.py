@@ -3,7 +3,7 @@
 
 """Decisions: a kind of the catalogue, and a capability an agent's spec names.
 
-An agent decides only when its spec says ``decisions: <id>:<version>``; the
+An agent decides only when its spec says ``decider: <id>:<version>``; the
 capability brings the ``decide`` backend tool. The generated catalogue, the
 ``Agentspec`` rule, what the runtime says of an agent, and the generators'
 checks against the agentspecs clone (skipped where there is no clone).
@@ -21,7 +21,7 @@ from pydantic import ValidationError
 from agent_runtimes.config.frontend_config import get_frontend_config
 from agent_runtimes.routes import agents as agents_route
 from agent_runtimes.specs.agents import get_agent_spec, list_agentspecs
-from agent_runtimes.specs.apps import APP_CATALOGUE
+from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 from agent_runtimes.specs.decisions import (
     DECISIONS_CATALOGUE,
     get_decisions,
@@ -71,34 +71,35 @@ def test_an_agent_has_decide_exactly_when_its_spec_names_decisions() -> None:
     deciders = []
     for agent in list_agentspecs():
         has_tool = DECIDE_TOOL in [_base(tool) for tool in agent.backend_tools]
-        assert has_tool == bool(agent.decisions), agent.id
-        if agent.decisions:
-            assert decisions_spec(agent.decisions).enabled, agent.id
+        assert has_tool == bool(agent.decider), agent.id
+        if agent.decider:
+            assert decisions_spec(agent.decider).enabled, agent.id
             deciders.append(agent.id)
     assert "chat-agent" in deciders
     # Not every agent decides.
     assert len(deciders) < len(list_agentspecs())
 
 
-def test_an_application_that_lists_decide_runs_an_agent_that_decides() -> None:
+def test_every_agent_of_the_catalogue_that_decides_names_a_decider() -> None:
     seen = 0
-    for app in APP_CATALOGUE.values():
-        if DECIDE_TOOL not in [_base(tool) for tool in app.backend_tools]:
+    for app in AGENT_CATALOGUE.values():
+        agent = get_agent_spec(app.id)
+        assert agent is not None, app.id
+        if DECIDE_TOOL not in [_base(tool) for tool in agent.backend_tools]:
             continue
         seen += 1
-        agent = get_agent_spec(_base(app.agent))
-        assert agent is not None and agent.decisions, app.id
+        assert agent.decider, app.id
     assert seen > 0
 
 
 def test_the_agentspec_type_keeps_the_rule() -> None:
     base: dict[str, Any] = {"id": "mine", "name": "Mine", "description": "An agent."}
-    assert Agentspec(**base).decisions is None
-    assert Agentspec(**base, decisions="jev:0.0.1").backend_tools == [DECIDE_TOOL]
+    assert Agentspec(**base).decider is None
+    assert Agentspec(**base, decider="jev:0.0.1").backend_tools == [DECIDE_TOOL]
     with pytest.raises(ValidationError, match="its spec names no decisions"):
         Agentspec(**base, backend_tools=["decide:0.0.1"])
     with pytest.raises(ValidationError, match="has no 'oracle:0.0.1'"):
-        Agentspec(**base, decisions="oracle:0.0.1")
+        Agentspec(**base, decider="oracle:0.0.1")
 
 
 def test_the_runtime_says_whether_an_agent_decides_and_with_which_model(
@@ -143,11 +144,11 @@ def test_the_generator_gives_decide_to_an_agent_that_names_decisions() -> None:
     from generate_decisions import apply_agent_decisions
 
     agents: list[dict[str, Any]] = [
-        {"id": "decider", "decisions": "jev", "backend_tools": ["runtime-echo:0.0.1"]},
+        {"id": "decider", "decider": "jev", "backend_tools": ["runtime-echo:0.0.1"]},
         {"id": "plain", "backend_tools": ["runtime-echo:0.0.1"]},
     ]
     apply_agent_decisions(agents, CLONE / "agents")
-    assert agents[0]["decisions"] == "jev:0.0.1"
+    assert agents[0]["decider"] == "jev:0.0.1"
     assert agents[0]["backend_tools"] == ["runtime-echo:0.0.1", "decide:0.0.1"]
     assert agents[1]["backend_tools"] == ["runtime-echo:0.0.1"]
 
@@ -158,14 +159,14 @@ def test_the_generator_gives_decide_to_an_agent_that_names_decisions() -> None:
     [
         (
             {"id": "sneaky", "backend_tools": ["decide:0.0.1"]},
-            "agent 'sneaky' lists the backend tool `decide` but its spec names no decisions",
+            "agent 'sneaky' lists the backend tool `decide` but its spec names no decider",
         ),
         (
-            {"id": "lost", "decisions": "oracle:0.0.1"},
+            {"id": "lost", "decider": "oracle:0.0.1"},
             "agent 'lost' names decisions 'oracle:0.0.1', which the decisions catalogue does not have",
         ),
         (
-            {"id": "late", "decisions": "jev:9.9.9"},
+            {"id": "late", "decider": "jev:9.9.9"},
             "agent 'late' names decisions 'jev:9.9.9'; the catalogue has jev:0.0.1",
         ),
     ],
@@ -178,27 +179,6 @@ def test_the_generator_refuses_in_a_sentence_naming_the_agent(
     with pytest.raises(SystemExit) as refused:
         apply_agent_decisions([agent], CLONE / "agents")
     assert why in str(refused.value)
-
-
-@needs_clone
-def test_the_generator_refuses_an_application_deciding_through_an_agent_that_does_not() -> (
-    None
-):
-    from generate_decisions import check_app_decisions
-
-    check_app_decisions(
-        [{"id": "ok", "agent": "chat-agent:0.0.1", "backend_tools": ["decide"]}],
-        CLONE / "apps",
-    )
-    with pytest.raises(SystemExit) as refused:
-        check_app_decisions(
-            [{"id": "bad", "agent": "agent-shell:0.0.1", "backendTools": ["decide"]}],
-            CLONE / "apps",
-        )
-    assert (
-        "application 'bad' lists the backend tool `decide` but its agent "
-        "'agent-shell' names no decisions" in str(refused.value)
-    )
 
 
 @needs_clone

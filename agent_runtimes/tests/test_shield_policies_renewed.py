@@ -28,7 +28,7 @@ import pytest
 from agent_shield.saas import PolicyUnavailable
 from websockets.asyncio.server import ServerConnection, serve
 
-from agent_runtimes.apps import principal
+from agent_runtimes.agents import principal
 from agent_runtimes.guardrails import managed_policies
 from agent_runtimes.guardrails.managed_policies import (
     account_of_token,

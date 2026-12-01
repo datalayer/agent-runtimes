@@ -93,9 +93,9 @@ def test_where_the_sandbox_may_not_hold_its_keys_it_is_left_out_and_nothing_is_r
     assert declared.left_out(having).skills == {}
     assert declared.left_out(having, sandbox_holds=False).skills == {"image-stock": []}
     # An optional secret of a skill is no reason to refuse a runtime its owner did not launch.
-    assert declared.kernel_refused(having, "An application") == []
+    assert declared.kernel_refused(having, "An agent") == []
     # A required one still is.
-    assert declared_secrets(skills=["github"]).kernel_refused(having, "An application")
+    assert declared_secrets(skills=["github"]).kernel_refused(having, "An agent")
 
 
 def test_declarations_merge():

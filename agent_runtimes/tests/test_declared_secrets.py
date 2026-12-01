@@ -45,7 +45,7 @@ from agent_runtimes.guardrails.declared_secrets import (
     server_env_names,
 )
 from agent_runtimes.types import Agentspec, MCPServer, SkillSpec
-from agent_runtimes.types.types import AppSpec
+from agent_runtimes.types.types import AgentSpec
 
 UNDECLARED = "r19-undeclared-" + uuid.uuid4().hex
 SERVER_SECRET = "r19-server-" + uuid.uuid4().hex
@@ -151,13 +151,11 @@ def test_the_library_s_crop_monitoring_declares_its_servers_and_skills() -> None
 
     spec = get_library_agent_spec("crop-monitoring")
     declared = declared_secrets(spec, resolve_agent=get_library_agent_spec)
-    # earthdata's bearer and tavily's key. The crawl skill asks no key (agentspecs,
-    # 25 November 2026): Tavily's is its MCP server's, sent from this process, and
-    # no longer reaches the kernel, where the code the model writes runs.
+    # earthdata's bearer, sent from this process: it never reaches the kernel,
+    # where the code the model writes runs. Folded with its application, it
+    # reaches earthdata alone (agentspecs, 1 December 2026).
     assert declared.consumers["the MCP server earthdata"] == {"DATALAYER_API_KEY"}
-    assert declared.consumers["the MCP server tavily"] == {"TAVILY_API_KEY"}
-    assert "TAVILY_API_KEY" in declared.runtime
-    assert "TAVILY_API_KEY" not in declared.kernel
+    assert "the MCP server tavily" not in declared.consumers
     assert "DATALAYER_API_KEY" not in declared.kernel
     # The download's script reads the Earthdata login in the sandbox: offered
     # there when the account has it, never required (agentspecs 0.0.65).
@@ -168,13 +166,13 @@ def test_the_library_s_crop_monitoring_declares_its_servers_and_skills() -> None
 
 
 def test_an_application_s_connections_and_signed_user_are_declared() -> None:
-    # As the Appspec says it — `host.user: signed` — read through the real model.
-    app = AppSpec.model_validate(
+    # As the agent spec says it — `host.user: signed` — read through the real model.
+    app = AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "connections": [{"server": "tavily:0.0.1"}],
+            "mcp_servers": [{"server": "tavily:0.0.1"}],
             "deployment": {"embedded": {"host": {"user": "signed"}}},
         }
     )
@@ -542,7 +540,7 @@ def test_the_companion_names_the_runtime_s_owner_once(
 def test_nothing_but_the_pod_names_the_runtime_s_owner(
     runtime: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps import callers
+    from agent_runtimes.agents import callers
 
     monkeypatch.delenv("DATALAYER_USER_UID", raising=False)
     monkeypatch.setattr(callers, "is_the_pod", lambda host, secret: False)
@@ -656,22 +654,23 @@ def test_what_a_server_s_scripts_read_is_offered_to_the_kernel_never_required() 
     assert env_for_server(env, download) == {"R19_SERVER_TOKEN": SERVER_SECRET}
 
 
-# --- the application the runtime was launched for ------------------------------
+# --- the agent the runtime was launched for ------------------------------
 
 WEB_APP = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "web-research",
     "name": "Web Research",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
-    "connections": [{"server": "tavily:0.0.1"}],
+    # An agent that starts with nothing optional: Tavily is required of it.
+    "extends": "blank:0.0.1",
+    "mcp_servers": [{"server": "tavily:0.0.1"}],
 }
 TAVILY = "r19-tavily-" + uuid.uuid4().hex
 
 
 @pytest.fixture()
 def launch_clean(monkeypatch: pytest.MonkeyPatch):
-    """No application launched for, no Tavily key on this machine.
+    """No agent launched for, no Tavily key on this machine.
 
     Yields
     ------
@@ -734,7 +733,7 @@ def test_a_runtime_launched_for_an_application_keeps_its_connection_s_secret(
     assert os.environ["TAVILY_API_KEY"] == TAVILY
     assert "R19_UNDECLARED_TOKEN" not in os.environ
     assert "TAVILY_API_KEY" not in runtime.sandbox.kernel
-    # The application's own configure, later, finds it and takes nothing back.
+    # The agent's own configure, later, finds it and takes nothing back.
     assert _configure(runtime, "r19-bare", []).status_code == 200
     assert os.environ["TAVILY_API_KEY"] == TAVILY
 
@@ -1057,7 +1056,7 @@ def _as_if_declared(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_library_spec_that_declares_one_configures_nothing(
     runtime: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
     from agent_runtimes.routes import agents
 
     monkeypatch.delenv(REDIRECTED, raising=False)
@@ -1099,7 +1098,7 @@ def test_starting_servers_does_not_set_one_whatever_brought_it(
 async def test_a_server_that_declares_one_is_not_started_with_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
     from agent_runtimes.routes import agents
     from agent_runtimes.routes.acp import _agents
 
@@ -1155,12 +1154,12 @@ async def test_no_agent_is_made_from_a_spec_that_declares_one() -> None:
 
 
 def test_a_signed_users_secret_is_the_platforms_though_it_is_named_as_its_own() -> None:
-    """Declared by the deployment's own Appspec, set as any other."""
-    from agent_runtimes.apps.host_user import secret_variable
+    """Declared by the deployment's own agent spec, set as any other."""
+    from agent_runtimes.agents.host_user import secret_variable
 
     declared = declared_secrets(
         app_spec={
-            "connections": [],
+            "mcp_servers": [],
             "deployment": {"embedded": {"host": {"user": "signed"}}},
         },
         app_instance={"deployment_uid": "dep-1"},
@@ -1203,7 +1202,7 @@ def test_a_spec_read_for_a_deployment_is_held_to_them_wherever_it_is_read() -> N
 def test_a_runtime_launched_for_a_deployment_is_held_to_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     monkeypatch.setattr(principal, "launched_for", lambda: "dep-1")
     with pytest.raises(ReservedSecretName):
@@ -1217,7 +1216,7 @@ def test_a_runtime_launched_for_a_deployment_is_held_to_them(
 def test_a_runtime_serving_a_deployment_is_held_to_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     with pytest.raises(ReservedSecretName):
@@ -1234,7 +1233,7 @@ KERNEL_SECRET = "the-owners-" + uuid.uuid4().hex
 
 
 def _as_launched_by_a_visitor(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     monkeypatch.setattr(principal, "launched_for", lambda: "dep-1")
     monkeypatch.setattr(principal, "kernel_holds_owner_secrets", lambda: False)
@@ -1339,7 +1338,7 @@ async def test_no_agent_is_made_for_a_visitor_from_what_needs_one_in_the_kernel(
 ) -> None:
     from fastapi import HTTPException
 
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
     from agent_runtimes.routes import agents
     from agent_runtimes.specs import skills
 
@@ -1358,7 +1357,7 @@ async def test_no_agent_is_made_for_a_visitor_from_what_needs_one_in_the_kernel(
 
 
 def test_a_persons_own_runtime_keeps_its_kernel(runtime: Any) -> None:
-    from agent_runtimes.apps.principal import kernel_holds_owner_secrets
+    from agent_runtimes.agents.principal import kernel_holds_owner_secrets
 
     assert kernel_holds_owner_secrets()
     response = _configure(runtime, "r19-agent", ACCOUNT)

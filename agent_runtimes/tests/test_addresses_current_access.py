@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Who may call an application's addresses is its deployment's, as it says now.
+"""Who may call an agent's addresses is its deployment's, as it says now.
 
 Decided 18 November 2026: "Someone removed from 'People I invite' should lose access
 at once, rather than when the runtime restarts." A runtime launched for a deployment

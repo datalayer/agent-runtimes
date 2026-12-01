@@ -29,7 +29,7 @@ from agent_runtimes.agent.session import (
     is_session_agui_url,
     session_agui_url,
 )
-from agent_runtimes.apps import sessions
+from agent_runtimes.agents import sessions
 from agent_runtimes.chat.commands import _BUILTIN_GROUPS, pause, resume
 from agent_runtimes.chat.commands import sessions as sessions_command
 from agent_runtimes.commands import sessions as command
@@ -148,7 +148,7 @@ def _say(client: TestClient, tux: Any, text: str) -> str:
 
 def test_the_prompt_sends_its_turns_to_its_agents_sessions() -> None:
     url = session_agui_url("http://127.0.0.1:8123/", "default")
-    assert url == "http://127.0.0.1:8123/api/v1/apps/agents/default/ag-ui/"
+    assert url == "http://127.0.0.1:8123/api/v1/agentspecs/agents/default/ag-ui/"
     assert is_session_agui_url(url)
     assert not is_session_agui_url("http://127.0.0.1:8123/api/v1/ag-ui/default/")
     session = AgentSession(server_url="http://127.0.0.1:8123", agent_id="default")
@@ -307,7 +307,7 @@ def test_agent_sessions_pause(wired: TestClient, marketer: Said) -> None:  # noq
 
 def test_an_older_runtime_is_talked_to_as_before_and_said() -> None:
     """Found on r1, 11 November 2026: the pool ran 1.5.128, and the prompt's
-    first turn answered 404 *The agent default runs no application*. A
+    first turn answered 404 *The agent default runs no agent*. A
     runtime says whether it keeps agent sessions; its version is no proof (a
     checkout says a stale one).
     """
@@ -328,7 +328,7 @@ def test_an_older_runtime_is_talked_to_as_before_and_said() -> None:
         "default",
         get=says(200, {"version": "1.5.120", "agent_sessions": True}),
     )
-    assert (url, said) == ("http://runtime/api/v1/apps/agents/default/ag-ui/", "")
+    assert (url, said) == ("http://runtime/api/v1/agentspecs/agents/default/ag-ui/", "")
     url, said = conversation_url(
         "http://runtime", "default", get=says(200, {"version": "1.5.128"})
     )
@@ -402,7 +402,7 @@ def test_sessions_with_a_number_or_a_uid_switches_the_prompt(
     assert again.session.session_uid == first_uid
     left = wired.get(f"{SESSIONS}/{other}", headers=as_("ada")).json()
     assert left["state"] == "open"
-    # By its uid as well; `--app` still lists one application's.
+    # By its uid as well; `--app` still lists one agent's.
     assert _run(sessions_command, again, "--app no-such-app") == [
         "No session of no-such-app yet."
     ]

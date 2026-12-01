@@ -10,7 +10,7 @@ def test_a2ui_jupyter_output_chat_spec_drives_the_frontend_demo_tool() -> None:
     spec = get_agent_spec("jupyter-output-presenter")
 
     assert spec is not None
-    assert spec.protocol == "vercel-ai"
+    assert spec.transport == "vercel-ai"
     assert spec.sandbox_variant == "jupyter-server"
     assert len(spec.suggestions) == 6
 

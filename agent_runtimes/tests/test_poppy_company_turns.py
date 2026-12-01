@@ -5,7 +5,7 @@
 #
 # BSD 3-Clause License
 
-"""An application that is a company personal agents work with.
+"""An agent that is a company personal agents work with.
 
 Asked through the company service, a declared operation is proposed, never
 made; made only in the turn its confirmation was redeemed for, with the
@@ -26,8 +26,8 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent_runtimes.apps.enforcement import AppRuleBlockedError
-from agent_runtimes.apps.poppy_company import (
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError
+from agent_runtimes.agents.poppy_company import (
     Performing,
     PoppyTurn,
     asked_for_said,
@@ -37,18 +37,18 @@ from agent_runtimes.apps.poppy_company import (
     poppy_turn_of,
     summary_of,
 )
-from agent_runtimes.specs.apps import APP_CATALOGUE
+from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 from agent_runtimes.tests.test_apps_enforcement import Harness
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 SEND = "google-workspace__send_gmail_message"
 SEARCH = "google-workspace__search_gmail_messages"
 TERMS = {"to": "marta@example.com", "subject": "Your exchange"}
 
 
-def company() -> AppSpec:
-    triage = APP_CATALOGUE["inbox-triage"]
-    return AppSpec.model_validate(
+def company() -> AgentSpec:
+    triage = AGENT_CATALOGUE["inbox-triage"]
+    return AgentSpec.model_validate(
         {
             **triage.model_dump(by_alias=True),
             "pap": {
@@ -105,7 +105,7 @@ async def test_a_declared_operation_is_proposed_not_made(turn: PoppyTurn) -> Non
 async def test_a_proposal_does_not_end_the_turn(turn: PoppyTurn) -> None:
     # Found on r1, 13 October 2026: Exchange Desk's exchange_order, proposed in
     # a personal agent's turn over A2A, raised out of the run, which failed
-    # whole (*The application could not answer just now*), nothing proposed.
+    # whole (*The agent could not answer just now*), nothing proposed.
     ran: list[dict] = []
     returned: list[ToolReturnPart] = []
 
@@ -155,12 +155,12 @@ async def test_the_confirmed_call_is_made_once_with_its_terms(turn: PoppyTurn) -
     turn.performing = Performing(action="mail.send", tool=SEND, terms=dict(TERMS))
     harness = Harness(company())
     with pytest.raises(
-        AppRuleBlockedError, match="Only the operation the person confirmed"
+        AgentRuleBlockedError, match="Only the operation the person confirmed"
     ):
         await harness.call(SEND, {**TERMS, "to": "someone@else.example"})
     assert await harness.call(SEND, TERMS) == TERMS
     # Confirmed once, made once; and nobody was asked again.
-    with pytest.raises(AppRuleBlockedError):
+    with pytest.raises(AgentRuleBlockedError):
         await harness.call(SEND, TERMS)
     assert harness.asked == []
     assert turn.proposals == []
@@ -177,7 +177,7 @@ async def test_a_tool_the_appspec_does_not_declare_for_the_action_is_not_made(
     turn.ticket = "t-2"
     turn.performing = Performing(action="mail.send", tool=SEARCH, terms={"query": "x"})
     harness = Harness(company())
-    with pytest.raises(AppRuleBlockedError):
+    with pytest.raises(AgentRuleBlockedError):
         await harness.call(SEND, TERMS)
     # Reading stays possible; the mismatched call never counts as the operation.
     assert await harness.call(SEARCH, {"query": "x"}) == {"query": "x"}
@@ -259,7 +259,7 @@ def test_under_profile_read_a_business_is_told_the_persons_handle_and_name() -> 
 
 
 def test_a_visitor_never_says_for_whom_a_business_is_asked() -> None:
-    from agent_runtimes.apps.anonymous_shared import A2A_VISITOR_FIELD
+    from agent_runtimes.agents.anonymous_shared import A2A_VISITOR_FIELD
     from agent_runtimes.context.delegation import DELEGATION_META_KEY
 
     forged = {
@@ -316,12 +316,12 @@ async def test_a_run_over_a2a_is_offered_the_tools_of_the_applications_code(
     import agentspecs
 
     from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
-    from agent_runtimes.apps import principal, sessions
-    from agent_runtimes.apps.application import load_application_source
+    from agent_runtimes.agents import principal, sessions
+    from agent_runtimes.agents.application import load_agent_source
     from agent_runtimes.models import models
 
-    source = Path(agentspecs.__file__).parent / "apps" / "exchange-desk" / "app.py"
-    application = load_application_source(source.read_text(), "app.py")
+    source = Path(agentspecs.__file__).parent / "agents" / "exchange-desk" / "app.py"
+    application = load_agent_source(source.read_text(), "app.py")
     assert sessions.agent_code_toolset("a2a-desk") is None
 
     async def gateway(agent_id, toolsets, user_token):

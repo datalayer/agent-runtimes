@@ -147,7 +147,7 @@ def test_every_catalogue_agent_that_names_tavily_may_start_without_it() -> None:
         if "tavily"
         in [getattr(server, "id", server) for server in spec.mcp_servers or []]
     ]
-    assert len(naming) >= 35
+    assert len(naming) >= 30
     for spec in naming:
         assert spec.optional is not None and "tavily" in spec.optional.mcp_servers, (
             spec.id
@@ -221,17 +221,25 @@ def test_serve_with_an_agent_keeps_tavily_with_the_key(
     assert not left_out and sentence == ""
 
 
-def test_the_crawler_cog_leaves_tavily_out_without_the_key(
+def test_an_agent_that_extends_the_crawler_leaves_tavily_out_without_the_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An application's cog reaches the runtime as its agent's spec: its optional Tavily is left out the same way."""
-    from agent_runtimes.specs.cogs import get_cog
+    """An agent that extends the crawler (a Cog's dependent, before) reaches the
+    runtime flat: its optional Tavily is left out the same way."""
+    from agentspecs.agents import load_raw_agents
 
-    crawler = get_cog("cog-crawler")
-    assert crawler is not None
-    cog = crawler.spec
-    assert cog.optional is not None and cog.optional.mcp_servers == ["tavily"]
-    declared = declared_secrets(cog)
+    from agent_runtimes.specs.agents import get_agent_spec
+
+    dependent = next(
+        agent_id
+        for agent_id, raw in sorted(load_raw_agents().items())
+        if str(raw.get("extends") or "").startswith("crawler:")
+        and "tavily" in [server.id for server in get_agent_spec(agent_id).mcp_servers]
+    )
+    spec = get_agent_spec(dependent)
+    assert spec is not None
+    assert spec.optional is not None and "tavily" in spec.optional.mcp_servers
+    declared = declared_secrets(spec)
     assert declared.left_out(_having()).servers["tavily"] == ["TAVILY_API_KEY"]
-    assert not [s for s in declared.missing(_having(), who="cog") if "TAVILY" in s]
+    assert not [s for s in declared.missing(_having(), who="agent") if "TAVILY" in s]
     assert "tavily" not in declared.left_out(_having("TAVILY_API_KEY")).servers

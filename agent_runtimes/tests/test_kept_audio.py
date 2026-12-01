@@ -5,10 +5,10 @@
 What the person said, kept as sound, on the runtime's side.
 
 A spoken message the page sends with its sound (``forwardedProps.voice.sound``,
-when the application's record keeps ``audio`` and the person agreed) has the
+when the agent's record keeps ``audio`` and the person agreed) has the
 sound taken out of the run before anything reads it — never given to a model,
 never in the record's entries — and sent to ai-agents to keep, which puts it
-in its object store and points the record at it. Not kept for an application
+in its object store and points the record at it. Not kept for an agent
 whose record does not keep ``audio``, a test, or a conversation nobody known
 opened. ai-agents is a stand-in recording what it was sent.
 """
@@ -23,8 +23,8 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps.record import agent_recorder
-from agent_runtimes.routes.apps import _said_sound
+from agent_runtimes.agents.record import agent_recorder
+from agent_runtimes.routes.agentspecs import _said_sound
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
@@ -34,16 +34,13 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     runtime,
 )
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 SOUND = b"RIFF" + b"\x01" * 3000
 
 LISTENER: Dict[str, Any] = {
     **ASSISTANT,
-    "interface": {
-        **ASSISTANT["interface"],
-        "voice": {"enabled": True, "input": "push_to_talk", "language": "en-US"},
-    },
+    "voice": {"enabled": True, "input": "push_to_talk", "language": "en-US"},
     "record": {"keep_for": "30_days", "include": ["conversations", "audio"]},
 }
 
@@ -98,7 +95,7 @@ def test_a_spoken_message_s_sound_is_kept_and_never_reaches_the_model_or_the_ent
     sent = _keeping("listener")
     answered = events_of(
         remote.post(
-            "/api/v1/apps/agents/listener/ag-ui/",
+            "/api/v1/agentspecs/agents/listener/ag-ui/",
             headers=as_("bob"),
             json=_run("thread-k-001", _sound()),
         )
@@ -134,7 +131,7 @@ def test_not_kept_for_an_application_whose_record_does_not_keep_audio(
     sent = _keeping("notes-assistant")
     events_of(
         remote.post(
-            "/api/v1/apps/agents/notes-assistant/ag-ui/",
+            "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
             headers=as_("bob"),
             json=_run("thread-k-002", _sound()),
         )
@@ -159,7 +156,7 @@ def test_what_is_not_a_turn_s_sound_is_taken_out_and_not_kept(sound: Any) -> Non
 
 
 def test_a_sound_past_a_minute_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_runtimes.routes import apps as routes
+    from agent_runtimes.routes import agentspecs as routes
 
     monkeypatch.setattr(routes, "SAID_SOUND_BASE64", 100)
     assert _said_sound(_run("t", _sound())["forwardedProps"]) is None
@@ -167,22 +164,22 @@ def test_a_sound_past_a_minute_is_not_kept(monkeypatch: pytest.MonkeyPatch) -> N
 
 @pytest.mark.asyncio
 async def test_the_recorder_keeps_only_for_a_person_and_never_for_a_test() -> None:
-    from agent_runtimes.apps.loading import load_app
-    from agent_runtimes.apps.record import AppRecorder
+    from agent_runtimes.agents.loading import load_agent
+    from agent_runtimes.agents.record import AgentRecorder
 
-    app = load_app(LISTENER)
+    app = load_agent(LISTENER)
     sent: List[Dict[str, Any]] = []
 
     async def keep(sound: bytes, *, content_type: str, params: Dict[str, Any]) -> None:
         sent.append(params)
 
-    recorder = AppRecorder(app=app, app_uid="app-1", keep_sound=keep)
+    recorder = AgentRecorder(app=app, app_uid="app-1", keep_sound=keep)
     assert "signed in" in await recorder.keep_said(
         "s-1", SOUND, content_type="audio/wav"
     )
     recorder.opened("s-1", "bob")
     assert await recorder.keep_said("s-1", SOUND, content_type="audio/wav") == ""
-    tested = AppRecorder(app=app, app_uid="app-1", purpose="test", keep_sound=keep)
+    tested = AgentRecorder(app=app, app_uid="app-1", purpose="test", keep_sound=keep)
     tested.opened("s-2", "bob")
     assert "does not keep" in await tested.keep_said(
         "s-2", SOUND, content_type="audio/wav"

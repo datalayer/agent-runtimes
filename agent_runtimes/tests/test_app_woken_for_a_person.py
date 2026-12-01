@@ -5,8 +5,8 @@
 
 A message in a person's mailbox wakes a session nobody opened, run by the
 scheduler on the owner's key. With that key IAM would list what the owner
-let applications do, never the person's: so the scheduler mints the person's
-token naming the application from their grant and gives it with the session
+let agents do, never the person's: so the scheduler mints the person's
+token naming the agent from their grant and gives it with the session
 request (`X-Datalayer-Acting-Token`), and the runtime holds it where a
 person's own session's token would be — every run of the session, Gmail and
 the gateway's servers in the person's name alike, finds it through
@@ -27,10 +27,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import acting, principal, sessions
+from agent_runtimes.agents import acting, principal, sessions
 from agent_runtimes.mcp import google_workspace as gw
 from agent_runtimes.models.models import remember_app_instance
-from agent_runtimes.routes.apps import NOT_WOKEN_BY_THEM
+from agent_runtimes.routes.agentspecs import NOT_WOKEN_BY_THEM
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
     answer_of,
@@ -47,11 +47,11 @@ GRANT = "grant-1"
 OWNER_KEY = "owner"
 
 TRIAGE = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "inbox-triage",
     "name": "Inbox triage",
     "kind": "worker",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "goal": "Sort what arrives.",
     "record": {"keep_for": "30_days", "include": ["conversations", "outputs"]},
     "triggers": [
@@ -154,7 +154,7 @@ async def test_a_token_given_that_ends_reaches_nothing_more_in_their_name(
 
 
 def test_a_token_not_the_persons_from_their_grant_or_ended_is_refused() -> None:
-    with pytest.raises(ValueError, match="another application"):
+    with pytest.raises(ValueError, match="another agent"):
         acting.given(
             "dep-1",
             OWNER_KEY,
@@ -215,7 +215,7 @@ def deployed(runtime: Runtime) -> Iterator[Runtime]:  # noqa: F811 - the fixture
 
 def start(client: TestClient, woken_by: Dict[str, Any], **headers: str) -> Any:
     return client.post(
-        "/api/v1/apps/sessions",
+        "/api/v1/agentspecs/sessions",
         headers={**as_(OWNER_KEY), **headers},
         json={
             "agent": "inbox-triage",
@@ -239,7 +239,7 @@ def test_nobody_but_its_owner_says_what_woke_a_deployments_session(
 
     principal.use_memberships_asker(administers_nothing)
     refused = remote.post(
-        "/api/v1/apps/sessions",
+        "/api/v1/agentspecs/sessions",
         headers={**as_("a-second-account"), acting.ACTING_TOKEN_HEADER: token_of()},
         json={
             "agent": "inbox-triage",
@@ -269,7 +269,7 @@ async def test_a_session_woken_for_a_person_reads_in_their_name_with_the_token_g
     assert "A message arrived" in answer_of(events)
     live = sessions.session_of("session-mail-01")
     assert live is not None
-    # It runs as the application's principal, as any woken session does...
+    # It runs as the agent's principal, as any woken session does...
     assert live.describe()["acts_as"]["kind"] == "principal"
     # ...and its runs find the person's token where a person's own session's
     # would be: keyed on the request's bearer, the owner's key.
@@ -349,7 +349,7 @@ def test_a_token_given_to_a_session_not_woken_for_a_person_is_refused(
 def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_only() -> (
     None
 ):
-    from agent_runtimes.apps.deployments import start_session
+    from agent_runtimes.agents.deployments import start_session
 
     seen: List[tuple[str, str]] = []
 
@@ -387,4 +387,4 @@ def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_
     assert started["session_uid"] == "s-1"
     assert started["result"]["status"] == "completed"
     # With the agent's creation, nothing; with the session request, the token.
-    assert seen == [("agents", ""), ("apps/sessions", token)]
+    assert seen == [("agents", ""), ("agentspecs/sessions", token)]

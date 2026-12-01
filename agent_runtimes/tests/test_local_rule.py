@@ -21,9 +21,9 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from agent_runtimes.agent.paused import STATES, listed, local_paused
-from agent_runtimes.apps import local_rule
-from agent_runtimes.apps.record import session_from_entries
-from agent_runtimes.apps.session_store import FileSessionStore
+from agent_runtimes.agents import local_rule
+from agent_runtimes.agents.record import session_from_entries
+from agent_runtimes.agents.session_store import FileSessionStore
 
 RUN = "exec_0001"
 SEAT = {"kind": "team_run", "execution_id": RUN, "seat": "analyst"}

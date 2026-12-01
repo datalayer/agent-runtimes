@@ -159,7 +159,7 @@ def _a_ui_hub_per_test(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """
     from reactor.ui.ws import UiHub
 
-    from agent_runtimes.apps import sessions
+    from agent_runtimes.agents import sessions
 
     monkeypatch.setattr(sessions, "UI_HUB", UiHub())
     yield
@@ -178,7 +178,7 @@ def _a_recorder_per_session_per_test(monkeypatch: pytest.MonkeyPatch) -> Iterato
     None
         Control to the test, with the recorders' sessions empty.
     """
-    from agent_runtimes.apps import record
+    from agent_runtimes.agents import record
 
     monkeypatch.setattr(record, "_RECORDERS", {})
     yield
@@ -186,10 +186,10 @@ def _a_recorder_per_session_per_test(monkeypatch: pytest.MonkeyPatch) -> Iterato
 
 @pytest.fixture(autouse=True)
 def _app_instances_kept() -> Iterator[None]:
-    """Each test leaves the application instances its runtime serves as it found them.
+    """Each test leaves the agent instances its runtime serves as it found them.
 
     A runtime one of whose agents serves a deployment answers only the
-    application's own routes (`principal.a_deployment_is_served`): a test that
+    agent's own routes (`principal.a_deployment_is_served`): a test that
     configured a deployment and left it remembered would have every later
     test's other routes answer 404.
 
@@ -279,7 +279,7 @@ def _ai_agents_not_asked_for_previews() -> Iterator[None]:
     """No test asks the real ai-agents for a Preview's token.
 
     A Preview a person opens runs with their token narrowed to the Spaces its
-    application is granted, asked of ai-agents; without this, a test opening
+    agent is granted, asked of ai-agents; without this, a test opening
     one would ask whatever ``DATALAYER_AI_AGENTS_URL`` names. Here the answer
     is ``preview:<app>:<the person's token>``, naming the Spaces asked for; a
     test about the token itself installs its own asker.
@@ -289,7 +289,7 @@ def _ai_agents_not_asked_for_previews() -> Iterator[None]:
     None
         While the test runs with this asker.
     """
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     async def answer(
         app_uid: str, grants: Mapping[str, Any], bearer: str
@@ -316,7 +316,7 @@ def _ai_agents_not_asked_for_code() -> Iterator[None]:
     """No test asks the real ai-agents for a deployment's code.
 
     The agent of a deployment is made with the code of the version it runs,
-    read from ai-agents (`GET /apps/deployments/{uid}/code`); without this, a
+    read from ai-agents (`GET /agentspecs/deployments/{uid}/code`); without this, a
     test making one would ask whatever ``DATALAYER_AI_AGENTS_URL`` names.
     Here every version is written as a spec (no code); a test about the code
     installs its own reader with `principal.use_code_reader`.
@@ -326,7 +326,7 @@ def _ai_agents_not_asked_for_code() -> Iterator[None]:
     None
         While the test runs with this reader.
     """
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     async def none(
         deployment_uid: str, version: int, bearer: Optional[str]

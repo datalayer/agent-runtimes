@@ -8,7 +8,7 @@ The runtime holds a social token the companion gives it (decided 14 November
 with it; IAM posts with the accounts' tokens, which never reach the runtime.
 The posting tools are ``publish`` and wait for approval; they need no pasted
 secret; an optional posting tool counts in the Marketer's group of networks
-when its account is linked, and an application follows its agent's groups
+when its account is linked, and an agent follows its agent's groups
 through its own connections.
 """
 
@@ -417,7 +417,7 @@ def test_it_comments_under_the_linkedin_post_the_person_names(iam):
 
 
 def test_no_tool_reads_linkedin_posts():
-    """LinkedIn grants Datalayer's application no reading scope (14 November 2026): nothing pretends to."""
+    """LinkedIn grants Datalayer's agent no reading scope (14 November 2026): nothing pretends to."""
     tools = {spec.id: spec for spec in BACKEND_TOOL_CATALOG.values()}
     linkedin = {
         tool_id: spec
@@ -523,9 +523,9 @@ class TestTheMarketersNetworks:
     ):
         import yaml
 
-        APPS_DIR = Path(agentspecs.__file__).parent / "apps"
+        APPS_DIR = Path(agentspecs.__file__).parent / "agents"
 
-        app = yaml.safe_load((APPS_DIR / "marketer.yaml").read_text())
+        app = yaml.safe_load((APPS_DIR / "marketer-campaigns.yaml").read_text())
         _linked(monkeypatch)
         declared = declared_secrets(self.marketer, app_spec=app)
         assert declared.missing(lambda name: False, "Marketer")
@@ -540,7 +540,7 @@ class TestTheMarketersNetworks:
     def test_its_demo_connects_to_no_network_and_needs_none(self, monkeypatch):
         import yaml
 
-        APPS_DIR = Path(agentspecs.__file__).parent / "apps"
+        APPS_DIR = Path(agentspecs.__file__).parent / "agents"
 
         _linked(monkeypatch)
         demo = yaml.safe_load((APPS_DIR / "marketer-anonymous-shared.yaml").read_text())
@@ -549,7 +549,7 @@ class TestTheMarketersNetworks:
         )
         assert declared.at_least_one == ()
         assert declared.missing(lambda name: False, "Marketer") == []
-        # Configured from the agent alone, merged with the application launched: the application's groups win.
+        # Configured from the agent alone, merged with the agent launched: the agent's groups win.
         assert (
             declared_secrets(self.marketer)
             .merged(declared)
@@ -564,7 +564,7 @@ def test_its_social_token_is_the_pod_s_to_give(iam, monkeypatch):
 
     from fastapi import HTTPException
 
-    from agent_runtimes.apps import callers
+    from agent_runtimes.agents import callers
     from agent_runtimes.routes.configure import (
         SocialTokenRequest,
         give_social_token_endpoint,

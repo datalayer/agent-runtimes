@@ -108,7 +108,7 @@ def launched(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     None
         Control to the test, with the launched runtime's environment set.
     """
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     async def nothing_read(*_: Any) -> None:
         return None
@@ -132,7 +132,7 @@ def test_a_skill_publishes_through_the_middleware_while_its_code_runs(
     runtime_app: FastAPI, launched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The sandbox shares the loopback and holds no pod secret: its run is its proof."""
-    from agent_runtimes.apps import enforcement, principal
+    from agent_runtimes.agents import enforcement, principal
 
     sandbox = TestClient(runtime_app, client=POD)
     # Its owner launched it, but no code of the agent's is running: refused.
@@ -154,14 +154,14 @@ def test_no_skill_publishes_the_owners_work_for_somebody_else(
     runtime_app: FastAPI, launched: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Launched by a visitor, or the Anonymous Shared Runtime: the owner is not the one asking."""
-    from agent_runtimes.apps import enforcement, principal
+    from agent_runtimes.agents import enforcement, principal
 
     monkeypatch.setattr(enforcement, "code_is_running", lambda: True)
     sandbox = TestClient(runtime_app, client=POD)
     principal._LAUNCHED_BY_OWNER["said"] = False
     assert sandbox.post(ROUTE, json=CONFIRMED).status_code == 404
     principal._LAUNCHED_BY_OWNER["said"] = True
-    from agent_runtimes.apps.anonymous_shared import ANONYMOUS_SHARED_ENV
+    from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
 
     monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")
     assert sandbox.post(ROUTE, json=CONFIRMED).status_code == 404

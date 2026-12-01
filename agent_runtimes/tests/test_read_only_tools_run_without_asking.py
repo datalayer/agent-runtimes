@@ -19,7 +19,7 @@ from typing import Any, Dict, Iterator, List, cast
 import pytest
 from pydantic_ai.messages import ToolCallPart
 
-from agent_runtimes.apps.switches import (
+from agent_runtimes.agents.switches import (
     ConversationSwitches,
     Offered,
     conversation_switches,
@@ -266,7 +266,7 @@ def test_a_conversation_turns_approval_on_for_a_read_tool(
 async def test_a_scheduled_run_with_nobody_there_follows_the_same_rule(
     runtime: Dict[str, Any],
 ) -> None:
-    from agent_runtimes.apps.switches import in_force
+    from agent_runtimes.agents.switches import in_force
 
     # An always-on runtime's schedule: no conversation, no stream, no toggle.
     assert in_force(AGENT) is None

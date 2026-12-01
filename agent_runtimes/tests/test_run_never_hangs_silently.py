@@ -3,7 +3,7 @@
 
 """A Preview run always ends with an answer or a stated error (PAP browser pass, 2026-10-12).
 
-An application's Preview run "On Datalayer" reached the runtime, opened its
+An agent's Preview run "On Datalayer" reached the runtime, opened its
 MCP session to the gateway's `pap` toolset, and gave no answer for five
 minutes, with nothing in the runtime's logs. What these hold:
 
@@ -60,7 +60,7 @@ def test_a_cold_gateway_worker_has_time_to_answer_the_handshake() -> None:
 
 
 def test_the_gateway_toolsets_of_a_run_wait_for_a_cold_worker(monkeypatch) -> None:
-    from agent_runtimes.apps import poppy_connections
+    from agent_runtimes.agents import poppy_connections
 
     monkeypatch.setenv("DATALAYER_MCP_SERVER_URL", "https://mcp.example/mcp")
     poppy_connections.forget()

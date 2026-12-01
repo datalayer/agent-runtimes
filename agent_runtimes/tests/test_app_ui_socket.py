@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """A session's ui channel over one WebSocket, on the runtime's server
-(RU-W): ``/api/v1/apps/ui``.
+(RU-W): ``/api/v1/agentspecs/ui``.
 
 The page says hello with its token — the one it gives the session's other
 routes, in the first frame, never in the URL — and the session's uid;
@@ -23,9 +23,9 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from starlette.websockets import WebSocketDisconnect
 
-from agent_runtimes.apps import AppHost, Application, sessions
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents import AgentspecHost, Agent, sessions
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
     remote,
@@ -39,7 +39,7 @@ class Row(BaseModel):
     row: int = 0
 
 
-SOCKET = "/api/v1/apps/ui"
+SOCKET = "/api/v1/agentspecs/ui"
 PROTOCOL = "reactor.ui.v1"
 
 
@@ -49,7 +49,7 @@ async def _ignore(body: Dict[str, Any]) -> None:
 
 def held(uid: str) -> Tuple[sessions.LiveSession, List[Any]]:
     """A session of ada's held here, whose answer shows a button."""
-    application = Application(id="notes-assistant", agent="chat-agent")
+    application = Agent(id="notes-assistant", extends="chat-agent")
     pressed: List[Any] = []
 
     @application.action("again", payload=Row)
@@ -64,9 +64,9 @@ def held(uid: str) -> Tuple[sessions.LiveSession, List[Any]]:
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=application.spec, send=_ignore),
+        recorder=AgentRecorder(app=application.spec, send=_ignore),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
 
     async def opened() -> None:
         live.session = await live.host.open(uid=live.uid)

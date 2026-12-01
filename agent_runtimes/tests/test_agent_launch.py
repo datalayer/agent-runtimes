@@ -56,7 +56,7 @@ def test_agent_runs_on_datalayer_unless_local() -> None:
 def test_an_application_is_asked_where_and_nothing_is_remembered(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`agent apps run` asks, this machine proposed each time; no `where` kept."""
+    """`agent specs run` asks, this machine proposed each time; no `where` kept."""
     prefs = tmp_path / "agent.json"
     monkeypatch.setattr(launch, "PREFERENCES", prefs)
     assert choose_where(local=True) == LOCAL
@@ -324,7 +324,7 @@ def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
 ) -> None:
     import typer
 
-    from agent_runtimes.commands import apps as commands
+    from agent_runtimes.commands import agentspecs as commands
 
     calls: List[tuple] = []
 
@@ -344,7 +344,7 @@ def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
     assert commands.configure_on("http://relay", {"id": "web-research"}) == {
         "setup": []
     }
-    assert calls[0][0] == "http://relay/api/v1/apps/configure"
+    assert calls[0][0] == "http://relay/api/v1/agentspecs/configure"
     with pytest.raises(typer.BadParameter, match="no agent or Cog named"):
         commands.configure_on("http://relay", {"id": "refused"})
 
@@ -487,7 +487,7 @@ def test_a_runtime_datalayer_never_sets_up_is_stopped_in_a_sentence(
 def test_a_stop_says_where_and_what_it_stops() -> None:
     from agent_runtimes.agent.launch import runtime_said, stopped_said, stopping_said
 
-    # The four: cloud or local, an agent or an application.
+    # The four: cloud or local, an agent or an agent.
     assert [
         runtime_said(cloud=cloud, app=app)
         for cloud in (True, False)
@@ -517,7 +517,7 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
         "Stop the cloud agent runtime runtime-1? It is billed until you do."
     ]
     assert said == ["Stopped cloud agent runtime runtime-1."]
-    # An application's, unmetered: billed until its reservation ends.
+    # An agent's, unmetered: billed until its reservation ends.
     launch = _launched(FakeClient())
     launch.app, launch.unmetered = True, True
     asked.clear()

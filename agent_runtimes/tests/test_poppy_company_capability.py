@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An Agent application as a PAP company.
+"""An agent as a PAP company.
 
-``PoppyCompanyCapability`` publishes an application's ``pap.company`` through the
-SDK's reference company, ``pap.company.agent`` being the application over its
-A2A route. The application here answers as the runtime does in a company turn
-(``agent_runtimes.apps.poppy_company``): a declared tool's call proposed as
+``PoppyCompanyCapability`` publishes an agent's ``pap.company`` through the
+SDK's reference company, ``pap.company.agent`` being the agent over its
+A2A route. The agent here answers as the runtime does in a company turn
+(``agent_runtimes.agents.poppy_company``): a declared tool's call proposed as
 ``pap_operation``, and, in a perform turn, the ticket redeemed through the
 runtime's ``pap.company.operationTickets`` before the one call is made. A
 local personal agent (``PoppyPersonalAgentCapability``) reaches it.
@@ -20,7 +20,7 @@ from typing import Any
 
 import httpx
 import pytest
-from agentspecs.apps import AppPapCompany, AppPapOperation
+from agentspecs.agents import AgentPapCompany, AgentPapOperation
 from personal_agent_protocol import (
     APPROVAL_SURFACES,
     PAIRWISE_USER_ID_STORES,
@@ -37,7 +37,7 @@ from personal_agent_protocol.demo.kit import (
 )
 from reactor import PluginManifest
 
-from agent_runtimes.apps.poppy_company import PoppyTurn, poppy_turn_of, redeem
+from agent_runtimes.agents.poppy_company import PoppyTurn, poppy_turn_of, redeem
 from agent_runtimes.poppy import (
     A2AApplication,
     PoppyCompanyCapability,
@@ -46,7 +46,7 @@ from agent_runtimes.poppy import (
 from agent_runtimes.protocols import protocols_platform
 
 DOMAIN = "orders.example"
-COMPANY = AppPapCompany(
+COMPANY = AgentPapCompany(
     enabled=True,
     signed_out=True,
     scopes=[
@@ -66,7 +66,7 @@ COMPANY = AppPapCompany(
     ],
     extensions=["operations"],
     operations=[
-        AppPapOperation(
+        AgentPapOperation(
             action="orders.exchange",
             tool="exchange_order",
             summary="Exchange order {order_id} for size {size}",
@@ -86,7 +86,7 @@ class Accounts:
 
 
 class Application:
-    """The application's A2A route, answering as the runtime does in a company turn."""
+    """The agent's A2A route, answering as the runtime does in a company turn."""
 
     def __init__(self) -> None:
         self.performed: list[tuple[str, dict[str, Any]]] = []
@@ -256,7 +256,7 @@ async def test_a_personal_agent_works_with_the_application_as_a_company(
             ]
             assert host.asked[0].summary == "Exchange order o-17 for size L"
             assert host.asked[0].company_name == "Order Desk"
-            # The application was told who asks, never a credential.
+            # The agent was told who asks, never a credential.
             for meta in application.asked:
                 assert set(meta) <= {"account", "client_id", "perform"}
             # A ticket is used once.
@@ -301,7 +301,7 @@ def test_a_local_company_offers_its_agent_only() -> None:
         PoppyCompanyCapability(
             name="X",
             domain=DOMAIN,
-            company=AppPapCompany(),
+            company=AgentPapCompany(),
             application=A2AApplication(
                 "https://runtime.local/a2a", http_client=httpx.AsyncClient()
             ),

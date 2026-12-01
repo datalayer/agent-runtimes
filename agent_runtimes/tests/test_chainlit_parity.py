@@ -3,7 +3,7 @@
 
 """The parity check: Chainlit's cookbook examples rebuilt with
 Agent's API (``examples/chainlit-parity``) do what Chainlit's do — each run
-through an `AppHost`, its model scripted, its words, steps, components,
+through an `AgentspecHost`, its model scripted, its words, steps, components,
 actions and window messages checked against the example it rebuilds.
 """
 
@@ -17,8 +17,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic_ai import Agent
 
-from agent_runtimes.apps import (
-    AppHost,
+from agent_runtimes.agents import (
+    AgentspecHost,
     Delta,
     FileQuestion,
     MemoryChannel,
@@ -26,11 +26,11 @@ from agent_runtimes.apps import (
     Step,
     StepDelta,
     UploadedFile,
-    load_application,
+    load_agent_file,
     mounting,
     sessions,
 )
-from agent_runtimes.apps.session import ChoiceQuestion
+from agent_runtimes.agents.session import ChoiceQuestion
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
     answer_of,
@@ -39,16 +39,16 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
 )
 from agent_runtimes.tests.test_apps_guards import scripted
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 EXAMPLES = Path(__file__).parents[2] / "examples" / "chainlit-parity"
 
 
 def hosted(name: str, *turns: Any) -> tuple:
     """An example, hosted in this process, its agent answering ``turns``."""
-    application = load_application(EXAMPLES / f"{name}.py")
+    application = load_agent_file(EXAMPLES / f"{name}.py")
     channel = MemoryChannel()
-    host = AppHost(application, channel, agent=lambda spec: Agent(scripted(*turns)))
+    host = AgentspecHost(application, channel, agent=lambda spec: Agent(scripted(*turns)))
     return application, host, channel
 
 
@@ -151,11 +151,11 @@ async def test_the_assistant_calls_its_tools_through_the_rules() -> None:
         "6 × 7 is 42, and it is 74 °F, sunny and windy, in San Francisco.",
     )
     # Declared in the spec, as the Canvas lists them; both only read.
-    assert {tool.name: tool.does for tool in application.spec.tools} == {
+    assert {tool.name: tool.does for tool in application.spec.code_tools} == {
         "get_current_weather": ["read"],
         "calculator": ["read"],
     }
-    parameters = {tool.name: tool.parameters for tool in application.spec.tools}
+    parameters = {tool.name: tool.parameters for tool in application.spec.code_tools}
     assert parameters["calculator"]["required"] == ["operation", "operand1", "operand2"]
     assert parameters["calculator"]["properties"]["operation"]["enum"] == [
         "add",
@@ -291,13 +291,13 @@ def test_the_copilot_sits_in_the_host_page_and_talks_to_it(
     page = copilot.get("/").text
     # One script tag and one element, in the developer's own page.
     assert "<h1>Copilot Demo</h1>" in page
-    assert '<script src="https://datalayer.ai/embed/datalayer-app.js" async>' in page
-    assert '<datalayer-app server="http://testserver/copilot">' in page
+    assert '<script src="https://datalayer.ai/embed/datalayer-agent.js" async>' in page
+    assert '<datalayer-agent server="http://testserver/copilot">' in page
     # A bubble in the corner of that page.
     assert '"mode": "bubble"' in page
     started = events_of(
         copilot.post(
-            "/copilot/api/v1/apps/sessions",
+            "/copilot/api/v1/agentspecs/sessions",
             json={"agent": "copilot", "session": "session-c-001", "opener": "Hi"},
         )
     )
@@ -310,7 +310,7 @@ def test_the_copilot_sits_in_the_host_page_and_talks_to_it(
     }
     answered = events_of(
         copilot.post(
-            "/copilot/api/v1/apps/sessions/session-c-001/window",
+            "/copilot/api/v1/agentspecs/sessions/session-c-001/window",
             json={"data": "Client: hello from the page"},
         )
     )
@@ -360,15 +360,15 @@ def prompts_of(given: List[Any]) -> List[str]:
 
 
 async def test_sql_from_words_streams_the_query_with_the_settings_of_its_call() -> None:
-    application = load_application(EXAMPLES / "sql_from_words.py")
+    application = load_agent_file(EXAMPLES / "sql_from_words.py")
     model, given = heard(["SELECT COUNT(*) FROM Streaming WHERE watch_minutes > 50"])
     channel = MemoryChannel()
-    host = AppHost(application, channel, agent=lambda spec: Agent(model))
+    host = AgentspecHost(application, channel, agent=lambda spec: Agent(model))
     # Chainlit's starter.
-    [starter] = application.spec.interface.starters
+    [starter] = application.spec.suggestions
     assert starter.label == ">50 minutes watched"
     session = await host.open()
-    await host.message(session, starter.message)
+    await host.message(session, starter.text)
     pieces = [event.text for event in channel.events if isinstance(event, Delta)]
     assert pieces[0] == "```sql\n" and len(pieces) > 3
     assert channel.messages[-1].text == (
@@ -397,7 +397,7 @@ class SlowFirst(MemoryChannel):
 async def test_conversational_qa_asks_until_a_file_comes_and_follows_the_conversation() -> (
     None
 ):
-    application = load_application(EXAMPLES / "conversational_qa.py")
+    application = load_agent_file(EXAMPLES / "conversational_qa.py")
     model, given = heard(
         [
             "Refunds are accepted within 30 days (source_0).",
@@ -405,7 +405,7 @@ async def test_conversational_qa_asks_until_a_file_comes_and_follows_the_convers
         ]
     )
     channel = SlowFirst()
-    host = AppHost(application, channel, agent=lambda spec: Agent(model))
+    host = AgentspecHost(application, channel, agent=lambda spec: Agent(model))
     channel.reply(
         UploadedFile(
             "policy.txt",
@@ -441,10 +441,10 @@ async def test_conversational_qa_asks_until_a_file_comes_and_follows_the_convers
 async def test_the_pii_guard_asks_and_passes_on_only_what_is_anonymized(
     choice: str,
 ) -> None:
-    application = load_application(EXAMPLES / "pii_guard.py")
+    application = load_agent_file(EXAMPLES / "pii_guard.py")
     model, given = heard(["Noted, I will reach <PERSON_EMAIL> later."])
     channel = MemoryChannel()
-    host = AppHost(application, channel, agent=lambda spec: Agent(model))
+    host = AgentspecHost(application, channel, agent=lambda spec: Agent(model))
     session = await host.open()
     channel.reply(choice)
     await host.message(
@@ -468,10 +468,10 @@ async def test_the_pii_guard_asks_and_passes_on_only_what_is_anonymized(
 
 
 async def test_nothing_personal_is_asked_about() -> None:
-    application = load_application(EXAMPLES / "pii_guard.py")
+    application = load_agent_file(EXAMPLES / "pii_guard.py")
     model, given = heard(["Hello!"])
     channel = MemoryChannel()
-    host = AppHost(application, channel, agent=lambda spec: Agent(model))
+    host = AgentspecHost(application, channel, agent=lambda spec: Agent(model))
     session = await host.open()
     await host.message(session, "Hello there")
     assert channel.questions == [] and prompts_of(given) == ["Hello there"]

@@ -17,8 +17,8 @@ from typing import Any
 
 import pytest
 
-from agent_runtimes.apps import battle_books
-from agent_runtimes.apps.battle_books import (
+from agent_runtimes.agents import battle_books
+from agent_runtimes.agents.battle_books import (
     BOOKS_KEY_ENV,
     books_bearer,
     books_left_out,
@@ -26,7 +26,7 @@ from agent_runtimes.apps.battle_books import (
     books_start_key,
     take_books_key,
 )
-from agent_runtimes.apps.anonymous_shared import (
+from agent_runtimes.agents.anonymous_shared import (
     battle_of_a2a,
     battle_of_the_run,
     enter_battle_run,
@@ -175,7 +175,7 @@ def _meta_of(body: bytes) -> dict[str, Any]:
 
 
 def test_the_gate_marks_the_battle_the_visitors_token_names_and_no_other() -> None:
-    from agent_runtimes.apps.a2a import _RUN_METHODS, _with_credential, as_visitors_run
+    from agent_runtimes.agents.a2a import _RUN_METHODS, _with_credential, as_visitors_run
 
     assert "SendStreamingMessage" in _RUN_METHODS
     forged = {"datalayer": {"battle": "invoice-race", "visitor": "someone"}}
@@ -200,7 +200,7 @@ def test_the_gate_marks_the_battle_the_visitors_token_names_and_no_other() -> No
 
 
 def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
-    from agent_runtimes.apps.callers import Caller
+    from agent_runtimes.agents.callers import Caller
 
     assert Caller(kind="visitor", uid="tab-0001-visitor").battle == ""
     assert (
@@ -216,7 +216,7 @@ def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
 # server connected to the demo odoo, use the same credential as the Accounting
 # agent in the accounting stage". The key the Anonymous Shared Runtime holds is that
 # account's own: a visitor's run of one of its public deployments reaches the
-# gateway's servers its application connects to, read only and in its owner's
+# gateway's servers its agent connects to, read only and in its owner's
 # account, with it. Nobody else's deployment does.
 
 DEMO_ACCOUNT = "u-datalayer-platform"
@@ -290,7 +290,7 @@ def test_only_read_connections_in_the_owners_account_to_the_gateway_are_kept() -
 async def test_a_demo_of_the_books_account_reaches_its_servers_with_the_key(
     demo: Any,
 ) -> None:
-    from agent_runtimes.apps.battle_books import owners_servers_of_the_run
+    from agent_runtimes.agents.battle_books import owners_servers_of_the_run
 
     assert await owners_servers_of_the_run(DEMO_AGENT, demo.instance) == {
         "odoo-accounting"
@@ -310,7 +310,7 @@ async def test_a_demo_of_the_books_account_reaches_its_servers_with_the_key(
 async def test_anybody_elses_deployment_never_reaches_the_books(
     demo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps.battle_books import owners_servers_of_the_run
+    from agent_runtimes.agents.battle_books import owners_servers_of_the_run
 
     # Another account's public deployment connecting to the same server.
     other = {**demo.instance, "owner_uid": "u-somebody-else"}
@@ -336,7 +336,7 @@ async def test_anybody_elses_deployment_never_reaches_the_books(
 async def test_without_the_key_or_off_the_anonymous_shared_runtime_nothing_is_reached(
     demo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps.battle_books import owners_servers_of_the_run
+    from agent_runtimes.agents.battle_books import owners_servers_of_the_run
 
     monkeypatch.delenv("AGENT_RUNTIMES_ANONYMOUS_SHARED")
     assert await owners_servers_of_the_run(DEMO_AGENT, demo.instance) == frozenset()
@@ -354,7 +354,7 @@ async def test_without_the_key_or_off_the_anonymous_shared_runtime_nothing_is_re
 async def test_a_visitors_run_of_the_demo_reaches_the_books_with_the_key(
     demo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps.principal import gateway_toolsets_of_the_run
+    from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
     from agent_runtimes.mcp import datalayer_gateway
 
     seen: list[dict[str, str]] = []

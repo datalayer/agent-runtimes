@@ -120,7 +120,7 @@ def test_what_prompt_cannot_go_on_with_is_refused_in_a_sentence(
 
     app = runner.invoke(cli.app, ["--resume", "01APPSESSION", "--prompt", "Hi"])
     assert app.exit_code == 2
-    assert "an application's session" in app.output
+    assert "an agent's session" in app.output
     assert "`agent --resume 01APPSESSION` without --prompt" in app.output
 
     missing = runner.invoke(cli.app, ["--resume", "01NOSUCH", "--prompt", "Hi"])

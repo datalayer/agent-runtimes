@@ -44,7 +44,7 @@ def _open(**fields: Any) -> Paused:
         "state": "open",
         "runs_on": "runtime",
         "runs_on_id": "pool-runtime-7",
-        "address": "https://datalayer.ai/apps/cost-check?thread=01M78A",
+        "address": "https://datalayer.ai/agents/cost-check?thread=01M78A",
     }
     given.update(fields)
     return Paused(**given)
@@ -77,7 +77,7 @@ def test_a_run_in_agentcore_and_a_running_team_run_are_said_in_a_sentence() -> N
         )
     assert str(agentcore.value) == (
         "Session 01M78A is running now in AgentCore, where a terminal cannot join a run: "
-        "open it at https://datalayer.ai/apps/cost-check?thread=01M78A. "
+        "open it at https://datalayer.ai/agents/cost-check?thread=01M78A. "
         "Once its run ends it is paused, and resumed from here."
     )
     with pytest.raises(RunsElsewhere) as seat:
@@ -120,7 +120,7 @@ def test_somebody_elses_open_session_is_refused_in_a_sentence() -> None:
                 "state": "open",
                 "app_uid": "app-9",
                 "deployment_uid": "dep-of-somebody-else",
-                "agent": "cog-crawler",
+                "agent": "crawler",
                 "runs_on": {"kind": "runtime", "uid": "theirs"},
             }
         ],
@@ -182,7 +182,7 @@ def test_an_applications_open_session_is_joined_with_no_launch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from agent_runtimes.chat import tux
-    from agent_runtimes.commands import apps
+    from agent_runtimes.commands import agentspecs as apps
 
     joined = _joined()
     monkeypatch.setattr(
@@ -193,7 +193,7 @@ def test_an_applications_open_session_is_joined_with_no_launch(
                 "id": "decide",
                 "name": "Decide",
                 "kind": "chat",
-                "agent": "chat-agent",
+                "extends": "chat-agent",
             },
             "",
         ),

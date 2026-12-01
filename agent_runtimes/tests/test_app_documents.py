@@ -1,9 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an application knows.
+"""What an agent knows.
 
-An application that names documents is given one tool, `search_documents`,
+An agent that names documents is given one tool, `search_documents`,
 which asks Contents for the passages of those documents that answer a
 question — as its principal on a deployment, as the person in a Preview — and
 tells the model each with its document and where in it, to cite. It only
@@ -18,20 +18,20 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent_runtimes.apps import documents
-from agent_runtimes.apps.agent import app_capabilities
-from agent_runtimes.apps.documents import (
+from agent_runtimes.agents import documents
+from agent_runtimes.agents.agent import app_capabilities
+from agent_runtimes.agents.documents import (
     SEARCH_TOOL,
-    AppDocumentsCapability,
+    AgentDocumentsCapability,
     DocumentsNotSearched,
     documents_of,
     passages_in_words,
     search_on_contents,
 )
-from agent_runtimes.apps.plugins import rules_for
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.rules import UNCLASSED
-from agent_runtimes.types import AppSpec
+from agent_runtimes.agents.plugins import rules_for
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.rules import UNCLASSED
+from agent_runtimes.types import AgentSpec
 
 RETURNS = "eric/support/returns.md"
 PLANS = "eric/support/plans.pdf"
@@ -46,13 +46,13 @@ PASSAGE = {
 }
 
 
-def desk(contents: List[str] | None = None) -> AppSpec:
-    return AppSpec.model_validate(
+def desk(contents: List[str] | None = None) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "support-desk",
             "name": "Support Desk",
             "kind": "chat",
-            "agent": "document-qa:0.0.1",
+            "extends": "document-qa:0.0.1",
             "contents": contents
             if contents is not None
             else [RETURNS, f"/{RETURNS}", PLANS, " "],
@@ -85,14 +85,14 @@ def test_its_documents_are_the_paths_it_names_once_each() -> None:
 
 
 def test_it_is_given_the_tool_only_when_it_names_documents() -> None:
-    assert AppDocumentsCapability(app=desk([])).get_toolset() is None
-    toolset = AppDocumentsCapability(app=desk(), app_uid="app-1").get_toolset()
+    assert AgentDocumentsCapability(app=desk([])).get_toolset() is None
+    toolset = AgentDocumentsCapability(app=desk(), app_uid="app-1").get_toolset()
     assert toolset is not None and set(toolset.tools) == {SEARCH_TOOL}
 
 
 async def test_it_searches_its_documents_and_says_where_each_passage_is() -> None:
     searched = Searched({"passages": [PASSAGE]})
-    capability = AppDocumentsCapability(
+    capability = AgentDocumentsCapability(
         app=desk(), app_uid="app-1", deployment_uid="dep-1", search=searched
     )
     told = await capability.search_documents("  How long   to return? ")
@@ -104,7 +104,7 @@ async def test_it_searches_its_documents_and_says_where_each_passage_is() -> Non
 
 
 async def test_nothing_found_is_said_and_nothing_is_made_up() -> None:
-    told = await AppDocumentsCapability(
+    told = await AgentDocumentsCapability(
         app=desk(), app_uid="app-1", search=Searched({"passages": []})
     ).search_documents("price next year")
     assert (
@@ -115,7 +115,7 @@ async def test_nothing_found_is_said_and_nothing_is_made_up() -> None:
 
 async def test_an_application_not_saved_on_datalayer_has_nothing_read() -> None:
     searched = Searched({"passages": [PASSAGE]})
-    told = await AppDocumentsCapability(app=desk(), search=searched).search_documents(
+    told = await AgentDocumentsCapability(app=desk(), search=searched).search_documents(
         "returns"
     )
     assert (
@@ -124,7 +124,7 @@ async def test_an_application_not_saved_on_datalayer_has_nothing_read() -> None:
 
 
 async def test_a_search_that_failed_is_said_to_the_model() -> None:
-    capability = AppDocumentsCapability(
+    capability = AgentDocumentsCapability(
         app=desk(),
         app_uid="app-1",
         search=Searched(DocumentsNotSearched("Contents answered 403: no.")),
@@ -181,7 +181,7 @@ async def test_its_agent_calls_the_search_without_asking_and_cites_from_it() -> 
         FunctionModel(model),
         capabilities=[
             rules,
-            AppDocumentsCapability(app=desk(), app_uid="app-1", search=searched),
+            AgentDocumentsCapability(app=desk(), app_uid="app-1", search=searched),
         ],
     )
     result = await agent.run("How long do I have to return it?")
@@ -190,12 +190,12 @@ async def test_its_agent_calls_the_search_without_asking_and_cites_from_it() -> 
 
 
 def test_a_local_agent_is_given_it_too_and_nothing_was_read_for_it() -> None:
-    recorder = AppRecorder(app=desk())
+    recorder = AgentRecorder(app=desk())
     given = app_capabilities(desk(), recorder=recorder)
-    assert any(isinstance(capability, AppDocumentsCapability) for capability in given)
+    assert any(isinstance(capability, AgentDocumentsCapability) for capability in given)
     assert not any(
-        isinstance(capability, AppDocumentsCapability)
-        for capability in app_capabilities(desk([]), recorder=AppRecorder(app=desk([])))
+        isinstance(capability, AgentDocumentsCapability)
+        for capability in app_capabilities(desk([]), recorder=AgentRecorder(app=desk([])))
     )
 
 
@@ -226,7 +226,7 @@ def contents(monkeypatch: pytest.MonkeyPatch) -> List[httpx.Request]:
 async def test_on_a_deployment_it_searches_as_its_principal(
     contents, monkeypatch
 ) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     monkeypatch.setattr(
         principal,
@@ -267,7 +267,7 @@ async def test_a_refusal_of_contents_is_said_in_its_words(
 async def test_a_deployment_without_its_principals_token_searches_nothing(
     contents, monkeypatch
 ) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     monkeypatch.setattr(principal, "principal_token", lambda deployment: None)
     monkeypatch.setattr(

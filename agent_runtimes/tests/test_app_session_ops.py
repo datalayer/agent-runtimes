@@ -26,11 +26,11 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_runtimes.apps import AppHost, Application, sessions
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents import AgentspecHost, Agent, sessions
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.record import AgentRecorder
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 FIXTURE = Path(__file__).parent / "fixtures" / "app_session_ops.json"
 
@@ -58,7 +58,7 @@ def _stable(value: Any, ids: Dict[str, str]) -> Any:
 
 
 async def _session_events() -> Dict[str, Any]:
-    application = Application(id="runs-desk", kind="chat", agent="chat-agent")
+    application = Agent(id="runs-desk", kind="chat", extends="chat-agent")
     app = application.spec
     live = sessions.LiveSession(
         uid="session-ru3",
@@ -67,9 +67,9 @@ async def _session_events() -> Dict[str, Any]:
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=_nothing),
+        recorder=AgentRecorder(app=app, send=_nothing),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     session = live.session
     queue = live._open_stream()

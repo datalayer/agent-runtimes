@@ -13,7 +13,7 @@ continuations. The same page tool failing twice in a turn ends that turn in a
 sentence, for everybody.
 
 Through the real routes, the real AG-UI models and the capability that
-enforces an application's rules.
+enforces an agent's rules.
 """
 
 from __future__ import annotations
@@ -46,11 +46,11 @@ from pydantic_ai.models.test import TestModel
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage
 
-from agent_runtimes.apps import plugins, principal, anonymous_shared
-from agent_runtimes.apps.agent import app_capabilities
-from agent_runtimes.apps.enforcement import AppRuleBlockedError, AppRulesCapability
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.page_tools import (
+from agent_runtimes.agents import plugins, principal, anonymous_shared
+from agent_runtimes.agents.agent import app_capabilities
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError, AgentRulesCapability
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.page_tools import (
     FAILED_TWICE,
     ROUNDS_A_MESSAGE,
     TOO_MANY_ROUNDS,
@@ -58,8 +58,8 @@ from agent_runtimes.apps.page_tools import (
     page_tools_of,
     use_run_frontend_tools,
 )
-from agent_runtimes.apps.record import AppRecorder, keep_agent_recorder
-from agent_runtimes.apps.anonymous_shared import use_turn_token
+from agent_runtimes.agents.record import AgentRecorder, keep_agent_recorder
+from agent_runtimes.agents.anonymous_shared import use_turn_token
 from agent_runtimes.routes import agents
 from agent_runtimes.routes.agui import register_agui_agent
 from agent_runtimes.tests.test_app_sessions import (
@@ -76,7 +76,7 @@ from agent_runtimes.tests.test_app_anonymous_shared import (  # noqa: F401
     as_visitor,
     anonymous_shared_runtime,
 )
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 #: The Shopper's header tool, as the page declares it with every run.
 HEADER = Tool(
@@ -97,7 +97,7 @@ def _ctx() -> RunContext[Any]:
 
 
 def _call(
-    rules: AppRulesCapability, name: str, kind: str = "external"
+    rules: AgentRulesCapability, name: str, kind: str = "external"
 ) -> Dict[str, Any]:
     """A call the model makes, through the capability, in a visitor's turn."""
     args = {"basket": {"value": 2, "label": "$39.98"}}
@@ -115,7 +115,7 @@ def _call(
 
 
 def test_a_visitor_calls_a_tool_the_run_declares_for_its_page() -> None:
-    rules = AppRulesCapability(app=load_app(ASSISTANT))
+    rules = AgentRulesCapability(app=load_agent(ASSISTANT))
     token = use_run_frontend_tools([HEADER.name])
     try:
         assert _call(rules, "set_shop_header") == {
@@ -126,33 +126,33 @@ def test_a_visitor_calls_a_tool_the_run_declares_for_its_page() -> None:
 
 
 def test_a_tool_of_the_server_under_a_page_tools_name_is_refused() -> None:
-    rules = AppRulesCapability(app=load_app(ASSISTANT))
+    rules = AgentRulesCapability(app=load_agent(ASSISTANT))
     # Declared by the run, but the tool called runs on the server: the name
     # the model calls exempts nothing.
     token = use_run_frontend_tools([HEADER.name])
     try:
-        with pytest.raises(AppRuleBlockedError, match="Without an account"):
+        with pytest.raises(AgentRuleBlockedError, match="Without an account"):
             _call(rules, "set_shop_header", kind="function")
     finally:
         leave_run_frontend_tools(token)
     # Run by the page but declared by neither the run nor the spec: refused.
-    with pytest.raises(AppRuleBlockedError, match="Without an account"):
+    with pytest.raises(AgentRuleBlockedError, match="Without an account"):
         _call(rules, "set_shop_header")
 
 
 def test_a_visitor_calls_a_tool_of_the_specs_frontend_tool_sets() -> None:
     # The Shopper's agent brings the notices; nothing declared by the run.
-    rules = AppRulesCapability(
-        app=load_app({**ASSISTANT, "agent": "shopper:0.0.1"})
+    rules = AgentRulesCapability(
+        app=load_agent({**ASSISTANT, "extends": "shopper:0.0.1"})
     )
     assert _call(rules, "noticeShow") == {"basket": {"value": 2, "label": "$39.98"}}
 
 
 def test_the_page_tools_of_a_spec_are_its_frontend_sets_and_its_headers() -> None:
-    app = AppSpec.model_validate(
+    app = AgentSpec.model_validate(
         {
             **ASSISTANT,
-            "agent": "shopper:0.0.1",
+            "extends": "shopper:0.0.1",
             "ui": [
                 {"plugin": "chat"},
                 {"plugin": "shop-header"},
@@ -209,9 +209,9 @@ def make_page_agent(runtime: Runtime, instance: Dict[str, Any]) -> PageModel:
     from agent_runtimes.transports import AGUITransport
 
     agent_id = "notes-assistant"
-    app = load_app(ASSISTANT)
+    app = load_agent(ASSISTANT)
     plugins.register_app(app)
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=app, app_uid="", deployment_uid="", version=0, send=runtime.send
     )
     model = PageModel()
@@ -417,7 +417,7 @@ QUOTE = "quote_basket"
 #: The Shopper's own quote, a tool of the server that only reads.
 SHOPPER = {
     **ASSISTANT,
-    "tools": [
+    "code_tools": [
         {
             "name": QUOTE,
             "description": "Price the basket at the shop.",
@@ -479,9 +479,9 @@ def make_shopper(runtime: Runtime) -> ShopperModel:
     from agent_runtimes.transports import AGUITransport
 
     agent_id = "notes-assistant"
-    app = load_app(SHOPPER)
+    app = load_agent(SHOPPER)
     plugins.register_app(app)
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=app, app_uid="", deployment_uid="", version=0, send=runtime.send
     )
     model = ShopperModel()
@@ -726,9 +726,9 @@ def make_agent_on(runtime: Runtime, model: Any, instance: Dict[str, Any]) -> Any
     from agent_runtimes.transports import AGUITransport
 
     agent_id = "notes-assistant"
-    app = load_app(ASSISTANT)
+    app = load_agent(ASSISTANT)
     plugins.register_app(app)
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=app, app_uid="", deployment_uid="", version=0, send=runtime.send
     )
     agent = Agent(

@@ -19,9 +19,9 @@ import pytest
 from fastapi.testclient import TestClient
 from reactor import PluginManifest, PluginPlatform, hookimpl
 
-from agent_runtimes.apps import plugins as runtime_plugins
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.session_hooks import (
+from agent_runtimes.agents import plugins as runtime_plugins
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.session_hooks import (
     AuditHook,
     HookFailed,
     OtelHook,
@@ -123,7 +123,7 @@ def test_a_refusing_hook_stops_the_operation_with_its_sentence_on_the_route(
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
     events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            "/api/v1/agentspecs/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -134,13 +134,13 @@ def test_a_refusing_hook_stops_the_operation_with_its_sentence_on_the_route(
             },
         )
     )
-    refused = remote.post("/api/v1/apps/sessions/session-h002/end", headers=as_("ada"))
+    refused = remote.post("/api/v1/agentspecs/sessions/session-h002/end", headers=as_("ada"))
     assert (refused.status_code, refused.json()["detail"]) == (
         403,
         "Session session-h002 is shared with two people: only its owner ends it.",
     )
     assert (
-        remote.get("/api/v1/apps/sessions/session-h002", headers=as_("ada")).json()[
+        remote.get("/api/v1/agentspecs/sessions/session-h002", headers=as_("ada")).json()[
             "state"
         ]
         == "open"
@@ -159,9 +159,9 @@ def test_a_failing_hook_stops_the_operation_naming_it() -> None:
 def test_the_audit_hook_writes_the_rows_and_the_otel_hook_a_span_each(
     runtime: Runtime,  # noqa: F811 - the fixture
 ) -> None:
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
-    recorder = AppRecorder(app=load_app(ASSISTANT), app_uid="app-1", send=runtime.send)
+    recorder = AgentRecorder(app=load_agent(ASSISTANT), app_uid="app-1", send=runtime.send)
     recorder.opened("session-h003", "ada")
     session = Fake(
         uid="session-h003", recorder=recorder, _facts={"agent": "a", "harness": None}
@@ -213,7 +213,7 @@ def test_the_audit_hook_writes_the_rows_and_the_otel_hook_a_span_each(
         and rows["imported"]["file_version"] == 2
     )
     [imported] = runtime.entries("imported")
-    assert "the file is version 2 of the application, this is 3" in imported["summary"]
+    assert "the file is version 2 of the agent, this is 3" in imported["summary"]
     for event in HOOK_EVENTS:
         asyncio.run(
             fire(

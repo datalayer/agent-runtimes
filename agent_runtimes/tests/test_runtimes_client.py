@@ -90,7 +90,7 @@ class TestARuntimeOfAnExecutionTree:
 class TestAnApplicationIsLaunchedWithItsAppspec:
     """Its connections' secrets are given before its agent is made."""
 
-    APP = {"schema": "agent.app/v1", "id": "web-research", "connections": []}
+    APP = {"schema": "agent/v1", "id": "web-research", "mcp_servers": []}
 
     def _posted(self, **kwargs: Any) -> dict[str, Any]:
         transport = _Transport(_Response(payload={"success": True, "runtime": {}}))
@@ -109,7 +109,7 @@ class TestAnApplicationIsLaunchedWithItsAppspec:
 
     def test_an_application_without_it_is_refused_before_anything_is_sent(self) -> None:
         transport = _Transport(_Response(payload={"success": True, "runtime": {}}))
-        with pytest.raises(ValueError, match="without its Appspec"):
+        with pytest.raises(ValueError, match="without its agent spec"):
             RuntimesClient(transport).create(
                 environment_name="ai-agents-env", credits_limit=6.0, app_uid="app-1"
             )

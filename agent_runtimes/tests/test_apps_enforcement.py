@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's rules, enforced before every tool call.
+"""An agent's rules, enforced before every tool call.
 
 The capability runs before each tool the agent calls: it does the reading,
 asks the person before what its rules say to ask about, and refuses what is
@@ -17,36 +17,36 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.tools import ToolDefinition
 
-from agent_runtimes.apps.enforcement import (
+from agent_runtimes.agents.enforcement import (
     NO_SHELL,
-    AppRuleBlockedError,
-    AppRulesCapability,
+    AgentRuleBlockedError,
+    AgentRulesCapability,
     Enforced,
 )
-from agent_runtimes.apps.rules import Decision, classes_of, gives
+from agent_runtimes.agents.rules import Decision, classes_of, gives
 from agent_runtimes.specs.actions import SERVER_ACTIONS
-from agent_runtimes.specs.apps import APP_CATALOGUE
-from agent_runtimes.types import AppSpec
+from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
+from agent_runtimes.types import AgentSpec
 
-TRIAGE = APP_CATALOGUE["inbox-triage"]
+TRIAGE = AGENT_CATALOGUE["inbox-triage"]
 
 
-def app(**changes: Any) -> AppSpec:
+def app(**changes: Any) -> AgentSpec:
     data: dict = {
         "id": "desk",
         "name": "Desk",
         "kind": "chat",
-        "agent": "cog-crawler:0.0.1",
-        "connections": [{"server": "google-workspace", "access": "write"}],
+        "extends": "crawler:0.0.1",
+        "mcp_servers": [{"server": "google-workspace", "access": "write"}],
     }
     data.update(changes)
-    return AppSpec.model_validate(data)
+    return AgentSpec.model_validate(data)
 
 
 class Harness:
     """A capability with a person who answers, and a record of what happened."""
 
-    def __init__(self, spec: AppSpec, *, approve: bool = True, **options: Any) -> None:
+    def __init__(self, spec: AgentSpec, *, approve: bool = True, **options: Any) -> None:
         self.asked: list[tuple[str, Decision]] = []
         self.recorded: list[Enforced] = []
         self.approve = approve
@@ -54,9 +54,9 @@ class Harness:
         async def ask(tool: str, args: dict, decision: Decision) -> None:
             self.asked.append((tool, decision))
             if not self.approve:
-                raise AppRuleBlockedError(decision)
+                raise AgentRuleBlockedError(decision)
 
-        self.capability = AppRulesCapability(
+        self.capability = AgentRulesCapability(
             app=spec,
             ask=ask,
             record=self.recorded.append,
@@ -100,14 +100,14 @@ async def test_sending_asks_the_person_first_and_goes_on_when_they_approve() -> 
 @pytest.mark.asyncio
 async def test_what_the_person_declines_does_not_run() -> None:
     harness = Harness(TRIAGE, approve=False)
-    with pytest.raises(AppRuleBlockedError):
+    with pytest.raises(AgentRuleBlockedError):
         await harness.call("google-workspace__send_gmail_message", {})
 
 
 @pytest.mark.asyncio
 async def test_what_is_left_to_the_person_is_refused_with_its_rule() -> None:
     harness = Harness(TRIAGE)
-    with pytest.raises(AppRuleBlockedError, match="Delete anything"):
+    with pytest.raises(AgentRuleBlockedError, match="Delete anything"):
         await harness.call(
             "google-workspace__modify_gmail_message_labels",
             {"add_label_ids": ["TRASH"]},
@@ -130,8 +130,8 @@ async def test_a_bare_tool_name_is_found_on_the_server_that_serves_it() -> None:
     assert (
         harness.recorded[-1].decision.tool == "google-workspace.search_gmail_messages"
     )
-    # A tool of a server the application is not connected to is not reached.
-    with pytest.raises(AppRuleBlockedError, match="not connected"):
+    # A tool of a server the agent is not connected to is not reached.
+    with pytest.raises(AgentRuleBlockedError, match="not connected"):
         await harness.call("tavily_search", {"query": "x"})
 
 
@@ -143,7 +143,7 @@ async def test_call_tool_is_decided_on_the_tool_it_calls_and_its_arguments() -> 
         {"tool_name": "search_gmail_messages", "arguments": {"query": "x"}},
     )
     assert harness.recorded[-1].decision.behaviour == "do_it"
-    with pytest.raises(AppRuleBlockedError, match="Delete anything"):
+    with pytest.raises(AgentRuleBlockedError, match="Delete anything"):
         await harness.call(
             "call_tool",
             {
@@ -152,14 +152,14 @@ async def test_call_tool_is_decided_on_the_tool_it_calls_and_its_arguments() -> 
             },
         )
     # Without its arguments, a tool is decided for the worst it can do.
-    with pytest.raises(AppRuleBlockedError):
+    with pytest.raises(AgentRuleBlockedError):
         await harness.call("call_tool", {"tool_name": "modify_gmail_message_labels"})
 
 
 @pytest.mark.asyncio
 async def test_code_runs_only_with_the_shell_on() -> None:
     harness = Harness(TRIAGE)
-    with pytest.raises(AppRuleBlockedError, match="shell is off"):
+    with pytest.raises(AgentRuleBlockedError, match="shell is off"):
         await harness.call("execute_code", {"code": "print(1)"})
     assert harness.recorded[-1].decision.because == NO_SHELL
 
@@ -195,9 +195,9 @@ async def test_a_catalogue_tool_is_known_by_its_id_or_its_method() -> None:
             ]
         )
     )
-    with pytest.raises(AppRuleBlockedError, match="Send"):
+    with pytest.raises(AgentRuleBlockedError, match="Send"):
         await harness.call("runtime-send-mail", {})
-    with pytest.raises(AppRuleBlockedError, match="Send"):
+    with pytest.raises(AgentRuleBlockedError, match="Send"):
         await harness.call("runtime_send_mail", {})
     await harness.call("runtime_echo", {"text": "hi"})
     assert harness.recorded[-1].decision.behaviour == "do_it"
@@ -216,7 +216,7 @@ async def test_a_tool_nobody_classed_is_left_to_the_person_unless_the_session_sa
     None
 ):
     harness = Harness(TRIAGE)
-    with pytest.raises(AppRuleBlockedError, match="Nobody has said"):
+    with pytest.raises(AgentRuleBlockedError, match="Nobody has said"):
         await harness.call("mystery_tool", {})
     told = Harness(TRIAGE, extra_classes={"mystery_tool": ["read"]})
     await told.call("mystery_tool", {})
@@ -234,10 +234,10 @@ async def test_what_the_session_says_of_a_tool_cannot_grant_a_connection() -> No
         },
     )
     # Not connected to Tavily: still not reached.
-    with pytest.raises(AppRuleBlockedError, match="not connected"):
+    with pytest.raises(AgentRuleBlockedError, match="not connected"):
         await told.call("tavily_search", {})
     # Left out by the connection's `only`: still left out.
-    with pytest.raises(AppRuleBlockedError, match="leaves"):
+    with pytest.raises(AgentRuleBlockedError, match="leaves"):
         await told.call("google-workspace__search_drive_files", {})
     # Classed by the catalogue as sending: still asks.
     await told.call("google-workspace__send_gmail_message", {})
@@ -270,8 +270,8 @@ def test_a_read_connection_gives_no_tool_that_writes_anywhere_in_the_catalogue()
     # Every tool of every classed server, at both levels: read gives only
     # what only reads; read and write gives everything the connection reaches.
     for server, actions in SERVER_ACTIONS.items():
-        reading = app(connections=[{"server": server, "access": "read"}])
-        writing = app(connections=[{"server": server, "access": "write"}])
+        reading = app(mcp_servers=[{"server": server, "access": "read"}])
+        writing = app(mcp_servers=[{"server": server, "access": "write"}])
         for name in actions.tools:
             ref = f"{server}.{name}"
             classes = classes_of(ref)
@@ -285,10 +285,10 @@ def test_a_tool_nobody_classed_is_not_given_by_a_read_connection() -> None:
     # Unknown is taken to write: a read connection to a server nobody
     # classed gives nothing, one that reads and writes gives it to decide.
     assert not gives(
-        app(connections=[{"server": "github", "access": "read"}]), "github.create_issue"
+        app(mcp_servers=[{"server": "github", "access": "read"}]), "github.create_issue"
     )
     assert gives(
-        app(connections=[{"server": "github", "access": "write"}]),
+        app(mcp_servers=[{"server": "github", "access": "write"}]),
         "github.create_issue",
     )
 
@@ -303,8 +303,8 @@ def test_nothing_is_given_without_a_connection_nor_outside_only() -> None:
 
 @pytest.mark.asyncio
 async def test_the_agent_is_given_only_what_its_connections_give() -> None:
-    reading = app(connections=[{"server": "google-workspace", "access": "read"}])
-    capability = AppRulesCapability(
+    reading = app(mcp_servers=[{"server": "google-workspace", "access": "read"}])
+    capability = AgentRulesCapability(
         app=reading, known_mcp_tools=lambda: {"tavily_search"}
     )
     offered = _defs(
@@ -339,8 +339,8 @@ async def test_a_model_is_never_shown_a_tool_its_connection_does_not_give() -> N
     agent = Agent(
         FunctionModel(model),
         capabilities=[
-            AppRulesCapability(
-                app=app(connections=[{"server": "tavily", "access": "read"}]),
+            AgentRulesCapability(
+                app=app(mcp_servers=[{"server": "tavily", "access": "read"}]),
                 known_mcp_tools=lambda: set(),
             )
         ],

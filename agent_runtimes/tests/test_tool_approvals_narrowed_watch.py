@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A narrowed token's approvals (a Preview's, held to its application) are read
+"""A narrowed token's approvals (a Preview's, held to its agent) are read
 at ai-agents one by one: its ``/ws`` takes no narrowed token (fail closed,
 the release gates), and a Preview's tool call waited on an approval
 the person had already given until it timed out (round 23, on r1).

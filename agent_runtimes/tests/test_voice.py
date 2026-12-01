@@ -10,10 +10,10 @@ import pytest
 from pydantic_ai import Agent
 from pydantic_ai.models.test import TestModel
 
-from agent_runtimes.apps.agent import app_capabilities
-from agent_runtimes.apps.record import AppRecordCapability, AppRecorder
+from agent_runtimes.agents.agent import app_capabilities
+from agent_runtimes.agents.record import AgentRecordCapability, AgentRecorder
 from agent_runtimes.specs.voices import SPEECH_MODEL_CATALOGUE, VOICE_CATALOGUE
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 from agent_runtimes.voice import (
     VOICE_INSTRUCTIONS,
     SpokenInput,
@@ -28,14 +28,14 @@ from agent_runtimes.voice import (
 
 def app(
     voice: dict[str, Any] | None = None, include: list[str] | None = None
-) -> AppSpec:
-    return AppSpec.model_validate(
+) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
-            "interface": {"voice": voice} if voice is not None else {},
+            "extends": "crawler:0.0.1",
+            **({"voice": voice} if voice is not None else {}),
             "record": {"keep_for": "90_days", "include": include or ["conversations"]},
         }
     )
@@ -172,7 +172,7 @@ def test_answers_heard_are_written_for_the_ear():
 
 
 def test_the_capability_joins_an_application_whose_answers_are_heard():
-    recorder = AppRecorder(app=app())
+    recorder = AgentRecorder(app=app())
     assert not any(
         isinstance(c, VoiceCapability)
         for c in app_capabilities(app(), recorder=recorder)
@@ -180,7 +180,7 @@ def test_the_capability_joins_an_application_whose_answers_are_heard():
     voiced = app({"enabled": True, "output": "always"})
     assert any(
         isinstance(c, VoiceCapability)
-        for c in app_capabilities(voiced, recorder=AppRecorder(app=voiced))
+        for c in app_capabilities(voiced, recorder=AgentRecorder(app=voiced))
     )
 
 
@@ -215,10 +215,10 @@ async def test_the_record_keeps_a_spoken_turn_as_its_transcript_marked_spoken():
     send = kept_by_session(sent)
 
     spec = app(include=["conversations"])
-    recorder = AppRecorder(app=spec, app_uid="app-1", send=send)
+    recorder = AgentRecorder(app=spec, app_uid="app-1", send=send)
     agent: Agent = Agent(
         TestModel(custom_output_text="It is sunny."),
-        capabilities=[AppRecordCapability(recorder=recorder)],
+        capabilities=[AgentRecordCapability(recorder=recorder)],
     )
     hear(SpokenInput(language="en-US", engine="moonshine-tiny-en", where="device"))
     await agent.run("what is the weather")
@@ -240,7 +240,7 @@ async def test_the_record_keeps_a_spoken_turn_as_its_transcript_marked_spoken():
     assert "spoken" not in turn["payload"]
 
 
-# --- An agent spec's voice, for agents that are not applications ----
+# --- An agent spec's voice, for agents that are not agents ----
 
 
 def _generate_agents():
@@ -327,32 +327,25 @@ def test_the_generator_writes_an_agents_voice_whole_and_only_when_said():
 
 
 def test_the_generator_refuses_a_voice_the_catalogue_does_not_have():
-    import pytest
+    """The catalogue is refused when agentspecs refuses an agent's voice (`check_agents`)."""
+    from agentspecs.agents import agent_problems, parse_agent, resolve_agent
 
-    generate_agents = _generate_agents()
-    generate_agents.check_voices(
-        [("", {"id": "desk", "voice": {"enabled": True, "voice": "kokoro-af-heart"}})]
-    )
-    with pytest.raises(SystemExit, match="desk: There is no voice named 'lessac'"):
-        generate_agents.check_voices(
-            [("", {"id": "desk", "voice": {"enabled": True, "voice": "lessac"}})]
-        )
-    with pytest.raises(SystemExit, match="does not speak en-US"):
-        generate_agents.check_voices(
-            [
-                (
-                    "",
-                    {
-                        "id": "desk",
-                        "voice": {
-                            "enabled": True,
-                            "voice": "kokoro-ff-siwis",
-                            "language": "en-US",
-                        },
-                    },
+    def problems(voice: dict) -> list:
+        return agent_problems(
+            resolve_agent(
+                parse_agent(
+                    {"id": "desk", "name": "Desk", "extends": "crawler:0.0.1", "voice": voice}
                 )
-            ]
+            )
         )
+
+    assert problems({"enabled": True, "voice": "kokoro-af-heart"}) == []
+    assert problems({"enabled": True, "voice": "lessac"}) == [
+        "There is no voice named 'lessac' in the voice catalogue."
+    ]
+    assert "does not speak en-US" in problems(
+        {"enabled": True, "voice": "kokoro-ff-siwis", "language": "en-US"}
+    )[0]
 
 
 # ---------------------------------------------------------------------------
@@ -361,7 +354,7 @@ def test_the_generator_refuses_a_voice_the_catalogue_does_not_have():
 
 
 def _speaking_agent(line: str) -> Agent:
-    """An application's agent whose answers are heard: its model says ``line`` aloud, then answers."""
+    """An agent's agent whose answers are heard: its model says ``line`` aloud, then answers."""
     from pydantic_ai.messages import ModelMessage
     from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 

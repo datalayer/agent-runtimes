@@ -12,7 +12,7 @@ started with the secret, and only that demo's runs reach it. No secret there, an
 account's deployment, or a key in the runtime's own environment: no server, and nothing
 said about Maps.
 
-The application is read from the agentspecs checkout beside this package, so the test
+The agent is read from the agentspecs checkout beside this package, so the test
 follows the spec the next release ships.
 """
 
@@ -26,8 +26,8 @@ import pytest
 import yaml
 
 from agent_runtimes.agentcore.secrets import use_secrets_reader
-from agent_runtimes.apps import battle_books
-from agent_runtimes.apps.battle_books import BOOKS_KEY_ENV
+from agent_runtimes.agents import battle_books
+from agent_runtimes.agents.battle_books import BOOKS_KEY_ENV
 from agent_runtimes.guardrails.credentials import release
 from agent_runtimes.routes import agents as agents_route
 from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
@@ -210,7 +210,7 @@ async def test_anybody_elses_deployment_never_reaches_the_accounts_secret(
 async def test_only_the_demos_runs_reach_a_server_started_with_the_secret(
     visitors: Any,
 ) -> None:
-    from agent_runtimes.apps.battle_books import (
+    from agent_runtimes.agents.battle_books import (
         books_left_out,
         owners_secret_servers_of_the_run,
         owners_secrets_left_out,
@@ -251,7 +251,7 @@ async def test_the_page_lists_google_maps_only_when_it_runs_with_the_secret(
     creation_spy: dict,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_runtimes.apps import equipment as equipment_module
+    from agent_runtimes.agents import equipment as equipment_module
 
     monkeypatch.setattr(
         "agent_runtimes.mcp.get_config_mcp_toolsets_status",
