@@ -620,7 +620,7 @@ def create_agent(
     client: Optional[httpx.Client] = None,
 ) -> str:
     """Create a deployment's agent on a runtime that was just launched
-    (`/api/v1/agents`); its id.
+    (`/api/v1/runtime-agents`); its id.
 
     The runtime may not answer yet when it has just been launched: creating
     the agent is tried again for ``attempts`` times, ``wait_seconds`` apart.
@@ -630,7 +630,7 @@ def create_agent(
     runtime never answered.
 
     Asked again after an answer that was lost, the runtime already serves
-    the deployment its agent was made for, and answers ``/api/v1/agents`` to
+    the deployment its agent was made for, and answers ``/api/v1/runtime-agents`` to
     nobody from outside (404, `OWN_ROUTES_ONLY`): which deployment the agent
     serves is then read on the agent's own route
     (`GET /api/v1/agentspecs/agents/{agent}/deployment`, with the same token), and
@@ -652,7 +652,7 @@ def create_agent(
         for attempt in range(max(1, attempts)):
             try:
                 response = http.post(
-                    f"{base}/api/v1/agents",
+                    f"{base}/api/v1/runtime-agents",
                     json=dict(payload),
                     headers={"Authorization": f"Bearer {token}"},
                 )

@@ -152,7 +152,7 @@ const AgentMemoryInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     if (!isReady || !agentBaseUrl) return;
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/memory`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/memory`,
       );
       if (res.ok) {
         const data = await res.json();
@@ -224,7 +224,7 @@ const AgentMemoryInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     setSearching(true);
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/memory/search`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/memory/search`,
         {
           method: 'POST',
           body: JSON.stringify({ query: searchQuery, limit: 5 }),

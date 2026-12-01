@@ -2240,7 +2240,7 @@ def start_deployment_agent(
     base_url: str, document: Dict[str, Any], instance: Dict[str, Any]
 ) -> str:
     """Make a deployment's agent on a runtime, as its page does (``POST
-    /api/v1/agents`` with its agent spec and the instance it runs): the runtime
+    /api/v1/runtime-agents`` with its agent spec and the instance it runs): the runtime
     then lets the caller in as the deployment decides and acts as its
     principal. The agent's name on the runtime.
 
@@ -2256,7 +2256,7 @@ def start_deployment_agent(
 
     payload = create_payload(Agent.from_spec(document))
     payload["app_instance"] = dict(instance)
-    made = httpx.post(f"{base_url}/api/v1/agents", json=payload, timeout=180.0)
+    made = httpx.post(f"{base_url}/api/v1/runtime-agents", json=payload, timeout=180.0)
     if made.status_code not in (200, 201, 409):
         raise ResumeRefused(
             f"The deployment's agent was not made: {_sentence(made.text[:600])}"

@@ -185,7 +185,7 @@ const AgentParametersExample: React.FC = () => {
 
     try {
       const response = await fetch(
-        `${baseUrl}/api/v1/agents/library/${AGENTSPEC_ID}`,
+        `${baseUrl}/api/v1/runtime-agents/library/${AGENTSPEC_ID}`,
       );
       if (!response.ok) {
         throw new Error(`Failed to load schema: ${response.status}`);

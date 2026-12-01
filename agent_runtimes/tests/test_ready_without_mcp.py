@@ -235,7 +235,7 @@ def test_configure_answers_before_the_servers_start_and_says_each_one(
         monkeypatch.delenv(name)
     started = time.monotonic()
     response = client.post(
-        "/api/v1/agents/configure-from-spec",
+        "/api/v1/runtime-agents/configure-from-spec",
         json={
             "agent_spec_id": "crawler",
             "env_vars": [
@@ -347,5 +347,5 @@ def test_create_app_puts_the_filter_on_uvicorns_loggers(
 def test_nothing_else_in_a_line_is_changed() -> None:
     from agent_runtimes.access_log import redact_query
 
-    line = "/api/v1/agents/default/spec?view=full&page=2"
+    line = "/api/v1/runtime-agents/default/spec?view=full&page=2"
     assert redact_query(line) == line

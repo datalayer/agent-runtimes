@@ -8,7 +8,7 @@
  * asks a running agent-runtimes server before it draws an `Agent` in
  * runtime mode on it, so that nothing is guessed.
  *
- * - **Which agent** (`GET …/api/v1/agents`): the one the host's record names,
+ * - **Which agent** (`GET …/api/v1/runtime-agents`): the one the host's record names,
  *   else `default`, else the first listed (`runtimeAgentAnswering`).
  * - **What it keeps** (`GET …/api/v1/runtime/status`, then
  *   `…/api/v1/agentspecs/sessions?held=true`): a runtime that says
@@ -178,7 +178,9 @@ export function useRuntimeAgent({
       : {};
     const ask = async (attempt: number): Promise<void> => {
       try {
-        const listed = await fetchFn(`${url}/api/v1/agents`, { headers });
+        const listed = await fetchFn(`${url}/api/v1/runtime-agents`, {
+          headers,
+        });
         if (!listed.ok) {
           throw new Error(
             `The runtime did not list its agents (${listed.status}).`,

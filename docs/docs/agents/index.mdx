@@ -442,7 +442,7 @@ reads them:
   agent of nobody's organization.
 
 The organization is said with the agent: `app_instance.organization_uid` in
-`POST /api/v1/agents` (`AppInstance.organizationUid` for `AgentRenderer`), or
+`POST /api/v1/runtime-agents` (`AppInstance.organizationUid` for `AgentRenderer`), or
 `organization_uid` in `POST /api/v1/agentspecs/configure`. Its contexts are read
 from Datalayer IAM (`GET /api/iam/v1/organizations/{uid}/frames`) with the
 caller's token. Nothing falls back to the catalogue's: when they cannot be
@@ -777,7 +777,7 @@ it is launched for it. Run it without --runtime to launch one for it.* Without
 `agent --cloud` does for an agent: it launches one for the agent.
 
 Before it gives anything, the pod companion asks
-`POST /api/v1/agents/declared-secrets` (the spec's names, answered with names
+`POST /api/v1/runtime-agents/declared-secrets` (the spec's names, answered with names
 only) and passes on those of the account's secrets, no other; when the runtime
 does not answer, it passes on none. `configure-from-spec` (and so
 `/agentspecs/configure`) keeps to them again on receipt: an undeclared name it is

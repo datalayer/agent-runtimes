@@ -9,7 +9,7 @@ Two evaluation entry points are provided:
   scores an agentspec ``evals`` config against an in-process ``agent_fn`` using
   pydantic-evals (or a manual fallback). No platform records are created and no
   runtime is launched. Used by the FastAPI route
-  ``POST /api/v1/agents/{id}/evals/run``.
+  ``POST /api/v1/runtime-agents/{id}/evals/run``.
 - **Remote, platform orchestrator** —
   :func:`agent_runtimes.evals.remote.execute_evalset_spec` creates an evalset,
   launches cloud or local agent execution, grades via the evals API, and

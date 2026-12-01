@@ -68,7 +68,7 @@ async def refresh(tux: "CliTux") -> Optional[dict[str, Any]]:
     """
     Read whether the session's agent decides, and remember it for the session.
 
-    The runtime says it (``GET /api/v1/agents/{agent_id}``, ``decisions``): the
+    The runtime says it (``GET /api/v1/runtime-agents/{agent_id}``, ``decisions``): the
     decisions spec its agentspec names and the model asked, or nothing. Read
     once per runtime and agent; a runtime that cannot be read, or one too old
     to say it, says nothing, and is read again the next time.
@@ -90,7 +90,7 @@ async def refresh(tux: "CliTux") -> Optional[dict[str, Any]]:
         return known[1]
     try:
         async with httpx.AsyncClient(headers=runtime_headers()) as client:
-            response = await client.get(f"{key[0]}/api/v1/agents/{key[1]}", timeout=5.0)
+            response = await client.get(f"{key[0]}/api/v1/runtime-agents/{key[1]}", timeout=5.0)
     except httpx.HTTPError:
         return None
     if response.status_code != 200 or "decisions" not in response.json():

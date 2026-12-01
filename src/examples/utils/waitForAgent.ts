@@ -25,7 +25,7 @@ export interface WaitForAgentOptions {
   headers?: Record<string, string>;
 }
 
-/** Resolves `true` once `GET /api/v1/agents/{id}` answers 200, `false` on timeout or abort. */
+/** Resolves `true` once `GET /api/v1/runtime-agents/{id}` answers 200, `false` on timeout or abort. */
 export async function waitForAgent(
   serverUrl: string,
   agentId: string,
@@ -33,7 +33,7 @@ export async function waitForAgent(
 ): Promise<boolean> {
   const { signal, timeoutMs = 120_000, intervalMs = 1_500, headers } = options;
   const base = serverUrl.replace(/\/+$/, '');
-  const url = `${base}/api/v1/agents/${encodeURIComponent(agentId)}`;
+  const url = `${base}/api/v1/runtime-agents/${encodeURIComponent(agentId)}`;
   const started = Date.now();
   while (!signal?.aborted && Date.now() - started < timeoutMs) {
     try {

@@ -8,7 +8,7 @@ title: Vercel AI
 The [AI SDK](https://ai-sdk.dev) by Vercel streams a chat as a sequence of typed
 parts over Server-Sent Events. Agent Runtimes serves that stream through
 Pydantic AI's [Vercel AI support](https://ai.pydantic.dev/ui/vercel-ai/), and it
-is the default transport: `serve` and `POST /api/v1/agents` use it when nothing
+is the default transport: `serve` and `POST /api/v1/runtime-agents` use it when nothing
 else is named.
 
 | | Python | TypeScript |
@@ -27,7 +27,7 @@ agent-runtimes serve local:world-clock --port 8765
 ```
 
 ```bash
-curl -X POST http://localhost:8765/api/v1/agents \
+curl -X POST http://localhost:8765/api/v1/runtime-agents \
   -H 'Content-Type: application/json' \
   -d '{"name": "Demo"}'
 ```

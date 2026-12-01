@@ -1024,11 +1024,11 @@ def runtime_auth_headers() -> Dict[str, str]:
 #: `apps.anonymous_shared.OwnRoutesOnly` and `enforcement.code_is_running`).
 SKILL_ROUTES: Tuple[Tuple[frozenset, "re.Pattern[str]"], ...] = (
     # The runtime's agents, to find its only one (the memory skills).
-    (frozenset({"GET"}), re.compile(r"^/api/v1/agents/?$")),
+    (frozenset({"GET"}), re.compile(r"^/api/v1/runtime-agents/?$")),
     # An agent's memory (`memory_*` skills).
     (
         frozenset({"GET", "POST", "DELETE"}),
-        re.compile(r"^/api/v1/agents/[^/]+/memory(/search|/[^/]+)?/?$"),
+        re.compile(r"^/api/v1/runtime-agents/[^/]+/memory(/search|/[^/]+)?/?$"),
     ),
     # Who the runtime runs for, and its agent's events (`whoami`, `events`).
     (frozenset({"GET"}), re.compile(r"^/api/v1/owner/?$")),

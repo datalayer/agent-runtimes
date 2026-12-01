@@ -716,7 +716,7 @@ export function AgentNode() {
   // display name and welcome message, and the empty state offers the spec's
   // suggested prompts. The node-local agent is launched from a library spec
   // whose id is used as the agent id (see AgentNodeGallery `launch`), so the
-  // spec is looked up by that same id via `GET /api/v1/agents/library/{id}`.
+  // spec is looked up by that same id via `GET /api/v1/runtime-agents/library/{id}`.
   const [agentSpecInfo, setAgentSpecInfo] = useState<{
     name?: string;
     description?: string;
@@ -733,7 +733,7 @@ export function AgentNode() {
     (async () => {
       try {
         const resp = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents/library/${encodeURIComponent(agentId)}`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents/library/${encodeURIComponent(agentId)}`,
           {
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           },
@@ -1211,7 +1211,7 @@ export function AgentNode() {
     (async () => {
       try {
         const response = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -1278,7 +1278,7 @@ export function AgentNode() {
     const check = async () => {
       try {
         const response = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents`,
           { headers: { Authorization: `Bearer ${token}` } },
         );
         if (!response.ok || cancelled) {

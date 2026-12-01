@@ -1140,7 +1140,7 @@ async def _create_harness_agent(app: FastAPI, harness_id: str, api_prefix: str) 
         "type": "http",
         "app": app,
         "method": "POST",
-        "path": f"{api_prefix}/agents",
+        "path": f"{api_prefix}/runtime-agents",
         "headers": [],
         "query_string": b"",
         "scheme": "http",
@@ -1385,7 +1385,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                     all_mcp_servers: list[Any] = []
 
                     # Store agent spec servers in app state for later API startup
-                    # This enables the /api/v1/agents/mcp-servers/start endpoint to start them
+                    # This enables the /api/v1/runtime-agents/mcp-servers/start endpoint to start them
                     app.state.pending_mcp_servers = list(agent_spec.mcp_servers)
                     logger.info(
                         f"Stored {len(agent_spec.mcp_servers)} pending MCP servers for later API startup: {[s.id for s in agent_spec.mcp_servers]}"
@@ -1762,8 +1762,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.include_router(identity_router)  # No prefix - uses /api/v1/identity internally
     if _node_enabled:
         app.include_router(agent_node_router, prefix=config.api_prefix)
-    # Before the agents router: its catch-all `/agents/{agent_id:path}` would
-    # otherwise take `/agents/{id}/checkpoints` for an agent named so.
+    # Before the agents router: its catch-all `/runtime-agents/{agent_id:path}` would
+    # otherwise take `/runtime-agents/{id}/checkpoints` for an agent named so.
     app.include_router(checkpoints_router, prefix=config.api_prefix)
     app.include_router(notifications_router, prefix=config.api_prefix)
     app.include_router(agents_router, prefix=config.api_prefix)
@@ -1837,7 +1837,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             "docs": config.docs_url,
             "endpoints": {
                 "health": "/health",
-                "agents": f"{config.api_prefix}/agents",
+                "agents": f"{config.api_prefix}/runtime-agents",
                 "acp": f"{config.api_prefix}/acp",
                 "configure": f"{config.api_prefix}/configure",
                 "mcp_servers": f"{config.api_prefix}/mcp/servers",

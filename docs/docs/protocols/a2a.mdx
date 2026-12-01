@@ -24,7 +24,7 @@ agent-runtimes serve local:research-writer-a2a --protocol a2a --port 8765
 ```
 
 ```bash
-curl -X POST http://localhost:8765/api/v1/agents \
+curl -X POST http://localhost:8765/api/v1/runtime-agents \
   -H 'Content-Type: application/json' \
   -d '{"name": "Demo", "transport": "a2a"}'
 ```

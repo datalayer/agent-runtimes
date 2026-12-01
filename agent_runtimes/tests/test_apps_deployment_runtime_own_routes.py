@@ -236,7 +236,7 @@ def test_every_other_route_answers_404_for_a_runtime_that_serves_a_deployment(
 ) -> None:
     refused = [(m, p) for m, p in mounted if (m, p) not in OWN]
     assert ("PUT", "/api/v1/configure/inference/token") in refused
-    assert ("POST", "/api/v1/agents") in refused
+    assert ("POST", "/api/v1/runtime-agents") in refused
     assert ("WS", "/api/v1/configure/sandbox/ws") in refused
     outside = TestClient(app, client=OUTSIDE)
     for method, path in refused:
@@ -291,7 +291,7 @@ def test_a_runtime_serving_no_deployment_answers_every_route(
 
 def test_generic_routes_answer_a_runtime_serving_no_deployment(app: FastAPI) -> None:
     outside = TestClient(app, client=OUTSIDE)
-    listed = outside.get("/api/v1/agents")
+    listed = outside.get("/api/v1/runtime-agents")
     assert listed.status_code == 200
 
 
@@ -299,8 +299,8 @@ def test_the_pod_itself_reaches_every_route_of_a_deployments_runtime(
     app: FastAPI, deployment: None
 ) -> None:
     """The companion (inference token, declared secrets) and the sandbox's MCP proxy calls."""
-    assert TestClient(app, client=OUTSIDE).get("/api/v1/agents").status_code == 404
-    assert TestClient(app, client=POD).get("/api/v1/agents").status_code == 200
+    assert TestClient(app, client=OUTSIDE).get("/api/v1/runtime-agents").status_code == 404
+    assert TestClient(app, client=POD).get("/api/v1/runtime-agents").status_code == 200
     for method, path in (
         ("PUT", "/api/v1/configure/inference/token"),
         ("POST", "/api/v1/mcp/proxy/x/tools/y"),

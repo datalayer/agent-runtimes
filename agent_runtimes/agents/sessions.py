@@ -11,7 +11,7 @@ are `agent_runtimes.routes.agentspecs`'; this module is what they drive.
 A session is one conversation of one caller with one agent, by its
 uid, which is also its AG-UI thread and the session its record is kept under.
 It is opened on the agent the platform made for the agent —
-`POST /api/v1/agents` with its ``app_spec`` and ``app_instance`` — and runs
+`POST /api/v1/runtime-agents` with its ``app_spec`` and ``app_instance`` — and runs
 as that agent does: a deployment's as its agent's principal, a
 Preview's as the person.
 

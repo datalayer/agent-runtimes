@@ -630,7 +630,7 @@ class OwnRoutesOnly:
                 launched
                 and not served
                 and method == "POST"
-                and scope["path"].rstrip("/") == "/api/v1/agents"
+                and scope["path"].rstrip("/") == "/api/v1/runtime-agents"
             )
         ):
             await self.app(scope, receive, send)
@@ -698,8 +698,8 @@ OWN_PROOF_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/mcp/auth/callback"),
         ("POST", "/api/v1/identity/oauth/token"),
         ("POST", "/api/v1/identity/oauth/userinfo"),
-        ("GET", "/api/v1/agents/{agent_id}/webhook"),
-        ("POST", "/api/v1/agents/{agent_id}/webhook"),
+        ("GET", "/api/v1/runtime-agents/{agent_id}/webhook"),
+        ("POST", "/api/v1/runtime-agents/{agent_id}/webhook"),
         ("GET", "/ate/wakeup"),
         ("GET", "/ate/identity"),
         ("GET", "/ping"),
@@ -1162,9 +1162,9 @@ async def _make_agent(name: str, body: Optional[Dict[str, Any]]) -> Tuple[int, s
         base_url=loopback_url(), timeout=120.0, headers=runtime_auth_headers()
     ) as client:
         if body is None:
-            response = await client.delete(f"/api/v1/agents/{name}")
+            response = await client.delete(f"/api/v1/runtime-agents/{name}")
         else:
-            response = await client.post("/api/v1/agents", json=body)
+            response = await client.post("/api/v1/runtime-agents", json=body)
     return response.status_code, response.text[:300]
 
 

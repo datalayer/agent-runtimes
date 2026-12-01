@@ -709,7 +709,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     key: ['agent-library', baseUrl],
     authToken,
     queryFn: async headers => {
-      const response = await fetch(`${baseUrl}/api/v1/agents/library`, {
+      const response = await fetch(`${baseUrl}/api/v1/runtime-agents/library`, {
         headers,
       });
       if (!response.ok) {

@@ -231,8 +231,8 @@ def test_only_the_application_routes_answer_anybody_but_itself(
     assert path_answered("GET", "/api/v1/configure/models")
     assert path_answered("GET", "/health/ready")
     assert not path_answered("PUT", "/api/v1/configure/inference/provider")
-    assert not path_answered("POST", "/api/v1/agents")
-    made = anonymous_shared_runtime.post("/api/v1/agents", json={"name": "mine"})
+    assert not path_answered("POST", "/api/v1/runtime-agents")
+    made = anonymous_shared_runtime.post("/api/v1/runtime-agents", json={"name": "mine"})
     assert made.status_code == 404
     assert (
         made.json()["detail"]

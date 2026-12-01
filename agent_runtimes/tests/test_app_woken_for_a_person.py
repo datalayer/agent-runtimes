@@ -360,7 +360,7 @@ def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_
                 request.headers.get(acting.ACTING_TOKEN_HEADER, ""),
             )
         )
-        if request.url.path.endswith("/api/v1/agents"):
+        if request.url.path.endswith("/api/v1/runtime-agents"):
             return httpx.Response(200, json={"id": "inbox-triage"})
         assert request.headers["authorization"] == f"Bearer {OWNER_KEY}"
         stream = (

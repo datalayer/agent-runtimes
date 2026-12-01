@@ -471,7 +471,7 @@ def announce_runtime_token(host: str, port: int) -> Optional[str]:
         "the 'token' query parameter of a websocket; set AGENT_RUNTIMES_TOKEN to\n"
         f"choose it):\n\n    {token}\n\n"
         f"    curl -H 'Authorization: Bearer {token}' "
-        f"http://{shown}:{port}/api/v1/agents\n",
+        f"http://{shown}:{port}/api/v1/runtime-agents\n",
         file=sys.stderr,
         flush=True,
     )

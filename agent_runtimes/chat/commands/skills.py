@@ -224,7 +224,7 @@ async def _toggle(tux: "CliTux", skill_id: str, *, on: bool) -> None:
     try:
         async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.post(
-                f"{tux.server_url}/api/v1/agents/configure-from-spec",
+                f"{tux.server_url}/api/v1/runtime-agents/configure-from-spec",
                 json={
                     "agent_spec_id": spec.get("id") or agent_id,
                     "agent_spec": spec,

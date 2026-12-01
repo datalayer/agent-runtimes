@@ -912,7 +912,7 @@ def speak_ag_ui(relay_url: str, timeout: float = 120.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            listed = httpx.get(f"{relay_url}/api/v1/agents", timeout=10.0).json()
+            listed = httpx.get(f"{relay_url}/api/v1/runtime-agents", timeout=10.0).json()
             agents = listed.get("agents") or []
         except (httpx.HTTPError, ValueError):
             agents = []
@@ -922,7 +922,7 @@ def speak_ag_ui(relay_url: str, timeout: float = 120.0) -> bool:
                 return True
             try:
                 response = httpx.patch(
-                    f"{relay_url}/api/v1/agents/{CLOUD_AGENT_NAME}/transport",
+                    f"{relay_url}/api/v1/runtime-agents/{CLOUD_AGENT_NAME}/transport",
                     json={"transport": "ag-ui"},
                     timeout=20.0,
                 )
@@ -940,7 +940,7 @@ def library_has(relay_url: str, agent_spec_id: str) -> Optional[bool]:
 
     try:
         response = httpx.get(
-            f"{relay_url}/api/v1/agents/library/{agent_spec_id}", timeout=15.0
+            f"{relay_url}/api/v1/runtime-agents/library/{agent_spec_id}", timeout=15.0
         )
     except httpx.HTTPError:
         return None
@@ -997,7 +997,7 @@ def ensure_agentspec(
         raise unavailable(agent_spec_id, runtime_name)
     try:
         response = httpx.post(
-            f"{relay_url}/api/v1/agents/configure-from-spec",
+            f"{relay_url}/api/v1/runtime-agents/configure-from-spec",
             json={
                 "agent_spec_id": agent_spec_id,
                 "transport": "ag-ui",

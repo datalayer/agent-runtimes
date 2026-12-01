@@ -60,7 +60,7 @@ this: their spec, their vault and their runtime cross no boundary, and a server 
 theirs may need ``AWS_PROFILE``.
 
 Pure but for the catalogues it reads; :func:`declared_secrets` is what the
-companion asks (``POST /agents/declared-secrets``) before it gives a runtime
+companion asks (``POST /runtime-agents/declared-secrets``) before it gives a runtime
 anything, and what ``configure-from-spec`` keeps to when it receives them.
 """
 

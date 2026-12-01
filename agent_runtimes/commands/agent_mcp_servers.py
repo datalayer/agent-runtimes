@@ -111,9 +111,9 @@ def start_agent_mcp_servers(
     """
     base_url = f"http://{host}:{port}"
     if agent_id:
-        url = f"{base_url}/api/v1/agents/{agent_id}/mcp-servers/start"
+        url = f"{base_url}/api/v1/runtime-agents/{agent_id}/mcp-servers/start"
     else:
-        url = f"{base_url}/api/v1/agents/mcp-servers/start"
+        url = f"{base_url}/api/v1/runtime-agents/mcp-servers/start"
 
     # Build request body
     body = {
@@ -169,9 +169,9 @@ def stop_agent_mcp_servers(
     """
     base_url = f"http://{host}:{port}"
     if agent_id:
-        url = f"{base_url}/api/v1/agents/{agent_id}/mcp-servers/stop"
+        url = f"{base_url}/api/v1/runtime-agents/{agent_id}/mcp-servers/stop"
     else:
-        url = f"{base_url}/api/v1/agents/mcp-servers/stop"
+        url = f"{base_url}/api/v1/runtime-agents/mcp-servers/stop"
 
     try:
         with httpx.Client(timeout=timeout) as client:

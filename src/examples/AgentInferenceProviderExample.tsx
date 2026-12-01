@@ -136,9 +136,12 @@ const AgentInferenceProviderExampleInner: React.FC = () => {
 
   const deleteAgent = useCallback(
     async (id: string) => {
-      await authFetch(`${baseUrl}/api/v1/agents/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      }).catch(() => {
+      await authFetch(
+        `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(id)}`,
+        {
+          method: 'DELETE',
+        },
+      ).catch(() => {
         // Best-effort cleanup in example mode.
       });
     },

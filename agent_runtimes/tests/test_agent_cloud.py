@@ -561,9 +561,9 @@ class FakeRuntime:
                 return JSONResponse(
                     {"status": "ready", "version": "1.5.128", "agent_sessions": False}
                 )
-            if path == "/api/v1/agents":
+            if path == "/api/v1/runtime-agents":
                 return JSONResponse({"agents": [{"id": "default"}]})
-            if path == "/api/v1/agents/default":
+            if path == "/api/v1/runtime-agents/default":
                 return JSONResponse(
                     {
                         "toolsets": {
@@ -582,12 +582,12 @@ class FakeRuntime:
                         }
                     ]
                 )
-            if path.startswith("/api/v1/agents/library/"):
+            if path.startswith("/api/v1/runtime-agents/library/"):
                 spec = path.rsplit("/", 1)[-1]
                 if spec in runtime.library:
                     return JSONResponse({"id": spec})
                 return JSONResponse({"detail": "not found"}, status_code=404)
-            if path == "/api/v1/agents/configure-from-spec":
+            if path == "/api/v1/runtime-agents/configure-from-spec":
                 body = await request.json()
                 runtime.configured.append(body)
                 if body["agent_spec_id"] not in runtime.library:
@@ -699,7 +699,7 @@ def test_the_slash_commands_read_the_cloud_runtime_as_the_person(
     assert {
         "/api/v1/configure/models",
         "/api/v1/configure/skills",
-        "/api/v1/agents/default",
+        "/api/v1/runtime-agents/default",
         "/api/v1/mcp/servers",
     } <= paths
     # Every request reached the runtime with the person's token.
@@ -717,7 +717,7 @@ def test_a_model_the_cloud_runtime_cannot_run_is_refused_there(
         "(has no OPENAI_API_KEY for it): nothing was switched." in _said(tux)
     )
     assert not any(
-        path == "/api/v1/agents/configure-from-spec" for _, path, _ in runtime.seen
+        path == "/api/v1/runtime-agents/configure-from-spec" for _, path, _ in runtime.seen
     )
 
     asyncio.run(tux.handle_command("/models bedrock:us.anthropic.claude-sonnet-4-6"))

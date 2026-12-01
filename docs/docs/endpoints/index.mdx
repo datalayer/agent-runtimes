@@ -25,7 +25,7 @@ ws://localhost:8765/api/v1
 Most API endpoints should be called **without trailing slashes**. However, **mounted protocol endpoints require trailing slashes**:
 
 **Standard endpoints (no trailing slash):**
-- ✅ `/api/v1/agents`
+- ✅ `/api/v1/runtime-agents`
 - ✅ `/api/v1/mcp/servers`
 
 **Protocol endpoints (trailing slash required):**
@@ -43,7 +43,7 @@ Manage AI agents and their configurations.
 ### List Agents
 
 ```http
-GET /api/v1/agents
+GET /api/v1/runtime-agents
 ```
 
 Returns a list of all registered agents.
@@ -66,7 +66,7 @@ Returns a list of all registered agents.
 ### Get Agent
 
 ```http
-GET /api/v1/agents/{agent_id}
+GET /api/v1/runtime-agents/{agent_id}
 ```
 
 Get details for a specific agent.
@@ -86,7 +86,7 @@ Get details for a specific agent.
 ### Create Agent
 
 ```http
-POST /api/v1/agents
+POST /api/v1/runtime-agents
 Content-Type: application/json
 ```
 
@@ -105,7 +105,7 @@ Create a new agent.
 ### Update Agent
 
 ```http
-PUT /api/v1/agents/{agent_id}
+PUT /api/v1/runtime-agents/{agent_id}
 Content-Type: application/json
 ```
 
@@ -114,7 +114,7 @@ Update an existing agent configuration.
 ### Update Agent MCP Servers (Runtime)
 
 ```http
-PATCH /api/v1/agents/{agent_id}/mcp-servers
+PATCH /api/v1/runtime-agents/{agent_id}/mcp-servers
 Content-Type: application/json
 ```
 
@@ -149,7 +149,7 @@ In a Kubernetes pod, agent-runtimes starts **before** the Jupyter container is r
 | Phase | Trigger | Sandbox Variant | Code Execution |
 |-------|---------|-----------------|----------------|
 | **1 — Startup** | Dockerfile CMD (`--codemode`, no `--jupyter-sandbox`) | `eval` | In-process `eval()` (fallback) |
-| **2 — Companion call** | `POST /api/v1/agents/mcp-servers/start` with `jupyter_sandbox` + `mcp_proxy_url` | `jupyter` | Jupyter kernel (`:2300`) |
+| **2 — Companion call** | `POST /api/v1/runtime-agents/mcp-servers/start` with `jupyter_sandbox` + `mcp_proxy_url` | `jupyter` | Jupyter kernel (`:2300`) |
 
 **Phase 1**: The agent-runtimes container starts with `--codemode` and `--no-catalog-mcp-servers`. Because no `--jupyter-sandbox` flag is provided, the `CodeSandboxManager` defaults to `variant="eval"`.
 
@@ -182,7 +182,7 @@ The endpoint calls `CodeSandboxManager.configure_from_url()`, which switches the
 #### Start MCP Servers for All Agents
 
 ```http
-POST /api/v1/agents/mcp-servers/start
+POST /api/v1/runtime-agents/mcp-servers/start
 Content-Type: application/json
 ```
 
@@ -212,7 +212,7 @@ Start catalog MCP servers for **all** running agents.
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/mcp-servers/start \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/mcp-servers/start \
   -H "Content-Type: application/json" \
   -d '{"env_vars": [{"name": "TAVILY_API_KEY", "value": "tvly-xxx"}]}'
 ```
@@ -237,7 +237,7 @@ curl -X POST http://localhost:8000/api/v1/agents/mcp-servers/start \
 #### Start MCP Servers for a Specific Agent
 
 ```http
-POST /api/v1/agents/{agent_id}/mcp-servers/start
+POST /api/v1/runtime-agents/{agent_id}/mcp-servers/start
 Content-Type: application/json
 ```
 
@@ -269,7 +269,7 @@ Start catalog MCP servers for a **specific** running agent.
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/my-agent/mcp-servers/start \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/my-agent/mcp-servers/start \
   -H "Content-Type: application/json" \
   -d '{"env_vars": [{"name": "TAVILY_API_KEY", "value": "tvly-xxx"}]}'
 ```
@@ -319,7 +319,7 @@ Stop catalog MCP servers for running agents.
 #### Stop MCP Servers for All Agents
 
 ```http
-POST /api/v1/agents/mcp-servers/stop
+POST /api/v1/runtime-agents/mcp-servers/stop
 ```
 
 Stop catalog MCP servers for **all** running agents.
@@ -327,7 +327,7 @@ Stop catalog MCP servers for **all** running agents.
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/mcp-servers/stop
+curl -X POST http://localhost:8000/api/v1/runtime-agents/mcp-servers/stop
 ```
 
 **Response:** `200 OK`
@@ -348,7 +348,7 @@ curl -X POST http://localhost:8000/api/v1/agents/mcp-servers/stop
 #### Stop MCP Servers for a Specific Agent
 
 ```http
-POST /api/v1/agents/{agent_id}/mcp-servers/stop
+POST /api/v1/runtime-agents/{agent_id}/mcp-servers/stop
 ```
 
 Stop catalog MCP servers for a **specific** running agent.
@@ -362,7 +362,7 @@ Stop catalog MCP servers for a **specific** running agent.
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/my-agent/mcp-servers/stop
+curl -X POST http://localhost:8000/api/v1/runtime-agents/my-agent/mcp-servers/stop
 ```
 
 **Response:** `200 OK`
@@ -408,7 +408,7 @@ The Code Sandbox Manager controls how code is executed when using Codemode or Sk
 #### Get Sandbox Status
 
 ```http
-GET /api/v1/agents/sandbox/status
+GET /api/v1/runtime-agents/sandbox/status
 ```
 
 Get the current status of the code sandbox manager.
@@ -416,7 +416,7 @@ Get the current status of the code sandbox manager.
 **Example Request:**
 
 ```bash
-curl http://localhost:8000/api/v1/agents/sandbox/status
+curl http://localhost:8000/api/v1/runtime-agents/sandbox/status
 ```
 
 **Response:** `200 OK`
@@ -493,7 +493,7 @@ On error:
 #### Configure Sandbox
 
 ```http
-POST /api/v1/agents/sandbox/configure
+POST /api/v1/runtime-agents/sandbox/configure
 Content-Type: application/json
 ```
 
@@ -522,17 +522,17 @@ When `variant` is `jupyter`:
 
 ```bash
 # Configure for managed local Jupyter sandbox
-curl -X POST http://localhost:8000/api/v1/agents/sandbox/configure \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/sandbox/configure \
   -H "Content-Type: application/json" \
   -d '{"variant": "jupyter"}'
 
 # Configure for external Jupyter server
-curl -X POST http://localhost:8000/api/v1/agents/sandbox/configure \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/sandbox/configure \
   -H "Content-Type: application/json" \
   -d '{"variant": "jupyter", "jupyter_url": "http://localhost:8888?token=my-token"}'
 
 # Reset to eval sandbox
-curl -X POST http://localhost:8000/api/v1/agents/sandbox/configure \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/sandbox/configure \
   -H "Content-Type: application/json" \
   -d '{"variant": "eval"}'
 ```
@@ -557,7 +557,7 @@ curl -X POST http://localhost:8000/api/v1/agents/sandbox/configure \
 #### Restart Sandbox
 
 ```http
-POST /api/v1/agents/sandbox/restart
+POST /api/v1/runtime-agents/sandbox/restart
 ```
 
 Restart the code sandbox with current configuration. This stops any running sandbox and creates a new instance.
@@ -565,7 +565,7 @@ Restart the code sandbox with current configuration. This stops any running sand
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/sandbox/restart
+curl -X POST http://localhost:8000/api/v1/runtime-agents/sandbox/restart
 ```
 
 **Response:** `200 OK`
@@ -588,7 +588,7 @@ curl -X POST http://localhost:8000/api/v1/agents/sandbox/restart
 ### Delete Agent
 
 ```http
-DELETE /api/v1/agents/{agent_id}
+DELETE /api/v1/runtime-agents/{agent_id}
 ```
 
 Remove an agent from the system.
@@ -600,7 +600,7 @@ Execute prompts against agents and manage conversations.
 ### Send Prompt (Streaming)
 
 ```http
-POST /api/v1/agents/{agent_id}/prompt
+POST /api/v1/runtime-agents/{agent_id}/prompt
 Content-Type: application/json
 ```
 
@@ -628,7 +628,7 @@ data: {"type": "done"}
 ### Send Prompt (Non-Streaming)
 
 ```http
-POST /api/v1/agents/{agent_id}/prompt/sync
+POST /api/v1/runtime-agents/{agent_id}/prompt/sync
 Content-Type: application/json
 ```
 

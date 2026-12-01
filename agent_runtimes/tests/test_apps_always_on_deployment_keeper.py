@@ -5,7 +5,7 @@
 
 the release gates, round 19 (decided 14 October 2026):
 
-- ai-agents' keeper makes an always-on runtime's agent with ``POST /api/v1/agents``
+- ai-agents' keeper makes an always-on runtime's agent with ``POST /api/v1/runtime-agents``
   (`deployments.create_agent`). When the answer is lost and it asks again, the
   runtime already serves the deployment and answers that route 404 to anybody
   from outside (`OwnRoutesOnly`): the agent made is read back on the
@@ -391,7 +391,7 @@ def test_iam_is_asked_over_http_with_the_callers_own_token(monkeypatch: Any) -> 
 
 
 class _LostFirstAnswer(httpx.BaseTransport):
-    """The runtime, whose first answer to ``POST /api/v1/agents`` is lost on the way.
+    """The runtime, whose first answer to ``POST /api/v1/runtime-agents`` is lost on the way.
 
     The agent is made — its deployment remembered, its principal held — and
     then the connection breaks, as an ingress dropping the answer would.
@@ -404,7 +404,7 @@ class _LostFirstAnswer(httpx.BaseTransport):
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         self.seen.append(f"{request.method} {request.url.path}")
-        if request.url.path == "/api/v1/agents" and len(self.seen) == 1:
+        if request.url.path == "/api/v1/runtime-agents" and len(self.seen) == 1:
             remember_app_instance(AGENT, self.made)
             raise httpx.ReadError("the answer was lost", request=request)
         answered = self.runtime.handle_request(request)
@@ -450,8 +450,8 @@ def test_a_lost_answer_asked_again_finds_the_agent_it_made(
     agent, seen = _create(app, made)
     assert agent == AGENT
     assert seen == [
-        "POST /api/v1/agents",
-        "POST /api/v1/agents",
+        "POST /api/v1/runtime-agents",
+        "POST /api/v1/runtime-agents",
         f"GET /api/v1/agentspecs/agents/{AGENT}/deployment",
     ]
 
@@ -541,7 +541,7 @@ def test_the_runtimes_own_routes_sentence_is_what_is_recognised() -> None:
             == AGENT
         )
     assert seen == [
-        "POST /api/v1/agents",
+        "POST /api/v1/runtime-agents",
         f"GET /api/v1/agentspecs/agents/{AGENT}/deployment",
     ]
     with httpx.Client(transport=httpx.MockTransport(runtime)) as client:

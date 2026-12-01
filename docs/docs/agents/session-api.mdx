@@ -25,7 +25,7 @@ The routes live in `agent_runtimes/routes/agentspecs.py`, beside `configure`,
 ## The agent's agent first
 
 A session is opened on the agent the platform made for the agent, as it
-makes one today: `POST /api/v1/agents` with the agent spec (`app_spec`) and the
+makes one today: `POST /api/v1/runtime-agents` with the agent spec (`app_spec`) and the
 instance it runs (`app_instance`: `app_uid`, `deployment_uid`, `version`).
 For a deployment of an agent written in Python, the runtime reads the
 version's `app.py` from the deployment (ai-agents'
@@ -52,7 +52,7 @@ as the person, with their own token, never as a Preview.
   launch, so a person calling ai-agents directly is refused.
   What such a runtime runs comes from ai-agents as well: the agent spec, the version
   and the instance of what the deployment runs. Nothing a launcher sends with the
-  launch, with `POST /api/v1/agents` or to the start hooks is read, whichever
+  launch, with `POST /api/v1/runtime-agents` or to the start hooks is read, whichever
   field it is in.
   Code its model writes shares the runtime's loopback, so an address proves
   nothing there: the runtime answers its own management routes to its companion

@@ -870,7 +870,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   > => {
     if (librarySpecsRef.current) return librarySpecsRef.current;
     try {
-      const response = await fetch(`${baseUrl}/api/v1/agents/library`);
+      const response = await fetch(`${baseUrl}/api/v1/runtime-agents/library`);
       if (!response.ok) return [];
       const data = await response.json();
       librarySpecsRef.current = data;
@@ -893,7 +893,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       setCloudLibraryError(null);
       try {
         const response = await fetch(
-          `${cloudCatalogBaseUrl}/api/v1/agents/library`,
+          `${cloudCatalogBaseUrl}/api/v1/runtime-agents/library`,
           {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
           },
@@ -1159,7 +1159,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       };
 
       const tryCreate = async (): Promise<string> => {
-        const response = await fetch(`${baseUrl}/api/v1/agents`, {
+        const response = await fetch(`${baseUrl}/api/v1/runtime-agents`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1194,7 +1194,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
             `[AgentRuntimeExample] Agent '${agentName}' already exists, deleting and retrying create once.`,
           );
           const deleteResponse = await fetch(
-            `${baseUrl}/api/v1/agents/${encodeURIComponent(agentName)}`,
+            `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(agentName)}`,
             {
               method: 'DELETE',
             },
@@ -1254,9 +1254,12 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   const deleteAgentOnServer = useCallback(
     async (agentId: string): Promise<boolean> => {
       try {
-        const response = await fetch(`${baseUrl}/api/v1/agents/${agentId}`, {
-          method: 'DELETE',
-        });
+        const response = await fetch(
+          `${baseUrl}/api/v1/runtime-agents/${agentId}`,
+          {
+            method: 'DELETE',
+          },
+        );
 
         if (!response.ok) {
           console.warn(

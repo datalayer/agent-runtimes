@@ -109,7 +109,7 @@ from .vercel_ai import register_vercel_agent, unregister_vercel_agent
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/agents", tags=["agents"])
+router = APIRouter(prefix="/runtime-agents", tags=["runtime-agents"])
 
 #: On what an agent remembers: a page that is neither this machine's nor the
 #: platform's reaches nothing on the loopback (`callers.refuse_a_strangers_page`).
@@ -4339,7 +4339,7 @@ async def update_agent_mcp_servers(
     """
     if agent_id not in _agents:
         logger.error(
-            f"PATCH /agents/{agent_id}/mcp-servers: Agent not found. Registered agents: {list(_agents.keys())}"
+            f"PATCH /runtime-agents/{agent_id}/mcp-servers: Agent not found. Registered agents: {list(_agents.keys())}"
         )
         raise HTTPException(status_code=404, detail=f"Agent not found: {agent_id}")
 
@@ -4347,7 +4347,7 @@ async def update_agent_mcp_servers(
         adapter, info = _agents[agent_id]
 
         logger.info(
-            f"PATCH /agents/{agent_id}/mcp-servers: Adapter type={type(adapter).__name__}, request={request.selected_mcp_servers}"
+            f"PATCH /runtime-agents/{agent_id}/mcp-servers: Adapter type={type(adapter).__name__}, request={request.selected_mcp_servers}"
         )
 
         # Check if adapter supports updating MCP servers
@@ -4356,7 +4356,7 @@ async def update_agent_mcp_servers(
             # Log current state
             if hasattr(adapter, "_selected_mcp_servers"):
                 logger.info(
-                    f"PATCH /agents/{agent_id}/mcp-servers: Current servers before update: {adapter._selected_mcp_servers}"
+                    f"PATCH /runtime-agents/{agent_id}/mcp-servers: Current servers before update: {adapter._selected_mcp_servers}"
                 )
 
             # Ensure new servers are running (similar logic to create_agent)

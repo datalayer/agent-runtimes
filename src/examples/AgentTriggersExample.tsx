@@ -571,7 +571,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
 
   const createApprovalAgent = useCallback(async (): Promise<boolean> => {
     const createRequest = () =>
-      authFetch(`${agentBaseUrl}/api/v1/agents`, {
+      authFetch(`${agentBaseUrl}/api/v1/runtime-agents`, {
         method: 'POST',
         body: JSON.stringify({
           name: approvalAgentName,
@@ -610,7 +610,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
 
         // Ensure latest spec/config is applied instead of reusing stale agent state.
         await authFetch(
-          `${agentBaseUrl}/api/v1/agents/${encodeURIComponent(approvalAgentName)}`,
+          `${agentBaseUrl}/api/v1/runtime-agents/${encodeURIComponent(approvalAgentName)}`,
           {
             method: 'DELETE',
           },
@@ -841,7 +841,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
     setIsUpdating(true);
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/trigger`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/trigger`,
         {
           method: 'PUT',
           body: JSON.stringify({ cron: editCron.trim() }),
@@ -880,7 +880,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
     ]);
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/trigger/run`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/trigger/run`,
         {
           method: 'POST',
           body: JSON.stringify({
@@ -931,7 +931,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
     setIsUpdating(true);
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/trigger/webhook`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/trigger/webhook`,
         { method: 'POST' },
       );
       if (res.ok) {
@@ -953,7 +953,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
     if (!ready) return;
     try {
       await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/trigger/webhook`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/trigger/webhook`,
         {
           method: 'PATCH',
           body: JSON.stringify({ enabled: !webhookEnabled }),
@@ -974,7 +974,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
     setIsUpdating(true);
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/trigger/event`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/trigger/event`,
         {
           method: 'POST',
           body: JSON.stringify({
@@ -1082,7 +1082,7 @@ const AgentTriggerInner: React.FC<{ onLogout: () => void }> = ({
     return <ErrorView error={hookError} onLogout={onLogout} />;
   }
 
-  const triggerRunCurl = `curl -X POST '${agentBaseUrl}/api/v1/agents/${agentId}/trigger/run' -H 'Content-Type: application/json'${token ? " -H 'Authorization: Bearer <TOKEN>'" : ''} --data '{"source":"once"}'`;
+  const triggerRunCurl = `curl -X POST '${agentBaseUrl}/api/v1/runtime-agents/${agentId}/trigger/run' -H 'Content-Type: application/json'${token ? " -H 'Authorization: Bearer <TOKEN>'" : ''} --data '{"source":"once"}'`;
 
   const isAgentLaunching = isLaunchingOnce || isLaunchingApproval;
 

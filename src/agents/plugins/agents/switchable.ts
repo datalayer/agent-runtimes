@@ -324,11 +324,14 @@ export function createSwitchableSandboxService({
     const label = TARGET_SPECS[next].label;
     let response: Response;
     try {
-      response = await fetch(`${serverUrl}/api/v1/agents/sandbox/configure`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...authHeaders() },
-        body: JSON.stringify(configure),
-      });
+      response = await fetch(
+        `${serverUrl}/api/v1/runtime-agents/sandbox/configure`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...authHeaders() },
+          body: JSON.stringify(configure),
+        },
+      );
     } catch (reason) {
       // `fetch` rejects rather than answering when nothing is listening, and
       // the browser's message for that is "Failed to fetch" — which names
@@ -353,10 +356,13 @@ export function createSwitchableSandboxService({
     // Configure only changes what will be created on the next use. Starting it
     // here makes the segmented control an operation rather than a preference:
     // when the promise resolves, the selected sandbox has actually launched.
-    const restart = await fetch(`${serverUrl}/api/v1/agents/sandbox/restart`, {
-      method: 'POST',
-      headers: authHeaders(),
-    });
+    const restart = await fetch(
+      `${serverUrl}/api/v1/runtime-agents/sandbox/restart`,
+      {
+        method: 'POST',
+        headers: authHeaders(),
+      },
+    );
     if (!restart.ok) {
       throw new Error(
         `The server could not start ${label} (${restart.status} ${restart.statusText}). ` +
@@ -530,7 +536,7 @@ export async function ensureServerAgent(
   let existing: Response;
   try {
     existing = await fetch(
-      `${serverUrl}/api/v1/agents/${encodeURIComponent(id)}`,
+      `${serverUrl}/api/v1/runtime-agents/${encodeURIComponent(id)}`,
       { headers: runtimeAuthHeaders(token) },
     );
   } catch (reason) {
@@ -559,7 +565,7 @@ export async function ensureServerAgent(
     );
   }
 
-  const created = await fetch(`${serverUrl}/api/v1/agents`, {
+  const created = await fetch(`${serverUrl}/api/v1/runtime-agents`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -603,7 +609,7 @@ async function ensureServerSandbox(
   token?: string,
 ): Promise<void> {
   const response = await fetch(
-    `${serverUrl}/api/v1/agents/${encodeURIComponent(id)}/sandbox/ensure`,
+    `${serverUrl}/api/v1/runtime-agents/${encodeURIComponent(id)}/sandbox/ensure`,
     { method: 'POST', headers: runtimeAuthHeaders(token) },
   );
   if (!response.ok) {

@@ -27,7 +27,7 @@ import {
 
 const SERVER = 'http://127.0.0.1:8799';
 const AGENT = 'cp-agent';
-const LIST = `${SERVER}/api/v1/agents/${AGENT}/checkpoints`;
+const LIST = `${SERVER}/api/v1/runtime-agents/${AGENT}/checkpoints`;
 
 const listing = (checkpoints: unknown[]) => ({
   agent_id: AGENT,

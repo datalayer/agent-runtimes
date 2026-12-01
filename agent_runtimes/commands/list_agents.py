@@ -78,7 +78,7 @@ def list_agents_from_server(
             "httpx is not installed. Install it with: pip install httpx"
         )
 
-    url = f"http://{host}:{port}/api/v1/agents"
+    url = f"http://{host}:{port}/api/v1/runtime-agents"
 
     try:
         with httpx.Client(timeout=10.0) as client:

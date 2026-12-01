@@ -190,14 +190,14 @@ def test_launched_for_a_deployment_it_is_behind_the_applications_routes_at_once(
     """No agent yet: whoever launched it does not get a runtime of their own to configure."""
     outside = TestClient(app, client=OUTSIDE)
     # A runtime launched for nothing is a person's: it answers them.
-    assert outside.get("/api/v1/agents").status_code == 200
+    assert outside.get("/api/v1/runtime-agents").status_code == 200
     give_runtime_proof(_proof(), SECRET)
     for method, path in (
-        ("POST", "/api/v1/agents/sandbox/configure"),
+        ("POST", "/api/v1/runtime-agents/sandbox/configure"),
         ("PUT", "/api/v1/configure/inference/token"),
-        ("GET", "/api/v1/agents"),
-        ("POST", "/api/v1/agents/mcp-servers/start"),
-        ("POST", "/api/v1/agents/configure-from-spec"),
+        ("GET", "/api/v1/runtime-agents"),
+        ("POST", "/api/v1/runtime-agents/mcp-servers/start"),
+        ("POST", "/api/v1/runtime-agents/configure-from-spec"),
     ):
         answered = outside.request(method, path, json={})
         assert answered.status_code == 404, (method, path)
@@ -220,7 +220,7 @@ def test_launched_for_nothing_it_refuses_no_agent() -> None:
 def test_the_route_refuses_another_agent_from_outside(app: FastAPI) -> None:
     give_runtime_proof(_proof(), SECRET)
     answered = TestClient(app, client=OUTSIDE).post(
-        "/api/v1/agents",
+        "/api/v1/runtime-agents",
         json={"name": "somebody-elses", "app_instance": {"deployment_uid": "another"}},
     )
     assert answered.status_code == 403
@@ -237,7 +237,7 @@ def test_no_sandbox_runs_in_this_process_asked_from_the_pod_either(
         {"variant": "eval"},
         {"variant": "jupyter-server", "jupyter_url": "http://127.0.0.1:9999"},
     ):
-        answered = pod.post("/api/v1/agents/sandbox/configure", json=body)
+        answered = pod.post("/api/v1/runtime-agents/sandbox/configure", json=body)
         assert answered.status_code == 403, body
         assert answered.json()["detail"] == NO_SANDBOX_IN_THIS_PROCESS
 
@@ -246,13 +246,13 @@ def test_no_sandbox_runs_in_this_process_asked_from_the_pod_either(
 
 #: What code in the sandbox can ask on the pod's loopback, each a way to the principal.
 WHAT_THE_SANDBOX_ASKED = (
-    ("POST", "/api/v1/agents/mcp-servers/start"),
-    ("POST", "/api/v1/agents/dep-1/mcp-servers/start"),
-    ("POST", "/api/v1/agents/configure-from-spec"),
+    ("POST", "/api/v1/runtime-agents/mcp-servers/start"),
+    ("POST", "/api/v1/runtime-agents/dep-1/mcp-servers/start"),
+    ("POST", "/api/v1/runtime-agents/configure-from-spec"),
     ("PUT", "/api/v1/configure/inference/token"),
-    ("POST", "/api/v1/agents/sandbox/configure"),
-    ("GET", "/api/v1/agents"),
-    ("POST", "/api/v1/agents"),
+    ("POST", "/api/v1/runtime-agents/sandbox/configure"),
+    ("GET", "/api/v1/runtime-agents"),
+    ("POST", "/api/v1/runtime-agents"),
 )
 
 
@@ -262,18 +262,18 @@ def test_loopback_alone_is_not_the_pod_on_a_runtime_launched_for_a_deployment(
     """Code in the sandbox: it shares the pod's loopback, and holds no secret."""
     sandbox = TestClient(app, client=POD)
     # Launched for nothing, this is a person's own runtime: it answers them.
-    assert sandbox.get("/api/v1/agents").status_code == 200
+    assert sandbox.get("/api/v1/runtime-agents").status_code == 200
     give_runtime_proof(_proof(), SECRET)
     for method, path in WHAT_THE_SANDBOX_ASKED:
         answered = sandbox.request(method, path, json={})
         # Its first agent is still asked for: the route refuses it (403).
-        if (method, path) == ("POST", "/api/v1/agents"):
+        if (method, path) == ("POST", "/api/v1/runtime-agents"):
             assert answered.status_code in (403, 422), answered.text
             continue
         assert answered.status_code == 404, (method, path)
         assert answered.json()["detail"] == OWN_ROUTES_ONLY
     wrong = TestClient(app, client=POD, headers={POD_SECRET_HEADER: "a-guess"})
-    assert wrong.get("/api/v1/agents").status_code == 404
+    assert wrong.get("/api/v1/runtime-agents").status_code == 404
 
 
 def test_the_companion_is_answered_by_its_secret_from_the_pod_alone(
@@ -282,10 +282,10 @@ def test_the_companion_is_answered_by_its_secret_from_the_pod_alone(
     give_runtime_proof(_proof(), SECRET)
     headers = {POD_SECRET_HEADER: SECRET}
     pod = TestClient(app, client=POD, headers=headers)
-    assert pod.get("/api/v1/agents").status_code == 200
+    assert pod.get("/api/v1/runtime-agents").status_code == 200
     # The secret from outside is nothing: it is the pod's.
     outside = TestClient(app, client=OUTSIDE, headers=headers)
-    assert outside.get("/api/v1/agents").status_code == 404
+    assert outside.get("/api/v1/runtime-agents").status_code == 404
 
 
 def test_the_sandbox_reaches_its_tools_only_while_code_runs(

@@ -11,7 +11,7 @@
  *
  * - The Agent workspace creates the `python-runner` agent on the Local target
  * - A control above the chat switches this agent's sandbox variant (eval /
- *   jupyter) live, through `/agents/{id}/sandbox/ensure`
+ *   jupyter) live, through `/runtime-agents/{id}/sandbox/ensure`
  * - A sidebar follows the sandbox over `/configure/sandbox/ws`: its variant,
  *   whether it runs and executes, the raw messages, and an interrupt button
  *
@@ -141,7 +141,7 @@ const AgentCodeSandboxInner: React.FC = () => {
     async (newVariant: SandboxVariant) => {
       setPendingVariant(newVariant);
       setSwitchError(null);
-      const path = `/agents/${agentId}/sandbox/ensure`;
+      const path = `/runtime-agents/${agentId}/sandbox/ensure`;
       try {
         addLog('sent', `POST ${path} {variant:${newVariant}}`);
         const response = await fetch(`${agentBaseUrl}/api/v1${path}`, {

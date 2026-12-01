@@ -256,7 +256,7 @@ async def test_its_agent_is_made_through_the_runtime_s_own_route() -> None:
     answers = [200, 409, 500]
     stub = FastAPI()
 
-    @stub.post("/api/v1/agents")
+    @stub.post("/api/v1/runtime-agents")
     async def create(body: Dict[str, Any]) -> Dict[str, str]:
         asked.append(body)
         status = answers.pop(0)

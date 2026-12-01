@@ -93,8 +93,8 @@ def test_a_persons_runtime_takes_the_companions_secret(app: FastAPI) -> None:
     [
         "/api/v1/configure/inference/token",
         "/api/v1/configure/social/token",
-        "/api/v1/agents/declared-secrets",
-        "/api/v1/agents/mcp-servers/start",
+        "/api/v1/runtime-agents/declared-secrets",
+        "/api/v1/runtime-agents/mcp-servers/start",
     ],
 )
 def test_the_start_hooks_prove_the_pod_once_it_is_given(path: str) -> None:

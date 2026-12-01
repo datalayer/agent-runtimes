@@ -153,7 +153,7 @@ if (found && 'error' in found) return <Flash variant="danger">{found.error}</Fla
 const runsOn = found && { kind: 'runtime', url, agentId: found.agentId, thread: found.thread };
 ```
 
-It reads `GET …/api/v1/agents` (the record's agent, else `default`, else the
+It reads `GET …/api/v1/runtime-agents` (the record's agent, else `default`, else the
 first: `runtimeAgentAnswering`), then `GET …/api/v1/runtime/status` and, on a
 runtime that says `agent_sessions`, `GET …/api/v1/agentspecs/sessions?held=true`
 (`readRuntimeSessions`). A runtime that keeps no agent session is said, in

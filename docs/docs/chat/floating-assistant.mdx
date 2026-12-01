@@ -341,7 +341,7 @@ Given a runtime to ask, and an agent that decides, **the balloon offers *Ask
 a decision***: a typed decision asked of the agent's decision model (Jev,
 `cloudflare:wrk/typesafe/jev`, for `jev`), without going through the agent.
 The assistant asks the runtime first whether the agent decides (`decisions`
-of `GET /api/v1/agents/{agent_id}`); for an agent whose spec names no
+of `GET /api/v1/runtime-agents/{agent_id}`); for an agent whose spec names no
 decisions, nothing is offered. The form says which model decides (*Decided by
 Jev (cloudflare:wrk/typesafe/jev)*) and offers only the question types its
 decisions spec answers. It is beside the

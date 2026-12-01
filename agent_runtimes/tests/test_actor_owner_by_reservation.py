@@ -172,7 +172,7 @@ def test_a_proof_held_is_not_replaced_by_a_later_failure(
     scope = {
         "type": "http",
         "method": "GET",
-        "path": "/api/v1/agents",
+        "path": "/api/v1/runtime-agents",
         "client": ("203.0.113.9", 1),
         "headers": [(b"authorization", b"Bearer owner-token")],
         "query_string": b"",
@@ -269,7 +269,7 @@ def _owner_scope() -> dict[str, Any]:
     return {
         "type": "http",
         "method": "GET",
-        "path": "/api/v1/agents",
+        "path": "/api/v1/runtime-agents",
         "client": ("203.0.113.9", 1),
         "headers": [(b"authorization", b"Bearer owner-token")],
         "query_string": b"",

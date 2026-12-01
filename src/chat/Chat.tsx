@@ -118,7 +118,7 @@ function getEndpointPath(protocol: Protocol, agentId?: string): string {
     case 'acp':
       return `/api/v1/acp/ws/${resolvedAgentId}`;
     default:
-      return `/api/v1/agents/${resolvedAgentId}/chat`;
+      return `/api/v1/runtime-agents/${resolvedAgentId}/chat`;
   }
 }
 

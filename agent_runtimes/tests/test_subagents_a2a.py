@@ -563,8 +563,8 @@ class TestEnsureAgent:
         )
         assert agent_id == "a2a-researcher"
         assert calls == [
-            ("delete", "http://127.0.0.1:8765/api/v1/agents/a2a-researcher"),
-            ("post", "http://127.0.0.1:8765/api/v1/agents"),
+            ("delete", "http://127.0.0.1:8765/api/v1/runtime-agents/a2a-researcher"),
+            ("post", "http://127.0.0.1:8765/api/v1/runtime-agents"),
         ]
 
 

@@ -94,7 +94,7 @@ def session(
     app = FastAPI()
     app.include_router(configure_route.router, prefix="/api/v1")
 
-    @app.get("/api/v1/agents/{agent_id}")
+    @app.get("/api/v1/runtime-agents/{agent_id}")
     async def agent(agent_id: str) -> dict[str, Any]:
         """Say an agent's decisions as the runtime's agent route does."""
         return {"id": agent_id, "decisions": decisions_info(agent_decisions(agent_id))}

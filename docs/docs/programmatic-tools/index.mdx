@@ -111,7 +111,7 @@ When both Codemode and Skills are enabled they share the **same** sandbox instan
 
 ## UI & backend flow
 - UI checkboxes toggle Skills/Codemode. If Codemode is enabled, MCP server selection is still available and is used to scope Codemode discovery.
-- Backend route `/api/v1/agents` builds toolsets accordingly:
+- Backend route `/api/v1/runtime-agents` builds toolsets accordingly:
 	- `sandbox_variant` set → sandbox is created eagerly, independent of Codemode/Skills status.
 	- Skills enabled → `eval` sandbox auto-created (if no `sandbox_variant`); `AgentSkillsToolset` added.
 	- Codemode enabled → `eval` sandbox auto-created (if no `sandbox_variant`); `CodemodeToolset` added with `allow_direct_tool_calls=False` by default.

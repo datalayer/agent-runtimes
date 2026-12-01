@@ -58,7 +58,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
             # registry and try all known IDs.
             try:
                 list_response = await client.get(
-                    f"{tux.server_url}/api/v1/agents",
+                    f"{tux.server_url}/api/v1/runtime-agents",
                     timeout=5.0,
                 )
                 if list_response.status_code == 200:
@@ -76,7 +76,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
 
             for agent_id in candidate_ids:
                 response = await client.get(
-                    f"{tux.server_url}/api/v1/agents/{agent_id}",
+                    f"{tux.server_url}/api/v1/runtime-agents/{agent_id}",
                     timeout=5.0,
                 )
                 if response.status_code != 200:
@@ -93,7 +93,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
                     break
 
             # Fallback: dynamic codemode/MCP toolsets may not appear in
-            # /api/v1/agents/{id} static toolset metadata. In that case, show
+            # /api/v1/runtime-agents/{id} static toolset metadata. In that case, show
             # currently running MCP server tools so /tools remains useful.
             if not tools:
                 mcp_response = await client.get(

@@ -256,9 +256,12 @@ const AgentOtelExampleInner: React.FC<{
   const handleAgentDisconnected = useCallback(async () => {
     if (connectedAgentId) {
       try {
-        await fetch(`${agentBaseUrl}/api/v1/agents/${connectedAgentId}`, {
-          method: 'DELETE',
-        });
+        await fetch(
+          `${agentBaseUrl}/api/v1/runtime-agents/${connectedAgentId}`,
+          {
+            method: 'DELETE',
+          },
+        );
       } catch (e) {
         console.warn('[AgentOtelExample] Failed to delete agent:', e);
       }

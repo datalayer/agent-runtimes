@@ -137,8 +137,8 @@ describe('the Local agent on the host’s server', () => {
     const calls = requests({});
     await ensureServerAgent(SERVER, 'desk', {}, 'a-token');
     expect(calls.map(call => call.url)).toEqual([
-      `${SERVER}/api/v1/agents/desk`,
-      `${SERVER}/api/v1/agents/desk/sandbox/ensure`,
+      `${SERVER}/api/v1/runtime-agents/desk`,
+      `${SERVER}/api/v1/runtime-agents/desk/sandbox/ensure`,
     ]);
     for (const call of calls) {
       expect(call.init?.headers).toMatchObject({
@@ -181,7 +181,9 @@ describe('an agent’s checkpoints', () => {
   it('are read as before without a token', async () => {
     const calls = requests(listing);
     await listConversationCheckpoints(SERVER, 'desk');
-    expect(calls[0].url).toBe(`${SERVER}/api/v1/agents/desk/checkpoints`);
+    expect(calls[0].url).toBe(
+      `${SERVER}/api/v1/runtime-agents/desk/checkpoints`,
+    );
     expect(calls[0].init?.headers).toEqual({
       'Content-Type': 'application/json',
     });

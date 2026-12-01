@@ -226,7 +226,7 @@ def test_the_scheduler_s_start_session_runs_the_handler_on_the_runtime(
         """The runtime's routes, in process; its agent already made."""
 
         def handle_request(self, request: httpx.Request) -> httpx.Response:
-            if request.url.path.endswith("/api/v1/agents"):
+            if request.url.path.endswith("/api/v1/runtime-agents"):
                 return httpx.Response(409, json={"detail": "exists"})
             # The session API, under its path on the runtime's own app.
             path = request.url.path.split("/rt-1", 1)[1]
@@ -424,7 +424,7 @@ def test_a_request_that_carries_code_is_refused_by_the_route() -> None:
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
     refused = TestClient(app).post(
-        "/api/v1/agents",
+        "/api/v1/runtime-agents",
         headers={"Authorization": "Bearer person"},
         json={
             "name": "r14-carried",

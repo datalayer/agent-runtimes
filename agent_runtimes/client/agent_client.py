@@ -253,7 +253,7 @@ def ensure_local_agent(
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     wanted_transport = str(transport or "").strip().lower().replace("_", "-")
     try:
-        response = requests.get(f"{base}/api/v1/agents", headers=headers, timeout=30)
+        response = requests.get(f"{base}/api/v1/runtime-agents", headers=headers, timeout=30)
         payload = response.json() if response.content else {}
     except Exception:
         payload = {}
@@ -272,7 +272,7 @@ def ensure_local_agent(
             delete_target = existing_id or agent_name
             try:
                 requests.delete(
-                    f"{base}/api/v1/agents/{delete_target}",
+                    f"{base}/api/v1/runtime-agents/{delete_target}",
                     headers=headers,
                     timeout=30,
                 )
@@ -297,7 +297,7 @@ def ensure_local_agent(
     }
     try:
         response = requests.post(
-            f"{base}/api/v1/agents",
+            f"{base}/api/v1/runtime-agents",
             json=body,
             headers=headers,
             timeout=timeout,
@@ -335,7 +335,7 @@ def delete_local_agents(*, base_url: str, token: str) -> tuple[int, int]:
     base = base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        response = requests.get(f"{base}/api/v1/agents", headers=headers, timeout=30)
+        response = requests.get(f"{base}/api/v1/runtime-agents", headers=headers, timeout=30)
         payload = response.json() if response.content else {}
     except Exception as exc:
         logger.warning("Unable to list local agents for cleanup: %s", exc)
@@ -354,7 +354,7 @@ def delete_local_agents(*, base_url: str, token: str) -> tuple[int, int]:
             continue
         try:
             requests.delete(
-                f"{base}/api/v1/agents/{agent_id}",
+                f"{base}/api/v1/runtime-agents/{agent_id}",
                 headers=headers,
                 timeout=30,
             )
@@ -374,7 +374,7 @@ def delete_local_agent(*, base_url: str, token: str, agent_name: str) -> bool:
     base = base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        response = requests.get(f"{base}/api/v1/agents", headers=headers, timeout=30)
+        response = requests.get(f"{base}/api/v1/runtime-agents", headers=headers, timeout=30)
         payload = response.json() if response.content else {}
     except Exception as exc:
         logger.warning("Unable to list local agents for cleanup: %s", exc)
@@ -394,7 +394,7 @@ def delete_local_agent(*, base_url: str, token: str, agent_name: str) -> bool:
         delete_target = agent_id or target_name
         try:
             response = requests.delete(
-                f"{base}/api/v1/agents/{delete_target}",
+                f"{base}/api/v1/runtime-agents/{delete_target}",
                 headers=headers,
                 timeout=30,
             )

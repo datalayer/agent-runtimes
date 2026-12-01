@@ -50,7 +50,7 @@ export function AgentspecPicker({
 
   useEffect(() => {
     let cancelled = false;
-    void fetch(`${workspace.serverUrl}/api/v1/agents`, {
+    void fetch(`${workspace.serverUrl}/api/v1/runtime-agents`, {
       headers: runtimeAuthHeaders(serverToken()),
     })
       .then(response => (response.ok ? response.json() : { agents: [] }))

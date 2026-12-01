@@ -63,7 +63,7 @@ export interface AgentConfig {
   sandboxVariant?: string;
   /** Optional Jupyter sandbox URL for jupyter-backed sandbox mode. */
   jupyterSandbox?: string;
-  /** Additional raw request fields merged into POST /api/v1/agents payload. */
+  /** Additional raw request fields merged into POST /api/v1/runtime-agents payload. */
   createPayload?: Record<string, unknown>;
 }
 

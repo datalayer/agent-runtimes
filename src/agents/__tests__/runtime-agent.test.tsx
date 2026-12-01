@@ -36,7 +36,7 @@ const runtime = (
   const calls: string[] = [];
   const fetcher = (async (url: string) => {
     calls.push(url);
-    if (url.endsWith('/api/v1/agents')) {
+    if (url.endsWith('/api/v1/runtime-agents')) {
       return answer(200, { agents });
     }
     if (url.endsWith('/api/v1/runtime/status')) {
@@ -217,7 +217,9 @@ describe('useRuntimeAgent', () => {
     expect(result.current).toEqual({
       error: 'No agent answers on the runtime yet.',
     });
-    expect(calls.filter(url => url.endsWith('/api/v1/agents'))).toHaveLength(3);
+    expect(
+      calls.filter(url => url.endsWith('/api/v1/runtime-agents')),
+    ).toHaveLength(3);
   });
 
   it('asks nothing while the runtime has no address', () => {

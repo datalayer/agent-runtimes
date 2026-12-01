@@ -78,7 +78,7 @@ describe('the routes a page asks besides an agent’s own', () => {
       `${RUNTIME}/api/v1/runtime/status?agent_id=a%20b`,
     );
     expect(agentDeletionUrl(RUNTIME, 'a/b', false)).toBe(
-      `${RUNTIME}/api/v1/agents/a%2Fb`,
+      `${RUNTIME}/api/v1/runtime-agents/a%2Fb`,
     );
     expect(runtimeModelsUrl(RUNTIME, 'desk', false)).toBe(
       `${RUNTIME}/api/v1/configure/models?agent_id=desk`,
@@ -193,7 +193,7 @@ describe('the page’s launch code and its chat', () => {
     expect(hook).toMatch(
       /const deletion =\s+agentId && agentBaseUrl\s+\? agentDeletionUrl\(agentBaseUrl, agentId, ownRoutesOnly\)\s+: undefined;\s+if \(deletion\) \{/,
     );
-    expect(hook).not.toContain('/api/v1/agents/${');
+    expect(hook).not.toContain('/api/v1/runtime-agents/${');
     expect(hook).not.toContain('/api/v1/runtime/status');
   });
 

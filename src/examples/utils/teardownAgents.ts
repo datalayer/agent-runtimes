@@ -57,10 +57,13 @@ export async function teardownExampleAgents(
   await Promise.all(
     [...idsToDelete].map(async id => {
       try {
-        await fetch(`${agentBaseUrl}/api/v1/agents/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        await fetch(
+          `${agentBaseUrl}/api/v1/runtime-agents/${encodeURIComponent(id)}`,
+          {
+            method: 'DELETE',
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          },
+        );
       } catch {
         // Best-effort teardown: ignore network / 404 errors.
       }

@@ -159,7 +159,7 @@ class HotReload:
             transport=transport, base_url="http://127.0.0.1"
         ) as client:
             removed = await client.delete(
-                f"{self._api_prefix}/agents/{agent_id}", timeout=None
+                f"{self._api_prefix}/runtime-agents/{agent_id}", timeout=None
             )
         if removed.status_code not in (200, 204, 404):
             raise RuntimeError(

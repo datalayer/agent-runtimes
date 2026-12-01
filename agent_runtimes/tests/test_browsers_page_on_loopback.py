@@ -228,11 +228,11 @@ def test_a_skills_script_still_mails_its_person(
 # --- the routes the runtime's own pages call too ----------------------------------
 
 AGENT_MEMORY = (
-    ("GET", "/api/v1/agents/crawler/memory", None),
-    ("POST", "/api/v1/agents/crawler/memory/search", {"query": "tea"}),
-    ("POST", "/api/v1/agents/crawler/memory", {"content": "Likes tea."}),
-    ("DELETE", "/api/v1/agents/crawler/memory/m-1", None),
-    ("DELETE", "/api/v1/agents/crawler/memory?count=0", None),
+    ("GET", "/api/v1/runtime-agents/crawler/memory", None),
+    ("POST", "/api/v1/runtime-agents/crawler/memory/search", {"query": "tea"}),
+    ("POST", "/api/v1/runtime-agents/crawler/memory", {"content": "Likes tea."}),
+    ("DELETE", "/api/v1/runtime-agents/crawler/memory/m-1", None),
+    ("DELETE", "/api/v1/runtime-agents/crawler/memory?count=0", None),
 )
 
 
@@ -314,14 +314,14 @@ def test_a_call_from_elsewhere_is_judged_by_its_token_as_before(
     stranger = {"Origin": "https://evil.example"}
     assert (
         _served(agents.router, OUTSIDE)
-        .get("/api/v1/agents/crawler/memory", headers=stranger)
+        .get("/api/v1/runtime-agents/crawler/memory", headers=stranger)
         .status_code
         == 200
     )
     assert (
         _served(agents.router)
         .get(
-            "/api/v1/agents/crawler/memory",
+            "/api/v1/runtime-agents/crawler/memory",
             headers={**stranger, "X-Forwarded-For": "203.0.113.9"},
         )
         .status_code

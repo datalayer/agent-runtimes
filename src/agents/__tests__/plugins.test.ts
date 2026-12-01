@@ -438,10 +438,10 @@ describe('moving the sandbox', () => {
      * Saying "colocated" out loud is what makes it so.
      */
     expect(asked.map(call => `${call.method} ${call.url}`)).toEqual([
-      'GET http://server/api/v1/agents/agent-workspace',
-      'POST http://server/api/v1/agents',
-      'POST http://server/api/v1/agents/sandbox/configure',
-      'POST http://server/api/v1/agents/sandbox/restart',
+      'GET http://server/api/v1/runtime-agents/agent-workspace',
+      'POST http://server/api/v1/runtime-agents',
+      'POST http://server/api/v1/runtime-agents/sandbox/configure',
+      'POST http://server/api/v1/runtime-agents/sandbox/restart',
     ]);
     expect(asked[1].body).toMatchObject({
       name: 'agent-workspace',
@@ -505,8 +505,8 @@ describe('moving the sandbox', () => {
     // The agent, and nothing about the sandbox: no previous target to move
     // away from, and an existing agent's kernel is left alone.
     expect(asked.map(call => `${call.method} ${call.url}`)).toEqual([
-      'GET http://server/api/v1/agents/agent-workspace',
-      'POST http://server/api/v1/agents',
+      'GET http://server/api/v1/runtime-agents/agent-workspace',
+      'POST http://server/api/v1/runtime-agents',
     ]);
     expect(asked[1].body).toMatchObject({
       name: 'agent-workspace',

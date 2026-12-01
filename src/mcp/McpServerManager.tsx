@@ -158,7 +158,7 @@ export function McpServerManager({
     mutationFn: async (newServers: McpServerSelection[]) => {
       if (!agentId) return;
       const response = await fetch(
-        `${baseUrl}/api/v1/agents/${agentId}/mcp-servers`,
+        `${baseUrl}/api/v1/runtime-agents/${agentId}/mcp-servers`,
         {
           method: 'PATCH',
           headers: {

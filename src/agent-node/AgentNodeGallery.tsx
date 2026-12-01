@@ -65,7 +65,7 @@ import {
 } from '@primer/octicons-react';
 
 /**
- * A single agent specification returned by ``GET /api/v1/agents/library``.
+ * A single agent specification returned by ``GET /api/v1/runtime-agents/library``.
  * Only the fields consumed by the gallery cards are typed here.
  */
 export type AgentspecSummary = {
@@ -84,7 +84,7 @@ export type AgentspecSummary = {
   transport?: string;
 };
 
-/** A currently-registered/running agent from ``GET /api/v1/agents``. */
+/** A currently-registered/running agent from ``GET /api/v1/runtime-agents``. */
 type RunningAgent = {
   agent_id?: string;
   id?: string;
@@ -214,7 +214,7 @@ const LOCAL_JUPYTER_SANDBOX_URL: string | undefined =
       if (!createResponse.ok && createResponse.status === 409) {
         // If the named agent already exists, reload running agents and try
         // to reuse the matching instance instead of failing the launch.
-        const reloadResponse = await fetch(`${baseUrl}/api/v1/agents`, {
+        const reloadResponse = await fetch(`${baseUrl}/api/v1/runtime-agents`, {
           headers: authHeaders,
         });
         if (reloadResponse.ok) {
@@ -242,7 +242,7 @@ const LOCAL_JUPYTER_SANDBOX_URL: string | undefined =
             const staleId = String(existing.agent_id || existing.id || '').trim();
             if (staleId) {
               await fetch(
-                `${baseUrl}/api/v1/agents/${encodeURIComponent(staleId)}`,
+                `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(staleId)}`,
                 {
                   method: 'DELETE',
                   headers: authHeaders,
@@ -287,8 +287,10 @@ export function AgentNodeGallery({
     setError(null);
     try {
       const [libraryResponse, agentsResponse] = await Promise.all([
-        fetch(`${baseUrl}/api/v1/agents/library`, { headers: authHeaders }),
-        fetch(`${baseUrl}/api/v1/agents`, { headers: authHeaders }),
+        fetch(`${baseUrl}/api/v1/runtime-agents/library`, {
+          headers: authHeaders,
+        }),
+        fetch(`${baseUrl}/api/v1/runtime-agents`, { headers: authHeaders }),
       ]);
       if (!libraryResponse.ok) {
         throw new Error(
@@ -398,28 +400,34 @@ export function AgentNodeGallery({
         let agentId = runningBySpec.get(spec.id) || null;
         if (!agentId) {
           const requestedName = spec.id;
-          const createResponse = await fetch(`${baseUrl}/api/v1/agents`, {
-            method: 'POST',
-            headers: authHeaders,
-            // Keep local node launches aligned with the working examples:
-            // POST /api/v1/agents requires `name` and optionally agent_spec_id.
-            body: JSON.stringify({
-              name: requestedName,
-              agent_spec_id: spec.id,
-              transport: transportForSpec(spec),
-              sandbox_variant: 'jupyter-server',
-              sandboxVariant: 'jupyter-server',
-              ...(LOCAL_JUPYTER_SANDBOX_URL
-                ? { jupyter_sandbox: LOCAL_JUPYTER_SANDBOX_URL }
-                : {}),
-            }),
-          });
+          const createResponse = await fetch(
+            `${baseUrl}/api/v1/runtime-agents`,
+            {
+              method: 'POST',
+              headers: authHeaders,
+              // Keep local node launches aligned with the working examples:
+              // POST /api/v1/runtime-agents requires `name` and optionally agent_spec_id.
+              body: JSON.stringify({
+                name: requestedName,
+                agent_spec_id: spec.id,
+                transport: transportForSpec(spec),
+                sandbox_variant: 'jupyter-server',
+                sandboxVariant: 'jupyter-server',
+                ...(LOCAL_JUPYTER_SANDBOX_URL
+                  ? { jupyter_sandbox: LOCAL_JUPYTER_SANDBOX_URL }
+                  : {}),
+              }),
+            },
+          );
           if (!createResponse.ok && createResponse.status === 409) {
             // If the named agent already exists, reload running agents and try
             // to reuse the matching instance instead of failing the launch.
-            const reloadResponse = await fetch(`${baseUrl}/api/v1/agents`, {
-              headers: authHeaders,
-            });
+            const reloadResponse = await fetch(
+              `${baseUrl}/api/v1/runtime-agents`,
+              {
+                headers: authHeaders,
+              },
+            );
             if (reloadResponse.ok) {
               const reloadPayload = await reloadResponse
                 .json()
@@ -447,7 +455,7 @@ export function AgentNodeGallery({
                 ).trim();
                 if (staleId) {
                   await fetch(
-                    `${baseUrl}/api/v1/agents/${encodeURIComponent(staleId)}`,
+                    `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(staleId)}`,
                     {
                       method: 'DELETE',
                       headers: authHeaders,
@@ -478,20 +486,23 @@ export function AgentNodeGallery({
           }
 
           if (!agentId) {
-            const recreateResponse = await fetch(`${baseUrl}/api/v1/agents`, {
-              method: 'POST',
-              headers: authHeaders,
-              body: JSON.stringify({
-                name: requestedName,
-                agent_spec_id: spec.id,
-                transport: transportForSpec(spec),
-                sandbox_variant: 'jupyter-server',
-                sandboxVariant: 'jupyter-server',
-                ...(LOCAL_JUPYTER_SANDBOX_URL
-                  ? { jupyter_sandbox: LOCAL_JUPYTER_SANDBOX_URL }
-                  : {}),
-              }),
-            });
+            const recreateResponse = await fetch(
+              `${baseUrl}/api/v1/runtime-agents`,
+              {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify({
+                  name: requestedName,
+                  agent_spec_id: spec.id,
+                  transport: transportForSpec(spec),
+                  sandbox_variant: 'jupyter-server',
+                  sandboxVariant: 'jupyter-server',
+                  ...(LOCAL_JUPYTER_SANDBOX_URL
+                    ? { jupyter_sandbox: LOCAL_JUPYTER_SANDBOX_URL }
+                    : {}),
+                }),
+              },
+            );
             if (!recreateResponse.ok) {
               throw new Error(
                 `Failed to launch agent (${recreateResponse.status})`,
@@ -532,26 +543,29 @@ export function AgentNodeGallery({
         }
         if (specResponse.status === 404 || mustRecreateForSandbox) {
           await fetch(
-            `${baseUrl}/api/v1/agents/${encodeURIComponent(agentId)}`,
+            `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(agentId)}`,
             {
               method: 'DELETE',
               headers: authHeaders,
             },
           );
-          const recreateResponse = await fetch(`${baseUrl}/api/v1/agents`, {
-            method: 'POST',
-            headers: authHeaders,
-            body: JSON.stringify({
-              name: spec.id,
-              agent_spec_id: spec.id,
-              transport: transportForSpec(spec),
-              sandbox_variant: 'jupyter-server',
-              sandboxVariant: 'jupyter-server',
-              ...(LOCAL_JUPYTER_SANDBOX_URL
-                ? { jupyter_sandbox: LOCAL_JUPYTER_SANDBOX_URL }
-                : {}),
-            }),
-          });
+          const recreateResponse = await fetch(
+            `${baseUrl}/api/v1/runtime-agents`,
+            {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                name: spec.id,
+                agent_spec_id: spec.id,
+                transport: transportForSpec(spec),
+                sandbox_variant: 'jupyter-server',
+                sandboxVariant: 'jupyter-server',
+                ...(LOCAL_JUPYTER_SANDBOX_URL
+                  ? { jupyter_sandbox: LOCAL_JUPYTER_SANDBOX_URL }
+                  : {}),
+              }),
+            },
+          );
           if (!recreateResponse.ok) {
             throw new Error(
               `Failed to recreate agent with spec (${recreateResponse.status})`,
@@ -605,7 +619,7 @@ export function AgentNodeGallery({
     setError(null);
     try {
       const deleteResponse = await fetch(
-        `${baseUrl}/api/v1/agents/${encodeURIComponent(normalizedActiveAgentId)}`,
+        `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(normalizedActiveAgentId)}`,
         {
           method: 'DELETE',
           headers: authHeaders,

@@ -91,7 +91,7 @@ _NO_STRANGERS_PAGE = [Depends(refuse_a_strangers_page)]
 
 #: The id of the agent each agent of this runtime runs, by agent name:
 #: ``default`` for the one ``/agentspecs/configure`` made, and each agent made for an
-#: agent (``POST /api/v1/agents`` with its agent spec — an always-on runtime's)
+#: agent (``POST /api/v1/runtime-agents`` with its agent spec — an always-on runtime's)
 #:under its own id. The agent itself is a contribution of
 #: its plugin.
 _RUNNING: Dict[str, str] = {}
@@ -680,7 +680,7 @@ class ServeOverA2ARequest(BaseModel):
         ...,
         description=(
             "The agent's agent on this runtime, by its id, as "
-            "/api/v1/agents made it from the deployment (its agent's id)"
+            "/api/v1/runtime-agents made it from the deployment (its agent's id)"
         ),
     )
     url: str = Field(
@@ -969,7 +969,7 @@ async def agent_deployment(
 ) -> Dict[str, Any]:
     """Which deployment an agent here serves: asked by whoever made it, after the fact.
 
-    What `deployments.create_agent` asks when its `POST /api/v1/agents` was
+    What `deployments.create_agent` asks when its `POST /api/v1/runtime-agents` was
     answered — and the answer lost — before it asked again: the runtime then
     serves a deployment and answers that route to nobody from outside
     (`anonymous_shared.OwnRoutesOnly`), so whether its agent is there is read here.

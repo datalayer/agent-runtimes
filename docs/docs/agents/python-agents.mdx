@@ -1679,7 +1679,7 @@ app.mount(api, path="/assistant")
   `/assistant/api/v1/agentspecs/agents/<id>/ag-ui/`, and the rest of
   agent-runtimes' routes — the runtime is mounted as it is;
 - **its agent**, made when your FastAPI starts, as the platform makes an
-  agent's (`POST /api/v1/agents` with its agent spec, in process): the
+  agent's (`POST /api/v1/runtime-agents` with its agent spec, in process): the
   runtime's lifespan runs inside yours;
 - **its code**: `@app.message`, `@app.file`, `@app.window` and the rest react
   to its sessions, as the catalogue's Python examples do on a runtime.

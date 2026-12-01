@@ -327,8 +327,8 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
         "result": {"status": "completed", "output": {"text": "Done."}},
     }
     assert [str(request.url) for request in seen] == [
-        "https://run1.example/agent-runtimes/rt-1/api/v1/agents",
-        "https://run1.example/agent-runtimes/rt-1/api/v1/agents",
+        "https://run1.example/agent-runtimes/rt-1/api/v1/runtime-agents",
+        "https://run1.example/agent-runtimes/rt-1/api/v1/runtime-agents",
         "https://run1.example/agent-runtimes/rt-1/api/v1/agentspecs/sessions",
     ]
     assert {request.headers["authorization"] for request in seen} == {"Bearer tok"}

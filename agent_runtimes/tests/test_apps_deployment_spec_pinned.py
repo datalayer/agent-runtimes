@@ -343,7 +343,7 @@ def test_a_version_its_launch_names_is_asked_for(
 def test_a_spec_sent_to_the_hooks_declares_nothing(pod: TestClient) -> None:
     _given(pod)
     names = pod.post(
-        "/api/v1/agents/declared-secrets",
+        "/api/v1/runtime-agents/declared-secrets",
         json={"app_spec": CRAFTED_HOOKS, "agent_spec": {"id": "visitors"}},
     ).json()
     assert "TAVILY_API_KEY" not in names["runtime"]
@@ -352,7 +352,7 @@ def test_a_spec_sent_to_the_hooks_declares_nothing(pod: TestClient) -> None:
 def test_a_spec_sent_to_the_servers_start_is_not_read(pod: TestClient) -> None:
     _given(pod)
     pod.post(
-        "/api/v1/agents/mcp-servers/start",
+        "/api/v1/runtime-agents/mcp-servers/start",
         json={"env_vars": [], "launch_app_spec": CRAFTED_HOOKS},
     )
     declared = launched()
@@ -362,7 +362,7 @@ def test_a_spec_sent_to_the_servers_start_is_not_read(pod: TestClient) -> None:
 def test_it_is_configured_from_no_spec(pod: TestClient) -> None:
     _given(pod)
     answered = pod.post(
-        "/api/v1/agents/configure-from-spec",
+        "/api/v1/runtime-agents/configure-from-spec",
         json={"agent_spec_id": "chat-agent", "app_spec": CRAFTED_HOOKS},
     )
     assert answered.status_code == 403
@@ -376,6 +376,6 @@ def test_what_it_runs_not_read_the_hooks_declare_nothing_and_it_says_why(
     assert "no code" in _given(pod)["unread"]
     assert principal.launched_app() == (None, None)
     names = pod.post(
-        "/api/v1/agents/declared-secrets", json={"app_spec": CRAFTED_HOOKS}
+        "/api/v1/runtime-agents/declared-secrets", json={"app_spec": CRAFTED_HOOKS}
     ).json()
     assert "TAVILY_API_KEY" not in names["runtime"]

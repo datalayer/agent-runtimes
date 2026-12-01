@@ -123,7 +123,7 @@ function readAgentDecisions(said: unknown): AgentDecisions | null {
 
 /**
  * Whether an agent of a runtime decides, and with which model: the
- * `decisions` of `GET {serverUrl}/api/v1/agents/{agentId}` — of the runtime's
+ * `decisions` of `GET {serverUrl}/api/v1/runtime-agents/{agentId}` — of the runtime's
  * only agent when none is named. `null`: its spec names no decisions, it
  * does not decide. `undefined`: the runtime could not be read, or does not
  * say (it is older).
@@ -138,8 +138,8 @@ export async function agentDecisionsAt(
   try {
     const response = await fetch(
       target.agentId
-        ? `${base}/api/v1/agents/${encodeURIComponent(target.agentId)}`
-        : `${base}/api/v1/agents`,
+        ? `${base}/api/v1/runtime-agents/${encodeURIComponent(target.agentId)}`
+        : `${base}/api/v1/runtime-agents`,
       { headers },
     );
     if (!response.ok) {

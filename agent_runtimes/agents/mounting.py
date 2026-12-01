@@ -11,7 +11,7 @@ developer's own FastAPI:
   ``/assistant/api/v1/agentspecs/agents/<id>/ag-ui/``, the window messages of the
   page at ``/assistant/api/v1/agentspecs/sessions/<uid>/window``;
 - **the agent it extends**, made as the platform makes it (``POST
-  /api/v1/agents`` with its agent spec) when the FastAPI starts, the runtime's
+  /api/v1/runtime-agents`` with its agent spec) when the FastAPI starts, the runtime's
   lifespan run inside the developer's;
 - **its code**: its ``@app.message``, ``@app.file``, ``@app.window`` and the
   rest react to its sessions, as an example of the catalogue's does;
@@ -124,7 +124,7 @@ async def create_agent(
     async with httpx.AsyncClient(
         transport=transport, base_url="http://127.0.0.1"
     ) as client:
-        made = await client.post(f"{api_prefix}/agents", json=payload, timeout=None)
+        made = await client.post(f"{api_prefix}/runtime-agents", json=payload, timeout=None)
     if made.status_code not in (200, 201, 409):
         raise RuntimeError(
             f"The agent of {payload['name']} was not made ({made.status_code}): {made.text[:500]}"

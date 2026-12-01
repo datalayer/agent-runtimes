@@ -207,7 +207,7 @@ def test_the_cloud_sequence_answers_with_an_error_and_logs_no_secret(
     # 1. The companion: the declared secrets and one nothing declares, and the
     # default agent.
     response = client.post(
-        "/api/v1/agents/configure-from-spec",
+        "/api/v1/runtime-agents/configure-from-spec",
         json={
             "agent_spec_id": "crawler",
             "env_vars": [

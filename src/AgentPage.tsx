@@ -64,7 +64,7 @@ export const AgentPage: React.FC = () => {
       try {
         // First check if the agent already exists
         const getResp = await fetch(
-          `${BASE_URL}/api/v1/agents/${encodeURIComponent(agentId)}`,
+          `${BASE_URL}/api/v1/runtime-agents/${encodeURIComponent(agentId)}`,
         );
         if (getResp.ok) {
           if (!cancelled) setIsReady(true);
@@ -72,7 +72,7 @@ export const AgentPage: React.FC = () => {
         }
 
         // Agent doesn't exist — create it
-        const createResp = await fetch(`${BASE_URL}/api/v1/agents`, {
+        const createResp = await fetch(`${BASE_URL}/api/v1/runtime-agents`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

@@ -422,7 +422,7 @@ async function createAgentOnRuntime(
     Object.assign(payload, config.createPayload);
   }
 
-  const response = await fetch(`${agentBaseUrl}/api/v1/agents`, {
+  const response = await fetch(`${agentBaseUrl}/api/v1/runtime-agents`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

@@ -43,7 +43,7 @@ export function runtimeStatusUrl(
   return `${base(agentBaseUrl)}/api/v1/runtime/status?agent_id=${encodeURIComponent(agentId)}`;
 }
 
-/** `DELETE /api/v1/agents/{id}`, or none on such a runtime: its agent is the deployment's. */
+/** `DELETE /api/v1/runtime-agents/{id}`, or none on such a runtime: its agent is the deployment's. */
 export function agentDeletionUrl(
   agentBaseUrl: string,
   agentId: string,
@@ -52,7 +52,7 @@ export function agentDeletionUrl(
   if (ownRoutesOnly) {
     return undefined;
   }
-  return `${base(agentBaseUrl)}/api/v1/agents/${encodeURIComponent(agentId)}`;
+  return `${base(agentBaseUrl)}/api/v1/runtime-agents/${encodeURIComponent(agentId)}`;
 }
 
 /** `GET /api/v1/configure/models` for an agent, or none on such a runtime. */

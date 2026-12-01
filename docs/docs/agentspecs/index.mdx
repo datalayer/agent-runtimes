@@ -38,7 +38,7 @@ that run on the runtime, in Python (`agent_runtimes/specs/backend_tools.py`,
 `agentspecs/frontend-tools` the sets of tools the page runs. An agent, an
 agent and a Frame name the first under `backend_tools` (`backendTools`),
 the second under `frontend_tools`, and so does a request creating an agent
-(`backend_tools` / `backendTools` on `POST /api/v1/agents`). The old `tools`
+(`backend_tools` / `backendTools` on `POST /api/v1/runtime-agents`). The old `tools`
 field is refused wherever a spec or a request is read, never read as the new one.
 
 The MCP server, skill, backend tool and frontend tool generators check the marks of
@@ -215,7 +215,7 @@ runtime behavior, and monitoring-friendly metadata (used by snapshots/streams).
 
 - `sandbox_variant`: Selects execution sandbox (`eval` or `jupyter`). `browser`
   is Pyodide in the page: an agent that names it runs in the page only, and
-  `POST /api/v1/agents` refuses it on a runtime (422, *… runs its code in the
+  `POST /api/v1/runtime-agents` refuses it on a runtime (422, *… runs its code in the
   browser: it is not started on a runtime.*).
 - `enable_codemode` and codemode config: Enables MCP-discovery + programmatic composition.
 - `skills` / `enable_skills`: Enables reusable skill execution.
