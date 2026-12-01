@@ -287,8 +287,7 @@ export function languageOf(
 }
 
 /**
- * Whether a visitor without an account is shown the limited preview (the
- * user, 15 November 2026): on unless the host writes `anonymous="false"`.
+ * Whether a visitor without an account is shown the limited preview: on unless the host writes `anonymous="false"`.
  */
 export function anonymousOf(value: string | null | undefined): boolean {
   return (
@@ -375,8 +374,8 @@ export const EMBED_PROPERTIES = ['context', 'functions', 'token'] as const;
  * that sets `element.functions` or `element.context` right after writing the
  * element sets them on an element not yet upgraded: each becomes a property
  * of that object, which shadows the class's accessor once it is defined, and
- * the agent was never offered the page's functions (seen 2026-10-10,
- * The run sent no tool). Called as the element is constructed.
+ * the agent would never be offered the page's functions. Called as the
+ * element is constructed.
  */
 export function adoptPropertiesSetEarly(
   element: object,

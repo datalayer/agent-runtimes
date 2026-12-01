@@ -16,8 +16,7 @@
  * What it computes from is put there as files, under {@link SANDBOX_INPUTS}:
  * the documents Datalayer publishes with the agent (`samples`, read
  * only) before its first run, and the files given on its page with the
- * message that runs on them — which the page used to refuse, having no
- * session to hand them to.
+ * message that runs on them.
  *
  * Pure: no React, no kernel. The tool that runs it is
  * `AgentBrowserSandboxPlugin`'s.

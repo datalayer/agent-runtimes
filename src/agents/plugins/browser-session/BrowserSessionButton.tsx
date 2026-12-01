@@ -5,14 +5,12 @@
 
 /**
  * *Sign in to LinkedIn*, beside the composer, when the runtime's agents use
- * the linkedin server and it holds no live session (the user, 15 November
- * 2026), and the dialog that draws the runtime's own browser at LinkedIn's
+ * the linkedin server and it holds no live session, and the dialog that draws the runtime's own browser at LinkedIn's
  * login: its screenshot, refreshed while it is open, where the person clicks,
  * types and presses keys as on any page; *Done* keeps the session for the
  * server, *Cancel* keeps nothing. Never for an anonymous visitor.
  *
- * Signed in — with the person's session pasted in Settings › LinkedIn (the
- * user, 15 November 2026), or from this dialog — it says so, and opens what
+ * Signed in — with the person's session pasted in Settings › LinkedIn, or from this dialog — it says so, and opens what
  * *Sign out* does: the runtime's copy forgotten, Settings' kept. When LinkedIn
  * refused the session from Settings, the button says it and the dialog leads
  * with it: paste a new one, or sign in here.
@@ -169,7 +167,7 @@ export function BrowserSessionButton({
   return (
     <>
       {refused ? (
-        // Said in the header, with where to paste a new one (the user, 15 November 2026).
+        // Said in the header, with where to paste a new one.
         <Link
           href={settingsHref}
           title={notice}
@@ -221,7 +219,7 @@ export function BrowserSessionButton({
 /**
  * The sign-in dialog nearly as wide as the window, so the provider's page is
  * read at close to its own size (1280 × 800), not shrunk into xlarge's 960
- * pixels (the user, 15 November 2026: "showing the linkedin page too small").
+ * pixels.
  */
 export const BROWSER_SESSION_DIALOG_SX = {
   '&&&': {

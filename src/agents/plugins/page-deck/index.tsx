@@ -5,9 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-page-deck` — a deck the agent builds in the
- * conversation, slide by slide, with frontend tools run in the page (the
- * user, 18 November 2026: "add to the marketer the frontend tools to create
- * slides").
+ * conversation, slide by slide, with frontend tools run in the page.
  *
  * The plugin hands the chat's agent the deck tools (`pageTools/deck`:
  * create, add, replace, move and delete a slide, set the look, read), bound

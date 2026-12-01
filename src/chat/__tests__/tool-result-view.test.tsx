@@ -5,9 +5,7 @@
  */
 
 /**
- * Every tool's answer drawn under its row, the row closed (the user, 28
- * November 2026: "the result of a tool should always be shown … make it
- * generic"): a list of records a table, one record its fields, words words.
+ * Every tool's answer drawn under its row, the row closed: a list of records a table, one record its fields, words words.
  */
 import { describe, expect, it } from 'vitest';
 import React, { act } from 'react';

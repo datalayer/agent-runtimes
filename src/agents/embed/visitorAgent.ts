@@ -23,9 +23,7 @@
  * - **an example of this bundle deployed at the address of its name** (the
  *   landing's anonymous shared agents, `marketer-anonymous-shared`): drawn from the Agentspec this
  *   bundle carries — its UI, its title bar's items, its presentation, its
- *   starters, its frontend tools — never from the deployment's copy (the
- *   user, 18 November 2026: "the demo agents' specs must not be loaded from
- *   r1; they ship directly in the JavaScript code"). The deployment says
+ *   starters, its frontend tools — never from the deployment's copy. The deployment says
  *   only what the runtime decides: whether a visitor may talk to it, and
  *   where it runs (`runs_code`, `always_on_runtime.url`, `at:<slug>`). The runtime there
  *   runs the version it was deployed with, its own instructions with it, so
@@ -79,10 +77,7 @@ export const AT_PREFIX = 'at:';
  * read, and beside it the Anonymous Shared Runtime — the AI plane, as core's plane
  * table says it, never a literal of this bundle's own. Not Spacer's address,
  * which reads an agent with its embed token: the two live on different
- * planes (ai-agents on run1, Spacer on core1), found 15 October 2026 on
- * datalayer.ai's embed; a bundle whose literal still said prod1 failed to
- * mint a visitor's token there on 28 October 2026 ("Failed to fetch"),
- * ai-inference being on run1 with the agents that call it.
+ * planes (ai-agents and ai-inference on run1, Spacer on core1).
  */
 export const DEFAULT_API: string = DEFAULT_PLANE_URLS.aiAgentsUrl;
 
@@ -209,7 +204,7 @@ export async function readVisitorAgent({
     }
     // An example the Anonymous Shared Runtime does not keep may be deployed at an
     // address of the same name (the landing's marketer-anonymous-shared and the like,
-    // whose specs the catalogue carries since 14 November 2026): read it there.
+    // whose specs the catalogue carries): read it there.
     if (!SLUG.test(named)) {
       return { kind: 'said', text: notKeptSentence(named) };
     }
@@ -296,7 +291,7 @@ export async function readVisitorAgent({
 
 /**
  * Where somebody without an account talks to an address, as ai-agents says
- * it (decided 14 October 2026): written as a spec, on the anonymous shared
+ * it: written as a spec, on the anonymous shared
  * runtime (`url` unsaid); with code of its own (`runs_code`), on its
  * deployment's always-on runtime (`always_on_runtime.url`), which runs that code — never the
  * visitors', where its plain agent would answer in its code's place. An

@@ -4,8 +4,7 @@
  */
 
 /**
- * The conversation's notebook lives in memory (the user, 24 November 2026:
- * "create a notebook and document fails"): its cells are written and read
+ * The conversation's notebook lives in memory: its cells are written and read
  * with no panel shown, through the adapter methods jupyter-react's store
  * calls one for one; a live notebook, once mounted, takes them.
  */

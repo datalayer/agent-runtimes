@@ -1448,7 +1448,7 @@ export function AgentLayoutEditor({
             ) : null}
           </Box>
           {/* The toolbox and the properties on the right, as Visual Basic's designer kept
-              them (2026-10-10): the layout takes the room on the left. */}
+              them: the layout takes the room on the left. */}
           <Box
             display="flex"
             flexDirection="column"

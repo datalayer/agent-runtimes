@@ -31,7 +31,7 @@ export const THREAD_WORDS = {
  * runtime says (`GET …/sessions/{uid}/messages`, a `MESSAGES_SNAPSHOT`): what
  * was said and answered, in words. A turn a personal agent asked is shown
  * without what the runtime told the application before the person's words
- * (`askedOf`, decided 2026-10-14). What its messages showed comes on the
+ * (`askedOf`). What its messages showed comes on the
  * conversation's ui socket (RU-W), never here: a `reactor.ui`
  * activity in a thread is refused.
  */

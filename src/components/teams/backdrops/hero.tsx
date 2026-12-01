@@ -62,7 +62,7 @@ const CONNECTION_WIDTH = 88;
 export const HERO_LAYOUT: SceneBackdropLayout = {
   nodeWidth: NODE_WIDTH,
   // Room between the faces for their balloons side by side (up to 300 px
-  // each): at 200 the two balloons overlapped (the user, 17 November 2026).
+  // each): at 200 the two balloons overlapped.
   gap: 320,
   rowGap: 40,
   // The face, its name and where it runs.

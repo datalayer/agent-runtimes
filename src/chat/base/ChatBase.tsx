@@ -102,7 +102,6 @@ import {
   isToolCallMessage,
   getMessageText,
   createProtocolAdapter,
-  getApiBaseFromConfig,
   sanitizeAssistantContent,
 } from '../../utils';
 import {
@@ -153,10 +152,7 @@ import { FloatingBrandButton } from '../display/FloatingBrandButton';
 import { PoweredByTag } from '../display/PoweredByTag';
 import type { ToolbarItem } from '@datalayer/primer-addons';
 import { EphemeralSurfaceControl } from '../EphemeralSurfaceControl';
-import {
-  ChatMessageList,
-  type ToolApprovalConfig,
-} from '../messages/ChatMessageList';
+import { ChatMessageList } from '../messages/ChatMessageList';
 import { InputPrompt } from '../prompt/InputPrompt';
 import {
   parseApprovedMcpToolsByServer,
@@ -800,8 +796,6 @@ function ChatBaseInner({
   focusTrigger,
   frontendTools: frontendToolsProp,
   enableEphemeralNotebook = false,
-  initialEphemeralNotebookOpen = true,
-  onEphemeralNotebookOpenChange,
   enableEphemeralDocument = false,
   initialEphemeralSurfaceMode,
   onEphemeralSurfaceModeChange,
@@ -940,19 +934,15 @@ function ChatBaseInner({
   // ── Companion surface mode (none / notebook / document) ─────────────────
   const defaultSurfaceMode: EphemeralSurfaceMode =
     initialEphemeralSurfaceMode ??
-    (enableEphemeralNotebook && initialEphemeralNotebookOpen
-      ? 'notebook'
-      : 'none');
+    (enableEphemeralNotebook ? 'notebook' : 'none');
   const [ephemeralSurfaceMode, setEphemeralSurfaceMode] =
     useState<EphemeralSurfaceMode>(defaultSurfaceMode);
   const handleEphemeralSurfaceModeChange = useCallback(
     (mode: EphemeralSurfaceMode) => {
       setEphemeralSurfaceMode(mode);
       onEphemeralSurfaceModeChange?.(mode);
-      // Back-compat: keep the legacy notebook open-state callback in sync.
-      onEphemeralNotebookOpenChange?.(mode === 'notebook');
     },
-    [onEphemeralSurfaceModeChange, onEphemeralNotebookOpenChange],
+    [onEphemeralSurfaceModeChange],
   );
   const notebookVisible =
     enableEphemeralNotebook && ephemeralSurfaceMode === 'notebook';
@@ -1060,8 +1050,7 @@ function ChatBaseInner({
   const compactFloating =
     chatViewMode === 'floating-small' || chatViewMode === 'floating-draggable';
   // "Floating draggable" over a surface: the card moves about the viewport by
-  // its handle, at the size it had when taken (the user, 14 November 2026: the
-  // handle had gone from the agent page's floating chat).
+  // its handle, at the size it had when taken.
   const draggableFloating =
     surfaceChatFloating && chatViewMode === 'floating-draggable';
   const floatingChatRef = useRef<HTMLDivElement>(null);
@@ -1933,7 +1922,7 @@ function ChatBaseInner({
   const [approvedMcpTools, setApprovedMcpTools] = useState<
     Map<string, Set<string>>
   >(new Map());
-  // Note: legacy _enabledTools for backend-defined tools from config query
+  // The backend-defined tools from the config query.
   const [_enabledTools, setEnabledTools] = useState<string[]>([]);
   const wsState = useAgentRuntimeWsState();
 
@@ -1983,8 +1972,8 @@ function ChatBaseInner({
     return set;
   }, [skillsQuery.data]);
 
-  // Backward-compatibility bootstrap: if a running agent reports skills as
-  // available-only, enable them once. This is gated per agent so explicit
+  // If a running agent reports its skills as available only, enable them
+  // once. This is gated per agent so explicit
   // user disable actions are not overridden later.
   useEffect(() => {
     if (!activeAgentId) {
@@ -2118,8 +2107,7 @@ function ChatBaseInner({
    *
    * A host with a team passes its own list. Everything else gets the agent
    * this chat is actually talking to — which the control states rather than
-   * switches, and which nothing else on screen said. It used to be omitted
-   * entirely, so the chip and the footer menu were both simply absent.
+   * switches, and which nothing else on screen says.
    */
   const footerAgents = useMemo(
     () =>
@@ -2204,10 +2192,8 @@ function ChatBaseInner({
   /*
    * Who `@` may address.
    *
-   * The same people the footer offers, unless a host supplies its own list.
-   * It used to be the host's or nothing, so a chat that had not been told
-   * about mentions had no menu at all — and the menu is also how a person
-   * *discovers* that agents can be addressed.
+   * The same people the footer offers, unless a host supplies its own list:
+   * the menu is also how a person *discovers* that agents can be addressed.
    *
    * The one being addressed is listed and disabled rather than dropped: a
    * menu of one that hides its only row is a menu that looks broken, and
@@ -3583,15 +3569,6 @@ function ChatBaseInner({
 
   const padding = compact ? 2 : 3;
 
-  // Derive approval config from protocol for built-in tool approval support
-  const approvalConfig = useMemo((): ToolApprovalConfig | undefined => {
-    if (!protocol?.configEndpoint) return undefined;
-    return {
-      apiBaseUrl: getApiBaseFromConfig(protocol.configEndpoint),
-      authToken: protocol.authToken,
-    };
-  }, [protocol?.configEndpoint, protocol?.authToken]);
-
   const defaultAvatarConfig: Required<
     Pick<
       AvatarConfig,
@@ -3640,7 +3617,7 @@ function ChatBaseInner({
       // The run's session is there once it answers: its ui socket opens.
       // Not on the adapter's own connection events: it says `connected` as
       // it is made, before any run, and the runtime then refused the socket
-      // ("No session … is held here", 14 November 2026).
+      // ("No session … is held here").
       if (event.type !== 'connected' && event.type !== 'disconnected') {
         ensureUiSocketRef.current();
       }
@@ -5175,7 +5152,6 @@ function ChatBaseInner({
           // notebook's cell surfaces stand in for the default row of its tools,
           // so every chat with a headless notebook gets the same transcript.
           notebookToolSurfacesId={notebookToolSurfacesId}
-          approvalConfig={approvalConfig}
           messagesEndRef={messagesEndRef as React.RefObject<HTMLDivElement>}
           onRespond={handleRespond}
           showTurnFooters={showTurnFooter}

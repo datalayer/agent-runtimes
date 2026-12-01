@@ -5,10 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-notices` — a short notice the agent slides in from
- * an edge of the view (the user, 18 November 2026: "the N/E/S/W sliding
- * panels are only for notices: info, success, warning, error and the like.
- * They are short, dismissible, triggered by the agent through one frontend
- * tool … They hold no controls or plugins").
+ * an edge of the view.
  *
  * One frontend tool of the `notices` set, run in the page:
  * `show_notice({tone, title, text?, edge?, seconds?})`. A notice is

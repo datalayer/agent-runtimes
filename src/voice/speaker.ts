@@ -99,8 +99,7 @@ interface Queued {
  * How many sentences are asked of the speech service ahead of the one
  * playing: enough that the next is ready when one ends, and under the calls
  * it lets a person have at once (`DATALAYER_SPEECH_CONCURRENT`, 4) — asked
- * all at once, a long answer's fifth sentence was refused (seen on :3063,
- * 14 October 2026).
+ * all at once, a long answer's fifth sentence was refused (seen on :3063).
  */
 export const SENTENCES_AHEAD = 2;
 

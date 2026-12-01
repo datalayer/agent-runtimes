@@ -4,12 +4,11 @@
  */
 
 /**
- * The workspace's side panels and the agent's notices (the user, 18 November
- * 2026: "left and right side panels are the main deliverable. They are real
- * panels that receive controls and visuals: an agent's UI plugins placed
- * there … the agent can open, close and fill them through frontend tools;
- * they are kept per conversation; open/close toggles", then "the N/E/S/W
- * sliding panels are only for notices").
+ * The workspace's side panels and the agent's notices: the left and right
+ * side panels are real panels that receive controls and visuals (an agent's
+ * UI plugins placed there), which the agent opens, closes and fills through
+ * frontend tools, kept per conversation; the N/E/S/W sliding panels are only
+ * for notices.
  *
  * - open or closed is read from the conversation's calls: the agent's
  *   `open_side_panel` / `close_side_panel`, the first call of the UI placed
@@ -132,7 +131,7 @@ const call = (
 });
 
 describe('open or closed, from the conversation', () => {
-  it('opens at half the workspace, within its bounds (the user, 24 November 2026)', () => {
+  it('opens at half the workspace, within its bounds', () => {
     expect(halfSidePanelWidth(1600)).toBe(800);
     expect(halfSidePanelWidth(400)).toBe(SIDE_PANEL_MIN_WIDTH);
     expect(halfSidePanelWidth(3000)).toBe(SIDE_PANEL_MAX_WIDTH);
@@ -543,7 +542,7 @@ describe('several components in one side panel', () => {
   });
 });
 
-describe('a panel asked by a call still running (the user, 24 November 2026)', () => {
+describe('a panel asked by a call still running', () => {
   const placed = () =>
     agentUiPluginsFor([
       { plugin: 'page-excalidraw', placement: 'right', tab: 'Excalidraw' },
@@ -714,7 +713,7 @@ describe('notices', () => {
   });
 });
 
-describe('a panel open at start (28 November 2026)', () => {
+describe('a panel open at start', () => {
   it('is open before anything opened or closed it, and a person or a call decides after', () => {
     expect(sidePanelOpen(undefined, undefined, true)).toBe(true);
     expect(sidePanelOpen(undefined, undefined)).toBe(false);

@@ -26,7 +26,7 @@ export type CanvasPartKind =
   | 'protocol'
   | 'ui'
   | 'avatar'
-  // The accountability plane (the user, 6 November 2026): a Guard, a Gate and the Track of its checks.
+  // The accountability plane: a Guard, a Gate and the Track of its checks.
   | 'guard'
   | 'gate'
   | 'track';

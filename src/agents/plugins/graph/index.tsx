@@ -60,9 +60,7 @@ export const GraphViewPlugin = definePlugin<
   /*
    * The way in, contributed beside the view it opens.
    *
-   * It used to be drawn by the plugins panel, which had to ask whether a graph
-   * view existed before showing it — a panel checking for a plugin it knows by
-   * name. Owning the button here means switching this plugin off takes the
+   * Owning the button here means switching this plugin off takes the
    * button with it, and the manager needs to know nothing about graphs.
    */
   build: () => ({

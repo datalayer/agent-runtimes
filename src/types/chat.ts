@@ -321,10 +321,8 @@ export interface ModelConfig {
   /**
    * Why this model cannot be picked, when it cannot.
    *
-   * The menu used to say "Missing API key" under every unavailable row, which
-   * is right for a provider whose key is not set and wrong for a model this
-   * deployment is not entitled to — that one sends the reader off to find a
-   * key that would change nothing.
+   * "Missing API key" is right for a provider whose key is not set and wrong
+   * for a model this deployment is not entitled to.
    */
   unavailableReason?: string;
 }
@@ -618,12 +616,6 @@ export interface ChatCommonProps {
   /** Controlled callback for companion surface mode changes. */
   onEphemeralSurfaceModeChange?: (mode: EphemeralSurfaceMode) => void;
 
-  /** Initial open state of the ephemeral notebook. @default true */
-  initialEphemeralNotebookOpen?: boolean;
-
-  /** Controlled callback for ephemeral notebook open-state changes. */
-  onEphemeralNotebookOpenChange?: (open: boolean) => void;
-
   /** Collapse chat panel while keeping the ephemeral notebook visible. */
   collapsed?: boolean;
 
@@ -716,13 +708,13 @@ export interface ChatCommonProps {
   /** Runtime ID for conversation persistence */
   runtimeId?: string;
 
-  /** Optional legacy endpoint URL for fetching conversation history */
+  /** Optional endpoint URL for fetching conversation history */
   historyEndpoint?: string;
 
   /** Auth token for the agent runtime */
   authToken?: string;
 
-  /** Optional auth token for the legacy history endpoint */
+  /** Optional auth token for the history endpoint */
   historyAuthToken?: string;
 
   /**
@@ -1014,7 +1006,7 @@ export interface ChatBaseProps {
   /**
    * External context snapshot data for the token usage bar.
    * When provided, this overrides the built-in useContextSnapshot hook
-   * (which is a no-op since the REST endpoint was removed).
+   * (a no-op: there is no REST endpoint).
    * Pass live data received from the monitoring WebSocket.
    */
   contextSnapshot?: import('./context').ContextSnapshotData;
@@ -1552,15 +1544,6 @@ export interface ChatBaseProps {
   /** Controlled callback for companion surface mode changes. */
   onEphemeralSurfaceModeChange?: (mode: EphemeralSurfaceMode) => void;
 
-  /**
-   * Initial open state of the ephemeral notebook toggle. Only relevant when
-   * `enableEphemeralNotebook` is true. @default true
-   */
-  initialEphemeralNotebookOpen?: boolean;
-
-  /** Controlled callback for ephemeral notebook open-state changes. */
-  onEphemeralNotebookOpenChange?: (open: boolean) => void;
-
   /** Collapse chat panel while keeping the ephemeral notebook visible. */
   collapsed?: boolean;
 
@@ -1679,14 +1662,13 @@ export interface ChatBaseProps {
   runtimeId?: string;
 
   /**
-   * Optional legacy endpoint URL for history backfill.
-   * History loading is websocket-first; this field is kept for
-   * compatibility with custom integrations.
+   * Optional endpoint URL for history backfill. History loading is
+   * websocket-first.
    */
   historyEndpoint?: string;
 
   /**
-   * Optional auth token for the legacy history endpoint.
+   * Optional auth token for the history endpoint.
    */
   historyAuthToken?: string;
 

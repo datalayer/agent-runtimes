@@ -11,10 +11,7 @@
  * standard chat plugins.
  *
  * The workspace runs on whatever the header's target says, like the examples
- * with an agent of their own. It used to be pinned to the browser — there is
- * no agent behind the scene, so the page was the cheapest place — which left
- * the header's *Local* selected and ignored: the sandbox stayed in the page.
- * On Local the Agent asks the local agent-runtimes server for its shell agent
+ * with an agent of their own. On Local the Agent asks the local agent-runtimes server for its shell agent
  * and the Jupyter server that agent starts beside itself, which is what
  * choosing Local means everywhere else here.
  *

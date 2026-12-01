@@ -74,7 +74,7 @@ describe('a visitor’s agent', () => {
   it('asks the AI plane for ai-agents and for the visitor’s token, as core’s plane table says it, unless api names where', async () => {
     // core's table, never a literal of this bundle's own: the one it carried
     // said prod1, where no ai-inference answers, and a bare element could
-    // not mint a visitor's token (28 October 2026).
+    // not mint a visitor's token.
     expect(DEFAULT_API).toBe(RUNTIMES_PLANE_URL);
     expect(DEFAULT_INFERENCE).toBe(RUNTIMES_PLANE_URL);
     expect(DEFAULT_API).not.toBe(CONTROL_PLANE_URL);

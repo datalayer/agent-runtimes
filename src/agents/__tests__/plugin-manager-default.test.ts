@@ -4,8 +4,7 @@
  */
 
 /**
- * The plugins manager's button on every agent (the user, 21 November
- * 2026: "all our apps should render with that plugin"), listed in its `ui`
+ * The plugins manager's button on every agent, listed in its `ui`
  * or not, unless its spec leaves it out (`interface.plugin_manager_disabled`):
  * what `agentPreset` mounts, what its document keeps, what the checks refuse.
  */

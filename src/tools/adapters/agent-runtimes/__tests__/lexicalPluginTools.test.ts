@@ -12,9 +12,8 @@
  * actually reach the chat as `FrontendToolDefinition`s, so an agent in the
  * Document Agent Sidebar can call them.
  *
- * The two halves used to be joined by nothing at all — `createLexicalTools`
- * read the fixed `lexicalToolDefinitions` and no plugin's tools could ever
- * appear, however faithfully the plugin registered them.
+ * `createLexicalTools` reads the tools the document registered, not only the
+ * fixed `lexicalToolDefinitions`.
  *
  * @module tools/adapters/agent-runtimes/__tests__/lexicalPluginTools
  */

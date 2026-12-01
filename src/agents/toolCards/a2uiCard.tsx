@@ -4,9 +4,7 @@
  */
 
 /**
- * A card in the conversation drawn by the A2UI renderer (the user, 15
- * November 2026: "make sure ui can be used to be injected … as chat message
- * (a2ui)"): the seed agents' message UIs — the post previews, the
+ * A card in the conversation drawn by the A2UI renderer: the seed agents' message UIs — the post previews, the
  * comparison, the basket, the reconciliation, the trip options, the scenes,
  * the index, the savings — say what they show as a `CardSpec`, written here
  * as A2UI v0.9 messages in the chat's catalogue (a title, captions, a

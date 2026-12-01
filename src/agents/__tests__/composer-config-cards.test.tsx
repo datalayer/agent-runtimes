@@ -4,7 +4,7 @@
  */
 
 /**
- * The Configuration tab's cards (the user, 29 November 2026): a chat's
+ * The Configuration tab's cards: a chat's
  * Welcome, Questions, Commands, Modes and Settings, one card each, every
  * change handed to `onChange` as the definition it makes, an empty card
  * offering its one action, and nothing that writes while the page is busy.

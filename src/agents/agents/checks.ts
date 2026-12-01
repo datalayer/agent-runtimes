@@ -1130,15 +1130,6 @@ function shapeProblemsOf(document: unknown): string[] {
         }
       }
     });
-    // The character is now the avatar: the old keys are refused, never read.
-    for (const old of ['assistant', 'character']) {
-      if (ui[old] !== undefined) {
-        at(
-          `interface.${old}`,
-          'is now `interface.avatar`: rename the key, its value is the same',
-        );
-      }
-    }
     const avatar = ui.avatar;
     if (avatar !== undefined) {
       if (typeof avatar === 'string') {
@@ -1514,12 +1505,6 @@ function shapeProblemsOf(document: unknown): string[] {
         typeof hosted.avatar_alone !== 'boolean'
       ) {
         at('deployment.hosted.avatar_alone', 'is true or false');
-      }
-      if (hosted.character_alone !== undefined) {
-        at(
-          'deployment.hosted.character_alone',
-          'is now `deployment.hosted.avatar_alone`: rename the key',
-        );
       }
     });
     mapping(deployment.embedded, 'deployment.embedded', embedded => {

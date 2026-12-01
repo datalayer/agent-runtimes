@@ -11,7 +11,7 @@
  * a pointer.
  *
  * One card per concern, in a grid of two columns when there is room for
- * them and one when not (the user, 29 November 2026): *Welcome* (its face
+ * them and one when not: *Welcome* (its face
  * and its first words), *Questions*, *Commands*, *Modes* and *Settings*.
  * Each says what it is for and how many it holds, draws what a person sees
  * of it, lists its items as rows opened in place to be changed, and offers

@@ -236,11 +236,9 @@ else:
 /*
  * What to ask for, in the words somebody would actually use.
  *
- * These used to read 'Call run_jupyter_output_demo with kind "figure"' — a
- * person reciting a function signature to a machine that already knows it,
- * and a demonstration of the plumbing rather than of the product. Which tool
- * answers a request is the agent's problem, and the agentspec's system prompt
- * now tells it how to read each of these; a suggestion is for the reader.
+ * Which tool answers a request is the agent's problem, and the agentspec's
+ * system prompt tells it how to read each of these; a suggestion is for the
+ * reader.
  *
  * They name the code sandbox, because that is the thing being demonstrated
  * and the reader can see it running.

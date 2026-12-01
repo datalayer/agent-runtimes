@@ -12,7 +12,7 @@
  * and Reject are the chat's, never this card's.
  *
  * What is shown is what the hosts show (`portable/hosts` `renderApproval`,
- * its `pap-confirm` renderer, decided by the user on 28 October 2026): one
+ * its `pap-confirm` renderer): one
  * reading of the operation for Slack, the phone and the web chat. A field it
  * cannot show says so, and the reason is drawn.
  *

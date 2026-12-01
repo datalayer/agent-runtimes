@@ -66,16 +66,14 @@ describe('the UI plugins an agent is drawn with (R8)', () => {
     expect(uiProblems(app)).toEqual([]);
   });
 
-  // The agents that say their kind (what an application was before
-  // 1 December 2026): drawn with what their kind is drawn with.
+  // The agents that say their kind: drawn with what their kind is drawn with.
   it.each(
     Object.keys(AGENT_CATALOGUE).filter(id => 'kind' in AGENT_SOURCES[id]),
   )('%s lists what its spec says it is drawn with', id => {
     // A header UI is the agent's own addition (its agent's title
     // bar), beside what its kind is drawn with; so is a page UI, which
     // hands its agent the frontend tool set of its own id (a deck, a sheet),
-    // and the Composer's button, which a demo adds to show how it is built
-    // (21 November 2026).
+    // and the Composer's button, which a demo adds to show how it is built.
     // As its file says it: the catalogue's is resolved over what it extends.
     const own = parseAgentspec(AGENT_SOURCES[id]).app;
     expect(

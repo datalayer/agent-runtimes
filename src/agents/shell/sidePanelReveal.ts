@@ -4,8 +4,7 @@
  */
 
 /**
- * A side panel asked open by a tool call still running (the user,
- * 24 November 2026: "create a notebook and document fails"). A panel opens
+ * A side panel asked open by a tool call still running. A panel opens
  * from the conversation's recorded calls, and a call is recorded once it
  * has completed: a document's or a notebook's tool, which writes through
  * the editor its panel mounts, would wait for a panel that waits for it.

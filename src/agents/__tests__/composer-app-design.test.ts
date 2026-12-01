@@ -97,7 +97,7 @@ describe('the surface: every part of the agent, selectable', () => {
     }
     const parts = agentParts(data);
     // A blank chat starts with its kind's UI plugin, the chat: the one added comes after it.
-    // The accountability plane after the event (6 November 2026): the example's four Guards, its Gate and its Track.
+    // The accountability plane after the event: the example's four Guards, its Gate and its Track.
     expect(parts.map(part => part.kind)).toEqual([
       'agent',
       'model',
@@ -175,7 +175,7 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
   it.each(LISTED.map(tool => [tool.id, tool] as const))('%s', (_, tool) => {
     const { data, at, id } = withPartAdded(fresh(), tool);
     // A blank chat lists its chat already: a UI plugin added is the second.
-    // The Track is one per agent, its id its kind (6 November 2026).
+    // The Track is one per agent, its id its kind.
     expect(id).toBe(
       tool.kind === 'track'
         ? 'track'
@@ -240,8 +240,8 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
     expect(again.data).toBe(once.data);
     expect(again.id).toBe('protocol-0');
     expect(parseAgentspec(once.data).app.protocols).toEqual(['poppy']);
-    // No protocol is planned any more: TAP, the last, ships as a draft at test merchants
-    // (14 October 2026), so every protocol is offered to add, and TAP added is taken.
+    // No protocol is planned: TAP ships as a draft at test merchants,
+    // so every protocol is offered to add, and TAP added is taken.
     const protocols = OFFERED.filter(part => part.id.startsWith('protocol:'));
     expect(protocols.map(part => part.id)).toContain('protocol:tap');
     expect(
@@ -271,7 +271,7 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
   });
 });
 
-describe('a part on the surface, found in its section of the Controls (22 November 2026)', () => {
+describe('a part on the surface, found in its section of the Controls', () => {
   it('finds the entry each part was placed from, every kind of part', () => {
     // Every kind but the avatar, which is worn by the agent, not a part of its own.
     const placed = TOOLBOX_GROUPS.filter(group => group.kind !== 'avatar').map(

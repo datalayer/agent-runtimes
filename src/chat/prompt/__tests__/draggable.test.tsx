@@ -90,16 +90,6 @@ describe('a floating prompt', () => {
     await act(async () => root.unmount());
   });
 
-  it('still answers to the deprecated draggable spelling', async () => {
-    const { container, root } = await render(
-      <InputPrompt {...BASE_PROPS} draggable />,
-    );
-
-    expect(container.querySelector('[data-floating-prompt]')).not.toBeNull();
-
-    await act(async () => root.unmount());
-  });
-
   it('mounts into the given container, docked or floating', async () => {
     const dock = document.createElement('div');
     document.body.appendChild(dock);

@@ -5,9 +5,7 @@
 
 /**
  * A conversation's switches over the session API, for a chat whose runtime
- * opens no monitoring stream (the user, 19 November 2026: the switches of an
- * agent's page work on its runtime, for visitors and people signed in
- * alike).
+ * opens no monitoring stream.
  *
  * `GET /api/v1/agents/sessions/{uid}/switches` says what the conversation
  * switched — read once its session is held, and again after each turn —

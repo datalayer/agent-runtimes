@@ -54,7 +54,7 @@ export function ModelSelector({
   selectedModel: string;
   onModelSelect: (modelId: string) => void;
   isA2AProtocol: boolean;
-  /** The chosen model's name beside the icon; the icon alone unless said, the tooltip naming it (28 November 2026). */
+  /** The chosen model's name beside the icon; the icon alone unless said, the tooltip naming it. */
   showName?: boolean;
 }) {
   const active = models.find(model => model.id === selectedModel);

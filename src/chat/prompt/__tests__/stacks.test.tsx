@@ -186,7 +186,7 @@ describe('how a band lays out', () => {
     );
 
     // Beside a panel the chat is narrow: the live part goes to a line of its
-    // own instead of being drawn over the model's name (20 November 2026).
+    // own instead of being drawn over the model's name.
     const band = container.querySelector<HTMLElement>(
       '[data-prompt-stack="session-controls"]',
     )!;

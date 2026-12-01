@@ -162,8 +162,6 @@ export interface InputPromptProps {
    * Ignored when docked.
    */
   floatingAnchor?: 'bottom' | 'top';
-  /** @deprecated Use `placement="floating"`; `true` maps to exactly that. */
-  draggable?: boolean;
   /**
    * Where to mount the prompt, docked or floating.
    *
@@ -270,8 +268,7 @@ export interface InputPromptProps {
   showInlineEquipmentMenus?: boolean;
   /**
    * Whether the footer's model control shows the model's name beside its
-   * icon; off unless said, the tooltip naming it either way (the user, 28
-   * November 2026).
+   * icon; off unless said, the tooltip naming it either way.
    */
   showModelName?: boolean;
   /**
@@ -390,7 +387,6 @@ export function InputPrompt({
   padding,
   placement,
   floatingAnchor = 'bottom',
-  draggable = false,
   container,
   footerExtras,
   footerLive,
@@ -418,8 +414,7 @@ export function InputPrompt({
   showToolsMenu,
   showMcpMenu = showToolsMenu,
   showSkillsMenu,
-  // Off unless asked: the footer carries MCP and skills (the user, 27 November 2026: "don't show the
-  // mcp nor skill indicators in the input prompt, show them only in the footer").
+  // Off unless asked: the footer carries MCP and skills.
   showInlineEquipmentMenus = false,
   showModelName = false,
   showSuggestionsMenu = true,
@@ -458,13 +453,9 @@ export function InputPrompt({
   const chatText = useChatWords();
   const isKernelBusy = kernelStatus === 'busy';
   /*
-   * Each menu is offered when it is switched on *and* has something behind it.
-   *
-   * The bar used to ask one question — has any request come back — and answer
-   * for all four menus at once. So a chat with a model list and no config
-   * endpoint showed "Loading controls..." over a model menu that was ready,
-   * and went on showing it, because the request it was waiting for was never
-   * going to arrive.
+   * Each menu is offered when it is switched on *and* has something behind
+   * it, each on its own: a model menu that is ready does not wait on a config
+   * request.
    */
   /*
    * Offered for one agent as much as for several.
@@ -477,13 +468,8 @@ export function InputPrompt({
   /*
    * Offered because the host asked for them, not because they have contents.
    *
-   * Each of these used to require something behind it — a model in the list, a
-   * config request answered, a skill loaded — so a chat that had asked for all
-   * four showed however many happened to be populated, and the row's shape
-   * changed as answers arrived. Worse, "no skills" and "skills not reported"
-   * looked identical: both were an absent menu.
-   *
-   * A menu that opens onto nothing says nothing is there, which is an answer.
+   * The row's shape does not change as answers arrive, and "no skills" is
+   * not "skills not reported". A menu that opens onto nothing says nothing is there, which is an answer.
    * An absent menu is not.
    */
   const agentsOffered = showAgentsMenu && agents.length > 0;
@@ -496,7 +482,7 @@ export function InputPrompt({
   /*
    * The MCP servers and the skills, as rows: one source for the two dots
    * beside the send button and the two menus in the footer, which open the
-   * same overlay (the user, 19 November 2026). The agent's equipment,
+   * same overlay. The agent's equipment,
    * the runtime's servers and their status, and what the conversation
    * switched on.
    */
@@ -844,11 +830,9 @@ export function InputPrompt({
     </Box>
   );
 
-  // The same prompt either way: the placement only decides where it stands
-  // (`draggable` is the old spelling of `'floating'`), and the container
-  // only decides which subtree it stands in.
-  const floating =
-    (placement ?? (draggable ? 'floating' : 'docked')) === 'floating';
+  // The same prompt either way: the placement only decides where it stands,
+  // and the container only decides which subtree it stands in.
+  const floating = placement === 'floating';
   const framed = floating ? (
     <FloatingCard anchor={floatingAnchor}>{body}</FloatingCard>
   ) : (

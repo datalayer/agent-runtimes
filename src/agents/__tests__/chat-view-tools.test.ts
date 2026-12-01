@@ -148,7 +148,7 @@ describe('the chat view toolset', () => {
   });
 });
 
-describe('mergeFrontendTools (the user, 24 November 2026: "create a notebook and document fails")', () => {
+describe('mergeFrontendTools', () => {
   const tool = (name: string, from: string) => ({ name, from });
   const surface = (id: string, names: string[], chatView = false) => ({
     plugin: id,

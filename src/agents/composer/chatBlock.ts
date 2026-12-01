@@ -200,7 +200,7 @@ export const CHAT_BLOCK_WORDS = {
   optionInstructions: 'The agent is told',
   addOption: 'Add an option',
   addMode: 'Add a mode',
-  // The Configuration tab's cards (the user, 29 November 2026): one per concern.
+  // The Configuration tab's cards: one per concern.
   welcomeCard: 'Welcome',
   welcomeCardAbout: 'Its face and the first words a person reads.',
   questionsCard: 'Questions',

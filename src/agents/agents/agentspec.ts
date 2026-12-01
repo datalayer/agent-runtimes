@@ -89,40 +89,6 @@ import { DEFAULT_MAX_FILES, DEFAULT_UPLOAD_MB } from './uploads';
 /** The version of the spec itself. */
 export const AGENT_SCHEMA = 'agent/v1';
 
-/** Versions of the spec it no longer reads, each with what to do about it (agentspecs' `RETIRED_SCHEMAS`). */
-export const RETIRED_SCHEMAS: Record<string, string> = {
-  'agent.app/v1':
-    'the application spec is retired: an application is an agent now. Write it as `schema: agent/v1`, `agent:` as `extends:`, `instructions` as `system_prompt_append`, `connections` as `mcp_servers`, `tools` as `code_tools`, `tests` as `evals`, `interface.starters` as `suggestions` (`label` as `summary`, `message` as `text`), `interface.welcome` as `welcome_message` and `interface.voice` as `voice`',
-};
-
-/** Fields an agent no longer says, each with its name now (agentspecs' `RENAMED_FIELDS`). */
-export const RENAMED_FIELDS: Record<string, string> = {
-  agent:
-    '`agent` is `extends` now: the agent it builds on, `id` or `id:version`',
-  instructions:
-    '`instructions` is `system_prompt_append` now, said over the agent it extends (`system_prompt` when it extends none)',
-  connections:
-    '`connections` are `mcp_servers` now: each a ref, or `{server, access, as, only}`',
-  tools:
-    "`tools` is not a field: the catalogue's tools are `backend_tools`, the page's `frontend_tools`, and the tools of its own code `code_tools`",
-  tests:
-    '`tests` are `evals` now: `ready_at`, `cases`, `verified` and `suites`',
-  trigger: '`trigger` is `triggers` now, a list',
-  protocol:
-    '`protocol` is `transport` now: how a page reaches it (`vercel-ai`, `ag-ui`, `a2a`, `acp`)',
-  decisions:
-    '`decisions` is `decider` now: the decisions spec it asks (`jev:0.0.1`)',
-  team: 'an agent is one agent: a team of them is a team spec (`agentspecs.teams`)',
-};
-
-/** Keys of `interface` an agent says at its top level now. */
-export const RENAMED_INTERFACE_FIELDS: Record<string, string> = {
-  starters:
-    '`interface.starters` are `suggestions` now, each `{text, summary, category}`',
-  welcome: '`interface.welcome` is `welcome_message` now',
-  voice: '`interface.voice` is `voice` now',
-};
-
 /** The language an agent's own words are in, unless it says. */
 export const DEFAULT_LANGUAGE = 'en';
 
@@ -299,7 +265,7 @@ export function uiFor(kind: AgentKind, facts: AgentUiFacts = {}): UiChoice[] {
 
 /**
  * The UI plugin every agent's chat has in its toolbar, listed in its
- * `ui` or not (the user, 21 November 2026): the Composer button, how it is
+ * `ui` or not: the Composer button, how it is
  * built, read only — unless its spec leaves it out
  * (`interface.composer_portal_disabled`). agentspecs' `COMPOSER_PORTAL`.
  */
@@ -307,8 +273,7 @@ export const COMPOSER_PORTAL = 'composer-portal';
 
 /**
  * The UI plugin every agent has in its chat's footer, listed in its
- * `ui` or not (the user, 21 November 2026: "all our apps should render with
- * that plugin"): the plug button opening Reactor's plugins manager — unless
+ * `ui` or not: the plug button opening Reactor's plugins manager — unless
  * its spec leaves it out (`interface.plugin_manager_disabled`). agentspecs'
  * `PLUGIN_MANAGER`.
  */
@@ -449,8 +414,7 @@ export function mergeOnto(base: unknown, over: unknown): unknown {
 }
 
 /**
- * What an agent is, said over the agent it names (the user, 29
- * November 2026: "the app spec ui is cumulative to the agent spec ui"):
+ * What an agent is, said over the agent it names:
  * every attribute both say under the same name is `mergeOnto` the agent's —
  * its agent's `ui` plugins and then its own, each once; an attribute only one
  * says kept. agentspecs' `merge_app_onto_agent`: both are held to
@@ -512,7 +476,7 @@ const records = (value: unknown): Data[] =>
 
 /**
  * An agent's UI plugins as its document says them (R8):
- * `{plugin, renderer}` each. Anything else — a bare id, the old shape — is
+ * `{plugin, renderer}` each. Anything else — a bare id — is
  * not read as a plugin: `parseAgentspec` refuses it (`uiShapeProblems`).
  */
 const uiChoices = (value: unknown): UiChoice[] =>
@@ -1778,26 +1742,17 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
     }
   }
   const schema = text(data.schema, AGENT_SCHEMA);
-  if (schema in RETIRED_SCHEMAS) {
-    problems.push(`${schema}: ${RETIRED_SCHEMAS[schema]}.`);
-  } else if (schema !== AGENT_SCHEMA) {
+  if (schema !== AGENT_SCHEMA) {
     problems.push(
       `This reads ${AGENT_SCHEMA}; the agent is written in ${schema}.`,
     );
   }
   for (const key of Object.keys(data)) {
-    if (key in RENAMED_FIELDS) {
-      problems.push(`${RENAMED_FIELDS[key]}.`);
-    } else if (!(KNOWN_KEYS as readonly string[]).includes(key)) {
+    if (!(KNOWN_KEYS as readonly string[]).includes(key)) {
       problems.push(`\`${key}\` is not a field of the spec.`);
     }
   }
   const said = isData(data.interface) ? data.interface : {};
-  for (const key of Object.keys(said)) {
-    if (key in RENAMED_INTERFACE_FIELDS) {
-      problems.push(`${RENAMED_INTERFACE_FIELDS[key]}.`);
-    }
-  }
   problems.push(...uiShapeProblems(data.ui));
   if (
     data.kind !== undefined &&

@@ -4,10 +4,7 @@
  */
 
 /**
- * An agent, as a React component of the host's own page (the user,
- * 16 November 2026: "make sure the Application is a first class React
- * component"; named `Agent` on 1 December 2026, "just use Agent as
- * component name", as the Python `Agent` is the agent written in Python): what `<datalayer-agent>` draws in its shadow root, drawn here
+ * An agent, as a React component of the host's own page: what `<datalayer-agent>` draws in its shadow root, drawn here
  * in the page itself — no custom element, no script of its own to load —
  * and what the element is a thin wrapper around.
  *
@@ -327,7 +324,7 @@ export function specOfAgent(
     summary: suggestion.summary || suggestion.text,
   }));
   // Its own UI and that of the MCP servers, skills and tools it uses: the
-  // Marketer's post previews, *Sign in to LinkedIn* (15 November 2026).
+  // Marketer's post previews, *Sign in to LinkedIn*.
   app.ui = [...app.ui, ...ownUi];
   return app;
 }

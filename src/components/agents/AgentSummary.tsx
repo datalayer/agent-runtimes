@@ -51,10 +51,9 @@ export const AgentSummary: React.FC<AgentSummaryProps> = ({
   /*
    * Which way the details card opens.
    *
-   * It used to be pinned `right: 0` — growing leftward from the badge — which
-   * was right for a badge at the trailing edge of a header and wrong for this
-   * one, which sits in the leading cluster: 360px of card left the viewport
-   * entirely. Measured when the hover opens, because the badge does not know
+   * Not pinned `right: 0`: this badge sits in a header's leading cluster,
+   * where 360px of card growing leftward would leave the viewport. Measured
+   * when the hover opens, because the badge does not know
    * which header it is in.
    */
   const [opensLeftward, setOpensLeftward] = useState(false);

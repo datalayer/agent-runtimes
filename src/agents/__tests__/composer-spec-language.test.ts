@@ -194,11 +194,9 @@ describe('the YAML editor of an Agentspec', () => {
   });
 
   /*
-    A scene, in the same editor. Seen 2026-10-10 in a signed-in page:
-    every refusal the panel listed was missing from its line. agentspecs
-    prefixes a scene's refusal with the scene's id, and read as one path that
-    id led nowhere — so nothing was underlined, ever. And a scene repeats its
-    keys (`who:` seventeen times in Sales & Accounting), so a path has to be
+    A scene, in the same editor: every refusal the panel lists is underlined
+    on its line. agentspecs prefixes a scene's refusal with the scene's id,
+    which is not a path. And a scene repeats its keys (`who:` seventeen times in Sales & Accounting), so a path has to be
     walked, not its last key searched for.
   */
   describe('a scene’s refusal, as agentspecs says it', () => {

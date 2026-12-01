@@ -122,7 +122,6 @@ export {
   useAgentRuntimes,
   type AgentRuntimeConnectionOptions,
   type AgentRuntimeVariant,
-  type RuntimeCreationTarget,
   type UseAgentOptions,
   type UseAgentReturn,
 } from './useAgentRuntimes';

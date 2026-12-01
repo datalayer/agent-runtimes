@@ -4,8 +4,7 @@
  */
 
 /**
- * A deck an agent builds in the page, slide by slide (the user, 18 November
- * 2026: "add to the marketer the frontend tools to create slides").
+ * A deck an agent builds in the page, slide by slide.
  *
  * Pure: the deck's state (a `@datalayer/decks` spec), what each tool does to
  * it, and what the deck says of itself. It began as the deck arena of

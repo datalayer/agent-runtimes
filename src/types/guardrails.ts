@@ -79,7 +79,7 @@ export interface AgentApiBudgetTool {
 
 /**
  * What a paid API costs Datalayer, held to budgets (the X budget of the
- * Marketer, `x-api-budget`, 15 November 2026): its price table, its budgets,
+ * Marketer, `x-api-budget`): its price table, its budgets,
  * the most results a read asks for, and how each tool is priced. The runtime's
  * `ApiBudgetCapability` enforces it; the counters live in the agent-memories
  * PostgreSQL (protocol-state kind `guardrail.api_budget`).

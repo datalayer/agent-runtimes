@@ -165,7 +165,7 @@ export function SceneTranscript({
               ) : (
                 // Words, drawn as the chat draws a message (`ChatMarkdown`):
                 // a table, a list or a code block an answer gives reads as
-                // one, not as its markdown run into one line (2026-10-10).
+                // one, not as its markdown run into one line.
                 <Box minWidth={0} overflowWrap="anywhere">
                   <Text sx={{ fontWeight: 600 }}>{lineHeading(line)}: </Text>
                   <Box sx={{ color: line.failed ? 'danger.fg' : undefined }}>

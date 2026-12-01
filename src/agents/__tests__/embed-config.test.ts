@@ -123,7 +123,7 @@ describe('what the host overrides', () => {
     ).toMatchObject({ variant: 'earth', colorMode: 'light' });
   });
 
-  it('names no accent when neither the host nor the agent does: the theme’s own colours (2026-10-07)', () => {
+  it('names no accent when neither the host nor the agent does: the theme’s own colours', () => {
     const plain = {
       ...app,
       interface: { ...app.interface, accent: undefined },
@@ -253,7 +253,7 @@ describe('the theme inside the element', () => {
     expect(styles.css).toBe(agentThemeStyles.css);
   });
 
-  it('is the theme the agent names, with its accent over it (every theme since 2026-10-07)', () => {
+  it('is the theme the agent names, with its accent over it', () => {
     const styles = embedThemeStyles({ accent: 'violet', variant: 'earth' }) as {
       light: Record<string, string>;
       css?: string;

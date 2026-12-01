@@ -184,8 +184,8 @@ describe('what can be launched from here', () => {
   });
 
   it('believes a listing that says nothing about artifacts', () => {
-    /* An older Runtimes is not second-guessed: the entry stays offered and the
-       platform refuses it if it must, as it did before. */
+    /* A listing that says nothing about artifacts is not second-guessed: the
+       entry stays offered and the platform refuses it if it must. */
     const older = mine({ availableVariants: undefined });
     expect(isCodeSandboxEnvironmentLaunchable(older)).toBe(true);
   });

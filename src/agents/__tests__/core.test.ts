@@ -91,9 +91,7 @@ describe('parseCommand', () => {
 describe('the prompt channel', () => {
   it('holds what was said before anything was listening, and hands it to the first view', async () => {
     // The composer is ready before the editor and its sandbox are. A message
-    // sent in that moment used to be dropped: it appeared in the conversation
-    // and was never answered, and sending it again was the only way to find
-    // out.
+    // sent in that moment is held and answered, not dropped.
     const channel = createPromptChannel();
     const seen: string[] = [];
 

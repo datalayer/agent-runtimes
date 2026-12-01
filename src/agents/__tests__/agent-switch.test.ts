@@ -6,14 +6,9 @@
 /**
  * Assigning a different agent has to reach the workspace.
  *
- * The picker used to keep the new name in its own state. That changed the
- * label in the header and nothing else: the chat kept talking to the old
- * agent's endpoint, the sandbox stayed connected as the old agent, and the
- * notebook kept the old id — a switch that looked like it happened and had
- * not, which is worse than one that visibly fails.
- *
- * So the id lives in the workspace, and everything that follows an agent reads
- * it from there.
+ * The id lives in the workspace, and everything that follows an agent reads
+ * it from there: the header's label, the chat's endpoint, the sandbox's
+ * connection and the notebook's id all follow a switch.
  */
 
 import { readFileSync } from 'node:fs';
@@ -69,9 +64,8 @@ describe('what follows the agent', () => {
   it('is not the surface: the notebook stays put across a switch', () => {
     /*
      * The surface is named from the session, so the id the notebook renders
-     * under is the same before and after. It used to be named from the agent,
-     * which made every switch a remount: you changed who you were talking to
-     * and lost the work you were talking about.
+     * under is the same before and after: a switch is no remount, and the
+     * work stays.
      */
     const shell = read('shell', 'AgentWorkspace.tsx');
     expect(shell).toContain('const surfaceIdRef = useRef(');
@@ -193,9 +187,8 @@ describe('the prompt while the agent is working', () => {
   it('reads a busy flag it owns, not one round-tripped through the shell', () => {
     /*
      * `onSendReady` fires again during a send — ChatBase rebuilds `handleSend`
-     * when the send starts — and it used to write `{ stop }` with no `busy`,
-     * erasing the flag one tick after the agent began. The prompt came back to
-     * life at exactly the moment it must not.
+     * when the send starts — and `busy` must survive it, or the prompt comes
+     * back to life while the agent works.
      */
     const chat = read('plugins', 'chat', 'ChatView.tsx');
     expect(chat).toContain('const [busy, setBusy] = useState(false)');

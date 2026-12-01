@@ -6,9 +6,8 @@
 /**
  * The four targets, and the one question that follows from them.
  *
- * "Where does this run?" and "is there an agent?" used to be the same question
- * because there were only two answers. With four, they are not, and these hold
- * the pairing in place: whether a target has an agent decides whether the chat
+ * "Where does this run?" and "is there an agent?" are two questions, and
+ * these hold the pairing in place: whether a target has an agent decides whether the chat
  * is usable, and every target without one has to say why.
  */
 

@@ -87,7 +87,7 @@ function makeViewSwitchAction({
     // button that switches to nothing is the trap the fail-loud rules exist
     // to prevent. The chat's icon withdraws too while no editor is: with the
     // conversation all there is, "Show the chat" had nothing to change, and a
-    // click on it did nothing at all (the user, 18 November 2026).
+    // click on it did nothing at all.
     if (
       viewId === NONE_EDITOR
         ? editors.length === 0

@@ -10,9 +10,8 @@
  * fails on a file holding one (`vite.embed.config.ts`), naming the kind and
  * the file, never what matched.
  *
- * Found 2026-10-13: the embed then served at datalayer.ai held the builder's
- * Datalayer API key, because `import.meta.env` read whole (`env?.VITE_…`) is
- * every `VITE_` variable of the environment it was built in.
+ * `import.meta.env` read whole (`env?.VITE_…`) is every `VITE_` variable of
+ * the environment it was built in, a Datalayer API key among them.
  *
  * @module agents/embed/embeddedSecrets
  */

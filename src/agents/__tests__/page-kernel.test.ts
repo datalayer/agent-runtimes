@@ -4,8 +4,7 @@
  */
 
 /**
- * The kernel a side panel's notebook or document runs on (the user,
- * 24 November 2026: "for the demo app, use the browser runtime instead"):
+ * The kernel a side panel's notebook or document runs on:
  * the workspace's when its sandbox runs, else Python in this browser.
  */
 

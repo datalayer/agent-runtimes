@@ -6,10 +6,8 @@
 /**
  * A run's stream that closes before the run said how it ended is an error.
  *
- * A Preview run on Datalayer (PAP browser pass, 2026-10-12) gave no answer
- * for minutes: the page waited for an end the stream was never going to
- * carry. A stream that closes without `RUN_FINISHED` or `RUN_ERROR` now ends
- * the turn with an error the page shows; one that says how it ended does not.
+ * A stream that closes without `RUN_FINISHED` or `RUN_ERROR` ends the turn
+ * with an error the page shows; one that says how it ended does not.
  *
  * @module protocols/__tests__/runCutShort
  */

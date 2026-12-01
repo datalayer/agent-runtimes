@@ -6,10 +6,7 @@
 /**
  * The variant vocabulary.
  *
- * Two things are worth pinning down here. One is the legacy bridge: the old
- * target names are exported API that appear in agents this package does
- * not own, and they have to keep resolving to the runtime they always meant.
- * The other is that the two axes stay separable — code that asks `locationOf`
+ * The two axes stay separable — code that asks `locationOf`
  * or `harnessOf` is what makes `cloud-ax` a cheap addition later, and a test
  * that only checked whole strings would not notice them fusing.
  */
@@ -23,7 +20,6 @@ import {
   harnessOf,
   isAgentRuntimeVariant,
   isServedCatalogueHarness,
-  legacyTargetOf,
   locationOf,
   needsRuntimeService,
   runsInBrowser,
@@ -49,7 +45,7 @@ describe('a harness of the catalogue', () => {
     expect(variantSupportsSpecHarness('browser-vercelai', 'claude-code')).toBe(
       false,
     );
-    // The four the catalogue offers (28 October 2026); a harness it describes
+    // The four the catalogue offers; a harness it describes
     // and does not offer is not served, and names its reason.
     for (const harness of ['codex', 'opencode', 'pi']) {
       expect(isServedCatalogueHarness(harness)).toBe(true);
@@ -112,23 +108,13 @@ describe('variant shape', () => {
   });
 });
 
-describe('the legacy target names', () => {
-  it('resolve to the runtimes they always meant', () => {
-    expect(toAgentRuntimeVariant('backend-services')).toBe('cloud-pydanticai');
-    expect(toAgentRuntimeVariant('local-agent-runtimes')).toBe(
-      'local-pydanticai',
-    );
-  });
-
-  it('leave a variant alone', () => {
+describe('toAgentRuntimeVariant', () => {
+  it('leaves a variant alone', () => {
     expect(toAgentRuntimeVariant('browser-vercelai')).toBe('browser-vercelai');
   });
 
-  it('fall back for anything unrecognised, including nothing at all', () => {
+  it('falls back for nothing at all', () => {
     expect(toAgentRuntimeVariant(undefined)).toBe(
-      DEFAULT_AGENT_RUNTIME_VARIANT,
-    );
-    expect(toAgentRuntimeVariant('nonsense' as never)).toBe(
       DEFAULT_AGENT_RUNTIME_VARIANT,
     );
     expect(toAgentRuntimeVariant(undefined, 'local-pydanticai')).toBe(
@@ -136,10 +122,10 @@ describe('the legacy target names', () => {
     );
   });
 
-  it('name a browser agent local, the truthful half of an answer it has no word for', () => {
-    expect(legacyTargetOf('cloud-pydanticai')).toBe('backend-services');
-    expect(legacyTargetOf('local-pydanticai')).toBe('local-agent-runtimes');
-    expect(legacyTargetOf('browser-vercelai')).toBe('local-agent-runtimes');
+  it('refuses a name that is not a variant', () => {
+    expect(() => toAgentRuntimeVariant('nonsense' as never)).toThrow(
+      'Unknown agent runtime variant: nonsense',
+    );
   });
 });
 

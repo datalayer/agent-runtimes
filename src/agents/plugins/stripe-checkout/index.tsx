@@ -7,8 +7,7 @@
  * `@datalayer/agent-plugin-stripe-checkout` — a Stripe Checkout Session the
  * agent created through Stripe's MCP server, drawn with the A2UI renderer
  * (the chat's A2UI catalogue, `InlineSurface`): its line items, total and
- * currency, test mode said. Brought by the `stripe` MCP server (the user,
- * 15 November 2026).
+ * currency, test mode said. Brought by the `stripe` MCP server.
  *
  * - The session exists only once the person approved `stripe_api_write`
  *   (classed `write`, asked first: the chat's approval row, drawn under the

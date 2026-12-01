@@ -32,7 +32,7 @@ export const MOCK_DESIGNER_EXAMPLE = 'accounting';
 
 /**
  * The parts its Agentspec's own file says it speaks, by their toolbox ids: placed as a Maker would drop them —
- * and the paper clip on the agent, the avatar the picture shows (asked 13 October 2026). Its UI plugins
+ * and the paper clip on the agent, the avatar the picture shows. Its UI plugins
  * are its file's own (`ui`), placed as they are.
  */
 export const MOCK_DESIGNER_PARTS = [

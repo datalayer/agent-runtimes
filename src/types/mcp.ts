@@ -78,7 +78,7 @@ export interface MCPServer {
   sandboxEnvVars?: string[];
   /** The variables the runtime is given when the account has them, never required (LinkedIn's `LINKEDIN_LI_AT`, the person's session pasted in Settings › LinkedIn) */
   optionalEnvVars?: string[];
-  /** Where to read about it (the user, 7 November 2026) */
+  /** Where to read about it */
   documentationUrl?: string;
   /** Where to sign up for the service behind it */
   signupUrl?: string;

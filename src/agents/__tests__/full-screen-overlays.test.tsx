@@ -4,7 +4,7 @@
  */
 
 /**
- * Overlays at full screen (the user, 20 November 2026): the browser shows only
+ * Overlays at full screen: the browser shows only
  * the full-screen element's subtree, so a menu Primer draws under `<body>`
  * opened unseen. While the workspace is held at full screen, Primer's portal
  * root is inside it; once it leaves, the overlays go back under `<body>`.
@@ -91,7 +91,7 @@ describe('an overlay still open when full screen ends', () => {
   });
 });
 
-describe('overlays over the CSS overlay (the user, 24 November 2026)', () => {
+describe('overlays over the CSS overlay', () => {
   it('are drawn inside the element painted over the page, where its z-index does not hide them', () => {
     let toggle: () => void = () => undefined;
     function View() {
@@ -126,7 +126,7 @@ describe('overlays over the CSS overlay (the user, 24 November 2026)', () => {
   });
 });
 
-describe('the full-screen portal root as the overlays’ clipping node (the user, 24 November 2026)', () => {
+describe('the full-screen portal root as the overlays’ clipping node', () => {
   it('covers the screen, clips, lets clicks through to the workspace and back to its overlays', () => {
     const workspace = document.createElement('div');
     document.body.appendChild(workspace);

@@ -277,7 +277,7 @@ const DOCK_GAP = 16;
 /**
  * Where the dock first stands: `docked` (the default) and `right` follow where the reader last left it (a cookie
  * every canvas editor shares); `pinned` is docked in its column on the editor's right whatever was left — a picture
- * of the designer on a slide always shows it so (the user, 28 November 2026).
+ * of the designer on a slide always shows it so.
  */
 export type InitialDock = 'docked' | 'right' | 'pinned';
 
@@ -306,8 +306,7 @@ export function besideEditor(
 
 /**
  * An editor as wide as its frame, with its dock floating: narrowed on its right
- * by a dock's room, the dock beside it there (the user, 27 November 2026: "show
- * the dock at the right of the canvas editor"). A frame too narrow for both
+ * by a dock's room, the dock beside it there. A frame too narrow for both
  * keeps the editor whole and the dock over its right-hand side.
  */
 export function besideFullEditor(frameWidth: number): {
@@ -344,7 +343,7 @@ const DOCK_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 /**
  * Where the reader left the dock, read from its cookie; `null` when they never
- * chose (the dock then floats beside the editor: the user, 24 November 2026).
+ * chose (the dock then floats beside the editor).
  */
 export function readDock(): {
   floating: boolean;
@@ -487,7 +486,7 @@ export type DesignerDockProps = {
 };
 
 /**
- * The designer's controls in one box (asked 14 October 2026): docked on the
+ * The designer's controls in one box: docked on the
  * right by default, or floated over the surface — dragged there by its header
  * or its footer, or by the button in its header — in which case the surface
  * takes the whole width. The header and the footer carry what the designer
@@ -612,7 +611,7 @@ export function DesignerDock({
     if (floating) {
       onDock(false, position);
     } else {
-      // Floated beside the editor, on its right: no position, the shell places it (the user, 27 November 2026).
+      // Floated beside the editor, on its right: no position, the shell places it.
       onDock(true, null);
     }
   };
@@ -718,7 +717,7 @@ export type DesignerShellProps = {
    * The panels beside the surface whatever the medium, as on a desktop: for a
    * picture laid out at a designer's width and scaled to its box. The
    * breakpoints are `screen` media queries, so printed, the responsive grid
-   * fell to one column under a scale measured on screen (12 October 2026).
+   * fell to one column under a scale measured on screen.
    * A picture's dock floats too, inside the picture.
    */
   wide?: boolean;
@@ -731,7 +730,7 @@ export type DesignerShellProps = {
   /**
    * The editor's own width, centred in a frame as wide as its box: the
    * floating dock ranges over the whole frame, so it can be moved aside of an
-   * editor that stays where it is (the home page, asked 14 October 2026).
+   * editor that stays where it is (the home page).
    */
   contentWidth?: number;
   /** Where the dock first stands (`docked` unless said): floating beside the editor on its right, `right`. */
@@ -768,14 +767,13 @@ export function DesignerShell({
     return () => observer.disconnect();
   }, []);
   // Where the dock was left is remembered for the next visit, in one cookie for every canvas editor: the
-  // agent's, the one the agent's footer opens, a picture of the designer (the user, 25 November 2026).
-  // Never chosen, the dock floats beside the editor (the user, 24 November 2026).
+  // agent's, the one the agent's footer opens, a picture of the designer.
+  // Never chosen, the dock floats beside the editor.
   const [kept] = useState(() => (initialDock === 'pinned' ? null : readDock()));
   const [dock, setDock] = useState(
     () => kept ?? { floating: false, position: null },
   );
-  // Floating, it always starts beside the editor on its right, wherever it was left (the user, 27 November
-  // 2026); the cookie keeps whether it floats, and where it was moved to until the next visit.
+  // Floating, it always starts beside the editor on its right, wherever it was left; the cookie keeps whether it floats, and where it was moved to until the next visit.
   const [follows, setFollows] = useState(
     () =>
       initialDock !== 'pinned' &&
@@ -785,7 +783,7 @@ export function DesignerShell({
   );
   const onDock = useCallback(
     (floating: boolean, position: DockPosition | null) => {
-      // Floated without a place (its header's pin): beside the editor, following it. Moved or docked: no longer.
+      // Floated without a place (its header's pin): beside the editor, following it. Moved or docked: where it was put.
       setFollows(floating && position === null);
       setDock(previous =>
         floating && position === null

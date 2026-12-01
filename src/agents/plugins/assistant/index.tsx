@@ -645,7 +645,7 @@ export function AgentAssistant({
     }
     focusComposer(stageRef.current);
   };
-  // Its balloon's own prompt, sent as its composer sends (13 November 2026).
+  // Its balloon's own prompt, sent as its composer sends.
   const submit = workspace?.submit;
   const prompt = submit
     ? {

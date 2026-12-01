@@ -70,10 +70,8 @@ describe('with the sandbox plugin', () => {
   });
 
   it('says which targets those are', () => {
-    // Only the anonymous Jupyter server is sandbox-only now. The browser
-    // joined the others when the loop learned to turn in the page: it has no
-    // server, which used to be the same thing as having no agent, and is not
-    // any more.
+    // Only the anonymous Jupyter server is sandbox-only. The browser turns
+    // its loop in the page: it has no server, and it has an agent.
     const withAgent = SANDBOX_TARGETS.filter(t => TARGET_SPECS[t].hasAgent);
     expect(withAgent).toEqual(['browser', 'local', 'datalayer']);
   });

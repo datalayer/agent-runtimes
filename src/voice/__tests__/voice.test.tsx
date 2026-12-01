@@ -112,8 +112,8 @@ describe('the models, from Datalayer’s origin and as pinned', () => {
   });
 
   it('answers transformers.js’s first-byte probe, and refuses any other part of a file', async () => {
-    // Seen on :3063, 14 October 2026: transformers.js 4 asks `bytes=0-0` of
-    // each file before reading it, and the 206 was refused as a bad pin.
+    // transformers.js 4 asks `bytes=0-0` of each file before reading it: the
+    // 206 is not a bad pin.
     const fetcher = vi.fn(
       async () =>
         new Response(new Uint8Array([123]), {

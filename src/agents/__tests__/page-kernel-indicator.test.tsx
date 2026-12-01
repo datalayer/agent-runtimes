@@ -4,8 +4,7 @@
  */
 
 /**
- * The document's kernel on its toolbar (the user, 24 November 2026: "show
- * also the kernel indicator in the toolbar"): which kernel, and whether it
+ * The document's kernel on its toolbar: which kernel, and whether it
  * is starting, idle or busy, following the kernel as it changes.
  */
 
@@ -89,7 +88,7 @@ describe('the document’s kernel indicator', () => {
   });
 });
 
-describe('the notebook’s toolbar (the user, 24 November 2026: "add the kernel indicator also in the notebook toolbar")', () => {
+describe('the notebook’s toolbar', () => {
   it('carries the same indicator, on the page’s browser kernel', async () => {
     const { readFileSync } = await import('node:fs');
     const { join } = await import('node:path');

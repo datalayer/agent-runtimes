@@ -8,7 +8,7 @@
  * and its components' specs alone — no plugin loaded. What
  * `agents/agentUiPlugins` mounts, and what a page lists without mounting
  * anything (the Canvas offers an agent's base agent's own UI first: the
- * user, 18 November 2026).
+ * user).
  *
  * @module agents/agentUiChoices
  */
@@ -50,10 +50,7 @@ export type AgentUiComponents = {
 const bare = (id: string): string => id.split(':')[0];
 
 /**
- * The chat's UI, each where it goes (the user, 15 November 2026: "Add the
- * ability for the mcp and skills to define a list of ui that will also be
- * injected", then "make sure ui can be used to be injected in the chat
- * itself (toolbar, header...) or as chat message (a2ui)"): the agent's own
+ * The chat's UI, each where it goes: the agent's own
  * `ui`, then the `ui` of each MCP server running, of each skill enabled, of
  * each backend tool it carries — each plugin once, at the first placement
  * named. An optional server or skill left out brings none.
@@ -149,9 +146,7 @@ function agentOfSpec(ref: string): Record<string, unknown> | undefined {
 }
 
 /**
- * An agent said over its agent (the user, 29 November 2026: "if ui is
- * defined in an app that extends an agent, the sum of ui plugins is
- * resolved"), for what the page reads (`SAID_OVER_AGENT`): its agent's `ui`
+ * An agent said over its agent, for what the page reads (`SAID_OVER_AGENT`): its agent's `ui`
  * first — the agent it extends, resolved — then its own, each
  * plugin once, its own entry replacing its agent's for the same plugin; its
  * agent's tags and protocols then its own; its agent's description,

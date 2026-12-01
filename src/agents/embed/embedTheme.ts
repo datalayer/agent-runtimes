@@ -63,8 +63,7 @@ function faceOf(
 }
 
 /**
- * The accent over a theme, whichever theme (every theme since
- * 2026-10-07); none when neither the agent nor the host names one —
+ * The accent over a theme, whichever theme; none when neither the agent nor the host names one —
  * the theme's own colours.
  */
 const accentOver = (

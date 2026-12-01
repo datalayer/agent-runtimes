@@ -48,8 +48,7 @@ export default function NotebookView({
   // provides the bar; with that plugin switched off there is no toolbar here
   // at all, not an empty one. Items come from whoever adds to it — the toolbar
   // plugin's kernel light, the chat's agent actions — and this view names none
-  // of them. It used to hardcode two buttons that submitted prompts, which
-  // meant the notebook knew about the chat.
+  // of them.
   const toolbar = useEditorToolbar(
     AgentNotebookToolbar,
     AgentNotebookToolbarItem,

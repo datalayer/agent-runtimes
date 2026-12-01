@@ -61,7 +61,7 @@ export const CANVAS_PART_SOURCES = [
   'protocols',
   'ui',
   'avatars',
-  // The accountability plane (6 November 2026).
+  // The accountability plane.
   'guards',
   'gates',
   'tracks',
@@ -332,7 +332,7 @@ export const AVATAR_PARTS: CanvasPartContribution[] = [
 ];
 
 /**
- * The accountability plane (the user, 6 November 2026), dropped on the
+ * The accountability plane, dropped on the
  * agent's checks: each Guard of the catalogue, each Gate, and the
  * Track its record is kept under — by `id:version`, as `checks` names them.
  */

@@ -5,15 +5,15 @@
 
 /**
  * A deployment's page asks its runtime nothing but the agent's own
- * routes (the release gates, decided 14 October 2026).
+ * routes.
  *
- * Round 19 (94c9586c) told the chat (`ownRoutesOnly`): Stop is the
- * session's, no monitoring stream, no sandbox socket, no model switch. What
- * was left asked three routes such a runtime answers 404: the agent's status
- * (`GET /runtime/status`) and its deletion (`DELETE /agents/{id}`) in the
- * page's launch code, and the runtime's model catalogue (`GET
- * /configure/models`) in its chat. With the same flag, none is asked; a
- * Preview, on its Maker's runtime, still asks them.
+ * The chat is told (`ownRoutesOnly`): Stop is the session's, no monitoring
+ * stream, no sandbox socket, no model switch. With the same flag, the page
+ * asks none of the three routes such a runtime answers 404: the agent's
+ * status (`GET /runtime/status`) and its deletion (`DELETE /agents/{id}`) in
+ * the page's launch code, and the runtime's model catalogue (`GET
+ * /configure/models`) in its chat; a Preview, on its Maker's runtime, still
+ * asks them.
  */
 
 import { readFileSync } from 'node:fs';

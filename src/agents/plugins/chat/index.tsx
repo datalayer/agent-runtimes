@@ -139,13 +139,13 @@ export type ChatPluginConfig = {
    */
   presence?: ChatPresence;
   /**
-   * Run as an anonymous visitor (the user, 15 November 2026): the temporary
+   * Run as an anonymous visitor: the temporary
    * key's clock in the header, *Sign in to use* a tool refused for want of an
    * account, and the
    * prompt closed while the key is checked and once the turns or the minutes
    * are spent. The limited preview itself (the turns left, *Sign in*) is the
    * limited-preview plugin's indicator beside the composer, mounted by the
-   * preset (20 November 2026). Set from `runAsAnonymous` (`agentPlugins`).
+   * preset. Set from `runAsAnonymous` (`agentPlugins`).
    */
   anonymous?: ChatAnonymous;
   /**

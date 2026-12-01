@@ -4,8 +4,7 @@
  */
 
 /**
- * Code reads a catalogue entry by its id, never by a version-named constant
- * (decided 14 October 2026).
+ * Code reads a catalogue entry by its id, never by a version-named constant.
  *
  * `make specs` still generates `SALES_AGENT_0_0_3` and the like, for anyone
  * outside, but code here reads `AGENT_CATALOGUE['sales']`, `TEAM_SPECS[...]`,

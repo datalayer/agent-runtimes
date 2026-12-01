@@ -5,9 +5,7 @@
 
 /**
  * A UI plugin's Reactor manifest, from its UI spec (`agentspecs/ui`): what
- * the Agentspecs pages show of it, carried by the plugin itself (the user,
- * 21 November 2026: "all the informations we show on the pages … should be
- * present in the reactor plugin manifest").
+ * the Agentspecs pages show of it, carried by the plugin itself.
  *
  * Its name and faces (`displayName`, `description`, `emoji`, `octicon`),
  * the npm `package` that ships it, its settings as `configSchema`, its

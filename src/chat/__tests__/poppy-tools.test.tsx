@@ -5,8 +5,7 @@
  */
 
 /**
- * The Personal Agent Protocol's tools in the chat, called Poppy (the user, 27
- * November 2026): named "Poppy <action> · <company>" with their ids kept, and
+ * The Personal Agent Protocol's tools in the chat, called Poppy: named "Poppy <action> · <company>" with their ids kept, and
  * what the company answered drawn under the row without opening it.
  */
 import { describe, expect, it } from 'vitest';
@@ -100,7 +99,7 @@ describe('Poppy tools', () => {
       status: 'complete',
       result: { status: 200, body: { ok: true } },
     });
-    // Drawn as any tool's answer since 28 November 2026: its body's fields.
+    // Drawn as any tool's answer: its body's fields.
     expect(
       plain.querySelector('[data-poppy-result] [data-tool-result-fields]')
         ?.textContent,

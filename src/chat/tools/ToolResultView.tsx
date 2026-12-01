@@ -5,9 +5,7 @@
  */
 
 /**
- * What a tool answered, drawn under its row without opening it (the user, 28
- * November 2026: "the result of a tool should always be shown … make it
- * generic"). A list of records is a table, one record a table of its fields,
+ * What a tool answered, drawn under its row without opening it. A list of records is a table, one record a table of its fields,
  * words are words; a Poppy tool's products and quotes are the product cards.
  * The JSON itself stays in the row, opened, as its details.
  *

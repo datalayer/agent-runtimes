@@ -4,9 +4,7 @@
  */
 
 /**
- * The in-memory document runs its Jupyter cells on the page's kernel (the
- * user, 24 November 2026: "It should be connected to the pyodide browser
- * runtime"): the agent's cell is a cell, not an empty paragraph, the
+ * The in-memory document runs its Jupyter cells on the page's kernel: the agent's cell is a cell, not an empty paragraph, the
  * adapter the tools use gets the kernel's services, and a run waits for the
  * kernel and runs on it.
  */

@@ -16,9 +16,8 @@
  * (`SCENE_DERIVED_KEYS`, `sceneWithDerived`). A text's own refusals are the
  * scene's checks over what it reads (`sceneTextProblems`).
  *
- * Moved from the landing's Studio on 2026-10-10 with `sceneChecks.ts`,
- * so that every shell editing a scene reads and writes
- * it alike. Pure: no React, no network.
+ * Every shell editing a scene reads and writes it alike, with
+ * `sceneChecks.ts`. Pure: no React, no network.
  *
  * @module agents/agents/sceneYaml
  */
@@ -214,8 +213,8 @@ export function sceneOfYaml(text: string): {
     };
   }
   // A scene of the wrong shape is refused as `agent` refuses it, before it is
-  // read into a spec: read into one, a cast written as one word made the
-  // reader throw (`sceneShape`, 2026-10-10). Checked as agentspecs spells it.
+  // read into a spec: read into one, a cast written as one word would make
+  // the reader throw (`sceneShape`). Checked as agentspecs spells it.
   const shape = sceneShapeSays(respelled(parsed, SPEC_KEYS));
   if (shape) {
     return { problem: shape.says, section: shape.section };

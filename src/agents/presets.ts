@@ -217,7 +217,7 @@ export type AgentPresetOptions = {
   /** Who is answering, as the person meets them. */
   presence?: ChatPresence;
   /**
-   * Run as an anonymous visitor (the user, 15 November 2026): the chat
+   * Run as an anonymous visitor: the chat
    * mints the temporary key itself on the Anonymous Shared Runtime
    * (`datalayerVisitors`) and draws the limited preview — see
    * `ChatPluginConfig.anonymous`.
@@ -289,7 +289,7 @@ export type AgentPresetOptions = {
   /**
    * The editor choice in the workspace header rather than above the chat.
    *
-   * Mounts `EditorsPlugin` and switches the chat's own surface strip off —
+   * Mounts `ShellPlugin` and switches the chat's own surface strip off —
    * again both halves of one decision: two controls offering the same choice
    * would eventually disagree about what is open.
    */
@@ -336,8 +336,7 @@ export type AgentPresetOptions = {
 };
 
 /**
- * What the limited-preview indicator names as disabled (the user, 20
- * November 2026): the agent's own UI when the host passes it
+ * What the limited-preview indicator names as disabled: the agent's own UI when the host passes it
  * (`disabledUi`), else the agent's.
  */
 export function limitedPreviewDisabled(

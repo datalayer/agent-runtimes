@@ -4,10 +4,7 @@
  */
 
 /**
- * What a header UI draws in the chat's title bar, and its plugin (the user,
- * 18 November 2026: "Design and add plugins to show suited buttons in the
- * header for the other seed agents ... a drop-down choice, or visual
- * indicators").
+ * What a header UI draws in the chat's title bar, and its plugin.
  *
  * One set of small parts, all 28px high, in the theme's own tokens:
  *

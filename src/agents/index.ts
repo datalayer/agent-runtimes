@@ -322,9 +322,6 @@ export {
   SHELL_PLUGIN_NAME,
   NONE_EDITOR,
   chooseEditor,
-  // The names this plugin outgrew, kept so nothing breaks in the same step.
-  EditorsPlugin,
-  EDITORS_PLUGIN_NAME,
   type ShellPluginConfig,
 } from './plugins/shell';
 export { ModelsPlugin, MODELS_PLUGIN_NAME } from './plugins/models';

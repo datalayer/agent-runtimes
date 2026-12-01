@@ -73,7 +73,7 @@ describe('a race', () => {
     });
   });
 
-  it('ends on its rule once everyone is done, never on the first answer (the user, 7 November 2026)', () => {
+  it('ends on its rule once everyone is done, never on the first answer', () => {
     expect(ruleEnds(race, startRecord(race, T0))).toBe(false);
     expect(ruleEnds(race, done(startRecord(race, T0), 'blue', 3))).toBe(false);
     expect(

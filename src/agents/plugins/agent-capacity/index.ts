@@ -16,8 +16,7 @@
  * ahead of the spec's own.
  *
  * One folder per capacity under `agents/plugins/agent-*`, each a few lines of
- * facts handed to this mould — the way every example used to carry the same
- * facts as props into its own private `<Chat>`.
+ * facts handed to this mould.
  *
  * @module agents/plugins/agent-capacity
  */

@@ -175,7 +175,7 @@ export function ToolLineAnnouncer({
  * drawn were a live region of their own, with `aria-busy` while they
  * streamed, which Orca does not wait for: it read *There*, then *There are
  * 4 open customer invoices in the books, and*, then the balloon's cut ending
- * in a table's pipes (2026-10-11).
+ * in a table's pipes.
  */
 export function WordsAnnouncer({
   text,
@@ -369,12 +369,10 @@ export function CurrentBalloonBody({
           {cut ? (
             <>
               {/* Cut for the eye; a screen reader is given them whole, in
-                  plain words — Orca read the cut, *…or a customer…*
-                  (2026-10-11). */}
+                  plain words — Orca read the cut, *…or a customer…*. */}
               {/* The whole words as markdown, clipped by the box's height:
                   the cut text had its line breaks flattened, so a table or a
-                  list showed as raw pipes and dashes until unfolded (the
-                  user, 17 November 2026). */}
+                  list showed as raw pipes and dashes until unfolded. */}
               <Box aria-hidden="true">
                 <ChatMarkdown density="compact" text={fullText ?? text} />
               </Box>

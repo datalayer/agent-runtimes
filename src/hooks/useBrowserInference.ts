@@ -61,7 +61,7 @@ export type BrowserInference = {
  *   inference. False for a workspace on a server-backed agent, which
  *   authenticates itself: minting a visitor's one trial key for an agent that
  *   will never spend it starts a clock nobody is watching.
- * @param visitorFor What a visitor's key is for (18 November 2026): `team:<id>`,
+ * @param visitorFor What a visitor's key is for: `team:<id>`,
  *   `scene:<id>`, an agent (an example's id, `at:<slug>`,
  *   `library:<uid>`) or `battle:<id>`. ai-inference serves the key the models
  *   of what it names and mints none for nothing: left empty, a visitor gets no

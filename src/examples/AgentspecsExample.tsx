@@ -477,17 +477,13 @@ type AgentRuntimeFormExampleProps = {
    * ```
    */
   identityProviders?: IdentityProvidersInput;
-  /** @deprecated Use identityProviders instead */
-  githubClientId?: string;
-  /** @deprecated Use identityProviders instead */
-  kaggleToken?: string;
 };
 
 const MOCK_SKILLS: { id: string; name: string; description: string }[] = [];
 // Skills are now fetched dynamically from the backend API (/api/v1/skills)
 // when Codemode is enabled. The AgentConfiguration component handles this.
 
-// Build default identity providers from env vars (backward compatibility)
+// The default identity providers, from env vars
 const DEFAULT_IDENTITY_PROVIDERS: IdentityProvidersInput = {
   ...(GITHUB_CLIENT_ID
     ? {
@@ -523,9 +519,6 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   initialSelectedMcpServers = [],
   autoSelectMcpServers = false,
   identityProviders = DEFAULT_IDENTITY_PROVIDERS,
-  // Deprecated props - merged into identityProviders for backward compat
-  githubClientId,
-  kaggleToken,
 }) => {
   const [wsUrl, setWsUrl] = useState(initialWsUrl);
   const [baseUrl, setBaseUrl] = useState(initialBaseUrl);
@@ -681,39 +674,13 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     [selectedMcpServers, isConfigured],
   );
 
-  // Merge deprecated props into identityProviders for backward compatibility
-  const mergedIdentityProviders = React.useMemo((): IdentityProvidersInput => {
-    const merged = { ...identityProviders };
-
-    // Add deprecated githubClientId if provided and not already in config
-    if (githubClientId && !merged.github) {
-      merged.github = {
-        type: 'oauth',
-        clientId: githubClientId,
-        scopes: ['read:user', 'user:email', 'repo'],
-      };
-    }
-
-    // Add deprecated kaggleToken if provided and not already in config
-    if (kaggleToken && !merged.kaggle) {
-      merged.kaggle = {
-        type: 'token',
-        token: kaggleToken,
-        displayName: 'Kaggle',
-        iconUrl: 'https://www.kaggle.com/static/images/favicon.ico',
-      };
-    }
-
-    return merged;
-  }, [identityProviders, githubClientId, kaggleToken]);
-
   // Extract OAuth providers for useIdentity hook (token providers are handled separately)
   const oauthProvidersConfig = React.useMemo(() => {
     const providers: {
       [key: string]: { clientId: string; scopes?: string[] };
     } = {};
 
-    for (const [provider, config] of Object.entries(mergedIdentityProviders)) {
+    for (const [provider, config] of Object.entries(identityProviders)) {
       if (config.type === 'oauth') {
         providers[provider] = {
           clientId: config.clientId,
@@ -723,7 +690,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     }
 
     return Object.keys(providers).length > 0 ? providers : undefined;
-  }, [mergedIdentityProviders]);
+  }, [identityProviders]);
 
   // Extract token-based providers for auto-connection
   const tokenProviders = React.useMemo(() => {
@@ -734,7 +701,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       iconUrl?: string;
     }> = [];
 
-    for (const [provider, config] of Object.entries(mergedIdentityProviders)) {
+    for (const [provider, config] of Object.entries(identityProviders)) {
       if (config.type === 'token') {
         providers.push({
           provider,
@@ -746,7 +713,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     }
 
     return providers;
-  }, [mergedIdentityProviders]);
+  }, [identityProviders]);
 
   // Identity state - pass OAuth providers to configure them before callback is processed
   const { connectWithToken, isConnected: isIdentityConnected } = useIdentity({
@@ -1061,7 +1028,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   } = useAgentRuntimes({
     agentSpecId: isCloudMode ? getCloudSpecId(selectedAgentId) : undefined,
     autoStart: false,
-    runtimeCreationTarget: 'backend-services',
+    variant: 'cloud-pydanticai',
     runtimeCreationBaseUrl: cloudRuntimeCreationBaseUrl,
     agentSpec: isCloudMode ? mergedSpecForLaunch : undefined,
     agentConfig: {
@@ -1278,8 +1245,8 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     [baseUrl],
   );
 
-  // Track MCP servers for reference (no longer triggers recreation)
-  // MCP server updates are now handled via PATCH endpoint by McpServerManager
+  // Track MCP servers for reference (does not trigger recreation): MCP
+  // server updates are handled via PATCH endpoint by McpServerManager
   useEffect(() => {
     prevMcpServersRef.current = selectedMcpServers;
   }, [selectedMcpServers]);

@@ -17,7 +17,7 @@ const element = readFileSync(
  * React 19 sets a prop on a custom element as a property when the element
  * already has a member of that name: a method named after an attribute was
  * overwritten by the attribute's string on a remount ("this.api is not a
- * function", 14 November 2026). Only accessors that write the attribute may
+ * function"). Only accessors that write the attribute may
  * share an attribute's name.
  */
 describe('<datalayer-agent> members', () => {

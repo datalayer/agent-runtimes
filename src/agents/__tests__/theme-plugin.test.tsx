@@ -6,10 +6,9 @@
 /**
  * The theme plugin rides with every Agent.
  *
- * The portal-root glue used to be an inline `setupPrimerPortals()` in the
- * palette's build — set up once, never following a theme change. The plugin
- * owns it now, and these pin the two facts Agent relies on: it is in the
- * preset, and its command actually turns the color mode.
+ * The plugin owns the portal-root glue, following every theme change, and
+ * these pin the two facts Agent relies on: it is in the preset, and its
+ * command actually turns the color mode.
  */
 
 import { describe, expect, it } from 'vitest';

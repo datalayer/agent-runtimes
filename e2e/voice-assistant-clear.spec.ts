@@ -7,8 +7,7 @@
  * The floating assistant is never drawn over the composer's voice controls.
  * On an agent's page the character stands in the bottom-right
  * corner, where the composer's session controls end: the microphone, the
- * voice menu and *Talk with it*. It took their clicks there (20 October
- * 2026, 1280×900); the band now ends where the character's clearance begins
+ * voice menu and *Talk with it*. It took their clicks there; the band now ends where the character's clearance begins
  * (`--assistant-clearance`), at a desktop's width and at a phone's.
  *
  *   E2E_VOICE_ADDRESS=<slug open to visitors> \
@@ -96,9 +95,10 @@ for (const viewport of [
       if (await yes.isVisible().catch(() => false)) {
         await yes.click();
       }
-      await expect(
-        page.locator('[data-voice-input="listening"]'),
-      ).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator('[data-voice-input="listening"]')).toHaveCount(
+        1,
+        { timeout: 30_000 },
+      );
     });
   });
 }

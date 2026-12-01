@@ -5,9 +5,7 @@
 
 /**
  * Who answers, in the chat's title bar: the agent's emoji, its name, and
- * what it does, all from its presentation, on one line (the user, 28
- * November 2026: "to gain place, the identity plugin should show on one
- * line"). The description follows the name, cut by Primer's `Truncate` to
+ * what it does, all from its presentation, on one line. The description follows the name, cut by Primer's `Truncate` to
  * the room the row leaves (the status beside it, *Ready*, and the (i) keep
  * theirs), the whole description on hover; the (i) still opens the agent's
  * details.
@@ -71,7 +69,7 @@ export function AgentIdentity({
         maxWidth="100%"
         sx={{
           // A block, not Truncate's `display: inherit`: inherited, it is the row's flex, where text-overflow does not
-          // apply, and the description was cut with no trailing "…" (the user, 28 November 2026).
+          // apply, and the description was cut with no trailing "…".
           display: 'block',
           flex: '1 1 auto',
           minWidth: 0,

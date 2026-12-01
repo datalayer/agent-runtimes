@@ -32,7 +32,7 @@ export const ASKED_FOR_TAG = 'asked-for';
 
 /**
  * What a person asked, as they are shown it: without what the runtime told
- * the application before their words (decided 2026-10-14).
+ * the application before their words.
  * The record keeps it for the application's builder; the person never wrote
  * it, so *Your conversations* and a thread opened again leave it out.
  */

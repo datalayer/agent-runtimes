@@ -9,7 +9,7 @@
  * runs, and the plugins the host adds to it.
  *
  * - **What** it shows: an Agentspec written here (Web Research of the
- *   catalogue, renamed, with a presentation of its own), or a catalogue
+ *   catalogue, under another name, with a presentation of its own), or a catalogue
  *   agent by its id (`web-research`), read before it is drawn.
  * - **Where** it runs: where the examples' header says (its runtime target,
  *   no selector of this page's own). *Local* is the local agent-runtimes

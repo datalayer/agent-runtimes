@@ -73,11 +73,10 @@ describe('the preset per kind', () => {
       '@datalayer/agent-plugin-app-browser-sandbox-web-research',
       '@datalayer/agent-plugin-app-feedback-web-research',
       '@datalayer/agent-plugin-app-elements',
-      // The Composer's button, every agent's unless it leaves it out
-      // (21 November 2026).
+      // The Composer's button, every agent's unless it leaves it out.
       '@datalayer/agent-plugin-composer-portal',
       // The plugins manager's button, every agent's unless it leaves
-      // it out (21 November 2026).
+      // it out.
       '@datalayer/agent-plugin-plugin-manager',
     ]);
     expect(preset.workspace).toEqual({
@@ -205,16 +204,14 @@ describe('the UI plugins an agent of the catalogue lists', () => {
   // until an answer needs them.
   const everyConversation = uiDrawnWith(AGENT_CATALOGUE['web-research']);
 
-  // The agents that say their kind (what an application was before
-  // 1 December 2026).
+  // The agents that say their kind.
   it.each(
     Object.keys(AGENT_CATALOGUE).filter(id => 'kind' in AGENT_SOURCES[id]),
   )('%s lists what its preset mounts for it, and nothing it does not', id => {
     // As its file says it: the catalogue's is resolved over what it extends.
     const app = parseAgentspec(AGENT_SOURCES[id]).app;
     const drawn = uiDrawnWith(app);
-    // What it lists, said over what its agent lists (`effectiveUiOf`,
-    // the user, 29 November 2026): its agent's UI plugins, then its own.
+    // What it lists, said over what its agent lists (`effectiveUiOf`): its agent's UI plugins, then its own.
     // A decision has no conversation for its agent's to go in: its host's
     // page alone is drawn.
     const listed = (app.kind === 'decision' ? app.ui : effectiveUiOf(app)).map(

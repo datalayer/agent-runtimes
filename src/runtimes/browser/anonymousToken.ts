@@ -229,7 +229,7 @@ export function tokenLifetimeMs(
 }
 
 /**
- * What a key is asked for with (18 November 2026): what it is for. A team, a
+ * What a key is asked for with: what it is for. A team, a
  * scene, an agent — an example's id, `at:<slug>`, `library:<uid>` —
  * is the service's `agent`; `battle:<id>` is the catalogue Battle it is played
  * for, its `battle`.
@@ -450,7 +450,7 @@ export function useAnonymousSession(visitorFor: string): AnonymousSession {
  *   not expire. Also false where no in-page agent will ask for inference at
  *   all, so a workspace on a server-backed agent does not burn a trial nobody
  *   is using.
- * @param visitorFor What the key is for (18 November 2026): `team:<id>`,
+ * @param visitorFor What the key is for: `team:<id>`,
  *   `scene:<id>`, an agent (an example's id, `at:<slug>`,
  *   `library:<uid>`) or `battle:<id>`. ai-inference serves a key the models of
  *   what it names, and mints none for nothing: empty, no key is asked for.

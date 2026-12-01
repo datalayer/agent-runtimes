@@ -4,8 +4,7 @@
  */
 
 /**
- * The limited preview's state and its two page tools (the user, 20 November
- * 2026): what the indicator says of a visitor's turns, and what the agent
+ * The limited preview's state and its two page tools: what the indicator says of a visitor's turns, and what the agent
  * reads and sets through `preview_status` and `preview_indicator_update` —
  * never the count, which the Anonymous Shared Runtime keeps.
  */

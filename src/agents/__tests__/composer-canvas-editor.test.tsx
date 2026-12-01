@@ -310,7 +310,7 @@ const fire = (element: Element, event: Event) =>
     element.dispatchEvent(event);
   });
 /** The panels open folded: unfold the Toolbox by its title bar. */
-// One folded menu per kind of part (12 October 2026): open them all, those a click on the surface opened left open.
+// One folded menu per kind of part: open them all, those a click on the surface opened left open.
 const openToolbox = () =>
   [...host.querySelectorAll('[id^="designer-toolbox-"]')]
     .filter(menu => menu.getAttribute('aria-expanded') === 'false')
@@ -336,7 +336,7 @@ describe('the Agent surface on React Flow', () => {
       'ui',
       'test',
       'event',
-      // The accountability plane (6 November 2026): a Guard, a Gate, the Track.
+      // The accountability plane: a Guard, a Gate, the Track.
       'guard',
       'gate',
       'track',
@@ -458,7 +458,7 @@ describe('the panels and a click on the surface', () => {
   });
 });
 
-describe('a part clicked on the surface opens its section of the Controls (22 November 2026)', () => {
+describe('a part clicked on the surface opens its section of the Controls', () => {
   /** Support desk with a skill too. */
   const withSkill = () => {
     const desk = definition();
@@ -724,7 +724,7 @@ describe('a part dragged from the toolbox: dropped on the node of its kind, nowh
     });
   });
 
-  it('offers the protocols, the UI and the avatars, none of the protocols planned any more', () => {
+  it('offers the protocols, the UI and the avatars, none of the protocols planned', () => {
     draw();
     openToolbox();
     for (const group of ['protocol', 'ui', 'avatar']) {
@@ -733,7 +733,7 @@ describe('a part dragged from the toolbox: dropped on the node of its kind, nowh
         Boolean(host.querySelector(`[data-designer-tool-group="${group}"]`)),
       ]).toEqual([group, true]);
     }
-    // Every protocol of the catalogue ships since TAP did (14 October 2026): none says it is not enabled.
+    // Every protocol of the catalogue ships since TAP did: none says it is not enabled.
     const protocols = [
       ...host.querySelectorAll('[data-designer-tool^="protocol:"]'),
     ];
@@ -832,7 +832,7 @@ describe('the Python surface', () => {
     );
   });
 
-  it('keeps one Preview, mounted once, through Agent, Preview and Python (22 November 2026)', () => {
+  it('keeps one Preview, mounted once, through Agent, Preview and Python', () => {
     const mounted = vi.fn();
     const Preview = () => {
       React.useEffect(() => {
@@ -866,7 +866,7 @@ describe('the Python surface', () => {
         button => button.textContent,
       ),
     ).toEqual(['Agent', 'Configuration', 'Preview']);
-    // Each button opens its own surface, whichever are left out (the Preview toggle that never switched, 14 October 2026).
+    // Each button opens its own surface, whichever are left out (the Preview toggle that never switched).
     fire(
       $('[data-surface="Preview"]'),
       new MouseEvent('click', { bubbles: true }),
@@ -888,14 +888,14 @@ const clearDockCookie = () => {
   document.cookie = `${DOCK_COOKIE}=; path=/; max-age=0`;
 };
 
-describe('the controls dock (asked 14 October 2026)', () => {
+describe('the controls dock', () => {
   beforeEach(clearDockCookie);
 
   it('floats beside the editor until chosen, docks on the right from its header, kept in a cookie, and floats again', () => {
     draw();
     const dock = () =>
       $('[data-designer-dock]').getAttribute('data-designer-dock');
-    // Never chosen: floating (the user, 24 November 2026).
+    // Never chosen: floating.
     expect(dock()).toBe('floating');
     expect($('[data-designer-dock-bar="header"]').textContent).toContain(
       'Controls',
@@ -914,7 +914,7 @@ describe('the controls dock (asked 14 October 2026)', () => {
     expect(readDock()?.floating).toBe(true);
   });
 
-  it('stays docked on the editor’s right when pinned, whatever a reader left in the cookie (28 November 2026)', () => {
+  it('stays docked on the editor’s right when pinned, whatever a reader left in the cookie', () => {
     // A reader left it floating somewhere: a pinned picture (a slide) still shows it docked beside the editor.
     document.cookie = `${DOCK_COOKIE}=${encodeURIComponent(JSON.stringify({ floating: true, position: { x: 40, y: 300 } }))}; path=/`;
     act(() => {
@@ -945,7 +945,7 @@ describe('the controls dock (asked 14 October 2026)', () => {
     expect($('[data-designer-dock-problems]')).toBeTruthy();
   });
 
-  it('floats by default in the picture of the designer too (the editor the agent’s footer opens), and shares the editors’ cookie (25 November 2026)', () => {
+  it('floats by default in the picture of the designer too (the editor the agent’s footer opens), and shares the editors’ cookie', () => {
     act(() => {
       root.render(<AgentCanvasEditor mock />);
     });
@@ -965,7 +965,7 @@ describe('the controls dock (asked 14 October 2026)', () => {
     expect(readDock()?.floating).toBe(!docked?.floating);
   });
 
-  it('floats beside the editor until the reader chooses, then keeps the choice in a cookie (24 November 2026)', () => {
+  it('floats beside the editor until the reader chooses, then keeps the choice in a cookie', () => {
     // Never chosen: no cookie, and the editor's dock follows it, floating on its right.
     expect(readDock()).toBeNull();
     const shell = readFileSync(
@@ -991,7 +991,7 @@ describe('the controls dock (asked 14 October 2026)', () => {
     expect(besideEditor(1618, 1100)).toEqual({ editorWidth: 850, x: 1250 });
   });
 
-  it('floats beside a full editor on its right, the editor narrowed by its room, and always starts there (27 November 2026)', () => {
+  it('floats beside a full editor on its right, the editor narrowed by its room, and always starts there', () => {
     // 360 wide, 16 from the editor, 8 from the frame's edge.
     expect(besideFullEditor(1400)).toEqual({ editorWidth: 1016, x: 1032 });
     // Too narrow for both: the editor whole, the dock over its right-hand side.
@@ -1088,7 +1088,7 @@ describe('the mock designer (`mock`): a picture of the Accounting example', () =
       ...host.querySelectorAll('[data-designer-tool]'),
     ] as HTMLButtonElement[];
     expect(tools.length).toBeGreaterThan(0);
-    // The toolbox drags and drops (asked 14 October 2026)…
+    // The toolbox drags and drops…
     expect(
       tools.every(
         tool => !tool.disabled && tool.getAttribute('draggable') === 'true',

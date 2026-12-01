@@ -4,8 +4,7 @@
  */
 
 /**
- * The kernel a side panel's document or notebook runs its cells on (the user,
- * 24 November 2026: "for the demo app, use the browser runtime instead"):
+ * The kernel a side panel's document or notebook runs its cells on:
  * the workspace's own when its sandbox runs (a person's runtime, or the
  * browser target), and otherwise Python in this browser (JupyterLite over
  * Pyodide), one for the page, started the first time a panel needs it. A

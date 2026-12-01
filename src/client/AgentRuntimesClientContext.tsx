@@ -87,10 +87,8 @@ export function useAgentRuntimesClient(): IAgentRuntimesClient {
  * Reads the current {@link IAgentRuntimesClient} from context without
  * throwing.
  *
- * Use this variant in code paths that want to fall back to some other behavior
- * when no provider is mounted (for example, legacy hook implementations that
- * currently still make direct network calls and are being migrated
- * incrementally).
+ * Use this variant in code paths that do something else when no provider is
+ * mounted (a hook that makes its own network calls, for example).
  *
  * @returns The active client, or `null` when no provider is mounted.
  */

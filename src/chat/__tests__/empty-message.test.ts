@@ -5,8 +5,7 @@
  */
 
 /**
- * No bubble for an answer that says nothing between two steps (the user, 28
- * November 2026: an empty message after a Poppy tool's cards).
+ * No bubble for an answer that says nothing between two steps.
  */
 import { describe, expect, it } from 'vitest';
 import { isEmptyMessage } from '../messages/ChatMessageList';

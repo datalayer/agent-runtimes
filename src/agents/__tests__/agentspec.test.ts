@@ -25,9 +25,6 @@ import {
   dumpAgentspec,
   emptyAgentspec,
   parseAgentspec,
-  RENAMED_FIELDS,
-  RENAMED_INTERFACE_FIELDS,
-  RETIRED_SCHEMAS,
   retentionDays,
 } from '../agents/agentspec';
 import { documentShapeProblems } from '../agents/checks';
@@ -148,17 +145,12 @@ describe('reading an Agentspec', () => {
     ]);
     // Unsaid, its kind is a chat.
     expect(parseAgentspec({ id: 'a' }).problems).toEqual([]);
-    // The application spec is refused, and so are the fields it said.
+    // Another schema is refused, and so is a field the spec does not have.
     expect(
-      parseAgentspec({
-        schema: 'agent.app/v1',
-        agent: 'a:0.0.1',
-        interface: { starters: [] },
-      }).problems,
+      parseAgentspec({ schema: 'agent/v0', colour: 'red' }).problems,
     ).toEqual([
-      `agent.app/v1: ${RETIRED_SCHEMAS['agent.app/v1']}.`,
-      `${RENAMED_FIELDS.agent}.`,
-      `${RENAMED_INTERFACE_FIELDS.starters}.`,
+      `This reads ${AGENT_SCHEMA}; the agent is written in agent/v0.`,
+      '`colour` is not a field of the spec.',
     ]);
   });
 
@@ -496,7 +488,7 @@ describe('writing an Agentspec', () => {
     expect(said({ protocols: ['mcp', 'mcp'] })).toEqual([
       "It lists the protocol 'mcp' twice.",
     ]);
-    // TAP is shipped (a draft at test merchants, 14 October 2026): no protocol is planned any more.
+    // TAP is shipped (a draft at test merchants): no protocol is planned.
     expect(said({ protocols: ['ucp', 'tap'] })).toEqual([]);
     expect(
       Object.values(PROTOCOL_CATALOGUE).filter(
@@ -548,7 +540,7 @@ describe('writing an Agentspec', () => {
     expect(parseAgentspec({ kind: 'chat' }).app.ui).toEqual([]);
     const said = (document: Record<string, unknown>) =>
       parseAgentspec({ kind: 'chat', ...document }).problems;
-    // The old shape — a bare id, a renderer named as a UI — is refused, never read as a plugin.
+    // A bare id, a renderer named as a UI, is refused, never read as a plugin.
     expect(said({ ui: ['a2ui'] })).toEqual([
       '`ui` lists UI plugins, each as `{plugin, renderer}`: "a2ui" is not one ("a2ui" is a UI renderer: name the plugin it renders, and say it as its `renderer`).',
     ]);

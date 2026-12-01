@@ -4,8 +4,7 @@
  */
 
 /**
- * An agent said over its agent, one rule in two languages (the user,
- * 29 November 2026): `mergeAgentOntoExtended` and agentspecs'
+ * An agent said over its agent, one rule in two languages: `mergeAgentOntoExtended` and agentspecs'
  * `merge_app_onto_agent` are held to the same cases, the fixture
  * `agent_runtimes/tests/fixtures/app_over_agent.json`, which the Python test
  * (`agent_runtimes/tests/test_app_over_agent.py`) reads too. An agent

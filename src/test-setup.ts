@@ -170,8 +170,7 @@ vi.mock('@datalayer/jupyter-react', () => ({
 }));
 
 /*
- * The tools machinery lives in the reactor now (`@datalayer/reactor/tools`,
- * 6 November 2026): the same runner stub as jupyter-react's above — the
+ * The tools machinery lives in the reactor now (`@datalayer/reactor/tools`): the same runner stub as jupyter-react's above — the
  * operation called, its result returned as it comes, a streaming one
  * subscribed — over the real module's other exports.
  */

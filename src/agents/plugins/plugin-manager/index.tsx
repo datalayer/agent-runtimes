@@ -5,10 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-plugin-manager` — the plugins of the page, from a
- * button (the user, 21 November 2026: "reactor has a plugin plugin-manager to
- * list, enable, disable the plugins of the reactor app - add that plugin as a
- * footer menu ... when user will click on that icon the overlay will be
- * shown", then "all our agents should render with that plugin").
+ * button.
  *
  * A wrapper of Reactor's plugins manager (`@datalayer/reactor-manager`):
  * that plugin fills a `sidebar` slot, and a chat's footer is not one. This
@@ -131,8 +128,7 @@ export const pluginManagerPlugin = defineChromePlugin({
   emoji: '\u{1F50C}',
   Component: PluginManagerButton,
   // In the chat's footer row, under the prompt, beside its other controls,
-  // and usable while the prompt is closed (22 November 2026: it stood in a
-  // row of its own below the footer).
+  // and usable while the prompt is closed.
   slots: { footer: AgentSlots.promptStatus },
 });
 

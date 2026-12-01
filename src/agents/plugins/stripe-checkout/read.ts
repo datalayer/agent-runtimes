@@ -9,7 +9,7 @@
  * (`GET /v1/checkout/sessions/{id}`), and the A2UI surface that draws it.
  * Pure.
  *
- * Test mode only (the user, 15 November 2026): a live session
+ * Test mode only: a live session
  * (`livemode: true`, an id not `cs_test_`) is read as refused, and its card
  * offers no Checkout.
  *

@@ -373,7 +373,7 @@ describe('the A2A capture', () => {
   it('records an answer once when its last chunk says it whole again', async () => {
     // The runtime streams `append` chunks, then the whole answer once more
     // without `append`: a visitor's refusal, said in one chunk, came out twice
-    // in the transcript (2026-10-10).
+    // in the transcript.
     const refusal =
       'Without an account it only reads: `Post` would do more than read.';
     const result = (text: string, append?: boolean) => ({
@@ -490,7 +490,7 @@ describe('the A2A capture', () => {
 
 describe('a harness behind the Shield, over A2A', () => {
   it('names its steps by kind and title, on its workspace, one span from start to end', async () => {
-    // OpenCode on r1 (30 October 2026): a step told as `read`, then ended as
+    // OpenCode on r1: a step told as `read`, then ended as
     // `README.md`, the runtime's status metadata saying its kind and title.
     const harness = (data: unknown, metadata: Record<string, string>) => {
       const event = working(data) as {

@@ -73,7 +73,7 @@ describe('asking for an example agent', () => {
   });
 
   it('does not ask again when the attempt fails', async () => {
-    // The regression. A 503 used to reset the guard and re-arm the effect.
+    // A 503 does not reset the guard nor re-arm the effect.
     const createAgent = vi
       .fn()
       .mockRejectedValue(new Error('Jupyter server returned HTTP 404'));

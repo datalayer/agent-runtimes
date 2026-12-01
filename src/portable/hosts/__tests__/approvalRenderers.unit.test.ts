@@ -126,7 +126,7 @@ describe('typed approval renderers', () => {
     expect([...MAIL_WORDS].sort()).toEqual(contracts.presentation.mail_words);
   });
 
-  describe("a company's pap_confirm (decided 28 October 2026)", () => {
+  describe("a company's pap_confirm", () => {
     const pap = (args: Record<string, unknown>): ApprovalPresentation =>
       of({
         action_class: 'unknown',

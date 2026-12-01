@@ -133,7 +133,7 @@ describe('the scene catalogue', () => {
     expect(solo.setting.frames).toBeUndefined();
     expect(solo.script[2].branch).toBeUndefined();
     expect(solo.script[0].branch).toHaveLength(1);
-    // The demo scenes are recorded (29 October 2026); a scene never recorded says none.
+    // The demo scenes are recorded; a scene never recorded says none.
     expect(solo.rehearsal.recording?.path).toBe(
       'month-end-close/recording.json',
     );
@@ -189,7 +189,7 @@ describe('the scene catalogue', () => {
   });
 
   it('carries what a scene needs as setup', () => {
-    // Folded into its agent, which is enabled (agentspecs, 1 December 2026).
+    // Folded into its agent, which is enabled (agentspecs).
     expect(SCENE_CATALOGUE['crop-monitoring'].setup).toEqual([]);
   });
 });

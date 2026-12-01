@@ -4,7 +4,7 @@
  */
 
 /**
- * The element's anonymous preview (the user, 15 November 2026): a public
+ * The element's anonymous preview: a public
  * agent talked to without an account shows it unless its host writes
  * `anonymous="false"`; `max-turns` says the turns it counts, `sign-in` where
  * Sign in goes. Each refused in a sentence when it is not one.
@@ -96,7 +96,7 @@ describe('<datalayer-agent anonymous max-turns sign-in>', () => {
     expect(element).toContain(
       "if (source.visitors && anonymousOf(this.getAttribute('anonymous')))",
     );
-    // Through the `Agent` component since it draws the element (16 November 2026).
+    // Through the `Agent` component since it draws the element.
     expect(element).toContain('anonymous: Boolean(preview),');
     // No member named after the new attributes (React 19 sets props as properties).
     expect(element).not.toMatch(

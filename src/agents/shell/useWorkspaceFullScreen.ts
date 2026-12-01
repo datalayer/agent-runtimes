@@ -112,8 +112,7 @@ export const FULL_SCREEN_PORTAL_CLASS = 'datalayer-fullscreen-portal';
 /**
  * Overlays at full screen. The browser paints only the full-screen element's
  * own subtree, and Primer draws menus, dialogs and tooltips in a portal under
- * `<body>`: at full screen they opened, unseen (the composer's footer menus,
- * the user, 20 November 2026). While the element is held, Primer's default
+ * `<body>`: at full screen they opened, unseen (the composer's footer menus). While the element is held, Primer's default
  * portal root is a node inside it, where the overlays are seen and wear its
  * theme. `fixed` at the viewport's origin: inside a promoted element the
  * viewport is the containing block, so the coordinates Primer measures from an
@@ -164,8 +163,7 @@ export function holdOverlaysInside(node: HTMLElement): () => void {
   // The whole screen, and the overlays' clipping node: Primer places a menu within the
   // first ancestor of it whose overflow is not visible. Without one here, that was an
   // ancestor of the element at full screen, the box the workspace stood in on the page,
-  // and the footer's menus were placed in it, under the footer or off the screen (the
-  // user, 24 November 2026). Clicks pass through it to the workspace; its overlays
+  // and the footer's menus were placed in it, under the footer or off the screen. Clicks pass through it to the workspace; its overlays
   // take them (`ensureClickThroughRule`).
   Object.assign(root.style, {
     position: 'fixed',
@@ -387,7 +385,7 @@ export function useWorkspaceFullScreen(
    * overlay's too: the element painted over the page is `fixed` at z-index
    * 1000, and Primer's menus, which have no z-index of their own, opened
    * under it in the portal under `<body>` — the footer's menus did nothing
-   * at full screen on the anonymous pages (the user, 24 November 2026). The
+   * at full screen on the anonymous pages. The
    * element painted is the workspace when the hook paints it, else the
    * anchor's own (`ChatView` paints its view, its anchor).
    */

@@ -8,9 +8,8 @@
  *
  * What is pinned: the chat view *assembles* the composer's and header's
  * props and renders whatever was contributed to `AgentChatComposer` and
- * `AgentChatHeader` — it no longer draws either surface itself — and the
- * preset mounts the two standard takers so a stock workspace looks exactly
- * as it did. Untick the input-prompt plugin and the box goes; untick the
+ * `AgentChatHeader` — it draws neither surface itself — and the
+ * preset mounts the two standard takers for a stock workspace. Untick the input-prompt plugin and the box goes; untick the
  * chat-header plugin and the title bar goes; the transcript stays.
  */
 
@@ -69,7 +68,7 @@ describe('the chat split', () => {
   it('leaves the rendering to the contributions', () => {
     const source = chatViewSource();
     // The view assembles props and asks the points; it draws neither surface
-    // itself any more.
+    // itself.
     expect(source).toContain('useContributions(AgentChatComposer)');
     expect(source).toContain('useContributions(AgentChatHeader)');
     expect(source).not.toMatch(/<InputPrompt\b/);

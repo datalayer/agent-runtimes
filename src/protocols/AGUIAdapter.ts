@@ -58,13 +58,8 @@ export class AGUIAdapter extends BaseProtocolAdapter {
    *
    * A turn is rarely one request. Each tool result starts a continuation
    * through `sendMessage`, and that overwrites `abortController` — so the
-   * moment two streams overlap, the earlier one's controller is no longer
-   * reachable and `stopGeneration` cannot abort it. It aborted whichever
-   * request happened to be last and left the others pouring tokens into a
-   * transcript the reader had already asked to stop, which is worst in
-   * exactly the tool-heavy sessions where stopping matters most.
-   *
-   * A set, because the fix has to hold however many are open.
+   * moment two streams overlap, the earlier one's controller is reachable
+   * only here, for `stopGeneration` to abort. A set, however many are open.
    */
   private inFlight = new Set<AbortController>();
   private currentThreadId: string | null = null;
@@ -720,7 +715,7 @@ export class AGUIAdapter extends BaseProtocolAdapter {
     // Whether the run said how it ended. A stream that closes without
     // RUN_FINISHED or RUN_ERROR is a run cut short — by the runtime, a proxy
     // or the network — and the page says so instead of waiting for an answer
-    // that is not coming (a Preview gave no answer for minutes, 2026-10-12).
+    // that is not coming.
     let ended = false;
 
     const handle = (events: AgUiEvent[]) => {

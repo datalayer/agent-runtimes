@@ -4,8 +4,7 @@
  */
 
 /**
- * The limited-preview indicator, beside the composer's other controls (the
- * user, 20 November 2026: in place of the box on top of a visitor's chat).
+ * The limited-preview indicator, beside the composer's other controls.
  *
  * *Limited preview · 7/10 turns today*, and the agent's note when it set one;
  * a click opens the rest: *Sign in to save your work* (or the host's call to

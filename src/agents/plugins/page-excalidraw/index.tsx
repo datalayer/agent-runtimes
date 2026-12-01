@@ -5,8 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-page-excalidraw` — drawings the agent makes in the
- * conversation, on an Excalidraw canvas, with frontend tools run in the page
- * (the user, 19 November 2026: the Functional Analyst's Excalidraw tools).
+ * conversation, on an Excalidraw canvas, with frontend tools run in the page.
  *
  * The tools are `@datalayer/reactor-excalidraw`'s eleven, bound to the
  * conversation's drawings: insert a drawing, read it, add, change, connect

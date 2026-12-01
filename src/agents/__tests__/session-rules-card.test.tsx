@@ -153,8 +153,8 @@ describe('the Rules card, this session', () => {
 
 describe('which session the card tightens', () => {
   it('is the thread the chat sent on when the host named no conversation', () => {
-    // The Studio's Preview names none: before 16 October 2026 the card said
-    // *Start a conversation* after one had started.
+    // The Studio's Preview names none: the card must not say *Start a
+    // conversation* after one has started.
     expect(sessionUidOf({ thread: 'thread-0001' })).toBe('thread-0001');
     expect(
       sessionUidOf({ conversationId: 'continued', thread: 'thread-0001' }),

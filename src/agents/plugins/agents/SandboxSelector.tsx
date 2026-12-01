@@ -165,11 +165,8 @@ export function SandboxSelector(_props: {
           child to *be* the interactive element and throws otherwise, so the
           hint rides on the native attribute. */}
       {failure || snapshot.errorReason ? (
-        // The reason, in the header, in full. It used to read "switch failed"
-        // with the cause hidden in a `title` — which is why a switch that
-        // could not reach the server looked like a click that did nothing.
-        // A failure the person has to hover to read is a failure they will
-        // not read.
+        // The reason, in the header, in full: a failure the person has to
+        // hover to read is a failure they will not read.
         <Text
           sx={{
             fontSize: 0,
@@ -191,8 +188,7 @@ export function SandboxSelector(_props: {
         >
           {/* A switch this control attempted, or a failure the sandbox
               reported on its own — the Datalayer runtime failing to start is
-              the second kind, and it used to reach the reader as
-              "connected-dead" with every field unknown. */}
+              the second kind. */}
           {failure ?? snapshot.errorReason}
         </Text>
       ) : (

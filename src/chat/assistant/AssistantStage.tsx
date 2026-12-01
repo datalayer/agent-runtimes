@@ -702,7 +702,7 @@ export interface AssistantStageProps {
    */
   dismissHidesBalloon?: boolean;
   /**
-   * Its balloon's own prompt line (13 November 2026): a click on the
+   * Its balloon's own prompt line: a click on the
    * character opens the balloon with the caret in it, and the balloon stays
    * until Escape, the ×, or another click; what is sent goes to `onSend`.
    * The page's composer, when it has one, is still there: this is the way
@@ -891,7 +891,7 @@ export function AssistantStage({
   // keeps its place under a press. Dropped on that press, the line's right
   // padding shrank before the button went up, its controls moved out from
   // under the pointer and the click landed on the line instead (the plugins
-  // button opened nothing, 22 November 2026).
+  // button opened nothing).
   const obstructed = aside === 'obstacle';
   useEffect(() => {
     if (obstructed || cornerRight === undefined || cornerBottom === undefined) {

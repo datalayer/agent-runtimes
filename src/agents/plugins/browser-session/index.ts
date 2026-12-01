@@ -5,9 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-browser-session` — a person's own browser session
- * for an MCP server that reads through one, signed in from the chat (the
- * user, 15 November 2026: "for linkedin, we need to use the embedded browser
- * with the mcp server to allow full access").
+ * for an MCP server that reads through one, signed in from the chat.
  *
  * It contributes *Sign in to LinkedIn* to the chat's title bar
  * (`AgentSlots.chatHeader`; `Chat`'s `browserSessions` draws the same button), drawn only when the runtime's agents use the

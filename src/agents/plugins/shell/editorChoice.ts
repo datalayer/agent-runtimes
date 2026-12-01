@@ -6,14 +6,11 @@
 /**
  * The editor choice, in the Agent's vocabulary.
  *
- * The store itself lives in `@datalayer/reactor-shell` now — the Agent's
- * editor selector grew into the generic shell plugin, and this module is the
- * thin dictionary between the two: `editor` here is `view` there. Kept so
- * everything written against the Agent's names (the `/editor` command, the
- * tests, the barrel) reads unchanged.
+ * The store itself lives in `@datalayer/reactor-shell`, and this module is
+ * the thin dictionary between the two: `editor` here is `view` there, for
+ * the `/editor` command, the tests and the barrel.
  *
- * The one behavioural difference from the old local store is deliberate:
- * `chooseEditor` no longer calls the chat's surface channel itself — the
+ * `chooseEditor` does not call the chat's surface channel itself — the
  * generic store announces every choice through the announcer the Agent's
  * shell plugin installs, which is wired to `requestSurface`. One path,
  * whether the choice came from the selector, `/editor`, or the generic

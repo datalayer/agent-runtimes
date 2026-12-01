@@ -47,7 +47,7 @@ function drawn(): HTMLElement {
   return container;
 }
 
-describe("the footer's 'Show the chat' (the user, 18 November 2026: clicking it did nothing)", () => {
+describe("the footer's 'Show the chat'", () => {
   it('is not drawn while no editor is contributed: the chat is all there is', () => {
     editors.list = [];
     expect(drawn().querySelector('button')).toBeNull();

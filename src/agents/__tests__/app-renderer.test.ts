@@ -112,7 +112,7 @@ describe('the agent’s accent in its conversation', () => {
     expect(agentThemeOverrides(plain)).toBeUndefined();
   });
 
-  it('is the same over every theme: the accents are the theme system’s (2026-10-07)', () => {
+  it('is the same over every theme: the accents are the theme system’s', () => {
     // The overrides do not depend on the theme the chat wears.
     expect(
       agentThemeOverrides(AGENT_CATALOGUE['web-research'])?.light?.[

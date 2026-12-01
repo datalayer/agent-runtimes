@@ -4,13 +4,8 @@
  */
 
 /**
- * The Datalayer target runs a real agent, from a spec.
- *
- * It used to be a *sandbox* setting: choosing Datalayer told the host's own
- * agent-runtimes server to put its sandbox on a Datalayer runtime. That gave a
- * Jupyter server in the cloud and an agent still running locally — a person
- * picked Datalayer and stayed on whatever agent the host had, which is not
- * what the target says it is.
+ * The Datalayer target runs a real agent, from a spec, on a Datalayer
+ * runtime: not a sandbox setting of the host's own agent-runtimes server.
  */
 
 import { readFileSync } from 'node:fs';
@@ -27,7 +22,7 @@ function read(file: string): string {
 }
 
 describe('the Datalayer target', () => {
-  it('no longer configures the host’s sandbox', () => {
+  it('does not configure the host’s sandbox', () => {
     // The `configure` payload is what made it a sandbox setting.
     expect(TARGET_SPECS.datalayer.configure).toBeUndefined();
     // The server-backed targets still do; this is not a blanket removal.
@@ -60,8 +55,8 @@ describe('the Datalayer target', () => {
 
   it('creates its agent on the transport the chat speaks, AG-UI', () => {
     // The chat addresses a server agent at `/api/v1/ag-ui/<agent>/`: an
-    // agent created on the runtime's default, Vercel AI, answered every
-    // message with a 404 (2026-10-12). An agent may still name its own.
+    // agent created on the runtime's default, Vercel AI, answers every
+    // message with a 404. An agent may still name its own.
     const bridge = read('DatalayerAgentBridge.tsx');
     expect(bridge).toContain(
       "createPayload?.transport === 'vercel-ai' ? 'vercel-ai' : 'ag-ui'",

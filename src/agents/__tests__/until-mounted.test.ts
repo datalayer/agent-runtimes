@@ -4,8 +4,7 @@
  */
 
 /**
- * A document's or a notebook's tool waits for its panel (the user,
- * 24 November 2026: "create a notebook and document fails"): it asks for
+ * A document's or a notebook's tool waits for its panel: it asks for
  * the panel, waits for its editor, then runs; past the bound it says so.
  */
 

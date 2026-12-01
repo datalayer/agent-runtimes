@@ -95,7 +95,7 @@ describe('the in-page sandbox', () => {
     // Every component on the page with no manager of its own adopts the
     // published one (below). Published, the in-page kernel's manager took
     // over the site's headless JupyterLab, whose settings and sessions then
-    // asked the site itself (22 November 2026). The views that want it take
+    // asked the site itself. The views that want it take
     // it from `getServiceManager()`.
     expect(source).not.toContain('setServiceManager(');
   });

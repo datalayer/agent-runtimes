@@ -487,8 +487,7 @@ export function lineOfProblem(text: string, problem: string): number | null {
     A shape problem names its place — `connections.0.access: …` — and a
     scene's, agentspecs prefixes with the scene's id:
     `sales-accounting: stage.positions.sales.x: …`. Read as one path, that id
-    leads nowhere, and every scene refusal was dropped from the editor while
-    its panel listed them all (seen 2026-10-10). Each leading `a.b.c:` is
+    leads nowhere. Each leading `a.b.c:` is
     tried as a path through the document, in order, and the first that leads
     somewhere is the line.
   */

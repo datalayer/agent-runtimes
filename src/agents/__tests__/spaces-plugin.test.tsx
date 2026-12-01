@@ -4,9 +4,7 @@
  */
 
 /**
- * The person's Datalayer Spaces beside the conversation (the user,
- * 24 November 2026: "list spaces, list items by space, list items by space
- * and type (document, notebook) and load, display in tabs and save items"):
+ * The person's Datalayer Spaces beside the conversation:
  * the five frontend tools on agent-runtimes' Spacer client (mocked here),
  * the tabs of the Spaces panel, and the save of what a tab holds.
  */
@@ -459,7 +457,7 @@ describe('saving an open item', () => {
     await call('spacesSaveItem', {});
     expect(state.client.updateNotebookModel).toHaveBeenCalledWith('nb-1', live);
     expect(openSpaceItemOf('nb-1', 'c1')!.current).toEqual(live);
-    // Its tab no longer drawn: what it last said.
+    // Its tab not drawn: what it last said.
     delete state.live[spaceItemViewId('nb-1', 'c1')];
     state.client.updateNotebookModel.mockClear();
     await call('spacesSaveItem', {});

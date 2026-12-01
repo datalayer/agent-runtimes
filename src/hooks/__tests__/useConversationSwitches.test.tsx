@@ -4,8 +4,7 @@
  */
 
 /**
- * A conversation's switches over the session API (the user, 19 November
- * 2026): read once its session is held, each switch a PUT for that
+ * A conversation's switches over the session API: read once its session is held, each switch a PUT for that
  * conversation alone, with the caller's token, and a refused one said in the
  * runtime's sentence, never dropped.
  */

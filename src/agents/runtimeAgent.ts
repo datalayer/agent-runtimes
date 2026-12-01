@@ -54,7 +54,7 @@ export type RuntimeSessions = {
 /**
  * Ask a runtime what it can do (`GET …/api/v1/runtime/status`): one that
  * says `agent_sessions` keeps an agent's conversation as a session; one that
- * does not say it — an older runtime — keeps none. Its version is only said,
+ * does not say it keeps none. Its version is only said,
  * never compared: a checkout says a stale one. A runtime that keeps sessions
  * also says the agent session it holds now (`…/agents/sessions?held=true`),
  * newest first.

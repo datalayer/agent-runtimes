@@ -4,8 +4,7 @@
  */
 
 /**
- * The agent chooser (the user, 28 November 2026: the landing's *Choose an
- * agent* moved into the agent's header): a plugin a host makes with the
+ * The agent chooser: a plugin a host makes with the
  * agents it offers, by category, and what a choice does; its launcher, the
  * agents grid, sits at the trailing end of the chat's title bar
  * (`AgentSlots.chatHeaderEnd`, after full screen, pinned) and opens them in

@@ -910,7 +910,7 @@ export const ExampleAgent: React.FC = () => {
   const setRuntimeTarget = useRuntimeTargetStore(state => state.setTarget);
   const shellRuntime = useAgentRuntimes({
     autoCreateAgent: false,
-    runtimeCreationTarget: 'backend-services',
+    variant: 'cloud-pydanticai',
   });
 
   const showTopNotice = useCallback(
@@ -955,7 +955,7 @@ export const ExampleAgent: React.FC = () => {
    * is not instant (a cold one is seconds while Vite transforms its graph):
    * an example picked while another was still loading must not be replaced
    * by the earlier one when it lands — which mounted the Agent Agent (then named AI Agent)
-   * under the A2UI Agent's name (22 November 2026).
+   * under the A2UI Agent's name.
    */
   const loadRequest = useRef(0);
   const loadExample = async (
@@ -1326,13 +1326,9 @@ export const ExampleAgent: React.FC = () => {
     /*
      * 3) Only now build the new target's sandbox.
      *
-     * The order matters and used to be the other way round. Creating the
-     * manager first meant that for the cloud target — where building one
-     * launches a runtime and registers an agent, writing them into the shared
-     * `agentRuntimeStore` — the teardown above then wiped the runtime that had
-     * just been created for the *new* target while cleaning up after the old
-     * one. The example mounted with no runtime connected, could not create its
-     * agent on one, and showed no chat at all.
+     * The order matters: for the cloud target, building the manager launches
+     * a runtime and registers an agent in the shared `agentRuntimeStore`,
+     * which the teardown above would wipe.
      */
     let nextManager: ServiceManager.IManager;
     try {

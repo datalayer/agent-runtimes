@@ -4,8 +4,7 @@
  */
 
 /**
- * The conversation's document lives in memory (the user, 24 November 2026:
- * "create a notebook and document fails"): the document tools write it with
+ * The conversation's document lives in memory: the document tools write it with
  * no panel shown, and the panel's editor mirrors it both ways.
  */
 

@@ -4,8 +4,7 @@
  */
 
 /**
- * What an agent starts without (agentspecs 0.0.188, the user, 14 November
- * 2026): the catalogue's `optional`, carried into the TypeScript catalogue,
+ * What an agent starts without (agentspecs 0.0.188): the catalogue's `optional`, carried into the TypeScript catalogue,
  * keeps those servers' and skills' secrets out of what an agent requires, and
  * says which groups want one member set up.
  */
@@ -27,7 +26,7 @@ describe('an agent’s optional servers and skills', () => {
       // no x server either (agentspecs 0.0.194).
       mcpServers: ['discord', 'linkedin'],
       // Stock photos, set up by any one provider's key (agentspecs 0.0.218).
-      // Crawling a page asks no key (25 November 2026): never optional.
+      // Crawling a page asks no key: never optional.
       skills: ['github', 'datalayer-email', 'image-stock'],
       // Set up by an X, Bluesky or LinkedIn account linked in Settings
       // (agentspecs 0.0.189, LinkedIn 0.0.190).

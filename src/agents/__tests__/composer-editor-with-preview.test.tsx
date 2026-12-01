@@ -5,8 +5,7 @@
 
 /**
  * An editor and its Preview under one switch (AgentEditorWithPreview): the
- * Python editor's *Eject · Preview* showed nothing on *Preview* (27 October
- * 2026). Its switch drew a `null` where *Python* is missing, and Primer's
+ * Python editor's *Eject · Preview* showed nothing on *Preview*. Its switch drew a `null` where *Python* is missing, and Primer's
  * SegmentedControl counts that slot in the index it reports — mirrored here
  * by `React.Children.map`, as Primer calls it.
  */

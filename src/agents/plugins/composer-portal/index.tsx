@@ -5,9 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-composer-portal` — how the agent is built,
- * from its chat (the user, 21 November 2026: "a reactor plugin to show in a
- * full screen portal the composer (canvas, spec, python) … the plugin will
- * add a new button to the agent toolbar").
+ * from its chat.
  *
  * One button in the chat's toolbar (its `toolbar` placement: beside the
  * prompt in an Agent workspace, the input toolbar in `Chat`; or its title bar,

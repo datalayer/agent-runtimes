@@ -244,11 +244,6 @@ export interface IRemoteRuntimesManager extends IDisposable {
   shutdownAll(): Promise<void>;
 
   /**
-   * @deprecated Use {@link refresh} instead.
-   */
-  refreshKernels(): Promise<void>;
-
-  /**
    * Snapshot a runtime
    *
    * The runtime may be given by its `id` or `runtimeName`.

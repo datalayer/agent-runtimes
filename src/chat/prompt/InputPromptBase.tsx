@@ -276,17 +276,14 @@ export function InputPromptBase({
    * A turn finishing is an invitation to say the next thing, and having to
    * click into the box first is a small tax charged on every single exchange.
    *
-   * It used to be `variant === 'text'` only — and the default variant is
-   * `lexical`, so on every surface that ships the real prompt this did
-   * nothing at all. Both are handled now: the textarea takes focus directly,
-   * and the Lexical editor is asked through a signal, because focusing that
+   * Both variants: the textarea takes focus directly, and the Lexical editor
+   * (the default) is asked through a signal, because focusing that
    * one is a retry loop rather than a method call and it already lives in
    * `AutoFocusPlugin`.
    *
    * Not if the reader has gone somewhere else in the meantime. Waiting out a
    * turn is exactly when somebody edits a cell or scrolls the notebook, and
-   * snatching the caret out of that would be a far worse bug than the one
-   * being fixed. `document.body` means nobody is anywhere; anything inside
+   * snatching the caret out of that would be worse than leaving it. `document.body` means nobody is anywhere; anything inside
    * this prompt is already us.
    */
   const wasLoadingRef = useRef(false);

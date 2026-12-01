@@ -6,10 +6,7 @@
 /**
  * `@datalayer/agent-plugin-limited-preview` — an anonymous visitor's limited
  * preview, as one indicator beside the composer's controls, and the page
- * tools that read and mark it (the user, 20 November 2026: "Don't show
- * 'Limited preview: …' as a separated box … create a reactor plugin that will
- * add an indicator on the number of remaining turns … make sure the
- * agent/app has frontend tools to update the indicator").
+ * tools that read and mark it.
  *
  * - The indicator (`AgentSlots.promptStatus`, the composer's footer, usable
  *   while the composer is closed):

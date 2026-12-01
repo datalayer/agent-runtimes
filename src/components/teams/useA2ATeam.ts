@@ -234,7 +234,7 @@ export function balloonLine(text: string, length = 120): string {
  * The entry's words with a new block of text added: a block that starts
  * after another (the words before a tool, then the words after it) begins a
  * paragraph of its own. Appended as they streamed, the blocks ran together —
- * Orca read *…right away.Accounting looked up…* (2026-10-11).
+ * Orca read *…right away.Accounting looked up…*.
  */
 export function joinBlock(said: string, block: string): string {
   if (!said || !block || /\s$/.test(said) || /^\s/.test(block)) {

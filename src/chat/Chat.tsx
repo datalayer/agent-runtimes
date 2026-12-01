@@ -190,8 +190,7 @@ export interface ChatProps extends ChatCommonProps {
   /**
    * *Sign in to LinkedIn* in the header, when the runtime at `baseUrl` (asked
    * with `authToken`) has agents using the linkedin server and holds no live
-   * session: the browser-session plugin's button (the user, 15 November
-   * 2026). A person's own chat sets it; never an anonymous visitor's.
+   * session: the browser-session plugin's button. A person's own chat sets it; never an anonymous visitor's.
    */
   browserSessions?: boolean;
 
@@ -419,8 +418,6 @@ export function Chat({
   onChatViewModeChange,
   frontendTools,
   enableEphemeralNotebook,
-  initialEphemeralNotebookOpen,
-  onEphemeralNotebookOpenChange,
   enableEphemeralDocument,
   initialEphemeralSurfaceMode,
   onEphemeralSurfaceModeChange,
@@ -1223,10 +1220,6 @@ export function Chat({
                     onChatViewModeChange={onChatViewModeChange}
                     frontendTools={frontendTools}
                     enableEphemeralNotebook={enableEphemeralNotebook}
-                    initialEphemeralNotebookOpen={initialEphemeralNotebookOpen}
-                    onEphemeralNotebookOpenChange={
-                      onEphemeralNotebookOpenChange
-                    }
                     enableEphemeralDocument={enableEphemeralDocument}
                     initialEphemeralSurfaceMode={initialEphemeralSurfaceMode}
                     onEphemeralSurfaceModeChange={onEphemeralSurfaceModeChange}

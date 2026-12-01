@@ -4,10 +4,7 @@
  */
 
 /**
- * What an agent's base agent is equipped with, for its composer to list
- * (the user, 18 November 2026: "the application component should show in the
- * footer the model, mcp and skill selector — those selectors should indicate
- * all the available (enabled or disabled)").
+ * What an agent's base agent is equipped with, for its composer to list.
  *
  * Three lists, each of everything the agent declares, on or off, with why
  * one is off — by the names of the variables it needs, never a value:

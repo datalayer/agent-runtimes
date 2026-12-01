@@ -413,7 +413,7 @@ describe('the blank base', () => {
 
 describe('where the view goes, while there is none', () => {
   // "No view is available yet." while a platform was still starting read as
-  // a workspace with nothing in it (the user, 22 November 2026): it is
+  // a workspace with nothing in it: it is
   // loading until the platform's startup pass is over, empty only after.
   it('says Loading… until the platform has started, and no view only after', async () => {
     const built = buildReactorFromPlugins([]);

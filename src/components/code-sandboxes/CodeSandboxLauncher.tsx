@@ -585,8 +585,7 @@ export function CodeSandboxLauncher(
             /*
              * Saying what failed, not only that it did: the bare sentence
              * stood over a launch the browser had cut while the platform
-             * created the runtime, and nothing told the two apart (the user,
-             * 21 November 2026).
+             * created the runtime, and nothing told the two apart.
              */
             const reason = launchFailureReason(error);
             let msg = (

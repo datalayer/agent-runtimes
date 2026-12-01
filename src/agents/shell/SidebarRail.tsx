@@ -88,7 +88,7 @@ export function SidebarRail({
   const items = railItemsOf(components);
   // The first panel open to start with: what the column is for.
   const [chosen, setChosen] = useState<string | null>(items[0]?.id ?? null);
-  // A panel that left the slot is no longer chosen.
+  // A panel that left the slot is not chosen.
   const open = items.some(item => item.id === chosen) ? chosen : null;
   return (
     <Box

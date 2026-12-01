@@ -99,7 +99,7 @@ describe('activity', () => {
       '',
     );
     // Fail fast: no reader maps `stopped` to anything.
-    // A session of a deployment that runs on AWS AgentCore (11 November 2026).
+    // A session of a deployment that runs on AWS AgentCore.
     const onAgentCore = sessionRowOf({
       uid: 'c',
       state: 'open',

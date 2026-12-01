@@ -5,8 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-side-panels` — the agent opens and closes the
- * workspace's side panels (the user, 18 November 2026: "the agent can open,
- * close and fill them through frontend tools"). Two frontend tools of the
+ * workspace's side panels. Two frontend tools of the
  * `side-panels` set, run in the page:
  *
  * - `open_side_panel({side, tab?})`: opens the `left` or the `right` panel,

@@ -200,7 +200,7 @@ export function agentParts(data: unknown): AgentPart[] {
       at: { path: ['triggers', index] },
     });
   });
-  // Its checks (the user, 6 November 2026): the Guards it names, the Gates, and the Track its record is kept under.
+  // Its checks: the Guards it names, the Gates, and the Track its record is kept under.
   listAt(data, ['checks', 'guards']).forEach((guard, index) => {
     parts.push({
       id: `guard-${index}`,
@@ -269,7 +269,7 @@ export const PART_PLACES: Readonly<Record<CanvasPartKind, SpecPath>> = {
   ui: ['ui'],
   // The avatar its floating assistant shows: set, as a model is, on the agent.
   avatar: ['interface', 'avatar'],
-  // Its checks: Guards and Gates listed by reference, the Track set (6 November 2026).
+  // Its checks: Guards and Gates listed by reference, the Track set.
   guard: ['checks', 'guards'],
   gate: ['checks', 'gates'],
   track: ['checks', 'track'],
@@ -306,18 +306,18 @@ export const TOOLBOX_GROUPS: readonly {
 }[] = [
   // The agents first: a coding agent over ACP behind the Shield is the agent itself.
   { kind: 'agent', label: 'Agents' },
-  // The model next (asked 14 October 2026): what thinks, then what it reaches.
+  // The model next: what thinks, then what it reaches.
   { kind: 'model', label: 'Models' },
   { kind: 'connection', label: 'MCP' },
   { kind: 'skill', label: 'Skills' },
   { kind: 'rule', label: 'Rules' },
   { kind: 'test', label: 'Tests' },
-  // Triggers, not Events (14 October 2026): the Controls dock has an Events panel, the page's own.
+  // Triggers, not Events: the Controls dock has an Events panel, the page's own.
   { kind: 'event', label: 'Triggers' },
   { kind: 'protocol', label: 'Protocols' },
   { kind: 'ui', label: 'UI' },
   { kind: 'avatar', label: 'Avatars' },
-  // The accountability plane (6 November 2026): Guards check, Gates decide, the Track records.
+  // The accountability plane: Guards check, Gates decide, the Track records.
   { kind: 'guard', label: 'Guards' },
   { kind: 'gate', label: 'Gates' },
   { kind: 'track', label: 'Track' },
@@ -339,10 +339,7 @@ export const AGENTS_OWN_UI = {
 } as const;
 
 /**
- * The UI parts with the agent's base agent's own first (the user, 18
- * November 2026; since 29 November 2026 an agent is drawn with its
- * agent's `ui` and then its own, `effectiveUiOf`, and dropping one places it
- * differently): those its agent's spec and components name
+ * The UI parts with the agent's base agent's own first: those its agent's spec and components name
  * (`agentUiIdsOf`), as one family at the top of the UI group, each said to be
  * its agent's. Nothing is added to its spec: the Maker drops what they want. Without an
  * agent, or one that names no UI, the parts as they were.
@@ -629,7 +626,7 @@ export function uiChoiceRoot(
       })),
     },
   };
-  // Where in the chat it goes, when it may go in more than one place (the side panels, 18 November 2026).
+  // Where in the chat it goes, when it may go in more than one place (the side panels).
   const placements = chosen?.placements ?? [];
   if (placements.length > 1) {
     properties.placement = {

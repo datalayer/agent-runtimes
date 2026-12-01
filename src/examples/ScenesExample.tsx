@@ -579,7 +579,7 @@ function Scenes(): JSX.Element {
   const shown = backdrop ?? stageBackdropOf(scene);
   return (
     // The scenes on the left, the one chosen on the right: side by side, each
-    // its own scroller, the two the viewport's height (22 November 2026).
+    // its own scroller, the two the viewport's height.
     <Box
       height="100%"
       minHeight={0}

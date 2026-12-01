@@ -18,13 +18,6 @@ import type { AgentNotificationConfig } from './notifications';
 import type { AgentCodemodeConfig, AgentAdvancedConfig } from './config';
 import type { RuntimeEngine } from '../specs/runtimeEngines';
 
-// The runtime engines, generated from their specs since 1.8.5 (`specs/runtimeEngines`):
-// still exported from here, where `lib/types` and `lib/types/agentspecs` had them.
-export {
-  RUNTIME_ENGINES,
-  RUNTIME_ENGINE_LABELS,
-  RUNTIME_ENGINE_HARNESSES,
-} from '../specs/runtimeEngines';
 export type { RuntimeEngine } from '../specs/runtimeEngines';
 
 /**
@@ -736,8 +729,7 @@ export interface TrackSpec {
 }
 
 /**
- * What an appearance on stage plays differently of its agent (the
- * user, 7 November 2026; `agentspecs/overrides`): a Battle's contestant or a
+ * What an appearance on stage plays differently of its agent: a Battle's contestant or a
  * scene's cast member, as a child spec says it with `extends`, for one place
  * on stage. Four keys, nothing else; each whole when said.
  */
@@ -782,7 +774,7 @@ export interface BattleRefereeSpec {
   measure: string;
 }
 
-/** An eval of the catalogue that confirms a contestant's result (the user, 7 November 2026): run once the referee has a verdict; the winner is declared only when its evals all pass. */
+/** An eval of the catalogue that confirms a contestant's result: run once the referee has a verdict; the winner is declared only when its evals all pass. */
 export interface BattleEvalSpec {
   /** An eval of the catalogue a Battle can run where it plays, `id` or `id:version`: `contains`, `equals`, `equals-expected`, `max-duration`, `llm-judge`. */
   eval: string;
@@ -1309,9 +1301,9 @@ export interface AgentSpendLimitSpec {
 }
 
 /**
- * A merchant the agent shops at for each person, over UCP or ACP
- *. Test merchants only, every purchase asked of the
- * person (decided 2026-10-13). Never a credential.
+ * A merchant the agent shops at for each person, over UCP or ACP.
+ * Test merchants only, every purchase asked of the
+ * person. Never a credential.
  */
 export interface AgentCommerceMerchantSpec {
   /** Stable within the agent: `example-store`. */
@@ -1332,7 +1324,7 @@ export interface AgentCommerceSpec {
 
 /**
  * A website the agent reads pages of, each request signed with its
- * own Web Bot Auth key (decided 2026-10-13): the
+ * own Web Bot Auth key: the
  * gateway's `signed-fetch` toolset reads there with GET only. Never a
  * credential.
  */
@@ -1350,7 +1342,7 @@ export interface AgentSignedFetchSpec {
 
 /**
  * One of a pair of examples, a PACT business and the personal agent that
- * asks it (decided 2026-10-13): when a person has
+ * asks it: when a person has
  * copied both, the Studio registers the personal agent's copy with the
  * business's copy and points the personal agent there.
  */
@@ -1671,7 +1663,7 @@ export interface AgentInterfaceSpec {
   layout: AgentLayout;
   /**
    * Its one colour, over whichever theme it runs in; unsaid, it wears the
-   * theme's own colours (decided 2026-10-07).
+   * theme's own colours.
    */
   accent?: AgentAccent;
   /** The theme it runs in by default; the person's own when unsaid. */
@@ -1738,14 +1730,12 @@ export interface AgentInterfaceSpec {
   outputs: string[];
   /**
    * Its chat leaves out the Composer button (`composer-portal`), which every
-   * agent's chat has in its toolbar otherwise (the user, 21 November
-   * 2026). Said only when true.
+   * agent's chat has in its toolbar otherwise. Said only when true.
    */
   composerPortalDisabled?: boolean;
   /**
    * It leaves out the plugins manager's button (`plugin-manager`), which
-   * every agent has in its chat's footer otherwise (the user,
-   * 21 November 2026). Said only when true.
+   * every agent has in its chat's footer otherwise. Said only when true.
    */
   pluginManagerDisabled?: boolean;
 }
@@ -2154,15 +2144,14 @@ export interface AgentPolicy {
 
 /**
  * Whether the pickers offer an agent: the catalogue enables it and does not
- * keep it out (`listed: false`); the seven seed agents are offered since agentspecs 0.0.215.
+ * keep it out (`listed: false`).
  */
 export const isAgentspecOffered = (
   spec: Pick<Agentspec, 'enabled' | 'listed'> | undefined | null,
 ): boolean => spec?.enabled === true && spec.listed !== false;
 
 /**
- * What an agent starts without (agentspecs 0.0.188, the user, 14 November
- * 2026): MCP servers and skills of its own, by id without version. One whose
+ * What an agent starts without (agentspecs 0.0.188): MCP servers and skills of its own, by id without version. One whose
  * secrets are not set up is left out, and the agent told which, instead of
  * holding the start back; of each group of `atLeastOne`, one must be set up.
  */

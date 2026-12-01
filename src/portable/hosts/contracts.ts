@@ -30,7 +30,7 @@ export const DELIVERY_HEADER = 'X-Datalayer-Delivery';
 export const DELIVERY_KEY_HEADER = 'X-Datalayer-Delivery-Key';
 export const DELIVERY_KEY_PATTERN = /^ai-agents-host-deliveries-v\d+$/;
 /**
- * The end of the platform's HS256 window (31 December 2026, 00:00 UTC):
+ * The end of the platform's HS256 window:
  * from then on a push without a `key` is refused, and ai-agents holds such a
  * registration's pushes in the outbox until its host registers again.
  */
@@ -57,7 +57,7 @@ export const bindSchema = z.object({
 export const LINK_PAGE_PATH = '/hosts/link';
 
 /**
- * `GET /apps/hosts/self`: the installation with its allowed deployments.
+ * `GET /agents/hosts/self`: the installation with its allowed deployments.
  * `channels`, `direct_only` and `paused` are the installation's channel
  * policy and pause.
  */

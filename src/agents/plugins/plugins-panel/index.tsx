@@ -10,16 +10,10 @@
  * also the proof: the thing that switches plugins on and off is itself one, and
  * can be left out of a host that does not want it.
  *
- * The list itself is no longer written here. `@datalayer/reactor-manager` is
- * the same surface, generic — a filter, a row per plugin, a switch each — and
- * the workspace had grown its own copy that answered the same questions
- * slightly differently. This plugin is now the Agent's placement of it: which
- * slot it goes in, and which plugin may not be switched off.
- *
- * What went with the rewrite is the graph button. The panel used to draw it,
- * which meant asking by name whether a graph view was mounted; the graph
- * plugin contributes it to the manager's action slot now, so it appears and
- * disappears with the thing it opens.
+ * The list itself is `@datalayer/reactor-manager`'s — a filter, a row per
+ * plugin, a switch each. This plugin is the Agent's placement of it: which
+ * slot it goes in, and which plugin may not be switched off. The graph button
+ * is the graph plugin's, contributed to the manager's action slot.
  *
  * @module agents/plugins/plugins-panel
  */

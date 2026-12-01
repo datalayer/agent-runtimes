@@ -31,7 +31,7 @@
  *
  * Every other agent is drawn here, in the element's shadow root, by
  * `Agent` — the same React component a React host mounts in its own
- * page (the user, 16 November 2026), here in its own theme — inline, or
+ * page, here in its own theme — inline, or
  * floating over the page as a bubble, a panel or the assistant. A name with
  * no token is read as `Agent` reads one (`resolveAgent`). The bundle's stylesheet is linked inside that root, the
  * styled-components rules are written into it, and Primer's overlays are
@@ -379,8 +379,7 @@ export function defineDatalayerAgentElement(
     }
 
     /**
-     * A skeleton while the agent is read, never "Loading…" (the user,
-     * 15 November 2026): inline only, since a floating mode draws nothing
+     * A skeleton while the agent is read, never "Loading…": inline only, since a floating mode draws nothing
      * in the page until it opens.
      */
     private waiting(): void {
@@ -455,7 +454,7 @@ export function defineDatalayerAgentElement(
     // No member is named after an attribute (agent, origin, token, api…): React 19
     // sets a prop as a property once the element is defined, and a method of
     // that name was overwritten by its string ("this.api is not a function" on
-    // a remount, 14 November 2026). token and userToken are accessors that
+    // a remount). token and userToken are accessors that
     // write the attribute, so a property set lands where an attribute would.
     private originUrl(): string {
       return (
@@ -558,8 +557,7 @@ export function defineDatalayerAgentElement(
     /**
      * ai-inference, which mints a visitor's token: the `api` attribute, else
      * the platform's, else the AI plane's (`DEFAULT_INFERENCE`) — never the
-     * control plane, where no ai-inference answers (28 October 2026: a bare
-     * `<datalayer-agent agent="…">` asked prod1 and got "Failed to fetch").
+     * control plane, where no ai-inference answers.
      */
     private inference(): string {
       return visitorInferenceOf({ api: this.getAttribute('api') || undefined });
@@ -676,8 +674,7 @@ export function defineDatalayerAgentElement(
       let resume: boolean;
       let language: string | undefined;
       // A public agent talked to without an account: the limited
-      // preview, the turns it counts and where Sign in goes (the user,
-      // 15 November 2026).
+      // preview, the turns it counts and where Sign in goes.
       let preview:
         | { runAsAnonymous: true; maxTurns?: number; signInUrl: string }
         | undefined;

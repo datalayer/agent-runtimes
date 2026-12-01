@@ -186,7 +186,7 @@ export function marksOfToolCall(
   if (skillId) {
     return { kind: 'skill', ownerId: skillId, ...marksOfSkill(skillId) };
   }
-  // A Personal Agent Protocol tool, called Poppy: the protocol's icon, before its gateway's server could claim it (the user, 28 November 2026).
+  // A Personal Agent Protocol tool, called Poppy: the protocol's icon, before its gateway's server could claim it.
   const poppy = poppyToolOf(toolName);
   if (poppy) {
     return {

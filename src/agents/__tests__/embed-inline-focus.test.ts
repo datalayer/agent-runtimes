@@ -6,7 +6,7 @@
 /**
  * An agent embedded inline in someone else's page never takes the
  * focus as it loads: its prompt grabbing the caret scrolled the host page
- * down to the embed (the user, 27 November 2026, on /features/studio).
+ * down to the embed.
  */
 
 import { readFileSync } from 'fs';

@@ -5,11 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-locked-ui` — the agent's UI that needs the
- * person's own connection, drawn locked for an anonymous visitor (the user,
- * 14–15 November 2026: "if tools/features are not available, indicate it
- * visually so user is tempted to sign up / sign in", then "the marketer is
- * not showing the login button that should be injected via the reactor
- * plugin system in the header").
+ * person's own connection, drawn locked for an anonymous visitor.
  *
  * One group in the chat's title bar (`header`): a chip per locked UI —
  * *Sign in to LinkedIn*, *Sign in to link X, Bluesky*, *Sign in to post on

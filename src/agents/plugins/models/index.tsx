@@ -16,11 +16,7 @@ import { uiManifestOf } from '../../uiManifest';
 export const MODELS_PLUGIN_NAME = '@datalayer/agent-plugin-models';
 
 /*
- * No header chip any more.
- *
- * The plugin used to put a model dropdown in the workspace header, and the
- * prompt's footer grew one of its own — two controls choosing one model,
- * which would eventually disagree. The footer's is the one that survives: it
+ * No header chip: the model is chosen in the prompt's footer alone. It
  * sits with the tools and skills that decide what the next message does, and
  * it is on screen in every placement of the prompt, floating included.
  */

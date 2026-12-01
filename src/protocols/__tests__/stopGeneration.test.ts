@@ -8,13 +8,7 @@
  *
  * A turn is rarely one request: each tool result starts a continuation, so by
  * the time somebody reaches for Stop there can be several streams open at
- * once. Each adapter used to keep a single `abortController` field that every
- * request overwrote and every request's `finally` cleared — so a request
- * finishing just after a newer one began would null the newer one's handle,
- * and Stop then had nothing to abort. The visible symptom was a transcript
- * that went on typing itself after the reader had asked it to stop.
- *
- * These tests hold the fix at the level that matters: after `stopGeneration`,
+ * once. These tests hold that after `stopGeneration`,
  * no signal belonging to the turn is still unaborted.
  *
  * @module protocols/__tests__/stopGeneration

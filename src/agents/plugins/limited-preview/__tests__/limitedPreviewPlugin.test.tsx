@@ -4,8 +4,7 @@
  */
 
 /**
- * The limited-preview plugin as a page holds it (Copilot's review of #146,
- * the user, 20 November 2026):
+ * The limited-preview plugin as a page holds it:
  *
  * - each plugin its own board: two anonymous embeds on one page keep their
  *   own turns, note and disabled features, and one going leaves the other;

@@ -34,7 +34,7 @@ const LISTS: Record<string, readonly string[]> = {
   event: ['triggers'],
   protocol: ['protocols'],
   ui: ['ui'],
-  // The checks' lists (6 November 2026).
+  // The checks' lists.
   guard: ['checks', 'guards'],
   gate: ['checks', 'gates'],
   track: ['checks', 'track'],
@@ -58,7 +58,7 @@ function withPart(part: CanvasPartContribution): Record<string, unknown> {
     return { ...data, interface: { ...face, avatar: part.example } };
   }
   if (part.kind === 'track') {
-    // One Track per agent, set under its checks (6 November 2026).
+    // One Track per agent, set under its checks.
     const checks = (data.checks ?? {}) as Record<string, unknown>;
     return { ...data, checks: { ...checks, track: part.example } };
   }
@@ -132,7 +132,7 @@ describe('the toolbox is what the enabled plugins contribute', () => {
         'protocol',
         'ui',
         'avatar',
-        // The accountability plane (6 November 2026).
+        // The accountability plane.
         'guard',
         'gate',
         'track',

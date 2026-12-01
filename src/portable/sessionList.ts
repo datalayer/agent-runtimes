@@ -132,7 +132,7 @@ export function applicationOf(
 
 /**
  * The folder a raw row names for its harness session: `workspace` on the
- * row (the list's rows since 1.5.71), else `harness_session.workspace`
+ * row (the list's rows), else `harness_session.workspace`
  * (`GET /sessions/{uid}` on a runtime that holds it).
  *
  * @param raw - The row as answered.

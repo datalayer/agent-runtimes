@@ -9,12 +9,8 @@
  * With an editor open, the agent has that editor's own tools — not every
  * editor's: the notebook and the document plugins mount together whenever a
  * workspace offers a choice of either (an `editorSelector`, or a fixed
- * `defaultEditor` with the other still reachable), and their contributions
- * used to reach the model together regardless of which one was actually on
- * screen — asking about a failure while the document was open ran the
- * notebook's cell tools instead of the document's block ones, because
- * nothing excluded the surface that was not showing (see
- * `isInactiveSurfaceContribution`).
+ * `defaultEditor` with the other still reachable), and the surface that is
+ * not showing is excluded (see `isInactiveSurfaceContribution`).
  *
  * In the chat view — no editor on screen at all — the notebook and the
  * document are still mounted, out of sight, so every tool would still
@@ -69,13 +65,9 @@ export function toolsForChatView<T extends { name: string }>(
 /**
  * The order tool contributions are merged in, by their contribution id.
  *
- * The notebook and the document used to ship an `executeCode` under one
- * reference name, and which contribution arrived first decided which won —
- * a race, and in the chat view the document's would answer "No active kernel
- * session" to a request the notebook's could serve. The names are specific
- * now (`executeCodeInNotebook`, `executeCodeInDocument`), so nothing is
- * shadowed; the order is kept deterministic all the same, because "first
- * wins" should never again depend on which lazy import landed first.
+ * The names are specific (`executeCodeInNotebook`, `executeCodeInDocument`),
+ * so nothing is shadowed; the order is deterministic all the same, so that
+ * "first wins" never depends on which lazy import landed first.
  *
  * The editor on screen goes first; with none on screen, the notebook does.
  * Everything else keeps its relative order.
@@ -137,8 +129,7 @@ export type ToolContributionEntry<W, T extends { name: string }> = {
  * tools).
  *
  * First name wins, so the order decides. The editor on screen goes first and
- * owns the shared names. With none on screen, the extras go first (the user,
- * 24 November 2026: "create a notebook and document fails"): a side panel's
+ * owns the shared names. With none on screen, the extras go first: a side panel's
  * document or notebook names its tools as the workspace's surfaces do, and
  * those surfaces, contributed first, shadowed them; the chat view's filter
  * then left the agent their read tools alone, on an editor nobody had

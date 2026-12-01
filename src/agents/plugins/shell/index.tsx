@@ -229,9 +229,4 @@ export {
 /** The Agent's selector, for a host that renders it somewhere of its own. */
 export { EditorSelectorComponent as EditorSelector };
 
-/** @deprecated The editors plugin grew into the shell plugin; same object. */
-export const EditorsPlugin = ShellPlugin;
-/** @deprecated See {@link SHELL_PLUGIN_NAME}. */
-export const EDITORS_PLUGIN_NAME = SHELL_PLUGIN_NAME;
-
 export default ShellPlugin;

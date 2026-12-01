@@ -90,17 +90,6 @@ const NO_SUBSCRIPTION = () => () => {};
 const NotebookToolSurfaces = lazy(() => import('./NotebookToolSurfaces'));
 
 // ---------------------------------------------------------------------------
-// Tool Approval Config (kept for backward compat — no longer used for REST)
-// ---------------------------------------------------------------------------
-
-export interface ToolApprovalConfig {
-  /** Base API URL for the agent runtime (e.g., `http://localhost:8765/api/v1`). */
-  apiBaseUrl: string;
-  /** Auth token for API calls */
-  authToken?: string;
-}
-
-// ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
 
@@ -154,13 +143,6 @@ export interface ChatMessageListProps {
    * Called when the user responds to an 'executing' tool.
    */
   onRespond: (toolCallId: string, result: unknown) => Promise<void>;
-  /**
-   * Approval config for built-in tool approval support.
-   * When provided, the default tool call rendering detects `pending_approval`
-   * results and shows approve/deny buttons that call the agent-runtimes
-   * approval API.
-   */
-  approvalConfig?: ToolApprovalConfig;
   /**
    * Whether each turn closes with a `TurnFooter` — the quiet accounting row
    * (`ctx · turn ▲▼`) with copy/remove actions once the turn is over.
@@ -605,7 +587,6 @@ function DefaultToolCallRenderer({
   density,
 }: {
   item: ToolCallMessage;
-  approvalConfig?: ToolApprovalConfig;
   onRespond: RespondCallback;
   mcpServers?: readonly MarkedMcpServer[];
   density?: ChatDensity;
@@ -819,7 +800,6 @@ export function ChatMessageList({
   emptyContent,
   messagesEndRef,
   onRespond,
-  approvalConfig,
   showTurnFooters = false,
   agentUsage,
   onRemoveItems,
@@ -983,7 +963,6 @@ export function ChatMessageList({
       const row = (
         <DefaultToolCallRenderer
           item={item}
-          approvalConfig={approvalConfig}
           onRespond={createRespondCallback(item.toolCallId)}
           mcpServers={mcpServers}
           density={density}
@@ -1123,8 +1102,7 @@ export function ChatMessageList({
     }
 
     /*
-     * An answer that says nothing, between two steps: no bubble (the user, 28
-     * November 2026: an empty message after a Poppy tool's cards). A model
+     * An answer that says nothing, between two steps: no bubble. A model
      * opens a text message before its next tool call and writes nothing in
      * it. The last item is kept: an empty one there is an answer arriving.
      */
@@ -1211,12 +1189,8 @@ export function ChatMessageList({
           /*
                   Full width, always.
 
-                  This row used to shrink to its content under the column's
-                  alignment, so the bubble's `maxWidth: '85%'` resolved
-                  against a parent whose width was itself the content's —
-                  circular geometry that re-settled with every streamed
-                  chunk, and the person's own message drifted leftward while
-                  the agent was answering. A full-width row is fixed ground:
+                  A full-width row is fixed ground for the bubble's
+                  `maxWidth: '85%'`, whatever is streamed:
                   `row-reverse` pins the person's bubble to the right edge,
                   `row` pins the agent's to the left, and 85% means 85% of
                   the column whatever is being generated below.

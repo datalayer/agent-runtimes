@@ -121,14 +121,11 @@ export function noRuntimeSaid(
  * Every plugin that watches the sandbox has to call `useSignalValue`
  * unconditionally — the plugin can be switched off from the sidebar, and hook
  * order cannot depend on that — so each needs something signal-shaped to read
- * instead. They used to declare their own, and all four made the same mistake:
- * building the value inside `peek()`.
+ * instead, and that value must not be built inside `peek()`.
  *
  * `useSignalValue` is a `useSyncExternalStore`, so `peek()` *is* the snapshot
  * and React compares it by identity. A fresh object per call means the snapshot
- * never settles, and the page re-renders without bound — React says "the result
- * of getSnapshot should be cached", and then a nested-update overflow surfaces
- * wherever the fiftieth render happens to land, which is nowhere near here.
+ * never settles, and the page re-renders without bound.
  *
  * So: one frozen value, read by every caller. Typed rather than cast, because
  * the `as never` the four copies used is exactly what let the wrong shape
@@ -166,11 +163,10 @@ export const IDLE_SANDBOX_TARGET_SIGNAL: ReadonlySignal<undefined> = {
  * the surface on screen edits nothing and reports success, which is the worst
  * way for this to be wrong.
  *
- * Keyed on the *session*, never on the agent. Keying it on the agent meant
- * every switch renamed the surface, and a renamed surface is a new one: the
- * notebook remounted empty, so changing who you were talking to silently threw
- * away the work you were talking about. The notebook belongs to the workspace;
- * the agent is only a visitor to it.
+ * Keyed on the *session*, never on the agent: keyed on the agent, every
+ * switch would rename the surface, and a renamed surface is a new one, its
+ * notebook remounted empty. The notebook belongs to the workspace; the agent
+ * is only a visitor to it.
  */
 export function agentSurfaceId(sessionId: string | undefined): string {
   return `agent-${sessionId || 'default'}`;
@@ -191,11 +187,10 @@ export type AgentWorkspaceContext = {
   /**
    * Point the session at a different agent.
    *
-   * For whichever plugin offers the choice. It used to keep the new name in
-   * its own state, which changed the label and nothing else: everything that
-   * matters — the chat's endpoint, the sandbox connection, the notebook's id —
-   * reads `agentId` from here, so a switch that does not reach this context is
-   * a switch that did not happen.
+   * For whichever plugin offers the choice. Everything that matters — the
+   * chat's endpoint, the sandbox connection, the notebook's id — reads
+   * `agentId` from here, so a switch that does not reach this context is a
+   * switch that did not happen.
    */
   setAgentId: (agentId: string) => void;
   /** Conversation being continued, when there is one. */
@@ -205,8 +200,7 @@ export type AgentWorkspaceContext = {
    * thread is its session on the runtime, so what reads a running session —
    * the Rules card's *This session* — reads it here. Without it a
    * workspace whose host named no conversation never knew its session, and
-   * the card said *Start a conversation* after one had started (16 October
-   * 2026).
+   * the card said *Start a conversation* after one had started.
    */
   thread?: string;
   /** For the chat to say which thread it sends on. */
@@ -241,7 +235,7 @@ export type AgentWorkspaceContext = {
    * Run what a person typed: a slash command when it is one, the prompt
    * channel otherwise.
    *
-   * The prompt is not the shell's any more — the chat plugin renders it — but
+   * The prompt is not the shell's — the chat plugin renders it — but
    * dispatch still belongs to the workspace, which is the only thing that can
    * see every command every plugin contributed. A plugin rendering a prompt
    * calls this and shows whatever comes back.
@@ -318,10 +312,8 @@ export type PromptChannel = {
  *
  * The shell's composer is on screen before the view that answers it: the
  * editor and its sandbox are megabytes and take a moment, and the prompt is
- * ready to type into immediately. A message sent in that moment used to be
- * dropped — it appeared in the conversation and was never answered, and the
- * only way to find out was to send it again — so an unheard message is held
- * and handed to the first view that subscribes, in the order it was sent.
+ * ready to type into immediately. A message sent in that moment is held and
+ * handed to the first view that subscribes, in the order it was sent.
  */
 export function createPromptChannel(): PromptChannel {
   const listeners = new Set<(message: string) => void>();
@@ -591,15 +583,9 @@ export const AgentViewType =
  * about the workspace, and the segmented control that offers them shows
  * nothing at all until a plugin contributes one. The chat renders the chosen
  * editor's column, but the choice is the shell's.
- *
- * `AgentChatSurface` is the same point under its historical name, kept so
- * nothing that contributed to it has to move in the same commit.
  */
 export const AgentEditorView =
   defineContributionPoint<ChatSurfaceContribution>('agent.chat.surface');
-
-/** @deprecated Use {@link AgentEditorView}: the shell owns the point now. */
-export const AgentChatSurface = AgentEditorView;
 
 /** The shape an editor contributes — one view in the shell's editor point. */
 export type EditorViewContribution = ChatSurfaceContribution;
@@ -1123,17 +1109,14 @@ export type OpeningDocumentContribution = {
   /** The editor state to open on, built fresh per mount. */
   document: () => import('lexical').SerializedEditorState;
   /**
-   * Whether the document takes the caret when it mounts. Defaults to `true`
-   * — the document's own long-standing behaviour, unconditional until this
-   * field existed.
+   * Whether the document takes the caret when it mounts. Defaults to `true`.
    *
    * A host that also asks the *chat's* composer to focus on mount (see
    * `AgentPresetOptions.autoFocusPrompt`) should set this to `false`: the
    * chat's own autofocus runs the moment its composer paints, but the
-   * document waits on a sandbox and a kernel to start first, so its
-   * unconditional autofocus used to win the race by simply going second —
-   * moving the caret to the document a beat after the composer had already
-   * (and correctly) claimed it.
+   * document waits on a sandbox and a kernel to start first, so its autofocus
+   * would move the caret to the document a beat after the composer claimed
+   * it.
    */
   autoFocus?: boolean;
 };
@@ -1156,9 +1139,6 @@ export const AgentOpeningDocument =
  * working chat.
  */
 export const AgentGate = defineGate<AgentWorkspaceContext>('agent.available');
-
-/** @deprecated Use `AgentGate`; chat is one consumer of agent availability. */
-export const AgentChatGate = AgentGate;
 
 /**
  * What an editor hands a toolbar contributor.
@@ -1341,8 +1321,8 @@ export const AgentSlots = {
   chatHeaderEnd: 'agent.chatHeader.end',
   /**
    * Above the conversation, under the chat's title bar: a band, as the
-   * anonymous preview's box stands (the `banner` placement of an agent's UI,
-   * 15 November 2026: *Link LinkedIn in Settings*). Empty, nothing drawn.
+   * anonymous preview's box stands (the `banner` placement of an agent's UI:
+   * *Link LinkedIn in Settings*). Empty, nothing drawn.
    */
   chatBanner: 'agent.chatBanner',
   /** Buttons beside the prompt. */
@@ -1350,8 +1330,8 @@ export const AgentSlots = {
   /**
    * A status beside the prompt's buttons that stays usable while the prompt
    * is closed — never dimmed, never inert: a visitor's limited preview,
-   * whose refusal and *Sign in* must be reached once their turns are spent
-   * (the user, 20 November 2026). Empty, nothing drawn.
+   * whose refusal and *Sign in* must be reached once their turns are spent.
+   * Empty, nothing drawn.
    */
   promptStatus: 'agent.promptStatus',
   /**

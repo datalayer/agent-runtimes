@@ -419,10 +419,8 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
              * Whatever the provider counted, summed when it did not total.
              *
              * The SDK's `totalUsage` fields are all optional, and a
-             * provider that reports the parts but not the sum used to leave
-             * `totalTokens` undefined — which is the one field the chat's
-             * local accounting keys on, so the usage bar read 0 for turns
-             * that were counted perfectly well.
+             * provider may report the parts but not the sum: `totalTokens`
+             * is the one field the chat's local accounting keys on.
              */
             const counted = part.totalUsage;
             const promptTokens = counted?.inputTokens ?? 0;

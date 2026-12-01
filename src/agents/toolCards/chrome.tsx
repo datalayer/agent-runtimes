@@ -4,9 +4,7 @@
  */
 
 /**
- * The agents' UI in the chat's own chrome (the user, 15 November 2026:
- * "make sure ui can be used to be injected in the chat itself (toolbar,
- * header...)"). A UI spec says its `placements`; a chrome UI is one
+ * The agents' UI in the chat's own chrome. A UI spec says its `placements`; a chrome UI is one
  * component, mounted where its declaration places it:
  *
  * | Placement | An Agent workspace          | `Chat`                               |

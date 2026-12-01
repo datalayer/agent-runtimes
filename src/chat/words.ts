@@ -160,7 +160,7 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     demoKeyExpired:
       'This demo runs on a shared key, and its time is up. Sign in to keep going.',
     keyExpired: 'Your key has expired. Sign in to keep going.',
-    // Short (the user, 19 November 2026): "Can’t send." and why.
+    // Short: "Can’t send." and why.
     noRuntime: reason =>
       reason
         ? `Can’t send. ${reason}`

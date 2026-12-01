@@ -5,7 +5,7 @@
 
 /**
  * The runtime routes a page calls besides an agent's own, and when it
- * does not (the release gates, decided 14 October 2026).
+ * does not.
  *
  * A runtime that serves a deployment — always-on, or launched by its
  * hosted page — and the Anonymous Shared Runtime answer only the agent's own

@@ -68,15 +68,14 @@ describe('the instant checks', () => {
     }
     expect(checks['web-research'].verdict).toBe(PASSES);
     expect(checks['web-research'].setup).toEqual([]);
-    // Its agent is out of the picker since agentspecs 0.0.164: it still runs
-    // it, and names it as setup.
+    // Its agent is out of the picker: it still runs it, and names it as setup.
     expect(checks['inbox-triage'].setup).toEqual([
       'The agent “mail-triage:0.0.1” is not enabled.',
     ]);
-    // Its MCP server is on since agentspecs 0.0.162, its agent since 0.0.184.
+    // Its MCP server and its agent are on.
     expect(checks['accounting'].setup).toEqual([]);
-    // Its agent is enabled and out of the pickers since agentspecs 0.0.187
-    // (listed: false): nothing to set up.
+    // Its agent is enabled and out of the pickers (listed: false): nothing to
+    // set up.
     expect(checks['quote-calculator'].setup).toEqual([]);
   });
 
@@ -265,7 +264,7 @@ describe('the instant checks', () => {
     ).toEqual(['The form “quote” requires “reason”, which it does not ask.']);
   });
 
-  it('read settings as a form, checked as a Form is, the old list refused', () => {
+  it('read settings as a form, checked as a Form is, a list refused', () => {
     const settings = (value: unknown) =>
       checkAgentspec({ ...BASE, interface: { settings: value } }).problems;
     const tone = {
@@ -500,30 +499,6 @@ describe('the instant checks', () => {
     );
   });
 
-  it('refuse the old names of the avatar, each with its new one (fail fast, no alias)', () => {
-    for (const old of ['assistant', 'character']) {
-      const checked = checkAgentspec({
-        ...BASE,
-        interface: { [old]: 'wizard' },
-      });
-      expect(checked.problems).toContain(
-        `interface.${old}: is now \`interface.avatar\`: rename the key, its value is the same.`,
-      );
-      expect(
-        parseAgentspec({ ...BASE, interface: { [old]: 'wizard' } }).app
-          .interface.avatar,
-      ).toBeUndefined();
-    }
-    expect(
-      checkAgentspec({
-        ...BASE,
-        deployment: { hosted: { slug: 'desk', character_alone: true } },
-      }).problems,
-    ).toContain(
-      'deployment.hosted.character_alone: is now `deployment.hosted.avatar_alone`: rename the key.',
-    );
-  });
-
   it('read how the balloon shows the conversation, and refuse any other word', () => {
     for (const balloon of ['history', 'current'] as const) {
       const app = parseAgentspec({ ...BASE, interface: { balloon } }).app;
@@ -540,7 +515,7 @@ describe('the instant checks', () => {
     ).toContain('interface.balloon: is one of history, current.');
   });
 
-  it('takes hands-free, built 15 October 2026, and refuses a way to talk that is not one', () => {
+  it('takes hands-free, and refuses a way to talk that is not one', () => {
     const said = (voice: unknown) =>
       checkAgentspec({ ...BASE, voice }).problems;
     for (const input of ['push_to_talk', 'hands_free']) {

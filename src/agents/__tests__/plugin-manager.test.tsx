@@ -4,9 +4,7 @@
  */
 
 /**
- * The plugins manager from a button (the user, 21 November 2026: "reactor has
- * a plugin plugin-manager to list, enable, disable the plugins ... when user
- * will click on that icon in the footer the overlay will be shown"): its
+ * The plugins manager from a button: its
  * plugin is an agent UI a visitor has, in the footer by default and only in
  * an Agent workspace; its button draws nothing where no platform runs, opens a
  * labelled dialog holding Reactor's list of the page's plugins, whose
@@ -105,7 +103,7 @@ describe('the plugins manager’s plugin', () => {
     const footer = buildReactorFromPlugins([PluginManagerPlugin]);
     await footer.start();
     // In the row under the prompt, beside its controls, usable while the
-    // prompt is closed — not a row of its own below it (22 November 2026).
+    // prompt is closed — not a row of its own below it.
     expect(footer.getManifest(PLUGIN_MANAGER_PLUGIN_NAME)?.slots).toEqual([
       AgentSlots.promptStatus,
     ]);
@@ -207,7 +205,7 @@ describe('the plugins manager’s button', () => {
   });
 });
 
-describe('the plugins manager’s button beside the floating assistant (a click on datalayer.ai opened nothing, 22 November 2026)', () => {
+describe('the plugins manager’s button beside the floating assistant (a click on datalayer.ai opened nothing)', () => {
   afterEach(() => {
     document.documentElement.style.removeProperty(ASSISTANT_CLEARANCE_VAR);
   });
@@ -286,7 +284,7 @@ describe('the plugins manager’s button beside the floating assistant (a click 
   });
 });
 
-describe('the plugins manager’s width (the user, 22 November 2026: "should show up larger - make sure width is configurable via props")', () => {
+describe('the plugins manager’s width', () => {
   async function openedWith(width?: string | number): Promise<HTMLElement> {
     withPlatform([PluginManagerPlugin, DemoPlugin]);
     render(

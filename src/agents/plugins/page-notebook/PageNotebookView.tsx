@@ -6,8 +6,7 @@
 /**
  * The conversation's notebook in its side-panel tab, live: on the
  * workspace's kernel when its sandbox runs (the Agent's notebook view), and
- * otherwise on Python in this browser (the user, 24 November 2026: "for the
- * demo app, use the browser runtime instead"). It mirrors the in-memory
+ * otherwise on Python in this browser. It mirrors the in-memory
  * notebook the agent's tools write (`memoryNotebook`).
  */
 
@@ -61,9 +60,7 @@ export default function PageNotebookView({
     () => JSON.parse(JSON.stringify(EMPTY)) as INotebookContent,
     [],
   );
-  // The kernel indicator in its toolbar, as the document's (the user,
-  // 24 November 2026: "add the kernel indicator also in the notebook
-  // toolbar"): Python in this browser, its state followed as it changes.
+  // The kernel indicator in its toolbar, as the document's: Python in this browser, its state followed as it changes.
   const browserKernel =
     kernel.source === 'browser'
       ? ((pageBrowserSandbox().getKernelConnection() as IKernelConnection | null) ??

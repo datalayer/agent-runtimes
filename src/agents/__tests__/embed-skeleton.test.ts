@@ -11,8 +11,7 @@ const read = (file: string): string =>
   readFileSync(join(__dirname, '..', 'embed', file), 'utf8');
 
 /**
- * An embedded agent shows a skeleton at once, never "Loading…" (the
- * user, 15 November 2026): the loader draws one in each element before the
+ * An embedded agent shows a skeleton at once, never "Loading…": the loader draws one in each element before the
  * module is fetched, and the element draws its own while it reads the
  * agent.
  */

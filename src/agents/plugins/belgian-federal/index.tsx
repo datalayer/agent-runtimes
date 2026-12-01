@@ -5,7 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-belgian-federal` — the Belgian Federal
- * Assistant's frontend tools and what they draw (29 November 2026).
+ * Assistant's frontend tools and what they draw.
  *
  * Three tools of the `belgian-federal` set, run in the page with the
  * person's own session:

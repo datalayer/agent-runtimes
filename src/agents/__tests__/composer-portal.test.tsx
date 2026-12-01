@@ -4,10 +4,7 @@
  */
 
 /**
- * The Composer, full screen from the chat's toolbar (the user, 21 November
- * 2026: "a reactor plugin to show in a full screen portal the composer
- * (canvas, spec, python) … add that plugin to all the anonymous seed agents
- * … a new button to the agent toolbar"): its plugin is an agent UI that
+ * The Composer, full screen from the chat's toolbar: its plugin is an agent UI that
  * needs no connection, the eight agents of the public home and their demos
  * name it, its button opens a labelled full-screen dialog that Escape closes,
  * giving the focus back, and the dialog shows its host's Composer when the

@@ -5,8 +5,7 @@
 
 /**
  * MCP servers: the catalogue carries what each spec says of itself — where
- * to read about it and get its key, its tags, its env, and what its tools do
- * (the user, 7 November 2026).
+ * to read about it and get its key, its tags, its env, and what its tools do.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -39,7 +38,7 @@ describe('the MCP server catalogue', () => {
     });
   });
 
-  it('gives LinkedIn the person’s session from Settings when there, never required (the user, 15 November 2026)', () => {
+  it('gives LinkedIn the person’s session from Settings when there, never required', () => {
     const linkedin = MCP_SERVER_LIBRARY.linkedin;
     expect(linkedin.requiredEnvVars).toEqual([]);
     expect(linkedin.optionalEnvVars).toEqual(['LINKEDIN_LI_AT:0.0.1']);

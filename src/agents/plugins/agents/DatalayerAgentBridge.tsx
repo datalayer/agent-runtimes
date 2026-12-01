@@ -6,13 +6,7 @@
 /**
  * The Datalayer target: a real agent, launched from a spec.
  *
- * It used to be a *sandbox* setting. Choosing Datalayer told the host's own
- * agent-runtimes server to run its sandbox on a Datalayer runtime, which gave
- * a Jupyter server in the cloud and an agent still running locally. That is a
- * different thing from what the target says it is, and it showed: a person
- * picked Datalayer and stayed on whatever agent the host had.
- *
- * So this target goes through the agent hook instead — the same one every
+ * This target goes through the agent hook — the same one every
  * example uses — and asks for an agentspec by name. The platform allocates a
  * runtime, creates the agent on it from the spec, and hands back both halves:
  * the Jupyter ingress the notebook binds to, and the agent-runtimes base URL
@@ -98,8 +92,8 @@ export function DatalayerAgentBridge(): JSX.Element | null {
     /*
      * Tried again while the Anonymous Shared Runtime cannot be reached — a reup
      * rolling it, a refused preflight, a network change — rather than a
-     * dead chat that said "Failed to fetch" until the page was reloaded
-     * (14 November 2026). The sentence says what failed and when it is
+     * dead chat that said "Failed to fetch" until the page was reloaded.
+     * The sentence says what failed and when it is
      * tried again; a refusal in the runtime's own sentence is said once.
      */
     const ask = () => {
@@ -171,7 +165,7 @@ export function DatalayerAgentBridge(): JSX.Element | null {
    * AG-UI unless the agent names another: the workspace's chat speaks
    * AG-UI to an agent on a server (`/api/v1/ag-ui/<agent>/`). Left unsaid, a
    * bare spec's agent was created with the runtime's default, Vercel AI, and
-   * every message the workspace sent it on Datalayer was a 404 (2026-10-12).
+   * every message the workspace sent it on Datalayer was a 404.
    */
   const protocol: 'ag-ui' | 'vercel-ai' =
     createPayload?.transport === 'vercel-ai' ? 'vercel-ai' : 'ag-ui';

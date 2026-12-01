@@ -9,8 +9,8 @@
  * Every way of choosing — the footer's view icons ("Show the chat"), the
  * header's selector, the strip, `/editor` — arrives here. A choice is the
  * reader's own, so an editor that was closed while it waited to come back
- * (its sandbox not running yet) is no longer wanted: kept, it went on
- * filling the editor column, and "Show the chat" changed nothing on screen.
+ * (its sandbox not running yet) is not wanted any more: it does not come
+ * back.
  * The shell's word for no surface (`'none'`) and the chat's (`''`) are one.
  *
  * @module agents/plugins/chat/surfaceChoice

@@ -5,7 +5,7 @@
 
 /**
  * *Local* — a local agent with the Jupyter server it starts beside itself —
- * is held on the web for now (decided 2026-10-10): shown in the switch, said
+ * is held on the web for now: shown in the switch, said
  * why, not taken; and since it is the default target, a web page starts in
  * itself. Inside JupyterLab it is offered as before.
  */

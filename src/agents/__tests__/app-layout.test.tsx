@@ -292,7 +292,7 @@ describe('the split, on the page-layout plugin', () => {
       );
     });
     expect(separator.getAttribute('aria-valuenow')).toBe('60');
-    // Released: a move no longer drags it.
+    // Released: a move does not drag it.
     await act(async () => {
       separator.dispatchEvent(
         new MouseEvent('pointermove', { bubbles: true, clientX: 300 }),

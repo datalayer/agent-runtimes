@@ -10,8 +10,7 @@
  * outputs it finds when the kernel changes, and to the cells it inserts. A
  * cell that arrives another way (the agent's document, mirrored into the
  * view as a whole new state) held no kernel, and a cell run before the
- * kernel was there answered "No runtime connected" (the user, 24 November
- * 2026, on a public demo whose Python starts in the browser). Here:
+ * kernel was there answered "No runtime connected". Here:
  *
  * - every output in the editor is kept on the kernel, after each update;
  * - while a kernel is on its way (`awaiting`), Shift+Enter in a cell says

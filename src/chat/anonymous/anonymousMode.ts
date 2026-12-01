@@ -4,7 +4,7 @@
  */
 
 /**
- * A conversation run as an anonymous visitor (the user, 15 November 2026):
+ * A conversation run as an anonymous visitor:
  * what the chat is told (`runAsAnonymous`, `maxTurns`, where *Sign in* goes),
  * what it says, and the visitor's turns as this browser counts them.
  *

@@ -528,7 +528,7 @@ describe('the balloon’s history, from the chat’s conversation', () => {
   });
 });
 
-describe('the way to the conversation on the page (13 November 2026)', () => {
+describe('the way to the conversation on the page', () => {
   const words = CHAT_WORDS.en;
 
   it('stands above its own composer when the composer reaches its corner, never over it', () => {
@@ -597,7 +597,7 @@ describe('the way to the conversation on the page (13 November 2026)', () => {
   });
 });
 
-describe('the balloon carries its own prompt (13 November 2026)', () => {
+describe('the balloon carries its own prompt', () => {
   const words = CHAT_WORDS.en;
 
   function composerOf(disabled = false) {

@@ -136,7 +136,7 @@ export function browserSource(): ServiceManagerSource {
        * it (the site's headless JupyterLab and its extensions) asked the site
        * itself for `/api/sessions`, `/api/kernelspecs`, `/datalayer/config`
        * and the rest, and parsed its HTML as JSON (the Studio's agent
-       * page, its Preview in the browser kept mounted, 22 November 2026).
+       * page, its Preview in the browser kept mounted).
        */
       const restore = borrowPageJupyterConfig(jupyterReact);
       try {

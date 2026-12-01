@@ -6,8 +6,7 @@
 /**
  * `@datalayer/agent-plugin-chat-view` — the bare conversation, one click away.
  *
- * The footer icon that clears the editor column: the view the selector used
- * to call "None", renamed to what it actually is. Requires the input-prompt
+ * The footer icon that clears the editor column. Requires the input-prompt
  * plugin, whose footer the icon sits in.
  *
  * @module agents/plugins/chat-view

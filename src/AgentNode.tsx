@@ -863,8 +863,7 @@ export function AgentNode() {
   // The billing entity selector reads the signed-in user from the core IAM
   // store, which this page fills by asking IAM `whoami` with the node's token.
   // When that call fails the core store logs its user out while the node's own
-  // token stays — and the page used to sit there "loading" a user that was
-  // never coming. A token past its `exp` is signed out at once; one that IAM
+  // token stays. A token past its `exp` is signed out at once; one that IAM
   // rejects is retried briefly (a plane still starting), then signed out too.
   const [identityAttempt, setIdentityAttempt] = useState(0);
   const expireSession = useCallback(
@@ -1262,9 +1261,8 @@ export function AgentNode() {
   // The restore effect above decides that once, when the page loads, so that
   // it can send the reader to the chat once and not on every tick. But the
   // answer changes: an agent launched later from the gallery, by another tab,
-  // or through the API (the SaaS, say) used to leave the header's Chat
-  // disabled for as long as the page stayed open, while the gallery — which
-  // refetches — plainly showed the agent as active.
+  // or through the API (the SaaS, say) enables the header's Chat, as the
+  // gallery — which refetches — shows the agent as active.
   useEffect(() => {
     if (!token || !configurationLoaded) {
       return;

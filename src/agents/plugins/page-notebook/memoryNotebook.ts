@@ -4,9 +4,7 @@
  */
 
 /**
- * The conversation's notebook, in memory (the user, 24 November 2026: "the
- * notebook and document tools ... should be able to manipulate in memory
- * documents"). jupyter-react's notebook tools act on the adapter registered
+ * The conversation's notebook, in memory. jupyter-react's notebook tools act on the adapter registered
  * in its store; that adapter was the side panel's live notebook, and a panel
  * not shown (or waiting for a runtime) left the tools with no notebook.
  *

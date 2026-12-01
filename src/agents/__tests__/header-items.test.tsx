@@ -4,7 +4,7 @@
  */
 
 /**
- * A header UI in the chat's title bar (the user, 18 November 2026): its
+ * A header UI in the chat's title bar: its
  * buttons, drop-downs and indicators, the frontend tool that sets them, and
  * what goes to the agent with a run.
  *

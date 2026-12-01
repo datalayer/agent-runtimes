@@ -5,12 +5,11 @@
 
 /**
  * A component's properties, as a builder configures them, in
- * the page's theme — the person's own (changed 2026-10-06): a
+ * the page's theme — the person's own: a
  * component of Datalayer's own as a form drawn from its JSON Schema with
  * `@datalayer/primer-rjsf`, validated as it is filled; a standard one with
  * its properties named as the catalog's JSON Schema gives them. One
- * form for the components page and the Canvas's properties panel
- *.
+ * form for the components page and the Canvas's properties panel.
  *
  * @module agents/composer/ComponentProperties
  */

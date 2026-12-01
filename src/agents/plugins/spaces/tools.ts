@@ -5,9 +5,7 @@
 
 /**
  * The person's Datalayer Spaces as frontend tools, run in their page with
- * their own sign-in (the user, 24 November 2026: "list spaces, list items
- * by space, list items by space and type (document, notebook) and load,
- * display in tabs and save items").
+ * their own sign-in.
  *
  * - `spacesList()`: the spaces the person belongs to;
  * - `spacesListItems({spaceUid})`: a space's documents and notebooks;

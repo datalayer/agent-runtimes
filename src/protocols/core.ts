@@ -4,7 +4,7 @@
  */
 
 /**
- * The agent protocols, each a Reactor Plugin (decided 2026-10-12)
+ * The agent protocols, each a Reactor Plugin
  * — the TypeScript twin of `agent_runtimes.protocols`.
  *
  * Every protocol is a Plugin declaring its Contribution Points

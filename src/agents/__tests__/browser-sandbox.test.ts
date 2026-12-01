@@ -17,8 +17,7 @@
  * manager published as the page's, every Jupyter client started after it
  * asked the site itself for `/api/sessions`, `/api/kernelspecs`,
  * `/datalayer/config` and the rest, parsing its HTML as JSON (the Studio's
- * agent page, its Preview in the browser kept mounted, 22 November
- * 2026).
+ * agent page, its Preview in the browser kept mounted).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

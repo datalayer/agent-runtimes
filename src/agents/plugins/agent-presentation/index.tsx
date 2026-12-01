@@ -152,7 +152,7 @@ export function agentPresentationComponent(
       when: application => presentationOf(application) !== '',
       // Its own Close cross: the shell draws none.
       closes: true,
-      // Open when the workspace starts, when the host asks (the home page and /agents, 28 November 2026).
+      // Open when the workspace starts, when the host asks (the home page and /agents).
       ...(options.openAtStart ? { openAtStart: true } : {}),
     },
   };

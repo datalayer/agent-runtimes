@@ -4,8 +4,7 @@
  */
 
 /**
- * What the conversation's document runs its cells on, on its toolbar (the
- * user, 24 November 2026: "show also the kernel indicator in the toolbar"):
+ * What the conversation's document runs its cells on, on its toolbar:
  * which kernel — Python in this browser, or the workspace's runtime — and
  * its state, starting, idle or busy. The light is the notebook toolbar's
  * (`KernelIndicator`, with its details on hover); the words beside it say

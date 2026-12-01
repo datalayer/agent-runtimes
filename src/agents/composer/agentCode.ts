@@ -197,7 +197,7 @@ export const papRoleDecidedBy = (
 
 /**
  * The `app.py` an agent written in Python keeps in its item, beside
- * the Agentspec it builds (decided 2026-10-06): saved by `agent specs push`,
+ * the Agentspec it builds: saved by `agent specs push`,
  * versioned with the spec, written back by `agent specs pull`.
  */
 export type AgentCodeFile = { file: string; text: string };

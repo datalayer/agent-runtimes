@@ -242,7 +242,7 @@ export interface FrontendToolDefinition<
    * the page keeps pushing events through `subscribe` until the
    * subscription ends. The harness tells the model each event as a turn it
    * did not ask for (an arena says where the ball is rather than waiting to
-   * be asked, 6 November 2026).
+   * be asked).
    */
   streams?: boolean;
 

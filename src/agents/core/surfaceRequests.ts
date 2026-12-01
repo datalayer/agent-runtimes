@@ -12,16 +12,12 @@
  * would make every caller a co-owner of the chat's layout.
  *
  * But a command runs outside the component tree, and `/notebook` has to be
- * able to open the notebook. Both editor commands used to call
- * `setActiveViewType('chat')` and stop there, which shows the chat and leaves
- * whichever surface was already open — so on the chat view, where a reader
- * usually is, they did nothing at all.
+ * able to open the notebook, not only the chat view.
  *
  * This is the narrow channel between the two: a command asks, the chat
  * answers, and nobody else gains a way to set the chat's state. `requestSurface`
  * reports whether anything was listening, so a command invoked with no chat on
- * screen can say so rather than failing silently — which is how this went
- * unnoticed.
+ * screen can say so rather than failing silently.
  *
  * @module agents/core/surfaceRequests
  */

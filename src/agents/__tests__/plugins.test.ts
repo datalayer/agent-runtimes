@@ -9,14 +9,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 /*
  * These suites drive *Local* — a local agent with the Jupyter server it
- * starts — which is offered inside JupyterLab and held on the web since
- * 2026-10-10 (`heldTargetReason`). They run as JupyterLab does, so Local is
+ * starts — which is offered inside JupyterLab and held on the web
+ * (`heldTargetReason`). They run as JupyterLab does, so Local is
  * there to drive; `held-targets.test.ts` holds the web to its side.
  */
 vi.mock('../plugins/agents/host', () => ({ insideJupyterLab: () => true }));
 import { buildReactorFromPlugins, configurePlugin } from '@datalayer/reactor';
 import {
-  AgentChatSurface,
   AgentCommand,
   AgentViewType,
   canOpenView,
@@ -154,7 +153,7 @@ describe('the editor plugins', () => {
     const reactor = buildReactorFromPlugins([NotebookPlugin, DocumentPlugin]);
     reactor.start();
 
-    expect(reactor.getContributions(AgentChatSurface).map(v => v.id)).toEqual([
+    expect(reactor.getContributions(AgentEditorView).map(v => v.id)).toEqual([
       'notebook',
       'document',
     ]);
@@ -168,7 +167,7 @@ describe('the editor plugins', () => {
     const reactor = buildReactorFromPlugins([NotebookPlugin, DocumentPlugin]);
     reactor.start();
 
-    const surfaces = reactor.getContributions(AgentChatSurface);
+    const surfaces = reactor.getContributions(AgentEditorView);
     const notebook = surfaces.find(v => v.id === 'notebook')!.value;
     const document = surfaces.find(v => v.id === 'document')!.value;
 
@@ -187,7 +186,7 @@ describe('the editor plugins', () => {
     const reactor = buildReactorFromPlugins([NotebookPlugin, DocumentPlugin]);
     reactor.start();
 
-    expect(reactor.getContributions(AgentChatSurface).map(v => v.id)).toEqual([
+    expect(reactor.getContributions(AgentEditorView).map(v => v.id)).toEqual([
       'notebook',
       'document',
     ]);
@@ -241,7 +240,7 @@ describe('the editor plugins', () => {
 
     reactor.disable('@datalayer/agent-plugin-document');
 
-    expect(reactor.getContributions(AgentChatSurface).map(v => v.id)).toEqual([
+    expect(reactor.getContributions(AgentEditorView).map(v => v.id)).toEqual([
       'notebook',
     ]);
   });
@@ -260,7 +259,7 @@ describe('the chat plugin', () => {
     );
   });
 
-  it('no longer owns the editor point — the shell does', () => {
+  it('does not own the editor point — the shell does', () => {
     const reactor = buildReactorFromPlugins([ShellPlugin]);
     reactor.start();
     expect(reactor.getManifest(ShellPlugin.name)?.contributionPoints).toContain(
@@ -357,13 +356,9 @@ describe('moving the sandbox', () => {
     const configured = asked.filter(a => a.url.endsWith('/sandbox/configure'));
     const restarted = asked.filter(a => a.url.endsWith('/sandbox/restart'));
     /*
-     * Datalayer is not among them, and that is the point.
-     *
-     * It used to tell the *host's* server to put its sandbox on a Datalayer
-     * runtime — a Jupyter server in the cloud with the agent still running
-     * locally. It now allocates a runtime and creates an agent on it from an
-     * agentspec, which `DatalayerAgentBridge` does through the agent hook and
-     * no `configure` call can express.
+     * Datalayer is not among them: it allocates a runtime and creates an
+     * agent on it from an agentspec, which `DatalayerAgentBridge` does
+     * through the agent hook and no `configure` call can express.
      */
     expect(
       configured.map(a => (a.body as { variant: string }).variant),
@@ -491,8 +486,8 @@ describe('moving the sandbox', () => {
       const sandbox =
         reactor.getOutput<AgentsOutput>(AGENTS_PLUGIN_NAME)!.sandbox;
       const disconnect = sandbox.connect('agent-workspace');
-      // Starting there is not a switch, and used to create nothing: the
-      // header said running and the first message came back 404.
+      // Starting there is not a switch, and still creates the agent: else
+      // the header says running and the first message comes back 404.
       expect(sandbox.snapshot.peek().state).toBe('starting');
       for (let i = 0; i < 5 && asked.length < 2; i += 1) {
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -524,7 +519,7 @@ describe('moving the sandbox', () => {
     try {
       const sandbox = build('browser');
       // A server-backed target, since that is what a server can refuse.
-      // Datalayer no longer asks the host's server for anything.
+      // Datalayer asks the host's server for nothing.
       await expect(sandbox.setTarget('jupyter')).rejects.toThrow(/could not/i);
       expect(sandbox.target.peek()).toBe('browser');
     } finally {
@@ -573,7 +568,7 @@ describe('moving the sandbox', () => {
     const reactor = buildReactorFromPlugins([NotebookPlugin]);
     reactor.start();
     const notebook = reactor
-      .getContributions(AgentChatSurface)
+      .getContributions(AgentEditorView)
       .find(v => v.id === 'notebook')!.value;
 
     // The notebook does not care where the kernel lives.

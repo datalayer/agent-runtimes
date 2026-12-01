@@ -42,7 +42,7 @@ export function deploymentOfPayload(
 
 /**
  * The thread a deployment's chat opens on when its host gave none: a new one,
- * `id` (the release gates, found on r1, 14 October 2026).
+ * `id`.
  *
  * A deployment's agent serves every visitor, and what its runtime holds in
  * memory is the last run's, whoever ran it: drawn as the page's

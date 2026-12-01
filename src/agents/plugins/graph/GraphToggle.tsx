@@ -6,10 +6,8 @@
 /**
  * The button that opens the plugin graph, and closes it again.
  *
- * It belongs to the graph plugin rather than to the sidebar that renders it.
- * The sidebar used to draw it and had to ask, by name, whether a graph view
- * was mounted before showing it — which is a panel knowing about a plugin.
- * Contributed here, the button simply goes when the plugin does.
+ * It belongs to the graph plugin rather than to the sidebar that renders it:
+ * contributed here, the button goes when the plugin does.
  *
  * @module agents/plugins/graph/GraphToggle
  */

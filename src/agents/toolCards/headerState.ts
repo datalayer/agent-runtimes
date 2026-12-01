@@ -4,10 +4,7 @@
  */
 
 /**
- * A header UI's state, read from the conversation (the user, 18 November
- * 2026: "the chat can interact to share visual indications (labels,
- * indicators) — plugins associated with frontend tools should be able to
- * support such interactions").
+ * A header UI's state, read from the conversation.
  *
  * A header UI (`agentspecs/ui/<id>.yaml`, `header`) declares three items at
  * most — buttons, drop-downs, indicators — and one frontend tool,

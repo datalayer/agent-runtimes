@@ -42,8 +42,8 @@
   if (globals['__webpack_public_path__'] === undefined) {
     globals['__webpack_public_path__'] = '';
   }
-  // A skeleton in each element at once, before the module is even fetched
-  // (the user, 15 November 2026: never a loading sentence). Light DOM, so the
+  // A skeleton in each element at once, before the module is even fetched.
+  // Light DOM, so the
   // element's shadow root hides it the moment the module defines it; the
   // element then removes it. Inline only: a floating mode draws nothing in
   // the page until it opens.

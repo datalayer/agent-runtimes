@@ -10,8 +10,7 @@
 export const POPPY_ICON = '@primer/octicons-react:arrow-switch';
 
 /**
- * A Personal Agent Protocol tool, which the chat calls Poppy (the user, 27
- * November 2026): `pap_<action>` (a visitor's) or `pap_<company>_pap_<action>`
+ * A Personal Agent Protocol tool, which the chat calls Poppy: `pap_<action>` (a visitor's) or `pap_<company>_pap_<action>`
  * (a company's, its domain in plain characters, `poppy_connections.server_id`).
  * Its id is kept; only what is shown says Poppy.
  */

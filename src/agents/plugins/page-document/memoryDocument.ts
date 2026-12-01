@@ -4,9 +4,7 @@
  */
 
 /**
- * The conversation's document, in memory (the user, 24 November 2026: "the
- * notebook and document tools ... should be able to manipulate in memory
- * documents"). The document tools act on a Lexical editor registered in
+ * The conversation's document, in memory. The document tools act on a Lexical editor registered in
  * jupyter-lexical's store; that editor was the one the side panel mounts,
  * and a panel that was not shown (or waited for a runtime) left the tools
  * with no document. Here the document is an editor of its own, built with
@@ -14,8 +12,7 @@
  * from the first tool call. The panel shows and edits it (`useMirror`); it
  * is never needed for the tools to work.
  *
- * Its Jupyter cells run on the page's kernel (the user, 24 November 2026:
- * "It should be connected to the pyodide browser runtime"): the panel binds
+ * Its Jupyter cells run on the page's kernel: the panel binds
  * it (`bindPageDocumentKernel`) to the kernel the view runs on, the
  * workspace's or Python in this browser, so a cell the agent inserts or runs
  * here runs where the person's do. The Jupyter behaviour itself (inserting a

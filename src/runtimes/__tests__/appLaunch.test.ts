@@ -228,7 +228,7 @@ describe('the hook and the bridge', () => {
   });
 });
 
-describe('one runtime per visit to a deployment (13 November 2026)', () => {
+describe('one runtime per visit to a deployment', () => {
   it('goes on with the runtime launched for the same deployment, never another’s, never an expired one', async () => {
     const { reusesAgentRuntime } = await import('../../hooks/useAgentRuntimes');
     const now = 1_794_588_000;

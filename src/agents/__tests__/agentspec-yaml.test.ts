@@ -307,7 +307,7 @@ describe('writing a file afresh', () => {
     );
   });
 
-  it('assumes no accent when it names none, and writes one when it does (2026-10-07)', () => {
+  it('assumes no accent when it names none, and writes one when it does', () => {
     const plain = parseAgentspec({ id: 'a', name: 'A', kind: 'chat' }).app;
     expect(plain.interface.accent).toBeUndefined();
     expect(writeAgentspecYaml(plain)).not.toContain('accent:');

@@ -67,7 +67,7 @@ export interface BattleStanding {
 
 /** What the referee says. */
 export interface BattleVerdict {
-  /** `unconfirmed` (the user, 7 November 2026): the referee named a winner whose evals did not all pass — the page says what failed, and no winner. */
+  /** `unconfirmed`: the referee named a winner whose evals did not all pass — the page says what failed, and no winner. */
   outcome: 'won' | 'draw' | 'unfinished' | 'unconfirmed';
   /** The winner's id, when there is one. */
   winner?: string;
@@ -254,9 +254,7 @@ export function startRecord(spec: BattleSpec, startedAt: number): BattleRecord {
 
 /**
  * Whether the Battle's own rule ends it now: a race once every contestant is
- * done (the user, 7 November 2026: the slowest may be the one whose tests
- * pass, so nobody is stopped on the first answer; the first done still
- * ranks first), a game once the arena says so, a challenge once everyone is
+ * done, a game once the arena says so, a challenge once everyone is
  * done. The clock ends any of them.
  */
 export function ruleEnds(

@@ -4,8 +4,7 @@
  */
 
 /**
- * The locked chips a visitor sees in the title bar (the user, 15 November
- * 2026: "the marketer is not showing the login button"): each with its
+ * The locked chips a visitor sees in the title bar: each with its
  * words, each signing the visitor in as the host said, none calling a route.
  */
 

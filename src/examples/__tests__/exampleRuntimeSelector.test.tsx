@@ -4,8 +4,7 @@
  */
 
 /**
- * Every example shows where it runs, and is the example it says it is (the
- * user, 22 November 2026): the runtime selector — Browser, Local, Jupyter,
+ * Every example shows where it runs, and is the example it says it is: the runtime selector — Browser, Local, Jupyter,
  * Datalayer — is the shared header's, on every registered example, a target
  * an example cannot run on disabled with why; each example key loads a module
  * of its own, and a load that lands after another was asked never mounts.

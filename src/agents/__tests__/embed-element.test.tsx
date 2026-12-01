@@ -701,7 +701,7 @@ deployment:
   it('asks the AI plane for a visitor’s token when the snippet names no api, the platform’s configuration over it, api over both', async () => {
     // A bare <datalayer-agent agent="…">: ai-inference is on the AI plane with
     // the agents that call it (run1); a bundle that asked prod1 for the
-    // visitor's token got "Failed to fetch" (28 October 2026).
+    // visitor's token got "Failed to fetch".
     const configuration = coreStore.getState().configuration;
     const visitorsOf = async (attributes: Record<string, string>) => {
       seen.renderer.length = 0;

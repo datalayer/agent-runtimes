@@ -98,10 +98,9 @@ export const SANDBOX_TARGETS: readonly SandboxTarget[] = [
  * in the switch, held, saying so.
  *
  * *Local* is a local agent with the Jupyter server it starts beside itself,
- * and a web page has no machine of the reader's to start them on. Decided
- * 2026-10-10 (Eric): not offered on the web for now, and left in the switch,
- * held, so that a reader sees what exists and why it is not here. Inside
- * JupyterLab it is offered as before — the same line the code-sandbox picker
+ * and a web page has no machine of the reader's to start them on: not
+ * offered on the web, and left in the switch, held, so that a reader sees
+ * what exists and why it is not here. Inside JupyterLab it is offered — the same line the code-sandbox picker
  * draws for a Jupyter Server's kernels (`codeSandboxProviders`).
  */
 export function heldTargetReason(
@@ -115,8 +114,7 @@ export function heldTargetReason(
   // A host that names its own agent-runtimes server — `app.mount`, `agent specs
   // run --web` — is not asking for the reader's machine:
   // Local is that server, and it is offered. Held, every message of a page
-  // served by its own server went to the Anonymous Shared Runtime instead
-  // (seen 2026-10-10 on 1.3.96).
+  // served by its own server went to the Anonymous Shared Runtime instead.
   if (target === 'local' && !serverUrl && !insideJupyterLab()) {
     return 'Not offered on the web for now: a local agent and the Jupyter server it starts run beside JupyterLab, not in a page.';
   }
@@ -173,14 +171,9 @@ export const TARGET_SPECS: Record<SandboxTarget, SandboxTargetSpec> = {
     hasAgent: true,
     noAgentReason: '',
     /*
-     * No `configure`, and that is the change.
-     *
-     * It used to tell the *host's* agent-runtimes server to put its sandbox on
-     * a Datalayer runtime — a Jupyter server in the cloud with the agent still
-     * running locally, which is not what the target says it is. A person
-     * picked Datalayer and stayed on whatever agent the host had.
-     *
-     * The agent is launched from an agentspec instead, by
+     * No `configure`: the host's agent-runtimes server is not asked to put
+     * its sandbox on a Datalayer runtime. The agent is launched from an
+     * agentspec, by
      * `DatalayerAgentBridge`, which reports the runtime it gets back.
      */
   },
@@ -299,11 +292,9 @@ export function createSwitchableSandboxService({
     /*
      * Local needs both: an agent, and a sandbox told where to be.
      *
-     * It used to return here, having started the agent — and never sent the
-     * `configure` below. The sandbox therefore kept whatever it was last set
-     * to, so arriving from the Jupyter target left the local agent executing
-     * on the anonymous server at prod1: `!hostname` in a cell answered with
-     * a pod name from the cloud.
+     * Without the `configure` below, the sandbox keeps whatever it was last
+     * set to: arriving from the Jupyter target, the local agent would execute
+     * on the anonymous server in the cloud.
      *
      * Starting the agent is a precondition for the switch, not the whole of
      * it. The configure that follows is what makes the sandbox colocated.

@@ -1263,7 +1263,7 @@ export const agentRuntimeStore = createStore<AgentRuntimeStore>()(
             editorModeByRuntime: state.editorModeByRuntime,
             // And the delegations already streamed: they are part of the
             // transcript — the boxes under the tool cards — not of the socket
-            // session, and a reconnect used to blank every one of them.
+            // session, and a reconnect keeps them.
             subagentActivity: state.subagentActivity,
           }));
         },

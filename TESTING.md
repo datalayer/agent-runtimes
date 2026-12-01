@@ -137,8 +137,7 @@ npm run test:pictures:accept
 ## The Cloudflare model specs against Cloudflare's listing
 
 `agentspecs/agentspecs/models/cloudflare-wrk-*.yaml` name models Cloudflare Workers AI
-serves, and the catalogue moves (a model the specs could have named in September
-2026 had been deprecated in May). Before a release of the specs:
+serves, and the catalogue moves. Before a release of the specs:
 
 ```bash
 CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… python scripts/check-cloudflare-models.py

@@ -4,8 +4,7 @@
  */
 
 /**
- * A deck built in the page with frontend tools (the user, 18 November 2026:
- * "add to the marketer the frontend tools to create slides").
+ * A deck built in the page with frontend tools.
  *
  * - the tools are typed, and each checks what it is given in the page: a
  *   refusal is a sentence, and the deck stands as it was;

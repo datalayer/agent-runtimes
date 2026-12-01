@@ -52,7 +52,7 @@ export function rehypeHtmlAsText() {
 
 const { raw, ...withoutRaw } = defaultRehypePlugins;
 if (!raw) {
-  // Streamdown no longer names its raw-HTML plugin `raw`: what it parses
+  // Streamdown does not name its raw-HTML plugin `raw`: what it parses
   // has to be read again before these plugins are trusted.
   throw new Error(
     "Streamdown's rehype plugins have no `raw`: markdownWithoutHtml cannot say what it leaves out.",

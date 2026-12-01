@@ -4,8 +4,7 @@
  */
 
 /**
- * The limited-preview indicator beside the composer (the user, 20 November
- * 2026), in place of the box that sat on top of a visitor's chat: shown only
+ * The limited-preview indicator beside the composer, in place of the box that sat on top of a visitor's chat: shown only
  * to an anonymous visitor, with the turns left today, its overlay saying the
  * rest (sign in to save your work, what is disabled, Sign in — or the host's
  * call to action), the agent's note and flash, and what it publishes for the

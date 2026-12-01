@@ -5,7 +5,7 @@
 
 /**
  * The limited preview of an anonymous visitor's chat, as the indicator says
- * it and the agent reads and marks it (the user, 20 November 2026).
+ * it and the agent reads and marks it.
  *
  * What it holds comes from the chat's anonymous state (`useAnonymousChat`):
  * the turns the visitor has taken today as the chat counts them, the day's

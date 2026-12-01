@@ -42,8 +42,8 @@ describe('everyone that names one', () => {
   ])('reads the one the workspace minted — %s', file => {
     const source = readFileSync(join(PLUGINS, file), 'utf8');
     expect(source).toContain('workspace.surfaceId');
-    // Deriving one locally is what drifted, and deriving it from the agent
-    // renamed the surface on every switch — which threw the notebook away.
+    // Derived from the agent, it would rename the surface on every switch —
+    // and throw the notebook away.
     expect(source).not.toContain('`agent-${workspace.agentId');
     expect(source).not.toContain('agentSurfaceId(workspace.agentId)');
   });

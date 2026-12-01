@@ -4,8 +4,7 @@
  */
 
 /**
- * An agent as an appearance on stage plays it (the user, 7 November
- * 2026): its spec with what a Battle's contestant or a scene's cast member
+ * An agent as an appearance on stage plays it: its spec with what a Battle's contestant or a scene's cast member
  * overrides — the model, the instructions, the skills, the context — each
  * whole when said, the rest the agent's own. The instructions are told
  * after its system prompt. Pure.

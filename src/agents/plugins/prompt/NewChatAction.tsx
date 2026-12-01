@@ -6,9 +6,9 @@
 /**
  * The + in the prompt's footer: start the conversation over.
  *
- * The chat header carries the same control, and a workspace that hides that
- * header — the Agent Shell does — used to lose the only way to reset. This one
- * lives with the composer, which is on screen in every placement.
+ * The chat header carries the same control, and a workspace may hide that
+ * header — the Agent Shell does. This one lives with the composer, which is
+ * on screen in every placement.
  *
  * It presses the `/new` command rather than reaching into the chat, so the
  * button and the slash command cannot drift: one intent, one path, and the

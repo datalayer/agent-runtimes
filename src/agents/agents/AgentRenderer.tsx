@@ -319,7 +319,7 @@ export type AgentRendererProps = Omit<AgentEmbedProps, 'agentId'> & {
   /**
    * Draw its computer alone beside its page: what a deployment's
    * owner and the editors of its agent see of it at its address — its
-   * runtime shows it to them only (decided 2026-10-06). Implied by `sidebar`.
+   * runtime shows it to them only. Implied by `sidebar`.
    */
   computer?: boolean;
   /**
@@ -565,24 +565,21 @@ export function agentPreset(
       // What its code opens beside the conversation: a side
       // panel, a page of its own; nothing drawn while nothing is open.
       AgentElementsPlugin,
-      // Its UI plugins, said over its agent's (`effectiveUiOf`, the user,
-      // 29 November 2026): its agent's `ui` first (the Marketer's post
+      // Its UI plugins, said over its agent's (`effectiveUiOf`): its agent's `ui` first (the Marketer's post
       // previews, the Shopper's basket…), then its own, each once — to a
       // visitor, only those that need no connection of theirs.
       // The Composer button besides, every chat's unless it leaves it out
-      // (`drawnUiOf`, the user, 21 November 2026).
+      // (`drawnUiOf`).
       ...agentUiPluginsFor(drawnUiOf({ ...app, ui: effectiveUiOf(app) }), {
         anonymous: visitor,
       }),
       // To a visitor, what of it needs their own connection, locked in the
-      // title bar, each signing them in (the user, 15 November 2026: the
-      // Marketer's *Sign in to LinkedIn*).
+      // title bar, each signing them in.
       ...(visitor ? lockedUiPluginsFor(keptFromVisitor) : []),
     ],
     workspace: {
       ...agentLayoutOptions(app),
-      // And named by the limited-preview indicator as disabled (the user,
-      // 20 November 2026): the agent's own, not the bootstrap spec's.
+      // And named by the limited-preview indicator as disabled: the agent's own, not the bootstrap spec's.
       ...(visitor ? { disabledUi: keptFromVisitor } : {}),
     },
   };
@@ -646,7 +643,7 @@ const NO_PLUGINS: PluginRef[] = [];
  * modes: its bubbles and its one button in its own colour, and
  * not in the theme's default — the chat sets its theme again inside it, so
  * what the page around it set does not reach in. The accents are the theme
- * system's: laid over whatever theme it wears (decided 2026-10-07).
+ * system's: laid over whatever theme it wears.
  * Naming none, it wears the theme's own colours: nothing is laid.
  */
 export function agentThemeOverrides(
@@ -856,7 +853,7 @@ export function AgentRenderer({
     speech?.modelsUrl,
   ]);
   /*
-   * Run as an anonymous visitor (the user, 15 November 2026): on the
+   * Run as an anonymous visitor: on the
    * Anonymous Shared Runtime, where the chat mints the temporary key itself — a host
    * that says anonymous and names no Anonymous Shared Runtime is told, not run.
    */

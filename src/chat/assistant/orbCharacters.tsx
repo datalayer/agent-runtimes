@@ -9,7 +9,7 @@
  * it, in the theme's own bright colours, acting out each of the assistant's
  * states (greeting, thinking, working, waiting, speaking, paused, goodbye)
  * as the design library draws them. One orb, `orb`: the iridescent one was
- * dropped (27 October 2026), the themed one kept and named Orb.
+ * dropped, the themed one kept and named Orb.
  *
  * The design library is loaded when an orb is first drawn, not when this
  * module is read: the characters' catalogue, the Canvas's toolbox and the

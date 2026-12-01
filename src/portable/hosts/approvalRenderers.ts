@@ -12,12 +12,10 @@ import type { ApprovalPresentation } from './contracts';
  * presented is named by the renderer, or the card fails closed. An unknown
  * tool, an argument the renderer does not know, an attachment, and every
  * action that is not mail (reads, writes, other sends, destructive, financial,
- * publishing, executing) are reviewed in Datalayer (decided by the user on 16 October 2026: mail only),
- * but for a company's `pap_confirm`, decided in a host with the operation's
- * exact revision since 28 October 2026 (the user's decision).
- * They render ai-agents' presentation v1, a different input
- * from `../approvals.ts` and `../approvalCard.ts`. Moved from the Slack
- * service.
+ * publishing, executing) are reviewed in Datalayer (mail only), but for a
+ * company's `pap_confirm`, decided in a host with the operation's exact
+ * revision. They render ai-agents' presentation v1, a different input from
+ * `../approvals.ts` and `../approvalCard.ts`.
  *
  * @module portable/hosts/approvalRenderers
  */
@@ -43,7 +41,7 @@ type Renderer = Readonly<{
 
 /**
  * Action classes that are decided in Datalayer only: every class but `send`,
- * since only mail is decided in a host (decided by the user on 16 October 2026).
+ * since only mail is decided in a host.
  */
 export const DATALAYER_ONLY = new Set<ApprovalPresentation['action_class']>([
   'read',
@@ -191,8 +189,7 @@ export const PAP_CONFIRM_KEYS = [
 ] as const;
 
 /**
- * A company's operation the person approves (decided by the user 28 October
- * 2026): the company by its name and domain, its own summary, every term and
+ * A company's operation the person approves: the company by its name and domain, its own summary, every term and
  * what the terms check found, the operation and its **exact revision**, opaque
  * — a decision is on that revision and no other; a changed revision is another
  * approval. A missing company, summary, operation, revision, expiry or digest

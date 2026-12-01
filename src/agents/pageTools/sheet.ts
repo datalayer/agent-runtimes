@@ -4,8 +4,7 @@
  */
 
 /**
- * A spreadsheet an agent fills in the page (the user, 18 November 2026: "add
- * to the accountant the frontend tools to create spreadsheets").
+ * A spreadsheet an agent fills in the page.
  *
  * The tools work on a real Datalayer Cells model: each is one of the model's
  * own commands, so what the agent writes, what the person types in the grid

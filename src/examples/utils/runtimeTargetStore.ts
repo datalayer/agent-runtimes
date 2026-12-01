@@ -13,8 +13,8 @@
  * in the model means the chat can be shown and switched off with a reason,
  * rather than each example guessing.
  *
- * The browser used to be the second such target. It has an agent now: the loop
- * turns in the page with the Vercel AI SDK, which needs no server behind it.
+ * The browser has an agent: the loop turns in the page with the Vercel AI SDK,
+ * which needs no server behind it.
  * The spec's own `harness` does not decide that — the location does, because
  * the browser cannot turn a pydantic-ai loop whatever a spec asks for.
  *

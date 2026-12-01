@@ -198,8 +198,7 @@ export interface IDatalayerEnvironment {
   /**
    * The variants of `variants` a sandbox can actually start on: those whose
    * artifact is built. A variant missing from this list has nothing to launch,
-   * and is offered with a build instead. Absent on a platform entry,
-   * and from an older Runtimes.
+   * and is offered with a build instead. Absent on a platform entry.
    */
   availableVariants?: string[];
 
@@ -296,8 +295,7 @@ export interface IEnvironmentVersionRecord {
   /**
    * Every variant's Appendix B check 5 (its installed package versions), as
    * `{ variant: { package: version } }`, once a variant's smoke test has
-   * reported it. Absent from an older Runtimes and
-   * `{}` until the first variant reports.
+   * reported it. `{}` until the first variant reports.
    */
   packageReport?: Record<string, Record<string, string>>;
   failureCode: string;
@@ -308,8 +306,7 @@ export interface IEnvironmentVersionRecord {
   deprecatedAt: string | null;
   /**
    * The promotion that last made this version the promoted one, kept after a
-   * later one is promoted; `null` for a version never promoted, and absent
-   * from an older Runtimes.
+   * later one is promoted; `null` for a version never promoted.
    */
   promotion?: IEnvironmentPromotionRecord | null;
   /** What a conditional write names in `If-Match`. */
@@ -477,8 +474,8 @@ export interface IEnvironmentBuildRecord {
   errorCode: string;
   errorDetail: string;
   /**
-   * The smoke test's per-check conformance report. Absent
-   * from an older Runtimes and `{}` until the build's smoke test ran; a
+   * The smoke test's per-check conformance report. `{}` until the build's
+   * smoke test ran; a
    * report with `passed: false` names the checks that failed and why.
    */
   conformanceReport?: IEnvironmentConformanceReport | Record<string, never>;
@@ -486,20 +483,19 @@ export interface IEnvironmentBuildRecord {
    * Whether the retry route takes this build: cancelled, or failed under a
    * code another attempt can pass. Said by Runtimes with the
    * build, so a page offers Retry only where it would be taken.
-   * Absent from a Runtimes before 1.0.36.
    */
   retryable?: boolean;
   /**
    * The build's steps as its workflow ran them, each kept by its
-   * name: `resolve`, `build`, `attest`, `smoke_test`… Absent from a Runtimes
-   * before 1.0.37 and from a build nothing reported for.
+   * name: `resolve`, `build`, `attest`, `smoke_test`… Absent from a build
+   * nothing reported for.
    */
   steps?: IEnvironmentBuildStep[];
   /**
    * What the build spent: its minutes by the daily quota's own rule —
    * from its claim to its end, or to now while it runs — and those minutes at
    * its variant's rate, in credits. `metered` is false where the provider
-   * bills the owner's own account. Absent from a Runtimes before them.
+   * bills the owner's own account.
    */
   buildMinutes?: number;
   credits?: number;
@@ -614,8 +610,8 @@ export interface IEnvironmentPublicationRecord {
   /**
    * What a second of the snapshot's size class costs, priced by Runtimes when
    * the publication is read: what a launch of it reserves by,
-   * since a stranger has no listing entry of it to read a rate from. Absent
-   * from a Runtimes before 1.0.35, and `null` for a class nothing prices.
+   * since a stranger has no listing entry of it to read a rate from. `null`
+   * for a class nothing prices.
    */
   burningRate?: number | null;
   /** What a conditional write names in `If-Match`. */

@@ -44,7 +44,7 @@
  *
  * It lives in agent-runtimes beside the agent's checks (`checks.ts`),
  * so that every shell that edits a scene — the Studio, and agent-runtimes' own —
- * refuses the same things in the same words (moved from the landing 2026-10-10).
+ * refuses the same things in the same words.
  * `__tests__/scene-checks.test.ts` holds it to what
  * agentspecs itself says, sentence for sentence.
  *
@@ -241,7 +241,7 @@ function castMakesNoTeam(spec: SceneSpec): string | undefined {
  * reach. agentspecs reads the catalogue only, so to `agent` a member that is
  * the person's own agent reaches no system at all; the Studio has the
  * person's agents, and judges them by what they truly reach, in the
- * same sentences (decided 2026-10-10).
+ * same sentences.
  */
 export type SceneOwnAgent = {
   name: string;
@@ -629,7 +629,7 @@ export function sceneCheck(
      * under a team is judged on what was written, and only a text says that:
      * the catalogue's scenes reach the browser with every member filled in
      * from its team (`cast_of`), so read from there a valid scene would be
-     * refused for what its team said (seen 2026-10-10).
+     * refused for what its team said.
      */
     written?: boolean;
   } = {},

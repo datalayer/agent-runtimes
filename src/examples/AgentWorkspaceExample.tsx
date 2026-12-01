@@ -381,7 +381,7 @@ export function AgentWorkspaceExample({
 /**
  * The workspace in the examples' gallery: its sandbox on the header's target
  * (the page remounts it when the target changes), its own switch left out —
- * one control for the page (the user, 22 November 2026).
+ * one control for the page.
  */
 export function AgentWorkspaceGalleryExample(): JSX.Element {
   const target = useRuntimeTargetStore(state => state.target);

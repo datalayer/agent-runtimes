@@ -28,10 +28,8 @@ export type Surface = 'editor' | 'python' | 'preview';
 /**
  * The tabs there are, in their order: the editor always, then what is given.
  * The switch draws exactly these, one button each, so that the index Primer's
- * SegmentedControl reports is an index of this list. Before 27 October 2026
- * the buttons were drawn with a `null` in place of a missing *Python*, and
- * Primer counts that slot: the Python editor's *Preview* (index 2) named no
- * surface, and nothing was shown.
+ * SegmentedControl reports is an index of this list: Primer counts a `null`
+ * slot, so a missing *Python* draws no button at all.
  */
 export const surfacesOf = (python: boolean, preview: boolean): Surface[] => [
   'editor',

@@ -175,8 +175,7 @@ describe('the header plugins', () => {
   it('render with no models to choose from', async () => {
     // `ActionMenu` reads its two children directly and throws on a null
     // second one, so a conditionally-rendered `Overlay` takes the whole
-    // workspace down. Nothing fetches a catalogue here, which is exactly the
-    // empty case that used to crash.
+    // workspace down. Nothing fetches a catalogue here: the empty case.
     const { container, root, errors } = await mount([
       ModelsPlugin,
       AgentspecsPlugin,

@@ -155,8 +155,8 @@ const AgentEvalsInner: React.FC<{
   } = useAgentRuntimes({
     agentSpecId: AGENTSPEC_ID,
     autoStart: executionTarget === 'datalayer',
-    runtimeCreationTarget:
-      executionTarget === 'local' ? 'local-agent-runtimes' : 'backend-services',
+    variant:
+      executionTarget === 'local' ? 'local-pydanticai' : 'cloud-pydanticai',
     runtimeCreationBaseUrl:
       executionTarget === 'local' ? localRuntimeBaseUrl : cloudRuntimeBaseUrl,
     agentConfig: {

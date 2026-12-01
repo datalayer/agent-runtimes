@@ -10,8 +10,7 @@
  * (new chat, clear, settings), view-mode segmented toggle, and custom
  * header actions / content.
  *
- * The actions side is a primer-addons `Toolbar` (the user, 15 November
- * 2026: "the chat header is actually a primer addons toolbar"): the chat's
+ * The actions side is a primer-addons `Toolbar`: the chat's
  * own controls, the items the agent's UI plugins and the host add
  * (`headerItems`), and the host's `headerActions`, each an item of one bar.
  * What does not fit a narrow chat (the Personal page's column, an embed)
@@ -227,13 +226,6 @@ export function ChatBaseHeader({
     kernelIndicatorState ?? toRuntimeExecutionState(runtimeStatus);
   /*
    * No indicator where there is nothing to indicate.
-   *
-   * It used to fall back to `'undefined'` with no kernel and no state, which
-   * draws a full control — dot, label and a details overlay reading
-   * "State: undefined, Kernel: unknown-kernel, Server: unknown-url" down to
-   * the last field. A reader cannot tell that apart from a runtime that has
-   * genuinely gone wrong, so a host that simply never wired the indicator up
-   * was reporting a broken sandbox on every page.
    *
    * A host with something to say passes a `kernel`, a state, or a runtime
    * status. Passing none of the three is not a state; it is silence, and the
@@ -465,7 +457,7 @@ export function ChatBaseHeader({
             title, is the room the toolbar measures — and never less than
             what never leaves the line (its pinned controls, the menu's
             button), which the toolbar tells: the title gives way, truncated,
-            rather than the agent chooser running under "…" (28 November 2026). */}
+            rather than the agent chooser running under "…". */}
         <Box
           flex="1 1 0"
           minWidth={`${Math.max(40, toolbarMinimum)}px`}
@@ -485,7 +477,7 @@ export function ChatBaseHeader({
       {/* Why the chat is off, under what it is, wrapped on its own line.
           Said plainly rather than implied by a dead input box. In the title
           row a long sentence that would not shrink squeezed the title to
-          nothing and was drawn over it ("arketer", 14 November 2026). */}
+          nothing and was drawn over it ("arketer"). */}
       {disableReason && (
         <Box px={padding} pb={2} mt={-1}>
           <Text

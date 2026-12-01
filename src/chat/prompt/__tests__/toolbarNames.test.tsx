@@ -116,7 +116,7 @@ describe('the composer’s toolbar, read by name', () => {
         {...AGENT_COMPOSER}
         showMcpMenu
         showSkillsMenu
-        // The dots, asked for: off by default since 27 November 2026.
+        // The dots, asked for: off by default.
         showInlineEquipmentMenus
         mcpStatusData={STARTING}
         skills={[{ id: 'pdf', name: 'PDF' }] as never}

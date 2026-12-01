@@ -8,7 +8,7 @@
  * — the twin of
  * `agent_runtimes.protocols.web_bot_auth.tap`.
  *
- * **Draft.** Built on 2026-10-13 from Visa's public *Merchant
+ * **Draft.** Built from Visa's public *Merchant
  * Specifications* and its reference repository (`TAP_SOURCES`), not
  * confirmed by Visa: the product says it *arriving* until it is. Visa
  * publishes no test vector; `fixtures/tap.json` is one computed in Python
@@ -36,7 +36,7 @@ import {
 
 /** Draft until Visa confirms it. */
 export const TAP_STATUS = 'draft';
-/** Where the profile was read, 2026-10-13. */
+/** Where the profile was read. */
 export const TAP_SOURCES = [
   'https://developer.visa.com/capabilities/trusted-agent-protocol/trusted-agent-protocol-specifications',
   'https://developer.visa.com/capabilities/trusted-agent-protocol/overview',

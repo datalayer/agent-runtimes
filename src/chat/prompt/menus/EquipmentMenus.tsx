@@ -6,9 +6,7 @@
 /**
  * The MCP servers and the skills of a conversation, in one overlay each,
  * opened from either of two triggers: the dot beside the composer's send
- * button, or the menu in its footer (the user, 19 November 2026: "the exact
- * same overlay should be shown, the indicator and footer are just one way to
- * show the same information").
+ * button, or the menu in its footer.
  *
  * Both triggers take the same rows (`equipmentLists`) and say the same
  * summary (`summaryOf`): the dot by its colour and its tooltip, the footer
@@ -43,7 +41,7 @@ import {
   Tooltip,
 } from '@primer/react';
 import { AiModelIcon, BriefcaseIcon } from '@primer/octicons-react';
-// Primer's MCP mark (the user, 19 November 2026), by its own path: the
+// Primer's MCP mark, by its own path: the
 // package's index types do not declare it, its per-icon entry does.
 import { McpIcon } from '@primer/octicons-react/McpIcon';
 import { Box } from '@datalayer/primer-addons';
@@ -200,7 +198,7 @@ function RowHead({
   );
 }
 
-/** A line longer than this is cut at a word, with "more…" to read the rest (the user, 20 November 2026). */
+/** A line longer than this is cut at a word, with "more…" to read the rest. */
 export const LINE_FOLD_CHARS = 140;
 
 /** Where a long line is cut: the last space before the limit, else the limit. */
@@ -289,8 +287,7 @@ function ServerBlock({
   const allOn = names.length > 0 ? toolsOn === names.length : row.on;
   const marks = marksOfMcpServer({ id: row.id });
   // Its tools folded until asked for: a server of a hundred tools drew two
-  // switches each before the overlay could open, about a second (the user,
-  // 27 November 2026); the server's own switch still sets them all.
+  // switches each before the overlay could open, about a second; the server's own switch still sets them all.
   const [toolsShown, setToolsShown] = useState(false);
   const toolsId = `${labelId}-tools`;
   return (

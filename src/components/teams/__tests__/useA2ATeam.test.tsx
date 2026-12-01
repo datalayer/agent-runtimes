@@ -502,7 +502,7 @@ describe('a button pressed on what a peer showed', () => {
 describe('the entry’s words, block after block', () => {
   it('starts a block written after another as a paragraph of its own', async () => {
     const { joinBlock } = await import('../useA2ATeam');
-    // Orca read "…right away.Accounting looked up…" (2026-10-11).
+    // Orca read "…right away.Accounting looked up…".
     expect(
       joinBlock(
         'I will ask Accounting right away.',

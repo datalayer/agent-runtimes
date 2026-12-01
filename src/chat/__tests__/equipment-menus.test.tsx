@@ -4,8 +4,7 @@
  */
 
 /**
- * The MCP servers and skills of a conversation (the user, 18 and 19 November
- * 2026): each listed whole — on or off — with its state and why, in one
+ * The MCP servers and skills of a conversation: each listed whole — on or off — with its state and why, in one
  * overlay opened from the dot beside the send button or the footer's menu,
  * with the conversation's switches; an agent's model, to read.
  */
@@ -512,8 +511,7 @@ describe('one overlay, from the dot or the footer', () => {
 });
 
 describe('a tool that only reads', () => {
-  // The user, 26 November 2026: tools classed read in the catalogue run
-  // without asking; tools that write or act still ask; approval can still be
+  // Tools classed read in the catalogue run without asking; tools that write or act still ask; approval can still be
   // turned on per tool.
   const status = {
     ...STATUS,
@@ -735,7 +733,7 @@ describe('a refused switch', () => {
 });
 
 describe('an agent’s model, to read', () => {
-  it('names the one in use, of all it may run on: in its name and tooltip, its icon alone unless the name is asked for (28 November 2026)', () => {
+  it('names the one in use, of all it may run on: in its name and tooltip, its icon alone unless the name is asked for', () => {
     const { unmount } = render(
       <ThemeProvider>
         <EquipmentModelMenu equipment={live()} />
@@ -951,9 +949,7 @@ describe('a long line', () => {
 });
 
 /**
- * A skill's row (the user, 25 November 2026: "We need icons, display name
- * and description for the datalayer memory skills - we need that for all the
- * datalayer skills"): the anonymous page listed `datalayer-memory-add` and
+ * A skill's row: the anonymous page listed `datalayer-memory-add` and
  * its three siblings as bare ids with nothing under them.
  */
 describe('a skill’s row', () => {
@@ -1226,7 +1222,7 @@ describe('a server’s tools, folded', () => {
   });
 });
 
-describe('the dots beside Send, or the footer (27 November 2026)', () => {
+describe('the dots beside Send, or the footer', () => {
   it('draws the MCP and skills dots only when a host asks: the footer carries them', async () => {
     const { readFileSync } = await import('fs');
     const { join } = await import('path');
@@ -1245,7 +1241,7 @@ describe('the dots beside Send, or the footer (27 November 2026)', () => {
   });
 });
 
-describe('the servers of an agent on a shared runtime (28 November 2026)', () => {
+describe('the servers of an agent on a shared runtime', () => {
   it('lists the agent’s own servers alone, not the others the runtime runs (the Accountant listed Terra’s earthdata)', () => {
     const lists = traveller({
       mcpStatus: {

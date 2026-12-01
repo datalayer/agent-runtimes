@@ -70,8 +70,7 @@ export type DropTarget = AgentPartKind | 'background';
 
 /**
  * Whether a part of a kind, dragged from the toolbox, may be dropped there: on
- * the node of its own kind only — an avatar on the agent, whose face it is
- *.
+ * the node of its own kind only — an avatar on the agent, whose face it is.
  */
 export const dropAllowed = (
   dragged: CanvasPartKind | null | undefined,
@@ -105,7 +104,7 @@ export type GroupNodeData = {
 };
 
 // A kind's node is `kind`, not React Flow's `group`: that type wears React Flow's own border and
-// background, a second frame round ours that did not meet it at the bottom (13 October 2026).
+// background, a second frame round ours that did not meet it at the bottom.
 export type AgentGraphNode =
   Node<AgentNodeData, 'agent'> | Node<GroupNodeData, 'kind'>;
 
@@ -124,11 +123,11 @@ export type AgentGraph = {
 export const GRAPH_SIZES = {
   groupWidth: 224,
   agentWidth: 240,
-  // The avatar drawn large over the agent's name (13 October 2026).
+  // The avatar drawn large over the agent's name.
   agentHeight: 192,
   header: 34,
   // As tall as a part's two lines and its gap, and an empty kind's two lines of
-  // italic: shorter, the last line spilled out under the box's border (13 October 2026).
+  // italic: shorter, the last line spilled out under the box's border.
   row: 60,
   empty: 58,
   foot: 12,

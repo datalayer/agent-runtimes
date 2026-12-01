@@ -8,8 +8,7 @@
  *
  * A chat whose agent works a notebook the reader cannot see — the Agent Shell
  * mounts one hidden; any headless-notebook host is in the same position —
- * used to leave the tool row as the only trace: "ran cell 3" with nothing to
- * look at. This renders the trace itself. A cell that was inserted, updated
+ * sees more than the tool row: this renders the trace itself. A cell that was inserted, updated
  * or run appears under its tool row in two parts, the change first (the
  * cell's source, read-only) and the outputs after, bound to the live model's
  * own output area so a run that prints as it goes streams into the
@@ -266,9 +265,7 @@ export function NotebookToolSurfaces({
   let index: number | undefined;
   /*
    * `error` included deliberately: an interrupted or failed run still *ran*,
-   * and whatever it printed before the stop is the state worth seeing. The
-   * surface used to vanish the moment a reader pressed stop — the one moment
-   * they were looking straight at it.
+   * and whatever it printed before the stop is the state worth seeing.
    */
   if (status === 'executing' || status === 'complete' || status === 'error') {
     if (CELL_TOOLS.has(name)) {
@@ -292,8 +289,8 @@ export function NotebookToolSurfaces({
         claimedModels.add(liveOutputs);
       }
       if (!liveOutputs && status === 'complete') {
-        // No live model to show — an older build of the adapter, or the row
-        // arrived after another call replaced it. The serialised outputs are
+        // No live model to show — the row arrived after another call
+        // replaced it. The serialised outputs are
         // still the truth, just not a stream.
         const produced = executionOutputs(context);
         outputs = produced.length > 0 ? produced : null;

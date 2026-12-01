@@ -4,8 +4,8 @@
  */
 
 /**
- * Frontend tools whose surface lives in a side panel the call itself opens
- * (the user, 24 November 2026: "create a notebook and document fails"). The
+ * Frontend tools whose surface lives in a side panel the call itself opens.
+ * The
  * panel of a document or a notebook opens with its tools' first call, and
  * only then mounts the editor the tools write through; the call ran at
  * once, found no editor and said that no document was open. Wrapped here,

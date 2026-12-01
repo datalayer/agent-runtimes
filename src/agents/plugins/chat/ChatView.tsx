@@ -163,7 +163,7 @@ import {
   AgentChatHeader,
   AgentChatLayout,
   AgentChatSuggestion,
-  AgentChatSurface,
+  AgentEditorView,
   AgentChatTurn,
   AgentCommand,
   type SessionActionContext,
@@ -323,11 +323,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * The default editor is the opening selection, not something switched on
    * later.
    *
-   * It used to be applied by an effect that waited for the surface to become
-   * openable, which meant the picker read `None` until a sandbox existed —
-   * a workspace configured for the notebook opened saying it was configured
-   * for nothing. What the host configured is true from the first render; what
-   * the surface can do about it yet is the surface's business.
+   * What the host configured is true from the first render, before a
+   * sandbox exists; what the surface can do about it yet is the surface's
+   * business.
    */
   /*
    * Nothing open yet, whatever the host asked for.
@@ -352,7 +350,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    */
   const surfaceChosen = useRef(false);
 
-  const surfaces = useContributions(AgentChatSurface);
+  const surfaces = useContributions(AgentEditorView);
   /* The composer and the title bar arrive as plugins: this view assembles
      their props, whoever contributed renders them. First contribution wins —
      these are single-occupant surfaces, not lists. */
@@ -388,10 +386,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * Every contribution, merged, a later one winning a key both set — but
    * the frontend tools, which add up (`mergeChatExtras`).
    *
-   * Only the first used to be read, which made the extras the property of
-   * whichever plugin registered first: the Agent's own surface plugin
-   * contributes a tool-result renderer, and a host example contributing a
-   * banner beside it would have silenced one or the other.
+   * The Agent's own surface plugin contributes a tool-result renderer, and a
+   * host example may contribute a banner beside it: neither silences the
+   * other.
    */
   const mergedExtras = useMemo(
     () =>
@@ -428,12 +425,10 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * Whether the agent is working, held here rather than read back from the
    * shell.
    *
-   * It used to live only in `workspace.viewControls`, written by two
-   * callbacks that each replaced the whole object — and `onSendReady` fires
-   * again during a send, because ChatBase rebuilds its `handleSend` when the
-   * send starts. So the sequence was: loading true, then a fresh
-   * `{ stop }` with no `busy` at all. The prompt went live again one tick
-   * after the agent started, which is exactly when it must not be.
+   * `onSendReady` fires again during a send, because ChatBase rebuilds its
+   * `handleSend` when the send starts: a `workspace.viewControls` replaced
+   * whole by each callback would lose `busy` one tick after the agent
+   * started.
    *
    * Local state, and the shell is told from one place below.
    */
@@ -1151,9 +1146,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * With a team, its openers are always shown: they are what the *team* can
    * be asked, whoever is addressed, and a person who has just opened the
    * workspace should see the whole before the part. Under them, in a block
-   * with its name on it, come the addressed member's own openers — picking
-   * the Reviewer used to change nothing on screen, and the reverse (the
-   * member's only) hid the team. An opener the team already lists is not
+   * with its name on it, come the addressed member's own openers. An opener the team already lists is not
    * repeated.
    */
   const suggestionEntries = useContributions(AgentChatSuggestion);
@@ -1401,9 +1394,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     /*
      * The team, plus whatever specialists the selected member brings.
      *
-     * It used to be `subagentsFor(member)` alone, which made the list read as
-     * arbitrary: a team of two offered one name, and the name was whichever
-     * member you were *not* talking to. Everyone the team contains is listed,
+     * Everyone the team contains is listed,
      * because "who is on this team" is the question a person types `@` to
      * ask; the one already being addressed is shown greyed rather than
      * dropped, so the list is stable as the selection moves.
@@ -1486,7 +1477,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     reactor.getConfig<AgentsConfig>(AGENTS_PLUGIN_NAME)?.datalayerVisitors;
   const visitor = useVisitorToken(visitors);
   /*
-   * Run as an anonymous visitor (the user, 15 November 2026): the prompt
+   * Run as an anonymous visitor: the prompt
    * closed while the temporary key is asked for and checked — minted, and
    * the agent's base agent made on the Anonymous Shared Runtime — then open until
    * the turns the host counts or the conversation's minutes are spent.
@@ -1577,13 +1568,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * pick wins, then the *agent's spec*, then whatever the host mounted the
    * workspace with.
    *
-   * The spec used to come last, behind `workspace.model` — which is a
-   * workspace-wide default, set once for whichever agent happens to be
-   * addressed. So launching an agent whose spec names one model showed a
-   * different one ticked in the menu, and the footer disagreed with the thing
-   * actually answering. An agent's spec is the definition of that agent; a
-   * host default is a fallback for when there is no definition, and a fallback
-   * that overrides the definition is not a fallback.
+   * `workspace.model` is a workspace-wide default, set once for whichever
+   * agent happens to be addressed. An agent's spec is the definition of that
+   * agent; a host default is a fallback for when there is no definition.
    *
    * Held here rather than in the workspace because the choice belongs to the
    * conversation: it is what the next message is sent with, and it resets when
@@ -1636,9 +1623,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * A server-side runtime pushes a snapshot over the socket and that is what
    * `fromStore` holds. An in-page agent has no server to push one, and its
    * only account of the window is the totals its harness reports — which
-   * `ChatBase` assembles and hands out. Without this the browser agent's
-   * footer had no numbers at all, and the space kept for them showed as a
-   * white stripe under the prompt.
+   * `ChatBase` assembles and hands out: the browser agent's footer reads
+   * them.
    */
   const [chatUsage, setChatUsage] = useState<ContextSnapshotData>();
   const contextUsage = fromStore ?? chatUsage ?? null;
@@ -1914,7 +1900,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   // The thread a turn was sent on here: the runtime holds its session from
   // then on. Before it — a visit before its first message — the runtime
   // holds none, and asking answered an error (a 502 on the anonymous shared
-  // runtime, 14 November 2026).
+  // runtime).
   const sentOn = useRef('');
   useEffect(() => {
     if (busy && threadUid) {
@@ -2103,7 +2089,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   // Only once there is a server to ask (an AG-UI endpoint): while its
   // address is pending — a visitor's token being minted — `useConfig` with
   // no endpoint asked a Jupyter server's `configure`, a developer's
-  // localhost on a public page (connection refused, 14 November 2026).
+  // localhost on a public page (connection refused).
   const configQuery = useConfig(
     !inPage && protocol?.type === 'ag-ui',
     protocol?.type === 'ag-ui' ? protocol.configEndpoint : undefined,
@@ -2228,8 +2214,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       runtime: fromServer,
       frontend: agentTools
         .filter(tool => !seen.has(tool.name))
-        // What each does, in its definition's words or its UI plugin's (the
-        // user, 24 November 2026: the overlay showed the names alone here).
+        // What each does, in its definition's words or its UI plugin's.
         .map(tool => ({
           id: tool.name,
           name: tool.name,
@@ -2269,8 +2254,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     [skillsQuery.data],
   );
   /*
-   * An agent's switches through its session API (the user, 19
-   * November 2026), where no monitoring stream is open — the anonymous shared
+   * An agent's switches through its session API, where no monitoring stream is open — the anonymous shared
    * runtime, a deployment's: for this conversation alone, read once its
    * session is held and again after each turn, a refused one said.
    */
@@ -2434,7 +2418,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       ) : undefined,
     footerExtras:
       // No Anonymous label: a visitor's limited-preview indicator is in the
-      // `promptStatus` slot (the user, 20 November 2026).
+      // `promptStatus` slot.
       promptActions.length > 0 || (voice && voice.input !== 'off') ? (
         <>
           {promptActions.length > 0 ? (
@@ -2487,7 +2471,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       in its spec, and its model is listed to read (`equipment`). Its MCP
       servers and skills are listed and switched like an agent's chat's, in
       the overlays the dots beside the send button open too, every server
-      and skill with its state and why one is off (19 November 2026).
+      and skill with its state and why one is off.
     */
     showAgentsMenu: !presence,
     showInlineAgentsMenu: false,
@@ -2516,9 +2500,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     mcpStatusData: mcpStatus,
     showMcpMenu: config?.showMcpMenu ?? true,
     showSkillsMenu: config?.showSkillsMenu ?? true,
-    // The footer alone, unless a host asks for the dots (27 November 2026).
+    // The footer alone, unless a host asks for the dots.
     showInlineEquipmentMenus: config?.showInlineEquipmentMenus ?? false,
-    // The model's icon alone, unless a host asks for its name (28 November 2026).
+    // The model's icon alone, unless a host asks for its name.
     showModelName: config?.showModelName ?? false,
     skills: skillsQuery.data?.skills ?? [],
     skillsLoading: skillsQuery.isLoading,
@@ -2813,9 +2797,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                 example's client tool — run by this chat when the agent is on a
                 server: sent with each run and executed here when it calls
                 one. An in-page agent is handed them in its protocol instead
-                (above); given to both, each would run twice. Without this an
-                embedded agent's run carried no tool at all (seen
-                2026-10-10: `toolsForRequest: []`).
+                (above); given to both, each would run twice.
               */
               frontendTools={inPage ? undefined : pageTools}
               /*
@@ -3023,7 +3005,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                       },
                     ]
                   : []),
-                // The temporary key's clock (the user, 15 November 2026).
+                // The temporary key's clock.
                 ...(anonymousState &&
                 !anonymousState.validating &&
                 !anonymousState.refused
@@ -3345,7 +3327,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         }}
       >
         {/* No box on top: the limited preview is an indicator beside the
-            composer (`limited-preview`, the user, 20 November 2026). */}
+            composer (`limited-preview`). */}
         {layout ? (
           <layout.Component
             workspace={workspace}
@@ -3392,13 +3374,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         {/*
         Over the whole workspace, not over the conversation alone.
 
-        The panel used to sit inside the transcript, which was where the
-        reader was looking when the chat was the page. It is not any more:
-        on the page layout the transcript is a side panel that starts
-        closed, so a visitor whose key ran out saw an agent that had simply
-        stopped answering, with the reason hidden behind a toggle. Covering
-        the workspace — chat, editors, prompt, picker — is what makes the
-        end of the trial impossible to miss.
+        On the page layout the transcript is a side panel that starts
+        closed: covering the workspace — chat, editors, prompt, picker — is
+        what makes the end of the trial impossible to miss.
 
         Absolutely positioned, so everything stays mounted underneath: a
         visitor who signs in here gets their notebook and their transcript

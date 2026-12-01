@@ -4,9 +4,7 @@
  */
 
 /**
- * The mould of the seed agents' small UI plugins (the user, 15 November 2026:
- * "make sure we have fine grained plugins to be injected in the various seed
- * agents we focus on").
+ * The mould of the seed agents' small UI plugins.
  *
  * Each of those plugins does one job: it draws one tool's call — the
  * Shopper's `show_basket`, the Accountant's `show_reconciliation`, the

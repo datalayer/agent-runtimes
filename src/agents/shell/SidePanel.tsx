@@ -4,10 +4,7 @@
  */
 
 /**
- * The workspace's two side panels, beside the view (the user, 18 November
- * 2026: "left and right side panels are the main deliverable. They are real
- * panels that receive controls and visuals: an agent's UI plugins placed
- * there … Unify the left one with the existing leftPanel"):
+ * The workspace's two side panels, beside the view:
  *
  * - the **left** one (`AgentSlots.leftPanel`): what is said about the work —
  *   a host's presentation of the agent — and the agent's UI placed
@@ -124,8 +121,7 @@ export type AgentSidePanel = {
   follows?: readonly string[];
   /**
    * Whether it is open when the workspace starts, before anything opened or
-   * closed it (the home page's agent, its presentation shown: the user, 28
-   * November 2026). Not on a narrow workspace, where it would cover the view.
+   * closed it (the home page's agent, its presentation shown). Not on a narrow workspace, where it would cover the view.
    */
   openAtStart?: boolean;
 };
@@ -604,8 +600,7 @@ export function useSidePanels(rowRef: RefObject<HTMLElement | null>): {
   narrow: boolean;
 } {
   const width = useWidth(rowRef);
-  // A panel opens at half the workspace (the user, 24 November 2026: "they
-  // should open half size (50%)"), within its bounds, until the person resizes it.
+  // A panel opens at half the workspace, within its bounds, until the person resizes it.
   const half = useCallback(
     (panel: SidePanelState): SidePanelState =>
       width > 0 && !panel.resized

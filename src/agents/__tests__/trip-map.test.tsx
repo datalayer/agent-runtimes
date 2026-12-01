@@ -4,8 +4,7 @@
  */
 
 /**
- * The Traveller's map (the user, 19 November 2026: "for traveller add also
- * maps with https://overturemaps.org/"): `show_trip_map` read, its places
+ * The Traveller's map: `show_trip_map` read, its places
  * numbered by day, Overture's basemap as a MapLibre style in light and dark,
  * its release from Overture's catalogue, and the card: a placeholder while
  * the map loads, the places listed with their links, both attributions.

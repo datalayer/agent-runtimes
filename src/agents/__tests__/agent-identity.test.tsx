@@ -4,8 +4,7 @@
  */
 
 /**
- * Who answers, in the chat's title bar (the user, 28 November 2026: the
- * landing's row above the demo baked into the agent's header): the identity
+ * Who answers, in the chat's title bar: the identity
  * plugin draws the agent's emoji, name and what it does, from its
  * presentation, in `AgentSlots.chatHeaderTitle`, which the header draws in
  * place of its own face and name — the status (*Ready*) and the (i) kept.
@@ -129,7 +128,7 @@ describe('the identity plugin', () => {
     expect(
       identity.querySelector('[data-agent-identity-description]')?.textContent,
     ).toBe(shopper.description);
-    // One line since 28 November 2026: the name, then the description cut to the room; no tagline line.
+    // One line: the name, then the description cut to the room; no tagline line.
     expect(identity.querySelector('[data-agent-identity-tagline]')).toBeNull();
     expect(
       identity.querySelector(`[title="${shopper.description}"]`),
@@ -162,7 +161,7 @@ describe('the identity plugin', () => {
     expect(bareAgentId('shopper:0.0.1')).toBe('shopper');
   });
 
-  it('draws the name and the description on one line, the description cut by Truncate to the room (28 November 2026)', () => {
+  it('draws the name and the description on one line, the description cut by Truncate to the room', () => {
     const view = source('plugins/agent-identity/AgentIdentity.tsx');
     expect(view).toContain("import { Heading } from '@primer/react';");
     // primer-addons' Truncate, whose sx keeps the container query that leaves the description out of a short row.

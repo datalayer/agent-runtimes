@@ -8,8 +8,7 @@
  * above the conversation (its `banner` placement; or the title bar), while the person's LinkedIn is not linked through
  * Datalayer (IAM's `/social/accounts`) or its 60-day grant lapsed
  * (*Reconnect LinkedIn in Settings*). Brought by the `datalayer-social`
- * LinkedIn tools (`social-post-linkedin`, `social-comment-linkedin`, the
- * user, 15 November 2026), not by an agent: any agent posting to LinkedIn
+ * LinkedIn tools (`social-post-linkedin`, `social-comment-linkedin`), not by an agent: any agent posting to LinkedIn
  * through IAM gets it. Nothing drawn once linked, nor for a visitor (no
  * token: *Sign in to LinkedIn* is drawn locked in its place, `locked-ui`). The `linkedin` MCP server's own sign-in is `browser-session`'s.
  *

@@ -4,7 +4,7 @@
  */
 
 /**
- * The Configuration tab's parts (the user, 29 November 2026): one card per
+ * The Configuration tab's parts: one card per
  * concern — its icon in its tone, its title, a sentence on what it is for and
  * how many it holds — with the rows it lists, each read at a glance and
  * opened in place to be changed, and the one action an empty card offers.

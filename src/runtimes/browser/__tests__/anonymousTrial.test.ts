@@ -288,7 +288,7 @@ describe('reading the clock', () => {
   });
 });
 
-describe('what a key is for (18 November 2026)', () => {
+describe('what a key is for', () => {
   it('names it to the service: an agent, a team or a scene as `agent`, a Battle as `battle`', () => {
     expect(anonymousTokenRequest('team:jupyter')).toEqual({
       agent: 'team:jupyter',

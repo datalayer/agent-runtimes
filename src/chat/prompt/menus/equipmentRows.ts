@@ -5,9 +5,7 @@
 
 /**
  * The MCP servers and the skills of a conversation, as rows: one source for
- * the composer's two dots and its footer's two menus (the user, 19 November
- * 2026: "the exact same overlay should be shown, the indicator and footer
- * are just one way to show the same information").
+ * the composer's two dots and its footer's two menus.
  *
  * A row says what a server or a skill is, its state in words, why it is off,
  * and whether the conversation has it on — the runtime's equipment (an
@@ -317,8 +315,7 @@ function serverRows(sources: EquipmentSources): ServerRow[] {
   declared.forEach(each => add(each.id));
   // An agent that says its servers lists those alone: a runtime that
   // others share (the Anonymous Shared Runtime of the home page) runs the other
-  // agents' servers too, and the Accountant listed Terra's earthdata (the
-  // user, 28 November 2026). The runtime's config and status then only say
+  // agents' servers too, and the Accountant listed Terra's earthdata. The runtime's config and status then only say
   // the state and the tools of the agent's own.
   if (!sources.equipment) {
     config.forEach(each => add(each.id));

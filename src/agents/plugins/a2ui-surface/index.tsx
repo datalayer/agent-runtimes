@@ -22,10 +22,8 @@
  * rules the tool shipped, and a submission that passes goes back to the
  * agent as the reader's next turn (see `chat/messages/formSubmission`).
  *
- * Two examples used to carry this each in its own copy — the renderer, the
- * validation, a way to reach the chat's `send` — and a third would have
- * copied it again. In the preset now, so an agent whose spec names the
- * renderer needs no example code at all; a host that wants to know what was
+ * In the preset, so an agent whose spec names the renderer needs no example
+ * code at all; a host that wants to know what was
  * drawn or submitted asks for its own instance with callbacks.
  *
  * @module agents/plugins/a2ui-surface

@@ -6,10 +6,7 @@
 /**
  * The browser clients send a runtime the token as it stands now.
  *
- * Review of 1.8.8: a read made with a caller's token was cached as if the
- * token did not matter, a socket's retry sent the token of the render that
- * opened it, and a token getter was resolved at render. A read is keyed by
- * the token's fingerprint (never the token), a socket and a callback read it
+ * A read is keyed by the token's fingerprint (never the token), a socket and a callback read it
  * when they send, and a guard over the sources fails when a read that sends
  * a token is keyed without it.
  */

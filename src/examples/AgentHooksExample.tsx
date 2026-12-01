@@ -9,8 +9,7 @@
  * The capacity lives in `@datalayer/agent-plugin-agent-hooks`: the agentspec
  * the agent is created from, and the openers worth asking it. This file is
  * only the mounting — a reactor agent assembled from the standard
- * chat plugins plus that one capacity — where it used to be a bespoke
- * chat component carrying the same facts as props.
+ * chat plugins plus that one capacity.
  *
  * @module examples/AgentHooksExample
  */

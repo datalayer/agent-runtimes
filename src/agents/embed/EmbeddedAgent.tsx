@@ -149,8 +149,7 @@ export type EmbeddedAgentProps = {
    */
   visitors?: DatalayerVisitors;
   /**
-   * With `visitors`, run as an anonymous visitor (the user, 15 November
-   * 2026): the chat draws the limited preview — the indicator beside the
+   * With `visitors`, run as an anonymous visitor: the chat draws the limited preview — the indicator beside the
    * composer with the turns left and *Sign in*, and the temporary key's
    * clock. What the element gives a public
    * agent unless its host writes `anonymous="false"`.
@@ -813,11 +812,11 @@ export function EmbeddedAgent({
   const shownAs = mode ?? app.deployment.embedded?.mode ?? 'inline';
   // Inline, the page is bridged here; in a bubble, a panel or the assistant,
   // `AgentFloating` bridges it itself. Bridged twice, every window message of a
-  // turn reached the page twice (seen 2026-10-10 with a copilot).
+  // turn reached the page twice.
   const bridge = useHostBridge(app, shownAs === 'inline' ? host : undefined);
   // Where a visitor without an account runs it, and where its voice
   // runs: one object, so that the renderer never reads a change.
-  // A visitor's limited preview with it (the user, 15 November 2026).
+  // A visitor's limited preview with it.
   const anonymous = Boolean(visitors && runAsAnonymous);
   const { plugins: ownPlugins, ...extrasRest } = extras ?? {};
   const extrasKey = JSON.stringify(extrasRest);
@@ -951,7 +950,7 @@ export function EmbeddedAgent({
         // The visitor's language, when the host says it.
         {...(language ? { language } : {})}
         // In someone else's page: the caret stays where the reader is, or
-        // the page scrolls down to the embed as it loads (the user, 27 November 2026).
+        // the page scrolls down to the embed as it loads.
         autoFocusPrompt={false}
       />
     </>

@@ -6,11 +6,9 @@
 /**
  * The end of the trial has to be visible wherever the chat is.
  *
- * The panel used to be rendered inside the transcript, which was the whole
- * page when the chat was the workspace. On the page layout the transcript is
- * a side panel that starts closed, so a visitor whose key ran out saw an
- * agent that had stopped answering and no reason anywhere on screen. It
- * covers the workspace now — chat, editors, prompt and picker together.
+ * The panel covers the workspace — chat, editors, prompt and picker
+ * together — not the transcript: on the page layout the transcript is a side
+ * panel that starts closed, and a visitor whose key ran out must see why.
  *
  * Read off the source: mounting the whole chat view needs a sandbox, a
  * runtime and an inference service, and the fact under test is where one
@@ -28,8 +26,8 @@ const CHAT_VIEW = readFileSync(
 
 /** The view's outermost element, from its `return (` to the end. */
 function workspaceRoot(): string {
-  // Under the anonymous visitor's provider since 15 November 2026: found by
-  // its ref, at whatever depth.
+  // Under the anonymous visitor's provider: found by its ref, at whatever
+  // depth.
   const at = CHAT_VIEW.search(/<Box\n\s+ref=\{viewRef\}/);
   expect(at).toBeGreaterThan(-1);
   return CHAT_VIEW.slice(at);

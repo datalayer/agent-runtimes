@@ -5,8 +5,7 @@
 
 /**
  * `@datalayer/agent-plugin-spaces` — the person's Datalayer Spaces beside
- * the conversation (the user, 24 November 2026: "create a datalayer spaces
- * reactor plugin and associated frontend tools to access the spaces"). The
+ * the conversation. The
  * agent lists the person's spaces and their documents and notebooks, opens
  * one in a tab of the Spaces panel and saves it back (`tools`); the person
  * does the same from the panel (`SpacesPanel`). Each call is a line in the

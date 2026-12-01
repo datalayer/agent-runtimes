@@ -15,9 +15,8 @@
  * them. Each case is a scene as a person writes it, in agentspecs' spelling,
  * so the table also exercises the reader (`sceneOfYaml`).
  *
- * Moved from the landing's Studio with the module on 2026-10-10; what is the
- * Studio's own — that its words are a Maker's, and that both of its surfaces
- * read this module — stays tested there.
+ * What is the landing Studio's own — that its words are a Maker's, and that
+ * both of its surfaces read this module — is tested there.
  */
 
 import { readFileSync } from 'fs';
@@ -174,7 +173,7 @@ describe('each refusal says which part of the scene it is about', () => {
   });
 
   it('never throws on a scene of the wrong shape: it refuses it', () => {
-    // A cast written as one word used to make the reader throw.
+    // A cast written as one word does not make the reader throw.
     for (const yaml of [
       'schema: agent.scene/v1\nid: x\nname: X\ncast: sales\n',
       'schema: agent.scene/v1\nid: x\nname: X\nscript: 3\nstage: []\n',
@@ -187,7 +186,7 @@ describe('each refusal says which part of the scene it is about', () => {
 
 describe('what stays agentspecs’', () => {
   it('names the checks the browser cannot make, so no second set of them is written', () => {
-    // A tool a system does not offer is the browser's since 2026-10-10: the
+    // A tool a system does not offer is the browser's: the
     // catalogue says what each server offers and for what (\`SERVER_ACTIONS\`).
     expect(AGENTSPECS_OWN).toHaveLength(1);
     expect(AGENTSPECS_OWN.join(' ')).not.toMatch(
@@ -269,7 +268,7 @@ describe("a scene of the person's own agents", () => {
    * agentspecs reads the catalogue only, so to `agent` a member that is one of
    * the person's own agents — written as its uid — reaches no system.
    * The Studio has the person's agents and judges them by what they
-   * truly reach, in the same sentences (decided 2026-10-10).
+   * truly reach, in the same sentences.
    */
   const OWN = `schema: agent.scene/v1
 id: probe

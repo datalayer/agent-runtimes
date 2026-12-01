@@ -142,7 +142,7 @@ describe('a frame drawn outside the workspace', () => {
   it('renders before any reactor exists', async () => {
     // How a host actually composes it: the frame wraps whatever builds the
     // reactor, so on the first render there is no platform at all. Reading the
-    // actions slot used to throw here, and took the page with it.
+    // actions slot must not throw here.
     const { container, root } = await mount(
       <WindowFrame title={<span>Agent</span>} height={200}>
         <div>the workspace, still starting</div>

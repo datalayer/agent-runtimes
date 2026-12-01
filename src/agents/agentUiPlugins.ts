@@ -5,9 +5,7 @@
 
 /**
  * The UI plugins an agent brings with it, by the ids its spec (or its
- * agent) names under `ui` (the user, 15 November 2026: "make sure we
- * have fine grained plugins to be injected in the various seed agents we
- * focus on").
+ * agent) names under `ui`.
  *
  * The preset mounts what every chat needs; these are each one agent's own —
  * the Marketer's linked accounts, X budget and post previews, the Shopper's
@@ -26,9 +24,7 @@
  * person's (`needsConnection: false`): the cards that draw what the agent
  * passed, never the linked accounts, the X budget, a post or a purchase.
  * What needs one and has a place in the chat's chrome is drawn locked
- * instead, not hidden (the user, 14–15 November 2026: "if tools/features
- * are not available, indicate it visually so user is tempted to sign up /
- * sign in"): its entry's `locked` words, one chip each in the title bar,
+ * instead, not hidden: its entry's `locked` words, one chip each in the title bar,
  * each signing the visitor in (`lockedUiOf`, `lockedUiPluginsFor`,
  * `agents/plugins/locked-ui`).
  *
@@ -218,7 +214,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     chrome: odooContextPlugin,
     Chrome: OdooContextChip,
   },
-  // The Belgian Federal Assistant (29 November 2026): the person's
+  // The Belgian Federal Assistant: the person's
   // organizations, the company picker and the services by task. A visitor
   // has it: signed out, the picker says to sign in, and the services need none.
   'belgian-federal': { needsConnection: false, message: BelgianFederalPlugin },
@@ -248,7 +244,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     Chrome: AwsSavingsBadge,
   },
   /*
-   * Each seed agent's title bar (18 November 2026): buttons, drop-downs and
+   * Each seed agent's title bar: buttons, drop-downs and
    * indicators, declared by its UI spec's `header` and set by the agent with
    * the header's frontend tool (`toolCards/headerItems`). None needs a
    * connection of the person's: a visitor's demo has them. An Agent
@@ -264,7 +260,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
   'analysis-header': { needsConnection: false, chrome: analysisHeaderPlugin },
   /*
    * What an agent builds in the conversation with frontend tools run in the
-   * page (18 November 2026): the Marketer's deck, the Accountant's sheet.
+   * page: the Marketer's deck, the Accountant's sheet.
    * Each hands the chat's agent its tool set and draws the calls. Neither
    * needs a connection of the person's: a visitor's demo has them.
    */
@@ -278,7 +274,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     side: pageDocumentSidePlugin,
   },
   /*
-   * The person's Datalayer Spaces (the user, 24 November 2026): their
+   * The person's Datalayer Spaces: their
    * documents and notebooks listed, opened in tabs of a side panel and saved
    * back, with their own sign-in. Kept from a visitor, who has no Spaces.
    */
@@ -291,7 +287,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     message: PageSheetPlugin,
     side: pageSheetSidePlugin,
   },
-  // The Functional Analyst's canvas and diagrams (19 November 2026): the tools of
+  // The Functional Analyst's canvas and diagrams: the tools of
   // @datalayer/reactor-excalidraw and @datalayer/reactor-mermaid, in the page.
   'page-excalidraw': {
     needsConnection: false,
@@ -311,13 +307,12 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
   /*
    * Every agent's: it opens and closes the side panels (`side-panels`), and
    * slides a short notice in from an edge (`notices`), with frontend tools
-   * run in the page (18 November 2026). Nothing needs a connection.
+   * run in the page. Nothing needs a connection.
    */
   'side-panels': { needsConnection: false, message: SidePanelsPlugin },
   notices: { needsConnection: false, message: NoticesPlugin },
   /*
-   * How the agent is built, from its chat (the user, 21 November
-   * 2026): a button in the toolbar opening its Composer full screen — its
+   * How the agent is built, from its chat: a button in the toolbar opening its Composer full screen — its
    * Canvas, its spec and its Python, read only. Nothing needs a connection:
    * a visitor has it.
    */
@@ -327,8 +322,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     Chrome: ComposerPortalButton,
   },
   /*
-   * The plugins of the page, from a button in the footer (the user,
-   * 21 November 2026): Reactor's plugins manager in a dialog. An Agent
+   * The plugins of the page, from a button in the footer: Reactor's plugins manager in a dialog. An Agent
    * workspace's only — it lists the workspace's platform; a `Chat` outside
    * one has no platform of the page's to list, so no `Chrome`. Nothing needs
    * a connection: a visitor has it.
@@ -482,7 +476,7 @@ export function agentUiChromeOf(
 }
 
 /**
- * What a visitor sees locked of these UIs (the user, 15 November 2026): the
+ * What a visitor sees locked of these UIs: the
  * `locked` words of each that needs a connection and goes in the chat's
  * chrome, each once, in the order named. Message UIs (a post preview, a
  * purchase) have no place before the agent answers, and are left out.
@@ -523,7 +517,7 @@ export function lockedUiPluginsFor(
 
 /**
  * What a visitor does not get of these UIs, by their UI specs' names, each
- * once, in the order named (the user, 20 November 2026): each that needs the
+ * once, in the order named: each that needs the
  * person's own connection, wherever it goes — what the limited-preview
  * indicator names as disabled (`agents/plugins/limited-preview`).
  */

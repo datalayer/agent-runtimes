@@ -4,8 +4,7 @@
  */
 
 /**
- * The Composer's button on every agent's chat (the user, 21 November
- * 2026), listed in its `ui` or not, unless its spec leaves it out
+ * The Composer's button on every agent's chat, listed in its `ui` or not, unless its spec leaves it out
  * (`interface.composer_portal_disabled`): what `agentPreset` mounts, what its
  * document keeps, what the checks refuse.
  */

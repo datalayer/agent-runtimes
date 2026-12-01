@@ -51,7 +51,7 @@ export interface ToolCallDisplayProps {
   result?: unknown;
   /** Current status */
   status: DisplayToolCallStatus;
-  /** Error message if failed (backwards compatible) */
+  /** Error message if failed */
   error?: string;
   /** Rich execution result with detailed error information */
   executionResult?: ExecutionResult;
@@ -420,7 +420,7 @@ export function ToolCallDisplay({
         )}
       </Box>
 
-      {/* What every tool answered, drawn without opening the row (the user, 28 November 2026; Poppy's since 27 November): its JSON in the row, opened. */}
+      {/* What every tool answered, drawn without opening the row: its JSON in the row, opened. */}
       {status === 'complete' && result !== undefined && !error ? (
         <Box
           px={compact ? 1 : 2}
@@ -677,7 +677,7 @@ export function ToolCallDisplay({
             </Box>
           )}
 
-          {/* Generic Error section (fallback for backwards compatibility) */}
+          {/* Generic Error section: an error with no execution, code or exit detail */}
           {status === 'error' &&
             effectiveError &&
             !effectiveExecutionError &&

@@ -198,7 +198,7 @@ const GRID_CHROME = 24 + 16;
  * The height that shows a workbook's active sheet whole — its data and its
  * charts — between `min` and `max`, followed as the workbook changes: a chart
  * the agent inserts below the data comes into view instead of sitting under
- * a frame of fixed height (28 October 2026).
+ * a frame of fixed height.
  */
 export function useFitHeight(
   model: CellsModel | null,

@@ -109,9 +109,9 @@ export function SchemaProperties({
             } as never
           }
           // Not `root`, the form's own prefix: a part that is one string — a
-          // protocol, `pap` — drew its input as `#root`, the page's mount, and
-          // the page's `#root { min-height: 100vh }` stretched it to the
-          // window, a pill a screen tall (reported 12 October 2026).
+          // protocol, `pap` — would draw its input as `#root`, the page's
+          // mount, which the page's `#root { min-height: 100vh }` stretches
+          // to the window.
           idPrefix="designer-properties"
           formData={value as never}
           validator={validator}

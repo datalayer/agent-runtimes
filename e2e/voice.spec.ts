@@ -61,7 +61,7 @@ const unreachable =
  * The device case runs at a hosted address when one is named
  * (`E2E_VOICE_ADDRESS`, a visitor, the voice turned on for the page alone):
  * in the Studio's Preview the browser's own model and the Studio together
- * go past the memory a test is given (OOM-killed at 2.5 GB, 16 October 2026).
+ * go past the memory a test is given (OOM-killed at 2.5 GB).
  */
 const deviceUnreachable =
   process.env[PROBES.landing] || (voiceAddress() ? '' : unreachable);

@@ -5,8 +5,7 @@
 
 /**
  * Where the example runs — Browser, Local, Jupyter, Datalayer — in the
- * examples' header, on every example (the user, 22 November 2026: "every
- * example must show the runtime selector"). One control for the page: an
+ * examples' header, on every example. One control for the page: an
  * example reads the choice (`useRuntimeTargetStore`) and brings none of its
  * own. A target the example cannot run on is shown disabled, why in its
  * tooltip (`ExampleEntry.unavailableTargets`); one that needs an account is

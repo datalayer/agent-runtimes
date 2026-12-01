@@ -57,15 +57,13 @@ import {
 import { runtimeUrl, runtimesUrl } from '../runtimes/lifecycle';
 
 import {
-  legacyTargetOf,
   locationOf,
   runsInBrowser,
   toAgentRuntimeVariant,
   type AgentRuntimeVariant,
-  type RuntimeCreationTarget,
 } from '../runtimes/variants';
 
-export type { AgentRuntimeVariant, RuntimeCreationTarget };
+export type { AgentRuntimeVariant };
 
 /** Existing runtime connection used by connect-mode consumers. */
 export interface AgentRuntimeConnectionOptions {
@@ -98,12 +96,6 @@ export interface UseAgentOptions {
    * - `browser-vercelai`: the page itself — no runtime is created at all
    */
   variant?: AgentRuntimeVariant;
-  /**
-   * @deprecated Pass {@link UseAgentOptions.variant} instead.
-   * `backend-services` is `cloud-pydanticai`, `local-agent-runtimes` is
-   * `local-pydanticai`.
-   */
-  runtimeCreationTarget?: RuntimeCreationTarget;
   /** Explicit base URL for runtime create/list operations. */
   runtimeCreationBaseUrl?: string;
   /**
@@ -191,8 +183,6 @@ export interface UseAgentReturn {
   error: string | null;
   /** Effective variant: where the loop runs, and what runs it. */
   variant: AgentRuntimeVariant;
-  /** @deprecated Read {@link UseAgentReturn.variant}. */
-  runtimeCreationTarget: RuntimeCreationTarget;
   /** Effective base URL used for runtime create/list operations. */
   runtimeCreationBaseUrl: string;
 }
@@ -656,15 +646,12 @@ export function useAgentRuntimes(
     autoStart = false,
     agentSpec,
     variant: variantOption,
-    runtimeCreationTarget,
     runtimeCreationBaseUrl,
     runtimeConnection,
     agentLaunch,
   } = options;
 
-  // Both vocabularies funnel into one value here, so no branch below has to
-  // remember that the old names exist.
-  const variant = toAgentRuntimeVariant(variantOption ?? runtimeCreationTarget);
+  const variant = toAgentRuntimeVariant(variantOption);
   // Launched for a deployment, its runtime answers only the agent's
   // own routes (OwnRoutesOnly): nothing else is asked of it.
   const ownRoutesOnly = launchesOwnRoutesOnly(agentLaunch);
@@ -993,13 +980,8 @@ export function useAgentRuntimes(
     /*
      * Runs whether or not this host asked for an auto-start.
      *
-     * `autoStart` used to short-circuit it, which made looking and launching
-     * mutually exclusive when they are meant to be sequential: a host that
-     * wanted a runtime always got a *new* one, and an agent for the same spec
-     * already running in the cloud was ignored and paid for twice. Switching
-     * examples showed it as an error — the launch had not landed yet, and
-     * nothing had thought to reuse the runtime that was right there.
-     *
+     * Looking and launching are sequential: an agent for the same spec
+     * already running in the cloud is gone on with, not paid for twice.
      * The auto-start below waits for this to finish, so the order is: look,
      * then launch if there was nothing to find.
      */
@@ -1008,9 +990,8 @@ export function useAgentRuntimes(
     }
     // An agent's runtime is launched for it, given its
     // connections' secrets: a running one launched for another spec was not,
-    // so only one launched for the same deployment is gone on with. Each
-    // visit used to launch its own, and a reload while the first was still
-    // being assigned paid for two (13 November 2026).
+    // so only one launched for the same deployment is gone on with, by each
+    // visit and by a reload while the first is still being assigned.
     const deploymentUid = agentLaunch?.deploymentUid;
     if (agentLaunch && !deploymentUid) {
       setLookedForExisting(true);
@@ -1209,10 +1190,6 @@ export function useAgentRuntimes(
     isReady,
     error,
     variant,
-    // Derived rather than passed through: a caller that gave neither option
-    // still gets a truthful legacy value, and one that gave a variant gets its
-    // nearest old name instead of `undefined`.
-    runtimeCreationTarget: legacyTargetOf(variant),
     runtimeCreationBaseUrl: resolvedRuntimeCreationBaseUrl,
   };
 }

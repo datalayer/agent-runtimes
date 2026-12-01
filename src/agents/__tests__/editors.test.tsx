@@ -31,12 +31,7 @@ import {
   setEditorOptions,
 } from '../plugins/shell';
 import { PROMPT_PLUGIN_NAME } from '../plugins/prompt';
-import {
-  AgentChatSurface,
-  AgentCommand,
-  AgentEditorView,
-  onSurfaceRequest,
-} from '../core';
+import { AgentCommand, AgentEditorView, onSurfaceRequest } from '../core';
 import {
   SpreadsheetPlugin,
   SPREADSHEET_SURFACE_ID,
@@ -49,7 +44,7 @@ const SurfacesPlugin = definePlugin({
   name: '@tests/surfaces',
   contributes: [
     contribution(
-      AgentChatSurface,
+      AgentEditorView,
       {
         surfaceId: 'notebook',
         title: 'Notebook',
@@ -59,7 +54,7 @@ const SurfacesPlugin = definePlugin({
       { id: 'notebook', order: 10 },
     ),
     contribution(
-      AgentChatSurface,
+      AgentEditorView,
       {
         surfaceId: 'document',
         title: 'Document',

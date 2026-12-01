@@ -115,11 +115,11 @@ describe('a chat held to the agent’s own routes', () => {
     expect(paths()).not.toContain('/api/v1/tool-approvals/ws');
     expect(paths()).not.toContain('/api/v1/configure/sandbox/ws');
     // Nor the platform's approvals at ai-agents: its token is not one
-    // ai-agents takes (a 403 for a visitor's, 14 November 2026).
+    // ai-agents takes (a 403 for a visitor's).
     expect(paths()).not.toContain('/api/ai-agents/v1/ws');
     // Before a run it opens nothing on the runtime: the ui socket waits for
     // the run's session — opened as the adapter connected, the runtime
-    // refused it ("No session … is held here", 14 November 2026).
+    // refused it ("No session … is held here").
     const onRuntime = opened
       .map(url => new URL(url))
       .filter(url => url.host === new URL(SERVER).host)

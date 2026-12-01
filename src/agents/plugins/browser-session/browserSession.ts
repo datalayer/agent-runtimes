@@ -5,8 +5,7 @@
 
 /**
  * A person's browser session for an MCP server, as the chat asks the runtime
- * for it (the user, 15 November 2026: "for linkedin, we need to use the
- * embedded browser with the mcp server to allow full access").
+ * for it.
  *
  * The runtime's routes (`agent_runtimes.routes.browser_sessions`): the
  * session's state, the runtime's own browser opened at the provider's login,
@@ -22,7 +21,7 @@ export const BROWSER_SESSION_PROVIDERS = ['linkedin'] as const;
 
 export type BrowserSessionProvider = (typeof BROWSER_SESSION_PROVIDERS)[number];
 
-/** Where the person saves each provider's session for their runtimes (Settings › LinkedIn, the user, 15 November 2026). */
+/** Where the person saves each provider's session for their runtimes (Settings › LinkedIn). */
 export const BROWSER_SESSION_SETTINGS: Readonly<
   Record<BrowserSessionProvider, string>
 > = { linkedin: '/settings/linkedin' };
@@ -45,8 +44,7 @@ export type BrowserSessionStatus = {
   /** After *Done*: whether the server runs again. */
   restarted?: boolean;
   /**
-   * The person's session pasted in Settings › LinkedIn (the user, 15 November
-   * 2026), never its value: `used` (the server was started with it),
+   * The person's session pasted in Settings › LinkedIn, never its value: `used` (the server was started with it),
    * `refused` (LinkedIn deleted it, or sent it to its login), `none`.
    */
   settings?: 'used' | 'refused' | 'none';

@@ -4,7 +4,7 @@
  */
 
 /**
- * The chat's UI (the user, 15 November 2026): the agent's own `ui`, then the
+ * The chat's UI: the agent's own `ui`, then the
  * `ui` of each MCP server it runs, each skill it enabled, each backend tool
  * it carries — each once, none from a component left out, only what needs no
  * connection for an anonymous visitor, what needs one drawn locked in its
@@ -331,7 +331,7 @@ describe('the six seed agents that bring cards', () => {
   });
 });
 
-describe('what a visitor sees locked (the user, 15 November 2026)', () => {
+describe('what a visitor sees locked', () => {
   const marketer = () => agentUiChoicesOf('marketer');
 
   it('words each chrome UI that needs a connection, once, from every server and skill', () => {

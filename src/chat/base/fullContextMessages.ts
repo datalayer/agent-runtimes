@@ -118,7 +118,7 @@ export function extractChatMessagesFromFullContext(
       }
 
       // A turn a personal agent asked: what the runtime told the agent
-      // before the person's words is never shown to them (decided 2026-10-14).
+      // before the person's words is never shown to them.
       return {
         id: `history-${role}-${index}-${timestampValue}`,
         role,

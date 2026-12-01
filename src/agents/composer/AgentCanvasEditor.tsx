@@ -23,8 +23,7 @@
  *
  * Every change is the agent's spec read back through its own
  * converters, and handed to the page as one change named for its part: the
- * page's history makes it one undo, typing in one part's field coalesced
- *.
+ * page's history makes it one undo, typing in one part's field coalesced.
  *
  * @module agents/composer/AgentCanvasEditor
  */
@@ -167,7 +166,7 @@ const KINDS: Record<AgentPartKind, { icon: PartMark; frame: string }> = {
   event: { icon: ZapIcon, frame: PART_WORDS.event.title },
   protocol: { icon: GlobeIcon, frame: PART_WORDS.protocol.title },
   ui: { icon: BrowserIcon, frame: PART_WORDS.ui.title },
-  // The accountability plane (6 November 2026): a Guard, a Gate, the Track — the toolbox's groups wore no icon, and the panel threw.
+  // The accountability plane: a Guard, a Gate, the Track — the toolbox's groups wore no icon, and the panel threw.
   guard: { icon: ShieldLockIcon, frame: PART_WORDS.guard.title },
   gate: { icon: CheckCircleIcon, frame: PART_WORDS.gate.title },
   track: { icon: WorkflowIcon, frame: PART_WORDS.track.title },
@@ -285,7 +284,7 @@ function AvatarFace({
           height: size,
           flexShrink: 0,
           // A drawing's lids are drawn shut: the assistant's stage opens them (and blinks them).
-          // Drawn here, outside the stage, the eyes open (asked 13 October 2026).
+          // Drawn here, outside the stage, the eyes open.
           '& .assistant-lids ellipse': {
             transformBox: 'fill-box',
             transformOrigin: 'top',
@@ -583,14 +582,14 @@ function AgentNode({
         isConnectable={false}
         style={HIDDEN_HANDLE}
       />
-      {/* The avatar large, over the agent's name: it is what the person sees (asked 13 October 2026). */}
+      {/* The avatar large, over the agent's name: it is what the person sees. */}
       <AvatarFace
         id={face}
         size={AGENT_FACE_SIZE}
         modelUrl={face === data.avatar ? data.modelUrl : undefined}
       />
       <Box minWidth={0} width="100%">
-        {/* No "Agent" over it: the avatar and its part say what it is (asked 13 October 2026). */}
+        {/* No "Agent" over it: the avatar and its part say what it is. */}
         <PartControl
           part={data.part}
           selected={selected === data.part.id}
@@ -815,12 +814,12 @@ function AgentSurface({
               // Mounted once, its viewport controlled: a box laid out again — a
               // slide printed, a window resized — moves the drawing, and never
               // remounts it (a remount hides the nodes until React Flow measures
-              // them again; a printed page was taken before, 12 October 2026).
+              // them again; a printed page was taken before).
               viewport={{ x: view.x, y: view.y, zoom: view.zoom }}
               // A node is clicked through React Flow: a node it holds neither
               // selectable nor draggable gets no pointer events unless the flow
-              // has a click handler, so the nodes' own `onClick` never fired
-              // (12 October 2026). A part's button stops its click first.
+              // has a click handler, so the nodes' own `onClick` never fired.
+              // A part's button stops its click first.
               onNodeClick={(_, node) =>
                 node.type === 'agent'
                   ? context.select((node.data as AgentNodeData).part.id)
@@ -910,7 +909,7 @@ export type AgentCanvasEditorEditProps = {
   /**
    * How it works — who does the work, what it is connected to, its rules,
    * tests and record — on a surface of its own, *Flow*, rather
-   * than under every other one (asked 12 October 2026).
+   * than under every other one.
    */
   flow?: ReactNode;
   /** The agent running as it is built (its Preview), drawn when the Preview surface is chosen. */
@@ -950,7 +949,7 @@ export type AgentCanvasEditorMockProps = {
   example?: string;
   /**
    * An agent that is not the catalogue's to draw instead, read only: the one a chat's
-   * Composer portal shows (the user, 21 November 2026), its definition read from its Agentspec.
+   * Composer portal shows, its definition read from its Agentspec.
    */
   definition?: AgentDraft;
   /** What runs and hosts its agent, beside *Harness* (`AgentCanvasEditorEditProps.agentEngine`). */
@@ -993,7 +992,7 @@ type DesignedSurface = 'agent' | 'layout' | 'flow' | 'python' | 'preview';
  *  `SegmentedControl` answers (it counts a `null` child too) is always the surface's. */
 const SURFACE_BUTTONS = {
   agent: { label: 'Agent', icon: AiAgentIcon },
-  // Configuration, not Layout (the user, 22 November 2026).
+  // Configuration, not Layout.
   layout: { label: 'Configuration', icon: PackageIcon },
   flow: { label: 'Flow', icon: WorkflowIcon },
   python: { label: 'Python', icon: PythonIcon },
@@ -1082,9 +1081,8 @@ function Designer({
   const dragging: CanvasPartKind | null = draggedTool?.kind ?? null;
   const [selected, setSelected] = useState<string>('agent');
   // The panels open folded. A click on the surface opens the section of the
-  // Controls its kind is offered in, the part's properties under its entry
-  // (the user, 22 November 2026: a skill clicked opens Skills with that
-  // skill, not the Properties); a kind with no section, the Properties.
+  // Controls its kind is offered in, the part's properties under its entry;
+  // a kind with no section, the Properties.
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [openSections, setOpenSections] = useState<
     Partial<Record<CanvasPartKind, boolean>>
@@ -1106,7 +1104,7 @@ function Designer({
   const [refusal, setRefusal] = useState('');
   // What the last change did, in a line: every change is one step of the page's Undo.
   const [said, setSaid] = useState('');
-  // The mock's toolbox drags and drops (asked 14 October 2026), and a drop says it changed nothing: a demo.
+  // The mock's toolbox drags and drops, and a drop says it changed nothing: a demo.
   const [demoDrop, setDemoDrop] = useState<{
     label: string;
     nonce: number;
@@ -1344,7 +1342,7 @@ function Designer({
   // Keyed: the Agent's tree puts them one place further than the other
   // surfaces' do, and unkeyed, a change between them handed the Preview's kept
   // part to the Python's, which, hidden, went on holding a second, stale
-  // Preview (22 November 2026), and mounted the Preview again.
+  // Preview, and mounted the Preview again.
   const previewBody = preview ? (
     <KeptWhileHidden
       key="preview"
@@ -1473,8 +1471,8 @@ function Designer({
               })()
             : null}
           {part.kind === 'agent' && avatarChoices.length ? (
-            // The agent's avatar is one of its properties, as an avatar dropped on it
-            // (asked 12 October 2026): chosen here, it is placed as the toolbox places it.
+            // The agent's avatar is one of its properties, as an avatar dropped on it:
+            // chosen here, it is placed as the toolbox places it.
             <FormControl disabled={disabled} sx={{ mb: 3 }}>
               <FormControl.Label>Avatar</FormControl.Label>
               <Select
@@ -1684,7 +1682,7 @@ function Designer({
                 propertiesBody
               )}
             </DesignerPanel>
-            {/* One folded menu per kind of part (asked 12 October 2026): skills, protocols, rules,
+            {/* One folded menu per kind of part: skills, protocols, rules,
                 tests… each dragged onto its node, or added with Enter. */}
             {groups.map(group => {
               // The section of what is selected: its properties under the entry it was placed from, or first.

@@ -4,7 +4,7 @@
  */
 
 /**
- * The browser-session plugin (the user, 15 November 2026): *Sign in to
+ * The browser-session plugin: *Sign in to
  * LinkedIn* in the chat when the runtime's agents use the linkedin server and
  * hold no live session, the runtime's browser drawn and driven from a dialog,
  * *Done* keeping the session; never for an anonymous visitor.
@@ -126,7 +126,7 @@ function draw(
 }
 
 describe('the sign-in dialog', () => {
-  it('is nearly as wide as the window, not xlarge’s 960 pixels, so the page is read at close to its size (the user, 15 November 2026)', () => {
+  it('is nearly as wide as the window, not xlarge’s 960 pixels, so the page is read at close to its size', () => {
     expect(BROWSER_SESSION_DIALOG_SX['&&&'].width).toBe(
       'min(1400px, calc(100vw - 32px))',
     );
@@ -170,7 +170,7 @@ describe('Sign in to LinkedIn', () => {
     vi.unstubAllGlobals();
   });
 
-  it('says signed in once signed in, and Sign in is no longer offered', async () => {
+  it('says signed in once signed in, and Sign in is not offered', async () => {
     const fetcher = draw(status({ state: 'signed-in' }));
     await waitFor(() => expect(fetcher).toHaveBeenCalled());
     expect(
@@ -183,7 +183,7 @@ describe('Sign in to LinkedIn', () => {
   });
 });
 
-describe('the session pasted in Settings › LinkedIn (the user, 15 November 2026)', () => {
+describe('the session pasted in Settings › LinkedIn', () => {
   it('says where the session came from, and Sign out forgets the runtime’s copy alone', async () => {
     vi.stubGlobal(
       'ResizeObserver',

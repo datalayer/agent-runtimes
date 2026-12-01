@@ -15,7 +15,7 @@
  *
  * An editor had none of this. It accepted `audience.who: nobody-at-all` and
  * `rehearsal.within: soon`, which `agent` refuses, and a cast written as one
- * word made its reader throw (seen 2026-10-10). This walks the scene's
+ * word made its reader throw. This walks the scene's
  * generated JSON Schema (`specs/sceneSchema`) over the text as agentspecs
  * spells it and says pydantic's sentences, in pydantic's order; the table
  * recorded from agentspecs holds it to them (`scene-checks.test.ts`).

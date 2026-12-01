@@ -194,7 +194,7 @@ describe('AnswerSurfaces', () => {
         'Accounting',
       ),
     ).toBe('You chose: Not now. Accounting: Nothing sent.');
-    // The reply in plain words: Orca was given its backticks (2026-10-11).
+    // The reply in plain words: Orca was given its backticks.
     expect(
       answerSaid(
         {

@@ -6,9 +6,7 @@
 /**
  * The Agents plugin: where the agent runs, and the sandbox that comes with it.
  *
- * It was the "code sandbox" plugin, and the rename follows what the choice
- * came to mean. Picking a target used to say only where *code* ran; now it
- * decides where the *agent* runs too — in this page with the Vercel AI SDK, or
+ * Picking a target decides where *code* runs and where the *agent* runs — in this page with the Vercel AI SDK, or
  * on a server with pydantic-ai — because the location is what a harness can
  * be, whatever a spec asks for. One control, one answer.
  *
@@ -337,8 +335,7 @@ export const AgentsPlugin = definePlugin<AgentsConfig, unknown, AgentsOutput>({
             ]),
         // How long a visitor with no account has left. In both headers,
         // because a host shows at most one of them and the clock must survive
-        // either choice: the landing page used to hide the workspace header
-        // and keep the chat's, and now does the opposite. The badge renders
+        // either choice. The badge renders
         // nothing without an anonymous key, so the workspace that shows both
         // rows costs a duplicate only in the one anonymous case.
         {

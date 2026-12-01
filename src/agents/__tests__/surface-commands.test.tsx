@@ -4,12 +4,8 @@
  */
 
 /**
- * `/notebook` and `/document` open their editor.
- *
- * Both used to call `setActiveViewType('chat')` and stop there, which shows
- * the chat and leaves whichever surface was already open. On the chat view —
- * where a reader usually is — that is indistinguishable from a command that
- * does nothing, which is what it was.
+ * `/notebook` and `/document` open their editor, not only the chat view
+ * (`setActiveViewType('chat')` alone leaves whichever surface was open).
  */
 
 import { describe, expect, it } from 'vitest';

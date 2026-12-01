@@ -4,8 +4,7 @@
  */
 
 /**
- * `Agent`, the React component of the host's own page (the user,
- * 16 November 2026): in visitor mode it reads a name as the element does —
+ * `Agent`, the React component of the host's own page: in visitor mode it reads a name as the element does —
  * `marketer-anonymous-shared` at its address — and draws it on the Anonymous Shared Runtime in
  * the anonymous preview, the Marketer's connections locked in its title
  * bar; in runtime mode it speaks to the agent already on the person's
@@ -377,7 +376,7 @@ describe('Agent at an agent’s address (/agents/<slug>)', () => {
     expect(agentProps).toMatchObject({
       agentId: 'month-end-close',
       datalayerKept: { url: 'https://run1.example/agent-runtimes/pool/kept-1' },
-      // Never focused in someone else's page, whatever the renderer asks: the page would scroll to it (27 November 2026).
+      // Never focused in someone else's page, whatever the renderer asks: the page would scroll to it.
       autoFocusPrompt: false,
     });
     expect(agentProps.plugins).toContain(own);

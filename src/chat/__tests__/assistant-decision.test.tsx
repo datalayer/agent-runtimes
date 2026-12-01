@@ -493,7 +493,7 @@ describe('an agent decides only when its agentspec names decisions', () => {
     expect(
       await agentDecisionsAt({ serverUrl: SERVER, agentId: 'plain' }),
     ).toBeNull();
-    // An older runtime does not say; one that cannot be read neither.
+    // A runtime that does not say; one that cannot be read neither.
     expect(
       await agentDecisionsAt({ serverUrl: SERVER, agentId: 'older' }),
     ).toBeUndefined();

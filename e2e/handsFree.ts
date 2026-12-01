@@ -45,8 +45,8 @@ export const unreachable =
 /**
  * Press a voice control. At a hosted address the floating assistant's
  * character is drawn over the right end of the composer's footer, where the
- * microphone, the voice menu and *Talk with it* are, and takes their clicks
- * (20 October 2026, 1280×900): there they are pressed from the keyboard,
+ * microphone, the voice menu and *Talk with it* are, and takes their clicks:
+ * there they are pressed from the keyboard,
  * Enter on the focused button, as a person using the keyboard does.
  */
 export const activate = (
@@ -376,8 +376,7 @@ export async function talkWith(
   // In the Studio's Preview, heard on Datalayer's servers as it is said (the
   // person's *Detect the language I speak*): the browser runs only the VAD,
   // and the Studio's page stays inside the memory a test is given — with the
-  // browser's own model besides, it did not (OOM at 2.5 GB, 16 October
-  // 2026). At a hosted address, lighter, the browser's own model hears.
+  // browser's own model besides, it did not (OOM at 2.5 GB). At a hosted address, lighter, the browser's own model hears.
   const onDevice = Boolean(address);
   await timeVoice(context);
   await context.addInitScript(

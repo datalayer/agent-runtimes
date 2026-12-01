@@ -96,8 +96,7 @@ const AGENT_ICONS: Record<string, Icon> = {
   heart: HeartIcon,
   'issue-opened': IssueOpenedIcon,
   lightbulb: LightBulbIcon,
-  // The name octicons actually use; `lightbulb` above is kept for the specs
-  // that were already written against it.
+  // The name octicons use; specs say `lightbulb` too.
   'light-bulb': LightBulbIcon,
   'list-unordered': ListUnorderedIcon,
   mail: MailIcon,

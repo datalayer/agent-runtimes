@@ -119,7 +119,7 @@ describe('a thread opened from the history', () => {
   });
 });
 
-describe('a turn a personal agent asked (decided 2026-10-14)', () => {
+describe('a turn a personal agent asked', () => {
   const TOLD =
     '<asked-for>Asked over PAP by the personal agent https://agent.example ' +
     'for a person signed in here, their account 01JV, who granted it: ' +
@@ -159,7 +159,7 @@ describe('a turn a personal agent asked (decided 2026-10-14)', () => {
   });
 });
 
-describe("a deployment's visit (found on r1 2026-10-14)", () => {
+describe("a deployment's visit", () => {
   it('opens a new thread of its own, never the runtime agent of every visitor', () => {
     expect(threadOfVisit(undefined, 'dep-7', 'visit-1')).toEqual({
       id: 'visit-1',

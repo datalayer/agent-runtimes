@@ -10,9 +10,8 @@
  * Its own renderer, for its own display type
  * (`application/vnd.datalayer.pap.sign-in+json`, typed in Python as
  * `personal_agent_protocol.ui.PapSignIn`), and its own binding for the tool,
- * with or without the gateway's prefix. It used to ride in the A2UI surface
- * plugin's renderer, because the chat kept one renderer and the later plugin
- * won; each plugin now draws its own tools and neither silences the other.
+ * with or without the gateway's prefix: each plugin draws its own tools and
+ * neither silences the other.
  *
  * A result that embeds the display (`_meta["reactor.ui/display"]`) is drawn
  * from it; a plain `pap_sign_in` result is read as the card always read it.

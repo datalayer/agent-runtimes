@@ -373,15 +373,9 @@ export function ChatLexicalAgentExampleInner({
  * The example, in the app's theme, on the shell's runtime.
  *
  * The service manager comes from the shell, as it does in every other
- * example. Reading it from an ambient `useJupyter()` instead — which is what
- * this example used to do — did not merely risk showing a document on a
- * different runtime than the picker says: with no `<Jupyter>` provider above
- * it there was nothing ambient to read, so the hook fell back to
- * `DEFAULT_JUPYTER_SERVER_URL` (`core1.datalayer.run/api/jupyter-server`).
- * That URL is what the example then handed the agent runtime as its sandbox,
- * and validating it is what came back as "Failed to connect to Jupyter
- * sandbox: Jupyter server returned HTTP 404" — a server that was running all
- * along, just not the one being asked.
+ * example, never from an ambient `useJupyter()`: with no `<Jupyter>`
+ * provider above it, that hook falls back to `DEFAULT_JUPYTER_SERVER_URL`, a
+ * server the picker did not name.
  */
 export function AgentRuntimeLexicalAgentSidebarExample({
   serviceManager,

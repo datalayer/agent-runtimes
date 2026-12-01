@@ -119,9 +119,8 @@ export function AgentspecPicker({
    *
    * The active agent is not always in the server's catalogue — the Agent
    * Shell runs `agent-shell`, created locally from a spec the server never
-   * listed — and the fallback used to be the bare id, printed beside an
-   * agent summary that had just named the same agent properly. The local
-   * spec catalogue knows the name; the id is the last resort, not the first.
+   * listed. The local spec catalogue knows the name; the id is the last
+   * resort, not the first.
    */
   const label =
     current?.name || getAgentspecs(active)?.name || active || 'Agent';

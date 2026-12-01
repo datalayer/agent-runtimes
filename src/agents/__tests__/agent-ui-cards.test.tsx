@@ -4,8 +4,7 @@
  */
 
 /**
- * The cards the agents' UI plugins draw where their tools land (15 November
- * 2026): from what the agent passed while the call runs, from the tool's
+ * The cards the agents' UI plugins draw where their tools land: from what the agent passed while the call runs, from the tool's
  * answer once done, the chat's own row for a refusal; the person's answer
  * sent back through the chat; the X budget and Link LinkedIn read back.
  */

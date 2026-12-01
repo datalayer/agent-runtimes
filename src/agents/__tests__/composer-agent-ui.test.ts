@@ -5,8 +5,7 @@
 
 /**
  * The Canvas offers an agent's base agent's own UI, and adds nothing by
- * itself (the user, 18 November 2026: Studio agents do not inherit
- * their agent's header; the Maker is offered it as a plugin). A UI part says
+ * itself. A UI part says
  * where in the chat it goes, when it may go in more than one place.
  */
 

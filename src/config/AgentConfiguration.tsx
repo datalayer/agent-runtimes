@@ -807,9 +807,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     },
   });
 
-  // Use MCP servers from dedicated query, fallback to configQuery for backwards compatibility
-  const configServers =
-    mcpServersQuery.data || configQuery.data?.mcpServers || [];
+  const configServers = mcpServersQuery.data || [];
   const catalogServers = catalogServersQuery.data || [];
   const models = configQuery.data?.models || [];
   const activeSpec = selectedSpec || selectedCloudSpec;

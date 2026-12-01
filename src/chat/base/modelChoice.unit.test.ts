@@ -169,7 +169,7 @@ describe("the runtime's answer", () => {
 });
 
 describe('the typed-decision models, read apart', () => {
-  // `/configure/models` on a runtime through ai-inference on r1, 2026-10-04.
+  // `/configure/models` on a runtime through ai-inference.
   const payload = {
     source: 'ai-inference',
     note: 'ai-inference serves Sonnet and Qwen.',
