@@ -116,7 +116,17 @@ def test_one_that_extends_nothing_says_its_own_system_prompt() -> None:
     alone = {key: value for key, value in APP.items() if key != "agent"}
     migrated = migrate_spec(alone)
     assert migrated["system_prompt"] == "Answer from the handbook only."
-    assert "extends" not in migrated and migrated["mcp_servers"][0] != "!replace"
+    assert "extends" not in migrated and migrated["mcp_servers"][0] == "!replace"
+
+
+def test_one_that_named_no_connections_reaches_none_of_what_it_extends() -> None:
+    bare = {key: value for key, value in APP.items() if key != "connections"}
+    migrated = migrate_spec(bare)
+    assert migrated["mcp_servers"] == ["!replace"]
+    assert "optional" not in migrated
+    agent = resolve_agent(parse_agent(migrated))
+    assert agent_problems(agent) == []
+    assert list(agent.mcp_servers) == []
 
 
 def test_a_cogs_application_extends_its_agent_with_the_cogs_frames() -> None:

@@ -21,8 +21,9 @@ The field mapping is agentspecs' (`agentspecs.agents`, its module's table):
                                 Frames first in ``context``)
 ``instructions``                ``system_prompt_append`` (``system_prompt``
                                 when it extends nothing)
-``connections``                 ``mcp_servers``, ``!replace`` first when it
-                                extends an agent: it reaches what it names
+``connections``                 ``mcp_servers``, ``!replace`` first always
+                                (alone when it named none): it reaches what
+                                it names, never what it extends
 ``connections[].optional``      ``optional.mcp_servers``
 ``tools``                       ``code_tools``
 ``tests``                       ``evals``
@@ -192,21 +193,22 @@ def migrate_spec(doc: Mapping[str, Any]) -> Dict[str, Any]:
     if "instructions" in new:
         instructions = new.pop("instructions")
         new["system_prompt_append" if extends else "system_prompt"] = instructions
-    # What it reaches: what it names, and nothing its agent would bring.
-    if "connections" in new:
-        connections = new.pop("connections") or []
-        servers: List[Any] = ["!replace"] if extends else []
-        optional: List[str] = []
-        for connection in connections:
-            entry = dict(connection)
-            if entry.pop("optional", False):
-                optional.append(_base(str(entry.get("server", ""))))
-            servers.append(entry)
-        new["mcp_servers"] = servers
-        if optional:
-            said = dict(new.get("optional") or {})
-            said["mcp_servers"] = [*said.get("mcp_servers", []), *optional]
-            new["optional"] = said
+    # What it reaches: what it names, and nothing an agent it extends would
+    # bring — `!replace` always, alone when it named no connections, so no
+    # migrated spec inherits the MCP servers of the agent it extends.
+    connections = new.pop("connections", None) or []
+    servers: List[Any] = ["!replace"]
+    optional: List[str] = []
+    for connection in connections:
+        entry = dict(connection)
+        if entry.pop("optional", False):
+            optional.append(_base(str(entry.get("server", ""))))
+        servers.append(entry)
+    new["mcp_servers"] = servers
+    if optional:
+        said = dict(new.get("optional") or {})
+        said["mcp_servers"] = [*said.get("mcp_servers", []), *optional]
+        new["optional"] = said
     if "tools" in new:
         new["code_tools"] = new.pop("tools")
     if "tests" in new:
