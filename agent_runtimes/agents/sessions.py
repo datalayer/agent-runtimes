@@ -35,7 +35,7 @@ after it is asked.
 The actions of its code are typed: each declared with the
 model of its payload (``interface.actions``), pressable only with a token
 this session minted — on a display its code showed, or on the agent's
-own (`APP_DISPLAY`, `LiveSession.offered`) — checked before its code runs,
+own (`AGENT_DISPLAY`, `LiveSession.offered`) — checked before its code runs,
 and never said to the model.
 
 What the code shows besides its text — what its answers show, its steps,
@@ -563,7 +563,7 @@ def code_of(app: AgentSpec, agent_id: str = "") -> Any:
 #: agent itself, its actions declared in its agent spec — what a page's
 #: block or a client of the session API presses with their tokens, as a
 #: button of a display its code showed presses what that display offered.
-APP_DISPLAY = "app"
+AGENT_DISPLAY = "agent"
 
 
 #: The longest input or output of a step the chat is sent, in characters.
@@ -1526,8 +1526,8 @@ class LiveSession:
         registry = self._actions()
         return [
             {
-                "display_id": APP_DISPLAY,
-                **registry.offer(self.uid, APP_DISPLAY, name).model_dump(
+                "display_id": AGENT_DISPLAY,
+                **registry.offer(self.uid, AGENT_DISPLAY, name).model_dump(
                     exclude_none=True
                 ),
             }

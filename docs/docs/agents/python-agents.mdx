@@ -797,7 +797,7 @@ written as a spec is: `agent-app-<id>`, its manifest the agent's
 identity (name, version, description, emoji, kind) — the name its page's
 plugin has too, which the manifest names as what it cannot be used without
 (`frontend_dependencies`), both delivered as one extension of that name
-([one agent, two plugins](./agent-renderer#one-application-two-plugins-of-one-name)).
+([one agent, two plugins](./agent-renderer#one-agent-two-plugins-of-one-name)).
 `agent specs eject` changes nothing of it: the `app.py` it writes is the same
 pair as the spec it was written from. Each decorator is a
 contribution of that plugin to a point of its own — `agent.app.start`,
@@ -1726,7 +1726,7 @@ window message is not a message of the conversation: the person does not see
 it, and it is no turn of theirs. Beside them, the host's values and
 functions (`host_context`, `host_<name>`) are what its agent reads and
 calls, each decided by its rules ([The page and the agent,
-talking](./embedding#the-page-and-the-application-talking)).
+talking](./embedding#the-page-and-the-agent-talking)).
 
 ## Channels
 
@@ -1943,7 +1943,7 @@ on the runtime. The route answers a person, never a visitor or an embed.
 **From a spec.** An agent built by spec or on the Canvas becomes one
 written in Python with `agent specs eject app.yaml`: an `app.py` holding its
 spec, ready for code, which builds it the same. One way, said before it is
-done; see the [CLI](../cli#eject-an-application-into-python). The Studio's
+done; see the [CLI](../cli#eject-an-agent-into-python). The Studio's
 Python tab has the same *Eject*: `POST /api/v1/agents/eject` with `{"spec": …}`
 answers the `app.py` and the spec it builds — checked to be the same, else
 refused with why — and the Studio saves both as the agent's next

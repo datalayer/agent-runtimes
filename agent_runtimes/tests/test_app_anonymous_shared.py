@@ -34,7 +34,7 @@ from agent_runtimes.agents.rules import ASK_FIRST, DO_IT
 from agent_runtimes.agents.anonymous_shared import (
     NOT_HERE,
     ONLY_VISITORS,
-    OTHER_APPLICATION,
+    OTHER_AGENT,
     AddressRefused,
     admit_turn,
     ensure_address_agent,
@@ -188,7 +188,7 @@ def test_a_token_reaches_the_one_application_it_names(
     make_example(runtime)
     other = as_visitor("tab-ada-0001", "web-research")
     refused = anonymous_shared_runtime.post(AGUI, headers=other, json=agui("thread-x"))
-    assert refused.status_code == 403 and refused.json()["detail"] == OTHER_APPLICATION
+    assert refused.status_code == 403 and refused.json()["detail"] == OTHER_AGENT
 
 
 def test_nobody_without_a_token_and_nobody_signed_in(
@@ -661,7 +661,7 @@ def test_a_visitors_page_has_its_address_made_before_it_follows_it(
         json=agui("thread-named"),
     )
     assert named.status_code == 403
-    assert named.json()["detail"] == OTHER_APPLICATION
+    assert named.json()["detail"] == OTHER_AGENT
 
 
 def test_an_example_kept_warm_is_said_as_it_is(
@@ -804,7 +804,7 @@ def test_the_kept_runtime_talks_to_a_visitor_of_its_own_address(
     assert answered.status_code == 200 and answer_of(events_of(answered))
     # The keeper's own agent is not the token's.
     named = client.post(AGUI, headers=visitor, json=agui("thread-k2"))
-    assert named.status_code == 403 and named.json()["detail"] == OTHER_APPLICATION
+    assert named.status_code == 403 and named.json()["detail"] == OTHER_AGENT
     # Its turns a day, as on the Anonymous Shared Runtime.
     second = client.post(
         "/api/v1/agents/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k3")
@@ -816,7 +816,7 @@ def test_the_kept_runtime_talks_to_a_visitor_of_its_own_address(
     assert "today's 2 turns" in third.text
     # An example's token is not this runtime's to answer.
     example = client.post(AGENT, headers=as_visitor("tab-ada-0001"))
-    assert example.status_code == 403 and example.json()["detail"] == OTHER_APPLICATION
+    assert example.status_code == 403 and example.json()["detail"] == OTHER_AGENT
 
 
 def test_the_kept_runtime_refuses_an_address_it_does_not_run_or_one_written_as_a_spec(

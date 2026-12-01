@@ -81,7 +81,7 @@ def slug_problem(slug: str, taken: list[Deployment], own: str = "") -> str:
     if not SLUG.match(slug):
         return "An address is lower-case letters, digits and hyphens, at most 64."
     if any(d.slug == slug and d.uid != own for d in taken):
-        return f"“{slug}” is already the address of another of your applications."
+        return f"“{slug}” is already the address of another of your agents."
     return ""
 
 

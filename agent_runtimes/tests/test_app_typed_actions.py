@@ -75,7 +75,7 @@ def test_the_session_offers_what_its_code_declares_and_runs_it_typed(
     said = _opened(local, "typed-0001")
     offered = {offer["name"]: offer for offer in said["actions"]}
     assert sorted(offered) == ["finish", "save"]
-    assert {offer["display_id"] for offer in offered.values()} == {"app"}
+    assert {offer["display_id"] for offer in offered.values()} == {"agent"}
     url = f"{SESSIONS}/typed-0001/press"
     insight = {"insight": "Setup held them back.", "quote": "It took a week."}
 
@@ -123,7 +123,7 @@ def test_a_run_carries_no_action_and_an_application_without_code_offers_none(
     assert events[0]["value"]["actions"] == []
     pressed = local.post(
         f"{SESSIONS}/typed-0002/press",
-        json={"action": "select", "display_id": "app", "token": "t", "payload": {}},
+        json={"action": "select", "display_id": "agent", "token": "t", "payload": {}},
     )
     assert pressed.status_code == 422
     assert "offers nothing to press" in pressed.json()["detail"]

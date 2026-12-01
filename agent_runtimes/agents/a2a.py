@@ -69,7 +69,7 @@ from agent_runtimes.agents.callers import (
     is_the_pod,
 )
 from agent_runtimes.agents.anonymous_shared import (
-    OTHER_APPLICATION,
+    OTHER_AGENT,
     Turns,
     is_anonymous_audience,
 )
@@ -518,7 +518,7 @@ class A2AGate:
                 battle = caller.battle
                 unlimited = caller.turns_unlimited
                 if caller.agentspec_uid != self.app_id:
-                    refusal = 403, OTHER_APPLICATION
+                    refusal = 403, OTHER_AGENT
         if refusal is None and visitors is not None:
             body = await read_body(receive)
             why = (
@@ -538,7 +538,7 @@ class A2AGate:
                 )
                 return
             refusal = 429, why
-        for message in _json(*(refusal or (403, OTHER_APPLICATION))):
+        for message in _json(*(refusal or (403, OTHER_AGENT))):
             await send(message)
 
     async def _refusal(self, token: str) -> Optional[tuple[int, str]]:

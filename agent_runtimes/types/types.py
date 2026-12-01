@@ -2926,7 +2926,7 @@ class IdentitySpec(BaseModel):
     name: str = Field(..., description="Display name")
     description: str = Field(default="")
     subject: str = Field(
-        ..., description="person, agent, application, organization, visitor or service"
+        ..., description="person, agent, organization, visitor or service"
     )
     provider: str = Field(..., description="datalayer, pap, aws-agentcore or oidc")
     protocols: List[str] = Field(default_factory=list)

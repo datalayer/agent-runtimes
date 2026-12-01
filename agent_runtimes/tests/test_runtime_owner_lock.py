@@ -78,7 +78,7 @@ OWN_PROOF = {
 
 #: The agent routes, each of which verifies its caller itself
 #: (`routes.agentspecs._authorize`). A route added to the agent is added here.
-APPLICATION = {
+AGENT_ROUTES = {
     ("DELETE", "/api/v1/agents/a2a"),
     ("DELETE", "/api/v1/agents/memories/{app}"),
     ("DELETE", "/api/v1/agents/memories/{app}/{memory_id}"),
@@ -288,7 +288,7 @@ def test_every_route_of_the_application_is_the_owners_unless_it_is_listed(
     apps: dict[str, Any],
 ) -> None:
     classes = _classes(apps["log"])
-    assert set(classes) == {"public", "own-proof", "application", "owner"}
+    assert set(classes) == {"public", "own-proof", "agent", "owner"}
     # The pages are routes of their own under the static mounts, which say
     # them all; they are routes only where the frontend was built.
     built = {
@@ -308,7 +308,7 @@ def test_every_route_of_the_application_is_the_owners_unless_it_is_listed(
     assert classes["own-proof"] == {
         route for route in OWN_PROOF if route[1].startswith("/api/")
     }
-    assert classes["application"] == APPLICATION
+    assert classes["agent"] == AGENT_ROUTES
     assert SOME_OF_THE_OWNERS <= classes["owner"]
     assert len(classes["owner"]) > 150
 
@@ -355,18 +355,18 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
     monkeypatch.setattr(
         models, "_AGENTSPEC_INSTANCES", {"shop": {"agentspec_uid": "a", "deployment_uid": "d"}}
     )
-    assert anonymous_shared.route_class("GET", card.format("shop")) == "application"
+    assert anonymous_shared.route_class("GET", card.format("shop")) == "agent"
     assert (
         anonymous_shared.route_class("POST", "/api/v1/a2a/agents/shop/")
-        == "application"
+        == "agent"
     )
     assert anonymous_shared.route_class("GET", card.format("default")) == "owner"
     # On a runtime that serves an agent they are its page's (`path_answered`).
     assert anonymous_shared.held_to_own_routes()
     assert (
-        anonymous_shared.route_class("GET", "/api/v1/configure/models") == "application"
+        anonymous_shared.route_class("GET", "/api/v1/configure/models") == "agent"
     )
-    assert anonymous_shared.route_class("GET", "/api/v1/configure") == "application"
+    assert anonymous_shared.route_class("GET", "/api/v1/configure") == "agent"
     assert (
         anonymous_shared.route_class("PUT", "/api/v1/configure/inference/provider")
         == "owner"

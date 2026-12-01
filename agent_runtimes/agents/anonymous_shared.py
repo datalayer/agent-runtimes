@@ -84,7 +84,7 @@ __all__ = [
     "route_class",
     "route_templates",
     "ONLY_VISITORS",
-    "OTHER_APPLICATION",
+    "OTHER_AGENT",
     "agent_of",
     "battle_of_a2a",
     "battle_of_the_run",
@@ -124,7 +124,7 @@ ONLY_VISITORS = (
     "somebody signed in talks to an agent on a runtime of their own."
 )
 NOT_HERE = "A visitor's token is answered by the Anonymous Shared Runtime only."
-OTHER_APPLICATION = "This visitor's token is for another agent."
+OTHER_AGENT = "This visitor's token is for another agent."
 NO_TOKEN = (
     "A conversation without an account needs a visitor's token from ai-inference: "
     "reload the page to get one."
@@ -711,7 +711,7 @@ OWN_PROOF_ROUTES: frozenset[tuple[str, str]] = frozenset(
 #: The agent routes: each verifies its caller itself against what the
 #: agent's deployment declares (a visitor's, an embed's, a host's, a
 #: member's or its principal's token; nothing for what a public one shows).
-_APPLICATION_ROUTES = "/api/v1/agents"
+_AGENT_ROUTES = "/api/v1/agents"
 
 #: Said, in ``enforce`` mode, to a call that did not prove the runtime is its caller's.
 NOT_PROVEN = (
@@ -783,14 +783,14 @@ def route_class(method: str, path: str) -> str:
             return "owner"
     if _declared(method, path, OWN_PROOF_ROUTES):
         return "own-proof"
-    if path == _APPLICATION_ROUTES or path.startswith(_APPLICATION_ROUTES + "/"):
-        return "application"
+    if path == _AGENT_ROUTES or path.startswith(_AGENT_ROUTES + "/"):
+        return "agent"
     if path.startswith(_A2A_AGENTS):
         from agent_runtimes.models.models import agentspec_instance_of
 
         agent = path[len(_A2A_AGENTS) :].split("/", 1)[0]
         if agentspec_instance_of(agent) is not None:
-            return "application"
+            return "agent"
     if (
         held_to_own_routes()
         and method in ("GET", "HEAD")
@@ -798,7 +798,7 @@ def route_class(method: str, path: str) -> str:
     ):
         # The chat's reads of its models, on a runtime that serves an
         # agent: answered to the agent's page (`path_answered`).
-        return "application"
+        return "agent"
     return "owner"
 
 

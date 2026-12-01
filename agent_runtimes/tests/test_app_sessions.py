@@ -1768,7 +1768,7 @@ def test_a_test_that_is_a_conversation_is_played_on_the_session_api(
     # Pressed as the session offered it: its token, typed.
     assert {key: sent[4][1][key] for key in ("action", "display_id", "payload")} == {
         "action": "save",
-        "display_id": "app",
+        "display_id": "agent",
         "payload": {"insight": "Setup", "quote": "It took a week."},
     }
     assert sent[4][1]["token"]

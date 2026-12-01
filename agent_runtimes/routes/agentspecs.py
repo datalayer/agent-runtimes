@@ -312,14 +312,14 @@ def _reaches(caller: Caller, agent: str) -> None:
     if caller.kind != "visitor" or is_host_visitor(caller):
         # A host's visitor reaches its one deployment: `_acts_as` holds it there.
         return
-    from agent_runtimes.agents.anonymous_shared import OTHER_APPLICATION, agent_of
+    from agent_runtimes.agents.anonymous_shared import OTHER_AGENT, agent_of
 
     try:
         named = agent_of(caller.agentspec_uid) if caller.agentspec_uid else ""
     except ValueError:
         named = ""
     if named != agent:
-        raise HTTPException(status_code=403, detail=OTHER_APPLICATION)
+        raise HTTPException(status_code=403, detail=OTHER_AGENT)
 
 
 async def _visitors_agent(agent: str, request: Request) -> None:
@@ -333,7 +333,7 @@ async def _visitors_agent(agent: str, request: Request) -> None:
     from agent_runtimes.agents.principal import a_deployment_is_served
     from agent_runtimes.agents.anonymous_shared import (
         AT_PREFIX,
-        OTHER_APPLICATION,
+        OTHER_AGENT,
         AddressRefused,
         ExampleRefused,
         ensure_address_agent,
@@ -352,7 +352,7 @@ async def _visitors_agent(agent: str, request: Request) -> None:
         AT_PREFIX
     ):
         # The runtime a deployment is kept on answers its address only.
-        raise HTTPException(status_code=403, detail=OTHER_APPLICATION)
+        raise HTTPException(status_code=403, detail=OTHER_AGENT)
     _reaches(caller, agent)
     if caller.agentspec_uid.startswith(AT_PREFIX):
         try:
@@ -392,7 +392,7 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
         AT_PREFIX,
         NOT_HERE,
         ONLY_VISITORS,
-        OTHER_APPLICATION,
+        OTHER_AGENT,
         AddressRefused,
         ExampleRefused,
         agent_of,
@@ -410,7 +410,7 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
         AT_PREFIX
     ):
         # The runtime a deployment is kept on answers its address only.
-        raise HTTPException(status_code=403, detail=OTHER_APPLICATION)
+        raise HTTPException(status_code=403, detail=OTHER_AGENT)
     try:
         agent = agent_of(caller.agentspec_uid)
     except ValueError as wrong:
