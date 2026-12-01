@@ -640,8 +640,8 @@ def session_from_entries(
         "kind": session_kind(opened.get("agentspec_uid")),
         "agent": facts["agent"],
         "harness": facts["harness"],
-        "app": {
-            "id": str(payload.get("app") or ""),
+        "agentspec": {
+            "id": str(payload.get("agentspec") or ""),
             "version": int(opened.get("version") or 0),
         },
         "instance": {
@@ -991,7 +991,7 @@ class AgentRecorder:
                 + ("resumed" if resumed else "started")
                 + (f", woken by its {woken.get('kind')}" if woken else ""),
                 {
-                    "app": self.app.id,
+                    "agentspec": self.app.id,
                     "state": "open",
                     **({"woken_by": woken} if woken else {}),
                     **({"resumed": True} if resumed else {}),

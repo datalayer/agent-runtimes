@@ -37,7 +37,7 @@ def _kept(store: FileSessionStore, uid: str, agentspec_uid: str, state: str) -> 
             "kind": "session",
             "summary": "A session started",
             "payload": {
-                "app": "chat-agent",
+                "agentspec": "chat-agent",
                 "state": "open",
                 "agent": "chat-agent",
                 "title": f"Title of {uid}",
@@ -430,12 +430,12 @@ def test_an_application_kept_on_datalayer_is_configured_under_its_uid(
     configure_on("http://runtime", {"id": "decide"})
     assert sent[0] == {
         "url": "http://runtime/api/v1/agents/configure",
-        "app": {"id": "notes"},
+        "agentspec": {"id": "notes"},
         "agentspec_uid": "01M4APP",
     }
     assert "agentspec_uid" not in sent[1]
-    assert ConfigureAppRequest(app={}, agentspec_uid="01M4APP").agentspec_uid == "01M4APP"
-    assert ConfigureAppRequest(app={}).agentspec_uid is None
+    assert ConfigureAppRequest(agentspec={}, agentspec_uid="01M4APP").agentspec_uid == "01M4APP"
+    assert ConfigureAppRequest(agentspec={}).agentspec_uid is None
 
 
 def test_a_deployment_of_the_persons_is_read_to_start_its_agent_again() -> None:

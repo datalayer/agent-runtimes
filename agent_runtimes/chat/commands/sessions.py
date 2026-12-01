@@ -64,7 +64,7 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
             )
         return None
     try:
-        answer = ask(tux, "GET", "", params={"app": app_id} if app_id else None).json()
+        answer = ask(tux, "GET", "", params={"agentspec": app_id} if app_id else None).json()
     except (RuntimeError, OSError) as refused:
         tux.console.print(f"[red]{refused}[/red]")
         return None

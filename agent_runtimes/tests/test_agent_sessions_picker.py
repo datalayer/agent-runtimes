@@ -51,7 +51,7 @@ def _kept(
             "kind": "session",
             "summary": "A session started",
             "payload": {
-                "app": agent,
+                "agentspec": agent,
                 "state": "open",
                 "agent": agent,
                 "title": f"Title of {uid}",

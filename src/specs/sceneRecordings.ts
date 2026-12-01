@@ -145,7 +145,7 @@ export const SCENE_RECORDINGS: Record<string, SceneRecordingFile> = {
         from: 'Code Explainer',
         to: 'You',
         kind: 'said',
-        text: "[Shield] edit: leave it to me — team rule 'Change a file' (the application's rule)",
+        text: "[Shield] edit: leave it to me — team rule 'Change a file' (the agent's rule)",
       },
     ],
   },

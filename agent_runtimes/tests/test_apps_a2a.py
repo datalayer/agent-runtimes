@@ -563,12 +563,12 @@ class TestAgentServesIt:
         configure_on("http://127.0.0.1:9999", document, a2a_url="https://ingress/x")
         assert sent["url"] == "http://127.0.0.1:9999/api/v1/agents/configure"
         assert sent["body"] == {
-            "app": document,
+            "agentspec": document,
             "a2a": True,
             "public_url": "https://ingress/x",
         }
         configure_on("http://127.0.0.1:9999", document)
-        assert sent["body"] == {"app": document}
+        assert sent["body"] == {"agentspec": document}
         configure_on(
             "http://127.0.0.1:9999",
             document,
@@ -576,7 +576,7 @@ class TestAgentServesIt:
             visitors=True,
         )
         assert sent["body"] == {
-            "app": document,
+            "agentspec": document,
             "a2a": True,
             "public_url": "https://ingress/x",
             "visitors": True,
@@ -637,7 +637,7 @@ def _visitor_token(
             "aud": "datalayer:ai-inference:anonymous",
             "sub": visitor,
             "visitor": visitor,
-            "app": app,
+            "agent": app,
             "exp": int(time.time()) + 300,
             **({"turns_unlimited": True} if unlimited else {}),
         },
@@ -659,7 +659,7 @@ def inference(monkeypatch: Any) -> list[str]:
         return Caller(
             kind="visitor",
             uid=claims["visitor"],
-            agentspec_uid=claims["app"],
+            agentspec_uid=claims["agent"],
             turns_unlimited=claims.get("turns_unlimited") is True,
         )
 
@@ -892,7 +892,7 @@ class TestVisitors:
         """The contract with `agent-teams` 1.1.0 (`VISITORS_FIELD = "visitors"`)."""
         from agent_runtimes.routes.agentspecs import ConfigureAppRequest
 
-        sent = {"app": {"id": "accounting"}, "a2a": True, "public_url": "u"}
+        sent = {"agentspec": {"id": "accounting"}, "a2a": True, "public_url": "u"}
         request = ConfigureAppRequest(**sent, visitors=True)
         assert request.visitors is True and request.visitors_key is None
         assert ConfigureAppRequest(**sent).visitors is False

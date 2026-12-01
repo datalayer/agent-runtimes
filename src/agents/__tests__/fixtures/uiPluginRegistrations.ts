@@ -114,7 +114,7 @@ export async function mountOf(spec: UISpec): Promise<Mount> {
       const factory = exported as (...args: unknown[]) => unknown;
       const placement = spec.placements?.[0];
       const args =
-        spec.per === 'application'
+        spec.per === 'agent'
           ? [FIXTURE_APP]
           : placement && placement !== 'message' && placement in CHROME_SLOTS
             ? [placement]

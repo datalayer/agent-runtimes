@@ -530,7 +530,7 @@ def test_import_refuses_what_the_spec_refuses_and_says_an_older_version(
     )
     assert named.status_code == 201 and named.json()["agent"] == HARNESS_AGENT
     unknown_app = post(
-        json.dumps({**line, "app": {"id": "nope-app", "version": 3}})
+        json.dumps({**line, "agentspec": {"id": "nope-app", "version": 3}})
         + "\n"
         + "\n".join(rest)
     )
@@ -539,7 +539,7 @@ def test_import_refuses_what_the_spec_refuses_and_says_an_older_version(
         "The file's agent 'nope-app' is not on this runtime: a session is imported where its agent runs.",
     )
     older = post(
-        json.dumps({**line, "app": {"id": "notes-assistant", "version": 2}})
+        json.dumps({**line, "agentspec": {"id": "notes-assistant", "version": 2}})
         + "\n"
         + "\n".join(rest)
     )

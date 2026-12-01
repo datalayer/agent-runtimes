@@ -174,7 +174,7 @@ def as_listed(
         "lineage": content.get("lineage") or {},
         "archived": bool(content.get("archived")),
         "started_at": str(content.get("started_at") or last_activity),
-        "app": content.get("app") or {},
+        "agentspec": content.get("agentspec") or {},
     }
 
 

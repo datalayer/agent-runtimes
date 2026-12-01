@@ -331,7 +331,7 @@ def test_a_preview_session_starts_answers_and_is_recorded_as_the_person(
     session = remote.get(
         "/api/v1/agents/sessions/session-0001", headers=as_("ada")
     ).json()
-    assert (session["state"], session["turns"], session["app"]["id"]) == (
+    assert (session["state"], session["turns"], session["agentspec"]["id"]) == (
         "open",
         2,
         "notes-assistant",

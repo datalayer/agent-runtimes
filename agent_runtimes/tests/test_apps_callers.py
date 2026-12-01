@@ -296,7 +296,7 @@ def test_a_person_reads_and_an_embed_cannot_configure(remote: Any) -> None:
     )
     assert (
         remote.post(
-            "/api/v1/agents/configure", headers=embed, json={"app": WEB_RESEARCH}
+            "/api/v1/agents/configure", headers=embed, json={"agentspec": WEB_RESEARCH}
         ).status_code
         == 403
     )
@@ -312,7 +312,7 @@ def test_a_page_elsewhere_cannot_reach_a_local_runtime_through_the_browser(
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as local:
         hostile = {"Origin": "https://evil.example"}
         response = local.post(
-            "/api/v1/agents/configure", headers=hostile, json={"app": WEB_RESEARCH}
+            "/api/v1/agents/configure", headers=hostile, json={"agentspec": WEB_RESEARCH}
         )
         assert response.status_code == 403
         assert (
@@ -372,6 +372,6 @@ def test_a_public_application_answers_nobody_without_a_token(
         == 403
     )
     assert (
-        remote.post("/api/v1/agents/configure", json={"app": WEB_RESEARCH}).status_code
+        remote.post("/api/v1/agents/configure", json={"agentspec": WEB_RESEARCH}).status_code
         == 401
     )

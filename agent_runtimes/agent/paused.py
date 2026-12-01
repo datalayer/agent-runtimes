@@ -349,7 +349,7 @@ def paused_of(
             agentspec_name = (
                 str(deployment.get("agentspec_name") or "")
                 or names.get(agentspec_uid, "")
-                or str((session.get("app") or {}).get("name") or "")
+                or str((session.get("agentspec") or {}).get("name") or "")
             )
         rows.append(
             Paused(

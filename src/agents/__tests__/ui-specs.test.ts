@@ -96,7 +96,7 @@ describe.each(listUI().map(spec => [spec.id, spec] as const))(
         for (const name of registration.names) {
           expect(name.startsWith(`${spec.plugin}-`), name).toBe(true);
         }
-        if (spec.per === 'application') {
+        if (spec.per === 'agent') {
           expect(registration.names).toEqual([
             `${spec.plugin}-${FIXTURE_APP.id}`,
           ]);

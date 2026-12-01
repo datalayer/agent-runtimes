@@ -745,7 +745,7 @@ export const A2UI_SURFACE_UI_0_0_1: UISpec = {
       category: 'data',
       emoji: '📋',
       description:
-        'Rows the application found or keeps, with the columns the builder chooses.',
+        'Rows the agent found or keeps, with the columns the builder chooses.',
       version: '1.0.0',
       standard: false,
       properties: {
@@ -798,7 +798,7 @@ export const A2UI_SURFACE_UI_0_0_1: UISpec = {
       category: 'data',
       emoji: '📊',
       description:
-        'Numbers drawn: a bar, a line, a scatter of what the application measured.',
+        'Numbers drawn: a bar, a line, a scatter of what the agent measured.',
       version: '1.0.0',
       standard: false,
       properties: {
@@ -851,7 +851,7 @@ export const A2UI_SURFACE_UI_0_0_1: UISpec = {
       category: 'input',
       emoji: '📎',
       description:
-        'A file the person gives the application: a document to read, a sheet to check.',
+        'A file the person gives the agent: a document to read, a sheet to check.',
       version: '1.0.0',
       standard: false,
       properties: {
@@ -904,7 +904,7 @@ export const A2UI_SURFACE_UI_0_0_1: UISpec = {
       category: 'conversation',
       emoji: '💬',
       description:
-        'The conversation with the application: its welcome, its starters, the composer.',
+        'The conversation with the agent: its welcome, its starters, the composer.',
       version: '1.0.0',
       standard: false,
       properties: {
@@ -1055,7 +1055,7 @@ export const A2UI_SURFACE_UI_0_0_1: UISpec = {
       category: 'data',
       emoji: '📄',
       description:
-        'A file the application gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.',
+        'A file the agent gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.',
       version: '1.0.0',
       standard: false,
       properties: {
@@ -1234,7 +1234,7 @@ export const APP_ACTIVITY_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Activity',
   description:
-    'What your application did, is doing, and is about to do, beside its page.',
+    'What your agent did, is doing, and is about to do, beside its page.',
   emoji: '🕘',
   octicon: 'pulse',
   plugin: '@datalayer/agent-plugin-app-activity',
@@ -1245,7 +1245,7 @@ export const APP_ACTIVITY_UI_0_0_1: UISpec = {
     export: 'defineAgentActivityPlugin',
     kind: 'factory',
   },
-  per: 'application',
+  per: 'agent',
   contributions: {
     slots: ['agent.sidebar'],
     points: [],
@@ -1264,7 +1264,7 @@ export const APP_COMPONENTS_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Your own components',
   description:
-    "The components your application's developer wrote, on its page and in its answers.",
+    "The components your agent's developer wrote, on its page and in its answers.",
   emoji: '🧩',
   octicon: 'apps',
   plugin: '@datalayer/agent-plugin-app-components',
@@ -1275,7 +1275,7 @@ export const APP_COMPONENTS_UI_0_0_1: UISpec = {
     export: 'defineAgentComponentsPlugin',
     kind: 'factory',
   },
-  per: 'application',
+  per: 'agent',
   contributions: {
     slots: [],
     points: ['agent.a2ui.component', 'agent.canvas.block'],
@@ -1294,7 +1294,7 @@ export const APP_COMPUTER_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Computer',
   description:
-    'The computer your application works on: what ran there, its files, and taking it over.',
+    'The computer your agent works on: what ran there, its files, and taking it over.',
   emoji: '🖥️',
   octicon: 'device-desktop',
   plugin: '@datalayer/agent-plugin-app-computer',
@@ -1305,7 +1305,7 @@ export const APP_COMPUTER_UI_0_0_1: UISpec = {
     export: 'defineAgentComputerPlugin',
     kind: 'factory',
   },
-  per: 'application',
+  per: 'agent',
   contributions: {
     slots: ['agent.sidebar'],
     points: [],
@@ -1324,7 +1324,7 @@ export const APP_ELEMENTS_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Side panel and pages',
   description:
-    'What your application opens beside the conversation: a side panel, a page of its own, a question for you.',
+    'What your agent opens beside the conversation: a side panel, a page of its own, a question for you.',
   emoji: '🗂️',
   octicon: 'sidebar-expand',
   plugin: '@datalayer/agent-plugin-app-elements',
@@ -1351,8 +1351,8 @@ export const APP_ELEMENTS_UI_0_0_1: UISpec = {
 export const APP_PAGE_UI_0_0_1: UISpec = {
   id: 'app-page',
   version: '0.0.1',
-  name: 'Application page',
-  description: "Your application's page, drawn beside its conversation.",
+  name: 'Agent page',
+  description: "Your agent's page, drawn beside its conversation.",
   emoji: '📈',
   octicon: 'browser',
   plugin: '@datalayer/agent-plugin-app-page',
@@ -1363,7 +1363,7 @@ export const APP_PAGE_UI_0_0_1: UISpec = {
     export: 'defineAgentPagePlugin',
     kind: 'factory',
   },
-  per: 'application',
+  per: 'agent',
   contributions: {
     slots: [],
     points: ['agent.chat.surface'],
@@ -1382,7 +1382,7 @@ export const APP_RULES_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Rules and approvals',
   description:
-    'When your application acts alone, when it asks you, and the approvals waiting for your yes.',
+    'When your agent acts alone, when it asks you, and the approvals waiting for your yes.',
   emoji: '🛡️',
   octicon: 'shield-check',
   plugin: '@datalayer/agent-plugin-app-rules',
@@ -1393,7 +1393,7 @@ export const APP_RULES_UI_0_0_1: UISpec = {
     export: 'defineAgentRulesPlugin',
     kind: 'factory',
   },
-  per: 'application',
+  per: 'agent',
   contributions: {
     slots: ['agent.sidebar'],
     points: [],
@@ -1787,7 +1787,7 @@ export const CANVAS_BLOCKS_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Blocks',
   description:
-    "The blocks you place on your application's page in the visual editor, one set for each part that draws them.",
+    "The blocks you place on your agent's page in the visual editor, one set for each part that draws them.",
   emoji: '🧱',
   octicon: 'apps',
   plugin: '@datalayer/agent-plugin-ui',
@@ -2088,7 +2088,7 @@ export const COMPOSER_PORTAL_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Composer',
   description:
-    "A button in the chat's toolbar that opens the application's Composer full screen: its Canvas, its spec and its Python, read only. Every application's chat has it, listed in its `ui` or not, unless its spec leaves it out (`interface.composer_portal_disabled: true`). Needs no connection: an anonymous visitor has it.",
+    "A button in the chat's toolbar that opens the agent's Composer full screen: its Canvas, its spec and its Python, read only. Every agent's chat has it, listed in its `ui` or not, unless its spec leaves it out (`interface.composer_portal_disabled: true`). Needs no connection: an anonymous visitor has it.",
   emoji: '🧱',
   octicon: 'pencil',
   plugin: '@datalayer/agent-plugin-composer-portal',
@@ -3007,7 +3007,7 @@ export const PLUGIN_MANAGER_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Plugins',
   description:
-    "A plug button in the chat's footer, in its row under the prompt (`agent.promptStatus`, usable while the prompt is closed), that opens the plugins manager in a dialog over the page: every plugin of the application's platform, filtered by name, each with a switch to turn it off and back on while the application runs. Every application has it, listed in its `ui` or not, unless its spec leaves it out (`interface.plugin_manager_disabled: true`). Needs no connection: an anonymous visitor has it.",
+    "A plug button in the chat's footer, in its row under the prompt (`agent.promptStatus`, usable while the prompt is closed), that opens the plugins manager in a dialog over the page: every plugin of the agent's platform, filtered by name, each with a switch to turn it off and back on while the agent runs. Every agent has it, listed in its `ui` or not, unless its spec leaves it out (`interface.plugin_manager_disabled: true`). Needs no connection: an anonymous visitor has it.",
   emoji: '🔌',
   octicon: 'plug',
   plugin: '@datalayer/agent-plugin-plugin-manager',

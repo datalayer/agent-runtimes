@@ -1352,7 +1352,7 @@ def configure_on(
         raise typer.BadParameter(
             "--visitors-key is for an agent open to visitors: add --visitors."
         )
-    body: Dict[str, Any] = {"app": document}
+    body: Dict[str, Any] = {"agentspec": document}
     if agentspec_uid:
         body["agentspec_uid"] = agentspec_uid
     if a2a_url is not None:

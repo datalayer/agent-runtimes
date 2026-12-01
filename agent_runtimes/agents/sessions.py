@@ -1077,7 +1077,7 @@ class LiveSession:
             "uid": self.uid,
             "kind": self.kind,
             "agent": self.agent_spec,
-            "app": {
+            "agentspec": {
                 "id": self.app.id,
                 "version": self.app.version,
                 "name": self.app.name,
@@ -3890,7 +3890,7 @@ def _opening_entry(
         "kind": "session",
         "summary": "A session opened " + ("paused" if state == "paused" else state),
         "payload": {
-            "app": app_id,
+            "agentspec": app_id,
             "state": state,
             **session_facts(
                 {
@@ -4168,15 +4168,15 @@ async def import_session(
     except SessionFormatRefused as refused:
         raise SessionRefused(refused.status, refused.reason) from None
     head = imported.session
-    found = app_of(str(head["app"]["id"]))
+    found = app_of(str(head["agentspec"]["id"]))
     if found is None:
         raise SessionRefused(
             422,
-            f"The file's agent {head['app']['id']!r} is not on this runtime: a session is imported where its agent runs.",
+            f"The file's agent {head['agentspec']['id']!r} is not on this runtime: a session is imported where its agent runs.",
         )
     app, instance = found
     current_version = int(instance.get("version") or 0)
-    file_version = int(head["app"]["version"])
+    file_version = int(head["agentspec"]["version"])
     from agent_runtimes.routes.agents import get_stored_agent_spec
 
     def known(name: str) -> bool:
@@ -4256,7 +4256,7 @@ async def import_session(
         "uid": new_uid,
         "agent": chosen,
         "harness": harness_id,
-        "app": {"id": app.id, "version": current_version},
+        "agentspec": {"id": app.id, "version": current_version},
         "instance": {
             "agentspec_uid": str(instance.get("agentspec_uid") or ""),
             "deployment_uid": str(instance.get("deployment_uid") or ""),

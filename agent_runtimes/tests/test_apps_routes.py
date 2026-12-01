@@ -121,10 +121,10 @@ def test_an_application_is_read_validated_and_typed_for_the_runtime() -> None:
 
 
 def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) -> None:
-    response = client.post("/api/v1/agents/configure", json={"app": WEB_RESEARCH})
+    response = client.post("/api/v1/agents/configure", json={"agentspec": WEB_RESEARCH})
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["app"] == {
+    assert body["agentspec"] == {
         "id": "web-research",
         "version": "0.0.1",
         "name": "Web Research",
@@ -156,7 +156,7 @@ def test_current_answers_the_agents_suggestions(client: Any) -> None:
         ],
     }
     assert (
-        client.post("/api/v1/agents/configure", json={"app": suggested}).status_code
+        client.post("/api/v1/agents/configure", json={"agentspec": suggested}).status_code
         == 200
     )
     assert client.get("/api/v1/agents/current").json()["suggestions"] == [
@@ -169,7 +169,7 @@ def test_what_the_builders_checks_refuse_is_refused_before_anything_runs(
     client: Any,
 ) -> None:
     response = client.post(
-        "/api/v1/agents/configure", json={"app": {**WEB_RESEARCH, "colour": "red"}}
+        "/api/v1/agents/configure", json={"agentspec": {**WEB_RESEARCH, "colour": "red"}}
     )
     assert response.status_code == 422
     assert "colour is not a field" in response.json()["detail"]["problems"][0]
@@ -181,7 +181,7 @@ def test_decide_says_what_the_application_would_do_without_doing_it(
     client: Any,
 ) -> None:
     assert client.post("/api/v1/agents/decide", json={"tool": "x"}).status_code == 404
-    client.post("/api/v1/agents/configure", json={"app": TRIAGE_LIKE})
+    client.post("/api/v1/agents/configure", json={"agentspec": TRIAGE_LIKE})
     archive = client.post(
         "/api/v1/agents/decide",
         json={
@@ -212,7 +212,7 @@ def test_the_runtime_lists_applications_from_reactor_and_runs_its_own(
     assert "web-research" in {app["id"] for app in listed}
     edited = {**WEB_RESEARCH, "name": "Web research, edited"}
     assert (
-        client.post("/api/v1/agents/configure", json={"app": edited}).status_code == 200
+        client.post("/api/v1/agents/configure", json={"agentspec": edited}).status_code == 200
     )
     assert client.get("/api/v1/agents/current").json()["name"] == "Web research, edited"
     names = {
@@ -229,7 +229,7 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
     from agent_runtimes.agents.record import AgentRecorder
 
     keeps = {**WEB_RESEARCH, "record": {"include": ["outputs", "feedback"]}}
-    assert client.post("/api/v1/agents/configure", json={"app": keeps}).status_code == 200
+    assert client.post("/api/v1/agents/configure", json={"agentspec": keeps}).status_code == 200
     sent: list = []
 
     async def send(body: dict) -> None:
@@ -283,7 +283,7 @@ def test_feedback_is_heard_by_its_code(
     from agent_runtimes.agents.record import AgentRecorder
 
     keeps = {**WEB_RESEARCH, "record": {"include": ["outputs", "feedback"]}}
-    assert client.post("/api/v1/agents/configure", json={"app": keeps}).status_code == 200
+    assert client.post("/api/v1/agents/configure", json={"agentspec": keeps}).status_code == 200
     application = Agent(id="web-research", extends="chat-agent")
     heard: list = []
 
@@ -352,7 +352,7 @@ def test_feedback_is_refused_when_the_application_keeps_none(client: Any) -> Non
     from agent_runtimes.agents.record import AgentRecorder
 
     assert (
-        client.post("/api/v1/agents/configure", json={"app": WEB_RESEARCH}).status_code
+        client.post("/api/v1/agents/configure", json={"agentspec": WEB_RESEARCH}).status_code
         == 200
     )
 
@@ -391,7 +391,7 @@ def test_configure_says_a_block_of_a_plugin_its_organization_turned_off(
     with_table = {**WEB_RESEARCH, "interface": {"components": ["Table"]}}
     response = client.post(
         "/api/v1/agents/configure",
-        json={"app": with_table, "organization_uid": "01ORG", "user_token": "t"},
+        json={"agentspec": with_table, "organization_uid": "01ORG", "user_token": "t"},
     )
     assert response.status_code == 200, response.text
     body = response.json()
@@ -406,7 +406,7 @@ def test_configure_says_a_block_of_a_plugin_its_organization_turned_off(
 
 def test_configure_with_no_organization_takes_none_off_and_says_so(client: Any) -> None:
     with_table = {**WEB_RESEARCH, "interface": {"components": ["Table"]}}
-    body = client.post("/api/v1/agents/configure", json={"app": with_table}).json()
+    body = client.post("/api/v1/agents/configure", json={"agentspec": with_table}).json()
     assert TABLE_OFF not in body["setup"]
     assert body["plugins_off_says"].startswith("No organization was named")
 

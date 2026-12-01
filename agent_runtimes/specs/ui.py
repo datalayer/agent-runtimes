@@ -761,7 +761,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="Table",
             name="Table",
-            description="Rows the application found or keeps, with the columns the builder chooses.",
+            description="Rows the agent found or keeps, with the columns the builder chooses.",
             category="data",
             emoji="📋",
             version="1.0.0",
@@ -805,7 +805,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="Chart",
             name="Chart",
-            description="Numbers drawn: a bar, a line, a scatter of what the application measured.",
+            description="Numbers drawn: a bar, a line, a scatter of what the agent measured.",
             category="data",
             emoji="📊",
             version="1.0.0",
@@ -850,7 +850,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="FileUpload",
             name="File upload",
-            description="A file the person gives the application: a document to read, a sheet to check.",
+            description="A file the person gives the agent: a document to read, a sheet to check.",
             category="input",
             emoji="📎",
             version="1.0.0",
@@ -893,7 +893,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="Chat",
             name="Chat",
-            description="The conversation with the application: its welcome, its starters, the composer.",
+            description="The conversation with the agent: its welcome, its starters, the composer.",
             category="conversation",
             emoji="💬",
             version="1.0.0",
@@ -1022,7 +1022,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="Download",
             name="File to download",
-            description="A file the application gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.",
+            description="A file the agent gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.",
             category="data",
             emoji="📄",
             version="1.0.0",
@@ -1200,7 +1200,7 @@ APP_ACTIVITY_UI_0_0_1 = UISpec(
     id="app-activity",
     version="0.0.1",
     name="Activity",
-    description="What your application did, is doing, and is about to do, beside its page.",
+    description="What your agent did, is doing, and is about to do, beside its page.",
     emoji="🕘",
     octicon="pulse",
     plugin="@datalayer/agent-plugin-app-activity",
@@ -1211,7 +1211,7 @@ APP_ACTIVITY_UI_0_0_1 = UISpec(
         export="defineAgentActivityPlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=["agent.sidebar"],
         points=[],
@@ -1231,7 +1231,7 @@ APP_COMPONENTS_UI_0_0_1 = UISpec(
     id="app-components",
     version="0.0.1",
     name="Your own components",
-    description="The components your application's developer wrote, on its page and in its answers.",
+    description="The components your agent's developer wrote, on its page and in its answers.",
     emoji="🧩",
     octicon="apps",
     plugin="@datalayer/agent-plugin-app-components",
@@ -1242,7 +1242,7 @@ APP_COMPONENTS_UI_0_0_1 = UISpec(
         export="defineAgentComponentsPlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=[],
         points=["agent.a2ui.component", "agent.canvas.block"],
@@ -1262,7 +1262,7 @@ APP_COMPUTER_UI_0_0_1 = UISpec(
     id="app-computer",
     version="0.0.1",
     name="Computer",
-    description="The computer your application works on: what ran there, its files, and taking it over.",
+    description="The computer your agent works on: what ran there, its files, and taking it over.",
     emoji="🖥️",
     octicon="device-desktop",
     plugin="@datalayer/agent-plugin-app-computer",
@@ -1273,7 +1273,7 @@ APP_COMPUTER_UI_0_0_1 = UISpec(
         export="defineAgentComputerPlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=["agent.sidebar"],
         points=[],
@@ -1293,7 +1293,7 @@ APP_ELEMENTS_UI_0_0_1 = UISpec(
     id="app-elements",
     version="0.0.1",
     name="Side panel and pages",
-    description="What your application opens beside the conversation: a side panel, a page of its own, a question for you.",
+    description="What your agent opens beside the conversation: a side panel, a page of its own, a question for you.",
     emoji="🗂️",
     octicon="sidebar-expand",
     plugin="@datalayer/agent-plugin-app-elements",
@@ -1323,8 +1323,8 @@ APP_ELEMENTS_UI_0_0_1 = UISpec(
 APP_PAGE_UI_0_0_1 = UISpec(
     id="app-page",
     version="0.0.1",
-    name="Application page",
-    description="Your application's page, drawn beside its conversation.",
+    name="Agent page",
+    description="Your agent's page, drawn beside its conversation.",
     emoji="📈",
     octicon="browser",
     plugin="@datalayer/agent-plugin-app-page",
@@ -1335,7 +1335,7 @@ APP_PAGE_UI_0_0_1 = UISpec(
         export="defineAgentPagePlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=[],
         points=["agent.chat.surface"],
@@ -1355,7 +1355,7 @@ APP_RULES_UI_0_0_1 = UISpec(
     id="app-rules",
     version="0.0.1",
     name="Rules and approvals",
-    description="When your application acts alone, when it asks you, and the approvals waiting for your yes.",
+    description="When your agent acts alone, when it asks you, and the approvals waiting for your yes.",
     emoji="🛡️",
     octicon="shield-check",
     plugin="@datalayer/agent-plugin-app-rules",
@@ -1366,7 +1366,7 @@ APP_RULES_UI_0_0_1 = UISpec(
         export="defineAgentRulesPlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=["agent.sidebar"],
         points=[],
@@ -1740,7 +1740,7 @@ CANVAS_BLOCKS_UI_0_0_1 = UISpec(
     id="canvas-blocks",
     version="0.0.1",
     name="Blocks",
-    description="The blocks you place on your application's page in the visual editor, one set for each part that draws them.",
+    description="The blocks you place on your agent's page in the visual editor, one set for each part that draws them.",
     emoji="🧱",
     octicon="apps",
     plugin="@datalayer/agent-plugin-ui",
@@ -2049,7 +2049,7 @@ COMPOSER_PORTAL_UI_0_0_1 = UISpec(
     id="composer-portal",
     version="0.0.1",
     name="Composer",
-    description="A button in the chat's toolbar that opens the application's Composer full screen: its Canvas, its spec and its Python, read only. Every application's chat has it, listed in its `ui` or not, unless its spec leaves it out (`interface.composer_portal_disabled: true`). Needs no connection: an anonymous visitor has it.",
+    description="A button in the chat's toolbar that opens the agent's Composer full screen: its Canvas, its spec and its Python, read only. Every agent's chat has it, listed in its `ui` or not, unless its spec leaves it out (`interface.composer_portal_disabled: true`). Needs no connection: an anonymous visitor has it.",
     emoji="🧱",
     octicon="pencil",
     plugin="@datalayer/agent-plugin-composer-portal",
@@ -2975,7 +2975,7 @@ PLUGIN_MANAGER_UI_0_0_1 = UISpec(
     id="plugin-manager",
     version="0.0.1",
     name="Plugins",
-    description="A plug button in the chat's footer, in its row under the prompt (`agent.promptStatus`, usable while the prompt is closed), that opens the plugins manager in a dialog over the page: every plugin of the application's platform, filtered by name, each with a switch to turn it off and back on while the application runs. Every application has it, listed in its `ui` or not, unless its spec leaves it out (`interface.plugin_manager_disabled: true`). Needs no connection: an anonymous visitor has it.",
+    description="A plug button in the chat's footer, in its row under the prompt (`agent.promptStatus`, usable while the prompt is closed), that opens the plugins manager in a dialog over the page: every plugin of the agent's platform, filtered by name, each with a switch to turn it off and back on while the agent runs. Every agent has it, listed in its `ui` or not, unless its spec leaves it out (`interface.plugin_manager_disabled: true`). Needs no connection: an anonymous visitor has it.",
     emoji="🔌",
     octicon="plug",
     plugin="@datalayer/agent-plugin-plugin-manager",
@@ -4836,7 +4836,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Table, version 1.0.0: Rows the application found or keeps, with the columns the builder chooses.
+        """Table, version 1.0.0: Rows the agent found or keeps, with the columns the builder chooses.
 
         Parameters
         ----------
@@ -4885,7 +4885,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Chart, version 1.0.0: Numbers drawn: a bar, a line, a scatter of what the application measured.
+        """Chart, version 1.0.0: Numbers drawn: a bar, a line, a scatter of what the agent measured.
 
         Parameters
         ----------
@@ -4933,7 +4933,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """File upload, version 1.0.0: A file the person gives the application: a document to read, a sheet to check.
+        """File upload, version 1.0.0: A file the person gives the agent: a document to read, a sheet to check.
 
         Parameters
         ----------
@@ -4980,7 +4980,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Chat, version 1.0.0: The conversation with the application: its welcome, its starters, the composer.
+        """Chat, version 1.0.0: The conversation with the agent: its welcome, its starters, the composer.
 
         Parameters
         ----------
@@ -5117,7 +5117,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """File to download, version 1.0.0: A file the application gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.
+        """File to download, version 1.0.0: A file the agent gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.
 
         Parameters
         ----------

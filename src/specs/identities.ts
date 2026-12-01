@@ -525,8 +525,8 @@ export const POPPY_PERSONAL_AGENT_IDENTITY_0_0_1: IdentitySpec = {
   version: '0.0.1',
   name: 'Poppy personal agent',
   description:
-    'An application acting for a person at a company, under the Personal Agent Protocol: one client id per application published with its keys, a pairwise user id per company that companies cannot link, DPoP-bound tokens, keys signed in Vault transit and never handed to a runtime.',
-  subject: 'application',
+    'An agent acting for a person at a company, under the Personal Agent Protocol: one client id per agent published with its keys, a pairwise user id per company that companies cannot link, DPoP-bound tokens, keys signed in Vault transit and never handed to a runtime.',
+  subject: 'agent',
   provider: 'poppy',
   protocols: ['poppy', 'web-bot-auth'],
   inbound: {

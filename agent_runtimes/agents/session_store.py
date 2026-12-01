@@ -138,7 +138,7 @@ def _page(
     sessions: List[Dict[str, Any]],
     *,
     owner: Mapping[str, str],
-    app: str,
+    agentspec: str,
     after: str,
     limit: int,
     agent: str,
@@ -154,9 +154,9 @@ def _page(
         if kind != "local" and session["opened_by"]["uid"] != uid:
             continue
         if (
-            app
-            and session["app"]["id"] != app
-            and session["instance"]["agentspec_uid"] != app
+            agentspec
+            and session["agentspec"]["id"] != agentspec
+            and session["instance"]["agentspec_uid"] != agentspec
         ):
             continue
         if agent and session["agent"] != agent:
@@ -257,7 +257,7 @@ class FileSessionStore:
         self,
         owner: Mapping[str, str],
         *,
-        app: str = "",
+        agentspec: str = "",
         after: str = "",
         limit: int = 50,
         agent: str = "",
@@ -273,7 +273,7 @@ class FileSessionStore:
         return _page(
             sessions,
             owner=owner,
-            app=app,
+            agentspec=agentspec,
             after=after,
             limit=limit,
             agent=agent,
@@ -652,7 +652,7 @@ class RecordSessionStore:
         self,
         owner: Mapping[str, str],
         *,
-        app: str = "",
+        agentspec: str = "",
         after: str = "",
         limit: int = 50,
         agent: str = "",
@@ -664,7 +664,7 @@ class RecordSessionStore:
             _bearer(),
             {
                 "opened_by": str(owner.get("uid") or ""),
-                "agentspec_uid": app,
+                "agentspec_uid": agentspec,
                 "agent": agent,
                 "state": state,
                 "q": query,

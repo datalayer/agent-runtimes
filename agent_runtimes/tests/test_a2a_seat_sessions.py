@@ -188,7 +188,7 @@ async def test_two_tasks_of_one_seat_share_a_session_and_its_record_holds_both_t
         "seat": "coder",
     }
     assert (
-        head["payload"]["app"] == f"team-{TEAM}"
+        head["payload"]["agentspec"] == f"team-{TEAM}"
         and head["agentspec_uid"] == f"team:{TEAM}"
     )
     assert head["payload"]["agent"] == agent.spec_id

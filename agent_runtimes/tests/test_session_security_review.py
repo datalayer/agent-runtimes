@@ -51,7 +51,7 @@ OPENED: Dict[str, Any] = {
     "kind": "session",
     "summary": "started",
     "payload": {
-        "app": "notes-assistant",
+        "agentspec": "notes-assistant",
         "state": "open",
         "agent": "notes-assistant",
         "harness": None,

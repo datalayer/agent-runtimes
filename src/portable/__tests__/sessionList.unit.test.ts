@@ -111,7 +111,7 @@ const HELD = {
   sessions: [
     {
       uid: '7d2c4b10',
-      app: {
+      agentspec: {
         id: 'shield-mvp-claude-code',
         name: 'Shield MVP (Claude Code)',
         version: 3,
@@ -140,7 +140,7 @@ const HELD = {
     {
       // Started in VS Code or a terminal: open, held by another runtime.
       uid: 'e15ewh3r',
-      app: { id: 'shield-mvp-codex', name: 'Shield MVP (Codex)' },
+      agentspec: { id: 'shield-mvp-codex', name: 'Shield MVP (Codex)' },
       agent: 'shield-mvp-codex',
       harness: 'codex',
       state: 'open',

@@ -237,10 +237,10 @@ class DatalayerSessionFormat:
             "record_type": "session",
             "format": self.id,
             "uid": str(session.get("uid") or ""),
-            "app": {
-                "id": str((session.get("app") or {}).get("id") or ""),
+            "agentspec": {
+                "id": str((session.get("agentspec") or {}).get("id") or ""),
                 "version": int(
-                    (session.get("instance") or session.get("app") or {}).get("version")
+                    (session.get("instance") or session.get("agentspec") or {}).get("version")
                     or 0
                 ),
             },

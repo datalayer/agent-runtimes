@@ -200,7 +200,7 @@ def _record_listing(params: Dict[str, Any]) -> Dict[str, Any]:
         live = asyncio.run(live_sessions(token, state))
     except CloudSessionsRefused as refused:
         raise SessionsRefused(str(refused)) from None
-    app_id = str(params.get("app") or "")
+    app_id = str(params.get("agentspec") or "")
     kept = [
         session
         for session in live
@@ -283,7 +283,7 @@ def show_lines(session: Dict[str, Any]) -> List[str]:
         f"state      {session.get('state')}  turn {session.get('turn', 'idle')}  held {'yes' if session.get('held') else 'no'}",
         f"agent      {session.get('agent')}"
         + (f"  harness {session['harness']}" if session.get("harness") else ""),
-        f"app        {(session.get('app') or {}).get('id')}  version {(session.get('instance') or session.get('app') or {}).get('version')}",
+        f"agent      {(session.get('agentspec') or {}).get('id')}  version {(session.get('instance') or session.get('agentspec') or {}).get('version')}",
         f"turns      {session.get('turns')}",
         f"runs on    {json.dumps(session.get('runs_on')) if session.get('runs_on') else 'nothing'}",
         f"lineage    {json.dumps(session.get('lineage'))}",
@@ -831,7 +831,7 @@ def list_sessions(
     """
     params: Dict[str, Any] = {"limit": limit}
     if app_id:
-        params["app"] = app_id
+        params["agentspec"] = app_id
     if archived:
         params["archived"] = "true"
     if state:

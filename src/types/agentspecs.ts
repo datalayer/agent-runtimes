@@ -150,7 +150,7 @@ export interface UISpec {
   /** Where its plugin is: `import { <export> } from '<package>/<module>'`. */
   implementation: UiImplementationSpec;
   /** Registered once per agent, source or UI spec, as `<plugin>-<its id>`. */
-  per?: 'application' | 'source' | 'ui';
+  per?: 'agent' | 'source' | 'ui';
   /** Its Contributions, as the reactor registers them. */
   contributions: {
     /** The Slots it fills. */
@@ -858,8 +858,7 @@ export interface IdentitySpec {
   version: string;
   name: string;
   description: string;
-  subject:
-    'person' | 'agent' | 'application' | 'organization' | 'visitor' | 'service';
+  subject: 'person' | 'agent' | 'organization' | 'visitor' | 'service';
   provider: 'datalayer' | 'poppy' | 'aws-agentcore' | 'oidc';
   /** Protocols of the catalogue it speaks, by id. */
   protocols: string[];

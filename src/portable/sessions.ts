@@ -207,7 +207,7 @@ export function agentSessionsClient(options: RuntimeClientOptions) {
     /** The session as a row (`sessionRowOf`): its state refused when it is none of the three. */
     described: async (uid: string): Promise<SessionRow> =>
       sessionRowOf(await json(at(uid))),
-    /** The caller's sessions, held and recorded, paged and filtered (`?app=`, `?agent=`, `?state=`, `?q=`, `?archived=true` includes the archived, `?after=`, `?limit=`). */
+    /** The caller's sessions, held and recorded, paged and filtered (`?agentspec=`, `?agent=`, `?state=`, `?q=`, `?archived=true` includes the archived, `?after=`, `?limit=`). */
     list: (params: Record<string, string | number | boolean> = {}) => {
       const query = new URLSearchParams();
       for (const [key, value] of Object.entries(params)) {

@@ -78,7 +78,7 @@ def test_the_shape_in_the_record_and_describe(
     [opened] = _state_entries(runtime, "session-0101")
     assert opened == {
         "kind": "session",
-        "app": "notes-assistant",
+        "agentspec": "notes-assistant",
         "state": "open",
         "agent": "notes-assistant",
         "harness": None,

@@ -103,7 +103,7 @@ RUNS_NONE = "This runtime runs no agent."
 class ConfigureAppRequest(BaseModel):
     """What the companion sends to run an agent."""
 
-    app: Dict[str, Any] = Field(..., description="The agent spec, as its file holds it")
+    agentspec: Dict[str, Any] = Field(..., description="The agent spec, as its file holds it")
     env_vars: List[Dict[str, str]] = Field(default_factory=list)
     user_token: Optional[str] = None
     jupyter_sandbox: Optional[str] = None
@@ -552,7 +552,7 @@ async def configure_app(
         token=body.user_token or bearer_of(http_request.headers.get("authorization")),
     )
     try:
-        app = load_agent(body.app, plugins_off.plugins)
+        app = load_agent(body.agentspec, plugins_off.plugins)
     except AgentNotRunnable as error:
         raise HTTPException(
             status_code=422, detail={"problems": error.problems}
@@ -585,7 +585,7 @@ async def configure_app(
             user_token=body.user_token,
             jupyter_sandbox=body.jupyter_sandbox,
             mcp_proxy_url=body.mcp_proxy_url,
-            agentspec=body.app,
+            agentspec=body.agentspec,
             agentspec_instance=(
                 {
                     **(
@@ -667,7 +667,7 @@ async def configure_app(
         stop_serving_apps()
     return {
         **result,
-        "app": {
+        "agentspec": {
             "id": app.id,
             "version": app.version,
             "name": app.name,
@@ -1894,7 +1894,7 @@ async def list_sessions(
     request: Request,
     agent: str = "",
     state: str = "",
-    app: str = "",
+    agentspec: str = "",
     q: str = "",
     archived: bool = False,
     after: str = "",
@@ -1906,7 +1906,7 @@ async def list_sessions(
     turns, title, lineage, where it runs and when it started, and the folder
     (``workspace``) of a harness session from its harness row; newest first,
     paged (``?limit=``, 50 and at most 200; ``?after=<uid>``; ``has_more``),
-    filtered (``?app=``, ``?agent=``, ``?state=`` — an unknown word is 422 —,
+    filtered (``?agentspec=`` — the agent it is a session of, by its id or uid —, ``?agent=``, ``?state=`` — an unknown word is 422 —,
     ``?q=`` on the title, ``?archived=true`` to include the archived).
     ``?held=true`` lists what this runtime holds alone.
 
@@ -1938,9 +1938,9 @@ async def list_sessions(
         if (not agent or live.agent_spec == agent)
         and (live.state == wanted if wanted else live.state != "ended")
         and (
-            not app
-            or live.app.id == app
-            or str(live.instance.get("agentspec_uid") or "") == app
+            not agentspec
+            or live.app.id == agentspec
+            or str(live.instance.get("agentspec_uid") or "") == agentspec
         )
         and (not q or q.lower() in live.title.lower())
         and (archived or not live.archived)
@@ -1957,7 +1957,7 @@ async def list_sessions(
     page = await _store_refused(
         store.list(
             owner,
-            app=app,
+            agentspec=agentspec,
             after=after,
             limit=limit,
             agent=agent,
@@ -2067,7 +2067,7 @@ async def _titled_in_record(
                 }
             ],
             agentspec_uid=described["instance"]["agentspec_uid"]
-            or described["app"]["id"],
+            or described["agentspec"]["id"],
             deployment_uid=described["instance"]["deployment_uid"],
             version=described["instance"]["version"],
             opened_by=described["opened_by"]["uid"],
@@ -2113,12 +2113,12 @@ async def _source(uid: str, request: Request) -> Tuple[Any, Caller]:
         raise HTTPException(status_code=404, detail=NOTHING_KEPT)
     described = await _recorded(uid, request)
     found = _app_of(
-        str(described["instance"]["agentspec_uid"] or described["app"]["id"])
+        str(described["instance"]["agentspec_uid"] or described["agentspec"]["id"])
     )
     if found is None:
         raise HTTPException(
             status_code=409,
-            detail=f"Session {uid} is of {described['app']['id']}, which no agent of this runtime runs.",
+            detail=f"Session {uid} is of {described['agentspec']['id']}, which no agent of this runtime runs.",
         )
     app, instance = found
     return recorded_session(uid, described, app, instance), authorized.caller

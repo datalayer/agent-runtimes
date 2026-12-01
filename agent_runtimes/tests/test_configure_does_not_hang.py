@@ -220,7 +220,7 @@ def test_the_cloud_sequence_answers_with_an_error_and_logs_no_secret(
     assert response.status_code == 200, response.text
     # 2. The CLI: the agent, while the background start still runs.
     started = time.monotonic()
-    response = client.post("/api/v1/agents/configure", json={"app": APP})
+    response = client.post("/api/v1/agents/configure", json={"agentspec": APP})
     took = time.monotonic() - started
     # An answer, and an error that says which connection and why: not a hang.
     assert took < 3 * DEADLINE + 5

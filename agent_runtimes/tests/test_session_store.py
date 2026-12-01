@@ -47,7 +47,7 @@ OPENED: Dict[str, Any] = {
     "kind": "session",
     "summary": "A session of Notes started",
     "payload": {
-        "app": "notes-assistant",
+        "agentspec": "notes-assistant",
         "state": "open",
         "agent": "notes-assistant",
         "harness": None,
@@ -123,7 +123,7 @@ def test_the_file_store_keeps_and_describes_a_session(store: FileSessionStore) -
         "title": "",
     }
     assert described["opened_by"] == {"kind": "person", "uid": "ada"} and described[
-        "app"
+        "agentspec"
     ] == {"id": "notes-assistant", "version": 3}
     entries = _run(store.entries("session-f001"))
     assert [e["kind"] for e in entries] == ["session", "turn", "turn", "paused"]
@@ -195,7 +195,7 @@ def test_the_file_store_lists_the_owners_sessions_paged_and_filtered(
         s["uid"] for s in _run(store.list({"kind": "person", "uid": "bob"})).sessions
     ] == ["session-f014"]
     assert len(_run(store.list({"kind": "local", "uid": ""})).sessions) == 3
-    assert _run(store.list(ada, app="nope")).sessions == []
+    assert _run(store.list(ada, agentspec="nope")).sessions == []
 
 
 def test_the_file_store_copies_up_to_a_turn_and_says_the_lineage(
@@ -303,7 +303,7 @@ def test_the_record_stores_fake_is_shaped_as_ai_agents_answers() -> None:
     record = RecordSessionStore(reader=reader, lister=lister, copier=copier)
     described = _run(record.get("session-r1"))
     assert described["turns"] == 1 and described["started_at"] == "2026-10-21T10:00:00Z"
-    page = _run(record.list({"kind": "person", "uid": "ada"}, app="app-1", limit=10))
+    page = _run(record.list({"kind": "person", "uid": "ada"}, agentspec="app-1", limit=10))
     assert [s["uid"] for s in page.sessions] == ["session-r1"] and not page.has_more
     assert calls[1] == (
         "list",
