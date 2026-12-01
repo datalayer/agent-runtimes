@@ -857,6 +857,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         self._queues: dict[str, asyncio.Queue[Any]] = {}
         self._acp_of: dict[str, str] = {}
         self._runtime_of: dict[str, str] = {}
+        #: The session each runtime session's turns are recorded under
+        #: (`_recorded_session`), ``""`` for a run of no session.
+        self._recorded_of: dict[str, str] = {}
         self._titles: dict[str, str] = {}
         self._kinds: dict[str, str] = {}
         #: What each call said it runs, and the displays it carried so far:
@@ -898,7 +901,11 @@ class ACPAgent(BaseAgent, ShieldProxy):
             self,
             list(command),
             policies=loaded,
-            audit=RecordAudit(recorder, self._runtime_of.get),
+            audit=RecordAudit(
+                recorder,
+                lambda acp: self._recorded_of.get(self._runtime_of.get(acp) or "")
+                or None,
+            ),
             workspace=workspace,
             agent_env=dict(environment or {}),
             connect_url=connect_url,
@@ -1303,6 +1310,8 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if not self.started:
             await self.initialize()
         runtime_session = context.session_id
+        recorded = self._recorded_session(context)
+        self._recorded_of[runtime_session] = recorded
         queue: asyncio.Queue[Any] = asyncio.Queue()
         said: list[str] = []
         status = "answered"
@@ -1318,9 +1327,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
             self._approvals_of[acp_session] = (
                 context.metadata.get("approvals") or self.approvals
             )
-            if self.recorder is not None:
-                self.recorder.start(runtime_session)
-                self.recorder.ran(runtime_session)
+            if self.recorder is not None and recorded:
+                self.recorder.start(recorded)
+                self.recorder.ran(recorded)
             for event in opening:
                 yield event
             turn = asyncio.create_task(
@@ -1366,9 +1375,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
             self._queues.pop(acp_session, None)
             self._cancelled.pop(acp_session, None)
             self._approvals_of.pop(acp_session, None)
-            if self.recorder is not None:
+            if self.recorder is not None and recorded:
                 await self._record_end(
-                    runtime_session, prompt, "".join(said) or refusal, status
+                    recorded, prompt, "".join(said) or refusal, status
                 )
 
     def _prompt_with_since(self, prompt: str, acp_session: str) -> str:
@@ -1751,6 +1760,23 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 await asyncio.wait_for(turn, timeout=5.0)
         if turn is not None and not turn.done():
             turn.cancel()
+
+    @staticmethod
+    def _recorded_session(context: AgentContext) -> str:
+        """The session a turn is recorded under: the run's session (the
+        session API's, a ULID), else the context's when it is a session —
+        a ULID, or one this runtime recorded — and ``""`` for a run of no
+        session: a thread id a page or an ACP client made up (a UUID) is
+        never a session, and ai-agents refuses a record keyed by one.
+        """
+        from agent_runtimes.agents.record import current_session, recorder_of
+        from agent_runtimes.utils.ulid import is_ulid
+
+        session = current_session()
+        if session:
+            return session
+        said = str(context.session_id or "")
+        return said if is_ulid(said) or recorder_of(said) is not None else ""
 
     async def _record_end(
         self, runtime_session: str, asked: str, answered: str, status: str

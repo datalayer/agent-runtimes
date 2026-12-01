@@ -194,6 +194,10 @@ def an_agent(workspace: Path, **kwargs: Any) -> ACPAgent:
     )
 
 
+#: A session as the session API opens it: a ULID, what a turn is recorded under.
+SESSION = "01M780EXBBXNNH629KKJJ3PR62"
+
+
 async def turn(
     agent: ACPAgent, prompt: str, session: str = "s1", **context: Any
 ) -> list[StreamEvent]:
@@ -484,7 +488,7 @@ class TestTheDisplays:
         recorder = Recorder()
         agent = an_agent(workspace, recorder=recorder)
         try:
-            events = await turn(agent, "edit", session="s")
+            events = await turn(agent, "edit", session=SESSION)
         finally:
             await agent.cleanup()
         written = next(r for r in of(events, "tool_result") if r["id"] == "c1")
@@ -1129,11 +1133,12 @@ class TestSessionsAndTheRecord:
         recorder = Recorder()
         agent = an_agent(workspace, recorder=recorder, approvals=Approvals())
         try:
-            await turn(agent, "edit", session="s")
-            await turn(agent, "run echo hi", session="s")
+            await turn(agent, "edit", session=SESSION)
+            await turn(agent, "run echo hi", session=SESSION)
         finally:
             await agent.cleanup()
-        assert recorder.started == ["s", "s"] and recorder.flushed == ["s", "s"]
+        assert recorder.started == [SESSION, SESSION]
+        assert recorder.flushed == [SESSION, SESSION]
         kinds = recorder.kinds()
         assert kinds.count("turn") == 2 and kinds.count("output") == 2
         decisions = [(s, p) for k, s, p in recorder.entries if k == "decision"]
@@ -2649,9 +2654,39 @@ async def test_a_refused_turn_is_kept_as_a_turn(workspace: Path) -> None:
     recorder = Recorder()
     agent = an_agent(workspace, recorder=recorder)
     try:
-        await turn(agent, "bad", session="s")
+        await turn(agent, "bad", session=SESSION)
     finally:
         await agent.cleanup()
     turns = [entry for entry in recorder.entries if entry[0] == "turn"]
     assert [asked for _, asked, _ in turns] == ["bad"], recorder.entries
     assert turns[0][2]["answered"].startswith("Stopped: ")
+
+
+@pytest.mark.asyncio
+async def test_a_turn_is_recorded_under_the_runtime_session_never_a_thread_uuid(
+    workspace: Path,
+) -> None:
+    """A thread id a page or an ACP client made up (a UUID) is no session:
+    ai-agents refused the record keyed by one (422, "A session's uid is a
+    ULID"). In the session API's run the turn is recorded under its session,
+    whatever thread id the context carries; outside one, not at all.
+    """
+    from agent_runtimes.agents.record import _SESSION
+
+    thread = "8ec79837-bc60-4c4e-9a43-1f2b3c4d5e6f"
+    recorder = Recorder()
+    agent = an_agent(workspace, recorder=recorder)
+    try:
+        await turn(agent, "edit", session=thread)
+        assert recorder.started == [] and recorder.flushed == []
+        assert not [entry for entry in recorder.entries if entry[0] == "turn"]
+        held = _SESSION.set(SESSION)
+        try:
+            await turn(agent, "edit", session=thread)
+        finally:
+            _SESSION.reset(held)
+    finally:
+        await agent.cleanup()
+    assert recorder.started == [SESSION] and recorder.flushed == [SESSION]
+    turns = [entry for entry in recorder.entries if entry[0] == "turn"]
+    assert [asked for _, asked, _ in turns] == ["edit"]
