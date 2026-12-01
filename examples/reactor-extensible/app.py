@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that extends with Reactor's vocabulary.
+"""An agent that extends with Reactor's vocabulary.
 
 It is a Reactor plugin, ``agent-app-support-desk-plus``, and its author
 extends it as any Reactor plugin is extended:
@@ -19,26 +19,26 @@ extends it as any Reactor plugin is extended:
 
 Run it::
 
-    agent apps run app.py              # in the terminal: /hours, /lookup ada@example.com
-    agent apps run app.py --web        # and GET http://127.0.0.1:<port>/app/health
+    agent specs run app.py              # in the terminal: /hours, /lookup ada@example.com
+    agent specs run app.py --web        # and GET http://127.0.0.1:<port>/app/health
 """
 
 import sys
 from pathlib import Path
 
-from agent_runtimes.apps import Application, Session
+from agent_runtimes.agents import Agent, Session
 
 # The CRM sits beside this file, as if it were installed.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from support_crm import SOURCES, extension  # noqa: E402
 
-app = Application(
+app = Agent(
     id="support-desk-plus",
     name="Support desk, extended",
     description="A support desk that composes a CRM plugin, with Reactor.",
     kind="chat",
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "You are the support desk of Example Inc. When a customer gives their "
         "email, look them up with lookup_customer before answering about their "
         "account. Answer in two sentences at most."

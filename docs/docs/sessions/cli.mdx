@@ -24,7 +24,7 @@ On Datalayer (2)
   | --: | -------------------------- | ------ | ----- | --------------- | ----: | --- | ------------------------------- |
   |   2 | 01M74THECPG6V21NCRD2TD1FQH | paused | agent | marketer |     4 | 3h  | The autumn campaign             |
   |   3 | 01M780EXBBXNNH629KKJJ3PR62 | open   | app   | Exchange Desk   |     1 | 5m  | Which rate applies to an order… |
-↑↓ or a number: choose · PgUp/PgDn: a page · Home/End: first, last · type: filter · Enter: resume · Ctrl-P: pause · Ctrl-E: end · Ctrl-T: transfer to the other place · Ctrl-X: export to a file · Ctrl-D: delete · Ctrl-N: start over (a new session of the same agent or application, with nothing of this conversation; this one is left as it is) · Esc: leave
+↑↓ or a number: choose · PgUp/PgDn: a page · Home/End: first, last · type: filter · Enter: resume · Ctrl-P: pause · Ctrl-E: end · Ctrl-T: transfer to the other place · Ctrl-X: export to a file · Ctrl-D: delete · Ctrl-N: start over (a new session of the same agent or agent, with nothing of this conversation; this one is left as it is) · Esc: leave
 ```
 
 ### What is listed
@@ -48,7 +48,7 @@ which process holds it), and a seat of a self-hosted team run is `ended`
 when its run ended, is no longer kept, or stopped without ending.
 
 Three more are not listed, though their record still says `paused`: a
-Preview of a Studio application that was deleted (ended as it is read, on
+Preview of a Studio agent that was deleted (ended as it is read, on
 Datalayer), a session of an agent that is no longer an agentspec of the
 catalogue (a runtime on Datalayer cannot start it: clone it onto another
 agent), and a session of a deployment that is not yours and has no address
@@ -78,7 +78,7 @@ $ agent --resume 01M61KF1TV0VM5BNQEAHE1QPY9
 launched (`Not resumed: its deployment stays paused, and nothing was
 launched.`). Where nobody can be asked, or when Datalayer refuses to resume
 the deployment (a spend limit reached, a rule that paused it), it is refused
-in that sentence, exit 1, with nothing launched. If an application still
+in that sentence, exit 1, with nothing launched. If an agent still
 does not come up on the runtime launched for it, that runtime is stopped
 without asking — billed or not, unless you said `--keep`.
 
@@ -93,7 +93,7 @@ names the command that clones it — `agent sessions clone <uid>`, or
 ### The table
 
 Each group is a table — its number, the session's uid, its state, its kind
-(an `agent`'s, or an `app`lication's), its agent or application, its turns,
+(an `agent`'s, or an `app`lication's), its agent or agent, its turns,
 its age (`5m`, `2h`, `14d`) and its title. In a terminal a row is one line,
 as wide as the terminal:
 
@@ -142,7 +142,7 @@ Listed: the sessions that run (open) and those you can go on with (paused). Ende
   this machine, its folder; one on Datalayer, from your account's record
   (signed in, a session you opened; an open one is paused or ended first);
   **Ctrl-N** starts over: a new session of the same agent or
-  application, with nothing of this conversation, the old one left as it is.
+  agent, with nothing of this conversation, the old one left as it is.
 - An action that does not apply to the highlighted session says why, in a
   sentence, under the list.
 - Without a terminal the two groups are printed, each a markdown table;
@@ -156,7 +156,7 @@ Two shortcuts, as you start `agent`:
 | `agent --continue`, `agent -c` | Go on with your most recent session that is not ended, without asking. With `-a <agent>`, that agent's; with `--local` or `--cloud`, in that place. The record says when a session started, not the folder it was started from: the most recent is by start. |
 | `agent --resume <uid>` | Go on with the session of that uid, where it lives. |
 | `agent --resume` | Pick one: the same as `agent sessions`. (`-r` is `--runtime`, as before.) |
-| `agent --resume <uid> --prompt "…"`, `agent -c --prompt "…"` | Go on with that session (or the most recent) for the lines given, then stop: the session is resumed first, where it lives (on Datalayer, a new runtime rebuilds it from the record), and each line is its next turn. Add `--prompt /pause` to pause it again, its runtime given back. An application's session or a team run's seat is refused in a sentence (start `agent --resume <uid>` without `--prompt`), as is `--resume` without a uid; a refused resume runs none of the lines. A message given as an argument instead of `--prompt` is refused too: it would start a new conversation. |
+| `agent --resume <uid> --prompt "…"`, `agent -c --prompt "…"` | Go on with that session (or the most recent) for the lines given, then stop: the session is resumed first, where it lives (on Datalayer, a new runtime rebuilds it from the record), and each line is its next turn. Add `--prompt /pause` to pause it again, its runtime given back. An agent's session or a team run's seat is refused in a sentence (start `agent --resume <uid>` without `--prompt`), as is `--resume` without a uid; a refused resume runs none of the lines. A message given as an argument instead of `--prompt` is refused too: it would start a new conversation. |
 
 ## Where a session lives
 
@@ -168,7 +168,7 @@ theirs.
 | | On this machine | On Datalayer |
 | --- | --- | --- |
 | What it is | A folder, `~/.datalayer/sessions/<uid>/`, with `entries.jsonl`: its record, one entry a line | Its record in your Datalayer account |
-| Made by | A runtime on this machine: `agent --local`, `agent --local -a <agent>`, `agent apps run` | A runtime on Datalayer: `agent`, `agent -a <agent>`, an agent or an application opened on the web |
+| Made by | A runtime on this machine: `agent --local`, `agent --local -a <agent>`, `agent specs run` | A runtime on Datalayer: `agent`, `agent -a <agent>`, an agent or an agent opened on the web |
 | Seen from | This machine only | The web (`/sessions`), the desktop app, any machine signed in |
 | Resumed by | A runtime on this machine | A runtime Datalayer launches |
 | Kept | Until you delete it (`agent sessions delete <uid>`, Ctrl-D in the picker); an ended one is deleted as a listing reads it, 30 days after its last entry | As your account keeps its record, or until you delete it: the same command and key, or *Delete* on its row of `/sessions` |
@@ -222,7 +222,7 @@ in the other place — the agent says so when it starts there.
 
 ## The verbs, on a runtime
 
-The session's verbs, against a runtime that runs the application: `--server`
+The session's verbs, against a runtime that runs the agent: `--server`
 names it (`AGENT_RUNTIMES_URL`, else the local server on port 8000);
 `--cloud` signs the calls with the token `datalayer login` left (or
 `DATALAYER_API_KEY`), for a runtime on Datalayer. Progress goes to standard
@@ -234,17 +234,17 @@ sentence and the command exits 1.
 | `agent sessions list [--app <id>] [--archived] [--state open\|paused\|ended] [--limit n]` | Your sessions, held and recorded, newest first, as a table: the open and the paused ones; `--state ended` lists the ended ones. `--archived` lists the archived ones too, each marked `archived`. |
 | `agent sessions show <uid>` | What a session is: state, turn, agent and harness, turns, lineage, where it runs, its harness row with the vendor's session id when the adapter exposes it. |
 | `agent sessions pause <uid>` | Pause a session its runtime holds: what its conversation holds is given to its agent's memory first, when the agent has one, and its record says `paused`. |
-| `agent sessions resume <uid> [--agent <id>]` | Resume a paused session — held, or from its record on a runtime of its application (`--agent` names the application's agent there). |
+| `agent sessions resume <uid> [--agent <id>]` | Resume a paused session — held, or from its record on a runtime of its agent (`--agent` names the agent's agent there). |
 | `agent sessions swap <uid> --agent <spec>` | Swap the session's agent in place; the new agent is told in a sentence, printed. |
 | `agent sessions clone <uid> [--at <turn>] [--agent <spec>] [--title <t>]` | A new session, paused, cut at the turn, the same or another agent. |
 | `agent sessions export <uid> [-o file] [--format <id>]` | The session as a `datalayer-session/1` file. |
 | `agent sessions import <file> [--agent <spec>] [--format <id>]` | A new session, paused, you its author. |
 | `agent sessions end <uid>` | End it for good; its record stays. |
 | `agent sessions transfer <uid> --to cloud\|local [--yes]` | Move a paused session between this machine and Datalayer, under the same uid. No runtime is asked: the two places are read and written. |
-| `agent sessions delete <uid> [--yes]` | Delete a session for good: its folder on this machine, else, signed in, its record on Datalayer — one you opened, and not open (pause or end it first). Nothing else of its application's is deleted. |
+| `agent sessions delete <uid> [--yes]` | Delete a session for good: its folder on this machine, else, signed in, its record on Datalayer — one you opened, and not open (pause or end it first). Nothing else of its agent's is deleted. |
 | `agent sessions feedback <uid>` | What people said of its answers. |
 
-`agent apps threads` and `agent apps feedback` are retired: each answers with
+`agent specs threads` and `agent specs feedback` are retired: each answers with
 the sentence naming the verb above.
 
 A session from the terminal, in words:
@@ -273,19 +273,19 @@ $ agent sessions clone e67a52b2 --at 7
 ## In the REPL
 
 Each line of a listing says what the session is a session of: `app`, an
-application's, or `agent`, the session of an agent run as such (`agent -a
+agent's, or `agent`, the session of an agent run as such (`agent -a
 <agentspec>`, an agent launched from the Agent Gallery). An agent made
-without an Appspec is the application of that one agent, so its
+without an agent spec is the agent of that one agent, so its
 conversations are sessions of the same model: the same record, the same
 states, the same verbs.
 
 In `agent`'s prompt the conversation **is** a session, from its first
 message: the prompt sends its turns to its agent's endpoint whose threads
-are sessions (`/api/v1/apps/agents/<agent>/ag-ui/`).
+are sessions (`/api/v1/agentspecs/agents/<agent>/ag-ui/`).
 
 | In the prompt | What it does |
 | --- | --- |
-| `/sessions` | Your sessions in the place this prompt runs in, held and recorded, numbered, each with its kind and state; a first line says how sessions are kept there. `/sessions --app <id>` lists one application's. |
+| `/sessions` | Your sessions in the place this prompt runs in, held and recorded, numbered, each with its kind and state; a first line says how sessions are kept there. `/sessions --app <id>` lists one agent's. |
 | `/sessions <number or uid>` | Switch the prompt to that session, as `/resume` does. The session the prompt was on is left as it is, and the prompt says which one it is on now. |
 | `/pause` | Pause this session and leave. What the conversation holds is given to the agent's memory first, when its agentspec has one; the record says `paused`. On Datalayer (`agent --cloud`) the runtime is given back without asking; on your machine the server stops with the prompt. It says how to resume. |
 | `/resume <number or uid> [<agent>]` | Go on with a session here, by its number in the last `/sessions` or by its id: rebuilt from its record on this prompt's agent when the runtime no longer holds it, its conversation loaded, so your next message is its next turn. |
@@ -302,7 +302,7 @@ listed, paused or resumed there.
 prompt says the way back — `agents` lists it, the command, and,
 for a session kept on Datalayer, `https://datalayer.ai/sessions` — and on
 `/exit` with a session open it says the session is kept, paused as its
-runtime stops. In `agent apps run` the conversation with the application is
+runtime stops. In `agent specs run` the conversation with the agent is
 a session too: `/pause` pauses it.
 
 Before the first message, `/pause`, `/swap`, `/clone` and `/export` say
@@ -386,13 +386,13 @@ On Datalayer (2)
   does — its conversation loaded, nobody asked where:
   - **an agent's session**: its agent is started, on a local server or on a
     cloud runtime;
-  - **an application's session that is a Preview** — you trying an
-    application, a catalogue's or one you keep in the Studio: the
-    application is started as `agent apps run` starts it, and the session is
+  - **an agent's session that is a Preview** — you trying an
+    agent, a catalogue's or one you keep in the Studio: the
+    agent is started as `agent specs run` starts it, and the session is
     resumed on it;
   - **a session of one of your deployments**: a runtime is launched on
     Datalayer for the deployment, its agent made as its page makes it, so it
-    runs in the application's name as it does at its address. A paused
+    runs in the agent's name as it does at its address. A paused
     deployment is asked about first (see
     [A session of a paused deployment](#a-session-of-a-paused-deployment));
   - **a seat of a team run** goes on with its run: its paused run is let go
@@ -426,8 +426,8 @@ The sessions on Datalayer are read from ai-agents' record today; once the
 Operator keeps the cloud sessions itself, they are read from it.
 
 In the prompt, `/resume <uid>` goes on with a session of what the prompt
-runs. For a session of another agent or application it says so, and that
-`agents` is where it is picked: there its agent, or its application, is
+runs. For a session of another agent or agent it says so, and that
+`agents` is where it is picked: there its agent, or its agent, is
 started first.
 
 ## `agent plugins`

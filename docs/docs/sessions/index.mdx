@@ -5,10 +5,10 @@ title: Sessions
 
 # Sessions
 
-A **session** is one conversation of one person with one application's
-agent, kept in the application's record: one id a person lists, resumes,
+A **session** is one conversation of one person with one agent's
+agent, kept in the agent's record: one id a person lists, resumes,
 hands to another agent, clones, exports and ends — on the web, in `agent`,
-from a script. The runtime that runs the application holds a session while
+from a script. The runtime that runs the agent holds a session while
 it is open; the record is its truth, so a session outlives its runtime and
 its agent.
 
@@ -28,7 +28,7 @@ its agent.
 
 ### What is listed
 
-A listing — `GET /api/v1/apps/sessions`, `agent sessions list`, the picker,
+A listing — `GET /api/v1/agentspecs/sessions`, `agent sessions list`, the picker,
 the Sessions page — answers **the sessions that run (`open`) and those that
 can be gone on with (`paused`)**. A paused session is always resumable: a
 session ends with what it runs on, so a seat of a team run
@@ -40,7 +40,7 @@ session is read for one written before.
 
 The rule is one, kept in two places that stay in step: the platform's
 record (the services' `session_rule`) and this machine's files
-(`agent_runtimes.apps.local_rule`), where an `open` session whose process is
+(`agent_runtimes.agents.local_rule`), where an `open` session whose process is
 gone is `paused` and a seat of a self-hosted team run ends with its run. A
 session of a **paused** deployment stays `paused` — pausing a deployment is
 its owner's, and reversible: its owner's list marks it (`paused, deployment
@@ -61,48 +61,48 @@ listing of sessions the runtime no longer holds says the truth.
 
 | Operation | Route | What carries | What does not |
 | --- | --- | --- | --- |
-| **open** | `POST /api/v1/apps/sessions` | — | — |
+| **open** | `POST /api/v1/agentspecs/sessions` | — | — |
 | **pause** | `POST /sessions/{uid}/stop` → the session, `paused`, with `remembered` | The whole conversation, in the record; what it holds is given to the agent's memory first, when the agent has one (`remembered: {saved, turns}`) | The turn that was running and the question waited on, both cancelled and said |
 | **resume** | `POST /sessions/{uid}/resume` | The whole conversation from the record: turns, tool rows with their displays, the files given (their places in the sandbox re-stated), the session's Rules; then the harness's own session when it can load it (the replay compared with the record, a difference said), else a start-over said in a sentence | A turn that was running (cancelled, said) |
 | **swap** | `POST /sessions/{uid}/agent {agent}` | The conversation, the files, the Rules, the settings, the workspace; the new agent is told in a sentence | The harness's own state (kept for a swap back when it can be loaded again), model and effort picks, *always* answers given to the old harness's tools |
-| **clone** | `POST /sessions/{uid}/clone {up_to_turn?, agent?, title?}` → `201`, a new uid, `paused` | The conversation up to the turn, the files, the Rules | The harness's own session, what came after the turn, the mode (reset to the application's default) |
+| **clone** | `POST /sessions/{uid}/clone {up_to_turn?, agent?, title?}` → `201`, a new uid, `paused` | The conversation up to the turn, the files, the Rules | The harness's own session, what came after the turn, the mode (reset to the agent's default) |
 | **export** | `GET /sessions/{uid}/export` → `application/x-ndjson` | Every entry of the record, redacted and counted; the files as entries (name, size, digest, place) | Credentials, a signed user, the runtime's addresses, a file's bytes |
 | **import** | `POST /sessions/import` (the file as the body) → `201`, always a new uid, `paused` | The entries, validated one by one | The source's uid, owner, runtime; an agent the runtime lacks (refused unless `?agent=` names one it has) |
 | **list** | `GET /sessions` | The caller's sessions, held and recorded, paged (`?limit=`, `?after=`, `has_more`), filtered (`?app=`, `?agent=`, `?state=`, `?q=`, `?archived=true`) | — |
 | **end** | `POST /sessions/{uid}/end` | — | — |
 
-**An agent's sessions.** An agent made without an Appspec (`agent -a
-<agentspec>`, an agent launched from the Agent Gallery) is the application
+**An agent's sessions.** An agent made without an agent spec (`agent -a
+<agentspec>`, an agent launched from the Agent Gallery) is the agent
 of that one agent: its conversations are sessions of the same model, under
-the same routes. Its record names its application `agent:<agentspec id>`,
-and every described session says `kind: agent` or `kind: application`. A
+the same routes. Its record names its agent `agent:<agentspec id>`,
+and every described session says `kind: agent` or `kind: agent`. A
 runtime that keeps agent sessions says so in `GET /api/v1/runtime/status`
 (`agent_sessions: true`); a client asks before it sends an agent's turns to
-`/api/v1/apps/agents/<agent>/ag-ui/`, and talks to an older runtime on its
+`/api/v1/agentspecs/agents/<agent>/ag-ui/`, and talks to an older runtime on its
 plain endpoint.
 
 Every refusal is a sentence that says what to do instead; none falls back to
 a default the caller did not ask for:
 
 ```text
-POST /api/v1/apps/sessions/e67a52b2/agent {"agent": "shield-mvp-codex"}
+POST /api/v1/agentspecs/sessions/e67a52b2/agent {"agent": "shield-mvp-codex"}
 → 200 {"uid": "e67a52b2", "agent": "shield-mvp-codex", "harness": "codex", "state": "open",
        "said": "This conversation was with Claude Code until turn 4; from here it is with Codex. What was said stays; what Claude Code kept for itself waits for a swap back.",
        "carried": {"turns": 4, "files": 1, "rules": 2, "settings": ["tone"], "workspace": true},
        "dropped": {"allow_always": 1, "harness_state": "kept for a swap back"}}
 → 409 {"detail": "Session e67a52b2 is answering turn 5: swap it when the turn is over, or interrupt it first."}
 
-POST /api/v1/apps/sessions/e67a52b2/clone {"up_to_turn": 7}
+POST /api/v1/agentspecs/sessions/e67a52b2/clone {"up_to_turn": 7}
 → 422 {"detail": "Session e67a52b2 has 4 turns; there is no turn 7 to clone it at."}
 
-POST /api/v1/apps/sessions/e67a52b2/resume        (an ended session)
+POST /api/v1/agentspecs/sessions/e67a52b2/resume        (an ended session)
 → 409 {"detail": "Session e67a52b2 ended; an ended session is not resumed — clone it to go on from it."}
 
-GET /api/v1/apps/sessions?state=stopped
+GET /api/v1/agentspecs/sessions?state=stopped
 → 422 {"detail": "There is no session state 'stopped': one of open, paused, ended."}
 
 POST /api/v1/agent/sessions/e67a52b2/agent          (the old route)
-→ 410 {"detail": "A session's agent is swapped at POST /api/v1/apps/sessions/e67a52b2/agent; this route is gone."}
+→ 410 {"detail": "A session's agent is swapped at POST /api/v1/agentspecs/sessions/e67a52b2/agent; this route is gone."}
 ```
 
 ## What a swap says

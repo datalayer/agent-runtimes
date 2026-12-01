@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application demonstrating the PAP Operations extension (version 2)."""
+"""An agent demonstrating the PAP Operations extension (version 2)."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ from personal_agent_protocol.operations import (
 )
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 TENANT = "atlas-example"
 PAIRWISE = "usr_ada_at_northwind_00000"
@@ -67,15 +67,15 @@ class LostAnswer(httpx.AsyncBaseTransport):
         )
 
 
-app = Application(
+app = Agent(
     id="pap-operations",
     name="PAP Operations",
     description="The person asked about every revision: a no, new terms, a lost answer sent again, performed once.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_operations to explain PAP Operations. A chat message is never "
         "approval: only the user's approval of an exact revision, in the host's own "
         "interface, approves an operation. Never expose tokens or Session JWTs."

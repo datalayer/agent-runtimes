@@ -1,13 +1,13 @@
 # Sessions: open, swap, clone, export, import
 
-A session is one conversation of one person with one application's agent,
-kept in the application's record — one id a person lists, resumes, hands to
+A session is one conversation of one person with one agent's agent,
+kept in the agent's record — one id a person lists, resumes, hands to
 another agent, clones, exports and ends. These examples do with the session
 API what a person does on the web or with `agent sessions`.
 
 **What they need.** A checkout of agent-runtimes with its Python environment
 (`pip install -e .`). No key, no Datalayer account, nothing running: the
-runtime's own routes run in the process, the application's agent is a model
+runtime's own routes run in the process, the agent's agent is a model
 that answers what it was told, and the sessions are kept in a file store of
 the run's own. Run each from this folder. Each script is run by
 `agent_runtimes/tests/test_the_sessions_examples.py`, which asserts what it
@@ -48,7 +48,7 @@ the refusals, the sentence, the record's `swapped` row — is the runtime's.
 
 ## The same against Datalayer
 
-With an always-on deployment of an application on Datalayer, the same verbs from
+With an always-on deployment of an agent on Datalayer, the same verbs from
 the terminal, signed with the token `datalayer login` left (`--cloud`) and
 pointed at the deployment's runtime (`--server`, as the Studio shows it):
 

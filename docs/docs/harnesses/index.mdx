@@ -13,7 +13,7 @@ catalogue and not offered — Gemini CLI, fast-agent, goose, OpenHands — each
 with the reason, said in a sentence wherever one is named; and the long tail
 of ACP agents is listed, not drilled (below). Agent Runtimes drives a harness as it
 drives its own agents: it launches the program in the runtime, speaks ACP to it over
-stdio, lends it tools through the MCP gateway, writes the application's skills
+stdio, lends it tools through the MCP gateway, writes the agent's skills
 into its workspace in its own format, and serves it over every protocol the
 runtime serves — A2A, AG-UI, the session API, the embed. The harness has no
 face of its own and reaches nothing the runtime did not lend.
@@ -72,7 +72,7 @@ model: bedrock:us.anthropic.claude-sonnet-5-5
 `acp` says how it is launched and driven; `requires` what it needs in the pod
 (secrets as ids of the env-vars catalogue, executables on the path, one the
 image installs for it pinned as `name@version`); `honours` and `skills` what of
-an agent spec it can take; `instructions_file` where the application's
+an agent spec it can take; `instructions_file` where the agent's
 instructions are written for it (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
 `.goosehints`); `terms` the terms it is served under. Nothing in the fields is
 specific to coding: a framework's agent over ACP is described the same way.
@@ -118,7 +118,7 @@ is **served by the Datalayer runtime** (`variantSupportsSpecHarness` is true
 for `local-pydanticai` and `cloud-pydanticai`, the runtimes that launch it,
 and false for `browser-vercelai`, which has no process to launch;
 `specHarnessOf` keeps the catalogue id; `isServedCatalogueHarness` says which),
-and `checkAppspec` passes an application on one (1.5.31, the Studio
+and `checkAppspec` passes an agent on one (1.5.31, the Studio
 side). Nothing runs pydantic-ai in a refused harness's place.
 
 ## The register
@@ -156,7 +156,7 @@ it to refuse a credential kind — is `agent-shield`'s part.
 What the runtime may ask of each harness, read from its spec in the
 catalogue (`agent_runtimes.specs.harnesses`, generated from agentspecs): how
 its connections are given, whether a session is reloaded after a restart,
-whether it takes the application's model and helpers, where its skills and
+whether it takes the agent's model and helpers, where its skills and
 instructions are written, and the modes it advertises. A spec asking what its
 harness does not honour is refused at load, in a sentence (above).
 
@@ -171,7 +171,7 @@ harness does not honour is refused at load, in a sentence (above).
 
 The three described and not offered (goose: `.goosehints`, no reload; OpenHands and fast-agent: `AGENTS.md`, reload) keep their rows in the catalogue and in the [capabilities table](../sessions/harnesses) for the day they are offered; nothing launches them until then.
 
-*Lent* is `acp.mcp: lend`: the gateway's toolsets the application connects,
+*Lent* is `acp.mcp: lend`: the gateway's toolsets the agent connects,
 with the run's credential, never a key of the harness's own
 ([transports](./transports)). A harness that reloads no session is started
 over after a restart, and says so. A mode such as `bypassPermissions` changes
@@ -211,7 +211,7 @@ what needs the runtime.
 - **Permissions are Rules**. ACP's `kind` is classed by the
   package's one table (`agent_shield.policy.class_of`: `other` → write, fail
   closed; the table-driven test both ways is `test_acp_agent.py`). The policies
-  in force are the application's Rules on classes read into a `team`-scope
+  in force are the agent's Rules on classes read into a `team`-scope
   document (`agent_runtimes/guardrails/shield_policy.py`; `if_asked` read as
   *ask me first*) above the platform's default. *Do it* answers `allow_once`
   without asking; *ask me first* raises the approval through the runtime's
@@ -219,7 +219,7 @@ what needs the runtime.
   with the caller's token and answers what the person chose — a note saying
   "always" picks `allow_always`, a session rule gone with the session; *leave
   it to me* answers `reject_once` with the sentence; a turn cancelled while it
-  waits answers `cancelled`. A Rule of the application is never loosened by a
+  waits answers `cancelled`. A Rule of the agent is never loosened by a
   session rule.
 - **Files and terminals**: `fs/read_text_file`,
   `fs/write_text_file` and `terminal/*` are answered by the runtime against
@@ -229,7 +229,7 @@ what needs the runtime.
   decision; a path outside the workspace is refused in a sentence before any
   rule.
 - **The record**: the Shield's audit rows are the
-  application's record — a `decision` for what a policy decided, a `tool_call`
+  agent's record — a `decision` for what a policy decided, a `tool_call`
   for what was done (the diff as its hash and size), an `approval` for what
   the person answered, the `turn` and the run's end — kept as
   `record.include` names them. The harness's session is kept in the protocol
@@ -311,7 +311,7 @@ runtime does) gives no harness a key. Claude Code is started with:
 | `ANTHROPIC_BASE_URL` | the relay on the pod's loopback, `/api/v1/inference/relay/anthropic`, which goes to ai-inference's Anthropic Messages route |
 | `ANTHROPIC_AUTH_TOKEN` | an opaque handle, never the runtime's ai-inference token: the relay replaces it with the token, which stays in the runtime |
 | `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL` | the catalogue's Bedrock model, `us.anthropic.claude-sonnet-5-5`: Claude Code asks for a model by tier, and a name the catalogue does not offer is refused |
-| `ANTHROPIC_CUSTOM_HEADERS` | the application and deployment the call is metered under, when it serves one |
+| `ANTHROPIC_CUSTOM_HEADERS` | the agent and deployment the call is metered under, when it serves one |
 | `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | `1`: no beta Bedrock would refuse, and nothing else of Anthropic's, which the pod's boundary refuses |
 
 A harness's commands run as its user, and read its environment, its files and its memory, so it holds no token. Each routed harness's base URL is `/api/v1/inference/relay` on the pod's loopback, under ai-inference's route for it. There the handle is replaced with the runtime's token, read at each call, and the call goes to ai-inference and nowhere else.
@@ -322,7 +322,7 @@ thinking and prompt caching keep their wire shape, on the platform's credentials
 It takes Claude Code's names (`claude-sonnet-5-5`, with a date or `[1m]`) and
 Bedrock's, and refuses any other in a sentence, which Claude Code shows as the
 turn's error. Each call is metered in credits at the catalogue's price, with the
-prompt cache at Bedrock's rates, under the account, the application and the
+prompt cache at Bedrock's rates, under the account, the agent and the
 deployment.
 
 ## On Datalayer, Codex answers from Bedrock
@@ -420,7 +420,7 @@ image pruner's keep-list know the tags.
   1 in 1.5.34, image 0.0.45); the drill ran with 0.1.19 in that one pod, and
   the pod was deleted after. Not yet proved there: the harness's child
   process gone after `DELETE` (the count was muddied by earlier runs), the
-  keeper's relaunch, and an always-on application's permissions decided
+  keeper's relaunch, and an always-on agent's permissions decided
   from the page.
 
 ## Examples
@@ -434,7 +434,7 @@ printed in the folder's README and run by `test_the_shield_examples.py`:
 | `harness_on_the_runtime.py` | what `agent --harness <id>` starts — the runtime, the harness made at startup, one AG-UI turn — with the Shield's decisions and the diff; `--harness claude-code` with the adapter and a funded key; `--serve` for the web chat |
 | `proxy_from_python.py` | `agent-shield run` driven from Python as an editor drives it: an edit done, a push asked and refused, a read outside refused, the audit read back |
 | `session_rule.py` | a rule added to a running session holding from the next action, one that would loosen the organization's refused, the rule taken back |
-| `audit_read_back.py` | the application's record of a turn: the decisions, the approval, the diff and the terminal kept whole, a key redacted everywhere |
+| `audit_read_back.py` | the agent's record of a turn: the decisions, the approval, the diff and the terminal kept whole, a key redacted everywhere |
 | `delegate_to_a_harness.py` | an orchestrator delegating to the harness over A2A and reading the `text/x-diff` artifact, its hash checked |
 
 In the examples app, the *Shield* group: **Shield Harness** (the web chat on
@@ -451,7 +451,7 @@ and **Shield Policy** (`@datalayer/agent-shield`'s types and
   boundary and is not routed.
 - `plane local` running a harness beside the local runtime (its second
   half); the Studio's Toolbox offering the catalogue's harnesses — an
-  application names `coding-agent-claude-code` by hand today.
+  agent names `coding-agent-claude-code` by hand today.
 - **Served over every protocol** — see [that page](./transports): MCP lent
   through the gateway and the A2A face are built; the `diff`
   and `terminal` displays are drawn by the web chat and the embed, the

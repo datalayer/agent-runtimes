@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that runs on a schedule.
+"""An agent that runs on a schedule.
 
 A morning digest: ``@app.schedule(cron)`` declares a schedule trigger in the
-Appspec and gives it a handler. Each tick runs the handler in a session of
+agent spec and gives it a handler. Each tick runs the handler in a session of
 its own, with nobody present, and the session's record says what woke it
-(``woken_by``). The application is a ``worker``: a chat starts when somebody
+(``woken_by``). The agent is a ``worker``: a chat starts when somebody
 opens it, and refuses triggers.
 
 Here the ticks are fired by hand — ``host.tick(name)`` is what the
@@ -28,18 +28,18 @@ records: without it, nothing of a session's outputs is kept.
 
 import asyncio
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 from pydantic_ai.models.test import TestModel
 
-from agent_runtimes.apps import AppHost, Application, MemoryChannel, Session
+from agent_runtimes.agents import AgentspecHost, Agent, MemoryChannel, Session
 
 INBOX: list[str] = []
 SEEN = 0
 
-app = Application(
+app = Agent(
     id="morning-digest",
     kind="worker",
-    agent="blank:0.0.1",
+    extends="blank:0.0.1",
     name="Morning digest",
     goal="A digest of what arrived, each weekday morning.",
 )
@@ -69,10 +69,10 @@ async def main() -> None:
     )
 
     channel = MemoryChannel()
-    host = AppHost(
+    host = AgentspecHost(
         app,
         channel,
-        agent=lambda spec: Agent(
+        agent=lambda spec: PydanticAgent(
             TestModel(custom_output_text="Two deliveries and a visit.")
         ),
     )

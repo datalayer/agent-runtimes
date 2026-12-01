@@ -49,7 +49,7 @@ mcp_toolsets = get_config_mcp_toolsets()
 # Create an agent with MCP tools
 agent = Agent(
     "anthropic:claude-sonnet-4-20250514",
-    instructions="You are a helpful assistant with access to web search.",
+    system_prompt_append="You are a helpful assistant with access to web search.",
     toolsets=mcp_toolsets,
 )
 ```
@@ -65,7 +65,7 @@ http://localhost:8765/static/agent-notebook.html?agentId=<agent-id>
 http://localhost:8765/static/agent-document.html?agentId=<agent-id>
 ```
 
-The notebook page also takes `jupyterBaseUrl` and `jupyterToken`. In your own React application, put the [Chat](../chat) component beside your editor and register the editor's tools with `useFrontendTool` (see [Hooks](../hooks)).
+The notebook page also takes `jupyterBaseUrl` and `jupyterToken`. In your own React agent, put the [Chat](../chat) component beside your editor and register the editor's tools with `useFrontendTool` (see [Hooks](../hooks)).
 
 ### Custom Agent Deployment
 
@@ -82,7 +82,7 @@ from agent_runtimes.transports import AGUITransport
 
 agent = Agent(
     model='anthropic:claude-sonnet-4-5',
-    instructions='You are a helpful assistant.',
+    system_prompt_append='You are a helpful assistant.',
 )
 
 app = create_app()

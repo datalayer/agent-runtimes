@@ -9,32 +9,32 @@ with its code interpreter, streams its steps, and shows the images it draws
 (the Tesla stock price CSV it ships, charted).
 
 Here: files sent without being asked for are an ``@app.file`` (its kinds and
-sizes limited in the Appspec); the CSV is read in code in a ``tool``
+sizes limited in the agent spec); the CSV is read in code in a ``tool``
 step, its figures computed there — never estimated — and charted with the
-catalog's Chart, and the application's agent says what they show. On
+catalog's Chart, and the agent it extends says what they show. On
 Datalayer the agent itself runs code in its sandbox (``report-from-a-file``,
-its catalogue's twin); in this process the code is the application's.
+its catalogue's twin); in this process the code is the agent's.
 """
 
 import csv
 import io
 from typing import List, Optional
 
-from agent_runtimes.apps import Application, Session, UploadedFile
+from agent_runtimes.agents import Agent, Session, UploadedFile
 
 AGENT = "blank:0.0.1"
 
-app = Application.from_spec(
+app = Agent.from_spec(
     {
-        "schema": "agent.app/v1",
+        "schema": "agent/v1",
         "id": "file-analysis",
         "name": "File Analysis",
         "kind": "chat",
         # Its interface (R8): the conversation.
         "ui": [{"plugin": "chat"}],
-        "agent": AGENT,
+        "extends": AGENT,
         "description": "Reads a CSV you send, computes its figures, charts them and says what they show.",
-        "instructions": (
+        "system_prompt_append": (
             "You are a data analyst. Explain the figures you are given in a few "
             "sentences; never invent one. The chart is drawn beside your answer: "
             "never write code."

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that explains the Direct Sign-In boundary."""
+"""An agent that explains the Direct Sign-In boundary."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from personal_agent_protocol import build_direct_sign_in_request
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 
 @dataclass(frozen=True)
@@ -39,15 +39,15 @@ HOST_CONFIG = DirectSignInHostConfig(
     scopes=tuple(os.getenv("PAP_SCOPES", "orders:read").split()),
 )
 
-app = Application(
+app = Agent(
     id="pap-direct-sign-in-boundary",
     name="PAP Direct Sign-In Boundary",
     description="Explain PAP Direct Sign-In without exposing authorization material.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_direct_sign_in to explain the trusted browser boundary. "
         "Never request or expose an authorization URL, state, verifier, code, or token."
     ),

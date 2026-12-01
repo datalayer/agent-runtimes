@@ -1,6 +1,6 @@
 # Personal Agent Protocol examples
 
-Each directory is a small Agent Runtimes `Application` that teaches one PAP
+Each directory is a small Agent Runtimes `Agent` that teaches one PAP
 feature while keeping protocol secrets outside model context.
 
 | Example                                                   | Feature                                                   | Model-visible result                              |
@@ -28,7 +28,7 @@ feature while keeping protocol secrets outside model context.
 | [`company-connection`](./company-connection/)             | `pap.connections`: gateway server, level, scopes          | Tools given and withheld; credentials elsewhere   |
 | [`company-role`](./company-role/)                         | `pap.company`: propose, approve, perform once             | Proposals, revisions and gate decisions           |
 | [`local-personal-agent`](./local-personal-agent/)         | `PoppyPersonalAgentCapability` with the host's reactor    | Summaries only; tokens and device code withheld   |
-| [`local-company`](./local-company/)                       | `PoppyCompanyCapability`: the application as a company    | What the person was shown; ticket used once       |
+| [`local-company`](./local-company/)                       | `PoppyCompanyCapability`: the agent as a company    | What the person was shown; ticket used once       |
 | [`shop`](./shop/)                                         | The Online Shop and a personal agent buying from it       | Products, a quote, a test order approved once     |
 
 Every example runs against the PAP Python SDK 0.37 — Agent Runtimes pins
@@ -51,10 +51,10 @@ The last three show what Agent Runtimes itself adds to PAP:
 - `sign-in-display`: a tool's `PapSignIn` display reaches the page through
   `DisplayMCPToolset` and the AG-UI adapter, while the model reads only its
   model view;
-- `company-connection`: an application working with a company as a personal
+- `company-connection`: an agent working with a company as a personal
   agent through Datalayer's gateway (`pap.connections`), given only the tools
   its level gives, its sign-in asking only the scopes it names; and
-- `company-role`: an application that is itself a company (`pap.company`,
+- `company-role`: an agent that is itself a company (`pap.company`,
   agentspecs 0.0.77), whose declared operation is proposed, approved by the
   person at its exact revision, and performed once.
 
@@ -77,14 +77,14 @@ live, with that release.
 From the Agent Runtimes repository:
 
 ```bash
-agent apps run examples/personal-agent-protocol/company-discovery/app.py
+agent specs run examples/personal-agent-protocol/company-discovery/app.py
 python scripts/validate_poppy_examples.py
 ```
 
-The validator builds every example, rejects duplicate application and tool
+The validator builds every example, rejects duplicate agent and tool
 IDs and tools that take a host-only value (a token, a verifier, a pairwise
 identifier), checks that each declared company operation names one of the
-application's tools, and runs every argument-free `read` tool once.
+agent's tools, and runs every argument-free `read` tool once.
 
 Production Datalayer deployments inject metadata and authorization gateways.
 Those gateways own DNS pinning, egress, key custody, one-use state, token

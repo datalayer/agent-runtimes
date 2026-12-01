@@ -115,14 +115,14 @@ against a local test counterpart; none needs an account.
 | `python examples/protocols/agentic_commerce/checkout.py --yes` | an ACP checkout approved once | [Agentic Commerce](./agentic-commerce#example) |
 | `python examples/protocols/pact/personal_agent.py` | a personal agent at a Brand, both profiles | [PACT](./pact#examples) |
 | `python examples/protocols/poppy_and_pact/app.py` | a PAP company and a PACT Brand, one record | [PAP and PACT](./poppy-and-pact) |
-| `agent apps protocols agentspecs/agentspecs/apps/accounting.yaml` | what the runtime speaks, and what an application uses | below |
+| `agent specs protocols agentspecs/agentspecs/agents/accounting.yaml` | what the runtime speaks, and what an agent uses | below |
 | the fixtures of *Conformance* above | the same bytes in both languages | above |
 | `EXAMPLE=ProtocolSignedRequestsExample npm run dev`, `EXAMPLE=ProtocolUcpCheckoutExample npm run dev` | the gallery's *Web Bot Auth* and *UCP* groups: a request signed in the browser, a UCP checkout approved on a card | [Web Bot Auth](./web-bot-auth#in-the-browser), [UCP](./ucp#in-the-browser) |
 
-`agent apps protocols [APP]` (and `GET /api/v1/protocols`, `listProtocols()`
+`agent specs protocols [APP]` (and `GET /api/v1/protocols`, `listProtocols()`
 in TypeScript) prints each plugin's description — name, id, version, layer,
-roles, state — and, given an Appspec or an `app.py`, marks what the
-application uses with a sentence each: the MCP servers it reaches, the PAP
+roles, state — and, given an agent spec or an `app.py`, marks what the
+agent uses with a sentence each: the MCP servers it reaches, the PAP
 companies it works with or that it is a company, the PACT Brands it is a
 personal agent at, the A2A card extensions it publishes:
 
@@ -165,8 +165,8 @@ activated = negotiate_extensions(card, platform)  # ValueError if a required one
 published from the plugin's points, a third party's extension added by its
 own plugin, and a client refusing an agent that requires one it lacks.
 
-An application declares its own extensions in its Appspec, under `a2a`;
-the runtime publishes them on the application's card after its own
+An agent declares its own extensions in its agent spec, under `a2a`;
+the runtime publishes them on the agent's card after its own
 (orchestration, the face), in the order written:
 
 ```yaml
@@ -183,4 +183,4 @@ An extension is named by an `https://` URL or a `urn:`; Datalayer's own
 (`https://datalayer.ai/extensions/…`) are the runtime's and refused here.
 The params are published as they are, so a name that looks like a
 credential (`token`, `api_key`, `password`, …) is refused: a card is
-public. See the [Appspec reference](https://agentspecs.datalayer.tech/apps/reference) (`a2a`).
+public. See the [agent spec reference](https://agentspecs.datalayer.tech/apps/reference) (`a2a`).

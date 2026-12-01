@@ -1,14 +1,14 @@
 ---
 sidebar_position: 8
-title: A team of applications over A2A
+title: A team of agents over A2A
 ---
 
-# A team of applications over A2A
+# A team of agents over A2A
 
-Two applications can work as a team. One asks the other while it works,
+Two agents can work as a team. One asks the other while it works,
 over the [A2A protocol](../protocols/index.mdx#a2a-agent-to-agent-protocol).
 The team says who asks whom, in agentspecs' teams catalogue
-([Teams of applications](https://agentspecs.datalayer.tech/agent-teams/applications)):
+([Teams of agents](https://agentspecs.datalayer.tech/agent-teams/agents)):
 
 ```yaml
 id: sales-and-accounting
@@ -49,10 +49,10 @@ scene:
   `isolated`, `own-turns`) and `frames`, the Frames every member works
   under, in order (`TeamContextSpec.frames`).
 - **Each interaction names its protocol.** `talks_to … over: a2a` to an
-  agent or an application; `over: mcp` to a member that is an MCP server of
+  agent or an agent; `over: mcp` to a member that is an MCP server of
   the catalogue (`server`, in place of `ref` and `app`: a system of the
   scene the others reach tool by tool, which asks nobody). A member that
-  talks to one not in the scene, a server asked over A2A, an application
+  talks to one not in the scene, a server asked over A2A, an agent
   asked over MCP and a scene that enters at a server are each refused in a
   sentence (`TeamLinkSpec.over`, `TeamAgentspec.server`).
 
@@ -63,7 +63,7 @@ asks Accounting on a runtime; Odoo under Accounting), `month-end-close`
 monitoring alone on a runtime; NASA Earthdata) and `disaster-assessment`
 (Event response in the browser asks Disaster assessment and Change
 detection, each on a runtime; Earthdata under each). The MCP servers under
-a member are its application's connections (`teamConnectionsOf`), not
+a member are its agent's connections (`teamConnectionsOf`), not
 restated in the team. What each scene needs is said as setup, not as a
 mistake: the five workers behind them are catalogued and not enabled,
 `earthdata` is enabled (its three tools classed: the searches read, the
@@ -148,15 +148,15 @@ Sales`, `Sales → Accounting`, `Accounting → Odoo: odoo_accounting_*`,
 not hold, and the time the beat may take. `agent scenes rehearse <scene>`
 plays each beat's cue through the scene and judges it:
 
-- **The stage** (`agent_runtimes.agent.scenes.stage`): the entry's application
-  runs in this process as `agent apps run` runs one (`AppHost`, its agent from
+- **The stage** (`agent_runtimes.agent.scenes.stage`): the entry's agent
+  runs in this process as `agent specs run` runs one (`AgentspecHost`, its agent from
   `local_agent` — or `browser_agent` for a member the scene puts in the
   browser, as the page plays it: its model and prompt without the
   connections, skills and backend tools a browser has not — or one a test
   gives), with a tool per member it talks to, `ask_<member>`, declared as a
   tool of its own that reads. The ask is an A2A request: to the member in
   this process (a session of its own) or, with `--cloud`, to the member served
-  over A2A on a cloud runtime of its own — launched for its application, so
+  over A2A on a cloud runtime of its own — launched for its agent, so
   that the runtime is given the secrets its connections declare — as
   `serve_accounting.py` serves Accounting, or at an address it is already
   served at (`--address <member>=<url>`, or the variable the scene's
@@ -201,54 +201,54 @@ tests are `test_scenes_rehearse.py` (a scripted scene: fake members answering
 fixed lines, to a pass, a fail and a not run; the command's words and exit
 codes).
 
-## The application asked: fasta2a on the runtime
+## The agent asked: fasta2a on the runtime
 
-A runtime serves an application over A2A when it is configured with `a2a`:
+A runtime serves an agent over A2A when it is configured with `a2a`:
 
 ```bash
 # On Datalayer: a new cloud runtime, or a running one with -r <uid>.
-agent apps run agentspecs/agentspecs/apps/accounting.yaml --cloud --a2a --keep
-agent apps run agentspecs/agentspecs/apps/accounting.yaml --cloud -r <runtime uid> --a2a --keep
+agent specs run agentspecs/agentspecs/agents/accounting.yaml --cloud --a2a --keep
+agent specs run agentspecs/agentspecs/agents/accounting.yaml --cloud -r <runtime uid> --a2a --keep
 # Open to visitors without an account too (next sections).
-agent apps run agentspecs/agentspecs/apps/accounting.yaml --cloud --a2a --visitors --keep
+agent specs run agentspecs/agentspecs/agents/accounting.yaml --cloud --a2a --visitors --keep
 # On a runtime that is already running, such as the examples' server on :8765.
 python examples/sales-accounting-a2a/serve_accounting.py --url http://127.0.0.1:8765
 # Every member on a runtime of every scene, each on a local runtime of its own.
 python examples/sales-accounting-a2a/serve_scenes.py --url http://127.0.0.1:8767
 ```
 
-A runtime serves one application over A2A at a time: configuring another
+A runtime serves one agent over A2A at a time: configuring another
 replaces it. A scene with several members on a runtime needs a runtime per
 member, which is what `serve_scenes.py` does locally (below).
 
-`POST /api/v1/apps/configure` with `"a2a": true` (and `public_url`, the
-address callers reach) makes the runtime's agent the application's agent,
+`POST /api/v1/agentspecs/configure` with `"a2a": true` (and `public_url`, the
+address callers reach) makes the runtime's agent the agent's agent,
 with its connections and its rules. It also mounts the agent with fasta2a at
-`/api/v1/a2a/agents/<application id>/`, through the runtime's A2A route
+`/api/v1/a2a/agents/<agent id>/`, through the runtime's A2A route
 (`register_a2a_agent`): its task store and broker are the runtime's protocol
 state store, and its worker is the runtime's `A2AWorker`. `agent` prints the
 address and the agent card, then waits until Ctrl-C.
 
-The agent card is written from the Appspec: its name, description and
+The agent card is written from the agent spec: its name, description and
 version, and one skill named for it whose examples are its starters. A
 request is text. An answer is text, and may come in other formats too — see
 [Output formats](#output-formats). fasta2a (2.1 and later) answers A2A
 1.0 JSON-RPC (`SendStreamingMessage`, `TASK_STATE_*`, `ROLE_*`) as its card
 says. The card also says that a bearer key is needed (`securitySchemes`).
-Its face — the Appspec's `emoji`, and its `avatar` when it has one — rides
+Its face — the agent spec's `emoji`, and its `avatar` when it has one — rides
 an extension of the card, `https://datalayer.ai/extensions/face/v1`, not
 required; its name stays plain text. `connectA2APeer` reads it as
 `peer.face` (`faceOfCard`), and the team draws the peer with it; a client
 that draws no face ignores it.
 
-**Who it answers** (`agent_runtimes.apps.a2a.A2AGate`):
+**Who it answers** (`agent_runtimes.agents.a2a.A2AGate`):
 
 - the machine itself, without a token. This covers a developer's browser and
   the local server;
 - a key granted to this route: a token exchanged from an IAM task grant whose
-  task begins with `a2a:<runtime uid>:<application id>:`, checked with IAM.
+  task begins with `a2a:<runtime uid>:<agent id>:`, checked with IAM.
 
-- a visitor without an account, when the owner opened the application to
+- a visitor without an account, when the owner opened the agent to
   visitors (next section).
 
 Without a token the answer is 401. A person's own token, or a key granted to
@@ -263,15 +263,15 @@ gateway with some of its toolsets, such as `odoo-accounting`, which keeps its
 
 ## Open to visitors
 
-A signed-out visitor holds no key of the owner's. An application served over
+A signed-out visitor holds no key of the owner's. An agent served over
 A2A can also answer visitors, the way Agent's Anonymous Shared Runtime answers
 an `at:<slug>` address. Its owner says so when it is configured, as
 `agent-teams demo deploy` does:
 
 ```json
-POST /api/v1/apps/configure
+POST /api/v1/agentspecs/configure
 {
-  "app": { "...": "the Appspec" },
+  "app": { "...": "the agent spec" },
   "a2a": true,
   "public_url": "https://<the runtime's ingress>",
   "visitors": true
@@ -281,12 +281,12 @@ POST /api/v1/apps/configure
 | Field | What it is |
 | --- | --- |
 | `visitors` | Served over A2A (`a2a` is required too), it also answers visitors. |
-| `visitors_key` | Optional. The owner's key visitors' runs act with: a token from an IAM task grant whose task begins with `a2a:<runtime uid>:<application id>:`, reaching the owner's connections read only (the shape `make_temp_key.py` mints). Unsaid, visitors' runs keep the runtime's own credential. Refused with 422 when it is anything else, or without `visitors`. |
+| `visitors_key` | Optional. The owner's key visitors' runs act with: a token from an IAM task grant whose task begins with `a2a:<runtime uid>:<agent id>:`, reaching the owner's connections read only (the shape `make_temp_key.py` mints). Unsaid, visitors' runs keep the runtime's own credential. Refused with 422 when it is anything else, or without `visitors`. |
 
 The answer's `a2a` then says `visitors`: the runs a visitor has a day, all
 of them together, and what the runs act with.
 
-From the terminal, `agent apps run <app>.yaml --cloud --a2a --visitors` sends
+From the terminal, `agent specs run <app>.yaml --cloud --a2a --visitors` sends
 `visitors`, and `--visitors-key <token>` sends `visitors_key`. On a runtime
 that is already serving it, `-r <runtime uid>` configures it again on the
 same runtime, at the same address. `--visitors` without `--a2a`, or
@@ -295,20 +295,20 @@ launched. Without `--visitors`, a visitor's token is answered 403 *…is not
 open to visitors: its owner answers a key granted to its route only.*
 
 **Who a visitor is.** A visitor's token from ai-inference
-(`POST /anonymous/token {"app": "<application id>", "visitor": "<id>"}`),
-which names the visitor and this application by its id. The gate asks
+(`POST /anonymous/token {"app": "<agent id>", "visitor": "<id>"}`),
+which names the visitor and this agent by its id. The gate asks
 ai-inference who it is (`GET /anonymous/whoami`), so the runtime needs
-`DATALAYER_AI_INFERENCE_URL`. A token for another application gets 403, a
-spent one 401, and a visitor's token on an application not open to visitors
+`DATALAYER_AI_INFERENCE_URL`. A token for another agent gets 403, a
+spent one 401, and a visitor's token on an agent not open to visitors
 gets 403.
 
 **What a visitor's run does.** It never acts with the visitor's token. The
 gate marks the run a visitor's (`datalayer.visitor` in the message's
 metadata, whatever the message said), and the run then only reads, as on the
 Anonymous Shared Runtime: a tool that does more than read, or that the
-application's rules would ask about, is refused before it runs. It acts with
+agent's rules would ask about, is refused before it runs. It acts with
 `visitors_key` when one was given, else with the runtime's own credential,
-the owner's. Either way the application's connection reads only:
+the owner's. Either way the agent's connection reads only:
 Accounting's `odoo-accounting` is at *Can read*. Its model calls are the
 runtime's, metered to the owner.
 
@@ -327,19 +327,19 @@ anonymous rate and its ceiling for the day.
 
 ## At a stable address: an always-on deployment
 
-`agent apps run --cloud --a2a` serves an application from a runtime, at that
+`agent specs run --cloud --a2a` serves an agent from a runtime, at that
 runtime's address. When the runtime is launched again, the address changes,
 and every caller has to be told the new one. An always-on **deployment**
 answers over A2A at an address that names its slug, not a runtime:
 
 ```text
-https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/at/<slug>/a2a/
+https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/at/<slug>/a2a/
 ```
 
 ai-agents keeps the deployment on a runtime of its own. Each
 time it launches that runtime, it makes the deployment's agent there and
 then asks the runtime to serve it over A2A, with a card that names the
-stable address (`PUT /api/v1/apps/a2a`, below). What is asked at the stable
+stable address (`PUT /api/v1/agentspecs/a2a`, below). What is asked at the stable
 address — the card at `.well-known/agent-card.json`, and the JSON-RPC
 requests — is forwarded to whichever runtime keeps the deployment now. A
 streamed answer (`SendStreamingMessage`, SSE) is relayed as it streams.
@@ -350,7 +350,7 @@ It keeps answering for as long as it is always on. Its agent acts as the
 deployment's principal, whose token lives an hour, and a caller over A2A —
 a visitor, a key granted to the route — is no one to renew it with. So
 ai-agents renews it: every half hour it asks the runtime for a new one with
-a key of the owner it mints for the purpose (`POST /api/v1/apps/principal`,
+a key of the owner it mints for the purpose (`POST /api/v1/agentspecs/principal`,
 `{deployment}`). A renewal refused is said on the deployment
 (`kept.principal_refused` in `GET …/deployments/{uid}/kept`) and asked again
 a minute later.
@@ -359,16 +359,16 @@ Its owner turns it on from the terminal, after pushing a version and
 deploying it:
 
 ```bash
-agent apps push accounting.yaml --app <application uid>
-agent apps deploy <application uid> --slug accounting-stage \
+agent specs push accounting.yaml --app <agent uid>
+agent specs deploy <agent uid> --slug accounting-stage \
   --visibility public --always-on --spend-limit 50 --a2a --visitors
-#  A2A: https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/at/accounting-stage/a2a/  (open to visitors)
+#  A2A: https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/at/accounting-stage/a2a/  (open to visitors)
 ```
 
 `--no-a2a` and `--no-visitors` turn each off; `--not-always-on` stops keeping
 it, `--version` picks the version and `--site` the site of its address (see
 [the CLI](/cli#deploy-an-application-at-its-address)). The command sends
-`PATCH /api/ai-agents/v1/apps/deployments/{uid}` with `visibility`,
+`PATCH /api/ai-agents/v1/agentspecs/deployments/{uid}` with `visibility`,
 `always_on`, `spend_limit` and these two:
 
 | Field | What it is |
@@ -381,7 +381,7 @@ A change of either is sent to the runtime already running.
 `a2a: {on, visitors, url}`.
 
 **Who it answers** is the runtime's gate, as above: a key granted to the
-route, and a visitor's token from ai-inference naming the application when
+route, and a visitor's token from ai-inference naming the agent when
 it is open to visitors. The stable address adds no access of its own.
 
 **When nothing answers**, the address says why: `404` when it is not served
@@ -390,18 +390,18 @@ slug; `503` when it is paused, no longer always on, or its computer is
 starting or waiting (the keeper's reason, such as its limit for the day);
 `502` when its runtime did not answer.
 
-**On the runtime**, `PUT /api/v1/apps/a2a` `{agent, url, visitors}` serves
-an application's agent that is already made there (by `/api/v1/agents`, from
-the deployment) over A2A. Its card names `url`. `DELETE /api/v1/apps/a2a`
+**On the runtime**, `PUT /api/v1/agentspecs/a2a` `{agent, url, visitors}` serves
+an agent's agent that is already made there (by `/api/v1/agents`, from
+the deployment) over A2A. Its card names `url`. `DELETE /api/v1/agentspecs/a2a`
 stops serving it. Both need a person's token or the machine itself. An agent
-that is not on the runtime gets 404, and one that is not an application's
+that is not on the runtime gets 404, and one that is not an agent's
 agent gets 409, and a `url` that is not http(s) 422
 (`test_apps_serve_always_on_over_a2a`).
 
 ## Output formats
 
-An application says the formats its answers come in, by media type, words
-first: the Appspec's `interface.outputs` (agentspecs 0.0.41). Accounting
+An agent says the formats its answers come in, by media type, words
+first: the agent spec's `interface.outputs` (agentspecs 0.0.41). Accounting
 answers in Markdown and in a Jupyter notebook:
 
 ```yaml
@@ -412,8 +412,8 @@ interface:
 ```
 
 **On the card.** They are its card's `defaultOutputModes` and its skill's
-`outputModes` (fasta2a 2.1.1 takes the card's modes from the application);
-plain text when the Appspec says none. `defaultInputModes` is `text/plain`.
+`outputModes` (fasta2a 2.1.1 takes the card's modes from the agent);
+plain text when the agent spec says none. `defaultInputModes` is `text/plain`.
 
 **Asked for.** A caller names the formats it accepts with each request, in
 its configuration: `acceptedOutputModes`. fasta2a hands them to the worker
@@ -438,7 +438,7 @@ it keeps it, and a refused one is written again (`ModelRetry`):
 - it holds nothing that looks like a credential, a key or a token;
 - at most 60 cells and 200,000 characters.
 
-`write_notebook` touches nothing outside the run, so an application's rules
+`write_notebook` touches nothing outside the run, so an agent's rules
 decide it as reading. A visitor's run, which only reads, writes one too.
 
 **Carried.** The notebook is an A2A artifact beside the text: one data part,
@@ -512,7 +512,7 @@ sources?, table?, chart?, choice?)`, and its prompt says what fits each:
 | `sources: [{title, url?, passage?}]` | `Evidence` | the records or pages the answer rests on, as cards; a card with a public link opens it |
 | `table: {columns, rows}` | `Table` | rows that compare, under their columns |
 | `chart: {kind, x, y, series?, points}` | `Chart` | a series of numbers, a point per row |
-| `choice: {question, options: [{label, does}]}` | `Text`, a `Row` of `Button` | two to four buttons that answer the application |
+| `choice: {question, options: [{label, does}]}` | `Text`, a `Row` of `Button` | two to four buttons that answer the agent |
 
 The runtime builds the nodes, not the model: each is checked against the
 catalog's JSON Schema (`component_node`), the values sit in the surface's
@@ -541,7 +541,7 @@ surface plugin's `InlineSurface` on Datalayer's catalog, in the page's theme,
 each titled with who showed it; A2UI's renderer is loaded only once a
 surface is drawn.
 
-**A choice answers the application.** A button pressed is the reader's
+**A choice answers the agent.** A button pressed is the reader's
 answer to the member that showed it: `onPress(surface, pressed)` gets the
 option's words and its action (`pressedOf`), and the page asks that member
 with them — `askA2APeer(peer, pressed.message, { action: pressed.action })`
@@ -569,7 +569,7 @@ model runs, in the sentence a visitor's tool call is refused with
 (`refused_action`, `visitor_refusal`): *Without an account it only reads:
 `Send the reminders` would do more than read, so it asked nobody and did
 nothing.* Anywhere else the press is the person's turn, and the
-application's rules decide: an action it has no tool for is not done, one
+agent's rules decide: an action it has no tool for is not done, one
 that asks first is asked of a person (Tool Approvals).
 
 ```tsx
@@ -584,7 +584,7 @@ const team = useA2ATeam({ entry, peers, inference, accept: COMPONENTS_NOTEBOOK_A
 />
 ```
 
-## The application asking: `@a2a-js/sdk` in the browser
+## The agent asking: `@a2a-js/sdk` in the browser
 
 `runtimes/browser/a2aPeer` uses the A2A SDK's own client (`@a2a-js/sdk` 1.x),
 with no wrapper between them:
@@ -614,7 +614,7 @@ React Flow:
 ```tsx
 import { A2ATeamGraph, teamConnectionsOf, useA2ATeam } from '@datalayer/agent-runtimes/lib/components/teams';
 
-// What Accounting reaches, from its Appspec: Odoo, through odoo-accounting.
+// What Accounting reaches, from its agent spec: Odoo, through odoo-accounting.
 const ACCOUNTING_CONNECTIONS = teamConnectionsOf(ACCOUNTING);
 
 const team = useA2ATeam({ entry: SALES, peerApp: ACCOUNTING, peer, inference, peerConnections: ACCOUNTING_CONNECTIONS });
@@ -651,7 +651,7 @@ team.send('Which invoices are still open?');
   and a screen reader is told both ways. A quick call is shown for at least
   `CALL_SHOWN_MS` (0.9 s). With reduced motion the arrow and the words stay
   and nothing moves.
-- **`teamConnectionsOf(app)`** reads the connections from the Appspec: each
+- **`teamConnectionsOf(app)`** reads the connections from the agent spec: each
   `connections[].server`, then the MCP server's spec for its name, mark and
   tools (the tool names of its `actions`). A tool belongs to a connection
   when it is one of those names, with or without a host's prefix, or begins
@@ -850,7 +850,7 @@ and its duration.
 
 ## The example
 
-`AgentA2ATeamExample` puts both applications on screen as Office Assistant
+`AgentA2ATeamExample` puts both agents on screen as Office Assistant
 characters (the floating assistant's `AssistantStage`), in the graph above:
 Sales is the paper clip and Accounting is the wizard. You ask Sales. Sales
 *asks* and the edge flows toward Accounting. Accounting *works* and then
@@ -867,7 +867,7 @@ stacked on a narrow screen.
 - **Accounting's inspector** shows the A2A requests sent to it, and under
   them its Odoo MCP calls and `write_notebook`.
 
-Sales' suggestions, the starters of its Appspec, are chips in its balloon
+Sales' suggestions, the starters of its agent spec, are chips in its balloon
 while it waits for a question. Click one to ask it. Click a member to hide
 its balloon, and again to show it; each member's is its own, and a hidden
 balloon comes back when the member has something new to say. Drag a member
@@ -889,7 +889,7 @@ its scene spec (`sceneStageOf`): its `assumes` line under the
 tabs; its graph and its transcript behind *Graph · Transcript*
 (`SceneView`); its members standing where its stage directions put them
 (`positions`), the balloon of `opens_first` open; the script's cues as the
-entry's suggestions, each labelled by the starter of the entry's Appspec
+entry's suggestions, each labelled by the starter of the entry's agent spec
 that says the same words (`sceneCuesOf`); the report, and the notebook a
 member gives, under the graph. Right-click a member for its menu: *Inspect
 the agent…* opens its Agent Inspector, every member on one tracer. A tab
@@ -912,7 +912,7 @@ names the members to serve, `--no-start` serves on runtimes already at
 their ports. A member whose setup is incomplete — the Odoo or Earthdata
 keys missing on this machine — is not served, and the script prints what it
 needs; the page draws the member all the same and says, in a flash, where
-it was not reached, what its application's `setup` says and how to serve it.
+it was not reached, what its agent's `setup` says and how to serve it.
 A scene of one member (Month-end close, Crop monitoring) is asked over A2A
 from the page as the person (`entryPeer`); Disaster assessment runs as a
 team of three.
@@ -929,7 +929,7 @@ at the last 500.
      `python examples/sales-accounting-a2a/serve_accounting.py`. From this
      machine it needs no key. The runtime reaches Odoo with its own
      `DATALAYER_API_KEY`.
-   - **On Datalayer**: `agent apps run …/accounting.yaml --cloud --a2a --keep`,
+   - **On Datalayer**: `agent specs run …/accounting.yaml --cloud --a2a --keep`,
      then mint a key for that runtime's route (next section) and put the A2A
      address in `.env.local` as `VITE_A2A_ACCOUNTING_URL`.
 3. Open `http://localhost:3000/` and choose *Agent A2A Team* in the A2A group.

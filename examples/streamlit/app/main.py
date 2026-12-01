@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Streamlit application for Iris species prediction using sklearn."""
+"""Streamlit agent for Iris species prediction using sklearn."""
 
 from pathlib import Path
 

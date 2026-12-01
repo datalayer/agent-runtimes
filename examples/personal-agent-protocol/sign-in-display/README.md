@@ -8,7 +8,7 @@ that starts the sign-in answers with a **display**: a
 way.
 
 The page to open and the code to enter are for the person, not the model: a
-device's verification URL may even carry the code. This `Application` runs one
+device's verification URL may even carry the code. This `Agent` runs one
 real device sign-in at Manzanita Outfitters (the SDK's demo company), serves
 the answer from an in-process MCP server shaped like the gateway's, and runs
 it through the same plumbing a deployed agent uses:
@@ -29,7 +29,7 @@ link or the code (it did not); it returns neither itself. A scripted model
 stands in for an LLM: no network, no key.
 
 ```bash
-agent apps run examples/personal-agent-protocol/sign-in-display/app.py
+agent specs run examples/personal-agent-protocol/sign-in-display/app.py
 ```
 
 See the PAP [Sign-in guides](https://personal-agent-protocol.datalayer.tech/guides/device-sign-in/).

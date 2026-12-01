@@ -14,12 +14,12 @@ get.
 
 ```tsx
 import { useState } from 'react';
-import { AgentRenderer } from '@datalayer/agent-runtimes/lib/apps';
+import { AgentRenderer } from '@datalayer/agent-runtimes/lib/agents';
 import type { PresenceState } from '@datalayer/agent-runtimes/lib/chat/presence/presenceStatus';
-import { APP_CATALOGUE } from '@datalayer/agent-runtimes/lib/specs/apps';
+import { AGENT_CATALOGUE } from '@datalayer/agent-runtimes/lib/specs/apps';
 
 export function WebResearch() {
-  const app = APP_CATALOGUE['web-research'];
+  const app = AGENT_CATALOGUE['web-research'];
   const [presence, setPresence] = useState<PresenceState>('idle');
   return (
     <div style={{ height: 640 }} data-presence={presence}>
@@ -120,7 +120,7 @@ context: the view is drawn inside the host's tree.
 
 ## One agent, two plugins of one name
 
-An agent is two [Reactor](/apps) plugins of one name, `agent-app-<id>`:
+An agent is two [Reactor](/agents) plugins of one name, `agent-app-<id>`:
 the page's (`defineAgentPlugin`) and its runtime's (`manifest_of` in
 `agent_runtimes.agents.plugins`). Whichever editor wrote it — a spec, the
 Canvas, an `app.py` — the pair is the same, and each half declares the other,
@@ -796,7 +796,7 @@ to:
 
 *How it is built*, a quiet link under the chat, turns the frame over to show
 the same agent written out, read only, as the Studio's text view writes
-it (`writeAgentspecYaml`), with how it was built (`APP_BUILT`). The page's own
+it (`writeAgentspecYaml`), with how it was built (`AGENT_BUILT`). The page's own
 documentation is on the site, at
 [/docs/agents/home-chat](https://datalayer.ai/docs/agents/home-chat).
 

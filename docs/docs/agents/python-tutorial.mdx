@@ -1,25 +1,25 @@
 ---
 sidebar_position: 2
-title: Tutorial — two applications in Python
+title: Tutorial — two agents in Python
 ---
 
-# Tutorial: two applications in Python
+# Tutorial: two agents in Python
 
 The two examples of the catalogue written in Python are this tutorial:
 **Customer Interview**, a chat, and **Report from a File**, a widget. Each is
-an `app.py` beside the Appspec it builds, in agentspecs
-(`agentspecs/apps/<id>/app.py`); a test of agent-runtimes builds each again
+an `app.py` beside the agent spec it builds, in agentspecs
+(`agentspecs/agents/<id>/app.py`); a test of agent-runtimes builds each again
 and compares, so the two never drift. Start one of them as your own, read
 what each part does, change it, then save it on Datalayer.
 
-The reference for every call is [Applications in Python](./python-applications).
+The reference for every call is [Agents in Python](./python-agents).
 
 :::note What was verified
 
 Both run in process in agent-runtimes' tests, with a scripted model
 (`test_apps_examples.py`; `test_app_sessions.py` for Report from a File,
 which takes its file from the page through the [Session API](./session-api)),
-and `test_apps_init.py` starts an application from each. Both are switched off in the
+and `test_apps_init.py` starts an agent from each. Both are switched off in the
 catalogue: neither has run with a real model, and each says so in its spec
 (`tests.verified`).
 
@@ -28,12 +28,12 @@ catalogue: neither has run with a real model, and each says so in its spec
 ## 1. Start from an example
 
 ```bash
-agent apps init interview --from customer-interview
+agent specs init interview --from customer-interview
 cd interview
 ```
 
 `init` writes a folder named by the new id: `app.py`, the source, under the
-new id; `app.yaml`, the Appspec it builds; and `tests/test_app.py`, which
+new id; `app.yaml`, the agent spec it builds; and `tests/test_app.py`, which
 checks that the two agree and that the spec passes the instant checks:
 `pytest tests` runs it.
 
@@ -42,8 +42,8 @@ checks that the two agree and that the spec passes the instant checks:
 ### What it declares
 
 ```python
-app = Application.from_spec({...})   # its spec: name, agent, instructions, ui, page, tests, record
-app.starter("Trial churn", "Interview me about why I stopped after the trial.")
+app = Agent.from_spec({...})   # its spec: name, agent, instructions, ui, page, tests, record
+app.suggestion("Interview me about why I stopped after the trial.", "Trial churn")
 app.setting(
     "language",
     {"type": "string", "title": "Language", "enum": ["English", "French"], "default": "English"},
@@ -54,9 +54,9 @@ app.setting(
 app.rule("Send the summary by email", applies_to="send", behaviour="ask_first")
 ```
 
-`Application.from_spec` attaches code to a spec; the plain calls after it add
+`Agent.from_spec` attaches code to a spec; the plain calls after it add
 to that spec what the Canvas would: suggested questions, settings, a rule.
-Everything declared is the Appspec `agent apps build` writes.
+Everything declared is the agent spec `agent specs build` writes.
 
 ### What it reacts to
 
@@ -76,7 +76,7 @@ async def opening(session: Session) -> None:
 
 - `@app.start` runs when a session opens. `session.ask` stops and asks the
   person — here a choice, then text — and goes on with the answer.
-- `session.state` is what the application keeps across the turns of one
+- `session.state` is what the agent keeps across the turns of one
   session.
 
 ```python
@@ -94,12 +94,12 @@ async def reply(session: Session, text: str) -> None:
     await session.send(answer.text)
 ```
 
-- `@app.message` answers each message. `session.agent` is the application's
+- `@app.message` answers each message. `session.agent` is the agent's
   agent with its rules, checks and record on; what is given after the text
   goes with the request.
 - `session.step` shows what it is doing while it does it: a row in the
   conversation, and a `step` entry in the record (see
-  [Steps](./python-applications#steps)).
+  [Steps](./python-agents#steps)).
 
 ```python
 class Insight(BaseModel):
@@ -120,18 +120,18 @@ async def finish(session: Session) -> None:
 
 `@app.action(name, payload=Model)` is what a button named so does — in what
 an answer shows, or pressed with the token its session offers. It is typed:
-the model's JSON Schema is written in the Appspec (`interface.actions`), a
+the model's JSON Schema is written in the agent spec (`interface.actions`), a
 press is checked against it before the handler runs and the handler is given
-the model; an action without a model takes nothing. `session.record` writes to the application's record, kept
+the model; an action without a model takes nothing. `session.record` writes to the agent's record, kept
 as its spec's `record.include` says.
 
 ### Try it
 
 ```bash
-agent apps run app.py --local --watch
+agent specs run app.py --local --watch
 ```
 
-The terminal is the application's host: `start` runs as the session opens,
+The terminal is the agent's host: `start` runs as the session opens,
 `session.ask` asks at the prompt, `/action save {"insight": "…", "quote":
 "…"}` presses a button, and `--watch` builds the file again when you change
 it, the session's state kept.
@@ -139,7 +139,7 @@ it, the session's state kept.
 ### Change it: show the insights
 
 At the end of an interview, show the insights as a table under the answer
-(see [What an answer shows](./python-applications#what-an-answer-shows)):
+(see [What an answer shows](./python-agents#what-an-answer-shows)):
 
 ```python
     await session.send(
@@ -152,7 +152,7 @@ At the end of an interview, show the insights as a table under the answer
 ## 3. Report from a File: a widget
 
 ```bash
-agent apps init report --from report-from-a-file
+agent specs init report --from report-from-a-file
 ```
 
 A widget is a page with inputs and an output. Its settings are what the page
@@ -189,16 +189,16 @@ async def run(session: Session, text: str) -> None:
 ## 4. Check it, and save it on Datalayer
 
 ```bash
-agent apps validate app.py                 # the instant checks, on the spec it builds
-agent apps build app.py --out app.yaml     # its Appspec, its code marked at the top
-agent apps push app.py --app <its id>      # saved as the application's next version
+agent specs validate app.py                 # the instant checks, on the spec it builds
+agent specs build app.py --out app.yaml     # its agent spec, its code marked at the top
+agent specs push app.py --app <its id>      # saved as the agent's next version
 ```
 
-`push` keeps the file itself in the application's item, beside its spec, and
+`push` keeps the file itself in the agent's item, beside its spec, and
 versions it with it; the Studio shows it in the **Python** tab, and the
-Canvas links what the code decides to its line. `agent apps pull <its id>`
-writes both back. See [Where the file lives](./python-applications#from-the-command-line).
+Canvas links what the code decides to its line. `agent specs pull <its id>`
+writes both back. See [Where the file lives](./python-agents#from-the-command-line).
 
-An application built by spec or on the Canvas comes to Python the other way:
-`agent apps eject app.yaml` writes the `app.py` that builds it — one way, and
+An agent built by spec or on the Canvas comes to Python the other way:
+`agent specs eject app.yaml` writes the `app.py` that builds it — one way, and
 said before it is done.

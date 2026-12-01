@@ -1,10 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application as a PAP company in a local runtime: PoppyCompanyCapability.
+"""An agent as a PAP company in a local runtime: PoppyCompanyCapability.
 
 The SDK's reference company publishes *Order Desk* at ``orders.example``;
-``pap.company.agent`` is the application over its A2A route. The route here
+``pap.company.agent`` is the agent over its A2A route. The route here
 answers as the runtime does in a company turn (``apps.poppy_company``): a
 declared tool's call is proposed, not made, and once the person confirmed the
 exact revision the perform turn redeems its one-use ticket through the
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from agentspecs.apps import AppPapCompany, AppPapOperation
+from agentspecs.agents import AgentPapCompany, AgentPapOperation
 from personal_agent_protocol import (
     APPROVAL_SURFACES,
     PAIRWISE_USER_ID_STORES,
@@ -37,8 +37,8 @@ from personal_agent_protocol.demo.kit import (
 )
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
-from agent_runtimes.apps.poppy_company import poppy_turn_of, redeem
+from agent_runtimes.agents import Agent
+from agent_runtimes.agents.poppy_company import poppy_turn_of, redeem
 from agent_runtimes.poppy import (
     A2AApplication,
     PoppyCompanyCapability,
@@ -47,7 +47,7 @@ from agent_runtimes.poppy import (
 from agent_runtimes.protocols import protocols_platform
 
 DOMAIN = "orders.example"
-COMPANY = AppPapCompany(
+COMPANY = AgentPapCompany(
     enabled=True,
     # Its own scopes, each with what it allows (PAP draft 0.3 §4.4).
     scopes=[
@@ -56,7 +56,7 @@ COMPANY = AppPapCompany(
     ],
     extensions=["operations"],
     operations=[
-        AppPapOperation(
+        AgentPapOperation(
             action="orders.exchange",
             tool="exchange_order",
             summary="Exchange order {order_id} for size {size}",
@@ -64,15 +64,15 @@ COMPANY = AppPapCompany(
     ],
 )
 
-app = Application(
+app = Agent(
     id="pap-local-company",
     name="PAP Local Company",
-    description="An application published as a PAP company by a local runtime, reached by a local personal agent.",
+    description="An agent published as a PAP company by a local runtime, reached by a local personal agent.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions="Use walk_through.",
+    extends="blank:0.0.1",
+    system_prompt_append="Use walk_through.",
 )
 
 

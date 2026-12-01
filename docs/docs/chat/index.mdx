@@ -6,7 +6,7 @@ title: Chat
 # Chat
 
 The React chat components in `@datalayer/agent-runtimes` — the conversation,
-the composer, and everything around them. The [Agent Web](/apps) workspace
+the composer, and everything around them. The [Agent Web](/agents) workspace
 assembles these into a full workspace; this page is the components
 themselves, for a host embedding a chat of its own.
 
@@ -100,7 +100,7 @@ the rows around it:
 
 Every control in the toolbar has an accessible name — the send and stop
 buttons, the menus by what they hold (*Tools — 3 tools*, *Model — Claude
-Sonnet 4.6 · 4 to choose from*), an application's mode switch by its mode and
+Sonnet 4.6 · 4 to choose from*), an agent's mode switch by its mode and
 the option it is on (*Depth: Quick*) — as a screen reader reads them
 (`chat/prompt/__tests__/toolbarNames`).
 
@@ -160,13 +160,13 @@ its balloon, and the floating popup that blinks and speaks on hover.
 workspace — in place of its chat (`conversation`): the window, the button,
 the panel and the assistant stay, and the host tells it what the
 conversation is doing and what it last said. That is how an embedded
-application floats ([Embedding an application](../apps/embedding.mdx)).
+agent floats ([Embedding an agent](../agents/embedding.mdx)).
 
-## An application's presence
+## An agent's presence
 
-An application's chat shows its face, its name and its welcome, and one
+An agent's chat shows its face, its name and its welcome, and one
 line saying what it is doing — *Ready*, *Thinking…*, *Working…*, *Waiting
-for you* — with a quiet ring around the face. See [An application's
+for you* — with a quiet ring around the face. See [An agent's
 presence](./presence.mdx), and `ChatPresence` and `onPresence` for a host.
 
 ## Where the pieces meet Agent
@@ -175,4 +175,4 @@ In the Agent workspace, all of this is assembled by the chat *plugin*: the
 composer's placement (`bottom`, `bottom-chat`, `floating`) is plugin
 configuration, the agent's tools arrive through the `AgentFrontendTool`
 extension point, and the editors beside the conversation are contributions
-the shell hosts. See [Agent Web](/apps).
+the shell hosts. See [Agent Web](/agents).

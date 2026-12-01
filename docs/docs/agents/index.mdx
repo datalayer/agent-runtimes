@@ -24,7 +24,7 @@ The supported way to put Agent in a page is `AgentEmbed`, with the standard
 plugin set from `agentPlugins`:
 
 ```tsx
-import { AgentEmbed } from '@datalayer/agent-runtimes/lib/apps';
+import { AgentEmbed } from '@datalayer/agent-runtimes/lib/agents';
 
 <AgentEmbed
   agentId="agent-shell"
@@ -44,7 +44,7 @@ import {
   buildAgentReactor,
   AgentWorkspace,
   agentPlugins,
-} from '@datalayer/agent-runtimes/lib/apps';
+} from '@datalayer/agent-runtimes/lib/agents';
 
 const reactor = buildAgentReactor(agentPlugins({ target: 'browser' }));
 <AgentWorkspace reactor={reactor} serverUrl={serverUrl} agentId={agentId} />;
@@ -90,8 +90,8 @@ inside the Datalayer app, and inside a JupyterLab panel.
 | `AgentCommand` | — | every plugin; each command is a slash command, a palette entry, and (optionally) a keystroke |
 | `AgentGate` | chat plugin | agents plugin — whether there is anything to talk to, and why not |
 | `AgentNotebookToolbar` / `AgentDocumentToolbar` items | toolbar plugins | the chat contributes its agent actions onto the editors' toolbars |
-| Slots (`AgentSlots.header`, `chatHeader`, `promptAction`, `inpromptMenu`, `footer`, `status`, `sidebar`, `leftPanel`, `rightPanel`, `viewOverlay`, `root`) | shell | anything with chrome to add — the floating prompt uses `root`, the + uses `promptAction`, a host's presentation of the application uses `leftPanel` ([closed until opened](./agent-renderer#the-left-panel-what-a-host-says-about-it)), the agent's UI placed `right` uses `rightPanel` ([the side panels](./agent-renderer#beside-its-conversation-the-side-panels)), its notices `viewOverlay` |
-| `AgentApplication` | `AgentRenderer` | a host's plugins — the Appspec of the application the workspace draws |
+| Slots (`AgentSlots.header`, `chatHeader`, `promptAction`, `inpromptMenu`, `footer`, `status`, `sidebar`, `leftPanel`, `rightPanel`, `viewOverlay`, `root`) | shell | anything with chrome to add — the floating prompt uses `root`, the + uses `promptAction`, a host's presentation of the agent uses `leftPanel` ([closed until opened](./agent-renderer#the-left-panel-what-a-host-says-about-it)), the agent's UI placed `right` uses `rightPanel` ([the side panels](./agent-renderer#beside-its-conversation-the-side-panels)), its notices `viewOverlay` |
+| `AgentApplication` | `AgentRenderer` | a host's plugins — the agent spec of the agent the workspace draws |
 
 The segmented editor control shows **nothing at all** until a plugin
 contributes an editor: an empty workspace is an empty control, not a fake one.
@@ -100,7 +100,7 @@ contributes an editor: an empty workspace is an empty control, not a fake one.
 
 `agentPlugins({ pageLayout: true })` mounts `AgentPageLayoutPlugin`, which fills
 `AgentChatLayout`: the notebook or the document sits on a centred sheet over a
-quiet canvas, like a document application; the composer stands at the *top*
+quiet canvas, like a document agent; the composer stands at the *top*
 of the page — docked in a band at the sheet's width by default, or as a
 draggable card over the canvas with `pageLayoutPrompt: 'floating'` — with the
 openers as chips under it; and the conversation is a side
@@ -410,28 +410,28 @@ sandbox with no account:
   composer to reach the others, and the decks plugin mounted so a deck opens
   beside the conversation like the notebook and the document.
 
-## Applications
+## Agents
 
-An application runs in an Agent workspace through `AgentRenderer`: its agent, its
+An agent runs in an Agent workspace through `AgentRenderer`: its agent, its
 starters, its layout, and its [presence](../chat/presence.mdx) — its face, name,
-welcome and line of status — in the chat. An application can also be written
-in Python: see [Applications in Python](./python-applications.mdx). In a React
-page of your own, [`Agent`](./agent.mdx) draws an application
+welcome and line of status — in the chat. An agent can also be written
+in Python: see [Agents in Python](./python-agents.mdx). In a React
+page of your own, [`Agent`](./agent.mdx) draws an agent
 where it runs, with the plugins your page adds.
 
 On the `browser` target the agent is told what a runtime tells it: its agent's
 system prompt — a Cog's from the Cogs catalogue, its Frames already in it —
-then the application's own `instructions`, on the application's `model` when it
+then the agent's own `instructions`, on the agent's `model` when it
 names one, else its agent's (`resolveAgentspec`, `agentInstructions` in
-`apps/apps`). An application whose agent resolves to nothing is not run: the
+`apps/apps`). An agent whose agent resolves to nothing is not run: the
 chat says so in a sentence instead.
 
 ### The contexts it works under
 
-An application names its contexts — the [Frames](https://agentspecs.datalayer.tech/frames)
+An agent names its contexts — the [Frames](https://agentspecs.datalayer.tech/frames)
 of the catalogue, and its organization's own, whose ids start with `org-` — in
 its `context`. A runtime tells its agent them after the agent's own prompt and
-before the application's `instructions`, as the organization it belongs to
+before the agent's `instructions`, as the organization it belongs to
 reads them:
 
 - the version the organization's owners saved of a catalogue Frame — its
@@ -439,27 +439,27 @@ reads them:
   staying the catalogue's;
 - the organization's own contexts, beside them;
 - the catalogue's, for an organization that changed nothing, and for an
-  application of nobody's organization.
+  agent of nobody's organization.
 
 The organization is said with the agent: `app_instance.organization_uid` in
 `POST /api/v1/agents` (`AppInstance.organizationUid` for `AgentRenderer`), or
-`organization_uid` in `POST /api/v1/apps/configure`. Its contexts are read
+`organization_uid` in `POST /api/v1/agentspecs/configure`. Its contexts are read
 from Datalayer IAM (`GET /api/iam/v1/organizations/{uid}/frames`) with the
 caller's token. Nothing falls back to the catalogue's: when they cannot be
 read — nobody signed in, IAM unreachable or refusing — the agent is not made,
-and the answer (422) says why; so is an application naming a context of an
+and the answer (422) says why; so is an agent naming a context of an
 organization's own that its organization does not have, or one with no
-organization said. `agent apps validate --organization <uid>` checks an
-`org-…` context against the organization's; without it, the application is
+organization said. `agent specs validate --organization <uid>` checks an
+`org-…` context against the organization's; without it, the agent is
 *Not ready*. The instant checks in a page do the same with
 `checkApp(app, [], { pluginsOff, organizationFrames })`.
 
-The `browser` target does not tell its agent the contexts yet: an application
+The `browser` target does not tell its agent the contexts yet: an agent
 that keeps to them runs on a runtime.
 
-### An application's layout
+### An agent's layout
 
-`interface.layout` says how the application is drawn, and `AgentRenderer` draws
+`interface.layout` says how the agent is drawn, and `AgentRenderer` draws
 it on the workspace's own page-layout plugin (`appLayoutOptions(app)` says what
 it sets), not on a layout of its own:
 
@@ -471,14 +471,14 @@ it sets), not on a layout of its own:
 
 A decision has no page of its own here, so its `page` or `split` layout keeps
 the notebook and the document on the sheet or beside the conversation. A host
-still wins over the application: any `AgentEmbed` prop it passes —
+still wins over the agent: any `AgentEmbed` prop it passes —
 `pageLayoutArrangement`, `editors` — replaces what the layout implies.
-`frame` draws the application in the window-frame plugin's window, titled with
+`frame` draws the agent in the window-frame plugin's window, titled with
 its face and name. The embed's inline mode (`EmbeddedAgent`, `<datalayer-agent>`) is
-`AgentRenderer`, so an embedded application is drawn by its layout too.
+`AgentRenderer`, so an embedded agent is drawn by its layout too.
 
 **The rail.** With its sidebar (`sidebar`, what a builder reads beside its
-page: its rules and approvals, its activity, its computer), an application's
+page: its rules and approvals, its activity, its computer), an agent's
 workspace draws a rail (`AgentEmbed`'s and `AgentWorkspace`'s `sidebarRail`):
 a narrow column of line icons on the trailing edge, one per panel, the chosen
 one on a grey rounded square, and that one panel beside it. A click shows a
@@ -497,24 +497,24 @@ Tested in `app-layout.test.tsx` (the options per layout, the split's
 contribution, the hairline by key and pointer, the embed's inline mode) and
 `sidebar-rail.test.tsx` (the rail, its panels, the pane's motion).
 
-### An application's page
+### An agent's page
 
 A chat, a widget or a worker runs as its conversation. When it has a page —
 a `page` or `split` layout — `AgentRenderer` mounts the `app-page` plugin (`defineAppPagePlugin`), which
 contributes the page as the editor beside the chat (`AgentEditorView`), in place
 of the notebook and the document. It is drawn by the workspace's own A2UI
 renderer (`InlineSurface`, the one that draws surfaces in the transcript); an
-application with a page layout and no surface composed gets the default page
+agent with a page layout and no surface composed gets the default page
 of its kind, with the blocks the workspace's plugins contribute (see
 [The blocks a page draws](./agent-renderer.mdx#the-blocks-a-page-draws)). A
 decision's page is its host's, drawn as the one view of a workspace without a
 conversation ([A decision](./agent-renderer.mdx#a-decision)).
 
 The page's data model is published from the conversation, by path, and what a
-block writes there reaches the application through the chat — a message sent,
+block writes there reaches the agent through the chat — a message sent,
 the answer stopped, the conversation started over. Nothing else: there is no
 server call behind a button. `APP_KIND_PATHS` says it per kind, each entry with
-its words, and `appKindPaths(app)` adds the application's settings:
+its words, and `appKindPaths(app)` adds the agent's settings:
 
 | Kind   | Publishes                                                   | Takes                              | Buttons            |
 | ------ | ----------------------------------------------------------- | ---------------------------------- | ------------------ |
@@ -539,7 +539,7 @@ result}` for a tool called — empty again when the chat starts over. The chat
 plugin keeps it beside the turn (`AgentChatTurn`'s `conversation`), from every
 change of the chat's items, the reply as it streams included. A `Chat` block
 bound to it (`messages: {path: /messages}`, `message: {path: /draft}`, its
-action `send`) is the application's own conversation: what is written in it is
+action `send`) is the agent's own conversation: what is written in it is
 sent through the chat's own send, as the page's composer sends, and begins a
 turn as a message typed does, so `/status`, `/answer` and a widget's `/output`
 follow what a button or a block sent.
@@ -547,11 +547,11 @@ follow what a button or a block sent.
 `/files` is what a `FileUpload` block gives, `[{name, type, size, data_url}]`,
 held in the page. `run` sends the files there with the inputs, and `upload`, a
 File upload's own action, runs at once on the files of its context (else those
-at `/files`): each is uploaded to the application's runtime first, and its ref
-goes to the application's session with the chat's run (no
+at `/files`): each is uploaded to the agent's runtime first, and its ref
+goes to the agent's session with the chat's run (no
 bytes in the run)
 (`forwardedProps.agent`, see [Session API](./session-api)), which puts each in
-the sandbox of an application with a shell, whatever its type and size, gives
+the sandbox of an agent with a shell, whatever its type and size, gives
 a text file in the message to one without, and refuses anything else in a
 sentence. What is not a list of files, or a file over `MAX_FILE_BYTES`
 (25 MB), is refused on the page and nothing is sent.
@@ -561,30 +561,30 @@ sentence. What is not a list of files, or a file over `MAX_FILE_BYTES`
  "files": {"path": "/files"}}
 ```
 
-A setting reaches a written application in the words of its message, and
-every application's session as a value (`forwardedProps.agent.settings`). A button the kind does not handle, or a send with nothing
+A setting reaches a written agent in the words of its message, and
+every agent's session as a value (`forwardedProps.agent.settings`). A button the kind does not handle, or a send with nothing
 written, is refused in a sentence on the page; a tree the A2UI catalog refuses
 is said where it would have been drawn.
 
 ### Checks
 
-An application's checks run beside its rules, enforced by the runtime
+An agent's checks run beside its rules, enforced by the runtime
 (`apps/guards.py`, `AppChecksCapability`). agentspecs
 declares Guards and Gates; this runtime executes them. Three moments:
 
 - **At a session's start** (`preflight`), once per session, before its model
   is first asked — after every capability's `before_run`, so the record is
   open. The built-in check first: nothing shaped like a credential in what
-  the application tells its model (its instructions, its modes', its
+  the agent tells its model (its instructions, its modes', its
   profiles'); one found stops the session — *The instructions hold a GitHub
   token: nothing sensitive is given to its model.* — since the rule would withhold
-  it anyway and a secret written there is a fault of the Appspec. Then each
-  preflight Guard it names under `checks.guards`, run on its Appspec:
+  it anyway and a secret written there is a fault of the agent spec. Then each
+  preflight Guard it names under `checks.guards`, run on its agent spec:
   - the **Required Frame Guard** (`frames_missing`): every context under
     `context` resolves in the catalogue and is enabled; an organization's own
     (`org-…`) is one its organization has, which the agent was given at its
     creation (`app_capabilities(organization=…)`);
-  - the **Permission Guard** (`permission_denied`): what the application does,
+  - the **Permission Guard** (`permission_denied`): what the agent does,
     by class of action — `read` for its connections, documents and Spaces;
     `write` for a connection or a Space granted to write, or a tool that
     writes; `delete` for a tool that deletes; `execute` for a computer with a
@@ -606,12 +606,12 @@ declares Guards and Gates; this runtime executes them. Three moments:
   (`configuration-check`), and its sentence. A Guard that fails **stops the
   session** with that sentence, a Gate naming it or not: there is nothing to
   send back before the first turn, and nothing is warned about and let run.
-  Its next turn is checked, and stopped, again. A Python application's
+  Its next turn is checked, and stopped, again. A Python agent's
   session preflights the same way before its code is first asked.
 - **On every tool call** (`in_flight`): the built-in check stops a call whose
   arguments hold a credential; the Sensitive Data Guard adds personal data
   (an email address, a phone number, a social security number, a card
-  number), the Tool Use Policy Guard a tool the application does not
+  number), the Tool Use Policy Guard a tool the agent does not
   declare; the Gates decide — `sensitive-data-stop` stops,
   `tool-violation-retry` sends the step back, one that asks a person asks
   through the tool-approval path. What stops a step is a `check` entry
@@ -619,7 +619,7 @@ declares Guards and Gates; this runtime executes them. Three moments:
 - **On the answer** (`post_run`): a credential in it has the model answer
   again without it; what streams is withheld as it streams.
 
-A Guard judged by a Cog or a person is not run: `agent apps validate` and the
+A Guard judged by a Cog or a person is not run: `agent specs validate` and the
 Studio's instant checks say so (*Needs attention*), and `AppChecks.unexecuted`
 is logged at each run's start — never passed in silence.
 
@@ -644,7 +644,7 @@ A value shorter than eight characters, or a path, is never withheld by its
 value.
 
 **What the model cannot see.** Each agent the runtime makes — the create
-route's, an application's, a subagent's — carries
+route's, an agent's, a subagent's — carries
 `CredentialsWithheldCapability`, last of its capabilities
 (`agent_runtimes.guardrails.credentials`). A held secret, and anything shaped
 like a credential (a private key, an AWS, GitHub, Slack or Google key, an API
@@ -669,7 +669,7 @@ the server starts.
 runtime is never given the account's whole set of secrets: it is given those
 its specs declare, read off them by
 `agent_runtimes.guardrails.declared_secrets` — each MCP server it reaches (the
-agent's `mcp_servers`, an application's `connections`): its `envvars` and
+agent's `mcp_servers`, an agent's `connections`): its `envvars` and
 every `${VAR}` its command line, environment or address names; each skill its
 agent runs: its `envvars`; a subagent it is by `ref`, the same; and a
 deployment that takes a signed user, its `DATALAYER_APP_USER_SECRET_<UID>`;
@@ -687,7 +687,7 @@ Earthdata connection's bearer does.
 | the runtime's process | every declared secret |
 | an MCP server | its own, and no other server's |
 | the code sandbox (the kernel the model's code runs in) | the skills' (their `envvars`, and the `optional_env_vars` the account has) and the servers' `sandbox_envvars` alone: a server's credential stays with the server |
-| a person's notebook (a runtime with no agentspec and no application) | its kernel keeps the account's secrets (decided 2026-10-07) |
+| a person's notebook (a runtime with no agentspec and no agent) | its kernel keeps the account's secrets (decided 2026-10-07) |
 | anything else | nothing: a secret no spec declares is given to nothing |
 
 **A skill's optional secrets, and its any-of rule** (agentspecs 0.0.218). A
@@ -718,77 +718,77 @@ holds. `GET /api/v1/owner` answers the account the runtime runs for (handle,
 name, email, roles, avatar), and `/api/v1/owner/events` creates, lists, reads
 and changes the agent's events at ai-agents; the mail and the publication
 have their own routes. A runtime a person started from their account answers
-with their profile. A runtime that serves an application acts as the
-application's principal, never as whoever launched it, and says its owner's
+with their profile. A runtime that serves an agent acts as the
+agent's principal, never as whoever launched it, and says its owner's
 public face alone: handle, name and avatar, no email, no roles. The anonymous shared
 runtime, and a runtime started with no account, run for nobody and say so in
 a sentence. Only the pod's loopback is answered, no redirect is followed with
-the identity, and on a runtime that serves an application the events are
+the identity, and on a runtime that serves an agent the events are
 reached only while code the agent was let run is running.
 
 Nothing the sandbox says chooses whose identity is used or where a call goes.
-On a runtime that serves applications the identity is that of the one agent
+On a runtime that serves agents the identity is that of the one agent
 whose code is running: code of one agent naming another is refused, and when
 the code of several agents runs at once nobody is answered. An id the caller
 names (the agent an event is filed under, an event, an item to publish) is one
 path segment of letters, digits and `_ . : @ -`; anything else, a dot segment
 included, is refused before a call is made. A runtime that serves an
-application mails nobody, and publishes only when its owner launched it.
+agent mails nobody, and publishes only when its owner launched it.
 
 So no variable says whether such a skill can work: the runtime does.
 `GET /api/v1/configure/skills` marks the four `needs_identity`, and each is
 `ready` only while the runtime holds the identity it needs, with
-`not_ready_reason` saying why when it does not. An application's equipment
-(`GET /api/v1/apps/agents/{agent}/equipment`) says the same of each skill its
+`not_ready_reason` saying why when it does not. An agent's equipment
+(`GET /api/v1/agentspecs/agents/{agent}/equipment`) says the same of each skill its
 agent declares: `ready`, and the reason beside an active skill that cannot
 work yet.
 
-**An application's runtime is launched with its Appspec.** Whoever launches
-one for an application sends its Appspec with the launch —
+**An agent's runtime is launched with its agent spec.** Whoever launches
+one for an agent sends its agent spec with the launch —
 `RuntimesClient.create(app_spec=…)` refuses `app_uid` without it, and so does
-the Operator (`422`); `agent apps run --cloud`, an always-on deployment's
+the Operator (`422`); `agent specs run --cloud`, an always-on deployment's
 runtime and a scheduled or event session all send it. The Operator hands it
 to the companion's start hooks, the companion declares it with the spec and
 hands it on (`launch_app_spec`) to `configure-from-spec` or
 `mcp-servers/start`, which remember it: the runtime holds the secrets its
-connections declare before the application's agent is made, every later
+connections declare before the agent's agent is made, every later
 configure declares them too, and a missing one is refused in the sentence
 above, its agent with it.
 
 The browser launches the same way. The Studio's Preview and an
-application's hosted page, signed in, allocate its runtime through
-`useAgentRuntimes` with `appLaunch` — its Appspec, and the saved application
+agent's hosted page, signed in, allocate its runtime through
+`useAgentRuntimes` with `appLaunch` — its agent spec, and the saved agent
 and deployment when there are — which `DatalayerAgentBridge` reads from the
 payload its agent is created with (`appLaunchOf`). `createRuntime` sends
 them as `app_spec`, `app_uid` and `deployment_uid`, and refuses an
-application without its Appspec, or a deployment without its application,
-before asking anything. A preview of an application not saved yet sends its
-Appspec alone. An application's runtime is always its own: the hook never
+agent without its agent spec, or a deployment without its agent,
+before asking anything. A preview of an agent not saved yet sends its
+agent spec alone. An agent's runtime is always its own: the hook never
 looks for a running one to reuse for it.
 
-**A runtime you attach to** (`agent apps run … --cloud -r <runtime>`) was not
-launched for the application, and secrets reach a runtime only when it is
-launched, from its companion. The application is still configured there: if
+**A runtime you attach to** (`agent specs run … --cloud -r <runtime>`) was not
+launched for the agent, and secrets reach a runtime only when it is
+launched, from its companion. The agent is still configured there: if
 the runtime holds every secret its connections need, it runs. If not, the
 configure refuses in the sentence above, and `agent` adds *runtime-9 was not
-launched for Web research: a runtime is given an application's secrets when
+launched for Web research: a runtime is given an agent's secrets when
 it is launched for it. Run it without --runtime to launch one for it.* Without
-`-r`, `agent apps run --cloud` does not offer you a running runtime first, as
-`agent --cloud` does for an agent: it launches one for the application.
+`-r`, `agent specs run --cloud` does not offer you a running runtime first, as
+`agent --cloud` does for an agent: it launches one for the agent.
 
 Before it gives anything, the pod companion asks
 `POST /api/v1/agents/declared-secrets` (the spec's names, answered with names
 only) and passes on those of the account's secrets, no other; when the runtime
 does not answer, it passes on none. `configure-from-spec` (and so
-`/apps/configure`) keeps to them again on receipt: an undeclared name it is
+`/agentspecs/configure`) keeps to them again on receipt: an undeclared name it is
 sent is dropped and logged by name, one a spec declared before and no longer
 declares is unset, and `mcp-servers/start` keeps to what its running agents
 declare. **Fail fast:** a spec whose server or skill needs a secret that is
 not there is refused with `422`, a sentence per secret — *Crop monitoring is
 not set up: the MCP server earthdata needs DATALAYER_API_KEY, which this
-runtime was not given…* — and `agent apps run --cloud` says that sentence and
+runtime was not given…* — and `agent specs run --cloud` says that sentence and
 stops the runtime instead of waiting; nothing falls back to all the secrets.
-A runtime with no agentspec and no application is a person's notebook: its
+A runtime with no agentspec and no agent is a person's notebook: its
 kernel keeps the account's secrets. A configure that takes a name away also
 unsets it in every live kernel (`CodeSandboxManager.withdraw_env_vars` runs
 an `os.environ.pop` there, by name), and a kernel started later is not given
@@ -797,14 +797,14 @@ it.
 **What it cannot do.** Code the model writes runs in a sandbox that has the
 skills' declared secrets in its environment, because a skill's script needs
 them. A secret printed as it is, is withheld; one printed changed — reversed,
-encoded — is not, since no value matches it. An application's answer is
+encoded — is not, since no value matches it. An agent's answer is
 checked for credentials by its built-in check too.
 
 ## Extending Agent
 
 A host plugin is ordinary reactor code. One that adds an editor, its tools,
 and a command — the contribution points are imported from `lib/agents/core`,
-which `lib/apps` does not re-export:
+which `lib/agents` does not re-export:
 
 ```tsx
 import { contribution, definePlugin } from '@datalayer/reactor';

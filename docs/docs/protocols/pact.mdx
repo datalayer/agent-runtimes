@@ -77,9 +77,9 @@ test Provider is read over the client you trust by saying so —
 | `pact.receiptStore` | `memory` | the record receipts are kept in |
 | `pact.extension.delegated` | `device-code` | the Delegated profile; without it, Identity alone |
 
-## In an application
+## In an agent
 
-An application lists `pact` in `protocols` and names each business in its
+An agent lists `pact` in `protocols` and names each business in its
 `pact` block (`pact.connections[]`: the Brand's domain, the audience its
 Provider assigned, a level, the scopes it may ask each person for). On
 Datalayer the runtime holds nothing of it: each business is one server,
@@ -87,14 +87,14 @@ Datalayer the runtime holds nothing of it: each business is one server,
 gateway's `pact` toolset (`/mcp?only=pact&pact-brand=<domain>`) reached in
 the person's name; its tools are named with it
 (`pact_air_example_pact_ask`). The gateway signs the personal-agent JWT with
-the application's key and keeps the person's delegation.
+the agent's key and keeps the person's delegation.
 
-The application's Rules decide those tools as any other, by what agentspecs
+The agent's Rules decide those tools as any other, by what agentspecs
 says each does (`protocol-tools/pact.yaml`): `pact_brand`, `pact_ask`,
 `pact_sign_in` and `pact_sign_in_status` read; `pact_ask_for_person` and
 `pact_disconnect` write. A connection that reads gives only what reads.
 PAP companies are reached the same way (`pap_<domain>`,
-`agent_runtimes.apps.poppy_connections`).
+`agent_runtimes.agents.poppy_connections`).
 
 ## Answering as a business
 
@@ -122,11 +122,11 @@ await brand.approve(user_code, "ada", ["trips:read"])  # the person, at that pag
 
 A personal-agent JWT is verified against the keys of a registered issuer only;
 any other is refused before the Brand's agent is asked. Datalayer hosts an
-application as a business this way (the Appspec's `pact.business`).
+agent as a business this way (the agent spec's `pact.business`).
 
 The catalogue pairs a business with the personal agent that asks it (the
-Appspec's `pair`: *Guest Desk* and *Errand Runner*). A Datalayer personal
-agent's issuer is its own application's, so it is known only once a copy
+agent spec's `pair`: *Guest Desk* and *Errand Runner*). A Datalayer personal
+agent's issuer is its own agent's, so it is known only once a copy
 exists: when a person has copied both, the Studio writes the personal agent's
 copy into the business's copy's `registered_agents` (its issuer,
 `<IAM>/api/iam/v1/pap/agents/<uid>`, and its keys at `…/jwks.json`), turns the
@@ -141,7 +141,7 @@ verifies personal-agent JWTs against registered JWKS, keeps contexts per
 simulated Brand sign-in where the person may untick scopes, issues delegation
 tokens, asks for more with a step-up, and signs receipts. The checks it makes
 (`verify_personal_agent_jwt`, `verify_delegation_token`, `verify_receipt`)
-are the ones a business application uses.
+are the ones a business agent uses.
 
 ## Examples
 

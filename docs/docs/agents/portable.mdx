@@ -86,7 +86,7 @@ What every chat host shares, so that Slack and Discord carry no copy of it:
   delivery handled once (`receiveDelivery`), over the host's `DeliverySink`;
 - `TurnState`, a turn's state from its semantic events, which each host
   renders in its own blocks, and `resolveApplication`, the order in which a
-  turn's application is chosen;
+  turn's agent is chosen;
 - the durable queue (`PostgresWorkQueue`), quotas (`PostgresQuotaStore`),
   dead letters, each under the host's table prefix over a structural
   `Queryable` that `pg.Pool` satisfies (no `pg` import), and the shared tables

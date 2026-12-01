@@ -1,19 +1,19 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that is a PAP company: an operation is proposed, confirmed at its exact revision, performed once."""
+"""An agent that is a PAP company: an operation is proposed, confirmed at its exact revision, performed once."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
 
-from agentspecs.apps import parse_app
+from agentspecs.agents import parse_app
 from personal_agent_protocol.demo.kit import AgentIdentity
 from personal_agent_protocol.models import Approval, Operation
 
-from agent_runtimes.apps import Application
-from agent_runtimes.apps.poppy_company import (
+from agent_runtimes.agents import Agent
+from agent_runtimes.agents.poppy_company import (
     Performing,
     PoppyTurn,
     enter_poppy_turn,
@@ -27,18 +27,18 @@ from agent_runtimes.apps.poppy_company import (
 #: SDK's demo identity publishes it.
 ATLAS = AgentIdentity(domain="atlas.example", name="Atlas").client_id
 
-app = Application(
+app = Agent(
     "pap-company-role",
     "chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
+    extends="blank:0.0.1",
     name="PAP Company Role",
     description=(
-        "An application that is a company personal agents work with: an "
+        "An agent that is a company personal agents work with: an "
         "exchange is proposed, confirmed at its exact revision, done once."
     ),
-    instructions=(
+    system_prompt_append=(
         "Use explain_company_role. A chat message is never a confirmation: "
         "only the person confirms an operation's exact terms."
     ),

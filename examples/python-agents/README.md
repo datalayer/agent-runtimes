@@ -1,8 +1,8 @@
-# Three applications in Python
+# Three agents in Python
 
-Three small applications written with `agent_runtimes.apps` — an
-`Application`, its handlers, an `AppHost` that drives it — each doing one
-thing the reference ([Applications in Python](../../docs/docs/apps/python-applications.mdx))
+Three small agents written with `agent_runtimes.agents` — an
+`Agent`, its handlers, an `AgentspecHost` that drives it — each doing one
+thing the reference ([Agents in Python](../../docs/docs/apps/python-agents.mdx))
 describes: answering from a document, asking before acting, running on a
 schedule.
 
@@ -57,7 +57,7 @@ behaviour="ask_first")` and a `@app.tool(does="send")`: when the agent
   calls the tool (`/agent …` runs it through an `@app.command`), the host asks
   the person _Allow_ or _Refuse_ before the tool runs; the question names the
   tool and its arguments, then the rule. Refused, the tool does not run and
-  `session.agent.run` raises `AppRuleBlockedError`, which the code catches
+  `session.agent.run` raises `AgentRuleBlockedError`, which the code catches
   and says. Each decision is on the record (`host.recorder.entries`), since
   `app.record(include=["decisions"])` keeps them.
 
@@ -80,7 +80,7 @@ decisions on the record: 2
 
 `runs_on_a_schedule.py` is a morning digest, a `worker` (a chat starts when
 somebody opens it, and refuses triggers). `@app.schedule("0 9 * * 1-5")`
-declares the schedule trigger in the Appspec and gives it a handler; each
+declares the schedule trigger in the agent spec and gives it a handler; each
 tick runs the handler in a session of its own, with nobody present, and the
 record says what woke it (`woken_by`). The ticks are fired by hand with
 `host.tick("digest")` — what the platform's scheduler does on each cron
@@ -107,4 +107,4 @@ in an open session: 1 new: letter. Two deliveries and a visit.
 ```
 
 `kept: True` because `app.record(include=["outputs"])` says so: an
-application keeps nothing in its record unless its Appspec says so.
+agent keeps nothing in its record unless its agent spec says so.

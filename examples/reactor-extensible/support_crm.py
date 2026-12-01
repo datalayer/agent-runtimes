@@ -1,15 +1,15 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A third-party Reactor extension the application composes.
+"""A third-party Reactor extension the agent composes.
 
 Nothing here knows about Agent: it is a Reactor extension as any — a plugin
 that registers a command (``crm.lookup``), offers it to agents as a tool
 (``provide_agent_tools``), declares a point of its own (``crm.sources``) and
-extends a point of the application's (``support-desk-plus.greetings``). As
+extends a point of the agent's (``support-desk-plus.greetings``). As
 a distribution it would advertise ``extension`` under Reactor's
 ``datalayer.reactor.extensions`` entry-point group; here it sits beside the
-application.
+agent.
 """
 
 from typing import Any, Dict, List
@@ -24,7 +24,7 @@ from reactor import (
 #: Where the CRM's records come from: other plugins contribute here.
 SOURCES = define_contribution_point("crm.sources")
 
-#: The application's point this plugin extends, by its id.
+#: The agent's point this plugin extends, by its id.
 GREETINGS = define_contribution_point("support-desk-plus.greetings")
 
 CUSTOMERS: Dict[str, Dict[str, Any]] = {

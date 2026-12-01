@@ -9,7 +9,7 @@ Chainlit's copilot is its widget mounted in a page of the developer's
 *Hello, world!*; ``window-message`` exchanges messages with the page around
 it (``on_window_message``, ``send_window_message``).
 
-Here: the application mounted into the developer's own FastAPI
+Here: the agent mounted into the developer's own FastAPI
 (``app.mount``) — its page the embed, as a **bubble** in the corner of
 the host's page — answering *Hello, world!* and telling the page what it
 received (``session.send_window_message``); what the page posts is an
@@ -22,20 +22,20 @@ import json
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 
-from agent_runtimes.apps import Application, Session
-from agent_runtimes.apps.mounting import EMBED_ORIGIN, EMBED_SCRIPT_PATH
+from agent_runtimes.agents import Agent, Session
+from agent_runtimes.agents.mounting import EMBED_ORIGIN, EMBED_SCRIPT_PATH
 
 AGENT = "blank:0.0.1"
 
-app = Application.from_spec(
+app = Agent.from_spec(
     {
-        "schema": "agent.app/v1",
+        "schema": "agent/v1",
         "id": "copilot",
         "name": "Copilot",
         "kind": "chat",
         # Its interface (R8): the conversation.
         "ui": [{"plugin": "chat"}],
-        "agent": AGENT,
+        "extends": AGENT,
         "description": "A copilot in the corner of a page, talking to the page it sits in.",
         "deployment": {"embedded": {"mode": "bubble"}},
     }
@@ -70,7 +70,7 @@ def host_page(request: Request) -> str:
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8" />
 <script src="{EMBED_ORIGIN}{EMBED_SCRIPT_PATH}" async></script></head>
 <body><h1>Copilot Demo</h1>
-<datalayer-app server="{server}"><script type="application/json">{spec}</script></datalayer-app>
+<datalayer-agent server="{server}"><script type="application/json">{spec}</script></datalayer-agent>
 </body></html>"""
 
 

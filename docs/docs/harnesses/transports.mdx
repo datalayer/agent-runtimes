@@ -36,7 +36,7 @@ ACP's `session/update`s become the `StreamEvent`s every transport reads:
 ACP's tool `kind` is classed by the package's one table
 (`agent_shield.policy.class_of`, `KIND_CLASS` in `@datalayer/agent-shield`),
 and the class is decided by the policies in force (the organization's, the
-application's Rules, the session's — [The Shield](../shield/)):
+agent's Rules, the session's — [The Shield](../shield/)):
 
 | ACP `kind` | Class decided |
 | --- | --- |
@@ -75,11 +75,11 @@ and the runtime reaches it over the WebSocket channel, deciding the same.
 
 `session/new.mcpServers` is how a harness gets tools; it is **never** given a
 credential of its own. `adapters/acp_agent.py`'s `lent_toolsets` reads the
-Appspec's `connections`: each must be a toolset of the Datalayer MCP gateway
+agent spec's `connections`: each must be a toolset of the Datalayer MCP gateway
 (`earthdata` → `…/mcp?only=earthdata`, `datalayer` the whole gateway); a
 connection to any other server is refused at load in a sentence. The harness
 spec's `acp.mcp` is honoured: `lend` lends them, `own` leaves the agent its
-native tools and lends none, `none` lends none and refuses an application that
+native tools and lends none, `none` lends none and refuses an agent that
 connects any.
 
 The shape follows what the agent advertised at `initialize`:
@@ -163,11 +163,11 @@ seen in a browser.
 ## ACP in, ACP out (proved with the SDK's client)
 
 An IDE connects to the runtime's ACP endpoint (`routes/acp.py`,
-`/api/v1/acp/ws/{agent_id}`) and names an application whose agent is a harness:
+`/api/v1/acp/ws/{agent_id}`) and names an agent whose agent is a harness:
 
 - `session/new` opens the adapter's session **in the runtime's workspace**
  : the IDE's `cwd` and `mcpServers` are not what the harness
-  gets — it is lent the application's connections;
+  gets — it is lent the agent's connections;
 - prompts go to prompts; updates come back as ACP spells them — a harness's
   tool call with its kind, status, locations and displays as content (a
   `diff`, a `terminal`), a later event on it a `tool_call_update`, the `plan`,
@@ -192,14 +192,14 @@ as an editor would.
 ## Skills, in the harness's format (built on the fake agent)
 
 Before the harness starts, `adapters/harness_skills.py` writes the
-application's **enabled** skills into the workspace where the harness spec
+agent's **enabled** skills into the workspace where the harness spec
 says (`skills.format: skill-md`, `skills.dir: .claude/skills`, `.agents/skills`,
 …): one `SKILL.md` per skill in the agentskills.io shape, generated from the
 catalogue spec — `name`, `description`, `version`, `tags`, Datalayer's
 `metadata` — with what it is for, when to use it, the package's own page as
 its instructions, and how its code runs (on Datalayer, through the skills
 tools, never from the directory; a declared secret named as held by Datalayer,
-never written). The application's instructions become the harness's
+never written). The agent's instructions become the harness's
 instructions file (`CLAUDE.md` for Claude Code, `AGENTS.md` for Codex, OpenCode and pi): the
 instructions verbatim, the Rules in words, the lent toolsets, the skills.
 

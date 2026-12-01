@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that explains what a PAP delegation names."""
+"""An agent that explains what a PAP delegation names."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from personal_agent_protocol import (
 from pydantic import SecretStr
 from reactor import PluginManifest, PluginPlatform
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 PAIRWISE_DATABASE = Path(
     os.getenv(
@@ -33,7 +33,7 @@ PAIRWISE_DATABASE = Path(
     )
 ).expanduser()
 PAIRWISE_STORE = SqlitePairwiseUserIdStore(PAIRWISE_DATABASE)
-TENANT_ID = os.getenv("PAP_TENANT_ID", "example-application")
+TENANT_ID = os.getenv("PAP_TENANT_ID", "example-agent")
 LOCAL_USER_ID = os.getenv("PAP_LOCAL_USER_ID", "example-local-user")
 COMPANY_ISSUER = os.getenv("PAP_COMPANY_ISSUER", "https://shop.example")
 CLIENT_ID = os.getenv("PAP_CLIENT_ID", "https://assistant.example/agent.json")
@@ -74,15 +74,15 @@ PAIRWISE_REACTOR.register_plugin(
     HostPairwiseStorePlugin(),
 )
 
-app = Application(
+app = Agent(
     id="pap-delegation",
     name="PAP Delegation",
     description="What a delegation vouches for, and that it names no User or Company.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_delegation to explain what a PAP delegation says. Never ask "
         "for or claim to expose a delegation, key, subject, jti, or token."
     ),

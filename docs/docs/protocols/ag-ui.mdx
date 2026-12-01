@@ -125,6 +125,6 @@ transport, so every surface shows it. The approval itself goes through the
 - After `RUN_FINISHED` the stream carries one more frame, `{"type": "usage", …}`,
   that is not an AG-UI event. A strict client must skip it.
 - `terminate` and `threads` read this process's memory only.
-- An application's agent is stopped through its session
+- An agent's agent is stopped through its session
   (`{appSessions}/{thread}/stop`), and a deployment's runtime does not answer the
   generic `/ag-ui/terminate`.

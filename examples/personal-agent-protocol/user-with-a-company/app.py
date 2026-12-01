@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application walking one user through a whole PAP journey with one company.
+"""An agent walking one user through a whole PAP journey with one company.
 
 Ada asks her personal agent, Atlas, to exchange a jacket at Manzanita Outfitters:
 discovery, a signed-out Session, sign-in mid-conversation, an exact approval, a
@@ -35,20 +35,20 @@ from personal_agent_protocol.demo.kit import (
 from personal_agent_protocol.demo.manzanita import CONFIG, DOMAIN, manzanita
 from personal_agent_protocol.operations import OperationsClient, operations_negotiated
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 TENANT = "atlas-example"
 PAIRWISE = "usr_ada_at_manzanita_000000"
 
-app = Application(
+app = Agent(
     id="pap-user-with-a-company",
     name="PAP User with a Company",
     description="Ada's personal agent and Manzanita Outfitters, from question to confirmed exchange.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use run_manzanita_journey to show how Ada's personal agent exchanges a jacket "
         "with Manzanita over PAP. Say what Ada approved and what the company did. Never "
         "expose tokens, codes, or Session JWTs."

@@ -27,11 +27,11 @@ Features demonstrated:
 - MCP Codemode examples: [ai/agent-codemode/examples/codemode_example.py](ai/agent-codemode/examples/codemode_example.py), [ai/agent-codemode/examples/codemode_patterns_example.py](ai/agent-codemode/examples/codemode_patterns_example.py)
 - Agent Skills examples: [ai/agent-skills/examples/skills_example.py](ai/agent-skills/examples/skills_example.py), [ai/agent-skills/examples/skills/SKILL.md](ai/agent-skills/examples/skills/SKILL.md)
 
-## Python applications
+## Python agents
 
-- 📖 [Three applications in Python](./python-applications/README.md): written from the reference alone — one that answers questions from a document beside it (`retrieval` and `model` steps, `run_sync`, `@cache`), one that asks the person before it acts (a `ChoiceQuestion` the code asks, and a rule that asks _Allow_ or _Refuse_ before the agent's `send` tool runs), one that runs on a schedule (a `worker` whose `@app.schedule` ticks are fired by hand, each a session of its own, its record saying what woke it) — each in process, no key, no network, run by `test_the_python_applications_examples.py`.
-- 🧭 [Packaged page side](./packaged-page-side/app.py): an application whose component is a file of its folder, packaged with `agent apps package` as a Reactor extension and drawn from the server it is installed beside.
-- 🧩 [Extended with Reactor](./reactor-extensible/app.py): an application that is a Reactor plugin and extends in Reactor's vocabulary — a point of its own another plugin extends, a third-party extension it uses (its agent tool given to its agent), a contribution to that extension's point, a Reactor command in its composer, a route of its own.
+- 📖 [Three agents in Python](./python-agents/README.md): written from the reference alone — one that answers questions from a document beside it (`retrieval` and `model` steps, `run_sync`, `@cache`), one that asks the person before it acts (a `ChoiceQuestion` the code asks, and a rule that asks _Allow_ or _Refuse_ before the agent's `send` tool runs), one that runs on a schedule (a `worker` whose `@app.schedule` ticks are fired by hand, each a session of its own, its record saying what woke it) — each in process, no key, no network, run by `test_the_python_applications_examples.py`.
+- 🧭 [Packaged page side](./packaged-page-side/app.py): an agent whose component is a file of its folder, packaged with `agent specs package` as a Reactor extension and drawn from the server it is installed beside.
+- 🧩 [Extended with Reactor](./reactor-extensible/app.py): an agent that is a Reactor plugin and extends in Reactor's vocabulary — a point of its own another plugin extends, a third-party extension it uses (its agent tool given to its agent), a contribution to that extension's point, a Reactor command in its composer, a route of its own.
 
 ## Datalayer Client Examples
 
@@ -94,7 +94,7 @@ Available at http://localhost:3000/:
 - ReactRouterNavigationExample: basic navigation with route parameters
 - NativeNavigationExample: browser-native navigation fallback
 
-### Next.js Application Example
+### Next.js Agent Example
 
 See [Next.js + Datalayer Notebook](./nextjs/README.md).
 

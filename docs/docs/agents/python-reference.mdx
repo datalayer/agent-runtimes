@@ -5,42 +5,42 @@ title: Python API, by name
 
 # The Python API, by name
 
-Every public name of `agent_runtimes.apps`, the package an application
-written in Python imports from — what [Applications in Python](./python-applications)
+Every public name of `agent_runtimes.agents`, the package an agent
+written in Python imports from — what [Agents in Python](./python-agents)
 explains, listed here with its signature so a name read in a script can be
-found. One package, no other to install: `from agent_runtimes.apps import
-Application, AppHost, Session, MemoryChannel, AppRecorder`. The generated
+found. One package, no other to install: `from agent_runtimes.agents import
+Agent, AgentspecHost, Session, MemoryChannel, AgentRecorder`. The generated
 API pages (`make pydoc`, under *Python API* in the sidebar once built) say
 the same of every module; this page is kept by hand and holds the names a
 reviewer looked for and did not find.
 
-## `Application`
+## `Agent`
 
-`Application(id, kind="chat", *, agent="", team="", name=None, description="", instructions="", model="", goal="", version=None, protocols=(), ui=(), avatar=None)`
-— the application: its Appspec, and the code that reacts to its sessions.
-`Application.from_spec(spec)` attaches code to an Appspec read from its YAML
+`Agent(id, kind="chat", *, extends="", team="", name=None, description="", system_prompt_append="", model="", goal="", version=None, protocols=(), ui=(), avatar=None)`
+— the agent: its agent spec, and the code that reacts to its sessions.
+`Agent.from_spec(spec)` attaches code to an agent spec read from its YAML
 or as an `AppSpec`; nothing is validated until the spec is read.
 
 | Property | Is |
 | --- | --- |
 | `app.id` | Its id. |
-| `app.spec` | The Appspec it amounts to, validated here: `AppNotRunnable` with the reasons when it would not run. |
+| `app.spec` | The agent spec it amounts to, validated here: `AgentNotRunnable` with the reasons when it would not run. |
 | `app.document` | The spec as its YAML would say it; a copy. |
 | `app.declared_version` | The version the code says, `None` when it says none; `app.at_version(v)` takes a deployment's. |
 | `app.tools`, `app.checks`, `app.tests`, `app.actions`, `app.schedules`, `app.commands` | What its code gives, by name; copies. `app.schedule_at(position)` names the schedule at a position among the triggers. |
 | `app.ui` | Every component of the catalog as a typed call. |
 
-**Plain calls**, each adding to the Appspec:
+**Plain calls**, each adding to the agent spec:
 
 | Call | Declares |
 | --- | --- |
-| `app.starter(label, message, *, category="", profile=None)` | A first message offered. |
+| `app.suggestion(text, summary="", *, category="", profile=None)` | A first message offered. |
 | `app.profile(id, label, *, description="", instructions="", model=None)` | One of several assistants. |
 | `app.setting(name, field, *, required=False, widget=None)` | A setting of the session, a field of its form. |
 | `app.translation(language, words)` | What a person reads in another language. |
 | `app.rule(says, *, applies_to, behaviour)` | When it acts alone and when it asks: `says` in the words a person reads; `applies_to` classes (`send`, `write`…) or tools; `behaviour` one of `do_it`, `if_asked`, `ask_first`, `leave_to_me`. |
-| `app.record(include, *, keep_for=None)` | What the record keeps of each session, in the Appspec's words, and for how long. Nothing is kept unless said. |
-| `app.connection(server, *, access="read", acts_as="owner", only=())` | An MCP server it reaches. |
+| `app.record(include, *, keep_for=None)` | What the record keeps of each session, in the agent spec's words, and for how long. Nothing is kept unless said. |
+| `app.mcp_server(server, *, access="read", acts_as="owner", only=())` | An MCP server it reaches. |
 | `app.company_connection(id, company, *, …)`, `app.as_company(*, …)`, `app.company_operation(action, *, summary)` | The Personal Agent Protocol, both roles. |
 | `app.business_connection(id, brand, *, audience, …)`, `app.as_business(*, registered_agents, …)` | PACT 1.0, both roles. |
 | `app.command(name, description, *, prompt="", run="")` | A slash command; a decorator when its code answers it. |
@@ -48,7 +48,7 @@ or as an `AppSpec`; nothing is validated until the spec is read.
 | `app.component(id, component, **properties)`, `app.custom_component(name, *, description, source, …)` | A component of the catalog on its surface; one its developer wrote. |
 | `app.input(name, field, *, required=False)`, `app.output(name, component="Text", *, title="", **props)` | The fields of its page. |
 | `app.agent(target=None, *, name=None, tools=None, …)` | An agent of its own code, in place of its agent's. |
-| `app.uses(extension, *, tools=None)`, `app.contribute(point, value, *, id=None, order=0)`, `app.extend(point, target, value, …)`, `app.contribution_point(point_id)`, `app.extension(frontend=None)` | Reactor: what it composes, contributes, declares; the application as one extension. |
+| `app.uses(extension, *, tools=None)`, `app.contribute(point, value, *, id=None, order=0)`, `app.extend(point, target, value, …)`, `app.contribution_point(point_id)`, `app.extension(frontend=None)` | Reactor: what it composes, contributes, declares; the agent as one extension. |
 | `app.mount(api, path="/assistant", *, app_uid="", token=None, embed_origin=…)` | Serve it inside a FastAPI of your own. |
 
 **Decorators**, each the handler of a moment — `(session, …)`:
@@ -61,7 +61,7 @@ or as an `AppSpec`; nothing is validated until the spec is read.
 | `@app.action(name, *, payload=None, description="")` | `(session[, payload])` | A button pressed: `host.press(session, name, payload)`. |
 | `@app.page(live=True)` | `([session], **inputs)` | The page's inputs changed. |
 | `@app.settings` | `(session, settings)` | Settings changed. |
-| `@app.window` | `(session, data)` | The page the application sits in posted. |
+| `@app.window` | `(session, data)` | The page the agent sits in posted. |
 | `@app.audio`, `@app.interrupted` | `(session, speech)`, `(session)` | The person spoke; spoke over the agent. |
 | `@app.stop`, `@app.resume`, `@app.end`, `@app.logout` | `(session)` | Stop pressed; reopened with its state; closed for good; signed out. |
 | `@app.feedback` | `(session, feedback)` | A thumb up or down. |
@@ -72,10 +72,10 @@ or as an `AppSpec`; nothing is validated until the spec is read.
 | `@app.test(expect, *, ask)` | `(conversation)` | A test whose verdict is code. |
 | `@app.route(path, *, methods=("GET",))`, `@app.reactor_command(command_id, name, **presentation)` | | A route of its plugin; a Reactor command. |
 
-## `AppHost`
+## `AgentspecHost`
 
-`AppHost(app, channel, *, agent=local_agent, recorder=None, agent_maker=None, platform=None)`
-runs an application in this process. `host.recorder` is its `AppRecorder`:
+`AgentspecHost(app, channel, *, agent=local_agent, recorder=None, agent_maker=None, platform=None)`
+runs an agent in this process. `host.recorder` is its `AgentRecorder`:
 one keeping the record in memory when none is given; `host.app`, `host.spec`,
 `host.channel`, `host.platform`, `host.plugin` are what it runs and on what.
 
@@ -93,10 +93,10 @@ one keeping the record in memory when none is given; `host.app`, `host.spec`,
 | `await host.feedback(session, feedback)` | A thumb up or down; returns whether it was kept. |
 | `await host.resume(uid, state, *, opened_by=None, settings=None, elements=())` | Reopens a session with its state and runs `resume`. |
 | `await host.tick(name, *, session=None)` | A tick of the schedule `name`, in a new session or in `session`; returns the session it ran in. |
-| `host.dispose()` | Takes the application's extension off its platform. |
+| `host.dispose()` | Takes the agent's extension off its platform. |
 
-`load_application(path)` and `load_application_source(source, file)` return
-the one `Application` an `app.py` defines.
+`load_agent_file(path)` and `load_agent_source(source, file)` return
+the one `Agent` an `app.py` defines.
 
 ## `Session`
 
@@ -108,8 +108,8 @@ Made by the host and handed to the code; never made by the code.
 | `session.opened_by` | Who opened it, when the host knows. |
 | `session.state` | What the code keeps across the turns; a dict of this session's own. |
 | `session.settings`, `session.modes`, `session.profile` | The person's settings, the mode options chosen, the profile; copies. |
-| `session.app`, `session.channel` | The Appspec; what the person sees through. |
-| `session.agent` | The application's agent in this session: `await session.agent.run(prompt, **context)`, `session.agent.stream(prompt)`. |
+| `session.app`, `session.channel` | The agent spec; what the person sees through. |
+| `session.agent` | The agent's agent in this session: `await session.agent.run(prompt, **context)`, `session.agent.stream(prompt)`. |
 | `await session.send(text, *, author=None, show=(), data=None)` | A message; returns the `Message`. |
 | `await session.stream(tokens, *, author=None, show=(), data=None)` | A message as it comes. |
 | `await session.update(message, text, *, show=None, data=None)`, `await session.remove(message)` | Change a message in place; take it away. |
@@ -138,23 +138,23 @@ Events: `Message`, `Delta`, `Removed`, `Step`, `StepDelta`, `Shown`,
 `Question`, `TextQuestion`, `ChoiceQuestion`, `FormQuestion`,
 `FileQuestion`; an answer may raise `AskTimeout` or `InvalidAnswer`; a file
 answered is an `UploadedFile`; `Feedback` is a person's word on an answer.
-`AppRuleBlockedError` is a call a rule left to the person, refused.
+`AgentRuleBlockedError` is a call a rule left to the person, refused.
 
-## `AppRecorder`
+## `AgentRecorder`
 
-`AppRecorder(app, app_uid="", deployment_uid="", version=0, purpose="", launch_uid="", woken_by={}, visitors=False, send=send_to_store, keep_sound=…)`
+`AgentRecorder(app, app_uid="", deployment_uid="", version=0, purpose="", launch_uid="", woken_by={}, visitors=False, send=send_to_store, keep_sound=…)`
 keeps a session's entries until they are sent — through `send`, the active
-session store on a runtime. `AppRecorder.in_memory(app, **facts)` is the one a
+session store on a runtime. `AgentRecorder.in_memory(app, **facts)` is the one a
 host makes when given none: `recorder.sent` holds each body as it would
 have been sent, `recorder.entries` flattens them, each entry with its body's
 `session_uid`, `opened_by` and `woken_by`. `INCLUDED_BY`
-(`agent_runtimes.apps.record`) says under which `record.include` word each
+(`agent_runtimes.agents.record`) says under which `record.include` word each
 kind of entry is kept.
 
 ## Also exported
 
-`Conversation` (what `@app.test` reads), `AgentFactory`, `AppAgent`,
-`Answer`, `local_agent`, `app_capabilities`, `AppRulesCapability`,
+`Conversation` (what `@app.test` reads), `AgentFactory`, `SessionAgent`,
+`Answer`, `local_agent`, `app_capabilities`, `AgentRulesCapability`,
 `Enforced`, `Decision` and the rules' vocabulary (`BEHAVIOURS`,
 `decision_for`, `matches`…), `HeardSpeech`, `hear_speech`, `cache` and
 `run_sync` (utilities for a handler's blocking work).

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application demonstrating PAP refresh tokens against a real PAP company."""
+"""An agent demonstrating PAP refresh tokens against a real PAP company."""
 
 from __future__ import annotations
 
@@ -31,20 +31,20 @@ from personal_agent_protocol.demo.kit import (
 )
 from personal_agent_protocol.demo.manzanita import CONFIG, manzanita
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 TENANT = "atlas-example"
 PAIRWISE = "usr_ada_at_manzanita_000000"
 
-app = Application(
+app = Agent(
     id="pap-account-tokens",
     name="PAP Refresh Tokens",
     description="Refresh, rotate, narrow, and revoke a refresh token kept behind a reference.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_account_tokens to explain PAP refresh tokens. Never ask for or "
         "expose a refresh token, access token, delegated key, assertion, or Session JWT."
     ),

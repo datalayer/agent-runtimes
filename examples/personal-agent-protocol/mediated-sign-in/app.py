@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application demonstrating PAP Mediated Sign-In with protected input."""
+"""An agent demonstrating PAP Mediated Sign-In with protected input."""
 
 from __future__ import annotations
 
@@ -24,19 +24,19 @@ from personal_agent_protocol.mediated import (
 )
 from personal_agent_protocol.models import ExtensionDescriptor
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 TENANT = "atlas-demo"
 
-app = Application(
+app = Agent(
     id="pap-mediated-sign-in",
     name="PAP Mediated Sign-In",
     description="Collect credentials on the host's protected input and send them to one endpoint, once.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_mediated_sign_in to explain PAP Mediated Sign-In. Never ask the "
         "user for a password or one-time code in chat: the host's own protected input "
         "collects them. Never expose credentials, codes, or tokens."

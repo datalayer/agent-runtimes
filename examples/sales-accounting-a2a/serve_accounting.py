@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Serve the Accounting application over A2A on a runtime that is already running.
+"""Serve the Accounting agent over A2A on a runtime that is already running.
 
 The examples server's runtime (``agent-runtimes serve local: --port 8765``) or any
 other: its agent becomes Accounting's, and Accounting answers at
@@ -20,9 +20,9 @@ import argparse
 import time
 
 import httpx
-from agentspecs.apps import APP_CATALOGUE, dump_app
+from agentspecs.agents import AGENT_CATALOGUE, dump_agent
 
-from agent_runtimes.commands.apps import configure_on
+from agent_runtimes.commands.agentspecs import configure_on
 
 
 def main() -> None:
@@ -47,7 +47,7 @@ def main() -> None:
             if time.monotonic() >= deadline:
                 raise SystemExit(f"No runtime answers at {url}.")
             time.sleep(1.0)
-    configured = configure_on(url, dump_app(APP_CATALOGUE["accounting"]), a2a_url=url)
+    configured = configure_on(url, dump_agent(AGENT_CATALOGUE["accounting"]), a2a_url=url)
     for note in configured.get("setup") or []:
         print(f"• {note}")
     served = configured["a2a"]

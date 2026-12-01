@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that joins its own browser to a PAP Session (§5).
+"""An agent that joins its own browser to a PAP Session (§5).
 
 Atlas, Ada's personal agent, has a browser of its own. To let it browse
 Manzanita's website as the same Session, the browser loads Manzanita's
@@ -47,7 +47,7 @@ from personal_agent_protocol.demo.manzanita import CONFIG, DOMAIN, manzanita
 from pydantic import SecretStr
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 TENANT = "atlas-example"
 PAIRWISE = "usr_ada_at_manzanita_000000"
@@ -112,15 +112,15 @@ class OwnBrowserPlugin:
         )
 
 
-app = Application(
+app = Agent(
     id="pap-browser-session",
     name="PAP Browser Session",
     description="Join the agent's own browser to a PAP Session with a one-time code.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_browser_session to explain how a personal agent joins its own "
         "browser to a PAP Session. Never request or expose a join code, Session JWT, "
         "cookie, or token."

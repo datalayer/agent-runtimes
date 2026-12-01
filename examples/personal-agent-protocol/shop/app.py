@@ -3,9 +3,9 @@
 
 """A shop and a person's own agent, both in a local runtime.
 
-The company is the Online Shop, the catalogue's ``online-shop`` application,
+The company is the Online Shop, the catalogue's ``online-shop`` agent,
 published as a PAP company by ``PoppyCompanyCapability`` with the scopes and
-the one operation its Appspec declares (``orders.place``, derived from its
+the one operation its agent spec declares (``orders.place``, derived from its
 ``openapi``). Its A2A route answers from the shop's own tools
 (``agent_runtimes.tools.online_shop``), as the shop's agent does on a runtime,
 with no model here: it finds products, quotes a basket and, asked to place an
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from agentspecs.apps import get_app
+from agentspecs.agents import get_app
 from personal_agent_protocol import (
     APPROVAL_SURFACES,
     PAIRWISE_USER_ID_STORES,
@@ -44,8 +44,8 @@ from personal_agent_protocol.demo.kit import (
 )
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
-from agent_runtimes.apps.poppy_company import poppy_turn_of, redeem
+from agent_runtimes.agents import Agent
+from agent_runtimes.agents.poppy_company import poppy_turn_of, redeem
 from agent_runtimes.poppy import (
     A2AApplication,
     PoppyCompanyCapability,
@@ -57,12 +57,12 @@ from agent_runtimes.tools import online_shop
 DOMAIN = "shop.example"
 SHOP = get_app("online-shop")
 assert SHOP is not None and SHOP.pap is not None
-# Its scopes and its operation as its Appspec says them; a local company offers
+# Its scopes and its operation as its agent spec says them; a local company offers
 # its agent alone (its A2A route): at Datalayer the shop also answers at its
 # MCP, API and web addresses.
 COMPANY = SHOP.pap.company.model_copy(update={"interfaces": ["agent"]})
 
-app = Application(
+app = Agent(
     id="pap-shop",
     name="PAP Shop",
     description=(
@@ -72,8 +72,8 @@ app = Application(
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions="Use walk_through.",
+    extends="blank:0.0.1",
+    system_prompt_append="Use walk_through.",
 )
 
 

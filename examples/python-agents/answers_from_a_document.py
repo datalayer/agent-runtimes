@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that answers questions from a document it is given.
+"""An agent that answers questions from a document it is given.
 
 The document is ``handbook.txt``, beside this file. Each question finds the
 paragraph with the most words in common — shown as a ``retrieval`` step —
@@ -20,12 +20,12 @@ import asyncio
 import re
 from pathlib import Path
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 from pydantic_ai.models.test import TestModel
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    AgentspecHost,
+    Agent,
     MemoryChannel,
     Session,
     Step,
@@ -35,15 +35,15 @@ from agent_runtimes.apps import (
 
 HANDBOOK = Path(__file__).with_name("handbook.txt")
 
-app = Application(
+app = Agent(
     id="handbook-desk",
     kind="chat",
-    agent="blank:0.0.1",
+    extends="blank:0.0.1",
     name="Handbook desk",
-    instructions="Answer from the passage you are given, in one or two sentences.",
+    system_prompt_append="Answer from the passage you are given, in one or two sentences.",
 )
-app.starter("Days off", "How many days off do I get?")
-app.starter("Expenses", "Do I need to ask before I take a taxi?")
+app.suggestion("How many days off do I get?", "Days off")
+app.suggestion("Do I need to ask before I take a taxi?", "Expenses")
 
 
 @cache
@@ -89,10 +89,10 @@ async def answer(session: Session, text: str) -> None:
 
 async def main() -> None:
     channel = MemoryChannel()
-    host = AppHost(
+    host = AgentspecHost(
         app,
         channel,
-        agent=lambda spec: Agent(
+        agent=lambda spec: PydanticAgent(
             TestModel(custom_output_text="Here is what the handbook says.")
         ),
     )

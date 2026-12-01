@@ -3,7 +3,7 @@
 
 """PAP and PACT in one task.
 
-Ada asks her application, *Atlas*, one question: *where is my jacket order,
+Ada asks her agent, *Atlas*, one question: *where is my jacket order,
 and when do I fly?* The order is at a PAP company, Manzanita Outfitters (the
 PAP SDK's demo world); the flight is at a PACT Brand, Example Air (agent
 runtimes' local Provider). Atlas asks both, Ada signs in at each business's
@@ -15,7 +15,7 @@ Everything runs in one process with no network and no model: real keys,
 Session JWTs, personal-agent JWTs and signed receipts over in-process HTTP.
 
     python examples/protocols/poppy_and_pact/app.py
-    agent apps run examples/protocols/poppy_and_pact/app.py
+    agent specs run examples/protocols/poppy_and_pact/app.py
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ from personal_agent_protocol.demo.manzanita import CONFIG as MANZANITA
 from personal_agent_protocol.demo.manzanita import manzanita
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 from agent_runtimes.protocols import build_protocols_reactor
 from agent_runtimes.protocols.egress import client_fetch
 from agent_runtimes.protocols.pact import PactPersonalAgent
@@ -245,15 +245,15 @@ async def _at_example_air(platform: Any, provider: ExampleAir) -> str:
         return f"{card.name}: {reply.text}"
 
 
-app = Application(
+app = Agent(
     id="poppy-and-pact-one-task",
     name="PAP and PACT in One Task",
     description="One question answered by a PAP company and a PACT Brand, one record.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use ask_both. Never expose a user code, device code, token, assertion, "
         "proof or receipt signature."
     ),

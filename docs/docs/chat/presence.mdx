@@ -1,32 +1,32 @@
 ---
 sidebar_position: 2
-title: An application's presence
+title: An agent's presence
 ---
 
-# An application's presence
+# An agent's presence
 
-An application meets the person as itself: its face, its name and its
+An agent meets the person as itself: its face, its name and its
 welcome, and one line saying what it is doing — never an agent's id, a
 robot icon or token counters. This is its **presence**.
 
 ## Its face, name and welcome
 
-An application names an emoji (its face), a name and a welcome in its
-Appspec. In its chat:
+An agent names an emoji (its face), a name and a welcome in its
+agent spec. In its chat:
 
 - the **header** shows the face beside the name, with the line of status;
 - the **empty state** shows the face at the page's size, 72px (the largest
   of the three sizes a face is drawn at, `--agent-face-large`), the name as its
   heading, and the welcome under it — the first thing a person reads, before
-  anyone writes — with the application's starters as chips;
+  anyone writes — with the agent's starters as chips;
 - the token and context counters under the prompt are **off**: a person
-  using an application is not asking about tokens;
+  using an agent is not asking about tokens;
 - the session's controls under the prompt — the agents, the model, the tools
-  and their servers, the skills — are **gone**: a person using an application
+  and their servers, the skills — are **gone**: a person using an agent
   is not choosing them, its builder did in its spec. An agent's chat keeps
   them.
 
-An application without a face of its own shows the product's mark in its
+An agent without a face of its own shows the product's mark in its
 place.
 
 ### The same drawing on every platform
@@ -39,18 +39,18 @@ device: `FaceDrawing` (in `chat/presence/Presence.tsx`) hands the string to
 button. Each drawing is a module of its own in primer-addons' bundle, fetched the
 first time it is drawn: no request leaves for a third party. primer-addons ships a
 drawing of every emoji in `FACE_EMOJIS` (the eyes, every example's, and the
-ones an application is offered); any other emoji is drawn by the system, as
+ones an agent is offered); any other emoji is drawn by the system, as
 text. A host that passes its own drawing as the face (a React node) keeps
 it.
 
 ## The line of status
 
-One line beside the face says what the application is doing, in plain words
+One line beside the face says what the agent is doing, in plain words
 (`PRESENCE_LINES`, in `chat/presence/presenceStatus.ts`):
 
 | State | The line | What it means |
 | --- | --- | --- |
-| `idle` | *Ready* | No turn is running: the application waits for a message. |
+| `idle` | *Ready* | No turn is running: the agent waits for a message. |
 | `thinking` | *Thinking…* | A turn is running and no tool is open: the model is reading and writing. |
 | `working` | *Working…* | A tool has been called and has not returned. |
 | `waiting` | *Waiting for you* | A tool waits on the person's approval. The line is set in bold. |
@@ -90,7 +90,7 @@ reduced motion, the ring does not breathe.
 
 ## `ChatPresence`, for a host
 
-The chat plugin of the [Agent workspace](/apps) takes who is answering as
+The chat plugin of the [Agent workspace](/agents) takes who is answering as
 `presence` (`ChatPresence`, in `apps/plugins/chat`):
 
 ```ts
@@ -116,19 +116,19 @@ assistant](./floating-assistant.mdx) acts it out from there.
 chat without `presence` keeps its header as it is: the agent's name and
 mark, no line of status.
 
-`AgentRenderer` sets all of this from the application itself — its name, its
+`AgentRenderer` sets all of this from the agent itself — its name, its
 emoji, its welcome (or its description), with the counters off and the
 conversation in the `agent` theme. A host only adds `onPresence` when it
 wants to know, and `paused` when the deployment it shows is paused.
 
 ## `onPresence`: a host that frames the face itself
 
-A page that draws the application's face in a frame of its own — the home
+A page that draws the agent's face in a frame of its own — the home
 page's hero does — is told the state as it changes:
 
 ```tsx
 import { useState } from 'react';
-import { AgentRenderer } from '@datalayer/agent-runtimes/lib/apps';
+import { AgentRenderer } from '@datalayer/agent-runtimes/lib/agents';
 import type { PresenceState } from '@datalayer/agent-runtimes/lib/chat/presence/presenceStatus';
 import { PRESENCE_LINES } from '@datalayer/agent-runtimes/lib/chat/presence/presenceStatus';
 
@@ -158,7 +158,7 @@ turn, working while a tool has not returned, waiting while an approval is
 asked (streaming or not), not working on a tool a stopped turn left
 open, and paused while its deployment is, whatever the turn left.
 
-**Not verified yet.** No test renders an application's chat to check the
+**Not verified yet.** No test renders an agent's chat to check the
 face, name, welcome and line in its header and empty state, or the ring
 around the face; the ring's contrast in every accent, light and dark, is not
 measured.

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that asks the person before it acts.
+"""An agent that asks the person before it acts.
 
 A reply desk: the code drafts a reply, then stops and asks — a
 ``ChoiceQuestion`` with *Send* and *Keep it as a draft* — before the send
@@ -26,13 +26,13 @@ default: ``host.recorder.entries`` reads it.
 
 import asyncio
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 from pydantic_ai.models.test import TestModel
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
-    AppRuleBlockedError,
+from agent_runtimes.agents import (
+    AgentspecHost,
+    Agent,
+    AgentRuleBlockedError,
     ChoiceQuestion,
     MemoryChannel,
     Session,
@@ -42,12 +42,12 @@ OUTBOX: list[tuple[str, str]] = []
 DRAFTS: list[tuple[str, str]] = []
 TO = "ada@example.com"
 
-app = Application(
+app = Agent(
     id="reply-desk",
     kind="chat",
-    agent="blank:0.0.1",
+    extends="blank:0.0.1",
     name="Reply desk",
-    instructions="Write short, plain replies, and send them with send_reply.",
+    system_prompt_append="Write short, plain replies, and send them with send_reply.",
 )
 app.rule("send a reply", applies_to="send", behaviour="ask_first")
 app.record(include=["decisions"])
@@ -82,7 +82,7 @@ async def agent_sends(session: Session, words: str) -> None:
     """The agent acts; the rule asks the person before its tool runs."""
     try:
         reply = await session.agent.run(f"Reply to Ada: {words}")
-    except AppRuleBlockedError:
+    except AgentRuleBlockedError:
         await session.send("You refused: the agent sent nothing.")
         return
     await session.send(reply.text)
@@ -90,10 +90,10 @@ async def agent_sends(session: Session, words: str) -> None:
 
 async def main() -> None:
     channel = MemoryChannel()
-    host = AppHost(
+    host = AgentspecHost(
         app,
         channel,
-        agent=lambda spec: Agent(
+        agent=lambda spec: PydanticAgent(
             TestModel(custom_output_text="Done: the reply is sent.")
         ),
     )

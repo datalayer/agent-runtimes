@@ -1,7 +1,7 @@
 # PAP Company Connection
 
-An application works with a company **as a personal agent** by naming it in
-`pap.connections` of its Appspec:
+An agent works with a company **as a personal agent** by naming it in
+`pap.connections` of its agent spec:
 
 ```yaml
 pap:
@@ -11,17 +11,17 @@ pap:
       company: manzanita.example # the domain, as discovery takes it
       access: read # or write
       as: user # each person signs in to their own account
-      scopes: [orders:read] # the fewest scopes the application needs
+      scopes: [orders:read] # the fewest scopes the agent needs
       interfaces: [agent, mcp]
       sign_in: [device, direct] # preferred first
 ```
 
-The runtime (`agent_runtimes.apps.poppy_connections`) reaches each company
+The runtime (`agent_runtimes.agents.poppy_connections`) reaches each company
 through Datalayer's MCP gateway as one server named from its domain
 (`pap_manzanita_example`, `?only=pap&pap-company=manzanita.example`), its tools
 prefixed with that name so two companies' tools never collide. It holds no key
 and no token of the company's. What each gateway tool does is the gateway's
-own table, so the application's Rules decide them as any other tool, and a
+own table, so the agent's Rules decide them as any other tool, and a
 `read` connection is given only the tools that read: `pap_confirm`,
 `pap_mcp_call` and `pap_disconnect` are withheld.
 
@@ -33,7 +33,7 @@ process: the example shows the declared scopes and the level the runtime
 grants.
 
 ```bash
-agent apps run examples/personal-agent-protocol/company-connection/app.py
+agent specs run examples/personal-agent-protocol/company-connection/app.py
 ```
 
 See the PAP [Sessions guide](https://personal-agent-protocol.datalayer.tech/guides/sessions/).

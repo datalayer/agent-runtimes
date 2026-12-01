@@ -1,6 +1,6 @@
 # PAP and PACT in one task
 
-Ada asks her application, _Atlas_, one question — _where is my jacket order,
+Ada asks her agent, _Atlas_, one question — _where is my jacket order,
 and when do I fly?_ — whose answer is at two businesses speaking two
 consent protocols:
 
@@ -16,13 +16,13 @@ consent protocols:
 
 One record keeps what each protocol did, in order. PACT's receipts reach it
 through `pact.receiptStore`, to which Atlas's host contributes the record
-(as a Datalayer host contributes the application's record); PAP's
+(as a Datalayer host contributes the agent's record); PAP's
 steps are written by the tool. No user code, device code, token, assertion,
 proof or receipt signature is in it, nor in the answer the model reads.
 
 ```bash
 python examples/protocols/poppy_and_pact/app.py
-agent apps run examples/protocols/poppy_and_pact/app.py
+agent specs run examples/protocols/poppy_and_pact/app.py
 ```
 
 prints both answers, then nine record entries (`company discovered`,

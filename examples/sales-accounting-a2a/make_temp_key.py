@@ -3,14 +3,14 @@
 
 """Mint a temporary key for the Sales and Accounting example, narrowed to what it needs.
 
-The browser's Sales application asks Accounting over A2A. Accounting runs on a
+The browser's Sales agent asks Accounting over A2A. Accounting runs on a
 runtime, where its route answers the machine itself and a key granted to that
-route (`agent_runtimes.apps.a2a`). This script mints that key with IAM's
+route (`agent_runtimes.agents.a2a`). This script mints that key with IAM's
 task grants, and it reaches exactly this:
 
-- **the route**: the grant's task is ``a2a:<runtime uid>:<application>:<nonce>``,
+- **the route**: the grant's task is ``a2a:<runtime uid>:<agent>:<nonce>``,
   and the runtime's gate answers only a key whose task begins with its own
-  uid and the application's id: that one runtime's ``/api/v1/a2a/agents/accounting/``;
+  uid and the agent's id: that one runtime's ``/api/v1/a2a/agents/accounting/``;
 - **Odoo, read only**: one ``datalayer_connection`` detail, the Datalayer MCP
   gateway in the owner's name, ``read``, ``only: ["odoo_accounting_*"]``, and
   the scope ``data:read``. A scene's other members are served the same way,
@@ -63,7 +63,7 @@ from typing import Any, Sequence
 
 import httpx
 
-#: The application whose route the key is granted to, unless ``--app`` says another:
+#: The agent whose route the key is granted to, unless ``--app`` says another:
 #: a scene's other members are served the same way (``month-end-close``,
 #: ``crop-monitoring``, ``disaster-assessment``, ``change-detection``).
 APP_ID = "accounting"
@@ -90,7 +90,7 @@ def _details(only: Sequence[str]) -> list[dict[str, Any]]:
 
 
 def _variables(app_id: str) -> tuple[str, str]:
-    """The variables the key and the address are written as, after the application's id."""
+    """The variables the key and the address are written as, after the agent's id."""
     name = re.sub(r"[^A-Z0-9]+", "_", app_id.upper()).strip("_")
     return f"VITE_A2A_{name}_KEY", f"VITE_A2A_{name}_URL"
 
@@ -235,7 +235,7 @@ def main() -> None:
     parser.add_argument(
         "--app",
         default=APP_ID,
-        help=f"The application whose A2A route the key is granted to ({APP_ID} when unsaid).",
+        help=f"The agent whose A2A route the key is granted to ({APP_ID} when unsaid).",
     )
     parser.add_argument(
         "--only",
@@ -248,7 +248,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--url",
-        help="The application's A2A address, written as VITE_A2A_<APP>_URL beside the key.",
+        help="The agent's A2A address, written as VITE_A2A_<APP>_URL beside the key.",
     )
     parser.add_argument(
         "--out", default=str(DEFAULT_OUT), help="The env file the key is written to."

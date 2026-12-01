@@ -4,7 +4,7 @@
 
 """A session's life, on an in-process runtime: open, swap, clone, export, import.
 
-The runtime's own routes, in this process, on an application whose agent is
+The runtime's own routes, in this process, on an agent whose agent is
 a model that answers what it was told (no key, nothing running); the
 sessions kept in a file store of this run's own. What a person does on the
 web or with `agent sessions` is done here over the session API::
@@ -46,31 +46,31 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel  # noqa: E402
 
 from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter  # noqa: E402
 from agent_runtimes.app import create_app  # noqa: E402
-from agent_runtimes.apps import (  # noqa: E402
+from agent_runtimes.agents import (  # noqa: E402
     opening,
     plugins,
     principal,
     sessions,
 )
-from agent_runtimes.apps.agent import app_capabilities  # noqa: E402
-from agent_runtimes.apps.loading import load_app  # noqa: E402
-from agent_runtimes.apps.record import (
-    AppRecorder,
+from agent_runtimes.agents.agent import app_capabilities  # noqa: E402
+from agent_runtimes.agents.loading import load_agent  # noqa: E402
+from agent_runtimes.agents.record import (
+    AgentRecorder,
     keep_agent_recorder,
     send_to_store,
 )  # noqa: E402
 from agent_runtimes.routes import agents as agent_routes  # noqa: E402
-from agent_runtimes.routes import apps as app_routes  # noqa: E402
+from agent_runtimes.routes import agentspecs as app_routes  # noqa: E402
 from agent_runtimes.routes.agui import register_agui_agent  # noqa: E402
 from agent_runtimes.transports import AGUITransport  # noqa: E402
 
-#: The application: a chat, its conversations kept.
+#: The agent: a chat, its conversations kept.
 NOTES: Dict[str, Any] = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "notes",
     "name": "Notes",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "record": {
         "keep_for": "30_days",
         "include": ["conversations", "actions", "outputs"],
@@ -114,10 +114,10 @@ class Answers:
 
 
 def bind(voice: str, spec_id: str) -> None:
-    """Register the application's agent with a model, as the create route does."""
-    app = load_app(NOTES)
+    """Register the agent it extends with a model, as the create route does."""
+    app = load_agent(NOTES)
     plugins.register_app(app)
-    recorder = AppRecorder(app=app, app_uid="app-notes", version=1, send=send_to_store)
+    recorder = AgentRecorder(app=app, app_uid="app-notes", version=1, send=send_to_store)
     model = Answers(voice)
     agent = Agent(
         FunctionModel(model, stream_function=model.stream),
@@ -138,7 +138,7 @@ class Verifier:
     """Every token is the person it names."""
 
     async def verify(self, token: str, app_uid: str = "") -> Any:
-        from agent_runtimes.apps.callers import Caller
+        from agent_runtimes.agents.callers import Caller
 
         return Caller(kind="person", uid=token)
 
@@ -194,7 +194,7 @@ def main() -> int:
     sessions.use_rebinder(_rebind)
     bind("Claude", "notes-claude")
     with TestClient(create_app(), client=("10.0.0.4", 50000)) as client:
-        base = "/api/v1/apps/sessions"
+        base = "/api/v1/agentspecs/sessions"
         opened = client.post(
             base,
             headers=HEADERS,

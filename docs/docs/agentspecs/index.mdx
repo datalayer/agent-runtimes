@@ -36,7 +36,7 @@ This command:
 that run on the runtime, in Python (`agent_runtimes/specs/backend_tools.py`,
 `src/specs/backendTools.ts`: `BackendToolSpec`, `BACKEND_TOOL_CATALOG`);
 `agentspecs/frontend-tools` the sets of tools the page runs. An agent, an
-application and a Frame name the first under `backend_tools` (`backendTools`),
+agent and a Frame name the first under `backend_tools` (`backendTools`),
 the second under `frontend_tools`, and so does a request creating an agent
 (`backend_tools` / `backendTools` on `POST /api/v1/agents`). The old `tools`
 field is refused wherever a spec or a request is read, never read as the new one.
@@ -52,12 +52,43 @@ the generator, naming the entry. See [Chat — Marks](../chat#marks-whose-a-tool
 If you already have agentspecs checked out elsewhere, copy or symlink it to
 ./agentspecs before running make specs.
 
+## One spec: agent/v1
+
+There is one spec for an agent, `schema: agent/v1` (`agentspecs.agents`): the
+application spec (`agent.app/v1`) and the Cogs are gone. What an application
+said over its agent, an agent says over the agent it `extends`: lists add,
+mappings merge, scalars override, an explicit `null` resets. A reader refuses
+an `agent.app/v1` document, naming the migration. A stored one (a Spacer
+item, a Library item, a deployment's spec) is rewritten once with
+`agent_runtimes.migrations.agentspecs`:
+
+```python
+from agent_runtimes.migrations.agentspecs import migrate_spec
+
+agent = migrate_spec(stored)  # agent.app/v1 in, agent/v1 out; agent/v1 comes back as it is
+```
+
+```bash
+python -m agent_runtimes.migrations.agentspecs app.yaml               # to stdout
+python -m agent_runtimes.migrations.agentspecs --in-place specs/*.yaml
+```
+
+It says `agent` as `extends` (a Cog as the agent it extended, its Frames first
+in `context`), `instructions` as `system_prompt_append`, `connections` as
+`mcp_servers` (`!replace` first: it reaches what it names), `tools` as
+`code_tools`, `tests` as `evals`, `interface.starters` as `suggestions`
+(`label` as `summary`, `message` as `text`), `interface.welcome` as
+`welcome_message` and `interface.voice` as `voice`; a former application of
+the catalogue takes its agent id (agentspecs' `renamed_from_apps.json`), and a
+spec run by a team is refused.
+
 ## Where Specs Are Used
 
 The generated catalogs are written under `agent_runtimes/specs/` (Python) and
 `src/specs/` (TypeScript):
 
-- agent_runtimes/specs/agents/ · src/specs/agents/ (agents, subfoldered)
+- agent_runtimes/specs/agents/ · src/specs/agents/ (every agent's run view, `Agentspec`: what a runtime is made with, subfoldered)
+- agent_runtimes/specs/catalogue.py · src/specs/agentCatalogue.ts (every agent as its spec says it, flat — `AgentSpec`, `AGENT_CATALOGUE` — with its layout and its setup), agent_runtimes/specs/actions.py · src/specs/actions.ts (what each tool and MCP server does, and each agent's behaviours) and src/specs/agentspecSchema.ts (the spec's JSON Schema), written by the same `generate_agents.py` step
 - agent_runtimes/specs/teams · src/specs/teams
 - agent_runtimes/specs/skills.py · src/specs/skills.ts
 - agent_runtimes/specs/tools.py · src/specs/tools.ts
@@ -65,7 +96,7 @@ The generated catalogs are written under `agent_runtimes/specs/` (Python) and
 - agent_runtimes/specs/envvars.py · src/specs/envvars.ts
 - agent_runtimes/specs/ui.py · src/specs/ui.ts (the UI plugins and the catalog of visual components) and agent_runtimes/specs/ui_renderers.py · src/specs/uiRenderers.ts (the UI renderers): see [UI plugins and Components](./ui.mdx)
 - agent_runtimes/mcp/catalog_mcp_servers.py · src/specs/mcpServers.ts
-- agent_runtimes/specs/decisions.py · src/specs/decisions.ts (how an agent decides: the model asked typed decisions, the question types, the limits; an agent names one with `decisions: jev:0.0.1`, which brings the `decide` tool)
+- agent_runtimes/specs/decisions.py · src/specs/decisions.ts (how an agent decides: the model asked typed decisions, the question types, the limits; an agent names one with `decider: jev:0.0.1`, which brings the `decide` tool)
 - plus models, memory, policies (which the Guards extend), evals, events,
   notifications, outputs, strategies, triggers, benchmarks — one
   catalog each, same pattern
@@ -135,7 +166,7 @@ Two fields, one after the other, say what runs an agent:
 
 The spec's engine is the default, not a rule: a launch may run the agent on
 another engine (`runtime_engine` on `POST /runtimes`, which Datalayer's
-"Where it runs" sends when an agent is launched or an application deployed).
+"Where it runs" sends when an agent is launched or an agent deployed).
 The platform checks the launch's engine as it checks the spec's: one of the
 three, one that can run the agent's harness, and for `agentcore` an
 organization with its AWS connection. What a launch ran on is on the runtime's

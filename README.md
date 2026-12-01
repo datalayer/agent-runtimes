@@ -45,7 +45,7 @@ agent --local -a chat-agent
   - *Identity, consent and commerce*, each a Reactor plugin: Web Bot Auth (with a draft TAP profile), PAP (Personal Agent Protocol), PACT, UCP and the Agentic Commerce Protocol.
 
   See [Protocols](https://agent-runtimes.datalayer.tech/protocols/).
-- **Applications.** An Appspec (or a Python `app.py`) becomes a chat, a widget, a worker or a decision. You run it with `agent apps run`, deploy it at its own address and embed it in any page with the `<datalayer-agent>` element. See [Apps](https://agent-runtimes.datalayer.tech/apps/).
+- **Agents.** An agent spec (or a Python `app.py`) becomes a chat, a widget, a worker or a decision. You run it with `agent specs run`, deploy it at its own address and embed it in any page with the `<datalayer-agent>` element. See [Agent Web](https://agent-runtimes.datalayer.tech/agents/).
 - **Tools and code.** MCP servers, skills, a code sandbox and Codemode, which calls tools from code. See [Programmatic Tools](https://agent-runtimes.datalayer.tech/programmatic-tools/).
 - **Controls.** Guardrails, tool approvals, budgets, hooks, monitoring and OpenTelemetry. See [Identity](https://agent-runtimes.datalayer.tech/identity/) and [Hooks](https://agent-runtimes.datalayer.tech/hooks/).
 - **Sessions, subagents and teams.** Sessions you can resume, clone, export and import. Subagents, and teams of agents over A2A. See [Sessions](https://agent-runtimes.datalayer.tech/sessions/) and [Subagents](https://agent-runtimes.datalayer.tech/subagents/).

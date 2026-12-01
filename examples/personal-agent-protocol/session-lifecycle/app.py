@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that demonstrates PAP Session start and restart."""
+"""An agent that demonstrates PAP Session start and restart."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from personal_agent_protocol import (
 from pydantic import SecretStr
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 ORDERS = "https://company.example/orders"
 
@@ -62,15 +62,15 @@ class SessionSecurityPlugin:
         )
 
 
-app = Application(
+app = Agent(
     id="pap-session-lifecycle",
     name="PAP Session Lifecycle",
     description="Start, retry, and renew a signed-out Session without exposing secrets.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_session_lifecycle to explain signed-out PAP Session start "
         "and restart. Never ask for or expose a subject, Session ID, Session JWT, "
         "delegation, key, or token."

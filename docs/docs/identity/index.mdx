@@ -9,7 +9,7 @@ AI agents that act on behalf of users need secure identity and authorization mec
 
 ## Overview
 
-Agent identity is more complex than traditional application identity because:
+Agent identity is more complex than traditional agent identity because:
 
 1. **Delegation**: Agents act *on behalf of* users, requiring clear authorization chains
 2. **Multi-service access**: A single agent may need tokens for GitHub, Gmail, Slack, and more
@@ -460,17 +460,17 @@ This section provides detailed instructions for creating OAuth applications with
 
 1. Go to [GitHub Developer Settings](https://github.com/settings/developers)
 2. Click **OAuth Apps** in the left sidebar
-3. Click **New OAuth App** (or **Register a new application**)
+3. Click **New OAuth App** (or **Register a new agent**)
 
-#### Step 2: Configure the Application
+#### Step 2: Configure the Agent
 
 Fill in the registration form:
 
 | Field | Value | Notes |
 |-------|-------|-------|
-| **Application name** | `My Agent App` | User-visible name shown during authorization |
-| **Homepage URL** | `http://localhost:3000` | Your application's homepage (can be localhost for dev) |
-| **Application description** | Optional | Helps users understand what your app does |
+| **Agent name** | `My Agent App` | User-visible name shown during authorization |
+| **Homepage URL** | `http://localhost:3000` | Your agent's homepage (can be localhost for dev) |
+| **Agent description** | Optional | Helps users understand what your app does |
 | **Authorization callback URL** | `http://localhost:3000/examples.html` | **Critical**: Must match the exact page URL |
 | **Enable Device Flow** | ❌ Unchecked | Not needed for browser-based flows |
 
@@ -1239,17 +1239,17 @@ DEBUG:agent_codemode.composition.executor:Injecting identity env vars: ['GITHUB_
 DEBUG:agent_codemode.composition.executor:execute() called with code length=256
 ```
 
-## An application's own identity
+## An agent's own identity
 
 Everything above is about acting with a *person's* credentials. An
-application deployed on Datalayer also has an identity of its own, which other
+agent deployed on Datalayer also has an identity of its own, which other
 companies' servers read when it reaches them through the agent protocols
 ([Agent protocols](../protocols/agent-protocols)). Its keys are kept by
 Datalayer's IAM in Vault transit: no runtime, gateway or model ever holds one.
 
 ### Its stable `client_id`
 
-When an application is shipped, ai-agents names its identity at IAM
+When an agent is shipped, ai-agents names its identity at IAM
 (`POST /api/iam/v1/pap/agents/<app>`, the service scope
 `pap-agents:register`). From then on two public documents answer, cached five
 minutes:
@@ -1264,15 +1264,15 @@ The same key signs its PACT personal-agent JWT (issuer
 seconds; [PACT](../protocols/pact)). Its owner rotates it (a new version signs
 from then on; `jwks.json` lists every version still live) or
 withdraws it through ai-agents (`POST /api/ai-agents/v1/pap/agents/<app>/rotate`,
-`…/withdraw`); deleting the application erases it.
+`…/withdraw`); deleting the agent erases it.
 
 ### Signed outbound requests
 
-Every request the MCP gateway sends for an application to another company's
+Every request the MCP gateway sends for an agent to another company's
 server — the `pap` and `pact` toolsets' calls — carries a Web Bot Auth
 signature (`Signature`, `Signature-Input`, `Signature-Agent`;
 [Web Bot Auth](../protocols/web-bot-auth)). The gateway builds the signature
-base; IAM signs it with the application's own `ed25519` key in Vault transit
+base; IAM signs it with the agent's own `ed25519` key in Vault transit
 (`POST /api/iam/v1/agents/<app>/web-bot-auth/sign`, the gateway's scope
 `web-bot-auth:sign`, only a base tagged `web-bot-auth` under the current key);
 the key is created on first use. Requests to IAM, to Datalayer's own services
@@ -1291,8 +1291,8 @@ Signature-Agent: sig1="<IAM>/api/iam/v1/agents/<app>/web-bot-auth/jwks.json";typ
 ```
 
 a JWK Set, public, reading it creates nothing (`404 No such agent` for an
-application that never signed). Datalayer uses the draft's `jwks_uri` form
-because one origin serves many applications; an agent that owns its origin
+agent that never signed). Datalayer uses the draft's `jwks_uri` form
+because one origin serves many agents; an agent that owns its origin
 publishes the draft's well-known directory instead
 (`/.well-known/http-message-signatures-directory`, signed as its Appendix B
 says: `directory_body`, `sign_directory_response`). A website checks a

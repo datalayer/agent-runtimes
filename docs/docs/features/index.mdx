@@ -21,7 +21,7 @@ Model/provider and agent specification details now live in Agentspecs docs:
 Coding agents run as **harnesses**, driven over the Agent Client Protocol
 (ACP): **Claude Code, Codex, OpenCode and pi** are offered today. The runtime
 launches the harness, lends it tools through the MCP gateway, writes the
-application's skills into its workspace and serves it over every protocol it
+agent's skills into its workspace and serves it over every protocol it
 serves its own agents on. On Datalayer, the harness's model calls go through
 ai-inference on the runtime's token, and the account's key never reaches it.
 The **Shield** is the boundary around it: the pod's egress, the policies and
@@ -41,12 +41,12 @@ See [Harnesses](/harnesses/) and [The Shield](/shield/).
 
 See [Protocols](/protocols/) and [Agent protocols as plugins](/protocols/agent-protocols).
 
-### Applications
+### Agents
 
-An Appspec, or a Python `app.py`, becomes a chat, a widget, a worker or a
-decision: `agent apps run` runs it, `agent apps deploy` puts it at its own
+An agent spec, or a Python `app.py`, becomes a chat, a widget, a worker or a
+decision: `agent specs run` runs it, `agent specs deploy` puts it at its own
 address, and the `<datalayer-agent>` element embeds it in any page. See
-[Agent Web](/apps) and [Embedding](/apps/embedding).
+[Agent Web](/agents) and [Embedding](/agents/embedding).
 
 ### The Agent workspace
 
@@ -56,7 +56,7 @@ Datalayer reactor. The shell is blank; the chat, the notebook, the document,
 the command palette and even the theme arrive as plugin contributions, each
 with first-class commands and keybindings.
 
-See [Agent](/apps) for the architecture, the plugin graph, and how to embed or
+See [Agent](/agents) for the architecture, the plugin graph, and how to embed or
 extend it.
 
 ### UX patterns (GenUI) with A2UI and AG-UI
@@ -301,7 +301,7 @@ We've chosen Pydantic AI as our initial foundation, but we're open to expanding 
 | **Harnesses** | Claude Code, Codex, OpenCode and pi over ACP, behind the Shield |
 | **Protocols** | AG-UI, Vercel AI, ACP (WebSocket), A2A |
 | **Agent protocols** | MCP, A2A, Web Bot Auth, PAP, PACT, UCP, Agentic Commerce |
-| **Applications** | Appspecs, `app.py`, deployments, the `<datalayer-agent>` embed |
+| **Agents** | agent specs, `app.py`, deployments, the `<datalayer-agent>` embed |
 | **UX Patterns (GenUI)** | A2UI and AG-UI patterns for agent-driven interfaces |
 | **Workflows** | Interactive and triggered execution paths |
 | **Identity & Controls** | Guardrails, monitoring, and tool approvals |

@@ -27,8 +27,8 @@ Jupyter server), *Jupyter* (an anonymous Jupyter server, no agent) and
 an example reads the choice (`useRuntimeTargetStore`) and brings no selector
 of its own. A target an example cannot run on stays in the selector, disabled,
 why in its tooltip (`unavailableTargets` in its registry entry): the *AI
-Application* and *Agent Computer* have no Browser or Jupyter target, since
-an application needs an agent-runtimes server or a Datalayer runtime.
+Agent* and *Agent Computer* have no Browser or Jupyter target, since
+an agent needs an agent-runtimes server or a Datalayer runtime.
 
 ## The page never scrolls
 
@@ -68,7 +68,7 @@ keeps `100vh`/`100vw` out of the examples.
 
 | Group | What it holds |
 | --- | --- |
-| Agent | The Agent shells and workspace, an application beside its computer (Agent Computer), the Agent Application, the strategy. |
+| Agent | The Agent shells and workspace, an agent beside its computer (Agent Computer), the Agent Agent, the strategy. |
 | Agents | Agent Specifications (the Agentspecs library), Agent Scenes (the catalogue's scenes listed on the left, the one chosen on the right), Agent Decks (the decks plugin in the Agent workspace, an agent writing presentations). |
 | Avatar | The floating assistant and the gallery of its characters. |
 | A2UI, A2A, Personal Agent Protocol, Web Bot Auth, UCP, Shield, AG-UI | One protocol each. |
@@ -78,12 +78,12 @@ keeps `100vh`/`100vw` out of the examples.
 | CopilotKit | CopilotKit beside the notebook and the document. |
 | Navigation | Core's navigation hooks (`useNavigate`, `useLocation`, `useParams`, `useHistory`) inside a React Router and without one. |
 
-## The Agent Application example
+## The Agent Agent example
 
-*Agent Application* (`AgentApplicationExample.tsx`) is an extensible application
+*Agent Agent* (`AgentApplicationExample.tsx`) is an extensible agent
 drawn by [`Agent`](./agent.mdx):
 
-- **what** it shows: an Appspec written in the page (Web Research of the
+- **what** it shows: an agent spec written in the page (Web Research of the
   catalogue, renamed, with a presentation of its own), or the catalogue's
   `web-research` by its id;
 - **where** it runs: where the examples' header says, with no selector of
@@ -91,22 +91,22 @@ drawn by [`Agent`](./agent.mdx):
   on :8765), *Datalayer* a runtime launched on Datalayer
   (`runsOn: { kind: 'datalayer' }`); `Agent` has no browser or bare
   Jupyter mode, so on *Browser* or *Jupyter* the page asks for one of the two;
-- **what it is made of**, named at the top of the page: from its Appspec, the
+- **what it is made of**, named at the top of the page: from its agent spec, the
   chat and its UI plugins, the plugins manager and the Composer portal; added
   by the page (`renderer.plugins`, made once), the library's presentation
   plugin in the left panel and a plugin of the example's own, written with
   Reactor's `definePlugin`, that puts a chip in the chat's title bar and a
   right panel listing the plugins the workspace runs (`listPlugins`) and what
-  the application is made of (`useWorkspaceApplication`). The plug button in
+  the agent is made of (`useWorkspaceApplication`). The plug button in
   the chat's footer is the plugins manager (`plugin-manager`, which every
-  application has unless its spec leaves it out): the same list, each plugin
+  agent has unless its spec leaves it out): the same list, each plugin
   with its switch. Its dialog is Primer's widest (`xlarge`, 960px) and its
   list scrolls inside it; `PluginManagerButton`, `PluginManagerOverlay` and
   `PluginManagerDialog` take `width`, one of Primer's named widths (`small`,
   `medium`, `large`, `xlarge`) or a CSS length (`'80vw'`, `1100`), never
   wider than the window less 32px.
 
-Copy it to start an application of your own: change the Appspec, add your
+Copy it to start an agent of your own: change the agent spec, add your
 plugins to `RENDERER`, and open the plugins manager to see them run.
 
 ## One gallery

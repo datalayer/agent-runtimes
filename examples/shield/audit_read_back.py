@@ -2,10 +2,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What the Shield wrote in the application's record, read back.
+"""What the Shield wrote in the agent's record, read back.
 
 The runtime's harness agent (``ACPAgent``) on the fake agent, with the
-application's recorder (``AppRecorder``) — the one a shipped application's
+agent's recorder (``AppRecorder``) — the one a shipped agent's
 runtime sends to ai-agents. Here its ``send`` keeps what would be sent, so
 the record can be read back on this machine. One turn edits ``hello.txt``
 (*do it*, shown as a diff) and runs a command naming a key (*ask me first*:
@@ -34,19 +34,19 @@ from fake_harness import FAKE_COMMAND, a_workspace, fake_harness  # noqa: E402
 
 from agent_runtimes.adapters.acp_agent import ACPAgent  # noqa: E402
 from agent_runtimes.adapters.base import AgentContext  # noqa: E402
-from agent_runtimes.apps.loading import load_app  # noqa: E402
-from agent_runtimes.apps.record import AppRecorder  # noqa: E402
+from agent_runtimes.agents.loading import load_agent  # noqa: E402
+from agent_runtimes.agents.record import AgentRecorder  # noqa: E402
 from agent_runtimes.guardrails.shield_policy import policies_of  # noqa: E402
 
 #: A key-shaped value in a command: what the record must never keep.
 KEY = "sk-ant-api03-" + "x" * 24
 
 APP = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "shield-example",
     "name": "Shield example",
     "kind": "chat",
-    "agent": "coding-agent-claude-code",
+    "extends": "coding-agent-claude-code",
     "record": {
         "include": [
             "conversations",
@@ -83,7 +83,7 @@ async def main() -> int:
     async def keep(body: dict[str, Any]) -> None:
         sent.append(body)
 
-    recorder = AppRecorder(app=load_app(APP), app_uid="app-example", send=keep)
+    recorder = AgentRecorder(app=load_agent(APP), app_uid="app-example", send=keep)
     agent = ACPAgent(
         agent_id="fake",
         harness=fake_harness(),

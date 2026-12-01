@@ -129,7 +129,7 @@ Both are designed to keep WebSocket state as the source of truth while minimizin
 ### 1) Policy approvals (MCP/Skills)
 
 - The UI tracks approved MCP/Skill tools via explicit allowlists.
-- **Tools that only read run without asking.** An MCP tool the catalogue classes `read` (`agentspecs.actions`), on a server the catalogue vouches for (reached at its url, or run with its command and arguments, exactly as the catalogue says), is approved by default; a tool that writes, sends, buys, deletes or publishes, a tool nobody classed, and every tool of a server the catalogue does not vouch for (an `mcp.json`'s, a request's, a Kagent template's) ask until approved. A server's own `readOnlyHint` is never read: the class is the catalogue's. The person can still turn approval on for a read tool (untick **Approved** in the chat's tool menu), and that wins; so do the agent spec's `tool_approval.tools` patterns (in codemode too) and an application's Rules. An always-on runtime's scheduled run follows the same rule (`guardrails/read_only_tools.py`).
+- **Tools that only read run without asking.** An MCP tool the catalogue classes `read` (`agentspecs.actions`), on a server the catalogue vouches for (reached at its url, or run with its command and arguments, exactly as the catalogue says), is approved by default; a tool that writes, sends, buys, deletes or publishes, a tool nobody classed, and every tool of a server the catalogue does not vouch for (an `mcp.json`'s, a request's, a Kagent template's) ask until approved. A server's own `readOnlyHint` is never read: the class is the catalogue's. The person can still turn approval on for a read tool (untick **Approved** in the chat's tool menu), and that wins; so do the agent spec's `tool_approval.tools` patterns (in codemode too) and an agent's Rules. An always-on runtime's scheduled run follows the same rule (`guardrails/read_only_tools.py`).
 - Backend approval state is synced through snapshots/events and reflected in store fields such as `approved_tools_by_server` (read tools included) and `read_only_tools_by_server` (the tools approved by default).
 - During execution, guardrails check these allowlists before requesting any new approval.
 
@@ -326,7 +326,7 @@ The same server ID can exist in both config and catalog - they are tracked indep
 
 ### Key Features
 
-- **Automatic Server Lifecycle** — Config servers start with the application and stop on shutdown
+- **Automatic Server Lifecycle** — Config servers start with the agent and stop on shutdown
 - **Retry with Backoff** — Transient failures trigger automatic retries with exponential backoff
 - **A start deadline** — A server's whole start (3 attempts, each handshake and tool listing at its 45 s timeout, the backoff between them) is given 290 s, or `AGENT_RUNTIMES_MCP_START_DEADLINE` seconds when set. A start that has not ended by then (a handshake that ignores its cancellation, for example) fails closed: the reason is kept with the server's failure, its lock released, and a later turn that needs the server starts it again with the config it was first given
 - **Sequential Startup** — Multiple MCP servers start sequentially to avoid resource conflicts
@@ -396,7 +396,7 @@ mcp_toolsets = get_config_mcp_toolsets()
 # Create agent with MCP tools
 agent = Agent(
         "anthropic:claude-sonnet-4-20250514",
-    instructions="You are a helpful assistant.",
+    system_prompt_append="You are a helpful assistant.",
         toolsets=mcp_toolsets,
 )
 ```

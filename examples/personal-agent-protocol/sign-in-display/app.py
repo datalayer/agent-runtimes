@@ -23,7 +23,7 @@ from personal_agent_protocol.demo.kit import (
 )
 from personal_agent_protocol.demo.manzanita import CONFIG, manzanita
 from personal_agent_protocol.ui import WAITING_FOR_THE_PERSON, PapSignIn
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 from pydantic_ai.messages import ModelMessage, ModelRequest, ToolReturnPart
 from pydantic_ai.models.function import (
     AgentInfo,
@@ -33,14 +33,14 @@ from pydantic_ai.models.function import (
 )
 from reactor.ui import DISPLAY_META_KEY
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 from agent_runtimes.mcp.displays import DisplayMCPToolset
 from agent_runtimes.transports.agui_displays import DisplayAGUIAdapter
 
 TENANT = "atlas-demo"
 PAIRWISE = "usr_ada_at_manzanita_000000"
 
-app = Application(
+app = Agent(
     id="pap-sign-in-display",
     name="PAP Sign-In Display",
     description=(
@@ -50,8 +50,8 @@ app = Application(
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_sign_in_display. Never repeat a sign-in link or code: the "
         "page shows them to the person."
     ),
@@ -156,7 +156,7 @@ async def explain_sign_in_display() -> dict[str, Any]:
     answer = await _device_sign_in()
     link, code = answer["open"], answer["code"]
     seen: list[list[ModelMessage]] = []
-    agent = Agent(
+    agent = PydanticAgent(
         _scripted_model(seen),
         toolsets=[DisplayMCPToolset(FastMCPTransport(_gateway(answer)))],
     )

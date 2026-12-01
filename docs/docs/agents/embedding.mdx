@@ -61,7 +61,7 @@ The element looks in three places and uses the first one it finds:
    ```html
    <datalayer-agent server="http://localhost:8765">
      <script type="application/yaml">
-       schema: agent.app/v1
+       schema: agent/v1
        id: support-desk
        name: Support Desk
        kind: chat
@@ -279,7 +279,7 @@ that an answer drew is not drawn again until the next answer.
 ## In React
 
 ```tsx
-import { EmbeddedAgent } from '@datalayer/agent-runtimes/lib/apps';
+import { EmbeddedAgent } from '@datalayer/agent-runtimes/lib/agents';
 
 <EmbeddedAgent
   app={agentspec}
@@ -330,7 +330,7 @@ turned off, the Anonymous Shared Runtime, the always-on agent):
 import {
   AgentFloating,
   embedAssistantCharacter,
-} from '@datalayer/agent-runtimes/lib/apps';
+} from '@datalayer/agent-runtimes/lib/agents';
 
 const chosen = embedAssistantCharacter(agentspec);
 'problem' in chosen ? (
@@ -606,7 +606,7 @@ See [Mounted into your own FastAPI](./python-agents#mounted-into-your-own-fastap
 when one is given; the *Ship* tab gives the Agentspec's:
 
 ```ts
-import { embedSnippetOf } from '@datalayer/agent-runtimes/lib/apps';
+import { embedSnippetOf } from '@datalayer/agent-runtimes/lib/agents';
 
 embedSnippetOf({ origin: 'https://datalayer.app', app: '01M…', mode: 'assistant' });
 // <script src="https://datalayer.app/embed/datalayer-agent.js" async></script>

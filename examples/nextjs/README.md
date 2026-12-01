@@ -4,7 +4,7 @@
 
 # Next.js + Datalayer Notebook Example
 
-This example demonstrates how to integrate Jupyter notebooks with Datalayer's platform in a modern Next.js application, enabling interactive notebook execution with cloud-based runtimes.
+This example demonstrates how to integrate Jupyter notebooks with Datalayer's platform in a modern Next.js agent, enabling interactive notebook execution with cloud-based runtimes.
 
 ## Overview
 
@@ -26,7 +26,7 @@ This example showcases:
 - **Environments Page**: View available compute environments with their specifications
 - **Notebook Viewer**: Execute notebooks with real-time outputs using cloud runtimes
 - **Responsive Design**: Modern UI with GitHub Primer components
-- **Light Mode**: Clean, consistent light theme throughout the application
+- **Light Mode**: Clean, consistent light theme throughout the agent
 
 ## Prerequisites
 
@@ -56,16 +56,16 @@ This example showcases:
    npm run dev
    ```
 
-2. **Open the application**:
+2. **Open the agent**:
 
    Navigate to [http://localhost:3000](http://localhost:3000) in your browser.
 
 3. **Authenticate**:
    - You'll be redirected to the welcome page
    - Enter your Datalayer API token
-   - Click "Continue" to access the application
+   - Click "Continue" to access the agent
 
-## Application Pages
+## Agent Pages
 
 ### Welcome Page (`/welcome`)
 
@@ -98,7 +98,7 @@ This example showcases:
 - Notebook toolbar with execution controls
 - Active runtime management
 
-## Application Structure
+## Agent Structure
 
 ```
 nextjj/

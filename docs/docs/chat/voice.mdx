@@ -20,7 +20,7 @@ text stays on screen.
   on its own unless *Send what I say* is on. The sound never leaves the page,
   and is forgotten once heard. No microphone, a refused permission or a model
   that cannot load is said in a sentence beside it.
-- **Heard on Datalayer's servers, when asked.** Where the application's voice
+- **Heard on Datalayer's servers, when asked.** Where the agent's voice
   says `where: server`, where it says `auto` and no model in the browser hears
   the language, or where the person chose *Detect the language I speak* in the
   voice menu, the browser still finds the speech and the silence, and sends
@@ -34,7 +34,7 @@ text stays on screen.
   for this, in its own sentence: the sound goes to Datalayer's servers, and
   neither it nor the words are kept there. *Keep speech on this device* turns
   all of it off.
-- **Talk with it, hands-free.** Where the application's voice says
+- **Talk with it, hands-free.** Where the agent's voice says
   `input: hands_free`, *Talk with it* sits beside the microphone. On, the
   microphone stays open: the words are written as they are heard, and once
   you have spoken and been silent for 500 ms (`turnSilenceMs`), what you
@@ -46,7 +46,7 @@ text stays on screen.
   the answer is marked *interrupted* in the conversation, and what you said
   starts the next turn. While it answers, the microphone is looked at every
   150 ms for your voice, by the VAD alone over the last second and a half
-  (nothing is transcribed until you are heard). In an application's chat its session is told it was
+  (nothing is transcribed until you are heard). In an agent's chat its session is told it was
   spoken over (`POST …/sessions/{uid}/interrupt`), not stopped: its code's
   `@app.interrupted` runs and the session stays open for that next turn.
   While the answer plays, speech counts as yours only
@@ -67,7 +67,7 @@ text stays on screen.
   while the run goes on, with a speaker icon, and said where answers are said
   by themselves. The answer itself is always written.
 - **Read aloud, on request.** With `output: on_request`, the default of an
-  Appspec, each answer the agent has finished has *Read aloud* under it. It
+  agent spec, each answer the agent has finished has *Read aloud* under it. It
   stops whatever the voice was saying and reads that answer from its start, a
   sentence at a time, as plain words. Nothing is said until it is pressed, so
   a screen reader is never talked over.
@@ -86,13 +86,13 @@ text stays on screen.
   underline follows the voice from sentence to sentence. It goes when the
   voice stops. A browser without the CSS Custom Highlight API keeps the bar
   and `aria-current` without the underline. It works in the chat, in the
-  floating assistant and in an application's own composer.
+  floating assistant and in an agent's own composer.
 - **What is kept.** A spoken message is sent as text, marked as said
   (`metadata.input: "voice"`, with its language, the model that heard it and
   where it ran). It shows a small microphone in the conversation. An
-  application's record keeps the turn as its transcript, marked `spoken`.
-  Audio is not kept. An Appspec may name `audio` in `record.include` (for
-  when kept audio is built): it is refused unless the application listens,
+  agent's record keeps the turn as its transcript, marked `spoken`.
+  Audio is not kept. An agent spec may name `audio` in `record.include` (for
+  when kept audio is built): it is refused unless the agent listens,
   is not public, and its record — by `record.keep_for` or by the Track
   `checks.track` names — is kept **30 days at most**; the Studio's checks
   say the same sentences as agentspecs.
@@ -140,9 +140,9 @@ login` keeps. The line shown when voice starts says where each happens. No
 microphone, no extra, no token: voice is refused in a sentence naming what
 was found, and the session goes on by typing.
 
-## An application's voice
+## An agent's voice
 
-An Appspec says it under `interface.voice`. Voice is off unless the spec turns
+An agent spec says it under `interface.voice`. Voice is off unless the spec turns
 it on:
 
 ```yaml
@@ -164,11 +164,11 @@ that their own consent is asked first. When the servers refuse a press — a
 visitor's two minutes spent — and a model in the browser hears the language,
 that press is heard in the browser instead, and the sound stays there.
 
-`POST /api/v1/apps/configure` and `GET /api/v1/apps/current` answer the
+`POST /api/v1/agentspecs/configure` and `GET /api/v1/agentspecs/current` answer the
 voice, resolved against the catalogue, so the page knows it before the first
 answer. When a voice doesn't speak the language, the first voice of the
 catalogue that does is used, with its attribution when its licence asks for
-one. An application whose answers are heard runs with `VoiceCapability`. It
+one. An agent whose answers are heard runs with `VoiceCapability`. It
 tells the agent that its answers may be heard: short sentences, no table where
 a sentence will do, and numbers and links in words. The capability changes no
 tool and no rule.
@@ -180,7 +180,7 @@ already has. A visitor without an account is heard in the browser, and its
 answers are asked with the visitor's token from ai-inference: each visitor
 hears **120 seconds of spoken answers a day**, recordings heard on the server
 counted in the same 120 seconds, and is then told in a sentence to sign in to
-hear more. An embedded application's answers are asked with its embed token,
+hear more. An embedded agent's answers are asked with its embed token,
 for the deployment **the token names** — the page names none, and a token
 naming none is refused. ai-agents checks that the page may open that
 deployment, as a runtime does, and counts the speech against the deployment's
@@ -194,18 +194,18 @@ have up to that many times as much. This is accepted as it is (20 October
 
 ### What is said, kept as sound
 
-An application whose record names `audio` (`record.include`) keeps what a
+An agent whose record names `audio` (`record.include`) keeps what a
 person says as sound, besides the words, for its record's days and **30 days
 at most**. It is never kept for a public deployment, a visitor without an
-account or an embed's, and an Appspec that asks for it otherwise is refused.
-The microphone's first sentence says so (*This application also keeps what
+account or an embed's, and an agent spec that asks for it otherwise is refused.
+The microphone's first sentence says so (*This agent also keeps what
 you say as sound, with this conversation, for 7 days at most…*) and is asked
 apart from the one that only hears: *Not now*, and the person types.
 
 Each turn's recording (a 16-bit mono WAV at 16 kHz, a minute at most) rides
 on the run as `forwardedProps.voice.sound`. The runtime takes it out before
 anything reads the run — no model hears it, no record entry holds it — and
-sends it to ai-agents (`POST /api/ai-agents/v1/apps/records/audio`), which
+sends it to ai-agents (`POST /api/ai-agents/v1/agentspecs/records/audio`), which
 puts it in its object store and gives the session's record an `audio` entry
 that points at it. Deleting a person's conversations, a deployment's Reset
 and an entry past its day delete the sound with them; the bucket's own rule
@@ -213,7 +213,7 @@ expires it at 30 days besides.
 
 `<datalayer-agent>` is drawn in the host's page, so the page's
 `Permissions-Policy` decides whether the microphone may be asked for. The
-snippet from *Ship* says so for an application that listens. When the policy
+snippet from *Ship* says so for an agent that listens. When the policy
 refuses the microphone, the composer says so in a sentence.
 
 ## The voice catalogue
@@ -238,7 +238,7 @@ be distributing it. Answers are spoken on the server, where it only runs.
 ## In a page
 
 `ChatBase`, `ChatFloating` and the workspace's chat (`ChatPlugin`'s
-`voice`, which `AgentRenderer` sets from an Appspec) take a `voice`. The least
+`voice`, which `AgentRenderer` sets from an agent spec) take a `voice`. The least
 is the microphone alone, heard with the models on Datalayer's CDN:
 
 ```tsx
@@ -275,11 +275,11 @@ import { ChatFloating } from '@datalayer/agent-runtimes/lib/chat';
 />;
 ```
 
-An application's page has its voice from its Appspec: `AgentRenderer` takes a
+An agent's page has its voice from its agent spec: `AgentRenderer` takes a
 `speech` (`{ speechUrl, token }`, where the speech service is) and turns
 `interface.voice` into the chat's `voice` (`chatVoiceOf`); a host that gives
 no `speech` draws it without a voice. Its consent to the microphone is
-remembered under the application's id.
+remembered under the agent's id.
 
 The models are fetched only from `modelsUrl`, laid out as the pinned store is
 (`<provider>/<model id>/<path>`, the provider the organisation that published the model: `usefulsensors/moonshine-tiny-en/…`), together with onnxruntime-web's WASM
@@ -290,7 +290,7 @@ asks to learn a file's size (`Range: bytes=0-0`), and any other part is
 refused. They are fetched on first use, with the progress shown, and kept in
 the browser's cache. Before the browser asks for the microphone the first time,
 one sentence says where the audio goes, and the answer is remembered for each
-application.
+agent.
 
 ## Run the example
 
@@ -434,7 +434,7 @@ kept. A source given by address, another type, a missing token or the
 service's refusal is answered `422` in a sentence before the run starts.
 
 Over A2A, an agent's card lists the audio types among its `defaultInputModes`
-(an application's card, which names text, does not). A `message/send` or
+(an agent's card, which names text, does not). A `message/send` or
 `message/stream` whose message holds a file part of one of those types, its
 `bytes` inline, is heard the same way once the caller is admitted, before the
 task is made: the agent is given the transcript, and the message's
