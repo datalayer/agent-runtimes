@@ -11,7 +11,7 @@ emoji: 🎬
 entry: desk
 cast:
 - member: desk
-  app: support-desk
+  agent: support-desk
   role: initiator
   runs_in: browser
   talks_to:
@@ -23,7 +23,7 @@ cast:
     it answers without adding to it. Do not question the audience first: nobody is there to
     answer you back.'
 - member: sales
-  app: sales
+  agent: sales
   runs_in: browser
   persona:
     name: Sales
