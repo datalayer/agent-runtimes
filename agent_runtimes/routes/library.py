@@ -42,7 +42,6 @@ ARTIFACT_TYPES = frozenset(
         "report",
         "investigation",
         "evaluator",
-        "app",
     }
 )
 
