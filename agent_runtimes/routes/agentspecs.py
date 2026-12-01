@@ -455,14 +455,12 @@ async def its_owner(
     What ai-agents keeps a deployment on a runtime with — its agent served
     over A2A or not, its principal renewed, which agent serves it — answers
     the deployment's owner alone, whose own token, or the key IAM mints of
-    them, ai-agents sends (the release gates, decided 14 October
-    2026): another person, signed in or not, is refused. The owner is the
+    them, ai-agents sends: another person, signed in or not, is refused. The owner is the
     account the deployment's principal is of, as its token held here says
     (`principal.owner_of`); a deployment none is held for is nobody's, and
     refused to everybody but the pod.
 
-    An organization's deployment is its administrators' (decided 14 October
-    2026): a person IAM says has the organization's administrator role
+    An organization's deployment is its administrators': a person IAM says has the organization's administrator role
     (`principal.administers`, asked with their own token ``bearer``) counts
     as its owner; a member without it is refused. When IAM cannot say, the
     caller is refused (503).

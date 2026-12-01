@@ -1268,7 +1268,7 @@ class CreateAgentRequest(BaseModel):
         """Refuse `tools`: the field is `backend_tools` (`backendTools`)."""
         if isinstance(data, dict) and "tools" in data:
             raise ValueError(
-                "`tools` is now `backend_tools` (`backendTools`): the tools that run "
+                "a request says `backend_tools` (`backendTools`), not `tools`: the tools that run "
                 "on the runtime, as `frontend_tools` are those that run on the page"
             )
         return data

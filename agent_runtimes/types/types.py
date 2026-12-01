@@ -2252,13 +2252,13 @@ class Agentspec(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _says_backend_tools(cls, data: Any) -> Any:
-        """Refuse `tools`: the field is `backend_tools` (agentspecs >= 0.0.36)."""
+        """Refuse `tools`: the field is `backend_tools`."""
         if isinstance(data, dict) and "tools" in data:
             raise ValueError(
                 "an agent spec says `backend_tools`, not `tools`: the tools that run "
                 "on the runtime, as `frontend_tools` are those that run on the page"
             )
-        # `ui_plugin` is `ui`: an old spec is refused, not read.
+        # The field is `ui`.
         old = [
             key
             for key in ("ui_plugin", "uiPlugin", "ui_extension", "uiExtension")
