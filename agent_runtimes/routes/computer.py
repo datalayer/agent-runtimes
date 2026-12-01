@@ -214,7 +214,7 @@ async def describe(agent: str, request: Request) -> Dict[str, Any]:
     holder = holder_of(agent)
     return {
         "agent": agent,
-        "app": app.id,
+        "agentspec": app.id,
         "parts": parts_on(app),
         # Whether a browser is installed where its agent runs, and the page
         # it has open: its browser starts on its first page.

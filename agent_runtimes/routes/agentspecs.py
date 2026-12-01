@@ -3187,7 +3187,7 @@ async def app_memories(
     memory = _memory_of(app, await _whose(request))
     listed = await memory.list_all(limit=limit)
     return {
-        "app": app,
+        "agentspec": app,
         "count": len(listed),
         "memories": [_remembered(entry) for entry in listed],
     }

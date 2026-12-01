@@ -410,7 +410,7 @@ def test_its_owner_reads_what_it_remembers(
     answer = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada"))
     assert answer.status_code == 200, answer.text
     body = answer.json()
-    assert (body["app"], body["count"]) == ("app-1", 2)
+    assert (body["agentspec"], body["count"]) == ("app-1", 2)
     assert body["memories"][0] == {
         "id": remembered["boss"],
         "memory": "Mail from Grace is urgent",

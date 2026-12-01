@@ -187,7 +187,7 @@ async def test_approved_it_is_saved_as_a_page_of_the_space_and_its_link_answered
     assert state == markdown_document(
         "Weekly digest", DIGEST + "\n\n*Written by 👀 Weekly Digest.*"
     )
-    assert written.about["app"] == {
+    assert written.about["agentspec"] == {
         "id": "weekly-digest",
         "uid": "app-1",
         "name": "Weekly Digest",
@@ -365,8 +365,8 @@ def test_the_page_names_the_application_and_the_person_it_acted_for() -> None:
         on_its_own=False,
         session="s-1",
     ) == {
-        "saved_by": "agent.app",
-        "app": {
+        "saved_by": "agent",
+        "agentspec": {
             "id": "weekly-digest",
             "uid": "app-1",
             "name": "Weekly Digest",

@@ -148,8 +148,8 @@ def authorship(
     ``sub`` and ``name``, kept as ``for_user``.
     """
     about: Dict[str, Any] = {
-        "saved_by": "agent.app",
-        "app": {
+        "saved_by": "agent",
+        "agentspec": {
             "id": app.id,
             "uid": agentspec_uid,
             "name": app.name or app.id,

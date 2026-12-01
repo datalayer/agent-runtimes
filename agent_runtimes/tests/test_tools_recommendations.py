@@ -894,7 +894,7 @@ async def test_the_weeks_report_is_written_as_a_page_of_the_space_it_may_write(
     # Who wrote it: the agent, on its own, for nobody — and which report.
     about = written["about"]
     assert (
-        about["saved_by"] == "agent.app" and about["app"]["id"] == "aws-steward-agent"
+        about["saved_by"] == "agent" and about["agentspec"]["id"] == "aws-steward-agent"
     )
     assert (about["deployment"], about["on_its_own"], about["for"]) == (
         "dep-1",
