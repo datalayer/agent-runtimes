@@ -35,7 +35,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
     folder="a2ui-surface",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/a2ui-surface",
+        module="lib/agents/plugins/a2ui-surface",
         export="A2uiSurfacePlugin",
         kind="plugin",
     ),
@@ -1085,7 +1085,7 @@ A2UI_VIEW_UI_0_0_1 = UISpec(
     folder="a2ui",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/a2ui",
+        module="lib/agents/plugins/a2ui",
         export="A2uiPlugin",
         kind="plugin",
     ),
@@ -1116,7 +1116,7 @@ AGENTSPECS_UI_0_0_1 = UISpec(
     folder="agentspecs",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/agentspecs",
+        module="lib/agents/plugins/agentspecs",
         export="AgentspecsPlugin",
         kind="plugin",
     ),
@@ -1147,7 +1147,7 @@ ANALYSIS_HEADER_UI_0_0_1 = UISpec(
     folder="analysis-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/analysis-header",
+        module="lib/agents/plugins/analysis-header",
         export="analysisHeaderPlugin",
         kind="factory",
     ),
@@ -1207,8 +1207,8 @@ APP_ACTIVITY_UI_0_0_1 = UISpec(
     folder="app-activity",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-activity",
-        export="defineAppActivityPlugin",
+        module="lib/agents/plugins/app-activity",
+        export="defineAgentActivityPlugin",
         kind="factory",
     ),
     per="application",
@@ -1238,8 +1238,8 @@ APP_COMPONENTS_UI_0_0_1 = UISpec(
     folder="app-components",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-components",
-        export="defineAppComponentsPlugin",
+        module="lib/agents/plugins/app-components",
+        export="defineAgentComponentsPlugin",
         kind="factory",
     ),
     per="application",
@@ -1269,8 +1269,8 @@ APP_COMPUTER_UI_0_0_1 = UISpec(
     folder="app-computer",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-computer",
-        export="defineAppComputerPlugin",
+        module="lib/agents/plugins/app-computer",
+        export="defineAgentComputerPlugin",
         kind="factory",
     ),
     per="application",
@@ -1300,8 +1300,8 @@ APP_ELEMENTS_UI_0_0_1 = UISpec(
     folder="app-elements",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-elements",
-        export="AppElementsPlugin",
+        module="lib/agents/plugins/app-elements",
+        export="AgentElementsPlugin",
         kind="plugin",
     ),
     per=None,
@@ -1331,8 +1331,8 @@ APP_PAGE_UI_0_0_1 = UISpec(
     folder="app-page",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-page",
-        export="defineAppPagePlugin",
+        module="lib/agents/plugins/app-page",
+        export="defineAgentPagePlugin",
         kind="factory",
     ),
     per="application",
@@ -1362,8 +1362,8 @@ APP_RULES_UI_0_0_1 = UISpec(
     folder="app-rules",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-rules",
-        export="defineAppRulesPlugin",
+        module="lib/agents/plugins/app-rules",
+        export="defineAgentRulesPlugin",
         kind="factory",
     ),
     per="application",
@@ -1393,7 +1393,7 @@ AWS_HEADER_UI_0_0_1 = UISpec(
     folder="aws-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/aws-header",
+        module="lib/agents/plugins/aws-header",
         export="awsHeaderPlugin",
         kind="factory",
     ),
@@ -1463,7 +1463,7 @@ AWS_SAVINGS_BADGE_UI_0_0_1 = UISpec(
     folder="aws-savings-badge",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/aws-savings-badge",
+        module="lib/agents/plugins/aws-savings-badge",
         export="awsSavingsBadgePlugin",
         kind="factory",
     ),
@@ -1494,7 +1494,7 @@ AWS_SAVINGS_UI_0_0_1 = UISpec(
     folder="aws-savings",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/aws-savings",
+        module="lib/agents/plugins/aws-savings",
         export="AwsSavingsPlugin",
         kind="plugin",
     ),
@@ -1525,7 +1525,7 @@ BANK_RECONCILIATION_UI_0_0_1 = UISpec(
     folder="bank-reconciliation",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/bank-reconciliation",
+        module="lib/agents/plugins/bank-reconciliation",
         export="BankReconciliationPlugin",
         kind="plugin",
     ),
@@ -1556,7 +1556,7 @@ BASKET_TOTAL_UI_0_0_1 = UISpec(
     folder="basket-total",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/basket-total",
+        module="lib/agents/plugins/basket-total",
         export="basketTotalPlugin",
         kind="factory",
     ),
@@ -1587,7 +1587,7 @@ BELGIAN_FEDERAL_UI_0_0_1 = UISpec(
     folder="belgian-federal",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/belgian-federal",
+        module="lib/agents/plugins/belgian-federal",
         export="BelgianFederalPlugin",
         kind="plugin",
     ),
@@ -1618,7 +1618,7 @@ BLUESKY_POST_PREVIEW_UI_0_0_1 = UISpec(
     folder="bluesky-post-preview",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/bluesky-post-preview",
+        module="lib/agents/plugins/bluesky-post-preview",
         export="BlueskyPostPreviewPlugin",
         kind="plugin",
     ),
@@ -1649,7 +1649,7 @@ BOOKS_HEADER_UI_0_0_1 = UISpec(
     folder="books-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/books-header",
+        module="lib/agents/plugins/books-header",
         export="booksHeaderPlugin",
         kind="factory",
     ),
@@ -1716,7 +1716,7 @@ BROWSER_SESSION_UI_0_0_1 = UISpec(
     folder="browser-session",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/browser-session",
+        module="lib/agents/plugins/browser-session",
         export="BrowserSessionPlugin",
         kind="plugin",
     ),
@@ -1747,7 +1747,7 @@ CANVAS_BLOCKS_UI_0_0_1 = UISpec(
     folder="canvas-blocks",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/canvas-blocks",
+        module="lib/agents/plugins/canvas-blocks",
         export="CANVAS_BLOCK_PLUGINS",
         kind="plugins",
     ),
@@ -1778,7 +1778,7 @@ CANVAS_PARTS_UI_0_0_1 = UISpec(
     folder="canvas-parts",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/canvas-parts",
+        module="lib/agents/plugins/canvas-parts",
         export="CANVAS_PART_PLUGINS",
         kind="plugins",
     ),
@@ -1809,7 +1809,7 @@ CHAT_EXTRAS_UI_0_0_1 = UISpec(
     folder="chat-extras",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/chat-extras",
+        module="lib/agents/plugins/chat-extras",
         export="createChatExtrasPlugin",
         kind="factory",
     ),
@@ -1840,7 +1840,7 @@ CHAT_HEADER_UI_0_0_1 = UISpec(
     folder="chat-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/chat-header",
+        module="lib/agents/plugins/chat-header",
         export="ChatHeaderPlugin",
         kind="plugin",
     ),
@@ -1871,7 +1871,7 @@ CHAT_VIEW_UI_0_0_1 = UISpec(
     folder="chat-view",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/chat-view",
+        module="lib/agents/plugins/chat-view",
         export="ChatViewPlugin",
         kind="plugin",
     ),
@@ -1902,7 +1902,7 @@ CHAT_UI_0_0_1 = UISpec(
     folder="chat",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/chat",
+        module="lib/agents/plugins/chat",
         export="ChatPlugin",
         kind="plugin",
     ),
@@ -2025,7 +2025,7 @@ COMMANDS_UI_0_0_1 = UISpec(
     folder="commands",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/commands",
+        module="lib/agents/plugins/commands",
         export="AgentCommandsPlugin",
         kind="plugin",
     ),
@@ -2056,7 +2056,7 @@ COMPOSER_PORTAL_UI_0_0_1 = UISpec(
     folder="composer-portal",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/composer-portal",
+        module="lib/agents/plugins/composer-portal",
         export="composerPortalPlugin",
         kind="factory",
     ),
@@ -2087,7 +2087,7 @@ DOCUMENT_TOOLBAR_UI_0_0_1 = UISpec(
     folder="document-toolbar",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/document-toolbar",
+        module="lib/agents/plugins/document-toolbar",
         export="DocumentToolbarPlugin",
         kind="plugin",
     ),
@@ -2118,7 +2118,7 @@ DOCUMENT_VIEW_UI_0_0_1 = UISpec(
     folder="document-view",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/document-view",
+        module="lib/agents/plugins/document-view",
         export="DocumentViewPlugin",
         kind="plugin",
     ),
@@ -2149,7 +2149,7 @@ DOCUMENT_UI_0_0_1 = UISpec(
     folder="document",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/document",
+        module="lib/agents/plugins/document",
         export="DocumentPlugin",
         kind="plugin",
     ),
@@ -2180,7 +2180,7 @@ EARTH_AREA_UI_0_0_1 = UISpec(
     folder="earth-area",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/earth-area",
+        module="lib/agents/plugins/earth-area",
         export="earthAreaPlugin",
         kind="factory",
     ),
@@ -2211,7 +2211,7 @@ EARTH_HEADER_UI_0_0_1 = UISpec(
     folder="earth-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/earth-header",
+        module="lib/agents/plugins/earth-header",
         export="earthHeaderPlugin",
         kind="factory",
     ),
@@ -2271,7 +2271,7 @@ EARTH_INDEX_UI_0_0_1 = UISpec(
     folder="earth-index",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/earth-index",
+        module="lib/agents/plugins/earth-index",
         export="EarthIndexPlugin",
         kind="plugin",
     ),
@@ -2302,7 +2302,7 @@ EARTH_SCENES_UI_0_0_1 = UISpec(
     folder="earth-scenes",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/earth-scenes",
+        module="lib/agents/plugins/earth-scenes",
         export="EarthScenesPlugin",
         kind="plugin",
     ),
@@ -2333,7 +2333,7 @@ INPUT_PROMPT_UI_0_0_1 = UISpec(
     folder="input-prompt",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/input-prompt",
+        module="lib/agents/plugins/input-prompt",
         export="InputPromptPlugin",
         kind="plugin",
     ),
@@ -2364,7 +2364,7 @@ LINKEDIN_LINK_UI_0_0_1 = UISpec(
     folder="linkedin-link",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/linkedin-link",
+        module="lib/agents/plugins/linkedin-link",
         export="linkedInLinkPlugin",
         kind="factory",
     ),
@@ -2395,7 +2395,7 @@ LINKEDIN_POST_PREVIEW_UI_0_0_1 = UISpec(
     folder="linkedin-post-preview",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/linkedin-post-preview",
+        module="lib/agents/plugins/linkedin-post-preview",
         export="LinkedInPostPreviewPlugin",
         kind="plugin",
     ),
@@ -2426,7 +2426,7 @@ MODELS_UI_0_0_1 = UISpec(
     folder="models",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/models",
+        module="lib/agents/plugins/models",
         export="ModelsPlugin",
         kind="plugin",
     ),
@@ -2457,7 +2457,7 @@ NOTEBOOK_HEADER_UI_0_0_2 = UISpec(
     folder="notebook-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notebook-header",
+        module="lib/agents/plugins/notebook-header",
         export="notebookHeaderPlugin",
         kind="factory",
     ),
@@ -2517,7 +2517,7 @@ NOTEBOOK_TOOLBAR_UI_0_0_1 = UISpec(
     folder="notebook-toolbar",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notebook-toolbar",
+        module="lib/agents/plugins/notebook-toolbar",
         export="NotebookToolbarPlugin",
         kind="plugin",
     ),
@@ -2548,7 +2548,7 @@ NOTEBOOK_VIEW_UI_0_0_1 = UISpec(
     folder="notebook-view",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notebook-view",
+        module="lib/agents/plugins/notebook-view",
         export="NotebookViewPlugin",
         kind="plugin",
     ),
@@ -2579,7 +2579,7 @@ NOTEBOOK_UI_0_0_1 = UISpec(
     folder="notebook",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notebook",
+        module="lib/agents/plugins/notebook",
         export="NotebookPlugin",
         kind="plugin",
     ),
@@ -2610,7 +2610,7 @@ NOTICES_UI_0_0_1 = UISpec(
     folder="notices",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notices",
+        module="lib/agents/plugins/notices",
         export="NoticesPlugin",
         kind="plugin",
     ),
@@ -2641,7 +2641,7 @@ ODOO_CONTEXT_UI_0_0_1 = UISpec(
     folder="odoo-context",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/odoo-context",
+        module="lib/agents/plugins/odoo-context",
         export="odooContextPlugin",
         kind="factory",
     ),
@@ -2672,7 +2672,7 @@ PAGE_DECK_UI_0_0_1 = UISpec(
     folder="page-deck",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-deck",
+        module="lib/agents/plugins/page-deck",
         export="PageDeckPlugin",
         kind="plugin",
     ),
@@ -2703,7 +2703,7 @@ PAGE_DOCUMENT_UI_0_0_1 = UISpec(
     folder="page-document",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-document",
+        module="lib/agents/plugins/page-document",
         export="PageDocumentPlugin",
         kind="plugin",
     ),
@@ -2734,7 +2734,7 @@ PAGE_EXCALIDRAW_UI_0_0_1 = UISpec(
     folder="page-excalidraw",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-excalidraw",
+        module="lib/agents/plugins/page-excalidraw",
         export="PageExcalidrawPlugin",
         kind="plugin",
     ),
@@ -2765,7 +2765,7 @@ PAGE_LAYOUT_UI_0_0_1 = UISpec(
     folder="page-layout",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-layout",
+        module="lib/agents/plugins/page-layout",
         export="AgentPageLayoutPlugin",
         kind="plugin",
     ),
@@ -2858,7 +2858,7 @@ PAGE_MERMAID_UI_0_0_1 = UISpec(
     folder="page-mermaid",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-mermaid",
+        module="lib/agents/plugins/page-mermaid",
         export="PageMermaidPlugin",
         kind="plugin",
     ),
@@ -2889,7 +2889,7 @@ PAGE_NOTEBOOK_UI_0_0_1 = UISpec(
     folder="page-notebook",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-notebook",
+        module="lib/agents/plugins/page-notebook",
         export="PageNotebookPlugin",
         kind="plugin",
     ),
@@ -2920,7 +2920,7 @@ PAGE_REACT_FLOW_UI_0_0_1 = UISpec(
     folder="page-react-flow",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-react-flow",
+        module="lib/agents/plugins/page-react-flow",
         export="PageReactFlowPlugin",
         kind="plugin",
     ),
@@ -2951,7 +2951,7 @@ PAGE_SHEET_UI_0_0_1 = UISpec(
     folder="page-sheet",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-sheet",
+        module="lib/agents/plugins/page-sheet",
         export="PageSheetPlugin",
         kind="plugin",
     ),
@@ -2982,7 +2982,7 @@ PLUGIN_MANAGER_UI_0_0_1 = UISpec(
     folder="plugin-manager",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/plugin-manager",
+        module="lib/agents/plugins/plugin-manager",
         export="pluginManagerPlugin",
         kind="factory",
     ),
@@ -3013,7 +3013,7 @@ POPPY_PURCHASE_UI_0_0_1 = UISpec(
     folder="poppy-purchase",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/poppy-purchase",
+        module="lib/agents/plugins/poppy-purchase",
         export="PapPurchasePlugin",
         kind="plugin",
     ),
@@ -3044,7 +3044,7 @@ POPPY_SIGN_IN_UI_0_0_1 = UISpec(
     folder="poppy-sign-in",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/poppy-sign-in",
+        module="lib/agents/plugins/poppy-sign-in",
         export="PapSignInPlugin",
         kind="plugin",
     ),
@@ -3075,7 +3075,7 @@ PRODUCT_CARDS_UI_0_0_1 = UISpec(
     folder="product-cards",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/product-cards",
+        module="lib/agents/plugins/product-cards",
         export="ProductCardsPlugin",
         kind="plugin",
     ),
@@ -3106,7 +3106,7 @@ PRODUCT_COMPARISON_UI_0_0_1 = UISpec(
     folder="product-comparison",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/product-comparison",
+        module="lib/agents/plugins/product-comparison",
         export="ProductComparisonPlugin",
         kind="plugin",
     ),
@@ -3137,7 +3137,7 @@ PROMPT_UI_0_0_1 = UISpec(
     folder="prompt",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/prompt",
+        module="lib/agents/plugins/prompt",
         export="PromptPlugin",
         kind="plugin",
     ),
@@ -3168,7 +3168,7 @@ PUBLIC_LIBRARY_UI_0_0_1 = UISpec(
     folder="public-library",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/public-library",
+        module="lib/agents/plugins/public-library",
         export="PublicLibraryPlugin",
         kind="plugin",
     ),
@@ -3199,7 +3199,7 @@ SHOP_HEADER_UI_0_0_1 = UISpec(
     folder="shop-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/shop-header",
+        module="lib/agents/plugins/shop-header",
         export="shopHeaderPlugin",
         kind="factory",
     ),
@@ -3266,7 +3266,7 @@ SHOPPING_BASKET_UI_0_0_1 = UISpec(
     folder="shopping-basket",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/shopping-basket",
+        module="lib/agents/plugins/shopping-basket",
         export="ShoppingBasketPlugin",
         kind="plugin",
     ),
@@ -3297,7 +3297,7 @@ SIDE_PANELS_UI_0_0_1 = UISpec(
     folder="side-panels",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/side-panels",
+        module="lib/agents/plugins/side-panels",
         export="SidePanelsPlugin",
         kind="plugin",
     ),
@@ -3328,7 +3328,7 @@ SOCIAL_ACCOUNTS_UI_0_0_1 = UISpec(
     folder="social-accounts",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/social-accounts",
+        module="lib/agents/plugins/social-accounts",
         export="socialAccountsPlugin",
         kind="factory",
     ),
@@ -3359,7 +3359,7 @@ SOCIAL_HEADER_UI_0_0_1 = UISpec(
     folder="social-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/social-header",
+        module="lib/agents/plugins/social-header",
         export="socialHeaderPlugin",
         kind="factory",
     ),
@@ -3419,7 +3419,7 @@ SPACES_UI_0_0_1 = UISpec(
     folder="spaces",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/spaces",
+        module="lib/agents/plugins/spaces",
         export="SpacesPlugin",
         kind="plugin",
     ),
@@ -3450,7 +3450,7 @@ SPREADSHEET_VIEW_UI_0_0_1 = UISpec(
     folder="spreadsheet-view",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/spreadsheet-view",
+        module="lib/agents/plugins/spreadsheet-view",
         export="SpreadsheetViewPlugin",
         kind="plugin",
     ),
@@ -3481,7 +3481,7 @@ SPREADSHEET_UI_0_0_1 = UISpec(
     folder="spreadsheet",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/spreadsheet",
+        module="lib/agents/plugins/spreadsheet",
         export="SpreadsheetPlugin",
         kind="plugin",
     ),
@@ -3512,7 +3512,7 @@ STRIPE_CHECKOUT_UI_0_0_1 = UISpec(
     folder="stripe-checkout",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/stripe-checkout",
+        module="lib/agents/plugins/stripe-checkout",
         export="StripeCheckoutPlugin",
         kind="plugin",
     ),
@@ -3543,7 +3543,7 @@ SUBAGENT_ACTIVITY_UI_0_0_1 = UISpec(
     folder="subagent-activity",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/subagent-activity",
+        module="lib/agents/plugins/subagent-activity",
         export="SubagentActivityPlugin",
         kind="plugin",
     ),
@@ -3574,7 +3574,7 @@ TRIAL_BALANCE_UI_0_0_1 = UISpec(
     folder="trial-balance",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trial-balance",
+        module="lib/agents/plugins/trial-balance",
         export="TrialBalancePlugin",
         kind="plugin",
     ),
@@ -3605,7 +3605,7 @@ TRIP_BUDGET_UI_0_0_1 = UISpec(
     folder="trip-budget",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-budget",
+        module="lib/agents/plugins/trip-budget",
         export="TripBudgetPlugin",
         kind="plugin",
     ),
@@ -3636,7 +3636,7 @@ TRIP_HEADER_UI_0_0_1 = UISpec(
     folder="trip-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-header",
+        module="lib/agents/plugins/trip-header",
         export="tripHeaderPlugin",
         kind="factory",
     ),
@@ -3703,7 +3703,7 @@ TRIP_ITINERARY_UI_0_0_1 = UISpec(
     folder="trip-itinerary",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-itinerary",
+        module="lib/agents/plugins/trip-itinerary",
         export="TripItineraryPlugin",
         kind="plugin",
     ),
@@ -3734,7 +3734,7 @@ TRIP_MAP_UI_0_0_1 = UISpec(
     folder="trip-map",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-map",
+        module="lib/agents/plugins/trip-map",
         export="TripMapPlugin",
         kind="plugin",
     ),
@@ -3765,7 +3765,7 @@ TRIP_OPTIONS_UI_0_0_1 = UISpec(
     folder="trip-options",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-options",
+        module="lib/agents/plugins/trip-options",
         export="TripOptionsPlugin",
         kind="plugin",
     ),
@@ -3796,7 +3796,7 @@ TRIP_SUMMARY_UI_0_0_1 = UISpec(
     folder="trip-summary",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-summary",
+        module="lib/agents/plugins/trip-summary",
         export="tripSummaryPlugin",
         kind="factory",
     ),
@@ -3827,7 +3827,7 @@ VAT_SUMMARY_UI_0_0_1 = UISpec(
     folder="vat-summary",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/vat-summary",
+        module="lib/agents/plugins/vat-summary",
         export="VatSummaryPlugin",
         kind="plugin",
     ),
@@ -3858,7 +3858,7 @@ WINDOW_FRAME_UI_0_0_1 = UISpec(
     folder="window-frame",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/window-frame",
+        module="lib/agents/plugins/window-frame",
         export="WindowFramePlugin",
         kind="plugin",
     ),
@@ -3889,7 +3889,7 @@ X_BUDGET_UI_0_0_1 = UISpec(
     folder="x-budget",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/x-budget",
+        module="lib/agents/plugins/x-budget",
         export="xBudgetPlugin",
         kind="factory",
     ),
@@ -3920,7 +3920,7 @@ X_POST_PREVIEW_UI_0_0_1 = UISpec(
     folder="x-post-preview",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/x-post-preview",
+        module="lib/agents/plugins/x-post-preview",
         export="XPostPreviewPlugin",
         kind="plugin",
     ),

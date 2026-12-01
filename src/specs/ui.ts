@@ -26,7 +26,7 @@ export const A2UI_SURFACE_UI_0_0_1: UISpec = {
   folder: 'a2ui-surface',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/a2ui-surface',
+    module: 'lib/agents/plugins/a2ui-surface',
     export: 'A2uiSurfacePlugin',
     kind: 'plugin',
   },
@@ -1122,7 +1122,7 @@ export const A2UI_VIEW_UI_0_0_1: UISpec = {
   folder: 'a2ui',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/a2ui',
+    module: 'lib/agents/plugins/a2ui',
     export: 'A2uiPlugin',
     kind: 'plugin',
   },
@@ -1150,7 +1150,7 @@ export const AGENTSPECS_UI_0_0_1: UISpec = {
   folder: 'agentspecs',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/agentspecs',
+    module: 'lib/agents/plugins/agentspecs',
     export: 'AgentspecsPlugin',
     kind: 'plugin',
   },
@@ -1179,7 +1179,7 @@ export const ANALYSIS_HEADER_UI_0_0_1: UISpec = {
   folder: 'analysis-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/analysis-header',
+    module: 'lib/agents/plugins/analysis-header',
     export: 'analysisHeaderPlugin',
     kind: 'factory',
   },
@@ -1241,8 +1241,8 @@ export const APP_ACTIVITY_UI_0_0_1: UISpec = {
   folder: 'app-activity',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/app-activity',
-    export: 'defineAppActivityPlugin',
+    module: 'lib/agents/plugins/app-activity',
+    export: 'defineAgentActivityPlugin',
     kind: 'factory',
   },
   per: 'application',
@@ -1271,8 +1271,8 @@ export const APP_COMPONENTS_UI_0_0_1: UISpec = {
   folder: 'app-components',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/app-components',
-    export: 'defineAppComponentsPlugin',
+    module: 'lib/agents/plugins/app-components',
+    export: 'defineAgentComponentsPlugin',
     kind: 'factory',
   },
   per: 'application',
@@ -1301,8 +1301,8 @@ export const APP_COMPUTER_UI_0_0_1: UISpec = {
   folder: 'app-computer',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/app-computer',
-    export: 'defineAppComputerPlugin',
+    module: 'lib/agents/plugins/app-computer',
+    export: 'defineAgentComputerPlugin',
     kind: 'factory',
   },
   per: 'application',
@@ -1331,8 +1331,8 @@ export const APP_ELEMENTS_UI_0_0_1: UISpec = {
   folder: 'app-elements',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/app-elements',
-    export: 'AppElementsPlugin',
+    module: 'lib/agents/plugins/app-elements',
+    export: 'AgentElementsPlugin',
     kind: 'plugin',
   },
   contributions: {
@@ -1359,8 +1359,8 @@ export const APP_PAGE_UI_0_0_1: UISpec = {
   folder: 'app-page',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/app-page',
-    export: 'defineAppPagePlugin',
+    module: 'lib/agents/plugins/app-page',
+    export: 'defineAgentPagePlugin',
     kind: 'factory',
   },
   per: 'application',
@@ -1389,8 +1389,8 @@ export const APP_RULES_UI_0_0_1: UISpec = {
   folder: 'app-rules',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/app-rules',
-    export: 'defineAppRulesPlugin',
+    module: 'lib/agents/plugins/app-rules',
+    export: 'defineAgentRulesPlugin',
     kind: 'factory',
   },
   per: 'application',
@@ -1419,7 +1419,7 @@ export const AWS_HEADER_UI_0_0_1: UISpec = {
   folder: 'aws-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/aws-header',
+    module: 'lib/agents/plugins/aws-header',
     export: 'awsHeaderPlugin',
     kind: 'factory',
   },
@@ -1507,7 +1507,7 @@ export const AWS_SAVINGS_BADGE_UI_0_0_1: UISpec = {
   folder: 'aws-savings-badge',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/aws-savings-badge',
+    module: 'lib/agents/plugins/aws-savings-badge',
     export: 'awsSavingsBadgePlugin',
     kind: 'factory',
   },
@@ -1536,7 +1536,7 @@ export const AWS_SAVINGS_UI_0_0_1: UISpec = {
   folder: 'aws-savings',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/aws-savings',
+    module: 'lib/agents/plugins/aws-savings',
     export: 'AwsSavingsPlugin',
     kind: 'plugin',
   },
@@ -1565,7 +1565,7 @@ export const BANK_RECONCILIATION_UI_0_0_1: UISpec = {
   folder: 'bank-reconciliation',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/bank-reconciliation',
+    module: 'lib/agents/plugins/bank-reconciliation',
     export: 'BankReconciliationPlugin',
     kind: 'plugin',
   },
@@ -1594,7 +1594,7 @@ export const BASKET_TOTAL_UI_0_0_1: UISpec = {
   folder: 'basket-total',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/basket-total',
+    module: 'lib/agents/plugins/basket-total',
     export: 'basketTotalPlugin',
     kind: 'factory',
   },
@@ -1623,7 +1623,7 @@ export const BELGIAN_FEDERAL_UI_0_0_1: UISpec = {
   folder: 'belgian-federal',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/belgian-federal',
+    module: 'lib/agents/plugins/belgian-federal',
     export: 'BelgianFederalPlugin',
     kind: 'plugin',
   },
@@ -1656,7 +1656,7 @@ export const BLUESKY_POST_PREVIEW_UI_0_0_1: UISpec = {
   folder: 'bluesky-post-preview',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/bluesky-post-preview',
+    module: 'lib/agents/plugins/bluesky-post-preview',
     export: 'BlueskyPostPreviewPlugin',
     kind: 'plugin',
   },
@@ -1685,7 +1685,7 @@ export const BOOKS_HEADER_UI_0_0_1: UISpec = {
   folder: 'books-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/books-header',
+    module: 'lib/agents/plugins/books-header',
     export: 'booksHeaderPlugin',
     kind: 'factory',
   },
@@ -1765,7 +1765,7 @@ export const BROWSER_SESSION_UI_0_0_1: UISpec = {
   folder: 'browser-session',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/browser-session',
+    module: 'lib/agents/plugins/browser-session',
     export: 'BrowserSessionPlugin',
     kind: 'plugin',
   },
@@ -1794,7 +1794,7 @@ export const CANVAS_BLOCKS_UI_0_0_1: UISpec = {
   folder: 'canvas-blocks',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/canvas-blocks',
+    module: 'lib/agents/plugins/canvas-blocks',
     export: 'CANVAS_BLOCK_PLUGINS',
     kind: 'plugins',
   },
@@ -1824,7 +1824,7 @@ export const CANVAS_PARTS_UI_0_0_1: UISpec = {
   folder: 'canvas-parts',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/canvas-parts',
+    module: 'lib/agents/plugins/canvas-parts',
     export: 'CANVAS_PART_PLUGINS',
     kind: 'plugins',
   },
@@ -1854,7 +1854,7 @@ export const CHAT_EXTRAS_UI_0_0_1: UISpec = {
   folder: 'chat-extras',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/chat-extras',
+    module: 'lib/agents/plugins/chat-extras',
     export: 'createChatExtrasPlugin',
     kind: 'factory',
   },
@@ -1883,7 +1883,7 @@ export const CHAT_HEADER_UI_0_0_1: UISpec = {
   folder: 'chat-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/chat-header',
+    module: 'lib/agents/plugins/chat-header',
     export: 'ChatHeaderPlugin',
     kind: 'plugin',
   },
@@ -1911,7 +1911,7 @@ export const CHAT_VIEW_UI_0_0_1: UISpec = {
   folder: 'chat-view',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/chat-view',
+    module: 'lib/agents/plugins/chat-view',
     export: 'ChatViewPlugin',
     kind: 'plugin',
   },
@@ -1940,7 +1940,7 @@ export const CHAT_UI_0_0_1: UISpec = {
   folder: 'chat',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/chat',
+    module: 'lib/agents/plugins/chat',
     export: 'ChatPlugin',
     kind: 'plugin',
   },
@@ -2066,7 +2066,7 @@ export const COMMANDS_UI_0_0_1: UISpec = {
   folder: 'commands',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/commands',
+    module: 'lib/agents/plugins/commands',
     export: 'AgentCommandsPlugin',
     kind: 'plugin',
   },
@@ -2095,7 +2095,7 @@ export const COMPOSER_PORTAL_UI_0_0_1: UISpec = {
   folder: 'composer-portal',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/composer-portal',
+    module: 'lib/agents/plugins/composer-portal',
     export: 'composerPortalPlugin',
     kind: 'factory',
   },
@@ -2123,7 +2123,7 @@ export const DOCUMENT_TOOLBAR_UI_0_0_1: UISpec = {
   folder: 'document-toolbar',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/document-toolbar',
+    module: 'lib/agents/plugins/document-toolbar',
     export: 'DocumentToolbarPlugin',
     kind: 'plugin',
   },
@@ -2151,7 +2151,7 @@ export const DOCUMENT_VIEW_UI_0_0_1: UISpec = {
   folder: 'document-view',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/document-view',
+    module: 'lib/agents/plugins/document-view',
     export: 'DocumentViewPlugin',
     kind: 'plugin',
   },
@@ -2179,7 +2179,7 @@ export const DOCUMENT_UI_0_0_1: UISpec = {
   folder: 'document',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/document',
+    module: 'lib/agents/plugins/document',
     export: 'DocumentPlugin',
     kind: 'plugin',
   },
@@ -2208,7 +2208,7 @@ export const EARTH_AREA_UI_0_0_1: UISpec = {
   folder: 'earth-area',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/earth-area',
+    module: 'lib/agents/plugins/earth-area',
     export: 'earthAreaPlugin',
     kind: 'factory',
   },
@@ -2237,7 +2237,7 @@ export const EARTH_HEADER_UI_0_0_1: UISpec = {
   folder: 'earth-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/earth-header',
+    module: 'lib/agents/plugins/earth-header',
     export: 'earthHeaderPlugin',
     kind: 'factory',
   },
@@ -2307,7 +2307,7 @@ export const EARTH_INDEX_UI_0_0_1: UISpec = {
   folder: 'earth-index',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/earth-index',
+    module: 'lib/agents/plugins/earth-index',
     export: 'EarthIndexPlugin',
     kind: 'plugin',
   },
@@ -2336,7 +2336,7 @@ export const EARTH_SCENES_UI_0_0_1: UISpec = {
   folder: 'earth-scenes',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/earth-scenes',
+    module: 'lib/agents/plugins/earth-scenes',
     export: 'EarthScenesPlugin',
     kind: 'plugin',
   },
@@ -2364,7 +2364,7 @@ export const INPUT_PROMPT_UI_0_0_1: UISpec = {
   folder: 'input-prompt',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/input-prompt',
+    module: 'lib/agents/plugins/input-prompt',
     export: 'InputPromptPlugin',
     kind: 'plugin',
   },
@@ -2393,7 +2393,7 @@ export const LINKEDIN_LINK_UI_0_0_1: UISpec = {
   folder: 'linkedin-link',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/linkedin-link',
+    module: 'lib/agents/plugins/linkedin-link',
     export: 'linkedInLinkPlugin',
     kind: 'factory',
   },
@@ -2422,7 +2422,7 @@ export const LINKEDIN_POST_PREVIEW_UI_0_0_1: UISpec = {
   folder: 'linkedin-post-preview',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/linkedin-post-preview',
+    module: 'lib/agents/plugins/linkedin-post-preview',
     export: 'LinkedInPostPreviewPlugin',
     kind: 'plugin',
   },
@@ -2450,7 +2450,7 @@ export const MODELS_UI_0_0_1: UISpec = {
   folder: 'models',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/models',
+    module: 'lib/agents/plugins/models',
     export: 'ModelsPlugin',
     kind: 'plugin',
   },
@@ -2479,7 +2479,7 @@ export const NOTEBOOK_HEADER_UI_0_0_2: UISpec = {
   folder: 'notebook-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/notebook-header',
+    module: 'lib/agents/plugins/notebook-header',
     export: 'notebookHeaderPlugin',
     kind: 'factory',
   },
@@ -2540,7 +2540,7 @@ export const NOTEBOOK_TOOLBAR_UI_0_0_1: UISpec = {
   folder: 'notebook-toolbar',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/notebook-toolbar',
+    module: 'lib/agents/plugins/notebook-toolbar',
     export: 'NotebookToolbarPlugin',
     kind: 'plugin',
   },
@@ -2568,7 +2568,7 @@ export const NOTEBOOK_VIEW_UI_0_0_1: UISpec = {
   folder: 'notebook-view',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/notebook-view',
+    module: 'lib/agents/plugins/notebook-view',
     export: 'NotebookViewPlugin',
     kind: 'plugin',
   },
@@ -2596,7 +2596,7 @@ export const NOTEBOOK_UI_0_0_1: UISpec = {
   folder: 'notebook',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/notebook',
+    module: 'lib/agents/plugins/notebook',
     export: 'NotebookPlugin',
     kind: 'plugin',
   },
@@ -2625,7 +2625,7 @@ export const NOTICES_UI_0_0_1: UISpec = {
   folder: 'notices',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/notices',
+    module: 'lib/agents/plugins/notices',
     export: 'NoticesPlugin',
     kind: 'plugin',
   },
@@ -2658,7 +2658,7 @@ export const ODOO_CONTEXT_UI_0_0_1: UISpec = {
   folder: 'odoo-context',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/odoo-context',
+    module: 'lib/agents/plugins/odoo-context',
     export: 'odooContextPlugin',
     kind: 'factory',
   },
@@ -2687,7 +2687,7 @@ export const PAGE_DECK_UI_0_0_1: UISpec = {
   folder: 'page-deck',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/page-deck',
+    module: 'lib/agents/plugins/page-deck',
     export: 'PageDeckPlugin',
     kind: 'plugin',
   },
@@ -2720,7 +2720,7 @@ export const PAGE_DOCUMENT_UI_0_0_1: UISpec = {
   folder: 'page-document',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/page-document',
+    module: 'lib/agents/plugins/page-document',
     export: 'PageDocumentPlugin',
     kind: 'plugin',
   },
@@ -2753,7 +2753,7 @@ export const PAGE_EXCALIDRAW_UI_0_0_1: UISpec = {
   folder: 'page-excalidraw',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/page-excalidraw',
+    module: 'lib/agents/plugins/page-excalidraw',
     export: 'PageExcalidrawPlugin',
     kind: 'plugin',
   },
@@ -2786,7 +2786,7 @@ export const PAGE_LAYOUT_UI_0_0_1: UISpec = {
   folder: 'page-layout',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/page-layout',
+    module: 'lib/agents/plugins/page-layout',
     export: 'AgentPageLayoutPlugin',
     kind: 'plugin',
   },
@@ -2882,7 +2882,7 @@ export const PAGE_MERMAID_UI_0_0_1: UISpec = {
   folder: 'page-mermaid',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/page-mermaid',
+    module: 'lib/agents/plugins/page-mermaid',
     export: 'PageMermaidPlugin',
     kind: 'plugin',
   },
@@ -2915,7 +2915,7 @@ export const PAGE_NOTEBOOK_UI_0_0_1: UISpec = {
   folder: 'page-notebook',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/page-notebook',
+    module: 'lib/agents/plugins/page-notebook',
     export: 'PageNotebookPlugin',
     kind: 'plugin',
   },
@@ -2948,7 +2948,7 @@ export const PAGE_REACT_FLOW_UI_0_0_1: UISpec = {
   folder: 'page-react-flow',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/page-react-flow',
+    module: 'lib/agents/plugins/page-react-flow',
     export: 'PageReactFlowPlugin',
     kind: 'plugin',
   },
@@ -2981,7 +2981,7 @@ export const PAGE_SHEET_UI_0_0_1: UISpec = {
   folder: 'page-sheet',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/page-sheet',
+    module: 'lib/agents/plugins/page-sheet',
     export: 'PageSheetPlugin',
     kind: 'plugin',
   },
@@ -3014,7 +3014,7 @@ export const PLUGIN_MANAGER_UI_0_0_1: UISpec = {
   folder: 'plugin-manager',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/plugin-manager',
+    module: 'lib/agents/plugins/plugin-manager',
     export: 'pluginManagerPlugin',
     kind: 'factory',
   },
@@ -3043,7 +3043,7 @@ export const POPPY_PURCHASE_UI_0_0_1: UISpec = {
   folder: 'poppy-purchase',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/poppy-purchase',
+    module: 'lib/agents/plugins/poppy-purchase',
     export: 'PapPurchasePlugin',
     kind: 'plugin',
   },
@@ -3072,7 +3072,7 @@ export const POPPY_SIGN_IN_UI_0_0_1: UISpec = {
   folder: 'poppy-sign-in',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/poppy-sign-in',
+    module: 'lib/agents/plugins/poppy-sign-in',
     export: 'PapSignInPlugin',
     kind: 'plugin',
   },
@@ -3101,7 +3101,7 @@ export const PRODUCT_CARDS_UI_0_0_1: UISpec = {
   folder: 'product-cards',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/product-cards',
+    module: 'lib/agents/plugins/product-cards',
     export: 'ProductCardsPlugin',
     kind: 'plugin',
   },
@@ -3130,7 +3130,7 @@ export const PRODUCT_COMPARISON_UI_0_0_1: UISpec = {
   folder: 'product-comparison',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/product-comparison',
+    module: 'lib/agents/plugins/product-comparison',
     export: 'ProductComparisonPlugin',
     kind: 'plugin',
   },
@@ -3159,7 +3159,7 @@ export const PROMPT_UI_0_0_1: UISpec = {
   folder: 'prompt',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/prompt',
+    module: 'lib/agents/plugins/prompt',
     export: 'PromptPlugin',
     kind: 'plugin',
   },
@@ -3188,7 +3188,7 @@ export const PUBLIC_LIBRARY_UI_0_0_1: UISpec = {
   folder: 'public-library',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/public-library',
+    module: 'lib/agents/plugins/public-library',
     export: 'PublicLibraryPlugin',
     kind: 'plugin',
   },
@@ -3221,7 +3221,7 @@ export const SHOP_HEADER_UI_0_0_1: UISpec = {
   folder: 'shop-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/shop-header',
+    module: 'lib/agents/plugins/shop-header',
     export: 'shopHeaderPlugin',
     kind: 'factory',
   },
@@ -3303,7 +3303,7 @@ export const SHOPPING_BASKET_UI_0_0_1: UISpec = {
   folder: 'shopping-basket',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/shopping-basket',
+    module: 'lib/agents/plugins/shopping-basket',
     export: 'ShoppingBasketPlugin',
     kind: 'plugin',
   },
@@ -3332,7 +3332,7 @@ export const SIDE_PANELS_UI_0_0_1: UISpec = {
   folder: 'side-panels',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/side-panels',
+    module: 'lib/agents/plugins/side-panels',
     export: 'SidePanelsPlugin',
     kind: 'plugin',
   },
@@ -3365,7 +3365,7 @@ export const SOCIAL_ACCOUNTS_UI_0_0_1: UISpec = {
   folder: 'social-accounts',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/social-accounts',
+    module: 'lib/agents/plugins/social-accounts',
     export: 'socialAccountsPlugin',
     kind: 'factory',
   },
@@ -3394,7 +3394,7 @@ export const SOCIAL_HEADER_UI_0_0_1: UISpec = {
   folder: 'social-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/social-header',
+    module: 'lib/agents/plugins/social-header',
     export: 'socialHeaderPlugin',
     kind: 'factory',
   },
@@ -3470,7 +3470,7 @@ export const SPACES_UI_0_0_1: UISpec = {
   folder: 'spaces',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/spaces',
+    module: 'lib/agents/plugins/spaces',
     export: 'SpacesPlugin',
     kind: 'plugin',
   },
@@ -3503,7 +3503,7 @@ export const SPREADSHEET_VIEW_UI_0_0_1: UISpec = {
   folder: 'spreadsheet-view',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/spreadsheet-view',
+    module: 'lib/agents/plugins/spreadsheet-view',
     export: 'SpreadsheetViewPlugin',
     kind: 'plugin',
   },
@@ -3531,7 +3531,7 @@ export const SPREADSHEET_UI_0_0_1: UISpec = {
   folder: 'spreadsheet',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/spreadsheet',
+    module: 'lib/agents/plugins/spreadsheet',
     export: 'SpreadsheetPlugin',
     kind: 'plugin',
   },
@@ -3560,7 +3560,7 @@ export const STRIPE_CHECKOUT_UI_0_0_1: UISpec = {
   folder: 'stripe-checkout',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/stripe-checkout',
+    module: 'lib/agents/plugins/stripe-checkout',
     export: 'StripeCheckoutPlugin',
     kind: 'plugin',
   },
@@ -3589,7 +3589,7 @@ export const SUBAGENT_ACTIVITY_UI_0_0_1: UISpec = {
   folder: 'subagent-activity',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/subagent-activity',
+    module: 'lib/agents/plugins/subagent-activity',
     export: 'SubagentActivityPlugin',
     kind: 'plugin',
   },
@@ -3618,7 +3618,7 @@ export const TRIAL_BALANCE_UI_0_0_1: UISpec = {
   folder: 'trial-balance',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/trial-balance',
+    module: 'lib/agents/plugins/trial-balance',
     export: 'TrialBalancePlugin',
     kind: 'plugin',
   },
@@ -3647,7 +3647,7 @@ export const TRIP_BUDGET_UI_0_0_1: UISpec = {
   folder: 'trip-budget',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/trip-budget',
+    module: 'lib/agents/plugins/trip-budget',
     export: 'TripBudgetPlugin',
     kind: 'plugin',
   },
@@ -3676,7 +3676,7 @@ export const TRIP_HEADER_UI_0_0_1: UISpec = {
   folder: 'trip-header',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/trip-header',
+    module: 'lib/agents/plugins/trip-header',
     export: 'tripHeaderPlugin',
     kind: 'factory',
   },
@@ -3757,7 +3757,7 @@ export const TRIP_ITINERARY_UI_0_0_1: UISpec = {
   folder: 'trip-itinerary',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/trip-itinerary',
+    module: 'lib/agents/plugins/trip-itinerary',
     export: 'TripItineraryPlugin',
     kind: 'plugin',
   },
@@ -3786,7 +3786,7 @@ export const TRIP_MAP_UI_0_0_1: UISpec = {
   folder: 'trip-map',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/trip-map',
+    module: 'lib/agents/plugins/trip-map',
     export: 'TripMapPlugin',
     kind: 'plugin',
   },
@@ -3815,7 +3815,7 @@ export const TRIP_OPTIONS_UI_0_0_1: UISpec = {
   folder: 'trip-options',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/trip-options',
+    module: 'lib/agents/plugins/trip-options',
     export: 'TripOptionsPlugin',
     kind: 'plugin',
   },
@@ -3844,7 +3844,7 @@ export const TRIP_SUMMARY_UI_0_0_1: UISpec = {
   folder: 'trip-summary',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/trip-summary',
+    module: 'lib/agents/plugins/trip-summary',
     export: 'tripSummaryPlugin',
     kind: 'factory',
   },
@@ -3873,7 +3873,7 @@ export const VAT_SUMMARY_UI_0_0_1: UISpec = {
   folder: 'vat-summary',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/vat-summary',
+    module: 'lib/agents/plugins/vat-summary',
     export: 'VatSummaryPlugin',
     kind: 'plugin',
   },
@@ -3902,7 +3902,7 @@ export const WINDOW_FRAME_UI_0_0_1: UISpec = {
   folder: 'window-frame',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/window-frame',
+    module: 'lib/agents/plugins/window-frame',
     export: 'WindowFramePlugin',
     kind: 'plugin',
   },
@@ -3931,7 +3931,7 @@ export const X_BUDGET_UI_0_0_1: UISpec = {
   folder: 'x-budget',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/x-budget',
+    module: 'lib/agents/plugins/x-budget',
     export: 'xBudgetPlugin',
     kind: 'factory',
   },
@@ -3960,7 +3960,7 @@ export const X_POST_PREVIEW_UI_0_0_1: UISpec = {
   folder: 'x-post-preview',
   implementation: {
     package: '@datalayer/agent-runtimes',
-    module: 'lib/apps/plugins/x-post-preview',
+    module: 'lib/agents/plugins/x-post-preview',
     export: 'XPostPreviewPlugin',
     kind: 'plugin',
   },

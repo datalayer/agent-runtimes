@@ -49,6 +49,7 @@ CAMEL = {
     "code_tools": "codeTools",
     "mcp_servers": "mcpServers",
     "system_prompt": "systemPrompt",
+    "system_prompt_append": "systemPromptAppend",
     "welcome_message": "welcomeMessage",
     "unavailable_because": "unavailableBecause",
     "signed_fetch": "signedFetch",

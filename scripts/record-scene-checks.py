@@ -36,7 +36,7 @@ name: Probe
 """
 
 SALES = """  - member: sales
-    app: sales
+    agent: sales
     role: initiator
     runs_in: runtime
     persona:
@@ -44,7 +44,7 @@ SALES = """  - member: sales
 """
 
 BOOKS = """  - member: books
-    app: accounting
+    agent: accounting
     role: contributor
     runs_in: runtime
     persona:
@@ -60,7 +60,7 @@ ODOO = """  - member: odoo
 #: One member reaching one system of the setting, for the tool cases.
 TOOL_SCENE = (
     HEAD
-    + "entry: {member}\ncast:\n  - member: {member}\n    app: {app}\n    role: contributor\n"
+    + "entry: {member}\ncast:\n  - member: {member}\n    agent: {agent}\n    role: contributor\n"
     + "    runs_in: runtime\n    persona:\n      name: {persona}\n"
     + "setting:\n  systems:\n    - server: {server}\n      as: Odoo\n"
 )
@@ -475,7 +475,7 @@ rehearsal:
     {
         "name": "a cast under a team says what a member is",
         "yaml": HEAD
-        + "team: sales-and-accounting\ncast:\n  - member: sales\n    app: sales\n    persona:\n      name: Sales\n",
+        + "team: sales-and-accounting\ncast:\n  - member: sales\n    agent: sales\n    persona:\n      name: Sales\n",
     },
     # --- a tool a system is asked for: offered, offered for this, reached ---
     # What agentspecs reads of the catalogue's servers and connections
@@ -484,7 +484,7 @@ rehearsal:
         "name": "a move asks a system for a tool it does not offer",
         "yaml": TOOL_SCENE.format(
             member="books",
-            app="accounting",
+            agent="accounting",
             persona="Accounting",
             server="odoo-accounting",
         )
@@ -494,7 +494,7 @@ rehearsal:
     {
         "name": "a move asks for a tool to do what it does not",
         "yaml": TOOL_SCENE.format(
-            member="crop", app="crop-monitoring", persona="Crop", server="earthdata"
+            member="crop", agent="crop-monitoring", persona="Crop", server="earthdata"
         )
         + "script:\n  - id: look\n    cue:\n      say: What is there\n    expect: It is answered\n    moves:\n"
         + "      - who: crop\n        asks: earthdata\n        over: mcp\n        tool: download_earth_data_granules\n        does: read\n",
@@ -503,7 +503,7 @@ rehearsal:
         "name": "a move asks for a tool no connection of the member offers",
         "yaml": TOOL_SCENE.format(
             member="inbox",
-            app="inbox-triage",
+            agent="inbox-triage",
             persona="Inbox",
             server="google-workspace",
         )
@@ -514,7 +514,7 @@ rehearsal:
         "name": "a rehearsal expects a tool a system does not offer",
         "yaml": TOOL_SCENE.format(
             member="books",
-            app="accounting",
+            agent="accounting",
             persona="Accounting",
             server="odoo-accounting",
         )
