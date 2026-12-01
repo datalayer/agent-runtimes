@@ -285,7 +285,7 @@ def test_the_anonymous_shared_runtime_refuses_a_person_and_asks_ai_inference_for
             return httpx.Response(401, json={"detail": "no"})
         return httpx.Response(
             200,
-            json={"visitor": "tab-ada-0001", "app": "web-research", "expires_in": 200},
+            json={"visitor": "tab-ada-0001", "agent": "web-research", "expires_in": 200},
         )
 
     real = httpx.AsyncClient
@@ -318,7 +318,7 @@ def test_ai_inference_says_whether_a_visitors_address_is_exempt(
     def answer(request: httpx.Request) -> httpx.Response:
         said: Dict[str, Any] = {
             "visitor": "tab-ada-0001",
-            "app": "web-research",
+            "agent": "web-research",
             "expires_in": 200,
         }
         bearer = request.headers["authorization"].removeprefix("Bearer ")
@@ -854,7 +854,7 @@ def test_a_visitors_token_is_verified_where_a_deployment_is_served(
 
     def answer(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
-            200, json={"visitor": "tab-ada-0001", "app": "at:notes", "expires_in": 200}
+            200, json={"visitor": "tab-ada-0001", "agent": "at:notes", "expires_in": 200}
         )
 
     real = httpx.AsyncClient

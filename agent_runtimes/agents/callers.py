@@ -510,7 +510,7 @@ class CallerVerifier:
         caller = Caller(
             kind="visitor",
             uid=visitor,
-            agentspec_uid=str(said.get("app") or ""),
+            agentspec_uid=str(said.get("agent") or ""),
             battle=str(said.get("battle") or ""),
             turns_unlimited=said.get("turns_unlimited") is True,
         )

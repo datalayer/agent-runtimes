@@ -289,15 +289,15 @@ describe('reading the clock', () => {
 });
 
 describe('what a key is for (18 November 2026)', () => {
-  it('names it to the service: an agent, a team or a scene as `app`, a Battle as `battle`', () => {
+  it('names it to the service: an agent, a team or a scene as `agent`, a Battle as `battle`', () => {
     expect(anonymousTokenRequest('team:jupyter')).toEqual({
-      app: 'team:jupyter',
+      agent: 'team:jupyter',
     });
     expect(anonymousTokenRequest('scene:sales-and-accounting')).toEqual({
-      app: 'scene:sales-and-accounting',
+      agent: 'scene:sales-and-accounting',
     });
     expect(anonymousTokenRequest('library:01JABC')).toEqual({
-      app: 'library:01JABC',
+      agent: 'library:01JABC',
     });
     expect(anonymousTokenRequest('battle:pong')).toEqual({ battle: 'pong' });
   });
@@ -307,7 +307,7 @@ describe('what a key is for (18 November 2026)', () => {
     await settle();
     const [, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock
       .calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toEqual({ app: FOR });
+    expect(JSON.parse(String(init.body))).toEqual({ agent: FOR });
   });
 
   it('holds one key for each thing a page runs, apart', async () => {

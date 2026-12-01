@@ -231,16 +231,16 @@ export function tokenLifetimeMs(
 /**
  * What a key is asked for with (18 November 2026): what it is for. A team, a
  * scene, an agent — an example's id, `at:<slug>`, `library:<uid>` —
- * is the service's `app`; `battle:<id>` is the catalogue Battle it is played
+ * is the service's `agent`; `battle:<id>` is the catalogue Battle it is played
  * for, its `battle`.
  */
 export function anonymousTokenRequest(visitorFor: string): {
-  app?: string;
+  agent?: string;
   battle?: string;
 } {
   return visitorFor.startsWith(BATTLE_PREFIX)
     ? { battle: visitorFor.slice(BATTLE_PREFIX.length) }
-    : { app: visitorFor };
+    : { agent: visitorFor };
 }
 
 /** What `visitorFor` says to name a Battle. */

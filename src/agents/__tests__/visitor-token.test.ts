@@ -41,10 +41,10 @@ afterEach(() => {
 describe('a visitor token', () => {
   it('names the agent, and the visitor once there is one', () => {
     expect(visitorTokenRequest('web-research', '')).toEqual({
-      app: 'web-research',
+      agent: 'web-research',
     });
     expect(visitorTokenRequest('at:desk', 'tab-0001-visitor')).toEqual({
-      app: 'at:desk',
+      agent: 'at:desk',
       visitor: 'tab-0001-visitor',
     });
     expect(isVisitorId('short')).toBe(false);
@@ -71,7 +71,7 @@ describe('a visitor token', () => {
     expect(url).toBe(
       'https://core1.datalayer.run/api/ai-inference/v1/anonymous/token',
     );
-    expect(JSON.parse(String(init.body))).toEqual({ app: 'web-research' });
+    expect(JSON.parse(String(init.body))).toEqual({ agent: 'web-research' });
     // Renewed before it runs out.
     expect(minted.renewAt - Date.now()).toBeLessThan(300_000);
   });
@@ -105,7 +105,7 @@ describe("a Battle's token", () => {
     expect(
       visitorTokenRequest('accounting', 'tab-0001-visitor', 'invoice-race'),
     ).toEqual({
-      app: 'accounting',
+      agent: 'accounting',
       visitor: 'tab-0001-visitor',
       battle: 'invoice-race',
     });
@@ -151,7 +151,7 @@ describe("a Battle's token", () => {
       'invoice-race',
     );
     expect(bodyOf(fetcher)).toEqual({
-      app: 'accounting',
+      agent: 'accounting',
       visitor: 'tab-0002-visitor',
       battle: 'invoice-race',
     });

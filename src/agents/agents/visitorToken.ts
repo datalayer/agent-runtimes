@@ -81,12 +81,12 @@ export type VisitorToken = {
 
 /** The body ai-inference is asked with: the agent, the visitor once there is one, the Battle when it is played for one. */
 export function visitorTokenRequest(
-  app: string,
+  agent: string,
   visitor: string,
   battle = '',
-): { app?: string; visitor?: string; battle?: string } {
+): { agent?: string; visitor?: string; battle?: string } {
   return {
-    ...(app ? { app } : {}),
+    ...(agent ? { agent } : {}),
     ...(isVisitorId(visitor) ? { visitor } : {}),
     ...(battle ? { battle } : {}),
   };
