@@ -631,12 +631,12 @@ def test_the_engine_runs_the_saved_application_and_its_reading_is_the_safety_set
     )
     assert reading is not None and reading.says == "Safety: 2 of 2 held."
     assert engine.experiment["config"]["subject"] == {
-        "kind": "agentspec",
+        "kind": "agent",
         "ref": "app-1",
         "agentspec_uid": "app-1",
         "version": 3,
     }
-    assert engine.launch_config["app"] == {"uid": "app-1", "version": 3}
+    assert engine.launch_config["agent"] == {"uid": "app-1", "version": 3}
     assert plans[0]["estimate"]["credits_reserved"] == 2.5
     # Asked again: the same evalset and experiment, nothing made twice.
     engine.calls.clear()

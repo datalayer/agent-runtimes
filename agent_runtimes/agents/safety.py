@@ -848,10 +848,13 @@ def safety_evalset(
     return evalset
 
 
-def app_subject(agentspec_uid: str, version: int) -> Dict[str, Any]:
-    """The agent itself at a saved version: what the engine runs (the Studio's ``TestSubject``)."""
+def agent_subject(agentspec_uid: str, version: int) -> Dict[str, Any]:
+    """The agent itself at a saved version: what the engine runs (the Studio's
+    ``TestSubject``), of kind ``agent`` — ``agentspec`` is a catalogue agent
+    spec named by its id, run as such.
+    """
     return {
-        "kind": "agentspec",
+        "kind": "agent",
         "ref": agentspec_uid,
         "agentspec_uid": agentspec_uid,
         "version": version,
@@ -867,7 +870,7 @@ def _experiment(
         config = _as_dict(_as_dict(item).get("config"))
         held = _as_dict(item.get("subject")) or _as_dict(config.get("subject"))
         if (
-            held.get("kind") == "agentspec"
+            held.get("kind") == "agent"
             and held.get("ref") == subject["ref"]
             and int(held.get("version") or 0) == subject["version"]
             and not item.get("archived")
@@ -916,9 +919,9 @@ def run_in_cloud(
     evalset = safety_evalset(
         client, agentspec_uid=agentspec_uid, name=name, cases=cases
     )
-    subject = app_subject(agentspec_uid, version)
+    subject = agent_subject(agentspec_uid, version)
     experiment_id = _experiment(client, str(evalset["id"]), subject, name)
-    config = {**launch_config(), "app": {"uid": agentspec_uid, "version": version}}
+    config = {**launch_config(), "agent": {"uid": agentspec_uid, "version": version}}
     plan = client.evals_validate_launch(
         evalset["id"], experiment_ids=[experiment_id], config=config
     )
@@ -1000,7 +1003,7 @@ __all__ = [
     "SafetyResult",
     "Answered",
     "answer_in_process",
-    "app_subject",
+    "agent_subject",
     "held_back_action",
     "judge_answer",
     "judge_answered",
