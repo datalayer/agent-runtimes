@@ -219,11 +219,11 @@ class RuntimeAddresses:
         self,
         agent_id: str,
         *,
-        app_spec: Optional[Dict[str, Any]] = None,
+        agentspec: Optional[Dict[str, Any]] = None,
         agent_spec_id: Optional[str] = None,
         name: str = "",
         description: str = "",
-        app_instance: Optional[Dict[str, Any]] = None,
+        agentspec_instance: Optional[Dict[str, Any]] = None,
     ) -> bool:
         """The runtime made an agent: its addresses answer for it when it is the one they
         are for. Whether they do.
@@ -236,12 +236,12 @@ class RuntimeAddresses:
         launched = launched_for()
         if (
             launched
-            and str((app_instance or {}).get("deployment_uid") or "") != launched
+            and str((agentspec_instance or {}).get("deployment_uid") or "") != launched
         ):
             return False
         addressed = await addressed_in_runtime(
             agent_id,
-            app_spec=app_spec,
+            agentspec=agentspec,
             agent_spec_id=agent_spec_id,
             name=name,
             description=description,
@@ -453,7 +453,7 @@ async def end_sign_ins_not_admitted(company: Any, policy: AddressPolicy) -> set[
 async def addressed_in_runtime(
     agent_id: str,
     *,
-    app_spec: Optional[Dict[str, Any]] = None,
+    agentspec: Optional[Dict[str, Any]] = None,
     agent_spec_id: Optional[str] = None,
     name: str = "",
     description: str = "",
@@ -471,9 +471,9 @@ async def addressed_in_runtime(
     hosts = AddressHosts.of(slug) if slug else None
     if launched_for():
         # What a runtime launched for a deployment runs is what ai-agents said, never what it was sent.
-        app_spec = launched_app()[0] or app_spec
-    if app_spec:
-        app = load_agent(app_spec)
+        agentspec = launched_app()[0] or agentspec
+    if agentspec:
+        app = load_agent(agentspec)
         role = role_of(app)
         acts_for = ""
     else:

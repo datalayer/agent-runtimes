@@ -63,7 +63,7 @@ def hosted(
     spec = app.spec.model_copy(
         update={"record": app.spec.record.model_copy(update={"include": list(include)})}
     )
-    recorder = AgentRecorder(app=spec, app_uid="app-1", send=send)
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1", send=send)
     host = AgentspecHost(
         app, channel, agent=lambda spec: PydanticAgent(scripted(*turns)), recorder=recorder
     )
@@ -716,7 +716,7 @@ async def test_record_writes_to_the_applications_recorder():
     session = await host.open()
     assert await session.record({"insight": "pricing"}) is True
     assert sent[-1]["session_uid"] == session.uid
-    assert sent[-1]["app_uid"] == "app-1"
+    assert sent[-1]["agentspec_uid"] == "app-1"
     assert [entry["kind"] for entry in sent[-1]["entries"]] == ["session", "output"]
     assert sent[-1]["entries"][-1]["payload"] == {"insight": "pricing"}
     assert await session.record({"x": 1}, kind="feedback") is False
@@ -1220,7 +1220,7 @@ async def test_the_mode_the_user_is_in_is_told_to_the_agent(monkeypatch):
     monkeypatch.setattr(
         models,
         "resolve_model_for_inference_provider",
-        lambda model, provider, app_instance=None: f"resolved {model}",
+        lambda model, provider, agentspec_instance=None: f"resolved {model}",
     )
     kwargs = session.agent._run_kwargs({})
     assert (kwargs["model"], kwargs["instructions"]) == (

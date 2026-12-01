@@ -311,7 +311,9 @@ async def test_a_table_of_pandas_is_its_rows() -> None:
 
 async def test_the_terminal_says_the_outputs() -> None:
     console = Console(record=True, width=120)
-    host = host_of(quote_app(), TerminalChannel(console=console, app_name="Quote"))
+    host = host_of(
+        quote_app(), TerminalChannel(console=console, agentspec_name="Quote")
+    )
     session = await host.open()
     await host.page(session, {"seats": 1})
     said = console.export_text()

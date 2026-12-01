@@ -26,7 +26,7 @@ from agent_runtimes.agents import (
 from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
 from agent_runtimes.agents.rules import ASK_FIRST, DO_IT
 from agent_runtimes.mcp import datalayer_gateway
-from agent_runtimes.models.models import remember_app_instance
+from agent_runtimes.models.models import remember_agentspec_instance
 
 AGENT = "agent-shopper-anonymous-shared"
 SHOP = "online-shop.agent.datalayer.ai"
@@ -75,11 +75,11 @@ def world(monkeypatch: Any) -> Any:
             {"company": OTHER, "as": "user", "access": "write"},
         ),
     )
-    remember_app_instance(
-        AGENT, {"app_uid": "01SHOPPER", "deployment_uid": "dep-shopper"}
+    remember_agentspec_instance(
+        AGENT, {"agentspec_uid": "01SHOPPER", "deployment_uid": "dep-shopper"}
     )
     yield SimpleNamespace(seen=seen, asked=asked, answers=answers)
-    remember_app_instance(AGENT, None)
+    remember_agentspec_instance(AGENT, None)
     principal.forget_principal_token("dep-shopper")
     visitors_poppy.forget()
     poppy_connections.forget()

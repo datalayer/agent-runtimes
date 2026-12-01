@@ -125,8 +125,8 @@ export interface UseAgentOptions {
 }
 
 /** What an agent's launch carries besides its environment. */
-export type AgentLaunch = Required<Pick<IRuntimeOptions, 'appSpec'>> &
-  Pick<IRuntimeOptions, 'appUid' | 'deploymentUid' | 'runtimeEngine'>;
+export type AgentLaunch = Required<Pick<IRuntimeOptions, 'agentspec'>> &
+  Pick<IRuntimeOptions, 'agentspecUid' | 'deploymentUid' | 'runtimeEngine'>;
 
 /**
  * Whether a listed runtime is one an agent's deployment goes on with:
@@ -1025,12 +1025,12 @@ export function useAgentRuntimes(
           return;
         }
         const { listRuntimes } = await import('../api/runtimes/runtimes');
-        // An agent's runtime is reused for its deployment, an agent's
-        // for its agentspec: the kind is the Operator's (`?kind=`).
+        // An agent's runtime is reused for its deployment or its agent
+        // spec: the Operator lists either as an agent runtime (`?kind=agent`).
         const runtimesResponse = await listRuntimes(
           token,
           runtimesUrl,
-          deploymentUid ? 'application' : 'agent',
+          'agent',
         );
         const runtimes = runtimesResponse.runtimes || [];
         const nowSeconds = Date.now() / 1000;

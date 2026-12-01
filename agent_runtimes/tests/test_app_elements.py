@@ -127,7 +127,7 @@ async def test_what_cannot_be_shown_is_refused() -> None:
 
 async def test_the_terminal_says_what_it_cannot_open() -> None:
     console = Console(record=True, width=120)
-    session = await opened(TerminalChannel(console=console, app_name="Runs desk"))
+    session = await opened(TerminalChannel(console=console, agentspec_name="Runs desk"))
     panel = await session.show(
         session.ui.table("runs", columns=["model"], title="Last runs"),
         where="panel",

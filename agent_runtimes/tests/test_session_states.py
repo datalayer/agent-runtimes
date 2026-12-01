@@ -48,7 +48,7 @@ def _open(client: TestClient, uid: str, person: str = "ada") -> None:
             headers=as_(person),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "One",
                 "session": uid,
@@ -73,7 +73,7 @@ def test_the_shape_in_the_record_and_describe(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-0101")
     [opened] = _state_entries(runtime, "session-0101")
     assert opened == {
@@ -121,7 +121,7 @@ def test_describe_after_each_operation_and_the_entries(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-0102")
     paused = remote.post(
         "/api/v1/agents/sessions/session-0102/stop", headers=as_("ada")
@@ -187,7 +187,7 @@ def test_stopped_posted_answers_422_in_a_sentence(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     refused = remote.get("/api/v1/agents/sessions?state=stopped", headers=as_("ada"))
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
@@ -218,7 +218,7 @@ def test_a_graceful_stop_leaves_paused_entries_for_two_held_sessions(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-0103")
     _open(remote, "session-0104", person="bob")
     import asyncio

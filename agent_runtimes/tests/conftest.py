@@ -185,7 +185,7 @@ def _a_recorder_per_session_per_test(monkeypatch: pytest.MonkeyPatch) -> Iterato
 
 
 @pytest.fixture(autouse=True)
-def _app_instances_kept() -> Iterator[None]:
+def _agentspec_instances_kept() -> Iterator[None]:
     """Each test leaves the agent instances its runtime serves as it found them.
 
     A runtime one of whose agents serves a deployment answers only the
@@ -200,10 +200,10 @@ def _app_instances_kept() -> Iterator[None]:
     """
     from agent_runtimes.models import models
 
-    kept = dict(models._APP_INSTANCES)
+    kept = dict(models._AGENTSPEC_INSTANCES)
     yield
-    models._APP_INSTANCES.clear()
-    models._APP_INSTANCES.update(kept)
+    models._AGENTSPEC_INSTANCES.clear()
+    models._AGENTSPEC_INSTANCES.update(kept)
 
 
 @pytest.fixture(autouse=True)
@@ -292,14 +292,14 @@ def _ai_agents_not_asked_for_previews() -> Iterator[None]:
     from agent_runtimes.agents import principal
 
     async def answer(
-        app_uid: str, grants: Mapping[str, Any], bearer: str
+        agentspec_uid: str, grants: Mapping[str, Any], bearer: str
     ) -> Dict[str, Any]:
         spaces = [
             {"space": grant.get("space"), "access": grant.get("access")}
             for grant in (grants.get("permissions") or {}).get("spaces") or []
         ]
         return {
-            "access_token": f"preview:{app_uid}:{bearer}",
+            "access_token": f"preview:{agentspec_uid}:{bearer}",
             "expires_in": 3600,
             "spaces": spaces,
         }

@@ -232,9 +232,9 @@ export class RuntimeDTO {
   }
 
   /** The agent of the deployment this runtime serves, `''` for none. */
-  get appUid(): string {
+  get agentspecUid(): string {
     this._checkDeleted();
-    return this._data.app_uid ?? '';
+    return this._data.agentspec_uid ?? '';
   }
 
   /** What it runs, as the Operator says it; `''` for a remote service's row. */

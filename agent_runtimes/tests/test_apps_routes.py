@@ -69,7 +69,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Any:
     # every later in-process agent pulled a managed policy, fail-closed
     # (*the runtime's token names no account*). Set empty here, so that its
     # absence is recorded and the variable deleted again at teardown.
-    monkeypatch.setattr(models, "_APP_INSTANCES", {})
+    monkeypatch.setattr(models, "_AGENTSPEC_INSTANCES", {})
     monkeypatch.setenv("DATALAYER_USER_TOKEN", "")
     created: list[Any] = []
 
@@ -133,7 +133,7 @@ def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) ->
     [request] = client.created
     assert request.agent_spec_id == "web-research"
     assert request.model == "bedrock:us.anthropic.claude-sonnet-4-6"
-    assert request.app_spec == WEB_RESEARCH
+    assert request.agentspec == WEB_RESEARCH
     # Spoken to over AG-UI by its page and the terminal, whatever the runtime
     # started its default agent on.
     assert request.transport == "ag-ui"
@@ -235,7 +235,7 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
     async def send(body: dict) -> None:
         sent.append(body)
 
-    recorder = AgentRecorder(app=load_agent(keeps), app_uid="app-7", send=send)
+    recorder = AgentRecorder(app=load_agent(keeps), agentspec_uid="app-7", send=send)
     recorder.start("thread-7")
     answer = client.post(
         "/api/v1/agents/feedback",
@@ -253,7 +253,7 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
         "summary": "Liked it: Clear.",
         "heard": False,
     }
-    assert sent[0]["app_uid"] == "app-7"
+    assert sent[0]["agentspec_uid"] == "app-7"
     assert sent[0]["entries"][0]["payload"] == {
         "liked": True,
         "comment": "Clear.",
@@ -299,7 +299,7 @@ def test_feedback_is_heard_by_its_code(
         sent.append(body)
 
     app = load_agent(keeps)
-    recorder = AgentRecorder(app=app, app_uid="app-7", send=send)
+    recorder = AgentRecorder(app=app, agentspec_uid="app-7", send=send)
     live = sessions.LiveSession(
         uid="thread-9",
         agent_id="default",

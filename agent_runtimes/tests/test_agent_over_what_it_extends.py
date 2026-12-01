@@ -52,7 +52,7 @@ async def test_the_runtime_gives_the_agent_the_run_views_skills_then_its_own(
     request = CreateAgentRequest(
         name="online-shop",
         agent_spec_id="blank",
-        app_spec=spec,
+        agentspec=spec,
         skills=["crawl:0.0.1", "pdf:0.0.1"],
         backend_tools=["show-basket:0.0.1"],
     )

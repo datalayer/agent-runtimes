@@ -88,7 +88,9 @@ async def list_conversation_checkpoints(agent_id: str) -> dict[str, Any]:
     }
 
 
-@router.post("/runtime-agents/{agent_id}/checkpoints", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/runtime-agents/{agent_id}/checkpoints", status_code=status.HTTP_201_CREATED
+)
 async def save_conversation_checkpoint(
     agent_id: str, body: SaveCheckpointRequest
 ) -> dict[str, Any]:

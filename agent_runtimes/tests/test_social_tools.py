@@ -527,7 +527,7 @@ class TestTheMarketersNetworks:
 
         app = yaml.safe_load((APPS_DIR / "marketer-campaigns.yaml").read_text())
         _linked(monkeypatch)
-        declared = declared_secrets(self.marketer, app_spec=app)
+        declared = declared_secrets(self.marketer, agentspec=app)
         assert declared.missing(lambda name: False, "Marketer")
         _linked(monkeypatch, "x")
         assert declared.missing(lambda name: False, "Marketer") == []
@@ -545,7 +545,9 @@ class TestTheMarketersNetworks:
         _linked(monkeypatch)
         demo = yaml.safe_load((APPS_DIR / "marketer-anonymous-shared.yaml").read_text())
         declared = declared_secrets(
-            self.marketer, app_spec=demo, app_instance={"deployment_uid": "dep-1"}
+            self.marketer,
+            agentspec=demo,
+            agentspec_instance={"deployment_uid": "dep-1"},
         )
         assert declared.at_least_one == ()
         assert declared.missing(lambda name: False, "Marketer") == []

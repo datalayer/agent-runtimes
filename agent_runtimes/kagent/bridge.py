@@ -734,7 +734,7 @@ def request_handler(card: Any, forward: Any, local: bool) -> Any:
         config = KAgentConfig.from_file(_config_path("config.json"))
         controller = AsyncControllerClient(
             config.api_url,
-            agent_name=config.app_name,
+            agent_name=config.agentspec_name,
             token_provider=AsyncFileTokenProvider(),
         )
         store = KAgentTaskStore(controller)

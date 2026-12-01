@@ -74,7 +74,7 @@ def mounted(
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:
         made.append({"payload": payload, "prefix": api_prefix})
         runtime.make(
-            payload["name"], payload["app_spec"], payload.get("app_instance") or {}
+            payload["name"], payload["agentspec"], payload.get("agentspec_instance") or {}
         )
 
     monkeypatch.setattr(mounting, "create_agent", create)
@@ -88,7 +88,7 @@ def mounted(
         return "visit-token"
 
     application = helpdesk()
-    application.mount(api, path="/assistant", app_uid="app-42", token=visit_token)
+    application.mount(api, path="/assistant", agentspec_uid="app-42", token=visit_token)
     with TestClient(api, client=("127.0.0.1", 50000)) as client:
         yield {"client": client, "made": made, "application": application}
 
@@ -100,14 +100,14 @@ def test_the_mount_serves_the_page_the_session_api_and_the_developers_own_routes
     # Its agent was made once, as the page makes it on a runtime.
     [made] = mounted["made"]
     assert made["prefix"] == "/api/v1"
-    assert {k: v for k, v in made["payload"].items() if k != "app_spec"} == {
+    assert {k: v for k, v in made["payload"].items() if k != "agentspec"} == {
         "name": "help-desk",
         "transport": "ag-ui",
         "agent_spec_id": "crawler",
         "enable_codemode": False,
-        "app_instance": {"app_uid": "app-42"},
+        "agentspec_instance": {"agentspec_uid": "app-42"},
     }
-    assert made["payload"]["app_spec"]["id"] == "help-desk"
+    assert made["payload"]["agentspec"]["id"] == "help-desk"
     # The developer's own routes are theirs still.
     assert client.get("/hello").json() == {"hello": "world"}
     # The page: the embed, its agent on this server, its agent spec in the element.
@@ -192,7 +192,7 @@ def test_a_window_message_to_an_application_whose_code_reads_none_is_refused(
     runtime: Runtime,  # noqa: F811 - the fixture
     local: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     events_of(
         local.post(
             "/api/v1/agents/sessions",
@@ -270,4 +270,4 @@ async def test_its_agent_is_made_through_the_runtime_s_own_route() -> None:
     with pytest.raises(RuntimeError, match=r"was not made \(500\)"):
         await mounting.create_agent(stub, payload, "/api/v1")
     assert [body["name"] for body in asked] == ["help-desk"] * 3
-    assert "app_instance" not in payload
+    assert "agentspec_instance" not in payload

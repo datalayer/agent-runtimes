@@ -108,7 +108,7 @@ class ConfigureAppRequest(BaseModel):
     user_token: Optional[str] = None
     jupyter_sandbox: Optional[str] = None
     mcp_proxy_url: Optional[str] = None
-    app_uid: Optional[str] = Field(
+    agentspec_uid: Optional[str] = Field(
         None,
         description=(
             "The agent as Datalayer knows it, when it is one the person "
@@ -243,14 +243,14 @@ async def _authorize(
     request: Any,
     person_only: bool,
     for_app: Optional[AgentSpec] = None,
-    app_uid: str = "",
+    agentspec_uid: str = "",
     token: Optional[str] = None,
 ) -> Authorized:
     """Who is calling, or an HTTP refusal that says why.
 
     For the agent the runtime runs, or the one ``for_app`` names — the
     agent of an agent a session is opened on. An embed
-    token is checked against ``app_uid``, the agent as the platform
+    token is checked against ``agentspec_uid``, the agent as the platform
     knows it, when the session's instance names it; its spec's id otherwise.
 
     ``request`` is a request or a WebSocket (their headers and client); a
@@ -288,7 +288,7 @@ async def _authorize(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        caller = await VERIFIER.verify(token, app_uid or (app.id if app else ""))
+        caller = await VERIFIER.verify(token, agentspec_uid or (app.id if app else ""))
     except CallerRefused as refused:
         raise HTTPException(status_code=refused.status, detail=refused.reason) from None
     if person_only and caller.kind != "person":
@@ -315,7 +315,7 @@ def _reaches(caller: Caller, agent: str) -> None:
     from agent_runtimes.agents.anonymous_shared import OTHER_APPLICATION, agent_of
 
     try:
-        named = agent_of(caller.app_uid) if caller.app_uid else ""
+        named = agent_of(caller.agentspec_uid) if caller.agentspec_uid else ""
     except ValueError:
         named = ""
     if named != agent:
@@ -348,13 +348,15 @@ async def _visitors_agent(agent: str, request: Request) -> None:
     caller = (await _authorize(request, False)).caller
     if caller.kind != "visitor" or is_host_visitor(caller):
         return
-    if not anonymous_shared_runtime() and not caller.app_uid.startswith(AT_PREFIX):
+    if not anonymous_shared_runtime() and not caller.agentspec_uid.startswith(
+        AT_PREFIX
+    ):
         # The runtime a deployment is kept on answers its address only.
         raise HTTPException(status_code=403, detail=OTHER_APPLICATION)
     _reaches(caller, agent)
-    if caller.app_uid.startswith(AT_PREFIX):
+    if caller.agentspec_uid.startswith(AT_PREFIX):
         try:
-            await ensure_address_agent(caller.app_uid)
+            await ensure_address_agent(caller.agentspec_uid)
         except AddressRefused as refused:
             raise HTTPException(
                 status_code=refused.status, detail=refused.reason
@@ -362,7 +364,7 @@ async def _visitors_agent(agent: str, request: Request) -> None:
     elif anonymous_shared_runtime():
         # An example it keeps, made if it is not (the Operator warms and keeps them).
         try:
-            await ensure_example_agent(caller.app_uid)
+            await ensure_example_agent(caller.agentspec_uid)
         except ExampleRefused as refused:
             raise HTTPException(status_code=503, detail=str(refused)) from None
 
@@ -404,16 +406,18 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
     caller = (await _authorize(request, False)).caller
     if caller.kind != "visitor":
         raise HTTPException(status_code=403, detail=ONLY_VISITORS)
-    if not anonymous_shared_runtime() and not caller.app_uid.startswith(AT_PREFIX):
+    if not anonymous_shared_runtime() and not caller.agentspec_uid.startswith(
+        AT_PREFIX
+    ):
         # The runtime a deployment is kept on answers its address only.
         raise HTTPException(status_code=403, detail=OTHER_APPLICATION)
     try:
-        agent = agent_of(caller.app_uid)
+        agent = agent_of(caller.agentspec_uid)
     except ValueError as wrong:
         raise HTTPException(status_code=403, detail=str(wrong)) from None
-    if caller.app_uid.startswith(AT_PREFIX):
+    if caller.agentspec_uid.startswith(AT_PREFIX):
         try:
-            await ensure_address_agent(caller.app_uid)
+            await ensure_address_agent(caller.agentspec_uid)
         except AddressRefused as refused:
             raise HTTPException(
                 status_code=refused.status, detail=refused.reason
@@ -421,7 +425,7 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
     elif anonymous_shared_runtime():
         # An example it keeps, made if it is not (the Operator warms and keeps them).
         try:
-            await ensure_example_agent(caller.app_uid)
+            await ensure_example_agent(caller.agentspec_uid)
         except ExampleRefused as refused:
             raise HTTPException(status_code=503, detail=str(refused)) from None
     try:
@@ -581,15 +585,19 @@ async def configure_app(
             user_token=body.user_token,
             jupyter_sandbox=body.jupyter_sandbox,
             mcp_proxy_url=body.mcp_proxy_url,
-            app_spec=body.app,
-            app_instance=(
+            agentspec=body.app,
+            agentspec_instance=(
                 {
                     **(
                         {"organization_uid": body.organization_uid}
                         if body.organization_uid
                         else {}
                     ),
-                    **({"app_uid": body.app_uid} if body.app_uid else {}),
+                    **(
+                        {"agentspec_uid": body.agentspec_uid}
+                        if body.agentspec_uid
+                        else {}
+                    ),
                 }
                 or None
             ),
@@ -717,12 +725,12 @@ async def serve_agent_over_a2a(
     from agent_runtimes.agents.a2a import serve_app_over_a2a
     from agent_runtimes.agents.plugins import find_app
     from agent_runtimes.agents.principal import deployment_of
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
     from agent_runtimes.routes.acp import _agents
 
     await its_owner(
         authorized,
-        [deployment_of(app_instance_of(body.agent))],
+        [deployment_of(agentspec_instance_of(body.agent))],
         bearer_of(request.headers.get("authorization")) or "",
     )
     held = _agents.get(body.agent)
@@ -977,9 +985,9 @@ async def agent_deployment(
     deployment here.
     """
     from agent_runtimes.agents.principal import deployment_of
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
 
-    instance = app_instance_of(agent) or {}
+    instance = agentspec_instance_of(agent) or {}
     deployment = deployment_of(instance)
     await its_owner(
         authorized,
@@ -993,7 +1001,7 @@ async def agent_deployment(
         )
     return {
         "agent": agent,
-        "app_uid": str(instance.get("app_uid") or ""),
+        "agentspec_uid": str(instance.get("agentspec_uid") or ""),
         "deployment_uid": deployment,
         "version": int(instance.get("version") or 0),
     }
@@ -1140,7 +1148,7 @@ async def feedback(body: FeedbackRequest, request: Request) -> Dict[str, Any]:
         request,
         False,
         recorded.app if recorded is not None else None,
-        recorded.app_uid if recorded is not None else "",
+        recorded.agentspec_uid if recorded is not None else "",
     )
     if authorized.caller.kind == "visitor":
         from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
@@ -1262,7 +1270,9 @@ class StartSessionRequest(BaseModel):
         min_length=1,
         description="The agent the platform made for the agent on this runtime",
     )
-    app_uid: str = Field("", description="Its `app` item, checked against the agent's")
+    agentspec_uid: str = Field(
+        "", description="Its `app` item, checked against the agent's"
+    )
     version: int = Field(
         0, ge=0, description="The version, checked against the agent's"
     )
@@ -1489,14 +1499,17 @@ async def _acts_as(
             **({"deployment_uid": deployment} if deployment else {}),
         }
     if not deployment:
-        if caller.kind == "person" and session_kind(instance.get("app_uid")) == "agent":
+        if (
+            caller.kind == "person"
+            and session_kind(instance.get("agentspec_uid")) == "agent"
+        ):
             # An agent run as such is no Preview: it runs as the person,
             # with their own token, as their agent always did.
             return {"kind": "person", "uid": caller.uid}
         if caller.kind == "person":
             try:
                 await ensure_preview_token(
-                    str(instance.get("app_uid") or ""),
+                    str(instance.get("agentspec_uid") or ""),
                     caller.uid,
                     preview_grants(app),
                     bearer or None,
@@ -1658,11 +1671,12 @@ def _check_instance(
                 f"deployment {body.deployment_uid}.",
             )
         )
-    app_uid = str(instance.get("app_uid") or "")
-    if body.app_uid and app_uid and body.app_uid != app_uid:
+    agentspec_uid = str(instance.get("agentspec_uid") or "")
+    if body.agentspec_uid and agentspec_uid and body.agentspec_uid != agentspec_uid:
         raise _refused(
             SessionRefused(
-                409, f"The agent {body.agent} runs {app_uid}, not {body.app_uid}."
+                409,
+                f"The agent {body.agent} runs {agentspec_uid}, not {body.agentspec_uid}.",
             )
         )
     version = int(instance.get("version") or 0)
@@ -1684,7 +1698,7 @@ async def _held(uid: str, request: Request) -> Tuple[Any, str]:
     if live is None:
         raise HTTPException(status_code=404, detail=f"No session {uid} is held here.")
     authorized = await _authorize(
-        request, False, live.app, str(live.instance.get("app_uid") or "")
+        request, False, live.app, str(live.instance.get("agentspec_uid") or "")
     )
     if not live.answers_to(authorized.caller):
         # Somebody else's is not said to exist.
@@ -1778,7 +1792,7 @@ async def start_session(body: StartSessionRequest, request: Request) -> Any:
     except SessionRefused as refused:
         raise _refused(refused) from None
     authorized = await _authorize(
-        request, False, app, str(instance.get("app_uid") or "")
+        request, False, app, str(instance.get("agentspec_uid") or "")
     )
     _reaches(authorized.caller, body.agent)
     _check_instance(body, app, instance)
@@ -1926,7 +1940,7 @@ async def list_sessions(
         and (
             not app
             or live.app.id == app
-            or str(live.instance.get("app_uid") or "") == app
+            or str(live.instance.get("agentspec_uid") or "") == app
         )
         and (not q or q.lower() in live.title.lower())
         and (archived or not live.archived)
@@ -1968,8 +1982,8 @@ async def list_sessions(
                 # The record's own listing names the agent's uid, which
                 # says whether the session is an agent's, run as such.
                 "kind": session_kind(
-                    recorded.get("app_uid")
-                    or (recorded.get("instance") or {}).get("app_uid")
+                    recorded.get("agentspec_uid")
+                    or (recorded.get("instance") or {}).get("agentspec_uid")
                 ),
             }
         )
@@ -2052,7 +2066,8 @@ async def _titled_in_record(
                     "payload": {"title": new_title, "archived": new_archived},
                 }
             ],
-            app_uid=described["instance"]["app_uid"] or described["app"]["id"],
+            agentspec_uid=described["instance"]["agentspec_uid"]
+            or described["app"]["id"],
             deployment_uid=described["instance"]["deployment_uid"],
             version=described["instance"]["version"],
             opened_by=described["opened_by"]["uid"],
@@ -2067,15 +2082,15 @@ def _app_of(app_id: str) -> Optional[Tuple[AgentSpec, Dict[str, Any]]]:
     from agent_runtimes.routes.agents import _agentspecs
 
     for stored in _agentspecs.values():
-        spec = (stored or {}).get("app_spec")
+        spec = (stored or {}).get("agentspec")
         if not spec:
             continue
-        instance = dict((stored or {}).get("app_instance") or {})
+        instance = dict((stored or {}).get("agentspec_instance") or {})
         try:
             app = load_agent(spec)
         except Exception:  # nosec B112  # noqa: BLE001 - another agent's spec, not this one's
             continue
-        if app.id == app_id or str(instance.get("app_uid") or "") == app_id:
+        if app.id == app_id or str(instance.get("agentspec_uid") or "") == app_id:
             return app, instance
     return None
 
@@ -2097,7 +2112,9 @@ async def _source(uid: str, request: Request) -> Tuple[Any, Caller]:
     if authorized.caller.kind in ("visitor", "embed"):
         raise HTTPException(status_code=404, detail=NOTHING_KEPT)
     described = await _recorded(uid, request)
-    found = _app_of(str(described["instance"]["app_uid"] or described["app"]["id"]))
+    found = _app_of(
+        str(described["instance"]["agentspec_uid"] or described["app"]["id"])
+    )
     if found is None:
         raise HTTPException(
             status_code=409,
@@ -2689,7 +2706,7 @@ async def upload_file(agent: str, request: Request) -> Any:
                 await _visitors_agent(agent, request)
             app, instance = sessions.agent_app(agent)
             authorized = await _authorize(
-                request, False, app, str(instance.get("app_uid") or "")
+                request, False, app, str(instance.get("agentspec_uid") or "")
             )
             _reaches(authorized.caller, agent)
         except sessions.SessionRefused as refused:
@@ -2764,7 +2781,7 @@ async def session_ui(websocket: WebSocket) -> None:
                 websocket,
                 False,
                 live.app,
-                str(live.instance.get("app_uid") or ""),
+                str(live.instance.get("agentspec_uid") or ""),
                 token=token,
             )
             _reaches(authorized.caller, live.agent_id)
@@ -2904,7 +2921,7 @@ async def resume_session(uid: str, body: ResumeSessionRequest, request: Request)
             )
         app, instance = session_app(body.agent)
         authorized = await _authorize(
-            request, False, app, str(instance.get("app_uid") or "")
+            request, False, app, str(instance.get("agentspec_uid") or "")
         )
         if authorized.caller.kind == "visitor":
             from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
@@ -3011,7 +3028,7 @@ async def agent_equipment(agent: str, request: Request) -> Dict[str, Any]:
     except SessionRefused as refused:
         raise _refused(refused) from None
     authorized = await _authorize(
-        request, False, app, str(instance.get("app_uid") or "")
+        request, False, app, str(instance.get("agentspec_uid") or "")
     )
     _reaches(authorized.caller, agent)
     said = equipment_of_agent(agent)
@@ -3058,7 +3075,7 @@ async def session_agui(agent: str, request: Request) -> Any:
     except SessionRefused as refused:
         raise _refused(refused) from None
     authorized = await _authorize(
-        request, False, app, str(instance.get("app_uid") or "")
+        request, False, app, str(instance.get("agentspec_uid") or "")
     )
     _reaches(authorized.caller, agent)
     bearer = bearer_of(request.headers.get("authorization"))

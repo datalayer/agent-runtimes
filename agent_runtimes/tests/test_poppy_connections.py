@@ -147,7 +147,7 @@ async def test_a_company_tools_decision_is_recorded_with_what_it_was_taken_on(
         "as": "user",
         "given": True,
     }
-    recorder = AgentRecorder(app=spec, app_uid="app-r01")
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-r01")
     added: list[tuple] = []
     monkeypatch.setattr(recorder, "add", lambda *entry: added.append(entry))
     recorder.decided(enforced)

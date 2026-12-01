@@ -89,7 +89,7 @@ class TerminalChannel:
 
     console: Console
     read: Optional[Callable[[str], str]] = None
-    app_name: str = ""
+    agentspec_name: str = ""
     """The agent's name: a message by anybody else says its author."""
     _streaming: Dict[str, bool] = field(default_factory=dict)
     _steps_streaming: Set[str] = field(default_factory=set)
@@ -100,7 +100,7 @@ class TerminalChannel:
 
     def _bullet(self, author: str) -> None:
         self.console.print("[green]●[/green] ", end="")
-        if self.app_name and author != self.app_name:
+        if self.agentspec_name and author != self.agentspec_name:
             self.console.print(f"[bold]{author}:[/bold] ", end="", highlight=False)
 
     async def deliver(self, event: Event) -> None:
@@ -279,7 +279,9 @@ class AgentTux(CliTux):
     ) -> None:
         super().__init__(**kwargs)
         self.application = application
-        self.channel = TerminalChannel(self.console, app_name=application.spec.name)
+        self.channel = TerminalChannel(
+            self.console, agentspec_name=application.spec.name
+        )
         self.host = AgentspecHost(
             application, self.channel, recorder=_store_recorder(application)
         )
@@ -460,7 +462,7 @@ async def ask_once(application: Agent, text: str, console: Console) -> None:
     """One question to an agent's code: its ``start``, then its ``message``."""
     host = AgentspecHost(
         application,
-        TerminalChannel(console, app_name=application.spec.name),
+        TerminalChannel(console, agentspec_name=application.spec.name),
         recorder=_store_recorder(application),
     )
     session = await host.open()

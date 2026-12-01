@@ -404,7 +404,7 @@ class VisitorsOpen:
             clock, lambda: _positive(VISITORS_DAY_ENV, DEFAULT_VISITORS_DAY)
         )
 
-    def take(self, visitor: str, app_name: str, unlimited: bool = False) -> str:
+    def take(self, visitor: str, agentspec_name: str, unlimited: bool = False) -> str:
         """Why a visitor's run is refused, or ``""`` — and the run is then counted.
 
         ``unlimited``: ai-inference exempts the visitor's address
@@ -414,13 +414,13 @@ class VisitorsOpen:
         taken, limit = (True, 0) if unlimited else self._each.take(visitor)
         if not taken:
             return (
-                f"You have asked {app_name} {limit} times today without an account: "
+                f"You have asked {agentspec_name} {limit} times today without an account: "
                 "sign in to keep going, or come back tomorrow."
             )
         taken, limit = self._all.take(_ALL)
         if not taken:
             return (
-                f"{app_name} has answered its {limit} visitors' requests for today: "
+                f"{agentspec_name} has answered its {limit} visitors' requests for today: "
                 "sign in to keep going, or come back tomorrow."
             )
         return ""
@@ -443,7 +443,7 @@ class A2AGate:
     visitors : Optional[VisitorsOpen]
         Set when its owner opened it to visitors: a visitor's token for this
         agent is answered too, its run acting with the owner's key.
-    app_name : Optional[str]
+    agentspec_name : Optional[str]
         The agent's name, as a refusal says it.
     """
 
@@ -454,14 +454,14 @@ class A2AGate:
         verifier: CallerVerifier = VERIFIER,
         runtime_id: Optional[str] = None,
         visitors: Optional[VisitorsOpen] = None,
-        app_name: Optional[str] = None,
+        agentspec_name: Optional[str] = None,
     ) -> None:
         self.app = app
         self.app_id = app_id
         self.verifier = verifier
         self.prefix = task_prefix(app_id, runtime_id)
         self.visitors = visitors
-        self.app_name = app_name or app_id
+        self.agentspec_name = agentspec_name or app_id
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -504,7 +504,7 @@ class A2AGate:
             refusal = (
                 403,
                 (
-                    f"{self.app_name} is not open to visitors: its owner answers a key "
+                    f"{self.agentspec_name} is not open to visitors: its owner answers a key "
                     "granted to its route only."
                 ),
             )
@@ -517,12 +517,12 @@ class A2AGate:
                 visitor = caller.uid
                 battle = caller.battle
                 unlimited = caller.turns_unlimited
-                if caller.app_uid != self.app_id:
+                if caller.agentspec_uid != self.app_id:
                     refusal = 403, OTHER_APPLICATION
         if refusal is None and visitors is not None:
             body = await read_body(receive)
             why = (
-                visitors.take(visitor, self.app_name, unlimited)
+                visitors.take(visitor, self.agentspec_name, unlimited)
                 if _starts_a_run(body)
                 else ""
             )
@@ -647,7 +647,7 @@ def serve_app_over_a2a(
     register_a2a_agent(
         agent,
         card_of(app, f"{url}/"),
-        gate=lambda inner: A2AGate(inner, app.id, visitors=opened, app_name=app.name),
+        gate=lambda inner: A2AGate(inner, app.id, visitors=opened, agentspec_name=app.name),
     )
     _SERVED.add(app.id)
     logger.info(

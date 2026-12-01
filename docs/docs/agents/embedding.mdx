@@ -449,7 +449,7 @@ deployment:
 1. **The secret.** Each embedded deployment has one, made by its owner on
    the *Ship* tab (*Embedded*, *Sign your users*): shown once, kept among the
    owner's secrets, and made again with *Rotate* — the old one stops working
-   at once. Keep it on your server, as `DATALAYER_APP_USER_SECRET_<deployment
+   at once. Keep it on your server, as `DATALAYER_AGENT_USER_SECRET_<deployment
    uid>`; it never goes in a page.
 2. **The token.** Your server signs a short token for the user who is signed
    in to your product: **HS256** only, with `sub` (your own id for the
@@ -465,7 +465,7 @@ Signing it in Python, with PyJWT:
 import os, time
 import jwt  # pip install pyjwt
 
-SECRET = os.environ["DATALAYER_APP_USER_SECRET_01JZ…"]
+SECRET = os.environ["DATALAYER_AGENT_USER_SECRET_01JZ…"]
 
 def user_token(user) -> str:
     return jwt.encode(
@@ -480,7 +480,7 @@ And in Node, with `jsonwebtoken`:
 ```js
 import jwt from 'jsonwebtoken';
 
-const SECRET = process.env['DATALAYER_APP_USER_SECRET_01JZ…'];
+const SECRET = process.env['DATALAYER_AGENT_USER_SECRET_01JZ…'];
 
 export const userToken = user =>
   jwt.sign({ sub: user.id, name: user.fullName }, SECRET, {

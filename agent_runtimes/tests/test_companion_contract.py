@@ -34,7 +34,11 @@ COMPANION_CALLS: tuple[tuple[str, str, str], ...] = (
         "/runtime-agents/declared-secrets",
         "run-start-hooks asks which secrets to give (R-19)",
     ),
-    ("POST", "/runtime-agents/configure-from-spec", "run-start-hooks configures the agent"),
+    (
+        "POST",
+        "/runtime-agents/configure-from-spec",
+        "run-start-hooks configures the agent",
+    ),
     ("POST", "/runtime-agents/prepare-checkpoint", "checkpoint flushes DBOS state"),
     ("POST", "/runtime-agents/post-restore", "restore relaunches DBOS"),
     ("POST", "/runtime-agents/mcp-servers/start", "run-start-hooks starts MCP servers"),

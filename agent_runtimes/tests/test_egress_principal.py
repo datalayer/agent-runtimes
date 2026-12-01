@@ -70,7 +70,7 @@ def _jwt(**claims: Any) -> str:
 SECRET = _jwt(
     sub="p-1",
     agent_uid="p-1",
-    app_uid="app-1",
+    agentspec_uid="app-1",
     account_uid="u-owner",
     task_id="deployment:dep-1:7",
     task_grant_uid="grant-1",
@@ -109,7 +109,7 @@ class Gateway:
                     "success": True,
                     "principal_uid": "p-1",
                     "account_uid": "u-owner",
-                    "app_uid": "app-1",
+                    "agentspec_uid": "app-1",
                     "deployment_uid": self.deployment,
                     "expires_at": self.ends,
                     "claims": {
@@ -279,7 +279,7 @@ def test_the_record_of_a_deployment_is_written_as_its_principal_and_a_persons_as
     asyncio.run(
         record.send_to_ai_agents(
             {
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "deployment_uid": "dep-1",
                 "session_uid": "s",
                 "entries": [],
@@ -300,7 +300,7 @@ def test_the_record_of_a_deployment_is_written_as_its_principal_and_a_persons_as
         asyncio.run(
             record.send_to_ai_agents(
                 {
-                    "app_uid": "app-1",
+                    "agentspec_uid": "app-1",
                     "deployment_uid": "",
                     "session_uid": "s",
                     "entries": [],
@@ -323,7 +323,7 @@ def test_what_a_deployment_tells_its_owner_is_sent_as_its_principal(actor):
     actor.left.clear()
     asyncio.run(
         notifications.send_to_ai_agents(
-            {"app_uid": "app-1", "deployment_uid": "dep-1", "notifications": []}
+            {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "notifications": []}
         )
     )
     assert actor.left == [
@@ -349,7 +349,7 @@ def test_what_a_deployment_learns_and_reads_of_its_week_is_asked_as_its_principa
     asyncio.run(
         learning.ask_ai_agents(
             "/skills/approved",
-            {"app_uid": "app-1", "deployment_uid": "dep-1"},
+            {"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
             principal_token("dep-1") or "",
         )
     )
@@ -399,8 +399,8 @@ def test_the_events_of_a_deployments_agent_are_asked_as_its_principal(
     )
     asyncio.run(owner._events("GET", "agent-1"))
     assert asked == [
-        f"{AGENTS_PRINCIPAL}/api/ai-agents/v1/agents/agent-1/events",
-        f"{AGENTS}/api/ai-agents/v1/agents/agent-1/events",
+        f"{AGENTS_PRINCIPAL}/api/ai-agents/v1/runtime-agents/agent-1/events",
+        f"{AGENTS}/api/ai-agents/v1/runtime-agents/agent-1/events",
     ]
 
 
@@ -612,7 +612,7 @@ def test_a_deployments_model_calls_go_to_the_principals_address(actor):
     model = resolve_model_for_inference_provider(
         "bedrock:us.anthropic.claude-sonnet-4-6",
         "datalayer",
-        app_instance={"app_uid": "app-1", "deployment_uid": "dep-1"},
+        agentspec_instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
     )
     client = model.client
     assert str(client.base_url).startswith(INFERENCE_PRINCIPAL)

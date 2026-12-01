@@ -250,7 +250,11 @@ describe('EmbeddedAgent, the React component', () => {
   it('runs the agent on Datalayer through the renderer, the workspace told to report what it does and says', async () => {
     iamStore.setState({ token: 'jwt' } as never);
     const app = chatAgent();
-    const instance = { appUid: 'app-1', deploymentUid: 'dep-1', version: 2 };
+    const instance = {
+      agentspecUid: 'app-1',
+      deploymentUid: 'dep-1',
+      version: 2,
+    };
     const { root } = await render(
       <EmbeddedAgent app={app} mode="bubble" instance={instance} />,
     );
@@ -303,7 +307,7 @@ describe('EmbeddedAgent, the React component', () => {
         view="assistant"
         colorMode="light"
         themeOverrides={{}}
-        instance={{ appUid: 'app-1', deploymentUid: 'dep-1', version: 2 }}
+        instance={{ agentspecUid: 'app-1', deploymentUid: 'dep-1', version: 2 }}
         renderer={{
           pluginsOff: ['canvas'],
           datalayerVisitors: visitors as never,
@@ -826,7 +830,7 @@ describe('reading an agent on Datalayer with its token', () => {
       api: 'https://core1.datalayer.run/',
       origin: 'https://datalayer.app',
       app: '01M',
-      token: tokenNaming({ app_uid: '01M', deployment_uid: '01DEP' }),
+      token: tokenNaming({ agentspec_uid: '01M', deployment_uid: '01DEP' }),
       fetcher: answer({ spec }),
     });
     expect(chat.kind).toBe('spec');
@@ -847,7 +851,7 @@ describe('reading an agent on Datalayer with its token', () => {
     expect(
       embedTokenDeployment(tokenNaming({ deployment_uid: '01K?>_dep' })),
     ).toBe('01K?>_dep');
-    expect(embedTokenDeployment(tokenNaming({ app_uid: '01M' }))).toBe(
+    expect(embedTokenDeployment(tokenNaming({ agentspec_uid: '01M' }))).toBe(
       undefined,
     );
     expect(embedTokenDeployment('not-a-token')).toBe(undefined);
@@ -857,7 +861,7 @@ describe('reading an agent on Datalayer with its token', () => {
       api: 'https://core1.datalayer.run',
       origin: 'https://datalayer.app',
       app: '01M',
-      token: tokenNaming({ app_uid: '01M' }),
+      token: tokenNaming({ agentspec_uid: '01M' }),
       fetcher: answer({ spec: dumpAgentspec(chatAgent()) }),
     });
     expect(refused).toEqual({

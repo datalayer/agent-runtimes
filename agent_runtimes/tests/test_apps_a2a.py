@@ -73,7 +73,7 @@ def platform(monkeypatch: Any) -> list[str]:
     """IAM, as the verifier asks it: every well-formed token is somebody's."""
     asked: list[str] = []
 
-    async def verify(token: str, app_uid: str = "") -> Caller:
+    async def verify(token: str, agentspec_uid: str = "") -> Caller:
         asked.append(token)
         if token == "refused":
             raise CallerRefused(401, "The platform does not accept this token.")
@@ -452,12 +452,14 @@ class TestWhoIsAnswered:
 
         def principal_token(agent: str, grant: str) -> str:
             return _token(
-                sub=agent, agent_uid=agent, app_uid="01APP", task_grant_uid=grant
+                sub=agent, agent_uid=agent, agentspec_uid="01APP", task_grant_uid=grant
             )
 
-        async def verify(token: str, app_uid: str = "") -> Caller:
+        async def verify(token: str, agentspec_uid: str = "") -> Caller:
             claims = jwt.decode(token, options={"verify_signature": False})
-            return Caller(kind="principal", uid=claims["agent_uid"], app_uid="01APP")
+            return Caller(
+                kind="principal", uid=claims["agent_uid"], agentspec_uid="01APP"
+            )
 
         monkeypatch.setattr(VERIFIER, "verify", verify)
         monkeypatch.setattr(principals, "_HELD", {})
@@ -657,7 +659,7 @@ def inference(monkeypatch: Any) -> list[str]:
         return Caller(
             kind="visitor",
             uid=claims["visitor"],
-            app_uid=claims["app"],
+            agentspec_uid=claims["app"],
             turns_unlimited=claims.get("turns_unlimited") is True,
         )
 

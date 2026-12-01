@@ -36,7 +36,7 @@ async def test_the_runtime_gives_the_agent_the_application_s_backend_tools(
 ) -> None:
     spec = _demo_shop()
     request = CreateAgentRequest(
-        name="online-shop", agent_spec_id="blank", app_spec=spec
+        name="online-shop", agent_spec_id="blank", agentspec=spec
     )
     await create_agent(request, _DummyRequest())
     tool_ids = list(creation_spy["tool_ids"] or [])
@@ -52,7 +52,7 @@ async def test_a_tool_both_the_request_and_the_application_name_is_given_once(
     request = CreateAgentRequest(
         name="online-shop",
         agent_spec_id="blank",
-        app_spec=spec,
+        agentspec=spec,
         backend_tools=["online-shop-find-products:0.0.1"],
     )
     await create_agent(request, _DummyRequest())

@@ -1096,7 +1096,7 @@ class AgentClient(
         from_snapshot_uid: Optional[str] = None,
         parent_reservation_uid: Optional[str] = None,
         version: Optional[Union[int, str]] = None,
-        app_spec: Optional[dict[str, Any]] = None,
+        agentspec: Optional[dict[str, Any]] = None,
         agent_setup: Optional[dict[str, Any]] = None,
         client_id: Optional[str] = None,
         agent_uid: Optional[str] = None,
@@ -1134,7 +1134,7 @@ class AgentClient(
         parent_reservation_uid : Optional[str], optional
             The execution tree the runtime is metered against:
             its reservation gets no more than the tree has left.
-        app_spec : Optional[dict[str, Any]], optional
+        agentspec : Optional[dict[str, Any]], optional
             The agent spec of the agent the runtime is launched for: its
             connections' secrets are given to it before its agent is made,
             as `agent specs run --cloud` launches one.
@@ -1241,7 +1241,7 @@ class AgentClient(
                 runtime_name=runtime_name,
                 content_attachment_uids=content_attachment_uids,
                 parent_reservation_uid=parent_reservation_uid,
-                app_spec=app_spec or None,
+                agentspec=agentspec or None,
                 **setup,
             )
         else:
@@ -1259,7 +1259,7 @@ class AgentClient(
                 runtime_name=runtime_name,
                 content_attachment_uids=content_attachment_uids,
                 parent_reservation_uid=parent_reservation_uid,
-                app_spec=app_spec or None,
+                agentspec=agentspec or None,
                 **setup,
             )
 

@@ -106,7 +106,7 @@ def _clean(text: str) -> None:
         "AWS_SECRET_ACCESS_KEY",
         "ODOO_PASSWORD",
         "GOOGLE_OAUTH_CLIENT_SECRET",
-        "DATALAYER_APP_USER_SECRET_01KDEP",
+        "DATALAYER_AGENT_USER_SECRET_01KDEP",
         "JUPYTER_TOKEN",
         "OPENAI_APIKEY",
     ],

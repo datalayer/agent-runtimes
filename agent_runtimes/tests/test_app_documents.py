@@ -67,13 +67,13 @@ class Searched:
 
     async def __call__(
         self,
-        app_uid: str,
+        agentspec_uid: str,
         deployment_uid: str,
         question: str,
         paths: List[str],
         rows: int,
     ):
-        self.calls.append((app_uid, deployment_uid, question, paths, rows))
+        self.calls.append((agentspec_uid, deployment_uid, question, paths, rows))
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
@@ -86,14 +86,14 @@ def test_its_documents_are_the_paths_it_names_once_each() -> None:
 
 def test_it_is_given_the_tool_only_when_it_names_documents() -> None:
     assert AgentDocumentsCapability(app=desk([])).get_toolset() is None
-    toolset = AgentDocumentsCapability(app=desk(), app_uid="app-1").get_toolset()
+    toolset = AgentDocumentsCapability(app=desk(), agentspec_uid="app-1").get_toolset()
     assert toolset is not None and set(toolset.tools) == {SEARCH_TOOL}
 
 
 async def test_it_searches_its_documents_and_says_where_each_passage_is() -> None:
     searched = Searched({"passages": [PASSAGE]})
     capability = AgentDocumentsCapability(
-        app=desk(), app_uid="app-1", deployment_uid="dep-1", search=searched
+        app=desk(), agentspec_uid="app-1", deployment_uid="dep-1", search=searched
     )
     told = await capability.search_documents("  How long   to return? ")
     assert searched.calls == [
@@ -105,7 +105,7 @@ async def test_it_searches_its_documents_and_says_where_each_passage_is() -> Non
 
 async def test_nothing_found_is_said_and_nothing_is_made_up() -> None:
     told = await AgentDocumentsCapability(
-        app=desk(), app_uid="app-1", search=Searched({"passages": []})
+        app=desk(), agentspec_uid="app-1", search=Searched({"passages": []})
     ).search_documents("price next year")
     assert (
         "None of the documents you were given" in told
@@ -126,7 +126,7 @@ async def test_an_application_not_saved_on_datalayer_has_nothing_read() -> None:
 async def test_a_search_that_failed_is_said_to_the_model() -> None:
     capability = AgentDocumentsCapability(
         app=desk(),
-        app_uid="app-1",
+        agentspec_uid="app-1",
         search=Searched(DocumentsNotSearched("Contents answered 403: no.")),
     )
     told = await capability.search_documents("returns")
@@ -181,7 +181,7 @@ async def test_its_agent_calls_the_search_without_asking_and_cites_from_it() -> 
         FunctionModel(model),
         capabilities=[
             rules,
-            AgentDocumentsCapability(app=desk(), app_uid="app-1", search=searched),
+            AgentDocumentsCapability(app=desk(), agentspec_uid="app-1", search=searched),
         ],
     )
     result = await agent.run("How long do I have to return it?")
@@ -210,7 +210,7 @@ def contents(monkeypatch: pytest.MonkeyPatch) -> List[httpx.Request]:
                 403, json={"code": "NOT_ITS_DOCUMENTS", "message": "Not its documents."}
             )
         return httpx.Response(
-            200, json={"app_uid": "app-1", "question": "q", "passages": [PASSAGE]}
+            200, json={"agentspec_uid": "app-1", "question": "q", "passages": [PASSAGE]}
         )
 
     real = httpx.AsyncClient

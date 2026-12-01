@@ -12,7 +12,7 @@ token of the person who launched the runtime.
 
 How the token gets here: the agent of a deployment is made on a runtime by
 whoever opens its session — the scheduler on a tick, the hosted page — with
-`app_instance.deployment_uid` and their own token. With that token and its
+`agentspec_instance.deployment_uid` and their own token. With that token and its
 own proof the runtime asks ai-agents for the principal's
 (`POST /agents/deployments/{uid}/principal-token`), keeps it in memory, by
 deployment, and asks again with the token of the latest request when less
@@ -72,7 +72,7 @@ agent is granted, and the companies it works with. As its session opens, and on 
 ai-agents with the person's token for a token of theirs narrowed to what the
 agent spec it runs grants (`preview_grants`: its `permissions` and its `pap`
 connections, its `pact` businesses and `commerce` merchants; `POST
-/apps/{app_uid}/preview-token`, minted by IAM) — nothing
+/apps/{agentspec_uid}/preview-token`, minted by IAM) — nothing
 when it grants nothing — keeps it here beside the principals' and asks again
 before it runs out, the same way (`ensure_preview_token`). Its runs carry that token in
 place of the person's (`sessions.LiveSession.forward`); its model calls do
@@ -176,11 +176,11 @@ class PrincipalTokenMissing(RuntimeError):
     """A deployment's agent with no principal's token it may use, in a sentence."""
 
 
-def deployment_of(app_instance: Optional[Mapping[str, Any]]) -> str:
+def deployment_of(agentspec_instance: Optional[Mapping[str, Any]]) -> str:
     """The deployment an agent serves, or ``""`` for a Preview, a test or no agent."""
-    if not app_instance:
+    if not agentspec_instance:
         return ""
-    return str(app_instance.get("deployment_uid") or "").strip()
+    return str(agentspec_instance.get("deployment_uid") or "").strip()
 
 
 #: Why the conversation an agent that serves a deployment holds in memory is read by nobody.
@@ -202,9 +202,9 @@ def serves_a_deployment(agent_id: Optional[str]) -> bool:
     October 2026: a second account, and a caller with no token at all, read
     the first person's turns and approved their tool call).
     """
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
 
-    return bool(deployment_of(app_instance_of(agent_id)))
+    return bool(deployment_of(agentspec_instance_of(agent_id)))
 
 
 #: Why a runtime that serves a deployment answers a route that is not the agent's own.
@@ -478,9 +478,11 @@ def a_deployment_is_served() -> bool:
 
 def deployments_served() -> list[str]:
     """The deployments the agents of this runtime serve, by uid, each once."""
-    from agent_runtimes.models.models import agents_serving_apps, app_instance_of
+    from agent_runtimes.models.models import agents_serving_apps, agentspec_instance_of
 
-    served = (deployment_of(app_instance_of(agent)) for agent in agents_serving_apps())
+    served = (
+        deployment_of(agentspec_instance_of(agent)) for agent in agents_serving_apps()
+    )
     return sorted({deployment for deployment in served if deployment})
 
 
@@ -929,7 +931,7 @@ async def read_deployment(
     Returns
     -------
     dict
-        ``spec``, ``code``, ``version``, ``app_uid``, ``organization_uid`` and
+        ``spec``, ``code``, ``version``, ``agentspec_uid``, ``organization_uid`` and
         ``spend_limit``.
 
     Raises
@@ -944,7 +946,7 @@ async def read_deployment(
         not isinstance(answer.get("spec"), dict)
         or not isinstance(said, int)
         or said < 1
-        or not answer.get("app_uid")
+        or not answer.get("agentspec_uid")
     ):
         raise DeploymentCodeUnread(
             f"ai-agents did not say what deployment {deployment_uid} runs."
@@ -981,7 +983,7 @@ async def read_launched_app(
     _LAUNCHED_APP.update(
         spec=answer["spec"],
         instance={
-            "app_uid": str(answer["app_uid"]),
+            "agentspec_uid": str(answer["agentspec_uid"]),
             "deployment_uid": deployment,
             "version": int(answer["version"]),
             # Its name at its four addresses, when they are on (ai-agents' word).
@@ -1357,9 +1359,9 @@ async def gateway_toolsets_of_the_run(
     """
     from agent_runtimes.agents.poppy_connections import companies_of_agent
     from agent_runtimes.mcp.datalayer_gateway import toolsets_for_the_run
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
 
-    instance = app_instance_of(agent_id)
+    instance = agentspec_instance_of(agent_id)
     # A server started with the platform account's own secrets (the Traveller's
     # google-maps) is kept by a run of that account's demo alone (`battle_books`).
     from agent_runtimes.agents.battle_books import (
@@ -1370,7 +1372,7 @@ async def gateway_toolsets_of_the_run(
     toolsets = owners_secrets_left_out(
         toolsets, await owners_secret_servers_of_the_run(agent_id, instance)
     )
-    if not instance or not str(instance.get("app_uid") or "").strip():
+    if not instance or not str(instance.get("agentspec_uid") or "").strip():
         # As the process holds them, but the books only for a Battle's run.
         from agent_runtimes.agents.battle_books import books_left_out
 
@@ -1476,7 +1478,7 @@ def preview_grants(app: Any) -> dict[str, Any]:
     }
 
 
-def preview_key(app_uid: str, person_uid: str, grants: Mapping[str, Any]) -> str:
+def preview_key(agentspec_uid: str, person_uid: str, grants: Mapping[str, Any]) -> str:
     """Where a Preview's token is held: by agent, the person trying it,
     and what its agent spec grants now (`preview_grants`) — a list changed is a
     token asked again, never one narrowed to the list before.
@@ -1503,38 +1505,38 @@ def preview_key(app_uid: str, person_uid: str, grants: Mapping[str, Any]) -> str
     digest = hashlib.sha256(
         json.dumps([spaces, companies, *([others] if others else [])]).encode("utf-8")
     ).hexdigest()[:16]
-    return f"preview:{app_uid}:{person_uid}:{digest}"
+    return f"preview:{agentspec_uid}:{person_uid}:{digest}"
 
 
 def preview_token_refusal(
-    app_uid: str, person_uid: str, grants: Mapping[str, Any]
+    agentspec_uid: str, person_uid: str, grants: Mapping[str, Any]
 ) -> Optional[str]:
     """Why a Preview of an agent cannot reach anything now, or ``None`` when it can."""
-    held = _HELD.get(preview_key(app_uid, person_uid, grants))
+    held = _HELD.get(preview_key(agentspec_uid, person_uid, grants))
     if not held:
         return (
-            f"The Preview of {app_uid} holds no token narrowed to the Spaces and the "
+            f"The Preview of {agentspec_uid} holds no token narrowed to the Spaces and the "
             "companies its agent is granted: it reaches nothing."
         )
     if held["expires_at"] <= time.time():
         return (
-            f"The token of the Preview of {app_uid} expired: it reaches nothing more. "
+            f"The token of the Preview of {agentspec_uid} expired: it reaches nothing more. "
             "Send a message again."
         )
     return None
 
 
 def preview_token(
-    app_uid: str, person_uid: str, grants: Mapping[str, Any]
+    agentspec_uid: str, person_uid: str, grants: Mapping[str, Any]
 ) -> Optional[str]:
     """A Preview's token, or ``None`` when it has none it may use."""
-    if preview_token_refusal(app_uid, person_uid, grants):
+    if preview_token_refusal(agentspec_uid, person_uid, grants):
         return None
-    return str(_HELD[preview_key(app_uid, person_uid, grants)]["token"])
+    return str(_HELD[preview_key(agentspec_uid, person_uid, grants)]["token"])
 
 
 async def _ask_ai_agents_for_a_preview(
-    app_uid: str, grants: Mapping[str, Any], bearer: str
+    agentspec_uid: str, grants: Mapping[str, Any], bearer: str
 ) -> dict[str, Any]:
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs
@@ -1542,18 +1544,18 @@ async def _ask_ai_agents_for_a_preview(
     url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
     if not url:
         raise PrincipalTokenMissing(
-            f"The Preview of {app_uid} cannot be held to its grants: no ai-agents is configured."
+            f"The Preview of {agentspec_uid} cannot be held to its grants: no ai-agents is configured."
         )
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             response = await client.post(
-                f"{url.rstrip('/')}/api/ai-agents/v1/agents/{app_uid}/preview-token",
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents/{agentspec_uid}/preview-token",
                 json=dict(grants),
                 headers={"Authorization": f"Bearer {bearer}"},
             )
     except httpx.HTTPError as error:
         raise PrincipalTokenMissing(
-            f"ai-agents could not be asked for the Preview of {app_uid}: {error}."
+            f"ai-agents could not be asked for the Preview of {agentspec_uid}: {error}."
         ) from error
     if response.status_code >= 300:
         detail = ""
@@ -1562,7 +1564,7 @@ async def _ask_ai_agents_for_a_preview(
         except ValueError:
             detail = response.text[:200]
         raise PrincipalTokenMissing(
-            f"ai-agents gave the Preview of {app_uid} no token "
+            f"ai-agents gave the Preview of {agentspec_uid} no token "
             f"({response.status_code}){': ' + detail if detail else ''}."
         )
     return dict(response.json() or {})
@@ -1582,7 +1584,7 @@ def use_preview_asker(
 
 
 async def ensure_preview_token(
-    app_uid: str,
+    agentspec_uid: str,
     person_uid: str,
     grants: Mapping[str, Any],
     bearer: Optional[str],
@@ -1598,7 +1600,7 @@ async def ensure_preview_token(
 
     Parameters
     ----------
-    app_uid : str
+    agentspec_uid : str
         The agent tried, as Datalayer knows it.
     person_uid : str
         Who is trying it.
@@ -1617,23 +1619,23 @@ async def ensure_preview_token(
     PrincipalTokenMissing
         When none is held and none could be had: the Preview runs nothing.
     """
-    if not app_uid:
+    if not agentspec_uid:
         raise PrincipalTokenMissing(
             "A Preview reaches the Spaces its agent is granted on Datalayer, "
             "and this one is not there: save it first."
         )
-    key = preview_key(app_uid, person_uid, grants)
+    key = preview_key(agentspec_uid, person_uid, grants)
     answer = await _ensure_held(
         key,
         bearer,
-        lambda asking: _preview_asker["ask"](app_uid, grants, asking),
-        lambda: preview_token_refusal(app_uid, person_uid, grants),
-        f"the Preview of {app_uid}",
+        lambda asking: _preview_asker["ask"](agentspec_uid, grants, asking),
+        lambda: preview_token_refusal(agentspec_uid, person_uid, grants),
+        f"the Preview of {agentspec_uid}",
     )
     if answer:
         logger.info(
             "The Preview of %s for %s reaches %d Space(s) and %d company(ies).",
-            app_uid,
+            agentspec_uid,
             person_uid,
             len(answer.get("spaces") or []),
             len(answer.get("companies") or []),

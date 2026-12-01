@@ -109,10 +109,10 @@ def test_the_resume_rebuilds_turns_rows_files_rules_and_facts(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     asyncio.run(
         store.append(
-            "session-r001", ENTRIES, app_uid="app-1", opened_by="ada", version=3
+            "session-r001", ENTRIES, agentspec_uid="app-1", opened_by="ada", version=3
         )
     )
     resumed = events_of(
@@ -177,7 +177,7 @@ def test_an_ended_session_is_not_resumed_naming_clone(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     asyncio.run(
         store.append(
             "session-r002",
@@ -185,7 +185,7 @@ def test_an_ended_session_is_not_resumed_naming_clone(
                 *ENTRIES[:-1],
                 {"kind": "ended", "payload": {"state": "ended", "by": "end"}},
             ],
-            app_uid="app-1",
+            agentspec_uid="app-1",
             opened_by="ada",
             version=3,
         )
@@ -208,10 +208,10 @@ def test_the_file_store_rebuilds_without_a_token_and_the_record_store_asks_for_o
     """A local resume — the REPL's, a seat's on a self-hosted runtime —
     reads the file store's own files: no bearer is needed. The record
     store reads ai-agents for the bearer, and asks for one."""
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     asyncio.run(
         store.append(
-            "session-r003", ENTRIES, app_uid="app-1", opened_by="ada", version=3
+            "session-r003", ENTRIES, agentspec_uid="app-1", opened_by="ada", version=3
         )
     )
     app, instance = sessions.agent_app("notes-assistant")
@@ -243,14 +243,14 @@ def test_a_file_given_and_a_rule_added_are_on_the_record(
 ) -> None:
     from agent_runtimes.tests.test_app_sessions import data_url, uploaded
 
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     events_of(
         remote.post(
             "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "One",
                 "session": "session-r003",

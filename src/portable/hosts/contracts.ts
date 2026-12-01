@@ -71,7 +71,7 @@ export const selfSchema = z.object({
         z
           .object({
             uid: z.string().min(1),
-            app_name: z.string().optional(),
+            agentspec_name: z.string().optional(),
             always_on: z.boolean().optional(),
           })
           .loose(),
@@ -158,8 +158,8 @@ export const exchangeSchema = z.object({
   host_uid: z.string().min(1),
   deployment: z.object({
     uid: z.string().min(1),
-    app_uid: z.string(),
-    app_name: z.string(),
+    agentspec_uid: z.string(),
+    agentspec_name: z.string(),
     version: z.number().int(),
   }),
   session_api: z.object({ url: z.url(), agent: z.string() }),

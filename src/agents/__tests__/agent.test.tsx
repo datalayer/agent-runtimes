@@ -92,7 +92,7 @@ const atDemoMarketer = () =>
       JSON.stringify({
         success: true,
         spec: dumpAgentspec(getCatalogueAgent('marketer-anonymous-shared')!),
-        deployment: { app_name: 'Marketer' },
+        deployment: { agentspec_name: 'Marketer' },
         session: { opens: true },
         runs_code: false,
       }),
@@ -364,7 +364,7 @@ describe('Agent at an agent’s address (/agents/<slug>)', () => {
           kind: 'runtime',
           url: 'https://run1.example/agent-runtimes/pool/kept-1',
         }}
-        instance={{ appUid: '01APP', deploymentUid: 'dep-1', version: 3 }}
+        instance={{ agentspecUid: '01APP', deploymentUid: 'dep-1', version: 3 }}
         renderer={{
           plugins: [own],
           pluginsOff: ['a2ui'],

@@ -83,7 +83,12 @@ const exchanged = {
   exp: 4102444800,
   principal_uid: 'alice',
   host_uid: 'inst-1',
-  deployment: { uid: 'dep-1', app_uid: 'app-1', app_name: 'Desk', version: 5 },
+  deployment: {
+    uid: 'dep-1',
+    agentspec_uid: 'app-1',
+    agentspec_name: 'Desk',
+    version: 5,
+  },
   session_api: {
     url: `${API}/rt-1/api/v1/agents/sessions`,
     agent: 'agent-desk',

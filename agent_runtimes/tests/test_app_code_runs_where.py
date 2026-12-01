@@ -73,7 +73,7 @@ def test_the_loaders_a_service_imports_run_no_application_code(
     load_agent(spec)
     deployments.schedule_triggers(spec)
     deployments.session_payload(
-        spec, app_uid="app-1", deployment_uid="dep-1", version=1, woken_by={}
+        spec, agentspec_uid="app-1", deployment_uid="dep-1", version=1, woken_by={}
     )
 
 
@@ -117,9 +117,9 @@ def test_a_hosted_deployment_not_kept_runs_its_own_code(
                 CreateAgentRequest(
                     name="hosted-own",
                     transport="ag-ui",
-                    app_spec=spec,
-                    app_instance={
-                        "app_uid": "app-h",
+                    agentspec=spec,
+                    agentspec_instance={
+                        "agentspec_uid": "app-h",
                         "deployment_uid": "dep-hosted",
                         "version": 3,
                     },

@@ -188,9 +188,9 @@ async def gmail_access_token(agent_id: str, bearer: Optional[str]) -> str:
         Nobody's Gmail can be reached for this run, and why.
     """
     from agent_runtimes.agents.principal import deployment_of
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
 
-    deployment_uid = deployment_of(app_instance_of(agent_id))
+    deployment_uid = deployment_of(agentspec_instance_of(agent_id))
     if not deployment_uid:
         raise GmailRefused(
             "Gmail is reached only by a deployed agent, in the name of whom it acts for: "

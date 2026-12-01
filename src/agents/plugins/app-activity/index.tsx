@@ -24,16 +24,16 @@ export const AGENT_ACTIVITY_PLUGIN_NAME =
 
 /**
  * The plugin that lists what an agent did: its record is kept under
- * its `app` item (`appUid`); without one — an agent not saved on
+ * its `app` item (`agentspecUid`); without one — an agent not saved on
  * Datalayer — the feed says it is recorded once it is.
  */
 export function defineAgentActivityPlugin(
   app: AgentSpec,
-  appUid?: string,
+  agentspecUid?: string,
 ): ReactorPlugin<Record<string, never>, unknown, unknown> {
   // One component per plugin: the slot keeps it, and the agent with it.
   function Feed(): JSX.Element {
-    return <AgentActivity appUid={appUid} />;
+    return <AgentActivity agentspecUid={agentspecUid} />;
   }
   const plugin = definePlugin({
     name: `${AGENT_ACTIVITY_PLUGIN_NAME}-${app.id}`,

@@ -332,7 +332,7 @@ async def test_a_run_over_a2a_is_offered_the_tools_of_the_applications_code(
 
     monkeypatch.setattr(principal, "gateway_toolsets_of_the_run", gateway)
     monkeypatch.setattr(
-        models, "app_instance_of", lambda agent_id: {"app_uid": "app-desk"}
+        models, "agentspec_instance_of", lambda agent_id: {"agentspec_uid": "app-desk"}
     )
     adapter = PydanticAIAdapter.__new__(PydanticAIAdapter)
     adapter._agent_id = "a2a-desk"

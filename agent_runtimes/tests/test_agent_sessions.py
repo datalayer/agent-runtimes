@@ -25,7 +25,7 @@ from pydantic_ai import Agent
 from pydantic_ai.models.function import FunctionModel
 
 from agent_runtimes.agents import sessions
-from agent_runtimes.agents.record import agent_app_uid, session_kind
+from agent_runtimes.agents.record import agentspec_uid_of_agent, session_kind
 from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
 from agent_runtimes.memory.registry import (
     register_memory_backend,
@@ -123,7 +123,7 @@ def _run(
 
 
 def test_the_kind_is_said_by_the_applications_uid() -> None:
-    assert agent_app_uid("marketer") == "agent:marketer"
+    assert agentspec_uid_of_agent("marketer") == "agent:marketer"
     assert session_kind("agent:marketer") == "agent"
     assert session_kind("app-1") == "application"
     assert session_kind("") == "application"
@@ -141,7 +141,7 @@ def test_an_agent_made_as_such_is_the_application_of_that_one_agent(
         "chat",
         SPEC,
     )
-    assert instance == {"app_uid": "agent:marketer"}
+    assert instance == {"agentspec_uid": "agent:marketer"}
     assert "conversations" in app.record.include
     with pytest.raises(sessions.SessionRefused) as refused:
         sessions.session_app("nobody")
@@ -170,7 +170,7 @@ def test_a_run_opens_a_session_listed_paused_resumed_and_ended(
         "open",
         SPEC,
     )
-    assert listed["instance"]["app_uid"] == "agent:marketer"
+    assert listed["instance"]["agentspec_uid"] == "agent:marketer"
     assert listed["turns"] == 2
     assert listed["title"] == "My name is Ada."
     # It runs as the person, never as a Preview of an agent.
@@ -275,14 +275,14 @@ def test_an_applications_session_says_application(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     events_of(
         remote.post(
             SESSIONS,
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "One",
                 "session": "session-a003",
@@ -404,12 +404,12 @@ def test_the_machine_itself_lists_the_record_as_the_person_whose_token_it_sends(
             "sessions": [
                 {
                     "uid": "session-a007",
-                    "app_uid": "agent:marketer",
+                    "agentspec_uid": "agent:marketer",
                     "state": "paused",
                     "agent": SPEC,
                     "turns": 2,
                 },
-                {"uid": "session-a008", "app_uid": "app-1", "state": "open"},
+                {"uid": "session-a008", "agentspec_uid": "app-1", "state": "open"},
             ],
             "has_more": False,
         }

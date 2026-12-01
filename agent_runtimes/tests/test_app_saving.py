@@ -170,7 +170,7 @@ async def test_approved_it_is_saved_as_a_page_of_the_space_and_its_link_answered
     written = Written()
     app = digest()
     agent, returned = _run(
-        app, AgentSavingCapability(app=app, app_uid="app-1", write=written), ask
+        app, AgentSavingCapability(app=app, agentspec_uid="app-1", write=written), ask
     )
     await agent.run("Save this week's digest.")
     # Shown first, whole.
@@ -204,7 +204,7 @@ async def test_declined_nothing_is_kept() -> None:
     written = Written()
     app = digest()
     agent, _ = _run(
-        app, AgentSavingCapability(app=app, app_uid="app-1", write=written), decline
+        app, AgentSavingCapability(app=app, agentspec_uid="app-1", write=written), decline
     )
     with pytest.raises(AgentRuleBlockedError, match="Declined"):
         await agent.run("Save this week's digest.")
@@ -213,7 +213,7 @@ async def test_declined_nothing_is_kept() -> None:
 
 async def test_a_retry_after_a_failure_is_the_same_page() -> None:
     written = Written(fail=1)
-    saving = AgentSavingCapability(app=digest(), app_uid="app-1", write=written)
+    saving = AgentSavingCapability(app=digest(), agentspec_uid="app-1", write=written)
     failed = await saving.save_to_space("Weekly digest", DIGEST)
     assert failed.startswith(
         "It was approved, but not saved: Spacer did not answer in time."
@@ -227,7 +227,7 @@ async def test_a_retry_after_a_failure_is_the_same_page() -> None:
 
 
 async def test_what_cannot_be_saved_is_said_to_the_model() -> None:
-    saving = AgentSavingCapability(app=digest(), app_uid="app-1", write=Written())
+    saving = AgentSavingCapability(app=digest(), agentspec_uid="app-1", write=Written())
     assert "only in sp-notes, sp-reports" in await saving.save_to_space(
         "t", "c", space="sp-wiki"
     )
@@ -339,7 +339,7 @@ async def test_on_a_deployment_it_saves_as_its_principal(monkeypatch) -> None:
 
     monkeypatch.setattr(saving, "write_on_spacer", write)
     said = await AgentSavingCapability(
-        app=digest(), app_uid="app-1", deployment_uid="dep-1"
+        app=digest(), agentspec_uid="app-1", deployment_uid="dep-1"
     ).save_to_space("T", "c")
     assert tokens == ["p-token"] and said == "Saved as “T”: /documents/doc-1"
 
@@ -359,7 +359,7 @@ def test_the_page_names_the_application_and_the_person_it_acted_for() -> None:
     app = digest().model_copy(update={"emoji": "📬"})
     assert authorship(
         app,
-        app_uid="app-1",
+        agentspec_uid="app-1",
         deployment_uid="dep-1",
         person_uid="u-eric",
         on_its_own=False,
@@ -385,7 +385,7 @@ async def test_a_save_says_who_it_was_for_or_that_nobody_was_there() -> None:
     written = Written()
     saving = AgentSavingCapability(
         app=digest(),
-        app_uid="app-1",
+        agentspec_uid="app-1",
         deployment_uid="dep-1",
         write=written,
         person=lambda session: "u-eric" if session == "s-1" else "",
@@ -484,11 +484,11 @@ async def test_a_space_not_granted_is_refused_before_anybody_is_asked() -> None:
         app=app.model_copy(
             update={"record": app.record.model_copy(update={"include": ["decisions"]})}
         ),
-        app_uid="app-1",
+        agentspec_uid="app-1",
     )
     rules.record = recorder.decided
     _SESSION.set("s-r25")
-    capability = AgentSavingCapability(app=app, app_uid="app-1", write=written)
+    capability = AgentSavingCapability(app=app, agentspec_uid="app-1", write=written)
     await Agent(FunctionModel(model), capabilities=[rules, capability]).run(
         "Save it in the wiki."
     )

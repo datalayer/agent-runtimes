@@ -313,7 +313,7 @@ async def test_every_request_a_page_makes_is_checked() -> None:
 
 
 class Verifier:
-    async def verify(self, token: str, app_uid: str = "") -> Any:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Any:
         from agent_runtimes.agents.callers import Caller
 
         return Caller(kind="person", uid=token)
@@ -346,10 +346,10 @@ BASE = "/api/v1/agents/agents/desk/computer"
 @pytest.fixture()
 def held(monkeypatch: pytest.MonkeyPatch, fake: FakeBrowser) -> Iterator[FakeBrowser]:
     monkeypatch.setattr(routes, "VERIFIER", Verifier())
-    agents._agentspecs["desk"] = {"app_spec": SPEC, "app_instance": {}}
+    agents._agentspecs["desk"] = {"agentspec": SPEC, "agentspec_instance": {}}
     agents._agentspecs["bare-desk"] = {
-        "app_spec": {**SPEC, "permissions": {"computer": {"files": True}}},
-        "app_instance": {},
+        "agentspec": {**SPEC, "permissions": {"computer": {"files": True}}},
+        "agentspec_instance": {},
     }
     yield fake
     for agent_id in ("desk", "bare-desk"):

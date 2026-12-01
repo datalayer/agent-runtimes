@@ -70,7 +70,7 @@ def test_the_session_offers_what_its_code_declares_and_runs_it_typed(
     model = runtime.make(
         "customer-interview",
         dump_agent(get_agent("customer-interview")),
-        {"app_uid": "app-ci"},
+        {"agentspec_uid": "app-ci"},
     )
     said = _opened(local, "typed-0001")
     offered = {offer["name"]: offer for offer in said["actions"]}
@@ -116,7 +116,7 @@ def test_a_run_carries_no_action_and_an_application_without_code_offers_none(
     runtime: Runtime,
     local: Any,  # noqa: F811 - the fixture
 ) -> None:
-    model = runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    model = runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     events = events_of(
         local.post(SESSIONS, json={"agent": "notes-assistant", "session": "typed-0002"})
     )
@@ -159,7 +159,7 @@ def test_what_the_session_offers_is_pressed_up_the_ui_socket(
     runtime.make(
         "customer-interview",
         dump_agent(get_agent("customer-interview")),
-        {"app_uid": "app-ci"},
+        {"agentspec_uid": "app-ci"},
     )
     said = _opened(local, "typed-0003")
     offered = {offer["name"]: offer for offer in said["actions"]}

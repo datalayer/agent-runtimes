@@ -109,7 +109,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
         if row.state == "ended":
             what = (
                 "was a seat of a team run that ended; an ended run is not resumed"
-                if row.team_run or row.app_uid.startswith("team:")
+                if row.team_run or row.agentspec_uid.startswith("team:")
                 else "ended; an ended session is not resumed"
             )
             return (
@@ -172,7 +172,7 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
             return f"A new session of a deployment is opened at its address{': ' + row.address.split('?')[0] if row.address else ''}."
         if row.team_run:
             return "A team run is started over with `agent-teams start`."
-        if not (row.agent if row.kind == "agent" else row.app_uid):
+        if not (row.agent if row.kind == "agent" else row.agentspec_uid):
             return f"Session {row.uid} names no agent to start again."
         return ""
     return ""
@@ -188,7 +188,9 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
             row.uid,
             f"{row.state:<6}",
             f"{'agent' if row.kind == 'agent' else 'app':<5}",
-            row.agent if row.kind == "agent" else (row.app_name or row.app_uid),
+            row.agent
+            if row.kind == "agent"
+            else (row.agentspec_name or row.agentspec_uid),
             f"{row.turns} turn{'s' if row.turns != 1 else ''}",
             when,
             f"— {title}",
@@ -493,8 +495,10 @@ def listing_json(rows: List[Paused], *, signed_in: bool) -> Dict[str, Any]:
             "state": row.state,
             "kind": row.kind,
             "agent": row.agent,
-            "application": row.app_uid if row.kind == "application" else "",
-            "name": row.agent if row.kind == "agent" else (row.app_name or row.app_uid),
+            "application": row.agentspec_uid if row.kind == "application" else "",
+            "name": row.agent
+            if row.kind == "agent"
+            else (row.agentspec_name or row.agentspec_uid),
             "title": row.title,
             "turns": row.turns,
             "started_at": row.started_at,

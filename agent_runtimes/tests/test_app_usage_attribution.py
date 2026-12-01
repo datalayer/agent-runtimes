@@ -4,7 +4,7 @@
 """An agent's model calls name it, so its owner reads what it spent.
 
 Routed through datalayer-ai-inference, every call of an agent that serves an
-agent instance carries ``X-Datalayer-App-Uid`` and, for a deployment,
+agent instance carries ``X-Datalayer-Agentspec-Uid`` and, for a deployment,
 ``X-Datalayer-Deployment-Uid``: ai-inference stamps both on the call's usage
 record on the caller's account.
 """
@@ -18,26 +18,26 @@ import httpx
 
 from agent_runtimes.models import models
 from agent_runtimes.models.models import (
-    app_instance_of,
+    agentspec_instance_of,
     app_usage_headers,
-    remember_app_instance,
+    remember_agentspec_instance,
     resolve_model_for_inference_provider,
 )
 from agent_runtimes.models.offered import give_inference_token
 
-DEPLOYMENT = {"app_uid": "01APP", "deployment_uid": "01DEP", "version": 3}
+DEPLOYMENT = {"agentspec_uid": "01APP", "deployment_uid": "01DEP", "version": 3}
 
 
 def test_a_deployment_names_its_application_and_deployment():
     assert app_usage_headers(DEPLOYMENT) == {
-        "X-Datalayer-App-Uid": "01APP",
+        "X-Datalayer-Agentspec-Uid": "01APP",
         "X-Datalayer-Deployment-Uid": "01DEP",
     }
 
 
 def test_a_preview_names_its_application_alone():
-    assert app_usage_headers({"app_uid": "01APP", "purpose": "test"}) == {
-        "X-Datalayer-App-Uid": "01APP"
+    assert app_usage_headers({"agentspec_uid": "01APP", "purpose": "test"}) == {
+        "X-Datalayer-Agentspec-Uid": "01APP"
     }
 
 
@@ -56,7 +56,7 @@ def test_the_headers_reach_ai_inference_on_every_call(monkeypatch):
     # A deployment calls as its agent's principal.
     give_principal_token("01DEP", "the-principal-token", expires_in=3600)
     model = resolve_model_for_inference_provider(
-        "bedrock:x", "datalayer", app_instance=DEPLOYMENT
+        "bedrock:x", "datalayer", agentspec_instance=DEPLOYMENT
     )
     seen: list[httpx.Request] = []
 
@@ -86,7 +86,7 @@ def test_the_headers_reach_ai_inference_on_every_call(monkeypatch):
         )
     )
     assert seen[0].url.path == "/api/ai-inference/v1/chat/completions"
-    assert seen[0].headers["x-datalayer-app-uid"] == "01APP"
+    assert seen[0].headers["x-datalayer-agentspec-uid"] == "01APP"
     assert seen[0].headers["x-datalayer-deployment-uid"] == "01DEP"
     assert seen[0].headers["authorization"] == "Bearer the-principal-token"
 
@@ -102,7 +102,7 @@ def test_a_runtime_on_agentcore_names_its_engine(monkeypatch):
     assert models.inference_usage_headers(
         DEPLOYMENT, {"AGENT_RUNTIMES_TARGET": "agentcore"}
     ) == {
-        "X-Datalayer-App-Uid": "01APP",
+        "X-Datalayer-Agentspec-Uid": "01APP",
         "X-Datalayer-Deployment-Uid": "01DEP",
         "X-Datalayer-Runtime-Engine": "agentcore",
     }
@@ -116,32 +116,32 @@ def test_a_runtime_on_agentcore_names_its_engine(monkeypatch):
 
 def test_a_model_routed_for_no_application_sends_neither():
     model = resolve_model_for_inference_provider("bedrock:x", "datalayer")
-    assert "x-datalayer-app-uid" not in model.client._client.headers
+    assert "x-datalayer-agentspec-uid" not in model.client._client.headers
 
 
 def test_a_local_model_is_untouched():
     assert (
         resolve_model_for_inference_provider(
-            "bedrock:x", "local", app_instance=DEPLOYMENT
+            "bedrock:x", "local", agentspec_instance=DEPLOYMENT
         )
         == "bedrock:x"
     )
 
 
 def test_the_runtime_remembers_what_each_agent_serves(monkeypatch):
-    monkeypatch.setattr(models, "_APP_INSTANCES", {})
-    remember_app_instance("agent-1", DEPLOYMENT)
-    assert app_instance_of("agent-1") == DEPLOYMENT
-    assert app_instance_of("agent-2") is None
+    monkeypatch.setattr(models, "_AGENTSPEC_INSTANCES", {})
+    remember_agentspec_instance("agent-1", DEPLOYMENT)
+    assert agentspec_instance_of("agent-1") == DEPLOYMENT
+    assert agentspec_instance_of("agent-2") is None
     # Created again as nobody's agent: forgotten.
-    remember_app_instance("agent-1", None)
-    assert app_instance_of("agent-1") is None
+    remember_agentspec_instance("agent-1", None)
+    assert agentspec_instance_of("agent-1") is None
 
 
 def test_the_header_names_are_ai_inference_s():
     """Spelled as ``datalayer_common.usage_dimensions`` spells them; a name
     spelled differently is a call nobody attributes."""
-    assert models.APP_UID_HEADER == "X-Datalayer-App-Uid"
+    assert models.AGENTSPEC_UID_HEADER == "X-Datalayer-Agentspec-Uid"
     assert models.DEPLOYMENT_UID_HEADER == "X-Datalayer-Deployment-Uid"
     assert models.RUNTIME_ENGINE_HEADER == "X-Datalayer-Runtime-Engine"
 
@@ -157,8 +157,8 @@ def test_a_model_the_persons_modes_choose_names_the_deployment_too(monkeypatch):
 
     asked: list[tuple[Any, ...]] = []
 
-    def resolve(model, provider, app_instance=None):
-        asked.append((model, provider, app_instance))
+    def resolve(model, provider, agentspec_instance=None):
+        asked.append((model, provider, agentspec_instance))
         return "test"
 
     monkeypatch.setattr(models, "resolve_model_for_inference_provider", resolve)
@@ -167,7 +167,7 @@ def test_a_model_the_persons_modes_choose_names_the_deployment_too(monkeypatch):
         agent=Agent("test"),
         session_id="s",
         inference_provider="datalayer",
-        app_instance=DEPLOYMENT,
+        agentspec_instance=DEPLOYMENT,
         mode=ModeEffect(model="alibaba:qwen-max"),
     )
     agent._run_kwargs({})
@@ -193,7 +193,7 @@ def test_the_runtimes_session_agent_carries_what_its_agent_was_made_with(monkeyp
         "get_stored_agent_spec",
         lambda agent_id: {
             "inference_provider": "datalayer",
-            "app_instance": DEPLOYMENT,
+            "agentspec_instance": DEPLOYMENT,
         },
     )
 
@@ -202,7 +202,10 @@ def test_the_runtimes_session_agent_carries_what_its_agent_was_made_with(monkeyp
         uid = "s"
 
     made = sessions._agent_maker("agent-1")(Session())
-    assert (made.inference_provider, made.app_instance) == ("datalayer", DEPLOYMENT)
+    assert (made.inference_provider, made.agentspec_instance) == (
+        "datalayer",
+        DEPLOYMENT,
+    )
 
 
 # --- a model the chat request names (drilled 2026-10-08) ---------------------
@@ -276,11 +279,11 @@ def test_a_hosted_pages_model_goes_through_ai_inference_as_its_agents_does(
     _no_region(monkeypatch, tmp_path)
     monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
     monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://inference.example")
-    remember_app_instance("hosted-agent", DEPLOYMENT)
+    remember_agentspec_instance("hosted-agent", DEPLOYMENT)
     try:
         response, called = _post(_transport("hosted-agent"), BEDROCK, monkeypatch)
     finally:
-        remember_app_instance("hosted-agent", None)
+        remember_agentspec_instance("hosted-agent", None)
     assert response.status_code == 200 and response.text == "ran"
     assert len(called) == 1 and isinstance(called[0], OpenAIChatModel)
     assert called[0].model_name == BEDROCK

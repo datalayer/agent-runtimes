@@ -634,7 +634,7 @@ def test_attach_says_the_refusal_in_its_sentence() -> None:
         attach(
             http,
             "https://core1.datalayer.run",
-            app_uid="app-1",
+            agentspec_uid="app-1",
             version=3,
             report=report,
         )
@@ -647,7 +647,7 @@ def test_attach_says_the_refusal_in_its_sentence() -> None:
         attach(
             down,
             "https://core1.datalayer.run",
-            app_uid="app-1",
+            agentspec_uid="app-1",
             version=3,
             report=report,
         )

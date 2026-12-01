@@ -38,7 +38,7 @@ describe('the agent plugin', () => {
     const [blueprint] = contributed(plugin, AgentBlueprint);
     expect(blueprint.value.specId).toBe('web-research');
     expect(blueprint.value.createPayload.name).toBe('web-research');
-    expect(blueprint.value.createPayload.app_spec).toEqual(
+    expect(blueprint.value.createPayload.agentspec).toEqual(
       dumpAgentspec(research),
     );
     expect(blueprint.value.createPayload.agent_library).toBe('pydantic-ai');
@@ -47,17 +47,18 @@ describe('the agent plugin', () => {
   it('says the organization it belongs to on a Datalayer runtime, whose contexts its agent keeps to', () => {
     expect(
       agentDatalayerCreatePayload(research, {
-        appUid: 'app-1',
+        agentspecUid: 'app-1',
         organizationUid: '01ORG',
-      }).app_instance,
+      }).agentspec_instance,
     ).toEqual({
-      app_uid: 'app-1',
+      agentspec_uid: 'app-1',
       deployment_uid: '',
       version: 0,
       organization_uid: '01ORG',
     });
     expect(
-      agentDatalayerCreatePayload(research, { appUid: 'app-1' }).app_instance,
+      agentDatalayerCreatePayload(research, { agentspecUid: 'app-1' })
+        .agentspec_instance,
     ).not.toHaveProperty('organization_uid');
   });
 

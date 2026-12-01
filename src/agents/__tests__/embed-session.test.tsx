@@ -60,10 +60,14 @@ function tokenFor(claims: Record<string, unknown>): string {
   return `${part({ alg: 'HS256', typ: 'JWT' })}.${part(claims)}.signature`;
 }
 
-const TOKEN = tokenFor({ sub: 'owner', app_uid: 'app-1', visit: 'visit-a' });
+const TOKEN = tokenFor({
+  sub: 'owner',
+  agentspec_uid: 'app-1',
+  visit: 'visit-a',
+});
 const RENEWED = tokenFor({
   sub: 'owner',
-  app_uid: 'app-1',
+  agentspec_uid: 'app-1',
   visit: 'visit-a',
   jti: 'renewed',
 });

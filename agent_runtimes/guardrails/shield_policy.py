@@ -236,7 +236,7 @@ def policies_of(
         placed first: the engine sorts by scope and keeps their order within
         one, so IAM's ``team`` document decides before the agent spec's.
     spend_limit : float
-        The deployment's spend limit in credits a day (``app_instance.spend_limit``,
+        The deployment's spend limit in credits a day (``agentspec_instance.spend_limit``,
         handed by ai-agents' keeper); above zero, a ``team`` document holding
         each session to it (:func:`deployment_spend_policy`).
 
@@ -263,21 +263,21 @@ def policies_of(
 DEPLOYMENT_SPEND_SOFT_SHARE = 0.8
 
 
-def deployment_spend_limit(app_instance: Optional[Mapping[str, Any]]) -> float:
+def deployment_spend_limit(agentspec_instance: Optional[Mapping[str, Any]]) -> float:
     """The spend limit, in credits a day, of the deployment an agent serves; 0 for none.
 
-    ai-agents' keeper hands it in the ``app_instance`` it launches the
+    ai-agents' keeper hands it in the ``agentspec_instance`` it launches the
     deployment's agent with (``deployment_runtime_payload``'s ``spend_limit``): its owner's,
     or the default of a public agent whose owner set none. A Preview, a
     test or an agent no deployment runs has none.
     """
-    if not app_instance:
+    if not agentspec_instance:
         return 0.0
     try:
-        limit = float(app_instance.get("spend_limit") or 0.0)
+        limit = float(agentspec_instance.get("spend_limit") or 0.0)
     except (TypeError, ValueError):
         raise ValueError(
-            f"The deployment's spend limit {app_instance.get('spend_limit')!r} is not a number of credits."
+            f"The deployment's spend limit {agentspec_instance.get('spend_limit')!r} is not a number of credits."
         ) from None
     if limit < 0:
         raise ValueError(f"The deployment's spend limit {limit} is below zero.")

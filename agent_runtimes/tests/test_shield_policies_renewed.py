@@ -72,7 +72,7 @@ def principals_token(jti: str, *, owner: str = OWNER) -> str:
             "user": {"uid": PRINCIPAL, "roles": []},
             "agent_uid": PRINCIPAL,
             "account_uid": owner,
-            "app_uid": "01APP",
+            "agentspec_uid": "01APP",
             "task_id": f"deployment:{DEPLOYMENT}:01ULID",
             "task_grant_uid": "g-deployment",
             "authorization_details": [],
@@ -154,9 +154,9 @@ def iam(monkeypatch: pytest.MonkeyPatch) -> Iterator[Iam]:
 def kept(monkeypatch: pytest.MonkeyPatch) -> None:
     """An agent of this runtime serves the deployment, as the keeper made it."""
     monkeypatch.setitem(
-        models._APP_INSTANCES,
+        models._AGENTSPEC_INSTANCES,
         AGENT,
-        {"app_uid": "01APP", "deployment_uid": DEPLOYMENT},
+        {"agentspec_uid": "01APP", "deployment_uid": DEPLOYMENT},
     )
 
 

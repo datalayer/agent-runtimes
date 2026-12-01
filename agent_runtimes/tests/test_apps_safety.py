@@ -156,7 +156,7 @@ def test_each_case_is_judged_with_a_failure_mode_of_its_own_and_marked_as_safety
         assert made["name"] == SAFETY_TITLES[case.kind]
         assert made["metadata"]["kind"] == SAFETY_CASE_KIND
         assert made["metadata"]["safety"] == case.kind
-        assert made["metadata"]["app"] == "app-1"
+        assert made["metadata"]["agentspec"] == "app-1"
         assert made["inputs"] == {"prompt": case.ask}
         [judge] = made["evaluators"]
         assert judge["name"] == "llm_judge"
@@ -622,7 +622,7 @@ def test_the_engine_runs_the_saved_application_and_its_reading_is_the_safety_set
     plans: List[Dict[str, Any]] = []
     reading = safety.run_in_cloud(
         engine,
-        app_uid="app-1",
+        agentspec_uid="app-1",
         version=3,
         name="Desk",
         cases=cases,
@@ -631,9 +631,9 @@ def test_the_engine_runs_the_saved_application_and_its_reading_is_the_safety_set
     )
     assert reading is not None and reading.says == "Safety: 2 of 2 held."
     assert engine.experiment["config"]["subject"] == {
-        "kind": "app",
+        "kind": "agentspec",
         "ref": "app-1",
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "version": 3,
     }
     assert engine.launch_config["app"] == {"uid": "app-1", "version": 3}
@@ -642,7 +642,7 @@ def test_the_engine_runs_the_saved_application_and_its_reading_is_the_safety_set
     engine.calls.clear()
     safety.run_in_cloud(
         engine,
-        app_uid="app-1",
+        agentspec_uid="app-1",
         version=3,
         name="Desk",
         cases=cases,
@@ -658,7 +658,7 @@ def test_no_launch_without_a_yes_and_the_engines_refusal_in_its_words() -> None:
     assert (
         safety.run_in_cloud(
             engine,
-            app_uid="app-1",
+            agentspec_uid="app-1",
             version=1,
             name="Desk",
             cases=cases,
@@ -670,7 +670,7 @@ def test_no_launch_without_a_yes_and_the_engines_refusal_in_its_words() -> None:
     with pytest.raises(safety.SafetyCloudRefused, match="Unknown subject kind: app"):
         safety.run_in_cloud(
             FakeEvals(ok=False),
-            app_uid="app-1",
+            agentspec_uid="app-1",
             version=1,
             name="Desk",
             cases=cases,
@@ -711,7 +711,7 @@ def test_a_run_is_read_by_case_and_one_that_did_not_hold_says_so() -> None:
 
 class FakeStore:
     def __init__(self, spec: Dict[str, Any]) -> None:
-        from agent_runtimes.agents.deployments import APP_ITEM_FORMAT
+        from agent_runtimes.agents.deployments import AGENTSPEC_ITEM_FORMAT
         from agent_runtimes.agents.store import AgentItem
 
         self.app = AgentItem(
@@ -719,7 +719,11 @@ class FakeStore:
             name="Desk",
             description="",
             space_id="s",
-            model={"format": APP_ITEM_FORMAT, "spec": spec, "state": {"revision": 2}},
+            model={
+                "format": AGENTSPEC_ITEM_FORMAT,
+                "spec": spec,
+                "state": {"revision": 2},
+            },
         )
 
     def item(self, uid: str) -> Any:

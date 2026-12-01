@@ -161,13 +161,13 @@ async function read(
  */
 export async function listSessions(
   context: RecordsContext,
-  appUid: string,
+  agentspecUid: string,
   limit = 20,
   tests: boolean | null = false,
 ): Promise<{ sessions: SessionRow[]; hasMore: boolean }> {
   const body = await read(
     context,
-    `/sessions?app_uid=${encodeURIComponent(appUid)}&limit=${limit}${
+    `/sessions?agentspec_uid=${encodeURIComponent(agentspecUid)}&limit=${limit}${
       tests === null ? '' : `&tests=${tests}`
     }`,
     'The sessions could not be read',

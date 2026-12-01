@@ -657,7 +657,7 @@ granted — never with the token of the person who launched the runtime.
   as the deployment's grant (RFC 9396 `authorization_details`). An
   agent granted nothing has an empty list, and reaches nothing.
 - **Its token.** The agent of a deployment is created on a runtime with
-  `app_instance.deployment_uid` and the token of whoever opens its session
+  `agentspec_instance.deployment_uid` and the token of whoever opens its session
   (the hosted page, the scheduler's tick). The runtime asks ai-agents for the
   principal's token with it (`POST /api/ai-agents/v1/agents/deployments/{uid}/principal-token`)
   before the agent is made, keeps it in memory by deployment
@@ -688,7 +688,7 @@ the person trying it, the tools of its session reach only the Spaces its
 agent spec grants (`permissions.spaces`), each as far as it says — what is tried
 is what ships. The runtime asks ai-agents, with the person's token, for a
 token of theirs narrowed to those Spaces
-(`POST /api/ai-agents/v1/agents/{app_uid}/preview-token`, minted by IAM for an
+(`POST /api/ai-agents/v1/agents/{agentspec_uid}/preview-token`, minted by IAM for an
 hour, only for an owner or editor of the agent), keeps it beside the
 principals' and renews it the same way; its runs carry it in place of the
 person's (see [Session API](./session-api)). An agent spec granting no Space
@@ -744,7 +744,7 @@ conversation.
   `attendees`, `channel`…) is one of them. A call naming nobody is not
   covered by an approval that names somebody.
 - **Where it is read.** At the tool call, before the person would be asked,
-  from `GET /api/iam/v1/oauth/task-grants/approvals/standing?app_uid=`, with
+  from `GET /api/iam/v1/oauth/task-grants/approvals/standing?agentspec_uid=`, with
   the token the agent acts with: a deployment's principal's (IAM
   answers its owner's approvals, for that agent only), else the
   person's whose Preview it is. Answers are kept ten seconds, so a revoke is
@@ -752,12 +752,12 @@ conversation.
   is asked, and the record says why.
 - **What is recorded.** The `decision` entry of a call done because of an
   approval names it (`approved_in_advance`, `approved_words`).
-- An agent the platform does not know (no `app_uid`, a local run)
+- An agent the platform does not know (no `agentspec_uid`, a local run)
   has no approvals: `if_asked` asks, as `ask_first` does.
 
 Every approval the runtime asks for carries, beside the call's arguments,
 the rule or Gate it was asked under (`_rule`, `_check`) and the agent
-(`_app`, and `_app_uid` when the platform knows it), so its own page, the
+(`_app`, and `_agentspec_uid` when the platform knows it), so its own page, the
 Tool Approvals page and its channels say whose it is.
 
 ## `AgentspecHost`
@@ -1687,7 +1687,7 @@ app.mount(api, path="/assistant")
 | Parameter | What it says |
 | --- | --- |
 | `path` | Where it is served: `/assistant` unless said. A path of its own: not `/`, no trailing slash. |
-| `app_uid` | The agent as Datalayer knows it, when an embed token names it. |
+| `agentspec_uid` | The agent as Datalayer knows it, when an embed token names it. |
 | `token` | `token(request)` gives the page the visit's embed token, issued by your server for each visit ([Private agents](./embedding#private-agents)); none for a page only the machine itself opens. |
 | `embed_origin` | Where the embed's script is served: `https://datalayer.ai` unless said. |
 | `config` | The runtime's `ServerConfig`; its defaults unless said. |

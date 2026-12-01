@@ -63,7 +63,7 @@ def learning(monkeypatch: pytest.MonkeyPatch) -> Tuple[AgentLearningCapability, 
     service = AiAgents()
     return (
         AgentLearningCapability(
-            app=load_agent(SPEC), app_uid="app-1", deployment_uid="dep-1", ask=service
+            app=load_agent(SPEC), agentspec_uid="app-1", deployment_uid="dep-1", ask=service
         ),
         service,
     )
@@ -78,7 +78,7 @@ def test_a_proposal_queues_for_its_owner_and_is_not_used(learning) -> None:
     )
     assert "not used until they approve it" in said
     path, body, token = service.asked[0]
-    assert (path, body["app_uid"], body["deployment_uid"], token) == (
+    assert (path, body["agentspec_uid"], body["deployment_uid"], token) == (
         "/skills/proposals",
         "app-1",
         "dep-1",

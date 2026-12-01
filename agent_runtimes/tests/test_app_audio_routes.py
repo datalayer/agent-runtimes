@@ -91,7 +91,7 @@ def mounted(
 ) -> Iterator[TestClient]:
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:
         runtime.make(
-            payload["name"], payload["app_spec"], payload.get("app_instance") or {}
+            payload["name"], payload["agentspec"], payload.get("agentspec_instance") or {}
         )
 
     monkeypatch.setattr(mounting, "create_agent", create)
@@ -100,7 +100,7 @@ def mounted(
     def visit_token(request: Request) -> str:
         return "visit-token"
 
-    listener().mount(api, path="/listener", app_uid="app-43", token=visit_token)
+    listener().mount(api, path="/listener", agentspec_uid="app-43", token=visit_token)
     with TestClient(api, client=("127.0.0.1", 50000)) as client:
         yield client
 
@@ -207,7 +207,7 @@ def test_an_application_without_code_sends_the_words_to_its_agent_marked_spoken(
     local: TestClient,  # noqa: F811 - the fixture
     here: HereHearing,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     events_of(
         local.post(
             "/api/v1/agents/sessions",

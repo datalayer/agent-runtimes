@@ -38,10 +38,10 @@ OWNER = "01OWNER"
 TOKENS: dict[str, Any] = {
     "owner-token": Caller(kind="person", uid=OWNER),
     "another-token": Caller(kind="person", uid="01SOMEBODYELSE"),
-    "principal-token": Caller(kind="principal", uid="01AGENT", app_uid="app"),
-    "embed-token": Caller(kind="embed", uid="01EMBED", app_uid="app"),
+    "principal-token": Caller(kind="principal", uid="01AGENT", agentspec_uid="app"),
+    "embed-token": Caller(kind="embed", uid="01EMBED", agentspec_uid="app"),
     "host-token": Caller(kind="host", uid="01LINKED", deployment_uid="dep"),
-    "visitor-token": Caller(kind="visitor", uid="visitor-1", app_uid="example"),
+    "visitor-token": Caller(kind="visitor", uid="visitor-1", agentspec_uid="example"),
     "expired-token": CallerRefused(401, "The token has expired."),
     "iam-is-down": CallerRefused(503, "The platform could not be reached."),
 }
@@ -185,7 +185,7 @@ class _Verifier:
     def __init__(self) -> None:
         self.asked: list[str] = []
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         self.asked.append(token)
         said = TOKENS.get(
             token, CallerRefused(401, "The platform does not accept this token.")
@@ -353,7 +353,7 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
     # The chat's reads of its models are the owner's on a runtime of their own.
     assert anonymous_shared.route_class("GET", "/api/v1/configure/models") == "owner"
     monkeypatch.setattr(
-        models, "_APP_INSTANCES", {"shop": {"app_uid": "a", "deployment_uid": "d"}}
+        models, "_AGENTSPEC_INSTANCES", {"shop": {"agentspec_uid": "a", "deployment_uid": "d"}}
     )
     assert anonymous_shared.route_class("GET", card.format("shop")) == "application"
     assert (

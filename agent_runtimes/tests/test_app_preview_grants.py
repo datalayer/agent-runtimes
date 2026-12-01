@@ -75,9 +75,9 @@ class AiAgents:
         self.refuse = ""
 
     async def __call__(
-        self, app_uid: str, grants: Mapping[str, Any], bearer: str
+        self, agentspec_uid: str, grants: Mapping[str, Any], bearer: str
     ) -> Dict[str, Any]:
-        self.asked.append((app_uid, dict(grants), bearer))
+        self.asked.append((agentspec_uid, dict(grants), bearer))
         permissions = grants.get("permissions") or {}
         if self.refuse:
             raise PrincipalTokenMissing(self.refuse)
@@ -157,7 +157,7 @@ def _make(
     plugins.register_app(app)
     recorder = AgentRecorder(
         app=app,
-        app_uid=str(instance.get("app_uid") or ""),
+        agentspec_uid=str(instance.get("agentspec_uid") or ""),
         deployment_uid="",
         version=int(instance.get("version") or 0),
         send=_kept,
@@ -181,7 +181,7 @@ def _make(
         agent_id,
         AGUITransport(PydanticAIAdapter(agent, agent_id=agent_id), agent_id=agent_id),
     )
-    agents._agentspecs[agent_id] = {"app_spec": spec, "app_instance": instance}
+    agents._agentspecs[agent_id] = {"agentspec": spec, "agentspec_instance": instance}
     keep_agent_recorder(agent_id, recorder)
     return carried
 
@@ -193,12 +193,12 @@ async def _kept(body: Dict[str, Any]) -> None:
 def test_a_previews_run_carries_the_narrowed_token_and_an_ungranted_space_is_refused(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
-    carried = _make("support-desk", DESK, {"app_uid": "app-1"}, ai_agents)
+    carried = _make("support-desk", DESK, {"agentspec_uid": "app-1"}, ai_agents)
     started = events_of(
         remote.post(
             "/api/v1/agents/sessions",
             headers=as_("ada"),
-            json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+            json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     # Asked with the person's token, for the Spaces the agent spec it runs grants.
@@ -229,12 +229,12 @@ def test_no_grant_reaches_no_space(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
     plain = {key: value for key, value in DESK.items() if key != "permissions"}
-    carried = _make("support-desk", plain, {"app_uid": "app-1"}, ai_agents)
+    carried = _make("support-desk", plain, {"agentspec_uid": "app-1"}, ai_agents)
     started = events_of(
         remote.post(
             "/api/v1/agents/sessions",
             headers=as_("ada"),
-            json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+            json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     assert ai_agents.asked[0][1]["permissions"]["spaces"] == []
@@ -263,12 +263,12 @@ def test_its_companies_are_asked_for_with_its_spaces(
             ],
         },
     }
-    _make("support-desk", shop, {"app_uid": "app-1"}, ai_agents)
+    _make("support-desk", shop, {"agentspec_uid": "app-1"}, ai_agents)
     events_of(
         remote.post(
             "/api/v1/agents/sessions",
             headers=as_("ada"),
-            json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+            json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     asked = ai_agents.asked[0][1]
@@ -313,12 +313,12 @@ def test_its_businesses_and_merchants_are_asked_for_too(
             "sites": [{"id": "verifier", "site": "verify.examples.datalayer.run"}]
         },
     }
-    _make("support-desk", desk, {"app_uid": "app-1"}, ai_agents)
+    _make("support-desk", desk, {"agentspec_uid": "app-1"}, ai_agents)
     events_of(
         remote.post(
             "/api/v1/agents/sessions",
             headers=as_("ada"),
-            json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+            json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     asked = ai_agents.asked[0][1]
@@ -352,12 +352,12 @@ def test_its_businesses_and_merchants_are_asked_for_too(
 def test_without_its_token_a_preview_runs_nothing(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
-    carried = _make("support-desk", DESK, {"app_uid": "app-1"}, ai_agents)
+    carried = _make("support-desk", DESK, {"agentspec_uid": "app-1"}, ai_agents)
     ai_agents.refuse = "ai-agents gave the Preview of app-1 no token (403): A Preview is tried by the owner and the editors of its agent, with their own token."
     refused = remote.post(
         "/api/v1/agents/sessions",
         headers=as_("bob"),
-        json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+        json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
     )
     assert refused.status_code == 403
     assert "owner and the editors" in refused.json()["detail"]

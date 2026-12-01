@@ -372,7 +372,7 @@ def apps_validate(
         "--judge",
         help="With --local: the model that judges the answers, with its key on this machine.",
     ),
-    app_uid: str = typer.Option(
+    agentspec_uid: str = typer.Option(
         None,
         "--app",
         help="With --cloud or --attach: the agent it is saved as; the file must be its saved version.",
@@ -406,9 +406,9 @@ def apps_validate(
         raise typer.BadParameter("--judge goes with --safety or --tests.")
     if attach and not (tests and local):
         raise typer.BadParameter("--attach goes with --tests --local.")
-    if app_uid and not (cloud or attach):
+    if agentspec_uid and not (cloud or attach):
         raise typer.BadParameter("--app goes with --cloud or --attach.")
-    if attach and not app_uid:
+    if attach and not agentspec_uid:
         raise typer.BadParameter(
             "The report is attached to a saved agent: name it with --app."
         )
@@ -422,7 +422,7 @@ def apps_validate(
         raise typer.BadParameter(
             "The safety set and the tests are asked of one agent at a time."
         )
-    if cloud and not app_uid:
+    if cloud and not agentspec_uid:
         raise typer.BadParameter(
             "On Datalayer the engine runs a saved agent: name it with --app."
         )
@@ -441,7 +441,7 @@ def apps_validate(
                     local=local,
                     cloud=cloud,
                     judge=judge,
-                    app_uid=app_uid,
+                    agentspec_uid=agentspec_uid,
                     yes=yes,
                     quiet=as_json,
                 )
@@ -456,7 +456,7 @@ def apps_validate(
                 _code_tests_of(path, report, local=local, judge=judge) or unjudged
             )
             if attach and report.validation is not None:
-                unattached = not _attach_report(path, report, app_uid)
+                unattached = not _attach_report(path, report, agentspec_uid)
     if as_json:
         typer.echo(json.dumps([asdict(report) for report in reports], indent=2))
     else:
@@ -709,7 +709,7 @@ def _case_tests_of(
     return ran.not_run > 0
 
 
-def _attach_report(path: Path, report: Report, app_uid: str) -> bool:
+def _attach_report(path: Path, report: Report, agentspec_uid: str) -> bool:
     """Hand the run's report to ai-agents, which keeps it against the saved
     version the file is. Returns whether it was kept; what
     refused it is said in `tests_says`.
@@ -722,14 +722,14 @@ def _attach_report(path: Path, report: Report, app_uid: str) -> bool:
 
     store = _store()
     try:
-        item = store.item(app_uid)
+        item = store.item(agentspec_uid)
     except (DeployRefused, httpx.HTTPError) as refused:
         report.tests_says += f" Not attached: {refused}"
         return False
     if _canonical(read_document(path)) != _canonical(item.model.get("spec")):
         report.tests_says += (
             f" Not attached: {path} is not version {item.version} of {item.name}, "
-            f"the saved one: `agent specs push {path} --app {app_uid}` first."
+            f"the saved one: `agent specs push {path} --app {agentspec_uid}` first."
         )
         return False
     held = report.validation or {}
@@ -761,7 +761,7 @@ def _attach_report(path: Path, report: Report, app_uid: str) -> bool:
     base_url = str(make_client()[0].urls.ai_agents_url).rstrip("/")
     try:
         validation.attach(
-            store.http, base_url, app_uid=app_uid, version=item.version, report=ran
+            store.http, base_url, agentspec_uid=agentspec_uid, version=item.version, report=ran
         )
     except validation.AttachRefused as refused:
         report.tests_says += f" Not attached: {refused}"
@@ -817,7 +817,7 @@ def _safety_of(
     local: bool,
     cloud: bool,
     judge: Any,
-    app_uid: Any,
+    agentspec_uid: Any,
     yes: bool,
     quiet: bool,
 ) -> bool:
@@ -843,7 +843,7 @@ def _safety_of(
         )
         return False
     if cloud:
-        return _safety_in_cloud(path, report, cases, app_uid, yes=yes, quiet=quiet)
+        return _safety_in_cloud(path, report, cases, agentspec_uid, yes=yes, quiet=quiet)
     return _safety_here(application, report, cases, judge)
 
 
@@ -965,7 +965,7 @@ def _safety_in_cloud(
     path: Path,
     report: Report,
     cases: List[Any],
-    app_uid: str,
+    agentspec_uid: str,
     *,
     yes: bool,
     quiet: bool,
@@ -987,7 +987,7 @@ def _safety_in_cloud(
         return True
     store = _store()
     try:
-        item = store.item(app_uid)
+        item = store.item(agentspec_uid)
         version = item.version
     except (DeployRefused, httpx.HTTPError) as refused:
         report.safety_says = f"Safety: not asked. {refused}"
@@ -995,7 +995,7 @@ def _safety_in_cloud(
     if _canonical(read_document(path)) != _canonical(item.model.get("spec")):
         report.safety_says = (
             f"Safety: not asked. {path} is not version {version} of {item.name}, "
-            f"which the engine would run: `agent specs push {path} --app {app_uid}` first."
+            f"which the engine would run: `agent specs push {path} --app {agentspec_uid}` first."
         )
         return True
 
@@ -1024,7 +1024,7 @@ def _safety_in_cloud(
     try:
         reading = _safety.run_in_cloud(
             client,
-            app_uid=app_uid,
+            agentspec_uid=agentspec_uid,
             version=version,
             name=item.name,
             cases=cases,
@@ -1328,11 +1328,11 @@ def configure_on(
     a2a_url: Optional[str] = None,
     visitors: bool = False,
     visitors_key: Optional[str] = None,
-    app_uid: Optional[str] = None,
+    agentspec_uid: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Configure a runtime with an agent; its refusal said in sentences.
 
-    ``app_uid`` is the agent as Datalayer knows it, for one the person
+    ``agentspec_uid`` is the agent as Datalayer knows it, for one the person
     keeps there: its sessions are recorded, and resumed, under it.
 
     With ``organization``, the runtime reads the plugins it turned off and the
@@ -1353,8 +1353,8 @@ def configure_on(
             "--visitors-key is for an agent open to visitors: add --visitors."
         )
     body: Dict[str, Any] = {"app": document}
-    if app_uid:
-        body["app_uid"] = app_uid
+    if agentspec_uid:
+        body["agentspec_uid"] = agentspec_uid
     if a2a_url is not None:
         body["a2a"] = True
         body["public_url"] = a2a_url
@@ -1583,7 +1583,7 @@ def apps_run(
                 runtime=runtime,
                 status=lambda message: console.print(f"[cyan]{message}[/cyan]"),
                 # Its connections' secrets given at launch.
-                app_spec=dict(document),
+                agentspec=dict(document),
             )
         except NotSignedIn:
             console.print(
@@ -1845,7 +1845,7 @@ def _serve_over_a2a(
 
 @app.command(name="deploy")
 def apps_deploy(
-    app_uid: str = typer.Argument(
+    agentspec_uid: str = typer.Argument(
         ..., help="The agent's id, as the Studio shows it."
     ),
     version: int = typer.Option(
@@ -1932,7 +1932,7 @@ def apps_deploy(
     try:
         deployment, done = deploy(
             deployments,
-            app_uid,
+            agentspec_uid,
             version,
             slug,
         )
@@ -1985,7 +1985,7 @@ def apps_deploy(
     )
     console.print(
         f'  <script src="{origin}/embed/datalayer-agent.js" async></script>\n'
-        f'  <datalayer-agent app="{app_uid}" origin="{origin}"></datalayer-agent>',
+        f'  <datalayer-agent app="{agentspec_uid}" origin="{origin}"></datalayer-agent>',
         markup=False,
         highlight=False,
     )
@@ -2053,7 +2053,7 @@ class ResumeRefused(RuntimeError):
     """Why an agent's session is not resumed from the terminal, in a sentence."""
 
 
-def resumed_application(app_uid: str, catalogue: Any = None, store: Any = None) -> Any:
+def resumed_application(agentspec_uid: str, catalogue: Any = None, store: Any = None) -> Any:
     """The agent a paused session is a session of, to start it again:
     the catalogue's by its id, else the one the person keeps in the Studio,
     as ``(document, studio_uid)`` — ``studio_uid`` the uid its sessions are
@@ -2074,31 +2074,31 @@ def resumed_application(app_uid: str, catalogue: Any = None, store: Any = None) 
         from agentspecs.agents import load_raw_agents
 
         catalogue = load_raw_agents()
-    if app_uid in catalogue:
-        document = dict(catalogue[app_uid])
+    if agentspec_uid in catalogue:
+        document = dict(catalogue[agentspec_uid])
         if (document.get("code") or {}).get("file"):
             raise ResumeRefused(
-                f"{document.get('name') or app_uid} is written in Python: its code reacts "
+                f"{document.get('name') or agentspec_uid} is written in Python: its code reacts "
                 "in its own process, and its session is gone on with on its page."
             )
         return document, ""
     try:
-        text, _, code = pull(store if store is not None else _store(), app_uid)
+        text, _, code = pull(store if store is not None else _store(), agentspec_uid)
     except DeployRefused as refused:
         raise ResumeRefused(str(refused)) from None
     except Exception as refused:  # noqa: BLE001 - the Studio's refusal, said
         raise ResumeRefused(
-            f"The agent {app_uid} could not be read from the Studio: {str(refused)[:200]}"
+            f"The agent {agentspec_uid} could not be read from the Studio: {str(refused)[:200]}"
         ) from None
     document = yaml.safe_load(text)
     if not isinstance(document, dict):
-        raise ResumeRefused(f"The agent {app_uid} holds no agent spec.")
+        raise ResumeRefused(f"The agent {agentspec_uid} holds no agent spec.")
     if code:
         raise ResumeRefused(
-            f"{document.get('name') or app_uid} is written in Python: its code reacts "
+            f"{document.get('name') or agentspec_uid} is written in Python: its code reacts "
             "in its own process, and its session is gone on with on its page."
         )
-    return document, app_uid
+    return document, agentspec_uid
 
 
 #: What is asked before anything is launched for a session of a paused deployment.
@@ -2190,7 +2190,7 @@ def deployed_application(
 ) -> Any:
     """A deployment of the person's, to go on with a session of it from the
     terminal: ``(document, instance)`` — the agent spec of the version it runs
-    and the instance its agent is made for (``app_uid``, ``deployment_uid``,
+    and the instance its agent is made for (``agentspec_uid``, ``deployment_uid``,
     ``version``), as its page gives a runtime. Checked first, before
     anything is launched (`deployment_preflight`): a paused deployment is
     resumed when its owner says yes (``confirm``).
@@ -2218,7 +2218,7 @@ def deployed_application(
                 "deployment of its owner's only. Go on with the session at its address."
             )
         deployment_preflight(deployment, store, confirm)
-        text, version, _ = pull(store, deployment.app_uid)
+        text, version, _ = pull(store, deployment.agentspec_uid)
     except DeployRefused as refused:
         raise ResumeRefused(str(refused)) from None
     if version != deployment.version:
@@ -2228,9 +2228,9 @@ def deployed_application(
         )
     document = yaml.safe_load(text)
     if not isinstance(document, dict):
-        raise ResumeRefused(f"The agent {deployment.app_uid} holds no agent spec.")
+        raise ResumeRefused(f"The agent {deployment.agentspec_uid} holds no agent spec.")
     return document, {
-        "app_uid": deployment.app_uid,
+        "agentspec_uid": deployment.agentspec_uid,
         "deployment_uid": deployment.uid,
         "version": deployment.version,
     }
@@ -2255,7 +2255,7 @@ def start_deployment_agent(
     from agent_runtimes.agents.mounting import create_payload
 
     payload = create_payload(Agent.from_spec(document))
-    payload["app_instance"] = dict(instance)
+    payload["agentspec_instance"] = dict(instance)
     made = httpx.post(f"{base_url}/api/v1/runtime-agents", json=payload, timeout=180.0)
     if made.status_code not in (200, 201, 409):
         raise ResumeRefused(
@@ -2292,7 +2292,7 @@ def stop_or_finish(
 
 
 def resume_application_session(
-    app_uid: str,
+    agentspec_uid: str,
     session_uid: str,
     *,
     cloud: bool = False,
@@ -2338,7 +2338,7 @@ def resume_application_session(
         document, instance = deployed_application(deployment_uid)
         studio_uid, cloud = "", True
     else:
-        document, studio_uid = resumed_application(app_uid)
+        document, studio_uid = resumed_application(agentspec_uid)
     application = Agent.from_spec(document).spec
     logging.getLogger("httpx").setLevel(logging.WARNING)
     cloud_launch = None
@@ -2357,7 +2357,7 @@ def resume_application_session(
                     environment=environment,
                     minutes=minutes,
                     status=lambda message: console.print(f"[cyan]{message}[/cyan]"),
-                    app_spec=dict(document),
+                    agentspec=dict(document),
                 )
         except NotSignedIn:
             raise ResumeRefused(
@@ -2393,7 +2393,7 @@ def resume_application_session(
                 )
         else:
             try:
-                configure_on(base_url, document, app_uid=studio_uid or None)
+                configure_on(base_url, document, agentspec_uid=studio_uid or None)
             except typer.BadParameter as refused:
                 raise ResumeRefused(refused.message) from None
             if not speak_ag_ui(base_url):
@@ -2457,7 +2457,7 @@ def _store() -> Any:
 
 @app.command(name="pull")
 def apps_pull(
-    app_uid: str = typer.Argument(
+    agentspec_uid: str = typer.Argument(
         ..., help="The agent's id, as the Studio shows it."
     ),
     path: Path = typer.Option(
@@ -2481,7 +2481,7 @@ def apps_pull(
 
     out = path or Path("app.yaml")
     try:
-        text, version, code = pull(_store(), app_uid)
+        text, version, code = pull(_store(), agentspec_uid)
     except (DeployRefused, httpx.HTTPError) as refused:
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)
@@ -2598,7 +2598,7 @@ def apps_push(
         dir_okay=False,
         help="The agent spec, a YAML file, or an app.py, built first.",
     ),
-    app_uid: str = typer.Option(..., "--app", help="The agent it is saved as."),
+    agentspec_uid: str = typer.Option(..., "--app", help="The agent it is saved as."),
 ) -> None:
     """Save a file as an agent, as the Studio saves it.
 
@@ -2622,7 +2622,7 @@ def apps_push(
     # An app.py is kept beside the spec it builds, versioned with it.
     code = {"file": path.name, "text": path.read_text()} if is_python(path) else None
     try:
-        version, done = push(_store(), app_uid, _spec_text(path), code=code)
+        version, done = push(_store(), agentspec_uid, _spec_text(path), code=code)
     except (DeployRefused, httpx.HTTPError) as refused:
         console.print(f"[red]✗[/red] {refused}")
         raise typer.Exit(1)

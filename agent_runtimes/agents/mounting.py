@@ -82,7 +82,7 @@ def agent_spec_id(reference: str) -> str:
     return head if colon and head and "." in version else reference
 
 
-def create_payload(application: "Agent", app_uid: str = "") -> Dict[str, Any]:
+def create_payload(application: "Agent", agentspec_uid: str = "") -> Dict[str, Any]:
     """What the agent it extends is made with: what the page sends a
     runtime (`appDatalayerCreatePayload`), under the agent's id.
     """
@@ -98,12 +98,12 @@ def create_payload(application: "Agent", app_uid: str = "") -> Dict[str, Any]:
         "name": spec.id,
         "transport": "ag-ui",
         "agent_spec_id": agent_spec_id(run_view),
-        "app_spec": application.document,
+        "agentspec": application.document,
         # Its shell is its code: Codemode only when it is on.
         "enable_codemode": bool(spec.permissions.computer.shell),
     }
-    if app_uid:
-        payload["app_instance"] = {"app_uid": app_uid}
+    if agentspec_uid:
+        payload["agentspec_instance"] = {"agentspec_uid": agentspec_uid}
     return payload
 
 
@@ -124,7 +124,9 @@ async def create_agent(
     async with httpx.AsyncClient(
         transport=transport, base_url="http://127.0.0.1"
     ) as client:
-        made = await client.post(f"{api_prefix}/runtime-agents", json=payload, timeout=None)
+        made = await client.post(
+            f"{api_prefix}/runtime-agents", json=payload, timeout=None
+        )
     if made.status_code not in (200, 201, 409):
         raise RuntimeError(
             f"The agent of {payload['name']} was not made ({made.status_code}): {made.text[:500]}"
@@ -216,7 +218,7 @@ def mount(
     api: FastAPI,
     path: str = "/assistant",
     *,
-    app_uid: str = "",
+    agentspec_uid: str = "",
     token: Optional[TokenGiver] = None,
     embed_origin: str = EMBED_ORIGIN,
     config: Optional["ServerConfig"] = None,
@@ -232,7 +234,7 @@ def mount(
         The developer's FastAPI.
     path : str
         Where it is served: ``/assistant`` by default.
-    app_uid : str
+    agentspec_uid : str
         The agent as Datalayer knows it, when an embed token names it.
     token : callable, optional
         Gives the page the visit's embed token, issued by the developer's
@@ -261,7 +263,7 @@ def mount(
     from agent_runtimes.agents.sessions import serve_code
 
     path = _checked_path(path)
-    payload = create_payload(application, app_uid)
+    payload = create_payload(application, agentspec_uid)
     settings = config or ServerConfig()
     runtime = create_app(settings)
     serve_code(application)

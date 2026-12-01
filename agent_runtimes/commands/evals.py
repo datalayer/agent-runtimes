@@ -363,7 +363,7 @@ def adapters_launch(
         min=0,
         help="Credits this launch may spend; a run stops there.",
     ),
-    app_uid: str = typer.Option(
+    agentspec_uid: str = typer.Option(
         "",
         "--app-uid",
         help="The agent its model calls are metered under, if it has one.",
@@ -380,8 +380,11 @@ def adapters_launch(
     )
     if budget is not None:
         config["budget"] = budget
-    if app_uid or deployment_uid:
-        config["application"] = {"app_uid": app_uid, "deployment_uid": deployment_uid}
+    if agentspec_uid or deployment_uid:
+        config["application"] = {
+            "agentspec_uid": agentspec_uid,
+            "deployment_uid": deployment_uid,
+        }
     plan = client.evals_validate_launch(
         evalset_id, experiment_ids=experiment_ids, config=config
     )

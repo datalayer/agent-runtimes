@@ -78,7 +78,7 @@ def deployed(
             "spec": ASSISTANT,
             "code": None,
             "version": 4,
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "organization_uid": "org-1",
         }
 
@@ -97,7 +97,9 @@ def deployed(
 
     async def make(server: Any, payload: Dict[str, Any], bearer: str) -> None:
         made.append({**payload, "bearer": bearer})
-        runtime.make(payload["name"], payload["app_spec"], payload["app_instance"])
+        runtime.make(
+            payload["name"], payload["agentspec"], payload["agentspec_instance"]
+        )
 
     contract.use_deployment_maker(make)
     contract.forget_deployment_agent()
@@ -118,7 +120,7 @@ def deployed(
         return [
             {
                 **entry,
-                "app_uid": body["app_uid"],
+                "agentspec_uid": body["agentspec_uid"],
                 "session_uid": body["session_uid"],
                 "opened_by": body.get("opened_by"),
             }
@@ -194,8 +196,8 @@ def test_the_deployments_agent_is_made_at_the_first_invocation_and_its_session_r
     [payload] = made
     assert payload["bearer"] == "ada"
     assert payload["name"] == "notes-assistant"
-    assert payload["app_instance"] == {
-        "app_uid": "app-1",
+    assert payload["agentspec_instance"] == {
+        "agentspec_uid": "app-1",
         "deployment_uid": DEPLOYMENT,
         "version": 4,
         "organization_uid": "org-1",
@@ -325,7 +327,12 @@ def test_the_declared_secrets_are_read_as_the_caller_and_held_by_the_process(
     async def needs_github(
         deployment: str, version: Optional[int], bearer: Optional[str]
     ) -> Dict[str, Any]:
-        return {"spec": NEEDS_A_SECRET, "code": None, "version": 1, "app_uid": "app-2"}
+        return {
+            "spec": NEEDS_A_SECRET,
+            "code": None,
+            "version": 1,
+            "agentspec_uid": "app-2",
+        }
 
     monkeypatch.setattr(principal, "_read_from_ai_agents", needs_github)
     monkeypatch.delenv("OTHER_SECRET", raising=False)
@@ -373,7 +380,7 @@ def test_an_agent_whose_tavily_is_optional_starts_without_the_key(
             "spec": STARTS_WITHOUT_TAVILY,
             "code": None,
             "version": 1,
-            "app_uid": "app-4",
+            "agentspec_uid": "app-4",
         }
 
     monkeypatch.setattr(principal, "_read_from_ai_agents", searcher)
@@ -402,7 +409,7 @@ def test_an_agent_that_declares_no_secret_asks_iam_for_none(
         deployment: str, version: Optional[int], bearer: Optional[str]
     ) -> Dict[str, Any]:
         spec = {**ASSISTANT, "id": "chat", "extends": "world-clock:0.0.1"}
-        return {"spec": spec, "code": None, "version": 1, "app_uid": "app-3"}
+        return {"spec": spec, "code": None, "version": 1, "agentspec_uid": "app-3"}
 
     monkeypatch.setattr(principal, "_read_from_ai_agents", plain_chat)
     secrets.use_secrets_reader(never)

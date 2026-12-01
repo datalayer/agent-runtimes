@@ -26,13 +26,13 @@ import type { ResumedThread } from '../../types/chat';
 
 /**
  * The deployment an agent's base agent is created for, as its create
- * payload names it (`app_instance.deployment_uid`, `agentDatalayerCreatePayload`),
+ * payload names it (`agentspec_instance.deployment_uid`, `agentDatalayerCreatePayload`),
  * or `''` for a Preview, a test or no agent.
  */
 export function deploymentOfPayload(
   createPayload: Record<string, unknown> | undefined,
 ): string {
-  const instance = createPayload?.app_instance;
+  const instance = createPayload?.agentspec_instance;
   if (!instance || typeof instance !== 'object') {
     return '';
   }

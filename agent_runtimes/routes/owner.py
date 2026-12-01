@@ -183,7 +183,7 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
         principal_token_refusal,
     )
     from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
     from agent_runtimes.routes.spaces import owner_token
 
     if anonymous_shared_runtime():
@@ -207,11 +207,11 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
         )
     if running:
         (agent,) = running
-        if asked and asked != agent and app_instance_of(asked) is not None:
+        if asked and asked != agent and agentspec_instance_of(asked) is not None:
             raise IdentityRefused(
                 f"The code running is {agent}'s: it does not act as {asked}.", 403
             )
-        deployments = [deployment_of(app_instance_of(agent))]
+        deployments = [deployment_of(agentspec_instance_of(agent))]
     elif acting:
         raise IdentityRefused(
             "No code the agent was let run is running: nothing is done in its "
@@ -342,7 +342,7 @@ def _held_identity(agent_id: str = "") -> None:
         principal_token_refusal,
     )
     from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
 
     if anonymous_shared_runtime() or not _serves_deployments():
         runs_for()
@@ -350,7 +350,7 @@ def _held_identity(agent_id: str = "") -> None:
     if agent_id:
         # A named agent's own deployment, never another's: one that serves
         # none (a Preview beside a deployment) holds no identity here.
-        named = deployment_of(app_instance_of(agent_id))
+        named = deployment_of(agentspec_instance_of(agent_id))
         deployments = [named] if named else []
     else:
         deployments = deployments_served()
@@ -605,7 +605,7 @@ def _events_url(agent_id: str, event_id: Optional[str] = None) -> str:
     agent = path_id(agent_id, "an agent id")
     event = None if event_id is None else path_id(event_id, "an event id")
     base = _service("ai_agents_url", "ai-agents")
-    url = f"{base}/api/ai-agents/v1/agents/{agent}/events"
+    url = f"{base}/api/ai-agents/v1/runtime-agents/{agent}/events"
     return url if event is None else f"{url}/{event}"
 
 

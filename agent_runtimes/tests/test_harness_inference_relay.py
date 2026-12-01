@@ -144,7 +144,7 @@ def test_the_call_reaches_ai_inference_with_the_token_in_the_handles_place(
         headers=_as_the_harness(
             **{
                 "anthropic-version": "2023-06-01",
-                "X-Datalayer-App-Uid": "app-1",
+                "X-Datalayer-Agentspec-Uid": "app-1",
                 "Cookie": "a=b",
             }
         ),
@@ -161,7 +161,7 @@ def test_the_call_reaches_ai_inference_with_the_token_in_the_handles_place(
     )
     assert call.headers["authorization"] == f"Bearer {TOKEN}"
     assert call.headers["anthropic-version"] == "2023-06-01"
-    assert call.headers["x-datalayer-app-uid"] == "app-1"
+    assert call.headers["x-datalayer-agentspec-uid"] == "app-1"
     assert "cookie" not in call.headers
     assert call.content == b'{"model": "m"}'
     # Passed on raw: what would come compressed nothing here would decode.

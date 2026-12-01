@@ -588,14 +588,16 @@ class CloudOffer:
     def agent_runtimes(self) -> list[Any]:
         """The running agent runtimes the prompt can go back to.
 
-        An agent's runtime (the Operator's ``kind``) is left out: it
-        serves that agent's own routes only, so going back to it
-        waited for an answer that never came.
+        A deployment's runtime (one naming its agent spec or its
+        deployment) is left out: it serves that agent's own routes only,
+        so going back to it waited for an answer that never came.
         """
         return [
             r
             for r in self.running
-            if is_agent_runtime(r) and getattr(r, "kind", "") != "application"
+            if is_agent_runtime(r)
+            and not getattr(r, "agentspec_uid", "")
+            and not getattr(r, "deployment_uid", "")
         ]
 
 
@@ -912,7 +914,9 @@ def speak_ag_ui(relay_url: str, timeout: float = 120.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            listed = httpx.get(f"{relay_url}/api/v1/runtime-agents", timeout=10.0).json()
+            listed = httpx.get(
+                f"{relay_url}/api/v1/runtime-agents", timeout=10.0
+            ).json()
             agents = listed.get("agents") or []
         except (httpx.HTTPError, ValueError):
             agents = []
@@ -1129,7 +1133,7 @@ def _attach(
     return back
 
 
-def attached_refusal(runtime_name: str, app_name: str) -> str:
+def attached_refusal(runtime_name: str, agentspec_name: str) -> str:
     """Why an agent refused on a runtime it was attached to cannot be
     set up there, and what to do.
 
@@ -1138,7 +1142,7 @@ def attached_refusal(runtime_name: str, app_name: str) -> str:
     can give it the agent's afterwards.
     """
     return (
-        f"{runtime_name} was not launched for {app_name}: a runtime is given "
+        f"{runtime_name} was not launched for {agentspec_name}: a runtime is given "
         "an agent's secrets when it is launched for it. Run it without "
         "--runtime to launch one for it."
     )
@@ -1156,7 +1160,7 @@ def launch_cloud(
     can_ask: Optional[bool] = None,
     status: Callable[[str], None] = lambda message: None,
     note: Callable[[str], None] = lambda message: None,
-    app_spec: Optional[dict[str, Any]] = None,
+    agentspec: Optional[dict[str, Any]] = None,
     agent_setup: Optional[dict[str, Any]] = None,
 ) -> CloudLaunch:
     """Launch a cloud runtime for an agent, or go back to one, and the relay that reaches it.
@@ -1168,7 +1172,7 @@ def launch_cloud(
     for: the runtime's agent is ``agent_id``, else the person's default
     agentspec (`default_agentspec`), said through ``note``.
 
-    ``app_spec`` is the agent spec of the agent the runtime is launched
+    ``agentspec`` is the agent spec of the agent the runtime is launched
     for (`agent specs run --cloud`): sent with the launch, so the runtime is
     given the secrets its connections declare and a missing one is said
     before the agent is configured. A running runtime is
@@ -1200,7 +1204,7 @@ def launch_cloud(
         if back is None:
             raise CloudRefused(f"{named.runtime_name} is running but does not answer.")
         return back
-    if reconnect and not app_spec:
+    if reconnect and not agentspec:
         again = choose_running(offer.running, can_ask=asking)
         if again is not None:
             back = _attach(
@@ -1246,7 +1250,7 @@ def launch_cloud(
             environment=chosen.name,
             time_reservation=reserved,
             agent_spec_id=agent_id,
-            **({"app_spec": dict(app_spec)} if app_spec else {}),
+            **({"agentspec": dict(agentspec)} if agentspec else {}),
             **({"agent_setup": dict(agent_setup)} if agent_setup else {}),
         )
     except (RuntimeError, ValueError) as error:
@@ -1264,7 +1268,7 @@ def launch_cloud(
         jupyter_token=str(created.jupyter_token),
         credits=0.0 if unmetered else credits_for(chosen, reserved),
         agent_spec_id=agent_id,
-        app=bool(app_spec),
+        app=bool(agentspec),
         unmetered=bool(unmetered),
     )
     status(f"Waiting for runtime {launch.runtime_name}…")

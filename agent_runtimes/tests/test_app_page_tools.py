@@ -212,7 +212,7 @@ def make_page_agent(runtime: Runtime, instance: Dict[str, Any]) -> PageModel:
     app = load_agent(ASSISTANT)
     plugins.register_app(app)
     recorder = AgentRecorder(
-        app=app, app_uid="", deployment_uid="", version=0, send=runtime.send
+        app=app, agentspec_uid="", deployment_uid="", version=0, send=runtime.send
     )
     model = PageModel()
     agent = Agent(
@@ -223,7 +223,7 @@ def make_page_agent(runtime: Runtime, instance: Dict[str, Any]) -> PageModel:
         agent_id,
         AGUITransport(PydanticAIAdapter(agent, agent_id=agent_id), agent_id=agent_id),
     )
-    agents._agentspecs[agent_id] = {"app_spec": ASSISTANT, "app_instance": instance}
+    agents._agentspecs[agent_id] = {"agentspec": ASSISTANT, "agentspec_instance": instance}
     keep_agent_recorder(agent_id, recorder)
     runtime.models[agent_id] = model  # type: ignore[assignment]
     return model
@@ -404,7 +404,7 @@ def test_the_same_page_tool_failing_twice_ends_a_signed_in_turn(
     principal.use_asker(token)
     principal.forget_principal_token("dep-1")
     model = make_page_agent(
-        runtime, {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
+        runtime, {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
     )
     _fails_twice(remote, as_("ada"), "thread-fails-p")
     assert model.calls == 2
@@ -482,7 +482,7 @@ def make_shopper(runtime: Runtime) -> ShopperModel:
     app = load_agent(SHOPPER)
     plugins.register_app(app)
     recorder = AgentRecorder(
-        app=app, app_uid="", deployment_uid="", version=0, send=runtime.send
+        app=app, agentspec_uid="", deployment_uid="", version=0, send=runtime.send
     )
     model = ShopperModel()
 
@@ -500,8 +500,8 @@ def make_shopper(runtime: Runtime) -> ShopperModel:
         AGUITransport(PydanticAIAdapter(agent, agent_id=agent_id), agent_id=agent_id),
     )
     agents._agentspecs[agent_id] = {
-        "app_spec": SHOPPER,
-        "app_instance": {"visitor_app": "notes-assistant"},
+        "agentspec": SHOPPER,
+        "agentspec_instance": {"visitor_app": "notes-assistant"},
     }
     keep_agent_recorder(agent_id, recorder)
     runtime.models[agent_id] = model  # type: ignore[assignment]
@@ -729,7 +729,7 @@ def make_agent_on(runtime: Runtime, model: Any, instance: Dict[str, Any]) -> Any
     app = load_agent(ASSISTANT)
     plugins.register_app(app)
     recorder = AgentRecorder(
-        app=app, app_uid="", deployment_uid="", version=0, send=runtime.send
+        app=app, agentspec_uid="", deployment_uid="", version=0, send=runtime.send
     )
     agent = Agent(
         FunctionModel(model, stream_function=model.stream),
@@ -739,7 +739,7 @@ def make_agent_on(runtime: Runtime, model: Any, instance: Dict[str, Any]) -> Any
         agent_id,
         AGUITransport(PydanticAIAdapter(agent, agent_id=agent_id), agent_id=agent_id),
     )
-    agents._agentspecs[agent_id] = {"app_spec": ASSISTANT, "app_instance": instance}
+    agents._agentspecs[agent_id] = {"agentspec": ASSISTANT, "agentspec_instance": instance}
     keep_agent_recorder(agent_id, recorder)
     runtime.models[agent_id] = model
     return model
@@ -858,7 +858,7 @@ def test_the_eleventh_round_of_page_tools_ends_a_signed_in_turn(
     model = make_agent_on(
         runtime,
         LoopingModel(),
-        {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
+        {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
     )
     said = _rounds(remote, as_("ada"), "thread-rounds-p")
     assert asked_of_the_page(said[6]) == ["loop-7"]

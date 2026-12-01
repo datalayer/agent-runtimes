@@ -59,13 +59,13 @@ describe('an agent’s launch from the browser', () => {
     await createRuntime({
       environmentName: 'ai-agents-env',
       creditsLimit: 10,
-      appSpec: APP,
-      appUid: '01APP',
+      agentspec: APP,
+      agentspecUid: '01APP',
       deploymentUid: '01DEPLOYMENT',
     });
     const body = sentBody();
-    expect(body.app_spec).toEqual(APP);
-    expect(body.app_uid).toBe('01APP');
+    expect(body.agentspec).toEqual(APP);
+    expect(body.agentspec_uid).toBe('01APP');
     expect(body.deployment_uid).toBe('01DEPLOYMENT');
   });
 
@@ -73,8 +73,8 @@ describe('an agent’s launch from the browser', () => {
     await createRuntime({
       environmentName: 'ai-agents-env',
       creditsLimit: 10,
-      appSpec: APP,
-      appUid: '01APP',
+      agentspec: APP,
+      agentspecUid: '01APP',
       deploymentUid: '01DEPLOYMENT',
       runtimeEngine: 'kagent',
     });
@@ -87,19 +87,19 @@ describe('an agent’s launch from the browser', () => {
     await createRuntime({
       environmentName: 'ai-agents-env',
       creditsLimit: 10,
-      appSpec: APP,
+      agentspec: APP,
     });
     const body = sentBody();
-    expect(body.app_spec).toEqual(APP);
-    expect(body).not.toHaveProperty('app_uid');
+    expect(body.agentspec).toEqual(APP);
+    expect(body).not.toHaveProperty('agentspec_uid');
     expect(body).not.toHaveProperty('deployment_uid');
   });
 
   it('sends nothing of an agent for a runtime of none', async () => {
     await createRuntime({ environmentName: 'ai-agents-env', creditsLimit: 10 });
     const body = sentBody();
-    expect(body).not.toHaveProperty('app_spec');
-    expect(body).not.toHaveProperty('app_uid');
+    expect(body).not.toHaveProperty('agentspec');
+    expect(body).not.toHaveProperty('agentspec_uid');
   });
 
   it('refuses an agent launched without its Agentspec', async () => {
@@ -107,7 +107,7 @@ describe('an agent’s launch from the browser', () => {
       createRuntime({
         environmentName: 'ai-agents-env',
         creditsLimit: 10,
-        appUid: '01APP',
+        agentspecUid: '01APP',
       }),
     ).rejects.toThrow(/01APP is launched without its Agentspec/);
     expect(requestDatalayerAPI).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('an agent’s launch from the browser', () => {
       createRuntime({
         environmentName: 'ai-agents-env',
         creditsLimit: 10,
-        appSpec: APP,
+        agentspec: APP,
         deploymentUid: '01DEPLOYMENT',
       }),
     ).rejects.toThrow(/named without its agent/);
@@ -131,16 +131,16 @@ describe('the launch read from the payload the agent is created with', () => {
     expect(
       agentLaunchOf({
         name: APP.id,
-        app_spec: APP,
-        app_instance: {
-          app_uid: '01APP',
+        agentspec: APP,
+        agentspec_instance: {
+          agentspec_uid: '01APP',
           deployment_uid: '01DEPLOYMENT',
           version: 3,
         },
       }),
     ).toEqual({
-      appSpec: APP,
-      appUid: '01APP',
+      agentspec: APP,
+      agentspecUid: '01APP',
       deploymentUid: '01DEPLOYMENT',
     });
   });
@@ -148,30 +148,30 @@ describe('the launch read from the payload the agent is created with', () => {
   it('carries the deployment’s engine, and refuses another or AgentCore', () => {
     expect(
       agentLaunchOf({
-        app_spec: APP,
-        app_instance: {
-          app_uid: '01APP',
+        agentspec: APP,
+        agentspec_instance: {
+          agentspec_uid: '01APP',
           deployment_uid: '01DEPLOYMENT',
           version: 3,
           runtime_engine: 'kagent',
         },
       }),
     ).toEqual({
-      appSpec: APP,
-      appUid: '01APP',
+      agentspec: APP,
+      agentspecUid: '01APP',
       deploymentUid: '01DEPLOYMENT',
       runtimeEngine: 'kagent',
     });
     expect(() =>
       agentLaunchOf({
-        app_spec: APP,
-        app_instance: { runtime_engine: 'lambda' },
+        agentspec: APP,
+        agentspec_instance: { runtime_engine: 'lambda' },
       }),
     ).toThrow(/one of datalayer, kagent, agentcore/);
     expect(() =>
       agentLaunchOf({
-        app_spec: APP,
-        app_instance: { runtime_engine: 'agentcore' },
+        agentspec: APP,
+        agentspec_instance: { runtime_engine: 'agentcore' },
       }),
     ).toThrow(/AgentCore starts its agent runtime itself/);
   });
@@ -179,11 +179,15 @@ describe('the launch read from the payload the agent is created with', () => {
   it('leaves out an agent or a deployment not named', () => {
     expect(
       agentLaunchOf({
-        app_spec: APP,
-        app_instance: { app_uid: '', deployment_uid: '', version: 0 },
+        agentspec: APP,
+        agentspec_instance: {
+          agentspec_uid: '',
+          deployment_uid: '',
+          version: 0,
+        },
       }),
-    ).toEqual({ appSpec: APP });
-    expect(agentLaunchOf({ app_spec: APP })).toEqual({ appSpec: APP });
+    ).toEqual({ agentspec: APP });
+    expect(agentLaunchOf({ agentspec: APP })).toEqual({ agentspec: APP });
   });
 
   it('is none for a bare agentspec', () => {
@@ -212,8 +216,8 @@ describe('the hook and the bridge', () => {
 
   it('passes the store’s launch on to the request', () => {
     const store = read('stores/agentRuntimeStore.ts');
-    expect(store).toContain('appSpec: runtimeOptions.appSpec');
-    expect(store).toContain('appUid: runtimeOptions.appUid');
+    expect(store).toContain('agentspec: runtimeOptions.agentspec');
+    expect(store).toContain('agentspecUid: runtimeOptions.agentspecUid');
     expect(store).toContain('deploymentUid: runtimeOptions.deploymentUid');
   });
 

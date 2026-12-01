@@ -61,7 +61,7 @@ def _row(uid: str, state: str = "paused", **more: Any) -> Paused:
         store="record",
         started_at="2026-11-12T09:00:00+00:00",
         turns=4,
-        app_uid="agent:marketer",
+        agentspec_uid="agent:marketer",
         state=state,
     )
     return Paused(**{**facts, **more})
@@ -75,57 +75,57 @@ def _described() -> List[Dict[str, Any]]:
             **base,
             "uid": "agent-paused",
             "state": "paused",
-            "app_uid": "agent:chat-agent",
+            "agentspec_uid": "agent:chat-agent",
         },
         {
             **base,
             "uid": "agent-open",
             "state": "open",
-            "app_uid": "agent:chat-agent",
+            "agentspec_uid": "agent:chat-agent",
         },
         {
             **base,
             "uid": "agent-ended",
             "state": "ended",
-            "app_uid": "agent:chat-agent",
+            "agentspec_uid": "agent:chat-agent",
         },
-        {**base, "uid": "preview-paused", "state": "paused", "app_uid": "app-1"},
+        {**base, "uid": "preview-paused", "state": "paused", "agentspec_uid": "app-1"},
         {
             **base,
             "uid": "mine-paused",
             "state": "paused",
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "deployment_uid": "dep-mine",
         },
         {
             **base,
             "uid": "theirs-paused",
             "state": "paused",
-            "app_uid": "app-2",
+            "agentspec_uid": "app-2",
             "deployment_uid": "dep-theirs",
         },
         {
             **base,
             "uid": "seat-paused",
             "state": "paused",
-            "app_uid": "team:crew",
+            "agentspec_uid": "team:crew",
             "runs_on": {"kind": "team_run", "execution_id": "exec_1", "seat": "coder"},
         },
         {
             **base,
             "uid": "seat-no-run",
             "state": "paused",
-            "app_uid": "team:crew",
+            "agentspec_uid": "team:crew",
             "runs_on": {"kind": "team_run"},
         },
-        {**base, "uid": "seat-ended", "state": "ended", "app_uid": "team:crew"},
+        {**base, "uid": "seat-ended", "state": "ended", "agentspec_uid": "team:crew"},
     ]
 
 
 DEPLOYMENTS = {
     "dep-mine": {
         "uid": "dep-mine",
-        "app_name": "Desk",
+        "agentspec_name": "Desk",
         "slug": "desk",
         "target": "hosted",
     }
@@ -200,7 +200,7 @@ def test_resuming_an_ended_session_names_the_command_that_clones_its_kind() -> N
         f"Session {UID} ended; an ended session is not resumed — clone it to go on from it "
         f"(`agent sessions clone {UID} --cloud`), or start over."
     )
-    seat = _row(UID, "ended", kind="application", app_uid="team:crew")
+    seat = _row(UID, "ended", kind="application", agentspec_uid="team:crew")
     said = why_not("resume", seat)
     assert "was a seat of a team run that ended; an ended run is not resumed" in said
     assert (
@@ -209,7 +209,7 @@ def test_resuming_an_ended_session_names_the_command_that_clones_its_kind() -> N
     )
     # A seat the record still names its run for: the run is what is cloned.
     assert (
-        clone_command(_row(UID, "paused", app_uid="team:crew", team_run="exec_1"))
+        clone_command(_row(UID, "paused", agentspec_uid="team:crew", team_run="exec_1"))
         == "agent-teams sessions clone exec_1"
     )
 

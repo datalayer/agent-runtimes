@@ -2624,7 +2624,7 @@ class Agent:
         api: Any,
         path: str = "/assistant",
         *,
-        app_uid: str = "",
+        agentspec_uid: str = "",
         token: Optional[Callable[..., Any]] = None,
         embed_origin: str = "https://datalayer.ai",
         config: Any = None,
@@ -2643,7 +2643,7 @@ class Agent:
             The developer's FastAPI.
         path : str
             Where it is served.
-        app_uid : str
+        agentspec_uid : str
             The agent as Datalayer knows it, when an embed token names it.
         token : callable, optional
             ``token(request)``: the visit's embed token, issued by the
@@ -2664,7 +2664,7 @@ class Agent:
             self,
             api,
             path,
-            app_uid=app_uid,
+            agentspec_uid=agentspec_uid,
             token=token,
             embed_origin=embed_origin,
             config=config,

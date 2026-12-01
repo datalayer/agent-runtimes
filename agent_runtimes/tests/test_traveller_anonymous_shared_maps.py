@@ -118,7 +118,7 @@ def visitors(monkeypatch: pytest.MonkeyPatch):
 
 def _instance(owner: str = DEMO_ACCOUNT) -> dict[str, Any]:
     return {
-        "app_uid": "01TRAVELLER",
+        "agentspec_uid": "01TRAVELLER",
         "deployment_uid": "dep-traveller",
         "version": 3,
         "visitor_app": "at:traveller-anonymous-shared",
@@ -130,8 +130,8 @@ async def _make(spy: dict, instance: dict[str, Any]) -> tuple[list[str], str]:
     request = CreateAgentRequest(
         name="at-traveller-anonymous-shared",
         agent_spec_id="traveller",
-        app_spec=_demo_traveller(),
-        app_instance=instance,
+        agentspec=_demo_traveller(),
+        agentspec_instance=instance,
     )
     await create_agent(request, _DummyRequest())
     adapter_kwargs = spy["adapter_kwargs"]

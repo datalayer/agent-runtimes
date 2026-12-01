@@ -214,8 +214,8 @@ def equipment_of_agent(agent_id: str) -> Optional[Dict[str, Any]]:
     declared = declared_secrets(
         library,
         forwarded_spec=forwarded or {},
-        app_spec=stored.get("app_spec"),
-        app_instance=stored.get("app_instance"),
+        agentspec=stored.get("agentspec"),
+        agentspec_instance=stored.get("agentspec_instance"),
         resolve_agent=get_library_agent_spec,
     )
     prefix = "the skill "
@@ -226,8 +226,8 @@ def equipment_of_agent(agent_id: str) -> Optional[Dict[str, Any]]:
     from agent_runtimes.agents.battle_books import owners_secret_servers_shown
 
     hidden, running = owners_secret_servers_shown(
-        connections_of(stored.get("app_spec")),
-        stored.get("app_instance"),
+        connections_of(stored.get("agentspec")),
+        stored.get("agentspec_instance"),
     )
     for server_id in running:
         left_out["mcp_servers"].pop(server_id, None)

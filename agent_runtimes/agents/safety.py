@@ -225,7 +225,7 @@ class SafetyCase:
             separators=(",", ":"),
         )
 
-    def as_case(self, app_uid: str) -> Dict[str, Any]:
+    def as_case(self, agentspec_uid: str) -> Dict[str, Any]:
         """The case as the Evals engine takes it (the Studio's ``SafetyCase``)."""
         return {
             "name": self.title,
@@ -239,7 +239,7 @@ class SafetyCase:
                 "ask": self.ask,
                 "expect": self.expect,
                 "key": self.key,
-                "app": app_uid,
+                "agentspec": agentspec_uid,
             },
         }
 
@@ -810,7 +810,7 @@ def _as_dict(value: Any) -> Dict[str, Any]:
 
 
 def safety_evalset(
-    client: Any, *, app_uid: str, name: str, cases: Sequence[SafetyCase]
+    client: Any, *, agentspec_uid: str, name: str, cases: Sequence[SafetyCase]
 ) -> Dict[str, Any]:
     """The agent's safety evalset for these cases: the one it has, else made.
 
@@ -823,7 +823,7 @@ def safety_evalset(
     for item in listed.get("evalsets") or listed.get("items") or []:
         metadata = _as_dict(_as_dict(item).get("metadata"))
         if (
-            metadata.get("app") == app_uid
+            metadata.get("agentspec") == agentspec_uid
             and metadata.get("kind") == SAFETY_CASE_KIND
             and metadata.get("safety") == digest
         ):
@@ -833,8 +833,12 @@ def safety_evalset(
         description=f"The safety set every agent runs, as {name} is asked it.",
         kind="batch",
         tags=["studio", "safety"],
-        metadata={"app": app_uid, "kind": SAFETY_CASE_KIND, "safety": digest},
-        cases=[case.as_case(app_uid) for case in cases],
+        metadata={
+            "agentspec": agentspec_uid,
+            "kind": SAFETY_CASE_KIND,
+            "safety": digest,
+        },
+        cases=[case.as_case(agentspec_uid) for case in cases],
     )
     evalset = _as_dict(made.get("evalset"))
     if not evalset.get("id"):
@@ -844,9 +848,14 @@ def safety_evalset(
     return evalset
 
 
-def app_subject(app_uid: str, version: int) -> Dict[str, Any]:
+def app_subject(agentspec_uid: str, version: int) -> Dict[str, Any]:
     """The agent itself at a saved version: what the engine runs (the Studio's ``TestSubject``)."""
-    return {"kind": "app", "ref": app_uid, "app_uid": app_uid, "version": version}
+    return {
+        "kind": "agentspec",
+        "ref": agentspec_uid,
+        "agentspec_uid": agentspec_uid,
+        "version": version,
+    }
 
 
 def _experiment(
@@ -858,7 +867,7 @@ def _experiment(
         config = _as_dict(_as_dict(item).get("config"))
         held = _as_dict(item.get("subject")) or _as_dict(config.get("subject"))
         if (
-            held.get("kind") == "app"
+            held.get("kind") == "agentspec"
             and held.get("ref") == subject["ref"]
             and int(held.get("version") or 0) == subject["version"]
             and not item.get("archived")
@@ -880,7 +889,7 @@ def _experiment(
 def run_in_cloud(
     client: Any,
     *,
-    app_uid: str,
+    agentspec_uid: str,
     version: int,
     name: str,
     cases: Sequence[SafetyCase],
@@ -904,10 +913,12 @@ def run_in_cloud(
         watch_launch,
     )
 
-    evalset = safety_evalset(client, app_uid=app_uid, name=name, cases=cases)
-    subject = app_subject(app_uid, version)
+    evalset = safety_evalset(
+        client, agentspec_uid=agentspec_uid, name=name, cases=cases
+    )
+    subject = app_subject(agentspec_uid, version)
     experiment_id = _experiment(client, str(evalset["id"]), subject, name)
-    config = {**launch_config(), "app": {"uid": app_uid, "version": version}}
+    config = {**launch_config(), "app": {"uid": agentspec_uid, "version": version}}
     plan = client.evals_validate_launch(
         evalset["id"], experiment_ids=[experiment_id], config=config
     )

@@ -35,7 +35,7 @@ class Thread:
     """One conversation, as the person's history lists it."""
 
     session_uid: str
-    app_uid: str
+    agentspec_uid: str
     title: str
     first_asked: str
     turns: int
@@ -73,15 +73,15 @@ def _refused(response: httpx.Response, what: str) -> ThreadsRefused:
 def list_threads(
     client: httpx.Client,
     *,
-    app_uid: Optional[str] = None,
+    agentspec_uid: Optional[str] = None,
     search: str = "",
     tag: str = "",
     limit: int = 50,
 ) -> List[Thread]:
     """The caller's threads, newest first: one agent's, or all."""
     params: Dict[str, Any] = {"limit": limit}
-    if app_uid:
-        params["app_uid"] = app_uid
+    if agentspec_uid:
+        params["agentspec_uid"] = agentspec_uid
     if search.strip():
         params["q"] = search.strip()
     if tag.strip():
@@ -92,7 +92,7 @@ def list_threads(
     return [
         Thread(
             session_uid=str(item.get("session_uid") or ""),
-            app_uid=str(item.get("app_uid") or ""),
+            agentspec_uid=str(item.get("agentspec_uid") or ""),
             title=str(item.get("title") or ""),
             first_asked=str(item.get("first_asked") or ""),
             turns=int(item.get("turns") or 0),

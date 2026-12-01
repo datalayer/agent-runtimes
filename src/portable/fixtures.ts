@@ -137,7 +137,7 @@ export function activityFixture(): Record<string, unknown> {
     in_progress: [
       {
         uid: 'e-run',
-        app_uid: 'app-1',
+        agentspec_uid: 'app-1',
         session_uid: 's-2',
         deployment_uid: 'd-1',
         version: 3,
@@ -150,7 +150,7 @@ export function activityFixture(): Record<string, unknown> {
     scheduled: [
       {
         deployment_uid: 'd-1',
-        app_uid: 'app-1',
+        agentspec_uid: 'app-1',
         version: 3,
         position: 0,
         cron: '0 8 * * 1-5',
@@ -162,7 +162,7 @@ export function activityFixture(): Record<string, unknown> {
     completed: [
       {
         uid: 's-1',
-        app_uid: 'app-1',
+        agentspec_uid: 'app-1',
         deployment_uid: 'd-1',
         version: 3,
         purpose: '',

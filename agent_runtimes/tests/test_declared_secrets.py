@@ -177,28 +177,32 @@ def test_an_application_s_connections_and_signed_user_are_declared() -> None:
         }
     )
     for given in (app, app.model_dump(by_alias=True)):
-        assert "DATALAYER_APP_USER_SECRET_DEP_1" in (
+        assert "DATALAYER_AGENT_USER_SECRET_DEP_1" in (
             declared_secrets(
-                BARE_AGENT, app_spec=given, app_instance={"deployment_uid": "dep-1"}
+                BARE_AGENT,
+                agentspec=given,
+                agentspec_instance={"deployment_uid": "dep-1"},
             ).runtime
         )
     # A user the page claims declares none.
     claimed = app.model_copy(deep=True)
     claimed.deployment.embedded.host.user = "claimed"
-    assert "DATALAYER_APP_USER_SECRET_DEP_1" not in (
+    assert "DATALAYER_AGENT_USER_SECRET_DEP_1" not in (
         declared_secrets(
-            BARE_AGENT, app_spec=claimed, app_instance={"deployment_uid": "dep-1"}
+            BARE_AGENT,
+            agentspec=claimed,
+            agentspec_instance={"deployment_uid": "dep-1"},
         ).runtime
     )
     declared = declared_secrets(
-        BARE_AGENT, app_spec=app, app_instance={"deployment_uid": "dep-1"}
+        BARE_AGENT, agentspec=app, agentspec_instance={"deployment_uid": "dep-1"}
     )
     assert declared.consumers["the MCP server tavily"] == {"TAVILY_API_KEY"}
     # The user secret: held by the process for its checks, never in the kernel.
-    assert "DATALAYER_APP_USER_SECRET_DEP_1" in declared.runtime
-    assert "DATALAYER_APP_USER_SECRET_DEP_1" not in declared.kernel
+    assert "DATALAYER_AGENT_USER_SECRET_DEP_1" in declared.runtime
+    assert "DATALAYER_AGENT_USER_SECRET_DEP_1" not in declared.kernel
     assert not declared.missing(
-        lambda name: name != "DATALAYER_APP_USER_SECRET_DEP_1", "x"
+        lambda name: name != "DATALAYER_AGENT_USER_SECRET_DEP_1", "x"
     )
 
 
@@ -691,8 +695,11 @@ def _launch_configure(client: Any, spec_id: str, env_vars: List[Dict[str, str]])
             "agent_spec_id": spec_id,
             "env_vars": env_vars,
             "jupyter_sandbox": "http://127.0.0.1:2300",
-            "launch_app_spec": WEB_APP,
-            "launch_app_instance": {"app_uid": "app-1", "deployment_uid": "dep-1"},
+            "launch_agentspec": WEB_APP,
+            "launch_agentspec_instance": {
+                "agentspec_uid": "app-1",
+                "deployment_uid": "dep-1",
+            },
         },
     )
 
@@ -702,7 +709,7 @@ def test_the_companion_is_told_what_the_launched_application_declares(
 ) -> None:
     answer = runtime.post(
         "/api/v1/runtime-agents/declared-secrets",
-        json={"agent_spec_id": "r19-agent", "app_spec": WEB_APP},
+        json={"agent_spec_id": "r19-agent", "agentspec": WEB_APP},
     ).json()
     assert answer["runtime"] == [
         "R19_SERVER_TOKEN",
@@ -713,12 +720,12 @@ def test_the_companion_is_told_what_the_launched_application_declares(
     assert answer["kernel"] == ["R19_SKILL_TOKEN"]
     # Launched with no agentspec (a deployment kept on its runtime).
     alone = runtime.post(
-        "/api/v1/runtime-agents/declared-secrets", json={"app_spec": WEB_APP}
+        "/api/v1/runtime-agents/declared-secrets", json={"agentspec": WEB_APP}
     ).json()
     assert "TAVILY_API_KEY" in alone["runtime"]
     assert "TAVILY_API_KEY" not in alone["kernel"]
     refused = runtime.post(
-        "/api/v1/runtime-agents/declared-secrets", json={"app_spec": {"id": "x"}}
+        "/api/v1/runtime-agents/declared-secrets", json={"agentspec": {"id": "x"}}
     )
     assert refused.status_code == 422
 
@@ -757,7 +764,7 @@ def test_mcp_servers_start_sets_a_launched_application_s_secrets_before_its_agen
     body = {
         "env_vars": [*ACCOUNT, {"name": "TAVILY_API_KEY", "value": TAVILY}],
         "jupyter_sandbox": "http://127.0.0.1:2300",
-        "launch_app_spec": WEB_APP,
+        "launch_agentspec": WEB_APP,
     }
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(agents, "_agents", {})
@@ -942,7 +949,7 @@ def test_a_server_that_declares_one_is_refused_however_it_says_so(
     with pytest.raises(ReservedSecretName, match="reads of its own"):
         declared_secrets(
             forwarded_spec={"id": "a", "mcp_servers": [server]},
-            app_instance=FOR_A_DEPLOYMENT,
+            agentspec_instance=FOR_A_DEPLOYMENT,
         )
 
 
@@ -957,11 +964,11 @@ def test_what_the_catalogue_may_declare_no_spec_may() -> None:
     with pytest.raises(ReservedSecretName):
         declared_secrets(
             forwarded_spec={"id": "a", "mcp_servers": [theirs]},
-            app_instance=FOR_A_DEPLOYMENT,
+            agentspec_instance=FOR_A_DEPLOYMENT,
         )
     declared = declared_secrets(
         forwarded_spec={"id": "a", "mcp_servers": ["datalayer"]},
-        app_instance=FOR_A_DEPLOYMENT,
+        agentspec_instance=FOR_A_DEPLOYMENT,
     )
     assert "DATALAYER_API_KEY" in declared.runtime
     assert declared.platform == {"DATALAYER_API_KEY"}
@@ -973,7 +980,7 @@ def test_a_skill_that_declares_one_is_refused(monkeypatch: pytest.MonkeyPatch) -
     bad = SkillSpec(id="r19-bad", name="bad", envvars=["DATALAYER_IAM_URL:0.0.1"])
     monkeypatch.setitem(skills.SKILLS_CATALOG, "r19-bad", bad)
     with pytest.raises(ReservedSecretName, match="The skill r19-bad"):
-        declared_secrets(skills=["r19-bad"], app_instance=FOR_A_DEPLOYMENT)
+        declared_secrets(skills=["r19-bad"], agentspec_instance=FOR_A_DEPLOYMENT)
 
 
 def test_nothing_reserved_is_set_whatever_brought_it() -> None:
@@ -1006,7 +1013,7 @@ def test_the_routes_answer_it_in_a_sentence(monkeypatch: pytest.MonkeyPatch) -> 
                     }
                 ],
             },
-            app_instance=FOR_A_DEPLOYMENT,
+            agentspec_instance=FOR_A_DEPLOYMENT,
         )
     assert refused.value.status_code == 422
     with pytest.raises(HTTPException) as said:
@@ -1089,7 +1096,9 @@ def test_starting_servers_does_not_set_one_whatever_brought_it(
     monkeypatch.delenv(REDIRECTED, raising=False)
     assert _configure(runtime, "r19-bare", []).status_code == 200
     _as_if_declared(monkeypatch)
-    response = runtime.post("/api/v1/runtime-agents/mcp-servers/start", json={"env_vars": SENT})
+    response = runtime.post(
+        "/api/v1/runtime-agents/mcp-servers/start", json={"env_vars": SENT}
+    )
     assert response.status_code == 422, response.text
     assert REDIRECTED not in os.environ
 
@@ -1145,7 +1154,9 @@ async def test_no_agent_is_made_from_a_spec_that_declares_one() -> None:
     with pytest.raises(HTTPException) as refused:
         await agents.create_agent(
             agents.CreateAgentRequest(
-                name="r19-made", agent_spec=forwarded, app_instance=FOR_A_DEPLOYMENT
+                name="r19-made",
+                agent_spec=forwarded,
+                agentspec_instance=FOR_A_DEPLOYMENT,
             ),
             SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace())),
         )
@@ -1158,11 +1169,11 @@ def test_a_signed_users_secret_is_the_platforms_though_it_is_named_as_its_own() 
     from agent_runtimes.agents.host_user import secret_variable
 
     declared = declared_secrets(
-        app_spec={
+        agentspec={
             "mcp_servers": [],
             "deployment": {"embedded": {"host": {"user": "signed"}}},
         },
-        app_instance={"deployment_uid": "dep-1"},
+        agentspec_instance={"deployment_uid": "dep-1"},
     )
     name = secret_variable("dep-1")
     assert is_reserved(name) and name in declared.runtime
@@ -1190,7 +1201,7 @@ def test_a_spec_read_for_a_deployment_is_held_to_them_wherever_it_is_read() -> N
     with pytest.raises(ReservedSecretName):
         declared_secrets(
             forwarded_spec={"id": "a", "mcp_servers": [AWS_SERVER]},
-            app_instance={"deployment_uid": "dep-1"},
+            agentspec_instance={"deployment_uid": "dep-1"},
         )
     with pytest.raises(ReservedSecretName):
         refuse_reserved(

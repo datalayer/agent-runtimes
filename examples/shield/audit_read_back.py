@@ -83,7 +83,9 @@ async def main() -> int:
     async def keep(body: dict[str, Any]) -> None:
         sent.append(body)
 
-    recorder = AgentRecorder(app=load_agent(APP), app_uid="app-example", send=keep)
+    recorder = AgentRecorder(
+        app=load_agent(APP), agentspec_uid="app-example", send=keep
+    )
     agent = ACPAgent(
         agent_id="fake",
         harness=fake_harness(),
@@ -108,7 +110,7 @@ async def main() -> int:
 
     entries = [entry for body in sent for entry in body["entries"]]
     print(
-        f"\nThe record of {sent[0]['app_uid'] if sent else '?'}: {len(entries)} entries"
+        f"\nThe record of {sent[0]['agentspec_uid'] if sent else '?'}: {len(entries)} entries"
     )
     for entry in entries:
         payload = entry["payload"]

@@ -117,9 +117,9 @@ def console_connect(
 
         try:
             # Launch the RuntimesConsoleApp
-            app_instance = RuntimesConsoleApp()
-            app_instance.initialize()
-            app_instance.start()
+            agentspec_instance = RuntimesConsoleApp()
+            agentspec_instance.initialize()
+            agentspec_instance.start()
         finally:
             # Restore original sys.argv
             sys.argv = original_argv

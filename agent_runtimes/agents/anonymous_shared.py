@@ -525,10 +525,10 @@ def path_answered(method: str, path: str) -> bool:
     if path.startswith("/api/v1/agents/") or path == "/api/v1/agents":
         return True
     if path.startswith(_A2A_AGENTS):
-        from agent_runtimes.models.models import app_instance_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
         agent = path[len(_A2A_AGENTS) :].split("/", 1)[0]
-        return app_instance_of(agent) is not None
+        return agentspec_instance_of(agent) is not None
     if method in ("GET", "HEAD", "OPTIONS") and path.rstrip("/") in _READS:
         return True
     return path == "/health" or path.startswith("/health/")
@@ -786,10 +786,10 @@ def route_class(method: str, path: str) -> str:
     if path == _APPLICATION_ROUTES or path.startswith(_APPLICATION_ROUTES + "/"):
         return "application"
     if path.startswith(_A2A_AGENTS):
-        from agent_runtimes.models.models import app_instance_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
         agent = path[len(_A2A_AGENTS) :].split("/", 1)[0]
-        if app_instance_of(agent) is not None:
+        if agentspec_instance_of(agent) is not None:
             return "application"
     if (
         held_to_own_routes()
@@ -1102,8 +1102,8 @@ def _create_body(
         "name": name,
         "transport": "ag-ui",
         "agent_spec_id": agent_id_of(load_agent(spec)),
-        "app_spec": spec,
-        "app_instance": instance,
+        "agentspec": spec,
+        "agentspec_instance": instance,
         "enable_codemode": False,
     }
 
@@ -1250,7 +1250,7 @@ async def ensure_address_agent(app_key: str) -> str:
         if where_refused:
             raise AddressRefused(409, where_refused)
         instance = {
-            "app_uid": str(deployment.get("app_uid") or ""),
+            "agentspec_uid": str(deployment.get("agentspec_uid") or ""),
             "deployment_uid": str(deployment.get("uid") or ""),
             "version": int(deployment.get("version") or 0),
             "visitor_app": app_key,
@@ -1258,7 +1258,7 @@ async def ensure_address_agent(app_key: str) -> str:
             # account that keeps the demo books reaches them (`battle_books`).
             "owner_uid": str(deployment.get("account_uid") or ""),
         }
-        held = (agent_routes._agentspecs.get(name) or {}).get("app_instance") or {}
+        held = (agent_routes._agentspecs.get(name) or {}).get("agentspec_instance") or {}
         if held and all(held.get(key) == value for key, value in instance.items()):
             return name
         if held:

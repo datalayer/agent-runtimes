@@ -515,15 +515,18 @@ def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Said]:
     monkeypatch.setattr(plugins, "PLATFORM", PluginPlatform())
     app = load_agent(ASSISTANT)
     plugins.register_app(app)
-    instance = {"app_uid": "app-1"}
-    recorder = AgentRecorder(app=app, app_uid="app-1")
+    instance = {"agentspec_uid": "app-1"}
+    recorder = AgentRecorder(app=app, agentspec_uid="app-1")
     said = Said()
     agent = Agent(
         FunctionModel(said, stream_function=said.stream),
         capabilities=app_capabilities(app, recorder=recorder, agent_id=AGENT_ID),
     )
     _register(agent)
-    agents._agentspecs[AGENT_ID] = {"app_spec": ASSISTANT, "app_instance": instance}
+    agents._agentspecs[AGENT_ID] = {
+        "agentspec": ASSISTANT,
+        "agentspec_instance": instance,
+    }
     keep_agent_recorder(AGENT_ID, recorder)
     yield said
 

@@ -80,7 +80,7 @@ def _contents_url() -> str:
 
 
 async def search_on_contents(
-    app_uid: str,
+    agentspec_uid: str,
     deployment_uid: str,
     question: str,
     paths: List[str],
@@ -100,7 +100,7 @@ async def search_on_contents(
     token, refusal = own_token_for(deployment_uid)
     if not token:
         raise DocumentsNotSearched(f"there is no token to search them with: {refusal}")
-    url = f"{_contents_url().rstrip('/')}/api/contents/v1/agents/{quote(app_uid, safe='')}/passages"
+    url = f"{_contents_url().rstrip('/')}/api/contents/v1/agents/{quote(agentspec_uid, safe='')}/passages"
     params: List[tuple[str, str]] = [("q", question), ("rows", str(rows))]
     params.extend(("path", path) for path in paths)
     try:
@@ -152,7 +152,7 @@ class AgentDocumentsCapability(AbstractCapability[Any]):
     app: AgentSpec
     """The agent, whose `contents` says which documents are searched."""
 
-    app_uid: str = ""
+    agentspec_uid: str = ""
     """The agent on Datalayer: its documents were given to it there."""
 
     deployment_uid: str = ""
@@ -183,7 +183,7 @@ class AgentDocumentsCapability(AbstractCapability[Any]):
             return "Say what to search the documents for."
         if not self._paths:
             return "You were given no documents to answer from."
-        if not self.app_uid:
+        if not self.agentspec_uid:
             return (
                 "Nothing has been read of your documents here: they are read for an "
                 "agent saved on Datalayer, from its page's What it knows. Say that "
@@ -192,7 +192,7 @@ class AgentDocumentsCapability(AbstractCapability[Any]):
         search = self.search or search_on_contents
         try:
             found = await search(
-                self.app_uid,
+                self.agentspec_uid,
                 self.deployment_uid,
                 question,
                 list(self._paths),

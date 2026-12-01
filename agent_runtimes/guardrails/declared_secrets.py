@@ -24,7 +24,7 @@ given is what the specs it is configured from **declare**, read off them:
   through ai-inference, to Bedrock or Alibaba, or it is not offered there
   (``adapters.harness_inference``);
 - a deployment that takes a signed user — its user secret,
-  ``DATALAYER_APP_USER_SECRET_<UID>``;
+  ``DATALAYER_AGENT_USER_SECRET_<UID>``;
 - what the code an MCP server's tools write reads in the code sandbox — its
   ``sandbox_envvars`` (Earthdata's download script: ``EARTHDATA_USERNAME``,
   ``EARTHDATA_PASSWORD``) — given to the sandbox when the account has them,
@@ -207,11 +207,11 @@ class ReservedSecretName(ValueError):
     """A spec declares a name the runtime reads of its own, in a sentence."""
 
 
-def on_a_deployment(app_instance: Optional[Mapping[str, Any]] = None) -> bool:
+def on_a_deployment(agentspec_instance: Optional[Mapping[str, Any]] = None) -> bool:
     """Whether reserved names are refused here: what is read is for a deployment,
     wherever it is read, or this runtime was launched for one or serves one.
     """
-    if str((app_instance or {}).get("deployment_uid") or "").strip():
+    if str((agentspec_instance or {}).get("deployment_uid") or "").strip():
         return True
     from agent_runtimes.agents.principal import a_deployment_is_served, launched_for
 
@@ -800,8 +800,8 @@ def declared_secrets(
     agent_spec: Any = None,
     *,
     forwarded_spec: Optional[Mapping[str, Any]] = None,
-    app_spec: Any = None,
-    app_instance: Optional[Mapping[str, Any]] = None,
+    agentspec: Any = None,
+    agentspec_instance: Optional[Mapping[str, Any]] = None,
     mcp_servers: Iterable[Any] = (),
     skills: Iterable[Any] = (),
     resolve_agent: Optional[Callable[[str], Any]] = None,
@@ -813,8 +813,8 @@ def declared_secrets(
 
     ``agent_spec`` is the library's (an ``Agentspec``, or a
     stored creation record); ``forwarded_spec`` the one the platform sent as
-    it is; ``app_spec`` an agent spec (a model or its file's dict) and
-    ``app_instance`` where it runs (its ``deployment_uid``). ``mcp_servers``
+    it is; ``agentspec`` an agent spec (a model or its file's dict) and
+    ``agentspec_instance`` where it runs (its ``deployment_uid``). ``mcp_servers``
     and ``skills`` add what a creation request selected beside its spec.
     ``resolve_agent`` finds an agentspec by id for a subagent's ``ref``.
     """
@@ -830,7 +830,7 @@ def declared_secrets(
     any_of: Dict[str, FrozenSet[str]] = {}
     skill_offered: Set[str] = set()
     seen_agents: Set[str] = set()
-    for_a_deployment = on_a_deployment(app_instance)
+    for_a_deployment = on_a_deployment(agentspec_instance)
 
     def add_server(server: Any) -> None:
         if isinstance(server, str) or (
@@ -982,15 +982,15 @@ def declared_secrets(
     for skill in skills:
         add_skill(skill)
 
-    if app_spec is not None:
+    if agentspec is not None:
         from agent_runtimes.agents.loading import connections_of, optional_servers_of
 
-        if hasattr(app_spec, "model_dump"):
-            app = app_spec.model_dump(by_alias=True)
+        if hasattr(agentspec, "model_dump"):
+            app = agentspec.model_dump(by_alias=True)
             connections = list(app.get("mcp_servers") or [])
             optional_servers: List[str] = []
         else:
-            app = app_spec
+            app = agentspec
             connections = connections_of(app)
             optional_servers = optional_servers_of(app)
         for connection in connections:
@@ -1019,7 +1019,7 @@ def declared_secrets(
         # key no agent spec has was read here, so an always-on runtime was never given
         # its deployment's secret and refused every signed user (2026-10-10).
         signed = _get(host, "user") == "signed"
-        deployment_uid = str((app_instance or {}).get("deployment_uid") or "")
+        deployment_uid = str((agentspec_instance or {}).get("deployment_uid") or "")
         if signed and deployment_uid:
             from agent_runtimes.agents.host_user import secret_variable
 
@@ -1037,7 +1037,7 @@ def declared_secrets(
         optional=frozenset(optional),
         at_least_one=tuple(at_least_one),
         linked=linked,
-        groups_of_an_app=app_spec is not None,
+        groups_of_an_app=agentspec is not None,
         any_of=any_of,
         skill_offered=frozenset(skill_offered),
     )

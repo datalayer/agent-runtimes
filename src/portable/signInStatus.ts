@@ -4,7 +4,7 @@
  */
 
 /**
- * How a sign-in under way stands, asked by the person's own client: the gateway's `GET /api/mcp/v1/pap/sign-in?app_uid&company`, with
+ * How a sign-in under way stands, asked by the person's own client: the gateway's `GET /api/mcp/v1/pap/sign-in?agentspec_uid&company`, with
  * the person's own sign-in, finishes what can be finished — a Direct return
  * IAM bound to their browser and the company asked, a Device code the
  * company confirmed — and says where it stands.
@@ -29,7 +29,7 @@ export const SIGN_IN_STATUS_PATH = '/api/mcp/v1/pap/sign-in';
 export const SIGN_IN_POLL_MS = 5000;
 
 export type SignInStands = {
-  appUid: string;
+  agentspecUid: string;
   company: string;
   issuer: string;
   status:
@@ -48,7 +48,7 @@ const STATUSES = [
 /** The gateway's answer, or `null` when it does not bind to this application and company. */
 export function signInStandsOf(
   raw: unknown,
-  expected: { appUid: string; company: string },
+  expected: { agentspecUid: string; company: string },
 ): SignInStands | null {
   const data =
     raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -56,7 +56,7 @@ export function signInStandsOf(
       : null;
   if (
     !data ||
-    data.app_uid !== expected.appUid ||
+    data.agentspec_uid !== expected.agentspecUid ||
     typeof data.company !== 'string' ||
     data.company.toLowerCase() !== expected.company.toLowerCase() ||
     typeof data.issuer !== 'string' ||
@@ -65,7 +65,7 @@ export function signInStandsOf(
     return null;
   }
   return {
-    appUid: expected.appUid,
+    agentspecUid: expected.agentspecUid,
     company: data.company,
     issuer: data.issuer,
     status: STATUSES.find(status => status === data.status) ?? 'other',
@@ -84,14 +84,14 @@ export function signInStatusClient({
   fetch: typeof fetch;
 }) {
   return async (
-    appUid: string,
+    agentspecUid: string,
     company: string,
   ): Promise<SignInStands | null> => {
     const token = getAccessToken();
     if (!token) {
       return null;
     }
-    const query = new URLSearchParams({ app_uid: appUid, company });
+    const query = new URLSearchParams({ agentspec_uid: agentspecUid, company });
     const response = await fetcher(
       `${baseUrl.replace(/\/+$/, '')}${SIGN_IN_STATUS_PATH}?${query.toString()}`,
       {
@@ -109,6 +109,6 @@ export function signInStatusClient({
         `How the sign-in at ${company} stands could not be read (${response.status}).`,
       );
     }
-    return signInStandsOf(await response.json(), { appUid, company });
+    return signInStandsOf(await response.json(), { agentspecUid, company });
   };
 }

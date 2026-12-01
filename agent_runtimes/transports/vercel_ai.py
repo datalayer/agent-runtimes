@@ -1073,9 +1073,9 @@ class VercelAITransport(BaseTransport):
             deployment_of,
             ensure_principal_token,
         )
-        from ..models.models import app_instance_of as _app_instance_of
+        from ..models.models import agentspec_instance_of as _agentspec_instance_of
 
-        serving_deployment = deployment_of(_app_instance_of(self._agent_id))
+        serving_deployment = deployment_of(_agentspec_instance_of(self._agent_id))
         if serving_deployment:
             asking = request.headers.get("authorization", "")
             try:
@@ -1114,7 +1114,7 @@ class VercelAITransport(BaseTransport):
             # through datalayer-ai-inference instead of direct/local routing.
             try:
                 from ..models.models import (
-                    app_instance_of,
+                    agentspec_instance_of,
                     resolve_model_for_inference_provider,
                 )
 
@@ -1123,7 +1123,7 @@ class VercelAITransport(BaseTransport):
                     "datalayer",
                     # Attributed to the agent the agent serves, as
                     # its own model is.
-                    app_instance=app_instance_of(self._agent_id),
+                    agentspec_instance=agentspec_instance_of(self._agent_id),
                 )
             except Exception as exc:
                 logger.warning(

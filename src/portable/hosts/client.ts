@@ -47,7 +47,7 @@ export type HostSelf = Readonly<{
   defaultDeployment?: string;
   deployments: ReadonlyArray<{
     alwaysOn: boolean;
-    appName: string;
+    agentspecName: string;
     uid: string;
   }>;
   directOnly: readonly string[];
@@ -197,7 +197,7 @@ export class DatalayerHostClient {
       defaultDeployment: host.default_deployment || undefined,
       deployments: host.deployments.map(one => ({
         alwaysOn: one.always_on ?? false,
-        appName: one.app_name ?? '',
+        agentspecName: one.agentspec_name ?? '',
         uid: one.uid,
       })),
       directOnly: host.direct_only ?? [],

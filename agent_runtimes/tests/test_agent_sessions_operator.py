@@ -31,7 +31,7 @@ OWNER = {"userUid": "u-1", "accountUid": "u-1", "principalUid": "u-1"}
 OPEN_ON_RUNTIME = {
     "session_uid": "01OPENONRUNTIME",
     "owner": OWNER,
-    "runs": {"kind": "application", "appUid": "desk"},
+    "runs": {"kind": "agent", "agentspecUid": "desk"},
     "placement": {"engine": "datalayer", "runtimeUid": "01rt"},
     "state": "open",
     "runtime_uid": "01rt",
@@ -69,7 +69,7 @@ ENDED = [
     {
         "uid": "01ENDED",
         "state": "ended",
-        "app_uid": "desk",
+        "agentspec_uid": "desk",
         "title": "Done",
         "started_at": "2026-11-01T09:00:00+00:00",
     }
@@ -213,7 +213,7 @@ def test_the_pickers_cloud_group_is_the_operators(
     assert (on_runtime.runs_on, on_runtime.runs_on_id) == ("runtime", "01rt")
     assert on_runtime.title == "Quarterly numbers" and on_runtime.turns == 4
     agentcore = by_uid["01PAUSEDAGENTCORE"]
-    assert agentcore.kind == "agent" and agentcore.app_uid == "agent:chat-agent"
+    assert agentcore.kind == "agent" and agentcore.agentspec_uid == "agent:chat-agent"
     assert (agentcore.runs_on, agentcore.runs_on_id) == (
         "agentcore",
         "arn:aws:bedrock:x",

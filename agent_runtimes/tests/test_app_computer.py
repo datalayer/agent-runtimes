@@ -208,7 +208,7 @@ def test_only_who_took_it_over_runs_code_on_it() -> None:
 class Verifier:
     """Each token is the person it names."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         if token == "expired":
             raise CallerRefused(401, "The token has expired.")
         return Caller(kind="person", uid=token)
@@ -239,14 +239,14 @@ SPEC = {
 @pytest.fixture()
 def held(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(routes, "VERIFIER", Verifier())
-    agents._agentspecs["desk"] = {"app_spec": SPEC, "app_instance": {}}
+    agents._agentspecs["desk"] = {"agentspec": SPEC, "agentspec_instance": {}}
     agents._agentspecs["shared-desk"] = {
-        "app_spec": SPEC,
-        "app_instance": {"deployment_uid": "dep-1", "app_uid": "app-1"},
+        "agentspec": SPEC,
+        "agentspec_instance": {"deployment_uid": "dep-1", "agentspec_uid": "app-1"},
     }
     agents._agentspecs["bare-desk"] = {
-        "app_spec": {**SPEC, "permissions": {}},
-        "app_instance": {},
+        "agentspec": {**SPEC, "permissions": {}},
+        "agentspec_instance": {},
     }
     yield
     for agent_id in ("desk", "shared-desk", "bare-desk"):
@@ -406,7 +406,7 @@ def test_an_embeds_visitor_never_sees_a_deployments_computer() -> None:
     opening.use_computer_asker(never)
     try:
         for caller in (
-            Caller(kind="embed", uid="ada", app_uid="app-1"),
+            Caller(kind="embed", uid="ada", agentspec_uid="app-1"),
             Caller(kind="visitor"),
         ):
             with pytest.raises(opening.NotLetIn) as refused:

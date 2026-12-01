@@ -117,7 +117,7 @@ def bind(voice: str, spec_id: str) -> None:
     """Register the agent it extends with a model, as the create route does."""
     app = load_agent(NOTES)
     plugins.register_app(app)
-    recorder = AgentRecorder(app=app, app_uid="app-notes", version=1, send=send_to_store)
+    recorder = AgentRecorder(app=app, agentspec_uid="app-notes", version=1, send=send_to_store)
     model = Answers(voice)
     agent = Agent(
         FunctionModel(model, stream_function=model.stream),
@@ -128,8 +128,8 @@ def bind(voice: str, spec_id: str) -> None:
     )
     agent_routes._agentspecs[AGENT] = {
         "agent_spec_id": spec_id,
-        "app_spec": NOTES,
-        "app_instance": {"app_uid": "app-notes", "version": 1},
+        "agentspec": NOTES,
+        "agentspec_instance": {"agentspec_uid": "app-notes", "version": 1},
     }
     keep_agent_recorder(AGENT, recorder)
 
@@ -137,7 +137,7 @@ def bind(voice: str, spec_id: str) -> None:
 class Verifier:
     """Every token is the person it names."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Any:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Any:
         from agent_runtimes.agents.callers import Caller
 
         return Caller(kind="person", uid=token)
@@ -147,7 +147,7 @@ async def _everybody(deployment: str, bearer: str) -> Any:
     return 200, ""
 
 
-async def _preview_token(app_uid: str, grants: Any, bearer: Any) -> Dict[str, Any]:
+async def _preview_token(agentspec_uid: str, grants: Any, bearer: Any) -> Dict[str, Any]:
     """A Preview's own token, narrowed by the platform on a real runtime; nothing to narrow here."""
     return {"access_token": "ada-preview", "expires_in": 3600}
 
@@ -200,7 +200,7 @@ def main() -> int:
             headers=HEADERS,
             json={
                 "agent": AGENT,
-                "app_uid": "app-notes",
+                "agentspec_uid": "app-notes",
                 "version": 1,
                 "opener": "Plan the refactor",
             },

@@ -138,7 +138,7 @@ def app_capabilities(
     rules.record = recorder.decided
     # What the person answered when asked is an entry of its own.
     rules.answered = recorder.answered
-    rules.app_uid = recorder.app_uid
+    rules.agentspec_uid = recorder.agentspec_uid
     unattended_when_woken(rules, recorder)
     signed_as_recorded(rules, recorder)
     if ask_rule is not None:
@@ -148,18 +148,18 @@ def app_capabilities(
     notifier = AgentNotifier(
         app=app,
         recorder=recorder,
-        app_uid=recorder.app_uid,
+        agentspec_uid=recorder.agentspec_uid,
         deployment_uid=recorder.deployment_uid,
     )
     rules.notify = notifier.approval_asked
     # *Do it if I asked* decided from what the person approved in advance,
     # read from IAM as it acts; an agent the platform does
     # not know has none.
-    if recorder.app_uid:
+    if recorder.agentspec_uid:
         from agent_runtimes.agents.grants import StandingApprovals
 
         rules.granted = StandingApprovals(
-            app_uid=recorder.app_uid,
+            agentspec_uid=recorder.agentspec_uid,
             deployment_uid=recorder.deployment_uid,
             unread=recorder.approvals_unread,
         ).granted
@@ -178,7 +178,7 @@ def app_capabilities(
     checks = AgentChecksCapability(
         checks=AgentChecks.of(app),
         agent_id=agent_id,
-        app_uid=recorder.app_uid,
+        agentspec_uid=recorder.agentspec_uid,
         ask=ask_check,
         decide=rules.decide,
         record=recorder.checked,
@@ -204,14 +204,14 @@ def app_capabilities(
         deployment_spend_limit,
         policies_in_force,
     )
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
 
     # The deployment's spend limit, as ai-agents' keeper handed it in the
     # instance it launched the agent with: held for each session here, and
     # said apart from the keeper's day. Read at every request, as the
     # instance is remembered once the agent is made.
     def spend_limit() -> float:
-        return deployment_spend_limit(app_instance_of(agent_id))
+        return deployment_spend_limit(agentspec_instance_of(agent_id))
 
     budget = ShieldBudgetCapability(
         policies=lambda: policies_in_force(app, spend_limit=spend_limit()),
@@ -253,7 +253,7 @@ def app_capabilities(
         capabilities.append(
             AgentDocumentsCapability(
                 app=app,
-                app_uid=recorder.app_uid,
+                agentspec_uid=recorder.agentspec_uid,
                 deployment_uid=recorder.deployment_uid,
             )
         )
@@ -265,7 +265,7 @@ def app_capabilities(
         capabilities.append(
             AgentSavingCapability(
                 app=app,
-                app_uid=recorder.app_uid,
+                agentspec_uid=recorder.agentspec_uid,
                 deployment_uid=recorder.deployment_uid,
                 # Who it acts for: who opened the session, or nobody.
                 person=recorder.opener,
@@ -278,13 +278,13 @@ def app_capabilities(
         )
     # What it learns: skills proposed for its owner to review,
     # and those approved, used — an agent saved on Datalayer only.
-    if recorder.app_uid:
+    if recorder.agentspec_uid:
         from agent_runtimes.agents.learning import AgentLearningCapability
 
         capabilities.append(
             AgentLearningCapability(
                 app=app,
-                app_uid=recorder.app_uid,
+                agentspec_uid=recorder.agentspec_uid,
                 deployment_uid=recorder.deployment_uid,
             )
         )
@@ -455,7 +455,7 @@ class SessionAgent:
     runtime, through the provider its agent was made with — ``datalayer``,
     ai-inference — never around it."""
 
-    app_instance: Optional[dict[str, Any]] = None
+    agentspec_instance: Optional[dict[str, Any]] = None
     """The agent instance it serves on a runtime: a model its modes
     choose names its agent and deployment on every call, as the
     agent's own model does, so it is metered on them."""
@@ -480,7 +480,7 @@ class SessionAgent:
                     "model": resolve_model_for_inference_provider(
                         self.mode.model,
                         self.inference_provider,
-                        app_instance=self.app_instance,
+                        agentspec_instance=self.agentspec_instance,
                     )
                 }
                 if self.mode.model

@@ -59,13 +59,13 @@ TOKENS: dict[str, Caller] = {
     "owner-token": Caller(kind="person", uid=OWNER),
     "another-token": Caller(kind="person", uid="01SOMEBODYELSE"),
     "launcher-token": Caller(kind="person", uid=LAUNCHER),
-    "principal-token": Caller(kind="principal", uid="01AGENT", app_uid="app"),
+    "principal-token": Caller(kind="principal", uid="01AGENT", agentspec_uid="app"),
     "visitor-token": Caller(kind="visitor", uid="v-1"),
 }
 
 
 class _Verifier:
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         said = TOKENS.get(token)
         if said is None:
             raise CallerRefused(401, "The platform does not accept this token.")

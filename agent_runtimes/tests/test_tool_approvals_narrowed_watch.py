@@ -38,7 +38,9 @@ def _jwt(claims: dict) -> str:
 PREVIEW = _jwt(
     {
         "sub": "person",
-        "authorization_details": [{"type": "datalayer_preview", "app_uid": "APP"}],
+        "authorization_details": [
+            {"type": "datalayer_preview", "agentspec_uid": "APP"}
+        ],
     }
 )
 RUN = _jwt({"sub": "person", "task_grant_uid": "tg-1"})

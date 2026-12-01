@@ -121,7 +121,7 @@ export interface IRuntimeRecord {
    */
   deployment_uid?: string;
   /** The agent of the deployment this runtime serves, `''` for none. */
-  app_uid?: string;
+  agentspec_uid?: string;
   /**
    * Its deployment's slug, `''` for none: an agent's runtime is
    * opened at `/agents/<slug>` (or its preview's).
@@ -160,14 +160,10 @@ export interface IRuntimeRecord {
 }
 
 /** What a runtime runs, as the Operator says it. */
-export type IRuntimeKind = 'application' | 'agent' | 'sandbox';
+export type IRuntimeKind = 'agent' | 'sandbox';
 
 /** The kinds, in the order lists show them. */
-export const RUNTIME_KINDS: readonly IRuntimeKind[] = [
-  'application',
-  'agent',
-  'sandbox',
-];
+export const RUNTIME_KINDS: readonly IRuntimeKind[] = ['agent', 'sandbox'];
 
 /** What holds a runtime. */
 export type IRuntimeBackend = 'pod' | 'ate' | 'kagent' | 'local' | 'external';

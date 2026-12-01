@@ -34,7 +34,7 @@ def _host(application: Agent) -> tuple[AgentspecHost, List[Dict[str, Any]]]:
     async def send(body: Dict[str, Any]) -> None:
         sent.append(body)
 
-    recorder = AgentRecorder(app=application.spec, app_uid="app-1", send=send)
+    recorder = AgentRecorder(app=application.spec, agentspec_uid="app-1", send=send)
     return AgentspecHost(application, MemoryChannel(), recorder=recorder), sent
 
 
@@ -127,7 +127,7 @@ THREADS = {
     "threads": [
         {
             "session_uid": "s-2",
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "title": "",
             "first_asked": "Prices for north",
             "turns": 1,
@@ -136,7 +136,7 @@ THREADS = {
         },
         {
             "session_uid": "s-1",
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "title": "Export help",
             "first_asked": "How do I export?",
             "turns": 2,
@@ -186,10 +186,10 @@ def _ai_agents(asked: List[httpx.Request], status: int = 200) -> httpx.Client:
 def test_a_persons_threads_and_a_threads_feedback_are_read() -> None:
     asked: List[httpx.Request] = []
     client = _ai_agents(asked)
-    threads = list_threads(client, app_uid="app-1", search=" export ", tag="csv")
+    threads = list_threads(client, agentspec_uid="app-1", search=" export ", tag="csv")
     assert dict(asked[0].url.params) == {
         "limit": "50",
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "q": "export",
         "tag": "csv",
     }

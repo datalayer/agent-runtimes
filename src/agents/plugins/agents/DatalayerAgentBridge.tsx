@@ -74,7 +74,7 @@ export function DatalayerAgentBridge(): JSX.Element | null {
    * and its refusal is said in its sentence.
    */
   const visitorAgentId = (
-    createPayload?.app_spec as { id?: unknown } | undefined
+    createPayload?.agentspec as { id?: unknown } | undefined
   )?.id;
   const [visitorAgent, setVisitorAgent] = useState<{
     ready?: boolean;

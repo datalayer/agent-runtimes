@@ -128,15 +128,15 @@ async def give_declared(payload: Mapping[str, Any], bearer: str) -> list[str]:
     spec_id = str(payload.get("agent_spec_id") or "")
     declared = declared_secrets(
         get_library_agent_spec(spec_id) if spec_id else None,
-        app_spec=payload.get("app_spec"),
-        app_instance=payload.get("app_instance"),
+        agentspec=payload.get("agentspec"),
+        agentspec_instance=payload.get("agentspec_instance"),
         resolve_agent=get_library_agent_spec,
     )
     wanted = frozenset(declared.offered).union(*declared.consumers.values())
     if not wanted:
         return []
     kept, _ = keep_declared(await _reader["read"](bearer), wanted)
-    who = str((payload.get("app_spec") or {}).get("name") or spec_id)
+    who = str((payload.get("agentspec") or {}).get("name") or spec_id)
     problems = declared.missing(
         lambda name: bool(
             (kept.get(name) or "").strip() or (os.environ.get(name) or "").strip()

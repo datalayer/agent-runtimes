@@ -86,9 +86,13 @@ def _seed(
     uid: str,
     entries: List[Dict[str, Any]],
     owner: str = "ada",
-    app_uid: str = "app-1",
+    agentspec_uid: str = "app-1",
 ) -> None:
-    _run(store.append(uid, entries, app_uid=app_uid, opened_by=owner, version=3))
+    _run(
+        store.append(
+            uid, entries, agentspec_uid=agentspec_uid, opened_by=owner, version=3
+        )
+    )
 
 
 def test_the_file_store_keeps_and_describes_a_session(store: FileSessionStore) -> None:
@@ -264,7 +268,7 @@ def test_the_record_stores_fake_is_shaped_as_ai_agents_answers() -> None:
             {
                 **OPENED,
                 "uid": "e1",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "session_uid": uid,
                 "version": 3,
                 "opened_by": "ada",
@@ -274,7 +278,7 @@ def test_the_record_stores_fake_is_shaped_as_ai_agents_answers() -> None:
             {
                 **_turn("One"),
                 "uid": "e2",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "session_uid": uid,
                 "version": 3,
                 "opened_by": "ada",
@@ -305,7 +309,7 @@ def test_the_record_stores_fake_is_shaped_as_ai_agents_answers() -> None:
         "list",
         {
             "opened_by": "ada",
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "agent": "",
             "state": "",
             "q": "",
@@ -356,7 +360,7 @@ def test_a_session_opened_with_the_file_store_is_kept_whole_and_read_back(
     remote: TestClient,  # noqa: F811 - the fixture
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     # The recorder sends through the active store: its default, not the test's capture.
     from agent_runtimes.agents.record import agent_recorder, send_to_store
 
@@ -369,7 +373,7 @@ def test_a_session_opened_with_the_file_store_is_kept_whole_and_read_back(
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "One",
                 "session": "session-f100",
@@ -398,7 +402,7 @@ def test_a_session_opened_with_the_file_store_is_kept_whole_and_read_back(
 
     messages = _run(
         sessions.conversation_from_record(
-            "session-f100", load_agent(ASSISTANT), {"app_uid": "app-1"}, "ada"
+            "session-f100", load_agent(ASSISTANT), {"agentspec_uid": "app-1"}, "ada"
         )
     )
     assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant"]

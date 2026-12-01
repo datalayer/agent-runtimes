@@ -277,7 +277,7 @@ def copilot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[TestClient]:
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:
-        runtime.make(payload["name"], payload["app_spec"], {})
+        runtime.make(payload["name"], payload["agentspec"], {})
 
     monkeypatch.setattr(mounting, "create_agent", create)
     module = _copilot_module()

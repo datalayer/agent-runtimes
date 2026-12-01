@@ -110,7 +110,7 @@ def on_the_model_asked(monkeypatch: pytest.MonkeyPatch) -> List[str]:
 def test_the_check_takes_the_agents_models_and_refuses_any_other(
     runtime: Runtime,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     made_from_the_library("notes-assistant")
     assert offered.run_model_refusal("notes-assistant", SONNET) is None
     assert offered.run_model_refusal("notes-assistant", QWEN) is None
@@ -120,7 +120,7 @@ def test_the_check_takes_the_agents_models_and_refuses_any_other(
     # An agent nobody made, or one whose models are not kept: only no model.
     assert offered.run_model_refusal("nobody", OPUS) == unknown(OPUS)
     assert offered.run_model_refusal("nobody", None) is None
-    runtime.make("bare", ASSISTANT, {"app_uid": "app-2"})
+    runtime.make("bare", ASSISTANT, {"agentspec_uid": "app-2"})
     assert offered.run_model_refusal("bare", SONNET) == unknown(SONNET)
 
 
@@ -226,7 +226,7 @@ def test_a_visitors_run_on_an_agent_whose_models_are_not_known_names_none(
 def test_the_owners_run_is_held_to_the_same_rule(
     runtime: Runtime, remote: TestClient, on_the_model_asked: List[str]
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     made_from_the_library("notes-assistant")
     url = "/api/v1/agents/agents/notes-assistant/ag-ui/"
     own = events_of(
@@ -260,7 +260,7 @@ def test_the_owners_run_is_held_to_the_same_rule(
 def test_the_session_settings_take_no_model(
     runtime: Runtime, remote: TestClient
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     made_from_the_library("notes-assistant")
     url = "/api/v1/agents/agents/notes-assistant/ag-ui/"
     events_of(remote.post(url, headers=as_("ada"), json=agui("thread-settings-1")))

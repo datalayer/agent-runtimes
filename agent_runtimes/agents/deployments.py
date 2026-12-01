@@ -34,7 +34,7 @@ from urllib.parse import quote
 
 import httpx
 
-APP_ITEM_TYPE = "app"
+AGENTSPEC_ITEM_TYPE = "agentspec"
 
 #: How a slug is written: lower-case letters, digits and hyphens, at most 64.
 SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
@@ -47,7 +47,7 @@ class DeployRefused(RuntimeError):
 @dataclass(frozen=True)
 class Deployment:
     uid: str
-    app_uid: str
+    agentspec_uid: str
     version: int
     target: str = "hosted"
     state: str = "live"
@@ -94,7 +94,7 @@ def deployment_of(raw: Any) -> Deployment:
         version = 1
     return Deployment(
         uid=str(data.get("uid") or ""),
-        app_uid=str(data.get("app_uid") or ""),
+        agentspec_uid=str(data.get("agentspec_uid") or ""),
         version=version,
         target="embedded" if data.get("target") == "embedded" else "hosted",
         state="paused" if data.get("state") == "paused" else "live",
@@ -103,7 +103,7 @@ def deployment_of(raw: Any) -> Deployment:
     )
 
 
-APP_ITEM_FORMAT = "agent.app.item/v1"
+AGENTSPEC_ITEM_FORMAT = "agentspec.item/v1"
 
 
 def version_of_model(model: Any) -> int:
@@ -119,7 +119,7 @@ def version_of_model(model: Any) -> int:
     revision = state.get("revision") if isinstance(state, dict) else None
     if (
         not isinstance(data, dict)
-        or data.get("format") != APP_ITEM_FORMAT
+        or data.get("format") != AGENTSPEC_ITEM_FORMAT
         or not isinstance(revision, int)
         or revision < 1
     ):
@@ -163,7 +163,7 @@ class Deployments:
             "The agent could not be read",
         )
         document = body.get("document") or {}
-        if document.get("type_s") != APP_ITEM_TYPE:
+        if document.get("type_s") != AGENTSPEC_ITEM_TYPE:
             raise DeployRefused(f"{uid} is not an agent.")
         try:
             metadata = json.loads(document.get("metadata_s") or "{}")
@@ -176,8 +176,8 @@ class Deployments:
             version=version_of_model(document.get("model_s")),
         )
 
-    def list(self, app_uid: str = "") -> list[Deployment]:
-        params = {"app_uid": app_uid} if app_uid else None
+    def list(self, agentspec_uid: str = "") -> list[Deployment]:
+        params = {"agentspec_uid": agentspec_uid} if agentspec_uid else None
         body = self._answer(
             self.http.get(self.agents, params=params),
             "The deployments could not be listed",
@@ -189,9 +189,9 @@ class Deployments:
             self.http.post(
                 self.agents,
                 json={
-                    "app_uid": app.uid,
+                    "agentspec_uid": app.uid,
                     "space_uid": app.space_id,
-                    "app_name": app.name,
+                    "agentspec_name": app.name,
                     "version": version,
                     "target": "hosted",
                     "slug": slug,
@@ -246,7 +246,7 @@ class Deployments:
 
 def deploy(
     deployments: Deployments,
-    app_uid: str,
+    agentspec_uid: str,
     version: Optional[int] = None,
     slug: Optional[str] = None,
 ) -> tuple[Deployment, str]:
@@ -255,7 +255,7 @@ def deploy(
     Returns the deployment and what was done, in a word: ``created``,
     ``moved``, ``resumed`` or ``unchanged``.
     """
-    app = deployments.app(app_uid)
+    app = deployments.app(agentspec_uid)
     target = version or app.version
     if target < 1 or target > app.version:
         raise DeployRefused(
@@ -263,7 +263,8 @@ def deploy(
         )
     mine = deployments.list()
     hosted = next(
-        (d for d in mine if d.app_uid == app_uid and d.target == "hosted"), None
+        (d for d in mine if d.agentspec_uid == agentspec_uid and d.target == "hosted"),
+        None,
     )
     if hosted is None:
         chosen = slug or slug_of(app.name)
@@ -423,7 +424,7 @@ def code_carried(code: Optional[Mapping[str, Any]]) -> Optional[dict[str, str]]:
 def session_payload(
     spec: Mapping[str, Any],
     *,
-    app_uid: str,
+    agentspec_uid: str,
     deployment_uid: str,
     version: int,
     woken_by: Mapping[str, Any],
@@ -452,11 +453,11 @@ def session_payload(
         "description": f"{app.name or app.id}, version {version}, woken by its {woken_by.get('kind') or 'trigger'}",
         "transport": "ag-ui",
         "agent_spec_id": agent_id_of(app),
-        "app_spec": dict(spec),
+        "agentspec": dict(spec),
         "enable_codemode": bool(app.permissions.computer.shell),
         **({"model": app.model} if app.model else {}),
-        "app_instance": {
-            "app_uid": app_uid,
+        "agentspec_instance": {
+            "agentspec_uid": agentspec_uid,
             "deployment_uid": deployment_uid,
             "version": int(version),
             "woken_by": dict(woken_by),
@@ -467,7 +468,7 @@ def session_payload(
 def deployment_runtime_payload(
     spec: Mapping[str, Any],
     *,
-    app_uid: str,
+    agentspec_uid: str,
     deployment_uid: str,
     version: int,
     organization_uid: str = "",
@@ -506,11 +507,11 @@ def deployment_runtime_payload(
         "description": f"{app.name or app.id}, version {version}, {runs}",
         "transport": "ag-ui",
         "agent_spec_id": agent_id_of(app),
-        "app_spec": dict(spec),
+        "agentspec": dict(spec),
         "enable_codemode": bool(app.permissions.computer.shell),
         **({"model": app.model} if app.model else {}),
-        "app_instance": {
-            "app_uid": app_uid,
+        "agentspec_instance": {
+            "agentspec_uid": agentspec_uid,
             "deployment_uid": deployment_uid,
             "version": int(version),
             **({"organization_uid": organization_uid} if organization_uid else {}),
@@ -577,7 +578,7 @@ def _made_already(
     version of it, or answers that the agent is not there or not the
     caller's: it is not asked again.
     """
-    instance = payload.get("app_instance") or {}
+    instance = payload.get("agentspec_instance") or {}
     wanted = (
         str(instance.get("deployment_uid") or ""),
         int(instance.get("version") or 0),
@@ -721,7 +722,7 @@ def start_session(
             f"The session's agent is made on {transport or 'no transport'}, not AG-UI, "
             "which the session API runs on: ai-agents predates agent-runtimes 1.3.83."
         )
-    instance = payload.get("app_instance") or {}
+    instance = payload.get("agentspec_instance") or {}
     woken_by = instance.get("woken_by") if isinstance(instance, Mapping) else None
     if not isinstance(woken_by, Mapping) or not woken_by:
         raise SessionNotStarted("The session's payload says nothing woke it.")
@@ -742,7 +743,7 @@ def start_session(
         )
         body = {
             "agent": agent_id,
-            "app_uid": str(instance.get("app_uid") or ""),
+            "agentspec_uid": str(instance.get("agentspec_uid") or ""),
             "version": int(instance.get("version") or 0),
             "deployment_uid": str(instance.get("deployment_uid") or ""),
             "opener": prompt,

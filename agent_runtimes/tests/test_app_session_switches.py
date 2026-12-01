@@ -291,7 +291,7 @@ def test_a_conversations_switches_are_its_own(
     remote: TestClient,  # noqa: F811 - the fixture
     offered: None,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     _opened(remote, "thread-ada-01", "ada")
     _opened(remote, "thread-bob-01", "bob")
     url = "/api/v1/agents/sessions/thread-ada-01/switches"
@@ -337,7 +337,7 @@ def test_a_refused_switch_says_why(
     local: TestClient,  # noqa: F811 - the fixture
     offered: None,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     _opened(local, "thread-0001", "ada")
     refused = local.put(
         "/api/v1/agents/sessions/thread-0001/switches",
@@ -354,7 +354,7 @@ def test_its_switches_are_in_force_for_its_turns(
     local: TestClient,  # noqa: F811 - the fixture
     offered: None,
 ) -> None:
-    model = runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    model = runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     seen: List[Any] = []
     said = model.said
 
@@ -404,15 +404,15 @@ def test_a_visitors_switches_are_their_conversations_alone(
     runtime.make(
         "notes-assistant",
         ASSISTANT,
-        {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 3},
+        {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 3},
     )
     for uid, visitor in (("session-v001", "visitor-1"), ("session-v002", "visitor-2")):
         sessions.new_session(
             agent_id="notes-assistant",
             app=load_agent(ASSISTANT),
-            instance={"app_uid": "app-1", "deployment_uid": "dep-1", "version": 3},
+            instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 3},
             opened_by=Caller(
-                kind="visitor", uid=visitor, visit=f"visit-{visitor}", app_uid="app-1"
+                kind="visitor", uid=visitor, visit=f"visit-{visitor}", agentspec_uid="app-1"
             ),
             acts_as={"kind": "person", "uid": visitor},
             uid=uid,

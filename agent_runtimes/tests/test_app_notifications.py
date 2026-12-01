@@ -103,11 +103,11 @@ def _notifier(deployment: str = "") -> tuple[AgentNotifier, AgentRecorder]:
         sent.append(body)
 
     recorder = AgentRecorder(
-        app=app, app_uid="app-1", deployment_uid=deployment, send=keep
+        app=app, agentspec_uid="app-1", deployment_uid=deployment, send=keep
     )
     recorder.start("s-1")
     notifier = AgentNotifier(
-        app=app, recorder=recorder, app_uid="app-1", deployment_uid=deployment
+        app=app, recorder=recorder, agentspec_uid="app-1", deployment_uid=deployment
     )
     return notifier, recorder
 
@@ -130,7 +130,7 @@ def test_a_deployment_sends_as_its_principal_through_the_channels_it_names(ai_ag
     # The agent's channels, versions dropped; Teams not sent: not offered.
     assert body["channels"] == ["email", "slack"]
     assert body["event"] == APPROVAL_REQUESTED
-    assert body["app_uid"] == "app-1" and body["deployment_uid"] == "dep-1"
+    assert body["agentspec_uid"] == "app-1" and body["deployment_uid"] == "dep-1"
     assert body["session_uid"] == "s-1"
     # Its face first, where only text goes.
     assert body["title"] == f"{notifier.app.emoji} Inbox triage asks before it acts"
@@ -278,8 +278,8 @@ def test_an_applications_agent_is_given_its_channels_not_its_agents(
         name="triage-notifies",
         transport="vercel-ai",
         # An agent whose own spec names channels: an agent's are used instead.
-        app_spec={**APP, "extends": "notifier:0.0.1"},
-        app_instance={"app_uid": "app-1"},
+        agentspec={**APP, "extends": "notifier:0.0.1"},
+        agentspec_instance={"agentspec_uid": "app-1"},
     )
     asyncio.run(create_agent(request, _DummyRequest()))
     capabilities = spy["pydantic_kwargs"]["capabilities"]
@@ -290,4 +290,4 @@ def test_an_applications_agent_is_given_its_channels_not_its_agents(
     notifier = rules.notify.__self__
     assert isinstance(notifier, AgentNotifier)
     assert notifier.channels() == ["email", "slack", "teams"]
-    assert notifier.app_uid == "app-1" and notifier.deployment_uid == ""
+    assert notifier.agentspec_uid == "app-1" and notifier.deployment_uid == ""

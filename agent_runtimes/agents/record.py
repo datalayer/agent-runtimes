@@ -145,16 +145,16 @@ SESSION_STATES = ("open", "paused", "ended")
 AGENT_APP_PREFIX = "agent:"
 
 
-def agent_app_uid(agent_spec: str) -> str:
+def agentspec_uid_of_agent(agent_spec: str) -> str:
     """The agent uid of the sessions of an agent run as such."""
     return f"{AGENT_APP_PREFIX}{agent_spec}"
 
 
-def session_kind(app_uid: Any) -> str:
+def session_kind(agentspec_uid: Any) -> str:
     """Whether a session is an ``agent``'s, run as such, or an
     ``agent``'s: said by the agent uid its record names.
     """
-    return "agent" if str(app_uid or "").startswith(AGENT_APP_PREFIX) else "application"
+    return "agent" if str(agentspec_uid or "").startswith(AGENT_APP_PREFIX) else "application"
 
 
 #: Kept whatever `record.include` says: a session's start, a run's start
@@ -447,14 +447,14 @@ async def send_to_ai_agents(body: Dict[str, Any]) -> None:
     token, refusal = token_for(str(body.get("deployment_uid") or ""))
     if not token:
         raise RecordNotSent(
-            f"The record of {body.get('app_uid')} is not sent: {refusal}"
+            f"The record of {body.get('agentspec_uid')} is not sent: {refusal}"
         )
     from datalayer_core.utils.urls import DatalayerURLs
 
     url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
     if not url:
         raise RecordNotSent(
-            f"The record of {body.get('app_uid')} is not sent: no ai-agents."
+            f"The record of {body.get('agentspec_uid')} is not sent: no ai-agents."
         )
     url = _written_at(str(body.get("deployment_uid") or ""), url)
     async with httpx.AsyncClient(timeout=10.0) as client:
@@ -465,12 +465,12 @@ async def send_to_ai_agents(body: Dict[str, Any]) -> None:
         )
     if response.status_code >= 300:
         raise RecordNotSent(
-            f"The record of {body.get('app_uid')} was refused "
+            f"The record of {body.get('agentspec_uid')} was refused "
             f"({response.status_code}): {response.text[:200]}"
         )
     logger.info(
         "The record of %s sent: %d entries, session %s.",
-        body.get("app_uid"),
+        body.get("agentspec_uid"),
         len(body.get("entries") or []),
         body.get("session_uid"),
     )
@@ -493,14 +493,14 @@ async def keep_sound_in_ai_agents(
     token, refusal = token_for(str(params.get("deployment_uid") or ""))
     if not token:
         raise RecordNotSent(
-            f"The sound of {params.get('app_uid')} is not kept: {refusal}"
+            f"The sound of {params.get('agentspec_uid')} is not kept: {refusal}"
         )
     from datalayer_core.utils.urls import DatalayerURLs
 
     url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
     if not url:
         raise RecordNotSent(
-            f"The sound of {params.get('app_uid')} is not kept: no ai-agents."
+            f"The sound of {params.get('agentspec_uid')} is not kept: no ai-agents."
         )
     url = _written_at(str(params.get("deployment_uid") or ""), url)
     async with httpx.AsyncClient(timeout=30.0) as client:
@@ -512,7 +512,7 @@ async def keep_sound_in_ai_agents(
         )
     if response.status_code >= 300:
         raise RecordNotSent(
-            f"The sound of {params.get('app_uid')} was not kept "
+            f"The sound of {params.get('agentspec_uid')} was not kept "
             f"({response.status_code}): {response.text[:200]}"
         )
 
@@ -535,11 +535,11 @@ async def send_to_store(body: Dict[str, Any]) -> None:
         await send_through_store(body)
     except SessionStoreRefused as refused:
         raise RecordNotSent(
-            f"The record of {body.get('app_uid')} is not sent: {refused}"
+            f"The record of {body.get('agentspec_uid')} is not sent: {refused}"
         ) from None
     except OSError as refused:
         raise RecordNotSent(
-            f"The record of {body.get('app_uid')} is not kept: {refused}"
+            f"The record of {body.get('agentspec_uid')} is not kept: {refused}"
         ) from None
 
 
@@ -619,7 +619,7 @@ def session_from_entries(
     payload = opened.get("payload") or {}
     described: Dict[str, Any] = {
         "uid": uid,
-        "kind": session_kind(opened.get("app_uid")),
+        "kind": session_kind(opened.get("agentspec_uid")),
         "agent": facts["agent"],
         "harness": facts["harness"],
         "app": {
@@ -627,7 +627,7 @@ def session_from_entries(
             "version": int(opened.get("version") or 0),
         },
         "instance": {
-            "app_uid": str(opened.get("app_uid") or ""),
+            "agentspec_uid": str(opened.get("agentspec_uid") or ""),
             "deployment_uid": str(opened.get("deployment_uid") or ""),
             "version": int(opened.get("version") or 0),
         },
@@ -730,7 +730,7 @@ class AgentRecorder:
 
     app: AgentSpec
     #: The agent as the platform knows it (its `app` item); its id otherwise.
-    app_uid: str = ""
+    agentspec_uid: str = ""
     deployment_uid: str = ""
     version: int = 0
     #: `test` when the session is run to test the agent; real use otherwise.
@@ -889,7 +889,7 @@ class AgentRecorder:
         if not opener:
             return "Sound is kept only for a person who is signed in."
         params = {
-            "app_uid": self.app_uid or self.app.id,
+            "agentspec_uid": self.agentspec_uid or self.app.id,
             "session_uid": session,
             "deployment_uid": self.deployment_uid,
             "version": self.version,
@@ -1260,7 +1260,7 @@ class AgentRecorder:
     def _body(self, session: str, entries: List[Dict[str, Any]]) -> Dict[str, Any]:
         """What is sent to ai-agents for a session's entries."""
         return {
-            "app_uid": self.app_uid or self.app.id,
+            "agentspec_uid": self.agentspec_uid or self.app.id,
             "session_uid": session,
             "deployment_uid": self.deployment_uid,
             "version": self.version,
@@ -1299,7 +1299,7 @@ class AgentRecorder:
         try:
             await self.send(body)
         except Exception as error:  # noqa: BLE001 - a record is never worth a run
-            logger.warning("The record of %s was not sent: %s", body["app_uid"], error)
+            logger.warning("The record of %s was not sent: %s", body["agentspec_uid"], error)
 
     def named(
         self,
@@ -1861,7 +1861,7 @@ __all__ = [
     "session_state_of",
     "RecordNotSent",
     "TURN_LIMIT",
-    "agent_app_uid",
+    "agentspec_uid_of_agent",
     "agent_recorder",
     "current_session",
     "keep_agent_recorder",

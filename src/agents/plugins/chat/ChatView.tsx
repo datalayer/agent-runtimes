@@ -1715,7 +1715,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const hostCreatePayload =
     reactor.getConfig<AgentsConfig>(AGENTS_PLUGIN_NAME)?.datalayerCreatePayload;
   const runsAgent = Boolean(
-    blueprintTurn?.createPayload?.app_spec || hostCreatePayload?.app_spec,
+    blueprintTurn?.createPayload?.agentspec || hostCreatePayload?.agentspec,
   );
   // The deployment its host runs, if it runs one: its agent is every visitor's.
   const deploymentUid = deploymentOfPayload(hostCreatePayload);
@@ -1774,13 +1774,13 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     agentId,
     token: iamToken || undefined,
     specId: agentToSpeakToOf(
-      blueprintTurn?.createPayload?.app_spec ?? hostCreatePayload?.app_spec,
+      blueprintTurn?.createPayload?.agentspec ?? hostCreatePayload?.agentspec,
     ),
     enabled: equipmentShown,
   });
   if (ownRoutesOnly && !runsAgent) {
     throw new Error(
-      'A deployment’s page runs its agent: its host gave no app_spec.',
+      'A deployment’s page runs its agent: its host gave no agentspec.',
     );
   }
   /*
@@ -3440,8 +3440,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
  * to pick between, and a control with a single option is noise.
  */
 /** The agent an agent's spec names (`shopper:0.0.1`), if it names one. */
-function agentToSpeakToOf(appSpec: unknown): string | undefined {
-  const agent = (appSpec as { agent?: unknown } | null | undefined)?.agent;
+function agentToSpeakToOf(agentspec: unknown): string | undefined {
+  const agent = (agentspec as { agent?: unknown } | null | undefined)?.agent;
   return typeof agent === 'string' && agent ? agent : undefined;
 }
 

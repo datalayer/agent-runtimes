@@ -29,7 +29,7 @@ URL = "https://github.com/datalayer/jupyter-kernel-client"
 class Verifier:
     """Each token is the person it names."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         return Caller(kind="person", uid=token)
 
 
@@ -72,12 +72,12 @@ def lent(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     revision = _git(workspace, "rev-parse", "HEAD")
     monkeypatch.setattr(routes, "VERIFIER", Verifier())
     agents._agentspecs["code-explainer"] = {
-        "app_spec": _spec(revision),
-        "app_instance": {"deployment_uid": "dep-ce", "app_uid": "app-ce"},
+        "agentspec": _spec(revision),
+        "agentspec_instance": {"deployment_uid": "dep-ce", "agentspec_uid": "app-ce"},
     }
     agents._agentspecs["no-repository"] = {
-        "app_spec": {**_spec(revision, repository=False), "id": "no-repository"},
-        "app_instance": {},
+        "agentspec": {**_spec(revision, repository=False), "id": "no-repository"},
+        "agentspec_instance": {},
     }
     yield revision
     for agent_id in ("code-explainer", "no-repository"):

@@ -70,7 +70,7 @@ def _kept(
     ]
     if state != "open":
         entries.append({"kind": state, "summary": state, "payload": {"state": state}})
-    asyncio.run(store.append(uid, entries, app_uid=f"agent:{agent}", opened_by=""))
+    asyncio.run(store.append(uid, entries, agentspec_uid=f"agent:{agent}", opened_by=""))
 
 
 class Record:
@@ -91,7 +91,7 @@ class Record:
             self.entries.setdefault(body["session_uid"], []).append(
                 {
                     **entry,
-                    "app_uid": body["app_uid"],
+                    "agentspec_uid": body["agentspec_uid"],
                     "session_uid": body["session_uid"],
                     "version": body["version"],
                     "opened_by": "ada",
@@ -194,8 +194,8 @@ def _rows(files: FileSessionStore) -> List[Paused]:
             "deployments": [
                 {
                     "uid": "dep-1",
-                    "app_uid": "app-1",
-                    "app_name": "Exchange Desk",
+                    "agentspec_uid": "app-1",
+                    "agentspec_name": "Exchange Desk",
                     "slug": "desk",
                     "target": "hosted",
                 }
@@ -203,7 +203,7 @@ def _rows(files: FileSessionStore) -> List[Paused]:
             "sessions": [
                 {
                     "uid": "cloud-agent",
-                    "app_uid": "agent:marketer",
+                    "agentspec_uid": "agent:marketer",
                     "state": "paused",
                     "agent": "default",
                     "title": "The autumn campaign",
@@ -212,7 +212,7 @@ def _rows(files: FileSessionStore) -> List[Paused]:
                 },
                 {
                     "uid": "cloud-deployed",
-                    "app_uid": "app-1",
+                    "agentspec_uid": "app-1",
                     "deployment_uid": "dep-1",
                     "state": "open",
                     "agent": "desk",
@@ -510,7 +510,7 @@ def test_what_resumes_and_what_starts_over() -> None:
         "cloud",
         "record",
         "",
-        app_uid="agent:marketer",
+        agentspec_uid="agent:marketer",
     )
     assert resume_command(agent) == ["--resume", "01M7AGENT"]
     assert start_over_command(
@@ -518,7 +518,7 @@ def test_what_resumes_and_what_starts_over() -> None:
     ) == ["-a", "chat-agent", "--local"]
     assert start_over_command(
         Paused(
-            "u", "application", "decide", "T", "cloud", "record", "", app_uid="decide"
+            "u", "application", "decide", "T", "cloud", "record", "", agentspec_uid="decide"
         )
     ) == ["specs", "run", "decide", "--cloud"]
 
@@ -560,7 +560,7 @@ def test_a_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
     assert there[1]["payload"]["asked"] == "My name is Ada."
     assert "sk-secret" not in json.dumps(there) and done.redactions == 1
     assert there[-1]["payload"]["transferred_from"] == "local"
-    assert record.writes[0]["app_uid"] == "agent:chat-agent"
+    assert record.writes[0]["agentspec_uid"] == "agent:chat-agent"
     # Ended here, saying where it went: not resumed twice.
     here = asyncio.run(ThisMachine(files).entries(uid))
     assert here[-1]["kind"] == "ended"
@@ -573,7 +573,7 @@ def test_a_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
         record.write(
             "the-token",
             {
-                "app_uid": "agent:chat-agent",
+                "agentspec_uid": "agent:chat-agent",
                 "session_uid": uid,
                 "version": 0,
                 "entries": [
@@ -637,7 +637,7 @@ def test_a_transfer_is_refused_in_a_sentence(files: FileSessionStore) -> None:
         {
             "kind": "session",
             "payload": {"state": "open"},
-            "app_uid": "agent:chat-agent",
+            "agentspec_uid": "agent:chat-agent",
         }
     ]
     with pytest.raises(
@@ -650,7 +650,7 @@ def test_a_transfer_is_refused_in_a_sentence(files: FileSessionStore) -> None:
         {
             "kind": "session",
             "payload": {"state": "open", "agent": "desk"},
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "deployment_uid": "dep-1",
         },
         {"kind": "paused", "payload": {"state": "paused"}},

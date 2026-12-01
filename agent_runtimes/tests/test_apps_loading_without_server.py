@@ -49,9 +49,9 @@ def test_an_application_and_its_deployment_load_without_ag_ui() -> None:
         app = load_agent(document)
         assert app.extends.startswith("customer-interviewer:"), app.extends
         payload = deployment_runtime_payload(
-            document, app_uid="app-1", deployment_uid="dep-1", version=1
+            document, agentspec_uid="app-1", deployment_uid="dep-1", version=1
         )
-        assert payload["app_spec"] == document
+        assert payload["agentspec"] == document
         assert payload["agent_spec_id"] == "customer-interview"
         assert "agent_runtimes.routes" not in sys.modules, "the routes were imported"
         assert "agent_runtimes.transports" not in sys.modules, "the transports were imported"

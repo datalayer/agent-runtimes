@@ -122,7 +122,7 @@ def test_an_image_sent_without_being_asked_goes_to_the_model_whole(
     seeing: Runtime,
     local: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    seeing.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    seeing.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     png = b"\x89PNG\r\n\x1a\n"
     events = events_of(
         local.post(
@@ -194,7 +194,7 @@ def test_what_the_spec_does_not_take_is_refused_when_the_page_was_bypassed(
     files: List[Dict[str, Any]],
     sentence: str,
 ) -> None:
-    model = runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    model = runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     refused = local.post(
         "/api/v1/agents/agents/notes-assistant/ag-ui/",
         json=composed(
@@ -212,7 +212,7 @@ def test_an_application_that_names_no_uploads_takes_no_file_with_a_message(
     local: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     runtime.make(
-        "notes-assistant", {**ASSISTANT, "interface": {}}, {"app_uid": "app-1"}
+        "notes-assistant", {**ASSISTANT, "interface": {}}, {"agentspec_uid": "app-1"}
     )
     refused = local.post(
         "/api/v1/agents/agents/notes-assistant/ag-ui/",
@@ -236,7 +236,7 @@ def test_a_file_given_on_its_page_is_held_to_what_its_page_asks_for(
 ) -> None:
     """A page's block sends its files with a message: held to
     what its File upload asks for, said first."""
-    runtime.make("report-from-a-file", REPORT, {"app_uid": "app-3"})
+    runtime.make("report-from-a-file", REPORT, {"agentspec_uid": "app-3"})
     run = composed(
         "thread-0104",
         "Report: Full",
@@ -282,7 +282,7 @@ def test_a_file_sent_without_being_asked_goes_to_app_file(
     received: List[Any] = []
     application = desk(received)
     monkeypatch.setattr(sessions, "code_of", lambda app, agent_id="": application)
-    model = runtime.make("photo-desk", application.document, {"app_uid": "app-9"})
+    model = runtime.make("photo-desk", application.document, {"agentspec_uid": "app-9"})
     events = events_of(
         local.post(
             "/api/v1/agents/agents/photo-desk/ag-ui/",
@@ -337,7 +337,7 @@ def test_without_app_file_the_words_go_to_message_and_the_file_answers_what_it_a
 
     assert application.handler("file") is None
     monkeypatch.setattr(sessions, "code_of", lambda app, agent_id="": application)
-    runtime.make("asker", application.document, {"app_uid": "app-8"})
+    runtime.make("asker", application.document, {"agentspec_uid": "app-8"})
     events = events_of(
         local.post(
             "/api/v1/agents/agents/asker/ag-ui/",
@@ -361,7 +361,7 @@ def test_a_file_is_uploaded_once_named_by_its_ref_and_fetched_signed(
 ) -> None:
     from urllib.parse import quote
 
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     [ref] = uploaded(
         local, "notes-assistant", "thread-0110", [file("a.csv", "text/csv", b"a,b\n")]
     )

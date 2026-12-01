@@ -205,7 +205,7 @@ def remembers_with(app: AgentSpec) -> str:
 
 def memory_key(app: AgentSpec, instance: Optional[Mapping[str, Any]] = None) -> str:
     """Where an agent's memories are kept: its uid, else its id."""
-    uid = str((instance or {}).get("app_uid") or "").strip()
+    uid = str((instance or {}).get("agentspec_uid") or "").strip()
     return key_of(uid or app.id)
 
 

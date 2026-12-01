@@ -538,7 +538,7 @@ describe('the runtime clients', () => {
       {
         agent: 'desk',
         deploymentUid: 'd1',
-        appUid: 'a1',
+        agentspecUid: 'a1',
         version: 3,
         opener: 'Hello',
       },
@@ -553,7 +553,7 @@ describe('the runtime clients', () => {
     expect(JSON.parse(String(init.body))).toEqual({
       agent: 'desk',
       deployment_uid: 'd1',
-      app_uid: 'a1',
+      agentspec_uid: 'a1',
       version: 3,
       opener: 'Hello',
     });

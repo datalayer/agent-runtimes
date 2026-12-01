@@ -229,7 +229,7 @@ def _connection(server: str, access: str = "read", acts_as: str = "owner") -> An
 
 @pytest.fixture
 def demo(monkeypatch: pytest.MonkeyPatch):
-    from agent_runtimes.models.models import remember_app_instance
+    from agent_runtimes.models.models import remember_agentspec_instance
 
     asked: list[str] = []
 
@@ -244,15 +244,15 @@ def demo(monkeypatch: pytest.MonkeyPatch):
         DEMO_AGENT, [_connection("odoo-accounting:0.0.1")]
     )
     instance = {
-        "app_uid": "01ACCOUNTANT",
+        "agentspec_uid": "01ACCOUNTANT",
         "deployment_uid": "dep-accountant",
         "version": 7,
         "visitor_app": "at:accountant-anonymous-shared",
         "owner_uid": DEMO_ACCOUNT,
     }
-    remember_app_instance(DEMO_AGENT, instance)
+    remember_agentspec_instance(DEMO_AGENT, instance)
     yield SimpleNamespace(asked=asked, instance=instance)
-    remember_app_instance(DEMO_AGENT, None)
+    remember_agentspec_instance(DEMO_AGENT, None)
 
 
 def test_the_anonymous_shared_runtime_starts_every_gateway_server_with_the_key(
@@ -368,10 +368,10 @@ async def test_a_visitors_run_of_the_demo_reaches_the_books_with_the_key(
     assert [toolset.id for toolset in toolsets] == ["shopify", "odoo-accounting"]
     assert seen == [{"Authorization": f"Bearer {BOOKS}"}]
     # Another owner's deployment: the books are left out of its run.
-    from agent_runtimes.models.models import remember_app_instance
+    from agent_runtimes.models.models import remember_agentspec_instance
 
     seen.clear()
-    remember_app_instance(DEMO_AGENT, {**demo.instance, "owner_uid": "u-other"})
+    remember_agentspec_instance(DEMO_AGENT, {**demo.instance, "owner_uid": "u-other"})
     toolsets = await gateway_toolsets_of_the_run(DEMO_AGENT, process, "visitor-token")
     assert [toolset.id for toolset in toolsets] == ["shopify"]
     assert seen == []

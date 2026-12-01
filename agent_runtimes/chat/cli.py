@@ -951,7 +951,8 @@ def _session_named(
             and (not place or row.where == place)
             and (
                 not agent_id
-                or agent_id in (row.agent, row.app_uid, row.app_uid[len("agent:") :])
+                or agent_id
+                in (row.agent, row.agentspec_uid, row.agentspec_uid[len("agent:") :])
             )
         ]
         if not candidates:

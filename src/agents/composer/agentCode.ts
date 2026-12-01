@@ -240,9 +240,9 @@ export function askedLine(
 
 /** How a person edits the file, in the commands that do it. */
 export const codeCommands = (
-  appUid: string,
+  agentspecUid: string,
   code: AgentCodeFile,
 ): { pull: string; push: string } => ({
-  pull: `agent specs pull ${appUid}`,
-  push: `agent specs push ${code.file} --app ${appUid}`,
+  pull: `agent specs pull ${agentspecUid}`,
+  push: `agent specs push ${code.file} --app ${agentspecUid}`,
 });

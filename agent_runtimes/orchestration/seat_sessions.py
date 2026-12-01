@@ -197,7 +197,9 @@ def _caller_of(credential: Optional[str]) -> Any:
     agent = str(claims.get("agent_uid") or "")
     if agent and agent == subject:
         return Caller(
-            kind="principal", uid=agent, app_uid=str(claims.get("app_uid") or "")
+            kind="principal",
+            uid=agent,
+            agentspec_uid=str(claims.get("agentspec_uid") or ""),
         )
     return Caller(kind="person", uid=subject, name=person_name(claims))
 

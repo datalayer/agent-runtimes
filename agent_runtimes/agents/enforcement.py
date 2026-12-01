@@ -443,7 +443,7 @@ class AgentRulesCapability(AbstractCapability[Any]):
 
     agent_id: Optional[str] = None
 
-    app_uid: str = ""
+    agentspec_uid: str = ""
     """The agent as the platform knows it, when it does: what its
     approvals are asked under, beside its id."""
 
@@ -863,7 +863,9 @@ class AgentRulesCapability(AbstractCapability[Any]):
             tool_name=tool_name,
             tool_args={
                 **{key: str(value)[:limit] for key, value in args.items()},
-                **approval_marks(self.app.id, self.app_uid, sentence_of(decision)),
+                **approval_marks(
+                    self.app.id, self.agentspec_uid, sentence_of(decision)
+                ),
             },
         )
 
@@ -1030,7 +1032,7 @@ def unattended_sentence(decision: Decision) -> str:
     return UNATTENDED_SENTENCE.format(tool=decision.tool, does=does)
 
 
-def approval_marks(app_id: str, app_uid: str, sentence: str) -> Dict[str, str]:
+def approval_marks(app_id: str, agentspec_uid: str, sentence: str) -> Dict[str, str]:
     """
     What an approval of an agent carries beside the call's arguments.
 
@@ -1039,8 +1041,8 @@ def approval_marks(app_id: str, app_uid: str, sentence: str) -> Dict[str, str]:
     page and its channels say whose it is.
     """
     marks = {"_rule": sentence, "_app": app_id}
-    if app_uid:
-        marks["_app_uid"] = app_uid
+    if agentspec_uid:
+        marks["_agentspec_uid"] = agentspec_uid
     return marks
 
 

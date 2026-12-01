@@ -83,7 +83,7 @@ def store(tmp_path: Path) -> Iterator[FileSessionStore]:
 def through_store(runtime: Runtime) -> Runtime:  # noqa: F811 - the fixture
     from agent_runtimes.agents.record import agent_recorder, send_to_store
 
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     recorder = agent_recorder("notes-assistant")
     assert recorder is not None
     recorder.send = send_to_store
@@ -93,7 +93,7 @@ def through_store(runtime: Runtime) -> Runtime:  # noqa: F811 - the fixture
 def _recorded(store: FileSessionStore, uid: str, opened_by: str) -> None:
     asyncio.run(
         store.append(
-            uid, [OPENED, TURN, PAUSED], app_uid="app-1", opened_by=opened_by, version=3
+            uid, [OPENED, TURN, PAUSED], agentspec_uid="app-1", opened_by=opened_by, version=3
         )
     )
 
@@ -113,7 +113,7 @@ def _open(client: TestClient, uid: str, opener: str = "One") -> None:
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": opener,
                 "session": uid,
@@ -257,7 +257,7 @@ class RecordPages:
             **base,
             "session_uid": "session-s005",
             "opened_by": "ada",
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
         }
 
     def handle(self, request: httpx.Request) -> httpx.Response:

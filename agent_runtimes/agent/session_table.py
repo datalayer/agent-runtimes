@@ -83,7 +83,11 @@ def cells_of_row(row: Paused, number: int, now: Optional[datetime] = None) -> Li
         # when the session is resumed, not marked here.
         row.state,
         "agent" if row.kind == "agent" else "app",
-        _one_line(row.agent if row.kind == "agent" else (row.app_name or row.app_uid)),
+        _one_line(
+            row.agent
+            if row.kind == "agent"
+            else (row.agentspec_name or row.agentspec_uid)
+        ),
         str(row.turns),
         age(row.started_at, now),
         _one_line(row.title) or NO_TITLE,

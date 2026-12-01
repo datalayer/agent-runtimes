@@ -105,7 +105,7 @@ async function render(element: React.ReactElement) {
 
 describe('the preset, asked for the sidebar', () => {
   it('mounts the rules and approvals card and the activity feed, in the sidebar slot', async () => {
-    const preset = agentPreset(app(), { sidebar: true, appUid: 'app-1' });
+    const preset = agentPreset(app(), { sidebar: true, agentspecUid: 'app-1' });
     expect(names(preset.plugins)).toEqual(
       expect.arrayContaining([
         '@datalayer/agent-plugin-app-rules-web-research',
@@ -261,7 +261,7 @@ describe('the activity feed', () => {
               sessions: [
                 {
                   uid: 's1',
-                  app_uid: 'app-1',
+                  agentspec_uid: 'app-1',
                   version: 3,
                   state: 'paused',
                   agent: 'web-research',
@@ -302,10 +302,10 @@ describe('the activity feed', () => {
         return new Response(JSON.stringify(body), { status: 200 });
       }),
     );
-    const { container } = await render(<AgentActivity appUid="app-1" />);
+    const { container } = await render(<AgentActivity agentspecUid="app-1" />);
     expect(calls[0][0]).toBe(
       // Real use: the sessions its tests ran are read apart.
-      'https://ai.example/api/ai-agents/v1/agents/sessions?app_uid=app-1&limit=20&tests=false',
+      'https://ai.example/api/ai-agents/v1/agents/sessions?agentspec_uid=app-1&limit=20&tests=false',
     );
     expect((calls[0][1]?.headers as Record<string, string>).Authorization).toBe(
       'Bearer jwt',
@@ -333,7 +333,7 @@ describe('the activity feed', () => {
   it('says it is recorded once saved, and is its owner’s to read', async () => {
     const one = await render(<AgentActivity />);
     expect(one.container.textContent).toContain(AGENT_ACTIVITY_WORDS.unsaved);
-    const two = await render(<AgentActivity appUid="app-1" />);
+    const two = await render(<AgentActivity agentspecUid="app-1" />);
     expect(two.container.textContent).toContain(AGENT_ACTIVITY_WORDS.signedOut);
   });
 });

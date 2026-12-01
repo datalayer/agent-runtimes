@@ -91,7 +91,7 @@ def test_a_spoken_message_s_sound_is_kept_and_never_reaches_the_model_or_the_ent
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    model = runtime.make("listener", LISTENER, {"app_uid": "app-1", "version": 2})
+    model = runtime.make("listener", LISTENER, {"agentspec_uid": "app-1", "version": 2})
     sent = _keeping("listener")
     answered = events_of(
         remote.post(
@@ -107,9 +107,9 @@ def test_a_spoken_message_s_sound_is_kept_and_never_reaches_the_model_or_the_ent
     assert kept["content_type"] == "audio/wav"
     assert {
         k: kept[k]
-        for k in ("app_uid", "session_uid", "opened_by", "seconds", "language")
+        for k in ("agentspec_uid", "session_uid", "opened_by", "seconds", "language")
     } == {
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "session_uid": "thread-k-001",
         "opened_by": "bob",
         "seconds": 2.5,
@@ -127,7 +127,7 @@ def test_not_kept_for_an_application_whose_record_does_not_keep_audio(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     sent = _keeping("notes-assistant")
     events_of(
         remote.post(
@@ -173,13 +173,15 @@ async def test_the_recorder_keeps_only_for_a_person_and_never_for_a_test() -> No
     async def keep(sound: bytes, *, content_type: str, params: Dict[str, Any]) -> None:
         sent.append(params)
 
-    recorder = AgentRecorder(app=app, app_uid="app-1", keep_sound=keep)
+    recorder = AgentRecorder(app=app, agentspec_uid="app-1", keep_sound=keep)
     assert "signed in" in await recorder.keep_said(
         "s-1", SOUND, content_type="audio/wav"
     )
     recorder.opened("s-1", "bob")
     assert await recorder.keep_said("s-1", SOUND, content_type="audio/wav") == ""
-    tested = AgentRecorder(app=app, app_uid="app-1", purpose="test", keep_sound=keep)
+    tested = AgentRecorder(
+        app=app, agentspec_uid="app-1", purpose="test", keep_sound=keep
+    )
     tested.opened("s-2", "bob")
     assert "does not keep" in await tested.keep_said(
         "s-2", SOUND, content_type="audio/wav"

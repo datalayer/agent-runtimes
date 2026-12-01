@@ -37,7 +37,7 @@ agent's own, created under its id), and nine of its own:
 | Prop         | What it says                                                                                                                                                                                                 |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `app`        | The agent, as an `AgentSpec`.                                                                                                                                                                            |
-| `instance`   | What its record is kept under on Datalayer — `appUid`, `deploymentUid`, `version` — sent with the agent so that a runtime knows which deployment it serves; and `organizationUid`, the organization it belongs to, whose contexts the runtime gives its agent (see [The contexts it works under](./index.mdx#the-contexts-it-works-under)). |
+| `instance`   | What its record is kept under on Datalayer — `agentspecUid`, `deploymentUid`, `version` — sent with the agent so that a runtime knows which deployment it serves; and `organizationUid`, the organization it belongs to, whose contexts the runtime gives its agent (see [The contexts it works under](./index.mdx#the-contexts-it-works-under)). |
 | `onPresence` | Told what the agent is doing — idle, thinking, working, waiting for you — for a host that draws its face in a frame of its own. Read once, when the workspace is built: pass a stable function, such as a state setter. |
 | `onSaying`   | Told what the agent last said (`{ saying, answering }`: its newest words, cut for a balloon, and whether its newest item is the answer) — for a host that says them outside the conversation, as the embed's floating window does in its balloon and its blink. Read once: pass a stable function. |
 | `sidebar`    | Draw its rules and the approvals waiting for the person, its activity and its computer, beside its page: see [Beside its page](#beside-its-page-rules-approvals-activity-computer). The Studio's Preview asks for it. |
@@ -77,7 +77,7 @@ agent's).
 ## The preset per kind
 
 Which plugins an agent's kind needs, and how its workspace is laid
-out, is one function, `agentPreset(app, { page, pluginsOff, sidebar, appUid, kept })` — the preset per kind, as
+out, is one function, `agentPreset(app, { page, pluginsOff, sidebar, agentspecUid, kept })` — the preset per kind, as
 `agentPlugins` is for the examples. `AgentRenderer` mounts what it returns, then
 the host's own `plugins`.
 
@@ -269,7 +269,7 @@ beside it what it is allowed to do and what it did:
   its approvals reach the person.
 - **Activity** (`defineAgentActivityPlugin`, `AgentActivity`): its sessions,
   newest first, read from its record in ai-agents (`/api/ai-agents/v1/agents/sessions`,
-  kept under `instance.appUid`), each in a sentence (*2 tool calls, 1
+  kept under `instance.agentspecUid`), each in a sentence (*2 tool calls, 1
   answer.*), opened on what it did step by step. Read again as each turn of
   the conversation ends. An agent not saved on Datalayer has no record:
   the feed says it is recorded once it is. Real use only: the sessions its
@@ -1080,7 +1080,7 @@ An agent saved on Datalayer is given two more tools on the runtime
 Its owner reviews the queue on the agent's page in the Studio
 (*What it learns*): each proposal read in full, **Approve** or **Decline**;
 an approved one declined again with **Stop using it**
-(`GET …/apps/skills?app_uid=`, `POST …/apps/skills/{uid}/decision`). Neither
+(`GET …/apps/skills?agentspec_uid=`, `POST …/apps/skills/{uid}/decision`). Neither
 tool acts outside the platform, so both are reading to its rules. A visitor
 without an account proposes nothing, and an agent run from its
 file learns nothing.

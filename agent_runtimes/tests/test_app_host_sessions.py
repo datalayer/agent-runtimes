@@ -32,20 +32,20 @@ from agent_runtimes.utils.ulid import is_ulid
 runtime = base.runtime
 remote = base.remote
 
-DEPLOYED = {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
+DEPLOYED = {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
 
 
 class HostVerifier:
     """`host:<person>:<deployment>` is a host token of installation inst-1; the rest, people."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         if token.startswith("visitor:"):
             # `visitor:<id>:<deployment>`: a host's visitor.
             _, visitor, deployment = token.split(":")
             return Caller(
                 kind="visitor",
                 uid=f"visitor:{visitor}",
-                app_uid="app-1",
+                agentspec_uid="app-1",
                 visit="inst-1",
                 scopes=("session",),
                 deployment_uid=deployment,
@@ -56,7 +56,7 @@ class HostVerifier:
         return Caller(
             kind="host",
             uid=person,
-            app_uid="app-1",
+            agentspec_uid="app-1",
             visit="inst-1",
             scopes=("session", "decide"),
             deployment_uid=deployment,
@@ -168,7 +168,7 @@ def test_a_host_token_runs_no_other_deployment_and_no_preview(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     refused = _start(remote, "host:alice:dep-2", "slack-thread-0002")
     assert refused.status_code == 403 and "issued for" in refused.json()["detail"]
-    runtime.make("preview-assistant", ASSISTANT, {"app_uid": "app-1", "version": 2})
+    runtime.make("preview-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2})
     refused = remote.post(
         "/api/v1/agents/sessions",
         headers=as_("host:alice:dep-1"),
@@ -299,9 +299,9 @@ def _ai_agents(
 
 
 HOST_TOKEN = (
-    # {"aud": "datalayer:app:host", "sub": "alice", "exp": 4102444800}, unsigned: the runtime never checks it itself.
+    # {"aud": "datalayer:agent:host", "sub": "alice", "exp": 4102444800}, unsigned: the runtime never checks it itself.
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-    "eyJhdWQiOiJkYXRhbGF5ZXI6YXBwOmhvc3QiLCJzdWIiOiJhbGljZSIsImV4cCI6NDEwMjQ0NDgwMH0."
+    "eyJhdWQiOiJkYXRhbGF5ZXI6YWdlbnQ6aG9zdCIsInN1YiI6ImFsaWNlIiwiZXhwIjo0MTAyNDQ0ODAwfQ."
     "c2lnbmF0dXJl"
 )
 
@@ -313,7 +313,7 @@ def test_a_host_token_is_the_person_ai_agents_says_it_stands_for(
         "sub": "alice",
         "azp": "inst-1",
         "deployment_uid": "dep-1",
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "scope": "session decide",
         "expires_in": 600,
     }
@@ -323,7 +323,7 @@ def test_a_host_token_is_the_person_ai_agents_says_it_stands_for(
     assert caller == Caller(
         kind="host",
         uid="alice",
-        app_uid="app-1",
+        agentspec_uid="app-1",
         visit="inst-1",
         scopes=("session", "decide"),
         deployment_uid="dep-1",
@@ -581,7 +581,7 @@ def test_ai_agents_saying_visitor_makes_a_host_token_a_visitor_of_its_one_deploy
         "sub": "visitor:0a1b2c",
         "azp": "inst-1",
         "deployment_uid": "dep-1",
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "link": "",
         "visitor": True,
         "scope": "session",
@@ -592,7 +592,7 @@ def test_ai_agents_saying_visitor_makes_a_host_token_a_visitor_of_its_one_deploy
     assert caller == Caller(
         kind="visitor",
         uid="visitor:0a1b2c",
-        app_uid="app-1",
+        agentspec_uid="app-1",
         visit="inst-1",
         scopes=("session",),
         deployment_uid="dep-1",
@@ -600,7 +600,7 @@ def test_ai_agents_saying_visitor_makes_a_host_token_a_visitor_of_its_one_deploy
     assert callers.is_host_visitor(caller)
     # The Anonymous Shared Runtime's visitor names no deployment: not a host's.
     assert not callers.is_host_visitor(
-        Caller(kind="visitor", uid="v-1", app_uid="at:desk")
+        Caller(kind="visitor", uid="v-1", agentspec_uid="at:desk")
     )
     assert not callers.is_host_visitor(
         Caller(kind="host", uid="alice", deployment_uid="dep-1")
@@ -667,7 +667,7 @@ def test_a_host_s_visitor_runs_no_other_deployment_and_no_preview(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     refused = _start(remote, "visitor:0a1b2c:dep-2", "whatsapp-visitor-0002")
     assert refused.status_code == 403 and "issued for" in refused.json()["detail"]
-    runtime.make("preview-assistant", ASSISTANT, {"app_uid": "app-1", "version": 2})
+    runtime.make("preview-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2})
     refused = remote.post(
         "/api/v1/agents/sessions",
         headers=as_("visitor:0a1b2c:dep-1"),

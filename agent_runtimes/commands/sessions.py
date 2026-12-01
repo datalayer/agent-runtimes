@@ -202,7 +202,7 @@ def _record_listing(params: Dict[str, Any]) -> Dict[str, Any]:
     kept = [
         session
         for session in live
-        if (not app_id or app_id in (session["app_uid"], session["deployment_uid"]))
+        if (not app_id or app_id in (session["agentspec_uid"], session["deployment_uid"]))
         and (params.get("archived") or not session["archived"])
     ]
     limit = int(params.get("limit") or 50)
@@ -381,7 +381,7 @@ def start_over_command(row: Any) -> List[str]:
     place = "--cloud" if row.where == ON_DATALAYER else "--local"
     if row.kind == "agent":
         return ["-a", row.agent, place]
-    return ["specs", "run", row.app_uid] + (["--cloud"] if place == "--cloud" else [])
+    return ["specs", "run", row.agentspec_uid] + (["--cloud"] if place == "--cloud" else [])
 
 
 def agent_program() -> str:
@@ -443,7 +443,7 @@ def end_session(row: Any, token: str) -> str:
                     "payload": {"state": "ended"},
                 }
             ],
-            {"app_uid": row.app_uid},
+            {"agentspec_uid": row.agentspec_uid},
         )
     )
     return f"Ended {row.uid}: its record stays, and it is not resumed. Clone it to go on from it."

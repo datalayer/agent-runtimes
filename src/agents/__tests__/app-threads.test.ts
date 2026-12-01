@@ -179,17 +179,21 @@ describe("a deployment's visit (found on r1 2026-10-14)", () => {
   it('reads the deployment from the payload the agent is created with', () => {
     // As `agentDatalayerCreatePayload` writes it: the Agentspec dumped, the instance beside it.
     const payload = {
-      app_spec: { id: 'shop' },
-      app_instance: { app_uid: '01APP', deployment_uid: 'dep-7', version: 1 },
+      agentspec: { id: 'shop' },
+      agentspec_instance: {
+        agentspec_uid: '01APP',
+        deployment_uid: 'dep-7',
+        version: 1,
+      },
     };
     expect(deploymentOfPayload(payload)).toBe('dep-7');
     expect(
       deploymentOfPayload({
         ...payload,
-        app_instance: { app_uid: '01APP', deployment_uid: '' },
+        agentspec_instance: { agentspec_uid: '01APP', deployment_uid: '' },
       }),
     ).toBe('');
-    expect(deploymentOfPayload({ app_spec: { id: 'shop' } })).toBe('');
+    expect(deploymentOfPayload({ agentspec: { id: 'shop' } })).toBe('');
     expect(deploymentOfPayload(undefined)).toBe('');
   });
 });

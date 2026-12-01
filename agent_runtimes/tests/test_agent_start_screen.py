@@ -51,7 +51,7 @@ def _rows() -> List[Paused]:
             "file",
             "2026-11-11T11:00:00Z",
             turns=2,
-            app_uid="agent:chat-agent",
+            agentspec_uid="agent:chat-agent",
         ),
         Paused(
             "72a52412b51f401ab91555394f4ef82c",
@@ -62,7 +62,7 @@ def _rows() -> List[Paused]:
             "record",
             "2026-11-11T09:00:00Z",
             turns=4,
-            app_uid="agent:marketer",
+            agentspec_uid="agent:marketer",
         ),
     ]
 
@@ -254,7 +254,7 @@ def test_a_picked_row_goes_on_as_the_agent_program(
 def _record_session(uid: str, deployment_uid: str, title: str) -> dict:
     return {
         "uid": uid,
-        "app_uid": "01M4DF584YAF36ACJRTYG341E5",
+        "agentspec_uid": "01M4DF584YAF36ACJRTYG341E5",
         "deployment_uid": deployment_uid,
         "state": "paused",
         "agent": "accounting",
@@ -280,7 +280,7 @@ def test_a_session_is_listed_once_and_only_when_it_can_be_gone_on_with() -> None
     rows = paused_of(
         described,
         "record",
-        {"dep-mine": {"uid": "dep-mine", "app_name": "Books"}},
+        {"dep-mine": {"uid": "dep-mine", "agentspec_name": "Books"}},
         {},
     )
     assert [row.why_not for row in rows[:3]] == [DEPLOYMENT_WHY_NOT] * 3
@@ -300,8 +300,8 @@ def test_a_paused_deployments_session_says_paused_and_gives_the_width_back() -> 
         ON_DATALAYER,
         "record",
         "2026-10-28T09:00:00Z",
-        app_uid="app-1",
-        app_name="shield-mv-guardian",
+        agentspec_uid="app-1",
+        agentspec_name="shield-mv-guardian",
         deployment_uid="dep-1",
         deployment_paused=True,
     )

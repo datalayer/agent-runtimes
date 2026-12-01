@@ -5,7 +5,7 @@
 
 `pull` writes the agent spec the Studio keeps — the text its builder wrote,
 comments included — and `push` saves a file back the way the Studio's
-own save does: the version left behind is kept as an `appversion` item, and a
+own save does: the version left behind is kept as an `agentspecversion` item, and a
 changed specification is the next version; the same one is not.
 
 An agent written in Python keeps its ``app.py`` in its item, beside
@@ -26,14 +26,14 @@ from urllib.parse import quote
 import yaml
 
 from agent_runtimes.agents.deployments import (
-    APP_ITEM_FORMAT,
-    APP_ITEM_TYPE,
+    AGENTSPEC_ITEM_FORMAT,
+    AGENTSPEC_ITEM_TYPE,
     Deployments,
     DeployRefused,
     version_of_model,
 )
 
-APP_VERSION_ITEM_TYPE = "appversion"
+AGENTSPEC_VERSION_ITEM_TYPE = "agentspecversion"
 
 
 def _canonical(value: Any) -> str:
@@ -63,7 +63,7 @@ class AgentStore(Deployments):
             "The agent could not be read",
         )
         document = body.get("document") or {}
-        if document.get("type_s") != APP_ITEM_TYPE:
+        if document.get("type_s") != AGENTSPEC_ITEM_TYPE:
             raise DeployRefused(f"{uid} is not an agent.")
         try:
             metadata = json.loads(document.get("metadata_s") or "{}")
@@ -87,10 +87,12 @@ class AgentStore(Deployments):
                 f"{self.base}/lexicals",
                 data={
                     "spaceId": app.space_id,
-                    "documentType": APP_VERSION_ITEM_TYPE,
+                    "documentType": AGENTSPEC_VERSION_ITEM_TYPE,
                     "name": f"{app.name} v{app.version}",
                     "description": app.description,
-                    "metadata": json.dumps({"app": app.uid, "version": app.version}),
+                    "metadata": json.dumps(
+                        {"agentspec": app.uid, "version": app.version}
+                    ),
                 },
                 files={
                     "file": (
@@ -140,7 +142,7 @@ def pull(store: AgentStore, uid: str) -> tuple[str, int, Optional[dict[str, str]
     ``app.py`` when it is written in Python (``{file, text}``).
     """
     app = store.item(uid)
-    if app.model.get("format") != APP_ITEM_FORMAT or not isinstance(
+    if app.model.get("format") != AGENTSPEC_ITEM_FORMAT or not isinstance(
         app.model.get("spec"), dict
     ):
         raise DeployRefused(
@@ -179,7 +181,7 @@ def push(
             raise DeployRefused("The file is not an agent.")
         spec = loaded
     app = store.item(uid)
-    if app.model.get("format") != APP_ITEM_FORMAT:
+    if app.model.get("format") != AGENTSPEC_ITEM_FORMAT:
         raise DeployRefused(
             f"{app.name} is kept in an older form: open it in the Studio and save it once."
         )
@@ -199,7 +201,7 @@ def push(
     store.save(
         uid,
         {
-            "format": APP_ITEM_FORMAT,
+            "format": AGENTSPEC_ITEM_FORMAT,
             "spec": spec,
             "state": state,
             "source": text,

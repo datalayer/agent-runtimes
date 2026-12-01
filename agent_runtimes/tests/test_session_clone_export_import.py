@@ -52,7 +52,7 @@ def through_store(runtime: Runtime) -> Runtime:  # noqa: F811 - the fixture
     """The agent's recorder sends through the active store, as a runtime's does."""
     from agent_runtimes.agents.record import agent_recorder, send_to_store
 
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     recorder = agent_recorder("notes-assistant")
     assert recorder is not None
     recorder.send = send_to_store
@@ -66,7 +66,7 @@ def _open(client: TestClient, uid: str, opener: str = "One") -> None:
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": opener,
                 "session": uid,
@@ -204,7 +204,7 @@ def test_a_clone_with_another_agent_carries_the_sentence_and_an_ended_source_clo
 
     rebuilt = asyncio.run(
         sessions.rebuilt_from_record(
-            clone["uid"], load_agent(ASSISTANT), {"app_uid": "app-1"}, "ada"
+            clone["uid"], load_agent(ASSISTANT), {"agentspec_uid": "app-1"}, "ada"
         )
     )
     assert [m["content"] for m in rebuilt.messages if m["role"] == "assistant"][
@@ -238,7 +238,7 @@ def test_export_redacts_counts_carries_files_as_entries_and_writes_the_digest(
             "include": ["conversations", "outputs", "actions"],
         },
     }
-    through_store.make("notes-assistant", acting, {"app_uid": "app-1", "version": 3})
+    through_store.make("notes-assistant", acting, {"agentspec_uid": "app-1", "version": 3})
     recorder = agent_recorder("notes-assistant")
     assert recorder is not None
     recorder.send = send_to_store
@@ -366,14 +366,14 @@ def test_an_application_keeping_no_conversations_is_not_exported(
         "name": "Quiet Notes",
         "record": {"keep_for": "30_days", "include": ["outputs"]},
     }
-    runtime.make("quiet-notes", quiet, {"app_uid": "app-2", "version": 1})
+    runtime.make("quiet-notes", quiet, {"agentspec_uid": "app-2", "version": 1})
     events_of(
         remote.post(
             "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={
                 "agent": "quiet-notes",
-                "app_uid": "app-2",
+                "agentspec_uid": "app-2",
                 "version": 1,
                 "opener": "One",
                 "session": "session-e002",

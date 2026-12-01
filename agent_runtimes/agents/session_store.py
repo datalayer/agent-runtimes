@@ -26,7 +26,7 @@ resume from the record, clone, export, import — reads and writes through
 the active store; the recorder's sends go through it too
 (:func:`send_through_store`), so a session kept in a file is kept whole.
 
-Each entry has one shape in both stores, the record's: ``{uid, app_uid,
+Each entry has one shape in both stores, the record's: ``{uid, agentspec_uid,
 deployment_uid, session_uid, version, purpose, opened_by, kind, summary,
 payload, at}`` (``at`` is Solr's ``created_at``).
 """
@@ -156,7 +156,7 @@ def _page(
         if (
             app
             and session["app"]["id"] != app
-            and session["instance"]["app_uid"] != app
+            and session["instance"]["agentspec_uid"] != app
         ):
             continue
         if agent and session["agent"] != agent:
@@ -389,7 +389,9 @@ class FileSessionStore:
         with path.open("a") as out:
             for entry in entries:
                 line = {
-                    "app_uid": str(body.get("app_uid") or entry.get("app_uid") or ""),
+                    "agentspec_uid": str(
+                        body.get("agentspec_uid") or entry.get("agentspec_uid") or ""
+                    ),
                     "deployment_uid": str(
                         body.get("deployment_uid") or entry.get("deployment_uid") or ""
                     ),
@@ -662,7 +664,7 @@ class RecordSessionStore:
             _bearer(),
             {
                 "opened_by": str(owner.get("uid") or ""),
-                "app_uid": app,
+                "agentspec_uid": app,
                 "agent": agent,
                 "state": state,
                 "q": query,

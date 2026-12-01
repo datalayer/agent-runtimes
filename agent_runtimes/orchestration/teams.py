@@ -433,11 +433,11 @@ def seat_instance(team: TeamSpec) -> dict[str, Any]:
     Returns
     -------
     dict[str, Any]
-        ``{app_uid, deployment_uid, version}``: ``team:<id>``, no deployment, the spec's version.
+        ``{agentspec_uid, deployment_uid, version}``: ``team:<id>``, no deployment, the spec's version.
     """
     version = str(team.version or "0").split(".")[-1]
     return {
-        "app_uid": f"team:{team.id}",
+        "agentspec_uid": f"team:{team.id}",
         "deployment_uid": "",
         "version": int(version) if version.isdigit() else 0,
     }

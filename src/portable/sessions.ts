@@ -53,7 +53,7 @@ export type SessionStart = {
   /** The agent the runtime made for the application. */
   agent: string;
   deploymentUid?: string;
-  appUid?: string;
+  agentspecUid?: string;
   version?: number;
   /** The first message. */
   opener: string;
@@ -179,7 +179,7 @@ export function agentSessionsClient(options: RuntimeClientOptions) {
           ...(start.deploymentUid
             ? { deployment_uid: start.deploymentUid }
             : {}),
-          ...(start.appUid ? { app_uid: start.appUid } : {}),
+          ...(start.agentspecUid ? { agentspec_uid: start.agentspecUid } : {}),
           ...(start.version ? { version: start.version } : {}),
           ...(start.session ? { session: start.session } : {}),
           opener: start.opener,

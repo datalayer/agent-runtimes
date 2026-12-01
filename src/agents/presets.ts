@@ -198,7 +198,7 @@ export type AgentPresetOptions = {
   localAgent?: AgentsConfig['localAgent'];
   /** The agentspec a Datalayer runtime is allocated with (the `datalayer` target). */
   datalayerAgentSpecId?: string;
-  /** What the agent on that runtime is created with besides its spec — an `app_spec`. */
+  /** What the agent on that runtime is created with besides its spec — an `agentspec`. */
   datalayerCreatePayload?: Record<string, unknown>;
   /** A conversation without an account, on the Anonymous Shared Runtime. */
   datalayerVisitors?: AgentsConfig['datalayerVisitors'];

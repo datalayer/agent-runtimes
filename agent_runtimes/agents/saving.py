@@ -133,7 +133,7 @@ def idempotency_key(
 def authorship(
     app: AgentSpec,
     *,
-    app_uid: str,
+    agentspec_uid: str,
     deployment_uid: str,
     person_uid: str,
     on_its_own: bool,
@@ -151,7 +151,7 @@ def authorship(
         "saved_by": "agent.app",
         "app": {
             "id": app.id,
-            "uid": app_uid,
+            "uid": agentspec_uid,
             "name": app.name or app.id,
             "emoji": app.emoji or "",
         },
@@ -297,7 +297,7 @@ class AgentSavingCapability(AbstractCapability[Any]):
     app: AgentSpec
     """The agent, whose `permissions.spaces` say where it may save."""
 
-    app_uid: str = ""
+    agentspec_uid: str = ""
     """The agent on Datalayer."""
 
     deployment_uid: str = ""
@@ -352,7 +352,7 @@ class AgentSavingCapability(AbstractCapability[Any]):
 
         session = current_session()
         key = idempotency_key(
-            self.app_uid or self.app.id, session, target, title, content
+            self.agentspec_uid or self.app.id, session, target, title, content
         )
         # What it writes says who wrote it: its byline closes the page,
         # and the document's metadata names it and the person it acted for.
@@ -361,7 +361,7 @@ class AgentSavingCapability(AbstractCapability[Any]):
         user = self.user(session) if self.user is not None else {}
         about = authorship(
             self.app,
-            app_uid=self.app_uid,
+            agentspec_uid=self.agentspec_uid,
             deployment_uid=self.deployment_uid,
             person_uid=person_uid,
             on_its_own=on_its_own,

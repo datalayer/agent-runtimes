@@ -278,14 +278,14 @@ export async function readVisitorAgent({
       visitors,
     };
   }
-  const deployment = (body.deployment ?? {}) as { app_name?: unknown };
+  const deployment = (body.deployment ?? {}) as { agentspec_name?: unknown };
   const parsed = parseAgentspec(body.spec);
   if (parsed.app.kind === 'decision') {
     return { kind: 'decision', app: named };
   }
   const name =
-    typeof deployment.app_name === 'string' && deployment.app_name
-      ? deployment.app_name
+    typeof deployment.agentspec_name === 'string' && deployment.agentspec_name
+      ? deployment.agentspec_name
       : parsed.app.name;
   return {
     kind: 'visitors',

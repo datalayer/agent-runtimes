@@ -11,7 +11,7 @@ as for any harness (agentspecs' ``organization_harness`` validates the two
 together). It is served through the same adapter and the same Shield as the
 catalogue's, and only:
 
-- for an agent of **that** organization (its ``app_instance``'s
+- for an agent of **that** organization (its ``agentspec_instance``'s
   ``organization_uid``), read with the caller's token: another organization's
   member reads nothing there, and a runtime with no organization has none;
 - once an administrator **reviewed its command**: the organization's policy

@@ -408,7 +408,7 @@ async def tell_high_severity(recommendation: Mapping[str, Any], session: str) ->
     outcomes = await AgentNotifier(
         app=recorder.app,
         recorder=recorder,
-        app_uid=recorder.app_uid,
+        agentspec_uid=recorder.agentspec_uid,
         deployment_uid=recorder.deployment_uid,
         send=notifications.send_to_ai_agents,
     ).notify(
@@ -1037,7 +1037,7 @@ async def _write_report(
     title = report_title(period, start)
     about = saving.authorship(
         app,
-        app_uid=recorder.app_uid,
+        agentspec_uid=recorder.agentspec_uid,
         deployment_uid=recorder.deployment_uid,
         person_uid=recorder.opener(session),
         on_its_own=on_its_own,
@@ -1061,7 +1061,7 @@ async def _write_report(
     )
     # Not what is written, which a rerun may count differently: the period.
     key = saving.idempotency_key(
-        recorder.app_uid or app.id,
+        recorder.agentspec_uid or app.id,
         f"report:{recorder.deployment_uid}",
         spaces[0],
         WEEKLY_REPORT,
@@ -1126,7 +1126,7 @@ async def recommendations_report(days: int = 7, send: bool = True) -> Any:
         answer["sent"] = await AgentNotifier(
             app=recorder.app,
             recorder=recorder,
-            app_uid=recorder.app_uid,
+            agentspec_uid=recorder.agentspec_uid,
             deployment_uid=recorder.deployment_uid,
             send=notifications.send_to_ai_agents,
         ).notify(

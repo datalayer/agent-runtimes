@@ -141,7 +141,7 @@ class OmnigentJsonl:
             "uid": str(meta.get("id") or "omnigent-session"),
             "app": {
                 "id": str(meta.get("app_id") or facts.get("app_id") or ""),
-                "version": int(meta.get("app_version") or 0),
+                "version": int(meta.get("agentspec_version") or 0),
             },
             "agent": str(meta.get("agent_id") or ""),
             "harness": None,

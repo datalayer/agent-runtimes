@@ -56,13 +56,13 @@ import jwt
 from starlette.requests import Request
 
 #: The audience of an app embed token (`datalayer_common.authn.app_embed`).
-APP_EMBED_AUDIENCE = "datalayer:app:embed"
+AGENT_EMBED_AUDIENCE = "datalayer:agent:embed"
 
 #: What an embed token names when it runs a session of its agent.
 SESSION_SCOPE = "session"
 
 #: The audience of a host token (`datalayer_common.authn.app_host`).
-APP_HOST_AUDIENCE = "datalayer:app:host"
+AGENT_HOST_AUDIENCE = "datalayer:agent:host"
 
 #: The longest a verified host token is trusted without asking again: a
 #: revoked link or installation stops it within this.
@@ -82,13 +82,13 @@ TIMEOUT_SECONDS = 5.0
 class Caller:
     """Who called: a person, an embed of one agent, a visitor, or the machine itself.
 
-    A visitor's ``app_uid`` is what their token is for: an example's id, or
+    A visitor's ``agentspec_uid`` is what their token is for: an example's id, or
     ``at:<slug>`` for an agent at its address.
     """
 
     kind: str  # "person" | "principal" | "embed" | "visitor" | "host" | "local"
     uid: str = ""
-    app_uid: str = ""
+    agentspec_uid: str = ""
     #: For an embed: the visit its token was issued for — the host's, kept
     #: across the tokens it renews, else the token's own id — so that one
     #: visitor of the host's page never reaches another's session.
@@ -203,15 +203,15 @@ def _unverified_claims(token: str) -> Dict[str, Any]:
 
 def is_host_token(claims: Dict[str, Any]) -> bool:
     audience = claims.get("aud")
-    return audience == APP_HOST_AUDIENCE or (
-        isinstance(audience, list) and APP_HOST_AUDIENCE in audience
+    return audience == AGENT_HOST_AUDIENCE or (
+        isinstance(audience, list) and AGENT_HOST_AUDIENCE in audience
     )
 
 
 def is_embed_token(claims: Dict[str, Any]) -> bool:
     audience = claims.get("aud")
-    return audience == APP_EMBED_AUDIENCE or (
-        isinstance(audience, list) and APP_EMBED_AUDIENCE in audience
+    return audience == AGENT_EMBED_AUDIENCE or (
+        isinstance(audience, list) and AGENT_EMBED_AUDIENCE in audience
     )
 
 
@@ -282,7 +282,7 @@ class CallerVerifier:
     def forget(self) -> None:
         self._verified.clear()
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         """The caller a token is, or `CallerRefused`."""
         from agent_runtimes.agents.principal import a_deployment_is_served
         from agent_runtimes.agents.anonymous_shared import (
@@ -308,12 +308,12 @@ class CallerVerifier:
         if is_host_token(claims):
             return await self._host(token, claims)
         embed = is_embed_token(claims)
-        if embed and not app_uid:
+        if embed and not agentspec_uid:
             raise CallerRefused(
                 403,
                 "An embed token reaches an agent, and this runtime runs none.",
             )
-        key = (hashlib.sha256(token.encode()).hexdigest(), app_uid if embed else "")
+        key = (hashlib.sha256(token.encode()).hexdigest(), agentspec_uid if embed else "")
         remembered = self._verified.get(key)
         if remembered and remembered[1] > self._clock():
             return remembered[0]
@@ -321,7 +321,7 @@ class CallerVerifier:
         if isinstance(expires, (int, float)) and expires <= self._now():
             raise CallerRefused(401, "The token has expired.")
         if embed:
-            if claims.get("app_uid") != app_uid:
+            if claims.get("agentspec_uid") != agentspec_uid:
                 raise CallerRefused(403, "The embed token is for another agent.")
             spacer = _platform_url("DATALAYER_SPACER_URL")
             if not spacer:
@@ -330,12 +330,12 @@ class CallerVerifier:
                     "This runtime does not know where Spacer is, so it cannot verify an embed token.",
                 )
             status = await self._ask(
-                f"{spacer}/api/spacer/v1/agents/{app_uid}/embedded", token
+                f"{spacer}/api/spacer/v1/agents/{agentspec_uid}/embedded", token
             )
             caller = Caller(
                 kind="embed",
                 uid=str(claims.get("sub") or ""),
-                app_uid=app_uid,
+                agentspec_uid=agentspec_uid,
                 visit=str(claims.get("visit") or claims.get("jti") or ""),
                 scopes=tuple(str(claims.get("scope") or "").split()),
             )
@@ -364,7 +364,7 @@ class CallerVerifier:
                 caller = Caller(
                     kind="principal",
                     uid=agent,
-                    app_uid=str(claims.get("app_uid") or ""),
+                    agentspec_uid=str(claims.get("agentspec_uid") or ""),
                 )
             else:
                 caller = Caller(
@@ -454,7 +454,7 @@ class CallerVerifier:
             # A person who never linked, answered as a visitor.
             kind="visitor" if said.get("visitor") is True else "host",
             uid=str(said.get("sub") or ""),
-            app_uid=str(said.get("app_uid") or ""),
+            agentspec_uid=str(said.get("agentspec_uid") or ""),
             visit=str(said.get("azp") or ""),
             scopes=tuple(str(said.get("scope") or "").split()),
             deployment_uid=str(said.get("deployment_uid") or ""),
@@ -510,7 +510,7 @@ class CallerVerifier:
         caller = Caller(
             kind="visitor",
             uid=visitor,
-            app_uid=str(said.get("app") or ""),
+            agentspec_uid=str(said.get("app") or ""),
             battle=str(said.get("battle") or ""),
             turns_unlimited=said.get("turns_unlimited") is True,
         )

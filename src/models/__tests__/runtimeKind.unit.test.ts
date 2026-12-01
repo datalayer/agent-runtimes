@@ -44,7 +44,7 @@ describe('RuntimeDTO', () => {
         backend: 'pod',
         provider: 'datalayer',
         deployment_uid: '01dep',
-        app_uid: 'accountant',
+        agentspec_uid: 'accountant',
         deployment_slug: 'accountant',
         agent_spec_id: 'accountant-agent',
       },

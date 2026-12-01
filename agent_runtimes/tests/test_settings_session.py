@@ -423,7 +423,7 @@ def test_the_catalogue_gives_it_when_there_never_requires_it() -> None:
 def test_a_deployment_is_never_given_it() -> None:
     declared = declared_secrets(
         {"id": "a", "mcp_servers": ["linkedin"]},
-        app_instance={"deployment_uid": "01DEPLOYMENT"},
+        agentspec_instance={"deployment_uid": "01DEPLOYMENT"},
     )
     assert "LINKEDIN_LI_AT" not in declared.runtime
 

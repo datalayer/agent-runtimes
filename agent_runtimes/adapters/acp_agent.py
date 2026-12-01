@@ -944,9 +944,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
     def _deployment_served(self) -> str:
         """The deployment this agent serves, or ``""`` (a Preview, a test, no agent)."""
         from agent_runtimes.agents.principal import deployment_of
-        from agent_runtimes.models.models import app_instance_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
-        return deployment_of(app_instance_of(self._agent_id))
+        return deployment_of(agentspec_instance_of(self._agent_id))
 
     def _decision_credential(self) -> str:
         """The credential the Shield's authorizer asks IAM with, read at each decision.
@@ -1159,7 +1159,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 f"{self.harness.name} calls its model through ai-inference with this runtime's token: {refusal}{after}"
             )
         from agent_runtimes.models.models import (
-            app_instance_of,
+            agentspec_instance_of,
             inference_usage_headers,
         )
 
@@ -1167,7 +1167,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         self.agent_env[route.token_variable] = handle
         # Each call metered under the agent and deployment served, and
         # the engine this runtime runs on.
-        headers = inference_usage_headers(app_instance_of(self._agent_id))
+        headers = inference_usage_headers(agentspec_instance_of(self._agent_id))
         base_url = self.agent_env[route.base_url_variable]
         if route.config_variable:
             self.agent_env[route.config_variable] = harness_inference.inline_config(
@@ -1586,12 +1586,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
         """
         from agent_runtimes.agents.principal import deployment_of, principal_token
         from agent_runtimes.context.delegation import DELEGATED_CREDENTIAL
-        from agent_runtimes.models.models import app_instance_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
         delegated = str(context.metadata.get(DELEGATED_CREDENTIAL) or "")
         if delegated:
             return delegated
-        deployment = deployment_of(app_instance_of(self._agent_id))
+        deployment = deployment_of(agentspec_instance_of(self._agent_id))
         if deployment:
             held = principal_token(deployment)
             if held:
@@ -1630,9 +1630,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 "to reach the gateway with: nothing is lent without one."
             )
         from agent_runtimes.agents.principal import _keep_from_this_user, deployment_of
-        from agent_runtimes.models.models import app_instance_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
-        if deployment_of(app_instance_of(self._agent_id)):
+        if deployment_of(agentspec_instance_of(self._agent_id)):
             _keep_from_this_user()
         servers: list[Any] = []
         for item in self.lent:

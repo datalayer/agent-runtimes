@@ -34,7 +34,7 @@ export const getContextUsage = async (
 ): Promise<ContextUsage> => {
   validateToken(token);
   return requestDatalayerAPI<ContextUsage>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/context-usage`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/context-usage`,
     method: 'GET',
     token,
   });
@@ -54,7 +54,7 @@ export const getCostUsage = async (
 ): Promise<CostUsage> => {
   validateToken(token);
   return requestDatalayerAPI<CostUsage>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/cost-usage`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/cost-usage`,
     method: 'GET',
     token,
   });

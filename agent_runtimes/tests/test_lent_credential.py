@@ -314,7 +314,7 @@ def test_a_deployments_process_is_made_unreadable_before_it_lends(
     kept: List[bool] = []
     monkeypatch.setattr(principal, "_keep_from_this_user", lambda: kept.append(True))
     monkeypatch.setattr(
-        models, "app_instance_of", lambda _: {"deployment_uid": "dep-1"}
+        models, "agentspec_instance_of", lambda _: {"deployment_uid": "dep-1"}
     )
     app = connecting("earthdata")
     agent = an_agent(workspace, lent=lent_stdio_toolsets(app), credential=TOKEN)

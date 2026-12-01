@@ -38,7 +38,7 @@ from pydantic_ai.messages import (
 )
 
 from agent_runtimes.context.usage import get_usage_tracker
-from agent_runtimes.models.models import remember_app_instance
+from agent_runtimes.models.models import remember_agentspec_instance
 from agent_runtimes.routes.history import router as history_router
 from agent_runtimes.routes.tool_approvals import (
     _APPROVALS,
@@ -68,11 +68,11 @@ TURN = ModelMessagesTypeAdapter.dump_python(
 
 @pytest.fixture
 def agents() -> Iterator[None]:
-    remember_app_instance(
-        SHIPPED, {"app_uid": "01APP", "deployment_uid": "dep-7", "version": 1}
+    remember_agentspec_instance(
+        SHIPPED, {"agentspec_uid": "01APP", "deployment_uid": "dep-7", "version": 1}
     )
-    remember_app_instance(
-        PREVIEW, {"app_uid": "01APP", "deployment_uid": "", "version": 1}
+    remember_agentspec_instance(
+        PREVIEW, {"agentspec_uid": "01APP", "deployment_uid": "", "version": 1}
     )
     tracker = get_usage_tracker()
     for agent in (SHIPPED, PREVIEW):
@@ -81,7 +81,7 @@ def agents() -> Iterator[None]:
         yield
     finally:
         for agent in (SHIPPED, PREVIEW):
-            remember_app_instance(agent, None)
+            remember_agentspec_instance(agent, None)
             tracker.unregister_agent(agent)
 
 

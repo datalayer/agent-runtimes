@@ -41,7 +41,7 @@ const toQueryString = (params: Record<string, unknown>): string => {
 };
 
 const agentEventsPath = (agentId: string) =>
-  `${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/events`;
+  `${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/events`;
 
 export const createEvent = async (
   token: string,

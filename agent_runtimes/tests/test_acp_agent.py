@@ -1655,9 +1655,9 @@ class TestResolvingACatalogueHarness:
             offered, "_given", {"token": "the-inference-token", "expires_at": None}
         )
         monkeypatch.setitem(
-            models._APP_INSTANCES,
+            models._AGENTSPEC_INSTANCES,
             "metered",
-            {"app_uid": "app-1", "deployment_uid": "dep-1"},
+            {"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
         )
         claude = get_harness("claude-code")
         assert claude is not None
@@ -1671,7 +1671,7 @@ class TestResolvingACatalogueHarness:
         agent._give_routed_token()
         assert agent.agent_env["ANTHROPIC_AUTH_TOKEN"] != "the-inference-token"
         assert agent.agent_env["ANTHROPIC_CUSTOM_HEADERS"].splitlines() == [
-            "X-Datalayer-App-Uid: app-1",
+            "X-Datalayer-Agentspec-Uid: app-1",
             "X-Datalayer-Deployment-Uid: dep-1",
         ]
 
@@ -1703,9 +1703,9 @@ class TestResolvingACatalogueHarness:
         assert given["DATALAYER_AI_INFERENCE_TOKEN"] != "the-inference-token"
 
         monkeypatch.setitem(
-            models._APP_INSTANCES,
+            models._AGENTSPEC_INSTANCES,
             "codex-app",
-            {"app_uid": "app-1", "deployment_uid": "dep-1"},
+            {"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
         )
         agent = ACPAgent(
             agent_id="codex-app",
@@ -1730,7 +1730,7 @@ class TestResolvingACatalogueHarness:
         assert provider["wire_api"] == "responses"
         assert provider["requires_openai_auth"] is False
         assert provider["http_headers"] == {
-            "X-Datalayer-App-Uid": "app-1",
+            "X-Datalayer-Agentspec-Uid": "app-1",
             "X-Datalayer-Deployment-Uid": "dep-1",
         }
 
@@ -1982,7 +1982,7 @@ class TestResolvingACatalogueHarness:
         # Nothing of pi's own reaches outside the boundary.
         assert given["PI_OFFLINE"] == "1" and given["PI_TELEMETRY"] == "0"
 
-        monkeypatch.setitem(models._APP_INSTANCES, "pi-app", {"app_uid": "app-1"})
+        monkeypatch.setitem(models._AGENTSPEC_INSTANCES, "pi-app", {"agentspec_uid": "app-1"})
         agent = ACPAgent(
             agent_id="pi-app",
             harness=pi,
@@ -2000,7 +2000,7 @@ class TestResolvingACatalogueHarness:
         assert provider["api"] == "anthropic-messages"
         assert provider["apiKey"] == "$DATALAYER_AI_INFERENCE_TOKEN"
         assert provider["authHeader"] is True
-        assert provider["headers"] == {"X-Datalayer-App-Uid": "app-1"}
+        assert provider["headers"] == {"X-Datalayer-Agentspec-Uid": "app-1"}
         bedrock = DEFAULT_MODEL.value.removeprefix("bedrock:")
         assert [item["id"] for item in provider["models"]] == [bedrock]
         settings = json.loads((directory / "settings.json").read_text())
@@ -2085,12 +2085,12 @@ class TestResolvingACatalogueHarness:
                 "https://run1.example/api/ai-inference/v1",
                 "t",
                 model="bedrock:a-model",
-                headers={"X-Datalayer-App-Uid": "app-1"},
+                headers={"X-Datalayer-Agentspec-Uid": "app-1"},
             )
         )
         assert headed["model"] == "datalayer/bedrock:a-model"
         assert headed["provider"]["datalayer"]["options"]["headers"] == {
-            "X-Datalayer-App-Uid": "app-1",
+            "X-Datalayer-Agentspec-Uid": "app-1",
             "Authorization": "Bearer t",
         }
         # Every step asks, so the Shield decides it (r1, 30 October 2026: an
@@ -2500,10 +2500,10 @@ class TestPapThroughTheShield:
         import time
 
         from agent_runtimes.agents import principal
-        from agent_runtimes.models.models import remember_app_instance
+        from agent_runtimes.models.models import remember_agentspec_instance
 
         monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
-        remember_app_instance("fake", {"deployment_uid": "d-9"})
+        remember_agentspec_instance("fake", {"deployment_uid": "d-9"})
         principal.give_principal_token("d-9", "principal-1", expires_in=3600)
         try:
             agent = an_agent(workspace, credential="owner-key-minted")
@@ -2525,7 +2525,7 @@ class TestPapThroughTheShield:
             assert agent.authorizer._token() == "owner-key-minted"
         finally:
             principal.forget_principal_token("d-9")
-            remember_app_instance("fake", None)
+            remember_agentspec_instance("fake", None)
         # Outside a deployment, the run's credential as a value, as before.
         plain = an_agent(workspace, credential="tok-caller")
         assert (
@@ -2545,17 +2545,17 @@ class TestPapThroughTheShield:
         creator's account until the deployment's token is held, the
         deployment from then on — and in the session the Shield opens."""
         from agent_runtimes.agents import principal
-        from agent_runtimes.models.models import remember_app_instance
+        from agent_runtimes.models.models import remember_agentspec_instance
 
         monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
-        remember_app_instance("fake", None)
+        remember_agentspec_instance("fake", None)
         agent = an_agent(workspace, credential="owner-key-minted")
         assert agent.subject is not None and agent.subject.type == "account"
         assert agent.authorizer is not None
         assert agent.authorizer._token() == "owner-key-minted"
         try:
             # The keeper hands the token after the agent is built.
-            remember_app_instance("fake", {"deployment_uid": "d-9"})
+            remember_agentspec_instance("fake", {"deployment_uid": "d-9"})
             principal.give_principal_token("d-9", "principal-1", expires_in=3600)
             assert agent.authorizer._token() == "principal-1"
             assert (agent.subject.type, agent.subject.id) == ("deployment", "d-9")
@@ -2566,7 +2566,7 @@ class TestPapThroughTheShield:
             ) == ("deployment", "d-9")
         finally:
             principal.forget_principal_token("d-9")
-            remember_app_instance("fake", None)
+            remember_agentspec_instance("fake", None)
             agent.sessions.pop("s-1", None)
 
     def test_a_runtime_pods_workspace_needs_the_authorizer_too(

@@ -686,7 +686,7 @@ class AgentChecksCapability(AbstractCapability[Any]):
 
     agent_id: Optional[str] = None
 
-    app_uid: str = ""
+    agentspec_uid: str = ""
     """The agent as the platform knows it, when it does."""
 
     ask: Optional[Ask] = None
@@ -814,7 +814,7 @@ class AgentChecksCapability(AbstractCapability[Any]):
             tool_args={
                 **{key: str(value)[:500] for key, value in args.items()},
                 # Whose, and why: a Gate asks as a rule does.
-                **_marks_of(self.checks.app.id, self.app_uid, sentence),
+                **_marks_of(self.checks.app.id, self.agentspec_uid, sentence),
             },
         )
 
@@ -922,10 +922,10 @@ __all__ = [
 ]
 
 
-def _marks_of(app_id: str, app_uid: str, sentence: str) -> Dict[str, str]:
+def _marks_of(app_id: str, agentspec_uid: str, sentence: str) -> Dict[str, str]:
     """A Gate's approval marked as a rule's is, with `_check` for its sentence."""
     from agent_runtimes.agents.enforcement import approval_marks
 
-    marks = approval_marks(app_id, app_uid, sentence)
+    marks = approval_marks(app_id, agentspec_uid, sentence)
     marks["_check"] = marks.pop("_rule")
     return marks

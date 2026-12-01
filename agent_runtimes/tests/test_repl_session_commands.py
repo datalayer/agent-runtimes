@@ -53,7 +53,7 @@ def tux(
     from agent_runtimes.agents.record import agent_recorder, send_to_store
 
     use_session_store(FileSessionStore(root=tmp_path / "sessions"))
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     recorder = agent_recorder("notes-assistant")
     assert recorder is not None
     recorder.send = send_to_store
@@ -101,7 +101,7 @@ def _open(client: TestClient, uid: str, opener: str = "One") -> None:
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": opener,
                 "session": uid,

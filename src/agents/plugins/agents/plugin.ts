@@ -153,7 +153,7 @@ export type AgentsConfig = {
   datalayerAgentSpecId?: string;
   /**
    * What the agent created on that runtime is created with besides its spec:
-   * an agent's `app_spec`, so that the runtime runs the agent and
+   * an agent's `agentspec`, so that the runtime runs the agent and
    * decides its tool calls by its rules.
    */
   datalayerCreatePayload?: Record<string, unknown>;

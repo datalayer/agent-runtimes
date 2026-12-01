@@ -102,7 +102,9 @@ def test_a_memory_is_kept_in_its_words_and_listed_and_searched(memory, client) -
 
 def test_an_empty_or_too_long_memory_is_refused(memory, client) -> None:
     assert (
-        client.post("/api/v1/runtime-agents/crawler/memory", json={"content": "  "}).status_code
+        client.post(
+            "/api/v1/runtime-agents/crawler/memory", json={"content": "  "}
+        ).status_code
         == 422
     )
     too_long = client.post(
@@ -113,14 +115,18 @@ def test_an_empty_or_too_long_memory_is_refused(memory, client) -> None:
 
 
 def test_an_agent_without_durable_memory_is_not_found(client) -> None:
-    refused = client.post("/api/v1/runtime-agents/nobody/memory", json={"content": "a fact"})
+    refused = client.post(
+        "/api/v1/runtime-agents/nobody/memory", json={"content": "a fact"}
+    )
     assert refused.status_code == 404
     assert "no durable memory" in refused.json()["detail"]
 
 
 def test_a_memory_that_cannot_be_kept_here_says_why(memory, client) -> None:
     memory.refusal = "Memories cannot be kept on this runtime: no PostgreSQL."
-    refused = client.post("/api/v1/runtime-agents/crawler/memory", json={"content": "a fact"})
+    refused = client.post(
+        "/api/v1/runtime-agents/crawler/memory", json={"content": "a fact"}
+    )
     assert refused.status_code == 409
     assert refused.json()["detail"] == memory.refusal
 
@@ -130,7 +136,9 @@ def test_one_memory_is_forgotten_and_an_unknown_one_is_not_found(
 ) -> None:
     client.post("/api/v1/runtime-agents/crawler/memory", json={"content": "first"})
     client.post("/api/v1/runtime-agents/crawler/memory", json={"content": "second"})
-    assert client.delete("/api/v1/runtime-agents/crawler/memory/m1").json() == {"forgotten": 1}
+    assert client.delete("/api/v1/runtime-agents/crawler/memory/m1").json() == {
+        "forgotten": 1
+    }
     assert [e["content"] for e in memory.entries] == ["second"]
     assert client.delete("/api/v1/runtime-agents/crawler/memory/m1").status_code == 404
 
@@ -140,7 +148,9 @@ def test_everything_is_forgotten_only_up_to_the_confirmed_count(memory, client) 
         client.post("/api/v1/runtime-agents/crawler/memory", json={"content": words})
     # The memory route, never the deletion of the agent (DELETE /{agent_id:path}).
     assert client.delete("/api/v1/runtime-agents/crawler/memory").status_code == 422
-    refused = client.delete("/api/v1/runtime-agents/crawler/memory", params={"count": 2})
+    refused = client.delete(
+        "/api/v1/runtime-agents/crawler/memory", params={"count": 2}
+    )
     assert refused.status_code == 409
     assert len(memory.entries) == 3
     done = client.delete("/api/v1/runtime-agents/crawler/memory", params={"count": 3})

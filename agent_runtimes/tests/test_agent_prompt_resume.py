@@ -34,7 +34,7 @@ def _row(uid: str, **fields: Any) -> Paused:
         "where": ON_DATALAYER,
         "store": RECORD,
         "started_at": "2026-11-11T09:00:00+00:00",
-        "app_uid": "agent:chat-agent",
+        "agentspec_uid": "agent:chat-agent",
         "state": "paused",
     }
     said.update(fields)
@@ -47,10 +47,10 @@ ROWS = [
         "01LOCALFILES",
         where=ON_THIS_MACHINE,
         store=FILE,
-        app_uid="agent:marketer",
+        agentspec_uid="agent:marketer",
         started_at="2026-11-10T09:00:00+00:00",
     ),
-    _row("01APPSESSION", kind="application", app_uid="app-1", agent="desk"),
+    _row("01APPSESSION", kind="application", agentspec_uid="app-1", agent="desk"),
     _row("01ENDEDONE", state="ended"),
 ]
 

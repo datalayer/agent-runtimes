@@ -35,16 +35,16 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
 class KindsVerifier:
     """Each token is a caller of the kind its name says."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         if token == "expired":
             raise CallerRefused(401, "The token has expired.")
         if token.startswith("visitor-"):
             return Caller(
-                kind="visitor", uid=token, visit=f"visit-{token}", app_uid=app_uid
+                kind="visitor", uid=token, visit=f"visit-{token}", agentspec_uid=agentspec_uid
             )
         if token.startswith("embed-"):
             return Caller(
-                kind="embed", uid=token, visit=f"visit-{token}", app_uid=app_uid
+                kind="embed", uid=token, visit=f"visit-{token}", agentspec_uid=agentspec_uid
             )
         return Caller(kind="person", uid=token)
 
@@ -55,7 +55,7 @@ def kinds(runtime: Runtime, monkeypatch: pytest.MonkeyPatch) -> Iterator[Runtime
     # A visitor's token reaches the one agent it names, checked
     # elsewhere: here every caller reaches the test's agent.
     monkeypatch.setattr(routes, "_reaches", lambda caller, agent: None)
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     yield runtime
 
 
@@ -64,7 +64,7 @@ def _open_as(uid: str, caller: Caller) -> sessions.LiveSession:
     return sessions.new_session(
         agent_id="notes-assistant",
         app=load_agent(ASSISTANT),
-        instance={"app_uid": "app-1", "version": 3},
+        instance={"agentspec_uid": "app-1", "version": 3},
         opened_by=caller,
         acts_as={"kind": "person", "uid": caller.uid},
         uid=uid,
@@ -115,7 +115,7 @@ def test_an_embeds_visitor_is_refused_clone_export_and_resume(
     live = _open_as(
         "session-m002",
         Caller(
-            kind="visitor", uid="visitor-1", visit="visit-visitor-1", app_uid="app-1"
+            kind="visitor", uid="visitor-1", visit="visit-visitor-1", agentspec_uid="app-1"
         ),
     )
     for operation in ("clone", "export"):

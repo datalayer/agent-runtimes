@@ -172,8 +172,8 @@ async def test_the_runtime_gives_its_agent_the_organization_s_contexts(
     request = CreateAgentRequest(
         name="board-pack",
         agent_spec_id="writer-a2a",
-        app_spec=APP,
-        app_instance={"app_uid": "app-1", "organization_uid": "01ORG"},
+        agentspec=APP,
+        agentspec_instance={"agentspec_uid": "app-1", "organization_uid": "01ORG"},
     )
     await create_agent(request, http)
     told = str(creation_spy["pydantic_kwargs"]["instructions"])
@@ -193,8 +193,8 @@ async def test_the_runtime_refuses_it_when_its_organization_s_contexts_cannot_be
     request = CreateAgentRequest(
         name="board-pack",
         agent_spec_id="writer-a2a",
-        app_spec={**APP, "context": ["board-reporting"]},
-        app_instance={"app_uid": "app-1", "organization_uid": "01ORG"},
+        agentspec={**APP, "context": ["board-reporting"]},
+        agentspec_instance={"agentspec_uid": "app-1", "organization_uid": "01ORG"},
     )
     with pytest.raises(HTTPException) as refused:
         await create_agent(request, http)
@@ -431,8 +431,8 @@ class TestADisabledContext:
         request = CreateAgentRequest(
             name="board-pack",
             agent_spec_id="writer-a2a",
-            app_spec=APP,
-            app_instance={"app_uid": "app-1", "organization_uid": "01ORG"},
+            agentspec=APP,
+            agentspec_instance={"agentspec_uid": "app-1", "organization_uid": "01ORG"},
         )
         await create_agent(request, http)
         told = str(creation_spy["pydantic_kwargs"]["instructions"])
@@ -451,8 +451,8 @@ class TestADisabledContext:
         request = CreateAgentRequest(
             name="board-pack",
             agent_spec_id="writer-a2a",
-            app_spec=APP,
-            app_instance={"app_uid": "app-1", "organization_uid": "01ORG"},
+            agentspec=APP,
+            agentspec_instance={"agentspec_uid": "app-1", "organization_uid": "01ORG"},
         )
         with pytest.raises(HTTPException) as refused:
             await create_agent(request, http)

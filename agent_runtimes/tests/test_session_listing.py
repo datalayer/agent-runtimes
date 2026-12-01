@@ -67,7 +67,7 @@ def store(tmp_path: Path) -> Iterator[FileSessionStore]:
 def _seed(
     store: FileSessionStore, uid: str, entries: List[Dict[str, Any]], owner: str = "ada"
 ) -> None:
-    asyncio.run(store.append(uid, entries, app_uid="app-1", opened_by=owner, version=3))
+    asyncio.run(store.append(uid, entries, agentspec_uid="app-1", opened_by=owner, version=3))
 
 
 def _open(
@@ -79,7 +79,7 @@ def _open(
             headers=as_(person),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": opener,
                 "session": uid,
@@ -93,7 +93,7 @@ def test_the_list_holds_the_held_and_the_recorded_paged_and_filtered(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-l001")
     _open(remote, "session-l002")
     _seed(
@@ -209,7 +209,7 @@ def test_a_recorded_session_is_answered_to_its_owner_alone(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _seed(
         store,
         "session-l020",
@@ -243,7 +243,7 @@ def test_a_title_from_the_first_turn_renamed_and_archived(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(
         remote,
         "session-l030",
@@ -381,7 +381,7 @@ def test_a_session_is_deleted_by_its_owner_alone_and_an_open_one_is_refused(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     paused = {"kind": "paused", "summary": "paused", "payload": {"state": "paused"}}
     _seed(store, "session-d001", [OPENED, _turn("a"), paused])
     # A stranger's is a 404, and nothing is deleted.

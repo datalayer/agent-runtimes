@@ -40,7 +40,7 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     runtime,
 )
 
-DEPLOYMENT = {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 4}
+DEPLOYMENT = {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 4}
 
 
 def digest() -> tuple[Agent, List[str]]:
@@ -243,7 +243,7 @@ def test_the_scheduler_s_start_session_runs_the_handler_on_the_runtime(
         payload={
             "name": "digest",
             "transport": "ag-ui",
-            "app_instance": {**DEPLOYMENT, "woken_by": woken(2)},
+            "agentspec_instance": {**DEPLOYMENT, "woken_by": woken(2)},
         },
         prompt="Write the Monday digest.",
         client=httpx.Client(transport=InProcess()),
@@ -269,8 +269,8 @@ def test_the_runtime_s_agent_of_a_woken_deployment_knows_nobody_is_present(
         request = CreateAgentRequest(
             name=name,
             transport="ag-ui",
-            app_spec=application.document,
-            app_instance=instance,
+            agentspec=application.document,
+            agentspec_instance=instance,
         )
         asyncio.run(create_agent(request, _DummyRequest()))
         capabilities = creation_spy["pydantic_kwargs"]["capabilities"]
@@ -322,7 +322,7 @@ async def tick(session: Session) -> None:
 """
 
 TICK_CODE = {"file": "app.py", "text": TICK_SOURCE}
-TICK_DEPLOYMENT = {"app_uid": "app-14", "deployment_uid": "dep-14", "version": 2}
+TICK_DEPLOYMENT = {"agentspec_uid": "app-14", "deployment_uid": "dep-14", "version": 2}
 
 
 def tick_spec() -> Dict[str, Any]:
@@ -369,19 +369,19 @@ def test_no_payload_that_makes_a_deployments_agent_carries_code() -> None:
     spec = tick_spec()
     woken_by = {"kind": "schedule", "position": 1}
     woken = session_payload(
-        spec, app_uid="app-14", deployment_uid="dep-14", version=2, woken_by=woken_by
+        spec, agentspec_uid="app-14", deployment_uid="dep-14", version=2, woken_by=woken_by
     )
     assert "app_code" not in woken
-    assert woken["app_instance"]["woken_by"] == woken_by
+    assert woken["agentspec_instance"]["woken_by"] == woken_by
     kept = deployment_runtime_payload(
-        spec, app_uid="app-14", deployment_uid="dep-14", version=2
+        spec, agentspec_uid="app-14", deployment_uid="dep-14", version=2
     )
     assert "app_code" not in kept
-    assert kept["app_instance"]["version"] == 2
+    assert kept["agentspec_instance"]["version"] == 2
     with pytest.raises(TypeError):
         session_payload(  # type: ignore[call-arg]
             spec,
-            app_uid="app-14",
+            agentspec_uid="app-14",
             deployment_uid="dep-14",
             version=2,
             woken_by=woken_by,
@@ -389,7 +389,7 @@ def test_no_payload_that_makes_a_deployments_agent_carries_code() -> None:
         )
     with pytest.raises(TypeError):
         deployment_runtime_payload(  # type: ignore[call-arg]
-            spec, app_uid="app-14", deployment_uid="dep-14", version=2, code=TICK_CODE
+            spec, agentspec_uid="app-14", deployment_uid="dep-14", version=2, code=TICK_CODE
         )
 
 
@@ -406,8 +406,8 @@ def test_a_request_that_carries_code_is_refused() -> None:
                 **{
                     "name": "r14-carried",
                     "transport": "ag-ui",
-                    "app_spec": tick_spec(),
-                    "app_instance": TICK_DEPLOYMENT,
+                    "agentspec": tick_spec(),
+                    "agentspec_instance": TICK_DEPLOYMENT,
                     key: TICK_CODE,
                 }
             )
@@ -429,8 +429,8 @@ def test_a_request_that_carries_code_is_refused_by_the_route() -> None:
         json={
             "name": "r14-carried",
             "transport": "ag-ui",
-            "app_spec": tick_spec(),
-            "app_instance": TICK_DEPLOYMENT,
+            "agentspec": tick_spec(),
+            "agentspec_instance": TICK_DEPLOYMENT,
             "app_code": TICK_CODE,
         },
     )
@@ -465,8 +465,8 @@ def test_the_create_route_runs_the_deployments_code_in_its_principals_name_only(
         request = CreateAgentRequest(
             name=name,
             transport="ag-ui",
-            app_spec=spec,
-            app_instance=instance,
+            agentspec=spec,
+            agentspec_instance=instance,
         )
         asyncio.run(create_agent(request, _Bearing()))
 
@@ -482,14 +482,14 @@ def test_the_create_route_runs_the_deployments_code_in_its_principals_name_only(
         # catalogue has none for it either.
         assert sessions.code_of(load_agent(spec), "another-agent") is None
         # A Preview — no deployment — reads no code.
-        create("r14-preview", {"app_uid": "app-14", "version": 2})
+        create("r14-preview", {"agentspec_uid": "app-14", "version": 2})
         assert len(asked) == 1
         assert sessions.code_of(load_agent(spec), "r14-preview") is None
         # A deployment's agent that does not say the version it runs.
         with pytest.raises(HTTPException) as refused:
-            create("r14-unversioned", {"app_uid": "app-14", "deployment_uid": "dep-14"})
+            create("r14-unversioned", {"agentspec_uid": "app-14", "deployment_uid": "dep-14"})
         assert refused.value.status_code == 422
-        assert "app_instance.version" in refused.value.detail
+        assert "agentspec_instance.version" in refused.value.detail
         # Code of another agent, or that does not load, is refused.
         codes["dep-14"] = {
             "file": "app.py",
@@ -620,8 +620,8 @@ def test_the_deployed_version_is_the_authority_over_a_code_that_says_none(
         request = CreateAgentRequest(
             name=name,
             transport="ag-ui",
-            app_spec=deployed,
-            app_instance=TICK_DEPLOYMENT,
+            agentspec=deployed,
+            agentspec_instance=TICK_DEPLOYMENT,
         )
         asyncio.run(create_agent(request, _Bearing()))
 
@@ -681,7 +681,7 @@ def test_the_agent_a_kept_runtime_is_made_with_runs_the_deployments_code(
         for name, code in (("r14-kept", TICK_CODE), ("r14-kept-spec", None)):
             codes["dep-14"] = code
             payload = deployment_runtime_payload(
-                spec, app_uid="app-14", deployment_uid="dep-14", version=2
+                spec, agentspec_uid="app-14", deployment_uid="dep-14", version=2
             )
             request = CreateAgentRequest(**{**payload, "name": name})
             # Made with the key the keeper started the runtime with.
@@ -902,7 +902,7 @@ def test_a_kept_runtimes_code_keeps_each_turn_and_takes_feedback(
     principal.use_asker(ask)
     principal.forget_principal_token("dep-24")
     application = _kept_answering(answers_itself)
-    kept = {"app_uid": "app-24", "deployment_uid": "dep-24", "version": 4}
+    kept = {"agentspec_uid": "app-24", "deployment_uid": "dep-24", "version": 4}
     runtime.make("p24-kept", application.document, kept)
     sessions.serve_agent_code("p24-kept", application)
     routes._RUNNING.clear()
@@ -994,8 +994,8 @@ def test_the_runtimes_application_is_its_kept_agents(
                 CreateAgentRequest(
                     name="r24-kept-agent",
                     transport="ag-ui",
-                    app_spec=spec,
-                    app_instance=TICK_DEPLOYMENT,
+                    agentspec=spec,
+                    agentspec_instance=TICK_DEPLOYMENT,
                 ),
                 _Bearing(),
             )

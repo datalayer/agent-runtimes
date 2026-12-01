@@ -90,9 +90,9 @@ class Paused:
     """`FILE` or `RECORD`: where its conversation is kept."""
     started_at: str
     turns: int = 0
-    app_uid: str = ""
+    agentspec_uid: str = ""
     """The agent its record names: a catalogue's id, the Studio's uid, or ``agent:<agentspec>``."""
-    app_name: str = ""
+    agentspec_name: str = ""
     """An agent's name, when the catalogue or the caller's deployments say it."""
     deployment_uid: str = ""
     """The deployment it is a session of, or ``""`` for a Preview and an agent's."""
@@ -117,7 +117,8 @@ class Paused:
     def resumable(self) -> bool:
         """Whether `agent` resumes it from the terminal."""
         return not self.why_not and bool(
-            self.team_run or (self.agent if self.kind == "agent" else self.app_uid)
+            self.team_run
+            or (self.agent if self.kind == "agent" else self.agentspec_uid)
         )
 
 
@@ -148,8 +149,8 @@ def resume_plan(row: Paused) -> ResumePlan:
     # An agent's session names its agentspec in its agent's uid; the
     # agent of its record is the one its runtime called it by.
     agent = (
-        row.app_uid[len("agent:") :]
-        if row.kind == "agent" and row.app_uid.startswith("agent:")
+        row.agentspec_uid[len("agent:") :]
+        if row.kind == "agent" and row.agentspec_uid.startswith("agent:")
         else row.agent
     )
     return ResumePlan(
@@ -157,7 +158,7 @@ def resume_plan(row: Paused) -> ResumePlan:
         agent=agent,
         cloud=row.where == ON_DATALAYER,
         session_store=FILE if row.store == FILE else "",
-        application=row.app_uid
+        application=row.agentspec_uid
         if row.kind == "application" and not row.team_run
         else "",
         deployment=row.deployment_uid,
@@ -307,11 +308,13 @@ def paused_of(
         if session.get("state") not in states or session.get("archived"):
             continue
         instance = session.get("instance") or {}
-        app_uid = str(session.get("app_uid") or instance.get("app_uid") or "")
+        agentspec_uid = str(
+            session.get("agentspec_uid") or instance.get("agentspec_uid") or ""
+        )
         deployment_uid = str(
             session.get("deployment_uid") or instance.get("deployment_uid") or ""
         )
-        kind = session_kind(app_uid)
+        kind = session_kind(agentspec_uid)
         runs_on = session.get("runs_on") or {}
         deployment = deployments.get(deployment_uid) or {}
         why_not = address = team_run = ""
@@ -335,17 +338,17 @@ def paused_of(
             # On Datalayer a runtime starts an agentspec of the catalogue:
             # one that left it cannot be started again.
             spec = (
-                app_uid[len("agent:") :]
-                if app_uid.startswith("agent:")
+                agentspec_uid[len("agent:") :]
+                if agentspec_uid.startswith("agent:")
                 else str(session.get("agent") or "")
             )
             if spec and not in_catalogue(spec):
                 why_not = AGENT_WHY_NOT.format(agent=spec)
-        app_name = ""
+        agentspec_name = ""
         if kind == "application":
-            app_name = (
-                str(deployment.get("app_name") or "")
-                or names.get(app_uid, "")
+            agentspec_name = (
+                str(deployment.get("agentspec_name") or "")
+                or names.get(agentspec_uid, "")
                 or str((session.get("app") or {}).get("name") or "")
             )
         rows.append(
@@ -360,8 +363,8 @@ def paused_of(
                 store=store,
                 started_at=str(session.get("started_at") or ""),
                 turns=int(session.get("turns") or 0),
-                app_uid=app_uid,
-                app_name=app_name,
+                agentspec_uid=agentspec_uid,
+                agentspec_name=agentspec_name,
                 deployment_uid=deployment_uid,
                 why_not=why_not,
                 address=address,
@@ -627,7 +630,7 @@ def clone_command(row: Paused) -> str:
     """
     if row.team_run:
         return f"agent-teams sessions clone {row.team_run}"
-    if row.app_uid.startswith("team:"):
+    if row.agentspec_uid.startswith("team:"):
         return "agent-teams sessions clone <run> (`agent-teams sessions list --all` names its run)"
     return f"agent sessions clone {row.uid}" + (
         " --cloud" if row.where == ON_DATALAYER else ""
@@ -666,7 +669,9 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
         for part in (
             f"{'Agent' if row.kind == 'agent' else 'Application'} session",
             # An agent's by its agentspec; an agent's by its name.
-            row.agent if row.kind == "agent" else (row.app_name or row.app_uid),
+            row.agent
+            if row.kind == "agent"
+            else (row.agentspec_name or row.agentspec_uid),
             f"“{title}”",
             # Its uid, the same wherever it lives: what `--resume` takes.
             row.uid,

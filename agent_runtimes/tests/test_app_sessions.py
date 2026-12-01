@@ -193,7 +193,7 @@ class Runtime:
         plugins.register_app(app)
         recorder = AgentRecorder(
             app=app,
-            app_uid=str(instance.get("app_uid") or ""),
+            agentspec_uid=str(instance.get("agentspec_uid") or ""),
             deployment_uid=str(instance.get("deployment_uid") or ""),
             version=int(instance.get("version") or 0),
             send=self.send,
@@ -209,14 +209,14 @@ class Runtime:
                 PydanticAIAdapter(agent, agent_id=agent_id), agent_id=agent_id
             ),
         )
-        agents._agentspecs[agent_id] = {"app_spec": spec, "app_instance": instance}
+        agents._agentspecs[agent_id] = {"agentspec": spec, "agentspec_instance": instance}
         keep_agent_recorder(agent_id, recorder)
         self.models[agent_id] = model
         return model
 
     def entries(self, kind: str) -> List[Dict[str, Any]]:
         return [
-            {**entry, "app_uid": body["app_uid"], "session_uid": body["session_uid"]}
+            {**entry, "agentspec_uid": body["agentspec_uid"], "session_uid": body["session_uid"]}
             for body in self.records
             for entry in body["entries"]
             if entry["kind"] == kind
@@ -226,7 +226,7 @@ class Runtime:
 class Verifier:
     """Each token is the person it names."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         if token == "expired":
             raise CallerRefused(401, "The token has expired.")
         return Caller(kind="person", uid=token)
@@ -289,7 +289,7 @@ def test_a_preview_session_starts_answers_and_is_recorded_as_the_person(
     runtime: Runtime, remote: TestClient
 ) -> None:
     model = runtime.make(
-        "notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3}
+        "notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3}
     )
     started = events_of(
         remote.post(
@@ -297,7 +297,7 @@ def test_a_preview_session_starts_answers_and_is_recorded_as_the_person(
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "Hello",
                 "session": "session-0001",
@@ -377,7 +377,7 @@ def test_a_deployments_session_acts_as_its_principal_and_a_preview_is_not_it(
     runtime.make(
         "notes-assistant",
         ASSISTANT,
-        {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
+        {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
     )
     refused = remote.post(
         "/api/v1/agents/sessions", headers=as_("ada"), json={"agent": "notes-assistant"}
@@ -443,7 +443,7 @@ def test_a_deployments_session_is_held_only_by_whom_its_level_lets_in(
     runtime.make(
         "notes-assistant",
         ASSISTANT,
-        {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
+        {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
     )
     start = {
         "agent": "notes-assistant",
@@ -508,7 +508,7 @@ def test_nobody_signed_out_holds_a_session_of_a_deployment(
     runtime.make(
         "notes-assistant",
         public,
-        {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
+        {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2},
     )
     refused = remote.post(
         "/api/v1/agents/sessions",
@@ -522,7 +522,7 @@ def test_nobody_signed_out_holds_a_session_of_a_deployment(
 def test_the_chat_speaks_to_an_application_over_ag_ui_each_thread_a_session(
     runtime: Runtime, local: TestClient
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     run = {
         "threadId": "thread-0001",
         "runId": "run-1",
@@ -559,7 +559,7 @@ def test_the_chat_speaks_to_an_application_over_ag_ui_each_thread_a_session(
 def test_a_file_of_any_kind_is_put_in_the_sandbox_of_an_application_with_a_shell(
     runtime: Runtime, local: TestClient, tmp_path: Path
 ) -> None:
-    model = runtime.make("file-analyst", ANALYST, {"app_uid": "app-2"})
+    model = runtime.make("file-analyst", ANALYST, {"agentspec_uid": "app-2"})
     pdf = b"%PDF-1.7\x00\x01\x02 binary"
     events = events_of(
         local.post(
@@ -628,7 +628,7 @@ def _page_run(
 def test_without_a_shell_a_text_file_goes_in_the_message_and_anything_else_is_refused(
     runtime: Runtime, local: TestClient
 ) -> None:
-    model = runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    model = runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     url = "/api/v1/agents/agents/notes-assistant/ag-ui/"
     csv = b"a,b\n1,2\n"
     events = events_of(
@@ -730,7 +730,7 @@ def test_without_a_shell_a_text_file_goes_in_the_message_and_anything_else_is_re
 
 
 def test_settings_change_stop_and_resume(runtime: Runtime, local: TestClient) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     events_of(
         local.post(
             "/api/v1/agents/sessions",
@@ -793,7 +793,7 @@ def test_settings_change_stop_and_resume(runtime: Runtime, local: TestClient) ->
 def test_end_and_logout(runtime: Runtime, remote: TestClient) -> None:
     """Ended, a session is no longer held, its record stays; signing out ends
     the caller's sessions, nobody else's."""
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     for person, uid in (
         ("ada", "session-0011"),
         ("ada", "session-0012"),
@@ -1114,7 +1114,7 @@ async def _nothing() -> None:
 def test_a_session_this_runtime_no_longer_holds_resumes_from_its_record(
     runtime: Runtime, local: TestClient
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     events_of(
         local.post(
             "/api/v1/agents/sessions",
@@ -1128,7 +1128,7 @@ def test_a_session_this_runtime_no_longer_holds_resumes_from_its_record(
     # The runtime restarted: the session is only in its record, and its
     # agent's agent is made again.
     sessions.forget_sessions()
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     read: List[str] = []
 
     async def reader(uid: str, bearer: str) -> List[Dict[str, Any]]:
@@ -1203,7 +1203,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
     """The Python example asks for its file with `session.ask`: a file given on
     the page answers it — with its run, or after it asked. A page's block
     sends a message with its files, as its page does."""
-    model = runtime.make("report-from-a-file", REPORT, {"app_uid": "app-3"})
+    model = runtime.make("report-from-a-file", REPORT, {"agentspec_uid": "app-3"})
     csv = b"region,amount\nnorth,10\nsouth,20\n"
     file = {
         "name": "orders.csv",
@@ -1341,7 +1341,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
 def test_report_from_a_file_over_ag_ui_as_its_page_runs_it(
     runtime: Runtime, local: TestClient
 ) -> None:
-    runtime.make("report-from-a-file", REPORT, {"app_uid": "app-3"})
+    runtime.make("report-from-a-file", REPORT, {"agentspec_uid": "app-3"})
     csv = b"a\n1\n"
     events = events_of(
         local.post(
@@ -1401,7 +1401,7 @@ def test_the_title_bars_drop_downs_are_told_to_its_agent_for_that_run(
     does not have is refused, and nothing of it is kept in the conversation."""
     from pydantic_ai.messages import ModelRequest
 
-    model = runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
+    model = runtime.make("notes-assistant", dict(ASSISTANT), {"agentspec_uid": "app-1"})
     told: List[str] = []
     heard = model.said
 
@@ -1472,7 +1472,7 @@ def test_the_mode_a_run_says_is_told_to_its_agent_for_that_run(
         **ASSISTANT,
         "interface": {**ASSISTANT["interface"], "modes": [DEPTH]},
     }
-    model = runtime.make("notes-assistant", spec, {"app_uid": "app-1"})
+    model = runtime.make("notes-assistant", spec, {"agentspec_uid": "app-1"})
     told: List[str] = []
     heard = model.said
 
@@ -1568,7 +1568,7 @@ def test_a_conversation_keeps_the_profile_it_started_with(
             "profiles": PROFILES,
         },
     }
-    runtime.make("notes-assistant", spec, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", spec, {"agentspec_uid": "app-1"})
     forwarded: List[Dict[str, Any]] = []
 
     async def forward(
@@ -1667,7 +1667,7 @@ def test_its_code_is_told_the_settings_the_page_changed_and_the_profile(
         await session.send(f"{session.profile}: {session.settings['tone']}: {text}")
 
     sessions.serve_code(app)
-    runtime.make("notes-desk", app.document, {"app_uid": "app-9"})
+    runtime.make("notes-desk", app.document, {"agentspec_uid": "app-9"})
     run = {
         "threadId": "thread-settings",
         "runId": "run-1",
@@ -1736,7 +1736,7 @@ def test_a_test_that_is_a_conversation_is_played_on_the_session_api(
     runtime.make(
         "customer-interview",
         spec,
-        {"app_uid": "app-ci", "version": 1, "purpose": "test"},
+        {"agentspec_uid": "app-ci", "version": 1, "purpose": "test"},
     )
     played = agent_client.run_cloud_app_conversation(
         ingress="http://runtime",
@@ -1821,7 +1821,7 @@ def test_a_conversation_declined_is_answered_and_a_wrong_turn_refused(
     runtime.make(
         "customer-interview",
         dump_agent(spec_of("customer-interview")),
-        {"app_uid": "app-ci", "version": 1, "purpose": "test"},
+        {"agentspec_uid": "app-ci", "version": 1, "purpose": "test"},
     )
     played = agent_client.run_cloud_app_conversation(
         ingress="http://runtime",

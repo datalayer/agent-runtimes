@@ -126,7 +126,7 @@ async def read_claims(deployment_uid: str) -> dict[str, Any]:
         What `principal._ask_ai_agents` answers for a token it holds, with the
         placeholder in the token's place: ``access_token`` (the placeholder),
         ``expires_in``, ``principal_uid`` and ``claims`` (``account_uid``,
-        ``agent_uid``, ``app_uid``, ``task_grant_uid``, ``task_id``, ``exp``).
+        ``agent_uid``, ``agentspec_uid``, ``task_grant_uid``, ``task_id``, ``exp``).
 
     Raises
     ------
@@ -181,8 +181,8 @@ async def read_claims(deployment_uid: str) -> dict[str, Any]:
         )
     claims = dict(answer.get("claims") or {})
     claims.update(account_uid=owner, agent_uid=principal)
-    if answer.get("app_uid"):
-        claims["app_uid"] = str(answer["app_uid"])
+    if answer.get("agentspec_uid"):
+        claims["agentspec_uid"] = str(answer["agentspec_uid"])
     return {
         "access_token": PLACEHOLDER,
         "expires_in": max(0, int(float(answer.get("expires_at") or 0) - time.time())),

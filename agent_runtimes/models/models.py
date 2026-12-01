@@ -191,51 +191,51 @@ def _normalize_ai_inference_base_url(raw_url: str | None) -> str:
 #: The headers datalayer-ai-inference reads the agent and deployment
 #: of a call from, and stamps on its usage record. Spelled as
 #: ``datalayer_common.usage_dimensions`` spells them.
-APP_UID_HEADER = "X-Datalayer-App-Uid"
+AGENTSPEC_UID_HEADER = "X-Datalayer-Agentspec-Uid"
 DEPLOYMENT_UID_HEADER = "X-Datalayer-Deployment-Uid"
 
 #: The agent instance each agent of this runtime serves, by agent id:
 #: what a model resolved again for one request (the Vercel AI transport) is
 #: attributed with, as the agent's own model was at creation.
-_APP_INSTANCES: dict[str, dict[str, Any]] = {}
+_AGENTSPEC_INSTANCES: dict[str, dict[str, Any]] = {}
 
 
-def remember_app_instance(
-    agent_id: str, app_instance: Mapping[str, Any] | None
+def remember_agentspec_instance(
+    agent_id: str, agentspec_instance: Mapping[str, Any] | None
 ) -> None:
     """Keep the agent instance an agent serves; ``None`` forgets it."""
-    if app_instance:
-        _APP_INSTANCES[agent_id] = dict(app_instance)
+    if agentspec_instance:
+        _AGENTSPEC_INSTANCES[agent_id] = dict(agentspec_instance)
     else:
-        _APP_INSTANCES.pop(agent_id, None)
+        _AGENTSPEC_INSTANCES.pop(agent_id, None)
 
 
-def app_instance_of(agent_id: str | None) -> dict[str, Any] | None:
+def agentspec_instance_of(agent_id: str | None) -> dict[str, Any] | None:
     """The agent instance an agent serves, or ``None``."""
-    return _APP_INSTANCES.get(agent_id or "")
+    return _AGENTSPEC_INSTANCES.get(agent_id or "")
 
 
 def agents_serving_apps() -> list[str]:
     """The agents of this runtime that serve an agent, by id."""
-    return list(_APP_INSTANCES)
+    return list(_AGENTSPEC_INSTANCES)
 
 
-def app_usage_headers(app_instance: Mapping[str, Any] | None) -> dict[str, str]:
+def app_usage_headers(agentspec_instance: Mapping[str, Any] | None) -> dict[str, str]:
     """The headers naming an agent's instance on a model call.
 
-    Its ``app_uid`` and, when it is a deployment's, its ``deployment_uid``:
+    Its ``agentspec_uid`` and, when it is a deployment's, its ``deployment_uid``:
     ai-inference meters the call on the caller's account with both, so the
     owner reads what each agent and each deployment spent. A Preview
     or a test has its agent and no deployment; an agent no
     agent runs sends neither.
     """
-    if not app_instance:
+    if not agentspec_instance:
         return {}
-    app_uid = str(app_instance.get("app_uid") or "").strip()
-    if not app_uid:
+    agentspec_uid = str(agentspec_instance.get("agentspec_uid") or "").strip()
+    if not agentspec_uid:
         return {}
-    headers = {APP_UID_HEADER: app_uid}
-    deployment_uid = str(app_instance.get("deployment_uid") or "").strip()
+    headers = {AGENTSPEC_UID_HEADER: agentspec_uid}
+    deployment_uid = str(agentspec_instance.get("deployment_uid") or "").strip()
     if deployment_uid:
         headers[DEPLOYMENT_UID_HEADER] = deployment_uid
     return headers
@@ -266,7 +266,7 @@ def runtime_engine_headers(environ: Mapping[str, str] | None = None) -> dict[str
 
 
 def inference_usage_headers(
-    app_instance: Mapping[str, Any] | None,
+    agentspec_instance: Mapping[str, Any] | None,
     environ: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """Every header a model call through ai-inference is metered with.
@@ -274,7 +274,7 @@ def inference_usage_headers(
     The agent and deployment it serves (:func:`app_usage_headers`) and
     the engine it runs on (:func:`runtime_engine_headers`).
     """
-    return {**app_usage_headers(app_instance), **runtime_engine_headers(environ)}
+    return {**app_usage_headers(agentspec_instance), **runtime_engine_headers(environ)}
 
 
 def _create_inference_http_client(
@@ -529,13 +529,13 @@ def resolve_model_for_inference_provider(
     model: str,
     inference_provider: str | None = None,
     timeout: float = 60.0,
-    app_instance: Mapping[str, Any] | None = None,
+    agentspec_instance: Mapping[str, Any] | None = None,
 ) -> Any:
     """Return a model object/string honoring the requested inference provider.
 
     - ``local`` (default): preserves existing direct model behavior.
     - ``datalayer``: routes OpenAI-compatible requests through the
-      datalayer-ai-inference service URL, naming ``app_instance``'s
+      datalayer-ai-inference service URL, naming ``agentspec_instance``'s
       agent and deployment on every call (``app_usage_headers``).
     """
     # A local model is routed to the machine it runs on, whatever inference
@@ -615,7 +615,7 @@ def resolve_model_for_inference_provider(
         anonymous_shared_runtime,
     )
 
-    deployment = deployment_of(app_instance)
+    deployment = deployment_of(agentspec_instance)
     principal_at_egress = bool(
         deployment and not anonymous_shared_runtime() and egress_principal.at_egress()
     )
@@ -648,7 +648,7 @@ def resolve_model_for_inference_provider(
             http_client=_create_inference_http_client(
                 http_timeout,
                 source="datalayer-ai-inference",
-                headers=inference_usage_headers(app_instance),
+                headers=inference_usage_headers(agentspec_instance),
             ),
         )
     )
@@ -703,7 +703,7 @@ def model_of_request(agent_id: str | None, model: str) -> Any:
 
     provider = agent_inference_provider(agent_id)
     resolved = resolve_model_for_inference_provider(
-        model, provider, app_instance=app_instance_of(agent_id)
+        model, provider, agentspec_instance=agentspec_instance_of(agent_id)
     )
     if (
         isinstance(resolved, str)

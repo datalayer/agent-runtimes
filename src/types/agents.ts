@@ -133,7 +133,7 @@ export type AgentRuntimeData = {
   /** The deployment it serves (kind `agent`), `''` for none. */
   deployment_uid?: string;
   /** The agent it runs (kind `agent`), `''` for none. */
-  app_uid?: string;
+  agentspec_uid?: string;
   /** Its deployment's slug, `''` for none. */
   deployment_slug?: string;
   /** For a preview deployment's runtime, the version previewed; `0` otherwise. */

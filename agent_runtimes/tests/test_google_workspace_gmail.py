@@ -25,7 +25,7 @@ from agent_runtimes.agents import acting, principal
 from agent_runtimes.guardrails import credentials
 from agent_runtimes.mcp import google_workspace as gw
 from agent_runtimes.mcp.catalog_mcp_servers import get_catalog_server
-from agent_runtimes.models.models import remember_app_instance
+from agent_runtimes.models.models import remember_agentspec_instance
 
 AGENT = "agent-gmail"
 DEPLOYMENT = "dep-1"
@@ -42,12 +42,14 @@ def fresh() -> Any:
     gw.forget_tokens()
     gw.use_iam(None)
     gw.remember_gmail_connection(AGENT, None)
-    remember_app_instance(AGENT, None)
+    remember_agentspec_instance(AGENT, None)
 
 
 @pytest.fixture
 def deployed() -> None:
-    remember_app_instance(AGENT, {"app_uid": "01APP", "deployment_uid": DEPLOYMENT})
+    remember_agentspec_instance(
+        AGENT, {"agentspec_uid": "01APP", "deployment_uid": DEPLOYMENT}
+    )
 
 
 @pytest.fixture

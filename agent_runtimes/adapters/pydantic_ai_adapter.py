@@ -547,9 +547,11 @@ class PydanticAIAdapter(BaseAgent):
         with the process's key.
         """
         toolsets = await self._get_runtime_toolsets_async()
-        from ..models.models import app_instance_of
+        from ..models.models import agentspec_instance_of
 
-        if str((app_instance_of(self._agent_id) or {}).get("app_uid") or "").strip():
+        if str(
+            (agentspec_instance_of(self._agent_id) or {}).get("agentspec_uid") or ""
+        ).strip():
             from ..agents.principal import gateway_toolsets_of_the_run
             from ..agents.sessions import agent_code_toolset
 

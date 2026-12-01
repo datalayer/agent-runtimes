@@ -59,8 +59,8 @@ function opened(
     visitor: true,
     deployment: {
       uid: 'dep-1',
-      app_uid: ULID,
-      app_name: 'Research desk',
+      agentspec_uid: ULID,
+      agentspec_name: 'Research desk',
       slug: 'research',
     },
     spec,

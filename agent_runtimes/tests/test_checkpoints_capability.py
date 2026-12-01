@@ -195,11 +195,15 @@ async def test_routes_list_save_rewind_and_delete(agent_id: str) -> None:
     assert rewound["message_count"] == len(first.all_messages())
     assert len(stats.message_history) == len(first.all_messages())
 
-    one = client.get(f"/api/v1/runtime-agents/{agent_id}/checkpoints/{saved.json()['id']}")
+    one = client.get(
+        f"/api/v1/runtime-agents/{agent_id}/checkpoints/{saved.json()['id']}"
+    )
     assert one.status_code == 200
     assert len(one.json()["messages"]) == len(first.all_messages())
 
-    gone = client.delete(f"/api/v1/runtime-agents/{agent_id}/checkpoints/{saved.json()['id']}")
+    gone = client.delete(
+        f"/api/v1/runtime-agents/{agent_id}/checkpoints/{saved.json()['id']}"
+    )
     assert gone.json()["deleted"] == saved.json()["id"]
     assert (
         client.get(

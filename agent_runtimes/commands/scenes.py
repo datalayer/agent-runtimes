@@ -381,7 +381,7 @@ def stage_in_cloud(
 ) -> Tuple[Any, List[Any]]:
     """The scene's stage with every runtime member served over A2A on a cloud runtime of its own.
 
-    A member on a runtime is launched for its agent (``app_spec``), so
+    A member on a runtime is launched for its agent (``agentspec``), so
     that the runtime is given the secrets its connections declare and no
     other, then configured with it and served over A2A. One at an
     ``addresses`` entry is asked there instead, and nothing is launched for
@@ -424,7 +424,7 @@ def stage_in_cloud(
                 environment=environment,
                 minutes=minutes,
                 status=status,
-                app_spec=member.document,
+                agentspec=member.document,
             )
         except NotSignedIn:
             member.reason = "Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY."

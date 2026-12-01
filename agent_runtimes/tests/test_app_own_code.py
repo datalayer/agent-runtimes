@@ -86,7 +86,7 @@ def hosted(app: Agent, *turns: Any) -> tuple[AgentspecHost, MemoryChannel, list]
         app,
         channel,
         agent=lambda spec: PydanticAgent(scripted(*turns)),
-        recorder=AgentRecorder(app=spec, app_uid="app-1", send=send),
+        recorder=AgentRecorder(app=spec, agentspec_uid="app-1", send=send),
     )
     return host, channel, sent
 

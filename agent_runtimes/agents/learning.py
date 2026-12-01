@@ -108,7 +108,7 @@ class AgentLearningCapability(AbstractCapability[Any]):
     app: AgentSpec
     """The agent."""
 
-    app_uid: str = ""
+    agentspec_uid: str = ""
     """The agent on Datalayer: what its skills are kept under."""
 
     deployment_uid: str = ""
@@ -134,7 +134,10 @@ class AgentLearningCapability(AbstractCapability[Any]):
         """The skills its owner approved, read now; `NotLearned` when they cannot be."""
         answered = await self._post(
             "/skills/approved",
-            {"app_uid": self.app_uid, "deployment_uid": self.deployment_uid},
+            {
+                "agentspec_uid": self.agentspec_uid,
+                "deployment_uid": self.deployment_uid,
+            },
         )
         return [s for s in answered.get("skills") or [] if isinstance(s, dict)]
 
@@ -164,7 +167,7 @@ class AgentLearningCapability(AbstractCapability[Any]):
                 "Nothing is kept of a conversation without an account: no skill is "
                 "proposed from it. Go on without it."
             )
-        if not self.app_uid:
+        if not self.agentspec_uid:
             return (
                 "Skills are proposed for an agent saved on Datalayer, and "
                 "this one is run from its file: say that nothing was proposed."
@@ -173,7 +176,7 @@ class AgentLearningCapability(AbstractCapability[Any]):
             answered = await self._post(
                 "/skills/proposals",
                 {
-                    "app_uid": self.app_uid,
+                    "agentspec_uid": self.agentspec_uid,
                     "deployment_uid": self.deployment_uid,
                     "session_uid": current_session(),
                     "name": str(name or "").strip(),
@@ -200,7 +203,7 @@ class AgentLearningCapability(AbstractCapability[Any]):
         Args:
             name: The skill to read; none to list them.
         """
-        if not self.app_uid:
+        if not self.agentspec_uid:
             return "No skill was learned here: it is run from its file."
         try:
             approved = await self.approved()

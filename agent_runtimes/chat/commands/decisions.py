@@ -90,7 +90,9 @@ async def refresh(tux: "CliTux") -> Optional[dict[str, Any]]:
         return known[1]
     try:
         async with httpx.AsyncClient(headers=runtime_headers()) as client:
-            response = await client.get(f"{key[0]}/api/v1/runtime-agents/{key[1]}", timeout=5.0)
+            response = await client.get(
+                f"{key[0]}/api/v1/runtime-agents/{key[1]}", timeout=5.0
+            )
     except httpx.HTTPError:
         return None
     if response.status_code != 200 or "decisions" not in response.json():

@@ -31,7 +31,7 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401 
     creation_spy,
 )
 
-DEPLOYMENT = {"app_uid": "app-25", "deployment_uid": "dep-25", "version": 2}
+DEPLOYMENT = {"agentspec_uid": "app-25", "deployment_uid": "dep-25", "version": 2}
 
 NOTES = {
     "schema": "agent/v1",
@@ -54,7 +54,7 @@ def _created(
     from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
 
     request = CreateAgentRequest(
-        name=name, transport="ag-ui", app_spec=spec, app_instance=instance
+        name=name, transport="ag-ui", agentspec=spec, agentspec_instance=instance
     )
     asyncio.run(create_agent(request, _DummyRequest()))
     return list(creation_spy["pydantic_kwargs"]["capabilities"])
@@ -73,7 +73,7 @@ def test_a_deployments_agent_on_a_runtime_can_save_to_its_granted_space(
 ) -> None:
     capabilities = _created(creation_spy, "r25-deployed", NOTES, DEPLOYMENT)
     [saving] = [c for c in capabilities if isinstance(c, AgentSavingCapability)]
-    assert saving.app_uid == "app-25" and saving.deployment_uid == "dep-25"
+    assert saving.agentspec_uid == "app-25" and saving.deployment_uid == "dep-25"
     assert SAVE_TOOL == "save_to_space"
     assert SAVE_TOOL in saving.get_toolset().tools
 
@@ -89,7 +89,7 @@ def test_the_route_builds_exactly_what_the_terminal_builds(
     in_terminal = app_capabilities(
         app,
         recorder=AgentRecorder(
-            app=app, app_uid="app-25", deployment_uid="dep-25", version=2
+            app=app, agentspec_uid="app-25", deployment_uid="dep-25", version=2
         ),
         agent_id="r25-same",
     )
@@ -110,7 +110,7 @@ def test_the_route_builds_exactly_what_the_terminal_builds(
     # which agent.
     rules = on_runtime[0]
     assert rules.notify is not None and rules.granted is not None
-    assert rules.app_uid == "app-25" and on_runtime[1].app_uid == "app-25"
+    assert rules.agentspec_uid == "app-25" and on_runtime[1].agentspec_uid == "app-25"
     assert rules.unattended is not None
 
 
@@ -119,7 +119,7 @@ def test_a_preview_without_a_granted_space_has_no_saving_tool(
 ) -> None:
     plain = {k: v for k, v in NOTES.items() if k != "permissions"}
     capabilities = _created(
-        creation_spy, "r25-plain", plain, {"app_uid": "app-25", "version": 2}
+        creation_spy, "r25-plain", plain, {"agentspec_uid": "app-25", "version": 2}
     )
     assert not any(isinstance(c, AgentSavingCapability) for c in capabilities)
     # An agent the platform knows still learns and keeps its record.

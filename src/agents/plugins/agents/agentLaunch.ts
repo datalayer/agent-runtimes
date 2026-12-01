@@ -20,23 +20,23 @@ import {
 /**
  * The launch of the agent an agent is created with, or none.
  *
- * `app_spec` and `app_instance` are what `agentDatalayerCreatePayload` writes;
+ * `agentspec` and `agentspec_instance` are what `agentDatalayerCreatePayload` writes;
  * the launch sends them as `RuntimesClient.create` does in Python.
  */
 export function agentLaunchOf(
   createPayload: Record<string, unknown> | undefined,
 ): AgentLaunch | undefined {
-  const appSpec = createPayload?.app_spec;
-  if (!appSpec || typeof appSpec !== 'object') {
+  const agentspec = createPayload?.agentspec;
+  if (!agentspec || typeof agentspec !== 'object') {
     return undefined;
   }
-  const instance = (createPayload?.app_instance ?? {}) as Record<
+  const instance = (createPayload?.agentspec_instance ?? {}) as Record<
     string,
     unknown
   >;
-  const appUid =
-    typeof instance.app_uid === 'string' && instance.app_uid
-      ? instance.app_uid
+  const agentspecUid =
+    typeof instance.agentspec_uid === 'string' && instance.agentspec_uid
+      ? instance.agentspec_uid
       : undefined;
   const deploymentUid =
     typeof instance.deployment_uid === 'string' && instance.deployment_uid
@@ -55,8 +55,8 @@ export function agentLaunchOf(
   }
   const runtimeEngine = isRuntimeEngine(said) ? said : undefined;
   return {
-    appSpec: appSpec as Record<string, unknown>,
-    ...(appUid ? { appUid } : {}),
+    agentspec: agentspec as Record<string, unknown>,
+    ...(agentspecUid ? { agentspecUid } : {}),
     ...(deploymentUid ? { deploymentUid } : {}),
     ...(runtimeEngine ? { runtimeEngine } : {}),
   };

@@ -120,14 +120,14 @@ def test_a_refusing_hook_stops_the_operation_with_its_sentence_on_the_route(
 ) -> None:
     platform = _platform(("iam-sharing", Refusing(), "iam-sharing"))
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     events_of(
         remote.post(
             "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "One",
                 "session": "session-h002",
@@ -161,7 +161,7 @@ def test_the_audit_hook_writes_the_rows_and_the_otel_hook_a_span_each(
 ) -> None:
     from agent_runtimes.agents.loading import load_agent
 
-    recorder = AgentRecorder(app=load_agent(ASSISTANT), app_uid="app-1", send=runtime.send)
+    recorder = AgentRecorder(app=load_agent(ASSISTANT), agentspec_uid="app-1", send=runtime.send)
     recorder.opened("session-h003", "ada")
     session = Fake(
         uid="session-h003", recorder=recorder, _facts={"agent": "a", "harness": None}

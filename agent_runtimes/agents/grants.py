@@ -19,7 +19,7 @@ arguments name is one of them — an address, everyone at a domain
 covered: *to my team* is not *to anyone*.
 
 **Where they are read.** At the tool call, from IAM
-(`GET /api/iam/v1/oauth/task-grants/approvals/standing?app_uid=`), with the
+(`GET /api/iam/v1/oauth/task-grants/approvals/standing?agentspec_uid=`), with the
 token the agent acts with (`record.token_for`): a deployment's
 principal's — IAM answers its owner's, for its own agent only — else
 the person's whose Preview it is. Answers are kept `TTL_SECONDS`, so a revoke
@@ -67,7 +67,7 @@ class Approval:
     """One approval given in advance, as IAM answers it."""
 
     uid: str
-    app_uid: str
+    agentspec_uid: str
     action: str
     to: Tuple[str, ...]
     words: str
@@ -78,7 +78,7 @@ class Approval:
         """Read one approval as IAM answers it."""
         return cls(
             uid=str(raw.get("uid") or ""),
-            app_uid=str(raw.get("app_uid") or ""),
+            agentspec_uid=str(raw.get("agentspec_uid") or ""),
             action=str(raw.get("action") or ""),
             to=tuple(str(item).lower() for item in raw.get("to") or ()),
             words=str(raw.get("words") or ""),
@@ -182,7 +182,9 @@ class ApprovalsNotRead(RuntimeError):
     """The approvals could not be read, and why, in a sentence."""
 
 
-async def read_from_iam(app_uid: str, deployment_uid: str) -> List[Dict[str, Any]]:
+async def read_from_iam(
+    agentspec_uid: str, deployment_uid: str
+) -> List[Dict[str, Any]]:
     """The standing approvals of an agent, from IAM, with the token it acts with."""
     import httpx
     from datalayer_core.utils.urls import DatalayerURLs
@@ -200,7 +202,7 @@ async def read_from_iam(app_uid: str, deployment_uid: str) -> List[Dict[str, Any
     async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.get(
             f"{url.rstrip('/')}/api/iam/v1/oauth/task-grants/approvals/standing",
-            params={"app_uid": app_uid},
+            params={"agentspec_uid": agentspec_uid},
             headers={"Authorization": f"Bearer {token}"},
         )
     if response.status_code >= 300:
@@ -214,7 +216,7 @@ async def read_from_iam(app_uid: str, deployment_uid: str) -> List[Dict[str, Any
 class StandingApprovals:
     """The approvals given in advance for one agent, read at the tool call."""
 
-    app_uid: str
+    agentspec_uid: str
     deployment_uid: str = ""
     read: Read = read_from_iam
     #: Told why, when they could not be read: the person is asked instead.
@@ -231,10 +233,10 @@ class StandingApprovals:
         try:
             found = [
                 Approval.of(raw)
-                for raw in await self.read(self.app_uid, self.deployment_uid)
+                for raw in await self.read(self.agentspec_uid, self.deployment_uid)
             ]
         except Exception as error:  # noqa: BLE001 - no approval: the person is asked
-            logger.warning("Approvals of %s not read: %s", self.app_uid, error)
+            logger.warning("Approvals of %s not read: %s", self.agentspec_uid, error)
             if self.unread is not None:
                 self.unread(str(error))
             return []
@@ -246,7 +248,7 @@ class StandingApprovals:
     ) -> Optional[Approval]:
         """The approval covering a call, or None: then the person is asked."""
         for approval in await self.approvals():
-            if approval.app_uid == self.app_uid and covers(
+            if approval.agentspec_uid == self.agentspec_uid and covers(
                 approval, decision, arguments
             ):
                 return approval

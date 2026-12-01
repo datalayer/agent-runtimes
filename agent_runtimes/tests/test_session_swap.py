@@ -76,7 +76,7 @@ def _open(client: TestClient, uid: str) -> None:
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "One",
                 "session": uid,
@@ -94,7 +94,7 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
     remote: TestClient,  # noqa: F811 - the fixture
     rebinder: Any,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w001")
     live = sessions.session_of("session-w001")
     assert live is not None
@@ -161,7 +161,7 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     remote: TestClient,  # noqa: F811 - the fixture
     rebinder: Any,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w002")
     live = sessions.session_of("session-w002")
     assert live is not None
@@ -284,7 +284,7 @@ def test_the_old_agent_route_is_gone_and_the_agent_session_swaps_through_the_new
         410,
         "A session's agent is swapped at POST /api/v1/agents/sessions/session-w003/agent; this route is gone.",
     )
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w003")
     import httpx
 
@@ -319,7 +319,7 @@ def test_a_harness_whose_policy_cannot_be_read_is_refused_and_nothing_is_swapped
 
     from agent_runtimes.guardrails import shield_policy
 
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w004")
 
     def unreadable(*args: Any, **kwargs: Any) -> Any:

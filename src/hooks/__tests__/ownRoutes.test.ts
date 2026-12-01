@@ -86,11 +86,17 @@ describe('the routes a page asks besides an agent’s own', () => {
   });
 
   it('a launch for a deployment answers only its own; a Preview’s does not', () => {
-    const appSpec = { id: 'exchange-desk' };
+    const agentspec = { id: 'exchange-desk' };
     expect(
-      launchesOwnRoutesOnly({ appSpec, appUid: '01APP', deploymentUid: 'd-1' }),
+      launchesOwnRoutesOnly({
+        agentspec,
+        agentspecUid: '01APP',
+        deploymentUid: 'd-1',
+      }),
     ).toBe(true);
-    expect(launchesOwnRoutesOnly({ appSpec, appUid: '01APP' })).toBe(false);
+    expect(launchesOwnRoutesOnly({ agentspec, agentspecUid: '01APP' })).toBe(
+      false,
+    );
     expect(launchesOwnRoutesOnly(undefined)).toBe(false);
   });
 });

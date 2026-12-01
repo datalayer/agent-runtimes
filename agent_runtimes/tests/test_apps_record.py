@@ -73,7 +73,7 @@ def recorded(spec: AgentSpec, *turns: Any, **instance: Any) -> tuple[Agent, list
     send = kept_by_session(sent)
 
     instance = {"deployment_uid": "dep-1", **instance}
-    recorder = AgentRecorder(app=spec, app_uid="app-1", version=3, send=send, **instance)
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1", version=3, send=send, **instance)
     agent: Agent = Agent(
         scripted(*turns),
         capabilities=[
@@ -96,7 +96,7 @@ async def test_a_session_is_sent_with_what_it_did():
     assert len(sent) == 1
     body = sent[0]
     assert (
-        body["app_uid"],
+        body["agentspec_uid"],
         body["deployment_uid"],
         body["version"],
         body["keep_days"],
@@ -395,7 +395,7 @@ def feedback_recorder(include: list[str]) -> tuple[AgentRecorder, list]:
 
     send = kept_by_session(sent)
 
-    recorder = AgentRecorder(app=app(include), app_uid="app-1", version=3, send=send)
+    recorder = AgentRecorder(app=app(include), agentspec_uid="app-1", version=3, send=send)
     return recorder, sent
 
 
@@ -417,7 +417,7 @@ async def test_a_thumb_and_a_comment_are_kept_in_the_sessions_record():
     }
     # Sent at once, alone, under the session and the version it was about.
     assert len(sent) == 1
-    assert (sent[0]["session_uid"], sent[0]["app_uid"], sent[0]["version"]) == (
+    assert (sent[0]["session_uid"], sent[0]["agentspec_uid"], sent[0]["version"]) == (
         "thread-1",
         "app-1",
         3,
@@ -442,7 +442,7 @@ async def test_feedback_that_cannot_be_sent_is_said():
     async def refuse(body: dict) -> None:
         raise RecordNotSent("The record of app-1 was refused (403): no.")
 
-    recorder = AgentRecorder(app=app(["feedback"]), app_uid="app-1", send=refuse)
+    recorder = AgentRecorder(app=app(["feedback"]), agentspec_uid="app-1", send=refuse)
     recorder.start("thread-3")
     with pytest.raises(RecordNotSent, match="refused"):
         await recorder.feedback("thread-3", liked=True)
@@ -667,7 +667,7 @@ async def test_a_call_after_its_first_words_is_kept_in_the_record():
     sent: list = []
     recorder = AgentRecorder(
         app=app(["actions", "outputs"]),
-        app_uid="app-1",
+        agentspec_uid="app-1",
         version=3,
         send=kept_by_session(sent),
         deployment_uid="dep-1",

@@ -39,7 +39,7 @@ from starlette.testclient import WebSocketDenialResponse
 from agent_runtimes.app import create_app
 from agent_runtimes.agents.principal import OWN_ROUTES_ONLY
 from agent_runtimes.agents.anonymous_shared import OwnRoutesOnly, path_answered
-from agent_runtimes.models.models import remember_app_instance
+from agent_runtimes.models.models import remember_agentspec_instance
 
 SHIPPED = "shop-shipped"
 BOOTSTRAP = "chat-agent"
@@ -185,13 +185,13 @@ def mounted(app: FastAPI) -> List[Tuple[str, str]]:
 @pytest.fixture
 def deployment() -> Iterator[None]:
     """The runtime serves a deployment: its agent beside the one it was allocated with."""
-    remember_app_instance(
-        SHIPPED, {"app_uid": "01APP", "deployment_uid": "dep-7", "version": 1}
+    remember_agentspec_instance(
+        SHIPPED, {"agentspec_uid": "01APP", "deployment_uid": "dep-7", "version": 1}
     )
     try:
         yield
     finally:
-        remember_app_instance(SHIPPED, None)
+        remember_agentspec_instance(SHIPPED, None)
 
 
 def _through_the_gate(method: str, path: str, client: Tuple[str, int]) -> Any:
@@ -272,8 +272,8 @@ def test_a_runtime_serving_no_deployment_answers_every_route(
     mounted: List[Tuple[str, str]],
 ) -> None:
     # A Preview's agent (an agent, no deployment) changes nothing.
-    remember_app_instance(
-        SHIPPED, {"app_uid": "01APP", "deployment_uid": "", "version": 1}
+    remember_agentspec_instance(
+        SHIPPED, {"agentspec_uid": "01APP", "deployment_uid": "", "version": 1}
     )
     try:
         for method, path in mounted:
@@ -286,7 +286,7 @@ def test_a_runtime_serving_no_deployment_answers_every_route(
         for method, path, _ in DYNAMIC:
             assert _through_the_gate(method, path, OUTSIDE) is None
     finally:
-        remember_app_instance(SHIPPED, None)
+        remember_agentspec_instance(SHIPPED, None)
 
 
 def test_generic_routes_answer_a_runtime_serving_no_deployment(app: FastAPI) -> None:

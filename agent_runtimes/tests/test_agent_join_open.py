@@ -38,8 +38,8 @@ def _open(**fields: Any) -> Paused:
         "where": ON_DATALAYER,
         "store": "record",
         "started_at": "2026-11-12T15:30:13Z",
-        "app_uid": "01M785Z6PVBDHXQ53EZ8QPAJX6",
-        "app_name": "Cost check",
+        "agentspec_uid": "01M785Z6PVBDHXQ53EZ8QPAJX6",
+        "agentspec_name": "Cost check",
         "deployment_uid": "dep-1",
         "state": "open",
         "runs_on": "runtime",
@@ -98,7 +98,7 @@ def test_the_record_says_where_it_runs() -> None:
             {
                 "uid": "s-1",
                 "state": "open",
-                "app_uid": "agent:chat-agent",
+                "agentspec_uid": "agent:chat-agent",
                 "agent": "chat-agent",
                 "runs_on": {"kind": "agentcore", "arn": "arn:aws:x"},
             }
@@ -118,7 +118,7 @@ def test_somebody_elses_open_session_is_refused_in_a_sentence() -> None:
             {
                 "uid": "s-2",
                 "state": "open",
-                "app_uid": "app-9",
+                "agentspec_uid": "app-9",
                 "deployment_uid": "dep-of-somebody-else",
                 "agent": "crawler",
                 "runs_on": {"kind": "runtime", "uid": "theirs"},
@@ -188,7 +188,7 @@ def test_an_applications_open_session_is_joined_with_no_launch(
     monkeypatch.setattr(
         apps,
         "resumed_application",
-        lambda app_uid: (
+        lambda agentspec_uid: (
             {
                 "id": "decide",
                 "name": "Decide",

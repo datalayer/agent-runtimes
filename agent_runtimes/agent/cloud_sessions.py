@@ -27,6 +27,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional
 
+from agent_runtimes.agents.record import agentspec_uid_of_agent, session_kind
+
 #: Where Runtimes serves the Operator's sessions API.
 SESSIONS_PATH = "/api/runtimes/v1/sessions"
 
@@ -150,15 +152,17 @@ def as_listed(
     """
     content = content or {}
     runs = answer.get("runs") or {}
-    kind = "agent" if runs.get("kind") == "agent" else "application"
+    # Every session runs an agent (`runs.kind` agent): one naming its saved
+    # agent spec (`agentspecUid`) is that spec's, the others the agent's own.
     spec = str(runs.get("agentSpecId") or "")
-    app_uid = f"agent:{spec}" if kind == "agent" else str(runs.get("appUid") or "")
+    agentspec_uid = str(runs.get("agentspecUid") or "") or agentspec_uid_of_agent(spec)
+    kind = session_kind(agentspec_uid)
     last_activity = _moment(answer.get("last_activity_at"))
     return {
         "uid": str(answer.get("session_uid") or ""),
         "state": str(answer.get("state") or ""),
         "kind": kind,
-        "app_uid": app_uid,
+        "agentspec_uid": agentspec_uid,
         "deployment_uid": str(runs.get("deploymentUid") or ""),
         "agent": str(content.get("agent") or spec),
         "harness": str(runs.get("harness") or content.get("harness") or ""),

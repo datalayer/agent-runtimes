@@ -66,13 +66,13 @@ class Visitors:
     exempts: its ``/anonymous/whoami`` says ``turns_unlimited``.
     """
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         kind, _, rest = token.partition(":")
         if kind not in ("v", "u"):
             raise CallerRefused(403, ONLY_VISITORS)
         visitor, _, app = rest.partition(":")
         return Caller(
-            kind="visitor", uid=visitor, app_uid=app, turns_unlimited=kind == "u"
+            kind="visitor", uid=visitor, agentspec_uid=app, turns_unlimited=kind == "u"
         )
 
 
@@ -296,7 +296,7 @@ def test_the_anonymous_shared_runtime_refuses_a_person_and_asks_ai_inference_for
     )
     token = _token(sub="anonymous:j", aud=anonymous_shared.ANONYMOUS_AUDIENCE)
     caller = _verify(token)
-    assert caller == Caller(kind="visitor", uid="tab-ada-0001", app_uid="web-research")
+    assert caller == Caller(kind="visitor", uid="tab-ada-0001", agentspec_uid="web-research")
     assert caller.turns_unlimited is False
     assert asked == ["https://inference.example/api/ai-inference/v1/anonymous/whoami"]
     with pytest.raises(CallerRefused) as lapsed:
@@ -501,7 +501,7 @@ class Address:
             "visitor": True,
             "deployment": {
                 "uid": "dep-1",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": self.version,
                 "account_uid": "u-owner",
             },
@@ -519,8 +519,8 @@ class Address:
             agent_routes._agentspecs.pop(name, None)
         else:
             agent_routes._agentspecs[name] = {
-                "app_spec": body["app_spec"],
-                "app_instance": body["app_instance"],
+                "agentspec": body["agentspec"],
+                "agentspec_instance": body["agentspec_instance"],
             }
         return 200, ""
 
@@ -549,8 +549,8 @@ def test_an_address_is_made_here_once_and_again_when_its_version_moves(
     assert asyncio.run(ensure_address_agent("at:notes")) == "at-notes"
     assert [(name, bool(body)) for name, body in address.made] == [("at-notes", True)]
     made = address.made[0][1] or {}
-    assert made["app_instance"] == {
-        "app_uid": "app-1",
+    assert made["agentspec_instance"] == {
+        "agentspec_uid": "app-1",
         "deployment_uid": "dep-1",
         "version": 2,
         "visitor_app": "at:notes",
@@ -619,7 +619,7 @@ def made_address(runtime: Runtime) -> Iterator[Address]:
         """Make the agent as the create route does, and note it."""
         found.made.append((name, body))
         if body is not None:
-            runtime.make(name, body["app_spec"], body["app_instance"])
+            runtime.make(name, body["agentspec"], body["agentspec_instance"])
         return 200, ""
 
     use_address_resolver(found.resolve, make)
@@ -755,20 +755,20 @@ def kept_runtime(
     monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV, raising=False)
     monkeypatch.setenv(anonymous_shared.TURNS_ENV, "2")
     monkeypatch.setattr(routes, "VERIFIER", Visitors())
-    from agent_runtimes.models.models import remember_app_instance
+    from agent_runtimes.models.models import remember_agentspec_instance
 
-    kept = {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
+    kept = {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
     runtime.make("notes-assistant", ASSISTANT, kept)
     # As the create route keeps it: what says the runtime serves dep-1.
-    remember_app_instance("notes-assistant", kept)
+    remember_agentspec_instance("notes-assistant", kept)
     found = Address()
     found.runs_code = True
 
     async def make(name: str, body: Optional[Dict[str, Any]]) -> Tuple[int, str]:
         found.made.append((name, body))
         if body is not None:
-            runtime.make(name, body["app_spec"], body["app_instance"])
-            remember_app_instance(name, body["app_instance"])
+            runtime.make(name, body["agentspec"], body["agentspec_instance"])
+            remember_agentspec_instance(name, body["agentspec_instance"])
         return 200, ""
 
     use_address_resolver(found.resolve, make)
@@ -791,8 +791,8 @@ def test_the_kept_runtime_talks_to_a_visitor_of_its_own_address(
     assert said.status_code == 200, said.text
     assert said.json() == {"agent": "at-notes", "app_id": "notes-assistant"}
     [(name, body)] = address.made
-    assert body is not None and body["app_instance"] == {
-        "app_uid": "app-1",
+    assert body is not None and body["agentspec_instance"] == {
+        "agentspec_uid": "app-1",
         "deployment_uid": "dep-1",
         "version": 2,
         "visitor_app": "at:notes",
@@ -866,7 +866,7 @@ def test_a_visitors_token_is_verified_where_a_deployment_is_served(
     token = _token(sub="anonymous:j", aud=anonymous_shared.ANONYMOUS_AUDIENCE)
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     assert _verify(token) == Caller(
-        kind="visitor", uid="tab-ada-0001", app_uid="at:notes"
+        kind="visitor", uid="tab-ada-0001", agentspec_uid="at:notes"
     )
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: False)
     with pytest.raises(CallerRefused) as refused:

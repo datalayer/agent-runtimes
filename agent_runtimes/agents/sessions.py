@@ -11,7 +11,7 @@ are `agent_runtimes.routes.agentspecs`'; this module is what they drive.
 A session is one conversation of one caller with one agent, by its
 uid, which is also its AG-UI thread and the session its record is kept under.
 It is opened on the agent the platform made for the agent —
-`POST /api/v1/runtime-agents` with its ``app_spec`` and ``app_instance`` — and runs
+`POST /api/v1/runtime-agents` with its ``agentspec`` and ``agentspec_instance`` — and runs
 as that agent does: a deployment's as its agent's principal, a
 Preview's as the person.
 
@@ -120,8 +120,8 @@ from agent_runtimes.agents.page_tools import PageCalls
 from agent_runtimes.agents.pages import AGENT_PAGE, page_values
 from agent_runtimes.agents.record import (
     AgentRecorder,
-    agent_app_uid,
     agent_recorder,
+    agentspec_uid_of_agent,
     runtime_runs_on,
     send_later,
     session_kind,
@@ -704,7 +704,7 @@ class LiveSession:
     agent_id: str
     app: AgentSpec
     instance: Dict[str, Any]
-    """What the platform runs: ``app_uid``, ``deployment_uid``, ``version``."""
+    """What the platform runs: ``agentspec_uid``, ``deployment_uid``, ``version``."""
     opened_by: Caller
     acts_as: Dict[str, str]
     """In whose name it runs: ``{kind: principal, uid, deployment_uid}`` or ``{kind: person, uid}``."""
@@ -786,7 +786,7 @@ class LiveSession:
     @property
     def kind(self) -> str:
         """What it is a session of: an ``agent``, or an ``agent`` run as such."""
-        return session_kind(self.instance.get("app_uid"))
+        return session_kind(self.instance.get("agentspec_uid"))
 
     @property
     def user_id(self) -> Optional[str]:
@@ -978,12 +978,14 @@ class LiveSession:
                     **answered,
                 }
         from agent_runtimes.guardrails.shield_policy import deployment_spend_limit
-        from agent_runtimes.models.models import app_instance_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
         try:
             policies = policies_in_force(
                 self.app,
-                spend_limit=deployment_spend_limit(app_instance_of(self.agent_id)),
+                spend_limit=deployment_spend_limit(
+                    agentspec_instance_of(self.agent_id)
+                ),
             )
             unavailable = None
         except Exception as refused:  # noqa: BLE001 - said, not hidden: nothing is decided
@@ -1082,7 +1084,7 @@ class LiveSession:
                 "kind": self.app.kind,
             },
             "instance": {
-                "app_uid": str(self.instance.get("app_uid") or ""),
+                "agentspec_uid": str(self.instance.get("agentspec_uid") or ""),
                 "deployment_uid": self.deployment_uid,
                 "version": int(self.instance.get("version") or 0),
             },
@@ -1257,13 +1259,13 @@ class LiveSession:
 
         async def runner() -> None:
             """The turn, framed, its failure said on the stream."""
-            from agent_runtimes.agents.memory import remember_for
-            from agent_runtimes.agents.switches import enter_conversation_switches
             from agent_runtimes.agents.anonymous_shared import (
                 enter_battle_run,
                 enter_visitor_run,
                 use_turn_token,
             )
+            from agent_runtimes.agents.memory import remember_for
+            from agent_runtimes.agents.switches import enter_conversation_switches
 
             # It remembers for whoever opened the session, each person apart,
             # a visitor not signed in nothing.
@@ -2605,12 +2607,12 @@ class LiveSession:
             preview_token_refusal,
         )
 
-        app_uid = str(self.instance.get("app_uid") or "")
+        agentspec_uid = str(self.instance.get("agentspec_uid") or "")
         grants = preview_grants(self.app)
-        token = preview_token(app_uid, person, grants)
+        token = preview_token(agentspec_uid, person, grants)
         if token is None:
             raise SessionRefused(
-                403, str(preview_token_refusal(app_uid, person, grants))
+                403, str(preview_token_refusal(agentspec_uid, person, grants))
             )
         return token
 
@@ -3006,8 +3008,8 @@ async def _rebind_through_configure(
         ConfigureFromSpecRequest(
             agent_spec_id=agent,
             agent_id=live.agent_id,
-            app_spec=stored.get("app_spec"),
-            app_instance=stored.get("app_instance"),
+            agentspec=stored.get("agentspec"),
+            agentspec_instance=stored.get("agentspec_instance"),
         ),
     )
 
@@ -3153,10 +3155,10 @@ def agent_app(agent_id: str) -> Tuple[AgentSpec, Dict[str, Any]]:
     stored = get_stored_agent_spec(agent_id)
     if not stored:
         raise SessionRefused(404, f"There is no agent {agent_id} on this runtime.")
-    spec = stored.get("app_spec")
+    spec = stored.get("agentspec")
     if not spec:
         raise SessionRefused(404, f"The agent {agent_id} runs no agent.")
-    return load_agent(spec), dict(stored.get("app_instance") or {})
+    return load_agent(spec), dict(stored.get("agentspec_instance") or {})
 
 
 def agui_app_of(agent_id: str) -> Any:
@@ -3206,7 +3208,7 @@ def session_app(agent_id: str) -> Tuple[AgentSpec, Dict[str, Any]]:
     from agent_runtimes.routes.agents import get_stored_agent_spec
 
     stored = get_stored_agent_spec(agent_id)
-    if stored and not stored.get("app_spec"):
+    if stored and not stored.get("agentspec"):
         return agent_as_app(agent_id, stored)
     return agent_app(agent_id)
 
@@ -3227,7 +3229,7 @@ def agent_as_app(
         description=str(stored.get("description") or ""),
         record=AgentRecordSpec(include=["conversations", "actions"]),
     )
-    return app, {"app_uid": agent_app_uid(spec_id)}
+    return app, {"agentspec_uid": agentspec_uid_of_agent(spec_id)}
 
 
 def _agent_maker(agent_id: str) -> Callable[[Session], SessionAgent]:
@@ -3254,7 +3256,7 @@ def _agent_maker(agent_id: str) -> Callable[[Session], SessionAgent]:
             # A model its modes choose is called as the agent's own is: through
             # its provider, naming the instance it serves.
             inference_provider=stored.get("inference_provider") or None,
-            app_instance=dict(stored.get("app_instance") or {}) or None,
+            agentspec_instance=dict(stored.get("agentspec_instance") or {}) or None,
         )
 
     return make
@@ -3310,7 +3312,7 @@ def new_session(
             raise SessionRefused(422, str(wrong)) from None
     recorder = agent_recorder(agent_id) or AgentRecorder(
         app=app,
-        app_uid=str(instance.get("app_uid") or ""),
+        agentspec_uid=str(instance.get("agentspec_uid") or ""),
         deployment_uid=str(instance.get("deployment_uid") or ""),
         version=int(instance.get("version") or 0),
     )
@@ -3590,8 +3592,11 @@ async def rebuilt_from_record(
             f"Session {session_uid} is read back from its record with your token: send one.",
         )
     entries = await record_entries(session_uid)
-    app_uid = str(instance.get("app_uid") or app.id)
-    if any(str(entry.get("app_uid") or app_uid) != app_uid for entry in entries):
+    agentspec_uid = str(instance.get("agentspec_uid") or app.id)
+    if any(
+        str(entry.get("agentspec_uid") or agentspec_uid) != agentspec_uid
+        for entry in entries
+    ):
         raise SessionRefused(
             409, f"Session {session_uid} is not a session of {app.name}."
         )
@@ -3811,9 +3816,9 @@ def recorded_session(
 
     recorder = AgentRecorder(
         app=app,
-        app_uid=str(
-            instance.get("app_uid")
-            or described.get("instance", {}).get("app_uid")
+        agentspec_uid=str(
+            instance.get("agentspec_uid")
+            or described.get("instance", {}).get("agentspec_uid")
             or app.id
         ),
         deployment_uid=str(instance.get("deployment_uid") or ""),
@@ -4029,7 +4034,7 @@ async def clone_session(
         store.append(
             new_uid,
             entries,
-            app_uid=str(instance.get("app_uid") or source.app.id),
+            agentspec_uid=str(instance.get("agentspec_uid") or source.app.id),
             deployment_uid=str(instance.get("deployment_uid") or ""),
             version=int(instance.get("version") or 0),
             opened_by=caller.uid if caller.kind in ("person", "host") else "",
@@ -4253,7 +4258,7 @@ async def import_session(
         "harness": harness_id,
         "app": {"id": app.id, "version": current_version},
         "instance": {
-            "app_uid": str(instance.get("app_uid") or ""),
+            "agentspec_uid": str(instance.get("agentspec_uid") or ""),
             "deployment_uid": str(instance.get("deployment_uid") or ""),
             "version": current_version,
         },
@@ -4272,7 +4277,7 @@ async def import_session(
         store.append(
             new_uid,
             entries,
-            app_uid=str(instance.get("app_uid") or app.id),
+            agentspec_uid=str(instance.get("agentspec_uid") or app.id),
             deployment_uid=str(instance.get("deployment_uid") or ""),
             version=current_version,
             opened_by=caller.uid if caller.kind in ("person", "host") else "",

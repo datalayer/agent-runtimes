@@ -32,7 +32,7 @@ order, the first that fails naming the check:
 
 The Evals engine grades a run of the Studio's (*Run its tests*) the same way:
 it reads each case's record from ai-agents — what the runtime wrote of that
-session (`app_instance.purpose: test`) — names the check that stopped it
+session (`agentspec_instance.purpose: test`) — names the check that stopped it
 (`stopped_on_record`), and hands the judge the same lines; a case whose record
 cannot be read is not graded on its answer alone (`RecordUnavailable`).
 
@@ -749,15 +749,20 @@ class AttachRefused(Exception):
     """The ai-agents service would not keep the report, in its own sentence."""
 
 
-def attach_path(app_uid: str) -> str:
+def attach_path(agentspec_uid: str) -> str:
     """Where ai-agents keeps a report against a saved version."""
     from urllib.parse import quote
 
-    return f"/api/ai-agents/v1/evals/agents/{quote(app_uid, safe='')}/validation"
+    return f"/api/ai-agents/v1/evals/agents/{quote(agentspec_uid, safe='')}/validation"
 
 
 def attach(
-    http: Any, base_url: str, *, app_uid: str, version: int, report: ValidationReport
+    http: Any,
+    base_url: str,
+    *,
+    agentspec_uid: str,
+    version: int,
+    report: ValidationReport,
 ) -> Dict[str, Any]:
     """Hand the report to ai-agents, which keeps it against that saved version
     of the agent — the version this file is — as the Studio keeps a run
@@ -784,7 +789,7 @@ def attach(
 
     try:
         response = http.post(
-            f"{base_url.rstrip('/')}{attach_path(app_uid)}",
+            f"{base_url.rstrip('/')}{attach_path(agentspec_uid)}",
             json={"version": version, "report": report.as_dict()},
         )
     except httpx.HTTPError as error:

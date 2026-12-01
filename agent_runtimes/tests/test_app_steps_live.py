@@ -160,7 +160,7 @@ async def _nothing() -> None:
 async def test_the_terminal_writes_a_step_as_it_comes() -> None:
     out = io.StringIO()
     channel = TerminalChannel(
-        Console(file=out, force_terminal=False, width=100), app_name="Writer"
+        Console(file=out, force_terminal=False, width=100), agentspec_name="Writer"
     )
     host = AgentspecHost(
         writer(),

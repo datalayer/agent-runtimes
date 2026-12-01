@@ -72,6 +72,8 @@ class Running:
     name: str = ""
     #: What it runs, as the Operator says it.
     kind: str = ""
+    #: The agent spec a deployment's runtime names.
+    agentspec_uid: str = ""
 
 
 ENVIRONMENTS = [
@@ -154,9 +156,13 @@ def test_only_environments_that_hold_an_agent_are_offered(
     assert [e.name for e in offer.agent_environments] == ["ai-agents-env"]
     assert [r.runtime_name for r in offer.agent_runtimes] == ["runtime-9"]
     assert agent_capable(ENVIRONMENTS[0]) and not agent_capable(ENVIRONMENTS[1])
-    # An agent's runtime (the Operator's kind) serves its agent only: not one to go back to.
+    # A deployment's runtime serves its agent only: not one to go back to.
     kept = Running(
-        "runtime-10", "ai-agents-env", expired_at=time.time() + 900, kind="application"
+        "runtime-10",
+        "ai-agents-env",
+        expired_at=time.time() + 900,
+        kind="agent",
+        agentspec_uid="01AGENTSPEC",
     )
     datalayer.running.append(kept)
     assert [r.runtime_name for r in read_offer(datalayer).agent_runtimes] == [
@@ -392,16 +398,16 @@ def test_a_new_runtime_asks_for_an_environment_and_runs_the_default_agentspec(
 def test_an_application_s_launch_carries_its_appspec(datalayer: FakeDatalayer) -> None:
     app = {"schema": "agent/v1", "id": "web-research"}
     started = launch.launch_cloud(
-        "chat-agent", reconnect=False, can_ask=False, minutes=5, app_spec=app
+        "chat-agent", reconnect=False, can_ask=False, minutes=5, agentspec=app
     )
     try:
         # Its connections' secrets given at launch.
-        assert datalayer.created["app_spec"] == app
+        assert datalayer.created["agentspec"] == app
     finally:
         started.relay.stop()
     started = launch.launch_cloud("crawler", reconnect=False, can_ask=False, minutes=5)
     try:
-        assert "app_spec" not in datalayer.created
+        assert "agentspec" not in datalayer.created
     finally:
         started.relay.stop()
 
@@ -418,10 +424,10 @@ def test_an_application_is_never_offered_a_running_runtime(
         lambda running, can_ask: _kept(offered, running, None),
     )
     app = {"schema": "agent/v1", "id": "web-research"}
-    started = launch.launch_cloud("chat-agent", can_ask=False, minutes=5, app_spec=app)
+    started = launch.launch_cloud("chat-agent", can_ask=False, minutes=5, agentspec=app)
     try:
         assert offered == [] and not started.attached
-        assert datalayer.created["app_spec"] == app
+        assert datalayer.created["agentspec"] == app
     finally:
         started.relay.stop()
     # An agent alone is still offered the running one first.
@@ -717,7 +723,8 @@ def test_a_model_the_cloud_runtime_cannot_run_is_refused_there(
         "(has no OPENAI_API_KEY for it): nothing was switched." in _said(tux)
     )
     assert not any(
-        path == "/api/v1/runtime-agents/configure-from-spec" for _, path, _ in runtime.seen
+        path == "/api/v1/runtime-agents/configure-from-spec"
+        for _, path, _ in runtime.seen
     )
 
     asyncio.run(tux.handle_command("/models bedrock:us.anthropic.claude-sonnet-4-6"))

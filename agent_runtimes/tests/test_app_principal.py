@@ -94,7 +94,7 @@ def test_its_model_calls_never_use_the_runtimes_token(monkeypatch):
     model = resolve_model_for_inference_provider(
         "bedrock:x",
         "datalayer",
-        app_instance={"app_uid": "app-1", "deployment_uid": "dep-1"},
+        agentspec_instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
     )
     model.client._client._transport = httpx.MockTransport(
         lambda request: httpx.Response(500)
@@ -113,7 +113,7 @@ def test_a_preview_calls_with_the_runtimes_token(monkeypatch):
     give_inference_token("the-runtime-token")
     seen: list[httpx.Request] = []
     model = resolve_model_for_inference_provider(
-        "bedrock:x", "datalayer", app_instance={"app_uid": "app-1"}
+        "bedrock:x", "datalayer", agentspec_instance={"agentspec_uid": "app-1"}
     )
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -147,7 +147,7 @@ def test_its_record_is_written_as_the_principal(monkeypatch):
     monkeypatch.setenv("DATALAYER_USER_TOKEN", "the-launchers-token")
     monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://ai-agents.example")
     body = {
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "deployment_uid": "dep-1",
         "session_uid": "s",
         "entries": [],
@@ -168,7 +168,7 @@ def test_a_deployments_agent_is_not_made_without_its_principals_token():
     request = CreateAgentRequest(
         name="digest",
         transport="vercel-ai",
-        app_spec={
+        agentspec={
             "schema": "agent/v1",
             "id": "digest",
             "name": "Digest",
@@ -179,7 +179,11 @@ def test_a_deployments_agent_is_not_made_without_its_principals_token():
                 {"type": "schedule", "cron": "0 9 * * 1", "prompt": "Write it."}
             ],
         },
-        app_instance={"app_uid": "app-1", "deployment_uid": "dep-1", "version": 3},
+        agentspec_instance={
+            "agentspec_uid": "app-1",
+            "deployment_uid": "dep-1",
+            "version": 3,
+        },
     )
     # Nobody's token on the request, none held: refused, in a sentence.
     with pytest.raises(HTTPException) as refused:

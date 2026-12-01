@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { signInStandsOf, signInStatusClient } from '..';
 
 const SAID = {
-  app_uid: 'app-1',
+  agentspec_uid: 'app-1',
   company: 'shop.example',
   issuer: 'https://shop.example',
   status: 'signed_in',
@@ -22,12 +22,14 @@ const SAID = {
 
 describe('how a sign-in stands', () => {
   it('binds the answer to the application, the company and a verified issuer', () => {
-    const expected = { appUid: 'app-1', company: 'Shop.Example' };
+    const expected = { agentspecUid: 'app-1', company: 'Shop.Example' };
     expect(signInStandsOf(SAID, expected)).toMatchObject({
       status: 'signed_in',
       issuer: 'https://shop.example',
     });
-    expect(signInStandsOf({ ...SAID, app_uid: 'app-2' }, expected)).toBeNull();
+    expect(
+      signInStandsOf({ ...SAID, agentspec_uid: 'app-2' }, expected),
+    ).toBeNull();
     expect(
       signInStandsOf({ ...SAID, company: 'other.example' }, expected),
     ).toBeNull();
@@ -54,7 +56,7 @@ describe('how a sign-in stands', () => {
       status: 'signed_in',
     });
     expect((fetcher.mock.calls[0] as unknown[])[0]).toBe(
-      'https://run.test/api/mcp/v1/pap/sign-in?app_uid=app-1&company=shop.example',
+      'https://run.test/api/mcp/v1/pap/sign-in?agentspec_uid=app-1&company=shop.example',
     );
     expect(await ask('app-9', 'shop.example')).toBeNull();
     const signedOut = signInStatusClient({

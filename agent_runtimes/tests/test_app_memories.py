@@ -167,8 +167,8 @@ def test_an_application_remembers_with_mem0_when_its_appspec_says_so() -> None:
 
 def test_its_memories_are_kept_per_application_not_per_deployment() -> None:
     app = load_agent(TRIAGE)
-    preview = {"app_uid": "app-1"}
-    deployment = {"app_uid": "app-1", "deployment_uid": "dep-9", "version": 3}
+    preview = {"agentspec_uid": "app-1"}
+    deployment = {"agentspec_uid": "app-1", "deployment_uid": "dep-9", "version": 3}
     assert memory_key(app, preview) == memory_key(app, deployment) == "app:app-1"
     # Run from its file, it has no item: its id.
     assert memory_key(app, None) == "app:inbox-triage"
@@ -187,7 +187,7 @@ def test_its_memories_are_kept_per_application_not_per_deployment() -> None:
 def test_its_agent_remembers_under_its_key_for_whoever_the_turn_is_of(
     store: Dict[str, Any],
 ) -> None:
-    memory, config = agent_memory(load_agent(TRIAGE), {"app_uid": "app-1"})
+    memory, config = agent_memory(load_agent(TRIAGE), {"agentspec_uid": "app-1"})
     spec = type(
         "Spec",
         (),
@@ -241,7 +241,7 @@ def test_it_remembers_each_person_apart_and_never_a_visitor_as_its_owner(
         NOT_SIGNED_IN,
     )
     assert _in_a_turn_opened_by(Caller(kind="person", uid="")) == ("", NOT_SIGNED_IN)
-    assert _in_a_turn_opened_by(Caller(kind="embed", uid="ada", app_uid="app-1")) == (
+    assert _in_a_turn_opened_by(Caller(kind="embed", uid="ada", agentspec_uid="app-1")) == (
         "",
         EMBEDDED,
     )
@@ -384,7 +384,7 @@ def test_correcting_one_changes_its_words_and_keeps_who_and_when(
 class Verifier:
     """Each token is the person it names."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         return Caller(kind="person", uid=token)
 
 
@@ -601,7 +601,7 @@ def test_a_visitor_nobody_knows_has_nothing_remembered_nor_read(
         NOT_SIGNED_IN,
         NOT_SIGNED_IN,
     )
-    assert asyncio.run(turn(Caller(kind="embed", uid="ada", app_uid="app-1"))) == (
+    assert asyncio.run(turn(Caller(kind="embed", uid="ada", agentspec_uid="app-1"))) == (
         EMBEDDED,
         EMBEDDED,
     )

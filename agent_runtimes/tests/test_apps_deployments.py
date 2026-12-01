@@ -27,12 +27,12 @@ class FakeSpacer:
         self.items: dict[str, dict[str, Any]] = {
             "app-1": {
                 "uid": "app-1",
-                "type_s": "app",
+                "type_s": "agentspec",
                 "name_t": "Web Research",
                 "metadata_s": json.dumps({"space": "space-1"}),
                 "model_s": json.dumps(
                     {
-                        "format": "agent.app.item/v1",
+                        "format": "agentspec.item/v1",
                         "spec": {},
                         "state": {"revision": 3},
                     }
@@ -114,7 +114,7 @@ def test_a_first_deploy_creates_it_at_an_address_from_its_name(deployments, spac
         "live",
     )
     stored = spacer.deployments[deployment.uid]
-    assert (stored["app_uid"], stored["space_uid"], stored["app_name"]) == (
+    assert (stored["agentspec_uid"], stored["space_uid"], stored["agentspec_name"]) == (
         "app-1",
         "space-1",
         "Web Research",
@@ -156,12 +156,12 @@ def test_what_stands_in_the_way_is_said(deployments):
 def test_an_address_another_account_holds_is_refused_by_ai_agents(deployments, spacer):
     spacer.deployments["theirs"] = {
         "uid": "theirs",
-        "app_uid": "x",
+        "agentspec_uid": "x",
         "slug": "desk",
         "version": 1,
     }
     # Theirs is not listed to us in production; the server says no all the same.
-    spacer.deployments["theirs"]["app_uid"] = "someone-elses"
+    spacer.deployments["theirs"]["agentspec_uid"] = "someone-elses"
     with pytest.raises(DeployRefused):
         deploy(deployments, "app-1", slug="desk")
 
@@ -170,12 +170,12 @@ def test_a_deployment_is_read_as_ai_agents_answers():
     assert slug_of("Web Research!") == "web-research"
     assert slug_problem("", []) and not slug_problem("ok-1", [])
     parsed = deployment_of(
-        {"uid": "x", "app_uid": "a", "version": "2", "state": "paused"}
+        {"uid": "x", "agentspec_uid": "a", "version": "2", "state": "paused"}
     )
     assert (parsed.version, parsed.state, parsed.target) == (2, "paused", "hosted")
     assert deployment_of(None).version == 1
     assert (
-        version_of_model('{"format": "agent.app.item/v1", "state": {"revision": 4}}')
+        version_of_model('{"format": "agentspec.item/v1", "state": {"revision": 4}}')
         == 4
     )
     # Another form is refused, not guessed at.
@@ -227,15 +227,15 @@ def test_a_woken_session_is_created_with_its_deployment_and_what_woke_it():
         "cron": "0 9 * * 1",
     }
     payload = session_payload(
-        DIGEST, app_uid="app-1", deployment_uid="dep-1", version=4, woken_by=woken
+        DIGEST, agentspec_uid="app-1", deployment_uid="dep-1", version=4, woken_by=woken
     )
     assert payload["name"] == "digest"
     assert payload["agent_spec_id"] == "crawler"
     # The session API's transport: `start_session` opens the session on it.
     assert payload["transport"] == "ag-ui"
-    assert payload["app_spec"] == DIGEST
-    assert payload["app_instance"] == {
-        "app_uid": "app-1",
+    assert payload["agentspec"] == DIGEST
+    assert payload["agentspec_instance"] == {
+        "agentspec_uid": "app-1",
         "deployment_uid": "dep-1",
         "version": 4,
         "woken_by": woken,
@@ -246,7 +246,7 @@ def test_a_woken_session_is_created_with_its_deployment_and_what_woke_it():
                 **{k: v for k, v in DIGEST.items() if k != "extends"},
                 "id": "digest-of-mine",
             },
-            app_uid="app-1",
+            agentspec_uid="app-1",
             deployment_uid="dep-1",
             version=4,
             woken_by=woken,
@@ -271,8 +271,8 @@ WOKEN = {
 WOKEN_PAYLOAD = {
     "name": "digest",
     "transport": "ag-ui",
-    "app_instance": {
-        "app_uid": "app-1",
+    "agentspec_instance": {
+        "agentspec_uid": "app-1",
         "deployment_uid": "dep-1",
         "version": 4,
         "woken_by": WOKEN,
@@ -334,7 +334,7 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
     assert {request.headers["authorization"] for request in seen} == {"Bearer tok"}
     assert json.loads(seen[2].content) == {
         "agent": "digest",
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "version": 4,
         "deployment_uid": "dep-1",
         "opener": "Write the Monday digest.",
@@ -460,7 +460,10 @@ def test_a_payload_not_made_for_the_session_api_is_refused_before_anything_is_as
         start_session(
             ingress="https://rt",
             token="t",
-            payload={**WOKEN_PAYLOAD, "app_instance": {"deployment_uid": "dep-1"}},
+            payload={
+                **WOKEN_PAYLOAD,
+                "agentspec_instance": {"deployment_uid": "dep-1"},
+            },
             prompt="p",
             client=client,
         )
@@ -476,15 +479,15 @@ def test_a_kept_deployment_is_made_as_its_hosted_page_would_make_it():
 
     payload = deployment_runtime_payload(
         DIGEST,
-        app_uid="app-1",
+        agentspec_uid="app-1",
         deployment_uid="dep-1",
         version=4,
         organization_uid="org-1",
     )
     assert (payload["name"], payload["transport"]) == ("digest", "ag-ui")
-    assert payload["app_spec"] == DIGEST
-    assert payload["app_instance"] == {
-        "app_uid": "app-1",
+    assert payload["agentspec"] == DIGEST
+    assert payload["agentspec_instance"] == {
+        "agentspec_uid": "app-1",
         "deployment_uid": "dep-1",
         "version": 4,
         "organization_uid": "org-1",
@@ -492,17 +495,25 @@ def test_a_kept_deployment_is_made_as_its_hosted_page_would_make_it():
     assert (
         "organization_uid"
         not in deployment_runtime_payload(
-            DIGEST, app_uid="app-1", deployment_uid="dep-1", version=4
-        )["app_instance"]
+            DIGEST, agentspec_uid="app-1", deployment_uid="dep-1", version=4
+        )["agentspec_instance"]
     )
     # The deployment's spend limit travels in the instance.
     limited = deployment_runtime_payload(
-        DIGEST, app_uid="app-1", deployment_uid="dep-1", version=4, spend_limit=500
+        DIGEST,
+        agentspec_uid="app-1",
+        deployment_uid="dep-1",
+        version=4,
+        spend_limit=500,
     )
-    assert limited["app_instance"]["spend_limit"] == 500.0
+    assert limited["agentspec_instance"]["spend_limit"] == 500.0
     with pytest.raises(DeployRefused, match="below zero"):
         deployment_runtime_payload(
-            DIGEST, app_uid="app-1", deployment_uid="dep-1", version=4, spend_limit=-1
+            DIGEST,
+            agentspec_uid="app-1",
+            deployment_uid="dep-1",
+            version=4,
+            spend_limit=-1,
         )
     with pytest.raises(DeployRefused, match="extends no agent of the catalogue"):
         deployment_runtime_payload(
@@ -510,7 +521,7 @@ def test_a_kept_deployment_is_made_as_its_hosted_page_would_make_it():
                 **{k: v for k, v in DIGEST.items() if k != "extends"},
                 "id": "digest-of-mine",
             },
-            app_uid="app-1",
+            agentspec_uid="app-1",
             deployment_uid="dep-1",
             version=4,
         )

@@ -215,7 +215,7 @@ async def test_the_record_keeps_a_spoken_turn_as_its_transcript_marked_spoken():
     send = kept_by_session(sent)
 
     spec = app(include=["conversations"])
-    recorder = AgentRecorder(app=spec, app_uid="app-1", send=send)
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1", send=send)
     agent: Agent = Agent(
         TestModel(custom_output_text="It is sunny."),
         capabilities=[AgentRecordCapability(recorder=recorder)],

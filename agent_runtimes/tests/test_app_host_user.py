@@ -133,7 +133,7 @@ def test_a_token_that_is_not_one_is_refused_in_a_sentence(
 def test_the_secret_arrives_in_a_variable_named_by_its_deployment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert secret_variable("01jz-dep.1") == "DATALAYER_APP_USER_SECRET_01JZ_DEP_1"
+    assert secret_variable("01jz-dep.1") == "DATALAYER_AGENT_USER_SECRET_01JZ_DEP_1"
     with pytest.raises(ValueError):
         secret_variable(" ")
     monkeypatch.setenv(secret_variable("dep-9"), SECRET)
@@ -197,7 +197,7 @@ def test_what_it_saves_says_the_signed_user_it_wrote_for() -> None:
     app = load_agent(SIGNED_APP)
     about = authorship(
         app,
-        app_uid="app-1",
+        agentspec_uid="app-1",
         deployment_uid="dep-1",
         person_uid="",
         on_its_own=False,
@@ -207,7 +207,7 @@ def test_what_it_saves_says_the_signed_user_it_wrote_for() -> None:
     assert about["for_user"] == {"sub": "cust-42", "name": "Ana Lopez"}
     assert "for_user" not in authorship(
         app,
-        app_uid="app-1",
+        agentspec_uid="app-1",
         deployment_uid="dep-1",
         person_uid="",
         on_its_own=False,
@@ -260,7 +260,7 @@ def test_a_runtime_not_given_the_secret_says_so(
     runtime.make("notes-assistant", SIGNED_APP, DEPLOYED)
     refused = start(remote, "session-nosecret", user_token=signed())
     assert refused.status_code == 503
-    assert "DATALAYER_APP_USER_SECRET_DEP_1" in refused.json()["detail"]
+    assert "DATALAYER_AGENT_USER_SECRET_DEP_1" in refused.json()["detail"]
     # The secret is named, never said.
     assert SECRET not in refused.text
 
@@ -355,7 +355,7 @@ def test_a_session_woken_by_a_schedule_or_a_preview_has_nobody_to_sign(
     app = load_agent(SIGNED_APP)
     assert host_user.host_user_of(app, DEPLOYED, "", woken=True) is None
     # A Preview is its owner's: nobody signs for it.
-    assert host_user.host_user_of(app, {"app_uid": "app-1"}, "") is None
+    assert host_user.host_user_of(app, {"agentspec_uid": "app-1"}, "") is None
     with pytest.raises(UserNotSigned):
         host_user.host_user_of(app, DEPLOYED, "")
 

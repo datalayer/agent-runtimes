@@ -146,7 +146,7 @@ export const agentIdOf = (
  * runtime does not hold the agent, and comes back when it does
  * (`AgentRuntimePlugins` follows the runtime).
  *
- * The agent is created with the agent's own document (`app_spec`) in
+ * The agent is created with the agent's own document (`agentspec`) in
  * its payload; a runtime that knows agents configures the agent from
  * it, and one that does not creates the agent alone — the agent is
  * then shown and not enforced, which is why a hosted agent only runs
@@ -185,7 +185,7 @@ export function defineAgentPlugin(
     emoji: app.emoji,
     createPayload: {
       name: app.id,
-      app_spec: dumpAgentspec(app),
+      agentspec: dumpAgentspec(app),
       // Its shell is its code: Codemode's `execute_code`, only when it is on,
       // as on Datalayer (`agentDatalayerCreatePayload`).
       enable_codemode: Boolean(app.permissions?.computer?.shell),
@@ -267,7 +267,7 @@ export function workspaceAgentPlugin(
 /** Which instance of an agent runs, as the platform knows it. */
 export type AgentInstance = {
   /** Its `app` item. */
-  appUid?: string;
+  agentspecUid?: string;
   /** The deployment it runs as, when it is one. */
   deploymentUid?: string;
   /** The version that runs. */
@@ -313,7 +313,7 @@ export type AgentRendererProps = Omit<AgentEmbedProps, 'agentId'> & {
    * Draw its rules and the approvals waiting for the person, and its
    * activity, beside its page: what its builder reads in the
    * Studio's Preview. The activity is read from its record, kept under
-   * `instance.appUid`.
+   * `instance.agentspecUid`.
    */
   sidebar?: boolean;
   /**
@@ -452,7 +452,7 @@ export function agentPreset(
     /** Its computer alone beside its page: for its owner and editors at its address. */
     computer?: boolean;
     /** What its record is kept under: its activity's. */
-    appUid?: string;
+    agentspecUid?: string;
     /**
      * The agent as the person reads it: its words in their
      * language. Its own when unsaid.
@@ -555,7 +555,7 @@ export function agentPreset(
       ...(options.sidebar
         ? [
             defineAgentRulesPlugin(app),
-            defineAgentActivityPlugin(app, options.appUid),
+            defineAgentActivityPlugin(app, options.agentspecUid),
             // Its computer, live.
             defineAgentComputerPlugin(app),
           ]
@@ -606,15 +606,15 @@ export function agentDatalayerCreatePayload(
     name: app.id,
     transport: 'ag-ui',
     agent_spec_id: agentIdOf(app),
-    app_spec: dumpAgentspec(app),
+    agentspec: dumpAgentspec(app),
     // Codemode calls every tool through `execute_code`, which an
     // agent without a shell is refused: its tools are called
     // one by one instead, each decided by its rules.
     enable_codemode: Boolean(app.permissions?.computer?.shell),
     ...(instance
       ? {
-          app_instance: {
-            app_uid: instance.appUid ?? '',
+          agentspec_instance: {
+            agentspec_uid: instance.agentspecUid ?? '',
             deployment_uid: instance.deploymentUid ?? '',
             version: instance.version ?? 0,
             ...(instance.organizationUid
@@ -742,7 +742,7 @@ export function AgentRenderer({
           pluginsOff,
           sidebar,
           computer,
-          appUid: instance?.appUid,
+          agentspecUid: instance?.agentspecUid,
           shown,
           ...(deployed ? { kept: { visitor } } : {}),
         });
@@ -760,7 +760,7 @@ export function AgentRenderer({
       off,
       sidebar,
       computer,
-      instance?.appUid,
+      instance?.agentspecUid,
       deployed,
       visitor,
       agentOnRuntime,
@@ -788,7 +788,7 @@ export function AgentRenderer({
     [
       source,
       conversation,
-      instance?.appUid,
+      instance?.agentspecUid,
       instance?.deploymentUid,
       instance?.version,
     ],

@@ -203,7 +203,7 @@ def reconciled(
                     "payload": {"state": state, "by": by, "why": why},
                 }
             ],
-            app_uid=str(instance.get("app_uid") or ""),
+            agentspec_uid=str(instance.get("agentspec_uid") or ""),
             version=int(instance.get("version") or 0),
             opened_by=str((session.get("opened_by") or {}).get("uid") or ""),
         )

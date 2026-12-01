@@ -399,7 +399,7 @@ class _AppRecorder(_Recorder):
                 "notifications": ["email"],
             }
         )
-        self.app_uid = "app-1"
+        self.agentspec_uid = "app-1"
         self.deployment_uid = "dep-1"
         #: What woke the session; empty when a person opened it.
         self.woken_by: Dict[str, Any] = {}

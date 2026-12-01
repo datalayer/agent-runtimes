@@ -34,7 +34,7 @@ from agent_runtimes.tests.test_app_sessions import (
 runtime = base.runtime
 remote = base.remote
 
-DEPLOYED = {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
+DEPLOYED = {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
 
 
 class EmbedVerifier:
@@ -43,17 +43,17 @@ class EmbedVerifier:
     def __init__(self) -> None:
         self.asked_for: List[str] = []
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         if not token.startswith(("embed:", "embed-old:")):
             return Caller(kind="person", uid=token)
-        self.asked_for.append(app_uid)
-        if app_uid != "app-1":
+        self.asked_for.append(agentspec_uid)
+        if agentspec_uid != "app-1":
             raise CallerRefused(403, "The embed token is for another agent.")
         old = token.startswith("embed-old:")
         return Caller(
             kind="embed",
             uid="owner",
-            app_uid=app_uid,
+            agentspec_uid=agentspec_uid,
             visit=token.split(":", 1)[1],
             scopes=("read", "decide") if old else ("read", "decide", "session"),
         )
@@ -163,7 +163,7 @@ def test_one_visit_never_reaches_anothers_session(
 def test_an_embed_never_opens_a_preview(
     runtime: Runtime, remote: TestClient, embedded: Any
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 2})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2})
     refused = remote.post(
         "/api/v1/agents/sessions",
         headers=as_("embed:visit-a"),

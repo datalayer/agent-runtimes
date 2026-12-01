@@ -77,8 +77,8 @@
     ],
     "deployment_keys": [
       "uid",
-      "app_uid",
-      "app_name",
+      "agentspec_uid",
+      "agentspec_name",
       "version"
     ],
     "session_api_keys": [
@@ -99,10 +99,10 @@
       "host_kind",
       "link",
       "deployment_uid",
-      "app_uid",
+      "agentspec_uid",
       "scope"
     ],
-    "audience": "datalayer:app:host",
+    "audience": "datalayer:agent:host",
     "max_ttl_seconds": 900,
     "optional_request": {
       "place": {
@@ -144,7 +144,7 @@
       "azp",
       "host_kind",
       "deployment_uid",
-      "app_uid",
+      "agentspec_uid",
       "visitor",
       "scope"
     ],
@@ -161,7 +161,7 @@
       "azp",
       "host_kind",
       "deployment_uid",
-      "app_uid",
+      "agentspec_uid",
       "link",
       "scope",
       "expires_in",
@@ -190,7 +190,7 @@
       "host_uid",
       "session_uid",
       "deployment_uid",
-      "application_id",
+      "agent_id",
       "link_uid",
       "principal_uid",
       "target",
@@ -412,8 +412,8 @@
     ],
     "deployment_keys": [
       "uid",
-      "app_uid",
-      "app_name",
+      "agentspec_uid",
+      "agentspec_name",
       "state",
       "always_on"
     ]
@@ -429,7 +429,7 @@
     ],
     "deployment_keys": [
       "uid",
-      "app_name",
+      "agentspec_name",
       "default"
     ]
   },

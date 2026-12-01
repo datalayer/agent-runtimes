@@ -21,7 +21,7 @@ import {
 } from '..';
 
 const TARGET = {
-  appUid: 'app-1',
+  agentspecUid: 'app-1',
   company: 'shop.example',
   conversationId: 'conv_1',
 };
@@ -81,7 +81,7 @@ describe('a Direct Conversation', () => {
     // Read from the cursor: nothing sent again; closed by the company.
     open = withDirectAnswer(open, await client.read(open.target, open.cursor));
     expect(String((fetcher.mock.calls[2] as unknown[])[0])).toBe(
-      'https://gw.test/api/mcp/v1/pap/direct?app_uid=app-1&company=shop.example&conversation_id=dc_1&cursor=c1',
+      'https://gw.test/api/mcp/v1/pap/direct?agentspec_uid=app-1&company=shop.example&conversation_id=dc_1&cursor=c1',
     );
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(open.closed).toBe(true);

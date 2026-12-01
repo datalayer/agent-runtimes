@@ -482,7 +482,7 @@ from agent_runtimes.protocols import protocols_platform
 
 company = PoppyCompanyCapability(
     name="Order Desk", domain="orders.example",
-    company=app_spec.pap.company,          # agentspecs AppPapCompany
+    company=agentspec.pap.company,          # agentspecs AppPapCompany
     agent=A2AApplication("https://runtime.local/api/v1/a2a/order-desk/", http_client=http),
     accounts=host_accounts,                # pap.company.accounts: whose account a person signs in to
     http_client=http,

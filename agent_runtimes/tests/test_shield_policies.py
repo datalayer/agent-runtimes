@@ -807,14 +807,14 @@ class TestTheApplicationsRulesAreACeiling:
                 }
             ],
         }
-        runtime.make("notes-assistant", guarded, {"app_uid": "app-1", "version": 3})
+        runtime.make("notes-assistant", guarded, {"agentspec_uid": "app-1", "version": 3})
         events_of(
             remote.post(
                 "/api/v1/agents/sessions",
                 headers=as_("ada"),
                 json={
                     "agent": "notes-assistant",
-                    "app_uid": "app-1",
+                    "agentspec_uid": "app-1",
                     "version": 3,
                     "opener": "Hello",
                     "session": "session-0002",
@@ -839,14 +839,14 @@ class TestTheSessionRulesRoutes:
     def test_a_person_adds_tightens_reads_and_removes_a_rule_on_a_running_session(
         self, runtime: Runtime, remote: TestClient
     ) -> None:
-        runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+        runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
         events_of(
             remote.post(
                 "/api/v1/agents/sessions",
                 headers=as_("ada"),
                 json={
                     "agent": "notes-assistant",
-                    "app_uid": "app-1",
+                    "agentspec_uid": "app-1",
                     "version": 3,
                     "opener": "Hello",
                     "session": "session-0001",
@@ -1150,9 +1150,9 @@ class TestTheDeploymentsSpendLimit:
             policies_of,
         )
 
-        assert deployment_spend_limit({"app_uid": "a", "spend_limit": 500}) == 500.0
+        assert deployment_spend_limit({"agentspec_uid": "a", "spend_limit": 500}) == 500.0
         assert deployment_spend_limit(None) == 0.0
-        assert deployment_spend_limit({"app_uid": "a"}) == 0.0
+        assert deployment_spend_limit({"agentspec_uid": "a"}) == 0.0
         with pytest.raises(ValueError, match="below zero"):
             deployment_spend_limit({"spend_limit": -1})
         with pytest.raises(ValueError, match="not a number of credits"):

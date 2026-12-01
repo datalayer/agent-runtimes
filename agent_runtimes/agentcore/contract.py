@@ -529,7 +529,7 @@ async def deployment_agent(server: Any, bearer: str) -> str:
         try:
             payload = deployment_runtime_payload(
                 answer["spec"],
-                app_uid=str(answer["app_uid"]),
+                agentspec_uid=str(answer["agentspec_uid"]),
                 deployment_uid=deployment,
                 version=int(answer["version"]),
                 organization_uid=str(answer.get("organization_uid") or ""),

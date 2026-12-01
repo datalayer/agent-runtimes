@@ -29,7 +29,7 @@ from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import acting, principal, sessions
 from agent_runtimes.mcp import google_workspace as gw
-from agent_runtimes.models.models import remember_app_instance
+from agent_runtimes.models.models import remember_agentspec_instance
 from agent_runtimes.routes.agentspecs import NOT_WOKEN_BY_THEM
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
@@ -41,7 +41,7 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     runtime,
 )
 
-DEPLOYMENT = {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
+DEPLOYMENT = {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
 PERSON = "ada"
 GRANT = "grant-1"
 OWNER_KEY = "owner"
@@ -74,7 +74,7 @@ def token_of(
     """A token as IAM mints it from a person's grant: its claims, unsigned here."""
     claims = {
         "sub": person,
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "agent_uid": agent,
         "task_grant_uid": grant,
         "exp": int(time.time() + ends_in),
@@ -206,10 +206,10 @@ def deployed(runtime: Runtime) -> Iterator[Runtime]:  # noqa: F811 - the fixture
     principal.use_asker(ask)
     principal.forget_principal_token("dep-1")
     runtime.make("inbox-triage", TRIAGE, DEPLOYMENT)
-    remember_app_instance("inbox-triage", DEPLOYMENT)
+    remember_agentspec_instance("inbox-triage", DEPLOYMENT)
     yield runtime
     principal.forget_principal_token("dep-1")
-    remember_app_instance("inbox-triage", None)
+    remember_agentspec_instance("inbox-triage", None)
     gw.remember_gmail_connection("inbox-triage", None)
 
 
@@ -378,7 +378,7 @@ def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_
         payload={
             "name": "inbox-triage",
             "transport": "ag-ui",
-            "app_instance": {**DEPLOYMENT, "woken_by": woken_for()},
+            "agentspec_instance": {**DEPLOYMENT, "woken_by": woken_for()},
         },
         prompt="A message arrived.",
         client=httpx.Client(transport=httpx.MockTransport(handle)),

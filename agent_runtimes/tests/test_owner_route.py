@@ -241,7 +241,7 @@ def test_the_agents_events_are_asked_with_the_runtimes_identity(
     assert sent["method"] == "POST"
     assert (
         sent["url"]
-        == "https://ai-agents.example/api/ai-agents/v1/agents/data-acquisition/events"
+        == "https://ai-agents.example/api/ai-agents/v1/runtime-agents/data-acquisition/events"
     )
     assert sent["token"] == "the-persons-token"
     assert sent["json"]["title"] == "New dataset"
@@ -260,7 +260,7 @@ def test_the_agents_events_are_asked_with_the_runtimes_identity(
     one = client().get("/api/v1/owner/events/evt-1?agent_id=data-acquisition")
     assert one.json() == {"event": {"id": "evt-1", "title": "Done"}}
     assert a_persons_runtime[-1]["url"].endswith(
-        "/agents/data-acquisition/events/evt-1"
+        "/runtime-agents/data-acquisition/events/evt-1"
     )
 
     changed = client().patch(
@@ -289,7 +289,7 @@ def test_events_without_an_agent_are_the_runtimes_only_agents(
     assert nobody.status_code == 409
     monkeypatch.setattr(agents, "_agents", {"shopper": object()})
     assert client().get("/api/v1/owner/events").status_code == 200
-    assert a_persons_runtime[-1]["url"].endswith("/agents/shopper/events")
+    assert a_persons_runtime[-1]["url"].endswith("/runtime-agents/shopper/events")
     monkeypatch.setattr(agents, "_agents", {"a": object(), "b": object()})
     several = client().get("/api/v1/owner/events")
     assert several.status_code == 422 and "a, b" in several.json()["detail"]
@@ -494,7 +494,7 @@ def test_the_sandbox_reaches_the_identity_and_the_events_only_while_code_runs(
     assert sandbox.get("/api/v1/owner/events?agent_id=a").status_code == 404
     monkeypatch.setattr(enforcement, "_CODE_RUNNING", [_run_of("shopper")])
     monkeypatch.setattr(
-        "agent_runtimes.models.models._APP_INSTANCES",
+        "agent_runtimes.models.models._AGENTSPEC_INSTANCES",
         {"shopper": {"deployment_uid": "dep-1"}},
     )
     assert sandbox.get("/api/v1/owner/events?agent_id=a").status_code == 200
@@ -632,7 +632,7 @@ def two_deployments(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, str]]
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-a", "dep-b"])
     monkeypatch.setattr(
-        "agent_runtimes.models.models._APP_INSTANCES",
+        "agent_runtimes.models.models._AGENTSPEC_INSTANCES",
         {
             "agent-a": {"deployment_uid": "dep-a"},
             "agent-b": {"deployment_uid": "dep-b"},
@@ -681,8 +681,8 @@ def test_the_sandbox_of_one_agent_never_acts_as_another(
         own = client().get("/api/v1/owner/events", params={"agent_id": named})
         assert own.status_code == 200, (named, own.text)
         assert upstream()[-1]["token"] == two_deployments["agent-a"]
-    assert upstream()[0]["url"].endswith("/agents/agent-a/events")
-    assert upstream()[1]["url"].endswith("/agents/agent-a/events")
+    assert upstream()[0]["url"].endswith("/runtime-agents/agent-a/events")
+    assert upstream()[1]["url"].endswith("/runtime-agents/agent-a/events")
     who = client().get("/api/v1/owner")
     assert who.status_code == 200
     assert a_persons_runtime[-1]["url"].endswith("/users/public/by-uid/u-a")
@@ -767,7 +767,7 @@ def runtime_kind(
     if kind in ("served", "launched-by-owner", "launched"):
         monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-1"])
         monkeypatch.setattr(
-            "agent_runtimes.models.models._APP_INSTANCES",
+            "agent_runtimes.models.models._AGENTSPEC_INSTANCES",
             {"shopper": {"deployment_uid": "dep-1"}},
         )
         principal.give_principal_token(
@@ -907,8 +907,8 @@ def test_a_named_agent_that_serves_no_deployment_is_not_ready_on_anothers_princi
     monkeypatch.setattr(principal, "a_deployment_is_served", lambda: True)
     monkeypatch.setattr(principal, "deployments_served", lambda: ["dep-1"])
     monkeypatch.setattr(
-        "agent_runtimes.models.models._APP_INSTANCES",
-        {"shopper": {"deployment_uid": "dep-1"}, "preview": {"app_uid": "app-2"}},
+        "agent_runtimes.models.models._AGENTSPEC_INSTANCES",
+        {"shopper": {"deployment_uid": "dep-1"}, "preview": {"agentspec_uid": "app-2"}},
     )
     principal.give_principal_token(
         "dep-1", _principal_token(), expires_in=600, principal_uid="p-1"

@@ -44,7 +44,7 @@ def recorder_of_triage(include: list[str]) -> AgentRecorder:
             "record": {"keep_for": "90_days", "include": include},
         }
     )
-    recorder = AgentRecorder(app=spec, app_uid="app-1")
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1")
     _SESSION.set("s-1")
     return recorder
 
@@ -137,7 +137,7 @@ def test_an_application_naming_a_track_keeps_its_record_as_the_track_says() -> N
     assert report.checks.track.startswith("financial-reporting")
     kept = kept_of(report)
     assert (keep_days_of(report), kept.track) == (2555, "financial-reporting")
-    recorder = AgentRecorder(app=report, app_uid="app-2")
+    recorder = AgentRecorder(app=report, agentspec_uid="app-2")
     # Its Track keeps approvals, checks and the rules' decisions, whatever
     # its own `record.include` leaves out.
     assert all(recorder.kept(kind) for kind in ("approval", "check", "decision"))

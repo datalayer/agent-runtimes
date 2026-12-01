@@ -441,7 +441,7 @@ reads them:
 - the catalogue's, for an organization that changed nothing, and for an
   agent of nobody's organization.
 
-The organization is said with the agent: `app_instance.organization_uid` in
+The organization is said with the agent: `agentspec_instance.organization_uid` in
 `POST /api/v1/runtime-agents` (`AppInstance.organizationUid` for `AgentRenderer`), or
 `organization_uid` in `POST /api/v1/agents/configure`. Its contexts are read
 from Datalayer IAM (`GET /api/iam/v1/organizations/{uid}/frames`) with the
@@ -634,7 +634,7 @@ person's name. The model only ever reads what the tool did.
 **What the runtime holds as a secret.** Every environment variable whose name
 says it is one — a part of its name is `KEY`, `TOKEN`, `SECRET`, `PASSWORD`,
 `PAT`, `CREDENTIALS`, `COOKIE` or `AUTHORIZATION` (`EARTHDATA_TOKEN`,
-`DATALAYER_APP_USER_SECRET_<UID>`), unless its last word says where or who it
+`DATALAYER_AGENT_USER_SECRET_<UID>`), unless its last word says where or who it
 is (`…_URL`, `…_ID`, `…_USERNAME`, `…_PATH`). And every value given to it as
 one: what a `${VAR}` expands to in an MCP server's header or argument that
 sends a credential (`Authorization: Bearer ${…}`), whatever the variable is
@@ -672,7 +672,7 @@ its specs declare, read off them by
 agent's `mcp_servers`, an agent's `connections`): its `envvars` and
 every `${VAR}` its command line, environment or address names; each skill its
 agent runs: its `envvars`; a subagent it is by `ref`, the same; and a
-deployment that takes a signed user, its `DATALAYER_APP_USER_SECRET_<UID>`;
+deployment that takes a signed user, its `DATALAYER_AGENT_USER_SECRET_<UID>`;
 and what an MCP server's `sandbox_envvars` name — what the code its tools
 write reads in the sandbox, Earthdata's download script reading
 `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` — given to the sandbox when the
@@ -745,11 +745,11 @@ work yet.
 
 **An agent's runtime is launched with its agent spec.** Whoever launches
 one for an agent sends its agent spec with the launch —
-`RuntimesClient.create(app_spec=…)` refuses `app_uid` without it, and so does
+`RuntimesClient.create(agentspec=…)` refuses `agentspec_uid` without it, and so does
 the Operator (`422`); `agent specs run --cloud`, an always-on deployment's
 runtime and a scheduled or event session all send it. The Operator hands it
 to the companion's start hooks, the companion declares it with the spec and
-hands it on (`launch_app_spec`) to `configure-from-spec` or
+hands it on (`launch_agentspec`) to `configure-from-spec` or
 `mcp-servers/start`, which remember it: the runtime holds the secrets its
 connections declare before the agent's agent is made, every later
 configure declares them too, and a missing one is refused in the sentence
@@ -760,7 +760,7 @@ agent's hosted page, signed in, allocate its runtime through
 `useAgentRuntimes` with `appLaunch` — its agent spec, and the saved agent
 and deployment when there are — which `DatalayerAgentBridge` reads from the
 payload its agent is created with (`appLaunchOf`). `createRuntime` sends
-them as `app_spec`, `app_uid` and `deployment_uid`, and refuses an
+them as `agentspec`, `agentspec_uid` and `deployment_uid`, and refuses an
 agent without its agent spec, or a deployment without its agent,
 before asking anything. A preview of an agent not saved yet sends its
 agent spec alone. An agent's runtime is always its own: the hook never

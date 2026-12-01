@@ -49,7 +49,7 @@ or as an `AppSpec`; nothing is validated until the spec is read.
 | `app.input(name, field, *, required=False)`, `app.output(name, component="Text", *, title="", **props)` | The fields of its page. |
 | `app.agent(target=None, *, name=None, tools=None, …)` | An agent of its own code, in place of its agent's. |
 | `app.uses(extension, *, tools=None)`, `app.contribute(point, value, *, id=None, order=0)`, `app.extend(point, target, value, …)`, `app.contribution_point(point_id)`, `app.extension(frontend=None)` | Reactor: what it composes, contributes, declares; the agent as one extension. |
-| `app.mount(api, path="/assistant", *, app_uid="", token=None, embed_origin=…)` | Serve it inside a FastAPI of your own. |
+| `app.mount(api, path="/assistant", *, agentspec_uid="", token=None, embed_origin=…)` | Serve it inside a FastAPI of your own. |
 
 **Decorators**, each the handler of a moment — `(session, …)`:
 
@@ -142,7 +142,7 @@ answered is an `UploadedFile`; `Feedback` is a person's word on an answer.
 
 ## `AgentRecorder`
 
-`AgentRecorder(app, app_uid="", deployment_uid="", version=0, purpose="", launch_uid="", woken_by={}, visitors=False, send=send_to_store, keep_sound=…)`
+`AgentRecorder(app, agentspec_uid="", deployment_uid="", version=0, purpose="", launch_uid="", woken_by={}, visitors=False, send=send_to_store, keep_sound=…)`
 keeps a session's entries until they are sent — through `send`, the active
 session store on a runtime. `AgentRecorder.in_memory(app, **facts)` is the one a
 host makes when given none: `recorder.sent` holds each body as it would

@@ -122,7 +122,7 @@ class AgentNotifier:
     app: AgentSpec
     recorder: Optional[AgentRecorder] = None
     #: The agent as the platform knows it; its id otherwise.
-    app_uid: str = ""
+    agentspec_uid: str = ""
     deployment_uid: str = ""
     send: Send = send_to_ai_agents
 
@@ -180,8 +180,8 @@ class AgentNotifier:
         offered, outcomes = self._offered()
         if offered:
             body = {
-                "app_uid": self.app_uid or self.app.id,
-                "app_name": self.app.name,
+                "agentspec_uid": self.agentspec_uid or self.app.id,
+                "agentspec_name": self.app.name,
                 "deployment_uid": self.deployment_uid,
                 "session_uid": current_session(),
                 "event": event,

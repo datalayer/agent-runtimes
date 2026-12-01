@@ -84,7 +84,7 @@ _PRIVATE_KEY_BLOCK = re.compile(
 )
 
 #: The words of a variable's name that make it a secret: one of them as a
-#: part of the name (``EARTHDATA_TOKEN``, ``DATALAYER_APP_USER_SECRET_<UID>``)…
+#: part of the name (``EARTHDATA_TOKEN``, ``DATALAYER_AGENT_USER_SECRET_<UID>``)…
 _SECRET_WORDS = frozenset(
     {
         "KEY",

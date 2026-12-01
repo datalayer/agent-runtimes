@@ -104,8 +104,8 @@ function said(value: unknown): string {
 }
 
 /**
- * The application of a raw session row: ai-agents' rows carry `app_uid`;
- * a runtime's rows carry `app: {id, name}` and `instance.app_uid`.
+ * The application of a raw session row: ai-agents' rows carry `agentspec_uid`;
+ * a runtime's rows carry `app: {id, name}` and `instance.agentspec_uid`.
  *
  * @param raw - The row as answered.
  *
@@ -122,7 +122,7 @@ export function applicationOf(
     raw.instance && typeof raw.instance === 'object'
       ? (raw.instance as Record<string, unknown>)
       : {};
-  const uid = said(raw.app_uid) || said(instance.app_uid);
+  const uid = said(raw.agentspec_uid) || said(instance.agentspec_uid);
   const id = said(app.id) || (typeof raw.app === 'string' ? raw.app : '');
   return {
     key: uid || id,

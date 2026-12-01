@@ -25,8 +25,8 @@ The routes live in `agent_runtimes/routes/agentspecs.py`, beside `configure`,
 ## The agent's agent first
 
 A session is opened on the agent the platform made for the agent, as it
-makes one today: `POST /api/v1/runtime-agents` with the agent spec (`app_spec`) and the
-instance it runs (`app_instance`: `app_uid`, `deployment_uid`, `version`).
+makes one today: `POST /api/v1/runtime-agents` with the agent spec (`agentspec`) and the
+instance it runs (`agentspec_instance`: `agentspec_uid`, `deployment_uid`, `version`).
 For a deployment of an agent written in Python, the runtime reads the
 version's `app.py` from the deployment (ai-agents'
 `GET /apps/deployments/{uid}/code?version=N`, with the caller's token, once
@@ -73,7 +73,7 @@ as the person, with their own token, never as a Preview.
   deployment, its model called on the runtime's own token. It is **held to
   its agent's Space grants** (decided 2026-10-06), as its
   deployments are: as it opens, and on each request, the runtime asks
-  ai-agents with the person's token (`POST /api/ai-agents/v1/agents/{app_uid}/preview-token`,
+  ai-agents with the person's token (`POST /api/ai-agents/v1/agents/{agentspec_uid}/preview-token`,
   with the `permissions` of the agent spec it runs) for a token of theirs
   narrowed to the Spaces `permissions.spaces` grants, each as far as it says
   — none when it grants none. IAM mints it for an hour, only for an owner or
@@ -133,7 +133,7 @@ that agent **as it is deployed**, and nothing beyond:
 - **What it names.** A token names its scope (`read decide session`) and the
   visit it was issued for (`visit`); one that does not name `session` runs
   none (`403`). It is checked against the agent as the platform knows
-  it — the instance's `app_uid` — through Spacer, as every embed token is.
+  it — the instance's `agentspec_uid` — through Spacer, as every embed token is.
 - **A deployment, never a Preview.** It is refused on an agent made without a
   deployment (`403`, *An embed token runs its agent as it is deployed,
   not a Preview.*). ai-agents is asked with the token itself whether it opens
@@ -162,7 +162,7 @@ that agent **as it is deployed**, and nothing beyond:
   HS256 with the deployment's secret, `sub`, `name`, `exp` at most an hour
   away — sent as `user_token` (`POST /sessions`, `POST /sessions/{uid}/resume`)
   or `forwardedProps.agent.user_token` (AG-UI). Verified as the session opens,
-  with the secret this runtime was given (`DATALAYER_APP_USER_SECRET_<deployment
+  with the secret this runtime was given (`DATALAYER_AGENT_USER_SECRET_<deployment
   uid>`): `401` without it, `403` for one that is not one, `503` when the
   runtime was not given the secret. The user it names is the session's
   (`user`: `{ sub, name, signed }`): what `host_context` answers as `user`,
@@ -267,7 +267,7 @@ as `GET` says it — then the turn's events.
 
 | Route | What it does |
 | --- | --- |
-| `POST /sessions` | **Start**: `{agent, deployment_uid?, app_uid?, version?, opener?, settings?, profile?, session?, woken_by?}`; `profile` the one it is with, the first when unsaid, 422 for one the agent does not have. The record begins (`woken_by` when nobody opened it), a Python agent's `start` runs, then the opener is answered — or, woken by a schedule (`woken_by: {kind: "schedule", position, ...}`), the handler its code declared at that trigger runs in the opener's place (409 when the trigger there is not that schedule, 422 when `position` is missing). Woken for one person's own source — an event whose details name the `person` whose mailbox a message arrived in and their `grant` — the request carries that person's token naming the agent in `X-Datalayer-Acting-Token`, minted by the scheduler from the grant for this one wake: the runtime holds it where a person's own session's would be, so the session's Gmail and gateway servers in the person's name find it as any session's do; 422 without it, for a token not minted for that person from that grant or ended, and for one given to a session not woken for a person — never run with the owner's or the principal's token in its place. |
+| `POST /sessions` | **Start**: `{agent, deployment_uid?, agentspec_uid?, version?, opener?, settings?, profile?, session?, woken_by?}`; `profile` the one it is with, the first when unsaid, 422 for one the agent does not have. The record begins (`woken_by` when nobody opened it), a Python agent's `start` runs, then the opener is answered — or, woken by a schedule (`woken_by: {kind: "schedule", position, ...}`), the handler its code declared at that trigger runs in the opener's place (409 when the trigger there is not that schedule, 422 when `position` is missing). Woken for one person's own source — an event whose details name the `person` whose mailbox a message arrived in and their `grant` — the request carries that person's token naming the agent in `X-Datalayer-Acting-Token`, minted by the scheduler from the grant for this one wake: the runtime holds it where a person's own session's would be, so the session's Gmail and gateway servers in the person's name find it as any session's do; 422 without it, for a token not minted for that person from that grant or ended, and for one given to a session not woken for a person — never run with the owner's or the principal's token in its place. |
 | `POST /sessions/{uid}/messages` | **Message**: `{text}`. The next turn — or the answer to what the agent asked. |
 | `POST /sessions/{uid}/press` | **Press** what the session offered: Reactor's `UiAction`, `{action, display_id, token, payload, idempotency_id?}` — an action its code declares (`@app.action`), offered on the agent's own display (`app`, with the token `GET` and `agent.session` say under `actions`) or on a display its code showed. Checked before anything runs: a token minted for another display, action or session is a **403**; an action its code does not declare, a payload its model refuses (*'save' was pressed with what it does not take — quote: Field required.*) or a field it does not name (*— secret: not one of its fields.*), a **422**; an agent without code offers nothing (422). Then its `@app.action` runs as a turn, given the model. What a press carries is its code's, never said to the model. The page presses up the [ui socket](#the-ui-socket) instead. |
 | `POST /sessions/{uid}/page` | **A widget's page** run on its inputs: `{inputs}`, checked against its form, each with its default for the rest — refused with 422 and the sentence (*“Its page's inputs” was sent what its fields refuse: seats: 0 is less than the minimum of 1.*; *The page of Quote has no input colour: its inputs are seats, plan.*), and with 422 for an agent with no page of its code — then its `@app.page` runs and its outputs come back as a `CUSTOM` event named `agent.page`, `{inputs, outputs}`. Not a turn of the conversation: nothing is said in it. |
@@ -298,7 +298,7 @@ What `GET` says of a session:
   "uid": "session-0001",
   "agent": "notes-assistant",
   "app": {"id": "notes-assistant", "version": "0.0.1", "name": "Notes Assistant", "kind": "chat"},
-  "instance": {"app_uid": "app-1", "deployment_uid": "", "version": 3},
+  "instance": {"agentspec_uid": "app-1", "deployment_uid": "", "version": 3},
   "preview": true,
   "acts_as": {"kind": "person", "uid": "ada"},
   "opened_by": {"kind": "person", "uid": "ada"},

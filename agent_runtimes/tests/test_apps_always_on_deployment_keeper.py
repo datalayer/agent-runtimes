@@ -53,7 +53,7 @@ from agent_runtimes.agents.principal import (
     give_principal_token,
     use_memberships_asker,
 )
-from agent_runtimes.models.models import remember_app_instance
+from agent_runtimes.models.models import remember_agentspec_instance
 from agent_runtimes.routes import a2a as a2a_routes
 from agent_runtimes.routes import acp
 from agent_runtimes.routes.agentspecs import NOT_ITS_OWNER
@@ -72,7 +72,7 @@ PEOPLE = {
     "owner-token": Caller(kind="person", uid=OWNER),
     "owner-minted-key": Caller(kind="person", uid=OWNER),
     "another-person": Caller(kind="person", uid="someone-else"),
-    "the-principal": Caller(kind="principal", uid="principal-1", app_uid="01APP"),
+    "the-principal": Caller(kind="principal", uid="principal-1", agentspec_uid="01APP"),
     "org-admin": Caller(kind="person", uid="admin-1"),
     "org-member": Caller(kind="person", uid="member-1"),
 }
@@ -120,7 +120,7 @@ def app() -> FastAPI:
 def always_on(monkeypatch: Any) -> Iterator[Accounting]:
     """An always-on runtime: the deployment's agent made, its principal's token held."""
 
-    async def verify(token: str, app_uid: str = "") -> Caller:
+    async def verify(token: str, agentspec_uid: str = "") -> Caller:
         if token not in PEOPLE:
             raise CallerRefused(401, "The platform does not accept this token.")
         return PEOPLE[token]
@@ -146,8 +146,8 @@ def always_on(monkeypatch: Any) -> Iterator[Accounting]:
     a2a_routes._a2a_mounts.clear()
     held = (a2a_routes._app, a2a_routes._api_prefix)
     a2a_routes.set_a2a_app(None)
-    remember_app_instance(
-        AGENT, {"app_uid": "01APP", "deployment_uid": DEPLOYMENT, "version": 3}
+    remember_agentspec_instance(
+        AGENT, {"agentspec_uid": "01APP", "deployment_uid": DEPLOYMENT, "version": 3}
     )
     give_principal_token(
         DEPLOYMENT,
@@ -160,7 +160,7 @@ def always_on(monkeypatch: Any) -> Iterator[Accounting]:
     finally:
         apps_a2a.stop_serving_apps()
         a2a_routes.set_a2a_app(*held)
-        remember_app_instance(AGENT, None)
+        remember_agentspec_instance(AGENT, None)
         forget_principal_token(DEPLOYMENT)
         principal.use_asker(None)
         use_memberships_asker(None)
@@ -204,7 +204,7 @@ def test_the_owners_token_and_the_key_minted_of_them_are_answered(
     ).json()
     assert said == {
         "agent": AGENT,
-        "app_uid": "01APP",
+        "agentspec_uid": "01APP",
         "deployment_uid": DEPLOYMENT,
         "version": 3,
     }
@@ -405,7 +405,7 @@ class _LostFirstAnswer(httpx.BaseTransport):
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         self.seen.append(f"{request.method} {request.url.path}")
         if request.url.path == "/api/v1/runtime-agents" and len(self.seen) == 1:
-            remember_app_instance(AGENT, self.made)
+            remember_agentspec_instance(AGENT, self.made)
             raise httpx.ReadError("the answer was lost", request=request)
         answered = self.runtime.handle_request(request)
         answered.read()
@@ -418,8 +418,8 @@ def _payload(version: int = 3) -> dict[str, Any]:
     return {
         "name": AGENT,
         "transport": "ag-ui",
-        "app_instance": {
-            "app_uid": "01APP",
+        "agentspec_instance": {
+            "agentspec_uid": "01APP",
             "deployment_uid": DEPLOYMENT,
             "version": version,
         },
@@ -445,8 +445,8 @@ def _create(
 def test_a_lost_answer_asked_again_finds_the_agent_it_made(
     app: FastAPI, always_on: Accounting
 ) -> None:
-    remember_app_instance(AGENT, None)
-    made = {"app_uid": "01APP", "deployment_uid": DEPLOYMENT, "version": 3}
+    remember_agentspec_instance(AGENT, None)
+    made = {"agentspec_uid": "01APP", "deployment_uid": DEPLOYMENT, "version": 3}
     agent, seen = _create(app, made)
     assert agent == AGENT
     assert seen == [
@@ -459,7 +459,7 @@ def test_a_lost_answer_asked_again_finds_the_agent_it_made(
 def test_a_runtime_serving_another_version_or_deployment_is_a_failure_at_once(
     app: FastAPI, always_on: Accounting
 ) -> None:
-    made = {"app_uid": "01APP", "deployment_uid": DEPLOYMENT, "version": 3}
+    made = {"agentspec_uid": "01APP", "deployment_uid": DEPLOYMENT, "version": 3}
     with pytest.raises(SessionNotStarted, match="not dep-7 at version 4") as other:
         _create(app, made, version=4)
     assert "serves deployment dep-7 at version 3" in str(other.value)
@@ -467,7 +467,7 @@ def test_a_runtime_serving_another_version_or_deployment_is_a_failure_at_once(
         "dep-other", _principal_token(OWNER), expires_in=3600, principal_uid="p-2"
     )
     try:
-        another = {"app_uid": "01APP", "deployment_uid": "dep-other", "version": 3}
+        another = {"agentspec_uid": "01APP", "deployment_uid": "dep-other", "version": 3}
         with pytest.raises(SessionNotStarted, match="dep-other at version 3"):
             _create(app, another)
     finally:
@@ -478,7 +478,7 @@ def test_a_lost_answer_asked_again_by_somebody_else_is_not_theirs(
     app: FastAPI, always_on: Accounting
 ) -> None:
     """Refused the read, it is not asked a third time: that refusal does not wait."""
-    made = {"app_uid": "01APP", "deployment_uid": DEPLOYMENT, "version": 3}
+    made = {"agentspec_uid": "01APP", "deployment_uid": DEPLOYMENT, "version": 3}
     lost = _LostFirstAnswer(TestClient(app, client=OUTSIDE)._transport, made)
     with httpx.Client(transport=lost) as client:
         with pytest.raises(SessionNotStarted, match="403") as refused:

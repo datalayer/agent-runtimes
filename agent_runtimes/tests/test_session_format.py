@@ -34,7 +34,7 @@ SESSION = {
     "agent": "shield-mvp-codex",
     "harness": "codex",
     "app": {"id": "shield-mvp", "version": 3, "name": "Shield MVP", "kind": "chat"},
-    "instance": {"app_uid": "app-1", "deployment_uid": "", "version": 3},
+    "instance": {"agentspec_uid": "app-1", "deployment_uid": "", "version": 3},
     "opened_by": {"kind": "person", "uid": "01jq"},
     "state": "paused",
     "title": "The refactor",

@@ -67,7 +67,7 @@ def served(
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:
         """Make the agent as the runtime makes it, on the tests' model."""
         made.append(payload)
-        runtime.make(payload["name"], payload["app_spec"], {})
+        runtime.make(payload["name"], payload["agentspec"], {})
 
     monkeypatch.setattr(mounting, "create_agent", create)
     folder = tmp_path / "echo-desk"
@@ -140,7 +140,7 @@ def test_a_change_builds_it_again_and_the_page_reads_the_new_one(
     # The page reads the agent as it is now…
     assert spec_in(client.get("/app").text)["name"] == "Echo Desk, again"
     # …its agent made again with the spec it builds…
-    assert [payload["app_spec"]["name"] for payload in served["made"]] == [
+    assert [payload["agentspec"]["name"] for payload in served["made"]] == [
         "Echo Desk",
         "Echo Desk, again",
     ]

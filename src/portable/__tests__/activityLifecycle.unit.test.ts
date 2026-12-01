@@ -32,7 +32,7 @@ describe('activity', () => {
   it('reads the shared fixture: in progress, scheduled, completed and the next page', () => {
     const activity = activityOf(activityFixture());
     expect(activity.inProgress.map(entry => entry.sessionUid)).toEqual(['s-2']);
-    expect(activity.inProgress[0].appUid).toBe('app-1');
+    expect(activity.inProgress[0].agentspecUid).toBe('app-1');
     expect(scheduledSays(activity.scheduled[0])).toBe(
       'Every weekday morning (0 8 * * 1-5) · version 3',
     );
@@ -53,7 +53,7 @@ describe('activity', () => {
   it('reads a session row as the record and a runtime say it, and refuses a state it does not have', () => {
     const row = sessionRowOf({
       uid: 'e67a52b2',
-      app_uid: 'app-1',
+      agentspec_uid: 'app-1',
       state: 'open',
       turn: 'running',
       held: true,

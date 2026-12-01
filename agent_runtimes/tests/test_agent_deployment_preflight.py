@@ -32,12 +32,12 @@ class Store:
 
     def __init__(self, state: str = "paused", refuse: str = "") -> None:
         self.deployment = Deployment(
-            uid="dep-1", app_uid="app-1", version=3, state=state
+            uid="dep-1", agentspec_uid="app-1", version=3, state=state
         )
         self.changes: List[Dict[str, Any]] = []
         self.refuse = refuse
 
-    def list(self, app_uid: str = "") -> List[Deployment]:
+    def list(self, agentspec_uid: str = "") -> List[Deployment]:
         return [self.deployment]
 
     def change(self, uid: str, **changes: Any) -> Dict[str, Any]:
@@ -109,7 +109,7 @@ def test_the_check_is_made_before_the_application_is_read_or_anything_launched(
     """`deployed_application` is the first thing a resume does: refused there, no environment is asked for."""
     import agent_runtimes.agents.store as studio
 
-    def pull(store: Any, app_uid: str) -> Any:
+    def pull(store: Any, agentspec_uid: str) -> Any:
         raise AssertionError(
             "the agent is not read for a deployment that stays paused"
         )
@@ -190,7 +190,7 @@ def _rows(deployments: Dict[str, Dict[str, Any]], **session: Any) -> Any:
         "uid": "s-1",
         "state": "paused",
         "agent": "mh49-pi",
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "deployment_uid": "dep-1",
         "started_at": "2026-10-28T15:56:05+00:00",
         **session,
@@ -207,13 +207,13 @@ def _rows(deployments: Dict[str, Dict[str, Any]], **session: Any) -> Any:
 
 
 def test_a_session_of_ones_own_paused_deployment_is_listed_as_paused() -> None:
-    mine = {"dep-1": {"uid": "dep-1", "app_name": "mh49-pi", "state": "paused"}}
+    mine = {"dep-1": {"uid": "dep-1", "agentspec_name": "mh49-pi", "state": "paused"}}
     row = _rows(mine)
     assert row.deployment_paused and is_listed(row) and why_not("resume", row) == ""
     # Its State says the session's state alone: the deployment is asked
     # about when the session is resumed.
     assert row.state == "paused" and cells_of_row(row, 1)[2] == "paused"
-    live = _rows({"dep-1": {"uid": "dep-1", "app_name": "mh49-pi", "state": "live"}})
+    live = _rows({"dep-1": {"uid": "dep-1", "agentspec_name": "mh49-pi", "state": "live"}})
     assert not live.deployment_paused and cells_of_row(live, 1)[2] == "paused"
     # Somebody else's, paused or not: not the caller's to resume, not listed.
     theirs = _rows({})
@@ -222,11 +222,11 @@ def test_a_session_of_ones_own_paused_deployment_is_listed_as_paused() -> None:
 
 def test_a_session_of_an_agent_that_left_the_catalogue_is_not_listed() -> None:
     gone = _rows(
-        {}, app_uid="agent:retired-agent", deployment_uid="", agent="retired-agent"
+        {}, agentspec_uid="agent:retired-agent", deployment_uid="", agent="retired-agent"
     )
     assert gone.why_not == AGENT_WHY_NOT.format(
         agent="retired-agent"
     ) and not is_listed(gone)
     assert "no longer an agentspec of the catalogue" in why_not("resume", gone)
-    kept = _rows({}, app_uid="agent:chat-agent", deployment_uid="", agent="chat-agent")
+    kept = _rows({}, agentspec_uid="agent:chat-agent", deployment_uid="", agent="chat-agent")
     assert kept.why_not == "" and is_listed(kept)

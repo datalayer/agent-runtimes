@@ -140,7 +140,11 @@ function Session({
   );
 }
 
-export function AgentActivity({ appUid }: { appUid?: string }): JSX.Element {
+export function AgentActivity({
+  agentspecUid,
+}: {
+  agentspecUid?: string;
+}): JSX.Element {
   const token = useIAMStore(state => state.token) ?? '';
   const aiAgentsUrl =
     useCoreStore(
@@ -158,10 +162,10 @@ export function AgentActivity({ appUid }: { appUid?: string }): JSX.Element {
     }
   }, [settled, turn.id]);
   const context: RecordsContext = { aiAgentsUrl, token };
-  const readable = Boolean(appUid && token);
+  const readable = Boolean(agentspecUid && token);
   const sessions = useRead(
-    () => listSessions(context, appUid ?? ''),
-    `${appUid}:${token}:${aiAgentsUrl}:${ended}`,
+    () => listSessions(context, agentspecUid ?? ''),
+    `${agentspecUid}:${token}:${aiAgentsUrl}:${ended}`,
     readable,
   );
   return (
@@ -169,7 +173,7 @@ export function AgentActivity({ appUid }: { appUid?: string }): JSX.Element {
       <Heading as="h3" sx={{ fontSize: 2, mb: 2 }}>
         {AGENT_ACTIVITY_WORDS.title}
       </Heading>
-      {!appUid ? (
+      {!agentspecUid ? (
         <Text as="p" sx={{ fontSize: 1, color: 'fg.muted', m: 0 }}>
           {AGENT_ACTIVITY_WORDS.unsaved}
         </Text>

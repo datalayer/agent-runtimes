@@ -162,7 +162,7 @@ def worker(
 
     recorder = AgentRecorder(
         app=spec,
-        app_uid="app-triage",
+        agentspec_uid="app-triage",
         deployment_uid="dep-1",
         version=3,
         woken_by=woken_by or {},

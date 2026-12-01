@@ -37,7 +37,7 @@ export type RecordKind =
 /** One entry of an application's record. */
 export type RecordEntry = {
   uid: string;
-  appUid: string;
+  agentspecUid: string;
   sessionUid: string;
   deploymentUid: string;
   version: number;
@@ -62,7 +62,7 @@ const said = (value: unknown): string =>
 export function entryOf(raw: Record<string, unknown>): RecordEntry {
   return {
     uid: said(raw.uid),
-    appUid: said(raw.app_uid),
+    agentspecUid: said(raw.agentspec_uid),
     sessionUid: said(raw.session_uid),
     deploymentUid: said(raw.deployment_uid),
     version: Number(raw.version) || 0,
@@ -116,7 +116,7 @@ export function sessionSentence(entries: readonly RecordEntry[]): string {
 /** A run its schedule plans, as the scheduler says. */
 export type ScheduledRun = {
   deploymentUid: string;
-  appUid: string;
+  agentspecUid: string;
   version: number;
   /** Which of its triggers, by position in its agent spec. */
   position: number;
@@ -166,7 +166,7 @@ export type SessionLineage = {
  */
 export type SessionRow = {
   uid: string;
-  appUid: string;
+  agentspecUid: string;
   deploymentUid: string;
   version: number;
   /** `test` for a session its tests ran; empty for real use. */
@@ -260,7 +260,7 @@ export function sessionRowOf(raw: Record<string, unknown>): SessionRow {
   }
   return {
     uid,
-    appUid: said(raw.app_uid),
+    agentspecUid: said(raw.agentspec_uid),
     deploymentUid: said(raw.deployment_uid),
     version: Number(raw.version) || 0,
     purpose: said(raw.purpose),
@@ -377,7 +377,7 @@ export function activityOf(body: Record<string, unknown>): AppActivity {
     inProgress: records(body.in_progress).map(entryOf),
     scheduled: records(body.scheduled).map(raw => ({
       deploymentUid: said(raw.deployment_uid),
-      appUid: said(raw.app_uid),
+      agentspecUid: said(raw.agentspec_uid),
       version: Number(raw.version) || 0,
       position: Number(raw.position) || 0,
       cron: said(raw.cron),

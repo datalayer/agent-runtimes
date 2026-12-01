@@ -759,8 +759,8 @@ export const agentRuntimeStore = createStore<AgentRuntimeStore>()(
               capabilities: runtimeOptions.capabilities,
               snapshot: runtimeOptions.snapshot,
               // The agent it is launched for, with its Agentspec.
-              appSpec: runtimeOptions.appSpec,
-              appUid: runtimeOptions.appUid,
+              agentspec: runtimeOptions.agentspec,
+              agentspecUid: runtimeOptions.agentspecUid,
               deploymentUid: runtimeOptions.deploymentUid,
             });
             set({ status: 'connecting' });

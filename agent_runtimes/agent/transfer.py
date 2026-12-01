@@ -162,7 +162,7 @@ class OnDatalayer(Place):
         self, uid: str, entries: Sequence[Mapping[str, Any]], facts: Mapping[str, Any]
     ) -> None:
         body = {
-            "app_uid": str(facts.get("app_uid") or ""),
+            "agentspec_uid": str(facts.get("agentspec_uid") or ""),
             "session_uid": uid,
             "version": int(facts.get("version") or 0),
         }
@@ -247,8 +247,8 @@ def check(
         raise TransferRefused(
             f"Session {uid} is a seat of a team run: it goes on with its run."
         )
-    if to == ON_DATALAYER and session_kind(instance.get("app_uid")) == "agent":
-        agent = str(instance.get("app_uid") or "")[len("agent:") :] or str(
+    if to == ON_DATALAYER and session_kind(instance.get("agentspec_uid")) == "agent":
+        agent = str(instance.get("agentspec_uid") or "")[len("agent:") :] or str(
             described.get("agent") or ""
         )
         known = catalogue_agent or _in_the_catalogue
@@ -355,7 +355,7 @@ async def transfer(
         raise TransferRefused("Not transferred: nothing was sent.")
     instance = described.get("instance") or {}
     facts = {
-        "app_uid": str(instance.get("app_uid") or ""),
+        "agentspec_uid": str(instance.get("agentspec_uid") or ""),
         "version": int(instance.get("version") or 0),
         "opened_by": by,
     }

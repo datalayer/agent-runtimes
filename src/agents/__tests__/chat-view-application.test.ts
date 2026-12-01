@@ -107,7 +107,7 @@ describe('an agent in the chat', () => {
       /const hostCreatePayload =\s+reactor\.getConfig<AgentsConfig>\(AGENTS_PLUGIN_NAME\)\?\.datalayerCreatePayload;/,
     );
     expect(chat).toMatch(
-      /const runsAgent = Boolean\(\s+blueprintTurn\?\.createPayload\?\.app_spec \|\| hostCreatePayload\?\.app_spec,\s+\);/,
+      /const runsAgent = Boolean\(\s+blueprintTurn\?\.createPayload\?\.agentspec \|\| hostCreatePayload\?\.agentspec,\s+\);/,
     );
   });
 });

@@ -95,14 +95,14 @@ class UserNotSigned(Exception):
 
 def secret_variable(deployment_uid: str) -> str:
     """Where a deployment's secret arrives on a runtime, and the name ai-agents
-    keeps it under among its owner's secrets: ``DATALAYER_APP_USER_SECRET_<UID>``.
+    keeps it under among its owner's secrets: ``DATALAYER_AGENT_USER_SECRET_<UID>``.
     """
     uid = re.sub(r"[^A-Za-z0-9]", "_", str(deployment_uid or "").strip()).upper()
     if not uid:
         raise ValueError(
             "A deployment's secret is named by its uid, and none was given."
         )
-    return f"DATALAYER_APP_USER_SECRET_{uid}"
+    return f"DATALAYER_AGENT_USER_SECRET_{uid}"
 
 
 #: Secrets given in the process, by deployment (a test, or a host's own code).

@@ -221,7 +221,7 @@ def test_the_route_refuses_another_agent_from_outside(app: FastAPI) -> None:
     give_runtime_proof(_proof(), SECRET)
     answered = TestClient(app, client=OUTSIDE).post(
         "/api/v1/runtime-agents",
-        json={"name": "somebody-elses", "app_instance": {"deployment_uid": "another"}},
+        json={"name": "somebody-elses", "agentspec_instance": {"deployment_uid": "another"}},
     )
     assert answered.status_code == 403
     assert "no other" in answered.json()["detail"]
