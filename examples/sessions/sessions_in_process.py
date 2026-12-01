@@ -194,7 +194,7 @@ def main() -> int:
     sessions.use_rebinder(_rebind)
     bind("Claude", "notes-claude")
     with TestClient(create_app(), client=("10.0.0.4", 50000)) as client:
-        base = "/api/v1/agentspecs/sessions"
+        base = "/api/v1/agents/sessions"
         opened = client.post(
             base,
             headers=HEADERS,

@@ -6,7 +6,7 @@
 /**
  * The person's sessions in one list:
  * on Datalayer (the record, through ai-agents) and on this machine
- * (a local runtime's `GET /api/v1/agentspecs/sessions`, which lists every local
+ * (a local runtime's `GET /api/v1/agents/sessions`, which lists every local
  * session since the file store is one) — grouped by place then application,
  * each row as `agent sessions list` prints it (title, state with the turn
  * phase, agent and harness, turns, lineage, *not held*), filtered by
@@ -73,11 +73,11 @@ export function datalayerSessionsUrl(
   aiAgentsUrl: string,
   openedBy: string,
 ): string {
-  return `${aiAgentsUrl.replace(/\/$/, '')}/api/ai-agents/v1/agentspecs/sessions?opened_by=${encodeURIComponent(openedBy)}`;
+  return `${aiAgentsUrl.replace(/\/$/, '')}/api/ai-agents/v1/agents/sessions?opened_by=${encodeURIComponent(openedBy)}`;
 }
 
 /** The session API's list route on a runtime. */
-export const LOCAL_SESSIONS_PATH = '/api/v1/agentspecs/sessions';
+export const LOCAL_SESSIONS_PATH = '/api/v1/agents/sessions';
 
 /** The application a session belongs to, as the list groups it. */
 export interface SessionApplication {

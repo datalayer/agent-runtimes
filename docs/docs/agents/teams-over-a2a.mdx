@@ -221,7 +221,7 @@ A runtime serves one agent over A2A at a time: configuring another
 replaces it. A scene with several members on a runtime needs a runtime per
 member, which is what `serve_scenes.py` does locally (below).
 
-`POST /api/v1/agentspecs/configure` with `"a2a": true` (and `public_url`, the
+`POST /api/v1/agents/configure` with `"a2a": true` (and `public_url`, the
 address callers reach) makes the runtime's agent the agent's agent,
 with its connections and its rules. It also mounts the agent with fasta2a at
 `/api/v1/a2a/agents/<agent id>/`, through the runtime's A2A route
@@ -269,7 +269,7 @@ an `at:<slug>` address. Its owner says so when it is configured, as
 `agent-teams demo deploy` does:
 
 ```json
-POST /api/v1/agentspecs/configure
+POST /api/v1/agents/configure
 {
   "app": { "...": "the agent spec" },
   "a2a": true,
@@ -333,13 +333,13 @@ and every caller has to be told the new one. An always-on **deployment**
 answers over A2A at an address that names its slug, not a runtime:
 
 ```text
-https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/at/<slug>/a2a/
+https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/<slug>/a2a/
 ```
 
 ai-agents keeps the deployment on a runtime of its own. Each
 time it launches that runtime, it makes the deployment's agent there and
 then asks the runtime to serve it over A2A, with a card that names the
-stable address (`PUT /api/v1/agentspecs/a2a`, below). What is asked at the stable
+stable address (`PUT /api/v1/agents/a2a`, below). What is asked at the stable
 address — the card at `.well-known/agent-card.json`, and the JSON-RPC
 requests — is forwarded to whichever runtime keeps the deployment now. A
 streamed answer (`SendStreamingMessage`, SSE) is relayed as it streams.
@@ -350,7 +350,7 @@ It keeps answering for as long as it is always on. Its agent acts as the
 deployment's principal, whose token lives an hour, and a caller over A2A —
 a visitor, a key granted to the route — is no one to renew it with. So
 ai-agents renews it: every half hour it asks the runtime for a new one with
-a key of the owner it mints for the purpose (`POST /api/v1/agentspecs/principal`,
+a key of the owner it mints for the purpose (`POST /api/v1/agents/principal`,
 `{deployment}`). A renewal refused is said on the deployment
 (`kept.principal_refused` in `GET …/deployments/{uid}/kept`) and asked again
 a minute later.
@@ -362,13 +362,13 @@ deploying it:
 agent specs push accounting.yaml --app <agent uid>
 agent specs deploy <agent uid> --slug accounting-stage \
   --visibility public --always-on --spend-limit 50 --a2a --visitors
-#  A2A: https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/at/accounting-stage/a2a/  (open to visitors)
+#  A2A: https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/accounting-stage/a2a/  (open to visitors)
 ```
 
 `--no-a2a` and `--no-visitors` turn each off; `--not-always-on` stops keeping
 it, `--version` picks the version and `--site` the site of its address (see
 [the CLI](/cli#deploy-an-application-at-its-address)). The command sends
-`PATCH /api/ai-agents/v1/agentspecs/deployments/{uid}` with `visibility`,
+`PATCH /api/ai-agents/v1/agents/deployments/{uid}` with `visibility`,
 `always_on`, `spend_limit` and these two:
 
 | Field | What it is |
@@ -390,9 +390,9 @@ slug; `503` when it is paused, no longer always on, or its computer is
 starting or waiting (the keeper's reason, such as its limit for the day);
 `502` when its runtime did not answer.
 
-**On the runtime**, `PUT /api/v1/agentspecs/a2a` `{agent, url, visitors}` serves
+**On the runtime**, `PUT /api/v1/agents/a2a` `{agent, url, visitors}` serves
 an agent's agent that is already made there (by `/api/v1/runtime-agents`, from
-the deployment) over A2A. Its card names `url`. `DELETE /api/v1/agentspecs/a2a`
+the deployment) over A2A. Its card names `url`. `DELETE /api/v1/agents/a2a`
 stops serving it. Both need a person's token or the machine itself. An agent
 that is not on the runtime gets 404, and one that is not an agent's
 agent gets 409, and a `url` that is not http(s) 422

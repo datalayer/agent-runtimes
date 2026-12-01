@@ -124,7 +124,7 @@ The same rule at its four addresses, from its "Who may open it":
 
 On a runtime launched for a deployment, who may call is what the deployment says
 now, not what it said when the runtime started. Its record (ai-agents'
-`GET /api/ai-agents/v1/agentspecs/internal/addresses/{slug}`, asked with the runtime's
+`GET /api/ai-agents/v1/agents/internal/addresses/{slug}`, asked with the runtime's
 proof) is read again when a request comes and the last read is 10 seconds old or
 more (`access.POLICY_READ_SECONDS`), one read at a time: the requests that come
 meanwhile are answered with what it reads (`access.DeploymentPolicy`). Every way

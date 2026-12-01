@@ -73,7 +73,7 @@ as the person, with their own token, never as a Preview.
   deployment, its model called on the runtime's own token. It is **held to
   its agent's Space grants** (decided 2026-10-06), as its
   deployments are: as it opens, and on each request, the runtime asks
-  ai-agents with the person's token (`POST /api/ai-agents/v1/agentspecs/{app_uid}/preview-token`,
+  ai-agents with the person's token (`POST /api/ai-agents/v1/agents/{app_uid}/preview-token`,
   with the `permissions` of the agent spec it runs) for a token of theirs
   narrowed to the Spaces `permissions.spaces` grants, each as far as it says
   — none when it grants none. IAM mints it for an hour, only for an owner or
@@ -111,7 +111,7 @@ itself); somebody else's is *not found*.
 A host (Datalayer's Slack, Discord or WhatsApp app, an editor, a desktop app)
 holds no person's token: it exchanges its installation's key and a linked user
 for a **host token**, which ai-agents issued and answers for
-(`/agentspecs/hosts/whoami`). When the host user never linked, the host exchanges
+(`/agents/hosts/whoami`). When the host user never linked, the host exchanges
 with `visitor: true`, and ai-agents answers only when the installation's owner
 opened the deployment to visitors. The runtime takes such a token as a
 **visitor of that one deployment** (1.5.90):
@@ -180,7 +180,7 @@ A hosted deployment says who may open it — only its owner, the people they
 invite, their organization, anyone with the link, everyone — and ai-agents
 decides. Before a session of a deployment is opened, and on each request of
 one, the runtime asks ai-agents with the caller's own token
-(`GET /api/ai-agents/v1/agentspecs/deployments/{uid}/opens`) and refuses whoever it
+(`GET /api/ai-agents/v1/agents/deployments/{uid}/opens`) and refuses whoever it
 does not let in, in its sentence (`403`, or `404` for a deployment only its
 owner opens): the principal's token the runtime already holds for the
 deployment is no reason to let anybody else talk to it. An answer is kept a
@@ -245,23 +245,23 @@ Anonymous Shared Runtime only.*), and this one refuses anybody signed in.
   twice in a turn ends it in a sentence naming the tool and what it said,
   rather than running the agent again.
 - **An agent at its address** (`at:<slug>`) is made here as its page
-  opens — the page asks `POST /api/v1/agentspecs/visitors/agent` with the visitor's
+  opens — the page asks `POST /api/v1/agents/visitors/agent` with the visitor's
   token before it follows the agent, so that the runtime holds it
-  (`/agentspecs/<id>/plugins/state`) — from what ai-agents shows somebody not
-  signed in (`/agentspecs/deployments/at/{slug}`), and made again when its owner
+  (`/agents/<id>/plugins/state`) — from what ai-agents shows somebody not
+  signed in (`/agents/deployments/at/{slug}`), and made again when its owner
   moves it to another version. Its agent is `at-<slug>`, whatever the
   agent's id, and the chat speaks to it by that name: a visitor's
   token reaches no other. ai-agents lets a visitor talk to one that anyone with the
   link or everyone may open, when it is a chat or a widget naming no
   connection and no documents — which its principal reaches with its owner's
   grant; otherwise its sentence says why.
-- **Reach.** Only `/api/v1/agentspecs/…`, the chat's `GET /api/v1/configure` and
+- **Reach.** Only `/api/v1/agents/…`, the chat's `GET /api/v1/configure` and
   `/configure/models`, and `/health` answer anybody but the pod: every other
   route of a runtime is its own (`404`).
 
 ## The routes
 
-All under `/api/v1/agentspecs`. Every route that runs something answers
+All under `/api/v1/agents`. Every route that runs something answers
 `text/event-stream`: first a `CUSTOM` event named `agent.session` — the session
 as `GET` says it — then the turn's events.
 
@@ -413,7 +413,7 @@ refused (409), as is anything but `resume` on a stopped session.
 
 What a session shows besides its text — what its answers show, its steps,
 its elements, its messages' authors and removals, its window messages —
-travels on one WebSocket per conversation, `WS /api/v1/agentspecs/ui`, beside the
+travels on one WebSocket per conversation, `WS /api/v1/agents/ui`, beside the
 run stream, which carries the conversation's text, AG-UI's steps by name and
 tool calls only (RU-W). It is Reactor's `reactor.ui.ws` over the
 sessions' hub (`sessions.UI_HUB`), which numbers and keeps each session's ops.
@@ -436,7 +436,7 @@ sessions' hub (`sessions.UI_HUB`), which numbers and keeps each session's ops.
 
 The chat opens it with the first event of its conversation's first run, or
 at once for a conversation reopened; ChatView points it at
-`ws(s)://<runtime>/api/v1/agentspecs/ui` for an agent's agent. It reaches a
+`ws(s)://<runtime>/api/v1/agents/ui` for an agent's agent. It reaches a
 runtime through the same ingress as the session API.
 
 ## Files
@@ -619,7 +619,7 @@ everything for a call from the machine itself.
 
 ## Over AG-UI
 
-`POST /api/v1/agentspecs/agents/{agent}/ag-ui/` takes AG-UI's `RunAgentInput` and
+`POST /api/v1/agents/agents/{agent}/ag-ui/` takes AG-UI's `RunAgentInput` and
 answers its events, so any AG-UI front end drives an agent's session.
 The thread is the session. `forwardedProps.agent` carries what a page did
 besides the message:

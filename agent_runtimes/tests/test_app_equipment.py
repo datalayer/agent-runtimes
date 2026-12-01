@@ -150,12 +150,12 @@ def test_the_page_of_an_application_reads_it(
     runtime: Runtime,  # noqa: F811 - the fixture
     local: Any,  # noqa: F811 - the fixture
 ) -> None:
-    """``GET /api/v1/agentspecs/agents/{agent}/equipment``: for whoever may talk to the agent."""
+    """``GET /api/v1/agents/agents/{agent}/equipment``: for whoever may talk to the agent."""
     from agent_runtimes.routes import agents
 
     runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
     agents._agentspecs["notes-assistant"]["agent_spec_id"] = "marketer"
-    answer = local.get("/api/v1/agentspecs/agents/notes-assistant/equipment")
+    answer = local.get("/api/v1/agents/agents/notes-assistant/equipment")
     assert answer.status_code == 200, answer.text
     said = answer.json()
     assert said["agent"] == "notes-assistant"
@@ -165,10 +165,10 @@ def test_the_page_of_an_application_reads_it(
         assert row["state"] in SKILL_STATES
     # An agent whose agent names no library spec declares nothing.
     runtime.make("plain", {**ASSISTANT, "id": "plain"}, {"app_uid": "app-2"})
-    plain = local.get("/api/v1/agentspecs/agents/plain/equipment").json()
+    plain = local.get("/api/v1/agents/agents/plain/equipment").json()
     assert plain == {"agent": "plain", "mcp_servers": [], "skills": []}
     # No such agent.
-    assert local.get("/api/v1/agentspecs/agents/nobody/equipment").status_code == 404
+    assert local.get("/api/v1/agents/agents/nobody/equipment").status_code == 404
 
 
 def test_it_only_reads(
@@ -178,7 +178,7 @@ def test_it_only_reads(
     runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
     for method in ("post", "put", "delete", "patch"):
         refused = getattr(local, method)(
-            "/api/v1/agentspecs/agents/notes-assistant/equipment"
+            "/api/v1/agents/agents/notes-assistant/equipment"
         )
         assert refused.status_code == 405, method
 
@@ -189,7 +189,7 @@ def test_from_elsewhere_it_takes_who_the_application_takes(
 ) -> None:
     """Not this machine: nobody unnamed reads it, as nobody unnamed talks to the agent."""
     runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
-    url = "/api/v1/agentspecs/agents/notes-assistant/equipment"
+    url = "/api/v1/agents/agents/notes-assistant/equipment"
     assert remote.get(url).status_code == 401
     assert remote.get(url, headers=as_("expired")).status_code == 401
     assert remote.get(url, headers=as_("ada")).status_code == 200

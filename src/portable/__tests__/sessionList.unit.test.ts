@@ -166,7 +166,7 @@ describe('the places', () => {
 
   it('lists on Datalayer by opener, and on the control plane by account', () => {
     expect(datalayerSessionsUrl('https://run1.datalayer.run/', '01jq')).toBe(
-      'https://run1.datalayer.run/api/ai-agents/v1/agentspecs/sessions?opened_by=01jq',
+      'https://run1.datalayer.run/api/ai-agents/v1/agents/sessions?opened_by=01jq',
     );
     expect(executionsUrl('https://run1.datalayer.run')).toBe(
       'https://run1.datalayer.run/api/ai-agents/v1/orchestration/executions',

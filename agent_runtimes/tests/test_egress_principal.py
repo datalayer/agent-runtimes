@@ -289,7 +289,7 @@ def test_the_record_of_a_deployment_is_written_as_its_principal_and_a_persons_as
     assert actor.left == [
         (
             "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/agentspecs/records",
+            "/api/ai-agents/v1/agents/records",
             f"Bearer {SECRET}",
         )
     ]
@@ -310,7 +310,7 @@ def test_the_record_of_a_deployment_is_written_as_its_principal_and_a_persons_as
     assert actor.left == [
         (
             "ai-agents-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/agentspecs/records",
+            "/api/ai-agents/v1/agents/records",
             "Bearer a-person's-own-token",
         )
     ]
@@ -329,7 +329,7 @@ def test_what_a_deployment_tells_its_owner_is_sent_as_its_principal(actor):
     assert actor.left == [
         (
             "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/agentspecs/notifications",
+            "/api/ai-agents/v1/agents/notifications",
             f"Bearer {SECRET}",
         )
     ]
@@ -357,12 +357,12 @@ def test_what_a_deployment_learns_and_reads_of_its_week_is_asked_as_its_principa
     assert actor.left == [
         (
             "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/agentspecs/skills/approved",
+            "/api/ai-agents/v1/agents/skills/approved",
             f"Bearer {SECRET}",
         ),
         (
             "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/agentspecs/deployments/dep-1/recommendations",
+            "/api/ai-agents/v1/agents/deployments/dep-1/recommendations",
             f"Bearer {SECRET}",
         ),
     ]

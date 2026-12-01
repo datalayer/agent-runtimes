@@ -5,7 +5,7 @@
 the switches of an agent's page work on its runtime, for visitors and
 people signed in alike).
 
-``PUT /api/v1/agentspecs/sessions/{uid}/switches`` switches a server's tools, a
+``PUT /api/v1/agents/sessions/{uid}/switches`` switches a server's tools, a
 tool, a tool's approval, a skill, all the skills, a skill's approval, for that
 conversation alone: never the agent's, the deployment's, nor anybody else's
 conversation. What the runtime does not offer is refused in a sentence.
@@ -264,7 +264,7 @@ def _opened(client: TestClient, thread: str, person: str) -> None:
     }
     events_of(
         client.post(
-            "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+            "/api/v1/agents/agents/notes-assistant/ag-ui/",
             json=run,
             headers=as_(person),
         )
@@ -294,7 +294,7 @@ def test_a_conversations_switches_are_its_own(
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
     _opened(remote, "thread-ada-01", "ada")
     _opened(remote, "thread-bob-01", "bob")
-    url = "/api/v1/agentspecs/sessions/thread-ada-01/switches"
+    url = "/api/v1/agents/sessions/thread-ada-01/switches"
     switched = remote.put(
         url,
         headers=as_("ada"),
@@ -318,7 +318,7 @@ def test_a_conversations_switches_are_its_own(
     )
     assert remote.get(url, headers=as_("bob")).status_code == 404
     bobs = remote.get(
-        "/api/v1/agentspecs/sessions/thread-bob-01/switches", headers=as_("bob")
+        "/api/v1/agents/sessions/thread-bob-01/switches", headers=as_("bob")
     ).json()
     assert bobs == _unswitched()
     # Nobody unnamed.
@@ -326,7 +326,7 @@ def test_a_conversations_switches_are_its_own(
     # No such conversation.
     assert (
         remote.get(
-            "/api/v1/agentspecs/sessions/thread-none-01/switches", headers=as_("ada")
+            "/api/v1/agents/sessions/thread-none-01/switches", headers=as_("ada")
         ).status_code
         == 404
     )
@@ -340,7 +340,7 @@ def test_a_refused_switch_says_why(
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
     _opened(local, "thread-0001", "ada")
     refused = local.put(
-        "/api/v1/agentspecs/sessions/thread-0001/switches",
+        "/api/v1/agents/sessions/thread-0001/switches",
         json={"kind": "server", "server": "booking-com", "enabled": True},
     )
     assert (refused.status_code, refused.json()["detail"]) == (
@@ -367,7 +367,7 @@ def test_its_switches_are_in_force_for_its_turns(
     _opened(local, "thread-0001", "ada")
     assert (
         local.put(
-            "/api/v1/agentspecs/sessions/thread-0001/switches",
+            "/api/v1/agents/sessions/thread-0001/switches",
             json={
                 "kind": "tool",
                 "server": "kiwi",
@@ -379,7 +379,7 @@ def test_its_switches_are_in_force_for_its_turns(
     )
     assert seen[-1] == ConversationSwitches().as_dict()
     events_of(
-        local.post("/api/v1/agentspecs/sessions/thread-0001/messages", json={"text": "Again"})
+        local.post("/api/v1/agents/sessions/thread-0001/messages", json={"text": "Again"})
     )
     assert seen[-1]["mcp_tools"] == {"kiwi": ["search-flight"]}
     # Outside its turns, nobody's.
@@ -418,7 +418,7 @@ def test_a_visitors_switches_are_their_conversations_alone(
             uid=uid,
         )
     switched = remote.put(
-        "/api/v1/agentspecs/sessions/session-v001/switches",
+        "/api/v1/agents/sessions/session-v001/switches",
         headers=as_("visitor-1"),
         json={"kind": "server", "server": "kiwi", "enabled": False},
     )
@@ -428,13 +428,13 @@ def test_a_visitors_switches_are_their_conversations_alone(
     # visitor's not theirs to switch.
     assert (
         remote.get(
-            "/api/v1/agentspecs/sessions/session-v002/switches", headers=as_("visitor-2")
+            "/api/v1/agents/sessions/session-v002/switches", headers=as_("visitor-2")
         ).json()
         == _unswitched()
     )
     assert (
         remote.put(
-            "/api/v1/agentspecs/sessions/session-v001/switches",
+            "/api/v1/agents/sessions/session-v001/switches",
             headers=as_("visitor-2"),
             json={"kind": "server", "server": "kiwi", "enabled": True},
         ).status_code

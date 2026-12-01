@@ -162,7 +162,7 @@ describe('DatalayerHostClient.self', () => {
       uid: 'bd7e7160',
     });
     expect(new URL(calls[0]!.url).pathname).toBe(
-      '/api/ai-agents/v1/agentspecs/hosts/self',
+      '/api/ai-agents/v1/agents/hosts/self',
     );
     expect(
       (calls[0]?.init?.headers as Record<string, string>)[

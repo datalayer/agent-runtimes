@@ -8,16 +8,16 @@ page's, which declares the runtime's as required (``requiredBackendPlugins``),
 and the runtime's, registered when the runtime is configured with it. The page
 follows the runtime's with Reactor's ``useBackendPluginStream``, which reads
 ``<base>/plugins/state`` and ``<base>/events/stream``; here the base is
-``/api/v1/agentspecs/<id>``:
+``/api/v1/agents/<id>``:
 
-- ``GET /api/v1/agentspecs/<id>/plugins/state``: Reactor's snapshot — a revision,
+- ``GET /api/v1/agents/<id>/plugins/state``: Reactor's snapshot — a revision,
   and the agent's own plugin when the runtime holds it;
-- ``GET /api/v1/agentspecs/<id>/events/stream``: the same snapshot as server-sent
+- ``GET /api/v1/agents/<id>/events/stream``: the same snapshot as server-sent
   events, one whenever the revision moves;
-- ``GET /api/v1/agentspecs/<id>/plugins/frontend-extensions``: its page side when
+- ``GET /api/v1/agents/<id>/plugins/frontend-extensions``: its page side when
   its package is installed here, as Reactor's route of that name
   answers — none, or the extension ``agent-app-<id>``;
-- ``GET /api/v1/agentspecs/<id>/reactor-extensions/agent-app-<id>/<path>``: a file
+- ``GET /api/v1/agents/<id>/reactor-extensions/agent-app-<id>/<path>``: a file
   of it, as Reactor's route of that name serves one.
 
 Answered to anybody, as Reactor's are — a browser's ``EventSource`` sends no
@@ -41,7 +41,7 @@ from agent_runtimes.agents.packaging import (
 )
 from agent_runtimes.agents.plugins import app_plugins_state, revision_of
 
-router = APIRouter(prefix="/agentspecs", tags=["agentspecs"])
+router = APIRouter(prefix="/agents", tags=["agentspecs"])
 
 
 @router.get("/{app_id}/plugins/state")
@@ -55,7 +55,7 @@ async def frontend_extensions(app_id: str) -> List[Dict[str, Any]]:
     """The agent's page side installed here, looked up now.
 
     Reactor's answer for one extension, the agent's: its entry is
-    relative to ``/api/v1/agentspecs/<id>``, where the page reads it from.
+    relative to ``/api/v1/agents/<id>``, where the page reads it from.
     """
     return app_frontend_extensions(app_id)
 

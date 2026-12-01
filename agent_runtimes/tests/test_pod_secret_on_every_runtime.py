@@ -78,7 +78,7 @@ def _proof(scope: dict[str, Any]) -> callers.Proof:
 
 def test_a_persons_runtime_takes_the_companions_secret(app: FastAPI) -> None:
     given = TestClient(app, client=POD).put(
-        "/api/v1/agentspecs/pod-secret", json={"pod_secret": SECRET}
+        "/api/v1/agents/pod-secret", json={"pod_secret": SECRET}
     )
     assert given.status_code == 200, given.text
     assert given.json() == {"success": True}
@@ -115,16 +115,16 @@ def test_it_is_given_once(app: FastAPI) -> None:
     principal.give_pod_secret(SECRET)
     assert (
         pod.put(
-            "/api/v1/agentspecs/pod-secret", json={"pod_secret": "the-sandboxes"}
+            "/api/v1/agents/pod-secret", json={"pod_secret": "the-sandboxes"}
         ).status_code
         == 403
     )
     another = pod.put(
-        "/api/v1/agentspecs/pod-secret", json={"pod_secret": "the-sandboxes"}, headers=SAID
+        "/api/v1/agents/pod-secret", json={"pod_secret": "the-sandboxes"}, headers=SAID
     )
     assert another.status_code == 422
     again = pod.put(
-        "/api/v1/agentspecs/pod-secret", json={"pod_secret": SECRET}, headers=SAID
+        "/api/v1/agents/pod-secret", json={"pod_secret": SECRET}, headers=SAID
     )
     assert again.status_code == 200
     assert principal.pod_secret_is(SECRET)
@@ -144,7 +144,7 @@ def test_only_the_pod_itself_gives_it(
     app: FastAPI, client: tuple[str, int], headers: dict[str, str]
 ) -> None:
     refused = TestClient(app, client=client).put(
-        "/api/v1/agentspecs/pod-secret", json={"pod_secret": SECRET}, headers=headers
+        "/api/v1/agents/pod-secret", json={"pod_secret": SECRET}, headers=headers
     )
     assert refused.status_code == 403
     assert not principal.holds_a_pod_secret()
@@ -152,7 +152,7 @@ def test_only_the_pod_itself_gives_it(
 
 def test_a_blank_secret_is_none(app: FastAPI) -> None:
     blank = TestClient(app, client=POD).put(
-        "/api/v1/agentspecs/pod-secret", json={"pod_secret": "  "}
+        "/api/v1/agents/pod-secret", json={"pod_secret": "  "}
     )
     assert blank.status_code == 422
     assert not principal.holds_a_pod_secret()
@@ -170,19 +170,19 @@ def test_a_deployments_proof_comes_after_with_the_same_secret(app: FastAPI) -> N
     pod = TestClient(app, client=POD)
     principal.give_pod_secret(SECRET)
     unsaid = pod.put(
-        "/api/v1/agentspecs/runtime-proof",
+        "/api/v1/agents/runtime-proof",
         json={"proof": _runtime_proof(), "pod_secret": SECRET},
     )
     assert unsaid.status_code == 403
     another = pod.put(
-        "/api/v1/agentspecs/runtime-proof",
+        "/api/v1/agents/runtime-proof",
         json={"proof": _runtime_proof(), "pod_secret": "another"},
         headers=SAID,
     )
     assert another.status_code == 422
     assert principal.launched_for() == ""
     given = pod.put(
-        "/api/v1/agentspecs/runtime-proof",
+        "/api/v1/agents/runtime-proof",
         json={"proof": _runtime_proof(), "pod_secret": SECRET},
         headers=SAID,
     )

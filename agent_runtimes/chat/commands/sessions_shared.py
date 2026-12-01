@@ -50,7 +50,7 @@ def ask(tux: "CliTux", method: str, path: str, **kwargs: Any) -> httpx.Response:
     )
     headers = signing_headers(tux)
     response = httpx.request(
-        method, f"{base}/agentspecs/sessions{path}", headers=headers, timeout=120.0, **kwargs
+        method, f"{base}/agents/sessions{path}", headers=headers, timeout=120.0, **kwargs
     )
     if response.status_code >= 300:
         try:

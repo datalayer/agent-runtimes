@@ -128,7 +128,7 @@ def woken(position: int, cron: str = "0 9 * * 1") -> Dict[str, Any]:
 
 def start(client: TestClient, woken_by: Dict[str, Any], **more: Any) -> Any:
     return client.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers=as_("owner"),
         json={
             "agent": "digest",
@@ -548,7 +548,7 @@ def test_the_create_route_runs_the_deployments_code_in_its_principals_name_only(
 def test_ai_agents_is_asked_for_the_version_the_agent_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`GET /agentspecs/deployments/{uid}/code?version=` with the caller's bearer;
+    """`GET /agents/deployments/{uid}/code?version=` with the caller's bearer;
     what it refuses is said in its own sentence; an answer without the code
     is not taken for none."""
     from agent_runtimes.agents import principal as module
@@ -572,7 +572,7 @@ def test_ai_agents_is_asked_for_the_version_the_agent_runs(
     assert asyncio.run(module._code_from_ai_agents("dep-14", 2, "person")) == TICK_CODE
     [request] = seen
     assert request.method == "GET"
-    assert request.url.path == "/api/ai-agents/v1/agentspecs/deployments/dep-14/code"
+    assert request.url.path == "/api/ai-agents/v1/agents/deployments/dep-14/code"
     assert request.url.params["version"] == "2"
     assert request.headers["authorization"] == "Bearer person"
     answers.append(httpx.Response(200, json={"success": True, "code": None}))
@@ -723,7 +723,7 @@ def test_a_woken_session_runs_the_code_the_deployment_carried_not_the_prompt(
     try:
         events = events_of(
             remote.post(
-                "/api/v1/agentspecs/sessions",
+                "/api/v1/agents/sessions",
                 headers=as_("owner"),
                 json={
                     "agent": "r14-tick",
@@ -814,7 +814,7 @@ def test_a_woken_session_running_code_keeps_its_run_turn_and_output(
     try:
         events = events_of(
             remote.post(
-                "/api/v1/agentspecs/sessions",
+                "/api/v1/agents/sessions",
                 headers=as_("owner"),
                 json={
                     "agent": "r14-tick",
@@ -889,7 +889,7 @@ def test_a_kept_runtimes_code_keeps_each_turn_and_takes_feedback(
     questions and was not found by the words asked; its page's feedback was
     refused, *This runtime runs no agent.* Each question is now a turn
     — once, whether its code answered or its agent did — and the feedback is
-    kept on the conversation's agent, with no `/agentspecs/configure`."""
+    kept on the conversation's agent, with no `/agents/configure`."""
     from agent_runtimes.routes import agentspecs as routes
 
     async def ask(deployment: str, bearer: str) -> Dict[str, Any]:
@@ -906,7 +906,7 @@ def test_a_kept_runtimes_code_keeps_each_turn_and_takes_feedback(
     runtime.make("p24-kept", application.document, kept)
     sessions.serve_agent_code("p24-kept", application)
     routes._RUNNING.clear()
-    url = "/api/v1/agentspecs/agents/p24-kept/ag-ui/"
+    url = "/api/v1/agents/agents/p24-kept/ag-ui/"
     try:
         said: List[Dict[str, Any]] = []
         for index, question in enumerate(["runs", "costs", "models"]):
@@ -937,7 +937,7 @@ def test_a_kept_runtimes_code_keeps_each_turn_and_takes_feedback(
             assert turns[0]["answered"] == "Three runs, asked runs."
         # The page's thumb, on the conversation's agent.
         given = remote.post(
-            "/api/v1/agentspecs/feedback",
+            "/api/v1/agents/feedback",
             headers=as_("owner"),
             json={
                 "session": "thread-p24",
@@ -955,7 +955,7 @@ def test_a_kept_runtimes_code_keeps_each_turn_and_takes_feedback(
         ] == ["Clear."]
         # A conversation this runtime never recorded is said, not guessed at.
         unknown = remote.post(
-            "/api/v1/agentspecs/feedback",
+            "/api/v1/agents/feedback",
             headers=as_("owner"),
             json={"session": "thread-none", "liked": False},
         )
@@ -973,7 +973,7 @@ def test_the_runtimes_application_is_its_kept_agents(
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
     """The agents route keeps the agent an agent is made for, as
-    `/agentspecs/configure` does its own: an always-on runtime answers what its
+    `/agents/configure` does its own: an always-on runtime answers what its
     agent is, several say which is meant, and an agent
     deleted takes it away."""
     from agent_runtimes.routes import agentspecs as routes

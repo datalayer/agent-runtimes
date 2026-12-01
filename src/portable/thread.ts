@@ -113,7 +113,7 @@ export async function openThread({
   token?: string | null;
   fetcher?: typeof fetch;
 }): Promise<ChatMessage[]> {
-  const base = `${agentBaseUrl.replace(/\/+$/, '')}/api/v1/agentspecs/sessions/${encodeURIComponent(uid)}`;
+  const base = `${agentBaseUrl.replace(/\/+$/, '')}/api/v1/agents/sessions/${encodeURIComponent(uid)}`;
   const authorization: Record<string, string> = token
     ? { Authorization: `Bearer ${token}` }
     : {};

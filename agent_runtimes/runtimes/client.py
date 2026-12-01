@@ -219,13 +219,13 @@ class RuntimesClient:
             deployment is always of an agent: one named without
             ``app_uid`` is refused (`ValueError`).
         deployment_slug : Optional[str]
-            That deployment's public address, ``/apps/<slug>``: the Operator
+            That deployment's public address, ``/agents/<slug>``: the Operator
             puts it on the runtime and answers it, so anybody's agent page
             sends the runtime's visitor there. Only with ``deployment_uid``
             (`ValueError` otherwise).
         deployment_preview_version : Optional[int]
             For a preview deployment, the version previewed: its address is
-            ``/apps/<slug>/preview/<version>``. Only with ``deployment_slug``
+            ``/agents/<slug>/preview/<version>``. Only with ``deployment_slug``
             (`ValueError` otherwise).
         app_spec : Optional[dict[str, Any]]
             The agent spec of the agent the runtime is launched for. The Operator passes it to the runtime's companion, which

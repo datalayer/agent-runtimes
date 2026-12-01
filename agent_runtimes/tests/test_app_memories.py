@@ -407,7 +407,7 @@ def as_(person: str) -> Dict[str, str]:
 def test_its_owner_reads_what_it_remembers(
     remote: TestClient, remembered: Dict[str, str]
 ) -> None:
-    answer = remote.get("/api/v1/agentspecs/memories/app-1", headers=as_("ada"))
+    answer = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada"))
     assert answer.status_code == 200, answer.text
     body = answer.json()
     assert (body["app"], body["count"]) == ("app-1", 2)
@@ -424,29 +424,29 @@ def test_its_owner_reads_what_it_remembers(
 def test_a_visitor_reads_and_forgets_only_their_own(
     remote: TestClient, remembered: Dict[str, str]
 ) -> None:
-    assert remote.get("/api/v1/agentspecs/memories/app-1").status_code == 401
+    assert remote.get("/api/v1/agents/memories/app-1").status_code == 401
     # Bob, a visitor, reads what it remembers of him — not of its owner.
-    his = remote.get("/api/v1/agentspecs/memories/app-1", headers=as_("bob"))
+    his = remote.get("/api/v1/agents/memories/app-1", headers=as_("bob"))
     assert his.status_code == 200, his.text
     assert what(his.json()["memories"]) == ["Bob reads in French"]
     assert (
         remote.delete(
-            f"/api/v1/agentspecs/memories/app-1/{remembered['tone']}", headers=as_("bob")
+            f"/api/v1/agents/memories/app-1/{remembered['tone']}", headers=as_("bob")
         ).status_code
         == 404
     )
     assert (
         remote.patch(
-            f"/api/v1/agentspecs/memories/app-1/{remembered['tone']}",
+            f"/api/v1/agents/memories/app-1/{remembered['tone']}",
             json={"memory": "x"},
             headers=as_("bob"),
         ).status_code
         == 404
     )
     # Forgetting everything, he forgets his own: one thing.
-    gone = remote.delete("/api/v1/agentspecs/memories/app-1?count=1", headers=as_("bob"))
+    gone = remote.delete("/api/v1/agents/memories/app-1?count=1", headers=as_("bob"))
     assert (gone.status_code, gone.json()) == (200, {"forgotten": 1})
-    still = remote.get("/api/v1/agentspecs/memories/app-1", headers=as_("ada")).json()
+    still = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()
     assert still["count"] == 2
 
 
@@ -454,37 +454,37 @@ def test_its_owner_forgets_one_thing(
     remote: TestClient, remembered: Dict[str, str]
 ) -> None:
     gone = remote.delete(
-        f"/api/v1/agentspecs/memories/app-1/{remembered['tone']}", headers=as_("ada")
+        f"/api/v1/agents/memories/app-1/{remembered['tone']}", headers=as_("ada")
     )
     assert (gone.status_code, gone.json()) == (200, {"forgotten": 1})
     # Another agent's is not this one's to forget.
     other = remote.delete(
-        f"/api/v1/agentspecs/memories/app-1/{remembered['other_app']}", headers=as_("ada")
+        f"/api/v1/agents/memories/app-1/{remembered['other_app']}", headers=as_("ada")
     )
     assert other.status_code == 404
-    left = remote.get("/api/v1/agentspecs/memories/app-1", headers=as_("ada")).json()
+    left = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()
     assert what(left["memories"]) == ["Mail from Grace is urgent"]
 
 
 def test_forgetting_everything_forgets_no_more_than_was_confirmed(
     remote: TestClient, remembered: Dict[str, str]
 ) -> None:
-    more = remote.delete("/api/v1/agentspecs/memories/app-1?count=1", headers=as_("ada"))
+    more = remote.delete("/api/v1/agents/memories/app-1?count=1", headers=as_("ada"))
     assert more.status_code == 409
     assert "Nothing was forgotten" in more.json()["detail"]
     assert (
-        remote.get("/api/v1/agentspecs/memories/app-1", headers=as_("ada")).json()["count"]
+        remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()["count"]
         == 2
     )
-    done = remote.delete("/api/v1/agentspecs/memories/app-1?count=2", headers=as_("ada"))
+    done = remote.delete("/api/v1/agents/memories/app-1?count=2", headers=as_("ada"))
     assert (done.status_code, done.json()) == (200, {"forgotten": 2})
     assert (
-        remote.get("/api/v1/agentspecs/memories/app-1", headers=as_("ada")).json()["count"]
+        remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()["count"]
         == 0
     )
     # The other agent remembers what it did.
     assert (
-        remote.get("/api/v1/agentspecs/memories/app-2", headers=as_("ada")).json()["count"]
+        remote.get("/api/v1/agents/memories/app-2", headers=as_("ada")).json()["count"]
         == 1
     )
 
@@ -498,7 +498,7 @@ def test_its_owner_corrects_one_thing_and_nobody_else_does(
     monkeypatch.setattr(
         OpenAIEmbedding, "embed", lambda self, text, action=None: CORRECTED_VECTOR
     )
-    url = f"/api/v1/agentspecs/memories/app-1/{remembered['tone']}"
+    url = f"/api/v1/agents/memories/app-1/{remembered['tone']}"
     assert (
         remote.patch(url, json={"memory": "x"}, headers=as_("bob")).status_code == 404
     )
@@ -506,7 +506,7 @@ def test_its_owner_corrects_one_thing_and_nobody_else_does(
     assert empty.status_code == 422
     assert "it is empty" in empty.json()["detail"]
     other = remote.patch(
-        f"/api/v1/agentspecs/memories/app-1/{remembered['other_app']}",
+        f"/api/v1/agents/memories/app-1/{remembered['other_app']}",
         json={"memory": "x"},
         headers=as_("ada"),
     )
@@ -519,7 +519,7 @@ def test_its_owner_corrects_one_thing_and_nobody_else_does(
     assert body["corrected"] == 1
     assert body["memory"]["memory"] == "Prefers long replies"
     assert body["memory"]["corrected_by"] == "ada"
-    listed = remote.get("/api/v1/agentspecs/memories/app-1", headers=as_("ada")).json()
+    listed = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()
     [tone] = [
         entry for entry in listed["memories"] if entry["id"] == remembered["tone"]
     ]

@@ -174,7 +174,7 @@ export class HostKeyCredentials<P> implements HostCredentials<P> {
     visitor?: boolean;
   }): Promise<HostExchange> {
     const response = await this.fetchImplementation(
-      `${this.apiUrl}/api/ai-agents/v1/agentspecs/hosts/self/token`,
+      `${this.apiUrl}/api/ai-agents/v1/agents/hosts/self/token`,
       {
         body: JSON.stringify({
           deployment_uid: input.deploymentUid,
@@ -253,7 +253,7 @@ export class DevelopmentCredentials<P> implements HostCredentials<P> {
 
   async forTurn(request: HostTurnRequest<P>): Promise<HostSession> {
     const response = await this.fetchImplementation(
-      `${this.apiUrl}/api/ai-agents/v1/agentspecs/deployments/${encodeURIComponent(request.applicationId)}`,
+      `${this.apiUrl}/api/ai-agents/v1/agents/deployments/${encodeURIComponent(request.applicationId)}`,
       { headers: { authorization: `Bearer ${this.token}` } },
     );
     if (!response.ok) {
@@ -285,7 +285,7 @@ export class DevelopmentCredentials<P> implements HostCredentials<P> {
       agent: alwaysOn.agent_id,
       bindable: false,
       deploymentUid: request.applicationId,
-      sessionApiUrl: `${alwaysOn.url.replace(/\/+$/, '')}/api/v1/agentspecs/sessions`,
+      sessionApiUrl: `${alwaysOn.url.replace(/\/+$/, '')}/api/v1/agents/sessions`,
     };
   }
 }
@@ -302,7 +302,7 @@ export interface StarterSource<K> {
   ): Promise<readonly Starter[]>;
 }
 
-/** What `GET /api/v1/agentspecs/current` answers that a host reads: the agent's suggestions. */
+/** What `GET /api/v1/agents/current` answers that a host reads: the agent's suggestions. */
 const currentAppSchema = z.object({
   suggestions: z.array(
     z.object({ summary: z.string().optional(), text: z.string() }),
@@ -312,7 +312,7 @@ const currentAppSchema = z.object({
 /**
  * An application's starters, read from its runtime as the
  * linked person: the host credential exchange (no place: what is suggested
- * is private to them), then `GET /api/v1/agentspecs/current` beside the session
+ * is private to them), then `GET /api/v1/agents/current` beside the session
  * API it answers. A runtime that does not answer starters is refused.
  */
 export class HostStarters<K, P> implements StarterSource<K> {
@@ -339,7 +339,7 @@ export class HostStarters<K, P> implements StarterSource<K> {
     });
     const sessions = exchanged.session_api.url.replace(/\/+$/, '');
     assertTrustedStreamUrl(this.apiUrl, sessions);
-    if (!sessions.endsWith('/api/v1/agentspecs/sessions')) {
+    if (!sessions.endsWith('/api/v1/agents/sessions')) {
       throw new Error(
         "Datalayer answered a session API that is not an application runtime's.",
       );
@@ -549,7 +549,7 @@ export class HttpAgentClient<P> implements AgentClient<P>, SessionBinder<P> {
     hostKey: string,
   ): Promise<void> {
     const response = await this.fetchImplementation(
-      `${this.apiUrl}/api/ai-agents/v1/agentspecs/hosts/sessions/${encodeURIComponent(sessionId)}`,
+      `${this.apiUrl}/api/ai-agents/v1/agents/hosts/sessions/${encodeURIComponent(sessionId)}`,
       {
         // Handed back with every delivery: the thread, and the host user the
         // host token speaks for, whom an approval waits on.

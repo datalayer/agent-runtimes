@@ -24,7 +24,7 @@ answers nobody signed in.
 A host — Datalayer's Slack app, an editor, a desktop app — holds no person's
 token: it exchanged its installation's key and a linked user for a **host
 token** naming that person and one deployment. It is
-what ai-agents' ``/agentspecs/hosts/whoami`` accepts, which checks that the
+what ai-agents' ``/agents/hosts/whoami`` accepts, which checks that the
 installation, the link and the deployment's allowance still stand; it is
 remembered for a minute at most, so that a revocation stops it within one.
 A host token ai-agents answers ``visitor: true`` is a person who never linked,
@@ -330,7 +330,7 @@ class CallerVerifier:
                     "This runtime does not know where Spacer is, so it cannot verify an embed token.",
                 )
             status = await self._ask(
-                f"{spacer}/api/spacer/v1/apps/{app_uid}/embedded", token
+                f"{spacer}/api/spacer/v1/agents/{app_uid}/embedded", token
             )
             caller = Caller(
                 kind="embed",
@@ -426,7 +426,7 @@ class CallerVerifier:
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
                 response = await client.get(
-                    f"{url}/api/ai-agents/v1/agentspecs/hosts/whoami",
+                    f"{url}/api/ai-agents/v1/agents/hosts/whoami",
                     headers={"Authorization": f"Bearer {token}"},
                 )
         except httpx.HTTPError as error:
@@ -775,7 +775,7 @@ def forget_reservation_owner() -> None:
 # --- a deployment's runtime: its deployment's owner ---------------------------------
 
 #: Where ai-agents answers one deployment to the account it is, and to nobody else.
-DEPLOYMENT_PATH = "/api/ai-agents/v1/agentspecs/deployments/{uid}"
+DEPLOYMENT_PATH = "/api/ai-agents/v1/agents/deployments/{uid}"
 
 #: The detail IAM writes on the key it mints for a deployment's owner to run
 #: that deployment's runtime (`datalayer_common.authorization_details`).

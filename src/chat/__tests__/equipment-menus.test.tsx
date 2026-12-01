@@ -150,7 +150,7 @@ afterEach(() => {
 describe('reading what the runtime says', () => {
   it('asks the agent’s own routes', () => {
     expect(equipmentUrl('https://r/api/x/', 'at-demo marketer')).toBe(
-      'https://r/api/x/api/v1/agentspecs/agents/at-demo%20marketer/equipment',
+      'https://r/api/x/api/v1/agents/agents/at-demo%20marketer/equipment',
     );
     expect(equipmentModelsUrl('https://r', 'a')).toBe(
       'https://r/api/v1/configure/models?agent_id=a',
@@ -843,7 +843,7 @@ describe('useEquipment', () => {
     await waitFor(() => expect(read().modelsSource).toBe('live'));
     expect(read().models).toEqual(['bedrock:claude', 'alibaba:qwen-max']);
     expect(asked.find(each => each.url.endsWith('/equipment'))).toEqual({
-      url: 'https://r/api/v1/agentspecs/agents/at-marketer-anonymous-shared/equipment',
+      url: 'https://r/api/v1/agents/agents/at-marketer-anonymous-shared/equipment',
       authorization: 'Bearer visitor-token',
     });
   });

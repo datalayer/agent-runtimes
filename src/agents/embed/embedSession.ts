@@ -166,7 +166,7 @@ export async function reattachSession({
 }): Promise<Reattached> {
   try {
     const response = await fetcher(
-      `${serverUrl.replace(/\/+$/, '')}/api/v1/agentspecs/sessions/${encodeURIComponent(uid)}/messages`,
+      `${serverUrl.replace(/\/+$/, '')}/api/v1/agents/sessions/${encodeURIComponent(uid)}/messages`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
     if (!response.ok) {
@@ -204,7 +204,7 @@ export async function postWindowMessage({
   fetcher?: typeof fetch;
 }): Promise<void> {
   const response = await fetcher(
-    `${serverUrl.replace(/\/+$/, '')}/api/v1/agentspecs/sessions/${encodeURIComponent(uid)}/window`,
+    `${serverUrl.replace(/\/+$/, '')}/api/v1/agents/sessions/${encodeURIComponent(uid)}/window`,
     {
       method: 'POST',
       headers: {

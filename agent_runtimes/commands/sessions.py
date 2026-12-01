@@ -14,7 +14,7 @@ person's account: open or paused, it is the Operator's (its sessions API,
 ``/api/runtimes/v1/sessions`` through Runtimes, read with your token), its
 title and turns joined from the record; ended, it is the record's history
 (ai-agents). The CLI never opens a cloud session at the Operator: the
-opening entry its runtime writes to ai-agents (``POST /agentspecs/records``) is
+opening entry its runtime writes to ai-agents (``POST /agents/records``) is
 what opens its ``AgentSession`` there (ai-agents calls the Operator; one
 writer). `transfer` moves one between the two under the same uid,
 `delete` deletes one, on this machine or, signed in, on Datalayer.
@@ -23,7 +23,7 @@ A session is one conversation of one person with one agent's agent,
 kept in the agent's record: one id a person lists, resumes, swaps,
 clones, exports and ends — on the web, here, from the phone later. The verbs
 act on a runtime that runs the agent, through its session API
-(``/api/v1/agentspecs/sessions``): ``--server`` names it (``AGENT_RUNTIMES_URL``,
+(``/api/v1/agents/sessions``): ``--server`` names it (``AGENT_RUNTIMES_URL``,
 else the local server on port 8000); ``--cloud`` signs the calls with the
 token ``datalayer login`` left (or ``DATALAYER_API_KEY``), for a runtime on
 Datalayer. The session id is the same in both, because the record is one.
@@ -145,7 +145,7 @@ def _ask(client: Any, method: str, path: str, **kwargs: Any) -> Any:
     import httpx
 
     try:
-        response = client.request(method, f"/api/v1/agentspecs/sessions{path}", **kwargs)
+        response = client.request(method, f"/api/v1/agents/sessions{path}", **kwargs)
     except httpx.TransportError:
         # No runtime there: one sentence, never a traceback.
         base = str(getattr(client, "base_url", "") or DEFAULT_SERVER).rstrip("/")
@@ -165,7 +165,7 @@ def _record_listing(params: Dict[str, Any]) -> Dict[str, Any]:
     ones are the Operator's (``GET /api/runtimes/v1/sessions[?state=]``,
     `agent_runtimes.agent.cloud_sessions`), their titles and turns joined
     from the record; ``--state ended`` reads the record's history
-    (ai-agents' ``/agentspecs/sessions?state=ended``). An Operator that does not
+    (ai-agents' ``/agents/sessions?state=ended``). An Operator that does not
     answer is a refusal: nothing falls back to the record. A test installs
     its own through :func:`use_record`.
     """

@@ -150,8 +150,8 @@ holds.
 - **On a runtime** — Datalayer's, where its agent was made (its address, an
   embed, the Anonymous Shared Runtime), or the workspace's server once the agent was
   made there — it follows the runtime with Reactor's `useBackendPluginStream`,
-  on `GET /api/v1/agentspecs/<id>/plugins/state` and its stream,
-  `GET /api/v1/agentspecs/<id>/events/stream`.
+  on `GET /api/v1/agents/<id>/plugins/state` and its stream,
+  `GET /api/v1/agents/<id>/events/stream`.
 - **In the browser alone**, or while a runtime starts, there is no runtime to
   follow: the page is its own, the pair is whole, and nothing is blank.
 
@@ -268,7 +268,7 @@ beside it what it is allowed to do and what it did:
   Approvals page, and the Studio's page, at once. Signed out, it says where
   its approvals reach the person.
 - **Activity** (`defineAgentActivityPlugin`, `AgentActivity`): its sessions,
-  newest first, read from its record in ai-agents (`/api/ai-agents/v1/agentspecs/sessions`,
+  newest first, read from its record in ai-agents (`/api/ai-agents/v1/agents/sessions`,
   kept under `instance.appUid`), each in a sentence (*2 tool calls, 1
   answer.*), opened on what it did step by step. Read again as each turn of
   the conversation ends. An agent not saved on Datalayer has no record:
@@ -448,7 +448,7 @@ approval, and **Codemode** where the chat offers it. A tool the catalogue classe
 is approved from the start (*Reads only: runs without asking*); unticking **Approved** makes it ask
 first. Over the runtime's monitoring stream where
 it is open; otherwise — the Anonymous Shared Runtime, a deployment's — through the session API,
-`PUT /api/v1/agentspecs/sessions/{uid}/switches` ([the session API](./session-api.mdx)), for that
+`PUT /api/v1/agents/sessions/{uid}/switches` ([the session API](./session-api.mdx)), for that
 conversation alone, with the visitor's token or the person's: never the deployment's agent nor
 anybody else's conversation. They can be used once the conversation has started (its first
 message opens its session). A switch that cannot be used is drawn disabled, with why: a server that
@@ -458,7 +458,7 @@ for what the runtime does offer a visitor. The model is the agent's, the same fo
 is read, never chosen, and no model is sent with a run.
 
 **Where it is read.** The servers and the skills come from the runtime the agent runs on,
-`GET /api/v1/agentspecs/agents/{agent}/equipment` ([the session API](./session-api.mdx)), asked with
+`GET /api/v1/agents/agents/{agent}/equipment` ([the session API](./session-api.mdx)), asked with
 the caller's token and again every half minute; the models from the chat's read of them,
 `GET /api/v1/configure/models`. Both are answered wherever an agent runs: the anonymous shared
 runtime and a deployment's included. Until the runtime answers, the overlays list what the agent's
@@ -730,7 +730,7 @@ the chat's sentences; a widget's page likewise runs nothing and says it.
 
 | Route                                                  | What it does                                                                            |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `GET /api/v1/agentspecs/agents/{agent}/computer`             | Its parts, whether it has started, who has taken it over, and whether that is the caller |
+| `GET /api/v1/agents/agents/{agent}/computer`             | Its parts, whether it has started, who has taken it over, and whether that is the caller |
 | `GET …/computer/files?path=`                           | A directory of its working directory                                                    |
 | `GET …/computer/file?path=`                            | One of its files, to save (25 MB at most)                                                |
 | `POST …/computer/take-over`                            | Take it over: what runs is interrupted; refused while somebody else has it               |
@@ -749,7 +749,7 @@ refused. It is shown to whoever talks to it in a Preview: the person who
 opened a session on the agent, or the machine itself. A deployment's computer
 is shared by everyone who opens it, and is shown to its owner and the editors
 of its agent only — never to the people it acts for: the runtime asks
-ai-agents (`GET /api/ai-agents/v1/agentspecs/deployments/{uid}/computer`, with the
+ai-agents (`GET /api/ai-agents/v1/agents/deployments/{uid}/computer`, with the
 caller's own token; Spacer's `write` on the agent's item makes an
 editor), remembers the answer for a minute, and refuses anybody else in
 ai-agents' sentence (403). An agent with no part on has nothing to show
@@ -958,7 +958,7 @@ Studio's Preview and on the hosted page alike. It reads the turn from
 What is sent, to the runtime the conversation runs on:
 
 ```http
-POST /api/v1/agentspecs/feedback
+POST /api/v1/agents/feedback
 {"session": "<the thread>", "liked": true, "comment": "Clear.", "message": "answer-2"}
 ```
 
@@ -970,7 +970,7 @@ agent's Python code ran its `@app.feedback`.
 The runtime writes it through the recorder that recorded that conversation
 (`recorder_of`), as a `feedback` entry of its session — `{"liked", "comment",
 "by", "message"}`, the comment cut at 2000 characters and its secrets redacted — and
-sends it to ai-agents at once, through the same `/api/ai-agents/v1/agentspecs/records`
+sends it to ai-agents at once, through the same `/api/ai-agents/v1/agents/records`
 every entry takes. It answers `404` for a conversation it did not record,
 `409` for an agent that keeps no feedback, and `502` when the record
 could not be sent, with the reason; the strip says that sentence. The
@@ -1069,7 +1069,7 @@ An agent saved on Datalayer is given two more tools on the runtime
   worked out, written so that it can be done again: a name in lower-case
   words joined by dashes, a line saying when it serves, and its instructions
   in markdown. It is sent to ai-agents
-  (`POST /api/ai-agents/v1/agentspecs/skills/proposals`) with the token of the run —
+  (`POST /api/ai-agents/v1/agents/skills/proposals`) with the token of the run —
   a deployment's agent principal, to its owner's queue; a Preview's
   person, to their own — and waits there. Proposing changes nothing.
 - `use_learned_skill(name?)` — the skills its owner **approved**, listed, or
@@ -1128,7 +1128,7 @@ What it says is what ai-agents does: every entry of its record carries the
 day it is deleted, and a job deletes what is past it. The runtime sends, with
 each session's entries, who opened it — the person it verified (`opened_by`)
 — so that each person downloads and deletes their own conversations
-(`GET` and `DELETE /api/ai-agents/v1/agentspecs/conversations/mine`).
+(`GET` and `DELETE /api/ai-agents/v1/agents/conversations/mine`).
 
 ## What is tested, and what is not
 

@@ -14,7 +14,7 @@ How the token gets here: the agent of a deployment is made on a runtime by
 whoever opens its session — the scheduler on a tick, the hosted page — with
 `app_instance.deployment_uid` and their own token. With that token and its
 own proof the runtime asks ai-agents for the principal's
-(`POST /agentspecs/deployments/{uid}/principal-token`), keeps it in memory, by
+(`POST /agents/deployments/{uid}/principal-token`), keeps it in memory, by
 deployment, and asks again with the token of the latest request when less
 than :data:`REFRESH_MARGIN_SECONDS` are left. Without it the agent is not
 made; once it has expired the agent calls nothing, and says so.
@@ -197,7 +197,7 @@ def serves_a_deployment(agent_id: Optional[str]) -> bool:
     are then every visitor's at once — the last run's, whoever ran it — so
     the runtime's agent-wide reads (the monitoring stream, history, context,
     checkpoints) hand them to nobody, and nobody decides an approval there:
-    a person's own conversation is their session's (`/agentspecs/sessions`), their
+    a person's own conversation is their session's (`/agents/sessions`), their
     approvals ai-agents' (the release gates, found on r1, 14
     October 2026: a second account, and a caller with no token at all, read
     the first person's turns and approved their tool call).
@@ -739,7 +739,7 @@ async def _ask_ai_agents(deployment_uid: str, bearer: str) -> dict[str, Any]:
                 deployment_uid,
                 url,
                 lambda proved: client.post(
-                    f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments/{deployment_uid}/principal-token",
+                    f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments/{deployment_uid}/principal-token",
                     # An embed's page, which ai-agents checks against the
                     # sites its owner allows it on.
                     headers={
@@ -803,7 +803,7 @@ async def _read_from_ai_agents(
                 deployment_uid,
                 url,
                 lambda proved: client.get(
-                    f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments/{deployment_uid}/code",
+                    f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments/{deployment_uid}/code",
                     params={} if version is None else {"version": int(version)},
                     # An embed's page, checked as for the principal's token.
                     # With no token, asked as nobody: answered only for a deployment
@@ -877,7 +877,7 @@ async def read_deployment_code(
     The ``app.py`` of the version a deployment runs, ``{file, text}``, or
     ``None`` for a version written as a spec.
 
-    Read from ai-agents (`GET /agentspecs/deployments/{uid}/code`) with the token
+    Read from ai-agents (`GET /agents/deployments/{uid}/code`) with the token
     of whoever opened the session and this runtime's proof, admitted as for
     the principal's token: never taken from the request that makes the agent.
     With none — the runtime a deployment is kept on, making the agent a
@@ -1020,7 +1020,7 @@ async def read_owner_secrets() -> dict[str, str]:
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(
-                f"{url}/api/ai-agents/v1/agentspecs/deployments/{deployment}/owner-secrets",
+                f"{url}/api/ai-agents/v1/agents/deployments/{deployment}/owner-secrets",
                 headers=_proved(deployment, url),
             )
     except httpx.HTTPError as error:
@@ -1547,7 +1547,7 @@ async def _ask_ai_agents_for_a_preview(
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             response = await client.post(
-                f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/{app_uid}/preview-token",
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents/{app_uid}/preview-token",
                 json=dict(grants),
                 headers={"Authorization": f"Bearer {bearer}"},
             )

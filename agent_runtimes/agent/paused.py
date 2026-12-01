@@ -412,7 +412,7 @@ async def _deployments_of(
     url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
     async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.get(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments",
             headers={"Authorization": f"Bearer {token}"},
         )
     if response.status_code < 300:

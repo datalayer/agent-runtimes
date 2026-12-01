@@ -10,7 +10,7 @@ caller with no token at all, read the first person's turns from the runtime's
 history route and its monitoring stream, were shown their pending approval
 with its arguments, and approved it there: the first person's tool call ran.
 
-Each person's conversation is their session's (`/agentspecs/sessions`), their
+Each person's conversation is their session's (`/agents/sessions`), their
 approvals ai-agents'; the runtime's agent-wide reads hand a deployment's agent
 to nobody. A Preview's agent (an agent, no deployment) is unchanged.
 

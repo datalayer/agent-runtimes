@@ -164,7 +164,7 @@ that their own consent is asked first. When the servers refuse a press — a
 visitor's two minutes spent — and a model in the browser hears the language,
 that press is heard in the browser instead, and the sound stays there.
 
-`POST /api/v1/agentspecs/configure` and `GET /api/v1/agentspecs/current` answer the
+`POST /api/v1/agents/configure` and `GET /api/v1/agents/current` answer the
 voice, resolved against the catalogue, so the page knows it before the first
 answer. When a voice doesn't speak the language, the first voice of the
 catalogue that does is used, with its attribution when its licence asks for
@@ -205,7 +205,7 @@ apart from the one that only hears: *Not now*, and the person types.
 Each turn's recording (a 16-bit mono WAV at 16 kHz, a minute at most) rides
 on the run as `forwardedProps.voice.sound`. The runtime takes it out before
 anything reads the run — no model hears it, no record entry holds it — and
-sends it to ai-agents (`POST /api/ai-agents/v1/agentspecs/records/audio`), which
+sends it to ai-agents (`POST /api/ai-agents/v1/agents/records/audio`), which
 puts it in its object store and gives the session's record an `audio` entry
 that points at it. Deleting a person's conversations, a deployment's Reset
 and an entry past its day delete the sound with them; the bucket's own rule

@@ -9,7 +9,7 @@
  * turned on; what its agent ran on it, from the conversation's tool calls;
  * its files, read-only; its browser's page, live; and *Take over* and
  * *Hand back* — the person then clicks and types in that page — through the
- * runtime's `/api/v1/agentspecs/agents/{agent}/computer` routes.
+ * runtime's `/api/v1/agents/agents/{agent}/computer` routes.
  *
  * Pure but for `fetch`: no React.
  *
@@ -265,7 +265,7 @@ export type ComputerContext = {
 
 /** The computer's routes, for an agent. */
 export const computerUrl = (context: ComputerContext, tail = ''): string =>
-  `${context.serverUrl.replace(/\/+$/, '')}/api/v1/agentspecs/agents/${encodeURIComponent(context.agentId)}/computer${tail}`;
+  `${context.serverUrl.replace(/\/+$/, '')}/api/v1/agents/agents/${encodeURIComponent(context.agentId)}/computer${tail}`;
 
 /**
  * Where a file of its computer is read: the same path, on the

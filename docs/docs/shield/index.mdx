@@ -44,7 +44,7 @@ Every Shield row reaches the agent's **record** in its safe vocabulary, extended
 | a limit reached, a refusal | `decision` | the limit, the sentence |
 | the session opened or loaded, a prompt, a turn ended, a plan | `step` | the event, the stop reason, the plan's step count and statuses |
 
-The record keeps what its `record.include` names. A **diff is kept whole** — the file's old and new text — only when the include names `diffs`; otherwise its path, hash and size. A **terminal's output** is kept only when it names `terminals`; otherwise its command and exit. Credentials are redacted at the row before anything keeps, logs or counts it (`agent_shield.audit.redacted_row`, the Shield's own environment values by value), and a file's content never enters a log. Activity, Usage and `/agentspecs/activity` read these entries as they read every protocol action.
+The record keeps what its `record.include` names. A **diff is kept whole** — the file's old and new text — only when the include names `diffs`; otherwise its path, hash and size. A **terminal's output** is kept only when it names `terminals`; otherwise its command and exit. Credentials are redacted at the row before anything keeps, logs or counts it (`agent_shield.audit.redacted_row`, the Shield's own environment values by value), and a file's content never enters a log. Activity, Usage and `/agents/activity` read these entries as they read every protocol action.
 
 ```yaml
 record:
@@ -81,9 +81,9 @@ A managed runtime pulls the organization's documents for the account at the agen
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /api/v1/agentspecs/sessions/{uid}/rules` | — | `{uid, harness, managed, policies: [documents strictest first], session_rules: [rules], unavailable: sentence or null}` |
-| `POST /api/v1/agentspecs/sessions/{uid}/rules` | `{name, decision: allow\|ask\|deny, classes?: [read\|write\|send\|buy\|delete\|execute], kinds?, where?, paths?, commands?, reason?}` | the same, with the rule in force; `422` with the sentence when it would permit more than the organization's |
-| `DELETE /api/v1/agentspecs/sessions/{uid}/rules/{name}` | — | the same; `404` for a name that is no rule |
+| `GET /api/v1/agents/sessions/{uid}/rules` | — | `{uid, harness, managed, policies: [documents strictest first], session_rules: [rules], unavailable: sentence or null}` |
+| `POST /api/v1/agents/sessions/{uid}/rules` | `{name, decision: allow\|ask\|deny, classes?: [read\|write\|send\|buy\|delete\|execute], kinds?, where?, paths?, commands?, reason?}` | the same, with the rule in force; `422` with the sentence when it would permit more than the organization's |
+| `DELETE /api/v1/agents/sessions/{uid}/rules/{name}` | — | the same; `404` for a name that is no rule |
 
 The caller is the session's (its bearer, as every session route). A harness session reads the rules at every decision through the Shield's own state; a pydantic-ai agent's calls are tightened in `AgentRulesCapability.decide` (*Your rule for this session “…”: leave it to you*). A rule may only tighten: one that would permit more than the agent's Rules, or than the organization's documents, is refused in a sentence naming the rule it conflicts with — and the agent's implicit default is part of that ceiling (decided 21 October 2026): on a class its Rules do not name, reading is done and anything else asks first, so *do it* on writing, sending, buying, deleting or running a command the agent said nothing of is refused naming that default. The rules are gone with the session and never written to the deployment. The web's Rules card (`src/agents/plugins/app-rules`, the *This session* section) speaks to these routes with `@datalayer/agent-runtimes`' `apps/sessionRules`.
 

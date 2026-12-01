@@ -117,7 +117,7 @@ describe('what a runtime says it can do', () => {
     ).toEqual({ version: '1.5.120', capable: true, held: 's-new' });
     expect(calls).toEqual([
       'https://x/rt/api/v1/runtime/status',
-      'https://x/rt/api/v1/agentspecs/sessions?held=true',
+      'https://x/rt/api/v1/agents/sessions?held=true',
     ]);
   });
 

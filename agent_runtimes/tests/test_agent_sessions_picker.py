@@ -776,7 +776,7 @@ def test_a_session_is_deleted_where_it_is_kept(
         said = command.delete_session("cloud-1", "the-token", ON_DATALAYER)
         assert said == "Deleted cloud-1 from your Datalayer account's record."
         assert asked == [
-            ("DELETE", "/api/ai-agents/v1/agentspecs/sessions/cloud-1", "Bearer the-token")
+            ("DELETE", "/api/ai-agents/v1/agents/sessions/cloud-1", "Bearer the-token")
         ]
         # Its refusals, in ai-agents' sentence.
         with pytest.raises(command.SessionsRefused, match="Pause it or end it first"):

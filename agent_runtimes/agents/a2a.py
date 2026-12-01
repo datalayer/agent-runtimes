@@ -30,7 +30,7 @@ gateway is reached with it (`agent_runtimes.mcp.datalayer_gateway`) and
 decides what it reaches from what the key was granted.
 
 **Visitors.** An agent its owner served *open to visitors*
-(``/agentspecs/configure`` with ``visitors: true``) also answers a visitor without
+(``/agents/configure`` with ``visitors: true``) also answers a visitor without
 an account, as is done for ``at:<slug>`` addresses: a visitor's token
 from ai-inference (``POST /anonymous/token``) naming the visitor and this
 agent by its id, verified with ai-inference (``GET /anonymous/whoami``).

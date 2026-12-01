@@ -127,7 +127,7 @@ async def _write_record(token: str, body: Dict[str, Any]) -> None:
         raise TransferRefused("No Datalayer is configured to transfer a session to.")
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/records",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/records",
             json=body,
             headers={"Authorization": f"Bearer {token}"},
         )

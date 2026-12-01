@@ -48,7 +48,7 @@ const DIAL: AgentCustomComponentSpec = {
 } as unknown as AgentCustomComponentSpec;
 
 const RUNTIME = 'http://127.0.0.1:8765';
-const BASE = `${RUNTIME}/api/v1/agentspecs/dial-desk`;
+const BASE = `${RUNTIME}/api/v1/agents/dial-desk`;
 const FILES = `${BASE}/reactor-extensions/agent-app-dial-desk/`;
 
 /** What `GET <base>/plugins/frontend-extensions` answers for an installed package. */

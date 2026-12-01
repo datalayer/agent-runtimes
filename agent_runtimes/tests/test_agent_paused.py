@@ -429,7 +429,7 @@ def test_an_application_kept_on_datalayer_is_configured_under_its_uid(
     configure_on("http://runtime", {"id": "notes"}, app_uid="01M4APP")
     configure_on("http://runtime", {"id": "decide"})
     assert sent[0] == {
-        "url": "http://runtime/api/v1/agentspecs/configure",
+        "url": "http://runtime/api/v1/agents/configure",
         "app": {"id": "notes"},
         "app_uid": "01M4APP",
     }

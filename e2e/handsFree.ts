@@ -91,7 +91,7 @@ export async function openVoice(
     await context.route(
       url =>
         url.pathname.endsWith(
-          `/agentspecs/deployments/at/${encodeURIComponent(slug)}`,
+          `/agents/deployments/at/${encodeURIComponent(slug)}`,
         ),
       async route => {
         const response = await route.fetch();

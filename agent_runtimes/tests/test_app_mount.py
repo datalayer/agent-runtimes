@@ -129,7 +129,7 @@ def test_the_mount_serves_the_page_the_session_api_and_the_developers_own_routes
     # The session API under the same path, its code reacting.
     started = events_of(
         client.post(
-            "/assistant/api/v1/agentspecs/sessions",
+            "/assistant/api/v1/agents/sessions",
             json={"agent": "help-desk", "session": "session-m-001", "opener": "Hi"},
         )
     )
@@ -148,7 +148,7 @@ def test_the_mount_serves_the_page_the_session_api_and_the_developers_own_routes
     }
     # And the runtime's own routes, its status among them.
     assert (
-        client.get("/assistant/api/v1/agentspecs/sessions/session-m-001").json()["python"]
+        client.get("/assistant/api/v1/agents/sessions/session-m-001").json()["python"]
         is True
     )
 
@@ -159,13 +159,13 @@ def test_the_page_posts_a_window_message_that_its_code_answers(
     client: TestClient = mounted["client"]
     events_of(
         client.post(
-            "/assistant/api/v1/agentspecs/sessions",
+            "/assistant/api/v1/agents/sessions",
             json={"agent": "help-desk", "session": "session-m-002"},
         )
     )
     answered = events_of(
         client.post(
-            "/assistant/api/v1/agentspecs/sessions/session-m-002/window",
+            "/assistant/api/v1/agents/sessions/session-m-002/window",
             json={"data": {"page": "/checkout"}},
         )
     )
@@ -184,7 +184,7 @@ def test_the_page_posts_a_window_message_that_its_code_answers(
         "body": {"name": "message", "args": {"data": {"seen": "/checkout"}}},
     }
     # A message the page posts is not one of the conversation's.
-    turns = client.get("/assistant/api/v1/agentspecs/sessions/session-m-002").json()["turns"]
+    turns = client.get("/assistant/api/v1/agents/sessions/session-m-002").json()["turns"]
     assert turns == 0
 
 
@@ -195,12 +195,12 @@ def test_a_window_message_to_an_application_whose_code_reads_none_is_refused(
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
     events_of(
         local.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             json={"agent": "notes-assistant", "session": "session-m-003"},
         )
     )
     refused = local.post(
-        "/api/v1/agentspecs/sessions/session-m-003/window", json={"data": {"page": "/"}}
+        "/api/v1/agents/sessions/session-m-003/window", json={"data": {"page": "/"}}
     )
     assert (refused.status_code, refused.json()["detail"]) == (
         422,

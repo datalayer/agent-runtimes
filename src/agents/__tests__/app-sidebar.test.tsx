@@ -305,7 +305,7 @@ describe('the activity feed', () => {
     const { container } = await render(<AgentActivity appUid="app-1" />);
     expect(calls[0][0]).toBe(
       // Real use: the sessions its tests ran are read apart.
-      'https://ai.example/api/ai-agents/v1/agentspecs/sessions?app_uid=app-1&limit=20&tests=false',
+      'https://ai.example/api/ai-agents/v1/agents/sessions?app_uid=app-1&limit=20&tests=false',
     );
     expect((calls[0][1]?.headers as Record<string, string>).Authorization).toBe(
       'Bearer jwt',
@@ -323,7 +323,7 @@ describe('the activity feed', () => {
       await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
     }
     expect(calls[1][0]).toBe(
-      'https://ai.example/api/ai-agents/v1/agentspecs/records?session_uid=s1&limit=500',
+      'https://ai.example/api/ai-agents/v1/agents/records?session_uid=s1&limit=500',
     );
     expect(container.textContent).toContain('Searched the web');
     expect(container.textContent).toContain('1 tool call, 1 answer.');

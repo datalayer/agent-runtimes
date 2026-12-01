@@ -14,7 +14,7 @@
  *   `customer-interview`): its Agentspec from the catalogue this bundle
  *   carries; the Anonymous Shared Runtime answers its id;
  * - **an agent at its address** (`accounting-stage`): ai-agents'
- *   `GET /agentspecs/deployments/at/<slug>` without a token says what its page is
+ *   `GET /agents/deployments/at/<slug>` without a token says what its page is
  *   drawn from — the Agentspec of the version it runs — and whether somebody
  *   signed out may talk to it (`session.opens`); the Anonymous Shared Runtime
  *   answers `at:<slug>`, making the address's agent when first talked to —
@@ -223,7 +223,7 @@ export async function readVisitorAgent({
   let response: Response;
   try {
     response = await fetcher(
-      `${agents.replace(/\/+$/, '')}/api/ai-agents/v1/agentspecs/deployments/at/${encodeURIComponent(named)}`,
+      `${agents.replace(/\/+$/, '')}/api/ai-agents/v1/agents/deployments/at/${encodeURIComponent(named)}`,
     );
   } catch (error) {
     return {

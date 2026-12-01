@@ -95,7 +95,7 @@ def embedded(
 
 def start(remote: TestClient, who: str, session: str, **body: Any) -> Any:
     return remote.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers=as_(who),
         json={
             "agent": "notes-assistant",
@@ -138,22 +138,22 @@ def test_one_visit_never_reaches_anothers_session(
     events_of(start(remote, "embed:visit-a", "session-visa"))
     other = as_("embed:visit-b")
     assert (
-        remote.get("/api/v1/agentspecs/sessions/session-visa", headers=other).status_code
+        remote.get("/api/v1/agents/sessions/session-visa", headers=other).status_code
         == 404
     )
     assert (
         remote.post(
-            "/api/v1/agentspecs/sessions/session-visa/messages",
+            "/api/v1/agents/sessions/session-visa/messages",
             headers=other,
             json={"text": "What did they ask?"},
         ).status_code
         == 404
     )
-    listed = remote.get("/api/v1/agentspecs/sessions", headers=other)
+    listed = remote.get("/api/v1/agents/sessions", headers=other)
     assert listed.status_code != 200 or listed.json()["sessions"] == []
     # The same visit, with a renewed token for it, goes on.
     again = remote.post(
-        "/api/v1/agentspecs/sessions/session-visa/messages",
+        "/api/v1/agents/sessions/session-visa/messages",
         headers=as_("embed:visit-a"),
         json={"text": "And then?"},
     )
@@ -165,7 +165,7 @@ def test_an_embed_never_opens_a_preview(
 ) -> None:
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 2})
     refused = remote.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers=as_("embed:visit-a"),
         json={"agent": "notes-assistant", "opener": "Hello"},
     )
@@ -191,7 +191,7 @@ def test_an_embed_reaches_nothing_beyond_its_session(
     embed = as_("embed:visit-a")
     # Not resumed from a record that names nobody.
     resumed = remote.post(
-        "/api/v1/agentspecs/sessions/session-gone/resume",
+        "/api/v1/agents/sessions/session-gone/resume",
         headers=embed,
         json={"agent": "notes-assistant"},
     )
@@ -199,11 +199,11 @@ def test_an_embed_reaches_nothing_beyond_its_session(
     assert "only while this runtime holds it" in resumed.json()["detail"]
     # What it remembers is each person's, and an embed's visitor is nobody's.
     assert (
-        remote.get("/api/v1/agentspecs/memories/notes-assistant", headers=embed).status_code
+        remote.get("/api/v1/agents/memories/notes-assistant", headers=embed).status_code
         == 403
     )
     # It configures nothing, and lists no agents.
-    assert remote.get("/api/v1/agentspecs", headers=embed).status_code == 403
+    assert remote.get("/api/v1/agents", headers=embed).status_code == 403
 
 
 def test_the_page_an_embed_is_on_is_said_to_ai_agents(
@@ -232,7 +232,7 @@ def test_the_page_an_embed_is_on_is_said_to_ai_agents(
     opening.use_opener(opens)
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     on_host = remote.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers={**as_("embed:visit-a"), "Origin": "https://host.example"},
         json={
             "agent": "notes-assistant",
@@ -243,7 +243,7 @@ def test_the_page_an_embed_is_on_is_said_to_ai_agents(
     )
     assert on_host.status_code == 200, on_host.text
     elsewhere = remote.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers={**as_("embed:visit-a"), "Origin": "https://other.example"},
         json={
             "agent": "notes-assistant",
@@ -269,7 +269,7 @@ def test_a_visit_reads_its_thread_again_after_a_reload(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     events_of(start(remote, "embed:visit-a", "session-visa"))
     thread = remote.get(
-        "/api/v1/agentspecs/sessions/session-visa/messages", headers=as_("embed:visit-a")
+        "/api/v1/agents/sessions/session-visa/messages", headers=as_("embed:visit-a")
     )
     assert thread.status_code == 200, thread.text
     body = thread.json()
@@ -279,10 +279,10 @@ def test_a_visit_reads_its_thread_again_after_a_reload(
     assert body["messages"][0]["content"].startswith("Hello")
     assert all(message["id"] for message in body["messages"])
     other = remote.get(
-        "/api/v1/agentspecs/sessions/session-visa/messages", headers=as_("embed:visit-b")
+        "/api/v1/agents/sessions/session-visa/messages", headers=as_("embed:visit-b")
     )
     assert other.status_code == 404
     gone = remote.get(
-        "/api/v1/agentspecs/sessions/session-gone/messages", headers=as_("embed:visit-a")
+        "/api/v1/agents/sessions/session-gone/messages", headers=as_("embed:visit-a")
     )
     assert gone.status_code == 404

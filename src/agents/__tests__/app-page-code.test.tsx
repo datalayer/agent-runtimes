@@ -301,13 +301,13 @@ describe('over the session API', () => {
   it('opens a session, then sends its inputs to its page', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
-      if (url.endsWith('/api/v1/agentspecs/sessions')) {
+      if (url.endsWith('/api/v1/agents/sessions')) {
         expect(body).toEqual({ agent: 'quote' });
         return new Response(
           sse({ type: 'CUSTOM', name: 'agent.session', value: { uid: 's-1' } }),
         );
       }
-      expect(url).toBe('http://runtime/api/v1/agentspecs/sessions/s-1/page');
+      expect(url).toBe('http://runtime/api/v1/agents/sessions/s-1/page');
       if (body.inputs.seats === 0) {
         return new Response(
           JSON.stringify({
@@ -366,7 +366,7 @@ describe('the page drawn', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (url.endsWith('/api/v1/agentspecs/sessions')) {
+        if (url.endsWith('/api/v1/agents/sessions')) {
           return new Response(
             sse({ type: 'CUSTOM', name: 'agent.session', value: { uid: 'p' } }),
           );

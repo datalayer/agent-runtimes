@@ -258,7 +258,7 @@ async def test_its_browser_stops_with_its_agent(fake: FakeBrowser) -> None:
 @pytest.mark.asyncio
 async def test_it_never_reaches_the_runtimes_own_network() -> None:
     for url in (
-        "http://127.0.0.1:8765/api/v1/agentspecs",
+        "http://127.0.0.1:8765/api/v1/agents",
         "http://localhost:2300/jupyter",
         "http://10.0.0.4/",
         "http://192.168.1.1/",
@@ -295,7 +295,7 @@ async def test_every_request_a_page_makes_is_checked() -> None:
     browser = browsing.ChromiumBrowser(Process(), "/nowhere", Connection(), False)  # type: ignore[arg-type]
     browser._hosts["example.com"] = ""
     for request_id, url in (
-        ("1", "http://127.0.0.1:8765/api/v1/agentspecs/agents/desk/computer/take-over"),
+        ("1", "http://127.0.0.1:8765/api/v1/agents/agents/desk/computer/take-over"),
         ("2", "https://example.com/style.css"),
         ("3", "file:///etc/passwd"),
     ):
@@ -340,7 +340,7 @@ SPEC = {
     "permissions": {"computer": {"browse": True}},
 }
 
-BASE = "/api/v1/agentspecs/agents/desk/computer"
+BASE = "/api/v1/agents/agents/desk/computer"
 
 
 @pytest.fixture()
@@ -405,7 +405,7 @@ def test_a_person_sees_its_page_takes_it_over_and_hands_it_back(
         assert refused.status_code == 400
         inside = remote.post(
             f"{BASE}/browser/open",
-            json={"url": "http://127.0.0.1:8765/api/v1/agentspecs"},
+            json={"url": "http://127.0.0.1:8765/api/v1/agents"},
             headers=ada,
         )
         assert (
@@ -430,7 +430,7 @@ def test_a_person_sees_its_page_takes_it_over_and_hands_it_back(
 
 def test_a_computer_that_does_not_browse_has_no_browser(held: FakeBrowser) -> None:
     with _client("127.0.0.1") as local:
-        bare = "/api/v1/agentspecs/agents/bare-desk/computer"
+        bare = "/api/v1/agents/agents/bare-desk/computer"
         described = local.get(bare).json()
         assert (described["browser"], described["page"]) == (False, None)
         refused = local.get(f"{bare}/browser")

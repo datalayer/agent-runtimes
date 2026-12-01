@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """A session's ui channel over one WebSocket, on the runtime's server
-(RU-W): ``/api/v1/agentspecs/ui``.
+(RU-W): ``/api/v1/agents/ui``.
 
 The page says hello with its token — the one it gives the session's other
 routes, in the first frame, never in the URL — and the session's uid;
@@ -39,7 +39,7 @@ class Row(BaseModel):
     row: int = 0
 
 
-SOCKET = "/api/v1/agentspecs/ui"
+SOCKET = "/api/v1/agents/ui"
 PROTOCOL = "reactor.ui.v1"
 
 

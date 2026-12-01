@@ -399,7 +399,7 @@ export async function fetchUserToken(
   token: string,
   fetcher: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<SignedUserToken> {
-  const url = `${aiAgentsUrl.replace(/\/+$/, '')}/api/ai-agents/v1/agentspecs/deployments/${encodeURIComponent(deploymentUid)}/user-token`;
+  const url = `${aiAgentsUrl.replace(/\/+$/, '')}/api/ai-agents/v1/agents/deployments/${encodeURIComponent(deploymentUid)}/user-token`;
   const response = await fetcher(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },

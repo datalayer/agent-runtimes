@@ -203,7 +203,7 @@ apply.
 
 In every mode the conversation talks to the agent's agent through its
 [session API](./session-api.mdx), over AG-UI at
-`<runtime>/api/v1/agentspecs/agents/<id>/ag-ui/`: each thread is a session.
+`<runtime>/api/v1/agents/agents/<id>/ag-ui/`: each thread is a session.
 
 ## Private agents
 
@@ -212,7 +212,7 @@ agent and **the deployment the visit runs**. The host's server is issued
 one for each visit, with the owner's API key, which stays on the server:
 
 ```bash
-curl -X POST "https://core1.datalayer.run/api/spacer/v1/apps/<id>/embed-token" \
+curl -X POST "https://core1.datalayer.run/api/spacer/v1/agents/<id>/embed-token" \
   -H "Authorization: Bearer $DATALAYER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"ttlSeconds": 3600, "visit": "<your visit id>", "deployment": "<its embedded deployment uid>"}'
@@ -255,7 +255,7 @@ token names. It keeps the session's uid only, never the conversation.
 After a reload, your server issues the page a token **for the same visit**
 (the `visit` you pass to `POST …/apps/<id>/embed-token`). The element asks
 the server for that session's conversation
-(`GET <server>/api/v1/agentspecs/sessions/<uid>/messages`, see
+(`GET <server>/api/v1/agents/sessions/<uid>/messages`, see
 [the session API](./session-api.mdx#reading-a-conversation-again)), draws
 it again and continues it. A new token for the same visit (`token-expired`,
 then a new `token`) redraws the agent on the same session.

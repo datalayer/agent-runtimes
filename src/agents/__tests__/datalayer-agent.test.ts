@@ -142,7 +142,7 @@ describe('addressing the agent', () => {
     );
     expect(chat).toContain('${agentServerUrl}/api/v1/ag-ui/');
     // An agent's base agent, through its session API.
-    expect(chat).toContain('${agentServerUrl}/api/v1/agentspecs/agents/');
+    expect(chat).toContain('${agentServerUrl}/api/v1/agents/agents/');
     // And nothing still reaches for the host's URL directly.
     expect(chat).not.toContain('${workspace.serverUrl}/api/v1/');
   });

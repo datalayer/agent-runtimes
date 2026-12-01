@@ -13,7 +13,7 @@
  * one is off — by the names of the variables it needs, never a value:
  *
  * - its **MCP servers** and its **skills**, from the runtime's
- *   `GET /api/v1/agentspecs/agents/{agent}/equipment` (`agent_runtimes.agents.equipment`),
+ *   `GET /api/v1/agents/agents/{agent}/equipment` (`agent_runtimes.agents.equipment`),
  *   which every runtime that serves an agent answers, the visitors'
  *   and a deployment's included;
  * - its **models**, from the chat's own read, `GET /api/v1/configure/models`,
@@ -83,9 +83,9 @@ const base = (url: string): string => url.replace(/\/+$/, '');
 
 const bare = (id: string): string => id.split(':')[0];
 
-/** `GET /api/v1/agentspecs/agents/{agent}/equipment`: answered wherever an agent runs. */
+/** `GET /api/v1/agents/agents/{agent}/equipment`: answered wherever an agent runs. */
 export function equipmentUrl(agentServerUrl: string, agentId: string): string {
-  return `${base(agentServerUrl)}/api/v1/agentspecs/agents/${encodeURIComponent(agentId)}/equipment`;
+  return `${base(agentServerUrl)}/api/v1/agents/agents/${encodeURIComponent(agentId)}/equipment`;
 }
 
 /** `GET /api/v1/configure/models` for an agent: a read every such runtime answers. */

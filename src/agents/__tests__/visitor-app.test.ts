@@ -145,7 +145,7 @@ describe('a visitor’s agent', () => {
     });
     // Asked only where it runs and whether a visitor may talk to it.
     expect(calledWith(fetcher)).toBe(
-      `${DEFAULT_API}/api/ai-agents/v1/agentspecs/deployments/at/marketer-anonymous-shared`,
+      `${DEFAULT_API}/api/ai-agents/v1/agents/deployments/at/marketer-anonymous-shared`,
     );
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
@@ -290,7 +290,7 @@ describe('a visitor’s agent', () => {
       catalogue: () => undefined,
     });
     expect(calledWith(fetcher)).toBe(
-      'https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/at/research',
+      'https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/research',
     );
     // No credentials: a visitor nobody knows.
     const init = (fetcher as unknown as { mock: { calls: unknown[][] } }).mock

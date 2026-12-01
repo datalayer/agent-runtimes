@@ -568,7 +568,7 @@ def post_mail_event(
     client: Optional[httpx.Client] = None,
 ) -> Dict[str, Any]:
     """Tell ai-agents that something happened to a deployment
-    (`POST /api/ai-agents/v1/agentspecs/deployments/{uid}/events`): it wakes the
+    (`POST /api/ai-agents/v1/agents/deployments/{uid}/events`): it wakes the
     deployment at each trigger that names the event, as its owner.
 
     Returns what ai-agents answered: the triggers it woke. `MailEventNotSent`
@@ -576,7 +576,7 @@ def post_mail_event(
     """
     if not token:
         raise MailEventNotSent("No credential to tell ai-agents with.")
-    url = f"{ai_agents_url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments/{deployment_uid}/events"
+    url = f"{ai_agents_url.rstrip('/')}/api/ai-agents/v1/agents/deployments/{deployment_uid}/events"
     http = client or httpx.Client(timeout=30.0)
     try:
         response = http.post(

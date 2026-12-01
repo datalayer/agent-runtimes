@@ -95,7 +95,7 @@ def test_a_spoken_message_s_sound_is_kept_and_never_reaches_the_model_or_the_ent
     sent = _keeping("listener")
     answered = events_of(
         remote.post(
-            "/api/v1/agentspecs/agents/listener/ag-ui/",
+            "/api/v1/agents/agents/listener/ag-ui/",
             headers=as_("bob"),
             json=_run("thread-k-001", _sound()),
         )
@@ -131,7 +131,7 @@ def test_not_kept_for_an_application_whose_record_does_not_keep_audio(
     sent = _keeping("notes-assistant")
     events_of(
         remote.post(
-            "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+            "/api/v1/agents/agents/notes-assistant/ag-ui/",
             headers=as_("bob"),
             json=_run("thread-k-002", _sound()),
         )

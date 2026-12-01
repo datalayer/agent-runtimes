@@ -7,13 +7,13 @@ An agent saved on Datalayer is given two tools:
 
 - ``propose_skill``: what was just done, written so that it can be done
   again — a name, a line saying when it serves, and its instructions. It is
-  sent to ai-agents (`/api/ai-agents/v1/agentspecs/skills/proposals`), where it
+  sent to ai-agents (`/api/ai-agents/v1/agents/skills/proposals`), where it
   queues for the agent's owner, who reviews it on the agent's
   page in the Studio (decided 2026-10-06). Proposing changes nothing: the
   agent does not use it.
 - ``use_learned_skill``: the skills its owner **approved**, listed, and one
   of them read in full to follow it. Read from ai-agents each time
-  (`/api/ai-agents/v1/agentspecs/skills/approved`), so that a skill declined stops
+  (`/api/ai-agents/v1/agents/skills/approved`), so that a skill declined stops
   being used at once — and only the approved ones: **an unreviewed skill is
   never loaded**, whatever a conversation proposed.
 
@@ -50,7 +50,7 @@ LEARNING_CLASSES: Mapping[str, List[str]] = {
 #: How long ai-agents is waited for, in seconds.
 TIMEOUT = 15.0
 
-#: What asks ai-agents: the path under `/api/ai-agents/v1/agentspecs`, the body,
+#: What asks ai-agents: the path under `/api/ai-agents/v1/agents`, the body,
 #: and the token; answers the status and the body.
 Ask = Callable[[str, Dict[str, Any], str], Awaitable[tuple[int, Dict[str, Any]]]]
 
@@ -79,7 +79,7 @@ async def ask_ai_agents(
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             response = await client.post(
-                f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs{path}",
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents{path}",
                 json=body,
                 headers={"Authorization": f"Bearer {token}"},
             )

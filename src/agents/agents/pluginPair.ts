@@ -54,7 +54,7 @@ export function agentPluginPair(appId: string): AgentPluginPair {
  * others.
  */
 export const agentPluginsBase = (runtimeUrl: string, appId: string): string =>
-  `${runtimeUrl.replace(/\/+$/, '')}/api/v1/agentspecs/${encodeURIComponent(appId)}`;
+  `${runtimeUrl.replace(/\/+$/, '')}/api/v1/agents/${encodeURIComponent(appId)}`;
 
 /**
  * The runtime an agent's page follows, or `undefined` when it runs on

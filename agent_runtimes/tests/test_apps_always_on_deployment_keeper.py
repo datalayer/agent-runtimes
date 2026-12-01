@@ -9,10 +9,10 @@ the release gates, round 19 (decided 14 October 2026):
   (`deployments.create_agent`). When the answer is lost and it asks again, the
   runtime already serves the deployment and answers that route 404 to anybody
   from outside (`OwnRoutesOnly`): the agent made is read back on the
-  agent's own route (``GET /api/v1/agentspecs/agents/{agent}/deployment``)
+  agent's own route (``GET /api/v1/agents/agents/{agent}/deployment``)
   and kept — never given up on after twelve tries — while a runtime serving
   another deployment, or another version, is a failure at once.
-- ``PUT``/``DELETE /api/v1/agentspecs/a2a``, ``POST /api/v1/agentspecs/principal`` and
+- ``PUT``/``DELETE /api/v1/agents/a2a``, ``POST /api/v1/agents/principal`` and
   that read answer the deployment's owner — the account its principal's
   token held here names — and the pod itself; another signed-in person 403,
   nobody 401.
@@ -63,7 +63,7 @@ AGENT = "accounting"
 DEPLOYMENT = "dep-7"
 OWNER = "owner-1"
 OUTSIDE = ("203.0.113.9", 50000)
-STABLE = "https://run1.example/api/ai-agents/v1/agentspecs/deployments/at/accounting-stage/a2a"
+STABLE = "https://run1.example/api/ai-agents/v1/agents/deployments/at/accounting-stage/a2a"
 
 #: Tokens as IAM would verify them: the owner's own, the key IAM mints of the
 #: owner for its always-on runtime (a person's, the owner's uid), another person's,
@@ -177,19 +177,19 @@ def _keepers_routes(outside: TestClient, token: str) -> List[int]:
     """What each route ai-agents keeps the deployment with answers ``token``."""
     return [
         outside.put(
-            "/api/v1/agentspecs/a2a",
+            "/api/v1/agents/a2a",
             json={"agent": AGENT, "url": STABLE},
             headers=_bearer(token),
         ).status_code,
         outside.post(
-            "/api/v1/agentspecs/principal",
+            "/api/v1/agents/principal",
             json={"deployment": DEPLOYMENT},
             headers=_bearer(token),
         ).status_code,
         outside.get(
-            f"/api/v1/agentspecs/agents/{AGENT}/deployment", headers=_bearer(token)
+            f"/api/v1/agents/agents/{AGENT}/deployment", headers=_bearer(token)
         ).status_code,
-        outside.delete("/api/v1/agentspecs/a2a", headers=_bearer(token)).status_code,
+        outside.delete("/api/v1/agents/a2a", headers=_bearer(token)).status_code,
     ]
 
 
@@ -200,7 +200,7 @@ def test_the_owners_token_and_the_key_minted_of_them_are_answered(
     assert _keepers_routes(outside, "owner-token") == [200, 200, 200, 200]
     assert _keepers_routes(outside, "owner-minted-key") == [200, 200, 200, 200]
     said = outside.get(
-        f"/api/v1/agentspecs/agents/{AGENT}/deployment", headers=_bearer("owner-token")
+        f"/api/v1/agents/agents/{AGENT}/deployment", headers=_bearer("owner-token")
     ).json()
     assert said == {
         "agent": AGENT,
@@ -215,12 +215,12 @@ def test_another_person_or_the_principal_is_refused_and_nothing_changes(
 ) -> None:
     outside = TestClient(app, client=OUTSIDE)
     outside.put(
-        "/api/v1/agentspecs/a2a",
+        "/api/v1/agents/a2a",
         json={"agent": AGENT, "url": STABLE},
         headers=_bearer("owner-token"),
     )
     assert apps_a2a.served_apps() == [AGENT]
-    refused = outside.delete("/api/v1/agentspecs/a2a", headers=_bearer("another-person"))
+    refused = outside.delete("/api/v1/agents/a2a", headers=_bearer("another-person"))
     assert refused.status_code == 403 and refused.json()["detail"] == NOT_ITS_OWNER
     assert _keepers_routes(outside, "another-person") == [403, 403, 403, 403]
     assert _keepers_routes(outside, "the-principal") == [403, 403, 403, 403]
@@ -255,7 +255,7 @@ def test_a_deployment_of_another_account_is_not_the_callers(
     )
     outside = TestClient(app, client=OUTSIDE)
     assert _keepers_routes(outside, "owner-token") == [403, 403, 403, 403]
-    read = f"/api/v1/agentspecs/agents/{AGENT}/deployment"
+    read = f"/api/v1/agents/agents/{AGENT}/deployment"
     assert outside.get(read, headers=_bearer("another-person")).status_code == 200
 
 
@@ -305,7 +305,7 @@ def test_a_member_who_does_not_administer_it_is_refused(
 ) -> None:
     _owned_by(ORGANIZATION)
     outside = TestClient(app, client=OUTSIDE)
-    refused = outside.delete("/api/v1/agentspecs/a2a", headers=_bearer("org-member"))
+    refused = outside.delete("/api/v1/agents/a2a", headers=_bearer("org-member"))
     assert refused.status_code == 403 and refused.json()["detail"] == NOT_ITS_OWNER
     assert _keepers_routes(outside, "org-member") == [403, 403, 403, 403]
 
@@ -330,7 +330,7 @@ def test_iam_unreachable_is_refused(app: FastAPI, always_on: Accounting) -> None
     _owned_by(ORGANIZATION)
     use_memberships_asker(unreachable)
     outside = TestClient(app, client=OUTSIDE)
-    refused = outside.delete("/api/v1/agentspecs/a2a", headers=_bearer("org-admin"))
+    refused = outside.delete("/api/v1/agents/a2a", headers=_bearer("org-admin"))
     assert refused.status_code == 503
     assert refused.json()["detail"].startswith(NOT_ITS_OWNER)
     assert "IAM could not be asked" in refused.json()["detail"]
@@ -452,7 +452,7 @@ def test_a_lost_answer_asked_again_finds_the_agent_it_made(
     assert seen == [
         "POST /api/v1/runtime-agents",
         "POST /api/v1/runtime-agents",
-        f"GET /api/v1/agentspecs/agents/{AGENT}/deployment",
+        f"GET /api/v1/agents/agents/{AGENT}/deployment",
     ]
 
 
@@ -542,7 +542,7 @@ def test_the_runtimes_own_routes_sentence_is_what_is_recognised() -> None:
         )
     assert seen == [
         "POST /api/v1/runtime-agents",
-        f"GET /api/v1/agentspecs/agents/{AGENT}/deployment",
+        f"GET /api/v1/agents/agents/{AGENT}/deployment",
     ]
     with httpx.Client(transport=httpx.MockTransport(runtime)) as client:
         with pytest.raises(SessionNotStarted, match="this agent serves none"):

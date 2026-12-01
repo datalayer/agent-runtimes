@@ -215,7 +215,7 @@ def deployed(runtime: Runtime) -> Iterator[Runtime]:  # noqa: F811 - the fixture
 
 def start(client: TestClient, woken_by: Dict[str, Any], **headers: str) -> Any:
     return client.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers={**as_(OWNER_KEY), **headers},
         json={
             "agent": "inbox-triage",
@@ -239,7 +239,7 @@ def test_nobody_but_its_owner_says_what_woke_a_deployments_session(
 
     principal.use_memberships_asker(administers_nothing)
     refused = remote.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers={**as_("a-second-account"), acting.ACTING_TOKEN_HEADER: token_of()},
         json={
             "agent": "inbox-triage",
@@ -387,4 +387,4 @@ def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_
     assert started["session_uid"] == "s-1"
     assert started["result"]["status"] == "completed"
     # With the agent's creation, nothing; with the session request, the token.
-    assert seen == [("agents", ""), ("agentspecs/sessions", token)]
+    assert seen == [("runtime-agents", ""), ("agents/sessions", token)]

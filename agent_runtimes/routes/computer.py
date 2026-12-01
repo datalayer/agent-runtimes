@@ -3,7 +3,7 @@
 
 """An agent's computer, shown where the person is.
 
-Under ``/api/v1/agentspecs/agents/{agent}/computer``, for the agent the platform
+Under ``/api/v1/agents/agents/{agent}/computer``, for the agent the platform
 made for an agent:
 
 - ``GET``: its parts — browse, files, shell, each on or off — whether it has
@@ -69,7 +69,7 @@ from agent_runtimes.agents.computer import (
 )
 from agent_runtimes.types import AgentSpec
 
-router = APIRouter(prefix="/agentspecs/agents/{agent}/computer", tags=["agentspecs"])
+router = APIRouter(prefix="/agents/agents/{agent}/computer", tags=["agentspecs"])
 
 
 class RunRequest(BaseModel):

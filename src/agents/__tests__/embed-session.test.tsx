@@ -200,7 +200,7 @@ describe('a session’s conversation', () => {
       fetcher: fetcher as unknown as typeof fetch,
     });
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/agentspecs/sessions/s%201/messages`,
+      `${SERVER}/api/v1/agents/sessions/s%201/messages`,
       { headers: { Authorization: `Bearer ${TOKEN}` } },
     );
     expect(found.kind).toBe('resumed');
@@ -323,7 +323,7 @@ describe('useEmbedSession', () => {
     ]);
     expect(said).toBeUndefined();
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/agentspecs/sessions/msg_kept/messages`,
+      `${SERVER}/api/v1/agents/sessions/msg_kept/messages`,
       { headers: { Authorization: `Bearer ${TOKEN}` } },
     );
     await mounted.unmount();
@@ -485,7 +485,7 @@ describe('window messages, between the page and the agent', () => {
     await act(async () => thread.onStarted(thread.id));
     await act(async () => post!({ page: '/cart' }));
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/agentspecs/sessions/${encodeURIComponent(thread.id)}/window`,
+      `${SERVER}/api/v1/agents/sessions/${encodeURIComponent(thread.id)}/window`,
       expect.objectContaining({ method: 'POST' }),
     );
     // What its code answers comes on the conversation's ui socket, which

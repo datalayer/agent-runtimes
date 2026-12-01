@@ -157,7 +157,7 @@ function runtime(routes: Record<string, Route>) {
     vi.fn(async (url: string, init?: RequestInit) => {
       calls.push([url, init]);
       const tail = url.replace(
-        'http://runtime.test/api/v1/agentspecs/agents/web-research/computer',
+        'http://runtime.test/api/v1/agents/agents/web-research/computer',
         '',
       );
       const key = `${init?.method ?? 'GET'} ${tail.split('?')[0]}`;
@@ -219,7 +219,7 @@ describe('the computer, as words', () => {
     expect(parentOf('files')).toBe('.');
     expect(
       computerUrl({ serverUrl: 'http://r/', agentId: 'a b' }, '/files'),
-    ).toBe('http://r/api/v1/agentspecs/agents/a%20b/computer/files');
+    ).toBe('http://r/api/v1/agents/agents/a%20b/computer/files');
   });
 
   it('shows what code printed, and its error, not the envelope it came in', () => {
@@ -384,7 +384,7 @@ describe('the computer view', () => {
       await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
     }
     expect(calls.map(([url]) => url)).toContain(
-      'http://runtime.test/api/v1/agentspecs/agents/web-research/computer/file?path=files%2Fa.csv',
+      'http://runtime.test/api/v1/agents/agents/web-research/computer/file?path=files%2Fa.csv',
     );
     expect(created).toEqual(['blob:1']);
     expect(saved).toHaveBeenCalledTimes(1);
@@ -415,7 +415,7 @@ describe('the computer view', () => {
       'GET ': () => state(null, false, 'https://user-apps.datalayer.run'),
       'GET /files': () => files,
       // The file is asked of the other origin, so the stub sees its whole URL.
-      'GET https://user-apps.datalayer.run/api/v1/agentspecs/agents/web-research/computer/file':
+      'GET https://user-apps.datalayer.run/api/v1/agents/agents/web-research/computer/file':
         () => 'a,b',
     });
     URL.createObjectURL = vi.fn(() => 'blob:1');
@@ -436,7 +436,7 @@ describe('the computer view', () => {
     }
     const asked = calls.map(([url]) => String(url));
     expect(asked).toContain(
-      'https://user-apps.datalayer.run/api/v1/agentspecs/agents/web-research/computer/file?path=files%2Fa.csv',
+      'https://user-apps.datalayer.run/api/v1/agents/agents/web-research/computer/file?path=files%2Fa.csv',
     );
     expect(asked.some(url => url.startsWith('http://runtime.test/'))).toBe(
       true,

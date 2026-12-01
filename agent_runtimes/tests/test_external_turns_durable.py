@@ -85,7 +85,7 @@ def test_a_start_and_a_message_retried_after_a_restart_answer_the_original_turns
         )
     )
     keyed = {**as_(HOST), "Idempotency-Key": "k-durable"}
-    messages = "/api/v1/agentspecs/sessions/slack-thread-0101/messages"
+    messages = "/api/v1/agents/sessions/slack-thread-0101/messages"
     message = {"text": "And the costs?", "external_event_id": "Ev-durable-2"}
     said = _turn(events_of(remote.post(messages, headers=keyed, json=message)))
     assert len(model.prompts) == 2

@@ -196,7 +196,7 @@ def test_a_previews_run_carries_the_narrowed_token_and_an_ungranted_space_is_ref
     carried = _make("support-desk", DESK, {"app_uid": "app-1"}, ai_agents)
     started = events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
         )
@@ -232,7 +232,7 @@ def test_no_grant_reaches_no_space(
     carried = _make("support-desk", plain, {"app_uid": "app-1"}, ai_agents)
     started = events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
         )
@@ -266,7 +266,7 @@ def test_its_companies_are_asked_for_with_its_spaces(
     _make("support-desk", shop, {"app_uid": "app-1"}, ai_agents)
     events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
         )
@@ -316,7 +316,7 @@ def test_its_businesses_and_merchants_are_asked_for_too(
     _make("support-desk", desk, {"app_uid": "app-1"}, ai_agents)
     events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
         )
@@ -355,7 +355,7 @@ def test_without_its_token_a_preview_runs_nothing(
     carried = _make("support-desk", DESK, {"app_uid": "app-1"}, ai_agents)
     ai_agents.refuse = "ai-agents gave the Preview of app-1 no token (403): A Preview is tried by the owner and the editors of its agent, with their own token."
     refused = remote.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers=as_("bob"),
         json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
     )
@@ -369,7 +369,7 @@ def test_an_application_not_on_datalayer_is_not_previewed_with_a_persons_token(
 ) -> None:
     _make("support-desk", DESK, {}, ai_agents)
     refused = remote.post(
-        "/api/v1/agentspecs/sessions",
+        "/api/v1/agents/sessions",
         headers=as_("ada"),
         json={"agent": "support-desk", "opener": "Look"},
     )

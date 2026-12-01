@@ -117,7 +117,7 @@ def test_the_resume_rebuilds_turns_rows_files_rules_and_facts(
     )
     resumed = events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions/session-r001/resume",
+            "/api/v1/agents/sessions/session-r001/resume",
             headers=as_("ada"),
             json={"agent": "notes-assistant"},
         )
@@ -160,11 +160,11 @@ def test_the_resume_rebuilds_turns_rows_files_rules_and_facts(
     )
     # The session's Rules, in force again.
     rules = remote.get(
-        "/api/v1/agentspecs/sessions/session-r001/rules", headers=as_("ada")
+        "/api/v1/agents/sessions/session-r001/rules", headers=as_("ada")
     ).json()
     assert [r["name"] for r in rules["session_rules"]] == ["no-delete"]
     # Its title and lineage, the record's.
-    said = remote.get("/api/v1/agentspecs/sessions/session-r001", headers=as_("ada")).json()
+    said = remote.get("/api/v1/agents/sessions/session-r001", headers=as_("ada")).json()
     assert said["title"] == "The refactor" and said["lineage"]["forked_from"] == {
         "uid": "session-r000",
         "at_turn": 1,
@@ -191,7 +191,7 @@ def test_an_ended_session_is_not_resumed_naming_clone(
         )
     )
     refused = remote.post(
-        "/api/v1/agentspecs/sessions/session-r002/resume",
+        "/api/v1/agents/sessions/session-r002/resume",
         headers=as_("ada"),
         json={"agent": "notes-assistant"},
     )
@@ -246,7 +246,7 @@ def test_a_file_given_and_a_rule_added_are_on_the_record(
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
     events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -273,7 +273,7 @@ def test_a_file_given_and_a_rule_added_are_on_the_record(
     # A file travels with an AG-UI run, as a page's block sends it.
     events_of(
         remote.post(
-            "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+            "/api/v1/agents/agents/notes-assistant/ag-ui/",
             headers=as_("ada"),
             json={
                 "threadId": "session-r003",
@@ -292,13 +292,13 @@ def test_a_file_given_and_a_rule_added_are_on_the_record(
         and filed["payload"]["size"] == 8
     )
     added = remote.post(
-        "/api/v1/agentspecs/sessions/session-r003/rules",
+        "/api/v1/agents/sessions/session-r003/rules",
         headers=as_("ada"),
         json={"name": "no-delete", "decision": "deny", "classes": ["delete"]},
     )
     assert added.status_code == 200, added.text
     remote.delete(
-        "/api/v1/agentspecs/sessions/session-r003/rules/no-delete", headers=as_("ada")
+        "/api/v1/agents/sessions/session-r003/rules/no-delete", headers=as_("ada")
     )
     ruled = [
         e["payload"]

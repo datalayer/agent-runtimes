@@ -344,10 +344,10 @@ def test_a_strangers_page_reaches_nothing_an_application_remembers(
     monkeypatch.setattr(apps, "_whose", whose)
     page = _served(apps.router)
     for method, route, body in (
-        ("GET", "/api/v1/agentspecs/memories/app-1", None),
-        ("DELETE", "/api/v1/agentspecs/memories/app-1/m-1", None),
-        ("PATCH", "/api/v1/agentspecs/memories/app-1/m-1", {"memory": "Likes tea."}),
-        ("DELETE", "/api/v1/agentspecs/memories/app-1?count=0", None),
+        ("GET", "/api/v1/agents/memories/app-1", None),
+        ("DELETE", "/api/v1/agents/memories/app-1/m-1", None),
+        ("PATCH", "/api/v1/agents/memories/app-1/m-1", {"memory": "Likes tea."}),
+        ("DELETE", "/api/v1/agents/memories/app-1?count=0", None),
     ):
         refused = page.request(method, route, json=body, headers=headers)
         assert refused.status_code == 403, (method, route, refused.text)
@@ -371,7 +371,7 @@ def test_a_script_still_reaches_what_an_application_remembers(
     monkeypatch.setattr(apps, "_memory_of", lambda app, user: Remembered())
     for headers in [{}, *OUR_OWN]:
         answered = _served(apps.router).get(
-            "/api/v1/agentspecs/memories/app-1", headers=headers
+            "/api/v1/agents/memories/app-1", headers=headers
         )
         assert answered.status_code == 200 and answered.json()["count"] == 0
 

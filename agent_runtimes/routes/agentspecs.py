@@ -3,28 +3,28 @@
 
 """Agents on a runtime.
 
-`POST /api/v1/agentspecs/configure` makes the runtime's agent the one an
+`POST /api/v1/agents/configure` makes the runtime's agent the one an
 agent runs: the agent it extends, with what the agent says
 differently — its model, its instructions — reaching only the MCP servers the
 agent connects to, and with its rules decided before every tool call.
 It is `configure-from-spec` with an agent spec: the companion calls one or the
 other at launch.
 
-`GET /api/v1/agentspecs/current` says which agent the runtime runs, and
-`POST /api/v1/agentspecs/decide` what it would do about a tool call — what an
-interface shows before it is made. `GET /api/v1/agentspecs` lists the agents
-the runtime knows. `POST /api/v1/agentspecs/feedback` keeps what a person says of a
+`GET /api/v1/agents/current` says which agent the runtime runs, and
+`POST /api/v1/agents/decide` what it would do about a tool call — what an
+interface shows before it is made. `GET /api/v1/agents` lists the agents
+the runtime knows. `POST /api/v1/agents/feedback` keeps what a person says of a
 conversation — a thumb up or down, and a comment — in the agent's
-record. `POST /api/v1/agentspecs/build` builds an ``app.py`` in a
-process of its own and `POST /api/v1/agentspecs/eject` writes a spec as one — the
+record. `POST /api/v1/agents/build` builds an ``app.py`` in a
+process of its own and `POST /api/v1/agents/eject` writes a spec as one — the
 Studio's Python tab; a person's, nothing kept here.
-`GET /api/v1/agentspecs/memories/{app}` is what an
+`GET /api/v1/agents/memories/{app}` is what an
 agent remembers of the caller — its owner, or a visitor apart — and `DELETE` forgets one thing of it, or everything once the caller
-confirmed how many. `PUT /api/v1/agentspecs/a2a` serves an
+confirmed how many. `PUT /api/v1/agents/a2a` serves an
 agent's agent made here over A2A, with a card naming the address its
 callers reach it at — what ai-agents asks of the runtime a deployment is kept
 on, so that it answers at the deployment's stable address —
-and `DELETE` serves nothing any more. `POST /api/v1/agentspecs/visitors/agent`, on
+and `DELETE` serves nothing any more. `POST /api/v1/agents/visitors/agent`, on
 the Anonymous Shared Runtime, makes the agent a visitor's token names when it is not
 made yet — an agent at its address — and says it and the agent
 it runs: what a visitor's page asks before it follows the agent here.
@@ -83,14 +83,14 @@ from agent_runtimes.voice import hear, spoken_of, voice_settings
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/agentspecs", tags=["agentspecs"])
+router = APIRouter(prefix="/agents", tags=["agentspecs"])
 
 #: On what an agent remembers: a page that is neither this machine's nor the
 #: platform's reaches nothing on the loopback (`callers.refuse_a_strangers_page`).
 _NO_STRANGERS_PAGE = [Depends(refuse_a_strangers_page)]
 
 #: The id of the agent each agent of this runtime runs, by agent name:
-#: ``default`` for the one ``/agentspecs/configure`` made, and each agent made for an
+#: ``default`` for the one ``/agents/configure`` made, and each agent made for an
 #: agent (``POST /api/v1/runtime-agents`` with its agent spec — an always-on runtime's)
 #:under its own id. The agent itself is a contribution of
 #: its plugin.
@@ -182,7 +182,7 @@ class FeedbackRequest(BaseModel):
 def keep_running(agent: str, app: Optional[AgentSpec]) -> None:
     """Say which agent an agent of this runtime runs; ``None`` forgets it.
 
-    The agent ``/agentspecs/configure`` makes is ``default``; an agent made for an
+    The agent ``/agents/configure`` makes is ``default``; an agent made for an
     agent by the agents route — an always-on runtime's — is kept
     under its own id, so that what is asked of "the runtime's agent"
     (its feedback, its rules, which it is) is answered on that runtime too.
@@ -377,7 +377,7 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
     What a visitor's page asks before it follows the agent's plugins
     here: an agent at its address has its
     agent made as ai-agents shows it to somebody not signed in,
-    so that ``/apps/<id>/plugins/state`` holds it before the page's chat
+    so that ``/agents/<id>/plugins/state`` holds it before the page's chat
     speaks to it; an example is one this runtime keeps warm. Answers the
     agent — ``at-<slug>`` for an address, the example's id — and the id of
     the agent it runs, which the page names its chat's agent and

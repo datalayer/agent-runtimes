@@ -97,7 +97,7 @@ def tux(
 def _open(client: TestClient, uid: str, opener: str = "One") -> None:
     events_of(
         client.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -133,7 +133,7 @@ def test_the_commands_act_on_the_session_this_conversation_is(
     )
     try:
         _open(remote, "session-r101", opener="Hello there")
-        remote.post("/api/v1/agentspecs/sessions/session-r101/stop", headers=as_("ada"))
+        remote.post("/api/v1/agents/sessions/session-r101/stop", headers=as_("ada"))
         # Not a session yet: /swap, /clone and /export say so.
         for command, argv in ((swap, HARNESS_AGENT), (clone, ""), (export, "")):
             [said] = _run(command, tux, argv)

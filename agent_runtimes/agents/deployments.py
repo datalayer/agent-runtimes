@@ -6,9 +6,9 @@
 The same deployments the Studio's Ship tab keeps. An agent's
 definition is Spacer's — its `app` item, read here for its name, its space
 and its latest version; what runs is kept by ai-agents
-(`/api/ai-agents/v1/agentspecs/deployments`). A deployment points at one
+(`/api/ai-agents/v1/agents/deployments`). A deployment points at one
 version; deploying moves the pointer; a hosted deployment has its address on
-the main site, `/apps/<slug>`.
+the main site, `/agents/<slug>`.
 
 And a session of a deployment that nobody opened: woken by one of its
 schedules, the scheduler launches a runtime, creates the
@@ -140,7 +140,7 @@ class Deployments:
         ai_agents_url: str = "",
     ):
         self.base = f"{spacer_url.rstrip('/')}/api/spacer/v1"
-        self.agents = f"{(ai_agents_url or spacer_url).rstrip('/')}/api/ai-agents/v1/agentspecs/deployments"
+        self.agents = f"{(ai_agents_url or spacer_url).rstrip('/')}/api/ai-agents/v1/agents/deployments"
         self.http = client or httpx.Client(
             headers={"Authorization": f"Bearer {token}"}, timeout=30.0
         )
@@ -400,7 +400,7 @@ def code_carried(code: Optional[Mapping[str, Any]]) -> Optional[dict[str, str]]:
     """The ``app.py`` of the version a deployment runs, ``{file, text}``,
     checked: what `agent specs push` kept in the item (``model.code``), as
     `store.code_of` reads it, and as the runtime reads it from the deployment
-    (`GET /agentspecs/deployments/{uid}/code`). ``None`` for a version written as a
+    (`GET /agents/deployments/{uid}/code`). ``None`` for a version written as a
     spec. `DeployRefused` for a shape that is not one.
     """
     if code is None:
@@ -588,7 +588,7 @@ def _made_already(
         )
     try:
         response = http.get(
-            f"{base}/api/v1/agentspecs/agents/{quote(agent, safe='')}/deployment",
+            f"{base}/api/v1/agents/agents/{quote(agent, safe='')}/deployment",
             headers={"Authorization": f"Bearer {token}"},
         )
     except httpx.HTTPError as error:
@@ -633,7 +633,7 @@ def create_agent(
     the deployment its agent was made for, and answers ``/api/v1/runtime-agents`` to
     nobody from outside (404, `OWN_ROUTES_ONLY`): which deployment the agent
     serves is then read on the agent's own route
-    (`GET /api/v1/agentspecs/agents/{agent}/deployment`, with the same token), and
+    (`GET /api/v1/agents/agents/{agent}/deployment`, with the same token), and
     the agent is the one made when it serves this payload's deployment, at
     its version. Serving another, or not there, it is not asked again
     (`SessionNotStarted`).
@@ -691,7 +691,7 @@ def start_session(
 ) -> dict[str, Any]:
     """Create the deployment's agent on a runtime that was just launched
     (`create_agent`), then open a session of it on the session API
-    (`/api/v1/agentspecs/sessions`, the hosted page's route), said to be woken by
+    (`/api/v1/agents/sessions`, the hosted page's route), said to be woken by
     what the payload's instance names, with the trigger's prompt as its
     opener.
 
@@ -752,7 +752,7 @@ def start_session(
 
         with http.stream(
             "POST",
-            f"{base}/api/v1/agentspecs/sessions",
+            f"{base}/api/v1/agents/sessions",
             json=body,
             headers={
                 "Authorization": f"Bearer {token}",

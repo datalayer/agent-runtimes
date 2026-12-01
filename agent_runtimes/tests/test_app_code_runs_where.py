@@ -7,7 +7,7 @@ On the platform, Python agent code runs on a runtime only, the
 sandbox a person's agent runs in: the catalogue's — its examples'
 ``app.py``, shipped with agentspecs — and the ``app.py`` of a version
 somebody shipped, kept with its deployment and read from it by the runtime
-(``GET /agentspecs/deployments/{uid}/code``) as the agent of that deployment is
+(``GET /agents/deployments/{uid}/code``) as the agent of that deployment is
 made — hosted, embedded, woken by a schedule or always-on alike, never
 from the request that makes the agent. The services import the loaders that
 read a spec (``load_app``, ``schedule_triggers``, ``session_payload``),

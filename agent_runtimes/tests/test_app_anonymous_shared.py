@@ -106,7 +106,7 @@ def agui(thread: str, text: str = "Hello") -> Dict[str, Any]:
     }
 
 
-AGUI = "/api/v1/agentspecs/agents/notes-assistant/ag-ui/"
+AGUI = "/api/v1/agents/agents/notes-assistant/ag-ui/"
 
 
 def make_example(runtime: Runtime) -> Any:
@@ -131,7 +131,7 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     )
     assert answer_of(ada)
     said = anonymous_shared_runtime.get(
-        "/api/v1/agentspecs/sessions/thread-ada", headers=as_visitor("tab-ada-0001")
+        "/api/v1/agents/sessions/thread-ada", headers=as_visitor("tab-ada-0001")
     ).json()
     assert said["opened_by"] == {"kind": "visitor", "uid": "tab-ada-0001"}
     assert said["acts_as"] == {"kind": "visitor", "uid": "tab-ada-0001"}
@@ -140,13 +140,13 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     # Not read, not driven, not listed, not stopped: it is not said to exist.
     assert (
         anonymous_shared_runtime.get(
-            "/api/v1/agentspecs/sessions/thread-ada", headers=bob
+            "/api/v1/agents/sessions/thread-ada", headers=bob
         ).status_code
         == 404
     )
     assert (
         anonymous_shared_runtime.post(
-            "/api/v1/agentspecs/sessions/thread-ada/messages",
+            "/api/v1/agents/sessions/thread-ada/messages",
             headers=bob,
             json={"text": "What did they say?"},
         ).status_code
@@ -160,12 +160,12 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     )
     assert (
         anonymous_shared_runtime.post(
-            "/api/v1/agentspecs/sessions/thread-ada/stop", headers=bob
+            "/api/v1/agents/sessions/thread-ada/stop", headers=bob
         ).status_code
         == 404
     )
     assert anonymous_shared_runtime.get(
-        "/api/v1/agentspecs/sessions", headers=bob
+        "/api/v1/agents/sessions", headers=bob
     ).json() == {
         "sessions": [],
         "has_more": False,
@@ -177,7 +177,7 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     )
     assert "My secret plan" not in answer_of(own)
     listed = anonymous_shared_runtime.get(
-        "/api/v1/agentspecs/sessions", headers=as_visitor("tab-ada-0001")
+        "/api/v1/agents/sessions", headers=as_visitor("tab-ada-0001")
     ).json()
     assert [entry["uid"] for entry in listed["sessions"]] == ["thread-ada"]
 
@@ -212,7 +212,7 @@ def test_nothing_is_kept_so_nothing_is_resumed_or_judged(
     make_example(runtime)
     headers = as_visitor("tab-ada-0001")
     resumed = anonymous_shared_runtime.post(
-        "/api/v1/agentspecs/sessions/gone-0001/resume",
+        "/api/v1/agents/sessions/gone-0001/resume",
         headers=headers,
         json={"agent": "notes-assistant"},
     )
@@ -227,7 +227,7 @@ def test_nothing_is_kept_so_nothing_is_resumed_or_judged(
 def test_only_the_application_routes_answer_anybody_but_itself(
     anonymous_shared_runtime: TestClient,
 ) -> None:
-    assert path_answered("POST", "/api/v1/agentspecs/agents/web-research/ag-ui/")
+    assert path_answered("POST", "/api/v1/agents/agents/web-research/ag-ui/")
     assert path_answered("GET", "/api/v1/configure/models")
     assert path_answered("GET", "/health/ready")
     assert not path_answered("PUT", "/api/v1/configure/inference/provider")
@@ -627,8 +627,8 @@ def made_address(runtime: Runtime) -> Iterator[Address]:
     use_address_resolver()
 
 
-AGENT = "/api/v1/agentspecs/visitors/agent"
-STATE = "/api/v1/agentspecs/notes-assistant/plugins/state"
+AGENT = "/api/v1/agents/visitors/agent"
+STATE = "/api/v1/agents/notes-assistant/plugins/state"
 
 
 def test_a_visitors_page_has_its_address_made_before_it_follows_it(
@@ -650,13 +650,13 @@ def test_a_visitors_page_has_its_address_made_before_it_follows_it(
     assert [name for name, body in made_address.made if body] == ["at-notes"]
     # The chat speaks to that agent, and to no agent named by the agent.
     answered = anonymous_shared_runtime.post(
-        "/api/v1/agentspecs/agents/at-notes/ag-ui/",
+        "/api/v1/agents/agents/at-notes/ag-ui/",
         headers=visitor,
         json=agui("thread-at"),
     )
     assert answered.status_code == 200 and answer_of(events_of(answered))
     named = anonymous_shared_runtime.post(
-        "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+        "/api/v1/agents/agents/notes-assistant/ag-ui/",
         headers=visitor,
         json=agui("thread-named"),
     )
@@ -799,7 +799,7 @@ def test_the_kept_runtime_talks_to_a_visitor_of_its_own_address(
         "owner_uid": "u-owner",
     }
     answered = client.post(
-        "/api/v1/agentspecs/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k1")
+        "/api/v1/agents/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k1")
     )
     assert answered.status_code == 200 and answer_of(events_of(answered))
     # The keeper's own agent is not the token's.
@@ -807,11 +807,11 @@ def test_the_kept_runtime_talks_to_a_visitor_of_its_own_address(
     assert named.status_code == 403 and named.json()["detail"] == OTHER_APPLICATION
     # Its turns a day, as on the Anonymous Shared Runtime.
     second = client.post(
-        "/api/v1/agentspecs/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k3")
+        "/api/v1/agents/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k3")
     )
     assert second.status_code == 200
     third = client.post(
-        "/api/v1/agentspecs/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k4")
+        "/api/v1/agents/agents/at-notes/ag-ui/", headers=visitor, json=agui("thread-k4")
     )
     assert "today's 2 turns" in third.text
     # An example's token is not this runtime's to answer.

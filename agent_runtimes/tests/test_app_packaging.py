@@ -148,7 +148,7 @@ def test_the_installed_page_side_is_served_beside_its_plugin_state(
     installed: Path,
 ) -> None:
     client = _client()
-    records = client.get("/api/v1/agentspecs/dial-desk/plugins/frontend-extensions").json()
+    records = client.get("/api/v1/agents/dial-desk/plugins/frontend-extensions").json()
     assert [record["name"] for record in records] == ["agent-app-dial-desk"]
     record = records[0]
     # Reactor's address for it, its version in the query.
@@ -159,7 +159,7 @@ def test_the_installed_page_side_is_served_beside_its_plugin_state(
     (plugin,) = record["plugins"]
     assert plugin["name"] == "agent-app-dial-desk/page"
     assert plugin["requiredBackendPlugins"] == ["agent-app-dial-desk"]
-    base = "/api/v1/agentspecs/dial-desk/reactor-extensions/agent-app-dial-desk"
+    base = "/api/v1/agents/dial-desk/reactor-extensions/agent-app-dial-desk"
     dial = client.get(f"{base}/components/dial.js")
     assert dial.status_code == 200 and dial.text == DIAL_JS
     assert dial.headers["content-type"].startswith("text/javascript")
@@ -170,7 +170,7 @@ def test_the_installed_page_side_is_served_beside_its_plugin_state(
         == 404
     )
     assert client.get(f"{base}/missing.js").status_code == 404
-    other = "/api/v1/agentspecs/other/reactor-extensions/agent-app-dial-desk/index.js"
+    other = "/api/v1/agents/other/reactor-extensions/agent-app-dial-desk/index.js"
     assert client.get(other).status_code == 404
 
 
@@ -205,10 +205,10 @@ def test_the_entry_point_advertises_the_applications_own_extension(
 
 def test_an_application_with_no_package_installed_has_no_page_side() -> None:
     client = _client()
-    assert client.get("/api/v1/agentspecs/dial-desk/plugins/frontend-extensions").json() == []
+    assert client.get("/api/v1/agents/dial-desk/plugins/frontend-extensions").json() == []
     assert (
         client.get(
-            "/api/v1/agentspecs/dial-desk/reactor-extensions/agent-app-dial-desk/index.js"
+            "/api/v1/agents/dial-desk/reactor-extensions/agent-app-dial-desk/index.js"
         ).status_code
         == 404
     )

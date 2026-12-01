@@ -559,7 +559,7 @@ class TestAgentServesIt:
         monkeypatch.setattr(real_httpx, "post", post)
         document = {"id": "accounting"}
         configure_on("http://127.0.0.1:9999", document, a2a_url="https://ingress/x")
-        assert sent["url"] == "http://127.0.0.1:9999/api/v1/agentspecs/configure"
+        assert sent["url"] == "http://127.0.0.1:9999/api/v1/agents/configure"
         assert sent["body"] == {
             "app": document,
             "a2a": True,

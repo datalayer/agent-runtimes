@@ -297,7 +297,7 @@ def test_the_copilot_sits_in_the_host_page_and_talks_to_it(
     assert '"mode": "bubble"' in page
     started = events_of(
         copilot.post(
-            "/copilot/api/v1/agentspecs/sessions",
+            "/copilot/api/v1/agents/sessions",
             json={"agent": "copilot", "session": "session-c-001", "opener": "Hi"},
         )
     )
@@ -310,7 +310,7 @@ def test_the_copilot_sits_in_the_host_page_and_talks_to_it(
     }
     answered = events_of(
         copilot.post(
-            "/copilot/api/v1/agentspecs/sessions/session-c-001/window",
+            "/copilot/api/v1/agents/sessions/session-c-001/window",
             json={"data": "Client: hello from the page"},
         )
     )

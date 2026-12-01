@@ -126,7 +126,7 @@ def test_an_image_sent_without_being_asked_goes_to_the_model_whole(
     png = b"\x89PNG\r\n\x1a\n"
     events = events_of(
         local.post(
-            "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+            "/api/v1/agents/agents/notes-assistant/ag-ui/",
             json=composed(
                 "thread-0101",
                 "What is in it?",
@@ -196,7 +196,7 @@ def test_what_the_spec_does_not_take_is_refused_when_the_page_was_bypassed(
 ) -> None:
     model = runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
     refused = local.post(
-        "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+        "/api/v1/agents/agents/notes-assistant/ag-ui/",
         json=composed(
             "thread-0102",
             "Look.",
@@ -215,7 +215,7 @@ def test_an_application_that_names_no_uploads_takes_no_file_with_a_message(
         "notes-assistant", {**ASSISTANT, "interface": {}}, {"app_uid": "app-1"}
     )
     refused = local.post(
-        "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+        "/api/v1/agents/agents/notes-assistant/ag-ui/",
         json=composed(
             "thread-0103",
             "Look.",
@@ -244,7 +244,7 @@ def test_a_file_given_on_its_page_is_held_to_what_its_page_asks_for(
             local, "report-from-a-file", "thread-0104", [file("a.png", "image/png")]
         ),
     )
-    refused = local.post("/api/v1/agentspecs/agents/report-from-a-file/ag-ui/", json=run)
+    refused = local.post("/api/v1/agents/agents/report-from-a-file/ag-ui/", json=run)
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
         "a.png is not a kind of file Report from a File's page asks for: it asks for .csv.",
@@ -285,7 +285,7 @@ def test_a_file_sent_without_being_asked_goes_to_app_file(
     model = runtime.make("photo-desk", application.document, {"app_uid": "app-9"})
     events = events_of(
         local.post(
-            "/api/v1/agentspecs/agents/photo-desk/ag-ui/",
+            "/api/v1/agents/agents/photo-desk/ag-ui/",
             json=composed(
                 "thread-0105",
                 "Crop it",
@@ -303,7 +303,7 @@ def test_a_file_sent_without_being_asked_goes_to_app_file(
     assert live.messages[0]["content"] == "Crop it\n\n(Sent a.png.)"
     # What its agent spec does not take never reaches its code.
     refused = local.post(
-        "/api/v1/agentspecs/agents/photo-desk/ag-ui/",
+        "/api/v1/agents/agents/photo-desk/ag-ui/",
         json=composed(
             "thread-0106",
             "And this",
@@ -340,7 +340,7 @@ def test_without_app_file_the_words_go_to_message_and_the_file_answers_what_it_a
     runtime.make("asker", application.document, {"app_uid": "app-8"})
     events = events_of(
         local.post(
-            "/api/v1/agentspecs/agents/asker/ag-ui/",
+            "/api/v1/agents/agents/asker/ag-ui/",
             json=composed(
                 "thread-0107",
                 "Look",
@@ -367,7 +367,7 @@ def test_a_file_is_uploaded_once_named_by_its_ref_and_fetched_signed(
     )
     assert (ref["name"], ref["media_type"], ref["size"]) == ("a.csv", "text/csv", 4)
     assert ref["url"].startswith(
-        f"/api/v1/agentspecs/files/thread-0110/{quote(ref['ref'], safe='')}?expires="
+        f"/api/v1/agents/files/thread-0110/{quote(ref['ref'], safe='')}?expires="
     )
     fetched = local.get(ref["url"])
     assert (fetched.status_code, fetched.content) == (200, b"a,b\n")
@@ -376,13 +376,13 @@ def test_a_file_is_uploaded_once_named_by_its_ref_and_fetched_signed(
     # Named by the run, read back here: the model reads its words.
     events = events_of(
         local.post(
-            "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+            "/api/v1/agents/agents/notes-assistant/ag-ui/",
             json=composed("thread-0110", "Sum it.", [ref]),
         )
     )
     assert "RUN_ERROR" not in [event["type"] for event in events]
     # An upload says its conversation and its name; one too large is refused.
-    url = "/api/v1/agentspecs/agents/notes-assistant/files"
+    url = "/api/v1/agents/agents/notes-assistant/files"
     assert (
         local.post(url, content=b"x", headers={"X-Reactor-File-Name": "a"}).status_code
         == 400

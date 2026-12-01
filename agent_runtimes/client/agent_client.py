@@ -806,7 +806,7 @@ def run_cloud_app_conversation(
 ) -> dict[str, Any]:
     """Play a test that is a conversation on an agent's
     session, as its page has it: the session opened on the session API
-    (``/api/v1/agentspecs/sessions``, named ``session`` — the record it is kept
+    (``/api/v1/agents/sessions``, named ``session`` — the record it is kept
     under), then each turn sent once the one before was answered — a message
     for what the person says, the option's words for a choice they pick (as
     the chat answers a choice), and for what they press the action the
@@ -825,7 +825,7 @@ def run_cloud_app_conversation(
     played = [_conversation_turn(raw) for raw in turns]
     if not played:
         raise ValueError("A test's conversation has at least one turn.")
-    base = build_agent_runtimes_base_url(ingress).rstrip("/") + "/api/v1/agentspecs/sessions"
+    base = build_agent_runtimes_base_url(ingress).rstrip("/") + "/api/v1/agents/sessions"
     headers = {
         "Content-Type": "application/json",
         "Accept": "text/event-stream",

@@ -108,7 +108,7 @@ describe('useConversationSwitches', () => {
     expect(asked).toEqual([
       {
         method: 'GET',
-        url: 'https://r/api/v1/agentspecs/sessions/thread-1/switches',
+        url: 'https://r/api/v1/agents/sessions/thread-1/switches',
         body: undefined,
         auth: 'Bearer visitor-token',
       },

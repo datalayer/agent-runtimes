@@ -443,7 +443,7 @@ reads them:
 
 The organization is said with the agent: `app_instance.organization_uid` in
 `POST /api/v1/runtime-agents` (`AppInstance.organizationUid` for `AgentRenderer`), or
-`organization_uid` in `POST /api/v1/agentspecs/configure`. Its contexts are read
+`organization_uid` in `POST /api/v1/agents/configure`. Its contexts are read
 from Datalayer IAM (`GET /api/iam/v1/organizations/{uid}/frames`) with the
 caller's token. Nothing falls back to the catalogue's: when they cannot be
 read — nobody signed in, IAM unreachable or refusing — the agent is not made,
@@ -739,7 +739,7 @@ So no variable says whether such a skill can work: the runtime does.
 `GET /api/v1/configure/skills` marks the four `needs_identity`, and each is
 `ready` only while the runtime holds the identity it needs, with
 `not_ready_reason` saying why when it does not. An agent's equipment
-(`GET /api/v1/agentspecs/agents/{agent}/equipment`) says the same of each skill its
+(`GET /api/v1/agents/agents/{agent}/equipment`) says the same of each skill its
 agent declares: `ready`, and the reason beside an active skill that cannot
 work yet.
 
@@ -780,7 +780,7 @@ Before it gives anything, the pod companion asks
 `POST /api/v1/runtime-agents/declared-secrets` (the spec's names, answered with names
 only) and passes on those of the account's secrets, no other; when the runtime
 does not answer, it passes on none. `configure-from-spec` (and so
-`/agentspecs/configure`) keeps to them again on receipt: an undeclared name it is
+`/agents/configure`) keeps to them again on receipt: an undeclared name it is
 sent is dropped and logged by name, one a spec declared before and no longer
 declares is unset, and `mcp-servers/start` keeps to what its running agents
 declare. **Fail fast:** a spec whose server or skill needs a secret that is

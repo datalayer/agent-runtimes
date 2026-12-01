@@ -57,7 +57,7 @@ durable. An `app.py` of your own is built on your machine into the spec it
 amounts to (`agent specs build`, `push`); the platform keeps the file beside
 the spec, versioned with it, and with each deployment of that version. The
 runtime reads it from the deployment when the deployment's agent is made
-(`GET /api/ai-agents/v1/agentspecs/deployments/{uid}/code?version=N` on
+(`GET /api/ai-agents/v1/agents/deployments/{uid}/code?version=N` on
 ai-agents, with the token of whoever opened the session, admitted as for the
 deployment's principal's token), wherever that agent is made: the hosted page
 — whether or not the deployment is always on — an embed, a tick, an
@@ -73,7 +73,7 @@ deployed before the file was kept — is refused (409): deploy it again.
 Python agent on the shared Anonymous Shared Runtime, whose plain agent would
 answer in your code's place. ai-agents points them at the deployment's
 always-on runtime (`runs_code` and `always_on_runtime.url` in what
-`/agentspecs/deployments/at/{slug}` answers somebody signed out); that runtime takes
+`/agents/deployments/at/{slug}` answers somebody signed out); that runtime takes
 their visitor's token for its own address only, makes the address's agent
 with the deployment's code (read as nobody, which ai-agents answers only for a
 deployment such a visitor may talk to), and holds them to what the anonymous shared
@@ -659,7 +659,7 @@ granted — never with the token of the person who launched the runtime.
 - **Its token.** The agent of a deployment is created on a runtime with
   `app_instance.deployment_uid` and the token of whoever opens its session
   (the hosted page, the scheduler's tick). The runtime asks ai-agents for the
-  principal's token with it (`POST /api/ai-agents/v1/agentspecs/deployments/{uid}/principal-token`)
+  principal's token with it (`POST /api/ai-agents/v1/agents/deployments/{uid}/principal-token`)
   before the agent is made, keeps it in memory by deployment
   (`agent_runtimes.agents.principal`), and asks again, with the latest
   request's token, when less than five minutes of its hour are left.
@@ -688,7 +688,7 @@ the person trying it, the tools of its session reach only the Spaces its
 agent spec grants (`permissions.spaces`), each as far as it says — what is tried
 is what ships. The runtime asks ai-agents, with the person's token, for a
 token of theirs narrowed to those Spaces
-(`POST /api/ai-agents/v1/agentspecs/{app_uid}/preview-token`, minted by IAM for an
+(`POST /api/ai-agents/v1/agents/{app_uid}/preview-token`, minted by IAM for an
 hour, only for an owner or editor of the agent), keeps it beside the
 principals' and renews it the same way; its runs carry it in place of the
 person's (see [Session API](./session-api)). An agent spec granting no Space
@@ -707,7 +707,7 @@ given no `send_notification` tool.
   watching — before the question waits. A question asked in the session
   itself (the terminal, `session.ask`) is not notified: the person is there.
 - **How.** The runtime asks ai-agents, once, with the channels the
-  catalogue offers (`POST /api/ai-agents/v1/agentspecs/notifications`, event
+  catalogue offers (`POST /api/ai-agents/v1/agents/notifications`, event
   `approval.requested`). ai-agents mails the account's own address through
   Datalayer's mail, and posts to the Slack incoming webhook that account
   keeps among its secrets as `SLACK_WEBHOOK_URL`.
@@ -1184,8 +1184,8 @@ agent specs run app.py --web                # or app.mount(api) in your own Fast
   the page asks, so a wheel installed beside a running server is found on
   the next load — and serves it beside the agent's plugin state, as
   Reactor's routes serve an extension:
-  `GET <server>/api/v1/agentspecs/<id>/plugins/frontend-extensions` and
-  `GET <server>/api/v1/agentspecs/<id>/reactor-extensions/agent-app-<id>/<path>`.
+  `GET <server>/api/v1/agents/<id>/plugins/frontend-extensions` and
+  `GET <server>/api/v1/agents/<id>/reactor-extensions/agent-app-<id>/<path>`.
   Nothing outside the package's directory is served, and nothing of another
   agent.
 - The page reads it with Reactor's `bootstrapExtensions` and installs it into
@@ -1467,7 +1467,7 @@ agent specs feedback <session>                       # 👎 on answer-2 by bob: 
 ```
 
 A thread is opened again from the history: the chat reads its conversation
-from the runtime that holds it (`GET /api/v1/agentspecs/sessions/{uid}/messages`),
+from the runtime that holds it (`GET /api/v1/agents/sessions/{uid}/messages`),
 else resumes it from its record (`POST …/sessions/{uid}/resume`), and goes on
 with it on the same thread (see the [Session API](./session-api)). A thread
 whose agent keeps no conversations cannot be resumed from its record.
@@ -1675,8 +1675,8 @@ app.mount(api, path="/assistant")
   `<datalayer-agent server="…/assistant">` and its agent spec written in the
   element (see [Embedding](./embedding));
 - **the runtime's own routes**: the [Session API](./session-api) at
-  `/assistant/api/v1/agentspecs/sessions`, the chat's AG-UI at
-  `/assistant/api/v1/agentspecs/agents/<id>/ag-ui/`, and the rest of
+  `/assistant/api/v1/agents/sessions`, the chat's AG-UI at
+  `/assistant/api/v1/agents/agents/<id>/ag-ui/`, and the rest of
   agent-runtimes' routes — the runtime is mounted as it is;
 - **its agent**, made when your FastAPI starts, as the platform makes an
   agent's (`POST /api/v1/runtime-agents` with its agent spec, in process): the
@@ -1931,7 +1931,7 @@ its `app.py` only.
 
 **Changed in the Studio.** The Python tab is an editor too. *Run in a
 sandbox* sends the file to a runtime of the person's on Datalayer —
-`POST /api/v1/agentspecs/build` with `{"file": "app.py", "text": …}` — which builds
+`POST /api/v1/agents/build` with `{"file": "app.py", "text": …}` — which builds
 it in a Python process of its own, for at most a minute, and answers the
 agent spec it builds, what its code decides marked at the top (`{"spec": …}`),
 or, 422, why it does not build (`{"detail": {"problems": [...]}}`): a file
@@ -1944,7 +1944,7 @@ on the runtime. The route answers a person, never a visitor or an embed.
 written in Python with `agent specs eject app.yaml`: an `app.py` holding its
 spec, ready for code, which builds it the same. One way, said before it is
 done; see the [CLI](../cli#eject-an-application-into-python). The Studio's
-Python tab has the same *Eject*: `POST /api/v1/agentspecs/eject` with `{"spec": …}`
+Python tab has the same *Eject*: `POST /api/v1/agents/eject` with `{"spec": …}`
 answers the `app.py` and the spec it builds — checked to be the same, else
 refused with why — and the Studio saves both as the agent's next
 version, the ones before it kept. The `SPEC` an ejected `app.py` holds says no

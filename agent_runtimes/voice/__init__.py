@@ -8,7 +8,7 @@ as it always has. It knows three things more:
 
 - **an agent's voice** (`voice_settings`): the block of its agent spec,
   resolved against the voice catalogue — the voice it speaks with and the
-  language — answered by ``/agentspecs/configure`` and ``/agentspecs/current`` so that a
+  language — answered by ``/agents/configure`` and ``/agents/current`` so that a
   page knows it before the first answer;
 - **that a message was spoken** (`SpokenInput`): the page sends a transcript
   as text, with ``metadata.input == "voice"``, and the record keeps

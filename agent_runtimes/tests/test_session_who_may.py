@@ -88,7 +88,7 @@ OPERATIONS: Dict[str, Any] = {
 def _call(client: TestClient, uid: str, operation: str, token: str) -> Any:
     method, path, body = OPERATIONS[operation]
     return client.request(
-        method, f"/api/v1/agentspecs/sessions/{uid}{path}", headers=as_(token), json=body
+        method, f"/api/v1/agents/sessions/{uid}{path}", headers=as_(token), json=body
     )
 
 
@@ -126,7 +126,7 @@ def test_an_embeds_visitor_is_refused_clone_export_and_resume(
     # Nothing is kept: once this runtime no longer holds it, a resume finds nothing.
     sessions._SESSIONS.pop("session-m002", None)
     answer = remote.post(
-        "/api/v1/agentspecs/sessions/session-m002/resume",
+        "/api/v1/agents/sessions/session-m002/resume",
         headers=as_("visitor-1"),
         json={"agent": "notes-assistant"},
     )
@@ -135,7 +135,7 @@ def test_an_embeds_visitor_is_refused_clone_export_and_resume(
     # An embedded session's record names nobody who opened it: resumed only while held.
     sessions._SESSIONS.pop("session-m003", None)
     embed = remote.post(
-        "/api/v1/agentspecs/sessions/session-m003/resume",
+        "/api/v1/agents/sessions/session-m003/resume",
         headers=as_("embed-1"),
         json={"agent": "notes-assistant"},
     )
@@ -165,7 +165,7 @@ def test_the_first_answer_to_a_pending_question_wins(
         stream = live._answered(first)
         assert stream is not None and live.turn == "running"
         second = remote.post(
-            "/api/v1/agentspecs/sessions/session-m004/messages",
+            "/api/v1/agents/sessions/session-m004/messages",
             headers=as_("ada"),
             json={"text": "that one"},
         )

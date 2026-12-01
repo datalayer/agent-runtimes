@@ -98,7 +98,7 @@ export function embedTokenDeployment(token: string): string | undefined {
 
 /** What an embed token naming no deployment is told. */
 export const EMBED_TOKEN_NAMES_NO_DEPLOYMENT =
-  'datalayer-agent: the embed token names no deployment. Your server asks for one naming the agent’s embedded deployment: POST …/api/spacer/v1/apps/<id>/embed-token with {"deployment": "<its uid>"}.';
+  'datalayer-agent: the embed token names no deployment. Your server asks for one naming the agent’s embedded deployment: POST …/api/spacer/v1/agents/<id>/embed-token with {"deployment": "<its uid>"}.';
 
 /** Every attribute the element watches. */
 export const EMBED_OBSERVED_ATTRIBUTES = Object.keys(
@@ -459,7 +459,7 @@ export function embedSnippetOf(options: EmbedSnippetOptions): string {
 export function frameSrcOf(origin: string, app: string, token = ''): string {
   // The token in the fragment, which no server is sent: it reaches the page
   // and no access log.
-  return `${origin.replace(/\/+$/, '')}/public/apps/${encodeURIComponent(app)}/run?embed=1${
+  return `${origin.replace(/\/+$/, '')}/public/agents/${encodeURIComponent(app)}/run?embed=1${
     token ? `#token=${encodeURIComponent(token)}` : ''
   }`;
 }

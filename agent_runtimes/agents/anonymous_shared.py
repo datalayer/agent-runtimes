@@ -449,10 +449,10 @@ _READS = ("/api/v1/configure", "/api/v1/configure/models")
 #: runtime's agent another agent (the companion's, at launch) and the
 #: Studio's tools, a person's.
 _NOT_THE_APPLICATIONS = (
-    "/api/v1/agentspecs/configure",
-    "/api/v1/agentspecs/build",
-    "/api/v1/agentspecs/eject",
-    "/api/v1/agentspecs/owner-secrets",
+    "/api/v1/agents/configure",
+    "/api/v1/agents/build",
+    "/api/v1/agents/eject",
+    "/api/v1/agents/owner-secrets",
 )
 
 #: Where an agent is served over A2A: its own when it runs an agent.
@@ -522,7 +522,7 @@ def path_answered(method: str, path: str) -> bool:
         from agent_runtimes.agentcore.settings import is_agentcore_target
 
         return is_agentcore_target()
-    if path.startswith("/api/v1/agentspecs/") or path == "/api/v1/agentspecs":
+    if path.startswith("/api/v1/agents/") or path == "/api/v1/agents":
         return True
     if path.startswith(_A2A_AGENTS):
         from agent_runtimes.models.models import app_instance_of
@@ -678,12 +678,12 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         # files: read by a browser's EventSource and script tags, which send
         # no token, and about the one agent whoever asks names
         # (`routes.agentspec_plugins`).
-        ("GET", "/api/v1/agentspecs/{app_id}/plugins/state"),
-        ("GET", "/api/v1/agentspecs/{app_id}/plugins/frontend-extensions"),
-        ("GET", "/api/v1/agentspecs/{app_id}/events/stream"),
+        ("GET", "/api/v1/agents/{app_id}/plugins/state"),
+        ("GET", "/api/v1/agents/{app_id}/plugins/frontend-extensions"),
+        ("GET", "/api/v1/agents/{app_id}/events/stream"),
         (
             "GET",
-            "/api/v1/agentspecs/{app_id}/reactor-extensions/{extension}/{asset_path:path}",
+            "/api/v1/agents/{app_id}/reactor-extensions/{extension}/{asset_path:path}",
         ),
     }
 )
@@ -711,7 +711,7 @@ OWN_PROOF_ROUTES: frozenset[tuple[str, str]] = frozenset(
 #: The agent routes: each verifies its caller itself against what the
 #: agent's deployment declares (a visitor's, an embed's, a host's, a
 #: member's or its principal's token; nothing for what a public one shows).
-_APPLICATION_ROUTES = "/api/v1/agentspecs"
+_APPLICATION_ROUTES = "/api/v1/agents"
 
 #: Said, in ``enforce`` mode, to a call that did not prove the runtime is its caller's.
 NOT_PROVEN = (
@@ -1138,7 +1138,7 @@ async def _resolve_at(slug: str) -> Tuple[int, Dict[str, Any]]:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.get(
-                f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments/at/{slug}"
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments/at/{slug}"
             )
     except httpx.HTTPError as error:
         return 503, {

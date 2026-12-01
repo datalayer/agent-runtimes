@@ -7,7 +7,7 @@
  * A widget's page written in its code, run on its inputs.
  *
  * The page opens a session of the agent's base agent on its runtime
- * (`POST /api/v1/agentspecs/sessions`), then, each time an input changes, sends
+ * (`POST /api/v1/agents/sessions`), then, each time an input changes, sends
  * them all to its page (`POST …/sessions/{uid}/page`, `{inputs}`) — not an
  * action of its code. The runtime checks them against the
  * page's form — refused with 422 and a sentence — runs its code's
@@ -79,7 +79,7 @@ export function pageTurnOf(stream: string): PageTurn {
 }
 
 const base = (context: PageRunContext): string =>
-  `${context.serverUrl.replace(/\/+$/, '')}/api/v1/agentspecs/sessions`;
+  `${context.serverUrl.replace(/\/+$/, '')}/api/v1/agents/sessions`;
 
 async function posted(
   context: PageRunContext,

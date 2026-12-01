@@ -82,12 +82,12 @@ def app() -> FastAPI:
 
 def test_only_the_pod_gives_it(app: FastAPI) -> None:
     outside = TestClient(app, client=OUTSIDE).put(
-        "/api/v1/agentspecs/runtime-proof", json={"proof": _proof(), **GIVEN}
+        "/api/v1/agents/runtime-proof", json={"proof": _proof(), **GIVEN}
     )
     assert outside.status_code == 403
     assert launched_for() == ""
     pod = TestClient(app, client=POD).put(
-        "/api/v1/agentspecs/runtime-proof", json={"proof": _proof(), **GIVEN}
+        "/api/v1/agents/runtime-proof", json={"proof": _proof(), **GIVEN}
     )
     assert pod.status_code == 200, pod.text
     assert pod.json() == {"success": True, "deployment": DEPLOYMENT}
@@ -97,7 +97,7 @@ def test_only_the_pod_gives_it(app: FastAPI) -> None:
 def test_a_proof_that_names_no_deployment_is_refused(app: FastAPI) -> None:
     pod = TestClient(app, client=POD)
     for proof in ("not-a-token", ""):
-        answered = pod.put("/api/v1/agentspecs/runtime-proof", json={"proof": proof, **GIVEN})
+        answered = pod.put("/api/v1/agents/runtime-proof", json={"proof": proof, **GIVEN})
         assert answered.status_code == 422
     assert launched_for() == ""
 
@@ -105,7 +105,7 @@ def test_a_proof_that_names_no_deployment_is_refused(app: FastAPI) -> None:
 def test_it_is_in_no_environment_and_no_answer(app: FastAPI) -> None:
     proof = _proof()
     answered = TestClient(app, client=POD).put(
-        "/api/v1/agentspecs/runtime-proof", json={"proof": proof, **GIVEN}
+        "/api/v1/agents/runtime-proof", json={"proof": proof, **GIVEN}
     )
     assert proof not in answered.text
     assert proof not in json.dumps(dict(os.environ))
@@ -308,7 +308,7 @@ def test_its_proof_is_given_once(app: FastAPI) -> None:
     """What the sandbox would ask, to put a proof and a secret of its own."""
     give_runtime_proof(_proof(), SECRET)
     again = TestClient(app, client=POD).put(
-        "/api/v1/agentspecs/runtime-proof",
+        "/api/v1/agents/runtime-proof",
         json={"proof": _proof("another"), "pod_secret": "the-sandboxes"},
     )
     assert again.status_code == 403
@@ -344,7 +344,7 @@ def test_loopback_is_no_local_caller_of_the_applications_routes(app: FastAPI) ->
     """Its routes answer anybody and ask who calls: the sandbox is not `LOCAL` there."""
     give_runtime_proof(_proof(), SECRET)
     answered = TestClient(app, client=POD).post(
-        "/api/v1/agentspecs/principal", json={"deployment": DEPLOYMENT}
+        "/api/v1/agents/principal", json={"deployment": DEPLOYMENT}
     )
     assert answered.status_code == 401
 
@@ -398,10 +398,10 @@ def test_the_sandbox_is_asked_who_it_is_on_a2a_as_anybody() -> None:
 
 def test_a_proof_comes_with_a_secret(app: FastAPI) -> None:
     pod = TestClient(app, client=POD)
-    missing = pod.put("/api/v1/agentspecs/runtime-proof", json={"proof": _proof()})
+    missing = pod.put("/api/v1/agents/runtime-proof", json={"proof": _proof()})
     assert missing.status_code == 422
     blank = pod.put(
-        "/api/v1/agentspecs/runtime-proof", json={"proof": _proof(), "pod_secret": " "}
+        "/api/v1/agents/runtime-proof", json={"proof": _proof(), "pod_secret": " "}
     )
     assert blank.status_code == 422
     assert launched_for() == ""
@@ -552,7 +552,7 @@ def test_the_companion_is_given_the_owners_secrets_read_on_the_proof(
     proof = _proof()
     give_runtime_proof(proof, SECRET)
     answer = TestClient(app, client=POD, headers={POD_SECRET_HEADER: SECRET}).post(
-        "/api/v1/agentspecs/owner-secrets"
+        "/api/v1/agents/owner-secrets"
     )
     assert answer.status_code == 200, answer.text
     assert answer.json() == {
@@ -561,7 +561,7 @@ def test_the_companion_is_given_the_owners_secrets_read_on_the_proof(
     }
     [call] = asked
     assert str(call.url) == (
-        f"{AI_AGENTS}/api/ai-agents/v1/agentspecs/deployments/{DEPLOYMENT}/owner-secrets"
+        f"{AI_AGENTS}/api/ai-agents/v1/agents/deployments/{DEPLOYMENT}/owner-secrets"
     )
     assert call.headers[RUNTIME_PROOF_HEADER.lower()] == proof
     assert "authorization" not in call.headers
@@ -594,7 +594,7 @@ def test_the_kernel_is_shut_unless_ai_agents_says_its_owner_launched_it(
     give_runtime_proof(_proof(), SECRET)
     assert not principal.kernel_holds_owner_secrets()
     TestClient(app, client=POD, headers={POD_SECRET_HEADER: SECRET}).post(
-        "/api/v1/agentspecs/owner-secrets"
+        "/api/v1/agents/owner-secrets"
     )
     assert principal.kernel_holds_owner_secrets() is held
 
@@ -613,7 +613,7 @@ def test_nobody_but_the_companion_is_given_them(
         TestClient(app, client=POD, headers={POD_SECRET_HEADER: "a-guess"}),
         TestClient(app, client=OUTSIDE, headers={POD_SECRET_HEADER: SECRET}),
     ):
-        answer = caller.post("/api/v1/agentspecs/owner-secrets")
+        answer = caller.post("/api/v1/agents/owner-secrets")
         assert answer.status_code in (403, 404), answer.text
     assert asked == []
 
@@ -626,7 +626,7 @@ def test_the_route_asks_for_the_secret_itself_whatever_stands_before_it(
     bare = FastAPI()
     bare.include_router(routes.router, prefix="/api/v1")
     give_runtime_proof(_proof(), SECRET)
-    answer = TestClient(bare, client=POD).post("/api/v1/agentspecs/owner-secrets")
+    answer = TestClient(bare, client=POD).post("/api/v1/agents/owner-secrets")
     assert answer.status_code == 403
     assert asked == []
 
@@ -634,7 +634,7 @@ def test_the_route_asks_for_the_secret_itself_whatever_stands_before_it(
 def test_a_runtime_launched_for_nothing_reads_nobodys(
     app: FastAPI, asked: list[httpx.Request]
 ) -> None:
-    answer = TestClient(app, client=POD).post("/api/v1/agentspecs/owner-secrets")
+    answer = TestClient(app, client=POD).post("/api/v1/agents/owner-secrets")
     assert answer.status_code == 409
     assert asked == []
 
@@ -653,7 +653,7 @@ def test_a_refusal_of_ai_agents_gives_nothing(
     )
     give_runtime_proof(_proof(), SECRET)
     answer = TestClient(app, client=POD, headers={POD_SECRET_HEADER: SECRET}).post(
-        "/api/v1/agentspecs/owner-secrets"
+        "/api/v1/agents/owner-secrets"
     )
     assert answer.status_code == 502
     assert "paused" in answer.json()["detail"]

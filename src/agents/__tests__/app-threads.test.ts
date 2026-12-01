@@ -56,9 +56,7 @@ describe('a thread opened from the history', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe(
-      'https://pod.example/api/v1/agentspecs/sessions/s-1/messages',
-    );
+    expect(url).toBe('https://pod.example/api/v1/agents/sessions/s-1/messages');
     expect(init.headers).toEqual({ Authorization: 'Bearer t0k' });
   });
 
@@ -86,9 +84,7 @@ describe('a thread opened from the history', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe(
-      'https://pod.example/api/v1/agentspecs/sessions/s-1/resume',
-    );
+    expect(url).toBe('https://pod.example/api/v1/agents/sessions/s-1/resume');
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body))).toEqual({ agent: 'desk' });
   });

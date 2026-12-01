@@ -238,7 +238,7 @@ async def test_on_a_deployment_it_searches_as_its_principal(
     request = contents[0]
     assert request.headers["Authorization"] == "Bearer principal-token"
     assert (
-        request.url.raw_path.split(b"?")[0] == b"/api/contents/v1/apps/app%201/passages"
+        request.url.raw_path.split(b"?")[0] == b"/api/contents/v1/agents/app%201/passages"
     )
     assert request.url.params.get_list("path") == [RETURNS, PLANS]
     assert request.url.params["q"] == "How long?" and request.url.params["rows"] == "6"

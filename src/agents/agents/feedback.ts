@@ -10,7 +10,7 @@
  * Kept only when the agent's `record.include` names `feedback` — its
  * builder says what its record keeps, and the chat offers nothing it would
  * not keep. Sent to the runtime the conversation runs on
- * (`POST /api/v1/agentspecs/feedback`), which writes it through the recorder of
+ * (`POST /api/v1/agents/feedback`), which writes it through the recorder of
  * that conversation, under its session: the conversation's AG-UI thread.
  *
  * Pure: no React; the network is the `fetch` it is handed.
@@ -63,7 +63,7 @@ export const keepsFeedback = (app: Pick<AgentSpec, 'record'>): boolean =>
 
 /** Where feedback is sent, on the runtime an agent runs on. */
 export const feedbackEndpoint = (agentBaseUrl: string): string =>
-  `${agentBaseUrl.replace(/\/+$/, '')}/api/v1/agentspecs/feedback`;
+  `${agentBaseUrl.replace(/\/+$/, '')}/api/v1/agents/feedback`;
 
 /** Why feedback cannot be sent as it is; nothing when it can. */
 export function feedbackProblems(feedback: Feedback): string[] {

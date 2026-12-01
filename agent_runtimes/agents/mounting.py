@@ -7,9 +7,9 @@
 developer's own FastAPI:
 
 - **the runtime** — agent-runtimes' own app (`create_app`), mounted as it is:
-  the session API at ``/assistant/api/v1/agentspecs/sessions``, the chat's AG-UI at
-  ``/assistant/api/v1/agentspecs/agents/<id>/ag-ui/``, the window messages of the
-  page at ``/assistant/api/v1/agentspecs/sessions/<uid>/window``;
+  the session API at ``/assistant/api/v1/agents/sessions``, the chat's AG-UI at
+  ``/assistant/api/v1/agents/agents/<id>/ag-ui/``, the window messages of the
+  page at ``/assistant/api/v1/agents/sessions/<uid>/window``;
 - **the agent it extends**, made as the platform makes it (``POST
   /api/v1/runtime-agents`` with its agent spec) when the FastAPI starts, the runtime's
   lifespan run inside the developer's;

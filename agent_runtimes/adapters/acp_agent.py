@@ -499,7 +499,7 @@ class RecordAudit:
 
     The proxy writes one row per decision, action and answer, in the
     package's vocabulary (the record's, with ACP's kinds); here each becomes an
-    entry of the record the session API, Activity and ``/agentspecs/activity``
+    entry of the record the session API, Activity and ``/agents/activity``
     read — a ``decision`` for what a policy or a limit decided, a
     ``tool_call`` for what was done (its kind, path or command, diff or
     terminal), an ``approval`` for what the person answered, a ``step`` for

@@ -3,7 +3,7 @@
 
 """The repository an agent is lent, as its workspace holds it now.
 
-``GET /api/v1/agentspecs/agents/{agent}/computer/repository`` says the lent
+``GET /api/v1/agents/agents/{agent}/computer/repository`` says the lent
 repository's URL and pinned revision, the workspace's HEAD and the lines of
 ``git status --porcelain`` — never a file's contents — to whoever may see the
 agent's computer: a deployment's owner and its agent's editors,
@@ -91,7 +91,7 @@ def _client(host: str) -> TestClient:
     return TestClient(create_app(), client=(host, 50000))
 
 
-ROUTE = "/api/v1/agentspecs/agents/code-explainer/computer/repository"
+ROUTE = "/api/v1/agents/agents/code-explainer/computer/repository"
 
 
 def test_it_says_the_lent_repository_as_the_workspace_holds_it(
@@ -130,7 +130,7 @@ def test_a_head_moved_away_from_the_pinned_revision_is_said(
 
 def test_an_application_lent_no_repository_says_so(lent: str) -> None:
     with _client("127.0.0.1") as local:
-        refused = local.get("/api/v1/agentspecs/agents/no-repository/computer/repository")
+        refused = local.get("/api/v1/agents/agents/no-repository/computer/repository")
     assert refused.status_code == 404
     assert "lent no repository" in refused.json()["detail"]
 

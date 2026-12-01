@@ -65,7 +65,7 @@ describe('an agent in the chat', () => {
       /if \(ownRoutesOnly && !runsAgent\) \{\s+throw new Error\(/,
     );
     expect(chat).toContain(
-      'agentSessions: `${agentServerUrl}/api/v1/agentspecs/sessions`,',
+      'agentSessions: `${agentServerUrl}/api/v1/agents/sessions`,',
     );
     expect(chat).toContain(
       '...(ownRoutesOnly ? { ownRoutesOnly: true } : {}),',

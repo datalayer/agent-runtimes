@@ -14,7 +14,7 @@ the person approved in advance covers), or a Gate that asks — each time the qu
 tool-approval path, where nobody may be watching. A question asked in the
 terminal the person is typing in is not notified: they are already there.
 
-**Where it is sent from.** ai-agents sends (``POST /api/ai-agents/v1/agentspecs/
+**Where it is sent from.** ai-agents sends (``POST /api/ai-agents/v1/agents/
 notifications``): mail through Datalayer's mail to the account's own address,
 Slack to the incoming webhook kept among the account's secrets as
 ``SLACK_WEBHOOK_URL``. The runtime holds neither the mail server nor, for a
@@ -103,7 +103,7 @@ async def send_to_ai_agents(body: Dict[str, Any]) -> List[Dict[str, Any]]:
         url = principal_address(deployment, url)
     async with httpx.AsyncClient(timeout=15.0) as client:
         response = await client.post(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/notifications",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/notifications",
             json=body,
             headers={"Authorization": f"Bearer {token}"},
         )

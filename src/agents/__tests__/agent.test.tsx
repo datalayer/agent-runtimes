@@ -86,7 +86,7 @@ const pluginNamed = (plugins: unknown[], name: string): any =>
 const atDemoMarketer = () =>
   vi.fn(async (url: string) => {
     expect(url).toBe(
-      'https://run1.example/api/ai-agents/v1/agentspecs/deployments/at/marketer-anonymous-shared',
+      'https://run1.example/api/ai-agents/v1/agents/deployments/at/marketer-anonymous-shared',
     );
     return new Response(
       JSON.stringify({
@@ -236,7 +236,7 @@ describe('Agent in visitor mode', () => {
     });
     expect(resolved).toEqual({
       kind: 'frame',
-      src: 'https://datalayer.ai/public/apps/01M4DF584YAF36ACJRTYG341E5/run?embed=1',
+      src: 'https://datalayer.ai/public/agents/01M4DF584YAF36ACJRTYG341E5/run?embed=1',
     });
   });
 });

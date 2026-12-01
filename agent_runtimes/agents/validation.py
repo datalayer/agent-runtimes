@@ -753,7 +753,7 @@ def attach_path(app_uid: str) -> str:
     """Where ai-agents keeps a report against a saved version."""
     from urllib.parse import quote
 
-    return f"/api/ai-agents/v1/evals/apps/{quote(app_uid, safe='')}/validation"
+    return f"/api/ai-agents/v1/evals/agents/{quote(app_uid, safe='')}/validation"
 
 
 def attach(

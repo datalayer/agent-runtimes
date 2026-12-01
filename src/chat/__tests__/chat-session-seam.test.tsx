@@ -123,10 +123,10 @@ function runtime(run: string, asked: string[]): typeof fetch {
         headers: { 'content-type': 'text/event-stream' },
       });
     }
-    if (path === '/api/v1/agentspecs/sessions/s1/messages') {
+    if (path === '/api/v1/agents/sessions/s1/messages') {
       return Response.json(HELD_MESSAGES);
     }
-    if (path === '/api/v1/agentspecs/sessions/s1') {
+    if (path === '/api/v1/agents/sessions/s1') {
       return Response.json(SESSION_ROW);
     }
     return new Response('{}', { status: 404 });
@@ -159,7 +159,7 @@ async function mountChat(props: Partial<ChatProps>, run = sse([])) {
       <Chat
         protocol={{
           type: 'ag-ui',
-          endpoint: `${BASE}/api/v1/agentspecs/agents/${AGENT}/ag-ui/`,
+          endpoint: `${BASE}/api/v1/agents/agents/${AGENT}/ag-ui/`,
           agentId: AGENT,
         }}
         baseUrl={BASE}
@@ -221,7 +221,7 @@ describe('the standalone Chat on a session', () => {
     const chat = await mountChat({
       thread: { id: 's1', messages: [], fromRuntime: true },
     });
-    expect(chat.asked).toContain('GET /api/v1/agentspecs/sessions/s1/messages');
+    expect(chat.asked).toContain('GET /api/v1/agents/sessions/s1/messages');
     expect(chat.container.textContent).toContain('On the second chapter.');
     await chat.unmount();
   });
@@ -250,7 +250,7 @@ describe('the standalone Chat on a session', () => {
       menu!.click();
     });
     await settle();
-    expect(chat.asked).toContain('GET /api/v1/agentspecs/sessions/s1');
+    expect(chat.asked).toContain('GET /api/v1/agents/sessions/s1');
     const entry = document.querySelector(
       '[data-session-action="test-entry"]',
     ) as HTMLElement | null;

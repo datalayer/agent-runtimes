@@ -47,8 +47,8 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
 
 AGENT = "default"
 SPEC = "marketer"
-PATH = f"/api/v1/agentspecs/agents/{AGENT}/ag-ui/"
-SESSIONS = "/api/v1/agentspecs/sessions"
+PATH = f"/api/v1/agents/agents/{AGENT}/ag-ui/"
+SESSIONS = "/api/v1/agents/sessions"
 
 
 class Memory:

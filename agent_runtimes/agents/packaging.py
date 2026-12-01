@@ -18,8 +18,8 @@ half of any capability (*Python-packaged extensions*):
   wheel. Installing the wheel is publishing the page side;
 - the server running the agent finds it installed by that name and
   serves it beside the agent's plugin state, as Reactor's own routes
-  do: ``GET /api/v1/agentspecs/<id>/plugins/frontend-extensions`` and
-  ``GET /api/v1/agentspecs/<id>/reactor-extensions/agent-app-<id>/<path>``
+  do: ``GET /api/v1/agents/<id>/plugins/frontend-extensions`` and
+  ``GET /api/v1/agents/<id>/reactor-extensions/agent-app-<id>/<path>``
   (`routes/agentspec_plugins.py`) — about that agent alone;
 - the page reads the first with Reactor's ``bootstrapExtensions`` and installs
   what it answers into the agent's extension: its page-side plugin,
@@ -76,7 +76,7 @@ APP_FILES_POINT = "agent.app.files"
 APPLICATION_MODULE = "app.py"
 
 #: Where Reactor's route serves an extension's files, under the base the page
-#: reads the agent's plugins from (``/api/v1/agentspecs/<id>``).
+#: reads the agent's plugins from (``/api/v1/agents/<id>``).
 EXTENSIONS_BASE = "/reactor-extensions"
 
 #: A file of the agent's folder, as agentspecs takes it (``CUSTOM_FILE``).

@@ -260,7 +260,7 @@ def _client(host: str) -> TestClient:
     return TestClient(create_app(), client=(host, 50000))
 
 
-BASE = "/api/v1/agentspecs/agents/desk/computer"
+BASE = "/api/v1/agents/agents/desk/computer"
 
 
 def test_the_machine_sees_takes_over_runs_and_hands_back(held: None) -> None:
@@ -369,7 +369,7 @@ def test_a_deployments_computer_is_shown_to_its_owner_and_editors_only(
         return 403, opening.COMPUTER_NOT_SHOWN
 
     opening.use_computer_asker(ai_agents)
-    shared = "/api/v1/agentspecs/agents/shared-desk/computer"
+    shared = "/api/v1/agents/agents/shared-desk/computer"
     try:
         with _client("10.0.0.4") as remote:
             # Its owner (ada) and an editor (eve), without a session on it.
@@ -418,7 +418,7 @@ def test_an_embeds_visitor_never_sees_a_deployments_computer() -> None:
 
 def test_none_is_none(held: None) -> None:
     with _client("127.0.0.1") as local:
-        bare = "/api/v1/agentspecs/agents/bare-desk/computer"
+        bare = "/api/v1/agents/agents/bare-desk/computer"
         assert local.get(bare).json()["parts"] == {
             "browse": False,
             "files": False,
@@ -428,5 +428,5 @@ def test_none_is_none(held: None) -> None:
         assert refused.status_code == 409
         assert "browse, files and shell are all off" in refused.json()["detail"]
         assert local.post(f"{bare}/take-over").status_code == 409
-        missing = local.get("/api/v1/agentspecs/agents/nobody/computer")
+        missing = local.get("/api/v1/agents/agents/nobody/computer")
         assert missing.status_code == 404

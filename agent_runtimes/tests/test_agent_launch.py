@@ -344,7 +344,7 @@ def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
     assert commands.configure_on("http://relay", {"id": "web-research"}) == {
         "setup": []
     }
-    assert calls[0][0] == "http://relay/api/v1/agentspecs/configure"
+    assert calls[0][0] == "http://relay/api/v1/agents/configure"
     with pytest.raises(typer.BadParameter, match="no agent or Cog named"):
         commands.configure_on("http://relay", {"id": "refused"})
 

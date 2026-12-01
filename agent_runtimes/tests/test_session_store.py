@@ -365,7 +365,7 @@ def test_a_session_opened_with_the_file_store_is_kept_whole_and_read_back(
     recorder.send = send_to_store
     events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -378,12 +378,12 @@ def test_a_session_opened_with_the_file_store_is_kept_whole_and_read_back(
     )
     events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions/session-f100/messages",
+            "/api/v1/agents/sessions/session-f100/messages",
             headers=as_("ada"),
             json={"text": "Two"},
         )
     )
-    remote.post("/api/v1/agentspecs/sessions/session-f100/stop", headers=as_("ada"))
+    remote.post("/api/v1/agents/sessions/session-f100/stop", headers=as_("ada"))
     kinds = [e["kind"] for e in _run(store.entries("session-f100"))]
     assert kinds[0] == "session" and kinds.count("turn") == 2 and kinds[-1] == "paused"
     described = _run(store.get("session-f100"))

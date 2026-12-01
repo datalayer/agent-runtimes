@@ -741,7 +741,7 @@ async def _deployment_recommendations(
     url = principal_address(deployment_uid, url)
     async with httpx.AsyncClient(timeout=30.0) as client:
         answered = await client.get(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments/{deployment_uid}/recommendations",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments/{deployment_uid}/recommendations",
             params={"days": days},
             headers={"Authorization": f"Bearer {token}"},
         )

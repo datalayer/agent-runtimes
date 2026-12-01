@@ -36,7 +36,7 @@ export interface AGUIAdapterConfig extends ProtocolAdapterConfig {
   /** Runtime URL (e.g., /api/copilotkit) */
   runtimeUrl?: string;
   /**
-   * An agent's sessions (`…/api/v1/agentspecs/sessions`): Stop is the
+   * An agent's sessions (`…/api/v1/agents/sessions`): Stop is the
    * thread's session's (`ProtocolConfig.agentSessions`).
    */
   agentSessions?: string;

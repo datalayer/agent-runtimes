@@ -1764,7 +1764,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * What an agent runs with, for its composer's dots and menus: its
    * agent's MCP servers, skills and models, each with its state, read from
-   * its runtime (`/api/v1/agentspecs/agents/{agent}/equipment`, the models' own
+   * its runtime (`/api/v1/agents/agents/{agent}/equipment`, the models' own
    * read), its spec until the runtime answers. Its servers and skills are
    * switched in the conversation; its model is the agent's, read only.
    */
@@ -2043,7 +2043,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // run in the name the agent runs in, and taking what the
               // page did besides the message — the same AG-UI events back.
               endpoint: runsAgent
-                ? `${agentServerUrl}/api/v1/agentspecs/agents/${encodeURIComponent(agentId)}/ag-ui/`
+                ? `${agentServerUrl}/api/v1/agents/agents/${encodeURIComponent(agentId)}/ag-ui/`
                 : `${agentServerUrl}/api/v1/ag-ui/${agentId}/`,
               // The runtime's routes take the agent server's token: the
               // person's, else the host's for its own server (a Local or
@@ -2055,11 +2055,11 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // show, its steps and its elements, beside the run's text.
               ...(runsAgent
                 ? {
-                    uiSocket: `${agentServerUrl.replace(/^http/, 'ws')}/api/v1/agentspecs/ui`,
+                    uiSocket: `${agentServerUrl.replace(/^http/, 'ws')}/api/v1/agents/ui`,
                     // Its files, uploaded before what names them.
-                    uiFiles: `${agentServerUrl}/api/v1/agentspecs/agents/${encodeURIComponent(agentId)}/files`,
+                    uiFiles: `${agentServerUrl}/api/v1/agents/agents/${encodeURIComponent(agentId)}/files`,
                     // Each thread a session: Stop is its session's.
-                    agentSessions: `${agentServerUrl}/api/v1/agentspecs/sessions`,
+                    agentSessions: `${agentServerUrl}/api/v1/agents/sessions`,
                     ...(ownRoutesOnly ? { ownRoutesOnly: true } : {}),
                   }
                 : {}),

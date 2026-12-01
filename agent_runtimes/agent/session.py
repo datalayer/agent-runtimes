@@ -82,7 +82,7 @@ class AgentSession:
 
     def with_agent(self, agent_id: str) -> "AgentSession":
         """The same session, its agent swapped in place through the session
-        route: ``POST /api/v1/agentspecs/sessions/{uid}/agent``, the
+        route: ``POST /api/v1/agents/sessions/{uid}/agent``, the
         sentence the new agent was told kept in ``said``.
 
         Raises
@@ -101,7 +101,7 @@ class AgentSession:
             )
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         response = httpx.post(
-            f"{self.api_base}/agentspecs/sessions/{self.session_uid}/agent",
+            f"{self.api_base}/agents/sessions/{self.session_uid}/agent",
             json={"agent": agent_id},
             headers=headers,
             timeout=120.0,
@@ -122,7 +122,7 @@ class AgentSession:
 
 
 #: The path of an agent's AG-UI endpoint whose threads are sessions.
-SESSION_AGUI_PATH = "/api/v1/agentspecs/agents/"
+SESSION_AGUI_PATH = "/api/v1/agents/agents/"
 
 
 def session_agui_url(server_url: str, agent: str) -> str:

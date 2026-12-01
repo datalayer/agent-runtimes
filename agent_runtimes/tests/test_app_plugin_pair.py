@@ -6,7 +6,7 @@
 The runtime's plugin and the page's share the agent's name,
 ``agent-app-<id>``; the runtime's manifest names the page's as what it cannot be
 used without, both are delivered as one extension of that name, and the page
-follows what the runtime holds through ``/api/v1/agentspecs/<id>/plugins/state``.
+follows what the runtime holds through ``/api/v1/agents/<id>/plugins/state``.
 Written as a spec or ejected to an ``app.py``, an agent is the same pair
 (the page's half, and its Canvas round trip, in ``src/agents/__tests__/plugin-pair.test.ts``).
 """
@@ -94,13 +94,13 @@ def test_the_routes_answer_reactors_shape_for_one_application() -> None:
     app = AGENT_CATALOGUE["web-research"]
     unregister_app(app.id)
     try:
-        state = client.get(f"/api/v1/agentspecs/{app.id}/plugins/state").json()
+        state = client.get(f"/api/v1/agents/{app.id}/plugins/state").json()
         assert state == {"revision": revision_of(PLATFORM), "plugins": []}
         register_app(app)
-        state = client.get(f"/api/v1/agentspecs/{app.id}/plugins/state").json()
+        state = client.get(f"/api/v1/agents/{app.id}/plugins/state").json()
         assert [p["name"] for p in state["plugins"]] == ["agent-app-web-research"]
         streamed = client.get(
-            f"/api/v1/agentspecs/{app.id}/events/stream",
+            f"/api/v1/agents/{app.id}/events/stream",
             params={"poll_seconds": 0.01, "max_seconds": 0.05},
         )
         assert streamed.headers["content-type"].startswith("text/event-stream")

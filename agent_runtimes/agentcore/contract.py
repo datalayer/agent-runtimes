@@ -38,8 +38,8 @@ its agent spec and the deployment as its instance, read from ai-agents with the 
 caller's token, once the secrets its MCP servers and skills declare were read
 at IAM as the caller and given to this process (`secrets`: never in the image,
 never in the agent runtime's environment at AWS). Its runs go through the agent's session routes — a session
-opened by its first run (``/api/v1/agentspecs/agents/{agent}/ag-ui/``), resumed from its
-record when this process does not hold it (``/api/v1/agentspecs/sessions/{uid}/resume``)
+opened by its first run (``/api/v1/agents/agents/{agent}/ag-ui/``), resumed from its
+record when this process does not hold it (``/api/v1/agents/sessions/{uid}/resume``)
 — so each session is recorded under the deployment, where it runs said as
 ``{kind: agentcore, arn}``.
 
@@ -568,7 +568,7 @@ async def deployment_agent(server: Any, bearer: str) -> str:
 
 
 def _session_route(agent: str) -> str:
-    return f"{_API_PREFIX['prefix']}/agentspecs/agents/{agent}/ag-ui/"
+    return f"{_API_PREFIX['prefix']}/agents/agents/{agent}/ag-ui/"
 
 
 async def opened_from_record(
@@ -583,11 +583,11 @@ async def opened_from_record(
     """The session, held by this process: resumed from its record, or started.
 
     Through the agent's own routes, as a page does: resumed
-    (``/agentspecs/sessions/{uid}/resume``) — its turns, tool rows and Rules given
+    (``/agents/sessions/{uid}/resume``) — its turns, tool rows and Rules given
     back, a ``session`` entry saying it resumed where it runs now, its earlier
     turns the conversation of a ``{"prompt"}`` run; or, the record holding no
     turn of it (404) or the agent keeping no conversations, started
-    (``/agentspecs/sessions``) as the deployment's, its opening saying its agent and
+    (``/agents/sessions``) as the deployment's, its opening saying its agent and
     where it runs — and what woke it, when a trigger did (``woken_by``, the
     scheduler's tick relayed by ai-agents): the session route takes it
     from the deployment's owner alone, as it does on a Datalayer runtime.
@@ -605,7 +605,7 @@ async def opened_from_record(
         return
     app, instance = agent_app(agent)
     include = {str(getattr(item, "value", item)) for item in app.record.include}
-    sessions = f"{_API_PREFIX['prefix']}/agentspecs/sessions"
+    sessions = f"{_API_PREFIX['prefix']}/agents/sessions"
     if "conversations" in include:
         status, _, raw = await collected(
             Runner(server, f"{sessions}/{uid}/resume", False),

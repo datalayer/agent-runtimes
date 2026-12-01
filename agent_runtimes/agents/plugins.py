@@ -9,7 +9,7 @@ and this one. Each declares the other — the page's ``requiredBackendPlugins``,
 this manifest's ``frontend_dependencies`` — and both say the same
 ``extension``, which is how Reactor's manager and graph show the pair as one
 agent. The page follows what this runtime holds through
-`app_plugins_state` (``GET /api/v1/agentspecs/<id>/plugins/state``). Whichever
+`app_plugins_state` (``GET /api/v1/agents/<id>/plugins/state``). Whichever
 editor wrote it — a spec, the Canvas, an `app.py` — the runtime knows an
 agent only as a contribution to the ``agent.app`` point:
 

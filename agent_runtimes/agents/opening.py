@@ -7,7 +7,7 @@ A hosted deployment says who may open it — only its owner, the people they
 invite, their organization, anyone with the link, everyone — and ai-agents
 decides it. A runtime asks before it opens or serves a session of a
 deployment, with the caller's own token
-(`GET /agentspecs/deployments/{uid}/opens`), and refuses in ai-agents' sentence
+(`GET /agents/deployments/{uid}/opens`), and refuses in ai-agents' sentence
 whoever it does not let in: the principal's token the runtime already holds
 for the deployment is no reason to let anybody else talk to it.
 
@@ -99,7 +99,7 @@ async def _ask_ai_agents(
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.get(
-                f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/deployments/{deployment_uid}/{route}",
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents/deployments/{deployment_uid}/{route}",
                 # A visitor is asked about as nobody: ai-agents does not take their token.
                 headers={
                     **({"Authorization": f"Bearer {bearer}"} if bearer else {}),
@@ -218,7 +218,7 @@ async def ensure_may_see_computer(
     Show a deployment's computer to the caller, or refuse them.
 
     Its owner and the editors of its agent see it — ai-agents decides,
-    asked with the caller's own token (`GET /agentspecs/deployments/{uid}/computer`)
+    asked with the caller's own token (`GET /agents/deployments/{uid}/computer`)
     — and nobody it acts for: an embed's visitor, a visitor nobody knows, a
     person it lets talk to it. The machine itself is not asked about. An
     answer is remembered for a minute, as an opening's is.

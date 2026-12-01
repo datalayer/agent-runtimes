@@ -131,7 +131,7 @@ def test_an_embed_token_is_whom_spacer_accepts_for_its_application() -> None:
     embed = token(sub="owner", aud=APP_EMBED_AUDIENCE, app_uid="web-research")
     caller = asyncio.run(verifier.verify(embed, "web-research"))
     assert (caller.kind, caller.app_uid) == ("embed", "web-research")
-    assert platform.asked == ["http://spacer/api/spacer/v1/apps/web-research/embedded"]
+    assert platform.asked == ["http://spacer/api/spacer/v1/agents/web-research/embedded"]
     with pytest.raises(CallerRefused, match="another agent"):
         asyncio.run(verifier.verify(embed, "inbox-triage"))
 
@@ -267,9 +267,9 @@ def run(app: dict) -> None:
 def test_a_remote_call_without_a_token_is_refused(remote: Any) -> None:
     run(WEB_RESEARCH)
     for method, path in (
-        ("post", "/api/v1/agentspecs/configure"),
-        ("get", "/api/v1/agentspecs"),
-        ("get", "/api/v1/agentspecs/current"),
+        ("post", "/api/v1/agents/configure"),
+        ("get", "/api/v1/agents"),
+        ("get", "/api/v1/agents/current"),
     ):
         response = getattr(remote, method)(
             path, **({"json": {"app": WEB_RESEARCH}} if method == "post" else {})
@@ -282,7 +282,7 @@ def test_a_person_reads_and_an_embed_cannot_configure(remote: Any) -> None:
     run(WEB_RESEARCH)
     person = {"Authorization": f"Bearer {token(sub='u1')}"}
     assert (
-        remote.get("/api/v1/agentspecs/current", headers=person).json()["id"]
+        remote.get("/api/v1/agents/current", headers=person).json()["id"]
         == "web-research"
     )
     embed = {
@@ -290,13 +290,13 @@ def test_a_person_reads_and_an_embed_cannot_configure(remote: Any) -> None:
     }
     assert (
         remote.post(
-            "/api/v1/agentspecs/decide", headers=embed, json={"tool": "tavily_search"}
+            "/api/v1/agents/decide", headers=embed, json={"tool": "tavily_search"}
         ).status_code
         == 200
     )
     assert (
         remote.post(
-            "/api/v1/agentspecs/configure", headers=embed, json={"app": WEB_RESEARCH}
+            "/api/v1/agents/configure", headers=embed, json={"app": WEB_RESEARCH}
         ).status_code
         == 403
     )
@@ -312,12 +312,12 @@ def test_a_page_elsewhere_cannot_reach_a_local_runtime_through_the_browser(
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as local:
         hostile = {"Origin": "https://evil.example"}
         response = local.post(
-            "/api/v1/agentspecs/configure", headers=hostile, json={"app": WEB_RESEARCH}
+            "/api/v1/agents/configure", headers=hostile, json={"app": WEB_RESEARCH}
         )
         assert response.status_code == 403
         assert (
             local.get(
-                "/api/v1/agentspecs", headers={"Origin": "http://localhost:3063"}
+                "/api/v1/agents", headers={"Origin": "http://localhost:3063"}
             ).status_code
             == 200
         )
@@ -344,7 +344,7 @@ def test_an_application_configured_while_a_token_is_checked_is_not_answered_for(
         "Authorization": f"Bearer {token(sub='u1', aud=APP_EMBED_AUDIENCE, app_uid='web-research')}"
     }
     assert (
-        remote.get("/api/v1/agentspecs/current", headers=embed).json()["id"] == "web-research"
+        remote.get("/api/v1/agents/current", headers=embed).json()["id"] == "web-research"
     )
 
 
@@ -362,16 +362,16 @@ def test_a_public_application_answers_nobody_without_a_token(
             },
         }
     )
-    refused = remote.get("/api/v1/agentspecs/current")
+    refused = remote.get("/api/v1/agents/current")
     assert refused.status_code == 401
     assert refused.json()["detail"] == "Who is calling is not said: send a token."
     assert (
         remote.get(
-            "/api/v1/agentspecs/current", headers={"Origin": "https://evil.example"}
+            "/api/v1/agents/current", headers={"Origin": "https://evil.example"}
         ).status_code
         == 403
     )
     assert (
-        remote.post("/api/v1/agentspecs/configure", json={"app": WEB_RESEARCH}).status_code
+        remote.post("/api/v1/agents/configure", json={"app": WEB_RESEARCH}).status_code
         == 401
     )

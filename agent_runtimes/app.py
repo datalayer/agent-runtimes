@@ -1837,7 +1837,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             "docs": config.docs_url,
             "endpoints": {
                 "health": "/health",
-                "agents": f"{config.api_prefix}/runtime-agents",
+                "runtime_agents": f"{config.api_prefix}/runtime-agents",
+                "agents": f"{config.api_prefix}/agents",
                 "acp": f"{config.api_prefix}/acp",
                 "configure": f"{config.api_prefix}/configure",
                 "mcp_servers": f"{config.api_prefix}/mcp/servers",

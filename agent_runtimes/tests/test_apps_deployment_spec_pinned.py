@@ -306,7 +306,7 @@ def pod(ai_agents: List[httpx.Request]) -> Iterator[TestClient]:
 
 def _given(pod: TestClient, **fields: Any) -> Dict[str, Any]:
     answered = pod.put(
-        "/api/v1/agentspecs/runtime-proof",
+        "/api/v1/agents/runtime-proof",
         json={
             "proof": _proof(),
             "pod_secret": SECRET,

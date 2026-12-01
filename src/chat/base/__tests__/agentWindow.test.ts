@@ -101,7 +101,7 @@ describe('window messages', () => {
     // What its code answers comes on the ui socket, not in the response.
     expect(said).toBeUndefined();
     expect(asked[0].url).toBe(
-      'https://shop.example/assistant/api/v1/agentspecs/sessions/session%201/window',
+      'https://shop.example/assistant/api/v1/agents/sessions/session%201/window',
     );
     expect(asked[0].init.method).toBe('POST');
     expect(asked[0].init.headers).toEqual({

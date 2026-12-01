@@ -127,7 +127,7 @@ export function conversationFixture(): ConversationState {
 }
 
 /**
- * `GET /api/ai-agents/v1/agentspecs/activity`'s answer for one application: a
+ * `GET /api/ai-agents/v1/agents/activity`'s answer for one application: a
  * session in progress, a scheduled run, a completed one (ended), and a
  * next page — what the Studio's Activity and the phone's read alike.
  */

@@ -5,7 +5,7 @@
 
 The demo team's cloud deploy (2026-10-06): the companion's
 ``configure-from-spec`` set the account's secrets and started the default
-agent's MCP servers in the background; the CLI's ``/agentspecs/configure`` then
+agent's MCP servers in the background; the CLI's ``/agents/configure`` then
 started the agent's connection, behind one lock every MCP start shared,
 and a server that never answers (``mcp-remote`` with an empty bearer waits for
 a browser sign-in) held it for up to 3 x 5 minutes. The CLI gave up after 120s.
@@ -220,7 +220,7 @@ def test_the_cloud_sequence_answers_with_an_error_and_logs_no_secret(
     assert response.status_code == 200, response.text
     # 2. The CLI: the agent, while the background start still runs.
     started = time.monotonic()
-    response = client.post("/api/v1/agentspecs/configure", json={"app": APP})
+    response = client.post("/api/v1/agents/configure", json={"app": APP})
     took = time.monotonic() - started
     # An answer, and an error that says which connection and why: not a hang.
     assert took < 3 * DEADLINE + 5

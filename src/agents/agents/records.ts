@@ -135,7 +135,7 @@ async function read(
     throw new Error('The record service is not configured.');
   }
   const response = await fetch(
-    `${context.aiAgentsUrl.replace(/\/+$/, '')}/api/ai-agents/v1/agentspecs${path}`,
+    `${context.aiAgentsUrl.replace(/\/+$/, '')}/api/ai-agents/v1/agents${path}`,
     {
       headers: context.token
         ? { Authorization: `Bearer ${context.token}` }

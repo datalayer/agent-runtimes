@@ -68,7 +68,7 @@ AGENTS_PRINCIPAL_URL_VARIABLE = "DATALAYER_AI_AGENTS_PRINCIPAL_URL"
 INFERENCE_PRINCIPAL_URL_VARIABLE = "DATALAYER_AI_INFERENCE_PRINCIPAL_URL"
 
 #: The route of ai-agents that says what the principal's token put in says.
-CLAIMS_PATH = "/api/ai-agents/v1/agentspecs/internal/principal/claims"
+CLAIMS_PATH = "/api/ai-agents/v1/agents/internal/principal/claims"
 
 
 class ClaimsUnread(RuntimeError):

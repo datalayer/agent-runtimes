@@ -3,7 +3,7 @@
 
 """Agents on a runtime: configure, refuse, and decide.
 
-`POST /api/v1/agentspecs/configure` runs the agent an agent extends with what the
+`POST /api/v1/agents/configure` runs the agent an agent extends with what the
 agent says differently; the agent creation itself is stubbed here — what
 is checked is what it is asked for, and that what the builder's checks refuse
 is refused before anything is created.
@@ -121,7 +121,7 @@ def test_an_application_is_read_validated_and_typed_for_the_runtime() -> None:
 
 
 def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) -> None:
-    response = client.post("/api/v1/agentspecs/configure", json={"app": WEB_RESEARCH})
+    response = client.post("/api/v1/agents/configure", json={"app": WEB_RESEARCH})
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["app"] == {
@@ -137,7 +137,7 @@ def test_configure_runs_the_applications_agent_with_what_it_says(client: Any) ->
     # Spoken to over AG-UI by its page and the terminal, whatever the runtime
     # started its default agent on.
     assert request.transport == "ag-ui"
-    current = client.get("/api/v1/agentspecs/current").json()
+    current = client.get("/api/v1/agents/current").json()
     assert (current["id"], current["kind"]) == ("web-research", "chat")
     assert current["suggestions"] == [
         {"summary": suggestion.label, "text": suggestion.text}
@@ -156,10 +156,10 @@ def test_current_answers_the_agents_suggestions(client: Any) -> None:
         ],
     }
     assert (
-        client.post("/api/v1/agentspecs/configure", json={"app": suggested}).status_code
+        client.post("/api/v1/agents/configure", json={"app": suggested}).status_code
         == 200
     )
-    assert client.get("/api/v1/agentspecs/current").json()["suggestions"] == [
+    assert client.get("/api/v1/agents/current").json()["suggestions"] == [
         {"summary": "Compare", "text": "Compare the two launch options."},
         {"summary": "Risks", "text": "What are the risks?"},
     ]
@@ -169,21 +169,21 @@ def test_what_the_builders_checks_refuse_is_refused_before_anything_runs(
     client: Any,
 ) -> None:
     response = client.post(
-        "/api/v1/agentspecs/configure", json={"app": {**WEB_RESEARCH, "colour": "red"}}
+        "/api/v1/agents/configure", json={"app": {**WEB_RESEARCH, "colour": "red"}}
     )
     assert response.status_code == 422
     assert "colour is not a field" in response.json()["detail"]["problems"][0]
     assert client.created == []
-    assert client.get("/api/v1/agentspecs/current").status_code == 404
+    assert client.get("/api/v1/agents/current").status_code == 404
 
 
 def test_decide_says_what_the_application_would_do_without_doing_it(
     client: Any,
 ) -> None:
-    assert client.post("/api/v1/agentspecs/decide", json={"tool": "x"}).status_code == 404
-    client.post("/api/v1/agentspecs/configure", json={"app": TRIAGE_LIKE})
+    assert client.post("/api/v1/agents/decide", json={"tool": "x"}).status_code == 404
+    client.post("/api/v1/agents/configure", json={"app": TRIAGE_LIKE})
     archive = client.post(
-        "/api/v1/agentspecs/decide",
+        "/api/v1/agents/decide",
         json={
             "tool": "google-workspace__modify_gmail_message_labels",
             "arguments": {"remove_label_ids": ["INBOX"]},
@@ -191,7 +191,7 @@ def test_decide_says_what_the_application_would_do_without_doing_it(
     ).json()
     assert archive["behaviour"] == "ask_first"
     trash = client.post(
-        "/api/v1/agentspecs/decide",
+        "/api/v1/agents/decide",
         json={
             "tool": "google-workspace__modify_gmail_message_labels",
             "arguments": {"add_label_ids": ["TRASH"]},
@@ -200,7 +200,7 @@ def test_decide_says_what_the_application_would_do_without_doing_it(
     assert (trash["behaviour"], trash["rule"]) == ("leave_to_me", "Delete anything")
     assert trash["sentence"] == "Your rule “Delete anything”: leave it to you."
     drive = client.post(
-        "/api/v1/agentspecs/decide", json={"tool": "search_drive_files"}
+        "/api/v1/agents/decide", json={"tool": "search_drive_files"}
     ).json()
     assert (drive["behaviour"], drive["because"]) == ("leave_to_me", "left_out")
 
@@ -208,15 +208,15 @@ def test_decide_says_what_the_application_would_do_without_doing_it(
 def test_the_runtime_lists_applications_from_reactor_and_runs_its_own(
     client: Any,
 ) -> None:
-    listed = client.get("/api/v1/agentspecs").json()["agentspecs"]
+    listed = client.get("/api/v1/agents").json()["agentspecs"]
     assert "web-research" in {app["id"] for app in listed}
     edited = {**WEB_RESEARCH, "name": "Web research, edited"}
     assert (
-        client.post("/api/v1/agentspecs/configure", json={"app": edited}).status_code == 200
+        client.post("/api/v1/agents/configure", json={"app": edited}).status_code == 200
     )
-    assert client.get("/api/v1/agentspecs/current").json()["name"] == "Web research, edited"
+    assert client.get("/api/v1/agents/current").json()["name"] == "Web research, edited"
     names = {
-        app["id"]: app["name"] for app in client.get("/api/v1/agentspecs").json()["agentspecs"]
+        app["id"]: app["name"] for app in client.get("/api/v1/agents").json()["agentspecs"]
     }
     assert names["web-research"] == "Web research, edited"
     assert plugins.PLATFORM.has_plugin("agent-app-web-research")
@@ -229,7 +229,7 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
     from agent_runtimes.agents.record import AgentRecorder
 
     keeps = {**WEB_RESEARCH, "record": {"include": ["outputs", "feedback"]}}
-    assert client.post("/api/v1/agentspecs/configure", json={"app": keeps}).status_code == 200
+    assert client.post("/api/v1/agents/configure", json={"app": keeps}).status_code == 200
     sent: list = []
 
     async def send(body: dict) -> None:
@@ -238,7 +238,7 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
     recorder = AgentRecorder(app=load_agent(keeps), app_uid="app-7", send=send)
     recorder.start("thread-7")
     answer = client.post(
-        "/api/v1/agentspecs/feedback",
+        "/api/v1/agents/feedback",
         json={
             "session": "thread-7",
             "liked": True,
@@ -262,7 +262,7 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
     }
     # A conversation it did not record, here, is not one to answer for.
     unknown = client.post(
-        "/api/v1/agentspecs/feedback", json={"session": "nowhere", "liked": False}
+        "/api/v1/agents/feedback", json={"session": "nowhere", "liked": False}
     )
     assert unknown.status_code == 404
     assert "No conversation nowhere" in unknown.json()["detail"]
@@ -283,7 +283,7 @@ def test_feedback_is_heard_by_its_code(
     from agent_runtimes.agents.record import AgentRecorder
 
     keeps = {**WEB_RESEARCH, "record": {"include": ["outputs", "feedback"]}}
-    assert client.post("/api/v1/agentspecs/configure", json={"app": keeps}).status_code == 200
+    assert client.post("/api/v1/agents/configure", json={"app": keeps}).status_code == 200
     application = Agent(id="web-research", extends="chat-agent")
     heard: list = []
 
@@ -317,7 +317,7 @@ def test_feedback_is_heard_by_its_code(
 
         live.session = asyncio.run(live.host.open(uid=live.uid))
         answer = client.post(
-            "/api/v1/agentspecs/feedback",
+            "/api/v1/agents/feedback",
             json={
                 "session": "thread-9",
                 "liked": False,
@@ -352,7 +352,7 @@ def test_feedback_is_refused_when_the_application_keeps_none(client: Any) -> Non
     from agent_runtimes.agents.record import AgentRecorder
 
     assert (
-        client.post("/api/v1/agentspecs/configure", json={"app": WEB_RESEARCH}).status_code
+        client.post("/api/v1/agents/configure", json={"app": WEB_RESEARCH}).status_code
         == 200
     )
 
@@ -362,7 +362,7 @@ def test_feedback_is_refused_when_the_application_keeps_none(client: Any) -> Non
     recorder = AgentRecorder(app=load_agent(WEB_RESEARCH), send=send)
     recorder.start("thread-8")
     refused = client.post(
-        "/api/v1/agentspecs/feedback", json={"session": "thread-8", "liked": True}
+        "/api/v1/agents/feedback", json={"session": "thread-8", "liked": True}
     )
     assert refused.status_code == 409
     assert "keeps no feedback" in refused.json()["detail"]
@@ -390,7 +390,7 @@ def test_configure_says_a_block_of_a_plugin_its_organization_turned_off(
     monkeypatch.setattr(httpx, "get", get)
     with_table = {**WEB_RESEARCH, "interface": {"components": ["Table"]}}
     response = client.post(
-        "/api/v1/agentspecs/configure",
+        "/api/v1/agents/configure",
         json={"app": with_table, "organization_uid": "01ORG", "user_token": "t"},
     )
     assert response.status_code == 200, response.text
@@ -406,7 +406,7 @@ def test_configure_says_a_block_of_a_plugin_its_organization_turned_off(
 
 def test_configure_with_no_organization_takes_none_off_and_says_so(client: Any) -> None:
     with_table = {**WEB_RESEARCH, "interface": {"components": ["Table"]}}
-    body = client.post("/api/v1/agentspecs/configure", json={"app": with_table}).json()
+    body = client.post("/api/v1/agents/configure", json={"app": with_table}).json()
     assert TABLE_OFF not in body["setup"]
     assert body["plugins_off_says"].startswith("No organization was named")
 
@@ -424,20 +424,20 @@ async def opening(session: Session) -> None:
 
 def test_build_runs_the_file_apart_and_answers_its_spec(client: Any) -> None:
     """The Studio's Run — the file built by a process of its own."""
-    built = client.post("/api/v1/agentspecs/build", json={"file": "app.py", "text": APP_PY})
+    built = client.post("/api/v1/agents/build", json={"file": "app.py", "text": APP_PY})
     assert built.status_code == 200, built.text
     spec = built.json()["spec"]
     assert spec.startswith("# Built from app.py by `agent specs build`")
     assert "# agent:code start: opening (app.py:6)" in spec
     assert "\nid: hello\n" in spec
     broken = client.post(
-        "/api/v1/agentspecs/build", json={"file": "app.py", "text": "import nowhere_at_all\n"}
+        "/api/v1/agents/build", json={"file": "app.py", "text": "import nowhere_at_all\n"}
     )
     assert broken.status_code == 422
     [problem] = broken.json()["detail"]["problems"]
     assert problem.startswith("app.py does not load: ModuleNotFoundError")
     folder = client.post(
-        "/api/v1/agentspecs/build", json={"file": "../app.py", "text": APP_PY}
+        "/api/v1/agents/build", json={"file": "../app.py", "text": APP_PY}
     )
     assert folder.status_code == 422
     assert "is not the name of a Python file" in folder.json()["detail"]["problems"][0]
@@ -458,14 +458,14 @@ def test_eject_answers_an_app_py_that_builds_the_same_spec(client: Any) -> None:
     import yaml
 
     spec = yaml.safe_dump(WEB_RESEARCH, sort_keys=False, allow_unicode=True)
-    ejected = client.post("/api/v1/agentspecs/eject", json={"spec": spec})
+    ejected = client.post("/api/v1/agents/eject", json={"spec": spec})
     assert ejected.status_code == 200, ejected.text
     body = ejected.json()
     assert body["code"]["file"] == "app.py"
     assert "Written by `agent specs eject`" in body["code"]["text"]
     assert body["spec"].startswith("# Built from app.py by `agent specs build`")
     assert yaml.safe_load(body["spec"]) == WEB_RESEARCH
-    refused = client.post("/api/v1/agentspecs/eject", json={"spec": "- a list\n"})
+    refused = client.post("/api/v1/agents/eject", json={"spec": "- a list\n"})
     assert refused.status_code == 422
     assert "is not an agent's spec" in refused.json()["detail"]["problems"][0]
 
@@ -475,7 +475,7 @@ def test_build_and_eject_are_a_persons() -> None:
 
     with TestClient(create_app(), client=("203.0.113.9", 50000)) as stranger:
         for path, body in (
-            ("/api/v1/agentspecs/build", {"text": APP_PY}),
-            ("/api/v1/agentspecs/eject", {"spec": "id: x\n"}),
+            ("/api/v1/agents/build", {"text": APP_PY}),
+            ("/api/v1/agents/eject", {"spec": "id: x\n"}),
         ):
             assert stranger.post(path, json=body).status_code == 401

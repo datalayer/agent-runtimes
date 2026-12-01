@@ -7,7 +7,7 @@
 A person adds a rule to a session while it runs; it holds from the next
 action, for that session only, and only ever tightens. This script runs the
 runtime's harness agent (``ACPAgent``) on the fake agent and does what the
-session rules route does — ``POST /api/v1/agentspecs/sessions/{uid}/rules`` calls
+session rules route does — ``POST /api/v1/agents/sessions/{uid}/rules`` calls
 ``session_rules().add(uid, rule_from(body), agent=rules_policy(app))``
 — between two turns (this example's agent has no Rules of its own):
 

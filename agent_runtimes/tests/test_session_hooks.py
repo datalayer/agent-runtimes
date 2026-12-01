@@ -123,7 +123,7 @@ def test_a_refusing_hook_stops_the_operation_with_its_sentence_on_the_route(
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
     events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -134,13 +134,13 @@ def test_a_refusing_hook_stops_the_operation_with_its_sentence_on_the_route(
             },
         )
     )
-    refused = remote.post("/api/v1/agentspecs/sessions/session-h002/end", headers=as_("ada"))
+    refused = remote.post("/api/v1/agents/sessions/session-h002/end", headers=as_("ada"))
     assert (refused.status_code, refused.json()["detail"]) == (
         403,
         "Session session-h002 is shared with two people: only its owner ends it.",
     )
     assert (
-        remote.get("/api/v1/agentspecs/sessions/session-h002", headers=as_("ada")).json()[
+        remote.get("/api/v1/agents/sessions/session-h002", headers=as_("ada")).json()[
             "state"
         ]
         == "open"

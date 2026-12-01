@@ -117,7 +117,7 @@ def test_the_page_is_the_embed_served_here_with_its_reload(
     # Its code answers its sessions, as on a runtime.
     started = events_of(
         client.post(
-            "/app/api/v1/agentspecs/sessions",
+            "/app/api/v1/agents/sessions",
             json={"agent": "echo-desk", "session": "session-w-001", "opener": "Hi"},
         )
     )
@@ -147,7 +147,7 @@ def test_a_change_builds_it_again_and_the_page_reads_the_new_one(
     # …and its next session runs the new code.
     started = events_of(
         client.post(
-            "/app/api/v1/agentspecs/sessions",
+            "/app/api/v1/agents/sessions",
             json={"agent": "echo-desk", "session": "session-w-002", "opener": "Hi"},
         )
     )
@@ -178,7 +178,7 @@ def test_a_change_that_does_not_build_is_refused_and_it_runs_on_as_it_was(
     assert spec_in(client.get("/app").text)["name"] == "Echo Desk"
     started = events_of(
         client.post(
-            "/app/api/v1/agentspecs/sessions",
+            "/app/api/v1/agents/sessions",
             json={"agent": "echo-desk", "session": "session-w-003", "opener": "Hi"},
         )
     )

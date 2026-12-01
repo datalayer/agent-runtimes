@@ -316,7 +316,7 @@ def _ai_agents_not_asked_for_code() -> Iterator[None]:
     """No test asks the real ai-agents for a deployment's code.
 
     The agent of a deployment is made with the code of the version it runs,
-    read from ai-agents (`GET /agentspecs/deployments/{uid}/code`); without this, a
+    read from ai-agents (`GET /agents/deployments/{uid}/code`); without this, a
     test making one would ask whatever ``DATALAYER_AI_AGENTS_URL`` names.
     Here every version is written as a spec (no code); a test about the code
     installs its own reader with `principal.use_code_reader`.

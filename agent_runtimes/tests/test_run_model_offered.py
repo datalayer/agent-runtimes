@@ -228,7 +228,7 @@ def test_the_owners_run_is_held_to_the_same_rule(
 ) -> None:
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
     made_from_the_library("notes-assistant")
-    url = "/api/v1/agentspecs/agents/notes-assistant/ag-ui/"
+    url = "/api/v1/agents/agents/notes-assistant/ag-ui/"
     own = events_of(
         remote.post(
             url, headers=as_("ada"), json={**agui("thread-own-1"), "model": SONNET}
@@ -262,10 +262,10 @@ def test_the_session_settings_take_no_model(
 ) -> None:
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
     made_from_the_library("notes-assistant")
-    url = "/api/v1/agentspecs/agents/notes-assistant/ag-ui/"
+    url = "/api/v1/agents/agents/notes-assistant/ag-ui/"
     events_of(remote.post(url, headers=as_("ada"), json=agui("thread-settings-1")))
     changed = remote.put(
-        "/api/v1/agentspecs/sessions/thread-settings-1/settings",
+        "/api/v1/agents/sessions/thread-settings-1/settings",
         headers=as_("ada"),
         json={"values": {"model": OPUS}},
     )

@@ -182,7 +182,7 @@ export async function readEmbeddedAgent({
   fetcher?: typeof fetch;
 }): Promise<EmbedSource> {
   const response = await fetcher(
-    `${api.replace(/\/+$/, '')}/api/spacer/v1/apps/${encodeURIComponent(app)}/embedded`,
+    `${api.replace(/\/+$/, '')}/api/spacer/v1/agents/${encodeURIComponent(app)}/embedded`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
   if (response.status === 401) {

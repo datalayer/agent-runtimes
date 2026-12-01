@@ -168,7 +168,7 @@ Its agent spec says *when a message arrives* — an `event` trigger on
   arrived since it last looked, each once: the message's ids and when,
   nothing its sender wrote.
 - `post_mail_event(...)` and `tell_arrivals(watch, ...)` tell ai-agents, as
-  the deployment's owner: `POST /api/ai-agents/v1/agentspecs/deployments/{uid}/events`.
+  the deployment's owner: `POST /api/ai-agents/v1/agents/deployments/{uid}/events`.
 - ai-agents wakes the deployment at each trigger that names the event,
   through the scheduler, which runs the session as it runs a tick: a key
   minted for the owner, a runtime of its own (`event-<uid[:8]>`, stopped by
@@ -185,7 +185,7 @@ labels, archives, drafts — and a send waits for an approval.
 ## What it did against its rules
 
 ai-agents measures each deployment from its record of real use
-(`GET /api/ai-agents/v1/agentspecs/deployments/{uid}/measures`): every send against
+(`GET /api/ai-agents/v1/agents/deployments/{uid}/measures`): every send against
 its approval, every call that ran against a rule, and the weeks it ran. Each
 decision of the record says what the call does (`classes`), so that a send is
 told from another call.

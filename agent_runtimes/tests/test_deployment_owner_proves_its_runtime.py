@@ -73,7 +73,7 @@ class _Verifier:
 
 
 class _AiAgents:
-    """The answer of ai-agents to `GET /agentspecs/deployments/{uid}`, as these tests have it answer."""
+    """The answer of ai-agents to `GET /agents/deployments/{uid}`, as these tests have it answer."""
 
     def __init__(self, theirs: dict[str, str]) -> None:
         self.theirs = theirs
@@ -194,7 +194,7 @@ def test_the_owner_s_own_token_proves_it_when_ai_agents_answers_the_deployment_t
     assert _proof("owner-token")[0] == callers.Proof(True, kind="owner")
     # Asked with the person's own token, at the ai-agents the runtime knew with its proof.
     assert ai_agents.asked == [
-        (f"{AI_AGENTS}/api/ai-agents/v1/agentspecs/deployments/{DEPLOYMENT}", "owner-token")
+        (f"{AI_AGENTS}/api/ai-agents/v1/agents/deployments/{DEPLOYMENT}", "owner-token")
     ]
     # Remembered: asked once, and the owner's key proves it too.
     assert _proof(OWNER_KEY)[0].sufficient is True
@@ -281,7 +281,7 @@ def test_ai_agents_answer_is_read_by_the_deployment_s_account(
         return real(*args, transport=transport, **kwargs)
 
     monkeypatch.setattr(callers.httpx, "AsyncClient", client)
-    url = f"{AI_AGENTS}/api/ai-agents/v1/agentspecs/deployments/{DEPLOYMENT}"
+    url = f"{AI_AGENTS}/api/ai-agents/v1/agents/deployments/{DEPLOYMENT}"
     assert asyncio.run(callers._fetch_deployment_owner(url, "owner-token")) == (
         200,
         OWNER,
@@ -299,7 +299,7 @@ def test_an_answer_in_another_shape_names_nobody(
         return real(*args, transport=transport, **kwargs)
 
     monkeypatch.setattr(callers.httpx, "AsyncClient", client)
-    url = f"{AI_AGENTS}/api/ai-agents/v1/agentspecs/deployments/{DEPLOYMENT}"
+    url = f"{AI_AGENTS}/api/ai-agents/v1/agents/deployments/{DEPLOYMENT}"
     assert asyncio.run(callers._fetch_deployment_owner(url, "owner-token")) == (
         callers.UNEXPECTED_ANSWER,
         "",

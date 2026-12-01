@@ -29,7 +29,7 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     types_of,
 )
 
-SESSIONS = "/api/v1/agentspecs/sessions"
+SESSIONS = "/api/v1/agents/sessions"
 
 
 def _opened(local: Any, uid: str) -> Dict[str, Any]:  # noqa: F811
@@ -128,7 +128,7 @@ def test_a_run_carries_no_action_and_an_application_without_code_offers_none(
     assert pressed.status_code == 422
     assert "offers nothing to press" in pressed.json()["detail"]
     run = local.post(
-        "/api/v1/agentspecs/agents/notes-assistant/ag-ui/",
+        "/api/v1/agents/agents/notes-assistant/ag-ui/",
         json={
             "threadId": "typed-0002",
             "runId": "run-1",

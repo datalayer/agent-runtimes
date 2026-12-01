@@ -233,7 +233,7 @@ class TestASeatIsRegisteredFromWhatItNames:
 class TestASeatPlacedOnAgentCore:
     """A member placed on AWS AgentCore for one run: its binding names the agent's endpoint."""
 
-    RELAY = "https://ai-agents.test/api/ai-agents/v1/agentspecs/deployments/01K9D/agentcore/a2a/sessions/exec_1"
+    RELAY = "https://ai-agents.test/api/ai-agents/v1/agents/deployments/01K9D/agentcore/a2a/sessions/exec_1"
 
     def test_its_binding_names_the_endpoint_and_no_worker_is_brought_up(self) -> None:
         team = _team(research=(), write=("research",))

@@ -72,7 +72,7 @@ def rebinder() -> Any:
 def _open(client: TestClient, uid: str) -> None:
     events_of(
         client.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("ada"),
             json={
                 "agent": "notes-assistant",
@@ -100,7 +100,7 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
     assert live is not None
     live.turn = "running"
     refused = remote.post(
-        "/api/v1/agentspecs/sessions/session-w001/agent",
+        "/api/v1/agents/sessions/session-w001/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
@@ -112,7 +112,7 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
     assert (
         "waiting for an answer to turn 1"
         in remote.post(
-            "/api/v1/agentspecs/sessions/session-w001/agent",
+            "/api/v1/agents/sessions/session-w001/agent",
             headers=as_("ada"),
             json={"agent": HARNESS_AGENT},
         ).json()["detail"]
@@ -127,7 +127,7 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
 
     live._shield = lambda: Loading()  # type: ignore[method-assign]
     refused = remote.post(
-        "/api/v1/agentspecs/sessions/session-w001/agent",
+        "/api/v1/agents/sessions/session-w001/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
@@ -138,7 +138,7 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
     del live._shield
     assert rebinder == []
     unknown = remote.post(
-        "/api/v1/agentspecs/sessions/session-w001/agent",
+        "/api/v1/agents/sessions/session-w001/agent",
         headers=as_("ada"),
         json={"agent": "nope"},
     )
@@ -148,7 +148,7 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
     )
     assert (
         remote.post(
-            "/api/v1/agentspecs/sessions/session-w001/agent",
+            "/api/v1/agents/sessions/session-w001/agent",
             headers=as_("bob"),
             json={"agent": HARNESS_AGENT},
         ).status_code
@@ -175,12 +175,12 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
         }
     )
     remote.post(
-        "/api/v1/agentspecs/sessions/session-w002/rules",
+        "/api/v1/agents/sessions/session-w002/rules",
         headers=as_("ada"),
         json={"name": "no-delete", "decision": "deny", "classes": ["delete"]},
     )
     answer = remote.post(
-        "/api/v1/agentspecs/sessions/session-w002/agent",
+        "/api/v1/agents/sessions/session-w002/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
@@ -214,7 +214,7 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
         and live.messages[-1]["agent"] == HARNESS_AGENT
     )
     described = remote.get(
-        "/api/v1/agentspecs/sessions/session-w002", headers=as_("ada")
+        "/api/v1/agents/sessions/session-w002", headers=as_("ada")
     ).json()
     assert described["agent"] == HARNESS_AGENT and [
         f["name"] for f in described["files"]
@@ -223,7 +223,7 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     assert [
         r["name"]
         for r in remote.get(
-            "/api/v1/agentspecs/sessions/session-w002/rules", headers=as_("ada")
+            "/api/v1/agents/sessions/session-w002/rules", headers=as_("ada")
         ).json()["session_rules"]
     ] == ["no-delete"]
     # In the record: `swapped` with what was said, carried and dropped.
@@ -238,7 +238,7 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     assert row["carried"]["files"] == 1 and row["agent"] == HARNESS_AGENT
     # The same agent again: refused.
     again = remote.post(
-        "/api/v1/agentspecs/sessions/session-w002/agent",
+        "/api/v1/agents/sessions/session-w002/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
@@ -248,7 +248,7 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     )
     # A harness → framework swap, and the record's second row.
     back = remote.post(
-        "/api/v1/agentspecs/sessions/session-w002/agent",
+        "/api/v1/agents/sessions/session-w002/agent",
         headers=as_("ada"),
         json={"agent": FRAMEWORK_AGENT},
     ).json()
@@ -260,7 +260,7 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     # The person's turns are tagged with the agent that had them.
     events_of(
         remote.post(
-            "/api/v1/agentspecs/sessions/session-w002/messages",
+            "/api/v1/agents/sessions/session-w002/messages",
             headers=as_("ada"),
             json={"text": "Two"},
         )
@@ -282,7 +282,7 @@ def test_the_old_agent_route_is_gone_and_the_agent_session_swaps_through_the_new
     )
     assert (gone.status_code, gone.json()["detail"]) == (
         410,
-        "A session's agent is swapped at POST /api/v1/agentspecs/sessions/session-w003/agent; this route is gone.",
+        "A session's agent is swapped at POST /api/v1/agents/sessions/session-w003/agent; this route is gone.",
     )
     runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
     _open(remote, "session-w003")
@@ -327,7 +327,7 @@ def test_a_harness_whose_policy_cannot_be_read_is_refused_and_nothing_is_swapped
 
     monkeypatch.setattr(shield_policy, "policies_in_force", unreadable)
     refused = remote.post(
-        "/api/v1/agentspecs/sessions/session-w004/agent",
+        "/api/v1/agents/sessions/session-w004/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
@@ -337,7 +337,7 @@ def test_a_harness_whose_policy_cannot_be_read_is_refused_and_nothing_is_swapped
     )
     assert rebinder == []
     assert (
-        remote.get("/api/v1/agentspecs/sessions/session-w004", headers=as_("ada")).json()[
+        remote.get("/api/v1/agents/sessions/session-w004", headers=as_("ada")).json()[
             "agent"
         ]
         == "notes-assistant"

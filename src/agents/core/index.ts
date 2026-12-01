@@ -680,7 +680,7 @@ export const AgentChatHeader =
 
 /**
  * A session of an agent, as the runtime's session API describes it
- * (`GET /api/v1/agentspecs/sessions/{uid}`) and as the record lists it: one
+ * (`GET /api/v1/agents/sessions/{uid}`) and as the record lists it: one
  * shape, `SessionRow` (`portable/activity`), read through `sessionRowOf` —
  * what a thread's menu entry reads to say whether it applies, and what the
  * thread's header says of the session (its state, where it comes from).

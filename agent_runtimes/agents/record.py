@@ -5,7 +5,7 @@
 
 What the runtime saw the agent do — a session starting, each tool
 call, the rule that decided it, each check that did not let it pass, the
-answer — is sent to ai-agents (`/api/ai-agents/v1/agentspecs/records`), which keeps
+answer — is sent to ai-agents (`/api/ai-agents/v1/agents/records`), which keeps
 the living instances of agents. Only what the agent's
 `record.include` names is kept, for as long as its `record.keep_for` says.
 
@@ -459,7 +459,7 @@ async def send_to_ai_agents(body: Dict[str, Any]) -> None:
     url = _written_at(str(body.get("deployment_uid") or ""), url)
     async with httpx.AsyncClient(timeout=10.0) as client:
         response = await client.post(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/records",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/records",
             json=body,
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -505,7 +505,7 @@ async def keep_sound_in_ai_agents(
     url = _written_at(str(params.get("deployment_uid") or ""), url)
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/records/audio",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/records/audio",
             params=params,
             content=sound,
             headers={"Authorization": f"Bearer {token}", "Content-Type": content_type},

@@ -286,7 +286,7 @@ def given_files(
             raise SessionRefused(
                 422,
                 f"File {index + 1} carries its bytes: a file is uploaded first "
-                "(POST /api/v1/agentspecs/agents/{agent}/files), and a run names its ref.",
+                "(POST /api/v1/agents/agents/{agent}/files), and a run names its ref.",
             )
         try:
             ref = FileRef.model_validate(item)
@@ -2971,16 +2971,16 @@ _KEEPING: "set[asyncio.Future[None]]" = set()
 
 #: The ui channel of every session of this runtime (RU-W): each
 #: session's ops, numbered and kept, for the page's WebSocket
-#: (``/api/v1/agentspecs/ui``, `agent_runtimes.routes.agentspecs`).
+#: (``/api/v1/agents/ui``, `agent_runtimes.routes.agentspecs`).
 UI_HUB = UiHub()
 
 #: The files the pages of this runtime's sessions uploaded:
 #: by conversation and ref, for whoever uploaded them, each with a signed url
-#: (``/api/v1/agentspecs/files``, `agent_runtimes.routes.agentspecs`).
+#: (``/api/v1/agents/files``, `agent_runtimes.routes.agentspecs`).
 UI_FILES = UiFiles(secrets.token_bytes(32), max_file=MAX_FILE_BYTES)
 
 #: Where a file's signed url points, on this runtime.
-FILES_PREFIX = "/api/v1/agentspecs/files"
+FILES_PREFIX = "/api/v1/agents/files"
 
 #: How many presses checked on the socket may wait for their run.
 MAX_PRESSES = 16

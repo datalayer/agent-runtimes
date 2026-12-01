@@ -140,7 +140,7 @@ RecordListener = Callable[
 class DeploymentPolicy:
     """Who may call a deployment's addresses, as its record says now.
 
-    The record (ai-agents' ``GET /agentspecs/internal/addresses/{slug}``) is read again when
+    The record (ai-agents' ``GET /agents/internal/addresses/{slug}``) is read again when
     a request comes and the last read is :data:`POLICY_READ_SECONDS` old or more: one
     read at a time, the requests that come meanwhile answered with what it reads. It is
     the one reader of the record in the runtime: its listeners (:meth:`listen`) are told
@@ -384,7 +384,7 @@ def policy_of_deployment(
     deployment: Mapping[str, Any], rate_per_minute: int = DEFAULT_RATE_PER_MINUTE
 ) -> AddressPolicy:
     """Who may call, from ai-agents' record of the deployment
-    (``GET /agentspecs/internal/addresses/{slug}``'s ``deployment``).
+    (``GET /agents/internal/addresses/{slug}``'s ``deployment``).
     """
     return AddressPolicy(
         visibility=str(deployment["visibility"]),  # type: ignore[arg-type]
@@ -404,7 +404,7 @@ class AddressRecordUnread(RuntimeError):
 
 async def read_deployment_record(slug: str) -> dict[str, Any]:
     """The record of the deployment this runtime was launched for, at ``slug``, from
-    ai-agents (``GET /api/ai-agents/v1/agentspecs/internal/addresses/{slug}``), asked with
+    ai-agents (``GET /api/ai-agents/v1/agents/internal/addresses/{slug}``), asked with
     this runtime's proof.
     """
     import httpx
@@ -427,7 +427,7 @@ async def read_deployment_record(slug: str) -> dict[str, Any]:
             deployment_uid,
             url,
             lambda proved: client.get(
-                f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/internal/addresses/{slug}",
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents/internal/addresses/{slug}",
                 headers=proved,
             ),
         )

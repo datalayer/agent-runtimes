@@ -148,7 +148,7 @@ def _say(client: TestClient, tux: Any, text: str) -> str:
 
 def test_the_prompt_sends_its_turns_to_its_agents_sessions() -> None:
     url = session_agui_url("http://127.0.0.1:8123/", "default")
-    assert url == "http://127.0.0.1:8123/api/v1/agentspecs/agents/default/ag-ui/"
+    assert url == "http://127.0.0.1:8123/api/v1/agents/agents/default/ag-ui/"
     assert is_session_agui_url(url)
     assert not is_session_agui_url("http://127.0.0.1:8123/api/v1/ag-ui/default/")
     session = AgentSession(server_url="http://127.0.0.1:8123", agent_id="default")
@@ -328,7 +328,7 @@ def test_an_older_runtime_is_talked_to_as_before_and_said() -> None:
         "default",
         get=says(200, {"version": "1.5.120", "agent_sessions": True}),
     )
-    assert (url, said) == ("http://runtime/api/v1/agentspecs/agents/default/ag-ui/", "")
+    assert (url, said) == ("http://runtime/api/v1/agents/agents/default/ag-ui/", "")
     url, said = conversation_url(
         "http://runtime", "default", get=says(200, {"version": "1.5.128"})
     )

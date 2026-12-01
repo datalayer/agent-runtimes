@@ -5,9 +5,9 @@
 
 The entries half of a session's truth — its record — is a
 :class:`~agent_runtimes.plugins.points.SessionStore`: **the record store**,
-today's ai-agents reader and writer (``GET /api/ai-agents/v1/agentspecs/records``
-by session, ``POST …/agentspecs/records`` for the writer, ``GET …/agentspecs/sessions``
-by opener and ``POST …/agentspecs/records/copy`` once the services answer them),
+today's ai-agents reader and writer (``GET /api/ai-agents/v1/agents/records``
+by session, ``POST …/agents/records`` for the writer, ``GET …/agents/sessions``
+by opener and ``POST …/agents/records/copy`` once the services answer them),
 keyed by ``DATALAYER_AI_AGENTS_URL``; and **the file store**, one
 ``entries.jsonl`` per session under ``~/.datalayer/sessions/<uid>/``, for
 ``agent`` on a machine and the tests — a session's folder is named by its
@@ -492,7 +492,7 @@ async def _read_record(session_uid: str, bearer: str) -> List[Dict[str, Any]]:
     async with httpx.AsyncClient(timeout=10.0, transport=_TRANSPORT) as client:
         while True:
             response = await client.get(
-                f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/records",
+                f"{url.rstrip('/')}/api/ai-agents/v1/agents/records",
                 params={
                     "session_uid": session_uid,
                     "limit": RECORD_PAGE,
@@ -545,7 +545,7 @@ async def _list_sessions(bearer: str, params: Dict[str, Any]) -> Dict[str, Any]:
         )
     async with httpx.AsyncClient(timeout=10.0, transport=_TRANSPORT) as client:
         response = await client.get(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/sessions",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/sessions",
             params={k: v for k, v in params.items() if v not in ("", None, False)},
             headers={"Authorization": f"Bearer {bearer}"},
         )
@@ -575,7 +575,7 @@ async def _copy_record(bearer: str, body: Dict[str, Any]) -> int:
         )
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/records/copy",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/records/copy",
             json=body,
             headers={"Authorization": f"Bearer {bearer}"},
         )
@@ -589,7 +589,7 @@ async def _copy_record(bearer: str, body: Dict[str, Any]) -> int:
 
 async def _delete_record(session_uid: str, bearer: str) -> Dict[str, Any]:
     """One session the person opened deleted from their record on ai-agents,
-    for good (``DELETE /agentspecs/sessions/{uid}``). A session they did not open
+    for good (``DELETE /agents/sessions/{uid}``). A session they did not open
     is a 404, an open one a 409, each in ai-agents' sentence.
     """
     if not bearer:
@@ -607,7 +607,7 @@ async def _delete_record(session_uid: str, bearer: str) -> Dict[str, Any]:
         )
     async with httpx.AsyncClient(timeout=30.0, transport=_TRANSPORT) as client:
         response = await client.delete(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agentspecs/sessions/{session_uid}",
+            f"{url.rstrip('/')}/api/ai-agents/v1/agents/sessions/{session_uid}",
             headers={"Authorization": f"Bearer {bearer}"},
         )
     if response.status_code in (404, 409):

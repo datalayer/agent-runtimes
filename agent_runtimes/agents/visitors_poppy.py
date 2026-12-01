@@ -12,7 +12,7 @@ ai-agents answers this runtime — and nobody else, with this runtime's own key
 (``DATALAYER_RUNTIME_ANONYMOUS_SHARED_API_KEY``, taken out of the environment the
 first time) — the deployment's principal token, narrowed to its grant, and
 the company and the permissions it lets visitors use
-(``POST /api/ai-agents/v1/agentspecs/internal/anonymous-shared/deployments/{uid}/principal-token``).
+(``POST /api/ai-agents/v1/agents/internal/anonymous-shared/deployments/{uid}/principal-token``).
 
 With that token held, the gateway's toolsets of the run reach that company in
 the deployment's owner's account (`as: owner`), and a visitor's turn may read,
@@ -99,7 +99,7 @@ async def _ask(deployment_uid: str, key: str) -> dict[str, Any]:
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             answered = await client.post(
-                f"{url}/api/ai-agents/v1/agentspecs/internal/anonymous-shared/deployments/{deployment_uid}/principal-token",
+                f"{url}/api/ai-agents/v1/agents/internal/anonymous-shared/deployments/{deployment_uid}/principal-token",
                 headers={"X-API-Key": key},
             )
     except httpx.HTTPError as error:

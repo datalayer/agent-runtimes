@@ -386,10 +386,10 @@ refused before anything is launched. See
 ### Deploy: an agent at its address
 
 `agent specs deploy <app id>` deploys a saved version at the agent's
-hosted address, `/agentspecs/<slug>`, as the Ship tab does — and, kept
+hosted address, `/agents/<slug>`, as the Ship tab does — and, kept
 always on, serves it over A2A at a **stable address** that names the
 deployment and no runtime:
-`/api/ai-agents/v1/agentspecs/deployments/at/<slug>/a2a/`. The address stays the
+`/api/ai-agents/v1/agents/deployments/at/<slug>/a2a/`. The address stays the
 same when its runtime is started again or the deployment moves to another
 version; ai-agents passes each request to its always-on runtime now.
 
@@ -404,7 +404,7 @@ agent specs deploy <id> --no-a2a                                      # stop ser
 | Option | What it does |
 | --- | --- |
 | `--version`, `-v` | The version to deploy; the latest saved by default. |
-| `--slug` | Its address, `/agentspecs/<slug>`, on a first deploy. |
+| `--slug` | Its address, `/agents/<slug>`, on a first deploy. |
 | `--site` | The site its address is on (`DATALAYER_SITE_URL`). |
 | `--visibility` | Who may open it: `private`, `link` or `public`, as the Ship tab says it. |
 | `--always-on` / `--not-always-on` | Keep it on a runtime of its own, paid by you, within `--spend-limit`. |

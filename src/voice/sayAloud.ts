@@ -10,7 +10,7 @@
  * agent wants heard and not written (*One moment*), shown as a caption while
  * it is said. The chat reads `voice.say` from a run's custom events
  * (`CUSTOM`, the chat's `activity`) or data parts (`data-voice.say`); it
- * already knows its agent's voice from `/agentspecs/configure`, and
+ * already knows its agent's voice from `/agents/configure`, and
  * `voice.settings` is for clients that do not ask it.
  *
  * @module voice/sayAloud

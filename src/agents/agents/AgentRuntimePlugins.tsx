@@ -15,7 +15,7 @@
  * alone:
  *
  * - on a runtime, Reactor's `useBackendPluginStream` follows the runtime's
- *   `/api/v1/agentspecs/<id>/plugins/state` (and its stream): the page's plugin
+ *   `/api/v1/agents/<id>/plugins/state` (and its stream): the page's plugin
  *   stands down when the runtime no longer holds the agent, and comes
  *   back when it does;
  * - with no runtime — the browser alone, or one still starting — the page is

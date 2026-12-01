@@ -213,7 +213,7 @@ def test_no_agent_here_serves_it_nothing_is_asked(asked):
 
 
 def test_the_route_renews_it_with_the_key_it_is_sent(asked):
-    """`POST /api/v1/agentspecs/principal`: the owner's key renews it; no agent here, 404; refused, 502."""
+    """`POST /api/v1/agents/principal`: the owner's key renews it; no agent here, 404; refused, 502."""
     from fastapi import HTTPException
     from starlette.requests import Request
 

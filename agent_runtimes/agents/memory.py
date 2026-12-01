@@ -29,7 +29,7 @@ only.
 
 A person reads what an agent remembers of them, corrects one in place
 and forgets them, one or all, here
-(`agent_runtimes.routes.agentspecs`, ``/api/v1/agentspecs/memories/{app}``) — their own,
+(`agent_runtimes.routes.agentspecs`, ``/api/v1/agents/memories/{app}``) — their own,
 the owner and a visitor alike — or through the runtimes service, whether or
 not a runtime is running.
 """

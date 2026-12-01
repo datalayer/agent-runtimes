@@ -5,7 +5,7 @@
 
 /**
  * A rule a person adds to a running session: the
- * session API's `/agentspecs/sessions/{uid}/rules`, read and written from the
+ * session API's `/agents/sessions/{uid}/rules`, read and written from the
  * Rules card beside the page, and the words it says.
  *
  * The rule is the Shield's own shape (`@datalayer/agent-shield`'s `Rule`): a
@@ -51,7 +51,7 @@ export interface PolicyInForce {
   limits?: Record<string, { soft: number; hard: number } | null>;
 }
 
-/** What decides a session now (`GET /agentspecs/sessions/{uid}/rules`). */
+/** What decides a session now (`GET /agents/sessions/{uid}/rules`). */
 export interface RulesInForce {
   uid: string;
   harness: string | null;
@@ -198,7 +198,7 @@ export const sessionRulesUrl = (
   agentServerUrl: string,
   sessionUid: string,
 ): string =>
-  `${agentServerUrl}/api/v1/agentspecs/sessions/${encodeURIComponent(sessionUid)}/rules`;
+  `${agentServerUrl}/api/v1/agents/sessions/${encodeURIComponent(sessionUid)}/rules`;
 
 type Fetch = typeof fetch;
 

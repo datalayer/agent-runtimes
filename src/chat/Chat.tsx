@@ -171,7 +171,7 @@ export interface ChatProps extends ChatCommonProps {
   /**
    * The conversation to go on with: an agent's session,
    * read from its runtime by uid when `fromRuntime` is set (`GET
-   * …/agentspecs/sessions/{uid}/messages`, else resumed from its record), and
+   * …/agents/sessions/{uid}/messages`, else resumed from its record), and
    * drawn in place of the runtime's history. The chat is remounted on
    * another thread's id; a thread that cannot be opened is said, and a
    * new one starts.

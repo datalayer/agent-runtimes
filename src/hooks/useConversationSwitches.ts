@@ -9,7 +9,7 @@
  * agent's page work on its runtime, for visitors and people signed in
  * alike).
  *
- * `GET /api/v1/agentspecs/sessions/{uid}/switches` says what the conversation
+ * `GET /api/v1/agents/sessions/{uid}/switches` says what the conversation
  * switched — read once its session is held, and again after each turn —
  * and each switch is a `PUT` of it, answered with the conversation's
  * switches. A refused switch is said (`refusal`, the runtime's sentence),

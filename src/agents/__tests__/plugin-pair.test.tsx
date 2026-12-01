@@ -179,7 +179,7 @@ describe('the runtime a page follows', () => {
       }),
     ).toBe('http://x');
     expect(agentPluginsBase('https://run1/agent/', 'web research')).toBe(
-      'https://run1/agent/api/v1/agentspecs/web%20research',
+      'https://run1/agent/api/v1/agents/web%20research',
     );
   });
 });
@@ -243,7 +243,7 @@ describe('a host telling the page what its runtime holds', () => {
     const { reactor, root } = await mounted('local');
     await act(async () => undefined);
     expect(fetcher).toHaveBeenCalledWith(
-      'http://runtime/api/v1/agentspecs/web-research/plugins/state',
+      'http://runtime/api/v1/agents/web-research/plugins/state',
     );
     expect(reactor.getManifest(NAME)?.activated).toBe(false);
     held = [NAME];

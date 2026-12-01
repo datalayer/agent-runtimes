@@ -5,7 +5,7 @@
 
 /**
  * Stop, in an agent's chat, is its session's (the release
- * gates, round 19): `POST /api/v1/agentspecs/sessions/{thread}/stop`, with the
+ * gates, round 19): `POST /api/v1/agents/sessions/{thread}/stop`, with the
  * person's token. A deployment's runtime answers only the agent's own
  * routes (OwnRoutesOnly, f111c5ec): the generic `/ag-ui/terminate` is a 404
  * there, and never knew a session's thread anyway. A page going away is not
@@ -19,7 +19,7 @@ import { AGUIAdapter } from '../AGUIAdapter';
 import { createProtocolAdapter } from '../../utils/utils';
 
 const SERVER = 'https://runtime.example/agent-runtimes/r1';
-const SESSIONS = `${SERVER}/api/v1/agentspecs/sessions`;
+const SESSIONS = `${SERVER}/api/v1/agents/sessions`;
 
 type Call = { url: string; init?: RequestInit };
 
@@ -49,7 +49,7 @@ describe('Stop in an agent’s chat', () => {
     globalThis.fetch = fetch;
     const adapter = createProtocolAdapter({
       type: 'ag-ui',
-      endpoint: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
+      endpoint: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
       authToken: 'tok',
       agentId: 'my-app',
       agentSessions: SESSIONS,
@@ -70,7 +70,7 @@ describe('Stop in an agent’s chat', () => {
     globalThis.fetch = fetch;
     const adapter = new AGUIAdapter({
       protocol: 'ag-ui',
-      baseUrl: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
+      baseUrl: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
       agentSessions: SESSIONS,
     });
     (adapter as unknown as { currentThreadId: string }).currentThreadId =
@@ -84,7 +84,7 @@ describe('Stop in an agent’s chat', () => {
     globalThis.fetch = fetch;
     const adapter = new AGUIAdapter({
       protocol: 'ag-ui',
-      baseUrl: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
+      baseUrl: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
       agentSessions: SESSIONS,
     });
     await expect(adapter.terminateAgent('msg_t')).rejects.toThrow(
@@ -97,7 +97,7 @@ describe('Stop in an agent’s chat', () => {
     globalThis.fetch = fetch;
     const adapter = new AGUIAdapter({
       protocol: 'ag-ui',
-      baseUrl: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
+      baseUrl: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
       agentSessions: SESSIONS,
     });
     (adapter as unknown as { currentThreadId: string }).currentThreadId =
@@ -111,7 +111,7 @@ describe('Stop in an agent’s chat', () => {
     expect(() =>
       createProtocolAdapter({
         type: 'ag-ui',
-        endpoint: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
+        endpoint: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
         ownRoutesOnly: true,
       }),
     ).toThrow(/needs its sessions/);
@@ -122,7 +122,7 @@ describe('Stop in an agent’s chat', () => {
     globalThis.fetch = fetch;
     const adapter = createProtocolAdapter({
       type: 'ag-ui',
-      endpoint: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
+      endpoint: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
       authToken: 'tok',
       agentId: 'my-app',
       agentSessions: SESSIONS,
@@ -145,7 +145,7 @@ describe('Stop in an agent’s chat', () => {
     globalThis.fetch = fetch;
     const adapter = new AGUIAdapter({
       protocol: 'ag-ui',
-      baseUrl: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
+      baseUrl: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
       agentSessions: SESSIONS,
     });
     await expect(adapter.interruptSession('msg_t')).rejects.toThrow(

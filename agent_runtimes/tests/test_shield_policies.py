@@ -810,7 +810,7 @@ class TestTheApplicationsRulesAreACeiling:
         runtime.make("notes-assistant", guarded, {"app_uid": "app-1", "version": 3})
         events_of(
             remote.post(
-                "/api/v1/agentspecs/sessions",
+                "/api/v1/agents/sessions",
                 headers=as_("ada"),
                 json={
                     "agent": "notes-assistant",
@@ -822,7 +822,7 @@ class TestTheApplicationsRulesAreACeiling:
             )
         )
         refused = remote.post(
-            "/api/v1/agentspecs/sessions/session-0002/rules",
+            "/api/v1/agents/sessions/session-0002/rules",
             headers=as_("ada"),
             json={"name": "delete freely", "decision": "allow", "classes": ["delete"]},
         )
@@ -842,7 +842,7 @@ class TestTheSessionRulesRoutes:
         runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
         events_of(
             remote.post(
-                "/api/v1/agentspecs/sessions",
+                "/api/v1/agents/sessions",
                 headers=as_("ada"),
                 json={
                     "agent": "notes-assistant",
@@ -854,13 +854,13 @@ class TestTheSessionRulesRoutes:
             )
         )
         before = remote.get(
-            "/api/v1/agentspecs/sessions/session-0001/rules", headers=as_("ada")
+            "/api/v1/agents/sessions/session-0001/rules", headers=as_("ada")
         )
         assert before.status_code == 200, before.text
         assert before.json()["session_rules"] == [] and before.json()["harness"] is None
         assert [p["scope"] for p in before.json()["policies"]] == ["session"]
         added = remote.post(
-            "/api/v1/agentspecs/sessions/session-0001/rules",
+            "/api/v1/agents/sessions/session-0001/rules",
             headers=as_("ada"),
             json={"name": "no sends", "decision": "deny", "classes": ["send"]},
         )
@@ -870,36 +870,36 @@ class TestTheSessionRulesRoutes:
         ]
         assert session_rules().of("session-0001")[0].name == "no sends"
         bad = remote.post(
-            "/api/v1/agentspecs/sessions/session-0001/rules",
+            "/api/v1/agents/sessions/session-0001/rules",
             headers=as_("ada"),
             json={"name": "x", "decision": "maybe", "classes": ["send"]},
         )
         assert bad.status_code == 422 and "decision" in bad.json()["detail"]
         gone = remote.delete(
-            "/api/v1/agentspecs/sessions/session-0001/rules/no%20sends", headers=as_("ada")
+            "/api/v1/agents/sessions/session-0001/rules/no%20sends", headers=as_("ada")
         )
         assert gone.status_code == 200 and gone.json()["session_rules"] == []
         assert (
             remote.delete(
-                "/api/v1/agentspecs/sessions/session-0001/rules/nope", headers=as_("ada")
+                "/api/v1/agents/sessions/session-0001/rules/nope", headers=as_("ada")
             ).status_code
             == 404
         )
         # Somebody else's session is not said to exist.
         assert (
             remote.get(
-                "/api/v1/agentspecs/sessions/session-0001/rules", headers=as_("bob")
+                "/api/v1/agents/sessions/session-0001/rules", headers=as_("bob")
             ).status_code
             == 404
         )
         remote.post(
-            "/api/v1/agentspecs/sessions/session-0001/rules",
+            "/api/v1/agents/sessions/session-0001/rules",
             headers=as_("ada"),
             json={"name": "x", "decision": "deny"},
         )
         assert (
             remote.post(
-                "/api/v1/agentspecs/sessions/session-0001/end", headers=as_("ada")
+                "/api/v1/agents/sessions/session-0001/end", headers=as_("ada")
             ).status_code
             == 200
         )

@@ -1370,7 +1370,7 @@ def configure_on(
             body["user_token"] = make_client()[1]
         except NotSignedIn:
             pass
-    response = httpx.post(f"{base_url}/api/v1/agentspecs/configure", json=body, timeout=120.0)
+    response = httpx.post(f"{base_url}/api/v1/agents/configure", json=body, timeout=120.0)
     if response.status_code == 422:
         detail = response.json().get("detail") or {}
         problems = detail.get("problems") if isinstance(detail, dict) else [str(detail)]
@@ -1884,7 +1884,7 @@ def apps_deploy(
         "--a2a/--no-a2a",
         help=(
             "Always-on, serve it over A2A at its stable address, "
-            "/api/ai-agents/v1/agentspecs/deployments/at/<slug>/a2a/ (A-08)."
+            "/api/ai-agents/v1/agents/deployments/at/<slug>/a2a/ (A-08)."
         ),
     ),
     visitors: bool = typer.Option(

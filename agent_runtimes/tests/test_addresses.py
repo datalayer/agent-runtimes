@@ -952,7 +952,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
     assert await DatalayerReplayCache(store).mark_once("jti", expires_at=later)
     records = await store.records("session")
     assert (records[0].value, records[0].version) == ({"a": 1}, "7")
-    assert asked[0][0] == "/api/ai-agents/v1/agentspecs/internal/addresses/shop/store/get"
+    assert asked[0][0] == "/api/ai-agents/v1/agents/internal/addresses/shop/store/get"
     assert asked[1][1] == {
         "kind": "replay",
         "key": "jti",

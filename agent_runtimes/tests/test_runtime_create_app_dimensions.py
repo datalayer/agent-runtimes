@@ -106,7 +106,7 @@ def test_an_engine_that_is_not_one_is_refused_before_anything_is_asked() -> None
 
 def test_a_deployment_s_runtime_carries_its_public_address() -> None:
     """The Operator puts the address on the runtime, so anybody's agent page
-    sends its visitor to ``/apps/<slug>`` (or ``/apps/<slug>/preview/<n>``)."""
+    sends its visitor to ``/agents/<slug>`` (or ``/agents/<slug>/preview/<n>``)."""
     transport = _Transport()
     common: dict[str, Any] = dict(
         environment_name="ai-agents-env",

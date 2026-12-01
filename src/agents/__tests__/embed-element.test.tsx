@@ -651,7 +651,7 @@ deployment:
     await settle();
     const frame = element.shadowRoot!.querySelector('iframe')!;
     expect(frame.getAttribute('src')).toBe(
-      `https://datalayer.app/public/apps/${ULID}/run?embed=1`,
+      `https://datalayer.app/public/agents/${ULID}/run?embed=1`,
     );
     // The visitor's language, told to the framed page.
     await act(async () => element.setAttribute('language', 'pt-BR'));
@@ -659,7 +659,7 @@ deployment:
     expect(
       element.shadowRoot!.querySelector('iframe')!.getAttribute('src'),
     ).toBe(
-      `https://datalayer.app/public/apps/${ULID}/run?embed=1&language=pt-BR`,
+      `https://datalayer.app/public/agents/${ULID}/run?embed=1&language=pt-BR`,
     );
     await act(async () => element.remove());
   });
@@ -750,7 +750,7 @@ deployment:
       'fetch',
       vi.fn(async (url: string) => {
         expect(url).toBe(
-          'https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/at/private-desk',
+          'https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/at/private-desk',
         );
         return new Response(
           JSON.stringify({ detail: 'No agent is at this address.' }),
@@ -839,7 +839,7 @@ describe('reading an agent on Datalayer with its token', () => {
     });
     expect(decision).toEqual({
       kind: 'frame',
-      src: 'https://datalayer.app/public/apps/01M/run?embed=1#token=t',
+      src: 'https://datalayer.app/public/agents/01M/run?embed=1#token=t',
     });
   });
 
@@ -888,13 +888,13 @@ describe('reading an agent on Datalayer with its token', () => {
         .kind,
     ).toBe('widget');
     expect(frameSrcOf('https://datalayer.app/', 'a b', 'x')).toBe(
-      'https://datalayer.app/public/apps/a%20b/run?embed=1#token=x',
+      'https://datalayer.app/public/agents/a%20b/run?embed=1#token=x',
     );
     // The language goes in the query, the token stays in the fragment.
     expect(
       frameInLanguage(frameSrcOf('https://datalayer.app', 'a', 'x'), 'fr'),
     ).toBe(
-      'https://datalayer.app/public/apps/a/run?embed=1&language=fr#token=x',
+      'https://datalayer.app/public/agents/a/run?embed=1&language=fr#token=x',
     );
   });
 

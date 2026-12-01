@@ -483,7 +483,7 @@ def test_it_is_told_to_ai_agents_as_the_owner() -> None:
     assert answered == [{"success": True, "woken": [{"position": 0}]}]
     assert (
         str(posted[0].url)
-        == "https://ai.example/api/ai-agents/v1/agentspecs/deployments/dep-1/events"
+        == "https://ai.example/api/ai-agents/v1/agents/deployments/dep-1/events"
     )
     assert json.loads(posted[0].content)["event"] == MAIL_RECEIVED
     with pytest.raises(MailEventNotSent, match="401"):

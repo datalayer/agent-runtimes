@@ -399,7 +399,7 @@ describe('fetchUserToken', () => {
       fetchUserToken('https://run1.datalayer.run/', 'd 1', 'tok', fetcher),
     ).resolves.toEqual({ token: 'u.t.k', exp: 2000 });
     expect(fetcher).toHaveBeenCalledWith(
-      'https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/d%201/user-token',
+      'https://run1.datalayer.run/api/ai-agents/v1/agents/deployments/d%201/user-token',
       { method: 'POST', headers: { Authorization: 'Bearer tok' } },
     );
     const refusing = async () =>

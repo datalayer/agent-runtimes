@@ -51,7 +51,7 @@ describe('feedback on an agent’s answers', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://pod.example/api/v1/agentspecs/feedback');
+    expect(url).toBe('https://pod.example/api/v1/agents/feedback');
     expect(init.headers).toMatchObject({ Authorization: 'Bearer t0k' });
     expect(JSON.parse(String(init.body))).toEqual({
       session: 'thread-1',
@@ -92,7 +92,7 @@ describe('feedback on an agent’s answers', () => {
       }),
     ).toEqual([FEEDBACK_WORDS.tooLong]);
     expect(feedbackEndpoint('http://a//')).toBe(
-      'http://a/api/v1/agentspecs/feedback',
+      'http://a/api/v1/agents/feedback',
     );
   });
 

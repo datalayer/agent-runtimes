@@ -100,7 +100,7 @@ async def search_on_contents(
     token, refusal = own_token_for(deployment_uid)
     if not token:
         raise DocumentsNotSearched(f"there is no token to search them with: {refusal}")
-    url = f"{_contents_url().rstrip('/')}/api/contents/v1/apps/{quote(app_uid, safe='')}/passages"
+    url = f"{_contents_url().rstrip('/')}/api/contents/v1/agents/{quote(app_uid, safe='')}/passages"
     params: List[tuple[str, str]] = [("q", question), ("rows", str(rows))]
     params.extend(("path", path) for path in paths)
     try:

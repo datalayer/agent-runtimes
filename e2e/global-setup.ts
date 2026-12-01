@@ -78,7 +78,7 @@ async function opens(
   slug: string,
 ): Promise<{ opens: boolean; reason: string }> {
   const read = await reach(
-    `${apiUrl()}/api/ai-agents/v1/agentspecs/deployments/at/${encodeURIComponent(slug)}`,
+    `${apiUrl()}/api/ai-agents/v1/agents/deployments/at/${encodeURIComponent(slug)}`,
   );
   if ('error' in read) {
     return {
@@ -159,7 +159,7 @@ export default async function globalSetup(): Promise<void> {
   // The anonymous shared runtime answers a visitor's token only: anything it says
   // but a network error, or nothing at this path, means it is there.
   const runtime = await reach(
-    `${apiUrl()}/api/anonymous-shared/v1/runtime/api/v1/agentspecs/agents/${encodeURIComponent(exampleId())}/ag-ui/`,
+    `${apiUrl()}/api/anonymous-shared/v1/runtime/api/v1/agents/agents/${encodeURIComponent(exampleId())}/ag-ui/`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

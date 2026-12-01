@@ -195,7 +195,7 @@ const VISITORS = {
 const TOKEN_URL =
   'https://run1.datalayer.run/api/ai-inference/v1/anonymous/token';
 const AGENT_URL =
-  'https://run1.datalayer.run/api/anonymous-shared/v1/runtime/api/v1/agentspecs/visitors/agent';
+  'https://run1.datalayer.run/api/anonymous-shared/v1/runtime/api/v1/agents/visitors/agent';
 
 describe("a visitor's agent", () => {
   it('is the one the runtime names: an example by its id, an address by at-<slug>', () => {

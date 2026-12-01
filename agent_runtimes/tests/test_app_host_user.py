@@ -283,7 +283,7 @@ def test_the_signed_user_is_the_sessions(
     }
     # Verified as it opened: the same visit goes on with it.
     described = remote.get(
-        "/api/v1/agentspecs/sessions/session-ana1", headers=as_("embed:visit-a")
+        "/api/v1/agents/sessions/session-ana1", headers=as_("embed:visit-a")
     )
     assert described.json()["user"]["name"] == "Ana Lopez"
 
@@ -321,7 +321,7 @@ def test_over_ag_ui_the_token_goes_with_the_run_and_host_context_says_its_user(
         "context": [],
         "forwardedProps": {"agent": {}},
     }
-    url = "/api/v1/agentspecs/agents/notes-assistant/ag-ui/"
+    url = "/api/v1/agents/agents/notes-assistant/ag-ui/"
     refused = remote.post(url, headers=as_("embed:visit-a"), json=run)
     assert refused.status_code == 401
     run["forwardedProps"] = {"agent": {"user_token": signed()}}
@@ -379,7 +379,7 @@ def test_saying_a_schedule_woke_it_does_not_open_it_unsigned(
     principal.use_memberships_asker(administers_nothing)
     try:
         answered = remote.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_("somebody-on-the-page"),
             json={
                 "agent": "notes-assistant",

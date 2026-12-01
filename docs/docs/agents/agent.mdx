@@ -131,7 +131,7 @@ and nothing is created on the runtime.
 | `thread` | The session to continue: one the runtime holds, or a paused one resumed on it (`fromRuntime: true`). |
 
 The chat sends each turn through the runtime's session API
-(`/api/v1/agentspecs/agents/<agentId>/ag-ui/`), so every conversation is a session
+(`/api/v1/agents/agents/<agentId>/ag-ui/`), so every conversation is a session
 that can be listed, paused and resumed. It authenticates with the signed-in
 person's token from core's IAM store.
 
@@ -155,7 +155,7 @@ const runsOn = found && { kind: 'runtime', url, agentId: found.agentId, thread: 
 
 It reads `GET …/api/v1/runtime-agents` (the record's agent, else `default`, else the
 first: `runtimeAgentAnswering`), then `GET …/api/v1/runtime/status` and, on a
-runtime that says `agent_sessions`, `GET …/api/v1/agentspecs/sessions?held=true`
+runtime that says `agent_sessions`, `GET …/api/v1/agents/sessions?held=true`
 (`readRuntimeSessions`). A runtime that keeps no agent session is said, in
 your words (`olderRuntime`) or its own, not talked to.
 

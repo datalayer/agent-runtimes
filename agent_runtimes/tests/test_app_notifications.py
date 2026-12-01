@@ -53,7 +53,7 @@ APP: dict[str, Any] = {
 
 
 class AiAgents:
-    """Fake ai-agents' `/agentspecs/notifications`, over HTTP: what it was asked, what it answers."""
+    """Fake ai-agents' `/agents/notifications`, over HTTP: what it was asked, what it answers."""
 
     def __init__(self) -> None:
         self.asked: list[httpx.Request] = []
@@ -123,7 +123,7 @@ def test_a_deployment_sends_as_its_principal_through_the_channels_it_names(ai_ag
     request = ai_agents.asked[0]
     assert (
         str(request.url)
-        == "https://ai-agents.example/api/ai-agents/v1/agentspecs/notifications"
+        == "https://ai-agents.example/api/ai-agents/v1/agents/notifications"
     )
     assert request.headers["authorization"] == "Bearer narrowed"
     body = ai_agents.body()

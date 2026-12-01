@@ -87,13 +87,13 @@ async function mount(extra: Partial<ProtocolConfig>) {
         <ChatBase
           protocol={{
             type: 'ag-ui',
-            endpoint: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
+            endpoint: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
             agentId: 'my-app',
             authToken: 'tok',
             configEndpoint: `${SERVER}/api/v1/configure`,
             enableConfigQuery: true,
-            uiSocket: `${SERVER.replace(/^http/, 'ws')}/api/v1/agentspecs/ui`,
-            agentSessions: `${SERVER}/api/v1/agentspecs/sessions`,
+            uiSocket: `${SERVER.replace(/^http/, 'ws')}/api/v1/agents/ui`,
+            agentSessions: `${SERVER}/api/v1/agents/sessions`,
             ...extra,
           }}
           useStore={false}

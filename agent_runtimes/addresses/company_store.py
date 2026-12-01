@@ -8,7 +8,7 @@ device codes, conversations and operations as JSON records by kind and key
 (``personal_agent_protocol.company.store``); in memory, a restart forgets
 them. A runtime launched for a deployment keeps them where Datalayer's own
 company service keeps that deployment's — through ai-agents
-(``POST /api/ai-agents/v1/agentspecs/internal/addresses/{name}/store/{operation}``,
+(``POST /api/ai-agents/v1/agents/internal/addresses/{name}/store/{operation}``,
 asked with the runtime's proof), which keeps them at IAM. A restart, a
 relaunched always-on runtime and Studio's approval of a personal agent's sign-in
 (which ai-agents writes) all meet the same records. ai-agents not answering is
@@ -46,7 +46,7 @@ class DatalayerCompanyStore:
             raise StoreUnavailable(
                 "This runtime was launched for no deployment, or knows no ai-agents: no store to keep it in."
             )
-        address = f"{url}/api/ai-agents/v1/agentspecs/internal/addresses/{self.name}/store/{operation}"
+        address = f"{url}/api/ai-agents/v1/agents/internal/addresses/{self.name}/store/{operation}"
 
         async def ask(client: Any) -> Any:
             return await _asked_with_proof(

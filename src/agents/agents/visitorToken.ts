@@ -332,7 +332,7 @@ export type VisitorAgent = { agent: string; appId: string };
 
 /**
  * Ask the Anonymous Shared Runtime for the agent a visitor's token names, made
- * there if it is not (`POST /api/v1/agentspecs/visitors/agent`): an
+ * there if it is not (`POST /api/v1/agents/visitors/agent`): an
  * agent at its address has its agent made as it is first opened, so
  * that the runtime holds the agent before the page follows it.
  * Throws with the runtime's sentence when it refuses.
@@ -346,7 +346,7 @@ export async function fetchVisitorAgent(
   const response = await reached(
     fetcher,
     'The Anonymous Shared Runtime',
-    `${base}/api/v1/agentspecs/visitors/agent`,
+    `${base}/api/v1/agents/visitors/agent`,
     { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
   );
   const body = (await response.json().catch(() => ({}))) as {

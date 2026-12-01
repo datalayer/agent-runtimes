@@ -75,7 +75,7 @@ def _open(
 ) -> None:
     events_of(
         client.post(
-            "/api/v1/agentspecs/sessions",
+            "/api/v1/agents/sessions",
             headers=as_(person),
             json={
                 "agent": "notes-assistant",
@@ -129,7 +129,7 @@ def test_the_list_holds_the_held_and_the_recorded_paged_and_filtered(
         [OPENED, {"kind": "titled", "payload": {"title": "Old", "archived": True}}],
     )
     _seed(store, "session-l014", [OPENED, _turn("d")], owner="bob")
-    listed = remote.get("/api/v1/agentspecs/sessions", headers=as_("ada")).json()
+    listed = remote.get("/api/v1/agents/sessions", headers=as_("ada")).json()
     uids = [s["uid"] for s in listed["sessions"]]
     assert uids[:2] == ["session-l001", "session-l002"], "held first"
     # The sessions that run and those that can be gone on with: the ended one is asked for.
@@ -142,7 +142,7 @@ def test_the_list_holds_the_held_and_the_recorded_paged_and_filtered(
         not held["session-l010"]["held"] and held["session-l010"]["state"] == "paused"
     )
     [ended] = remote.get(
-        "/api/v1/agentspecs/sessions?state=ended", headers=as_("ada")
+        "/api/v1/agents/sessions?state=ended", headers=as_("ada")
     ).json()["sessions"]
     assert (
         ended["uid"] == "session-l011"
@@ -155,13 +155,13 @@ def test_the_list_holds_the_held_and_the_recorded_paged_and_filtered(
     )
     # A page of one of the recorded, then the next from `after`.
     page = remote.get(
-        "/api/v1/agentspecs/sessions?limit=1&app=app-1", headers=as_("ada")
+        "/api/v1/agents/sessions?limit=1&app=app-1", headers=as_("ada")
     ).json()
     assert page["has_more"] and len(page["sessions"]) == 3, (
         "two held, then the page of one"
     )
     rest = remote.get(
-        f"/api/v1/agentspecs/sessions?limit=2&after={page['sessions'][-1]['uid']}",
+        f"/api/v1/agents/sessions?limit=2&after={page['sessions'][-1]['uid']}",
         headers=as_("ada"),
     ).json()
     assert len(rest["sessions"]) == 1 and not rest["has_more"]
@@ -169,28 +169,28 @@ def test_the_list_holds_the_held_and_the_recorded_paged_and_filtered(
     assert [
         s["uid"]
         for s in remote.get(
-            "/api/v1/agentspecs/sessions?state=ended", headers=as_("ada")
+            "/api/v1/agents/sessions?state=ended", headers=as_("ada")
         ).json()["sessions"]
     ] == ["session-l011"]
     assert [
         s["uid"]
         for s in remote.get(
-            "/api/v1/agentspecs/sessions?q=refactor", headers=as_("ada")
+            "/api/v1/agents/sessions?q=refactor", headers=as_("ada")
         ).json()["sessions"]
     ] == ["session-l012"]
     assert "session-l013" in [
         s["uid"]
         for s in remote.get(
-            "/api/v1/agentspecs/sessions?archived=true", headers=as_("ada")
+            "/api/v1/agents/sessions?archived=true", headers=as_("ada")
         ).json()["sessions"]
     ]
     assert [
         s["uid"]
         for s in remote.get(
-            "/api/v1/agentspecs/sessions?held=true", headers=as_("ada")
+            "/api/v1/agents/sessions?held=true", headers=as_("ada")
         ).json()["sessions"]
     ] == ["session-l001", "session-l002"]
-    refused = remote.get("/api/v1/agentspecs/sessions?state=stopped", headers=as_("ada"))
+    refused = remote.get("/api/v1/agents/sessions?state=stopped", headers=as_("ada"))
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
         "There is no session state 'stopped': one of open, paused, ended.",
@@ -198,7 +198,7 @@ def test_the_list_holds_the_held_and_the_recorded_paged_and_filtered(
     # Bob sees his, and nothing of Ada's.
     assert [
         s["uid"]
-        for s in remote.get("/api/v1/agentspecs/sessions", headers=as_("bob")).json()[
+        for s in remote.get("/api/v1/agents/sessions", headers=as_("bob")).json()[
             "sessions"
         ]
     ] == ["session-l014"]
@@ -219,7 +219,7 @@ def test_a_recorded_session_is_answered_to_its_owner_alone(
             {"kind": "cloned", "payload": {"from": "session-l000", "at_turn": 1}},
         ],
     )
-    said = remote.get("/api/v1/agentspecs/sessions/session-l020", headers=as_("ada")).json()
+    said = remote.get("/api/v1/agents/sessions/session-l020", headers=as_("ada")).json()
     assert (said["uid"], said["held"], said["state"], said["turns"]) == (
         "session-l020",
         False,
@@ -229,11 +229,11 @@ def test_a_recorded_session_is_answered_to_its_owner_alone(
     assert said["lineage"]["forked_from"] == {"uid": "session-l000", "at_turn": 1}
     # A stranger's — an organization admin's too — is a 404, not a 403.
     assert (
-        remote.get("/api/v1/agentspecs/sessions/session-l020", headers=as_("bob")).status_code
+        remote.get("/api/v1/agents/sessions/session-l020", headers=as_("bob")).status_code
         == 404
     )
     assert (
-        remote.get("/api/v1/agentspecs/sessions/session-none", headers=as_("ada")).status_code
+        remote.get("/api/v1/agents/sessions/session-none", headers=as_("ada")).status_code
         == 404
     )
 
@@ -249,7 +249,7 @@ def test_a_title_from_the_first_turn_renamed_and_archived(
         "session-l030",
         opener="Refactor the billing module so that it handles the new tax rules\nand more",
     )
-    said = remote.get("/api/v1/agentspecs/sessions/session-l030", headers=as_("ada")).json()
+    said = remote.get("/api/v1/agents/sessions/session-l030", headers=as_("ada")).json()
     assert (
         said["title"]
         == "Refactor the billing module so that it handles the new tax rules"[:60]
@@ -260,13 +260,13 @@ def test_a_title_from_the_first_turn_renamed_and_archived(
     ]
     assert titled["payload"] == {"title": said["title"], "archived": False}
     renamed = remote.put(
-        "/api/v1/agentspecs/sessions/session-l030/title",
+        "/api/v1/agents/sessions/session-l030/title",
         headers=as_("ada"),
         json={"title": "The refactor"},
     ).json()
     assert renamed["title"] == "The refactor"
     too_long = remote.put(
-        "/api/v1/agentspecs/sessions/session-l030/title",
+        "/api/v1/agents/sessions/session-l030/title",
         headers=as_("ada"),
         json={"title": "x" * 201},
     )
@@ -275,21 +275,21 @@ def test_a_title_from_the_first_turn_renamed_and_archived(
         "A session's title is at most 200 characters; this one has 201.",
     )
     archived = remote.put(
-        "/api/v1/agentspecs/sessions/session-l030/archived",
+        "/api/v1/agents/sessions/session-l030/archived",
         headers=as_("ada"),
         json={"archived": True},
     ).json()
     assert archived["archived"] is True
     assert "session-l030" not in [
         s["uid"]
-        for s in remote.get("/api/v1/agentspecs/sessions", headers=as_("ada")).json()[
+        for s in remote.get("/api/v1/agents/sessions", headers=as_("ada")).json()[
             "sessions"
         ]
     ]
     assert "session-l030" in [
         s["uid"]
         for s in remote.get(
-            "/api/v1/agentspecs/sessions?archived=true", headers=as_("ada")
+            "/api/v1/agents/sessions?archived=true", headers=as_("ada")
         ).json()["sessions"]
     ]
     assert [
@@ -300,7 +300,7 @@ def test_a_title_from_the_first_turn_renamed_and_archived(
     # A recorded session this runtime does not hold is renamed through the store.
     _seed(store, "session-l031", [OPENED, _turn("a")])
     renamed = remote.put(
-        "/api/v1/agentspecs/sessions/session-l031/title",
+        "/api/v1/agents/sessions/session-l031/title",
         headers=as_("ada"),
         json={"title": "Kept"},
     ).json()
@@ -309,7 +309,7 @@ def test_a_title_from_the_first_turn_renamed_and_archived(
     assert kept is not None and kept["title"] == "Kept"
     assert (
         remote.put(
-            "/api/v1/agentspecs/sessions/session-l031/title",
+            "/api/v1/agents/sessions/session-l031/title",
             headers=as_("bob"),
             json={"title": "Mine"},
         ).status_code
@@ -363,7 +363,7 @@ def test_a_harness_sessions_row_says_its_folder_and_a_model_agents_does_not(
         _seed(store, "session-w003", [OPENED, _turn("c")])
         rows = {
             s["uid"]: s
-            for s in remote.get("/api/v1/agentspecs/sessions", headers=as_("ada")).json()[
+            for s in remote.get("/api/v1/agents/sessions", headers=as_("ada")).json()[
                 "sessions"
             ]
         }
@@ -387,30 +387,30 @@ def test_a_session_is_deleted_by_its_owner_alone_and_an_open_one_is_refused(
     # A stranger's is a 404, and nothing is deleted.
     assert (
         remote.delete(
-            "/api/v1/agentspecs/sessions/session-d001", headers=as_("bob")
+            "/api/v1/agents/sessions/session-d001", headers=as_("bob")
         ).status_code
         == 404
     )
     assert (store.root / "session-d001").is_dir()
-    deleted = remote.delete("/api/v1/agentspecs/sessions/session-d001", headers=as_("ada"))
+    deleted = remote.delete("/api/v1/agents/sessions/session-d001", headers=as_("ada"))
     assert deleted.status_code == 200 and deleted.json() == {
         "uid": "session-d001",
         "deleted": True,
     }
     assert not (store.root / "session-d001").exists()
     assert (
-        remote.get("/api/v1/agentspecs/sessions/session-d001", headers=as_("ada")).status_code
+        remote.get("/api/v1/agents/sessions/session-d001", headers=as_("ada")).status_code
         == 404
     )
     assert (
         remote.delete(
-            "/api/v1/agentspecs/sessions/session-d001", headers=as_("ada")
+            "/api/v1/agents/sessions/session-d001", headers=as_("ada")
         ).status_code
         == 404
     )
     # One this runtime holds open: paused or ended first.
     _open(remote, "session-d002")
-    refused = remote.delete("/api/v1/agentspecs/sessions/session-d002", headers=as_("ada"))
+    refused = remote.delete("/api/v1/agents/sessions/session-d002", headers=as_("ada"))
     assert refused.status_code == 409
     assert (
         refused.json()["detail"]
@@ -418,18 +418,18 @@ def test_a_session_is_deleted_by_its_owner_alone_and_an_open_one_is_refused(
     )
     assert (
         remote.post(
-            "/api/v1/agentspecs/sessions/session-d002/stop", headers=as_("ada")
+            "/api/v1/agents/sessions/session-d002/stop", headers=as_("ada")
         ).status_code
         == 200
     )
     assert (
         remote.delete(
-            "/api/v1/agentspecs/sessions/session-d002", headers=as_("ada")
+            "/api/v1/agents/sessions/session-d002", headers=as_("ada")
         ).status_code
         == 200
     )
     assert not (store.root / "session-d002").exists()
     assert (
-        remote.get("/api/v1/agentspecs/sessions/session-d002", headers=as_("ada")).status_code
+        remote.get("/api/v1/agents/sessions/session-d002", headers=as_("ada")).status_code
         == 404
     )

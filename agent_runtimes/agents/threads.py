@@ -5,7 +5,7 @@
 what `agent specs threads` and `agent specs feedback` print.
 
 A thread is a conversation a person had with an agent, as their
-history lists it — ai-agents' ``/agentspecs/conversations/mine/threads``, newest
+history lists it — ai-agents' ``/agents/conversations/mine/threads``, newest
 first, each under its title (the person's, else the one its code gave, else
 their first question), its tags and metadata. Feedback is a session's
 ``feedback`` entries in the agent's record — the thumb, the comment,
@@ -22,8 +22,8 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 #: Where ai-agents answers, under its URL.
-THREADS_PATH = "/api/ai-agents/v1/agentspecs/conversations/mine/threads"
-RECORDS_PATH = "/api/ai-agents/v1/agentspecs/records"
+THREADS_PATH = "/api/ai-agents/v1/agents/conversations/mine/threads"
+RECORDS_PATH = "/api/ai-agents/v1/agents/records"
 
 
 class ThreadsRefused(RuntimeError):

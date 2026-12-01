@@ -82,7 +82,7 @@ describe('a rule on a running session', () => {
     expect(got.session_rules[0].name).toBe('no sends');
     expect(read.calls[0].url).toBe(sessionRulesUrl('http://rt', 'session 1'));
     expect(read.calls[0].url).toContain(
-      '/api/v1/agentspecs/sessions/session%201/rules',
+      '/api/v1/agents/sessions/session%201/rules',
     );
     expect(
       (read.calls[0].init?.headers as Record<string, string>).Authorization,
