@@ -34,9 +34,9 @@ import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesU
 import {
   AppRenderer,
   appDatalayerCreatePayload,
-} from '../apps/apps/AppRenderer';
-import { AssistantCharactersPlugin } from '../apps/plugins/assistant-characters';
-import { AgentAssistantPlugin } from '../apps/plugins/assistant';
+} from '../agents/agents/AppRenderer';
+import { AssistantCharactersPlugin } from '../agents/plugins/assistant-characters';
+import { AgentAssistantPlugin } from '../agents/plugins/assistant';
 import { APP_CATALOGUE } from '../specs/apps';
 
 setupPrimerPortals();

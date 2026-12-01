@@ -46,11 +46,14 @@ import {
   useOptionalReactorPlatform,
   type ReactorReactOutput,
 } from '@datalayer/reactor/react';
-import { AIApplication, type AIApplicationRunsOn } from '../apps/AIApplication';
-import { AgentSlots } from '../apps/core';
-import { AgentPresentationPlugin } from '../apps/plugins/agent-presentation';
-import { useWorkspaceApplication } from '../apps/plugins/composer-portal';
-import { PLUGIN_MANAGER } from '../apps/apps/appspec';
+import {
+  AIApplication,
+  type AIApplicationRunsOn,
+} from '../agents/AIApplication';
+import { AgentSlots } from '../agents/core';
+import { AgentPresentationPlugin } from '../agents/plugins/agent-presentation';
+import { useWorkspaceApplication } from '../agents/plugins/composer-portal';
+import { PLUGIN_MANAGER } from '../agents/agents/appspec';
 import { APP_CATALOGUE } from '../specs/apps';
 import type { AppSpec } from '../types/agentspecs';
 import { ThemedProvider } from './utils/themedProvider';

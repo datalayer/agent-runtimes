@@ -146,7 +146,7 @@ export interface UISpec {
   octicon?: string;
   /** The name the Reactor plugin registers under. */
   plugin: string;
-  /** Its folder under `src/apps/plugins`. */
+  /** Its folder under `src/agents/plugins`. */
   folder: string;
   /** Where its plugin is: `import { <export> } from '<package>/<module>'`. */
   implementation: UiImplementationSpec;
@@ -195,7 +195,7 @@ export interface UISpec {
 export interface UiImplementationSpec {
   /** The npm package that ships the plugin: `@datalayer/agent-runtimes`. */
   package: string;
-  /** The module of the package that exports it, from its root: `lib/apps/plugins/chat`. */
+  /** The module of the package that exports it, from its root: `lib/agents/plugins/chat`. */
   module: string;
   /** The name it is exported under: `ChatPlugin`. */
   export: string;

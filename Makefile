@@ -449,7 +449,7 @@ specs-manifests: ## export the protocol and harness plugins' Reactor manifests, 
 
 specs-ui-frontend-tools: ## export the frontend tools each UI plugin contributes (name, description), read from the plugins, into src/specs/uiFrontendTools.generated.ts
 	$(call step,Exporting the UI plugins' frontend tools)
-	WRITE_UI_FRONTEND_TOOLS=1 npx vitest run src/apps/__tests__/ui-frontend-tools.test.ts
+	WRITE_UI_FRONTEND_TOOLS=1 npx vitest run src/agents/__tests__/ui-frontend-tools.test.ts
 
 specs-manifests-check: ## fail when the exported plugin manifests are not what the specs give
 	python scripts/codegen/export_plugin_manifests.py --check $(PLUGIN_MANIFESTS_ARGS)

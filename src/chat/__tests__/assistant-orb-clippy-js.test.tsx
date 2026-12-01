@@ -20,8 +20,8 @@ import {
   ClippyJsCharactersPlugin,
   assistantCharacterFor,
   assistantCharactersOf,
-} from '../../apps/plugins/assistant-characters';
-import { AVATAR_PARTS } from '../../apps/plugins/canvas-parts';
+} from '../../agents/plugins/assistant-characters';
+import { AVATAR_PARTS } from '../../agents/plugins/canvas-parts';
 import {
   SHIPPED_ASSISTANT_CHARACTERS,
   familyOf,
@@ -34,7 +34,7 @@ import {
   fetchClippyJsCharacter,
 } from '../assistant/clippyJsCharacters';
 import { orbStateOf } from '../assistant/orbCharacters';
-import { APP_ASSISTANT_AVATAR_ID } from '../../apps/apps/appspec';
+import { APP_ASSISTANT_AVATAR_ID } from '../../agents/agents/appspec';
 
 vi.mock('@datalayer/design/lib/avatar/SvgAvatarOrb', () => ({
   SvgAvatarOrb: ({

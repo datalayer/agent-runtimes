@@ -16,7 +16,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
 import { registerReactor } from '@datalayer/reactor/react';
-import { createPapSignInPlugin } from '../../apps/plugins/poppy-sign-in';
+import { createPapSignInPlugin } from '../../agents/plugins/poppy-sign-in';
 import PoppySignInDisplayView from '../poppy/PoppySignInDisplayView';
 import { POPPY_SIGN_IN_CASES, modelRead } from '../poppy/poppySignInCases';
 

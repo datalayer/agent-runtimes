@@ -25,8 +25,8 @@ import { Box } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
-import { AgentEmbed } from '../apps';
-import { AgentSubagentsPlugin } from '../apps/plugins/agent-subagents';
+import { AgentEmbed } from '../agents';
+import { AgentSubagentsPlugin } from '../agents/plugins/agent-subagents';
 import { SubagentChatPanel } from '../chat/messages/ChatMessageList';
 import {
   useAgentRuntimeActiveSubagentToolCallId,

@@ -28,7 +28,7 @@ import { Box } from '@datalayer/primer-addons';
 import { useSignalValue } from '@datalayer/reactor/react';
 import { notebookStore } from '@datalayer/jupyter-react';
 import { EphemeralNotebook } from '../../chat/notebook/EphemeralNotebook';
-import { createBrowserSandboxService } from '../../apps/plugins/agents/browserService';
+import { createBrowserSandboxService } from '../../agents/plugins/agents/browserService';
 import { teamNotebookKernel } from './teamNotebookKernel';
 import type { A2APeerArtifact } from '../../runtimes/browser/a2aPeer';
 

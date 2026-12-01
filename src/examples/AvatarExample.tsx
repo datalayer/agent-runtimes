@@ -28,7 +28,7 @@ import {
   AssistantCharactersPlugin,
   assistantCharacterNamed,
   assistantCharactersOf,
-} from '../apps/plugins/assistant-characters';
+} from '../agents/plugins/assistant-characters';
 import { OwlCharacterPlugin } from './utils/owlCharacterPlugin';
 import { readTestSpriteCharacter } from './utils/testSpriteCharacter';
 import {

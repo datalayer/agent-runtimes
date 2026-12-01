@@ -26,12 +26,12 @@ import { useEffect, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { Box, Card, useSystemColorMode } from '@datalayer/primer-addons';
 import { Button, Heading, Label, Text } from '@primer/react';
-import { EmbedThemed } from '../apps/embed/AppEmbed';
-import { ProductGrid } from '../apps/plugins/product-cards';
+import { EmbedThemed } from '../agents/embed/AppEmbed';
+import { ProductGrid } from '../agents/plugins/product-cards';
 import {
   readProductCards,
   type ProductCardItem,
-} from '../apps/plugins/product-cards/read';
+} from '../agents/plugins/product-cards/read';
 import type { AppAccent, AppThemeVariant } from '../types/agentspecs';
 
 /** A JSON schema, as an operation's inputs or answer say it. */

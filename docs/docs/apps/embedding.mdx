@@ -559,7 +559,7 @@ application and the mode (see its README). The function is asked for only by
 an application whose Appspec names it.
 
 How a call is decided is tested without a browser
-(`src/apps/__tests__/host-bridge-runtime.test.ts`): a runtime stood in for
+(`src/agents/__tests__/host-bridge-runtime.test.ts`): a runtime stood in for
 asks the page to run `host_open_ticket` the way a runtime asks the chat to
 run a frontend tool; the page finds the tool by its name, runs it and sends
 the result back as the tool's result, as `ChatBase` does; the runtime answers
@@ -673,7 +673,7 @@ A release builds it: the release workflow runs `npm run build:embed`, and the np
 
 ## What is tested, and what is not
 
-Tested (vitest, `src/apps/__tests__/embed-config.test.ts`,
+Tested (vitest, `src/agents/__tests__/embed-config.test.ts`,
 `embed-element.test.tsx`, `embed-session.test.tsx`,
 `src/chat/base/__tests__/chatThread.test.tsx`):
 

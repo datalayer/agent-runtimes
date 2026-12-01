@@ -50,9 +50,9 @@ import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 
 const queryClient = new QueryClient();
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { AgentEmbed } from '../apps';
-import { AgentMonitoringPlugin } from '../apps/plugins/agent-monitoring';
-import { createChatExtrasPlugin } from '../apps/plugins/chat-extras';
+import { AgentEmbed } from '../agents';
+import { AgentMonitoringPlugin } from '../agents/plugins/agent-monitoring';
+import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 import type { McpToolsetsStatusResponse } from '../types/mcp';
 
 const AGENT_NAME = 'monitoring-example-agent';

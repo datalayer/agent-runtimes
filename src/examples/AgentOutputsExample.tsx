@@ -48,14 +48,14 @@ import { AuthRequiredView } from './components';
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
-import { AgentEmbed } from '../apps';
+import { AgentEmbed } from '../agents';
 import {
   downloadSheet,
   parseSheetBlock,
   type SheetBlock,
   useFitHeight,
   useSheetModel,
-} from '../apps/plugins/agent-outputs/sheets';
+} from '../agents/plugins/agent-outputs/sheets';
 import { AGENT_OUTPUTS_AGENT_PLUGINS } from './utils/agentOutputsPlugins';
 import { SpreadsheetPreview } from '../components/outputs/SpreadsheetPreview';
 import { useChatStore } from '../stores/chatStore';

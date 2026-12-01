@@ -41,11 +41,11 @@ import {
   createA2uiSurfacePlugin,
   validateA2uiSubmission,
   type A2uiFieldRule,
-} from '../apps/plugins/a2ui-surface';
+} from '../agents/plugins/a2ui-surface';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { uniqueAgentId } from './utils/agentId';
-import { AgentEmbed } from '../apps';
-import { AgentA2uiPlugin } from '../apps/plugins/agent-a2ui';
+import { AgentEmbed } from '../agents';
+import { AgentA2uiPlugin } from '../agents/plugins/agent-a2ui';
 
 setupPrimerPortals();
 

@@ -29,8 +29,8 @@ import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
 import {
   AgentUiPlatformContext,
   PlatformDisplay,
-} from '../../apps/toolCards/kit';
-import { ToolResultsContext } from '../../apps/toolCards/toolResults';
+} from '../../agents/toolCards/kit';
+import { ToolResultsContext } from '../../agents/toolCards/toolResults';
 import {
   resolveToolResult,
   type Display,

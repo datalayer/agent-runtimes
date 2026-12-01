@@ -46,11 +46,11 @@ import {
   type UserConfig,
 } from 'vite';
 import base from './vite.config';
-import { secretsIn } from './src/apps/embed/embeddedSecrets';
+import { secretsIn } from './src/agents/embed/embeddedSecrets';
 
 /** The script a host writes. */
 const EMBED_SCRIPT_FILE = 'datalayer-app.js';
-/** The module it imports: `MODULE_FILE` in `src/apps/embed/loader.ts`. */
+/** The module it imports: `MODULE_FILE` in `src/agents/embed/loader.ts`. */
 const EMBED_MODULE_FILE = 'datalayer-app-main.js';
 /** The stylesheet beside the script: `EMBED_STYLESHEET_PATH` in `embedConfig.ts`. */
 const EMBED_STYLESHEET_FILE = 'datalayer-app.css';
@@ -90,7 +90,7 @@ function embedLoader(): Plugin {
     async generateBundle() {
       const esbuild = await import('esbuild');
       const source = fs.readFileSync(
-        path.resolve(__dirname, 'src/apps/embed/loader.ts'),
+        path.resolve(__dirname, 'src/agents/embed/loader.ts'),
         'utf8',
       );
       const { code } = await esbuild.transform(source, {
@@ -356,7 +356,7 @@ export default defineConfig(async env => {
     embedSizes(),
   ];
   const rollupOptions = (config.build!.rollupOptions ??= {});
-  const entry = path.resolve(__dirname, 'src/apps/embed/datalayer-app.ts');
+  const entry = path.resolve(__dirname, 'src/agents/embed/datalayer-app.ts');
   // The app's pages are its inputs; the embed's is its module.
   rollupOptions.input = {
     'datalayer-app-main': entry,

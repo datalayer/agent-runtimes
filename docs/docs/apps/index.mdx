@@ -803,7 +803,7 @@ checked for credentials by its built-in check too.
 ## Extending Agent
 
 A host plugin is ordinary reactor code. One that adds an editor, its tools,
-and a command — the contribution points are imported from `lib/apps/core`,
+and a command — the contribution points are imported from `lib/agents/core`,
 which `lib/apps` does not re-export:
 
 ```tsx
@@ -813,7 +813,7 @@ import {
   AgentEditorView,
   AgentFrontendTool,
   requestSurface,
-} from '@datalayer/agent-runtimes/lib/apps/core';
+} from '@datalayer/agent-runtimes/lib/agents/core';
 
 export const MyEditorPlugin = definePlugin({
   name: '@me/agent-plugin-spreadsheet',

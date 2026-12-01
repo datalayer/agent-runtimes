@@ -46,8 +46,8 @@ import {
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
-import { AgentEmbed } from '../apps';
-import { AgentCodeSandboxPlugin } from '../apps/plugins/agent-code-sandbox';
+import { AgentEmbed } from '../agents';
+import { AgentCodeSandboxPlugin } from '../agents/plugins/agent-code-sandbox';
 import type { SandboxWsStatus } from '../types/sandbox';
 import { SANDBOX_STATUS_COLORS, SANDBOX_STATUS_LABELS } from '../types/sandbox';
 import type { SandboxAggregateStatus } from '../types/sandbox';

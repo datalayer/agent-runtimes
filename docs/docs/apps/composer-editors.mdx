@@ -9,7 +9,7 @@ An application is one Appspec, and it is built with four editors over it:
 its **Canvas**, where its agent and its parts are dragged and dropped, its
 **layout**, the page a person meets laid out block by block, its **YAML**,
 and its **Python** when it is written in Python. The four are React
-components of this package, under `@datalayer/agent-runtimes/lib/apps/composer`.
+components of this package, under `@datalayer/agent-runtimes/lib/agents/composer`.
 Datalayer's Studio builds its applications with them, and the Composer's
 button in a chat's toolbar shows them read only.
 
@@ -20,11 +20,11 @@ import {
   AppYamlEditor,
   AppPythonEditor,
   draftOfAppspec,
-} from '@datalayer/agent-runtimes/lib/apps/composer';
+} from '@datalayer/agent-runtimes/lib/agents/composer';
 ```
 
 Each editor also has a module of its own, such as
-`@datalayer/agent-runtimes/lib/apps/composer/AppCanvasEditor`. Import that
+`@datalayer/agent-runtimes/lib/agents/composer/AppCanvasEditor`. Import that
 module when a page loads one editor lazily, so that React Flow, dnd-kit and
 CodeMirror load only once that editor is drawn.
 

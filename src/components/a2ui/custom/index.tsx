@@ -42,8 +42,8 @@ import {
   customComponentEntry,
   folderSourceUrl,
   isFolderSource,
-} from '../../../apps/apps/customComponents';
-import { AgentAppFiles } from '../../../apps/core/appFiles';
+} from '../../../agents/agents/customComponents';
+import { AgentAppFiles } from '../../../agents/core/appFiles';
 import { componentSchemaOf } from '../datalayer/schema';
 import { BlockFrame, Problem } from '../datalayer/parts';
 import {

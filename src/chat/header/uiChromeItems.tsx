@@ -16,8 +16,8 @@
 
 import type { ToolbarItem } from '@datalayer/primer-addons';
 import { Box } from '@datalayer/primer-addons';
-import { AGENT_UI_PLUGINS } from '../../apps/agentUiPlugins';
-import { LockedUiChips } from '../../apps/plugins/locked-ui';
+import { AGENT_UI_PLUGINS } from '../../agents/agentUiPlugins';
+import { LockedUiChips } from '../../agents/plugins/locked-ui';
 
 export function uiChromeHeaderItems(
   ids: readonly string[],

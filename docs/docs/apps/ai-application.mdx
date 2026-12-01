@@ -12,7 +12,7 @@ page that mounts the component and a page that pastes the snippet get the same
 application, drawn by the same code.
 
 ```tsx
-import { AIApplication } from '@datalayer/agent-runtimes/lib/apps/AIApplication';
+import { AIApplication } from '@datalayer/agent-runtimes/lib/agents/AIApplication';
 ```
 
 It is also exported from `@datalayer/agent-runtimes/lib/apps`.
@@ -43,7 +43,7 @@ A person's own agent, already running on one of their runtimes:
 import {
   AIApplication,
   agentAppspec,
-} from '@datalayer/agent-runtimes/lib/apps/AIApplication';
+} from '@datalayer/agent-runtimes/lib/agents/AIApplication';
 
 <AIApplication
   app={agentAppspec(spec)} // its agentspec, as a chat
@@ -141,7 +141,7 @@ while the runtime is still coming up, and says the agent and the session to go
 on with, or in one sentence why there is none:
 
 ```tsx
-import { useRuntimeAgent } from '@datalayer/agent-runtimes/lib/apps/runtimeAgent';
+import { useRuntimeAgent } from '@datalayer/agent-runtimes/lib/agents/runtimeAgent';
 
 const found = useRuntimeAgent({
   url, // the runtime's agent-runtimes address
@@ -174,16 +174,16 @@ it on a Datalayer runtime with the signed-in person's credentials; its
 
 What a host adds to the application's workspace goes in `renderer.plugins`:
 Reactor plugins (`definePlugin` from `@datalayer/reactor`) whose components
-fill the workspace's slots (`AgentSlots` from `@datalayer/agent-runtimes/lib/apps/core`):
+fill the workspace's slots (`AgentSlots` from `@datalayer/agent-runtimes/lib/agents/core`):
 the chat's title bar (`chatHeader`), its toolbar (`promptAction`), the left and
 right panels (`leftPanel`, `rightPanel`), a banner, the status line. Make the
 plugins once, outside a render: a new plugin restarts the workspace.
 
 ```tsx
 import { definePlugin } from '@datalayer/reactor';
-import { AgentSlots } from '@datalayer/agent-runtimes/lib/apps/core';
-import { AgentPresentationPlugin } from '@datalayer/agent-runtimes/lib/apps/plugins/agent-presentation';
-import { useWorkspaceApplication } from '@datalayer/agent-runtimes/lib/apps/plugins/composer-portal';
+import { AgentSlots } from '@datalayer/agent-runtimes/lib/agents/core';
+import { AgentPresentationPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/agent-presentation';
+import { useWorkspaceApplication } from '@datalayer/agent-runtimes/lib/agents/plugins/composer-portal';
 
 function Anatomy() {
   const application = useWorkspaceApplication(); // the Appspec the workspace draws
@@ -206,7 +206,7 @@ const RENDERER = { plugins: [AgentPresentationPlugin, AnatomyPlugin] };
 
 ### The presentation plugin
 
-`AgentPresentationPlugin` (`lib/apps/plugins/agent-presentation`) fills the
+`AgentPresentationPlugin` (`lib/agents/plugins/agent-presentation`) fills the
 [left panel](./app-renderer#the-left-panel-what-a-host-says-about-it) with what
 the application is, from its own spec: its emoji and name, then its
 `presentation`, one Markdown document (a paragraph; a bullet list, drawn with a
@@ -221,7 +221,7 @@ way, or puts an icon before a link, makes its own instance once:
 
 ```tsx
 import { PlayIcon } from '@primer/octicons-react';
-import { agentPresentationPlugin, isSiteLink } from '@datalayer/agent-runtimes/lib/apps/plugins/agent-presentation';
+import { agentPresentationPlugin, isSiteLink } from '@datalayer/agent-runtimes/lib/agents/plugins/agent-presentation';
 
 export const PresentationPlugin = agentPresentationPlugin({
   // true: the host opened it (here, its docs in a panel); false: navigated to.

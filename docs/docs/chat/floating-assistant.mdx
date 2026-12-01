@@ -590,7 +590,7 @@ drawing, as Datalayer's are, or a character read from a file — under an id:
 
 ```tsx
 import { contribution, definePlugin } from '@datalayer/reactor';
-import { AgentAssistantCharacter } from '@datalayer/agent-runtimes/lib/apps/core';
+import { AgentAssistantCharacter } from '@datalayer/agent-runtimes/lib/agents/core';
 import type { AssistantCharacter } from '@datalayer/agent-runtimes/lib/chat/assistant/characters';
 
 const OWL: AssistantCharacter = {
@@ -660,8 +660,8 @@ It is configured with the application's character and the person's:
 
 ```tsx
 import { configurePlugin } from '@datalayer/reactor';
-import { AssistantCharactersPlugin } from '@datalayer/agent-runtimes/lib/apps/plugins/assistant-characters';
-import { AgentAssistantPlugin } from '@datalayer/agent-runtimes/lib/apps/plugins/assistant';
+import { AssistantCharactersPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/assistant-characters';
+import { AgentAssistantPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/assistant';
 
 <AppRenderer
   app={app}

@@ -23,11 +23,11 @@ import {
   codeBlockRenderer,
 } from '../../../chat/messages/codeBlocks';
 import { OUTPUT_CATALOG } from '../../../specs/outputs';
-import { agentPlugins } from '../../../apps/presets';
+import { agentPlugins } from '../../../agents/presets';
 import {
   AgentOutputsXlsxPlugin,
   AGENT_OUTPUTS_XLSX_PLUGIN_NAME,
-} from '../../../apps/plugins/agent-outputs/xlsx';
+} from '../../../agents/plugins/agent-outputs/xlsx';
 import {
   SPREADSHEET_MEDIA_TYPE,
   parseXlsxBlock,

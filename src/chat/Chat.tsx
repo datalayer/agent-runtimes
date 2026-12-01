@@ -28,7 +28,7 @@ import type { OAuthProvider, OAuthProviderConfig, Identity } from '../identity';
 import { useConnectedIdentities } from '../identity';
 import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
-import { AgentUiPlatformContext } from '../apps/toolCards/kit';
+import { AgentUiPlatformContext } from '../agents/toolCards/kit';
 import {
   AGENT_UI_PLUGINS,
   agentUiChoicesOf,
@@ -37,13 +37,13 @@ import {
   lockedUiOf,
   placementOf,
   type AgentUiChoice,
-} from '../apps/agentUiPlugins';
+} from '../agents/agentUiPlugins';
 import { uiChromeHeaderItems } from './header/uiChromeItems';
-import type { ChromePlacement } from '../apps/toolCards/chrome';
+import type { ChromePlacement } from '../agents/toolCards/chrome';
 import {
   ToolResultsContext,
   ToolResultsStore,
-} from '../apps/toolCards/toolResults';
+} from '../agents/toolCards/toolResults';
 import type {
   ChatBaseProps,
   ChatCommonProps,
@@ -54,9 +54,9 @@ import type {
 } from '../types';
 import { ChatBase } from './base/ChatBase';
 import { AgentDetails } from '../agents/AgentDetails';
-import { SessionActionsMenu } from '../apps/plugins/chat/SessionActionsMenu';
-import { BrowserSessionButton } from '../apps/plugins/browser-session/BrowserSessionButton';
-import type { SessionActionContext } from '../apps/core';
+import { SessionActionsMenu } from '../agents/plugins/chat/SessionActionsMenu';
+import { BrowserSessionButton } from '../agents/plugins/browser-session/BrowserSessionButton';
+import type { SessionActionContext } from '../agents/core';
 import { appSessionsClient } from '../portable/sessions';
 import { openThread, THREAD_WORDS } from '../portable/thread';
 import { generateMessageId } from '../types/messages';

@@ -16,7 +16,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assistantCharacterFor } from '../../apps/plugins/assistant-characters';
+import { assistantCharacterFor } from '../../agents/plugins/assistant-characters';
 import { ASSISTANT_CHARACTERS } from '../assistant/characters';
 import type { AssistantState } from '../assistant/state';
 import {

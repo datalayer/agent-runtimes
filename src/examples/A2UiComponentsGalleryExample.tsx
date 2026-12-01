@@ -17,8 +17,8 @@
 import React, { useMemo } from 'react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
-import { AgentEmbed } from '../apps';
-import { defineA2uiScenePlugin } from '../apps/plugins/a2ui-scene';
+import { AgentEmbed } from '../agents';
+import { defineA2uiScenePlugin } from '../agents/plugins/a2ui-scene';
 
 setupPrimerPortals();
 

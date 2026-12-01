@@ -58,7 +58,7 @@ import { buildReactorFromPlugins } from '@datalayer/reactor';
 import {
   AssistantCharactersPlugin,
   assistantCharacterNamed,
-} from '../../apps/plugins/assistant-characters';
+} from '../../agents/plugins/assistant-characters';
 import { OwlCharacterPlugin } from '../../examples/utils/owlCharacterPlugin';
 import type { DisplayItem } from '../../types/chat';
 

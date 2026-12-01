@@ -28,7 +28,7 @@ import {
 } from '../runtimeAuth';
 import { useAcp } from '../useAcp';
 import { useA2A } from '../useA2A';
-import { useServerToken } from '../../apps/plugins/agents/useSandboxService';
+import { useServerToken } from '../../agents/plugins/agents/useSandboxService';
 
 const reactorMock = vi.hoisted(() => ({
   platform: undefined as unknown,

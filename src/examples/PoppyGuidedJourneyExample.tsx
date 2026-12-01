@@ -7,8 +7,8 @@
 
 import React, { useMemo } from 'react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
-import { AgentEmbed } from '../apps';
-import { definePoppyExamplePlugin } from '../apps/plugins/poppy-example';
+import { AgentEmbed } from '../agents';
+import { definePoppyExamplePlugin } from '../agents/plugins/poppy-example';
 import { ThemedProvider } from './utils/themedProvider';
 
 setupPrimerPortals();

@@ -21,8 +21,8 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { waitForAgent } from './utils/waitForAgent';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
-import { AgentEmbed } from '../apps';
-import { createAgentToolApprovalsPlugin } from '../apps/plugins/agent-tool-approvals';
+import { AgentEmbed } from '../agents';
+import { createAgentToolApprovalsPlugin } from '../agents/plugins/agent-tool-approvals';
 import { useAgentRuntimeApprovals } from '../stores/agentRuntimeStore';
 
 const queryClient = new QueryClient();

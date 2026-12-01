@@ -19,7 +19,7 @@
  * @module chat/words
  */
 
-import { pickLanguage } from '../apps/apps/language';
+import { pickLanguage } from '../agents/agents/language';
 
 /** A tool line's words around the tool's name: "Using " list_invoices "…". */
 export type AroundName = { before: string; after: string };

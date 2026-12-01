@@ -22,7 +22,7 @@ import { ThemedProvider } from './utils/themedProvider';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { useRuntimeTargetStore } from './utils/runtimeTargetStore';
 import { Text } from '@primer/react';
-import { AppRenderer } from '../apps/apps/AppRenderer';
+import { AppRenderer } from '../agents/agents/AppRenderer';
 import { APP_CATALOGUE } from '../specs/apps';
 import type { AppSpec } from '../types/agentspecs';
 

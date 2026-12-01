@@ -17,7 +17,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { ThemeProvider } from '@primer/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../apps/agentUiPlugins', () => ({
+vi.mock('../../agents/agentUiPlugins', () => ({
   AGENT_UI_PLUGINS: {
     'x-budget': {
       Chrome: () => <span data-testid="chip-x-budget">12 / 50 posts</span>,

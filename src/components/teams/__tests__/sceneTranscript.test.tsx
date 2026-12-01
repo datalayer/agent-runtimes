@@ -36,7 +36,7 @@ import {
 import { SceneTranscript } from '../SceneTranscript';
 import { SceneView } from '../SceneView';
 import type { A2ATeamConnection } from '../a2aTeamFlow';
-import type { RecordEntry } from '../../../apps/apps/records';
+import type { RecordEntry } from '../../../agents/agents/records';
 
 const ODOO: A2ATeamConnection = {
   id: 'odoo-accounting',

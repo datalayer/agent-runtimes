@@ -13,8 +13,8 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { ErrorView } from './components';
-import { AgentEmbed } from '../apps';
-import { AgentParametersPlugin } from '../apps/plugins/agent-parameters';
+import { AgentEmbed } from '../agents';
+import { AgentParametersPlugin } from '../agents/plugins/agent-parameters';
 
 const AGENT_PLUGINS_AGENTPAR = [AgentParametersPlugin];
 

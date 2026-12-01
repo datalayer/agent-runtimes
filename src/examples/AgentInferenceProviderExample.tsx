@@ -25,8 +25,8 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { AgentEmbed } from '../apps';
-import { createAgentInferencePlugin } from '../apps/plugins/agent-inference';
+import { AgentEmbed } from '../agents';
+import { createAgentInferencePlugin } from '../agents/plugins/agent-inference';
 import { useAIAgentsWebSocket } from '../hooks';
 
 const AGENTSPEC_ID = 'provider-switcher';

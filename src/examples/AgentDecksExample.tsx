@@ -27,9 +27,9 @@ import { Box } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
 import { registerDeckComponents, registerDecks } from '@datalayer/decks';
 import { exampleDeckComponents, exampleDecks } from '@datalayer/decks/examples';
-import { AgentEmbed } from '../apps';
-import { DeckViewPlugin, AgentDecksPlugin } from '../apps/plugins/decks';
-import { GraphViewPlugin } from '../apps/plugins/graph';
+import { AgentEmbed } from '../agents';
+import { DeckViewPlugin, AgentDecksPlugin } from '../agents/plugins/decks';
+import { GraphViewPlugin } from '../agents/plugins/graph';
 
 // The package's example decks, so the catalog has something to open and the
 // agent's suggestions point at decks that exist. Once, at module load.

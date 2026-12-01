@@ -29,7 +29,7 @@ import {
 import { CellsChartsPlugin } from '@datalayer/cells/charts';
 import { SheetTabs } from '@datalayer/cells/chrome';
 import { readXlsx } from '@datalayer/cells/xlsx';
-import { useFitHeight } from '../../apps/plugins/agent-outputs/sheets';
+import { useFitHeight } from '../../agents/plugins/agent-outputs/sheets';
 import { downloadXlsx, xlsxBytes } from './spreadsheetOutput';
 
 export type SpreadsheetPreviewViewProps = {

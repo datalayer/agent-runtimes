@@ -101,8 +101,8 @@ shell's points and the host's chrome, and nothing that launches an agent or
 fetches models).
 
 ```tsx
-import { AppRenderer } from '@datalayer/agent-runtimes/lib/apps/apps/AppRenderer';
-import type { AppHostPageProps } from '@datalayer/agent-runtimes/lib/apps/plugins/app-page';
+import { AppRenderer } from '@datalayer/agent-runtimes/lib/agents/agents/AppRenderer';
+import type { AppHostPageProps } from '@datalayer/agent-runtimes/lib/agents/plugins/app-page';
 
 // Defined once: the page is a plugin's view.
 function DecisionPage({ app }: AppHostPageProps) {
@@ -303,7 +303,7 @@ What a header holds is declared, not coded: its UI spec's `header` in agentspecs
 A plugin folder is a few lines:
 
 ```tsx
-// src/apps/plugins/social-header/index.tsx
+// src/agents/plugins/social-header/index.tsx
 import { defineHeaderPlugin } from '../../toolCards/headerItems';
 
 export const socialHeaderPlugin = defineHeaderPlugin({ id: 'social-header' });
@@ -391,7 +391,7 @@ binds every tool of its set to one card:
 - a call the page refused, or one that failed, keeps the chat's own row.
 
 ```tsx
-import { deckTools, emptyDeck } from '@datalayer/agent-runtimes/lib/apps/pageTools/deck';
+import { deckTools, emptyDeck } from '@datalayer/agent-runtimes/lib/agents/pageTools/deck';
 
 // The same tools, bound to a deck of your own: what a Battle's deck arena does.
 let deck = emptyDeck();
@@ -567,8 +567,8 @@ or `AppRenderer`'s `plugins`):
 ```tsx
 import { definePlugin } from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
-import { AgentSlots } from '@datalayer/agent-runtimes/lib/apps/core';
-import type { AgentLeftPanelComponent } from '@datalayer/agent-runtimes/lib/apps/shell';
+import { AgentSlots } from '@datalayer/agent-runtimes/lib/agents/core';
+import type { AgentLeftPanelComponent } from '@datalayer/agent-runtimes/lib/agents/shell';
 
 const about: AgentLeftPanelComponent = {
   id: 'about',
@@ -628,7 +628,7 @@ the shell draws it: an X icon button at the top of the panel, named
 ```tsx
 import { IconButton } from '@primer/react';
 import { XIcon } from '@primer/octicons-react';
-import type { AgentLeftPanelComponent, AgentLeftPanelProps } from '@datalayer/agent-runtimes/lib/apps/shell';
+import type { AgentLeftPanelComponent, AgentLeftPanelProps } from '@datalayer/agent-runtimes/lib/agents/shell';
 
 function About({ application, close }: AgentLeftPanelProps) {
   return (

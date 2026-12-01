@@ -43,21 +43,21 @@ import {
   useThemeStore,
 } from '@datalayer/primer-addons';
 import { configurePlugin } from '@datalayer/reactor';
-import { AgentWorkspace } from './apps/shell/AgentWorkspace';
-import { ChatPlugin } from './apps/plugins/chat';
-import { A2uiPlugin } from './apps/plugins/a2ui';
-import { AgentspecsPlugin } from './apps/plugins/agentspecs';
-import { AgentsPlugin } from './apps/plugins/agents';
+import { AgentWorkspace } from './agents/shell/AgentWorkspace';
+import { ChatPlugin } from './agents/plugins/chat';
+import { A2uiPlugin } from './agents/plugins/a2ui';
+import { AgentspecsPlugin } from './agents/plugins/agentspecs';
+import { AgentsPlugin } from './agents/plugins/agents';
 import {
   agentsConfigOf,
   sessionRuntimeOf,
   type SessionRuntime,
-} from './apps/plugins/agents/handoffRuntime';
-import { ModelsPlugin } from './apps/plugins/models';
-import { DocumentPlugin } from './apps/plugins/document';
-import { NotebookPlugin } from './apps/plugins/notebook';
+} from './agents/plugins/agents/handoffRuntime';
+import { ModelsPlugin } from './agents/plugins/models';
+import { DocumentPlugin } from './agents/plugins/document';
+import { NotebookPlugin } from './agents/plugins/notebook';
 import { internalQueryClient } from './utils';
-import type { SandboxSnapshot } from './apps/core';
+import type { SandboxSnapshot } from './agents/core';
 
 // `src/index.css` is the Vite starter template's stylesheet: it sets
 // `body { display: flex; place-items: center }`, which shrink-wraps #root to

@@ -27,9 +27,9 @@ import { Box } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
-import { AgentEmbed } from '../apps';
-import { AgentA2APlugin } from '../apps/plugins/agent-a2a';
-import { A2ASidebarPlugin } from '../apps/plugins/a2a-sidebar';
+import { AgentEmbed } from '../agents';
+import { AgentA2APlugin } from '../agents/plugins/agent-a2a';
+import { A2ASidebarPlugin } from '../agents/plugins/a2a-sidebar';
 import { getAgentspecs } from '../specs/agents';
 
 const AGENT_NAME = 'a2a-example-agent';

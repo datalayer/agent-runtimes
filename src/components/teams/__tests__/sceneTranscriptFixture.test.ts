@@ -23,7 +23,7 @@ import {
   transcriptOfSpans,
   type SceneTranscriptMember,
 } from '../sceneTranscriptRules';
-import type { RecordEntry } from '../../../apps/apps/records';
+import type { RecordEntry } from '../../../agents/agents/records';
 
 type Fixture = {
   members: SceneTranscriptMember[];

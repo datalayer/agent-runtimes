@@ -5,7 +5,7 @@ title: UI plugins and Components
 # UI plugins, UI renderers and the catalog of visual components
 
 The interface of an application is made of **UI plugins**: the Reactor plugins of
-`src/apps/plugins/` the Agent editor assembles — the chat and its composer and title
+`src/agents/plugins/` the Agent editor assembles — the chat and its composer and title
 bar, the notebook and its toolbar, the document and its toolbar, the surfaces drawn in
 the conversation, an application's page, its rules and approvals, its activity, the
 *Sign in at a company* card, the page layout… **A UI spec is one of them**
@@ -30,7 +30,7 @@ A renderer named as a UI — the old shape, `ui: a2ui` — is refused by agentsp
 `checkAppspec` (`uiProblems`) and by `make specs`, with no compatibility reading.
 
 **An application lists what it is drawn with.** Every application of the
-catalogue lists the plugins `appPreset` (`src/apps/apps/AppRenderer.tsx`) mounts for
+catalogue lists the plugins `appPreset` (`src/agents/agents/AppRenderer.tsx`) mounts for
 its kind and layout, beyond those every conversation has: `chat` for a conversation —
 it stands for the conversation base the runtime mounts, its header, composer and the
 plugins every conversation comes with, not only the message list —
@@ -40,18 +40,18 @@ plugins every conversation comes with, not only the message list —
 `page` or `split`, `app-page` alone for a decision, `app-components` for components of
 its own. What a host adds — the Preview's rules, activity and computer, a window — is
 not the application's. The mapping is one function, `uiFor` (`uiOf` reads it off a
-spec) in `src/apps/apps/appspec.ts`, and agentspecs' `ui_for` is the same: both are held
-to `agent_runtimes/tests/fixtures/app_ui.json` (`src/apps/__tests__/app-ui.test.ts`,
+spec) in `src/agents/agents/appspec.ts`, and agentspecs' `ui_for` is the same: both are held
+to `agent_runtimes/tests/fixtures/app_ui.json` (`src/agents/__tests__/app-ui.test.ts`,
 `agent_runtimes/tests/test_app_ui.py`). `emptyAppspec(kind)` — the Studio's *Start
 blank* — and `agent apps init` seed a new application's `ui` with it.
-`src/apps/__tests__/app-preset.test.tsx` holds each catalogue application's `ui` to
+`src/agents/__tests__/app-preset.test.tsx` holds each catalogue application's `ui` to
 what its preset mounts, and agentspecs' `test_ui.py` to what its spec says.
 
-**The specs are the plugins' registrations.** `src/apps/__tests__/ui-specs.test.ts`
+**The specs are the plugins' registrations.** `src/agents/__tests__/ui-specs.test.ts`
 builds each plugin on a reactor, starts it, and holds what it registers — its name,
 Slots, Contribution Points, Commands, offered Contribution Points and settings — to its
-spec, both ways; and every folder of `src/apps/plugins/` has a spec, or a reason it has
-none (`NOT_UI` in `src/apps/__tests__/fixtures/uiPluginRegistrations.ts`). A plugin
+spec, both ways; and every folder of `src/agents/plugins/` has a spec, or a reason it has
+none (`NOT_UI` in `src/agents/__tests__/fixtures/uiPluginRegistrations.ts`). A plugin
 added without its spec, a spec whose plugin went, or a Slot added to a plugin and not
 to its spec fails there.
 
@@ -131,7 +131,7 @@ listComponents().filter(c => !c.standard).map(c => c.id);
 
 ## Where they are read
 
-- **The application checks** (`src/apps/apps/checks.ts`): `componentNamed` is
+- **The application checks** (`src/agents/agents/checks.ts`): `componentNamed` is
   `getComponent`, and `checkApp` says an application is not ready when its
   `interface.components`, or a node of its `surface`, names a component the catalog does
   not have — the same sentences as `app_problems` in Agentspecs.

@@ -11,7 +11,7 @@
  */
 
 import { DISPLAY_META_KEY } from '@datalayer/reactor/ui';
-import { PAP_SIGN_IN_TYPE } from '../../apps/plugins/poppy-sign-in';
+import { PAP_SIGN_IN_TYPE } from '../../agents/plugins/poppy-sign-in';
 
 const EXPIRES_AT = '2026-10-12T12:15:00+00:00';
 const DEVICE_PAGE = 'https://manzanita.example/device?user_code=WDJB-MJHT';

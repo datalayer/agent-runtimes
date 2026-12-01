@@ -65,7 +65,7 @@ import { extractChatMessagesFromFullContext } from './fullContextMessages';
 import {
   ToolCardSendContext,
   type ToolCardSend,
-} from '../../apps/toolCards/kit';
+} from '../../agents/toolCards/kit';
 import {
   generateMessageId,
   generateSessionUid,

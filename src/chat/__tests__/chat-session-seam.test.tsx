@@ -24,7 +24,7 @@ import { Chat } from '../Chat';
 import {
   AgentSessionAction,
   type SessionActionContribution,
-} from '../../apps/core';
+} from '../../agents/core';
 import type { ChatProps } from '../Chat';
 import type { ToolCallUpdateContext } from '../../types/chat';
 

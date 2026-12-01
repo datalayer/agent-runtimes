@@ -22,7 +22,7 @@ import {
   PRODUCT_CARDS_WORDS,
   ProductGrid,
   readProductCards,
-} from '../../apps/plugins/product-cards';
+} from '../../agents/plugins/product-cards';
 import { poppyToolOf } from './poppy';
 
 type Data = Record<string, unknown>;
