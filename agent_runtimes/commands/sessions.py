@@ -62,12 +62,6 @@ errors = Console(stderr=True, soft_wrap=True)
 #: Where the local runtime answers when nothing names one.
 DEFAULT_SERVER = "http://localhost:8000"
 
-#: The old verbs, retired: each answers with this sentence.
-RETIRED = {
-    "threads": "`agent specs threads` is retired: list your conversations with `agent sessions list [--agent <id>]`.",
-    "feedback": "`agent specs feedback` is retired: read what people said of a conversation with `agent sessions feedback <uid>`.",
-}
-
 
 class SessionsRefused(RuntimeError):
     """What the runtime refused, in its sentence."""
@@ -204,7 +198,10 @@ def _record_listing(params: Dict[str, Any]) -> Dict[str, Any]:
     kept = [
         session
         for session in live
-        if (not app_id or app_id in (session["agentspec_uid"], session["deployment_uid"]))
+        if (
+            not app_id
+            or app_id in (session["agentspec_uid"], session["deployment_uid"])
+        )
         and (params.get("archived") or not session["archived"])
     ]
     limit = int(params.get("limit") or 50)
@@ -383,7 +380,9 @@ def start_over_command(row: Any) -> List[str]:
     place = "--cloud" if row.where == ON_DATALAYER else "--local"
     if row.kind == "runtime-agent":
         return ["-a", row.agent, place]
-    return ["specs", "run", row.agentspec_uid] + (["--cloud"] if place == "--cloud" else [])
+    return ["specs", "run", row.agentspec_uid] + (
+        ["--cloud"] if place == "--cloud" else []
+    )
 
 
 def agent_program() -> str:
@@ -806,9 +805,7 @@ def _delete_each() -> None:
 
 @app.command(name="list")
 def list_sessions(
-    app_id: str = typer.Option(
-        "", "--agent", help="One agent's sessions, by its id."
-    ),
+    app_id: str = typer.Option("", "--agent", help="One agent's sessions, by its id."),
     archived: bool = typer.Option(
         False, "--archived", help="The archived ones too; each is marked `archived`."
     ),
@@ -1165,19 +1162,12 @@ def feedback(
         console.print(line, markup=False)
 
 
-def retired(verb: str) -> str:
-    """The sentence a retired `agent specs` verb answers with."""
-    return RETIRED[verb]
-
-
 __all__ = [
     "DEFAULT_SERVER",
-    "RETIRED",
     "SessionsRefused",
     "app",
     "listed_sessions",
     "print_sessions_table",
-    "retired",
     "session_line",
     "show_lines",
     "use_client",

@@ -626,17 +626,6 @@ async def websocket_endpoint(websocket: WebSocket, agent_id: str) -> None:
                     adapter = ACPTransport(agent)
                     _adapters[session_id] = adapter
 
-            # Legacy method name: acp.session.new
-            elif message.method == "acp.session.new":
-                # Create new session
-                response = await _handle_new_session(
-                    websocket, message, agent, agent_info
-                )
-                session_id = response.get("session_id")
-                if session_id:
-                    adapter = ACPTransport(agent)
-                    _adapters[session_id] = adapter
-
             # ACP spec method: session/prompt. On a task of its own, so this
             # loop goes on reading while the prompt runs: the `session/cancel`
             # that stops it arrives on this same connection.
@@ -667,20 +656,6 @@ async def websocket_endpoint(websocket: WebSocket, agent_id: str) -> None:
                 )
                 prompts.add(prompting)
                 prompting.add_done_callback(prompts.discard)
-
-            # Legacy method name: acp.session.run
-            elif message.method == "acp.session.run":
-                # Run agent on input
-                if not session_id or await sessions.load_session(session_id) is None:
-                    await _send_error(
-                        websocket,
-                        message.id,
-                        ACPErrorCode.SESSION_NOT_FOUND,
-                        "No active session",
-                    )
-                    continue
-
-                await _handle_run(websocket, message, session_id, agent, adapter)
 
             # ACP spec method: session/load. The session is read from the
             # protocol state store, whichever process made it, and its
@@ -1643,110 +1618,6 @@ def _fields(data: Any) -> dict[str, Any]:
     if isinstance(data, dict):
         return data
     return dict(vars(data)) if hasattr(data, "__dict__") else {}
-
-
-async def _handle_run(
-    websocket: WebSocket,
-    message: ACPMessage,
-    session_id: str,
-    agent: BaseAgent,
-    adapter: ACPTransport | None,
-) -> None:
-    """
-    Handle legacy acp.session.run method.
-    """
-    params = message.params or {}
-    input_data = params.get("input", [])
-    stream = params.get("stream", True)
-    metadata = params.get("metadata")
-    # A model the run names is one the session's agent offers, or it is refused.
-    refusal = await _run_model_refusal(
-        session_id, metadata.get("model") if isinstance(metadata, dict) else None
-    )
-    if refusal:
-        await _send_error(websocket, message.id, ACPErrorCode.INVALID_PARAMS, refusal)
-        return
-
-    # Convert input to context
-    from ..adapters.base import AgentContext
-
-    messages = []
-    for item in input_data:
-        if isinstance(item, dict) and "content" in item:
-            messages.append(
-                {
-                    "role": item.get("role", "user"),
-                    "content": item["content"],
-                }
-            )
-        elif isinstance(item, str):
-            messages.append(
-                {
-                    "role": "user",
-                    "content": item,
-                }
-            )
-
-    # The prompt is the last user message, and what came before it is the
-    # conversation the adapter is given: the prompt is not part of that.
-    last = max(
-        (index for index, msg in enumerate(messages) if msg.get("role") == "user"),
-        default=None,
-    )
-    prompt = messages[last].get("content", "") if last is not None else ""
-    context = AgentContext(
-        session_id=session_id,
-        conversation_history=messages[:last] if last is not None else messages,
-        metadata=params.get("metadata", {}),
-    )
-
-    try:
-        if stream and hasattr(agent, "stream"):
-            # Streaming response
-            async for event in agent.stream(prompt, context):
-                notification = ACPMessage(
-                    method="acp.session.notify",
-                    params={
-                        "session_id": session_id,
-                        "event": event,
-                    },
-                )
-                await websocket.send_json(notification.model_dump())
-
-            # Send final result
-            await websocket.send_json(
-                ACPMessage(
-                    id=message.id,
-                    result={
-                        "status": "completed",
-                        "session_id": session_id,
-                    },
-                ).model_dump()
-            )
-        else:
-            # Non-streaming response
-            response = await agent.run(prompt, context)
-
-            await websocket.send_json(
-                ACPMessage(
-                    id=message.id,
-                    result={
-                        "status": "completed",
-                        "session_id": session_id,
-                        "output": response.content,
-                        "tool_calls": [tc for tc in (response.tool_calls or [])],
-                    },
-                ).model_dump()
-            )
-
-    except Exception as e:
-        logger.error(f"Agent run error: {e}")
-        await _send_error(
-            websocket,
-            message.id,
-            ACPErrorCode.INTERNAL_ERROR,
-            f"Agent execution failed: {str(e)}",
-        )
 
 
 async def _handle_permission_response(

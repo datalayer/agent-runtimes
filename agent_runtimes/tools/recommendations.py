@@ -32,7 +32,7 @@ state, a page of the Space the agent is granted to write, the same page
 when the same period is reported again) and sends it through the
 agent's channels with the page's link. The page is the agent's
 own report, built here from its record and not by its model, written as
-itself and signed (`apps.saving`'s authorship and signature); the tool says
+itself and signed (`agents.saving`'s authorship and signature); the tool says
 that it writes, so an agent does it alone only under a rule naming the
 tool. With no Space granted to write, the report is text only and its answer
 says so.

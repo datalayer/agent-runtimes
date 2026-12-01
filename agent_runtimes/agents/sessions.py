@@ -744,7 +744,7 @@ class LiveSession:
     remembered_turns: int = 0
     """How many of its turns its agent's memory was given already."""
     switches: ConversationSwitches = field(default_factory=ConversationSwitches)
-    """What the conversation switched of its agent's MCP tools and skills: in force during its turns alone (`apps.switches`)."""
+    """What the conversation switched of its agent's MCP tools and skills: in force during its turns alone (`agents.switches`)."""
 
     # The code's, for an agent written in Python.
     host: Any = None

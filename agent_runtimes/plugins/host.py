@@ -4,7 +4,7 @@
 """The runtime's plugin host for the session: the points read, the
 refusals kept, ``agent plugins`` answered.
 
-The platform is the runtime's own (``apps.plugins.PLATFORM``, one per
+The platform is the runtime's own (``agents.plugins.PLATFORM``, one per
 process) with the ``agent-runtimes`` reactor extension registered on it, as
 the protocols register theirs (``protocols_platform``), and every other
 extension installed beside it discovered under

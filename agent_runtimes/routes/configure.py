@@ -1077,7 +1077,6 @@ async def export_agent_context_csv(
         ...,
         description="Agent ID to export context for",
     ),
-    truncate_message_chars: int = 200,
 ) -> dict[str, Any]:
     """
     Export per-step usage data as CSV text.
@@ -1087,7 +1086,6 @@ async def export_agent_context_csv(
 
     Args:
         agent_id: The unique identifier of the agent.
-        truncate_message_chars: Unused, kept for backward compatibility.
 
     Returns:
         Dict containing filename and CSV content.

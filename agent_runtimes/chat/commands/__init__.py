@@ -24,7 +24,7 @@ repository can ship a slash command without editing this file.
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional, TypeAlias
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional
 
 from agent_runtimes.agent.commands import (
     CommandArgSpec,
@@ -38,14 +38,9 @@ from agent_runtimes.agent.discovery import discover_slash_commands
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-#: The registry's spec is the command type. The old name is kept because the
-#: terminal UI and its completer are written against it.
-SlashCommand: TypeAlias = SlashCommandSpec
-
 __all__ = [
     "CommandArgSpec",
     "CommandCollisionError",
-    "SlashCommand",
     "SlashCommandRegistry",
     "SlashCommandSpec",
     "build_commands",
@@ -248,7 +243,7 @@ def build_commands(
     tux: "CliTux",
     eggs: bool = False,
     jupyter_url: Optional[str] = None,
-) -> dict[str, SlashCommand]:
+) -> dict[str, SlashCommandSpec]:
     """Build all slash commands, binding handlers to the tux instance.
 
     Returns:

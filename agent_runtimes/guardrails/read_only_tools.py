@@ -22,7 +22,7 @@ never taken for a reader).
 
 What else may ask is decided elsewhere and is not loosened by this default:
 an agent spec's approval patterns (``ToolsGuardrailCapability``), an
-agent's Rules (``apps.enforcement``) and the Shield's policies each ask
+agent's Rules (``agents.enforcement``) and the Shield's policies each ask
 on their own.
 
 @module agent_runtimes.guardrails.read_only_tools

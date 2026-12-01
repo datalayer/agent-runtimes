@@ -7,7 +7,7 @@ Every route of the runtime that is not public, an agent's own or
 self-proving answers a caller that proved the runtime is theirs
 (`callers.proves_the_runtime`): the runtime's own token or its owner's
 Datalayer token, from the machine itself as from anywhere else, but for the
-few routes a skill's script calls from the sandbox. `apps.anonymous_shared.OwnersOnly` holds them to it,
+few routes a skill's script calls from the sandbox. `agents.anonymous_shared.OwnersOnly` holds them to it,
 served and logged in ``log`` mode, refused in ``enforce`` mode; and the
 sandbox's own credentials are said to such a caller alone.
 
@@ -25,7 +25,7 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient, WebSocketDenialResponse
 
-from agent_runtimes.agents import callers, anonymous_shared
+from agent_runtimes.agents import anonymous_shared, callers
 from agent_runtimes.agents.callers import Caller, CallerRefused
 
 OUTSIDE = ("203.0.113.9", 40000)
@@ -353,19 +353,16 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
     # The chat's reads of its models are the owner's on a runtime of their own.
     assert anonymous_shared.route_class("GET", "/api/v1/configure/models") == "owner"
     monkeypatch.setattr(
-        models, "_AGENTSPEC_INSTANCES", {"shop": {"agentspec_uid": "a", "deployment_uid": "d"}}
+        models,
+        "_AGENTSPEC_INSTANCES",
+        {"shop": {"agentspec_uid": "a", "deployment_uid": "d"}},
     )
     assert anonymous_shared.route_class("GET", card.format("shop")) == "agent"
-    assert (
-        anonymous_shared.route_class("POST", "/api/v1/a2a/agents/shop/")
-        == "agent"
-    )
+    assert anonymous_shared.route_class("POST", "/api/v1/a2a/agents/shop/") == "agent"
     assert anonymous_shared.route_class("GET", card.format("default")) == "owner"
     # On a runtime that serves an agent they are its page's (`path_answered`).
     assert anonymous_shared.held_to_own_routes()
-    assert (
-        anonymous_shared.route_class("GET", "/api/v1/configure/models") == "agent"
-    )
+    assert anonymous_shared.route_class("GET", "/api/v1/configure/models") == "agent"
     assert anonymous_shared.route_class("GET", "/api/v1/configure") == "agent"
     assert (
         anonymous_shared.route_class("PUT", "/api/v1/configure/inference/provider")
@@ -745,11 +742,13 @@ def test_a_runtime_that_is_nobodys_yet_takes_no_persons_token(
     monkeypatch.delenv("DATALAYER_USER_UID")
     client = _client(apps["enforce"])
     assert (
-        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code == 401
+        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code
+        == 401
     )
     # Its own token is its owner's from the start: the platform gives it with the record.
     assert (
-        client.get("/api/v1/runtime-agents", headers=_bearer(SANDBOX_TOKEN)).status_code == 200
+        client.get("/api/v1/runtime-agents", headers=_bearer(SANDBOX_TOKEN)).status_code
+        == 200
     )
 
 
@@ -796,10 +795,13 @@ def test_a_runtime_assigned_with_no_agent_takes_its_owners_token(
     )
     client = _client(apps["enforce"])
     assert (
-        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code == 200
+        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code
+        == 200
     )
     assert (
-        client.get("/api/v1/runtime-agents", headers=_bearer("another-token")).status_code
+        client.get(
+            "/api/v1/runtime-agents", headers=_bearer("another-token")
+        ).status_code
         == 401
     )
 
@@ -825,11 +827,15 @@ def test_the_platform_is_asked_once_for_a_burst_of_calls_whatever_it_answers(
     client = _client(apps["enforce"])
     for _ in range(5):
         assert (
-            client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code
+            client.get(
+                "/api/v1/runtime-agents", headers=_bearer("owner-token")
+            ).status_code
             == 200
         )
         assert (
-            client.get("/api/v1/runtime-agents", headers=_bearer("another-token")).status_code
+            client.get(
+                "/api/v1/runtime-agents", headers=_bearer("another-token")
+            ).status_code
             == 401
         )
     assert a_runtime_of_the_owner.asked == ["owner-token", "another-token"]
@@ -873,7 +879,8 @@ def test_log_mode_serves_a_call_that_proves_nothing_and_says_it_once(
     }
     for _ in range(3):
         answer = client.get(
-            "/api/v1/runtime-agents/default/memory?token=&secret=in-the-query", headers=headers
+            "/api/v1/runtime-agents/default/memory?token=&secret=in-the-query",
+            headers=headers,
         )
         assert answer.status_code != 401
     assert _lines(caplog) == [
@@ -929,10 +936,12 @@ def test_log_mode_is_quiet_for_a_call_that_proved_itself(
     caplog.set_level(logging.WARNING, logger="agent_runtimes.access")
     client = _client(apps["log"])
     assert (
-        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code == 200
+        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code
+        == 200
     )
     assert (
-        client.get("/api/v1/runtime-agents", headers=_bearer(SANDBOX_TOKEN)).status_code == 200
+        client.get("/api/v1/runtime-agents", headers=_bearer(SANDBOX_TOKEN)).status_code
+        == 200
     )
     assert (
         _client(apps["log"], LOOPBACK)

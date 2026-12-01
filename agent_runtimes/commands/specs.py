@@ -18,7 +18,7 @@ Both take ``--enabled-only`` and ``--json``.
 
 Its lifecycle, from `agent_runtimes.commands.agentspecs`: ``validate``,
 ``init``, ``eject``, ``build``, ``package``, ``run``, ``deploy``, ``pull``,
-``protocols``, ``push``, ``threads`` and ``feedback`` (was ``agent apps …``).
+``protocols`` and ``push``.
 
 - ``agent specs default`` shows your default agentspec: the one ``agent``,
   ``agent serve`` and ``agents`` start when none is named, and says when it

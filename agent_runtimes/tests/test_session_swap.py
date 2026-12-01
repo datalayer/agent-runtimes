@@ -1,15 +1,14 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The swap, the old route gone, the Shield on a swap.
+"""The swap, and the Shield on a swap.
 
 `POST /sessions/{uid}/agent` swaps a session's agent in place: refused while
 a turn runs or the harness loads, the new agent bound through the one way
 to reconfigure a running agent, the conversation carried with the sentence
 of what carries appended to it and in the record, the files still listed, a
-harness → framework swap and back; the old `agent/sessions/{id}/agent`
-answers 410 naming the session route and `AgentSession.with_agent` goes
-through the new one; the session's Rules carry, the organization's policy
+harness → framework swap and back; `AgentSession.with_agent` goes
+through it; the session's Rules carry, the organization's policy
 for the new harness is pulled before its first turn, fail closed.
 """
 
@@ -271,19 +270,12 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     ]
 
 
-def test_the_old_agent_route_is_gone_and_the_agent_session_swaps_through_the_new_one(
+def test_the_agent_session_swaps_through_the_session_route(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
     rebinder: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    gone = remote.post(
-        "/api/v1/agent/sessions/session-w003/agent", json={"agent_id": HARNESS_AGENT}
-    )
-    assert (gone.status_code, gone.json()["detail"]) == (
-        410,
-        "A session's agent is swapped at POST /api/v1/agents/sessions/session-w003/agent; this route is gone.",
-    )
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w003")
     import httpx

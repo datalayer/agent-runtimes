@@ -5,7 +5,7 @@
 
 The SDK's reference company publishes *Order Desk* at ``orders.example``;
 ``pap.company.agent`` is the agent over its A2A route. The route here
-answers as the runtime does in a company turn (``apps.poppy_company``): a
+answers as the runtime does in a company turn (``agents.poppy_company``): a
 declared tool's call is proposed, not made, and once the person confirmed the
 exact revision the perform turn redeems its one-use ticket through the
 runtime's ``pap.company.operationTickets`` and makes that one call. A local

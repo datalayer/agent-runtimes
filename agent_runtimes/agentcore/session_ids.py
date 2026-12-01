@@ -5,7 +5,7 @@
 
 AgentCore Runtime takes a ``runtimeSessionId`` of 33 to 256 characters; a
 session uid is 8 to 128 letters, digits, hyphens or underscores
-(``apps.sessions.SESSION_UID``). One fixed rule, applied to every uid
+(``agents.sessions.SESSION_UID``). One fixed rule, applied to every uid
 whatever its length, so that it is always reversible: the uid behind the
 25 characters of `PADDING`. Nothing is ever cut: the shortest uid (8) gives
 33 characters, the longest (128) gives 153.

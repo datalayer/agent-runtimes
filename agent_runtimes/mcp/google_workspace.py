@@ -15,7 +15,7 @@ the runtime makes a toolset of its own, bound to who the run is for, whose
 every HTTP request to the server carries an access token IAM minted
 (``POST /api/iam/v1/oauth2/google-workspace/token``) — asked with
 
-- the person's token naming the agent (``apps.acting``)
+- the person's token naming the agent (``agents.acting``)
   when the agent's connection to Gmail is in the name of who uses it
   (``as: user``);
 - the agent's principal's token when it is in its owner's;

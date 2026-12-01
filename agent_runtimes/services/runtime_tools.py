@@ -83,7 +83,6 @@ def register_agent_tools(
     agent: object,
     tool_ids: List[str],
     agent_id: str | None = None,
-    runtime_name: str | None = None,
     disable_tool_approvals: bool = False,
     decisions: str | None = None,
 ) -> list[str]:
@@ -96,8 +95,7 @@ def register_agent_tools(
     Args:
         agent: Pydantic AI Agent instance exposing ``tool_plain``.
         tool_ids: Tool IDs from Agentspec.
-        agent_id: Runtime agent identifier (unused, kept for API compat).
-        runtime_name: Optional pod name (unused, kept for API compat).
+        agent_id: Runtime agent identifier, named in the decisions' refusal.
         disable_tool_approvals: When true, force all runtime tools to
             ``requires_approval=False`` even if their BackendToolSpec is marked
             manual/approval-required.

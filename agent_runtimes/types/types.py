@@ -902,7 +902,9 @@ class FrameSpec(BaseModel):
         description="The Frames it inherits from, nearest parent first",
     )
     tags: List[str] = Field(default_factory=list)
-    enabled: bool = Field(default=True, description="Whether an agent may name it today")
+    enabled: bool = Field(
+        default=True, description="Whether an agent may name it today"
+    )
     icon: Optional[str] = Field(default=None, description="Icon identifier")
     emoji: Optional[str] = Field(default=None, description="Emoji representation")
     rules: List[str] = Field(default_factory=list)
@@ -2324,7 +2326,7 @@ class Agentspec(BaseModel):
     @field_validator("inference_provider", mode="before")
     @classmethod
     def _normalize_inference_provider(cls, value: Any) -> str:
-        # Keep backward compatibility with previously generated specs that used None.
+        # A spec that says none runs on local inference.
         if value is None or value == "":
             return "local"
         return value
@@ -2659,9 +2661,7 @@ class Agentspec(BaseModel):
     )
     voice: Optional[AgentVoiceSpec] = Field(
         default=None,
-        description=(
-            "Its voice: whether it listens and speaks, with which voice"
-        ),
+        description=("Its voice: whether it listens and speaks, with which voice"),
     )
     identity: Optional[str] = Field(
         default=None,
@@ -3271,9 +3271,7 @@ class AgentPairSpec(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    id: str = Field(
-        ..., description="The pair's id, the same on both of its agents"
-    )
+    id: str = Field(..., description="The pair's id, the same on both of its agents")
     role: Literal["business", "personal_agent"] = Field(
         ..., description="Which side of the pair it is"
     )
@@ -3535,8 +3533,7 @@ class AgentPageOutputSpec(BaseModel):
     component: str = Field(
         default="Text",
         description=(
-            "`Text`, `Image`, `Table` or `Chart`, or a component of the "
-            "agent's own"
+            "`Text`, `Image`, `Table` or `Chart`, or a component of the agent's own"
         ),
     )
     props: Dict[str, Any] = Field(
@@ -3981,7 +3978,8 @@ class AgentSpec(BaseModel):
     version: str = Field(default="0.0.1", description="Agent version")
     name: str = Field(..., description="Display name")
     kind: str = Field(
-        default="chat", description="`chat` (when unsaid), `widget`, `decision` or `worker`"
+        default="chat",
+        description="`chat` (when unsaid), `widget`, `decision` or `worker`",
     )
     description: str = Field(default="", description="What it does")
     tagline: str = Field(default="", description="What it does, in one line")
@@ -4113,7 +4111,9 @@ class AgentSpec(BaseModel):
         """An attribute said `null` kept apart from one left out, as agentspecs reads it."""
         if not isinstance(data, dict):
             return data
-        nulls = [key for key, value in data.items() if value is None and key != "resets"]
+        nulls = [
+            key for key, value in data.items() if value is None and key != "resets"
+        ]
         if not nulls:
             return data
         kept = {key: value for key, value in data.items() if value is not None}

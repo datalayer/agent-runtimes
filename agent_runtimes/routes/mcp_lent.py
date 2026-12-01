@@ -10,7 +10,7 @@ can read. What comes in is Streamable HTTP, passed on to the one URL the handle
 holds, and no other: its headers but the ones that carry the protocol, its body,
 and what the gateway answers, as it comes.
 
-Answered on loopback alone, on any runtime; `apps.anonymous_shared.OwnRoutesOnly` lets it
+Answered on loopback alone, on any runtime; `agents.anonymous_shared.OwnRoutesOnly` lets it
 by on a deployment's. The handle is the address: not known, it is a 404.
 """
 

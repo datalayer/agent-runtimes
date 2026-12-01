@@ -755,7 +755,7 @@ class CodeSandboxManager:
 
         Args:
             start: Whether to start the sandbox if creating new one.
-                   Default is True for backward compatibility.
+                   Default is True.
 
         Returns:
             The configured Sandbox instance.

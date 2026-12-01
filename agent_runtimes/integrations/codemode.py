@@ -223,7 +223,7 @@ class CodemodeIntegration:
             else None,
             "result": execution.results,
             "output": execution.logs.stdout_text if execution.logs else "",
-            "error": error_message,  # Keep for backwards compatibility
+            "error": error_message,
         }
 
     async def call_tool(
@@ -320,7 +320,7 @@ class CodemodeIntegration:
             if execution.code_error
             else None,
             "result": execution.results,
-            "error": error_message,  # Keep for backwards compatibility
+            "error": error_message,
         }
 
     async def search_skills(

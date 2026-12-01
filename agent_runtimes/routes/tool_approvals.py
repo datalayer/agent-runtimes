@@ -4,8 +4,7 @@
 """Local tool approval endpoints served by agent-runtimes.
 
 These endpoints support the sync approval flow without requiring an external
-ai-agents approval backend. A legacy route prefix is also exposed for
-compatibility with existing callers.
+ai-agents approval backend.
 """
 
 from __future__ import annotations
@@ -28,10 +27,6 @@ from agent_runtimes.streams.pubsub import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/tool-approvals", tags=["tool-approvals"])
-legacy_router = APIRouter(
-    prefix="/api/ai-agents/v1/tool-approvals",
-    tags=["tool-approvals"],
-)
 ws_router = APIRouter(
     prefix="/api/ai-agents/v1",
     tags=["tool-approvals"],
@@ -1069,20 +1064,6 @@ async def _delete_approval(approval_id: str) -> ToolApprovalRecord:
 
 @router.websocket("/ws")
 async def tool_approvals_ws(
-    websocket: WebSocket,
-    agent_id: str | None = Query(default=None),
-) -> None:
-    await stream_loop(
-        websocket,
-        agent_id,
-        list_approvals=_list_approvals,
-        decide_approval=_decide_approval_via_ws,
-        delete_approval=_delete_approval_via_ws,
-    )
-
-
-@legacy_router.websocket("/ws")
-async def legacy_tool_approvals_ws(
     websocket: WebSocket,
     agent_id: str | None = Query(default=None),
 ) -> None:

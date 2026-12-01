@@ -52,11 +52,6 @@ def _local_path(user_id: str, agent_id: str | None) -> str:
     if configured:
         return configured
 
-    # Backward-compatible fallback for older env var naming.
-    configured = os.environ.get("AGENT_RUNTIMES_MEM0_SQLITE_PATH", "").strip()
-    if configured:
-        return configured
-
     safe_user = user_id.replace("/", "_") or "default"
     safe_agent = (agent_id or "shared").replace("/", "_")
     # Overridable default; the temp dir is only where an unconfigured dev run lands.

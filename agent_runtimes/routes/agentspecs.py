@@ -103,7 +103,9 @@ RUNS_NONE = "This runtime runs no agent."
 class ConfigureAppRequest(BaseModel):
     """What the companion sends to run an agent."""
 
-    agentspec: Dict[str, Any] = Field(..., description="The agent spec, as its file holds it")
+    agentspec: Dict[str, Any] = Field(
+        ..., description="The agent spec, as its file holds it"
+    )
     env_vars: List[Dict[str, str]] = Field(default_factory=list)
     user_token: Optional[str] = None
     jupyter_sandbox: Optional[str] = None
@@ -330,16 +332,16 @@ async def _visitors_agent(agent: str, request: Request) -> None:
     agent made here as it is first talked to, from what ai-agents shows
     somebody not signed in.
     """
-    from agent_runtimes.agents.principal import a_deployment_is_served
     from agent_runtimes.agents.anonymous_shared import (
         AT_PREFIX,
         OTHER_AGENT,
         AddressRefused,
         ExampleRefused,
+        anonymous_shared_runtime,
         ensure_address_agent,
         ensure_example_agent,
-        anonymous_shared_runtime,
     )
+    from agent_runtimes.agents.principal import a_deployment_is_served
 
     if not (anonymous_shared_runtime() or a_deployment_is_served()):
         return
@@ -386,8 +388,6 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
     follows by. Refused on a runtime that serves no deployment and is not the
     visitors', and to anybody but a visitor.
     """
-    from agent_runtimes.agents.principal import a_deployment_is_served
-    from agent_runtimes.agents.sessions import SessionRefused, agent_app
     from agent_runtimes.agents.anonymous_shared import (
         AT_PREFIX,
         NOT_HERE,
@@ -396,10 +396,12 @@ async def visitor_agent(request: Request) -> Dict[str, str]:
         AddressRefused,
         ExampleRefused,
         agent_of,
+        anonymous_shared_runtime,
         ensure_address_agent,
         ensure_example_agent,
-        anonymous_shared_runtime,
     )
+    from agent_runtimes.agents.principal import a_deployment_is_served
+    from agent_runtimes.agents.sessions import SessionRefused, agent_app
 
     if not (anonymous_shared_runtime() or a_deployment_is_served()):
         raise HTTPException(status_code=404, detail=NOT_HERE)
@@ -1409,7 +1411,7 @@ async def _acts_as(
     """In whose name a session runs: a deployment's principal, else the person.
 
     A deployment's caller is let in by its level first
-    (`apps.opening`), on every request of the session. Its principal's
+    (`agents.opening`), on every request of the session. Its principal's
     token is asked for again with the caller's token when it runs out, as
     every request of the session may.
 
@@ -2100,8 +2102,8 @@ async def _source(uid: str, request: Request) -> Tuple[Any, Caller]:
     or recorded, for its owner; an embed's visitor refused with
     `NOTHING_KEPT`; a stranger's — an organization's admin included — 404.
     """
-    from agent_runtimes.agents.sessions import recorded_session, session_of
     from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
+    from agent_runtimes.agents.sessions import recorded_session, session_of
 
     if session_of(uid) is not None:
         live, _ = await _held(uid, request)

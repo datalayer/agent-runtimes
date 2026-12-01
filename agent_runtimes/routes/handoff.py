@@ -199,32 +199,6 @@ async def create_handoff(session_id: str, body: HandoffRequest) -> HandoffRespon
     )
 
 
-class SwitchAgentRequest(BaseModel):
-    """What the old route took: kept so the refusal reads the body too."""
-
-    agent_id: str = Field(
-        default="", description="Agentspec id, with or without a version"
-    )
-
-
-@router.post("/sessions/{session_id}/agent", status_code=410)
-async def switch_agent(session_id: str, body: SwitchAgentRequest) -> dict[str, Any]:
-    """Gone: a session's agent is swapped at the session route.
-
-    The swap is the session's — its conversation carried, the new agent told
-    in a sentence, the record saying it — which this route never did: it
-    reconfigured the runtime's agent and ignored the session. It answers
-    ``410`` with the sentence naming the route, and nothing else.
-    """
-    raise HTTPException(
-        status_code=410,
-        detail=(
-            f"A session's agent is swapped at POST /api/v1/agents/sessions/{session_id}/agent; "
-            "this route is gone."
-        ),
-    )
-
-
 @router.post("/handoff/exchange")
 async def exchange_handoff(code: str) -> dict[str, Any]:
     """Redeem a handoff code, once.

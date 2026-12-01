@@ -181,20 +181,17 @@ async def get_tools_from_mcp(
 async def get_available_tools(
     base_url: str,
     token: str | None = None,
-    enabled_only: bool = True,
 ) -> list[dict[str, Any]]:
     """
-    Get available tools (backward compatible wrapper).
+    Get available tools.
 
     Args:
         base_url: Server base URL
         token: Authentication token
-        enabled_only: Ignored (kept for backward compatibility)
 
     Returns:
         List of tool dictionaries
     """
-    # Note: enabled_only is ignored as MCP server manages this internally
     return await get_tools_from_mcp(base_url, token)
 
 

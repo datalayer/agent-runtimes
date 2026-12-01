@@ -442,7 +442,7 @@ def announce_runtime_token(host: str, port: int) -> Optional[str]:
 
     The runtime's loopback is no proof of anybody (1.8.9): a client on this
     machine sends the runtime's token, as one elsewhere does
-    (`apps.callers.runtime_token`). ``AGENT_RUNTIMES_TOKEN`` when it is set,
+    (`agents.callers.runtime_token`). ``AGENT_RUNTIMES_TOKEN`` when it is set,
     said by whoever started the server (the CLI, an editor), and then not
     printed; else drawn here, set in the environment so that a reloader's or
     a worker's process takes the same, and printed once on the terminal,

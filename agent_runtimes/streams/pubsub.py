@@ -278,7 +278,7 @@ def _get_agent_mcp_enabled_tools_by_server(
     """Get effective enabled MCP tools per server for an agent.
 
     During a conversation's turn, as that conversation switched them
-    (``apps.switches``): never written to the agent's state.
+    (``agents.switches``): never written to the agent's state.
     """
     from agent_runtimes.agents.switches import enabled_tools_in_force
 
@@ -880,7 +880,7 @@ def build_codemode_status(
                 pass
 
         # 3. Last resort: pick the first available AG-UI adapter. Only used
-        #    when no agent_id is provided (legacy behaviour).
+        #    when no agent_id is provided.
         if not resolved and not agent_id and adapters:
             for _agent_id, agui_transport in adapters.items():
                 try:

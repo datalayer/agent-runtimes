@@ -284,13 +284,13 @@ class CallerVerifier:
 
     async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         """The caller a token is, or `CallerRefused`."""
-        from agent_runtimes.agents.principal import a_deployment_is_served
         from agent_runtimes.agents.anonymous_shared import (
             NOT_HERE,
             ONLY_VISITORS,
-            is_anonymous_audience,
             anonymous_shared_runtime,
+            is_anonymous_audience,
         )
+        from agent_runtimes.agents.principal import a_deployment_is_served
 
         claims = _unverified_claims(token)
         if not claims:
@@ -313,7 +313,10 @@ class CallerVerifier:
                 403,
                 "An embed token reaches an agent, and this runtime runs none.",
             )
-        key = (hashlib.sha256(token.encode()).hexdigest(), agentspec_uid if embed else "")
+        key = (
+            hashlib.sha256(token.encode()).hexdigest(),
+            agentspec_uid if embed else "",
+        )
         remembered = self._verified.get(key)
         if remembered and remembered[1] > self._clock():
             return remembered[0]
@@ -1021,7 +1024,7 @@ def runtime_auth_headers() -> Dict[str, str]:
 #: The few that are its owner's otherwise; each guards itself too (a browser's
 #: page refused, `refuse_unless_a_skill`; on a runtime held to its
 #: agent's routes, only while code the agent was let run is running,
-#: `apps.anonymous_shared.OwnRoutesOnly` and `enforcement.code_is_running`).
+#: `agents.anonymous_shared.OwnRoutesOnly` and `enforcement.code_is_running`).
 SKILL_ROUTES: Tuple[Tuple[frozenset, "re.Pattern[str]"], ...] = (
     # The runtime's agents, to find its only one (the memory skills).
     (frozenset({"GET"}), re.compile(r"^/api/v1/runtime-agents/?$")),
@@ -1278,7 +1281,10 @@ async def reads_the_sandbox_token(scope: Any) -> bool:
         return True
     if proof.reason != "loopback-no-credential":
         return False
-    from agent_runtimes.agents.anonymous_shared import ACCESS_MODE_SCOPE_KEY, access_mode
+    from agent_runtimes.agents.anonymous_shared import (
+        ACCESS_MODE_SCOPE_KEY,
+        access_mode,
+    )
 
     mode = scope.get(ACCESS_MODE_SCOPE_KEY)
     if mode is None:

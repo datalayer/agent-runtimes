@@ -39,7 +39,7 @@ segment; the host, the method and the headers are the runtime's.
 **The pod's loopback only**, as the Space and Library routes are, and never a
 browser's page: a request that carries an ``Origin`` or fetch metadata is
 refused, since on a person's own machine a page reaches the loopback too. On a runtime
-held to its agent's own routes (`apps.anonymous_shared.OwnRoutesOnly`), the
+held to its agent's own routes (`agents.anonymous_shared.OwnRoutesOnly`), the
 identity is answered to the sandbox at any time — it is public there — and
 the events only while code the agent was let run is running.
 
@@ -176,13 +176,13 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
     only deployment it serves, who it runs for; it acts (``acting``: the
     events) for nobody then.
     """
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.agents.principal import (
         deployment_of,
         deployments_served,
         principal_token,
         principal_token_refusal,
     )
-    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.models.models import agentspec_instance_of
     from agent_runtimes.routes.spaces import owner_token
 
@@ -253,17 +253,17 @@ def publication_place_refusal() -> Optional[str]:
     """Why no skill publishes its owner's work from this runtime, or ``None``.
 
     The one predicate of where a publication may be made, read by the gate
-    (`apps.anonymous_shared.sandbox_may_publish`) and by readiness alike: never on the
+    (`agents.anonymous_shared.sandbox_may_publish`) and by readiness alike: never on the
     Anonymous Shared Runtime; on a runtime that serves an agent, only one
     launched for a deployment by its owner (its proof held, ai-agents saying
     so), where the person talking to it is the one whose work it is.
     """
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.agents.principal import (
         a_deployment_is_served,
         kernel_holds_owner_secrets,
         launched_for,
     )
-    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
 
     if anonymous_shared_runtime():
         return VISITORS
@@ -279,12 +279,12 @@ def mail_place_refusal() -> Optional[str]:
     """Why no skill mails from this runtime, or ``None``.
 
     A runtime held to its agent's own routes answers the mail route to
-    nobody in its sandbox (`apps.anonymous_shared.OwnRoutesOnly`), and mailing an
+    nobody in its sandbox (`agents.anonymous_shared.OwnRoutesOnly`), and mailing an
     owner on a visitor's word is not decided: unavailable there, said.
     """
     from agent_runtimes.agents.anonymous_shared import (
-        held_to_own_routes,
         anonymous_shared_runtime,
+        held_to_own_routes,
     )
 
     if anonymous_shared_runtime():
@@ -335,13 +335,13 @@ def _held_identity(agent_id: str = "") -> None:
     Readiness is asked from outside a run: of the agent named when it serves
     a deployment, else of the runtime's only deployment or of its person.
     """
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.agents.principal import (
         deployment_of,
         deployments_served,
         principal_token,
         principal_token_refusal,
     )
-    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.models.models import agentspec_instance_of
 
     if anonymous_shared_runtime() or not _serves_deployments():
@@ -364,12 +364,12 @@ def sandbox_may_ask(method: str, path: str) -> bool:
     """Whether a loopback call is a skill asking who the runtime runs for, or for its events.
 
     On a runtime held to its agent's own routes
-    (`apps.anonymous_shared.OwnRoutesOnly`): the identity at any time — it is the
+    (`agents.anonymous_shared.OwnRoutesOnly`): the identity at any time — it is the
     owner's public face there — and the events only while code the agent was
     let run is running, as its tool calls are. Never on the Anonymous Shared Runtime.
     """
-    from agent_runtimes.agents.enforcement import code_is_running
     from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.enforcement import code_is_running
 
     if anonymous_shared_runtime():
         return False
@@ -530,9 +530,7 @@ async def who_it_runs_for(
         )
         face = _json(answer).get("profile") if answer.status_code == 200 else None
         if not isinstance(face, dict):
-            raise HTTPException(
-                502, "IAM did not say whose agent this runtime serves."
-            )
+            raise HTTPException(502, "IAM did not say whose agent this runtime serves.")
         return _public_face(face, owner)
     answer = await _asked("IAM", "GET", f"{iam}/api/iam/v1/whoami", identity.token)
     if answer.status_code in (401, 403):

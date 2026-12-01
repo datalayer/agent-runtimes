@@ -131,7 +131,7 @@ def console_connect(
         raise typer.Exit(1)
 
 
-# For backward compatibility, make connect the default command
+# `agent console` with no subcommand connects.
 @app.callback(invoke_without_command=True)
 def console_callback_default(
     ctx: typer.Context,

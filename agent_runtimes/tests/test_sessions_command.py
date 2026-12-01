@@ -2,8 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """`agent sessions …`: one command per verb against a fake runtime —
-the real session routes in process, the command's client the test's — and
-the retired `agent specs threads|feedback` answering with their sentence.
+the real session routes in process, the command's client the test's.
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ from typer.testing import CliRunner
 from agent_runtimes.agents import sessions
 from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
 from agent_runtimes.commands import sessions as command
-from agent_runtimes.commands.agentspecs import app as apps_app
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
@@ -231,19 +229,3 @@ def test_swap_clone_export_import_resume_end(
         )
     finally:
         managed_policies.use_source(None)
-
-
-def test_the_retired_verbs_answer_with_their_sentence() -> None:
-    threads = runner.invoke(apps_app, ["threads"])
-    assert threads.exit_code == 1
-    assert (
-        "`agent specs threads` is retired: list your conversations with `agent sessions list [--agent <id>]`."
-        in threads.output
-    )
-    feedback = runner.invoke(apps_app, ["feedback", "session-x"])
-    assert feedback.exit_code != 0
-    assert (
-        "`agent specs feedback` is retired" in feedback.output
-        or "No such option" in feedback.output
-        or "Got unexpected extra argument" in feedback.output
-    )

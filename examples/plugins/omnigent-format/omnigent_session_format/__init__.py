@@ -139,8 +139,8 @@ class OmnigentJsonl:
             "record_type": "session",
             "format": FORMAT,
             "uid": str(meta.get("id") or "omnigent-session"),
-            "app": {
-                "id": str(meta.get("app_id") or facts.get("app_id") or ""),
+            "agentspec": {
+                "id": str(meta.get("agentspec_id") or facts.get("agentspec_id") or ""),
                 "version": int(meta.get("agentspec_version") or 0),
             },
             "agent": str(meta.get("agent_id") or ""),

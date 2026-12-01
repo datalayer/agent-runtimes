@@ -5,7 +5,7 @@
 
 On a person's own machine a page they opened in a browser reaches the
 runtime's loopback, where the address alone stood for a skill. What these
-tests hold, with one check for every route (`apps.callers`):
+tests hold, with one check for every route (`agents.callers`):
 
 - a route only a skill calls (who the runtime runs for and its events, the
   Library publication, a file kept in a Space, the mail to its person)

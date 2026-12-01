@@ -216,20 +216,10 @@ class PydanticAIAdapter(BaseAgent):
         """Build a codemode toolset from the configured builder."""
         if not self._codemode_builder:
             return None
-        try:
-            return self._codemode_builder(
-                self._selected_mcp_servers,
-                enable_discovery_tools,
-            )
-        except TypeError:
-            # Backward compatibility: older builders only accept servers.
-            if enable_discovery_tools:
-                return self._codemode_builder(self._selected_mcp_servers)
-            logger.warning(
-                "PydanticAIAdapter [%s]: codemode builder does not support sandbox-only rebuild",
-                self._name,
-            )
-            return None
+        return self._codemode_builder(
+            self._selected_mcp_servers,
+            enable_discovery_tools,
+        )
 
     def _extract_tools(self) -> None:
         """

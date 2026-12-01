@@ -750,7 +750,7 @@ class MCPLifecycleManager:
             # This ordering lets config.env reference extra_env values via ${VAR}.
             # Without the secrets a configure gave for other servers.
             env = env_for_server(os.environ, config)
-            # A deployment's agent acts as its principal (`apps/principal`):
+            # A deployment's agent acts as its principal (`agents/principal`):
             # a server of the catalogue asking for `${DATALAYER_API_KEY}` on a
             # runtime launched without one — a pool runtime a hosted page or
             # the keeper gave an agent — sends the principal's token,

@@ -768,7 +768,7 @@ class AGUITransport(BaseTransport):
                 set_request_identities(identities_from_request)
                 set_request_user_jwt(metric_user_jwt_token)
                 # The run's frontend tools, which the page runs: a visitor
-                # calls them as anybody does (`apps.page_tools`). Set for the
+                # calls them as anybody does (`agents.page_tools`). Set for the
                 # whole request, as the identities are.
                 from ..agents.page_tools import tool_names_of, use_run_frontend_tools
 

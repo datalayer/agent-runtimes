@@ -608,7 +608,7 @@ async def _wrap_streaming_body_with_approvals(
                         tool_name = (
                             event.get("toolName") or event.get("tool_name") or ""
                         )
-                        # For legacy tool-input-available events, keep approval tool filtering.
+                        # A tool-input-available event is kept for an approval tool alone.
                         if event_type == "tool-input-available":
                             variants = {
                                 tool_name,
@@ -1184,7 +1184,7 @@ class VercelAITransport(BaseTransport):
             )
 
         # Convert string tool IDs to pydantic-ai v2 native tool capabilities.
-        # The frontend still uses `builtinTools` naming for compatibility.
+        # The page names them `builtinTools`.
         request_native_capabilities = []
         if builtin_tools_input:
             try:

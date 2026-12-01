@@ -12,9 +12,8 @@ from typing import Any, Dict, List
 
 import httpx
 import pytest
-from typer.testing import CliRunner
 
-from agent_runtimes.agents import AgentspecHost, Agent, Feedback, Session
+from agent_runtimes.agents import Agent, AgentspecHost, Feedback, Session
 from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.agents.session import MemoryChannel
 from agent_runtimes.agents.threads import (
@@ -210,17 +209,3 @@ def test_a_persons_threads_and_a_threads_feedback_are_read() -> None:
     ]
     with pytest.raises(ThreadsRefused, match=r"\(403\): Not yours."):
         thread_feedback(_ai_agents([], status=403), "s-1")
-
-
-def test_agent_apps_threads_and_feedback_are_retired_naming_the_session_verbs() -> None:
-    """`agent specs threads|feedback` are retired: each answers
-    a sentence naming `agent sessions …`, and forwards to nothing."""
-    from agent_runtimes.commands import agentspecs as commands
-
-    runner = CliRunner()
-    listed = runner.invoke(commands.app, ["threads"])
-    assert listed.exit_code != 0
-    assert "agent sessions list" in listed.output
-    feedback = runner.invoke(commands.app, ["feedback"])
-    assert feedback.exit_code != 0
-    assert "agent sessions feedback" in feedback.output

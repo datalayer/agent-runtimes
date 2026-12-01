@@ -27,9 +27,6 @@ class AgentStreamMessage(BaseModel):
     agent_id: str | None = Field(default=None, alias="agentId")
     timestamp: str = Field(default_factory=_utc_now_iso)
     payload: dict[str, Any] = Field(default_factory=dict)
-    # Legacy compatibility with existing websocket consumers.
-    event: str | None = None
-    data: dict[str, Any] | None = None
 
     @classmethod
     def create(
@@ -43,8 +40,6 @@ class AgentStreamMessage(BaseModel):
             type=type,
             payload=payload,
             agentId=agent_id,
-            event=type,
-            data=payload,
         )
 
 

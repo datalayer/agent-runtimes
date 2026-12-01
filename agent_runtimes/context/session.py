@@ -559,11 +559,11 @@ class ContextSnapshot:
     current_user_tokens: int = 0  # Current user message
     current_assistant_tokens: int = 0  # Current assistant response
 
-    # Legacy/aggregate fields for backward compatibility
+    # Aggregates
     history_tokens: int = (
         0  # Total history: history_user_tokens + history_assistant_tokens
     )
-    current_message_tokens: int = 0  # Alias for current_user_tokens
+    current_message_tokens: int = 0  # The same as current_user_tokens
     assistant_message_tokens: int = (
         0  # Total assistant: history_assistant + current_assistant
     )
@@ -1591,11 +1591,11 @@ def extract_context_snapshot(
         except Exception as e:
             logger.debug("Could not extract message history: %s", e)
 
-    # Compute aggregate fields for backward compatibility
+    # Compute aggregate fields
     snapshot.history_tokens = (
         snapshot.history_user_tokens + snapshot.history_assistant_tokens
     )
-    snapshot.current_message_tokens = snapshot.current_user_tokens  # Alias
+    snapshot.current_message_tokens = snapshot.current_user_tokens
 
     # Calculate totals (including tool usage)
     snapshot.total_tokens = (

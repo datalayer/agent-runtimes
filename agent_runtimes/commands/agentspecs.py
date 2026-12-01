@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Agent specs, their lifecycle: `agent specs validate|init|eject|build|package|run|deploy|pull|protocols|push|threads|feedback`.
+"""Agent specs, their lifecycle: `agent specs validate|init|eject|build|package|run|deploy|pull|protocols|push`.
 
 Merged into `agent specs` (`agent_runtimes.commands.specs`), beside `list`,
 `search` and `default`. An agent is kept as an agent spec, a YAML file reviewed like code
@@ -270,9 +270,7 @@ def validate_file(
             str(path), NOT_READY, problems=[f"The file cannot be read: {error}"]
         )
     if not isinstance(data, dict):
-        return Report(
-            str(path), NOT_READY, problems=["The file is not an agent."]
-        )
+        return Report(str(path), NOT_READY, problems=["The file is not an agent."])
     try:
         application = module.resolve_agent(module.parse_agent(data))
     except module.AgentError as error:
@@ -761,7 +759,11 @@ def _attach_report(path: Path, report: Report, agentspec_uid: str) -> bool:
     base_url = str(make_client()[0].urls.ai_agents_url).rstrip("/")
     try:
         validation.attach(
-            store.http, base_url, agentspec_uid=agentspec_uid, version=item.version, report=ran
+            store.http,
+            base_url,
+            agentspec_uid=agentspec_uid,
+            version=item.version,
+            report=ran,
         )
     except validation.AttachRefused as refused:
         report.tests_says += f" Not attached: {refused}"
@@ -843,7 +845,9 @@ def _safety_of(
         )
         return False
     if cloud:
-        return _safety_in_cloud(path, report, cases, agentspec_uid, yes=yes, quiet=quiet)
+        return _safety_in_cloud(
+            path, report, cases, agentspec_uid, yes=yes, quiet=quiet
+        )
     return _safety_here(application, report, cases, judge)
 
 
@@ -1370,7 +1374,9 @@ def configure_on(
             body["user_token"] = make_client()[1]
         except NotSignedIn:
             pass
-    response = httpx.post(f"{base_url}/api/v1/agents/configure", json=body, timeout=120.0)
+    response = httpx.post(
+        f"{base_url}/api/v1/agents/configure", json=body, timeout=120.0
+    )
     if response.status_code == 422:
         detail = response.json().get("detail") or {}
         problems = detail.get("problems") if isinstance(detail, dict) else [str(detail)]
@@ -2053,7 +2059,9 @@ class ResumeRefused(RuntimeError):
     """Why an agent's session is not resumed from the terminal, in a sentence."""
 
 
-def resumed_application(agentspec_uid: str, catalogue: Any = None, store: Any = None) -> Any:
+def resumed_application(
+    agentspec_uid: str, catalogue: Any = None, store: Any = None
+) -> Any:
     """The agent a paused session is a session of, to start it again:
     the catalogue's by its id, else the one the person keeps in the Studio,
     as ``(document, studio_uid)`` — ``studio_uid`` the uid its sessions are
@@ -2228,7 +2236,9 @@ def deployed_application(
         )
     document = yaml.safe_load(text)
     if not isinstance(document, dict):
-        raise ResumeRefused(f"The agent {deployment.agentspec_uid} holds no agent spec.")
+        raise ResumeRefused(
+            f"The agent {deployment.agentspec_uid} holds no agent spec."
+        )
     return document, {
         "agentspec_uid": deployment.agentspec_uid,
         "deployment_uid": deployment.uid,
@@ -2281,9 +2291,7 @@ def stop_or_finish(
         finish_cloud(launch, keep=keep)
         return
     if launch.stop():
-        say(
-            f"Stopped {launch.said} {launch.runtime_name}: the agent never ran on it."
-        )
+        say(f"Stopped {launch.said} {launch.runtime_name}: the agent never ran on it.")
     else:
         say(
             f"Could not stop {launch.said} {launch.runtime_name}: stop it with "
@@ -2388,9 +2396,7 @@ def resume_agent_session(
         elif runtime:
             # Joined: the agent is configured there already.
             if not speak_ag_ui(base_url):
-                raise ResumeRefused(
-                    f"The agent's agent on {runtime} does not answer."
-                )
+                raise ResumeRefused(f"The agent's agent on {runtime} does not answer.")
         else:
             try:
                 configure_on(base_url, document, agentspec_uid=studio_uid or None)
@@ -2632,42 +2638,3 @@ def apps_push(
         "unchanged": f"Nothing to save: version {version} is this file.",
     }[done]
     console.print(f"[green]✓[/green] {said}")
-
-
-def _ai_agents() -> Any:
-    """A client of ai-agents as the caller, or a said exit."""
-    import logging
-
-    import httpx
-
-    from agent_runtimes.agent.launch import NotSignedIn, make_client
-
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    try:
-        client, token = make_client()
-    except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer login`.")
-        raise typer.Exit(1)
-    return httpx.Client(
-        base_url=str(client.urls.ai_agents_url).rstrip("/"),
-        headers={"Authorization": f"Bearer {token}"},
-        timeout=20.0,
-    )
-
-
-@app.command(name="threads", hidden=True)
-def apps_threads() -> None:
-    """Retired: `agent sessions list` lists your conversations."""
-    from agent_runtimes.commands.sessions import retired
-
-    console.print(f"[red]✗[/red] {retired('threads')}")
-    raise typer.Exit(1)
-
-
-@app.command(name="feedback", hidden=True)
-def apps_feedback() -> None:
-    """Retired: `agent sessions feedback <uid>` reads what people said."""
-    from agent_runtimes.commands.sessions import retired
-
-    console.print(f"[red]✗[/red] {retired('feedback')}")
-    raise typer.Exit(1)

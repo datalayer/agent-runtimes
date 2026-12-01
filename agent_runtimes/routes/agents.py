@@ -66,6 +66,7 @@ from ..models.models import (
     remember_agentspec_instance,
     resolve_model_for_inference_provider,
 )
+from ..node_mode import is_node_enabled
 from ..services import (
     SandboxVariant,
     create_codemode_toolset,
@@ -79,13 +80,8 @@ from ..services import (
 )
 from ..specs.agents import AGENTSPECS
 from ..specs.agents import list_agentspecs as list_library_agents
+from ..specs.events import EVENT_KIND_AGENT_ASSIGNED
 from ..specs.library import get_library_agent_spec
-
-try:
-    from ..specs.events import EVENT_KIND_AGENT_ASSIGNED
-except Exception:  # pragma: no cover - compatibility fallback during regen drift
-    EVENT_KIND_AGENT_ASSIGNED = "agent-assigned"
-from ..node_mode import is_node_enabled
 from ..specs.models import DEFAULT_MODEL
 from ..tools.decisions import (
     NoDecisions,
@@ -297,7 +293,7 @@ def _catalogue_tools_deferred(approvals_disabled: bool, running_app: Any) -> boo
 
     Never for the agent an agent extends: its Rules decide every tool call, and
     *Ask me first* asks the person through the tool-approvals service before
-    the call runs (`apps.enforcement`). Deferred, the call ended its run
+    the call runs (`agents.enforcement`). Deferred, the call ended its run
     with pydantic-ai's error instead, since the agent an agent extends takes no
     ``DeferredToolRequests`` (seen 16 October 2026 with ``runtime-send-mail``
     on a hosted agent).
@@ -2101,12 +2097,11 @@ async def create_agent(
         # in its owner's account to a server outside the gateway take their
         # secrets from the platform account's own alone, for that account's
         # deployment (`battle_books`): the Traveller's google-maps.
+        from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
         from agent_runtimes.agents.battle_books import (
             owners_secret_servers,
             owners_secrets_of,
         )
-        from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
-
         from agent_runtimes.agents.loading import connections_of
 
         app_connections = connections_of(request.agentspec)
@@ -2228,6 +2223,7 @@ async def create_agent(
             # A deployment's agent acts as its agent's principal, with
             # the token ai-agents mints for it from the caller's: it is not
             # made without one.
+            from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
             from agent_runtimes.agents.principal import (
                 DeploymentCodeUnread,
                 PrincipalTokenMissing,
@@ -2235,7 +2231,6 @@ async def create_agent(
                 ensure_principal_token,
                 read_deployment_code,
             )
-            from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
 
             serving_deployment = deployment_of(request.agentspec_instance)
             # The version's own code is the deployment's, read from it: a request never brings code of its own (`app_code` is
@@ -2564,8 +2559,7 @@ async def create_agent(
                             agent_id,
                         )
                     else:
-                        # Backward-compatible fallback for simple/dummy managers
-                        # used in tests that only expose configure/get_sandbox.
+                        # A manager without per-agent sandboxes gives its one sandbox.
                         # jupyter_sandbox URL is already applied above when provided;
                         # without URL, manager may start local jupyter (standalone).
                         await asyncio.to_thread(sandbox_manager.get_sandbox)
@@ -2663,8 +2657,7 @@ async def create_agent(
                         )
                         logger.info(f"Per-agent Jupyter sandbox ready for '{agent_id}'")
                     else:
-                        # Backward-compatible fallback for simple managers used
-                        # in tests that expose only get_sandbox().
+                        # A manager without per-agent sandboxes gives its one sandbox.
                         shared_sandbox = await asyncio.to_thread(
                             sandbox_manager.get_sandbox
                         )
@@ -2900,9 +2893,7 @@ async def create_agent(
             and running_app.system_prompt_append.strip()
         ):
             final_system_prompt = (
-                final_system_prompt
-                + "\n\n"
-                + running_app.system_prompt_append.strip()
+                final_system_prompt + "\n\n" + running_app.system_prompt_append.strip()
             )
 
         # Create the agent based on the library — or the harness:
@@ -3084,8 +3075,6 @@ async def create_agent(
             }
             if capabilities:
                 agent_kwargs["capabilities"] = capabilities
-            if usage_limits is not None:
-                agent_kwargs["usage_limits"] = usage_limits
             # Its spec's max_tokens and temperature, else the model's own output capacity: a provider's
             # default cut a long-thinking answer before it began (29 November 2026).
             model_settings = model_settings_from(
@@ -3166,7 +3155,9 @@ async def create_agent(
             # The agent instance it serves names every model call it
             # makes through ai-inference, so its owner reads what each
             # agent and deployment spent.
-            serving_app = request.agentspec_instance if running_app is not None else None
+            serving_app = (
+                request.agentspec_instance if running_app is not None else None
+            )
             # A typed-decision model, or a model ai-inference said it does
             # not serve, is refused here, in a sentence, rather than at the
             # first message.
@@ -3213,30 +3204,12 @@ async def create_agent(
             agent_kwargs["capabilities"] = credentials_withheld(
                 list(agent_kwargs.get("capabilities") or [])
             )
-            try:
-                resolved_model = resolve_model_for_inference_provider(
-                    request.model,
-                    request.inference_provider,
-                    agentspec_instance=serving_app,
-                )
-                pydantic_agent = PydanticAgent(resolved_model, **agent_kwargs)
-            except Exception as exc:
-                # Newer/older pydantic-ai builds can reject constructor kwargs
-                # like `usage_limits`; retry without it for compatibility.
-                if "usage_limits" in agent_kwargs and "usage_limits" in str(exc):
-                    logger.warning(
-                        "PydanticAgent constructor rejected usage_limits for agent '%s'; retrying without usage_limits.",
-                        agent_id,
-                    )
-                    agent_kwargs.pop("usage_limits", None)
-                    resolved_model = resolve_model_for_inference_provider(
-                        request.model,
-                        request.inference_provider,
-                        agentspec_instance=serving_app,
-                    )
-                    pydantic_agent = PydanticAgent(resolved_model, **agent_kwargs)
-                else:
-                    raise
+            resolved_model = resolve_model_for_inference_provider(
+                request.model,
+                request.inference_provider,
+                agentspec_instance=serving_app,
+            )
+            pydantic_agent = PydanticAgent(resolved_model, **agent_kwargs)
 
             # Register runtime tools declared in the request/spec.
             register_agent_tools(
@@ -3341,8 +3314,9 @@ async def create_agent(
 
                 def rebuild_codemode_with_skills(
                     new_servers: list[str | dict[str, str]],
+                    enable_discovery_tools: bool = True,
                 ) -> Any:
-                    new_ts = _original_rebuild(new_servers)
+                    new_ts = _original_rebuild(new_servers, enable_discovery_tools)
                     if new_ts is not None and skills_enabled:
                         _sk = next(
                             (
@@ -4347,7 +4321,6 @@ async def update_agent_mcp_servers(
         )
 
         # Check if adapter supports updating MCP servers
-        # Renamed method consistent with new interface
         if hasattr(adapter, "update_mcp_servers"):
             # Log current state
             if hasattr(adapter, "_selected_mcp_servers"):
@@ -4393,10 +4366,6 @@ async def update_agent_mcp_servers(
             # Update the adapter
             adapter.update_mcp_servers(request.selected_mcp_servers)
 
-        elif hasattr(adapter, "update_selected_mcp_servers"):
-            # Legacy fallback if needed (but we changed the adapter)
-            logger.warning("Using legacy update_selected_mcp_servers method")
-            adapter.update_selected_mcp_servers(request.selected_mcp_servers)
         else:
             raise HTTPException(
                 status_code=400,
@@ -6071,7 +6040,9 @@ async def declared_secrets_endpoint(body: DeclaredSecretsRequest) -> dict[str, A
     else:
         declared = _declared_for_agents(list(_agents))
     if body.agentspec:
-        declared = declared.merged(_declared_for_app(body.agentspec, body.agentspec_instance))
+        declared = declared.merged(
+            _declared_for_app(body.agentspec, body.agentspec_instance)
+        )
     return declared.as_names()
 
 
@@ -6611,14 +6582,6 @@ async def trigger_run(
         lib_spec = get_library_agent_spec(agent_spec_id)
         if lib_spec is not None:
             trigger_config = _extract_trigger_config(lib_spec)
-
-    # Legacy fallback: derive by fuzzy-matching spec id from runtime-generated agent_id.
-    if not trigger_config:
-        for spec_id, spec in AGENTSPECS.items():
-            if agent_id.endswith(spec_id.replace("_", "-")) or spec_id in agent_id:
-                agent_spec_id = spec_id
-                trigger_config = _extract_trigger_config(spec)
-                break
 
     # Extract user token from Authorization header
     auth_header = request.headers.get("Authorization", "")

@@ -15,7 +15,7 @@ import os
 import secrets
 from typing import Dict
 
-#: Where the local runtime's token is said (`apps.callers.RUNTIME_TOKEN_ENV`).
+#: Where the local runtime's token is said (`agents.callers.RUNTIME_TOKEN_ENV`).
 RUNTIME_TOKEN_ENV = "AGENT_RUNTIMES_TOKEN"
 
 

@@ -29,6 +29,13 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_runtimes.models import offered
 from agent_runtimes.routes import agents as agent_routes
+from agent_runtimes.tests.test_app_anonymous_shared import (  # noqa: F401
+    AGUI,
+    agui,
+    anonymous_shared_runtime,
+    as_visitor,
+    make_example,
+)
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
@@ -37,13 +44,6 @@ from agent_runtimes.tests.test_app_sessions import (
     events_of,
     remote,  # noqa: F401  (the fixture, registered under its own name)
     runtime,  # noqa: F401  (the fixture, registered under its own name)
-)
-from agent_runtimes.tests.test_app_anonymous_shared import (  # noqa: F401
-    AGUI,
-    agui,
-    as_visitor,
-    make_example,
-    anonymous_shared_runtime,
 )
 
 #: crawler's model and its model_additionals, as the library has them.
@@ -527,35 +527,6 @@ def test_an_acp_prompt_on_another_model_is_refused_and_on_the_agents_runs(
     answered = _acp_turn(acp, kept_agent, told, None)
     assert "error" not in answered, answered
     assert told.models == [QWEN, None]
-
-
-def test_a_legacy_acp_run_on_another_model_is_refused(
-    acp: TestClient, kept_agent: str
-) -> None:
-    from agent_runtimes.routes.acp import AgentInfo, register_agent
-
-    told = _Told()
-    register_agent(told.agent(), AgentInfo(id=kept_agent, name=kept_agent))
-    with acp.websocket_connect(f"/api/v1/acp/ws/{kept_agent}") as websocket:
-
-        def request(identifier: int, method: str, params: Dict[str, Any]) -> Any:
-            websocket.send_json(
-                {"jsonrpc": "2.0", "id": identifier, "method": method, "params": params}
-            )
-            while True:
-                message = websocket.receive_json()
-                if message.get("id") == identifier:
-                    return message
-
-        request(1, "initialize", {"protocolVersion": 1})
-        request(2, "acp.session.new", {"cwd": "/work", "mcpServers": []})
-        refused = request(
-            3,
-            "acp.session.run",
-            {"input": ["Hello"], "stream": False, "metadata": {"model": OPUS}},
-        )
-    assert refused["error"]["message"] == refusal(OPUS)
-    assert told.models == []
 
 
 def test_an_acp_prompt_of_an_agent_whose_models_are_not_known_names_none(

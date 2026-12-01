@@ -14,7 +14,7 @@ task grants, and it reaches exactly this:
 - **Odoo, read only**: one ``datalayer_connection`` detail, the Datalayer MCP
   gateway in the owner's name, ``read``, ``only: ["odoo_accounting_*"]``, and
   the scope ``data:read``. A scene's other members are served the same way,
-  with ``--app <id>`` and one ``--only`` per pattern their servers' tools take.
+  with ``--agent <id>`` and one ``--only`` per pattern their servers' tools take.
   **A pattern matches a tool's own name, which is not its server's name with a
   prefix**: Earthdata's three tools are ``search_earth_datasets``,
   ``search_earth_datagranules`` and ``download_earth_data_granules``, so the
@@ -45,7 +45,7 @@ only) and never printed.
 
     python examples/sales-accounting-a2a/make_temp_key.py --runtime <runtime uid>
     python examples/sales-accounting-a2a/make_temp_key.py --runtime <uid> \
-        --app crop-monitoring --only "search_earth_*"
+        --agent crop-monitoring --only "search_earth_*"
     python examples/sales-accounting-a2a/make_temp_key.py --revoke <grant uid>
 """
 
@@ -63,10 +63,10 @@ from typing import Any, Sequence
 
 import httpx
 
-#: The agent whose route the key is granted to, unless ``--app`` says another:
+#: The agent whose route the key is granted to, unless ``--agent`` says another:
 #: a scene's other members are served the same way (``month-end-close``,
 #: ``crop-monitoring``, ``disaster-assessment``, ``change-detection``).
-APP_ID = "accounting"
+AGENT_ID = "accounting"
 
 #: What the key reaches at the Datalayer MCP gateway, unless ``--only`` says:
 #: the tools of the member's own servers, and nothing else.
@@ -89,9 +89,9 @@ def _details(only: Sequence[str]) -> list[dict[str, Any]]:
     ]
 
 
-def _variables(app_id: str) -> tuple[str, str]:
+def _variables(agent_id: str) -> tuple[str, str]:
     """The variables the key and the address are written as, after the agent's id."""
-    name = re.sub(r"[^A-Z0-9]+", "_", app_id.upper()).strip("_")
+    name = re.sub(r"[^A-Z0-9]+", "_", agent_id.upper()).strip("_")
     return f"VITE_A2A_{name}_KEY", f"VITE_A2A_{name}_URL"
 
 
@@ -156,8 +156,8 @@ def mint(args: argparse.Namespace) -> None:
     if not 0 < args.hours <= 24:
         sys.exit("--hours is more than 0 and at most 24: the grant itself lives a day.")
     owner = _owner_uid(args)
-    key_variable, url_variable = _variables(args.app)
-    task_uid = f"a2a:{args.runtime}:{args.app}:{secrets.token_hex(6)}"
+    key_variable, url_variable = _variables(args.agent)
+    task_uid = f"a2a:{args.runtime}:{args.agent}:{secrets.token_hex(6)}"
     until = datetime.now(timezone.utc) + timedelta(hours=args.hours)
     grant = {
         "task_uid": task_uid,
@@ -233,9 +233,9 @@ def main() -> None:
     )
     parser.add_argument("--org-uid", help="The organization the grant is for, if any.")
     parser.add_argument(
-        "--app",
-        default=APP_ID,
-        help=f"The agent whose A2A route the key is granted to ({APP_ID} when unsaid).",
+        "--agent",
+        default=AGENT_ID,
+        help=f"The agent whose A2A route the key is granted to ({AGENT_ID} when unsaid).",
     )
     parser.add_argument(
         "--only",

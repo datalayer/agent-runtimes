@@ -23,17 +23,17 @@ which is also the policy session the AgentCore Gateway's calls are decided in
 (`mcp.agentcore_gateway.policy_session`).
 A run naming another thread is refused in a sentence. A session this process
 has not held is resumed from its record before the turn runs — the session model's
-resume (`apps.sessions.rebuilt_from_record`): its turns and tool rows
+resume (`agents.sessions.rebuilt_from_record`): its turns and tool rows
 given to the run as the conversation so far.
 
 Each run's ``output`` entry in the record carries its invocation
-(`apps.record.invoked`): ``{target: agentcore, started_at, ended_at, seconds,
+(`agents.record.invoked`): ``{target: agentcore, started_at, ended_at, seconds,
 microvm_started_at}`` — when the invocation arrived, when its run ended, the
 wall time between (what the usage reads as invocation hours), and when this
 process, the microVM's, started.
 
 A runtime the platform deployed for an agent (``AGENTCORE_DEPLOYMENT_UID``)
-runs the deployment's agent, made as an always-on deployment's runtime makes it (`apps.deployments.deployment_runtime_payload`):
+runs the deployment's agent, made as an always-on deployment's runtime makes it (`agents.deployments.deployment_runtime_payload`):
 its agent spec and the deployment as its instance, read from ai-agents with the first
 caller's token, once the secrets its MCP servers and skills declare were read
 at IAM as the caller and given to this process (`secrets`: never in the image,
@@ -181,7 +181,7 @@ MICROVM_STARTED = time.time()
 
 
 def _invoked(started: Optional[float]) -> Any:
-    """Hold, for the run, when its invocation arrived (`apps.record.invoked`)."""
+    """Hold, for the run, when its invocation arrived (`agents.record.invoked`)."""
     from agent_runtimes.agents.record import invoked
 
     return invoked(
