@@ -71,7 +71,7 @@ as the person, with their own token, never as a Preview.
   the gateway's refusal in its sentence.
 - **A Preview's session** runs as the **person**: the agent was made without a
   deployment, its model called on the runtime's own token. It is **held to
-  its agent's Space grants** (decided 2026-10-06), as its
+  its agent's Space grants**, as its
   deployments are: as it opens, and on each request, the runtime asks
   ai-agents with the person's token (`POST /api/ai-agents/v1/agents/{agentspec_uid}/preview-token`,
   with the `permissions` of the agent spec it runs) for a token of theirs
@@ -114,7 +114,7 @@ for a **host token**, which ai-agents issued and answers for
 (`/agents/hosts/whoami`). When the host user never linked, the host exchanges
 with `visitor: true`, and ai-agents answers only when the installation's owner
 opened the deployment to visitors. The runtime takes such a token as a
-**visitor of that one deployment** (1.5.90):
+**visitor of that one deployment**:
 
 - it opens a session of the deployment its token was issued for, and of no
   other (`403`, *This host token runs a session of the deployment it was

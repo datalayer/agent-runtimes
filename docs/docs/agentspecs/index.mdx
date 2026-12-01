@@ -54,33 +54,10 @@ If you already have agentspecs checked out elsewhere, copy or symlink it to
 
 ## One spec: agent/v1
 
-There is one spec for an agent, `schema: agent/v1` (`agentspecs.agents`): the
-application spec (`agent.app/v1`) and the Cogs are gone. What an application
-said over its agent, an agent says over the agent it `extends`: lists add,
-mappings merge, scalars override, an explicit `null` resets. A reader refuses
-an `agent.app/v1` document, naming the migration. A stored one (a Spacer
-item, a Library item, a deployment's spec) is rewritten once with
-`agent_runtimes.migrations.agentspecs`:
-
-```python
-from agent_runtimes.migrations.agentspecs import migrate_spec
-
-agent = migrate_spec(stored)  # agent.app/v1 in, agent/v1 out; agent/v1 comes back as it is
-```
-
-```bash
-python -m agent_runtimes.migrations.agentspecs app.yaml               # to stdout
-python -m agent_runtimes.migrations.agentspecs --in-place specs/*.yaml
-```
-
-It says `agent` as `extends` (a Cog as the agent it extended, its Frames first
-in `context`), `instructions` as `system_prompt_append`, `connections` as
-`mcp_servers` (`!replace` first: it reaches what it names), `tools` as
-`code_tools`, `tests` as `evals`, `interface.starters` as `suggestions`
-(`label` as `summary`, `message` as `text`), `interface.welcome` as
-`welcome_message` and `interface.voice` as `voice`; a former application of
-the catalogue takes its agent id (agentspecs' `renamed_from_apps.json`), and a
-spec run by a team is refused.
+There is one spec for an agent, `schema: agent/v1` (`agentspecs.agents`). An
+agent says itself over the agent it `extends`: lists add, mappings merge,
+scalars override, an explicit `null` resets. A reader refuses a document of
+another schema.
 
 ## Where Specs Are Used
 

@@ -80,11 +80,11 @@ keeps `100vh`/`100vw` out of the examples.
 
 ## The Agent Agent example
 
-*Agent Agent* (`AgentApplicationExample.tsx`) is an extensible agent
+*Agent UI* (`AgentUiExample.tsx`) is an extensible agent
 drawn by [`Agent`](./agent.mdx):
 
 - **what** it shows: an agent spec written in the page (Web Research of the
-  catalogue, renamed, with a presentation of its own), or the catalogue's
+  catalogue, under another name, with a presentation of its own), or the catalogue's
   `web-research` by its id;
 - **where** it runs: where the examples' header says, with no selector of
   its own: *Local* is the local agent-runtimes server (`runsOn: { kind: 'server' }`,
@@ -111,11 +111,7 @@ plugins to `RENDERER`, and open the plugins manager to see them run.
 
 ## One gallery
 
-The examples were once in two folders, `src/examples` and `src/examples2`,
-with two Vite targets. They are one now: the notebook on Datalayer
-(`DatalayerNotebookExample`), the two notebook mutations examples and the two
-navigation examples moved into `src/examples`, read the notebooks of
-`src/examples/utils/notebooks`, and are registered beside the others. The
-second folder's cell and notebook examples were older copies of
-`CellExample` and `NotebookExample`, and were dropped. `npm run examples2`,
-`make examples2` and `html/examples2.html` are gone.
+The examples are in one folder, `src/examples`, with one Vite target: the
+notebook on Datalayer (`DatalayerNotebookExample`), the notebook mutations
+examples and the navigation examples among them, reading the notebooks of
+`src/examples/utils/notebooks`.

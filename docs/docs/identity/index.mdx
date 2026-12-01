@@ -263,8 +263,7 @@ VITE_KAGGLE_API_TOKEN=your-api-key-from-kaggle-json
 import { useEffect } from 'react';
 import { useIdentity } from '@datalayer/agent-runtimes';
 
-// The token connects once, on mount. (The `AgentRuntimeFormExample` this page
-// used to show is gone; `useIdentity().connectWithToken` is what it called.)
+// The token connects once, on mount, with `useIdentity().connectWithToken`.
 function KaggleFromEnv() {
   const { connectWithToken, isConnected } = useIdentity();
   useEffect(() => {

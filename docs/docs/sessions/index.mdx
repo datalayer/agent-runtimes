@@ -101,8 +101,6 @@ POST /api/v1/agents/sessions/e67a52b2/resume        (an ended session)
 GET /api/v1/agents/sessions?state=stopped
 → 422 {"detail": "There is no session state 'stopped': one of open, paused, ended."}
 
-POST /api/v1/agent/sessions/e67a52b2/agent          (the old route)
-→ 410 {"detail": "A session's agent is swapped at POST /api/v1/agents/sessions/e67a52b2/agent; this route is gone."}
 ```
 
 ## What a swap says

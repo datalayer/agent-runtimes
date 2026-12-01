@@ -189,8 +189,7 @@ spend limit. The owner pays.
 These limits — each visitor's 120 seconds, a caller's calls at once and its
 characters an hour — are counted by each speech pod in its own memory. The
 service runs 2 to 4 pods, so a caller whose calls land on several pods can
-have up to that many times as much. This is accepted as it is (20 October
-2026); a store the pods share would make them exact.
+have up to that many times as much. This is accepted as it is; a store the pods share would make them exact.
 
 ### What is said, kept as sound
 
@@ -338,7 +337,7 @@ instead.
 has each voice say its sample and a few of the product's sentences, then
 transcribes them back. The results go under `tests/voice/measured`.
 `test_voice_wer.py` fails any model or voice more than two points of word
-error rate above its baseline. Measured on 2026-10-05, with transformers.js on
+error rate above its baseline. Measured with transformers.js on
 a CPU (in Node, not the browser):
 
 | | WER | Real-time factor |
@@ -353,7 +352,7 @@ a CPU (in Node, not the browser):
 
 French heard in the browser is weak with Whisper base. On the server,
 Whisper (faster-whisper, 8-bit on the CPU) heard the English fixture word for
-word. Measured on r1 on 16 October 2026, one pod of 4 CPUs, speech only
+word. Measured on one pod of 4 CPUs, speech only
 (`scripts/speech_bench.py` in services' ai-agents):
 
 | | Time |
@@ -371,7 +370,7 @@ A pod hears one turn at a time, and Whisper's 30-second window costs about
 it hears the language.
 
 Moonshine base, whose encoder is as long as the speech, was measured beside
-Whisper small in the speech image on 16 October 2026 (`measure.py --server`,
+Whisper small in the speech image (`measure.py --server`,
 4 threads, the English fixtures):
 
 | | WER | Real-time factor | A 3 s turn | A 9 s turn |
@@ -379,12 +378,11 @@ Whisper small in the speech image on 16 October 2026 (`measure.py --server`,
 | Whisper small (faster-whisper, 8-bit) | 3.3% | 0.28 | 1.2 s | 1.2 s |
 | Moonshine base (onnxruntime, 8-bit) | 4.9% | 0.05 | 0.16 s | 0.19 s |
 
-Moonshine is about seven times faster but heard the fixtures less well. The
-choice was the user's (16 October 2026, *go for Moonshine base for English*):
-since `speech:0.0.12`, a spoken turn told English is heard on the server by
+Moonshine is about seven times faster but heard the fixtures less well. A
+spoken turn told English is heard on the server by
 Moonshine base; a turn in another language, or one whose language is
 detected, by Whisper small; a recording past a turn (20 s) by large-v3-turbo.
-Measured on r1 on 16 October 2026 (`speech:0.0.14`, two pods, speech only):
+Measured with `speech:0.0.14`, two pods, speech only:
 
 | | Time |
 |---|---|

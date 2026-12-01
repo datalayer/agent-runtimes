@@ -26,8 +26,8 @@ ui:
   - plugin: chat
 ```
 
-A renderer named as a UI — the old shape, `ui: a2ui` — is refused by agentspecs, by
-`checkAppspec` (`uiProblems`) and by `make specs`, with no compatibility reading.
+A renderer named as a UI — `ui: a2ui` — is refused by agentspecs, by
+`checkAgentspec` (`uiProblems`) and by `make specs`.
 
 **An agent lists what it is drawn with.** Every agent of the
 catalogue lists the plugins `appPreset` (`src/agents/agents/AgentRenderer.tsx`) mounts for
@@ -144,7 +144,7 @@ listComponents().filter(c => !c.standard).map(c => c.id);
   refused, the session API answers 422 with the sentence —
   *“The quote” was sent what its fields refuse: seats: 0 is less than the minimum of 1.* —
   and the agent's handler is not called. An agent's settings are a form of
-  the same kind (`interface.settings`), checked by `checkAppspec` as the form “settings”
+  the same kind (`interface.settings`), checked by `checkAgentspec` as the form “settings”
   (a list of settings, their old shape, is refused) and by the runtime when a run or a
   settings change carries them (`refused_by`, the same sentence).
 - **Tests** hold the catalogue to the plugins (`agent_runtimes/tests/test_ui_components.py`):

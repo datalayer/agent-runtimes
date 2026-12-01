@@ -5,10 +5,9 @@ title: Served over every protocol
 
 # A harness, served over every protocol
 
-A harness is one `BaseAgent` (the [adapter](./index.mdx#the-adapter-built-sh-10s-adapter-sh-11-sh-12s-runtime-side-sh-13-sh-18-sh-19s-loop-15-october-2026)),
+A harness is one `BaseAgent` (the [adapter](./index.mdx#the-adapter)),
 so every transport the runtime serves gets it without a mapping of its own.
-This page is the Shield's transports as built (read again on 16 October 2026, agent-runtimes
-1.5.42) — the normalisation once, the permissions as Rules, then what each
+This page is the Shield's transports as built — the normalisation once, the permissions as Rules, then what each
 face adds — with the boxes that built it. Everything below is drilled on the
 ACP SDK's fake agent (`agent_runtimes/tests/fixtures/acp_fake_agent.py`);
 Claude Code's live turn still waits on a funded key. Each face has a runnable
@@ -67,8 +66,8 @@ The harness's session is kept in the protocol state store; a restarted
 runtime loads it when the harness advertises `loadSession`, and otherwise
 **says** it starts over. `agent --harness <id>` runs a harness on this machine
 (`harness_on_the_runtime.py` starts the same runtime from Python); with the
-operator's `AGENT_RUNTIMES_HARNESS_SIDECAR_URL` (1.5.38, the operator's flag
-off by default) the harness runs in the pod's `datalayer-harnesses` sidecar
+operator's `AGENT_RUNTIMES_HARNESS_SIDECAR_URL` (the operator's flag, off by
+default) the harness runs in the pod's `datalayer-harnesses` sidecar
 and the runtime reaches it over the WebSocket channel, deciding the same.
 
 ## MCP, lent through the gateway

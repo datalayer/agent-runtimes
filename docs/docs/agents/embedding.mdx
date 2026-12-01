@@ -227,8 +227,7 @@ its spend limit. The element reads the agent with the token and raises
 
 **What is not ready yet:**
 
-- The app embed token is issued by Spacer on core1 (naming its deployment
-  since 15 October 2026).
+- The app embed token is issued by Spacer on core1, naming its deployment.
 - The token reads the agent, asks a decision's typed questions, and
   **runs a session of its deployment**: on the host's own
   agent-runtimes server (`server`), the element hands the visit's token to
@@ -638,18 +637,18 @@ the element when the module fails, *The notebook could not be loaded: …*,
 *The chart could not be drawn: …* or *The form could not be drawn: …* in
 place of a part.
 
-The sizes, gzipped, as CI's build measured them on 2026-10-08 (kB and MB of 1000 bytes):
+The sizes, gzipped, as CI's build measures them (kB and MB of 1000 bytes):
 
-| | Before (1.3.93) | Now |
-| --- | --- | --- |
-| Fetched before the element draws | 15.7 MB (one script of 61.3 MB) and 4.2 MB of CSS (8.7 MB, its fonts and images inlined) | 2.36 MB (a module of 8.8 MB) and 197 kB of CSS (1.07 MB) |
-| Fetched only when shown | nothing: all of it was in the script | 11.7 MB in 978 chunks, each fetched when what it draws is shown, and the fonts and images as files |
+| | Size |
+| --- | --- |
+| Fetched before the element draws | 2.36 MB (a module of 8.8 MB) and 197 kB of CSS (1.07 MB) |
+| Fetched only when shown | 11.7 MB in 978 chunks, each fetched when what it draws is shown, and the fonts and images as files |
 
 The build fails when what is fetched before the element draws — the module and
 the chunks it imports statically — is over **2.7 MB gzipped**
 (`INITIAL_GZIP_BUDGET` in `vite.embed.config.ts`), and prints every file's
 size and the initial load by package, with how each is reached. The budget
-sits a little above today's size, so a change that adds to the first load is
+sits a little above the current size, so a change that adds to the first load is
 seen, and moved behind an `import()`, before it ships. What still weighs in the
 initial load is the conversation itself: it is written against JupyterLab's
 services and `@datalayer/jupyter-react` (its kernel indicator, its notebook

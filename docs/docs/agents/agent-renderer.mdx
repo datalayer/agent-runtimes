@@ -54,7 +54,7 @@ From the agent, `AgentRenderer` sets on `AgentEmbed`:
 | `showTokenUsage`                                   | `false`: no counters under the prompt — a person using an agent is not asking about tokens.                           |
 | `themeVariant`, `colorMode`                        | The theme its Agentspec names (`interface.theme`: a `variant`, a `mode`); unsaid, none — the conversation wears the page's theme, the person's own. The accent it names (`themeOverrides`, `agentThemeOverrides(app)`) is laid over whichever theme it wears; naming none, it wears the theme's own colours. A host may say otherwise. |
 | `targetFixed`                                      | `true`: where the agent runs is its host's to decide, not offered to its user.                                         |
-| `teamPicker`, `showAgentVariants`, `pluginsPanel` | `false`. The plugin graph is not among the preset's plugins any more: a host that shows it adds `GraphViewPlugin` itself.   |
+| `teamPicker`, `showAgentVariants`, `pluginsPanel` | `false`. The plugin graph is not among the preset's plugins: a host that shows it adds `GraphViewPlugin` itself.   |
 | `editors`, `showViewSelector`, `pageLayout`, `pageLayoutArrangement`, … | What its layout asks for (`agentLayoutOptions(app)`): see [An agent's layout](./index.mdx#an-agents-layout). |
 | `datalayerAgentSpecId`, `datalayerCreatePayload`   | On Datalayer, a runtime allocated with a plain agentspec and the agent's agent created on it with the agent's spec, so that the runtime enforces its rules. |
 | `datalayerVisitors`                                | `{url, app, inferenceUrl}`: without an account, the agent already runs on the Anonymous Shared Runtime at `url`; nothing is allocated or made, and the chat speaks to it with a visitor's token for `app` (an example's id, or `at:<slug>`), minted by ai-inference and minted again before it runs out (`useVisitorToken`). See *Visitors without an account* in [Session API](./session-api). |
@@ -508,7 +508,7 @@ as they stood, and one started over closes them (`ToolResultsStore.getGeneration
 
 ### The person's Spaces in a tab
 
-The `spaces` UI (`apps/plugins/spaces`, the user, 24 November 2026) puts the person's Datalayer
+The `spaces` UI (`apps/plugins/spaces`) puts the person's Datalayer
 Spaces in a tab of a side panel, `right` by default. Its first tab lists their spaces and, for the
 one chosen, its documents and notebooks (all of them, the documents or the notebooks); a click
 opens an item in a tab of its own, a document in the Lexical editor of the Document tab

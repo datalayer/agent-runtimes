@@ -665,7 +665,7 @@ the routes answer it and as it is logged), and the config the MCP routes
 answer: an MCP server's arguments and environment keep their `${VAR}` until
 the server starts.
 
-**Only the secrets its specs declare are given** (decided 2026-10-07). A
+**Only the secrets its specs declare are given**. A
 runtime is never given the account's whole set of secrets: it is given those
 its specs declare, read off them by
 `agent_runtimes.guardrails.declared_secrets` — each MCP server it reaches (the
@@ -687,7 +687,7 @@ Earthdata connection's bearer does.
 | the runtime's process | every declared secret |
 | an MCP server | its own, and no other server's |
 | the code sandbox (the kernel the model's code runs in) | the skills' (their `envvars`, and the `optional_env_vars` the account has) and the servers' `sandbox_envvars` alone: a server's credential stays with the server |
-| a person's notebook (a runtime with no agentspec and no agent) | its kernel keeps the account's secrets (decided 2026-10-07) |
+| a person's notebook (a runtime with no agentspec and no agent) | its kernel keeps the account's secrets |
 | anything else | nothing: a secret no spec declares is given to nothing |
 
 **A skill's optional secrets, and its any-of rule** (agentspecs 0.0.218). A

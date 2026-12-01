@@ -627,8 +627,7 @@ among them, and draws the one chosen.
 ### Named by an agent, chosen by a person
 
 An agent names its character in its agent spec, by the id a plugin
-contributes it under: `interface.avatar: owl` (the key was `assistant` until
-agentspecs 0.0.116, and the old key is now refused). The spec checks only the id's shape — lowercase letters and digits, words
+contributes it under: `interface.avatar: owl`. The spec checks only the id's shape — lowercase letters and digits, words
 joined by a hyphen, at most 64 characters — since which characters exist is
 known where the plugins are, not in the spec. A person may choose a character
 of their own, and whether the assistant shows at all, in their settings; on
@@ -854,7 +853,7 @@ the pointer at work, and not for its own conversation
 the mouths composited, the Agent image compression and the mapping of states
 (`assistant-formats.test.ts`, on hand-built files); the player's frames and
 branches (`sprite-character.test.ts`); its mouths while it speaks, its sounds
-off until asked and muted from its menu (`sprite-character-voice.test.tsx`). Seen in Chrome on 2026-10-04, in the examples
+off until asked and muted from its menu (`sprite-character-voice.test.tsx`). In Chrome, in the examples
 app signed out: the paper clip arrives greeting and settles to idle, a hover
 shows the welcome in its balloon, a drag moves it and the conversation opens
 above it where it was put down, and the wizard, the cat and the eyes draw.

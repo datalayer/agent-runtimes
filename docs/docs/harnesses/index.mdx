@@ -7,7 +7,7 @@ title: Harnesses
 
 A **harness** is an agent program driven over the
 [Agent Client Protocol](https://agentclientprotocol.com) (ACP): a coding agent
-you already know. **Four are offered today** (28 October 2026): **Claude
+you already know. **Four are offered today**: **Claude
 Code**, **Codex**, **OpenCode** and **pi**. Four more are described in the
 catalogue and not offered — Gemini CLI, fast-agent, goose, OpenHands — each
 with the reason, said in a sentence wherever one is named; and the long tail
@@ -26,7 +26,7 @@ standalone proxy (`agent-shield run`), the server (`agent-shield serve`, the
 sidecar bridge), registration with Datalayer, the policy reference
 and the register.
 
-## The spec (built: agentspecs 0.0.100)
+## The spec
 
 A harness is a spec kind of agentspecs, one YAML per harness under
 `agentspecs/harnesses/`. An agent spec names one with `harness:` where it says
@@ -101,7 +101,7 @@ generated from the specs, is
 A spec that asks what its harness cannot do is refused at load, in a sentence,
 wherever `harness:` is read — the generated catalogue (`generate_agents.py`
 refuses it at generation), `Agentspec` (a `ValidationError` as the spec is
-built), the Studio's instant checks (`checkAppspec`) and the variant vocabulary
+built), the Studio's instant checks (`checkAgentspec`) and the variant vocabulary
 (`src/runtimes/variants.ts`):
 
 - `There is no harness named 'x': one of pydantic-ai, vercel-ai, claude-code, …`
@@ -118,7 +118,7 @@ is **served by the Datalayer runtime** (`variantSupportsSpecHarness` is true
 for `local-pydanticai` and `cloud-pydanticai`, the runtimes that launch it,
 and false for `browser-vercelai`, which has no process to launch;
 `specHarnessOf` keeps the catalogue id; `isServedCatalogueHarness` says which),
-and `checkAppspec` passes an agent on one (1.5.31, the Studio
+and `checkAgentspec` passes an agent on one (the Studio
 side). Nothing runs pydantic-ai in a refused harness's place.
 
 ## The register
@@ -127,7 +127,7 @@ side). Nothing runs pydantic-ai in a refused harness's place.
 harness of the catalogue with its adapter, the version pinned, its licence,
 the agent's terms, the credential it takes, whether serving it to third
 parties is permitted, its tier restrictions and the binaries it needs — each
-with where it was read, on 15 October 2026. A harness without an entry, or
+with where it was read. A harness without an entry, or
 whose spec disagrees with its entry, does not load; a harness whose terms are
 unknown is not in the catalogue. The entries, in short:
 
@@ -137,7 +137,7 @@ unknown is not in the catalogue. The entries, in short:
 | Codex | yes | `@agentclientprotocol/codex-acp` 2.2.2, Apache-2.0 | `OPENAI_API_KEY` | API key only | OpenAI's [authentication page](https://learn.chatgpt.com/docs/auth) recommends API keys for automation; a ChatGPT login needs a browser |
 | OpenCode | yes | `opencode-ai` 1.19.0 `acp`, MIT | `ANTHROPIC_API_KEY` (the provider it is configured with) | permitted | Open source |
 | pi | yes | `pi-acp` 0.0.34, MIT, spawning `@earendil-works/pi-coding-agent` 1.4.0 (MIT) as published — chosen over `@automatalabs/pi-acp`, which embeds an older pi in process | `ANTHROPIC_API_KEY` (the provider pi is configured with) | permitted | Open source on both sides; pi speaks no ACP itself, the adapter does |
-| Gemini CLI | no | `@google/gemini-cli` 0.64.0 `--experimental-acp`, Apache-2.0, Node 20+ | `GEMINI_API_KEY`, or a Google login on Code Assist Standard or Enterprise | API key only | The individuals tier [stopped being served on 18 June 2026](https://developers.google.com/gemini-code-assist/resources/privacy-notice-gemini-code-assist-individuals). Not offered: its API host is outside a runtime pod's boundary, not routed through ai-inference, unfunded (the user's decision, 28 October 2026) |
+| Gemini CLI | no | `@google/gemini-cli` 0.64.0 `--experimental-acp`, Apache-2.0, Node 20+ | `GEMINI_API_KEY`, or a Google login on Code Assist Standard or Enterprise | API key only | The individuals tier [stopped being served on 18 June 2026](https://developers.google.com/gemini-code-assist/resources/privacy-notice-gemini-code-assist-individuals). Not offered: its API host is outside a runtime pod's boundary, not routed through ai-inference, unfunded |
 | goose | no | `goose acp`, goose 1.54.0, Apache-2.0 | the provider's key (`GOOSE_PROVIDER`) | permitted | Open source, no vendor terms of its own. Not offered: a binary of its own release, not in the runtime image, not drilled |
 | OpenHands | no | `openhands` 1.16.0 `acp --override-with-envs`, MIT | `LLM_API_KEY` | permitted | Open source. Not offered: a Python tool the runtime image does not carry, not drilled |
 | fast-agent | no | `fast-agent-acp` 0.10.45 (uvx), Apache-2.0 | the provider's key | permitted | Open source; a framework, not a coding agent. Not offered: a Python tool the runtime image does not carry, not drilled |
@@ -145,7 +145,7 @@ unknown is not in the catalogue. The entries, in short:
 
 Claude Code's and Codex's *API key only* entries were written for a person's own
 key. On a Datalayer runtime each is offered through ai-inference instead, on no
-key of the person's, by the user's decision of 30 October 2026; counsel has not
+key of the person's; counsel has not
 reviewed those entries against this use.
 
 Reviewed by counsel: not yet. The register's engine side — the Shield reading
@@ -257,8 +257,7 @@ what needs the runtime.
 - **The orchestrator's channel** (the agent-runtimes part):
   `orchestration/adapters/acp.py` takes the package's channels as its
   `ShieldChannel` — `stdio:<command line>` launches a local agent, `ws://`
-  connects — and no longer says *no stdio yet*; the client it was first built
-  on (`transports/clients/acp_client.py`) is out from under it.
+  connects.
 
 Tests: `test_acp_agent.py` (45: every update kind, the permissions, the
 kinds table both ways, sessions and the record, the resolution of a catalogue
@@ -366,7 +365,7 @@ already expired is refused at once. Elsewhere — a runtime started by
 hand, `agent --harness` — Claude Code takes `ANTHROPIC_API_KEY` from the
 environment, as above. The route is `adapters/harness_inference.py`.
 
-## In the runtime image (the four since image 0.0.66, 28 October 2026)
+## In the runtime image
 
 The runtime image (`plane/etc/dockerfiles/agent-runtimes`) carries the four
 offered harnesses' adapters at the versions the register pins, installed at
@@ -394,34 +393,6 @@ companion mounts land in the sandbox container's `/home/datalayer`, which the
 agent-runtimes container does not see (an open point). Operator 1.0.92
 pins the image (1.0.93 pins 0.0.45, the image on 1.5.34); the prepuller and the
 image pruner's keep-list know the tags.
-
-## On r1 (drilled 15 October 2026, runtime image 0.0.44 on agent-runtimes 1.5.33)
-
-- **The platform path.** `agent --cloud -a coding-agent-claude-code -q …`
-  got a fresh 0.0.44 pool pod, and the companion's `configure-from-spec`,
-  asking the runtime which secrets its specs declare, was told the harness's
-  key; the account holds none, so the runtime was refused in a sentence before
-  the agent was made — *coding-agent-claude-code is not set up: the harness
-  claude-code needs ANTHROPIC_API_KEY, which this runtime was not given: add
-  it to the account's secrets (or set it before a local run), then configure
-  it again. The runtime was stopped.* — and stopped: nothing left in the pool.
-- **The turn, inside a pool pod.** With the key handed to a runtime started
-  by hand in the pod (`AGENT_RUNTIMES_HARNESS=claude-code agent-runtimes
-  serve`, the key over stdin, never on a command line), the adapter found the
-  harness in the image's prefix (*Harness claude-code started:
-  @agentclientprotocol/claude-agent-acp 0.91.0, shield 0.1.1, workspace
-  /mnt/shared-agent/workspace*), the pod's `AGENT_RUNTIMES_WORKSPACE_ROOT`
-  present and the directory made, `session/new` answered, the prompt sent,
-  and the AG-UI stream ended with Anthropic's refusal as the Shield's sentence
-  — `RUN_ERROR` *Claude Code refused the turn: Internal error: Credit balance
-  is too low* — no traceback; `DELETE /agents/default` answered. Found on the
-  way: image 0.0.44's `ag-ui-protocol` was 1.0.0, which dropped the thinking
-  events, so the harness's AG-UI route was never mounted there (capped below
-  1 in 1.5.34, image 0.0.45); the drill ran with 0.1.19 in that one pod, and
-  the pod was deleted after. Not yet proved there: the harness's child
-  process gone after `DELETE` (the count was muddied by earlier runs), the
-  keeper's relaunch, and an always-on agent's permissions decided
-  from the page.
 
 ## Examples
 

@@ -72,7 +72,7 @@ What every chat host shares, so that Slack and Discord carry no copy of it:
 - approval renderers (`renderApproval`) and `hostMayDecide`: a decision is
   offered only for a complete action the server says a host may decide, and
   only for mail (a send whose tool names mail, `MAIL_WORDS`) and for a
-  company's `pap_confirm` (since 1.5.90): reads, writes, other sends and every
+  company's `pap_confirm`: reads, writes, other sends and every
   destructive, financial, publishing or unknown action are reviewed in
   Datalayer. The `pap-confirm` renderer shows the company by name and domain,
   its own summary, every term and what the terms check found, the operation,
@@ -98,7 +98,7 @@ What every chat host shares, so that Slack and Discord carry no copy of it:
 
 ## Why a Node service bundles it
 
-Since 1.5.72 `lib/` loads under plain `node` too (every relative import is
+`lib/` loads under plain `node` too (every relative import is
 written whole). But installing the package would install its Jupyter and React
 dependencies. So a chat-host service:
 
