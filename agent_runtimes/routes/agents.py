@@ -3913,8 +3913,6 @@ def _memory_refusal(exc: Exception) -> HTTPException:
     raise exc
 
 
-# Declared before ``DELETE /{agent_id:path}`` below, which would otherwise
-# take ``DELETE /{agent_id}/memory`` for the deletion of the agent itself.
 @router.post("/{agent_id}/memory", dependencies=_NO_STRANGERS_PAGE)
 async def add_agent_memory(agent_id: str, memory: MemoryToKeep) -> dict[str, Any]:
     """Keep one thing in an agent's durable memory of the person, in their words."""
@@ -3991,7 +3989,6 @@ async def forget_all_agent_memory(
     return {"forgotten": forgotten}
 
 
-@router.get("/{agent_id:path}")
 async def get_agent(agent_id: str) -> dict[str, Any]:
     """
     Get information about a specific agent.
@@ -4012,7 +4009,6 @@ async def get_agent(agent_id: str) -> dict[str, Any]:
     return _get_agent_details(agent, agent_id, info)
 
 
-@router.delete("/{agent_id:path}")
 async def delete_agent(
     agent_id: str,
     stop_runtime: bool = Query(
@@ -6691,3 +6687,13 @@ async def trigger_run(
         "trigger_type": trigger_type,
         "message": f"Trigger '{trigger_type}' launched for agent '{agent_id}'.",
     }
+
+
+# The catch-alls, registered last: ``/{agent_id:path}`` matches every path
+# under /runtime-agents, so declared before a specific route of the same
+# method it takes that route's requests (``GET /sandbox/status`` read as the
+# agent ``sandbox/status``, ``DELETE /{agent_id}/memory`` as the deletion of
+# the agent itself). The webhook router, under the same prefix, is included
+# before this one (``app.create_app``).
+router.add_api_route("/{agent_id:path}", get_agent, methods=["GET"])
+router.add_api_route("/{agent_id:path}", delete_agent, methods=["DELETE"])

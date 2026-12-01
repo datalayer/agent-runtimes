@@ -1763,9 +1763,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     if _node_enabled:
         app.include_router(agent_node_router, prefix=config.api_prefix)
     # Before the agents router: its catch-all `/runtime-agents/{agent_id:path}` would
-    # otherwise take `/runtime-agents/{id}/checkpoints` for an agent named so.
+    # otherwise take `/runtime-agents/{id}/checkpoints`, `/notifications` and
+    # `/webhook` for an agent named so.
     app.include_router(checkpoints_router, prefix=config.api_prefix)
     app.include_router(notifications_router, prefix=config.api_prefix)
+    if triggers_webhook_router is not None:
+        app.include_router(triggers_webhook_router, prefix=config.api_prefix)
     app.include_router(agents_router, prefix=config.api_prefix)
     if acp_router is not None:
         app.include_router(acp_router, prefix=config.api_prefix)
@@ -1809,8 +1812,6 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.include_router(a2a_protocol_router, prefix=config.api_prefix)
     app.include_router(protocols_router, prefix=config.api_prefix)
     app.include_router(a2ui_router, prefix=config.api_prefix)
-    if triggers_webhook_router is not None:
-        app.include_router(triggers_webhook_router, prefix=config.api_prefix)
     if _agentcore:
         # AgentCore Runtime's contract, at the root.
         from .agentcore.contract import router as agentcore_router
