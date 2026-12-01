@@ -434,9 +434,7 @@ def generate_python_code(specs: list[dict[str, Any]], built: dict[str, str]) -> 
 
 def generate_typescript_code(
     specs: list[dict[str, Any]],
-    sources: dict[str, Any],
     built: dict[str, str],
-    python: dict[str, str],
 ) -> str:
     """Generate the TypeScript agent catalogue."""
     lines = [
@@ -484,28 +482,11 @@ def generate_typescript_code(
             "}",
             "",
             "/**",
-            " * Each agent as the document its file holds: the spec's own words,",
-            " * nothing written that is at its default. What reading and writing an",
-            " * agent spec have to give back.",
-            " */",
-            "export const AGENT_SOURCES: Record<string, Record<string, unknown>> = "
-            + json.dumps(sources, indent=2, ensure_ascii=False)
-            + ";",
-            "",
-            "/**",
             " * How each agent was built: `python` (its `app.py`), `canvas` (its",
             " * page composed on the Canvas) or `written` (its spec written out).",
             " */",
             "export const AGENT_BUILT: Record<string, AgentBuilt> = "
             + json.dumps(built, indent=2)
-            + ";",
-            "",
-            "/**",
-            " * Each agent in Python: its own `app.py` when it was built in",
-            " * Python, otherwise the file `agent specs eject` writes from its spec.",
-            " */",
-            "export const AGENT_PYTHON: Record<string, string> = "
-            + json.dumps(python, indent=2, ensure_ascii=False)
             + ";",
             "",
             "/** Every agent of the catalogue, or those of a kind. */",
@@ -689,6 +670,53 @@ def generate_schema_typescript_code() -> str:
     )
 
 
+def generate_sources_typescript_code(
+    sources: dict[str, Any], python: dict[str, str]
+) -> str:
+    """Generate each agent's own documents: its spec file and its Python.
+
+    Apart from the catalogue: only what reads or writes an agent's source (the
+    Composer, the Studio's examples) imports it, behind an ``import()`` where a
+    page draws it, so the embed's first load does not carry 223 agents' YAML
+    and Python.
+    """
+    lines = [
+        "/*",
+        " * Copyright (c) 2025-2026 Datalayer, Inc.",
+        " * Distributed under the terms of the Modified BSD License.",
+        " */",
+        "",
+        "/**",
+        " * Agent Sources.",
+        " *",
+        " * Each agent of the catalogue as its own documents: the spec file and the",
+        " * Python. Imported apart from the catalogue, by what reads or writes a",
+        " * source: the embed's first load leaves it out.",
+        " *",
+        *[f" * {line}" for line in HEADER],
+        " */",
+        "",
+        "/**",
+        " * Each agent as the document its file holds: the spec's own words,",
+        " * nothing written that is at its default. What reading and writing an",
+        " * agent spec have to give back.",
+        " */",
+        "export const AGENT_SOURCES: Record<string, Record<string, unknown>> = "
+        + json.dumps(sources, indent=2, ensure_ascii=False)
+        + ";",
+        "",
+        "/**",
+        " * Each agent in Python: its own `app.py` when it was built in",
+        " * Python, otherwise the file `agent specs eject` writes from its spec.",
+        " */",
+        "export const AGENT_PYTHON: Record<string, string> = "
+        + json.dumps(python, indent=2, ensure_ascii=False)
+        + ";",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def write_catalogue(
     specs_dir: Path,
     python_output: Path,
@@ -701,11 +729,10 @@ def write_catalogue(
     specs, actions = load_specs(specs_dir)
     outputs = [
         (python_output, generate_python_code(specs, actions["built"])),
+        (typescript_output, generate_typescript_code(specs, actions["built"])),
         (
-            typescript_output,
-            generate_typescript_code(
-                specs, actions["sources"], actions["built"], actions["python"]
-            ),
+            typescript_output.with_name("agentSources.ts"),
+            generate_sources_typescript_code(actions["sources"], actions["python"]),
         ),
         (actions_python_output, generate_actions_python_code(actions)),
         (actions_typescript_output, generate_actions_typescript_code(actions)),

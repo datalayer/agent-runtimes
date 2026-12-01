@@ -65,13 +65,18 @@ const EMBED_STYLESHEET_FILE = 'datalayer-agent.css';
  * streamdown, the browser agent's AI SDK, the agentspecs catalogue — which
  * an import() cannot move without changing the chat. A little above that, so
  * a change that adds a library to the first load fails here instead of
- * shipping. See `docs/docs/apps/embedding.mdx` (What loads when).
+ * shipping. See `docs/docs/agents/embedding.mdx` (What loads when).
  *
  * 2.6 MB since 24 November 2026: the catalogue's growth (the specs' own
  * data, no new library) took the first load to 2,500.3 kB; the room is for
  * that growth, and a library added to the first load still fails here.
+ *
+ * 2.7 MB since 1 December 2026: an application is an agent, and the
+ * catalogue carries all 219 agents' specs and run views (the specs' own data,
+ * no new library): 2,615.8 kB once each agent's YAML and Python moved out to
+ * `specs/agentSources` (fetched with the Composer).
  */
-const INITIAL_GZIP_BUDGET = 2_600_000;
+const INITIAL_GZIP_BUDGET = 2_700_000;
 
 /** The app build's plugins an embed has no use for. */
 const NOT_FOR_THE_EMBED = new Set([

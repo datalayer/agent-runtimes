@@ -13,7 +13,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { AGENT_CATALOGUE, AGENT_SOURCES } from '../../specs/agentCatalogue';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import { AGENT_SOURCES } from '../../specs/agentSources';
 import { PROTOCOL_CATALOGUE } from '../../specs/protocols';
 import type { AgentSpec } from '../../types/agentspecs';
 import {

@@ -22,12 +22,8 @@ import type { JSX } from 'react';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { SegmentedControl, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
-import {
-  AGENT_BUILT,
-  AGENT_CATALOGUE,
-  AGENT_PYTHON,
-  AGENT_SOURCES,
-} from '../../../specs/agentCatalogue';
+import { AGENT_BUILT, AGENT_CATALOGUE } from '../../../specs/agentCatalogue';
+import { AGENT_PYTHON, AGENT_SOURCES } from '../../../specs/agentSources';
 import type { AgentSpec } from '../../../types/agentspecs';
 import { dumpAgentspec } from '../../agents/agentspec';
 import { writeAgentspecYaml } from '../../agents/yaml';

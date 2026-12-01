@@ -19,7 +19,7 @@
  * @module agents/composer/designerMock
  */
 
-import { AGENT_SOURCES } from '../../specs/agentCatalogue';
+import { AGENT_SOURCES } from '../../specs/agentSources';
 import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
 import { AVATAR_PARTS, PROTOCOL_PARTS } from '../plugins/canvas-parts';
 import type { CanvasPartContribution } from '../core/canvasParts';

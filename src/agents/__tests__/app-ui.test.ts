@@ -22,7 +22,8 @@ import {
   uiOf,
   uiProblems,
 } from '../agents/agentspec';
-import { AGENT_CATALOGUE, AGENT_SOURCES } from '../../specs/agentCatalogue';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import { AGENT_SOURCES } from '../../specs/agentSources';
 import { parseAgentspec } from '../agents/agentspec';
 import { UI_CATALOGUE } from '../../specs/ui';
 import { getFrontendToolSpec } from '../../specs/frontendTools';

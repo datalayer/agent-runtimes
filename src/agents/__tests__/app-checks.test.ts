@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { AGENT_SOURCES } from '../../specs/agentCatalogue';
+import { AGENT_SOURCES } from '../../specs/agentSources';
 import { AGENTSPEC_SCHEMA } from '../../specs/agentspecSchema';
 import { themeVariants } from '@datalayer/primer-addons';
 import {

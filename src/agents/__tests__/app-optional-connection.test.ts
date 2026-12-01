@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
 import { checkAgentspec } from '../agents/checks';
-import { AGENT_SOURCES } from '../../specs/agentCatalogue';
+import { AGENT_SOURCES } from '../../specs/agentSources';
 
 const agent = (extra: Record<string, unknown>) => ({
   schema: 'agent/v1',
