@@ -376,7 +376,7 @@ CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1 = SceneSpec.model_validate(
             "recording": {
                 "path": "coding-agent-behind-the-shield/recording.json",
                 "taken": "2026-10-30",
-                "note": "Rehearsed on Datalayer on 30 October 2026: OpenCode read README.md and explained the repository; asked to edit it, the Shield refused the edit under the rule Change a file, and README.md was unchanged.",
+                "note": "Rehearsed on Datalayer: OpenCode read README.md and explained the repository; asked to edit it, the Shield refused the edit under the rule Change a file, and README.md was unchanged.",
             },
             "verified": {
                 "live": [],
@@ -1103,7 +1103,7 @@ DISASTER_ASSESSMENT_SCENE_0_0_1 = SceneSpec.model_validate(
                 "live": [],
                 "recorded": [],
                 "unverified": [
-                    "Rehearsed on Datalayer on 2026-10-09: three beats of four pass — wildfire 121 s, storm 58 s, alert 98 s — and flood took 256 s against the 240 s it allows, a bound measured when Event response still asked both specialists at once."
+                    "Rehearsed on Datalayer: three beats of four pass — wildfire 121 s, storm 58 s, alert 98 s — and flood took 256 s against the 240 s it allows, a bound measured when Event response still asked both specialists at once."
                 ],
             },
         },
@@ -2462,7 +2462,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
             },
             "verified": {
                 "live": [
-                    "Sales asked Accounting live over A2A on a developer's machine (2026-10-06) for the open customer invoices: Accounting read the aged receivables and said the list of invoices had failed; one column total was wrong."
+                    "Sales asked Accounting live over A2A on a developer's machine for the open customer invoices: Accounting read the aged receivables and said the list of invoices had failed; one column total was wrong."
                 ],
                 "recorded": [],
                 "unverified": [

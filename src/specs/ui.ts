@@ -1758,7 +1758,7 @@ export const BROWSER_SESSION_UI_0_0_1: UISpec = {
   version: '0.0.1',
   name: 'Browser sessions',
   description:
-    "Sign in to LinkedIn in your runtime's own browser, from the chat, so that its MCP server reads and acts through your session (the user, 15 November 2026).",
+    "Sign in to LinkedIn in your runtime's own browser, from the chat, so that its MCP server reads and acts through your session.",
   emoji: '🌐',
   octicon: 'browser',
   plugin: '@datalayer/agent-plugin-browser-session',

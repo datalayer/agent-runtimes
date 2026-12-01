@@ -222,7 +222,7 @@ DATALAYER_WHOAMI_SKILL_SPEC_1_0_0 = SkillSpec(
     install=InstallSpec(
         type="python",
         command='pip install "datalayer-skills>=0.7.10"',
-        note="Standard library only in a runtime, which says who it runs for (agent-runtimes 1.8.7). By hand outside a runtime: DATALAYER_API_KEY and DATALAYER_RUN_URL, with datalayer-core.",
+        note="Standard library only in a runtime, which says who it runs for. By hand outside a runtime: DATALAYER_API_KEY and DATALAYER_RUN_URL, with datalayer-core.",
     ),
     tags=["datalayer", "identity", "iam"],
     icon="@primer/octicons-react:id-badge",
@@ -268,7 +268,7 @@ EVENTS_SKILL_SPEC_0_0_1 = SkillSpec(
     install=InstallSpec(
         type="python",
         command='pip install "datalayer-skills>=0.7.10"',
-        note="Standard library only in a runtime, which records the events as the account it runs for (agent-runtimes 1.8.7). By hand outside a runtime: DATALAYER_API_KEY.",
+        note="Standard library only in a runtime, which records the events as the account it runs for. By hand outside a runtime: DATALAYER_API_KEY.",
     ),
     tags=["events", "orchestration", "automation"],
     icon="@primer/octicons-react:calendar",

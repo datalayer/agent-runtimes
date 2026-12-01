@@ -96,7 +96,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "binaries": "Node 22 (engines.node >=22 on npm), git",
             "credential": "Locally, an Anthropic API key (ANTHROPIC_API_KEY), the person's own; on Datalayer none, its calls answered from AWS Bedrock through ai-inference in credits",
             "licence_source": "https://www.npmjs.com/package/@agentclientprotocol/claude-agent-acp",
-            "note": "Anthropic's legal page (read 2026-10-15): running Claude Code in hosted sandboxes or agent infrastructure requires the Commercial Terms; each end user authenticates with their own API key or subscription; developers may not route requests through Free, Pro or Max plan credentials on behalf of their users, nor collect or intermediate Claude.ai credentials. So only API keys are taken; a subscription login is refused. The npm package moved from @zed-industries (0.23.1, March 2026) to @agentclientprotocol. On a Datalayer runtime the end user holds no key and Anthropic is not reached: the model calls are AWS Bedrock's, on Datalayer's account, metered in credits. The user decided on 30 October 2026 to offer it to customers on Datalayer that way. Counsel has not reviewed this entry's api_key_only reading against that use.",
+            "note": "Anthropic's legal page (read 2026-10-15): running Claude Code in hosted sandboxes or agent infrastructure requires the Commercial Terms; each end user authenticates with their own API key or subscription; developers may not route requests through Free, Pro or Max plan credentials on behalf of their users, nor collect or intermediate Claude.ai credentials. So only API keys are taken; a subscription login is refused. On a Datalayer runtime the end user holds no key and Anthropic is not reached: the model calls are AWS Bedrock's, on Datalayer's account, metered in credits. Datalayer offers it to customers that way. Counsel has not reviewed this entry's api_key_only reading against that use.",
             "terms_source": "https://code.claude.com/docs/en/legal-and-compliance",
             "version": "0.91.0"
           },
@@ -209,7 +209,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "binaries": "Node 22 (as the Agent Client Protocol project's adapters; unstated on npm), git",
             "credential": "Locally, an OpenAI API key (OPENAI_API_KEY or CODEX_API_KEY), the person's own; on Datalayer none, its calls answered from AWS Bedrock through ai-inference in credits",
             "licence_source": "https://www.npmjs.com/package/@agentclientprotocol/codex-acp",
-            "note": "Codex's authentication page (read 2026-10-15) recommends API keys for automation and device-code login for headless machines; a ChatGPT login needs a browser and is hidden with NO_BROWSER=1 in the adapter. Only API keys are taken; a ChatGPT login is refused. The Zed-scoped package was archived on 22 July 2026 and names this one. On a Datalayer runtime the end user holds no key and OpenAI is not reached: the model calls are AWS Bedrock's, on Datalayer's account, metered in credits. The user decided on 30 October 2026 to offer it that way. Counsel has not reviewed this entry's api_key_only reading against that use, nor whether running Codex on another vendor's model fits OpenAI's terms.",
+            "note": "Codex's authentication page (read 2026-10-15) recommends API keys for automation and device-code login for headless machines; a ChatGPT login needs a browser and is hidden with NO_BROWSER=1 in the adapter. Only API keys are taken; a ChatGPT login is refused. On a Datalayer runtime the end user holds no key and OpenAI is not reached: the model calls are AWS Bedrock's, on Datalayer's account, metered in credits. Datalayer offers it that way. Counsel has not reviewed this entry's api_key_only reading against that use, nor whether running Codex on another vendor's model fits OpenAI's terms.",
             "terms_source": "https://learn.chatgpt.com/docs/auth",
             "version": "2.2.2"
           },
@@ -418,7 +418,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "served_to_third_parties": "permitted",
             "tier_restrictions": null
           },
-          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi (28 October 2026); fast-agent is a framework served over ACP, not a coding agent, its adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
+          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; fast-agent is a framework served over ACP, not a coding agent, its adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
           "version": "0.0.1"
         }
       },
@@ -529,9 +529,9 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           "terms": {
             "licence": "Apache-2.0 (the agent); Gemini API or Gemini Code Assist terms (the model)",
             "served_to_third_parties": "api_key_only",
-            "tier_restrictions": "Gemini Code Assist Standard or Enterprise for a Google login (the individuals tier stopped being served on 18 June 2026); a Gemini API key otherwise"
+            "tier_restrictions": "Gemini Code Assist Standard or Enterprise for a Google login (the individuals tier is not served); a Gemini API key otherwise"
           },
-          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi (28 October 2026); Gemini CLI's API host (generativelanguage.googleapis.com) is outside a Datalayer runtime's egress boundary and is not routed through ai-inference, so it is not offered there.",
+          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; Gemini CLI's API host (generativelanguage.googleapis.com) is outside a Datalayer runtime's egress boundary and is not routed through ai-inference, so it is not offered there.",
           "version": "0.0.1"
         }
       },
@@ -562,7 +562,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "dependencies": [
         "agent-runtimes.sessions"
       ],
-      "description": "Block's open agent (now the Agentic AI Foundation's), which speaks ACP itself with goose acp; any model provider it is configured with.",
+      "description": "Block's open agent, under the Agentic AI Foundation, which speaks ACP itself with goose acp; any model provider it is configured with.",
       "display_name": "goose",
       "emoji": "",
       "extension": "agent-runtimes",
@@ -593,7 +593,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "resume": "none",
             "steering": false
           },
-          "description": "Block's open agent (now the Agentic AI Foundation's), which speaks ACP itself with goose acp; any model provider it is configured with.",
+          "description": "Block's open agent, under the Agentic AI Foundation, which speaks ACP itself with goose acp; any model provider it is configured with.",
           "docs": "https://block.github.io/goose/docs/gdk/acp/",
           "enabled": false,
           "honours": {
@@ -605,7 +605,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           "name": "goose",
           "registered": {
             "adapter": "goose",
-            "binaries": "The goose CLI (release v1.54.0 of 8 October 2026), git",
+            "binaries": "The goose CLI (release v1.54.0), git",
             "credential": "The provider's key goose is configured with (GOOSE_PROVIDER); ANTHROPIC_API_KEY declared",
             "licence_source": "https://github.com/aaif-goose/goose",
             "note": "Open source under Apache-2.0, no vendor terms of its own; the model provider's terms apply to the key. Launched as goose acp (documentation/docs/gdk/acp/index.md).",
@@ -633,7 +633,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "served_to_third_parties": "permitted",
             "tier_restrictions": null
           },
-          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi (28 October 2026); goose is a binary of its own release, not an npm adapter, the runtime image does not carry it, and it has not been drilled on Datalayer.",
+          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; goose is a binary of its own release, not an npm adapter, the runtime image does not carry it, and it has not been drilled on Datalayer.",
           "version": "0.0.1"
         }
       },
@@ -822,7 +822,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "binaries": "uv (uvx), Python 3.12 or later, git",
             "credential": "The provider's key OpenHands reads as LLM_API_KEY, with LLM_MODEL, under --override-with-envs",
             "licence_source": "https://pypi.org/project/openhands/",
-            "note": "Open source under MIT, no vendor terms of its own; the model provider's terms apply to the key. Launched as openhands acp (OpenHands-CLI README; docs.openhands.dev's ACP page); resumes with --resume; reads skills from .agents/skills (.openhands/skills is legacy).",
+            "note": "Open source under MIT, no vendor terms of its own; the model provider's terms apply to the key. Launched as openhands acp (OpenHands-CLI README; docs.openhands.dev's ACP page); resumes with --resume; reads skills from .agents/skills.",
             "terms_source": "https://github.com/OpenHands/OpenHands-CLI/blob/main/LICENSE",
             "version": "1.16.0"
           },
@@ -847,7 +847,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             "served_to_third_parties": "permitted",
             "tier_restrictions": null
           },
-          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi (28 October 2026); OpenHands' adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
+          "unavailable_because": "the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; OpenHands' adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
           "version": "0.0.1"
         }
       },
@@ -1025,7 +1025,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
             ]
           },
           "protocol_tools": [],
-          "publisher": "Google, now the Linux Foundation",
+          "publisher": "The Linux Foundation (from Google)",
           "roles": [
             "client",
             "server"
@@ -1128,7 +1128,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "deactivation_events": [],
       "dependencies": [],
-      "description": "Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token (decided 2026-10-13): each purchase asked of the person first, made at most once.",
+      "description": "Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token: each purchase asked of the person first, made at most once.",
       "display_name": "Agentic Commerce Protocol",
       "emoji": "",
       "extension": "agent-protocols",
@@ -1169,7 +1169,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
         "protocol": {
           "agentspec_block": null,
           "connects": "Sellers, to check out with a delegated payment",
-          "description": "Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token (decided 2026-10-13): each purchase asked of the person first, made at most once.",
+          "description": "Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token: each purchase asked of the person first, made at most once.",
           "id": "acp",
           "layer": "commerce",
           "name": "Agentic Commerce Protocol",
@@ -1495,7 +1495,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "contribution_points": [],
       "deactivation_events": [],
       "dependencies": [],
-      "description": "An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications (2026-10-13) until Visa confirms it. In applications at test merchants only (decided 2026-10-14): the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
+      "description": "An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications until Visa confirms it. In applications at test merchants only: the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
       "display_name": "Trusted Agent Protocol",
       "emoji": "",
       "extension": "agent-protocols",
@@ -1505,7 +1505,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
         "protocol": {
           "agentspec_block": null,
           "connects": "Merchants that recognise an agent by its signature",
-          "description": "An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications (2026-10-13) until Visa confirms it. In applications at test merchants only (decided 2026-10-14): the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
+          "description": "An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications until Visa confirms it. In applications at test merchants only: the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
           "id": "tap",
           "layer": "identity",
           "name": "Trusted Agent Protocol",
@@ -1562,7 +1562,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "deactivation_events": [],
       "dependencies": [],
-      "description": "Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment (decided 2026-10-13): each purchase asked of the person first, made at most once.",
+      "description": "Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment: each purchase asked of the person first, made at most once.",
       "display_name": "Universal Commerce Protocol",
       "emoji": "",
       "extension": "agent-protocols",
@@ -1603,7 +1603,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
         "protocol": {
           "agentspec_block": null,
           "connects": "Merchants, to search, check out and follow orders",
-          "description": "Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment (decided 2026-10-13): each purchase asked of the person first, made at most once.",
+          "description": "Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment: each purchase asked of the person first, made at most once.",
           "id": "ucp",
           "layer": "commerce",
           "name": "Universal Commerce Protocol",
@@ -1661,7 +1661,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       ],
       "deactivation_events": [],
       "dependencies": [],
-      "description": "Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only (decided 2026-10-13).",
+      "description": "Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only.",
       "display_name": "Web Bot Auth",
       "emoji": "",
       "extension": "agent-protocols",
@@ -1697,7 +1697,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
         "protocol": {
           "agentspec_block": "signed_fetch",
           "connects": "Websites, which can tell the application's requests from someone pretending",
-          "description": "Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only (decided 2026-10-13).",
+          "description": "Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only.",
           "id": "web-bot-auth",
           "layer": "identity",
           "name": "Web Bot Auth",

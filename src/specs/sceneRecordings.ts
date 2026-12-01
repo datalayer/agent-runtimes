@@ -46,7 +46,7 @@ export const SCENE_RECORDINGS: Record<string, SceneRecordingFile> = {
       },
     ],
     taken: '2026-10-30',
-    note: 'Rehearsed on Datalayer on 30 October 2026: OpenCode read README.md and explained the repository; asked to edit it, the Shield refused the edit under the rule Change a file, and README.md was unchanged.',
+    note: 'Rehearsed on Datalayer: OpenCode read README.md and explained the repository; asked to edit it, the Shield refused the edit under the rule Change a file, and README.md was unchanged.',
     lines: [
       {
         key: 'd15bb5cdec7b4b96:asked',

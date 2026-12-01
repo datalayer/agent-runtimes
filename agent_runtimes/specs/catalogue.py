@@ -545,7 +545,7 @@ ACCOUNTING_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Answered live over A2A on a developer's machine (2026-10-06), asked for the open customer invoices: it read the aged receivables from the Odoo books and said that the list of invoices had failed. One column total of its table was wrong, so its first test does not pass yet."
+                    "Answered live over A2A on a developer's machine, asked for the open customer invoices: it read the aged receivables from the Odoo books and said that the list of invoices had failed. One column total of its table was wrong, so its first test does not pass yet."
                 ],
                 "recorded": [],
                 "unverified": [
@@ -7118,13 +7118,13 @@ CUSTOMER_INTERVIEW_AGENT_0_0_3 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried signed out in the browser from its example's page (2026-10-04): the model answered. Its Python code did not run there."
+                    "Tried signed out in the browser from its example's page: the model answered. Its Python code did not run there."
                 ],
                 "recorded": [
                     "Its code runs in process in Datalayer's own tests with a scripted model: consent asked, a refusal honoured, a reply per message, an insight saved, the result recorded."
                 ],
                 "unverified": [
-                    "Its code has not run with a real model: its agent was switched on in the catalogue on 2026-10-06, and its tests have not been run."
+                    "Its code has not run with a real model: its tests have not been run."
                 ],
             },
             "suites": [],
@@ -8561,7 +8561,7 @@ DECK_MAKER_AGENT_0_0_1 = AgentSpec.model_validate(
                 "live": [],
                 "recorded": [],
                 "unverified": [
-                    "Not played live yet: it is made for the Battles of the home page, where two of it race for the same brief (6 November 2026)."
+                    "Not played live yet: it is made for the Battles of the home page, where two of it race for the same brief."
                 ],
             },
             "suites": [],
@@ -9626,7 +9626,7 @@ ERRAND_RUNNER_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer as a pair on 13 October 2026, its clone and Guest Desk's joined as the Studio joins them, the business shipped at its own domain: asked as itself, the business named nobody; once the person signed in at the business by device code and granted profile:read, asked for them, it named the person by their Datalayer account, with a verified receipt."
+                    "Tried live on Datalayer as a pair, its clone and Guest Desk's joined as the Studio joins them, the business shipped at its own domain: asked as itself, the business named nobody; once the person signed in at the business by device code and granted profile:read, asked for them, it named the person by their Datalayer account, with a verified receipt."
                 ],
                 "recorded": [
                     "The PACT journey is the developers' example (examples/protocols/pact/personal_agent.py) against its local Provider, run in its own tests."
@@ -10150,14 +10150,12 @@ EXCHANGE_DESK_AGENT_0_0_3 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 14 October 2026, once its last fix was out: shipped at its own domain, asked by a person's own agent signed in through Datalayer with orders:read and orders:write, asked to exchange order ord_7Hk2 for size L, it proposed the exchange (Exchange order ord_7Hk2 for size L., awaiting the person's approval) and went on to tell them in its own words that nothing was done yet."
+                    "Tried live on Datalayer: shipped at its own domain, asked by a person's own agent signed in through Datalayer with orders:read and orders:write, asked to exchange order ord_7Hk2 for size L, it proposed the exchange (Exchange order ord_7Hk2 for size L., awaiting the person's approval) and went on to tell them in its own words that nothing was done yet."
                 ],
                 "recorded": [
                     "Its exchange_order runs in process in Datalayer's own tests against a stand-in for Manzanita's back office: one exchange per confirmed operation, a retry answered as already done."
                 ],
-                "unverified": [
-                    "Tried live on Datalayer on 13 October 2026, twice: shipped at its own domain, it answered a personal agent signed out, and a person signed in through Datalayer granted orders:read and orders:write. The second time it knew who had signed in, but asked to exchange, it looked for the order first and proposed nothing; it now proposes the exchange at once, and Manzanita checks the order when it is done. Tried a third time the same evening: signed in, asked to exchange, it said it could not — asked by a person's own agent, it was not given its exchange_order (fixed). Tried a fourth time the same night, given it: proposing the exchange ended its answer, and the personal agent was told it could not answer just now (fixed, and the fix released on 14 October)."
-                ],
+                "unverified": [],
             },
             "suites": [],
         },
@@ -12031,10 +12029,10 @@ GUEST_DESK_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer as a pair on 13 October 2026: two clones joined as the Studio joins them, the business shipped at its own domain with the cloning account as its Brand; asked by Errand Runner's clone as itself, it named nobody; once the person signed in by device code and granted profile:read, it named them by their Datalayer account, with a verified receipt."
+                    "Tried live on Datalayer as a pair: two clones joined as the Studio joins them, the business shipped at its own domain with the cloning account as its Brand; asked by Errand Runner's clone as itself, it named nobody; once the person signed in by device code and granted profile:read, it named them by their Datalayer account, with a verified receipt."
                 ],
                 "recorded": [
-                    "A shipped business at its own domain was tried on Datalayer on 13 October 2026: its card naming Datalayer the Provider, a registered personal agent answered alone and for a person who signed in by device code, a stranger refused."
+                    "A shipped business at its own domain was tried on Datalayer: its card naming Datalayer the Provider, a registered personal agent answered alone and for a person who signed in by device code, a stranger refused."
                 ],
                 "unverified": [],
             },
@@ -12480,10 +12478,10 @@ INBOX_TRIAGE_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Its page drawn in the Studio's Preview signed in (2026-10-04); no mail read."
+                    "Its page drawn in the Studio's Preview signed in; no mail read."
                 ],
                 "recorded": [
-                    "Run end to end in Datalayer's own tests on a test mailbox of example mail, a scripted model in place of its agent's (2026-10-06): it labelled, archived and drafted alone, asked before sending, and forwarded and deleted nothing."
+                    "Run end to end in Datalayer's own tests on a test mailbox of example mail, a scripted model in place of its agent's: it labelled, archived and drafted alone, asked before sending, and forwarded and deleted nothing."
                 ],
                 "unverified": [
                     "No real mail has been read, drafted or sent yet: a trial on a Datalayer mailbox comes first.",
@@ -14426,7 +14424,7 @@ LIVE_SHOP_CHAT_AGENT_0_0_2 = AgentSpec.model_validate(
                     "The journey is the Personal Agent Protocol SDK's recorded journey conversation-streaming (Datalayer's protocol examples, personal-agent-protocol 0.16.0), shown as recorded data, not live."
                 ],
                 "unverified": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted Manzanita: signed in by Device Sign-In, the person's order answered, and the conversation picked up from a new session with nothing said twice; but Datalayer reads the shop's replies a page at a time, each once it is written whole, so none was seen arriving as it was written."
+                    "Tried live on Datalayer against the hosted Manzanita: signed in by Device Sign-In, the person's order answered, and the conversation picked up from a new session with nothing said twice; but Datalayer reads the shop's replies a page at a time, each once it is written whole, so none was seen arriving as it was written."
                 ],
             },
             "suites": [],
@@ -15740,7 +15738,7 @@ MODEL_CHOICE_AGENT_0_0_3 = AgentSpec.model_validate(
             "cases": [],
             "verified": {
                 "live": [
-                    "Its page edited on the Canvas in Chrome signed in (2026-10-04); a decision of it is kept, with its record."
+                    "Its page edited on the Canvas in Chrome signed in; a decision of it is kept, with its record."
                 ],
                 "recorded": [
                     "Its three measured criteria — pass rate, cost and latency per task — are read from a run already recorded, not measured as it decides."
@@ -18009,7 +18007,7 @@ ORDER_DESK_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted Manzanita (manzanita.examples.datalayer.run), as its Preview reaches the gateway's pap toolset: discovery and a question answered signed out, then the person signed in both ways it declares — Direct Sign-In through the company's consent page and back to Datalayer, and Device Sign-In with the code entered at its /device page — each granting orders:read and orders:write, and the person's latest order answered for them; disconnected after, revoked at the company."
+                    "Tried live on Datalayer against the hosted Manzanita (manzanita.examples.datalayer.run), as its Preview reaches the gateway's pap toolset: discovery and a question answered signed out, then the person signed in both ways it declares — Direct Sign-In through the company's consent page and back to Datalayer, and Device Sign-In with the code entered at its /device page — each granting orders:read and orders:write, and the person's latest order answered for them; disconnected after, revoked at the company."
                 ],
                 "recorded": [
                     "The journey it takes is the Personal Agent Protocol SDK's demonstration with Manzanita Outfitters, run in the SDK's own tests (personal-agent-protocol 0.10.0).",
@@ -18202,7 +18200,7 @@ ORDER_TRACKER_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted Manzanita (manzanita.examples.datalayer.run), as its Preview reaches the gateway's pap toolset: a question answered signed out, the person signed in by Device Sign-In with the code entered at its /device page, granting orders:read alone, and their latest order answered for them; the sign-in erased with the clone (Can read cannot disconnect)."
+                    "Tried live on Datalayer against the hosted Manzanita (manzanita.examples.datalayer.run), as its Preview reaches the gateway's pap toolset: a question answered signed out, the person signed in by Device Sign-In with the code entered at its /device page, granting orders:read alone, and their latest order answered for them; the sign-in erased with the clone (Can read cannot disconnect)."
                 ],
                 "recorded": [
                     "The journey is the Personal Agent Protocol SDK's recorded journey of a sign-in kept for each person (Datalayer's protocol examples, personal-agent-protocol 0.16.0), shown as recorded data, not live."
@@ -19430,7 +19428,7 @@ PLAYER_AGENT_0_0_1 = AgentSpec.model_validate(
                 "live": [],
                 "recorded": [],
                 "unverified": [
-                    "Not played live yet: it is made for the Pong battle of the home page, where two of it play (6 November 2026)."
+                    "Not played live yet: it is made for the Pong battle of the home page, where two of it play."
                 ],
             },
             "suites": [],
@@ -20845,6 +20843,7 @@ PYTHON_RUNNER_COLAB_AGENT_0_0_1 = AgentSpec.model_validate(
         "setup": ["The memory 'ephemeral' is not enabled."],
         "resets": [
             "system_prompt_codemode_addons",
+            "trigger",
             "welcome_document",
             "welcome_notebook",
         ],
@@ -20961,6 +20960,7 @@ PYTHON_RUNNER_DATALAYER_AGENT_0_0_1 = AgentSpec.model_validate(
         "setup": ["The memory 'ephemeral' is not enabled."],
         "resets": [
             "system_prompt_codemode_addons",
+            "trigger",
             "welcome_document",
             "welcome_notebook",
         ],
@@ -21077,6 +21077,7 @@ PYTHON_RUNNER_DOCKER_AGENT_0_0_1 = AgentSpec.model_validate(
         "setup": ["The memory 'ephemeral' is not enabled."],
         "resets": [
             "system_prompt_codemode_addons",
+            "trigger",
             "welcome_document",
             "welcome_notebook",
         ],
@@ -21193,6 +21194,7 @@ PYTHON_RUNNER_EVAL_AGENT_0_0_1 = AgentSpec.model_validate(
         "setup": ["The memory 'ephemeral' is not enabled."],
         "resets": [
             "system_prompt_codemode_addons",
+            "trigger",
             "welcome_document",
             "welcome_notebook",
         ],
@@ -21309,6 +21311,7 @@ PYTHON_RUNNER_JUPYTER_AGENT_0_0_1 = AgentSpec.model_validate(
         "setup": ["The memory 'ephemeral' is not enabled."],
         "resets": [
             "system_prompt_codemode_addons",
+            "trigger",
             "welcome_document",
             "welcome_notebook",
         ],
@@ -21425,6 +21428,7 @@ PYTHON_RUNNER_KAGGLE_AGENT_0_0_1 = AgentSpec.model_validate(
         "setup": ["The memory 'ephemeral' is not enabled."],
         "resets": [
             "system_prompt_codemode_addons",
+            "trigger",
             "welcome_document",
             "welcome_notebook",
         ],
@@ -21541,6 +21545,7 @@ PYTHON_RUNNER_MODAL_AGENT_0_0_1 = AgentSpec.model_validate(
         "setup": ["The memory 'ephemeral' is not enabled."],
         "resets": [
             "system_prompt_codemode_addons",
+            "trigger",
             "welcome_document",
             "welcome_notebook",
         ],
@@ -21657,6 +21662,7 @@ PYTHON_RUNNER_MONTY_AGENT_0_0_1 = AgentSpec.model_validate(
         "setup": ["The memory 'ephemeral' is not enabled."],
         "resets": [
             "system_prompt_codemode_addons",
+            "trigger",
             "welcome_document",
             "welcome_notebook",
         ],
@@ -22056,11 +22062,11 @@ QUOTE_CALCULATOR_AGENT_0_0_6 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Its page drawn in the Studio's Preview signed in (2026-10-04); no quote computed."
+                    "Its page drawn in the Studio's Preview signed in; no quote computed."
                 ],
                 "recorded": [],
                 "unverified": [
-                    "No quote has been computed live: its agent was switched on in the catalogue on 2026-10-06 and has not run it yet.",
+                    "No quote has been computed live.",
                     "Its tests have not been run.",
                 ],
             },
@@ -22622,7 +22628,7 @@ REPORT_FROM_A_FILE_AGENT_0_0_5 = AgentSpec.model_validate(
                     "Its code runs in process in Datalayer's own tests with a scripted model: a CSV asked for and reported on, a PDF refused, a file given on its page answering what its code asks."
                 ],
                 "unverified": [
-                    "No real model has written a report: its agent was switched on in the catalogue on 2026-10-06, and its tests have not been run.",
+                    "No real model has written a report: its tests have not been run.",
                     "The report is kept in its record; no download link is drawn yet.",
                 ],
             },
@@ -23479,7 +23485,7 @@ RETURNS_DESK_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted Manzanita, as its Preview reaches the gateway's pap toolset: signed in by Device Sign-In with orders:read and orders:write; a return asked through the shop's API with pap_propose came back as the shop's operation (Return the Ridge Jacket (M) from order ord_7Hk2 for a refund of USD 180.00), approved by the person on Waiting for you, done once — the test shop's return fails as written, its label emailed and no money moved, which it said — and already confirmed the second time; a repair proposed the same way (a zip repair, free)."
+                    "Tried live on Datalayer against the hosted Manzanita, as its Preview reaches the gateway's pap toolset: signed in by Device Sign-In with orders:read and orders:write; a return asked through the shop's API with pap_propose came back as the shop's operation (Return the Ridge Jacket (M) from order ord_7Hk2 for a refund of USD 180.00), approved by the person on Waiting for you, done once — the test shop's return fails as written, its label emailed and no money moved, which it said — and already confirmed the second time; a repair proposed the same way (a zip repair, free)."
                 ],
                 "recorded": [
                     "The journey is the Personal Agent Protocol SDK's recorded journey operations (Datalayer's protocol examples, personal-agent-protocol 0.16.0), shown as recorded data, not live."
@@ -24528,7 +24534,7 @@ SHEET_MAKER_AGENT_0_0_1 = AgentSpec.model_validate(
                 "live": [],
                 "recorded": [],
                 "unverified": [
-                    "Not played live yet: it is made for the Battles of the home page, where two of it race for the same brief (6 November 2026)."
+                    "Not played live yet: it is made for the Battles of the home page, where two of it race for the same brief."
                 ],
             },
             "suites": [],
@@ -25213,7 +25219,7 @@ SHOP_CONCIERGE_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted Manzanita, as its Preview reaches the gateway's pap toolset: asked signed out, signed in by Device Sign-In with orders:read, the person's latest order answered; asked for one of the shop's people, the conversation went to Marta, of Manzanita's staff (responder human), who answered in it."
+                    "Tried live on Datalayer against the hosted Manzanita, as its Preview reaches the gateway's pap toolset: asked signed out, signed in by Device Sign-In with orders:read, the person's latest order answered; asked for one of the shop's people, the conversation went to Marta, of Manzanita's staff (responder human), who answered in it."
                 ],
                 "recorded": [
                     "The journey is the Personal Agent Protocol SDK's recorded journey conversation-control (Datalayer's protocol examples, personal-agent-protocol 0.16.0), shown as recorded data, not live."
@@ -25757,7 +25763,7 @@ SHOPPING_DESK_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted test merchants, as its Preview reaches the gateway's ucp and acp toolsets: at Example Store (store.examples.datalayer.run) a search, a checkout filled, the exact purchase asked of the person, approved on Waiting for you, bought once and refused a second time, its order read; at Example Outfitters (outfitters.examples.datalayer.run) the same checkout over ACP. Test merchants only: paid with a test instrument."
+                    "Tried live on Datalayer against the hosted test merchants, as its Preview reaches the gateway's ucp and acp toolsets: at Example Store (store.examples.datalayer.run) a search, a checkout filled, the exact purchase asked of the person, approved on Waiting for you, bought once and refused a second time, its order read; at Example Outfitters (outfitters.examples.datalayer.run) the same checkout over ACP. Test merchants only: paid with a test instrument."
                 ],
                 "recorded": [
                     "The purchase is the developers' UCP example (examples/protocols/ucp/shopping.py) against its local test store, Example Store, run in its own tests.",
@@ -25953,7 +25959,7 @@ SIGN_IN_DESK_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted Manzanita (manzanita.examples.datalayer.run), as its Preview reaches the gateway's pap toolset: Mediated Sign-In opened Datalayer's protected page, where the person typed the email and password the company asks, then the one-time code it sent; signed in with orders:read, nothing typed reaching the conversation, and their Ridge Jacket order answered for them."
+                    "Tried live on Datalayer against the hosted Manzanita (manzanita.examples.datalayer.run), as its Preview reaches the gateway's pap toolset: Mediated Sign-In opened Datalayer's protected page, where the person typed the email and password the company asks, then the one-time code it sent; signed in with orders:read, nothing typed reaching the conversation, and their Ridge Jacket order answered for them."
                 ],
                 "recorded": [
                     "The journey is the Personal Agent Protocol SDK's recorded journey mediated-sign-in (Datalayer's protocol examples, personal-agent-protocol 0.16.0), shown as recorded data, not live."
@@ -26112,7 +26118,7 @@ SIGNED_READER_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted Example Verifier (verify.examples.datalayer.run), as its Preview reaches the gateway's signed-fetch toolset: the page read signed with the agent's own key, the verifier saying the signature holds and naming the agent by its id, the key and the components covered; a site its signed fetch does not name refused."
+                    "Tried live on Datalayer against the hosted Example Verifier (verify.examples.datalayer.run), as its Preview reaches the gateway's signed-fetch toolset: the page read signed with the agent's own key, the verifier saying the signature holds and naming the agent by its id, the key and the components covered; a site its signed fetch does not name refused."
                 ],
                 "recorded": [
                     "Example Verifier's checks are the counterparts service's own tests (a request signed with Datalayer's open-source signer verified, an unsigned or tampered one answered the page anyone gets)."
@@ -27624,7 +27630,7 @@ SUPPLIER_COMPARISON_AGENT_0_0_3 = AgentSpec.model_validate(
             "cases": [],
             "verified": {
                 "live": [
-                    "Decided in the Studio signed in (2026-10-04): alternatives added, metrics filled, the ranking recomputed, Assess all answered by the decision model, an alternative chosen and the decision saved; on its public run page and embedded too."
+                    "Decided in the Studio signed in: alternatives added, metrics filled, the ranking recomputed, Assess all answered by the decision model, an alternative chosen and the decision saved; on its public run page and embedded too."
                 ],
                 "recorded": [
                     "Its measured criteria are filled from the past orders, the price lists and the delivery records you give it, not fetched live."
@@ -28014,7 +28020,7 @@ SUPPORT_DESK_AGENT_0_0_5 = AgentSpec.model_validate(
                 "live": [],
                 "recorded": [],
                 "unverified": [
-                    "No conversation has run: its agent was switched on in the catalogue on 2026-10-06 and has not answered yet.",
+                    "No conversation has run.",
                     "Its two documents are Datalayer's own examples, for a made-up product: a builder gives their own on What it knows.",
                     "Its tests have not been run.",
                 ],
@@ -29248,7 +29254,7 @@ TRAVEL_DESK_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Tried live on Datalayer on 13 October 2026 against the hosted Example Air (air.examples.datalayer.run), as its Preview reaches the gateway's pact toolset: its card read, asked as the agent alone, the person's sign-in by device code approved at the Brand, then asked for the person and answered from the booking (bookings:read used, its receipt verified)."
+                    "Tried live on Datalayer against the hosted Example Air (air.examples.datalayer.run), as its Preview reaches the gateway's pact toolset: its card read, asked as the agent alone, the person's sign-in by device code approved at the Brand, then asked for the person and answered from the booking (bookings:read used, its receipt verified)."
                 ],
                 "recorded": [
                     "The journey is the developers' PACT example (examples/protocols/pact/personal_agent.py) against its local Provider, Example Air, run in its own tests (version 1.3.112)."
@@ -30466,8 +30472,8 @@ WEB_RESEARCH_AGENT_0_0_2 = AgentSpec.model_validate(
             ],
             "verified": {
                 "live": [
-                    "Answered live on Datalayer, in the Studio's Preview and from the terminal (2026-10-03), on Tavily.",
-                    "Drawn in the Preview signed in, with its page, what it suggests you ask and its setting (2026-10-04).",
+                    "Answered live on Datalayer, in the Studio's Preview and from the terminal, on Tavily.",
+                    "Drawn in the Preview signed in, with its page, what it suggests you ask and its setting.",
                 ],
                 "recorded": [],
                 "unverified": [

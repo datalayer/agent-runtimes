@@ -269,7 +269,7 @@ export const SESSION_FILE_SCHEMA: Record<string, unknown> = {
     ImportedFrom: {
       additionalProperties: false,
       description:
-        "An import's source: the file's digest, when and by whom it was exported.\n\n``exported_by`` is the exporter's uid, a string — the shape the record's\n``imported`` entry and the services' listing say it in (one shape, no\nsecond one for older readers).",
+        "An import's source: the file's digest, when and by whom it was exported.\n\n``exported_by`` is the exporter's uid, a string — the shape the record's\n``imported`` entry and the services' listing say it in.",
       properties: {
         digest: {
           pattern: '^sha256:[0-9a-f]{64}$',

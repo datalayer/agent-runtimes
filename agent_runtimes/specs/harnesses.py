@@ -85,7 +85,7 @@ CLAUDE_CODE_HARNESS_0_0_1 = HarnessSpec(
         terms_source="https://code.claude.com/docs/en/legal-and-compliance",
         credential="Locally, an Anthropic API key (ANTHROPIC_API_KEY), the person's own; on Datalayer none, its calls answered from AWS Bedrock through ai-inference in credits",
         binaries="Node 22 (engines.node >=22 on npm), git",
-        note="Anthropic's legal page (read 2026-10-15): running Claude Code in hosted sandboxes or agent infrastructure requires the Commercial Terms; each end user authenticates with their own API key or subscription; developers may not route requests through Free, Pro or Max plan credentials on behalf of their users, nor collect or intermediate Claude.ai credentials. So only API keys are taken; a subscription login is refused. The npm package moved from @zed-industries (0.23.1, March 2026) to @agentclientprotocol. On a Datalayer runtime the end user holds no key and Anthropic is not reached: the model calls are AWS Bedrock's, on Datalayer's account, metered in credits. The user decided on 30 October 2026 to offer it to customers on Datalayer that way. Counsel has not reviewed this entry's api_key_only reading against that use.",
+        note="Anthropic's legal page (read 2026-10-15): running Claude Code in hosted sandboxes or agent infrastructure requires the Commercial Terms; each end user authenticates with their own API key or subscription; developers may not route requests through Free, Pro or Max plan credentials on behalf of their users, nor collect or intermediate Claude.ai credentials. So only API keys are taken; a subscription login is refused. On a Datalayer runtime the end user holds no key and Anthropic is not reached: the model calls are AWS Bedrock's, on Datalayer's account, metered in credits. Datalayer offers it to customers that way. Counsel has not reviewed this entry's api_key_only reading against that use.",
     ),
 )
 
@@ -143,7 +143,7 @@ CODEX_HARNESS_0_0_1 = HarnessSpec(
         terms_source="https://learn.chatgpt.com/docs/auth",
         credential="Locally, an OpenAI API key (OPENAI_API_KEY or CODEX_API_KEY), the person's own; on Datalayer none, its calls answered from AWS Bedrock through ai-inference in credits",
         binaries="Node 22 (as the Agent Client Protocol project's adapters; unstated on npm), git",
-        note="Codex's authentication page (read 2026-10-15) recommends API keys for automation and device-code login for headless machines; a ChatGPT login needs a browser and is hidden with NO_BROWSER=1 in the adapter. Only API keys are taken; a ChatGPT login is refused. The Zed-scoped package was archived on 22 July 2026 and names this one. On a Datalayer runtime the end user holds no key and OpenAI is not reached: the model calls are AWS Bedrock's, on Datalayer's account, metered in credits. The user decided on 30 October 2026 to offer it that way. Counsel has not reviewed this entry's api_key_only reading against that use, nor whether running Codex on another vendor's model fits OpenAI's terms.",
+        note="Codex's authentication page (read 2026-10-15) recommends API keys for automation and device-code login for headless machines; a ChatGPT login needs a browser and is hidden with NO_BROWSER=1 in the adapter. Only API keys are taken; a ChatGPT login is refused. On a Datalayer runtime the end user holds no key and OpenAI is not reached: the model calls are AWS Bedrock's, on Datalayer's account, metered in credits. Datalayer offers it that way. Counsel has not reviewed this entry's api_key_only reading against that use, nor whether running Codex on another vendor's model fits OpenAI's terms.",
     ),
 )
 
@@ -202,7 +202,7 @@ FAST_AGENT_HARNESS_0_0_1 = HarnessSpec(
     name="fast-agent",
     description="llmindset's agent framework served over ACP; each agent it defines is a session mode, with any model provider it is configured with.",
     enabled=False,
-    unavailable_because="the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi (28 October 2026); fast-agent is a framework served over ACP, not a coding agent, its adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
+    unavailable_because="the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; fast-agent is a framework served over ACP, not a coding agent, its adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
     tags=["harness", "framework"],
     docs="https://github.com/evalstate/fast-agent/blob/main/docs/docs/acp/index.md",
     acp=HarnessAcpSpec(
@@ -260,7 +260,7 @@ GEMINI_CLI_HARNESS_0_0_1 = HarnessSpec(
     name="Gemini CLI",
     description="Google's coding agent, which speaks ACP itself when started with --experimental-acp.",
     enabled=False,
-    unavailable_because="the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi (28 October 2026); Gemini CLI's API host (generativelanguage.googleapis.com) is outside a Datalayer runtime's egress boundary and is not routed through ai-inference, so it is not offered there.",
+    unavailable_because="the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; Gemini CLI's API host (generativelanguage.googleapis.com) is outside a Datalayer runtime's egress boundary and is not routed through ai-inference, so it is not offered there.",
     tags=["harness"],
     docs="https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/cli-reference.md",
     acp=HarnessAcpSpec(
@@ -280,7 +280,7 @@ GEMINI_CLI_HARNESS_0_0_1 = HarnessSpec(
     terms=HarnessTermsSpec(
         served_to_third_parties="api_key_only",
         licence="Apache-2.0 (the agent); Gemini API or Gemini Code Assist terms (the model)",
-        tier_restrictions="Gemini Code Assist Standard or Enterprise for a Google login (the individuals tier stopped being served on 18 June 2026); a Gemini API key otherwise",
+        tier_restrictions="Gemini Code Assist Standard or Enterprise for a Google login (the individuals tier is not served); a Gemini API key otherwise",
     ),
     skills=HarnessSkillsSpec(
         format="skill-md",
@@ -316,9 +316,9 @@ GOOSE_HARNESS_0_0_1 = HarnessSpec(
     id="goose",
     version="0.0.1",
     name="goose",
-    description="Block's open agent (now the Agentic AI Foundation's), which speaks ACP itself with goose acp; any model provider it is configured with.",
+    description="Block's open agent, under the Agentic AI Foundation, which speaks ACP itself with goose acp; any model provider it is configured with.",
     enabled=False,
-    unavailable_because="the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi (28 October 2026); goose is a binary of its own release, not an npm adapter, the runtime image does not carry it, and it has not been drilled on Datalayer.",
+    unavailable_because="the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; goose is a binary of its own release, not an npm adapter, the runtime image does not carry it, and it has not been drilled on Datalayer.",
     tags=["harness"],
     docs="https://block.github.io/goose/docs/gdk/acp/",
     acp=HarnessAcpSpec(
@@ -365,7 +365,7 @@ GOOSE_HARNESS_0_0_1 = HarnessSpec(
         licence_source="https://github.com/aaif-goose/goose",
         terms_source="https://github.com/aaif-goose/goose/blob/main/LICENSE",
         credential="The provider's key goose is configured with (GOOSE_PROVIDER); ANTHROPIC_API_KEY declared",
-        binaries="The goose CLI (release v1.54.0 of 8 October 2026), git",
+        binaries="The goose CLI (release v1.54.0), git",
         note="Open source under Apache-2.0, no vendor terms of its own; the model provider's terms apply to the key. Launched as goose acp (documentation/docs/gdk/acp/index.md).",
     ),
 )
@@ -434,7 +434,7 @@ OPENHANDS_HARNESS_0_0_1 = HarnessSpec(
     name="OpenHands",
     description="The OpenHands CLI, which speaks ACP itself with openhands acp; any model provider it is configured with.",
     enabled=False,
-    unavailable_because="the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi (28 October 2026); OpenHands' adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
+    unavailable_because="the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi; OpenHands' adapter is a Python tool the runtime image does not carry, and it has not been drilled on Datalayer.",
     tags=["harness"],
     docs="https://docs.openhands.dev/openhands/usage/run-openhands/acp",
     acp=HarnessAcpSpec(
@@ -488,7 +488,7 @@ OPENHANDS_HARNESS_0_0_1 = HarnessSpec(
         terms_source="https://github.com/OpenHands/OpenHands-CLI/blob/main/LICENSE",
         credential="The provider's key OpenHands reads as LLM_API_KEY, with LLM_MODEL, under --override-with-envs",
         binaries="uv (uvx), Python 3.12 or later, git",
-        note="Open source under MIT, no vendor terms of its own; the model provider's terms apply to the key. Launched as openhands acp (OpenHands-CLI README; docs.openhands.dev's ACP page); resumes with --resume; reads skills from .agents/skills (.openhands/skills is legacy).",
+        note="Open source under MIT, no vendor terms of its own; the model provider's terms apply to the key. Launched as openhands acp (OpenHands-CLI README; docs.openhands.dev's ACP page); resumes with --resume; reads skills from .agents/skills.",
     ),
 )
 

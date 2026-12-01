@@ -294,7 +294,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     AgentCommerceMerchant: {
       additionalProperties: false,
       description:
-        "A merchant the agent shops at for each person, over UCP or ACP.\n\nDecided 2026-10-13: test merchants only, with no real payment — a\npurchase is always asked of the person first (*Ask me first*),\nas the exact checkout, and made at most once; Datalayer's gateway pays\nwith a test instrument and refuses any merchant it does not know as a\ntest one. Named by its domain (its profile at `/.well-known/ucp`, or\n`/.well-known/acp.json`), always in each person's own name. No\ncredential is ever part of a spec.",
+        "A merchant the agent shops at for each person, over UCP or ACP.\n\nTest merchants only, with no real payment — a\npurchase is always asked of the person first (*Ask me first*),\nas the exact checkout, and made at most once; Datalayer's gateway pays\nwith a test instrument and refuses any merchant it does not know as a\ntest one. Named by its domain (its profile at `/.well-known/ucp`, or\n`/.well-known/acp.json`), always in each person's own name. No\ncredential is ever part of a spec.",
       properties: {
         id: {
           description: 'Stable within the agent: `example-store`',
@@ -664,7 +664,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     AgentEvals: {
       additionalProperties: false,
       description:
-        "How the agent is verified: its test conversations, and the suites it is evaluated on\n(an application's `tests` and an agent's `evals`, before).",
+        'How the agent is verified: its test conversations, and the suites it is evaluated on.',
       properties: {
         ready_at: {
           default: 0.8,
@@ -2050,7 +2050,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     AgentSignedFetchSite: {
       additionalProperties: false,
       description:
-        "A website the agent reads pages of, each request signed.\n\nDecided 2026-10-13: a *signed fetch* names exact sites, an allow-list.\nDatalayer's gateway reads a page there with `GET` only, on its safe\negress path (public addresses only), each request signed with the\nagent's own Web Bot Auth key and recorded; reading is under the\nagent's Rules like any read. Named by its domain: no other host is\nreached, and no credential is ever part of a spec.",
+        "A website the agent reads pages of, each request signed.\n\nA *signed fetch* names exact sites, an allow-list.\nDatalayer's gateway reads a page there with `GET` only, on its safe\negress path (public addresses only), each request signed with the\nagent's own Web Bot Auth key and recorded; reading is under the\nagent's Rules like any read. Named by its domain: no other host is\nreached, and no credential is ever part of a spec.",
       properties: {
         id: {
           description: 'Stable within the agent: `example-verifier`',
@@ -2108,8 +2108,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
     AgentSuggestion: {
       additionalProperties: false,
-      description:
-        "A first message offered to the user (an application's starter, before).",
+      description: 'A first message offered to the user.',
       properties: {
         text: {
           description: 'What is sent when it is chosen',
@@ -2927,7 +2926,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
     UiPlacement: {
       description:
-        'Where a UI goes in the chat (the user, 15 November 2026: "make sure ui can be used to be\ninjected in the chat itself (toolbar, header...) or as chat message (a2ui)").\n\nThe chat\'s own chrome — ``header`` (beside its title), ``toolbar`` (the input toolbar\'s\ncontrols), ``footer`` (under the prompt), ``banner`` (above the messages) — its two side\npanels, ``left`` and ``right`` (beside the conversation, closed until opened; the user,\n18 November 2026: "left and right side panels ... real panels that receive controls and\nvisuals: an agent\'s UI plugins placed there") — or ``message``: a card in the conversation,\ndrawn by a tool renderer or the A2UI renderer.',
+        "Where a UI goes in the chat.\n\nThe chat's own chrome — ``header`` (beside its title), ``toolbar`` (the input toolbar's\ncontrols), ``footer`` (under the prompt), ``banner`` (above the messages) — its two side\npanels, ``left`` and ``right`` (beside the conversation, closed until opened: real panels that receive controls and\nvisuals, an agent's UI plugins placed there) — or ``message``: a card in the conversation,\ndrawn by a tool renderer or the A2UI renderer.",
       enum: [
         'header',
         'toolbar',
@@ -2968,8 +2967,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
   },
   additionalProperties: false,
-  description:
-    "Specification for an agent (`schema: agent/v1`): what an application and an agent\nsaid, as one spec. The field mapping from the two former specs is the module's.",
+  description: 'Specification for an agent (`schema: agent/v1`).',
   properties: {
     schema: {
       description: 'The version of the spec itself',
@@ -3054,8 +3052,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
     system_prompt_append: {
       default: '',
-      description:
-        'Said after the system prompt of the agent it extends: what an application told its agent on top of its own (`instructions`, before)',
+      description: 'Said after the system prompt of the agent it extends',
       title: 'System Prompt Append',
       type: 'string',
     },
@@ -3109,7 +3106,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
     mcp_servers: {
       description:
-        "The MCP servers it reaches: each a ref (`tavily:0.0.1`, read, in the builder's name, every tool) or `{server, access, as, only}` (an application's `connections`, before)",
+        "The MCP servers it reaches: each a ref (`tavily:0.0.1`, read, in the builder's name, every tool) or `{server, access, as, only}`",
       items: {
         anyOf: [
           {
@@ -3161,7 +3158,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
     code_tools: {
       description:
-        "Tools of its own, written in its code (`@app.tool`): the agent calls them, rules decide them (an application's `tools`, before)",
+        'Tools of its own, written in its code (`@app.tool`): the agent calls them, rules decide them',
       items: {
         $ref: '#/$defs/AgentCodeTool',
       },
@@ -3241,7 +3238,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     transport: {
       default: '',
       description:
-        'How a page reaches it: `vercel-ai`, `ag-ui`, `a2a` or `acp` (`protocol`, before); `protocols` says what it speaks to the world',
+        'How a page reaches it: `vercel-ai`, `ag-ui`, `a2a` or `acp`; `protocols` says what it speaks to the world',
       title: 'Transport',
       type: 'string',
     },
@@ -3313,8 +3310,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
     welcome_message: {
       default: '',
-      description:
-        "What it says first (an application's `interface.welcome`, before)",
+      description: 'What it says first',
       title: 'Welcome Message',
       type: 'string',
     },
@@ -3331,8 +3327,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
       type: 'string',
     },
     suggestions: {
-      description:
-        "First messages offered to the user (an application's `interface.starters`, before)",
+      description: 'First messages offered to the user',
       items: {
         $ref: '#/$defs/AgentSuggestion',
       },
@@ -3342,7 +3337,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     voice: {
       $ref: '#/$defs/AgentVoice',
       description:
-        "Its voice: whether it listens and speaks, with which voice, in which language (off unless said; an application's `interface.voice`, before)",
+        'Its voice: whether it listens and speaks, with which voice, in which language (off unless said)',
     },
     interface: {
       $ref: '#/$defs/AgentInterface',
@@ -3350,8 +3345,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     },
     evals: {
       $ref: '#/$defs/AgentEvals',
-      description:
-        "How it is verified: its test conversations and its suites (an application's `tests`, before)",
+      description: 'How it is verified: its test conversations and its suites',
     },
     record: {
       $ref: '#/$defs/AgentRecord',
@@ -3415,8 +3409,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
         },
       ],
       default: null,
-      description:
-        "Addresses its reports are sent to, `email` and `slack` (an agent's `notifications`, before)",
+      description: 'Addresses its reports are sent to, `email` and `slack`',
       title: 'Notification Addresses',
     },
     decision: {
@@ -3439,7 +3432,7 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
     decider: {
       default: '',
       description:
-        "Who it asks to decide: a spec of the decisions catalogue, `id:version` (`jev:0.0.1`), which brings the `decide` backend tool (an agent's `decisions`, before)",
+        'Who it asks to decide: a spec of the decisions catalogue, `id:version` (`jev:0.0.1`), which brings the `decide` backend tool',
       title: 'Decider',
       type: 'string',
     },
