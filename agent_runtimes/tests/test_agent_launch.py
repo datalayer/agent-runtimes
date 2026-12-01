@@ -330,7 +330,7 @@ def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
 
     def post(url: str, json: dict, timeout: float) -> httpx.Response:
         calls.append((url, json))
-        if json["app"].get("id") == "refused":
+        if json["agentspec"].get("id") == "refused":
             return httpx.Response(
                 422,
                 json={"detail": {"problems": ["There is no agent or Cog named 'x'."]}},

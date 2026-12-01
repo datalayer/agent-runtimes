@@ -40,6 +40,8 @@ from agent_runtimes.guardrails.shield_policy import policies_of  # noqa: E402
 
 #: A key-shaped value in a command: what the record must never keep.
 KEY = "sk-ant-api03-" + "x" * 24
+#: The session, a ULID as the session API opens one: a turn is recorded under it.
+SESSION = "01M780EXBBXNNH629KKJJ3PR62"
 
 APP = {
     "schema": "agent/v1",
@@ -100,11 +102,11 @@ async def main() -> int:
     print(f"> {prompt}")
     try:
         async for event in agent.stream(
-            prompt, AgentContext(session_id="session-0001")
+            prompt, AgentContext(session_id=SESSION)
         ):
             if event.type == "text":
                 print(f"  agent      {event.data}")
-        await recorder.settled("session-0001")
+        await recorder.settled(SESSION)
     finally:
         await agent.cleanup()
 
