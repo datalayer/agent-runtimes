@@ -4056,6 +4056,10 @@ class AgentSpec(BaseModel):
     listed: bool = Field(
         default=True, description="Whether the pickers offer it; run by id when not"
     )
+    example: bool = Field(
+        default=False,
+        description="Whether it is one of the examples the Studio lists to start from",
+    )
     unavailable_because: str = Field(
         default="",
         description=(

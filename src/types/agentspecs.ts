@@ -2076,6 +2076,8 @@ export interface AgentSpec {
   enabled: boolean;
   /** Whether a gallery lists it. */
   listed: boolean;
+  /** Whether it is one of the examples the Studio lists to start from. */
+  example: boolean;
   /**
    * Why it is not offered today, in a sentence its page shows: said when
    * `enabled` is false, and only then (empty otherwise).

@@ -3679,6 +3679,13 @@ export const AGENTSPEC_SCHEMA: JsonSchema = {
       title: 'Unavailable Because',
       type: 'string',
     },
+    example: {
+      default: false,
+      description:
+        'Whether it is one of the examples the Studio lists to start from',
+      title: 'Example',
+      type: 'boolean',
+    },
     tags: {
       items: {
         type: 'string',

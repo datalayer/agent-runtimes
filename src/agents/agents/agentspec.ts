@@ -607,6 +607,7 @@ export function emptyAgentspec(kind: AgentKind = 'chat'): AgentSpec {
     setup: [],
     enabled: true,
     listed: true,
+    example: false,
     unavailableBecause: '',
     tags: [],
     icon: DEFAULT_ICON,
@@ -704,6 +705,7 @@ const KNOWN_KEYS = [
   'enabled',
   'listed',
   'unavailable_because',
+  'example',
   'tags',
   'icon',
   'emoji',
@@ -1946,6 +1948,7 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
     samples: parseSamples(isData(data.samples) ? data.samples : {}),
     enabled: flag(data.enabled, true),
     listed: flag(data.listed, true),
+    example: flag(data.example, false),
     unavailableBecause: text(data.unavailable_because),
     tags: texts(data.tags),
     icon: text(data.icon, DEFAULT_ICON),
@@ -2788,6 +2791,7 @@ export function dumpAgentspec(app: AgentSpec): Data {
     .value('enabled', app.enabled, true)
     .value('listed', app.listed, true)
     .text('unavailable_because', app.unavailableBecause)
+    .value('example', app.example, false)
     .list('tags', app.tags)
     .text('icon', app.icon ?? DEFAULT_ICON, DEFAULT_ICON)
     .text('emoji', app.emoji, DEFAULT_EMOJI)
