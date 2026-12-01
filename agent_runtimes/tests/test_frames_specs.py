@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from agent_runtimes.specs.agents import get_agent_spec
 from agent_runtimes.specs.frames import FRAME_CATALOGUE, get_frame, list_frames
 from agent_runtimes.types import FrameSpec
 
@@ -58,23 +57,6 @@ class TestTheFrameCatalogue:
         # Its own identity, owner and tags; not its parent's.
         assert child.owner != company.owner
         assert not set(company.tags) & set(child.tags)
-
-
-class TestNoCogs:
-    def test_a_former_cog_is_no_agent_and_its_dependents_extend_its_agent(self) -> None:
-        from agentspecs.agents import renamed_ids
-
-        cogs = renamed_ids()["cogs"]
-        assert set(cogs) == {
-            "cog-crawler",
-            "cog-sales-pipeline-board-report",
-            "cog-customer-interviewer",
-        }
-        for cog_id, became in cogs.items():
-            assert get_agent_spec(cog_id) is None
-            assert get_agent_spec(became["id"]) is not None
-            for frame in became["frames"]:
-                assert frame.split(":")[0] in FRAME_CATALOGUE
 
 
 @pytest.mark.skipif(

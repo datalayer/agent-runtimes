@@ -34,8 +34,8 @@ from versioning import ensure_spec_version, version_suffix
 def load_plugin_specs(specs_dir: Path) -> list[dict[str, Any]]:
     """Load all UI YAML specifications from a directory.
 
-    A spec of the old shape — a renderer listed as a UI, with no `plugin` —
-    is refused, and so is a renderer the `ui-renderers` beside it does not have.
+    A spec with no `plugin` is refused, and so is a renderer the
+    `ui-renderers` beside it does not have.
     """
     renderers_dir = specs_dir.parent / "ui-renderers"
     renderers = {path.stem for path in renderers_dir.glob("*.yaml")}

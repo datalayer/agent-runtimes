@@ -537,14 +537,13 @@ def runtime_engine_of(spec: Dict[str, Any]) -> str:
 
 
 def load_model_ids(specs_dir: Path) -> set[str]:
-    """Every id the models catalogue answers to: its ids and their aliases."""
+    """Every id of the models catalogue."""
     ids: set[str] = set()
     for yaml_file in sorted((specs_dir.parent / "models").glob("*.yaml")):
         with open(yaml_file, "r") as f:
             model = yaml.safe_load(f) or {}
         if model.get("id"):
             ids.add(str(model["id"]))
-        ids.update(str(alias) for alias in model.get("aliases") or [])
     return ids
 
 

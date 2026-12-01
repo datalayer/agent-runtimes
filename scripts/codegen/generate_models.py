@@ -109,18 +109,10 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         "",
     ]
 
-    # Generate enum members; an older id keeps its member, with its older value.
-    seen = set()
+    # Generate enum members.
     for spec in specs:
         enum_name = _make_enum_name(spec["id"])
         lines.append(f'    {enum_name} = "{spec["id"]}"')
-        seen.add(enum_name)
-    for spec in specs:
-        for alias in spec.get("aliases") or []:
-            alias_name = _make_enum_name(alias)
-            if alias_name not in seen:
-                lines.append(f'    {alias_name} = "{alias}"  # before the id moved')
-                seen.add(alias_name)
 
     lines.extend(
         [
@@ -192,11 +184,6 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             )
         if spec.get("request_logging"):
             model_lines.append(f'    request_logging="{spec["request_logging"]}",')
-        aliases = spec.get("aliases") or []
-        if aliases:
-            model_lines.append(
-                "    aliases=[" + ", ".join(f'"{a}"' for a in aliases) + "],"
-            )
         pricing = spec.get("pricing") or {}
         if pricing:
             model_lines.append(
@@ -224,18 +211,6 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         const_name = _make_const_name(model_id) + version_suffix(spec["version"])
         lines.append(f'    "{model_id}": {const_name},')
 
-    lines.extend(
-        [
-            "}",
-            "",
-            "# The ids a model answered to before its id moved, to the id it has now.",
-            "# Kept apart from the catalogue, which lists each model once.",
-            "AI_MODEL_ALIASES: Dict[str, str] = {",
-        ]
-    )
-    for spec in specs:
-        for alias in spec.get("aliases") or []:
-            lines.append(f'    "{alias}": "{spec["id"]}",')
     lines.extend(
         [
             "}",
@@ -293,7 +268,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             "    Returns:",
             "        The AIModel specification, or None if not found.",
             '    """',
-            "    model = AI_MODEL_CATALOGUE.get(AI_MODEL_ALIASES.get(model_id, model_id))",
+            "    model = AI_MODEL_CATALOGUE.get(model_id)",
             "    if model is not None:",
             "        return model",
             "    base, _, ver = model_id.rpartition(':')",
@@ -450,11 +425,6 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
             )
         if spec.get("request_logging"):
             model_lines.append(f"  requestLogging: '{spec['request_logging']}',")
-        aliases = spec.get("aliases") or []
-        if aliases:
-            model_lines.append(
-                "  aliases: [" + ", ".join(f"'{a}'" for a in aliases) + "],"
-            )
         pricing = spec.get("pricing") or {}
         if pricing:
             model_lines.append(
@@ -490,23 +460,9 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
         [
             "};",
             "",
-            "/**",
-            " * The ids a model answered to before its id moved, to the id it has now.",
-            " * Kept apart from the catalogue, which lists each model once.",
-            " */",
-            "export const AI_MODEL_ALIASES: Record<string, string> = {",
-        ]
-    )
-    for spec in specs:
-        for alias in spec.get("aliases") or []:
-            lines.append(f"  '{alias}': '{spec['id']}',")
-    lines.extend(
-        [
-            "};",
-            "",
-            "/** A model by its id, or by an id it had before; undefined when the catalogue has neither. */",
+            "/** A model by its id; undefined when the catalogue has none. */",
             "export function getModel(modelId: string): AIModel | undefined {",
-            "  return AI_MODEL_CATALOGUE[AI_MODEL_ALIASES[modelId] ?? modelId];",
+            "  return AI_MODEL_CATALOGUE[modelId];",
             "}",
             "",
             "/** A typed-decision model (Jev): answers typed questions about a state. */",

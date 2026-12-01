@@ -181,10 +181,10 @@ def test_what_the_builders_refuse() -> None:
     )
     with pytest.raises(ValueError, match="@app.tool"):
         app.company_operation("orders.refund", summary="Refund {order_id}.")(stray)
-    # The list-of-strings form of PAP draft 0.2 is refused (0.3: each scope says what it allows).
+    # Each scope says what it allows: a bare name is refused.
     with pytest.raises(ValidationError, match="valid dictionary"):
         Agent("z", "chat", extends="blank:0.0.1").as_company(
-            scopes=["orders:read"]  # type: ignore[list-item]  # the old shape, refused
+            scopes=["orders:read"]  # type: ignore[list-item]
         )
     with pytest.raises(ValidationError, match="names at least one"):
         Agent("y", "chat", extends="blank:0.0.1").as_company(
@@ -262,19 +262,6 @@ def test_an_application_says_what_it_speaks_and_where_it_renders() -> None:
         {"plugin": "a2ui-surface", "renderer": "a2ui"},
         {"plugin": "chat"},
     ]
-
-
-def test_an_application_refuses_a_renderer_named_as_its_ui() -> None:
-    """The old shape (R8): a renderer's id under `ui` is refused, with no reading of it."""
-    from agent_runtimes.agents.application import Agent
-
-    with pytest.raises(Exception, match="UI renderer"):
-        Agent(
-            "speaker",
-            "chat",
-            extends="blank:0.0.1",
-            ui=["a2ui"],  # type: ignore[list-item]  # the old shape, refused
-        ).spec
 
 
 def test_agent_apps_build_marks_what_the_code_decides_of_pap_with_its_line(

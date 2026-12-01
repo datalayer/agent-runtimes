@@ -527,17 +527,6 @@ class UiChoiceSpec(BaseModel):
         description="Its visible name in a left or right panel tab; the UI spec's name unsaid",
     )
 
-    @model_validator(mode="before")
-    @classmethod
-    def _not_a_bare_id(cls, data: Any) -> Any:
-        """The old shape — a renderer's id under `ui` — is refused, not read."""
-        if isinstance(data, str):
-            raise ValueError(
-                f"`ui` lists UI plugins, each as `{{plugin, renderer}}`, not {data!r}: "
-                "a renderer is said as a plugin's `renderer`"
-            )
-        return data
-
 
 class ProtocolPackagesSpec(BaseModel):
     """The packages implementing a protocol, by language."""
@@ -1066,13 +1055,6 @@ class AIModel(BaseModel):
             "Where the route keeps a log of the requests it carries, apart "
             "from what the provider retains: 'none', or 'gateway' (AI "
             "Gateway's request logs). Read beside zero_data_retention."
-        ),
-    )
-    aliases: List[str] = Field(
-        default_factory=list,
-        description=(
-            "Older ids this spec answers to, kept when an id had to move so "
-            "what a consumer named still resolves."
         ),
     )
 
