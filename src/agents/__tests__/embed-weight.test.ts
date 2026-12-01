@@ -29,23 +29,23 @@ const staticImports = (path: string): string[] =>
 describe('the embed’s initial load', () => {
   it('names the generic graph plugin without importing it', () => {
     expect(REACTOR_GRAPH_PLUGIN_NAME).toBe(GraphPlugin.name);
-    expect(staticImports('apps/plugins/plugins-panel/index.tsx')).not.toContain(
-      '@datalayer/reactor-graph',
-    );
+    expect(
+      staticImports('agents/plugins/plugins-panel/index.tsx'),
+    ).not.toContain('@datalayer/reactor-graph');
   });
 
   it('leaves the plugin graph to the host that shows it', () => {
-    const preset = staticImports('apps/presets.ts');
+    const preset = staticImports('agents/presets.ts');
     expect(preset).not.toContain('./plugins/graph');
     expect(preset).not.toContain('@datalayer/reactor-graph');
   });
 
   it('fetches the agent’s details and the companion notebook when shown', () => {
     const chat = staticImports('chat/base/ChatBase.tsx');
-    expect(chat).not.toContain('../AgentDetails');
+    expect(chat).not.toContain('../../agents/AgentDetails');
     expect(chat).not.toContain('../notebook/EphemeralNotebook');
     expect(source('chat/base/ChatBase.tsx')).toContain(
-      "import('../AgentDetails')",
+      "import('../../agents/AgentDetails')",
     );
     expect(source('chat/base/ChatBase.tsx')).toContain(
       "import('../notebook/EphemeralNotebook')",

@@ -3,14 +3,14 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
-/** The Canvas's model of an application's surface. */
+/** The Canvas's model of an agent's surface. */
 
 import { describe, expect, it } from 'vitest';
 import { getComponent, listComponents } from '../../specs/ui';
-import { getApp } from '../../specs/apps';
-import { dumpAppspec, emptyAppspec } from '../agents/appspec';
-import { APP_KIND_PATHS } from '../plugins/app-page/appPageModel';
-import type { AppFormSchema, AppSpec } from '../../types/agentspecs';
+import { getCatalogueAgent } from '../../specs/agentCatalogue';
+import { dumpAgentspec, emptyAgentspec } from '../agents/agentspec';
+import { AGENT_KIND_PATHS } from '../plugins/app-page/agentPageModel';
+import type { AgentFormSchema, AgentSpec } from '../../types/agentspecs';
 import {
   INTERFACE_ACTIONS,
   INTERFACE_PATHS,
@@ -18,11 +18,11 @@ import {
   defaultInterface,
   interfaceFindings,
   kindInterface,
-  type AppInterface,
-} from '../composer/appInterface';
-import { writeAppspecYaml } from '../agents/yaml';
-import { readAppYaml } from '../composer/AppYamlEditor';
-import { draftOfAppspec } from '../composer/draft';
+  type AgentInterface,
+} from '../composer/agentInterface';
+import { writeAgentspecYaml } from '../agents/yaml';
+import { readAgentYaml } from '../composer/AgentYamlEditor';
+import { draftOfAgentspec } from '../composer/draft';
 import {
   actionOf,
   bindingChoices,
@@ -64,7 +64,7 @@ import {
 const CATALOG = listComponents().map(component => component.id);
 
 /** root: [title, row: [a, b]], with a Button holding its label. */
-const sample = (): AppInterface => ({
+const sample = (): AgentInterface => ({
   ...startSurface(),
   components: [
     { id: 'root', component: 'Column', children: ['title', 'row', 'go'] },
@@ -77,17 +77,17 @@ const sample = (): AppInterface => ({
   ],
 });
 
-/** An application of a kind, with the settings given. */
+/** An agent of a kind, with the settings given. */
 const appOf = (
-  kind: AppSpec['kind'],
-  settings: AppFormSchema = { type: 'object', properties: {} },
-): AppSpec => {
-  const app = emptyAppspec(kind);
+  kind: AgentSpec['kind'],
+  settings: AgentFormSchema = { type: 'object', properties: {} },
+): AgentSpec => {
+  const app = emptyAgentspec(kind);
   return { ...app, interface: { ...app.interface, settings } };
 };
 
 // Its settings are a form: one field, a choice.
-const PLAN: AppFormSchema = {
+const PLAN: AgentFormSchema = {
   type: 'object',
   properties: {
     plan: {
@@ -99,7 +99,7 @@ const PLAN: AppFormSchema = {
   },
 };
 
-const ids = (surface: AppInterface) =>
+const ids = (surface: AgentInterface) =>
   blocksInOrder(canvasTree(surface).root).map(block => block.id);
 
 describe('the layout as a tree', () => {
@@ -353,7 +353,7 @@ describe('a block properties', () => {
     ).toBe('Start');
   });
 
-  it('bind to what the application publishes, chosen in words', () => {
+  it('bind to what the agent publishes, chosen in words', () => {
     expect(
       bindingChoices(kindInterface(appOf('chat'))).map(choice => choice.path),
     ).toEqual(['/app', '/question', '/answer', '/status']);
@@ -499,9 +499,9 @@ describe('what each kind gives its layout and takes from it', () => {
 
   it('is, for a chat, a widget or a worker, what the runtime’s page of it publishes, takes and handles', () => {
     for (const kind of ['chat', 'widget', 'worker'] as const) {
-      expect(KIND_INTERFACES[kind]).toBe(APP_KIND_PATHS[kind]);
+      expect(KIND_INTERFACES[kind]).toBe(AGENT_KIND_PATHS[kind]);
     }
-    const names = (kind: AppSpec['kind']) =>
+    const names = (kind: AgentSpec['kind']) =>
       kindInterface(appOf(kind)).actions.map(action => action.name);
     expect([names('chat'), names('widget'), names('worker')]).toEqual([
       ['send', 'stop', 'new'],
@@ -551,9 +551,9 @@ describe('what each kind gives its layout and takes from it', () => {
   });
 
   it('takes the catalogue’s Quote Calculator as it is', () => {
-    const quote = getApp('quote-calculator')!;
+    const quote = getCatalogueAgent('quote-calculator')!;
     expect(quote.kind).toBe('widget');
-    const surface = quote.interface.surface as unknown as AppInterface;
+    const surface = quote.interface.surface as unknown as AgentInterface;
     expect(
       interfaceFindings(surface, quote.interface.components, CATALOG, {
         app: quote,
@@ -676,7 +676,7 @@ describe('what each kind gives its layout and takes from it', () => {
     expect(interfaceFindings(shown, [], CATALOG)).toEqual(
       interfaceFindings(surface, [], CATALOG),
     );
-    // What the app does not publish is a problem on the block.
+    // What the agent does not publish is a problem on the block.
     const unknown = writeCondition(surface, 'question', '/nowhere');
     expect(interfaceFindings(unknown, [], CATALOG)).toContainEqual({
       id: 'question',
@@ -724,7 +724,7 @@ describe('what each kind gives its layout and takes from it', () => {
     expect(sent.components.find(node => node.id === 'table')?.selected).toEqual(
       { path: '/chosen' },
     );
-    const check = (surface: AppInterface, kind: AppSpec['kind']) =>
+    const check = (surface: AgentInterface, kind: AgentSpec['kind']) =>
       interfaceFindings(surface, [], CATALOG, {
         app: appOf(kind),
         componentSpec: getComponent,
@@ -753,7 +753,10 @@ describe('what each kind gives its layout and takes from it', () => {
   });
 
   it('writes what a button does, chosen from what the app handles, and checks what it sends with it', () => {
-    const check = (surface: AppInterface, kind: AppSpec['kind'] = 'decision') =>
+    const check = (
+      surface: AgentInterface,
+      kind: AgentSpec['kind'] = 'decision',
+    ) =>
       interfaceFindings(surface, [], CATALOG, { app: appOf(kind) }).filter(
         finding => finding.id === 'go',
       );
@@ -813,10 +816,10 @@ describe('one spec for the Canvas and the YAML', () => {
   ].join('\n');
 
   it('writes a block dropped on the Canvas into the text, comments kept', () => {
-    const read = readAppYaml(YAML);
+    const read = readAgentYaml(YAML);
     expect(read.app).not.toBeNull();
     const definition = {
-      ...draftOfAppspec(dumpAppspec(read.app!)),
+      ...draftOfAgentspec(dumpAgentspec(read.app!)),
       source: YAML,
     };
     const surface = surfaceOfDefinition(definition)!;
@@ -830,19 +833,20 @@ describe('one spec for the Canvas and the YAML', () => {
       getComponent('Table'),
     ).surface;
     const next = withSurface(definition, placed);
-    const text = writeAppspecYaml(next.spec!, YAML);
+    const text = writeAgentspecYaml(next.spec!, YAML);
     expect(text).toContain('# Who answers.');
     expect(text).toContain('component: Table');
     // And the text reads back as the surface the Canvas made.
     expect(
-      surfaceOfDefinition(draftOfAppspec(dumpAppspec(readAppYaml(text).app!)))
-        ?.components,
+      surfaceOfDefinition(
+        draftOfAgentspec(dumpAgentspec(readAgentYaml(text).app!)),
+      )?.components,
     ).toEqual(placed.components);
   });
 
   it('writes what a block sends and what a button does into the text, and reads them back', () => {
     const definition = {
-      ...draftOfAppspec(dumpAppspec(readAppYaml(YAML).app!)),
+      ...draftOfAgentspec(dumpAgentspec(readAgentYaml(YAML).app!)),
       source: YAML,
     };
     let surface = insertBlock(
@@ -863,12 +867,12 @@ describe('one spec for the Canvas and the YAML', () => {
       '/chosen',
     );
     const next = withSurface(definition, surface);
-    const text = writeAppspecYaml(next.spec!, YAML);
+    const text = writeAgentspecYaml(next.spec!, YAML);
     expect(text).toContain('# Who answers.');
     expect(text).toContain('selected:');
     expect(text).toContain('name: choose');
     const back = surfaceOfDefinition(
-      draftOfAppspec(dumpAppspec(readAppYaml(text).app!)),
+      draftOfAgentspec(dumpAgentspec(readAgentYaml(text).app!)),
     )!;
     expect(back.components).toEqual(surface.components);
   });

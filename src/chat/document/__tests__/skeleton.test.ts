@@ -10,7 +10,7 @@
  * its first snapshot was an empty editor with a placeholder, and a runtime
  * still starting was a spinner beside a sentence. Both are the document
  * skeleton now — the package's own, so this document and one in the
- * library look like the same application waiting.
+ * library look like the same agent waiting.
  *
  * The document needs a room and a runtime, so this reads its source.
  */

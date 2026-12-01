@@ -5,8 +5,8 @@
 
 /**
  * What an application is doing, as ai-agents answers
- * `/api/ai-agents/v1/apps/activity`, its record's entries (`/apps/records`)
- * and its sessions as the record lists them (`/apps/sessions`: state,
+ * `/api/ai-agents/v1/agentspecs/activity`, its record's entries (`/agentspecs/records`)
+ * and its sessions as the record lists them (`/agentspecs/sessions`: state,
  * agent, title, lineage, where each runs — the row a runtime describes a
  * held session with too): read and said the same by the Studio, the chat
  * and Datalayer Mobile. Pure: each client fetches with its own
@@ -159,8 +159,8 @@ export type SessionLineage = {
 };
 
 /**
- * One session, as `GET /api/ai-agents/v1/apps/sessions` lists it and as a
- * runtime describes one it holds (`GET /api/v1/apps/sessions/{uid}`): the
+ * One session, as `GET /api/ai-agents/v1/agentspecs/sessions` lists it and as a
+ * runtime describes one it holds (`GET /api/v1/agentspecs/sessions/{uid}`): the
  * same shape on the Studio, the chat and the phone. `turn` and `held` are
  * the runtime's and empty from the record.
  */
@@ -371,7 +371,7 @@ export type AppActivity = {
   nextOffset: number | null;
 };
 
-/** `/apps/activity`'s answer, read. */
+/** `/agentspecs/activity`'s answer, read. */
 export function activityOf(body: Record<string, unknown>): AppActivity {
   return {
     inProgress: records(body.in_progress).map(entryOf),

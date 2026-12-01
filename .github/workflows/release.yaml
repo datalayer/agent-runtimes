@@ -66,7 +66,7 @@ jobs:
         run: npm install --workspaces --include-workspace-root --no-audit --no-fund
 
       # `lib/` for the npm package, `dist/` (the Vite app) for the wheel, and
-      # `dist-embed/` for the npm package: the `<datalayer-app>` element's
+      # `dist-embed/` for the npm package: the `<datalayer-agent>` element's
       # script, the module and chunks it imports, and its stylesheet, versioned with the runtime it talks to. The landing copies it
       # from the package into `/embed/`. The embed's build prints every file's
       # size and fails when the initial load is over its budget
@@ -77,9 +77,9 @@ jobs:
       - name: Check the embed bundle
         run: |
           set -euo pipefail
-          test -s dist-embed/datalayer-app.js
-          test -s dist-embed/datalayer-app-main.js
-          test -s dist-embed/datalayer-app.css
+          test -s dist-embed/datalayer-agent.js
+          test -s dist-embed/datalayer-agent-main.js
+          test -s dist-embed/datalayer-agent.css
           du -sh dist-embed
           find dist-embed -type f | wc -l
 
@@ -119,9 +119,9 @@ jobs:
           test "$name" = "@datalayer/agent-runtimes"
           # The embed bundle is in the package, not left behind.
           tar -tzf dist-npm/*.tgz > npm-files.txt
-          grep -qx 'package/dist-embed/datalayer-app.js' npm-files.txt
-          grep -qx 'package/dist-embed/datalayer-app-main.js' npm-files.txt
-          grep -qx 'package/dist-embed/datalayer-app.css' npm-files.txt
+          grep -qx 'package/dist-embed/datalayer-agent.js' npm-files.txt
+          grep -qx 'package/dist-embed/datalayer-agent-main.js' npm-files.txt
+          grep -qx 'package/dist-embed/datalayer-agent.css' npm-files.txt
           # The hosts entry Slack and Discord bundle, and the contracts they
           # read, are in the package.
           grep -qx 'package/lib/portable/hosts/index.js' npm-files.txt

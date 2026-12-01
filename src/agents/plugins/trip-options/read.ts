@@ -6,7 +6,7 @@
 /**
  * The Traveller's trip options (`show_trip_options`), read. Pure.
  *
- * @module apps/plugins/trip-options/read
+ * @module agents/plugins/trip-options/read
  */
 
 import {

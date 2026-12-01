@@ -10,7 +10,7 @@
  * diagrams in the page, with Mermaid imported on the first call. A
  * restored conversation replays the agent's calls.
  *
- * @module apps/plugins/page-mermaid/store
+ * @module agents/plugins/page-mermaid/store
  */
 
 import {

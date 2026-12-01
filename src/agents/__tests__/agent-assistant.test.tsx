@@ -6,7 +6,7 @@
 /**
  * The floating assistant in the Agent workspace: the character
  * drawn is the one the enabled plugins contribute under the id the
- * application names, else the person's, else the paper clip; an id nothing
+ * agent names, else the person's, else the paper clip; an id nothing
  * contributes is said, not replaced; and it acts out the chat's turn.
  */
 
@@ -166,7 +166,7 @@ afterEach(async () => {
 });
 
 describe('the character the workspace draws', () => {
-  it("is the application's, over the person's, over the paper clip", async () => {
+  it("is the agent's, over the person's, over the paper clip", async () => {
     const reactor = buildReactorFromPlugins([
       AssistantCharactersPlugin,
       OwlPlugin,
@@ -192,7 +192,7 @@ describe('the character the workspace draws', () => {
     ).toEqual({
       saidBy: 'app',
       problem:
-        'This application names the avatar “robot”, which nothing enabled here draws; the avatars are owl.',
+        'This agent names the avatar “robot”, which nothing enabled here draws; the avatars are owl.',
     });
     expect(assistantCharacterFor([], { person: 'owl' })).toMatchObject({
       saidBy: 'person',
@@ -220,7 +220,7 @@ describe('the character the workspace draws', () => {
     ).toBe('greeting');
   });
 
-  it("follows the person's choice when the application names none", async () => {
+  it("follows the person's choice when the agent names none", async () => {
     const el = await mount([
       AssistantCharactersPlugin,
       TurnPlugin,
@@ -242,7 +242,7 @@ describe('the character the workspace draws', () => {
     expect(el.querySelector('[data-assistant-state]')).toBeNull();
     expect(
       el.querySelector('[data-assistant-problem="app"]')?.textContent,
-    ).toContain('This application names the avatar “owl”');
+    ).toContain('This agent names the avatar “owl”');
   });
 
   it('stays away when the person sent it away for good', async () => {
@@ -410,7 +410,7 @@ describe('an approval waits in the balloon', () => {
     expect(seen.rejected).toEqual(['ap-1']);
   });
 
-  it("is not another application's, nor read signed out", async () => {
+  it("is not another agent's, nor read signed out", async () => {
     seen.waiting.push({ ...asked, agent_id: 'other-app' });
     iamStore.setState({ token: 'jwt' } as never);
     presence.value = 'waiting';
@@ -712,7 +712,7 @@ describe('the balloon carries its own prompt (13 November 2026)', () => {
     }
   });
 
-  it('is disabled with its host’s reason while its host switched the conversation off (an application paused)', async () => {
+  it('is disabled with its host’s reason while its host switched the conversation off (an agent paused)', async () => {
     const { sent, workspace } = workspaceSending();
     const reason = 'Paused: deploy it again to write to it.';
     const el = await mount(

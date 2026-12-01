@@ -11,7 +11,7 @@
  * which the Marketer reads before it drafts. No token ever reaches the
  * page or the agent: IAM answers who, never how.
  *
- * @module apps/plugins/social-accounts
+ * @module agents/plugins/social-accounts
  */
 
 import type { JSX } from 'react';

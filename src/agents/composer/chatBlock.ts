@@ -8,7 +8,7 @@
  * before they write — its face, its welcome, its suggested questions — and
  * what they may set, edited where they are seen.
  *
- * Every change is written into the fields the Appspec already has, and
+ * Every change is written into the fields the Agentspec already has, and
  * nowhere else: `avatar` (the face), `interface.welcome`,
  * `interface.starters` (`label`, `message`), `interface.commands` and
  * `interface.modes` and `interface.settings` — the JSON Schema
@@ -21,17 +21,17 @@
  *
  * Pure: no React, no network.
  *
- * @module apps/composer/chatBlock
+ * @module agents/composer/chatBlock
  */
 
 import type {
-  AppCommandSpec,
-  AppFormField,
-  AppFormSchema,
-  AppModeOptionSpec,
-  AppModeSpec,
-  AppSpec,
-  AppStarterSpec,
+  AgentCommandSpec,
+  AgentFormField,
+  AgentFormSchema,
+  AgentModeOptionSpec,
+  AgentModeSpec,
+  AgentSpec,
+  AgentStarterSpec,
 } from '../../types/agentspecs';
 
 /** The kinds of setting a Maker picks from: each a kind of field of the settings' form. */
@@ -39,7 +39,7 @@ export type SettingType = 'select' | 'text' | 'toggle' | 'number';
 
 /** A setting as the block edits it: one field of the settings' form. */
 export type ChatSetting = {
-  /** Its name in the form: what the application reads it by. */
+  /** Its name in the form: what the agent reads it by. */
   id: string;
   type: SettingType;
   /** Its field's `title`. */
@@ -61,7 +61,7 @@ export const SETTING_TYPES: Array<{ type: SettingType; says: string }> = [
 ];
 
 /** A field of the settings' form as the block edits it. */
-export function settingOfField(id: string, field: AppFormField): ChatSetting {
+export function settingOfField(id: string, field: AgentFormField): ChatSetting {
   const type: SettingType =
     field.type === 'boolean'
       ? 'toggle'
@@ -94,9 +94,9 @@ const EDITED = ['type', 'title', 'enum', 'default', 'minimum', 'maximum'];
 /** A setting as its field of the settings' form, what else `before` said kept. */
 export function fieldOfSetting(
   setting: ChatSetting,
-  before: AppFormField = {},
-): AppFormField {
-  const field: AppFormField = Object.fromEntries(
+  before: AgentFormField = {},
+): AgentFormField {
+  const field: AgentFormField = Object.fromEntries(
     Object.entries(before).filter(([key]) => !EDITED.includes(key)),
   );
   field.type =
@@ -124,7 +124,7 @@ export function fieldOfSetting(
 }
 
 /** The settings of a spec, as the block edits them, in the order its form says them. */
-export function settingsOfSpec(spec: AppSpec): ChatSetting[] {
+export function settingsOfSpec(spec: AgentSpec): ChatSetting[] {
   const properties = spec.interface.settings?.properties ?? {};
   return Object.entries(properties).map(([id, field]) =>
     settingOfField(id, field),
@@ -132,7 +132,7 @@ export function settingsOfSpec(spec: AppSpec): ChatSetting[] {
 }
 
 /** The settings written back as the settings' form; none when there is none left. */
-function withSettings(spec: AppSpec, settings: ChatSetting[]): AppSpec {
+function withSettings(spec: AgentSpec, settings: ChatSetting[]): AgentSpec {
   const before = spec.interface.settings;
   if (settings.length === 0) {
     const rest = { ...spec.interface };
@@ -140,7 +140,7 @@ function withSettings(spec: AppSpec, settings: ChatSetting[]): AppSpec {
     return { ...spec, interface: rest };
   }
   const ids = settings.map(setting => setting.id);
-  const form: AppFormSchema = {
+  const form: AgentFormSchema = {
     ...(before ?? {}),
     type: 'object',
     properties: Object.fromEntries(
@@ -175,7 +175,7 @@ export const CHAT_BLOCK_WORDS = {
   addStarter: 'Add a suggested question',
   settings: 'What a person may set',
   settingsAbout:
-    'Shown beside the chat. The application reads each one by the name it was first given.',
+    'Shown beside the chat. The agent reads each one by the name it was first given.',
   settingLabel: 'Name',
   settingType: 'Set with',
   settingOptions: 'Choices, one per line',
@@ -218,7 +218,7 @@ export const CHAT_BLOCK_WORDS = {
   optionDescription: 'What the switch says of it',
   settingsCard: 'Settings',
   settingsCardAbout:
-    'A form beside the chat: what a person may set, read by the application.',
+    'A form beside the chat: what a person may set, read by the agent.',
   settingsEmpty: 'No settings yet: a person sets nothing beside the chat.',
   preview: 'How it looks',
   startsHere: 'Starts here',
@@ -230,15 +230,15 @@ export const CHAT_BLOCK_WORDS = {
 /** The parts of a chat a person meets first, as its spec holds them. */
 export type ChatBlock = {
   welcome: string;
-  starters: AppStarterSpec[];
-  commands: AppCommandSpec[];
-  modes: AppModeSpec[];
+  starters: AgentStarterSpec[];
+  commands: AgentCommandSpec[];
+  modes: AgentModeSpec[];
   settings: ChatSetting[];
   avatar: string;
 };
 
 /** What a chat's spec says it shows first. */
-export function chatBlockOf(spec: AppSpec): ChatBlock {
+export function chatBlockOf(spec: AgentSpec): ChatBlock {
   return {
     welcome: spec.interface.welcome ?? '',
     starters: spec.interface.starters ?? [],
@@ -250,21 +250,21 @@ export function chatBlockOf(spec: AppSpec): ChatBlock {
 }
 
 const withInterface = (
-  spec: AppSpec,
-  patch: Partial<AppSpec['interface']>,
-): AppSpec => ({
+  spec: AgentSpec,
+  patch: Partial<AgentSpec['interface']>,
+): AgentSpec => ({
   ...spec,
   interface: { ...spec.interface, ...patch },
 });
 
 /** Its face: one of the drawings people choose from. */
-export const writeAvatar = (spec: AppSpec, avatar: string): AppSpec => ({
+export const writeAvatar = (spec: AgentSpec, avatar: string): AgentSpec => ({
   ...spec,
   avatar,
 });
 
 /** What it says first. */
-export const writeWelcome = (spec: AppSpec, welcome: string): AppSpec =>
+export const writeWelcome = (spec: AgentSpec, welcome: string): AgentSpec =>
   withInterface(spec, { welcome });
 
 /** One item of a list moved by one place; refused past either end. */
@@ -286,7 +286,10 @@ const at = <T>(items: T[], index: number): T => {
 };
 
 /** A suggested question added: refused without both its words, or past six. */
-export function addStarter(spec: AppSpec, starter: AppStarterSpec): AppSpec {
+export function addStarter(
+  spec: AgentSpec,
+  starter: AgentStarterSpec,
+): AgentSpec {
   const starters = spec.interface.starters ?? [];
   const label = starter.label.trim();
   const message = starter.message.trim();
@@ -312,10 +315,10 @@ export function addStarter(spec: AppSpec, starter: AppStarterSpec): AppSpec {
 
 /** A suggested question changed in place. */
 export function writeStarter(
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
-  patch: Partial<AppStarterSpec>,
-): AppSpec {
+  patch: Partial<AgentStarterSpec>,
+): AgentSpec {
   const starters = spec.interface.starters ?? [];
   const next = { ...at(starters, index), ...patch };
   return withInterface(spec, {
@@ -323,7 +326,7 @@ export function writeStarter(
   });
 }
 
-export const removeStarter = (spec: AppSpec, index: number): AppSpec => {
+export const removeStarter = (spec: AgentSpec, index: number): AgentSpec => {
   const starters = spec.interface.starters ?? [];
   at(starters, index);
   return withInterface(spec, {
@@ -332,10 +335,10 @@ export const removeStarter = (spec: AppSpec, index: number): AppSpec => {
 };
 
 export const moveStarter = (
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   delta: -1 | 1,
-): AppSpec =>
+): AgentSpec =>
   withInterface(spec, {
     starters: moved(spec.interface.starters ?? [], index, delta),
   });
@@ -383,10 +386,10 @@ export function newSetting(
 }
 
 export function addSetting(
-  spec: AppSpec,
+  spec: AgentSpec,
   label: string,
   type: SettingType,
-): AppSpec {
+): AgentSpec {
   const settings = settingsOfSpec(spec);
   if (
     settings.some(
@@ -408,10 +411,10 @@ export function addSetting(
  * type keeps only what the new type reads.
  */
 export function writeSetting(
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   patch: Partial<Omit<ChatSetting, 'id'>>,
-): AppSpec {
+): AgentSpec {
   const settings = settingsOfSpec(spec);
   const before = at(settings, index);
   let next: ChatSetting = { ...before, ...patch, id: before.id };
@@ -436,7 +439,7 @@ export function writeSetting(
   );
 }
 
-export const removeSetting = (spec: AppSpec, index: number): AppSpec => {
+export const removeSetting = (spec: AgentSpec, index: number): AgentSpec => {
   const settings = settingsOfSpec(spec);
   at(settings, index);
   return withSettings(
@@ -446,10 +449,10 @@ export const removeSetting = (spec: AppSpec, index: number): AppSpec => {
 };
 
 export const moveSetting = (
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   delta: -1 | 1,
-): AppSpec => withSettings(spec, moved(settingsOfSpec(spec), index, delta));
+): AgentSpec => withSettings(spec, moved(settingsOfSpec(spec), index, delta));
 
 /** What follows the slash: lower-case letters, digits and hyphens, a letter first. */
 export const COMMAND_NAME = /^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
@@ -459,7 +462,10 @@ export const commandNameOf = (typed: string): string =>
   typed.trim().replace(/^\/+/, '').toLowerCase().replace(/\s+/g, '-');
 
 /** A command added: refused without its words, with a name that is not slash-safe, or one said already. */
-export function addCommand(spec: AppSpec, command: AppCommandSpec): AppSpec {
+export function addCommand(
+  spec: AgentSpec,
+  command: AgentCommandSpec,
+): AgentSpec {
   const commands = spec.interface.commands ?? [];
   const name = commandNameOf(command.name);
   const description = command.description.trim();
@@ -484,10 +490,10 @@ export function addCommand(spec: AppSpec, command: AppCommandSpec): AppSpec {
 
 /** A command changed in place; its name is changed by removing it and adding it again. */
 export function writeCommand(
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
-  patch: Partial<Omit<AppCommandSpec, 'name'>>,
-): AppSpec {
+  patch: Partial<Omit<AgentCommandSpec, 'name'>>,
+): AgentSpec {
   const commands = spec.interface.commands ?? [];
   const next = { ...at(commands, index), ...patch };
   return withInterface(spec, {
@@ -495,7 +501,7 @@ export function writeCommand(
   });
 }
 
-export const removeCommand = (spec: AppSpec, index: number): AppSpec => {
+export const removeCommand = (spec: AgentSpec, index: number): AgentSpec => {
   const commands = spec.interface.commands ?? [];
   at(commands, index);
   return withInterface(spec, {
@@ -505,20 +511,20 @@ export const removeCommand = (spec: AppSpec, index: number): AppSpec => {
 
 /** A command moved by one place: the order the slash lists them in. */
 export const moveCommand = (
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   delta: -1 | 1,
-): AppSpec =>
+): AgentSpec =>
   withInterface(spec, {
     commands: moved(spec.interface.commands ?? [], index, delta),
   });
 
 /** A mode moved by one place: the order its switches stand beside the chat. */
 export const moveMode = (
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   delta: -1 | 1,
-): AppSpec =>
+): AgentSpec =>
   withInterface(spec, {
     modes: moved(spec.interface.modes ?? [], index, delta),
   });
@@ -530,10 +536,10 @@ export function modeIdOf(label: string, taken: string[]): string {
 
 /** A mode added: its label and the labels of its options, two at least, the first where it starts. */
 export function addMode(
-  spec: AppSpec,
+  spec: AgentSpec,
   label: string,
   optionLabels: string[],
-): AppSpec {
+): AgentSpec {
   const modes = spec.interface.modes ?? [];
   const words = label.trim();
   const labels = optionLabels.map(option => option.trim()).filter(Boolean);
@@ -550,7 +556,7 @@ export function addMode(
   ) {
     throw new Error(`There is already a mode “${words}”.`);
   }
-  const options: AppModeOptionSpec[] = [];
+  const options: AgentModeOptionSpec[] = [];
   for (const option of labels) {
     options.push({
       id: modeIdOf(
@@ -560,7 +566,7 @@ export function addMode(
       label: option,
     });
   }
-  const mode: AppModeSpec = {
+  const mode: AgentModeSpec = {
     id: modeIdOf(
       words,
       modes.map(other => other.id),
@@ -572,10 +578,10 @@ export function addMode(
 }
 
 const withMode = (
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
-  change: (mode: AppModeSpec) => AppModeSpec,
-): AppSpec => {
+  change: (mode: AgentModeSpec) => AgentModeSpec,
+): AgentSpec => {
   const modes = spec.interface.modes ?? [];
   const next = change(at(modes, index));
   return withInterface(spec, {
@@ -585,12 +591,12 @@ const withMode = (
 
 /** A mode's label, or the option it starts on (`undefined`: its first). Its id is never changed. */
 export const writeMode = (
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   patch: { label?: string; default?: string },
-): AppSpec =>
+): AgentSpec =>
   withMode(spec, index, mode => {
-    const next: AppModeSpec = {
+    const next: AgentModeSpec = {
       ...mode,
       ...('label' in patch ? { label: patch.label ?? '' } : {}),
     };
@@ -610,7 +616,7 @@ export const writeMode = (
     return next;
   });
 
-export const removeMode = (spec: AppSpec, index: number): AppSpec => {
+export const removeMode = (spec: AgentSpec, index: number): AgentSpec => {
   const modes = spec.interface.modes ?? [];
   at(modes, index);
   return withInterface(spec, { modes: modes.filter((_, i) => i !== index) });
@@ -618,10 +624,10 @@ export const removeMode = (spec: AppSpec, index: number): AppSpec => {
 
 /** An option added to a mode, its id made from its label. */
 export function addModeOption(
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   label: string,
-): AppSpec {
+): AgentSpec {
   const words = label.trim();
   if (!words) {
     throw new Error('An option needs the words a person reads.');
@@ -643,15 +649,15 @@ export function addModeOption(
 
 /** An option changed in place: what it says, and what the agent is told. Its id is never changed. */
 export const writeModeOption = (
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   optionIndex: number,
   patch: Partial<
-    Pick<AppModeOptionSpec, 'label' | 'description' | 'instructions'>
+    Pick<AgentModeOptionSpec, 'label' | 'description' | 'instructions'>
   >,
-): AppSpec =>
+): AgentSpec =>
   withMode(spec, index, mode => {
-    const next: AppModeOptionSpec = {
+    const next: AgentModeOptionSpec = {
       ...at(mode.options, optionIndex),
       ...patch,
     };
@@ -670,16 +676,16 @@ export const writeModeOption = (
 
 /** An option removed: refused below two, and the mode starts on its first when it started on this one. */
 export const removeModeOption = (
-  spec: AppSpec,
+  spec: AgentSpec,
   index: number,
   optionIndex: number,
-): AppSpec =>
+): AgentSpec =>
   withMode(spec, index, mode => {
     const gone = at(mode.options, optionIndex);
     if (mode.options.length <= 2) {
       throw new Error('A mode keeps two options at least.');
     }
-    const next: AppModeSpec = {
+    const next: AgentModeSpec = {
       ...mode,
       options: mode.options.filter((_, i) => i !== optionIndex),
     };
@@ -701,7 +707,7 @@ export const optionsOf = (text: string): string[] =>
  * `welcome`, `starter:<n>`, `command:<n>`, `mode:<n>` or `setting:<n>`.
  */
 export function chatBlockProblems(
-  spec: AppSpec,
+  spec: AgentSpec,
 ): Array<{ where: string; problem: string }> {
   const problems: Array<{ where: string; problem: string }> = [];
   const { starters, settings, commands, modes } = chatBlockOf(spec);

@@ -4,19 +4,19 @@
  */
 
 /**
- * An application's computer: the sandbox its agent runs on,
+ * An agent's computer: the sandbox its agent runs on,
  * as the computer view shows it — its three parts, each off until it is
  * turned on; what its agent ran on it, from the conversation's tool calls;
  * its files, read-only; its browser's page, live; and *Take over* and
  * *Hand back* — the person then clicks and types in that page — through the
- * runtime's `/api/v1/apps/agents/{agent}/computer` routes.
+ * runtime's `/api/v1/agentspecs/agents/{agent}/computer` routes.
  *
  * Pure but for `fetch`: no React.
  *
- * @module apps/apps/computer
+ * @module agents/agents/computer
  */
 
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 import type { ConversationEntry } from '../core';
 
 /** The parts of a computer, in the order a person reads them. */
@@ -26,7 +26,7 @@ export type ComputerPart = (typeof COMPUTER_PARTS)[number];
 
 export type ComputerParts = Record<ComputerPart, boolean>;
 
-/** The tools of each part, as the runtime gives them (`apps/computer.py`). */
+/** The tools of each part, as the runtime gives them (`agents/computer.py`). */
 export const COMPUTER_PART_TOOLS: Record<ComputerPart, readonly string[]> = {
   browse: [
     'open_page',
@@ -82,8 +82,8 @@ export const COMPUTER_WORDS = {
   signedOut: 'Its computer is shown once you are signed in to Datalayer.',
 } as const;
 
-/** Each part of an application's computer, on or off, as its Appspec says. */
-export function computerParts(app: AppSpec): ComputerParts {
+/** Each part of an agent's computer, on or off, as its Agentspec says. */
+export function computerParts(app: AgentSpec): ComputerParts {
   const computer = app.permissions?.computer;
   return {
     browse: Boolean(computer?.browse),
@@ -224,7 +224,7 @@ export type ComputerState = {
   yours: boolean;
   /**
    * The origin its files are served from, as the runtime says it:
-   * the host kept for what applications serve, or empty where the plane
+   * the host kept for what agents serve, or empty where the plane
    * keeps none and the runtime's own host serves them.
    */
   servedFrom?: string;
@@ -254,7 +254,7 @@ export type ComputerContext = {
   /** The person's token; none on the machine itself. */
   token?: string;
   /**
-   * Where what an application serves a person is served from:
+   * Where what an agent serves a person is served from:
    * `user-apps.datalayer.run`, the same runtime behind another name. A file
    * fetched from the runtimes' host would be same-origin with every other
    * runtime; from this one it is origin of its own. Unset, the runtime's own
@@ -265,11 +265,11 @@ export type ComputerContext = {
 
 /** The computer's routes, for an agent. */
 export const computerUrl = (context: ComputerContext, tail = ''): string =>
-  `${context.serverUrl.replace(/\/+$/, '')}/api/v1/apps/agents/${encodeURIComponent(context.agentId)}/computer${tail}`;
+  `${context.serverUrl.replace(/\/+$/, '')}/api/v1/agentspecs/agents/${encodeURIComponent(context.agentId)}/computer${tail}`;
 
 /**
  * Where a file of its computer is read: the same path, on the
- * host kept for what applications serve when there is one. Only the origin
+ * host kept for what agents serve when there is one. Only the origin
  * changes — the runtime is the same, and its prefix is answered there too.
  */
 export function computerFileUrl(
@@ -339,7 +339,7 @@ export const listComputerFiles = async (
 
 /**
  * One of its files, to save. Fetched from the host kept for what
- * applications serve when there is one, with the person's token: the
+ * agents serve when there is one, with the person's token: the
  * runtime is the same, only the name it answers to differs.
  */
 export const downloadComputerFile = async (

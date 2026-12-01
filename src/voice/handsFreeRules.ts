@@ -11,7 +11,7 @@
  *
  * - **Listening**: the microphone is open; the turn ends after
  *   `turnSilenceMs` of silence once the person has spoken (500 ms unless
- *   the application or the person says otherwise), and is sent.
+ *   the agent or the person says otherwise), and is sent.
  * - **Thinking**: the turn was sent and the agent is answering, nothing
  *   said yet.
  * - **Speaking**: the answer is being said. The microphone stays open:

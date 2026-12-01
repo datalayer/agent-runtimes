@@ -4,9 +4,9 @@
  */
 
 /**
- * An application's code, run in the page.
+ * An agent's code, run in the page.
  *
- * On a runtime, an application's agent runs its code in a sandbox of the
+ * On a runtime, an agent's base agent runs its code in a sandbox of the
  * runtime's, through `execute_code` — what *Quote Calculator* and *Report
  * from a File* compute with. Turned in the page, the same agent has the
  * page's sandbox instead: Python in this browser (Pyodide), the one the
@@ -14,18 +14,18 @@
  * it writes leaves the browser.
  *
  * What it computes from is put there as files, under {@link SANDBOX_INPUTS}:
- * the documents Datalayer publishes with the application (`samples`, read
+ * the documents Datalayer publishes with the agent (`samples`, read
  * only) before its first run, and the files given on its page with the
  * message that runs on them — which the page used to refuse, having no
  * session to hand them to.
  *
  * Pure: no React, no kernel. The tool that runs it is
- * `AppBrowserSandboxPlugin`'s.
+ * `AgentBrowserSandboxPlugin`'s.
  *
- * @module apps/apps/browserSandbox
+ * @module agents/agents/browserSandbox
  */
 
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 import type { FrontendToolDefinition } from '../../types/tools';
 import type { SandboxExecution } from '../plugins/agents/service';
 import { resolveAgentspec } from './agent';
@@ -58,10 +58,10 @@ export const SANDBOX_INPUTS = '/tmp/inputs';
 export type SandboxFile = { file: string; base64: string };
 
 /**
- * Whether an application's agent runs code: its agent has a sandbox, as every
+ * Whether an agent's base agent runs code: its agent has a sandbox, as every
  * agent a runtime gives `execute_code` has.
  */
-export function runsCodeInSandbox(app: Pick<AppSpec, 'agent'>): boolean {
+export function runsCodeInSandbox(app: Pick<AgentSpec, 'agent'>): boolean {
   return Boolean(app.agent && resolveAgentspec(app.agent)?.sandboxVariant);
 }
 
@@ -102,8 +102,8 @@ export function dataUrlBase64(dataUrl: string): string {
   return dataUrl.slice(at + 1);
 }
 
-/** The documents Datalayer publishes with the application, as files. */
-export function sampleFiles(app: Pick<AppSpec, 'samples'>): SandboxFile[] {
+/** The documents Datalayer publishes with the agent, as files. */
+export function sampleFiles(app: Pick<AgentSpec, 'samples'>): SandboxFile[] {
   return (app.samples?.documents ?? []).map(document => ({
     file: document.file,
     base64: textAsBase64(document.text),
@@ -132,10 +132,10 @@ export function writeFilesCode(files: SandboxFile[]): string {
 
 /**
  * What the agent is told in the page, after its own prompt and the
- * application's instructions: where its code runs, and where its documents
+ * agent's instructions: where its code runs, and where its documents
  * are.
  */
-export function browserSandboxNote(app: Pick<AppSpec, 'samples'>): string {
+export function browserSandboxNote(app: Pick<AgentSpec, 'samples'>): string {
   const documents = app.samples?.documents ?? [];
   return [
     `Your code runs in Python (Pyodide) in this browser, through \`${BROWSER_CODE_TOOL_NAME}\`. ` +
@@ -188,12 +188,12 @@ export function executionForModel(
 }
 
 /**
- * The tool an application's agent runs its code with, in the page: Python
+ * The tool an agent's base agent runs its code with, in the page: Python
  * in the browser's sandbox, its documents written there before the first
  * call.
  */
 export function browserCodeTool(
-  app: Pick<AppSpec, 'samples'>,
+  app: Pick<AgentSpec, 'samples'>,
   execute: (code: string) => Promise<SandboxExecution>,
 ): FrontendToolDefinition {
   let seeded: Promise<void> | null = null;
@@ -207,7 +207,7 @@ export function browserCodeTool(
             if (!written.success) {
               seeded = null;
               throw new Error(
-                `The application's documents could not be put in the sandbox: ${written.error ?? 'it failed'}.`,
+                `The agent's documents could not be put in the sandbox: ${written.error ?? 'it failed'}.`,
               );
             }
           }));
@@ -217,7 +217,7 @@ export function browserCodeTool(
     name: BROWSER_CODE_TOOL,
     description:
       'Run Python in the sandbox, in this browser (Pyodide). Variables and imports ' +
-      `persist between calls. The application's documents and the files given on ` +
+      `persist between calls. The agent's documents and the files given on ` +
       `its page are under ${SANDBOX_INPUTS}. Returns what it printed, what it ` +
       'returned and any error.',
     parameters: {

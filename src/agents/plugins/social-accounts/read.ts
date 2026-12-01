@@ -7,7 +7,7 @@
  * The person's linked social accounts, as `social_accounts` answers them
  * (IAM's `/social/accounts`, through `agent_runtimes.tools.social`). Pure.
  *
- * @module apps/plugins/social-accounts/read
+ * @module agents/plugins/social-accounts/read
  */
 
 import { record, safeUrl, words, type Data } from '../../toolCards/kit';

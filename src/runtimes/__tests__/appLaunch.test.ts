@@ -4,14 +4,14 @@
  */
 
 /**
- * An application's runtime, launched from the browser, carries its Appspec.
+ * An agent's runtime, launched from the browser, carries its Agentspec.
  *
  * The Studio's Preview and the hosted page signed in allocate the runtime an
- * application runs on through the agent hook. The launch sends the Appspec,
- * the saved application and the deployment as `RuntimesClient.create` does in
- * Python, so the Operator hands the Appspec to the runtime's companion and the
+ * agent runs on through the agent hook. The launch sends the Agentspec,
+ * the saved agent and the deployment as `RuntimesClient.create` does in
+ * Python, so the Operator hands the Agentspec to the runtime's companion and the
  * runtime is given the secrets its connections declare before its agent is
- * made. An application named without its Appspec is refused before anything
+ * made. An agent named without its Agentspec is refused before anything
  * is asked of the platform, as the Operator would refuse it.
  */
 
@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestDatalayerAPI } from '@datalayer/core/lib/api';
 
 import { createRuntime } from '../actions';
-import { appLaunchOf } from '../../agents/plugins/agents/appLaunch';
+import { agentLaunchOf } from '../../agents/plugins/agents/agentLaunch';
 
 vi.mock('@datalayer/core/lib/api', () => ({
   requestDatalayerAPI: vi.fn(),
@@ -45,7 +45,7 @@ function sentBody(): Record<string, unknown> {
   return call?.body ?? {};
 }
 
-describe('an application’s launch from the browser', () => {
+describe('an agent’s launch from the browser', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requestDatalayerAPI).mockResolvedValue({
@@ -55,7 +55,7 @@ describe('an application’s launch from the browser', () => {
     } as any);
   });
 
-  it('sends the Appspec, the application and the deployment', async () => {
+  it('sends the Agentspec, the agent and the deployment', async () => {
     await createRuntime({
       environmentName: 'ai-agents-env',
       creditsLimit: 10,
@@ -83,7 +83,7 @@ describe('an application’s launch from the browser', () => {
     expect(sentBody()).not.toHaveProperty('runtime_engine');
   });
 
-  it('sends the Appspec of an application not saved yet, alone', async () => {
+  it('sends the Agentspec of an agent not saved yet, alone', async () => {
     await createRuntime({
       environmentName: 'ai-agents-env',
       creditsLimit: 10,
@@ -95,14 +95,14 @@ describe('an application’s launch from the browser', () => {
     expect(body).not.toHaveProperty('deployment_uid');
   });
 
-  it('sends nothing of an application for a runtime of none', async () => {
+  it('sends nothing of an agent for a runtime of none', async () => {
     await createRuntime({ environmentName: 'ai-agents-env', creditsLimit: 10 });
     const body = sentBody();
     expect(body).not.toHaveProperty('app_spec');
     expect(body).not.toHaveProperty('app_uid');
   });
 
-  it('refuses an application launched without its Appspec', async () => {
+  it('refuses an agent launched without its Agentspec', async () => {
     await expect(
       createRuntime({
         environmentName: 'ai-agents-env',
@@ -113,7 +113,7 @@ describe('an application’s launch from the browser', () => {
     expect(requestDatalayerAPI).not.toHaveBeenCalled();
   });
 
-  it('refuses a deployment named without its application', async () => {
+  it('refuses a deployment named without its agent', async () => {
     await expect(
       createRuntime({
         environmentName: 'ai-agents-env',
@@ -127,9 +127,9 @@ describe('an application’s launch from the browser', () => {
 });
 
 describe('the launch read from the payload the agent is created with', () => {
-  it('is the Appspec and where it runs', () => {
+  it('is the Agentspec and where it runs', () => {
     expect(
-      appLaunchOf({
+      agentLaunchOf({
         name: APP.id,
         app_spec: APP,
         app_instance: {
@@ -147,7 +147,7 @@ describe('the launch read from the payload the agent is created with', () => {
 
   it('carries the deployment’s engine, and refuses another or AgentCore', () => {
     expect(
-      appLaunchOf({
+      agentLaunchOf({
         app_spec: APP,
         app_instance: {
           app_uid: '01APP',
@@ -163,32 +163,32 @@ describe('the launch read from the payload the agent is created with', () => {
       runtimeEngine: 'kagent',
     });
     expect(() =>
-      appLaunchOf({
+      agentLaunchOf({
         app_spec: APP,
         app_instance: { runtime_engine: 'lambda' },
       }),
     ).toThrow(/one of datalayer, kagent, agentcore/);
     expect(() =>
-      appLaunchOf({
+      agentLaunchOf({
         app_spec: APP,
         app_instance: { runtime_engine: 'agentcore' },
       }),
     ).toThrow(/AgentCore starts its agent runtime itself/);
   });
 
-  it('leaves out an application or a deployment not named', () => {
+  it('leaves out an agent or a deployment not named', () => {
     expect(
-      appLaunchOf({
+      agentLaunchOf({
         app_spec: APP,
         app_instance: { app_uid: '', deployment_uid: '', version: 0 },
       }),
     ).toEqual({ appSpec: APP });
-    expect(appLaunchOf({ app_spec: APP })).toEqual({ appSpec: APP });
+    expect(agentLaunchOf({ app_spec: APP })).toEqual({ appSpec: APP });
   });
 
   it('is none for a bare agentspec', () => {
-    expect(appLaunchOf(undefined)).toBeUndefined();
-    expect(appLaunchOf({ name: 'jupyter-tutor' })).toBeUndefined();
+    expect(agentLaunchOf(undefined)).toBeUndefined();
+    expect(agentLaunchOf({ name: 'jupyter-tutor' })).toBeUndefined();
   });
 });
 
@@ -196,13 +196,13 @@ describe('the hook and the bridge', () => {
   const src = join(__dirname, '..', '..');
   const read = (file: string) => readFileSync(join(src, file), 'utf8');
 
-  it('launches an application’s runtime with it, and reuses only its deployment’s', () => {
+  it('launches an agent’s runtime with it, and reuses only its deployment’s', () => {
     const hook = read('hooks/useAgentRuntimes.ts');
-    expect(hook).toContain('...appLaunch,');
+    expect(hook).toContain('...agentLaunch,');
     // Without a deployment (a Preview), a running runtime was not launched
-    // for the application: none is looked for.
+    // for the agent: none is looked for.
     const lookup = hook.slice(
-      hook.indexOf('if (appLaunch && !deploymentUid) {'),
+      hook.indexOf('if (agentLaunch && !deploymentUid) {'),
     );
     expect(lookup).toContain('setLookedForExisting(true);');
     expect(lookup.indexOf('return;')).toBeLessThan(
@@ -217,39 +217,43 @@ describe('the hook and the bridge', () => {
     expect(store).toContain('deploymentUid: runtimeOptions.deploymentUid');
   });
 
-  it('gives the hook the application of the payload', () => {
-    const bridge = read('apps/plugins/agents/DatalayerAgentBridge.tsx');
-    expect(bridge).toContain('appLaunchOf(createPayload)');
-    expect(bridge).toContain('...(appLaunch ? { appLaunch } : {})');
+  it('gives the hook the agent of the payload', () => {
+    const bridge = read('agents/plugins/agents/DatalayerAgentBridge.tsx');
+    expect(bridge).toContain('agentLaunchOf(createPayload)');
+    expect(bridge).toContain('...(agentLaunch ? { agentLaunch } : {})');
   });
 });
 
 describe('one runtime per visit to a deployment (13 November 2026)', () => {
   it('goes on with the runtime launched for the same deployment, never another’s, never an expired one', async () => {
-    const { reusesAppRuntime } = await import('../../hooks/useAgentRuntimes');
+    const { reusesAgentRuntime } = await import('../../hooks/useAgentRuntimes');
     const now = 1_794_588_000;
     const mine = {
       ingress: 'https://run1/jupyter/server/pool/01',
       deployment_uid: 'deployment-1',
       expired_at: String(now + 3600),
     };
-    expect(reusesAppRuntime(mine, 'deployment-1', now)).toBe(true);
+    expect(reusesAgentRuntime(mine, 'deployment-1', now)).toBe(true);
     // Launched for another deployment: not given this one's secrets.
-    expect(reusesAppRuntime(mine, 'deployment-2', now)).toBe(false);
-    // A bare runtime, launched for no application.
+    expect(reusesAgentRuntime(mine, 'deployment-2', now)).toBe(false);
+    // A bare runtime, launched for no agent.
     expect(
-      reusesAppRuntime({ ...mine, deployment_uid: null }, 'deployment-1', now),
+      reusesAgentRuntime(
+        { ...mine, deployment_uid: null },
+        'deployment-1',
+        now,
+      ),
     ).toBe(false);
     // About to expire, or without an address yet.
     expect(
-      reusesAppRuntime(
+      reusesAgentRuntime(
         { ...mine, expired_at: String(now + 30) },
         'deployment-1',
         now,
       ),
     ).toBe(false);
     expect(
-      reusesAppRuntime({ ...mine, ingress: '' }, 'deployment-1', now),
+      reusesAgentRuntime({ ...mine, ingress: '' }, 'deployment-1', now),
     ).toBe(false);
   });
 
@@ -258,9 +262,9 @@ describe('one runtime per visit to a deployment (13 November 2026)', () => {
       join(__dirname, '..', '..', 'hooks', 'useAgentRuntimes.ts'),
       'utf8',
     );
-    expect(hook).toContain('if (appLaunch && !deploymentUid) {');
+    expect(hook).toContain('if (agentLaunch && !deploymentUid) {');
     expect(hook).toContain(
-      'return reusesAppRuntime(rt, deploymentUid, nowSeconds);',
+      'return reusesAgentRuntime(rt, deploymentUid, nowSeconds);',
     );
     expect(hook).toMatch(
       /!runtime &&[\s\S]{0,400}!isLaunching &&[\s\S]{0,80}!hasAutoStarted\.current/,

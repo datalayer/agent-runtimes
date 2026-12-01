@@ -9,7 +9,7 @@
  * A sandbox is a place code runs, and the VARIANT names the kind of place:
  * the Datalayer platform, a Jupyter Server, Kaggle, Modal, and so on. The
  * values mirror `code_sandboxes.models.SandboxVariant` verbatim — one naming
- * for the CLI, the services and the applications, so an environment tagged
+ * for the CLI, the services and the agents, so an environment tagged
  * `kaggle` by the operator reads as `kaggle` here and nowhere becomes a
  * synonym.
  *

@@ -14,7 +14,7 @@ export * from './identity';
 export * from './config';
 export * from './specs';
 // The Agent workspace and its plugins, for hosts that embed it: the Datalayer
-// application at /agent, and later the JupyterLab panel. Exported through one
+// platform at /agent, and later the JupyterLab panel. Exported through one
 // surface rather than by deep import.
 export * from './agents';
 export type {

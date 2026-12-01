@@ -29,7 +29,7 @@
  * registers whichever the definition carries and the chat hands the model
  * the public one.
  *
- * @module apps/plugins/chat/chatViewTools
+ * @module agents/plugins/chat/chatViewTools
  */
 
 /**

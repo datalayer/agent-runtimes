@@ -4,18 +4,22 @@
  */
 
 /**
- * An application in the designer: its parts on the
+ * An agent in the designer: its parts on the
  * surface, a toolbox whose every part arrives with an example the
- * Appspec takes as it is, and its events — all written through
- * the Appspec's own converters, so the spec stays the one the editors share.
+ * Agentspec takes as it is, and its events — all written through
+ * the Agentspec's own converters, so the spec stays the one the editors share.
  */
 
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { APPSPEC_SCHEMA } from '../../specs/appspecSchema';
-import type { AppSpec } from '../../types/agentspecs';
-import { dumpAppspec, emptyAppspec, parseAppspec } from '../agents/appspec';
+import { AGENTSPEC_SCHEMA } from '../../specs/agentspecSchema';
+import type { AgentSpec } from '../../types/agentspecs';
+import {
+  dumpAgentspec,
+  emptyAgentspec,
+  parseAgentspec,
+} from '../agents/agentspec';
 import {
   canvasPartsOf,
   canvasPartsReactor,
@@ -26,7 +30,7 @@ import {
   AGENT_DROP_WORDS,
   AGENT_KEYS,
   TOOLBOX_GROUPS,
-  appParts,
+  agentParts,
   avatarModelUrlOf,
   avatarOf,
   kindOfPartId,
@@ -37,22 +41,22 @@ import {
   uiChoiceRoot,
   withPartAdded,
   withPartRemoved,
-} from '../composer/appDesign';
-import { whenOf } from '../composer/appEvents';
+} from '../composer/agentDesign';
+import { whenOf } from '../composer/agentEvents';
 import { partOf, schemaAt, withValueAt } from '../composer/schemaAt';
 
-/** An application that asks one business over PACT, as the Studio adds one. */
+/** An agent that asks one business over PACT, as the Studio adds one. */
 const withPactConnection = (
-  app: AppSpec,
+  app: AgentSpec,
   connection: {
     brand: string;
     audience: string;
     access: string;
     scopes: string[];
   },
-): AppSpec => {
-  const read = parseAppspec({
-    ...(dumpAppspec(app) as Record<string, unknown>),
+): AgentSpec => {
+  const read = parseAgentspec({
+    ...(dumpAgentspec(app) as Record<string, unknown>),
     protocols: ['pact'],
     pact: {
       connections: [
@@ -78,20 +82,20 @@ const LISTED = ONE_OF_EACH.filter(
 );
 
 const fresh = () =>
-  dumpAppspec({
-    ...emptyAppspec('chat'),
+  dumpAgentspec({
+    ...emptyAgentspec('chat'),
     name: 'Desk',
     agent: 'desk-agent',
     instructions: 'Answer from the docs.',
   });
 
-describe('the surface: every part of the application, selectable', () => {
+describe('the surface: every part of the agent, selectable', () => {
   it('shows the agent and its model, always, and every part of every list', () => {
     let data: unknown = fresh();
     for (const tool of LISTED) {
       data = withPartAdded(data, tool).data;
     }
-    const parts = appParts(data);
+    const parts = agentParts(data);
     // A blank chat starts with its kind's UI plugin, the chat: the one added comes after it.
     // The accountability plane after the event (6 November 2026): the example's four Guards, its Gate and its Track.
     expect(parts.map(part => part.kind)).toEqual([
@@ -141,15 +145,15 @@ describe('the surface: every part of the application, selectable', () => {
     for (const tool of LISTED) {
       data = withPartAdded(data, tool).data;
     }
-    for (const part of appParts(data)) {
-      const drawn = partOf(APPSPEC_SCHEMA, data, part.at);
+    for (const part of agentParts(data)) {
+      const drawn = partOf(AGENTSPEC_SCHEMA, data, part.at);
       expect([part.id, Boolean(drawn)]).toEqual([part.id, true]);
     }
     // The agent is some of the spec's own keys, drawn as one part.
     expect(
       Object.keys(
-        partOf(APPSPEC_SCHEMA, fresh(), { path: [], keys: AGENT_KEYS })!.schema
-          .properties ?? {},
+        partOf(AGENTSPEC_SCHEMA, fresh(), { path: [], keys: AGENT_KEYS })!
+          .schema.properties ?? {},
       ),
     ).toEqual(expect.arrayContaining([...AGENT_KEYS]));
   });
@@ -171,14 +175,14 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
   it.each(LISTED.map(tool => [tool.id, tool] as const))('%s', (_, tool) => {
     const { data, at, id } = withPartAdded(fresh(), tool);
     // A blank chat lists its chat already: a UI plugin added is the second.
-    // The Track is one per application, its id its kind (6 November 2026).
+    // The Track is one per agent, its id its kind (6 November 2026).
     expect(id).toBe(
       tool.kind === 'track'
         ? 'track'
         : `${tool.kind}-${tool.kind === 'ui' ? 1 : 0}`,
     );
-    expect(schemaAt(APPSPEC_SCHEMA, at.path)).toBeDefined();
-    const read = parseAppspec(data);
+    expect(schemaAt(AGENTSPEC_SCHEMA, at.path)).toBeDefined();
+    const read = parseAgentspec(data);
     expect([tool.id, read.problems]).toEqual([tool.id, []]);
   });
 
@@ -187,7 +191,7 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
     const { data, id, at } = withPartAdded(fresh(), model);
     expect(id).toBe('model');
     expect(at).toEqual({ path: [], keys: ['model'] });
-    expect(parseAppspec(data).app.model).toBe(model.example);
+    expect(parseAgentspec(data).app.model).toBe(model.example);
   });
 
   it('sets the avatar on the agent, rather than adding a part', () => {
@@ -196,10 +200,10 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
     const { data, id, at } = withPartAdded(fresh(), wizard);
     expect([id, at]).toEqual(['agent', { path: [], keys: AGENT_KEYS }]);
     expect(avatarOf(data)).toBe('wizard');
-    expect(parseAppspec(data).app.interface.avatar).toBe('wizard');
-    expect(appParts(data).some(part => part.kind === ('avatar' as never))).toBe(
-      false,
-    );
+    expect(parseAgentspec(data).app.interface.avatar).toBe('wizard');
+    expect(
+      agentParts(data).some(part => part.kind === ('avatar' as never)),
+    ).toBe(false);
   });
 
   it('sets a 3D avatar on the agent, keeping the address of a model already there', () => {
@@ -208,7 +212,7 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
     const { data } = withPartAdded(fresh(), model3d);
     expect(avatarOf(data)).toBe('model3d');
     expect(avatarModelUrlOf(data)).toBeUndefined();
-    expect(parseAppspec(data).app.interface.avatar).toEqual({
+    expect(parseAgentspec(data).app.interface.avatar).toEqual({
       kind: 'model3d',
     });
     const url = 'https://example.com/fox.glb';
@@ -235,7 +239,7 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
     const again = withPartAdded(once.data, pap);
     expect(again.data).toBe(once.data);
     expect(again.id).toBe('protocol-0');
-    expect(parseAppspec(once.data).app.protocols).toEqual(['poppy']);
+    expect(parseAgentspec(once.data).app.protocols).toEqual(['poppy']);
     // No protocol is planned any more: TAP, the last, ships as a draft at test merchants
     // (14 October 2026), so every protocol is offered to add, and TAP added is taken.
     const protocols = OFFERED.filter(part => part.id.startsWith('protocol:'));
@@ -244,7 +248,9 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
       protocols.filter(part => !part.enabled).map(part => part.id),
     ).toEqual([]);
     const tap = protocols.find(part => part.id === 'protocol:tap')!;
-    expect(parseAppspec(withPartAdded(fresh(), tap).data).problems).toEqual([]);
+    expect(parseAgentspec(withPartAdded(fresh(), tap).data).problems).toEqual(
+      [],
+    );
   });
 
   it('adds at the end of its list, and takes a part off by where it is', () => {
@@ -252,14 +258,14 @@ describe('the toolbox: what the plugins contribute, each arriving with its examp
     const once = withPartAdded(fresh(), rule);
     const twice = withPartAdded(once.data, rule);
     expect(twice.at.path).toEqual(['rules', 1]);
-    const first = appParts(twice.data).find(part => part.id === 'rule-0')!;
+    const first = agentParts(twice.data).find(part => part.id === 'rule-0')!;
     expect(
-      appParts(withPartRemoved(twice.data, first)).filter(
+      agentParts(withPartRemoved(twice.data, first)).filter(
         part => part.kind === 'rule',
       ),
     ).toHaveLength(1);
     // The agent is not in a list: it stays.
-    expect(withPartRemoved(twice.data, appParts(twice.data)[0])).toBe(
+    expect(withPartRemoved(twice.data, agentParts(twice.data)[0])).toBe(
       twice.data,
     );
   });
@@ -284,7 +290,7 @@ describe('a part on the surface, found in its section of the Controls (22 Novemb
       data = added.data;
       ids.push([added.id, tool]);
     }
-    const parts = appParts(data);
+    const parts = agentParts(data);
     for (const [id, tool] of ids) {
       const part = parts.find(each => each.id === id)!;
       expect([
@@ -309,7 +315,7 @@ describe('a part on the surface, found in its section of the Controls (22 Novemb
         cases: [{ ask: 'Something nobody offers?', expect: 'An answer.' }],
       },
     };
-    const parts = appParts(data);
+    const parts = agentParts(data);
     const rule = parts.find(part => part.id === 'rule-0')!;
     expect(toolOfPart(data, rule, OFFERED)?.id).toBe('rule:ask-before-sending');
     const test = parts.find(part => part.id === 'test-0')!;
@@ -319,7 +325,7 @@ describe('a part on the surface, found in its section of the Controls (22 Novemb
 
 describe('the events: what happens when, chosen from a list', () => {
   it('offers each kind of trigger the schema has, as the plugins contribute them', () => {
-    const kinds = (schemaAt(APPSPEC_SCHEMA, ['triggers', 0, 'type'])!.schema
+    const kinds = (schemaAt(AGENTSPEC_SCHEMA, ['triggers', 0, 'type'])!.schema
       .enum ?? []) as string[];
     const offered = OFFERED.filter(part => part.kind === 'event').map(
       part => (part.example as { type: string }).type,
@@ -341,8 +347,8 @@ describe('the events: what happens when, chosen from a list', () => {
 });
 
 describe('what it speaks, as its checks say it', () => {
-  // An application stored before `protocols` existed: its pact block, nothing listed.
-  const listed = withPactConnection(emptyAppspec('chat'), {
+  // An agent stored before `protocols` existed: its pact block, nothing listed.
+  const listed = withPactConnection(emptyAgentspec('chat'), {
     brand: 'air.example',
     audience: 'https://provider.example/a2a',
     access: 'read',
@@ -359,7 +365,9 @@ describe('what it speaks, as its checks say it', () => {
     ]);
     // Nothing decided for the Maker: no protocol part appears by itself.
     expect(
-      appParts(dumpAppspec(stored)).filter(part => part.kind === 'protocol'),
+      agentParts(dumpAgentspec(stored)).filter(
+        part => part.kind === 'protocol',
+      ),
     ).toEqual([]);
   });
 
@@ -367,13 +375,16 @@ describe('what it speaks, as its checks say it', () => {
     const pact = OFFERED.find(
       part => part.kind === 'protocol' && part.example === 'pact',
     )!;
-    const added = withPartAdded(dumpAppspec(stored), pact);
-    expect(kindProblemsOf(parseAppspec(added.data).app)).toEqual({});
+    const added = withPartAdded(dumpAgentspec(stored), pact);
+    expect(kindProblemsOf(parseAgentspec(added.data).app)).toEqual({});
   });
 
   it('says a UI the catalogue does not know on the UI node', () => {
     expect(
-      kindProblemsOf({ ...emptyAppspec('chat'), ui: [{ plugin: 'nowhere' }] }),
+      kindProblemsOf({
+        ...emptyAgentspec('chat'),
+        ui: [{ plugin: 'nowhere' }],
+      }),
     ).toEqual({
       ui: [expect.stringContaining("no UI plugin named 'nowhere'")],
     });
@@ -388,7 +399,7 @@ describe('a UI part: a plugin, then a renderer per plugin', () => {
     expect(OFFERED.some(part => part.id === 'ui:a2ui')).toBe(false);
     // After the chat a blank chat starts with, which is selected rather than listed twice.
     const once = withPartAdded(fresh(), surfaces);
-    expect(parseAppspec(once.data).app.ui).toEqual([
+    expect(parseAgentspec(once.data).app.ui).toEqual([
       { plugin: 'chat' },
       { plugin: 'a2ui-surface' },
     ]);
@@ -403,7 +414,7 @@ describe('a UI part: a plugin, then a renderer per plugin', () => {
   it('draws its properties: the plugins of the catalogue, and the renderers this one may be exposed through', () => {
     const added = withPartAdded(fresh(), surfaces);
     const drawn = partOf(
-      uiChoiceRoot(APPSPEC_SCHEMA, added.data, added.at),
+      uiChoiceRoot(AGENTSPEC_SCHEMA, added.data, added.at),
       added.data,
       added.at,
     )!;
@@ -423,7 +434,7 @@ describe('a UI part: a plugin, then a renderer per plugin', () => {
     const other = withPartAdded(fresh(), chat);
     expect(
       partOf(
-        uiChoiceRoot(APPSPEC_SCHEMA, other.data, other.at),
+        uiChoiceRoot(AGENTSPEC_SCHEMA, other.data, other.at),
         other.data,
         other.at,
       )!.schema.properties,
@@ -438,17 +449,17 @@ describe('a UI part: a plugin, then a renderer per plugin', () => {
       'a2ui',
     );
     expect(
-      appParts(exposed).find(
+      agentParts(exposed).find(
         part => part.label === 'Surfaces in the conversation',
       ),
     ).toMatchObject({ detail: 'Through A2UI' });
-    expect(parseAppspec(exposed).problems).toEqual([]);
+    expect(parseAgentspec(exposed).problems).toEqual([]);
     const wrong = withValueAt(
       withPartAdded(fresh(), chat).data,
       ['ui', 0, 'renderer'],
       'a2ui',
     );
-    expect(parseAppspec(wrong).problems).toEqual([
+    expect(parseAgentspec(wrong).problems).toEqual([
       "The UI plugin Chat ('chat') is not exposed through A2UI: through no renderer.",
     ]);
   });
@@ -473,7 +484,7 @@ describe('the Agents of the toolbox: a coding agent behind the Shield', () => {
 
   it('has no box of its own: the agent’s node says it is where it goes, while one is dragged', () => {
     const designer = readFileSync(
-      join(__dirname, '..', 'composer', 'AppCanvasEditor.tsx'),
+      join(__dirname, '..', 'composer', 'AgentCanvasEditor.tsx'),
       'utf8',
     );
     expect(designer).toContain(
@@ -489,7 +500,7 @@ describe('the Agents of the toolbox: a coding agent behind the Shield', () => {
     });
   });
 
-  it('dropped, it is the application’s agent: its id set, the agent selected', () => {
+  it('dropped, it is the agent’s base agent: its id set, the agent selected', () => {
     const claude = OFFERED.find(part => part.id === 'agent:claude-code')!;
     const added = withPartAdded(fresh(), claude);
     expect(added.id).toBe('agent');
@@ -529,11 +540,11 @@ describe('the avatars it may show, by family', () => {
     ]);
   });
 
-  it('puts each on the agent as the Appspec takes it', () => {
+  it('puts each on the agent as the Agentspec takes it', () => {
     for (const id of ['avatar:orb', 'avatar:clippy-js-bonzi']) {
       const tool = OFFERED.find(part => part.id === id)!;
       const { data } = withPartAdded(fresh(), tool);
-      expect(parseAppspec(data).problems).toEqual([]);
+      expect(parseAgentspec(data).problems).toEqual([]);
       expect(avatarOf(data)).toBe(id.slice('avatar:'.length));
     }
   });

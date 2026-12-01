@@ -39,7 +39,7 @@ import { createSandboxSnapshotName } from '@datalayer/core/lib/utils';
  */
 type ICodeSandboxSnapshotMenu = {
   /**
-   * Application multi service manager.
+   * Agent multi service manager.
    */
   multiServiceManager?: IMultiServiceManager;
   /**

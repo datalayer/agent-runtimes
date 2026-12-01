@@ -11,7 +11,7 @@
  * downloadable file — for the example's side panel to detect and render.
  * Cast from the shared capacity mould; the openers are the spec's own.
  *
- * @module apps/plugins/agent-outputs
+ * @module agents/plugins/agent-outputs
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

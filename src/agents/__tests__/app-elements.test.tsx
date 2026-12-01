@@ -4,9 +4,9 @@
  */
 
 /**
- * The side panel and the pages an application's code opens:
+ * The side panel and the pages an agent's code opens:
  * drawn from what the chat keeps, each with its own Close, nothing drawn
- * while nothing is open, a button sent to the application's action.
+ * while nothing is open, a button sent to the agent's action.
  */
 
 import React, { act } from 'react';
@@ -17,7 +17,7 @@ import {
   clearAgentElements,
 } from '../../chat/base/agentElement';
 import type { AgentWorkspaceContext } from '../core';
-import { AppElements, elementsByPlace } from '../plugins/app-elements';
+import { AgentElements, elementsByPlace } from '../plugins/app-elements';
 import { ANSWER_DISPLAY_TYPE } from '../plugins/a2ui-surface/toolResult';
 import type { Display } from '@datalayer/reactor/ui';
 
@@ -75,7 +75,7 @@ async function mounted(send = vi.fn()) {
   const workspace = {
     viewControls: { send },
   } as unknown as AgentWorkspaceContext;
-  await act(async () => root.render(<AppElements workspace={workspace} />));
+  await act(async () => root.render(<AgentElements workspace={workspace} />));
   return { container, root };
 }
 

@@ -18,7 +18,7 @@
  *   through the same channel `/notebook` and `/document` use;
  * - it keeps the `/editor` slash command, in the Agent's own registry.
  *
- * @module apps/plugins/shell
+ * @module agents/plugins/shell
  */
 
 import type { JSX } from 'react';

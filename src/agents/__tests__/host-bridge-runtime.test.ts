@@ -19,19 +19,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { agentToolBundles, buildReactorFromPlugins } from '@datalayer/reactor';
 import { agentBundleToolDefinitions } from '../../tools/adapters/commands';
-import type { AppBehaviour, AppSpec } from '../../types/agentspecs';
+import type { AgentBehaviour, AgentSpec } from '../../types/agentspecs';
 import type {
   FrontendToolDefinition,
   ToolCallRequest,
   ToolExecutionResult,
 } from '../../types/tools';
-import { emptyAppspec } from '../agents/appspec';
+import { emptyAgentspec } from '../agents/agentspec';
 import {
   hostPlugin,
   hostNotAllowed,
   hostRefused,
   hostTool,
-  type AppEmbedHost,
+  type AgentEmbedHost,
 } from '../embed/hostBridge';
 
 /**
@@ -40,8 +40,8 @@ import {
  * its commands, as for any plugin's bundle.
  */
 function hostTools(
-  app: AppSpec,
-  host: () => AppEmbedHost,
+  app: AgentSpec,
+  host: () => AgentEmbedHost,
 ): FrontendToolDefinition[] {
   const plugin = hostPlugin(app, host);
   if (!plugin) {
@@ -52,9 +52,9 @@ function hostTools(
   return agentBundleToolDefinitions(agentToolBundles(reactor), reactor);
 }
 
-/** The application, its page offering `open_ticket`, its rule naming the tool with `behaviour`. */
-function hosted(behaviour?: AppBehaviour): AppSpec {
-  const app = emptyAppspec('chat');
+/** The agent, its page offering `open_ticket`, its rule naming the tool with `behaviour`. */
+function hosted(behaviour?: AgentBehaviour): AgentSpec {
+  const app = emptyAgentspec('chat');
   app.id = 'shop-help';
   app.name = 'Shop help';
   app.agent = 'support-agent';
@@ -156,7 +156,7 @@ function page(allow?: boolean) {
   }));
   const onEvent = vi.fn();
   const ask = vi.fn(async () => allow ?? false);
-  const host: AppEmbedHost = {
+  const host: AgentEmbedHost = {
     functions: { open_ticket: openTicket },
     onEvent,
     ...(allow === undefined ? {} : { ask }),
@@ -249,7 +249,7 @@ describe('a host function called through the bridge, from a runtime', () => {
   it('is the runtime’s own to run when the page offers no such tool', async () => {
     const { host } = page(true);
     const app = hosted('do_it');
-    // The Appspec names no host: the page offers no frontend tool at all.
+    // The Agentspec names no host: the page offers no frontend tool at all.
     app.deployment = { embedded: { mode: 'bubble', origins: [] } };
     const runtime = fakeRuntime(hostTools(app, () => host));
     expect(await runtime.run()).toBe(

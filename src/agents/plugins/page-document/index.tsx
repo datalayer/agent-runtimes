@@ -8,7 +8,7 @@
  * document and stable block tools as a document managed in a Space, while
  * keeping this draft in the conversation until it is saved explicitly.
  *
- * @module apps/plugins/page-document
+ * @module agents/plugins/page-document
  */
 
 import { lazy, Suspense, type JSX } from 'react';

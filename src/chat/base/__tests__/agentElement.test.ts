@@ -4,7 +4,7 @@
  */
 
 /**
- * An element of an application's code in a side panel or on a page: a display that says it shows in a panel or on a page, kept for whoever draws it.
+ * An element of an agent's code in a side panel or on a page: a display that says it shows in a panel or on a page, kept for whoever draws it.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';

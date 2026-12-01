@@ -20,7 +20,7 @@
  * the panel is not is a second transcript: one turn, compact, and the whole
  * conversation one click away.
  *
- * @module apps/plugins/page-layout/TurnPanel
+ * @module agents/plugins/page-layout/TurnPanel
  */
 
 import type { JSX } from 'react';

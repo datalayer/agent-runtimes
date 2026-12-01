@@ -9,7 +9,7 @@
  * against what LinkedIn takes, the images, the post it answers, and the link
  * once out (`toolCards/postPreview`). Draws `post_to_linkedin` and `comment_on_linkedin`.
  *
- * @module apps/plugins/linkedin-post-preview
+ * @module agents/plugins/linkedin-post-preview
  */
 
 import type { JSX } from 'react';

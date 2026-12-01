@@ -6,7 +6,7 @@
 /**
  * The workspace shell: a prompt at the bottom, one view above it.
  *
- * @module apps/shell
+ * @module agents/shell
  */
 
 export {

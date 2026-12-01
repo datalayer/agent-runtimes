@@ -29,7 +29,7 @@
  * </WindowFrame>
  * ```
  *
- * @module apps/plugins/window-frame
+ * @module agents/plugins/window-frame
  */
 
 import { definePlugin } from '@datalayer/reactor';
@@ -48,7 +48,7 @@ export const WINDOW_FRAME_PLUGIN_NAME = '@datalayer/agent-plugin-window-frame';
 /**
  * The three dots.
  *
- * They say "this is an application" without imitating a particular one, which
+ * They say "this is an agent" without imitating a particular one, which
  * is why they are dots and not a close button that closes nothing. Contributed
  * rather than drawn into the frame so a host with its own idea of window
  * controls can switch this plugin off and fill the slot itself.

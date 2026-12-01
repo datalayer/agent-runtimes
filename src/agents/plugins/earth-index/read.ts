@@ -6,7 +6,7 @@
 /**
  * Terra's index or change result (`show_index_result`), read. Pure.
  *
- * @module apps/plugins/earth-index/read
+ * @module agents/plugins/earth-index/read
  */
 
 import {

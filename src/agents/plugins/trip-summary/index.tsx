@@ -10,7 +10,7 @@
  * far (`show_trip_budget`'s total). Nothing before either. Brought by the
  * `travel-planning` skill.
  *
- * @module apps/plugins/trip-summary
+ * @module agents/plugins/trip-summary
  */
 
 import type { JSX } from 'react';

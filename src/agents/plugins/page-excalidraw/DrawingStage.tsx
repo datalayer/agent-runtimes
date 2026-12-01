@@ -10,7 +10,7 @@
  * reads it. Imported lazily: Excalidraw is not in a chat's bundle until a
  * drawing is on the page.
  *
- * @module apps/plugins/page-excalidraw/DrawingStage
+ * @module agents/plugins/page-excalidraw/DrawingStage
  */
 
 import { useEffect, useRef, useState, type JSX } from 'react';

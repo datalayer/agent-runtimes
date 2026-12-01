@@ -4,7 +4,7 @@
  */
 
 /**
- * A public application in the element, for a visitor without an account:
+ * A public agent in the element, for a visitor without an account:
  * an example kept warm or an address open to visitors
  * run on the Anonymous Shared Runtime with a visitor's token for it; a decision
  * framed; a private address, one that reaches its owner's connections, or
@@ -16,8 +16,8 @@ import {
   CONTROL_PLANE_URL,
   RUNTIMES_PLANE_URL,
 } from '@datalayer/core/lib/config/planes';
-import { getApp } from '../../specs/apps';
-import { emptyAppspec } from '../agents/appspec';
+import { getCatalogueAgent } from '../../specs/agentCatalogue';
+import { emptyAgentspec } from '../agents/agentspec';
 import {
   AT_PREFIX,
   DEFAULT_API,
@@ -26,11 +26,11 @@ import {
   TOKEN_HINT,
   ANONYMOUS_SHARED_PATH,
   ANONYMOUS_SHARED_EXAMPLES,
-  isAppUid,
+  isAgentUid,
   notBundledSentence,
-  readVisitorApp,
+  readVisitorAgent,
   visitorsAt,
-} from '../embed/visitorApp';
+} from '../embed/visitorAgent';
 
 const ULID = '01M4DF584YAF36ACJRTYG341E5';
 
@@ -70,7 +70,7 @@ function opened(
   };
 }
 
-describe('a visitor’s application', () => {
+describe('a visitor’s agent', () => {
   it('asks the AI plane for ai-agents and for the visitor’s token, as core’s plane table says it, unless api names where', async () => {
     // core's table, never a literal of this bundle's own: the one it carried
     // said prod1, where no ai-inference answers, and a bare element could
@@ -84,7 +84,7 @@ describe('a visitor’s application', () => {
       inferenceUrl: RUNTIMES_PLANE_URL,
     });
     // `api` names both; `inference` names the minting alone.
-    const own = await readVisitorApp({
+    const own = await readVisitorAgent({
       app: 'web-research',
       api: 'https://own.example/',
     });
@@ -93,7 +93,7 @@ describe('a visitor’s application', () => {
       app: 'web-research',
       inferenceUrl: 'https://own.example',
     });
-    const minted = await readVisitorApp({
+    const minted = await readVisitorAgent({
       app: 'web-research',
       inference: 'https://mint.example/',
     });
@@ -105,7 +105,7 @@ describe('a visitor’s application', () => {
   });
 
   it('runs an example the Anonymous Shared Runtime keeps warm, with a token for its id', async () => {
-    const read = await readVisitorApp({ app: 'web-research' });
+    const read = await readVisitorAgent({ app: 'web-research' });
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
     expect(read.app.id).toBe('web-research');
@@ -117,7 +117,7 @@ describe('a visitor’s application', () => {
     });
   });
 
-  it('runs an example the Anonymous Shared Runtime does not keep at the address of its name, drawn from the bundle’s Appspec, never the deployment’s copy (the landing’s marketer-anonymous-shared)', async () => {
+  it('runs an example the Anonymous Shared Runtime does not keep at the address of its name, drawn from the bundle’s Agentspec, never the deployment’s copy (the landing’s marketer-anonymous-shared)', async () => {
     // The deployment's copy: an older version, without the title bar's items.
     const deployed = {
       schema: 'agent.app/v1',
@@ -129,7 +129,7 @@ describe('a visitor’s application', () => {
       ui: [{ plugin: 'chat' }],
       presentation: 'The deployed words.',
     };
-    const bundled = emptyAppspec('chat');
+    const bundled = emptyAgentspec('chat');
     bundled.id = 'marketer-anonymous-shared';
     bundled.name = 'Marketer';
     bundled.version = '0.0.5';
@@ -137,7 +137,7 @@ describe('a visitor’s application', () => {
     bundled.ui = [{ plugin: 'chat' }, { plugin: 'social-header' }];
     bundled.presentation = 'The bundled words.';
     const fetcher = answer(200, opened(deployed));
-    const read = await readVisitorApp({
+    const read = await readVisitorAgent({
       app: 'marketer-anonymous-shared',
       fetcher,
       catalogue: id =>
@@ -145,7 +145,7 @@ describe('a visitor’s application', () => {
     });
     // Asked only where it runs and whether a visitor may talk to it.
     expect(calledWith(fetcher)).toBe(
-      `${DEFAULT_API}/api/ai-agents/v1/apps/deployments/at/marketer-anonymous-shared`,
+      `${DEFAULT_API}/api/ai-agents/v1/agentspecs/deployments/at/marketer-anonymous-shared`,
     );
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
@@ -156,7 +156,7 @@ describe('a visitor’s application', () => {
     expect(read.app.ui.map(choice => choice.plugin)).toContain('social-header');
   });
 
-  it('draws each anonymous shared application of the landing from this bundle’s catalogue, whatever its deployment says', async () => {
+  it('draws each anonymous shared agent of the landing from this bundle’s catalogue, whatever its deployment says', async () => {
     const demos = [
       'marketer-anonymous-shared',
       'shopper-anonymous-shared',
@@ -168,9 +168,9 @@ describe('a visitor’s application', () => {
       'functional-analyst-anonymous-shared',
     ];
     for (const id of demos) {
-      const bundled = getApp(id);
+      const bundled = getCatalogueAgent(id);
       expect(bundled, `${id} is not in the bundle`).toBeDefined();
-      const read = await readVisitorApp({
+      const read = await readVisitorAgent({
         app: id,
         fetcher: answer(
           200,
@@ -192,7 +192,7 @@ describe('a visitor’s application', () => {
 
   it('refuses a demo this bundle does not carry, asking nothing (fail fast)', async () => {
     const fetcher = vi.fn();
-    const read = await readVisitorApp({
+    const read = await readVisitorAgent({
       app: 'demo-gone',
       bundled: true,
       fetcher: fetcher as unknown as typeof fetch,
@@ -205,7 +205,7 @@ describe('a visitor’s application', () => {
   });
 
   it('still refuses a bundled example its deployment does not open to visitors, or runs elsewhere', async () => {
-    const closed = await readVisitorApp({
+    const closed = await readVisitorAgent({
       app: 'marketer-anonymous-shared',
       fetcher: answer(200, {
         success: true,
@@ -218,7 +218,7 @@ describe('a visitor’s application', () => {
       }),
     });
     expect(closed.kind).toBe('said');
-    const kept = await readVisitorApp({
+    const kept = await readVisitorAgent({
       app: 'marketer-anonymous-shared',
       fetcher: answer(200, {
         success: true,
@@ -235,13 +235,14 @@ describe('a visitor’s application', () => {
   });
 
   it('finds nothing for an example the Anonymous Shared Runtime does not keep when no address of its name is deployed, naming the ones it keeps to the developer', async () => {
-    const read = await readVisitorApp({
+    const read = await readVisitorAgent({
       app: 'accounting',
       fetcher: answer(404, {
         success: false,
-        detail: 'No application is at "accounting".',
+        detail: 'No agent is at "accounting".',
       }),
-      catalogue: id => (id === 'accounting' ? emptyAppspec('chat') : undefined),
+      catalogue: id =>
+        id === 'accounting' ? emptyAgentspec('chat') : undefined,
     });
     expect(read.kind).toBe('missing');
     if (read.kind !== 'missing') return;
@@ -253,20 +254,20 @@ describe('a visitor’s application', () => {
       expect(read.detail).toContain(kept);
     }
     expect(read.detail).toContain(TOKEN_HINT);
-    expect(MISSING_SENTENCE).toBe('No application is at this address.');
+    expect(MISSING_SENTENCE).toBe('No agent is at this address.');
   });
 
   it('frames a decision, named by its id or as an example', async () => {
-    expect(isAppUid(ULID)).toBe(true);
-    expect(isAppUid('01M')).toBe(false);
-    expect(await readVisitorApp({ app: ULID })).toEqual({
+    expect(isAgentUid(ULID)).toBe(true);
+    expect(isAgentUid('01M')).toBe(false);
+    expect(await readVisitorAgent({ app: ULID })).toEqual({
       kind: 'decision',
       app: ULID,
     });
-    const decision = emptyAppspec('decision');
+    const decision = emptyAgentspec('decision');
     decision.id = 'pick-a-laptop';
     expect(
-      await readVisitorApp({
+      await readVisitorAgent({
         app: 'pick-a-laptop',
         catalogue: id => (id === 'pick-a-laptop' ? decision : undefined),
       }),
@@ -282,14 +283,14 @@ describe('a visitor’s application', () => {
       agent: 'research-agent',
     };
     const fetcher = answer(200, opened(spec));
-    const read = await readVisitorApp({
+    const read = await readVisitorAgent({
       api: 'https://run1.datalayer.run/',
       app: 'research',
       fetcher,
       catalogue: () => undefined,
     });
     expect(calledWith(fetcher)).toBe(
-      'https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/at/research',
+      'https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/at/research',
     );
     // No credentials: a visitor nobody knows.
     const init = (fetcher as unknown as { mock: { calls: unknown[][] } }).mock
@@ -314,7 +315,7 @@ describe('a visitor’s application', () => {
       kind: 'chat',
       agent: 'research-agent',
     };
-    const read = await readVisitorApp({
+    const read = await readVisitorAgent({
       api: 'https://run1.datalayer.run/',
       app: 'research',
       fetcher: answer(
@@ -340,7 +341,7 @@ describe('a visitor’s application', () => {
 
   it('does not run an address with code and no runtime, or one that does not say (fail fast)', async () => {
     const spec = { schema: 'agent.app/v1', id: 'r', kind: 'chat', agent: 'a' };
-    const none = await readVisitorApp({
+    const none = await readVisitorAgent({
       app: 'research',
       fetcher: answer(200, opened(spec, { runs_code: true })),
       catalogue: () => undefined,
@@ -350,7 +351,7 @@ describe('a visitor’s application', () => {
     expect(none.text).toContain('none is running now');
     const unsaid = opened(spec) as Record<string, unknown>;
     delete unsaid.runs_code;
-    const silent = await readVisitorApp({
+    const silent = await readVisitorAgent({
       app: 'research',
       fetcher: answer(200, unsaid),
       catalogue: () => undefined,
@@ -361,7 +362,7 @@ describe('a visitor’s application', () => {
   });
 
   it('says, in ai-agents’ words, an address a visitor may not talk to, and the token it takes', async () => {
-    const read = await readVisitorApp({
+    const read = await readVisitorAgent({
       app: 'accounting-stage',
       fetcher: answer(
         200,
@@ -385,24 +386,24 @@ describe('a visitor’s application', () => {
     });
     expect(read).toEqual({
       kind: 'said',
-      text: `datalayer-app: Without an account it is not run: it acts through its owner's connections, which only somebody signed in may use through it. ${TOKEN_HINT}`,
+      text: `datalayer-agent: Without an account it is not run: it acts through its owner's connections, which only somebody signed in may use through it. ${TOKEN_HINT}`,
     });
   });
 
   it('finds nothing at a private address as ai-agents refuses it, the token named to the developer (fail fast)', async () => {
-    const read = await readVisitorApp({
+    const read = await readVisitorAgent({
       app: 'private-desk',
-      fetcher: answer(404, { detail: 'No application is at this address.' }),
+      fetcher: answer(404, { detail: 'No agent is at this address.' }),
       catalogue: () => undefined,
     });
     expect(read).toEqual({
       kind: 'missing',
-      detail: `datalayer-app: No application is at this address. ${TOKEN_HINT}`,
+      detail: `datalayer-agent: No agent is at this address. ${TOKEN_HINT}`,
     });
   });
 
   it('frames a decision at its address, and refuses what is no id, example or address', async () => {
-    const framed = await readVisitorApp({
+    const framed = await readVisitorAgent({
       app: 'laptops',
       fetcher: answer(
         200,
@@ -411,18 +412,18 @@ describe('a visitor’s application', () => {
       catalogue: () => undefined,
     });
     expect(framed).toEqual({ kind: 'decision', app: 'laptops' });
-    const nothing = await readVisitorApp({
+    const nothing = await readVisitorAgent({
       app: 'Not An Address!',
       fetcher: answer(200, {}),
       catalogue: () => undefined,
     });
     expect(nothing.kind).toBe('said');
     if (nothing.kind !== 'said') return;
-    expect(nothing.text).toContain('is neither an application');
+    expect(nothing.text).toContain('is neither an agent');
   });
 
   it('says when Datalayer cannot be reached', async () => {
-    const read = await readVisitorApp({
+    const read = await readVisitorAgent({
       app: 'research',
       fetcher: vi.fn(async () => {
         throw new Error('Failed to fetch');
@@ -431,7 +432,7 @@ describe('a visitor’s application', () => {
     });
     expect(read).toEqual({
       kind: 'said',
-      text: 'datalayer-app: Datalayer could not be reached to read "research" (Failed to fetch).',
+      text: 'datalayer-agent: Datalayer could not be reached to read "research" (Failed to fetch).',
     });
   });
 });

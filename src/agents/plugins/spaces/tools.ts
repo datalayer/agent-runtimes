@@ -21,7 +21,7 @@
  * (`iamStore`) and the platform's address (`coreStore`). Signed out, or when
  * Spacer refuses, a tool answers in a sentence and throws nothing.
  *
- * @module apps/plugins/spaces/tools
+ * @module agents/plugins/spaces/tools
  */
 
 import type { INotebookContent } from '@jupyterlab/nbformat';

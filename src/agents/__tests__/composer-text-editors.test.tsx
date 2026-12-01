@@ -4,8 +4,8 @@
  */
 
 /**
- * The Composer's text editors (`apps/composer`): the YAML editor reads its
- * text as an Appspec with the instant checks under it, hands a change with
+ * The Composer's text editors (`agents/composer`): the YAML editor reads its
+ * text as an Agentspec with the instant checks under it, hands a change with
  * what it reads as, and is read only without a change handler or with a
  * host's own reader; the Python editor draws an `app.py`, marks the line
  * asked for, and draws the host's controls and words around it.
@@ -17,13 +17,13 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BaseStyles, ThemeProvider } from '@primer/react';
 import { EditorView } from '@codemirror/view';
-import { emptyAppspec } from '../agents/appspec';
-import { writeAppspecYaml } from '../agents/yaml';
+import { emptyAgentspec } from '../agents/agentspec';
+import { writeAgentspecYaml } from '../agents/yaml';
 import { NOT_READY, PASSES } from '../agents/checks';
-import { AppYamlEditor, readAppYaml } from '../composer/AppYamlEditor';
-import { AppPythonEditor } from '../composer/AppPythonEditor';
-import { draftOfAppspec } from '../composer/draft';
-import { getApp } from '../../specs/apps';
+import { AgentYamlEditor, readAgentYaml } from '../composer/AgentYamlEditor';
+import { AgentPythonEditor } from '../composer/AgentPythonEditor';
+import { draftOfAgentspec } from '../composer/draft';
+import { getCatalogueAgent } from '../../specs/agentCatalogue';
 
 afterEach(() => cleanup());
 
@@ -43,44 +43,44 @@ const viewIn = (container: HTMLElement): EditorView => {
   return view;
 };
 
-const APP = writeAppspecYaml({
-  ...emptyAppspec('chat'),
+const APP = writeAgentspecYaml({
+  ...emptyAgentspec('chat'),
   id: 'desk',
   name: 'Desk',
   agent: 'datalayer-ai',
   instructions: 'Answer from the docs.',
 });
 
-describe('readAppYaml', () => {
-  it('reads a text as its Appspec, with its instant checks', () => {
-    const read = readAppYaml(APP);
+describe('readAgentYaml', () => {
+  it('reads a text as its Agentspec, with its instant checks', () => {
+    const read = readAgentYaml(APP);
     expect(read.app?.id).toBe('desk');
     expect(read.check.problems).toEqual(
       expect.not.arrayContaining([expect.stringMatching(/^Line \d+:/)]),
     );
   });
 
-  it('gives no Appspec for a text YAML cannot read, and says where', () => {
-    const read = readAppYaml('name: [unclosed\n');
+  it('gives no Agentspec for a text YAML cannot read, and says where', () => {
+    const read = readAgentYaml('name: [unclosed\n');
     expect(read.app).toBeNull();
     expect(read.check.verdict).toBe(NOT_READY);
     expect(read.check.problems[0]).toMatch(/^Line \d+:/);
   });
 });
 
-describe('AppYamlEditor', () => {
+describe('AgentYamlEditor', () => {
   it('draws its text and the checks under it', () => {
-    const { container } = render(themed(<AppYamlEditor value={APP} />));
+    const { container } = render(themed(<AgentYamlEditor value={APP} />));
     expect(container.textContent).toContain('id: desk');
     expect(container.querySelector('[role="status"]')?.textContent).toContain(
-      readAppYaml(APP).check.verdict,
+      readAgentYaml(APP).check.verdict,
     );
   });
 
   it('hands a change of the person’s with what it reads as', () => {
     const onChange = vi.fn();
     const { container } = render(
-      themed(<AppYamlEditor value={APP} onChange={onChange} />),
+      themed(<AgentYamlEditor value={APP} onChange={onChange} />),
     );
     const view = viewIn(container);
     act(() => {
@@ -97,11 +97,11 @@ describe('AppYamlEditor', () => {
   it('says nothing back of what its host put in it', () => {
     const onChange = vi.fn();
     const { rerender, container } = render(
-      themed(<AppYamlEditor value={APP} onChange={onChange} />),
+      themed(<AgentYamlEditor value={APP} onChange={onChange} />),
     );
     rerender(
       themed(
-        <AppYamlEditor
+        <AgentYamlEditor
           value={APP.replace('name: Desk', 'name: Help')}
           onChange={onChange}
         />,
@@ -122,16 +122,16 @@ describe('AppYamlEditor', () => {
       },
     }));
     const { container, rerender } = render(
-      themed(<AppYamlEditor value={APP} read={read as never} />),
+      themed(<AgentYamlEditor value={APP} read={read as never} />),
     );
     expect(read).toHaveBeenCalledWith(APP);
     expect(container.textContent).toContain('To set up: Connect it.');
-    rerender(themed(<AppYamlEditor value={APP} checks={false} />));
+    rerender(themed(<AgentYamlEditor value={APP} checks={false} />));
     expect(container.querySelector('[role="status"]')).toBeNull();
   });
 });
 
-describe('AppPythonEditor', () => {
+describe('AgentPythonEditor', () => {
   const code = {
     file: 'app.py',
     text: 'from agent import App\n\napp = App()\n',
@@ -140,18 +140,18 @@ describe('AppPythonEditor', () => {
   it('draws the file, what its host says and its host’s controls', () => {
     const { container } = render(
       themed(
-        <AppPythonEditor
+        <AgentPythonEditor
           code={code}
           says="As it was last saved."
           toolbar={<span data-toolbar="" />}
           actions={<button type="button">Run it</button>}
         >
           <p data-said="">Built.</p>
-        </AppPythonEditor>,
+        </AgentPythonEditor>,
       ),
     );
     expect(
-      container.querySelector('[data-app-python-editor="app.py"]'),
+      container.querySelector('[data-agent-python-editor="app.py"]'),
     ).toBeTruthy();
     expect(container.textContent).toContain('app = App()');
     expect(container.textContent).toContain('As it was last saved.');
@@ -162,19 +162,19 @@ describe('AppPythonEditor', () => {
 
   it('marks the line asked for, and none it does not have', () => {
     const { container, rerender } = render(
-      themed(<AppPythonEditor code={code} line="3" />),
+      themed(<AgentPythonEditor code={code} line="3" />),
     );
     expect(container.querySelector('[data-marked-line="3"]')?.textContent).toBe(
       'app = App()',
     );
-    rerender(themed(<AppPythonEditor code={code} line={40} />));
+    rerender(themed(<AgentPythonEditor code={code} line={40} />));
     expect(container.querySelector('[data-marked-line]')).toBeNull();
   });
 
   it('hands the text a person changes', () => {
     const onChange = vi.fn();
     const { container } = render(
-      themed(<AppPythonEditor code={code} onChange={onChange} />),
+      themed(<AgentPythonEditor code={code} onChange={onChange} />),
     );
     const view = viewIn(container);
     act(() => {
@@ -184,10 +184,10 @@ describe('AppPythonEditor', () => {
   });
 });
 
-describe('draftOfAppspec', () => {
-  it('reads an Appspec as the editors read it: its spec, its page and its components', () => {
-    const app = getApp('support-desk')!;
-    const draft = draftOfAppspec(app);
+describe('draftOfAgentspec', () => {
+  it('reads an Agentspec as the editors read it: its spec, its page and its components', () => {
+    const app = getCatalogueAgent('support-desk')!;
+    const draft = draftOfAgentspec(app);
     expect(draft.spec?.id).toBe('support-desk');
     expect(draft.interface?.components).toEqual(
       app.interface.surface?.components,

@@ -22,7 +22,7 @@
  * The output is what this code prints, from a real run: a fabricated output
  * on a page asking to be trusted is a lie told at the worst possible moment.
  *
- * @module apps/plugins/document/openingDocument
+ * @module agents/plugins/document/openingDocument
  */
 
 import type { SerializedEditorState, SerializedLexicalNode } from 'lexical';

@@ -5,13 +5,13 @@
 
 /**
  * Profiles, starters by category and the nine inputs, and an
- * application in the person's language: read and written as
+ * agent in the person's language: read and written as
  * agentspecs says them, checked as it checks them, offered in the composer
  * and the empty chat, applied to a run.
  */
 
 import { describe, expect, it } from 'vitest';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import {
   AgentBlueprint,
   AgentChatExtras,
@@ -19,18 +19,18 @@ import {
   runForwardedProps,
 } from '../core';
 import {
-  defineAppComposerPlugin,
+  defineAgentComposerPlugin,
   startersAsOpeners,
-} from '../agents/AppComposer';
-import { appPreset } from '../agents/AppRenderer';
-import { dumpAppspec, parseAppspec } from '../agents/appspec';
-import { checkAppspec, formProblems } from '../agents/checks';
+} from '../agents/AgentComposer';
+import { agentPreset } from '../agents/AgentRenderer';
+import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
+import { checkAgentspec, formProblems } from '../agents/checks';
 import { modeEffect, profileChoice, startersFor } from '../agents/composer';
 import {
-  appLanguage,
+  agentLanguage,
   interfaceWords,
   pickLanguage,
-  translatedAppspec,
+  translatedAgentspec,
 } from '../agents/language';
 import { formUiProblems, SETTING_INPUTS } from '../agents/settingsInputs';
 
@@ -118,7 +118,7 @@ const DESK = {
 };
 
 const contributed = (
-  plugin: ReturnType<typeof defineAppComposerPlugin>,
+  plugin: ReturnType<typeof defineAgentComposerPlugin>,
   point: unknown,
 ) =>
   (plugin.contributes ?? []).filter(
@@ -127,7 +127,7 @@ const contributed = (
 
 describe('profiles, starters and settings', () => {
   it('are read and written as the spec says them', () => {
-    const { app, problems } = parseAppspec(DESK);
+    const { app, problems } = parseAgentspec(DESK);
     expect(problems).toEqual([]);
     expect(app.interface.starters).toEqual(STARTERS);
     expect(app.interface.profiles?.[1]).toEqual({
@@ -135,15 +135,15 @@ describe('profiles, starters and settings', () => {
       instructions: '',
     });
     expect(app.interface.settingsUi).toEqual(SETTINGS_UI);
-    expect(dumpAppspec(app).interface).toEqual(DESK.interface);
-    expect(checkAppspec(DESK).problems).toEqual([
+    expect(dumpAgentspec(app).interface).toEqual(DESK.interface);
+    expect(checkAgentspec(DESK).problems).toEqual([
       'The profile “sales” runs on “bedrock:sales-one”, which is no model.',
       'The mode “depth” runs “deep” on “bedrock:deep-one”, which is no model.',
     ]);
   });
 
-  it('pick the first profile unless another is, and offer its starters, else the application’s', () => {
-    const app = parseAppspec(DESK).app;
+  it('pick the first profile unless another is, and offer its starters, else the agent’s', () => {
+    const app = parseAgentspec(DESK).app;
     expect(profileChoice(app)?.id).toBe('support');
     expect(startersFor(app).map(s => s.label)).toEqual(['Refund', 'Hello']);
     expect(startersFor(app, 'sales').map(s => s.label)).toEqual(['Pricing']);
@@ -157,7 +157,7 @@ describe('profiles, starters and settings', () => {
   });
 
   it('tell a run the profile’s instructions before the modes’, a mode’s model over the profile’s', () => {
-    const app = parseAppspec(DESK).app;
+    const app = parseAgentspec(DESK).app;
     expect(modeEffect(app, {}, 'sales')).toEqual({
       instructions: 'Two sentences.',
       model: 'bedrock:sales-one',
@@ -172,8 +172,8 @@ describe('profiles, starters and settings', () => {
   });
 
   it('send the profile with every run, keep it once the conversation starts, and offer its starters live', () => {
-    const app = parseAppspec(DESK).app;
-    const plugin = defineAppComposerPlugin(app);
+    const app = parseAgentspec(DESK).app;
+    const plugin = defineAgentComposerPlugin(app);
     const [profileProps] = contributed(plugin, AgentRunProps).filter(
       item => item.value.id === 'app-profile',
     );
@@ -189,7 +189,7 @@ describe('profiles, starters and settings', () => {
       runForwardedProps([profileProps.value as never, modes!.value as never]),
     ).toEqual({ agent: { profile: 'support', modes: { depth: 'quick' } } });
     // Through its blueprint, an agent turned in the page applies it too.
-    const [first] = appPreset(app).plugins as Array<{
+    const [first] = agentPreset(app).plugins as Array<{
       contributes?: Array<{ point?: unknown; value: Record<string, any> }>;
     }>;
     const blueprint = first.contributes?.find(
@@ -198,7 +198,7 @@ describe('profiles, starters and settings', () => {
     expect(blueprint?.modeEffect({}, 'sales').model).toBe('bedrock:sales-one');
     // Only one with profiles, modes, commands or uploads gets the plugin.
     const names = (spec: unknown) =>
-      appPreset(parseAppspec(spec).app).plugins.map(
+      agentPreset(parseAgentspec(spec).app).plugins.map(
         item => (item as { name: string }).name,
       );
     expect(names({ ...BASE, interface: { profiles: PROFILES } })).toContain(
@@ -208,9 +208,9 @@ describe('profiles, starters and settings', () => {
 
   it('refuse what agentspecs refuses', () => {
     const problems = (ui: Record<string, unknown>) =>
-      checkAppspec({ ...BASE, interface: ui }).problems;
+      checkAgentspec({ ...BASE, interface: ui }).problems;
     expect(problems({ profiles: [PROFILES[0]] })).toContain(
-      'One profile is the application itself: say two at least, or put its instructions, model and starters on the application.',
+      'One profile is the agent itself: say two at least, or put its instructions, model and starters on the agent.',
     );
     expect(
       problems({ profiles: [PROFILES[0], { id: 'Sales', label: 'S' }] }),
@@ -218,7 +218,7 @@ describe('profiles, starters and settings', () => {
       "Cannot use “Sales” as a profile's id: lower-case letters, digits, `_` and `-`, a letter first.",
     );
     expect(
-      checkAppspec({
+      checkAgentspec({
         ...BASE,
         interface: { profiles: [PROFILES[0], { ...PROFILES[1], emoji: 'x' }] },
       }).problems.some(problem => problem.includes('emoji')),
@@ -277,20 +277,20 @@ describe('profiles, starters and settings', () => {
   });
 });
 
-describe('an application in the person’s language', () => {
+describe('an agent in the person’s language', () => {
   it('picks the first language a person prefers that it has, else its own', () => {
     expect(pickLanguage(['en', 'fr', 'pt-BR'], ['fr-CA', 'en'])).toBe('fr');
     expect(pickLanguage(['en', 'pt-BR'], ['pt'])).toBe('pt-BR');
     expect(pickLanguage(['en'], ['de'])).toBeNull();
-    const app = parseAppspec(DESK).app;
-    expect(appLanguage(app, ['fr-BE'])).toBe('fr');
-    expect(appLanguage(app, ['de'])).toBe('en');
+    const app = parseAgentspec(DESK).app;
+    expect(agentLanguage(app, ['fr-BE'])).toBe('fr');
+    expect(agentLanguage(app, ['de'])).toBe('en');
   });
 
   it('shows its words in that language, and does the same', () => {
-    const app = parseAppspec(DESK).app;
-    expect(translatedAppspec(app, ['de'])).toBe(app);
-    const french = translatedAppspec(app, ['fr-FR', 'en']);
+    const app = parseAgentspec(DESK).app;
+    expect(translatedAgentspec(app, ['de'])).toBe(app);
+    const french = translatedAgentspec(app, ['fr-FR', 'en']);
     expect(french.name).toBe('Bureau');
     expect(french.id).toBe('desk');
     expect(french.interface.welcome).toBe('Bonjour');
@@ -334,7 +334,7 @@ describe('an application in the person’s language', () => {
   });
 
   it('reads Support Desk in French', () => {
-    const french = translatedAppspec(APP_CATALOGUE['support-desk'], ['fr']);
+    const french = translatedAgentspec(AGENT_CATALOGUE['support-desk'], ['fr']);
     expect(french.name).toBe('Service client');
     expect(french.interface.starters.map(s => s.category)).toEqual([
       'Compte',
@@ -345,7 +345,7 @@ describe('an application in the person’s language', () => {
 
   it('refuses what agentspecs refuses', () => {
     const problems = (translations: unknown, extra = {}) =>
-      checkAppspec({
+      checkAgentspec({
         ...DESK,
         interface: { ...DESK.interface, translations, ...extra },
       }).problems.filter(problem => !problem.includes('no model'));
@@ -368,13 +368,13 @@ describe('an application in the person’s language', () => {
         },
       }),
     ).toEqual([
-      'The translation “fr” translates what the application does not say: the starter “Nope”, the option “slow” of “depth”, the profile “c”, the value “cold” of “tone”.',
+      'The translation “fr” translates what the agent does not say: the starter “Nope”, the option “slow” of “depth”, the profile “c”, the value “cold” of “tone”.',
     ]);
     expect(problems({}, { language: 'english' })).toEqual([
       '“english” is no language as BCP 47 tags it: `en`, `fr`, `pt-BR`.',
     ]);
     expect(
-      checkAppspec({
+      checkAgentspec({
         ...BASE,
         interface: { translations: { fr: { greeting: 'Salut' } } },
       }).problems.some(problem => problem.includes('greeting')),

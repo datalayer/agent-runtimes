@@ -4,7 +4,7 @@
  */
 
 /**
- * The layout of an application, chosen on the Canvas (Chat, Page, Split),
+ * The layout of an agent, chosen on the Canvas (Chat, Page, Split),
  * and a page composed for the conversation alone: said in plain words, with
  * its fix, there and wherever the refusal is read (`layoutFixOf`).
  */
@@ -55,27 +55,27 @@ vi.mock('@primer/react', async () => {
   };
 });
 
-import { surfaceUnshown } from '../plugins/app-page/appPageModel';
-import { getApp } from '../../specs/apps';
-import type { AppLayout, AppSpec } from '../../types/agentspecs';
-import type { AppDraft } from '../composer/draft';
+import { surfaceUnshown } from '../plugins/app-page/agentPageModel';
+import { getCatalogueAgent } from '../../specs/agentCatalogue';
+import type { AgentLayout, AgentSpec } from '../../types/agentspecs';
+import type { AgentDraft } from '../composer/draft';
 import {
-  APP_LAYOUT_ID,
+  AGENT_LAYOUT_ID,
   LAYOUT_CHOICES,
   layoutFixOf,
   layoutOf,
   layoutUnshown,
   pageBlocks,
   withLayout,
-} from '../composer/appLayout';
-import { AppLayoutChooser } from '../composer/AppLayoutChooser';
+} from '../composer/agentLayout';
+import { AgentLayoutChooser } from '../composer/AgentLayoutChooser';
 
 /** Support desk, a chat with a page composed on the Canvas, laid out as said. */
-const desk = (layout: AppLayout): AppDraft => {
-  const spec = getApp('support-desk') as AppSpec;
+const desk = (layout: AgentLayout): AgentDraft => {
+  const spec = getCatalogueAgent('support-desk') as AgentSpec;
   return {
     spec: { ...spec, interface: { ...spec.interface, layout } },
-  } as unknown as AppDraft;
+  } as unknown as AgentDraft;
 };
 
 describe('a page composed for the conversation alone', () => {
@@ -87,7 +87,9 @@ describe('a page composed for the conversation alone', () => {
     expect(layoutUnshown(desk('split'))).toBeNull();
     // The catalogue's Support desk shows the page it composes.
     expect(
-      layoutUnshown({ spec: getApp('support-desk') } as unknown as AppDraft),
+      layoutUnshown({
+        spec: getCatalogueAgent('support-desk'),
+      } as unknown as AgentDraft),
     ).toBeNull();
   });
 
@@ -106,7 +108,7 @@ describe('a page composed for the conversation alone', () => {
     // agentspecs', the Canvas's and ai-agents' 409 all say it so.
     const sentences = [
       layoutUnshown(desk('chat'))!,
-      'The application cannot be run: Its page is composed but its layout is chat, the conversation alone: choose page or split to show it.',
+      'The agent cannot be run: Its page is composed but its layout is chat, the conversation alone: choose page or split to show it.',
     ];
     for (const sentence of sentences) {
       const fix = layoutFixOf(sentence);
@@ -140,12 +142,12 @@ describe('the layout chooser', () => {
   it('offers Chat, Page and Split, each pictured, the one in use checked', () => {
     act(() =>
       root.render(
-        <AppLayoutChooser definition={desk('split')} onChange={vi.fn()} />,
+        <AgentLayoutChooser definition={desk('split')} onChange={vi.fn()} />,
       ),
     );
-    expect(host.querySelector(`#${APP_LAYOUT_ID}`)).not.toBeNull();
+    expect(host.querySelector(`#${AGENT_LAYOUT_ID}`)).not.toBeNull();
     expect(host.querySelector('[role="radiogroup"]')).not.toBeNull();
-    expect(radios().map(radio => radio.dataset.appLayoutChoice)).toEqual(
+    expect(radios().map(radio => radio.dataset.agentLayoutChoice)).toEqual(
       LAYOUT_CHOICES.map(choice => choice.layout),
     );
     expect(radios().map(radio => radio.getAttribute('aria-checked'))).toEqual([
@@ -161,14 +163,14 @@ describe('the layout chooser', () => {
     expect(host.textContent).toContain(blocks[0]);
     expect(host.textContent).toContain('Default');
     // Nothing hidden: no warning.
-    expect(host.querySelector('[data-app-layout-unshown]')).toBeNull();
+    expect(host.querySelector('[data-agent-layout-unshown]')).toBeNull();
   });
 
   it('chooses with a click and with the arrows', () => {
     const onChange = vi.fn();
     act(() =>
       root.render(
-        <AppLayoutChooser definition={desk('page')} onChange={onChange} />,
+        <AgentLayoutChooser definition={desk('page')} onChange={onChange} />,
       ),
     );
     act(() => radios()[2].click());
@@ -188,14 +190,14 @@ describe('the layout chooser', () => {
     const onChange = vi.fn();
     act(() =>
       root.render(
-        <AppLayoutChooser definition={desk('chat')} onChange={onChange} />,
+        <AgentLayoutChooser definition={desk('chat')} onChange={onChange} />,
       ),
     );
-    const warning = host.querySelector('[data-app-layout-unshown]');
+    const warning = host.querySelector('[data-agent-layout-unshown]');
     expect(warning?.textContent).toContain('Its page is hidden by its layout');
     expect(host.textContent).toMatch(/blocks? not shown/);
     act(() =>
-      host.querySelector<HTMLButtonElement>('[data-app-layout-fix]')!.click(),
+      host.querySelector<HTMLButtonElement>('[data-agent-layout-fix]')!.click(),
     );
     expect(layoutOf(onChange.mock.calls[0][0])).toBe('split');
   });
@@ -205,10 +207,14 @@ describe('the layout chooser', () => {
     (HTMLElement.prototype as any).scrollIntoView = scrolled;
     act(() =>
       root.render(
-        <AppLayoutChooser definition={desk('chat')} onChange={vi.fn()} focus />,
+        <AgentLayoutChooser
+          definition={desk('chat')}
+          onChange={vi.fn()}
+          focus
+        />,
       ),
     );
     expect(scrolled).toHaveBeenCalled();
-    expect(document.activeElement?.id).toBe(APP_LAYOUT_ID);
+    expect(document.activeElement?.id).toBe(AGENT_LAYOUT_ID);
   });
 });

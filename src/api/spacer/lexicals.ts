@@ -107,7 +107,7 @@ export const updateLexical = async (
  * Write a lexical document's content: its Lexical editor state replaces the
  * model Spacer holds (`PUT /lexicals/{id}/model`). The model goes as JSON
  * text, as agent-runtimes' Python clients of the route send it (the
- * applications' and the scenes' stores): an editor state given as an object
+ * agents' and the scenes' stores): an editor state given as an object
  * is written to that text first.
  * @param token - Authentication token
  * @param id - The document ID

@@ -10,7 +10,7 @@
  * token budget: once the history grows past it, older turns are summarized.
  * Cast from the shared capacity mould; the openers are the spec's own.
  *
- * @module apps/plugins/agent-compaction
+ * @module agents/plugins/agent-compaction
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

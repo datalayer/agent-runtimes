@@ -29,7 +29,7 @@ const upperFirst = (value: string): string =>
  * What the model must know about page-local editors.
  *
  * Their upstream schemas speak about notebook and `.dlex` files because the
- * same operations also run in persisted editors. In an application they are
+ * same operations also run in persisted editors. In an agent they are
  * bound to the live tab instead: a public demo can populate that temporary
  * notebook or document without an account or a filesystem. Leaving that
  * distinction implicit makes a model refuse exactly the work the page put in
@@ -76,7 +76,7 @@ export function namedFrontendTool(
   const description =
     tool.description?.trim() ||
     uiFrontendToolNamed(name)?.description ||
-    `${name} runs in the visible application.`;
+    `${name} runs in the visible agent.`;
   return {
     ...tool,
     name,

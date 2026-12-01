@@ -10,7 +10,7 @@
  * *Discard* — and, once kept, *Undo* puts the layout back as it was, in one
  * step, until another change is made.
  *
- * @module apps/composer/CanvasAsk
+ * @module agents/composer/CanvasAsk
  */
 
 import type { FormEvent, JSX } from 'react';
@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { Button, Flash, FormControl, Text, TextInput } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import type { AskModel } from './canvasAskModel';
-import type { AppInterface } from './appInterface';
+import type { AgentInterface } from './agentInterface';
 import {
   proposeLayout,
   type LayoutAskContext,
@@ -28,13 +28,13 @@ import {
 export type CanvasAskProps = {
   context: LayoutAskContext;
   ask: AskModel;
-  nameOf: (surface: AppInterface, id: string) => string;
+  nameOf: (surface: AgentInterface, id: string) => string;
   /** Write a layout: the one proposed, or the one before it. */
-  onWrite: (next: AppInterface, said: string) => void;
+  onWrite: (next: AgentInterface, said: string) => void;
   disabled?: boolean;
 };
 
-const same = (one: AppInterface, other: AppInterface): boolean =>
+const same = (one: AgentInterface, other: AgentInterface): boolean =>
   JSON.stringify(one.components) === JSON.stringify(other.components);
 
 export function CanvasAsk({
@@ -50,8 +50,8 @@ export function CanvasAsk({
   const [proposal, setProposal] = useState<LayoutProposal | null>(null);
   // What Undo puts back, while the layout is still the one kept.
   const [kept, setKept] = useState<{
-    before: AppInterface;
-    after: AppInterface;
+    before: AgentInterface;
+    after: AgentInterface;
   } | null>(null);
   const undoable = kept !== null && same(kept.after, context.surface);
 

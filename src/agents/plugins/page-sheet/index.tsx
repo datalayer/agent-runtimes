@@ -17,7 +17,7 @@
  * engine, exported as CSV — and each call before is a line. Nothing leaves
  * the page: these tools reach no books and no file.
  *
- * @module apps/plugins/page-sheet
+ * @module agents/plugins/page-sheet
  */
 
 import { Suspense, lazy, type JSX } from 'react';

@@ -15,7 +15,7 @@
  * graph cannot; a workspace whose server plugins are not tracked here is better
  * drawn as the frontend platform alone than as a frontend plus a guess.
  *
- * @module apps/plugins/graph/GraphView
+ * @module agents/plugins/graph/GraphView
  */
 
 import type { JSX } from 'react';

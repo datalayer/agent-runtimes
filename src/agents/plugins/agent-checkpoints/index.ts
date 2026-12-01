@@ -12,7 +12,7 @@
  * own. Pair it with the checkpoints sidebar to see and use the checkpoints
  * from outside the chat.
  *
- * @module apps/plugins/agent-checkpoints
+ * @module agents/plugins/agent-checkpoints
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

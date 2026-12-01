@@ -4,17 +4,17 @@
  */
 
 /**
- * An application's code, run in the page: the agent of an
- * application that computes in code is handed `execute_code` on the
+ * An agent's code, run in the page: the agent of an
+ * agent that computes in code is handed `execute_code` on the
  * browser's sandbox, its documents put there before its first run, and told
  * where they are.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 import { AgentBlueprint } from '../core';
-import { APP_CATALOGUE } from '../../specs/apps';
-import { appPreset, defineAppPlugin } from '../agents/AppRenderer';
-import { APP_BROWSER_SANDBOX_PLUGIN_NAME } from '../agents/AppBrowserSandbox';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import { agentPreset, defineAgentPlugin } from '../agents/AgentRenderer';
+import { AGENT_BROWSER_SANDBOX_PLUGIN_NAME } from '../agents/AgentBrowserSandbox';
 import {
   BROWSER_CODE_TOOL,
   holdsBrowserCodeTool,
@@ -32,9 +32,9 @@ import {
 } from '../agents/browserSandbox';
 import type { SandboxExecution } from '../plugins/agents/service';
 
-const quote = APP_CATALOGUE['quote-calculator'];
-const report = APP_CATALOGUE['report-from-a-file'];
-const research = APP_CATALOGUE['web-research'];
+const quote = AGENT_CATALOGUE['quote-calculator'];
+const report = AGENT_CATALOGUE['report-from-a-file'];
+const research = AGENT_CATALOGUE['web-research'];
 
 const ran = (over: Partial<SandboxExecution> = {}): SandboxExecution => ({
   code: '',
@@ -44,7 +44,7 @@ const ran = (over: Partial<SandboxExecution> = {}): SandboxExecution => ({
   ...over,
 });
 
-describe('an application whose agent runs code', () => {
+describe('an agent whose agent runs code', () => {
   it('is one whose agent has a sandbox, as on a runtime', () => {
     expect(runsCodeInSandbox(quote)).toBe(true);
     expect(runsCodeInSandbox(report)).toBe(true);
@@ -53,16 +53,16 @@ describe('an application whose agent runs code', () => {
   });
 
   it('is given the browser sandbox plugin', () => {
-    const named = appPreset(quote).plugins.map(
+    const named = agentPreset(quote).plugins.map(
       plugin => ('plugin' in plugin ? plugin.plugin : plugin).name,
     );
     expect(named).toContain(
-      `${APP_BROWSER_SANDBOX_PLUGIN_NAME}-quote-calculator`,
+      `${AGENT_BROWSER_SANDBOX_PLUGIN_NAME}-quote-calculator`,
     );
   });
 
   it('is told in the page where its code runs and where its price list is', () => {
-    const [blueprint] = (defineAppPlugin(quote).contributes ?? []).filter(
+    const [blueprint] = (defineAgentPlugin(quote).contributes ?? []).filter(
       (item: { point?: unknown }) => item.point === AgentBlueprint,
     ) as Array<{ value: { instructions?: string } }>;
     const told = blueprint.value.instructions ?? '';

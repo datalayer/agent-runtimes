@@ -187,7 +187,7 @@ describe('the chat’s conversation', () => {
           <ChatBase
             protocol={{
               type: 'ag-ui',
-              endpoint: `http://127.0.0.1:1/api/v1/apps/agents/${agentId}/ag-ui/`,
+              endpoint: `http://127.0.0.1:1/api/v1/agentspecs/agents/${agentId}/ag-ui/`,
               agentId,
             }}
             useStore={false}

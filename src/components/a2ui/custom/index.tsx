@@ -4,16 +4,16 @@
  */
 
 /**
- * Components an application's developer wrote, drawn: an A2UI
- * component of that application only, made as Datalayer's own are — its
+ * Components an agent's developer wrote, drawn: an A2UI
+ * component of that agent only, made as Datalayer's own are — its
  * schema from its declaration (`componentSchemaOf`), its view by A2UI's own
  * factory — so that it binds and acts as a Table does, and drawn in a
  * sandboxed frame of no origin (`./sandbox`): its properties and what it
  * shows go in, what it sends comes out, written where its binding points and
  * then its action dispatched.
  *
- * Never global: `customImplementations(app)` is handed to the catalog of
- * that application's page (`catalogOfBlocks`), and to no other.
+ * Never global: `customImplementations(agent)` is handed to the catalog of
+ * that agent's page (`catalogOfBlocks`), and to no other.
  *
  * @module components/a2ui/custom
  */
@@ -35,15 +35,15 @@ import {
 } from '@a2ui/react/v0_9';
 import type { ComponentApi } from '@a2ui/web_core/v0_9';
 import type {
-  AppCustomComponentSpec,
-  AppSpec,
+  AgentCustomComponentSpec,
+  AgentSpec,
 } from '../../../types/agentspecs';
 import {
   customComponentEntry,
   folderSourceUrl,
   isFolderSource,
 } from '../../../agents/agents/customComponents';
-import { AgentAppFiles } from '../../../agents/core/appFiles';
+import { AgentAgentFiles } from '../../../agents/core/agentFiles';
 import { componentSchemaOf } from '../datalayer/schema';
 import { BlockFrame, Problem } from '../datalayer/parts';
 import {
@@ -63,7 +63,7 @@ type CustomProps = Record<string, unknown> & {
 
 /** What the frame is given: its declared properties and what it shows, nothing else. */
 export function givenToFrame(
-  component: AppCustomComponentSpec,
+  component: AgentCustomComponentSpec,
   props: Record<string, unknown>,
 ): Record<string, unknown> {
   const declared = Object.keys(
@@ -82,12 +82,12 @@ const setterOf = (name: string): string =>
   `set${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 
 /**
- * Where the files of an application's folder are served, as its package's
- * page side said (`AgentAppFiles`); undefined until it says it —
+ * Where the files of an agent's folder are served, as its package's
+ * page side said (`AgentAgentFiles`); undefined until it says it —
  * while its runtime starts, or for ever on a server it is not installed
  * beside.
  */
-export function useAppFilesBase(appId: string): string | undefined {
+export function useAgentFilesBase(appId: string): string | undefined {
   const reactor = useOptionalReactorPlatform();
   const subscribe = useCallback(
     (listener: () => void) =>
@@ -101,7 +101,7 @@ export function useAppFilesBase(appId: string): string | undefined {
   return useMemo(
     () =>
       reactor
-        ?.getContributions(AgentAppFiles)
+        ?.getContributions(AgentAgentFiles)
         .find(entry => entry.value.app === appId)?.value.base,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [reactor, revision, appId],
@@ -115,13 +115,13 @@ export function CustomComponentView({
   fetcher,
   appId = '',
 }: {
-  component: AppCustomComponentSpec;
+  component: AgentCustomComponentSpec;
   props: CustomProps;
   /** How its module is fetched; the page's `fetch` unless given (tests). */
   fetcher?: typeof fetch;
   /**
-   * Its application's id: where a module that is a file of its folder is
-   * served is said for that application.
+   * Its agent's id: where a module that is a file of its folder is
+   * served is said for that agent.
    */
   appId?: string;
 }): JSX.Element {
@@ -132,7 +132,7 @@ export function CustomComponentView({
   // Its module's address: its own, or a file of its folder under the base
   // its package's page side said — none until said.
   const folder = isFolderSource(component.source);
-  const base = useAppFilesBase(appId);
+  const base = useAgentFilesBase(appId);
   const source = folder
     ? base
       ? folderSourceUrl(component.source, base)
@@ -227,7 +227,7 @@ export function CustomComponentView({
       {problem ? <Problem>{problem}</Problem> : null}
       {!problem && folder && !source ? (
         <Problem>
-          {`Its module “${component.source}” is a file of its application's folder: it is drawn once the server running the application serves its package (agent apps package, installed beside that server).`}
+          {`Its module “${component.source}” is a file of its agent's folder: it is drawn once the server running the agent serves its package (agent specs package, installed beside that server).`}
         </Problem>
       ) : null}
       <iframe
@@ -253,7 +253,7 @@ export function CustomComponentView({
  * frame.
  */
 export function customImplementation(
-  component: AppCustomComponentSpec,
+  component: AgentCustomComponentSpec,
   version = '0.0.0',
   fetcher?: typeof fetch,
   appId = '',
@@ -274,9 +274,9 @@ export function customImplementation(
   );
 }
 
-/** The renderers of the components an application's developer wrote, for its page alone. */
+/** The renderers of the components an agent's developer wrote, for its page alone. */
 export function customImplementations(
-  app: Pick<AppSpec, 'id' | 'interface' | 'version'>,
+  app: Pick<AgentSpec, 'id' | 'interface' | 'version'>,
   fetcher?: typeof fetch,
 ): ReactComponentImplementation[] {
   return (app.interface.customComponents ?? []).map(component =>

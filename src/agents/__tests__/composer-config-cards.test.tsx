@@ -62,14 +62,14 @@ vi.mock('@datalayer/core/lib/components/principal', async () => {
   };
 });
 
-vi.mock('../composer/AppAvatar', () => ({
-  AppAvatar: () => null,
-  faceOfAppspec: () => null,
+vi.mock('../composer/AgentAvatar', () => ({
+  AgentAvatar: () => null,
+  faceOfAgentspec: () => null,
 }));
 
-import { emptyAppspec } from '../agents/appspec';
-import type { AppSpec } from '../../types/agentspecs';
-import type { AppDraft } from '../composer/draft';
+import { emptyAgentspec } from '../agents/agentspec';
+import type { AgentSpec } from '../../types/agentspecs';
+import type { AgentDraft } from '../composer/draft';
 import { CanvasChatBlock } from '../composer/CanvasChatBlock';
 import { CONFIG_GRID_COLUMNS } from '../composer/ConfigCard';
 import {
@@ -99,8 +99,8 @@ afterEach(() => {
 });
 
 /** A chat with two of each: what the cards list. */
-const full = (): AppSpec => {
-  let spec = emptyAppspec('chat');
+const full = (): AgentSpec => {
+  let spec = emptyAgentspec('chat');
   spec = addStarter(spec, { label: 'Pricing', message: 'What does it cost?' });
   spec = addStarter(spec, { label: 'Hours', message: 'When are you open?' });
   spec = addCommand(spec, {
@@ -120,10 +120,10 @@ const full = (): AppSpec => {
 };
 
 /** The block drawn, and every definition it hands on. */
-function draw(spec: AppSpec, disabled = false) {
-  const changes: AppDraft[] = [];
-  const definition = { spec } as unknown as AppDraft;
-  const render = (current: AppDraft) =>
+function draw(spec: AgentSpec, disabled = false) {
+  const changes: AgentDraft[] = [];
+  const definition = { spec } as unknown as AgentDraft;
+  const render = (current: AgentDraft) =>
     act(() =>
       root.render(
         <CanvasChatBlock
@@ -222,7 +222,7 @@ describe('the Configuration tab of a chat', () => {
   });
 
   it('offers one action on an empty card, and adds through it', () => {
-    const { changes, last } = draw(emptyAppspec('chat'));
+    const { changes, last } = draw(emptyAgentspec('chat'));
     for (const [title, says] of [
       [WORDS.questionsCard, WORDS.questionsEmpty],
       [WORDS.commands, WORDS.commandsEmpty],
@@ -247,7 +247,7 @@ describe('the Configuration tab of a chat', () => {
   });
 
   it('says a refusal in the card it was made in', () => {
-    const { changes } = draw(emptyAppspec('chat'));
+    const { changes } = draw(emptyAgentspec('chat'));
     click(button(card(WORDS.commands), WORDS.addCommand));
     submit(card(WORDS.commands).querySelector('form')!);
     expect(changes).toHaveLength(0);

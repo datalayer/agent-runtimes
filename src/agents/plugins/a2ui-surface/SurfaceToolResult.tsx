@@ -14,7 +14,7 @@
  * wants to know is told too (`onRendered`, `onSubmitted`): the A2UI Agent
  * example mirrors the surface on a canvas beside the chat.
  *
- * @module apps/plugins/a2ui-surface/SurfaceToolResult
+ * @module agents/plugins/a2ui-surface/SurfaceToolResult
  */
 
 import type { JSX } from 'react';
@@ -72,7 +72,7 @@ export function SurfaceToolResult({
   );
   const title = parsed?.title ?? 'the form';
   const [validationError, setValidationError] = useState<string | null>(null);
-  // With the components the application's developer wrote.
+  // With the components the agent's developer wrote.
   const catalog = useOwnCatalog();
 
   // Told once per result, when it is there to be told about.
@@ -94,7 +94,7 @@ export function SurfaceToolResult({
     (action: A2uiClientAction) => {
       if (action.name !== 'submit_a2ui_form') {
         // A tool's surface submits its form, and nothing else: the buttons
-        // of what an application's answer shows are its display's
+        // of what an agent's answer shows are its display's
         // (`AnswerShowsView`).
         return;
       }

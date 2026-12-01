@@ -10,7 +10,7 @@
  * provider, no toolbar, and no items either — has to be the same in both or
  * the two editors disagree about what switching a toolbar plugin off means.
  *
- * @module apps/core/toolbar
+ * @module agents/core/toolbar
  */
 
 import { useMemo } from 'react';

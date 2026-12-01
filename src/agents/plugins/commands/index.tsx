@@ -23,7 +23,7 @@
  * component: it reads the contributions and the workspace it was handed, and
  * re-registers when either changes.
  *
- * @module apps/plugins/commands
+ * @module agents/plugins/commands
  */
 
 import { useEffect } from 'react';
@@ -98,7 +98,7 @@ export const AgentCommandsPlugin = definePlugin<
   // enough, whether or not the host remembered the other. The theme plugin
   // rides along for the same reason: it is what creates the themed portal
   // root the palette renders into — and keeps its color mode following the
-  // application, which the old inline `setupPrimerPortals()` call never did.
+  // agent, which the old inline `setupPrimerPortals()` call never did.
   dependencies: [CommandsPlugin, ThemePlugin],
   build: ctx => {
     /** What each contribution's registration undoes, by command name. */

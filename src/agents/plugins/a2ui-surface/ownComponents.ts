@@ -4,12 +4,12 @@
  */
 
 /**
- * The components the application of this workspace adds to the catalog it
+ * The components the agent of this workspace adds to the catalog it
  * is drawn with (`agent.a2ui.component`): what its answers, its
  * elements and its page draw beside Datalayer's catalog. None outside an
- * application's workspace, or in one whose developer wrote none.
+ * agent's workspace, or in one whose developer wrote none.
  *
- * @module apps/plugins/a2ui-surface/ownComponents
+ * @module agents/plugins/a2ui-surface/ownComponents
  */
 
 import { useMemo } from 'react';
@@ -19,7 +19,7 @@ import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
 import { catalogWithOwn } from '../../../components/a2ui';
 import { AgentA2uiComponent } from '../../core/a2uiComponents';
 
-/** The renderers the workspace's application contributes, in contribution order. */
+/** The renderers the workspace's agent contributes, in contribution order. */
 export function useOwnComponents(): ReactComponentImplementation[] {
   const reactor = useOptionalReactorPlatform();
   return useMemo(
@@ -33,7 +33,7 @@ export function useOwnComponents(): ReactComponentImplementation[] {
   );
 }
 
-/** Datalayer's catalog with the workspace's application's own components. */
+/** Datalayer's catalog with the workspace's agent's own components. */
 export function useOwnCatalog(): Catalog<ReactComponentImplementation> {
   const own = useOwnComponents();
   return useMemo(() => catalogWithOwn(own), [own]);

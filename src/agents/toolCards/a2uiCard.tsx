@@ -14,7 +14,7 @@
  * by `InlineSurface`, the renderer the agents' own surfaces use. A button's
  * press comes back as its action's name and context.
  *
- * @module apps/toolCards/a2uiCard
+ * @module agents/toolCards/a2uiCard
  */
 
 import type { JSX } from 'react';

@@ -4,21 +4,21 @@
  */
 
 /**
- * Feedback from the people who use an application: a thumb up or
- * down on an answer, and a comment, kept in the application's record.
+ * Feedback from the people who use an agent: a thumb up or
+ * down on an answer, and a comment, kept in the agent's record.
  *
- * Kept only when the application's `record.include` names `feedback` — its
+ * Kept only when the agent's `record.include` names `feedback` — its
  * builder says what its record keeps, and the chat offers nothing it would
  * not keep. Sent to the runtime the conversation runs on
- * (`POST /api/v1/apps/feedback`), which writes it through the recorder of
+ * (`POST /api/v1/agentspecs/feedback`), which writes it through the recorder of
  * that conversation, under its session: the conversation's AG-UI thread.
  *
  * Pure: no React; the network is the `fetch` it is handed.
  *
- * @module apps/apps/feedback
+ * @module agents/agents/feedback
  */
 
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 
 /** The longest comment kept, as the runtime holds it (`COMMENT_LIMIT`). */
 export const FEEDBACK_COMMENT_LIMIT = 2000;
@@ -54,16 +54,16 @@ export const FEEDBACK_WORDS = {
   tooLong: `A comment is at most ${FEEDBACK_COMMENT_LIMIT} characters.`,
   noRuntime: 'Can’t send: no runtime is assigned to this conversation.',
   noSession:
-    'This conversation has no name the application knows yet: send a message first.',
+    'This conversation has no name the agent knows yet: send a message first.',
 } as const;
 
-/** Whether an application keeps feedback: its record names it. */
-export const keepsFeedback = (app: Pick<AppSpec, 'record'>): boolean =>
+/** Whether an agent keeps feedback: its record names it. */
+export const keepsFeedback = (app: Pick<AgentSpec, 'record'>): boolean =>
   (app.record?.include ?? []).includes('feedback');
 
-/** Where feedback is sent, on the runtime an application runs on. */
+/** Where feedback is sent, on the runtime an agent runs on. */
 export const feedbackEndpoint = (agentBaseUrl: string): string =>
-  `${agentBaseUrl.replace(/\/+$/, '')}/api/v1/apps/feedback`;
+  `${agentBaseUrl.replace(/\/+$/, '')}/api/v1/agentspecs/feedback`;
 
 /** Why feedback cannot be sent as it is; nothing when it can. */
 export function feedbackProblems(feedback: Feedback): string[] {

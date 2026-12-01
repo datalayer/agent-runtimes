@@ -11,7 +11,7 @@
  * as every page tool does, so a refusal is a sentence and a restored
  * conversation replays only what succeeded.
  *
- * @module apps/pageTools/reactorTools
+ * @module agents/pageTools/reactorTools
  */
 
 import type {

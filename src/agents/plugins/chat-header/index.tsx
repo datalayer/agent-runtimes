@@ -16,7 +16,7 @@
  * host that wants a different bar contributes its own component to the same
  * point and receives the same fully assembled facts.
  *
- * @module apps/plugins/chat-header
+ * @module agents/plugins/chat-header
  */
 
 import type { JSX } from 'react';

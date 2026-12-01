@@ -15,7 +15,7 @@
  * `load()` thunk, so a workspace pays for the grid only when a workbook is
  * opened.
  *
- * @module apps/plugins/spreadsheet
+ * @module agents/plugins/spreadsheet
  */
 
 import { TableIcon } from '@primer/octicons-react';

@@ -4,15 +4,18 @@
  */
 
 /**
- * The tools an embedded application is given for its host page,
+ * The tools an embedded agent is given for its host page,
  * by name: `host_context` for the values the page passes, `host_<name>` for
  * each function it offers. Apart from `embed/hostBridge`, which calls the
  * page, so that the checks read them as a pure module.
  *
- * @module apps/apps/hostTools
+ * @module agents/agents/hostTools
  */
 
-import type { AppHostBridgeSpec, AppHostUser } from '../../types/agentspecs';
+import type {
+  AgentHostBridgeSpec,
+  AgentHostUser,
+} from '../../types/agentspecs';
 
 /** The tool its agent reads what the page passes it with. */
 export const HOST_CONTEXT_TOOL = 'host_context';
@@ -24,18 +27,18 @@ export const hostTool = (name: string): string => `host_${name}`;
 export const HOST_NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
 /** What the page's word on its visitor may be worth. */
-export const HOST_USERS: readonly AppHostUser[] = ['claimed', 'signed'];
+export const HOST_USERS: readonly AgentHostUser[] = ['claimed', 'signed'];
 
 /**
  * Whether a session is opened only for a user the host's server signed:
  * `deployment.embedded.host.user: signed`.
  */
-export function signedUser(bridge: AppHostBridgeSpec | undefined): boolean {
+export function signedUser(bridge: AgentHostBridgeSpec | undefined): boolean {
   return bridge?.user === 'signed';
 }
 
 /** The tools its agent is given for the host. */
-export function hostToolsOf(bridge: AppHostBridgeSpec | undefined): string[] {
+export function hostToolsOf(bridge: AgentHostBridgeSpec | undefined): string[] {
   if (!bridge) {
     return [];
   }

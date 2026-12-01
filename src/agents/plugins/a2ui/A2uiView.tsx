@@ -10,7 +10,7 @@
  * messages and draws them. That is what lets the terminal show a degraded
  * version of the same surface instead of a second implementation.
  *
- * @module apps/plugins/a2ui/A2uiView
+ * @module agents/plugins/a2ui/A2uiView
  */
 
 import type { JSX } from 'react';

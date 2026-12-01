@@ -12,7 +12,7 @@
  *
  * Pure: no React, no network.
  *
- * @module apps/apps/settingsInputs
+ * @module agents/agents/settingsInputs
  */
 
 /** The nine inputs: the field each is, and the widget it is drawn with. */

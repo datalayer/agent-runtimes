@@ -22,7 +22,7 @@ export interface BackendToolRuntimeSpec {
 export interface BackendToolSpec {
   /**
    * The UI plugins it brings to the chat that uses it (agentspecs 0.0.196):
-   * injected after the agent's own while it is in use (`apps/agentUiPlugins`).
+   * injected after the agent's own while it is in use (`agents/agentUiPlugins`).
    */
   ui?: UiChoice[];
   /** Unique tool identifier */
@@ -195,7 +195,7 @@ export interface ToolStreamEvent {
 /**
  * What the chat says of a frontend tool's call besides its arguments: the
  * conversation it is part of, by a key unique to the chat's workspace and
- * thread (`apps/pageTools/conversationScope`). Absent outside a workspace.
+ * thread (`agents/pageTools/conversationScope`). Absent outside a workspace.
  */
 export type FrontendToolCallContext = {
   conversation?: string;

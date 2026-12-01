@@ -10,7 +10,7 @@
  * which sends the choice back as the person's next turn. Nothing is booked.
  * Draws `show_trip_options`.
  *
- * @module apps/plugins/trip-options
+ * @module agents/plugins/trip-options
  */
 
 import type { JSX } from 'react';

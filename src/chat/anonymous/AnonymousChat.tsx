@@ -17,7 +17,7 @@
  * The limited preview itself — *Limited preview · N/M turns today*, what
  * signing in keeps, what is disabled, *Sign in* or the host's call to action
  * — is no box on top any more but an indicator beside the composer, a plugin
- * of its own (`apps/plugins/limited-preview`, the user, 20 November 2026).
+ * of its own (`agents/plugins/limited-preview`, the user, 20 November 2026).
  *
  * The conversation's state is held by the chat (`useAnonymousTurns`) and
  * handed down through {@link AnonymousChatProvider}, which the tool cards

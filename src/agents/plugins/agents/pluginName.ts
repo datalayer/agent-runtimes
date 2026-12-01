@@ -7,7 +7,7 @@
  * The agents plugin's name, on its own: what its components read its config
  * by, without importing the plugin that mounts them.
  *
- * @module apps/plugins/agents/pluginName
+ * @module agents/plugins/agents/pluginName
  */
 
 export const AGENTS_PLUGIN_NAME = '@datalayer/agent-plugin-agents';

@@ -14,7 +14,7 @@
  * (`toolCards/toolResults`), it is built again by replaying the calls that
  * succeeded, in order; when the conversation starts over, it is emptied.
  *
- * @module apps/pageTools/conversation
+ * @module agents/pageTools/conversation
  */
 
 import type { RecordedToolCall } from '../toolCards/toolResults';

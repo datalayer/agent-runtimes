@@ -9,7 +9,7 @@
  * Imported by both the manifest and the module it loads, and by hosts that
  * want to name the plugin without pulling either in.
  *
- * @module apps/plugins/notebook-toolbar/names
+ * @module agents/plugins/notebook-toolbar/names
  */
 
 export const NOTEBOOK_TOOLBAR_PLUGIN_NAME =

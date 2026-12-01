@@ -14,7 +14,7 @@
  * relationship is in the extension graph rather than in prose, and the reactor
  * pulls the base plugin in whether or not the host remembered to mount it.
  *
- * @module apps/plugins/notebook
+ * @module agents/plugins/notebook
  */
 
 import { RowsIcon } from '@primer/octicons-react';

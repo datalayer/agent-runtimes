@@ -17,14 +17,14 @@ import { computeAccessibleName } from 'dom-accessibility-api';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BaseStyles, ThemeProvider } from '@primer/react';
 import { InputPrompt, type InputPromptProps } from '../InputPrompt';
-import { defineAppComposerPlugin } from '../../../agents/agents/AppComposer';
-import { parseAppspec } from '../../../agents/agents/appspec';
+import { defineAgentComposerPlugin } from '../../../agents/agents/AgentComposer';
+import { parseAgentspec } from '../../../agents/agents/agentspec';
 import type { McpToolsetsStatusResponse } from '../../../types/mcp';
 
 afterEach(cleanup);
 
-/** A composer as an application's conversation draws it: no session menus. */
-const APP_COMPOSER: InputPromptProps = {
+/** A composer as an agent's conversation draws it: no session menus. */
+const AGENT_COMPOSER: InputPromptProps = {
   input: '',
   setInput: () => undefined,
   isLoading: false,
@@ -89,7 +89,7 @@ const STARTING: McpToolsetsStatusResponse = {
 
 describe('the composer’s toolbar, read by name', () => {
   it('names every control, and draws no MCP or skills dot for an agent with neither', () => {
-    draw(<InputPrompt {...APP_COMPOSER} />);
+    draw(<InputPrompt {...AGENT_COMPOSER} />);
     expectEveryButtonNamed();
     expect(buttonNames()).toEqual(['Send']);
     expect(screen.queryByRole('button', { name: /MCP/ })).toBeNull();
@@ -97,12 +97,12 @@ describe('the composer’s toolbar, read by name', () => {
   });
 
   it('names the send button once there are words, and the stop button while it works', () => {
-    const { rerender } = draw(<InputPrompt {...APP_COMPOSER} input="hi" />);
+    const { rerender } = draw(<InputPrompt {...AGENT_COMPOSER} input="hi" />);
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
     rerender(
       <ThemeProvider>
         <BaseStyles>
-          <InputPrompt {...APP_COMPOSER} input="hi" isLoading />
+          <InputPrompt {...AGENT_COMPOSER} input="hi" isLoading />
         </BaseStyles>
       </ThemeProvider>,
     );
@@ -113,7 +113,7 @@ describe('the composer’s toolbar, read by name', () => {
   it('names the MCP and skills dots by their state when there is something to report', () => {
     draw(
       <InputPrompt
-        {...APP_COMPOSER}
+        {...AGENT_COMPOSER}
         showMcpMenu
         showSkillsMenu
         // The dots, asked for: off by default since 27 November 2026.
@@ -134,10 +134,10 @@ describe('the composer’s toolbar, read by name', () => {
     ).toHaveLength(2);
   });
 
-  it('keeps anonymous application equipment in the footer, outside the input', () => {
+  it('keeps anonymous agent equipment in the footer, outside the input', () => {
     draw(
       <InputPrompt
-        {...APP_COMPOSER}
+        {...AGENT_COMPOSER}
         showToolsMenu
         showMcpMenu
         showSkillsMenu
@@ -168,7 +168,7 @@ describe('the composer’s toolbar, read by name', () => {
   it('names an agent chat’s menus by what they hold', () => {
     draw(
       <InputPrompt
-        {...APP_COMPOSER}
+        {...AGENT_COMPOSER}
         showModelSelector
         showToolsMenu
         showSkillsMenu
@@ -190,8 +190,8 @@ describe('the composer’s toolbar, read by name', () => {
     ).toBeInTheDocument();
   });
 
-  it('names an application’s mode switch by its mode and the option it is on', () => {
-    const app = parseAppspec({
+  it('names an agent’s mode switch by its mode and the option it is on', () => {
+    const app = parseAgentspec({
       schema: 'agent.app/v1',
       id: 'desk',
       name: 'Desk',
@@ -210,14 +210,14 @@ describe('the composer’s toolbar, read by name', () => {
         ],
       },
     }).app;
-    const plugin = defineAppComposerPlugin(app);
+    const plugin = defineAgentComposerPlugin(app);
     const built = (
       plugin.build as unknown as () => {
         components: Array<{ Component: React.ComponentType }>;
       }
     )();
     const [{ Component: ModeSwitches }] = built.components;
-    draw(<InputPrompt {...APP_COMPOSER} footerExtras={<ModeSwitches />} />);
+    draw(<InputPrompt {...AGENT_COMPOSER} footerExtras={<ModeSwitches />} />);
     expectEveryButtonNamed();
     expect(
       screen.getByRole('button', { name: 'Depth: Quick' }),
@@ -227,7 +227,7 @@ describe('the composer’s toolbar, read by name', () => {
   it('stands its pulsing dot still under reduced motion', () => {
     draw(
       <InputPrompt
-        {...APP_COMPOSER}
+        {...AGENT_COMPOSER}
         showInlineEquipmentMenus
         mcpStatusData={STARTING}
       />,

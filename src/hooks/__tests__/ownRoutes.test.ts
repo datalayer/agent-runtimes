@@ -4,7 +4,7 @@
  */
 
 /**
- * A deployment's page asks its runtime nothing but the application's own
+ * A deployment's page asks its runtime nothing but the agent's own
  * routes (the release gates, decided 14 October 2026).
  *
  * Round 19 (94c9586c) told the chat (`ownRoutesOnly`): Stop is the
@@ -66,7 +66,7 @@ import { createServiceManagerFromAgentSandbox } from '../useAgentRuntimes';
 
 const RUNTIME = 'https://run1.example/agent-runtimes/pool/01rt';
 
-describe('the routes a page asks besides an application’s own', () => {
+describe('the routes a page asks besides an agent’s own', () => {
   it('are none on a deployment’s runtime', () => {
     expect(runtimeStatusUrl(RUNTIME, 'desk', true)).toBeUndefined();
     expect(agentDeletionUrl(RUNTIME, 'desk', true)).toBeUndefined();
@@ -182,13 +182,13 @@ describe('the page’s launch code and its chat', () => {
     'utf8',
   );
   const chat = readFileSync(
-    join(__dirname, '..', '..', 'apps/plugins/chat/ChatView.tsx'),
+    join(__dirname, '..', '..', 'agents/plugins/chat/ChatView.tsx'),
     'utf8',
   );
 
   it('say the flag once, from the launch, and delete no deployment’s agent', () => {
     expect(hook).toContain(
-      'const ownRoutesOnly = launchesOwnRoutesOnly(appLaunch);',
+      'const ownRoutesOnly = launchesOwnRoutesOnly(agentLaunch);',
     );
     expect(hook).toMatch(
       /const deletion =\s+agentId && agentBaseUrl\s+\? agentDeletionUrl\(agentBaseUrl, agentId, ownRoutesOnly\)\s+: undefined;\s+if \(deletion\) \{/,

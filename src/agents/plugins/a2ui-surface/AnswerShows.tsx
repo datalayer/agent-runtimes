@@ -4,13 +4,13 @@
  */
 
 /**
- * What an application's answer shows, drawn from its display:
+ * What an agent's answer shows, drawn from its display:
  * the A2UI surface in its data, and its buttons pressing
  * only the actions the display offered, each with the token the session
  * minted for it. The answer under its message and an element in a panel or
  * a page of its own are drawn by this one view.
  *
- * @module apps/plugins/a2ui-surface/AnswerShows
+ * @module agents/plugins/a2ui-surface/AnswerShows
  */
 
 import type { JSX } from 'react';
@@ -39,7 +39,7 @@ export function AnswerShowsView({
     () => answerSurface(display, SURFACE_CATALOG_ID),
     [display],
   );
-  // With the components the application's developer wrote.
+  // With the components the agent's developer wrote.
   const catalog = useOwnCatalog();
   const [said, setSaid] = useState<string | null>(null);
   if (!parsed?.messages || parsed.messages.length === 0) {

@@ -15,7 +15,7 @@
  * @module chat/assistant/avatar3dModel
  */
 
-import type { AppAvatarModel3D } from '../../types/agentspecs';
+import type { AgentAvatarModel3D } from '../../types/agentspecs';
 import type { AssistantState } from './state';
 
 /**
@@ -40,8 +40,10 @@ export interface AssistantModel3D {
   url: string;
 }
 
-/** The 3D avatar an Appspec says: its model, or the default robot. */
-export function assistantModel3D(avatar?: AppAvatarModel3D): AssistantModel3D {
+/** The 3D avatar an Agentspec says: its model, or the default robot. */
+export function assistantModel3D(
+  avatar?: AgentAvatarModel3D,
+): AssistantModel3D {
   const url = avatar?.url || DEFAULT_AVATAR_MODEL_URL;
   return {
     kind: 'model3d',
@@ -52,11 +54,11 @@ export function assistantModel3D(avatar?: AppAvatarModel3D): AssistantModel3D {
 }
 
 /**
- * What the stage draws for an avatar an Appspec says: an id as it is, a 3D
+ * What the stage draws for an avatar an Agentspec says: an id as it is, a 3D
  * model as `assistantModel3D` makes it, the fallback id when it says none.
  */
 export function avatarShown(
-  avatar: string | AppAvatarModel3D | undefined,
+  avatar: string | AgentAvatarModel3D | undefined,
   fallback: string,
 ): string | AssistantModel3D {
   if (avatar === undefined) {

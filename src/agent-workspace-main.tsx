@@ -8,10 +8,10 @@
  *
  * This is the entry point, and it owns the providers — theme, query client —
  * because the workspace itself mounts none. The same component runs unchanged
- * inside the Datalayer app and, later, inside a JupyterLab panel, each bringing
+ * inside the Datalayer platform and, later, inside a JupyterLab panel, each bringing
  * providers of its own.
  *
- * @module apps-main
+ * @module agents-main
  */
 
 // `@jupyter-widgets` assigns to a bare `__webpack_public_path__` at module
@@ -140,7 +140,7 @@ async function resolveSession(serverUrl: string): Promise<Session> {
   };
 }
 
-function AgentPage(): JSX.Element {
+function AgentWorkspacePage(): JSX.Element {
   const [session, setSession] = useState<Session | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const { colorMode, theme } = useThemeStore();
@@ -210,7 +210,7 @@ const container = document.getElementById('root');
 if (container) {
   createRoot(container).render(
     <StrictMode>
-      <AgentPage />
+      <AgentWorkspacePage />
     </StrictMode>,
   );
 }

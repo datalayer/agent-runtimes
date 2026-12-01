@@ -14,7 +14,7 @@
  * `transport: 'a2a'` say where each agent was launched, its card, its task
  * and how far it has got.
  *
- * @module apps/plugins/a2a-sidebar/A2ASidebar
+ * @module agents/plugins/a2a-sidebar/A2ASidebar
  */
 
 import React, { useMemo, useState } from 'react';

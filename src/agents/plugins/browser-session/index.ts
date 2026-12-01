@@ -17,7 +17,7 @@
  * in a dialog; *Done* keeps the session on that runtime, for that server
  * alone (`agent_runtimes.mcp.browser_session`).
  *
- * @module apps/plugins/browser-session
+ * @module agents/plugins/browser-session
  */
 
 import { definePlugin } from '@datalayer/reactor';

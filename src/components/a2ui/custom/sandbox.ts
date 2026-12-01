@@ -7,8 +7,8 @@
  * The frame a component its developer wrote is drawn in, and
  * what passes between it and the page.
  *
- * A hosted application lives on the origin where people are signed in, and
- * no script an application supplies reaches that page. A custom
+ * A hosted agent lives on the origin where people are signed in, and
+ * no script an agent supplies reaches that page. A custom
  * component's module is such a script, so it never runs in the page: it runs
  * in an `<iframe sandbox="allow-scripts">` — no `allow-same-origin`, so the
  * frame has an origin of its own that is no one's: no cookie, no storage, no

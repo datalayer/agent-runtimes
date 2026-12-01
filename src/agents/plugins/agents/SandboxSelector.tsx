@@ -11,9 +11,9 @@
  * they are working — and the honest answer changes what they can do.
  *
  * Contributed by the sandbox plugin, so every workspace that mounts it gets the
- * control: the examples, the standalone page, and the Datalayer app.
+ * control: the examples, the standalone page, and the Datalayer platform.
  *
- * @module apps/plugins/agents/SandboxSelector
+ * @module agents/plugins/agents/SandboxSelector
  */
 
 import type { JSX } from 'react';

@@ -4,7 +4,7 @@
  */
 
 /**
- * An application's commands and modes in the composer: read and
+ * An agent's commands and modes in the composer: read and
  * written as agentspecs says them, checked as it checks them, its commands
  * workspace commands listed in the `/` menu, its modes sent with every run.
  */
@@ -16,10 +16,10 @@ import {
   AgentRunProps,
   runForwardedProps,
 } from '../core';
-import { defineAppComposerPlugin } from '../agents/AppComposer';
-import { appPreset } from '../agents/AppRenderer';
-import { dumpAppspec, parseAppspec } from '../agents/appspec';
-import { checkAppspec } from '../agents/checks';
+import { defineAgentComposerPlugin } from '../agents/AgentComposer';
+import { agentPreset } from '../agents/AgentRenderer';
+import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
+import { checkAgentspec } from '../agents/checks';
 import {
   commandPrompt,
   modeChoice,
@@ -64,7 +64,7 @@ const MODES = [
 const DESK = { ...BASE, interface: { commands: COMMANDS, modes: MODES } };
 
 const contributed = (
-  plugin: ReturnType<typeof defineAppComposerPlugin>,
+  plugin: ReturnType<typeof defineAgentComposerPlugin>,
   point: unknown,
 ) =>
   (plugin.contributes ?? []).filter(
@@ -73,18 +73,18 @@ const contributed = (
 
 describe('commands and modes in the composer', () => {
   it('are read and written as the spec says them', () => {
-    const app = parseAppspec(DESK).app;
+    const app = parseAgentspec(DESK).app;
     expect(app.interface.commands).toEqual(COMMANDS);
     expect(app.interface.modes).toEqual(MODES);
-    expect(dumpAppspec(app).interface).toEqual({
+    expect(dumpAgentspec(app).interface).toEqual({
       commands: COMMANDS,
       modes: MODES,
     });
-    expect(parseAppspec(dumpAppspec(app)).app).toEqual(app);
-    const plain = parseAppspec(BASE).app;
+    expect(parseAgentspec(dumpAgentspec(app)).app).toEqual(app);
+    const plain = parseAgentspec(BASE).app;
     expect([plain.interface.commands, plain.interface.modes]).toEqual([[], []]);
-    expect(dumpAppspec(plain).interface).toBeUndefined();
-    expect(checkAppspec(DESK).problems).toEqual([]);
+    expect(dumpAgentspec(plain).interface).toBeUndefined();
+    expect(checkAgentspec(DESK).problems).toEqual([]);
   });
 
   it('send a command’s prompt, the words typed after it in place of {input}', () => {
@@ -95,8 +95,8 @@ describe('commands and modes in the composer', () => {
     expect(commandPrompt(brief, 'to Ana')).toBe('Be brief.\n\nto Ana');
   });
 
-  it('start each mode on its default, else its first, and refuse what is not the application’s', () => {
-    const app = parseAppspec(DESK).app;
+  it('start each mode on its default, else its first, and refuse what is not the agent’s', () => {
+    const app = parseAgentspec(DESK).app;
     expect(modeDefaults(app)).toEqual({ depth: 'thorough' });
     expect(modeChoice(app, { depth: 'quick' })).toEqual({ depth: 'quick' });
     expect(() => modeChoice(app, { speed: 'fast' })).toThrow(
@@ -109,7 +109,7 @@ describe('commands and modes in the composer', () => {
 
   it('refuse what agentspecs refuses', () => {
     const said = (ui: Record<string, unknown>) =>
-      checkAppspec({ ...BASE, interface: ui }).problems;
+      checkAgentspec({ ...BASE, interface: ui }).problems;
     const one = { description: 'd', prompt: 'p' };
     expect(said({ commands: [{ ...one, name: 'Two Words' }] })).toContain(
       'interface.commands.0.name: is what follows the slash: lower-case letters, digits and hyphens, a letter first.',
@@ -197,8 +197,8 @@ describe('commands and modes in the composer', () => {
   });
 
   it('are workspace commands listed in the menu, and modes sent with every run', async () => {
-    const app = parseAppspec(DESK).app;
-    const plugin = defineAppComposerPlugin(app);
+    const app = parseAgentspec(DESK).app;
+    const plugin = defineAgentComposerPlugin(app);
     const commands = contributed(plugin, AgentCommand).map(item => item.value);
     expect(commands.map(command => [command.name, command.composer])).toEqual([
       ['summarise', true],
@@ -225,9 +225,9 @@ describe('commands and modes in the composer', () => {
       voice: { said: true },
     });
     expect(runForwardedProps([], undefined)).toBeUndefined();
-    // Only an application that has commands or modes gets the plugin.
+    // Only an agent that has commands or modes gets the plugin.
     const names = (spec: unknown) =>
-      appPreset(parseAppspec(spec).app).plugins.map(
+      agentPreset(parseAgentspec(spec).app).plugins.map(
         item => (item as { name: string }).name,
       );
     expect(names(DESK)).toContain('@datalayer/agent-plugin-app-composer-desk');
@@ -237,7 +237,7 @@ describe('commands and modes in the composer', () => {
   });
 
   it('tell a run the options’ instructions, in the order of the modes, on the model one names', () => {
-    const two = parseAppspec({
+    const two = parseAgentspec({
       ...BASE,
       interface: {
         modes: [
@@ -268,12 +268,12 @@ describe('commands and modes in the composer', () => {
     expect(() => modeEffect(two, { depth: 'deep' })).toThrow(
       'The mode Depth has no option “deep”.',
     );
-    expect(modeEffect(parseAppspec(BASE).app)).toEqual({ instructions: '' });
+    expect(modeEffect(parseAgentspec(BASE).app)).toEqual({ instructions: '' });
   });
 
   it('are applied by an agent turned in the page, through its blueprint', () => {
     const blueprint = (spec: unknown) => {
-      const [plugin] = appPreset(parseAppspec(spec).app).plugins as Array<{
+      const [plugin] = agentPreset(parseAgentspec(spec).app).plugins as Array<{
         contributes?: Array<{ point?: unknown; value: Record<string, any> }>;
       }>;
       return plugin.contributes?.find(item => item.point === AgentBlueprint)
@@ -286,7 +286,7 @@ describe('commands and modes in the composer', () => {
     expect(() => desk?.modeEffect({ speed: 'fast' })).toThrow(
       'Desk has no mode “speed”.',
     );
-    // An application with no modes says none.
+    // An agent with no modes says none.
     expect(blueprint(BASE)?.modeEffect).toBeUndefined();
   });
 });

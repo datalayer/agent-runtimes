@@ -9,7 +9,7 @@
  * exit code, or *running* while it runs. What it reads is
  * `portable/displays`' (`protocolDisplayOf`), the phone's contract too.
  *
- * @module apps/plugins/shield-displays/TerminalCard
+ * @module agents/plugins/shield-displays/TerminalCard
  */
 
 import type { JSX } from 'react';

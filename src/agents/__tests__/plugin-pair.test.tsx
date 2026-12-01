@@ -4,11 +4,11 @@
  */
 
 /**
- * An application's two plugins, named once: the page's
+ * An agent's two plugins, named once: the page's
  * plugin is `agent-app-<id>`, as its runtime's is, and requires it; the page's
  * plugins are delivered as one extension of that name; the page follows what
  * its runtime holds, and a run in the browser alone is never blank. Written
- * as a spec or round-tripped through the Canvas, an application is the same
+ * as a spec or round-tripped through the Canvas, an agent is the same
  * pair (the runtime's half, and the `app.py` that eject writes, in
  * `agent_runtimes/tests/test_app_plugin_pair.py`).
  */
@@ -27,36 +27,36 @@ import {
 } from '@datalayer/reactor';
 import { registerReactor } from '@datalayer/reactor/react';
 import {
-  appExtension,
-  appPreset,
-  defineAppPlugin,
-} from '../agents/AppRenderer';
+  agentExtension,
+  agentPreset,
+  defineAgentPlugin,
+} from '../agents/AgentRenderer';
 import {
-  APP_RUNTIME_PLUGIN_NAME,
-  AppRuntimePlugins,
-} from '../agents/AppRuntimePlugins';
+  AGENT_RUNTIME_PLUGIN_NAME,
+  AgentRuntimePlugins,
+} from '../agents/AgentRuntimePlugins';
 import {
-  appPluginName,
-  appPluginPair,
-  appPluginsBase,
-  appRuntimeOf,
+  agentPluginName,
+  agentPluginPair,
+  agentPluginsBase,
+  agentRuntimeOf,
 } from '../agents/pluginPair';
-import { readAppspecYaml, writeAppspecYaml } from '../agents/yaml';
+import { readAgentspecYaml, writeAgentspecYaml } from '../agents/yaml';
 import { AgentBlueprint, AgentChatSuggestion } from '../core';
 import { AGENTS_PLUGIN_NAME } from '../plugins/agents/plugin';
-import { APP_CATALOGUE } from '../../specs/apps';
-import type { AppSpec } from '../../types/agentspecs';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import type { AgentSpec } from '../../types/agentspecs';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const research = APP_CATALOGUE['web-research'];
+const research = AGENT_CATALOGUE['web-research'];
 const NAME = 'agent-app-web-research';
 
-/** The pair the page's plugin of an application says. */
-const pagePairOf = (app: AppSpec) => {
-  const plugin = defineAppPlugin(app);
+/** The pair the page's plugin of an agent says. */
+const pagePairOf = (app: AgentSpec) => {
+  const plugin = defineAgentPlugin(app);
   return {
     name: plugin.name,
     requiredBackendPlugins: plugin.requiredBackendPlugins,
@@ -70,20 +70,20 @@ afterEach(() => {
 });
 
 describe('the pair, named once', () => {
-  it('is the application’s name on both tiers, each declaring the other', () => {
-    expect(appPluginName('web-research')).toBe(NAME);
-    expect(appPluginPair('web-research')).toEqual({
+  it('is the agent’s name on both tiers, each declaring the other', () => {
+    expect(agentPluginName('web-research')).toBe(NAME);
+    expect(agentPluginPair('web-research')).toEqual({
       page: { name: NAME, requiredBackendPlugins: [NAME] },
       server: { name: NAME, frontendDependencies: [NAME] },
       extension: NAME,
     });
-    expect(pagePairOf(research)).toEqual(appPluginPair(research.id).page);
+    expect(pagePairOf(research)).toEqual(agentPluginPair(research.id).page);
   });
 
   it('delivers the page’s plugins as one extension of that name, the runtime’s too', () => {
-    const preset = appPreset(research);
+    const preset = agentPreset(research);
     const reactor = buildReactorFromPlugins([
-      appExtension(research, research, preset.plugins),
+      agentExtension(research, research, preset.plugins),
     ]);
     expect(reactor.listExtensions()).toEqual([NAME]);
     expect(reactor.getExtensionManifest(NAME)).toMatchObject({
@@ -91,8 +91,10 @@ describe('the pair, named once', () => {
       emoji: research.emoji,
     });
     expect(reactor.getManifest(NAME)?.extension).toBe(NAME);
-    expect(reactor.getManifest(APP_RUNTIME_PLUGIN_NAME)?.extension).toBe(NAME);
-    // The graph draws one application: its extension groups both tiers, and
+    expect(reactor.getManifest(AGENT_RUNTIME_PLUGIN_NAME)?.extension).toBe(
+      NAME,
+    );
+    // The graph draws one agent: its extension groups both tiers, and
     // each plugin of the pair names the other.
     const graph = describePluginGraph(reactor, {
       plugins: [{ name: NAME, extension: NAME, frontend_dependencies: [NAME] }],
@@ -110,7 +112,7 @@ describe('the pair, named once', () => {
   });
 
   it('stands the page’s plugin down while its runtime does not hold it, and brings it back', async () => {
-    const reactor = buildReactorFromPlugins(appPreset(research).plugins);
+    const reactor = buildReactorFromPlugins(agentPreset(research).plugins);
     reactor.start();
     await reactor.whenReady();
     const blueprints = () => reactor.getContributions(AgentBlueprint);
@@ -119,7 +121,9 @@ describe('the pair, named once', () => {
     expect(blueprints()).toHaveLength(0);
     expect(reactor.getContributions(AgentChatSuggestion)).toHaveLength(0);
     // What tells it so is not stood down with it.
-    expect(reactor.getManifest(APP_RUNTIME_PLUGIN_NAME)?.activated).toBe(true);
+    expect(reactor.getManifest(AGENT_RUNTIME_PLUGIN_NAME)?.activated).toBe(
+      true,
+    );
     await reactor.setBackendPlugins([NAME]);
     expect(blueprints()).toHaveLength(1);
   });
@@ -130,28 +134,28 @@ describe('the runtime a page follows', () => {
 
   it('is none in the browser alone, nor while one starts', () => {
     expect(
-      appRuntimeOf({
+      agentRuntimeOf({
         target: 'browser',
         snapshot: running,
         serverUrl: 'http://x',
       }),
     ).toBeUndefined();
     expect(
-      appRuntimeOf({
+      agentRuntimeOf({
         target: undefined,
         snapshot: running,
         serverUrl: 'http://x',
       }),
     ).toBeUndefined();
     expect(
-      appRuntimeOf({
+      agentRuntimeOf({
         target: 'local',
         snapshot: { state: 'starting' },
         serverUrl: 'http://x',
       }),
     ).toBeUndefined();
     expect(
-      appRuntimeOf({
+      agentRuntimeOf({
         target: 'datalayer',
         snapshot: { state: 'starting' },
         serverUrl: 'http://x',
@@ -161,27 +165,27 @@ describe('the runtime a page follows', () => {
 
   it('is the runtime its agent was made on, else the server once it runs', () => {
     expect(
-      appRuntimeOf({
+      agentRuntimeOf({
         target: 'datalayer',
         snapshot: { state: 'idle', agentBaseUrl: 'https://run1/agent' },
         serverUrl: '',
       }),
     ).toBe('https://run1/agent');
     expect(
-      appRuntimeOf({
+      agentRuntimeOf({
         target: 'local',
         snapshot: running,
         serverUrl: 'http://x',
       }),
     ).toBe('http://x');
-    expect(appPluginsBase('https://run1/agent/', 'web research')).toBe(
-      'https://run1/agent/api/v1/apps/web%20research',
+    expect(agentPluginsBase('https://run1/agent/', 'web research')).toBe(
+      'https://run1/agent/api/v1/agentspecs/web%20research',
     );
   });
 });
 
 describe('a host telling the page what its runtime holds', () => {
-  /** A workspace with a sandbox where the test says, and the application. */
+  /** A workspace with a sandbox where the test says, and the agent. */
   async function mounted(target: 'browser' | 'local') {
     const sandbox = {
       target: signal(target),
@@ -194,7 +198,7 @@ describe('a host telling the page what its runtime holds', () => {
     });
     const reactor = buildReactorFromPlugins([
       agents,
-      defineAppPlugin(research),
+      defineAgentPlugin(research),
     ]);
     reactor.start();
     await reactor.whenReady();
@@ -203,7 +207,7 @@ describe('a host telling the page what its runtime holds', () => {
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => {
-      root.render(<AppRuntimePlugins appId={research.id} />);
+      root.render(<AgentRuntimePlugins appId={research.id} />);
     });
     return { reactor, root };
   }
@@ -217,14 +221,14 @@ describe('a host telling the page what its runtime holds', () => {
     });
     // Mounted again on no runtime: the page is its own, and says so.
     await act(async () => {
-      root.render(<AppRuntimePlugins appId={`${research.id}`} key="again" />);
+      root.render(<AgentRuntimePlugins appId={`${research.id}`} key="again" />);
     });
     expect(fetcher).not.toHaveBeenCalled();
     expect(reactor.getManifest(NAME)?.activated).toBe(true);
     root.unmount();
   });
 
-  it('follows the runtime’s plugins of the application', async () => {
+  it('follows the runtime’s plugins of the agent', async () => {
     let held: string[] = [];
     const fetcher = vi.fn(async (url: string) => ({
       ok: true,
@@ -239,7 +243,7 @@ describe('a host telling the page what its runtime holds', () => {
     const { reactor, root } = await mounted('local');
     await act(async () => undefined);
     expect(fetcher).toHaveBeenCalledWith(
-      'http://runtime/api/v1/apps/web-research/plugins/state',
+      'http://runtime/api/v1/agentspecs/web-research/plugins/state',
     );
     expect(reactor.getManifest(NAME)?.activated).toBe(false);
     held = [NAME];
@@ -253,21 +257,23 @@ describe('a host telling the page what its runtime holds', () => {
 
 describe('the editors give the same pair', () => {
   it('a spec, and the spec the Canvas writes back after an edit, are one pair', () => {
-    for (const app of Object.values(APP_CATALOGUE)) {
+    for (const app of Object.values(AGENT_CATALOGUE)) {
       if (!app.agent) {
         continue;
       }
-      const text = writeAppspecYaml(app);
-      const spec = readAppspecYaml(text);
+      const text = writeAgentspecYaml(app);
+      const spec = readAgentspecYaml(text);
       expect(spec.problems, app.id).toEqual([]);
-      // The Canvas edits the application and saves it into the same file.
+      // The Canvas edits the agent and saves it into the same file.
       const edited = {
         ...spec.app,
         interface: { ...spec.app.interface, welcome: 'Edited on the Canvas.' },
       };
-      const roundTripped = readAppspecYaml(writeAppspecYaml(edited, text));
+      const roundTripped = readAgentspecYaml(writeAgentspecYaml(edited, text));
       expect(roundTripped.problems, app.id).toEqual([]);
-      expect(pagePairOf(spec.app), app.id).toEqual(appPluginPair(app.id).page);
+      expect(pagePairOf(spec.app), app.id).toEqual(
+        agentPluginPair(app.id).page,
+      );
       expect(pagePairOf(roundTripped.app), app.id).toEqual(
         pagePairOf(spec.app),
       );

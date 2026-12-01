@@ -12,7 +12,7 @@
  * the items, the frontend tool `set_earth_header` the agent sets them with,
  * and what each drop-down tells the agent (`toolCards/headerItems`).
  *
- * @module apps/plugins/earth-header
+ * @module agents/plugins/earth-header
  */
 
 import { defineHeaderPlugin } from '../../toolCards/headerItems';

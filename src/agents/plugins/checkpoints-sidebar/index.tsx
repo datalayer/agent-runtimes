@@ -11,7 +11,7 @@
  * with how they were taken, lets a person save one between turns, rewind
  * the conversation to one — the chat reloads its transcript — and drop one.
  *
- * @module apps/plugins/checkpoints-sidebar
+ * @module agents/plugins/checkpoints-sidebar
  */
 
 import { definePlugin } from '@datalayer/reactor';

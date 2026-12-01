@@ -12,7 +12,7 @@
  * never on the shell, so the shell can be replaced (a browser page, a JupyterLab
  * panel) without touching a single plugin.
  *
- * @module apps/core
+ * @module agents/core
  */
 
 import { defineContributionPoint, defineGate } from '@datalayer/reactor';
@@ -23,7 +23,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { ExecutionState } from '@datalayer/jupyter-react/kernel-indicator';
 import type { ToolbarItem } from '@datalayer/primer-addons';
 import type { FrontendToolDefinition } from '../../types/tools';
-import type { AppModeEffect, AppSpec } from '../../types/agentspecs';
+import type { AgentModeEffect, AgentSpec } from '../../types/agentspecs';
 import type { ContextSnapshotData } from '../../types/context';
 import type { AssistantCharacter } from '../../chat/assistant/characters';
 import type { AssistantCharacterData } from '../../chat/assistant/formats/types';
@@ -201,7 +201,7 @@ export type AgentWorkspaceContext = {
   /** Conversation being continued, when there is one. */
   conversationId?: string;
   /**
-   * The thread the chat last sent on, once it has sent: an application's
+   * The thread the chat last sent on, once it has sent: an agent's
    * thread is its session on the runtime, so what reads a running session —
    * the Rules card's *This session* — reads it here. Without it a
    * workspace whose host named no conversation never knew its session, and
@@ -385,7 +385,7 @@ export type ViewControls = {
    * this control from the start and kept it to itself; a host with a
    * message had no way in.
    *
-   * `forwardedProps` go with the run as AG-UI's: an application's page says
+   * `forwardedProps` go with the run as AG-UI's: an agent's page says
    * there what it did besides the message (`agent`). Answers why
    * the message cannot go, when it cannot.
    */
@@ -497,7 +497,7 @@ export type CommandContribution = {
   keybinding?: string;
   args?: readonly CommandArgSpec[];
   /**
-   * Listed in the composer's `/` menu, as an application's commands are.
+   * Listed in the composer's `/` menu, as an agent's commands are.
    * Most commands are not: the menu is for what a person sends,
    * the palette and `/help` for the rest.
    */
@@ -507,7 +507,7 @@ export type CommandContribution = {
 
 /**
  * What goes with every run besides the message, as AG-UI's `forwardedProps`:
- * an application's modes say there which option the person is in. Read when a message is sent, so it says what is true then; what a
+ * an agent's modes say there which option the person is in. Read when a message is sent, so it says what is true then; what a
  * page says with its own message (its action, its files) is merged over it,
  * the `agent` part key by key.
  */
@@ -679,8 +679,8 @@ export const AgentChatHeader =
   defineContributionPoint<ChatHeaderContribution>('agent.chat.header');
 
 /**
- * A session of an application, as the runtime's session API describes it
- * (`GET /api/v1/apps/sessions/{uid}`) and as the record lists it: one
+ * A session of an agent, as the runtime's session API describes it
+ * (`GET /api/v1/agentspecs/sessions/{uid}`) and as the record lists it: one
  * shape, `SessionRow` (`portable/activity`), read through `sessionRowOf` —
  * what a thread's menu entry reads to say whether it applies, and what the
  * thread's header says of the session (its state, where it comes from).
@@ -689,8 +689,8 @@ export type SessionFacts = SessionRow;
 
 /** What a menu entry may do when run: the session API, and the page's ways. */
 export type SessionActionContext = {
-  /** The runtime's session API for this application (`appSessionsClient`). */
-  client: import('../../portable/sessions').AppSessionsClient;
+  /** The runtime's session API for this agent (`agentSessionsClient`). */
+  client: import('../../portable/sessions').AgentSessionsClient;
   /** Open another session as a thread, when the page can. */
   openThread?: (uid: string) => void;
   /** Hand the person a file to save, when the page can. */
@@ -808,7 +808,7 @@ export type AgentBlueprintContribution = {
   createPayload?: Record<string, unknown>;
   /**
    * What the agent is told on top of its spec's system prompt — an
-   * application's instructions — when the page turns it, as a runtime
+   * agent's instructions — when the page turns it, as a runtime
    * appends them.
    */
   instructions?: string;
@@ -822,7 +822,7 @@ export type AgentBlueprintContribution = {
   modeEffect?: (
     chosen: Record<string, string>,
     profile?: string,
-  ) => AppModeEffect;
+  ) => AgentModeEffect;
 };
 
 export const AgentBlueprint =
@@ -837,7 +837,7 @@ export type ChatSuggestionItem = {
   emoji?: string;
   /**
    * The heading it is offered under: openers of one group together, under
-   * its name, those without one first — an application's starter's category.
+   * its name, those without one first — an agent's starter's category.
    */
   group?: string;
 };
@@ -861,11 +861,11 @@ export const AgentChatSuggestion =
  * A character the floating assistant may show: a drawing — one
  * of Datalayer's own or a plugin's — or a character read from a file
  * a person holds the rights to. The catalogue of characters is what
- * the enabled plugins contribute here, and nothing else; an application
+ * the enabled plugins contribute here, and nothing else; an agent
  * names one by id (`interface.avatar`).
  */
 export type AssistantCharacterContribution = {
-  /** Stable id, what an application names. */
+  /** Stable id, what an agent names. */
   id: string;
   character: AssistantCharacter | AssistantCharacterData;
 };
@@ -906,15 +906,15 @@ export {
   type CanvasPartKind,
 } from './canvasParts';
 
-// A component an application adds to the catalog it is drawn with: the components its developer wrote, for its workspace alone.
+// A component an agent adds to the catalog it is drawn with: the components its developer wrote, for its workspace alone.
 export {
   AgentA2uiComponent,
   type A2uiComponentContribution,
 } from './a2uiComponents';
 
-// Where the files of an application's folder are served: said
+// Where the files of an agent's folder are served: said
 // by the page side its package carries.
-export { AgentAppFiles, type AppFilesContribution } from './appFiles';
+export { AgentAgentFiles, type AgentFilesContribution } from './agentFiles';
 
 /**
  * The per-example chat extras a host feeds the Agent's conversation live.
@@ -951,7 +951,7 @@ export type AgentChatExtrasValue = {
    * wherever it runs — on a runtime too, where the plugins' bundles are not
    * otherwise given — each tool running its command on this workspace's
    * reactor: the host page's (`host`), which an embedded
-   * application calls as `host_<name>`.
+   * agent calls as `host_<name>`.
    */
   agentToolBundles?: string[];
   /**
@@ -990,7 +990,7 @@ export type AgentChatExtrasValue = {
    */
   hideOpeners?: boolean;
   /**
-   * Openers in place of the contributed ones, live: what an application
+   * Openers in place of the contributed ones, live: what an agent
    * offers with the profile picked in its composer — the empty
    * chat offers these, and changes them when the profile changes, without
    * rebuilding the reactor. `hiddenOpeners` still applies.
@@ -1254,20 +1254,20 @@ export const AgentCommand =
   defineContributionPoint<CommandContribution>('agent.command');
 
 /**
- * The application a workspace draws, as its renderer says it: its Appspec in
- * the words the person reads. What a host's plugin reads of the application
+ * The agent a workspace draws, as its renderer says it: its Agentspec in
+ * the words the person reads. What a host's plugin reads of the agent
  * it was added to — its name, its face, its `presentation` — without the
- * host having read the spec itself (`<AIApplication app="marketer-anonymous-shared">`
- * reads a name). One per workspace, contributed by `AppRenderer`; none in a
- * workspace that draws no application.
+ * host having read the spec itself (`<Agent agent="marketer-anonymous-shared">`
+ * reads a name). One per workspace, contributed by `AgentRenderer`; none in a
+ * workspace that draws no agent.
  */
-export type ApplicationContribution = {
-  app: AppSpec;
+export type WorkspaceAgentContribution = {
+  app: AgentSpec;
 };
 
-/** The application the workspace draws (`ApplicationContribution`). */
-export const AgentApplication =
-  defineContributionPoint<ApplicationContribution>('agent.application');
+/** The agent the workspace draws (`WorkspaceAgentContribution`). */
+export const WorkspaceAgent =
+  defineContributionPoint<WorkspaceAgentContribution>('agent.agent');
 
 /** What goes with every run besides the message (`forwardedProps`). */
 export const AgentRunProps =
@@ -1325,7 +1325,7 @@ export const AgentSlots = {
   chatHeader: 'agent.chatHeader',
   /**
    * Who answers, in the chat's title bar: what stands in place of the agent's
-   * face and name the chat draws itself (`apps/plugins/agent-identity`: the
+   * face and name the chat draws itself (`agents/plugins/agent-identity`: the
    * agent's emoji, name and what it does, from its presentation). The status
    * beside it (*Ready*) and the (i) stay the chat's. Empty, the chat names the
    * agent as it always has.
@@ -1335,7 +1335,7 @@ export const AgentSlots = {
    * The trailing end of the chat's title bar: items placed after the chat's
    * own controls, full screen included, and kept on the bar however narrow
    * it is (pinned, never in its "…" menu) — what must be found at the right
-   * edge, such as the agent chooser (`apps/plugins/agent-chooser`). The same
+   * edge, such as the agent chooser (`agents/plugins/agent-chooser`). The same
    * toolbar as `chatHeader`'s items, at its end.
    */
   chatHeaderEnd: 'agent.chatHeader.end',
@@ -1381,7 +1381,7 @@ export const AgentSlots = {
    * workspace from a portal — the command palette does — so the slot only has
    * to exist somewhere the reactor is running. It is `root` rather than
    * `agent.root` because it is the reactor's convention rather than the Agent's:
-   * the music and CMS applications render the same name for the same plugins.
+   * the music and CMS agents render the same name for the same plugins.
    */
   root: 'root',
   /**
@@ -1394,7 +1394,7 @@ export const AgentSlots = {
   sidebar: 'agent.sidebar',
   /**
    * The leading edge, beside the view: what is said *about* the work rather
-   * than part of it — a host's presentation of the application, a guide.
+   * than part of it — a host's presentation of the agent, a guide.
    *
    * Closed until the person opens it: the shell draws its toggle (leading
    * the chat's title bar, before the agent's name, or leading the
@@ -1408,21 +1408,21 @@ export const AgentSlots = {
   /**
    * The trailing edge, beside the view: what the agent builds beside the
    * conversation — its UI placed `right`, such as the deck or the sheet it
-   * makes in the page. The left panel's twin (`apps/shell/SidePanel`): closed
+   * makes in the page. The left panel's twin (`agents/shell/SidePanel`): closed
    * until the person or the agent opens it, its toggle trailing the chat's
    * title bar, over the view in a narrow workspace.
    */
   rightPanel: 'agent.rightPanel',
   /**
    * Over the view, inside its bounds: what slides in from one of its edges
-   * for a moment — the agent's notices (`apps/plugins/notices`). Never over
+   * for a moment — the agent's notices (`agents/plugins/notices`). Never over
    * the page around the workspace.
    */
   viewOverlay: 'agent.viewOverlay',
   /**
-   * Inside the Composer's full-screen portal (`apps/plugins/composer-portal`):
-   * how the application is built, drawn by its host — the Studio's Canvas,
-   * its spec and its Python, read only. Given `{ app }`, the Appspec shown.
+   * Inside the Composer's full-screen portal (`agents/plugins/composer-portal`):
+   * how the agent is built, drawn by its host — the Studio's Canvas,
+   * its spec and its Python, read only. Given `{ agent }`, the Agentspec shown.
    * Empty, the portal draws its own spec and Python (`ComposerSource`).
    */
   composerView: 'agent.composerView',
@@ -1593,7 +1593,7 @@ export type ChatTurnSnapshot = {
   assistant?: string;
   /**
    * The conversation the turn belongs to, as the runtime knows it (AG-UI's
-   * thread) — what an application's record keeps its session under, and
+   * thread) — what an agent's record keeps its session under, and
    * what feedback on it names. Absent when the chat does not say.
    */
   thread?: string;
@@ -1614,7 +1614,7 @@ export type ChatTurnSnapshot = {
 /**
  * One message of the conversation, as a page shows it: a
  * person's or the assistant's words, or a tool the assistant called — what
- * the Chat component draws, bound to a chat application's `/messages`.
+ * the Chat component draws, bound to a chat agent's `/messages`.
  */
 export type ConversationEntry =
   | { role: 'user' | 'assistant'; text: string }
@@ -1636,7 +1636,7 @@ export type ChatTurnContribution = {
    */
   conversation: ReadonlySignal<ConversationEntry[]>;
   /**
-   * What the application is doing, as its chat says it beside its face
+   * What the agent is doing, as its chat says it beside its face
    * — waiting for the person on an approval, paused when its
    * deployment is — for whoever acts it out away from the chat: the
    * floating assistant.

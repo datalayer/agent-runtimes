@@ -5,7 +5,7 @@
 
 /**
  * A member's connections, as the team graph draws them, read from its
- * Appspec: each connection names an MCP server, whose spec gives its name,
+ * Agentspec: each connection names an MCP server, whose spec gives its name,
  * its mark (`icon`, as `SpecMark` draws it) and, from the server's actions,
  * the names of its tools.
  *
@@ -14,7 +14,7 @@
 
 import { MCP_SERVER_LIBRARY } from '../../specs/mcpServers';
 import { SERVER_ACTIONS } from '../../specs/actions';
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 import { connectionOfTool, type A2ATeamConnection } from './a2aTeamFlow';
 import type { ToolClass } from '../inspector/agentSpans';
 
@@ -25,12 +25,12 @@ const idOf = (ref: string): string => {
 };
 
 /**
- * The connections of an application, each with its server's name and mark
+ * The connections of an agent, each with its server's name and mark
  * and its tools. A connection to a server the catalogue does not have is
  * left out: there is nothing to draw it with.
  */
 export function teamConnectionsOf(
-  app: Pick<AppSpec, 'connections'>,
+  app: Pick<AgentSpec, 'connections'>,
 ): A2ATeamConnection[] {
   const connections: A2ATeamConnection[] = [];
   for (const connection of app.connections ?? []) {

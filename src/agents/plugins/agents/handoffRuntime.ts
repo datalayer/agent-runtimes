@@ -11,7 +11,7 @@
  * page redeems it and configures this plugin from it, so the switch shows the
  * session's place selected and every other place held.
  *
- * @module apps/plugins/agents/handoffRuntime
+ * @module agents/plugins/agents/handoffRuntime
  */
 
 import type { AgentsConfig } from './plugin';

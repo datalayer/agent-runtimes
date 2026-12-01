@@ -4,11 +4,11 @@
  */
 
 /**
- * An embedded application's conversation, picked up again after the host's
+ * An embedded agent's conversation, picked up again after the host's
  * page reloads.
  *
  * The session an embed opened is kept by its uid in the host page's own
- * storage, under the application version and the visit its embed token names —
+ * storage, under the agent version and the visit its embed token names —
  * the host's server issues the reloaded page a token for the same visit.
  * After the reload, the session is asked for its conversation on the
  * agent-runtimes server that holds it, with that token, and the chat draws
@@ -16,21 +16,21 @@
  * forgotten and said once; a new one starts.
  *
  * Kept in memory as well, for as long as the page lives: a token renewed
- * for the visit redraws the application, which goes on with its session
+ * for the visit redraws the agent, which goes on with its session
  * even when the host keeps nothing (`resume="false"`).
  *
  * Pure but for the storage and the request, each given or guarded: the page
  * works without storage.
  *
- * @module apps/embed/embedSession
+ * @module agents/embed/embedSession
  */
 
 import type { ChatMessage } from '../../types/messages';
 import { windowTurnErrorOf } from '../../chat/base/agentWindow';
 import { messagesOfThread } from '../../portable/thread';
 
-/** Where a visit's session is kept in the host's storage: `<prefix>:<app>:<version>:<visit>`. */
-export const EMBED_SESSION_KEY_PREFIX = 'datalayer-app:session';
+/** Where a visit's session is kept in the host's storage: `<prefix>:<agent>:<version>:<visit>`. */
+export const EMBED_SESSION_KEY_PREFIX = 'datalayer-agent:session';
 
 /**
  * The visit an embed token was issued for: its `visit` claim, read without
@@ -57,9 +57,9 @@ export function visitOfToken(token: string | undefined): string | undefined {
 /**
  * The key a visit's session is kept under.
  *
- * The application version is part of its identity here. A kept session was
+ * The agent version is part of its identity here. A kept session was
  * created with that version's instructions; resuming it after a bundled demo
- * or deployed Appspec changes silently keeps the old system prompt alive,
+ * or deployed Agentspec changes silently keeps the old system prompt alive,
  * even though the page is drawing the new UI and tools.
  */
 export function embedSessionKey(
@@ -148,7 +148,7 @@ export type Reattached =
   | { kind: 'gone'; uid: string };
 
 /**
- * Ask the server that runs the application for a session's conversation,
+ * Ask the server that runs the agent for a session's conversation,
  * with the visit's token. Anything but an answer — a session the runtime
  * let go, another visit's, a token refused, a server out of reach — is
  * `gone`: a new session starts.
@@ -166,7 +166,7 @@ export async function reattachSession({
 }): Promise<Reattached> {
   try {
     const response = await fetcher(
-      `${serverUrl.replace(/\/+$/, '')}/api/v1/apps/sessions/${encodeURIComponent(uid)}/messages`,
+      `${serverUrl.replace(/\/+$/, '')}/api/v1/agentspecs/sessions/${encodeURIComponent(uid)}/messages`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
     if (!response.ok) {
@@ -181,10 +181,10 @@ export async function reattachSession({
 
 /** Said when a window message is posted before the conversation has started. */
 export const WINDOW_NOT_YET =
-  'The application takes a window message once its conversation has started, on its own server (the "server" attribute).';
+  'The agent takes a window message once its conversation has started, on its own server (the "server" attribute).';
 
 /**
- * Post a window message to a session: its code's `@app.window`
+ * Post a window message to a session: its code's `@agent.window`
  * runs on it. What the code tells the page back arrives on the
  * conversation's ui socket (RU-W), raised as any window message
  * is; refused — the runtime's sentence — when the session or its code takes
@@ -204,7 +204,7 @@ export async function postWindowMessage({
   fetcher?: typeof fetch;
 }): Promise<void> {
   const response = await fetcher(
-    `${serverUrl.replace(/\/+$/, '')}/api/v1/apps/sessions/${encodeURIComponent(uid)}/window`,
+    `${serverUrl.replace(/\/+$/, '')}/api/v1/agentspecs/sessions/${encodeURIComponent(uid)}/window`,
     {
       method: 'POST',
       headers: {

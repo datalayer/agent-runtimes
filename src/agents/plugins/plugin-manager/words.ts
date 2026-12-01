@@ -5,10 +5,10 @@
 
 /**
  * What the plugins manager's button and its dialog say, and the names it
- * protects (`apps/plugins/plugin-manager`). A module of its own, without
+ * protects (`agents/plugins/plugin-manager`). A module of its own, without
  * Reactor's manager, so a host's button reads them without loading the list.
  *
- * @module apps/plugins/plugin-manager/words
+ * @module agents/plugins/plugin-manager/words
  */
 
 /** The name the plugin registers under (`@datalayer/agent-plugin-<id>`). */
@@ -48,6 +48,6 @@ export const PLUGIN_MANAGER_WORDS = {
   open: 'Plugins',
   title: 'Plugins',
   subtitle:
-    'Every plugin this page runs. Switch one off and back on while the application runs.',
+    'Every plugin this page runs. Switch one off and back on while the agent runs.',
   none: 'No plugins run on this page.',
 } as const;

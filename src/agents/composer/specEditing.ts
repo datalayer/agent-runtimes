@@ -10,16 +10,16 @@
  * when you rest on it, every refusal underlined on its own line with a mark
  * in the gutter, and the line a check opened the editor at.
  *
- * One editor, three specs. The application's (`AppYamlEditor`), a scene's
+ * One editor, three specs. The agent's (`AgentYamlEditor`), a scene's
  * and its stage pass their own completion, their own
  * hover and their own checks; everything a person feels — where the
  * underline falls, when the completion opens, what the tooltip looks like —
  * is here and is the same for all of them.
  *
- * Pure of the specs themselves: it knows nothing of an Appspec or a scene,
+ * Pure of the specs themselves: it knows nothing of an Agentspec or a scene,
  * only how to ask.
  *
- * @module apps/composer/specEditing
+ * @module agents/composer/specEditing
  */
 
 import {
@@ -29,7 +29,7 @@ import {
 import { linter, lintGutter, type Diagnostic } from '@codemirror/lint';
 import { EditorView, ViewPlugin, hoverTooltip } from '@codemirror/view';
 import type { Extension } from '@codemirror/state';
-import { lineOfProblem, type SpecCompletion } from './appSpecLanguage';
+import { lineOfProblem, type SpecCompletion } from './agentSpecLanguage';
 
 /** What the editor asks of the spec it edits. */
 export type SpecEditing = {

@@ -11,7 +11,7 @@
  *
  * A row says what a server or a skill is, its state in words, why it is off,
  * and whether the conversation has it on — the runtime's equipment (an
- * application's, `useEquipment`), its MCP servers with their tools (its
+ * agent's, `useEquipment`), its MCP servers with their tools (its
  * config), their live status, and what the conversation switched on. A row
  * whose switch cannot be used says why (`locked`): the runtime's reason or
  * the spec's, never "disabled without an account" for what the runtime
@@ -46,7 +46,7 @@ export const EQUIPMENT_WORDS = {
   declared:
     'As its spec declares them: its runtime has not said their state yet.',
   model: 'Model',
-  modelChosen: 'Chosen by the application: its model is the same for everyone.',
+  modelChosen: 'Chosen by the agent: its model is the same for everyone.',
   servers: 'MCP servers',
   skills: 'Skills',
   none: { servers: 'It uses no MCP server.', skills: 'It has no skill.' },
@@ -143,7 +143,7 @@ export type EquipmentLists = {
 
 /** Everything the rows are made from; any may be missing. */
 export type EquipmentSources = {
-  /** An application's equipment: its runtime's answer, or its spec's list. */
+  /** An agent's equipment: its runtime's answer, or its spec's list. */
   equipment?: Pick<Equipment, 'source' | 'servers' | 'skills'>;
   /** The runtime's MCP servers, with their tools. */
   mcpServers?: MCPServerConfig[];
@@ -242,7 +242,7 @@ export function enabledToolsOf(
   return enabled?.get(serverId) ?? new Set(toolNames);
 }
 
-/** An application's MCP server as a row, from its equipment alone. */
+/** An agent's MCP server as a row, from its equipment alone. */
 export function serverRow(server: EquipmentServer): EquipmentRow {
   const state = server.state;
   return {
@@ -262,7 +262,7 @@ export function serverRow(server: EquipmentServer): EquipmentRow {
   };
 }
 
-/** An application's skill as a row, from its equipment alone. */
+/** An agent's skill as a row, from its equipment alone. */
 export function skillRow(skill: EquipmentSkill): EquipmentRow {
   const state = skill.state;
   return {
@@ -315,11 +315,11 @@ function serverRows(sources: EquipmentSources): ServerRow[] {
     }
   };
   declared.forEach(each => add(each.id));
-  // An application that says its servers lists those alone: a runtime that
+  // An agent that says its servers lists those alone: a runtime that
   // others share (the Anonymous Shared Runtime of the home page) runs the other
   // agents' servers too, and the Accountant listed Terra's earthdata (the
   // user, 28 November 2026). The runtime's config and status then only say
-  // the state and the tools of the application's own.
+  // the state and the tools of the agent's own.
   if (!sources.equipment) {
     config.forEach(each => add(each.id));
     status.forEach(each => add(each.id));

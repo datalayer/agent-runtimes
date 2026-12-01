@@ -9,7 +9,7 @@
  * What its handler returned, or — when the handler throws — a failure, the
  * tool and what failed in a sentence. Sent back either way, so the run goes
  * on and the runtime can count a failure: it ends a turn whose page tool
- * failed twice (`agent_runtimes.apps.page_tools`). A call left without a
+ * failed twice (`agent_runtimes.agents.page_tools`). A call left without a
  * result stopped the run where it stood.
  *
  * @module chat/base/pageTool

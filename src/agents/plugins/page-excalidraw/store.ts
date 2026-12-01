@@ -12,7 +12,7 @@
  * a read answers it. It is not kept beyond the page: a restored
  * conversation replays the agent's calls, not the person's strokes.
  *
- * @module apps/plugins/page-excalidraw/store
+ * @module agents/plugins/page-excalidraw/store
  */
 
 import {

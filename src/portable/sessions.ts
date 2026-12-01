@@ -5,7 +5,7 @@
 
 /**
  * The clients a native app talks to a runtime with: an application's
- * sessions (`/api/v1/apps/sessions`, the Session API) and a standalone agent's
+ * sessions (`/api/v1/agentspecs/sessions`, the Session API) and a standalone agent's
  * AG-UI mount (`/api/v1/ag-ui/{agent}/`). Each streaming route's events are
  * handed to `onEvent` as they arrive (`readRunStream`); a refusal is thrown
  * as a `RuntimeRefusal` with its status and the runtime's own sentence.
@@ -63,7 +63,7 @@ export type SessionStart = {
 
 /**
  * One switch of a conversation, as the session API takes it
- * (`PUT /api/v1/apps/sessions/{uid}/switches`): for that conversation alone.
+ * (`PUT /api/v1/agentspecs/sessions/{uid}/switches`): for that conversation alone.
  */
 export type ConversationSwitch =
   | { kind: 'server'; server: string; enabled: boolean }
@@ -157,7 +157,7 @@ function clientOf({
 }
 
 const at = (uid: string): string =>
-  `/api/v1/apps/sessions/${encodeURIComponent(uid)}`;
+  `/api/v1/agentspecs/sessions/${encodeURIComponent(uid)}`;
 
 /**
  * An application's sessions on the runtime that runs it: start, message,
@@ -173,7 +173,7 @@ export function appSessionsClient(options: RuntimeClientOptions) {
     /** Start a session with its first message. */
     start: (start: SessionStart, streaming: StreamOptions) =>
       stream(
-        '/api/v1/apps/sessions',
+        '/api/v1/agentspecs/sessions',
         {
           agent: start.agent,
           ...(start.deploymentUid
@@ -216,7 +216,7 @@ export function appSessionsClient(options: RuntimeClientOptions) {
         }
       }
       const search = query.toString();
-      return json(`/api/v1/apps/sessions${search ? `?${search}` : ''}`);
+      return json(`/api/v1/agentspecs/sessions${search ? `?${search}` : ''}`);
     },
     /** Swap the session's agent in place: the new agent is told in a sentence, said back. */
     swap: (uid: string, agent: string) =>
@@ -256,7 +256,7 @@ export function appSessionsClient(options: RuntimeClientOptions) {
       }
       const search = query.toString();
       const response = await fetcher(
-        `${root}/api/v1/apps/sessions/import${search ? `?${search}` : ''}`,
+        `${root}/api/v1/agentspecs/sessions/import${search ? `?${search}` : ''}`,
         {
           method: 'POST',
           headers: headers({ 'Content-Type': 'application/x-ndjson' }),

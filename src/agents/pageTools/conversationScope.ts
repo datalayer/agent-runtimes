@@ -14,7 +14,7 @@
  * (`withConversation`, the call's `context`), and a panel reads it from its
  * workspace (`conversationKeyOf`): both from the same two facts.
  *
- * @module apps/pageTools/conversationScope
+ * @module agents/pageTools/conversationScope
  */
 
 import type {

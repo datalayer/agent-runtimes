@@ -109,11 +109,11 @@ describe('the Personal Agent Protocol group', () => {
   });
 });
 
-describe('the examples merged from the second examples folder, and the AIApplication one', () => {
+describe('the examples merged from the second examples folder, and the Agent one', () => {
   it('are registered once, each in its group', () => {
     const ids = getExampleEntries().map(entry => entry.id);
     for (const [id, group] of [
-      ['AgentApplicationExample', 'Agent'],
+      ['AgentUiExample', 'Agent'],
       ['DatalayerNotebookExample', 'Notebook'],
       ['NotebookMutationsKernel', 'Notebook'],
       ['NotebookMutationsServiceManager', 'Notebook'],

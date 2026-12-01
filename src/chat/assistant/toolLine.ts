@@ -23,7 +23,7 @@ import { ENGLISH_CHAT_WORDS, type ChatWords } from '../words';
  */
 export type BalloonDisplay = 'history' | 'current';
 
-/** The two displays, in the Appspec's order (`interface.balloon`). */
+/** The two displays, in the Agentspec's order (`interface.balloon`). */
 export const BALLOON_DISPLAYS: readonly BalloonDisplay[] = [
   'history',
   'current',

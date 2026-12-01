@@ -209,7 +209,7 @@ const EphemeralDocument = React.lazy(() =>
 // The agent's details (its context charts draw with ECharts) and the
 // companion notebook (JupyterLab's notebook) are opened by a click, not drawn
 // with the conversation: each is its own chunk, fetched when first shown, so
-// a chat — and an embedded application — loads without them.
+// a chat — and an embedded agent — loads without them.
 // A chunk that cannot load says so where the view would be.
 const loadAgentDetails = () =>
   import('../../agents/AgentDetails').then(m => ({ default: m.AgentDetails }));
@@ -394,7 +394,7 @@ function ThemedChatBoundary({
     ...(resolvedMode === 'dark'
       ? themeConfig.themeStyles.dark
       : themeConfig.themeStyles.light),
-    // What the host lays over the theme: an application's accent.
+    // What the host lays over the theme: an agent's accent.
     ...themeOverrides?.[resolvedMode],
   };
   const themeBackground =
@@ -1535,7 +1535,7 @@ function ChatBaseInner({
     if (!aiAgentsAuthToken) {
       return;
     }
-    // A deployment's runtime and the visitors' answer only the application's
+    // A deployment's runtime and the visitors' answer only the agent's
     // own routes (OwnRoutesOnly): their token — a visitor's, an embed's — is
     // not one ai-agents takes, and the socket was refused (403).
     if (protocolConfig?.ownRoutesOnly) {
@@ -1903,7 +1903,7 @@ function ChatBaseInner({
   const [historyLoaded, setHistoryLoaded] = useState(!historyScopeId);
   const [historyRefreshTick, setHistoryRefreshTick] = useState(0);
   const historyRetryAttemptsRef = useRef<Map<string, number>>(new Map());
-  // The steps of an application's code shown so far, as displays (patched
+  // The steps of an agent's code shown so far, as displays (patched
   // as they stream), and the elements it showed.
   const uiStepsRef = useRef<UiModel>(emptyUiModel());
   const uiElementsRef = useRef<Set<string>>(new Set());
@@ -2342,7 +2342,7 @@ function ChatBaseInner({
   useEffect(() => {
     onContextSnapshot?.(agentUsage);
   }, [agentUsage, onContextSnapshot]);
-  // Never on a runtime held to the application's own routes: it answers no
+  // Never on a runtime held to the agent's own routes: it answers no
   // sandbox socket (OwnRoutesOnly).
   const sandboxStatusQuery = useSandbox(
     configQueriesEnabled && showHeader && !protocol?.ownRoutesOnly,
@@ -2768,8 +2768,8 @@ function ChatBaseInner({
     ? protocol.configEndpoint.replace(/\/api\/v1\/(config|configure)\/?$/, '')
     : (protocol?.endpoint?.replace(/\/api\/v1\/.*$/, '') ?? '');
   /*
-   * Not on a runtime held to the application's own routes (OwnRoutesOnly): it
-   * answers no monitoring stream, and an application's session asks its
+   * Not on a runtime held to the agent's own routes (OwnRoutesOnly): it
+   * answers no monitoring stream, and an agent's session asks its
    * approvals in the conversation, over its ui socket.
    */
   useAgentRuntimeWebSocket({
@@ -4179,7 +4179,7 @@ function ChatBaseInner({
     async (
       messageOverride?: string,
       // AG-UI's: what goes with the run besides the conversation — an
-      // application's page says there what it did.
+      // agent's page says there what it did.
       forwardedPropsGiven?: Record<string, unknown>,
       // How the message was heard, when it was said.
       spokenGiven?: SpokenMetadata,
@@ -4452,7 +4452,7 @@ function ChatBaseInner({
   ]);
 
   // ---- handleStop ----
-  // Spoken over, an application's session is told so and
+  // Spoken over, an agent's session is told so and
   // stays open; Stop leaves it to be resumed.
   const stopTurn = useCallback(
     (spokenOver: boolean) => {
@@ -4573,7 +4573,7 @@ function ChatBaseInner({
   );
 
   // What an agent's own UI plugin's card sends as the person's next turn
-  // (*Choose this trip*, *Approve these matches*): `apps/toolCards`.
+  // (*Choose this trip*, *Approve these matches*): `agents/toolCards`.
   const sendFromCard = useCallback<ToolCardSend>(
     message => {
       void handleSend(message);
@@ -4625,7 +4625,7 @@ function ChatBaseInner({
       voiceLevel: playbackLevel,
       // The answer spoken over, marked for a host's own composer.
       markInterrupted,
-      // Spoken over: the run ends, the application's session stays open.
+      // Spoken over: the run ends, the agent's session stays open.
       interrupt: handleSpokenOver,
     });
     return () => {
@@ -5219,11 +5219,11 @@ function ChatBaseInner({
         // Hands-free: the run in progress, stopped when the
         // person speaks over it, and the answer marked interrupted.
         running={isLoading}
-        // Spoken over, the application's session stays open.
+        // Spoken over, the agent's session stays open.
         onStopRun={handleSpokenOver}
         onInterrupted={markInterrupted}
         onInterimChange={setVoiceInterim}
-        // The menu offers when answers are heard where the application
+        // The menu offers when answers are heard where the agent
         // lets them be.
         answers={Boolean(
           voice?.output && voice.output !== 'off' && voice.speechUrl,
@@ -5303,9 +5303,9 @@ function ChatBaseInner({
       padding={padding}
       onSend={() => handleSend()}
       onStop={handleStop}
-      // Each thread a session (`appSessions`): its turn stopped is its
+      // Each thread a session (`agentSessions`): its turn stopped is its
       // session paused, until resumed.
-      stopPausesSession={Boolean(protocol?.appSessions)}
+      stopPausesSession={Boolean(protocol?.agentSessions)}
       disableInputPrompt={
         disableInputPrompt || disabled || !!overlay || launching
       }
@@ -5314,7 +5314,7 @@ function ChatBaseInner({
       promptCommands={promptCommands}
       // The runtime's memory of what was sent to this agent, for the arrow
       // keys — part of the same initial state as the models and tools.
-      // Without what the runtime told the application before a personal
+      // Without what the runtime told the agent before a personal
       // agent's request (`askedOf`): the person never wrote it.
       promptHistory={configQuery.data?.promptHistory?.map(askedOf)}
       showTokenUsage={showTokenUsage}

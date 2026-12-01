@@ -10,7 +10,7 @@
  * there … Unify the left one with the existing leftPanel"):
  *
  * - the **left** one (`AgentSlots.leftPanel`): what is said about the work —
- *   a host's presentation of the application — and the agent's UI placed
+ *   a host's presentation of the agent — and the agent's UI placed
  *   `left`;
  * - the **right** one (`AgentSlots.rightPanel`): what the agent builds beside
  *   the conversation — the UI placed `right`, such as the deck or the sheet
@@ -41,12 +41,12 @@
  * over closes them.
  *
  * A component says how it shows with its `panel` (`AgentSidePanelComponent`):
- * its toggle's name, whether it has anything to show for the application,
+ * its toggle's name, whether it has anything to show for the agent,
  * whether it draws its own Close control (then the shell draws none, so that
  * there is always exactly one), the width it needs, and the tools whose
  * calls open the panel.
  *
- * @module apps/shell/SidePanel
+ * @module agents/shell/SidePanel
  */
 
 import { lastReveal, subscribeReveal } from './sidePanelReveal';
@@ -69,8 +69,8 @@ import {
   useSlotComponents,
   type ReactorSlotComponent,
 } from '@datalayer/reactor/react';
-import type { AppSpec } from '../../types/agentspecs';
-import { AgentApplication, AgentSlots } from '../core';
+import type { AgentSpec } from '../../types/agentspecs';
+import { WorkspaceAgent, AgentSlots } from '../core';
 import { toolPattern } from '../toolCards/kit';
 import {
   ToolResultsContext,
@@ -97,16 +97,16 @@ export const CLOSE_SIDE_PANEL = 'close_side_panel';
 export type AgentSidePanel = {
   /**
    * Its name, on its toggle: said to a screen reader and shown on hover
-   * (*About the Marketer*). A function reads it off the application.
+   * (*About the Marketer*). A function reads it off the agent.
    */
-  label: string | ((application: AppSpec | undefined) => string);
+  label: string | ((application: AgentSpec | undefined) => string);
   /** A line icon (an octicon) for its toggle, in place of the sidebar's. */
   icon?: ElementType;
   /**
-   * Whether it has anything to show for the application the workspace draws
+   * Whether it has anything to show for the agent the workspace draws
    * (none when it draws none). Always, when unsaid.
    */
-  when?: (application: AppSpec | undefined) => boolean;
+  when?: (application: AgentSpec | undefined) => boolean;
   /**
    * Whether the component draws its own Close control, calling the `close`
    * it is handed: the shell then draws none. Mark that control with
@@ -140,8 +140,8 @@ export type SidePanelTab = {
 
 /** What a component of a side panel is rendered with. */
 export type AgentSidePanelProps = Record<string, unknown> & {
-  /** The application the workspace draws, when it draws one. */
-  application: AppSpec | undefined;
+  /** The agent the workspace draws, when it draws one. */
+  application: AgentSpec | undefined;
   /** Which side it is on. */
   side: SidePanelSide;
   /** Whether the panel is open. */
@@ -189,10 +189,10 @@ export const SIDE_PANEL_VIEW_MIN = 480;
 /** How long a panel takes to open or close. */
 export const SIDE_PANEL_MOTION = '200ms';
 
-/** The components that have something to show for an application, in the slot's order. */
+/** The components that have something to show for an agent, in the slot's order. */
 export function sidePanelShown(
   components: ReadonlyArray<AgentSidePanelComponent>,
-  application: AppSpec | undefined,
+  application: AgentSpec | undefined,
 ): AgentSidePanelComponent[] {
   return components.filter(component =>
     component.panel?.when ? component.panel.when(application) : true,
@@ -202,7 +202,7 @@ export function sidePanelShown(
 /** The toggle's name: the first component's, or *Panel* when it names none. */
 export function sidePanelLabel(
   components: ReadonlyArray<AgentSidePanelComponent>,
-  application: AppSpec | undefined,
+  application: AgentSpec | undefined,
 ): string {
   const label = components[0]?.panel?.label;
   return (typeof label === 'function' ? label(application) : label) || 'Panel';
@@ -305,8 +305,8 @@ export type SidePanelState = {
   side: SidePanelSide;
   /** What has something to show: empty, there is no toggle and no panel. */
   components: AgentSidePanelComponent[];
-  /** The application the workspace draws, when it draws one. */
-  application: AppSpec | undefined;
+  /** The agent the workspace draws, when it draws one. */
+  application: AgentSpec | undefined;
   open: boolean;
   setOpen: (open: boolean) => void;
   /** The toggle's name. */
@@ -364,12 +364,12 @@ function useConversationCalls(names: readonly string[]): {
   );
 }
 
-/** A workspace's side panel: what fills its slot for this application, closed to start with. */
+/** A workspace's side panel: what fills its slot for this agent, closed to start with. */
 export function useSidePanel(side: SidePanelSide): SidePanelState {
   const slot = useSlotComponents(
     SIDE_PANEL_SLOTS[side],
   ) as AgentSidePanelComponent[];
-  const application = useContributions(AgentApplication)[0]?.value.app;
+  const application = useContributions(WorkspaceAgent)[0]?.value.app;
   const components = useMemo(
     () => sidePanelShown(slot, application),
     [slot, application],

@@ -16,7 +16,7 @@
  * Lazy, waiting on the document toolbar point — a workspace where nobody opens
  * a document never fetches it.
  *
- * @module apps/plugins/document-toolbar
+ * @module agents/plugins/document-toolbar
  */
 
 import { defineLazyPlugin, onContributionPoint } from '@datalayer/reactor';

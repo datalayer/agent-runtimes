@@ -10,8 +10,8 @@
  * closed by one Close control (its component's own, else the shell's) or by
  * Escape, the focus moved in on opening and back to the toggle on closing;
  * with nothing to show (`panel.when`) no toggle and no panel; and the
- * application the workspace draws, said to the host's plugins
- * (`AgentApplication`).
+ * agent the workspace draws, said to the host's plugins
+ * (`WorkspaceAgent`).
  */
 
 import React, { act } from 'react';
@@ -26,7 +26,7 @@ import {
   registerReactor,
   type ReactorReactOutput,
 } from '@datalayer/reactor/react';
-import { AgentApplication, AgentSlots } from '../core';
+import { WorkspaceAgent, AgentSlots } from '../core';
 import {
   LeftPanel,
   LeftPanelToggle,
@@ -36,10 +36,14 @@ import {
   type AgentLeftPanelComponent,
   type AgentLeftPanelProps,
 } from '../shell/LeftPanel';
-import { appExtension, applicationPlugin } from '../agents/AppRenderer';
-import { agentAppspec } from '../AIApplication';
-import { emptyAppspec, parseAppspec, dumpAppspec } from '../agents/appspec';
-import type { AppSpec } from '../../types/agentspecs';
+import { agentExtension, workspaceAgentPlugin } from '../agents/AgentRenderer';
+import { specOfAgent } from '../Agent';
+import {
+  emptyAgentspec,
+  parseAgentspec,
+  dumpAgentspec,
+} from '../agents/agentspec';
+import type { AgentSpec } from '../../types/agentspecs';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -55,8 +59,8 @@ afterEach(() => {
   registerReactor(null);
 });
 
-const presented = (presentation = 'What it is.'): AppSpec => {
-  const app = emptyAppspec('chat');
+const presented = (presentation = 'What it is.'): AgentSpec => {
+  const app = emptyAgentspec('chat');
   app.id = 'marketer-anonymous-shared';
   app.name = 'Marketer';
   app.presentation = presentation;
@@ -73,7 +77,7 @@ const mounted: string[] = [];
 const about: AgentLeftPanelComponent = {
   id: 'about',
   slot: AgentSlots.leftPanel,
-  Component: ({ application }: { application?: AppSpec }) => {
+  Component: ({ application }: { application?: AgentSpec }) => {
     React.useEffect(() => {
       mounted.push('about');
     }, []);
@@ -125,7 +129,7 @@ function render(plugins: PluginRef[]) {
 }
 
 describe('the left panel', () => {
-  it('shows what has something to show for the application, named by the first', () => {
+  it('shows what has something to show for the agent, named by the first', () => {
     const bare: AgentLeftPanelComponent = {
       id: 'bare',
       slot: AgentSlots.leftPanel,
@@ -141,7 +145,7 @@ describe('the left panel', () => {
   it('is closed to start with, its toggle opens it, and the toggle is gone while it is open', () => {
     mounted.length = 0;
     const app = presented('Plans and drafts.');
-    const page = render([applicationPlugin(app, app), aboutPlugin]);
+    const page = render([workspaceAgentPlugin(app, app), aboutPlugin]);
     const toggle = page.querySelector<HTMLButtonElement>(
       '[data-agent-left-panel-toggle]',
     )!;
@@ -184,7 +188,7 @@ describe('the left panel', () => {
 
   it('closes on Escape from inside it, the focus back on its toggle', () => {
     const app = presented();
-    const page = render([applicationPlugin(app, app), aboutPlugin]);
+    const page = render([workspaceAgentPlugin(app, app), aboutPlugin]);
     const panel = page.querySelector<HTMLElement>('[data-agent-left-panel]')!;
     act(() =>
       page
@@ -239,7 +243,7 @@ describe('the left panel', () => {
       build: () => ({ components: [closing] }),
     }) as PluginRef;
     const app = presented();
-    const page = render([applicationPlugin(app, app), plugin]);
+    const page = render([workspaceAgentPlugin(app, app), plugin]);
     const panel = page.querySelector<HTMLElement>('[data-agent-left-panel]')!;
     act(() =>
       page
@@ -271,47 +275,49 @@ describe('the left panel', () => {
   });
 
   it('has no toggle and no panel when nothing has anything to show', () => {
-    // An application that presents nothing.
+    // An agent that presents nothing.
     const silent = presented('');
-    let page = render([applicationPlugin(silent, silent), aboutPlugin]);
+    let page = render([workspaceAgentPlugin(silent, silent), aboutPlugin]);
     expect(page.querySelector('[data-agent-left-panel-toggle]')).toBeNull();
     expect(page.querySelector('[data-agent-left-panel]')).toBeNull();
     act(() => root?.unmount());
     host?.remove();
     // A workspace nothing contributes a left panel to.
     const app = presented();
-    page = render([applicationPlugin(app, app)]);
+    page = render([workspaceAgentPlugin(app, app)]);
     expect(page.querySelector('[data-agent-left-panel-toggle]')).toBeNull();
     expect(page.querySelector('[data-agent-left-panel]')).toBeNull();
   });
 });
 
-describe('the application, said to its host’s plugins', () => {
+describe('the agent, said to its host’s plugins', () => {
   it('is contributed by its extension, in the words the person reads', () => {
     const app = presented('Its own words.');
     const shown = { ...app, name: 'Marketeur' };
-    const reactor = buildReactorFromPlugins([appExtension(app, shown, [])]);
+    const reactor = buildReactorFromPlugins([agentExtension(app, shown, [])]);
     reactor.start();
-    const said = reactor.getContributions(AgentApplication);
+    const said = reactor.getContributions(WorkspaceAgent);
     expect(said).toHaveLength(1);
     expect(said[0].value.app).toBe(shown);
   });
 
-  it('keeps its presentation through the Appspec’s reader and writer', () => {
+  it('keeps its presentation through the Agentspec’s reader and writer', () => {
     const app = presented('What it is.\n\n- Does this');
-    const data = dumpAppspec(app);
+    const data = dumpAgentspec(app);
     expect(data.presentation).toBe('What it is.\n\n- Does this');
-    expect(parseAppspec(data).app.presentation).toBe(
+    expect(parseAgentspec(data).app.presentation).toBe(
       'What it is.\n\n- Does this',
     );
     // Unsaid, it is not written and not read.
-    const silent = emptyAppspec('chat');
-    expect('presentation' in dumpAppspec(silent)).toBe(false);
-    expect(parseAppspec(dumpAppspec(silent)).app.presentation).toBeUndefined();
+    const silent = emptyAgentspec('chat');
+    expect('presentation' in dumpAgentspec(silent)).toBe(false);
+    expect(
+      parseAgentspec(dumpAgentspec(silent)).app.presentation,
+    ).toBeUndefined();
   });
 
   it('is its agent’s, for a person’s own agent', () => {
-    const app = agentAppspec({
+    const app = specOfAgent({
       id: 'marketer',
       name: 'Marketer',
       description: 'Plans.',
@@ -319,7 +325,7 @@ describe('the application, said to its host’s plugins', () => {
     });
     expect(app.presentation).toBe('Plans.\n\n- Drafts');
     expect(
-      agentAppspec({ id: 'x', name: 'X', description: 'Y' }).presentation,
+      specOfAgent({ id: 'x', name: 'X', description: 'Y' }).presentation,
     ).toBeUndefined();
   });
 });

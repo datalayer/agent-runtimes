@@ -11,7 +11,7 @@
  * extension graph and what lets a host swap the implementation — a JupyterLab
  * front-end backed by the running server instead of a cloud runtime.
  *
- * @module apps/plugins/agents/useSandboxService
+ * @module agents/plugins/agents/useSandboxService
  */
 
 import { useCallback } from 'react';

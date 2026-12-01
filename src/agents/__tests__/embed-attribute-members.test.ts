@@ -20,7 +20,7 @@ const element = readFileSync(
  * function", 14 November 2026). Only accessors that write the attribute may
  * share an attribute's name.
  */
-describe('<datalayer-app> members', () => {
+describe('<datalayer-agent> members', () => {
   it('names no method after an attribute', () => {
     const camel = (name: string) =>
       name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());

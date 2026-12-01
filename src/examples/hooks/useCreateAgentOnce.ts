@@ -11,7 +11,7 @@
  * ended their creation attempt with `.catch(() => setCreateRequested(false))`
  * while the effect making the attempt listed `createRequested` among its
  * dependencies — so a failure re-armed the effect. With an unreachable sandbox
- * the examples app posted `/api/v1/agents` as fast as the server could return
+ * the examples agent posted `/api/v1/agents` as fast as the server could return
  * 503, and the page looked like it was reloading without end.
  *
  * A `useState` guard cleared in a `.catch` is not a guard; it is a retry loop

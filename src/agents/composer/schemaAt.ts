@@ -7,7 +7,7 @@
  * Where a part is in a spec, and what its schema says of it — the
  * introspection the designer's property grid is drawn from.
  *
- * A spec — an application, a scene — comes with a JSON Schema generated from
+ * A spec — an agent, a scene — comes with a JSON Schema generated from
  * agentspecs, every part of it a `$ref` into `$defs`. Given a path into the
  * spec (`['connections', 2]`, `['tests', 'cases', 0]`), this finds the schema
  * of what is there, through a reference, an object's properties, a list's
@@ -17,15 +17,15 @@
  *
  * Pure: no React, no network.
  *
- * @module apps/composer/schemaAt
+ * @module agents/composer/schemaAt
  */
 
-import type { JsonSchema } from '../../specs/appspecSchema';
+import type { JsonSchema } from '../../specs/agentspecSchema';
 
 /** A path into a spec: keys of objects, indexes of lists. */
 export type SpecPath = readonly (string | number)[];
 
-/** A part's schema, and the name of the model it is when it is one (`AppRule`). */
+/** A part's schema, and the name of the model it is when it is one (`AgentRule`). */
 export type SchemaAt = { schema: JsonSchema; model?: string };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

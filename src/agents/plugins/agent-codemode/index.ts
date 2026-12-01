@@ -16,7 +16,7 @@
  * The openers are the specs' own — the same first task on both sides, so
  * the example's two panes compare like with like.
  *
- * @module apps/plugins/agent-codemode
+ * @module agents/plugins/agent-codemode
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

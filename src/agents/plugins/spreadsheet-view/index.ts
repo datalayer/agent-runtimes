@@ -10,7 +10,7 @@
  * notebook's and the document's. It shows only while the spreadsheet editor
  * is contributed.
  *
- * @module apps/plugins/spreadsheet-view
+ * @module agents/plugins/spreadsheet-view
  */
 
 import { TableIcon } from '@primer/octicons-react';

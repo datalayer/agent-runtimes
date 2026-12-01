@@ -16,9 +16,9 @@
  * X* — each with a lock, each running the visitor's sign-in as the host said
  * (`onSignIn`, `signInUrl`, else Datalayer's sign-in page). It calls no IAM
  * nor runtime route: a visitor has no token. What each chip says is its
- * `AGENT_UI_PLUGINS` entry's `locked` (`apps/agentUiPlugins`, `lockedUiOf`).
+ * `AGENT_UI_PLUGINS` entry's `locked` (`agents/agentUiPlugins`, `lockedUiOf`).
  *
- * @module apps/plugins/locked-ui
+ * @module agents/plugins/locked-ui
  */
 
 import type { JSX } from 'react';

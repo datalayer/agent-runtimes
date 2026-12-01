@@ -4,7 +4,7 @@
  */
 
 /**
- * `@datalayer/agent-plugin-composer-portal` — how the application is built,
+ * `@datalayer/agent-plugin-composer-portal` — how the agent is built,
  * from its chat (the user, 21 November 2026: "a reactor plugin to show in a
  * full screen portal the composer (canvas, spec, python) … the plugin will
  * add a new button to the agent toolbar").
@@ -12,15 +12,15 @@
  * One button in the chat's toolbar (its `toolbar` placement: beside the
  * prompt in an Agent workspace, the input toolbar in `Chat`; or its title bar,
  * `header`). Pressed, a full-screen dialog opens over the page — its title
- * names the application, Escape and its close button close it, the focus is
+ * names the agent, Escape and its close button close it, the focus is
  * held inside it and goes back to the button after — and shows what the
- * Studio's *Composer* tab shows of the application: its Canvas, its spec and
+ * Studio's *Composer* tab shows of the agent: its Canvas, its spec and
  * its Python, read only. Nobody edits from here: a visitor owns nothing, and
- * the Studio is where an application is changed.
+ * the Studio is where an agent is changed.
  *
- * The application is the workspace's (`AgentApplication`, the Appspec its
+ * The agent is the workspace's (`WorkspaceAgent`, the Agentspec its
  * renderer draws) or, in a `Chat` outside a workspace, its agent's, as the
- * Personal page draws it (`agentAppspec`). What fills the dialog is its
+ * Personal page draws it (`specOfAgent`). What fills the dialog is its
  * host's when the host has one (`AgentSlots.composerView`: Datalayer's pages
  * contribute the Studio's own Canvas, spec and Python), otherwise this
  * plugin's own spec and Python (`ComposerSource`). The dialog's code loads
@@ -29,7 +29,7 @@
  * Nothing in it needs a connection of the person's: an anonymous visitor
  * has it.
  *
- * @module apps/plugins/composer-portal
+ * @module agents/plugins/composer-portal
  */
 
 import type { JSX } from 'react';
@@ -38,8 +38,8 @@ import { useSyncExternalStore } from 'react';
 import { IconButton } from '@primer/react';
 import { PencilIcon } from '@primer/octicons-react';
 import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
-import type { AppSpec } from '../../../types/agentspecs';
-import { AgentApplication } from '../../core';
+import type { AgentSpec } from '../../../types/agentspecs';
+import { WorkspaceAgent } from '../../core';
 import {
   defineChromePlugin,
   type ChromeComponentProps,
@@ -59,17 +59,17 @@ export const COMPOSER_PORTAL_PLUGIN_NAME =
 const NO_SUBSCRIPTION = () => () => undefined;
 
 /**
- * The Appspec the workspace draws (`AgentApplication`), or none: outside a
+ * The Agentspec the workspace draws (`WorkspaceAgent`), or none: outside a
  * workspace — a `Chat` — there is no platform, and nothing is read.
  */
-export function useWorkspaceApplication(): AppSpec | undefined {
+export function useWorkspaceAgent(): AgentSpec | undefined {
   const platform = useOptionalReactorPlatform();
   const revision = useSyncExternalStore(
     platform ? platform.subscribe : NO_SUBSCRIPTION,
     () => (platform ? platform.getRevision() : -1),
   );
   return useMemo(
-    () => platform?.getContributions(AgentApplication)[0]?.value.app,
+    () => platform?.getContributions(WorkspaceAgent)[0]?.value.app,
     // `revision` is the snapshot: the contributions are rebuilt on each call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [platform, revision],
@@ -81,12 +81,12 @@ const ComposerPortal = lazy(() => import('./ComposerPortal'));
 
 /**
  * The toolbar's button, and the dialog it opens. Nothing drawn where there
- * is no application to show: no workspace's, no agent's.
+ * is no agent to show: no workspace's, no agent's.
  */
 export function ComposerPortalButton({
   agentSpecId,
 }: Partial<ChromeComponentProps>): JSX.Element | null {
-  const application = useWorkspaceApplication();
+  const application = useWorkspaceAgent();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   if (!application && !agentSpecId) {
@@ -124,7 +124,7 @@ export const composerPortalPlugin = defineChromePlugin({
   id: 'composer-portal',
   displayName: 'Composer',
   description:
-    'A button in the chat’s toolbar that opens the application’s Composer full screen: its Canvas, its spec and its Python, read only.',
+    'A button in the chat’s toolbar that opens the agent’s Composer full screen: its Canvas, its spec and its Python, read only.',
   octicon: 'pencil',
   emoji: '\u{1F9F1}',
   Component: ComposerPortalButton,

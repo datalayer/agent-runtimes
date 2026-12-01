@@ -231,7 +231,7 @@ export class RuntimeDTO {
     return this._data.deployment_uid ?? '';
   }
 
-  /** The application of the deployment this runtime serves, `''` for none. */
+  /** The agent of the deployment this runtime serves, `''` for none. */
   get appUid(): string {
     this._checkDeleted();
     return this._data.app_uid ?? '';
@@ -255,7 +255,7 @@ export class RuntimeDTO {
     return this._data.provider ?? '';
   }
 
-  /** The agentspec it runs (an agent's, or an application's agent), `''` for none. */
+  /** The agentspec it runs (an agent's, or an agent's base agent), `''` for none. */
   get agentSpecId(): string {
     this._checkDeleted();
     return this._data.agent_spec_id ?? '';

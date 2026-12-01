@@ -12,7 +12,7 @@
  * was a pause: the parent went quiet, and whether anything was happening
  * showed only in a side panel a host may not draw.
  *
- * @module apps/plugins/subagent-activity
+ * @module agents/plugins/subagent-activity
  */
 
 import { definePlugin } from '@datalayer/reactor';

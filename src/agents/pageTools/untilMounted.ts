@@ -13,7 +13,7 @@
  * mounted, up to a bound, then runs.
  * A sheet or a deck needs none of it: their state is a store of their own.
  *
- * @module apps/pageTools/untilMounted
+ * @module agents/pageTools/untilMounted
  */
 
 import type {

@@ -19,7 +19,7 @@
  * Pure but for `readOrganizations`, which fetches: what the tools answer the
  * model (`message`) is written here, beside what the cards draw.
  *
- * @module apps/plugins/belgian-federal/organizations
+ * @module agents/plugins/belgian-federal/organizations
  */
 
 import { coreStore, iamStore } from '@datalayer/core/lib/state';

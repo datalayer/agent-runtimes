@@ -16,7 +16,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { listSceneSpecs, SCENE_CATALOGUE } from '../../specs/scenes';
 import { TEAM_SPECS } from '../../specs/teams/teams';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import {
   sceneCuesOf,
   sceneMemberUrl,
@@ -83,10 +83,10 @@ beforeAll(() => {
 afterEach(() => cleanup());
 
 describe('the stage of a scene', () => {
-  it('reads the cast with its applications, the entry and whom it asks', () => {
+  it('reads the cast with its agents, the entry and whom it asks', () => {
     const stage = sceneStageOf(SCENE_CATALOGUE['disaster-assessment']);
     expect(stage.entry.id).toBe('event-response');
-    expect(stage.entry.app).toBe(APP_CATALOGUE['event-response']);
+    expect(stage.entry.app).toBe(AGENT_CATALOGUE['event-response']);
     expect(stage.entry.runsIn).toBe('browser');
     expect(stage.peers.map(peer => peer.id)).toEqual([
       'disaster-assessment',
@@ -139,7 +139,7 @@ describe('the stage of a scene', () => {
   });
 
   it('offers the script’s cues as the entry’s suggestions, labelled by its starters', () => {
-    const starters = APP_CATALOGUE['event-response'].interface.starters ?? [];
+    const starters = AGENT_CATALOGUE['event-response'].interface.starters ?? [];
     const cues = sceneCuesOf(SCENE_CATALOGUE['disaster-assessment'], starters);
     expect(cues.map(cue => cue.prompt)).toEqual(
       SCENE_CATALOGUE['disaster-assessment'].script.map(beat => beat.cue.say),

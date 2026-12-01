@@ -18,7 +18,7 @@
  * the panel (the call shows it), waits for its notebook, runs there and
  * keeps the outputs.
  *
- * @module apps/plugins/page-notebook/memoryNotebook
+ * @module agents/plugins/page-notebook/memoryNotebook
  */
 
 import { notebookStore } from '@datalayer/jupyter-react';

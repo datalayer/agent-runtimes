@@ -13,7 +13,7 @@
  * entry (schemas and operations, nothing of JupyterLab), before any plugin
  * module is fetched.
  *
- * @module apps/__tests__/fixtures/notebookTools
+ * @module agents/__tests__/fixtures/notebookTools
  */
 
 import * as jupyterReact from '@datalayer/jupyter-react';

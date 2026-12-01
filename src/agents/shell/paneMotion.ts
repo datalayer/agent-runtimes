@@ -12,7 +12,7 @@
  * `agent`) gives `0ms`, and nothing moves; nor does anything when the person
  * asked for reduced motion.
  *
- * @module apps/shell/paneMotion
+ * @module agents/shell/paneMotion
  */
 
 /** The keyframes' name for a pane opening from a side: one per side. */

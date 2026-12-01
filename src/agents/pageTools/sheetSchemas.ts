@@ -7,9 +7,9 @@
  * The sheet tools as a model reads them: names, descriptions, typed
  * parameters and limits, without Datalayer Cells. The chat hands these to
  * the agent at once and loads the grid only when one is called
- * (`apps/plugins/page-sheet`); `./sheet` binds them to a workbook.
+ * (`agents/plugins/page-sheet`); `./sheet` binds them to a workbook.
  *
- * @module apps/pageTools/sheetSchemas
+ * @module agents/pageTools/sheetSchemas
  */
 
 import type { FrontendToolDefinition } from '../../types/tools';

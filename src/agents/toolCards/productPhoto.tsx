@@ -9,7 +9,7 @@
  * drawn, and always its alternative text. `PhotoStrip` is a row of them
  * under a card that lists products (the comparison, the basket).
  *
- * @module apps/toolCards/productPhoto
+ * @module agents/toolCards/productPhoto
  */
 
 import type { JSX } from 'react';

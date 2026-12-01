@@ -19,10 +19,10 @@
  *
  * It mounts no providers of its own (no theme, no router, no query client): the
  * entry point owns those and the workspace inherits them, which is what lets
- * the same component run as a page, inside the Datalayer app, and later inside
+ * the same component run as a page, inside the Datalayer platform, and later inside
  * a JupyterLab panel.
  *
- * @module apps/shell/AgentWorkspace
+ * @module agents/shell/AgentWorkspace
  */
 
 import type { JSX } from 'react';
@@ -90,7 +90,7 @@ export type AgentWorkspaceProps = {
    * Where a prompt goes when no view answers it.
    *
    * A host embedding the workspace in something that already has a
-   * conversation — the Datalayer app — takes the message itself.
+   * conversation — the Datalayer platform — takes the message itself.
    */
   onSend?: (message: string, workspace: AgentWorkspaceContext) => void;
   /**
@@ -167,7 +167,7 @@ export type AgentWorkspaceProps = {
   /**
    * The sidebar as a rail: a narrow column of line icons, one per
    * panel, and the chosen panel beside it — rather than every panel stacked
-   * in one column. False by default; an application's shell asks for it. In
+   * in one column. False by default; an agent's shell asks for it. In
    * a `panel` layout the sidebar stays a stack under the view.
    */
   sidebarRail?: boolean;
@@ -423,7 +423,7 @@ function WorkspaceBody({
         argv: command.argv,
       });
       // What a command sends goes to the agent as if typed: an
-      // application's command sends its prompt.
+      // agent's command sends its prompt.
       if (result?.prompt) {
         onSend?.(result.prompt, currentWorkspace.current!);
         prompts.submit(result.prompt);

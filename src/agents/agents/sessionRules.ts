@@ -5,7 +5,7 @@
 
 /**
  * A rule a person adds to a running session: the
- * session API's `/apps/sessions/{uid}/rules`, read and written from the
+ * session API's `/agentspecs/sessions/{uid}/rules`, read and written from the
  * Rules card beside the page, and the words it says.
  *
  * The rule is the Shield's own shape (`@datalayer/agent-shield`'s `Rule`): a
@@ -15,7 +15,7 @@
  * organization's rules is refused by the runtime in a sentence, shown as is.
  * The phone's panel speaks to the same three routes with the same shapes.
  *
- * @module apps/apps/sessionRules
+ * @module agents/agents/sessionRules
  */
 
 export const SESSION_RULE_DECISIONS = ['allow', 'ask', 'deny'] as const;
@@ -51,7 +51,7 @@ export interface PolicyInForce {
   limits?: Record<string, { soft: number; hard: number } | null>;
 }
 
-/** What decides a session now (`GET /apps/sessions/{uid}/rules`). */
+/** What decides a session now (`GET /agentspecs/sessions/{uid}/rules`). */
 export interface RulesInForce {
   uid: string;
   harness: string | null;
@@ -85,7 +85,7 @@ export const SESSION_RULES_WORDS = {
   } as Record<SessionRuleClass, string>,
   scopes: {
     organization: 'your organization',
-    team: 'this application',
+    team: 'this agent',
     session: 'this session',
   } as Record<PolicyInForce['scope'], string>,
   goneWithSession:
@@ -198,7 +198,7 @@ export const sessionRulesUrl = (
   agentServerUrl: string,
   sessionUid: string,
 ): string =>
-  `${agentServerUrl}/api/v1/apps/sessions/${encodeURIComponent(sessionUid)}/rules`;
+  `${agentServerUrl}/api/v1/agentspecs/sessions/${encodeURIComponent(sessionUid)}/rules`;
 
 type Fetch = typeof fetch;
 

@@ -5,12 +5,12 @@
 
 /**
  * What only the runtime knows of voice, as it says it over AG-UI
- * and Vercel AI: `voice.settings` — the running application's
+ * and Vercel AI: `voice.settings` — the running agent's
  * voice and language, at a run's start — and `voice.say` — a short line the
  * agent wants heard and not written (*One moment*), shown as a caption while
  * it is said. The chat reads `voice.say` from a run's custom events
  * (`CUSTOM`, the chat's `activity`) or data parts (`data-voice.say`); it
- * already knows its application's voice from `/apps/configure`, and
+ * already knows its agent's voice from `/agentspecs/configure`, and
  * `voice.settings` is for clients that do not ask it.
  *
  * @module voice/sayAloud
@@ -19,7 +19,7 @@
 /** A line the agent wants heard, not written. */
 export const VOICE_SAY_EVENT = 'voice.say';
 
-/** The running application's voice, at a run's start. */
+/** The running agent's voice, at a run's start. */
 export const VOICE_SETTINGS_EVENT = 'voice.settings';
 
 /**

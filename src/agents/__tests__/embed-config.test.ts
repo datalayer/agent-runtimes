@@ -4,7 +4,7 @@
  */
 
 /**
- * `<datalayer-app>`'s attributes, read without a DOM:
+ * `<datalayer-agent>`'s attributes, read without a DOM:
  * the four modes and the chat each floats in, what the host may
  * override and in what order, the snippet the *Ship* tab copies, and the
  * theme the element carries inside.
@@ -18,8 +18,8 @@ import {
   agentFontFamily,
   agentThemeStyles,
 } from '@datalayer/primer-addons';
-import { DEFAULT_VOICE, emptyAppspec } from '../agents/appspec';
-import type { AppVoiceSpec } from '../../types/agentspecs';
+import { DEFAULT_VOICE, emptyAgentspec } from '../agents/agentspec';
+import type { AgentVoiceSpec } from '../../types/agentspecs';
 import {
   EMBED_MICROPHONE_NOTE,
   EMBED_OBSERVED_ATTRIBUTES,
@@ -40,7 +40,7 @@ import {
 } from '../embed/embedTheme';
 
 const app = (() => {
-  const spec = emptyAppspec('chat');
+  const spec = emptyAgentspec('chat');
   spec.interface.accent = 'sky';
   spec.deployment = { embedded: { mode: 'assistant', origins: [] } };
   return spec;
@@ -54,25 +54,27 @@ describe('the four modes', () => {
     expect(floatingViewOf('inline')).toBeUndefined();
   });
 
-  it('are the Appspec’s unless the host says otherwise, then inline', () => {
+  it('are the Agentspec’s unless the host says otherwise, then inline', () => {
     expect(embedLookOf({ attributes: {} }, app).mode).toBe('assistant');
     expect(embedLookOf({ attributes: { mode: 'panel' } }, app).mode).toBe(
       'panel',
     );
-    expect(embedLookOf({ attributes: {} }, emptyAppspec()).mode).toBe('inline');
+    expect(embedLookOf({ attributes: {} }, emptyAgentspec()).mode).toBe(
+      'inline',
+    );
   });
 
   it('refuse a mode that is not one, in a sentence', () => {
     expect(() => embedLookOf({ attributes: { mode: 'popup' } }, app)).toThrow(
       new EmbedAttributeError(
-        'datalayer-app: "popup" is not a mode; it is inline, bubble, panel or assistant.',
+        'datalayer-agent: "popup" is not a mode; it is inline, bubble, panel or assistant.',
       ),
     );
   });
 });
 
 describe('what the host overrides', () => {
-  it('is the accent, the face and the mode: attribute, then CSS variable, then the application', () => {
+  it('is the accent, the face and the mode: attribute, then CSS variable, then the agent', () => {
     expect(embedLookOf({ attributes: {} }, app)).toEqual({
       mode: 'assistant',
       accent: 'sky',
@@ -104,7 +106,7 @@ describe('what the host overrides', () => {
     ).toMatchObject({ accent: 'violet', colorMode: 'light', font: 'Inter' });
   });
 
-  it('is the theme the application names, its mode below the host’s', () => {
+  it('is the theme the agent names, its mode below the host’s', () => {
     const themed = {
       ...app,
       interface: {
@@ -121,7 +123,7 @@ describe('what the host overrides', () => {
     ).toMatchObject({ variant: 'earth', colorMode: 'light' });
   });
 
-  it('names no accent when neither the host nor the application does: the theme’s own colours (2026-10-07)', () => {
+  it('names no accent when neither the host nor the agent does: the theme’s own colours (2026-10-07)', () => {
     const plain = {
       ...app,
       interface: { ...app.interface, accent: undefined },
@@ -149,7 +151,7 @@ describe('what the host overrides', () => {
     );
   });
 
-  it('gives an inline application a height, never less than a usable one', () => {
+  it('gives an inline agent a height, never less than a usable one', () => {
     expect(inlineHeightOf(null)).toBe(640);
     expect(inlineHeightOf('900')).toBe(900);
     expect(inlineHeightOf('20')).toBe(640);
@@ -158,7 +160,7 @@ describe('what the host overrides', () => {
   it('watches every attribute it reads', () => {
     expect(EMBED_OBSERVED_ATTRIBUTES).toEqual(
       expect.arrayContaining([
-        'app',
+        'agent',
         'origin',
         'token',
         'spec',
@@ -190,19 +192,19 @@ describe('the snippet', () => {
     expect(
       embedSnippetOf({
         origin: 'https://datalayer.app/',
-        app: '01M',
+        agent: '01M',
         mode: 'assistant',
       }),
     ).toBe(
-      '<script src="https://datalayer.app/embed/datalayer-app.js" async></script>\n' +
-        '<datalayer-app app="01M" origin="https://datalayer.app" mode="assistant"></datalayer-app>',
+      '<script src="https://datalayer.app/embed/datalayer-agent.js" async></script>\n' +
+        '<datalayer-agent agent="01M" origin="https://datalayer.app" mode="assistant"></datalayer-agent>',
     );
   });
 
-  it('carries a private application’s token, and the host’s look, escaped', () => {
+  it('carries a private agent’s token, and the host’s look, escaped', () => {
     const snippet = embedSnippetOf({
       origin: 'https://datalayer.app',
-      app: '01M',
+      agent: '01M',
       token: 'eyJ"<x>',
       accent: 'sun',
       theme: 'dark',
@@ -214,23 +216,23 @@ describe('the snippet', () => {
   });
 });
 
-describe('an application that listens, embedded', () => {
+describe('an agent that listens, embedded', () => {
   it('says in its snippet that the page must allow the microphone', () => {
     const snippet = embedSnippetOf({
       origin: 'https://datalayer.app',
-      app: '01M',
+      agent: '01M',
       listens: true,
     });
     expect(snippet.split('\n')[0]).toBe(EMBED_MICROPHONE_NOTE);
     expect(EMBED_MICROPHONE_NOTE).toContain('microphone=(self)');
     expect(
-      embedSnippetOf({ origin: 'https://datalayer.app', app: '01M' }),
+      embedSnippetOf({ origin: 'https://datalayer.app', agent: '01M' }),
     ).not.toContain('Permissions-Policy');
   });
 
   it('listens when its voice is on and its input is not off', () => {
-    const spec = emptyAppspec('chat');
-    const voiced = (voice: Partial<AppVoiceSpec>) => ({
+    const spec = emptyAgentspec('chat');
+    const voiced = (voice: Partial<AgentVoiceSpec>) => ({
       interface: { ...spec.interface, voice: { ...DEFAULT_VOICE, ...voice } },
     });
     expect(embedListens(spec)).toBe(false);
@@ -240,7 +242,7 @@ describe('an application that listens, embedded', () => {
 });
 
 describe('the theme inside the element', () => {
-  it('is the agent theme with the application’s accent, in both modes', () => {
+  it('is the agent theme with the agent’s accent, in both modes', () => {
     const styles = embedThemeStyles({ accent: 'violet' }) as {
       light: Record<string, string>;
       dark: Record<string, string>;
@@ -251,7 +253,7 @@ describe('the theme inside the element', () => {
     expect(styles.css).toBe(agentThemeStyles.css);
   });
 
-  it('is the theme the application names, with its accent over it (every theme since 2026-10-07)', () => {
+  it('is the theme the agent names, with its accent over it (every theme since 2026-10-07)', () => {
     const styles = embedThemeStyles({ accent: 'violet', variant: 'earth' }) as {
       light: Record<string, string>;
       css?: string;

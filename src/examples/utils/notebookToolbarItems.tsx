@@ -13,7 +13,7 @@
  * takes `extraItems` for exactly this, and its own docstring names the kernel
  * indicator as the case.
  *
- * The examples app lets a reader change theme, and until now the notebook was
+ * The examples agent lets a reader change theme, and until now the notebook was
  * the one part of the page that ignored them: a themed shell around a toolbar
  * on Primer's stock canvas. Its background takes the theme's brand colour now,
  * which is also what makes the picker legible — you can see what a theme
@@ -121,7 +121,7 @@ function tint(color: string, alpha: number): string {
           .join('')
       : hex[1];
   const value = parseInt(digits, 16);
-  // eslint-disable-next-line no-bitwise
+
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
@@ -159,7 +159,7 @@ function useThemedToolbarBackground(brandColor: string): void {
       document.head.appendChild(style);
     }
     // Scoped to the notebook's own container, so nothing else in the examples
-    // app picks the colour up by accident.
+    // agent picks the colour up by accident.
     style.textContent = `
       #dla-Jupyter-Notebook > [role='toolbar'] {
         background: ${tint(brandColor, 0.09)};

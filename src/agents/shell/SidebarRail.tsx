@@ -7,7 +7,7 @@
  * The rail: the workspace's sidebar as a narrow column of line
  * icons, one per panel, and the one panel chosen beside it.
  *
- * The sidebar stacks every panel its plugins contribute — an application's
+ * The sidebar stacks every panel its plugins contribute — an agent's
  * rules and approvals, its activity, its computer — one under the other.
  * With the rail, each is an icon: one weight, no colour, the chosen one on a
  * grey rounded square, as the reference screens draw their rail. A click
@@ -19,7 +19,7 @@
  * under a generic icon. Every panel stays mounted while another is shown,
  * so a feed keeps its place and a live computer its connection.
  *
- * @module apps/shell/SidebarRail
+ * @module agents/shell/SidebarRail
  */
 
 import type { ElementType, JSX } from 'react';

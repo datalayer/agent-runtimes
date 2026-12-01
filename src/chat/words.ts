@@ -7,12 +7,12 @@
  * The chat's own words in the person's language: the composer's
  * placeholder and buttons, its error sentences, the tool lines and the tool
  * cards, the approvals, and the assistant's balloon — said in the six
- * languages the application's composer is said in (`interfaceWords`).
+ * languages the agent's composer is said in (`interfaceWords`).
  *
  * The chat reads them in the language its host says (`ChatLanguage`, which
- * `AppRenderer` and the embed set from their `language`), else in the first
- * the browser prefers that is here, else in English: as an application's own
- * words are picked (`apps/apps/language`).
+ * `AgentRenderer` and the embed set from their `language`), else in the first
+ * the browser prefers that is here, else in English: as an agent's own
+ * words are picked (`agents/agents/language`).
  *
  * Pure: no React ({@link useChatWords} is in `ChatLanguage`).
  *

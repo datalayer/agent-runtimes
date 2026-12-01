@@ -21,7 +21,7 @@
  * `agentPlugins({ floatingPrompt: true })` mounts this plugin and asks the
  * chat for the floating placement together.
  *
- * @module apps/plugins/prompt
+ * @module agents/plugins/prompt
  */
 
 import { contribution, definePlugin } from '@datalayer/reactor';

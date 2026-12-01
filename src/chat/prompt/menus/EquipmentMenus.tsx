@@ -18,7 +18,7 @@
  * approval, a skill, all the skills, each skill's approval, and codemode.
  * A switch that cannot be used is drawn disabled, with its reason.
  *
- * An application's model is listed apart (`EquipmentModelMenu`): chosen by
+ * An agent's model is listed apart (`EquipmentModelMenu`): chosen by
  * its builder, the same for everyone, to read.
  *
  * @module chat/prompt/menus/EquipmentMenus
@@ -743,7 +743,7 @@ export function EquipmentMenu({
 }
 
 /**
- * An application's model, to read: chosen by its builder, the same for
+ * An agent's model, to read: chosen by its builder, the same for
  * everyone. Every model it may run on, the one in use marked, an unusable
  * one with why. Not drawn when no model is known.
  */

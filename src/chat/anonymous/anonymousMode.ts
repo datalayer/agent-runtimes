@@ -36,7 +36,7 @@ export type ChatAnonymous = {
    * Anonymous Shared Runtime): its sentence in place of *Sign in to save your
    * work.*, its button's word in place of *Sign in*, and what the button
    * does — in the limited-preview indicator's overlay
-   * (`apps/plugins/limited-preview`). The turns left and the rest stay.
+   * (`agents/plugins/limited-preview`). The turns left and the rest stay.
    */
   callToAction?: ChatCallToAction;
 };
@@ -79,7 +79,7 @@ export const ANONYMOUS_WORDS = {
   signInToUse: (tool: string) => `Sign in to use ${tool}`,
   /**
    * A UI the agent brings that needs the person's own connection, drawn
-   * locked for a visitor (`apps/plugins/locked-ui`): what its chip says.
+   * locked for a visitor (`agents/plugins/locked-ui`): what its chip says.
    */
   locked: {
     linkedin: 'Sign in to LinkedIn',
@@ -249,7 +249,7 @@ export function isAuthRefusal(call: {
   }
   const answer = textOf(call.result);
   // The Anonymous Shared Runtime's own refusal, returned as the tool's answer
-  // (`agent_runtimes.apps.anonymous_shared`): "Without an account it only reads: …".
+  // (`agent_runtimes.agents.anonymous_shared`): "Without an account it only reads: …".
   if (VISITOR_REFUSAL.test(answer)) {
     return true;
   }

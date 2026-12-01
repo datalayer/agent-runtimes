@@ -17,7 +17,7 @@
  * dynamic `import()` inside `connect()`, so a workspace that never starts a
  * browser sandbox never downloads one.
  *
- * @module apps/plugins/agents/browserService
+ * @module agents/plugins/agents/browserService
  */
 
 import { computed, signal, type Signal } from '@datalayer/reactor';
@@ -89,7 +89,7 @@ function collect(
  * How a kernel-backed sandbox gets its services.
  *
  * The browser builds a JupyterLite manager; JupyterLab hands over the one the
- * application already has. Everything after that — starting a session,
+ * agent already has. Everything after that — starting a session,
  * executing, collecting outputs — is identical, which is why it is one
  * implementation with this as its only variable.
  */
@@ -135,7 +135,7 @@ export function browserSource(): ServiceManagerSource {
        * page: left pointed at this origin, every Jupyter client started after
        * it (the site's headless JupyterLab and its extensions) asked the site
        * itself for `/api/sessions`, `/api/kernelspecs`, `/datalayer/config`
-       * and the rest, and parsed its HTML as JSON (the Studio's application
+       * and the rest, and parsed its HTML as JSON (the Studio's agent
        * page, its Preview in the browser kept mounted, 22 November 2026).
        */
       const restore = borrowPageJupyterConfig(jupyterReact);

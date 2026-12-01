@@ -4,7 +4,7 @@
  */
 
 /**
- * What an application does when its agent calls a tool.
+ * What an agent does when its agent calls a tool.
  *
  * A rule is written in a person's words — *ask me before it sends anything* —
  * and applies to what a tool does: a class of action (read, write, send, buy,
@@ -14,8 +14,8 @@
  *
  * The decision, in order:
  *
- * 1. a tool of a server the application is not connected to, or that its
- *    connection leaves out (`only`), is left to the person: an application
+ * 1. a tool of a server the agent is not connected to, or that its
+ *    connection leaves out (`only`), is left to the person: an agent
  *    reaches nothing it does not name;
  * 2. a tool that can act, on a connection that only reads, is left to the person;
  * 3. a rule that names the tool decides what the tool does of its own — and
@@ -27,30 +27,30 @@
  *    and the most restricted wins.
  *
  * The same decision is written in Python, in `agentspecs.apps.behaviour_for`
- * and in `agent_runtimes.apps.rules`. `APP_BEHAVIOURS`, generated from
+ * and in `agent_runtimes.agents.rules`. `AGENT_BEHAVIOURS`, generated from
  * agentspecs, is what all three have to agree on. The server enforces; this
  * one shows the decision before it is made.
  *
  * Pure: nothing here calls a tool or renders.
  *
- * @module apps/apps/rules
+ * @module agents/agents/rules
  */
 
 import { SERVER_ACTIONS, BACKEND_TOOL_ACTIONS } from '../../specs/actions';
 import type {
   ActionClass,
   ActionConditionSpec,
-  AppBehaviour,
-  AppConnectionSpec,
-  AppEscalation,
-  AppSpec,
+  AgentBehaviour,
+  AgentConnectionSpec,
+  AgentEscalation,
+  AgentSpec,
 } from '../../types/agentspecs';
 
 /** The arguments of a tool call. */
 export type ToolArguments = Record<string, unknown>;
 
 /** The four behaviours, from the freest to the most restricted. */
-export const BEHAVIOURS: AppBehaviour[] = [
+export const BEHAVIOURS: AgentBehaviour[] = [
   'do_it',
   'if_asked',
   'ask_first',
@@ -58,10 +58,10 @@ export const BEHAVIOURS: AppBehaviour[] = [
 ];
 
 /**
- * What an application does about a class no rule of its own covers. Reading
+ * What an agent does about a class no rule of its own covers. Reading
  * needs no rule; anything that acts waits for a person: never `do_it`.
  */
-export const DEFAULT_BEHAVIOURS: Record<ActionClass, AppBehaviour> = {
+export const DEFAULT_BEHAVIOURS: Record<ActionClass, AgentBehaviour> = {
   read: 'do_it',
   write: 'ask_first',
   send: 'ask_first',
@@ -267,7 +267,7 @@ export const isReadOnly = (classes: ActionClass[]): boolean =>
   classes.length > 0 && classes.every(item => item === 'read');
 
 /** The most restricted of several behaviours. */
-export const strictest = (behaviours: AppBehaviour[]): AppBehaviour =>
+export const strictest = (behaviours: AgentBehaviour[]): AgentBehaviour =>
   behaviours.reduce((worst, behaviour) =>
     BEHAVIOURS.indexOf(behaviour) > BEHAVIOURS.indexOf(worst)
       ? behaviour
@@ -275,30 +275,30 @@ export const strictest = (behaviours: AppBehaviour[]): AppBehaviour =>
   );
 
 const connectionTo = (
-  app: Pick<AppSpec, 'connections'>,
+  app: Pick<AgentSpec, 'connections'>,
   server: string,
-): AppConnectionSpec | undefined =>
+): AgentConnectionSpec | undefined =>
   app.connections.find(connection => idOf(connection.server) === server);
 
-const reaches = (connection: AppConnectionSpec, tool: string): boolean =>
+const reaches = (connection: AgentConnectionSpec, tool: string): boolean =>
   connection.only.length === 0 ||
   connection.only.some(pattern => matchesPattern(tool, pattern));
 
 /**
- * Whether the application is given a tool of a server: its connection's
+ * Whether the agent is given a tool of a server: its connection's
  * level. A connection gives the tools of its server it reaches
  * (`only`); one that only reads gives only the tools that only read — a tool
  * nobody classed is taken to write, so a read connection does not give it.
- * A tool of a server the application is not connected to is not given.
+ * A tool of a server the agent is not connected to is not given.
  *
- * The runtime gives its agent only these (`AppRulesCapability.prepare_tools`,
- * through `agent_runtimes.apps.rules.gives`, its Python twin).
+ * The runtime gives its agent only these (`AgentRulesCapability.prepare_tools`,
+ * through `agent_runtimes.agents.rules.gives`, its Python twin).
  *
  * @throws When `tool` names no server: a catalogue tool is given by the
  *   spec's `tools`, not by a connection.
  */
 export function gives(
-  app: Pick<AppSpec, 'connections'>,
+  app: Pick<AgentSpec, 'connections'>,
   tool: string,
 ): boolean {
   const [server, name] = splitRef(tool);
@@ -328,10 +328,10 @@ const normal = (target: string): string => {
 
 /** What the rules on classes decide for each of these classes. */
 const byClasses = (
-  app: Pick<AppSpec, 'rules'>,
+  app: Pick<AgentSpec, 'rules'>,
   classes: ActionClass[],
-): AppBehaviour[] => {
-  const byClass: Partial<Record<ActionClass, AppBehaviour>> = {};
+): AgentBehaviour[] => {
+  const byClass: Partial<Record<ActionClass, AgentBehaviour>> = {};
   for (const rule of app.rules) {
     for (const target of rule.appliesTo) {
       if (isClass(target)) {
@@ -351,16 +351,16 @@ export interface BehaviourOptions {
 }
 
 /**
- * What an application does when its agent calls a tool.
+ * What an agent does when its agent calls a tool.
  *
  * `tool` is `server.tool` for a tool of an MCP server, or the id of a tool
  * of the catalogue. Its classes are the catalogue's, unless given.
  */
 export function behaviourFor(
-  app: Pick<AppSpec, 'connections' | 'rules'>,
+  app: Pick<AgentSpec, 'connections' | 'rules'>,
   tool: string,
   options: BehaviourOptions = {},
-): AppBehaviour {
+): AgentBehaviour {
   const [server, name] = splitRef(tool);
   let ownClasses: ActionClass[];
   let besides: ActionClass[] = [];
@@ -405,15 +405,15 @@ export function behaviourFor(
 }
 
 /**
- * What the application does about every classed tool of the servers it
+ * What the agent does about every classed tool of the servers it
  * connects to, each in its plain use — no argument that makes it do more; see
  * {@link toolEscalations} for those. A server that classes its tools by a
  * pattern is reported by that pattern.
  */
 export function toolBehaviours(
-  app: Pick<AppSpec, 'connections' | 'rules'>,
-): Record<string, AppBehaviour> {
-  const behaviours: Record<string, AppBehaviour> = {};
+  app: Pick<AgentSpec, 'connections' | 'rules'>,
+): Record<string, AgentBehaviour> {
+  const behaviours: Record<string, AgentBehaviour> = {};
   for (const connection of app.connections) {
     const server = idOf(connection.server);
     const actions = own(SERVER_ACTIONS, server);
@@ -438,11 +438,11 @@ export function toolBehaviours(
   return behaviours;
 }
 
-/** Where what a tool is asked changes what the application does about it. */
+/** Where what a tool is asked changes what the agent does about it. */
 export function toolEscalations(
-  app: Pick<AppSpec, 'connections' | 'rules'>,
-): Record<string, AppEscalation[]> {
-  const escalations: Record<string, AppEscalation[]> = {};
+  app: Pick<AgentSpec, 'connections' | 'rules'>,
+): Record<string, AgentEscalation[]> {
+  const escalations: Record<string, AgentEscalation[]> = {};
   for (const connection of app.connections) {
     const server = idOf(connection.server);
     const actions = own(SERVER_ACTIONS, server);
@@ -476,11 +476,11 @@ export function toolEscalations(
 
 /**
  * The four behaviours, as a person reads them: what the Studio's rules card
- * and an application's own rules and approvals card say. The same
+ * and an agent's own rules and approvals card say. The same
  * words as the Studio's vocabulary.
  */
 export const BEHAVIOUR_WORDS: Record<
-  AppBehaviour,
+  AgentBehaviour,
   { says: string; means: string }
 > = {
   do_it: { says: 'Do it', means: 'It does it without asking.' },

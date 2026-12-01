@@ -8,7 +8,7 @@
  * places as numbered pins. Loaded only when a trip map is drawn (its card
  * imports it lazily), so MapLibre and PMTiles stay out of every other page.
  *
- * @module apps/plugins/trip-map/TripMapView
+ * @module agents/plugins/trip-map/TripMapView
  */
 
 import { useEffect, useRef, useState, type JSX } from 'react';

@@ -13,7 +13,7 @@
  * page: a restored conversation replays the agent's calls, not the
  * person's edits.
  *
- * @module apps/plugins/page-sheet/store
+ * @module agents/plugins/page-sheet/store
  */
 
 import type { CellsModel } from '@datalayer/cells';

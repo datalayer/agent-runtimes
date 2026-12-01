@@ -12,7 +12,7 @@
  * Export is Cells' own CSV writer (`@datalayer/cells/csv`), of the tab
  * shown: values as computed.
  *
- * @module apps/plugins/page-sheet/SheetStage
+ * @module agents/plugins/page-sheet/SheetStage
  */
 
 import { useCallback, useSyncExternalStore, type JSX } from 'react';

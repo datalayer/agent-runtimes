@@ -6,7 +6,7 @@
 /**
  * The rail and a pane opening at the theme's pace: the
  * sidebar's panels as line icons, one shown at a time, every one kept
- * mounted; an application's rules, activity and computer naming themselves
+ * mounted; an agent's rules, activity and computer naming themselves
  * on it; the pane's motion read from the theme's tokens, and none when
  * motion is reduced.
  */
@@ -24,10 +24,10 @@ import {
   type AgentSidebarComponent,
 } from '../shell/SidebarRail';
 import { paneOpenAnimation, paneOpening } from '../shell/paneMotion';
-import { defineAppRulesPlugin } from '../plugins/app-rules';
-import { defineAppActivityPlugin } from '../plugins/app-activity';
-import { defineAppComputerPlugin } from '../plugins/app-computer';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { defineAgentRulesPlugin } from '../plugins/app-rules';
+import { defineAgentActivityPlugin } from '../plugins/app-activity';
+import { defineAgentComputerPlugin } from '../plugins/app-computer';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -113,12 +113,12 @@ describe('the rail', () => {
     );
   });
 
-  it("holds an application's rules, activity and computer, each with its line icon", () => {
-    const app = APP_CATALOGUE['web-research'];
+  it("holds an agent's rules, activity and computer, each with its line icon", () => {
+    const app = AGENT_CATALOGUE['web-research'];
     const plugins = [
-      defineAppRulesPlugin(app),
-      defineAppActivityPlugin(app),
-      defineAppComputerPlugin(app),
+      defineAgentRulesPlugin(app),
+      defineAgentActivityPlugin(app),
+      defineAgentComputerPlugin(app),
     ];
     const reactor = buildReactorFromPlugins(plugins);
     reactor.start();

@@ -26,7 +26,7 @@
  * Loaded on the first call, not with the chat: the Jupyter Lexical
  * extension is heavy, and the embed's first load is budgeted.
  *
- * @module apps/plugins/page-document/memoryDocument
+ * @module agents/plugins/page-document/memoryDocument
  */
 
 import { createElement, useEffect, type ComponentType } from 'react';

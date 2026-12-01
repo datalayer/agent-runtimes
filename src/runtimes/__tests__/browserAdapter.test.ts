@@ -428,7 +428,7 @@ describe('stopping a run in flight', () => {
   });
 });
 
-describe('an application’s modes, in the page', () => {
+describe('an agent’s modes, in the page', () => {
   /** The system prompt and model each request to the inference service asked for. */
   function recording(
     modeEffect?: (chosen: Record<string, string>, profile?: string) => any,
@@ -529,7 +529,7 @@ describe('an application’s modes, in the page', () => {
     expect(events.some(event => event.type === 'done')).toBe(true);
   });
 
-  it('says why an option the application does not have is refused', async () => {
+  it('says why an option the agent does not have is refused', async () => {
     const { adapter, asked, events } = recording(() => {
       throw new Error('The mode Depth has no option “deep”.');
     });

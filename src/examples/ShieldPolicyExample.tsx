@@ -137,8 +137,8 @@ const ShieldPolicyExample: React.FC = () => {
         <Text as="p" sx={{ color: 'fg.muted', mb: 4 }}>
           An organization's document in `@datalayer/agent-shield`'s shape, and
           what it decides. Three levels decide every action — the
-          organization's, the application's, the session's — strictest first; a
-          lower level only tightens.
+          organization's, the agent's, the session's — strictest first; a lower
+          level only tightens.
         </Text>
         {shield === undefined ? (
           <Text as="p">Reading @datalayer/agent-shield…</Text>

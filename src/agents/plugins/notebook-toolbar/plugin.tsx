@@ -10,7 +10,7 @@
  * kernel indicator reaches for, is fetched when a notebook toolbar is first
  * read rather than with the shell.
  *
- * @module apps/plugins/notebook-toolbar/plugin
+ * @module agents/plugins/notebook-toolbar/plugin
  */
 
 import { contribution, definePlugin } from '@datalayer/reactor';

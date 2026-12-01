@@ -112,28 +112,28 @@ export interface UseAgentOptions {
    */
   runtimeConnection?: AgentRuntimeConnectionOptions;
   /**
-   * The application the runtime is launched for: its Appspec,
-   * and the saved application and deployment it runs for. Sent with the
+   * The agent the runtime is launched for: its Agentspec,
+   * and the saved agent and deployment it runs for. Sent with the
    * launch, as `RuntimesClient.create` sends it in Python, so the runtime is
    * given the secrets its connections declare before its agent is made.
    *
-   * An application's runtime is always its own: a running runtime is never
-   * looked up and reused for it, since one not launched for the application
+   * An agent's runtime is always its own: a running runtime is never
+   * looked up and reused for it, since one not launched for the agent
    * was not given its secrets.
    */
-  appLaunch?: AppLaunch;
+  agentLaunch?: AgentLaunch;
 }
 
-/** What an application's launch carries besides its environment. */
-export type AppLaunch = Required<Pick<IRuntimeOptions, 'appSpec'>> &
+/** What an agent's launch carries besides its environment. */
+export type AgentLaunch = Required<Pick<IRuntimeOptions, 'appSpec'>> &
   Pick<IRuntimeOptions, 'appUid' | 'deploymentUid' | 'runtimeEngine'>;
 
 /**
- * Whether a listed runtime is one an application's deployment goes on with:
+ * Whether a listed runtime is one an agent's deployment goes on with:
  * launched for that deployment (its secrets given at launch) and not
  * expired. One per visitor: the listing is the caller's own runtimes.
  */
-export function reusesAppRuntime(
+export function reusesAgentRuntime(
   runtime: {
     deployment_uid?: string | null;
     expired_at?: string | number | null;
@@ -327,7 +327,7 @@ export interface AgentSandboxConnectionInfo {
   agentBaseUrl?: string;
   runtimeEnvironment?: RuntimeEnvironmentDetails;
   /**
-   * The runtime answers only the application's own routes (OwnRoutesOnly):
+   * The runtime answers only the agent's own routes (OwnRoutesOnly):
    * its agent's status is not asked, and the ingress given is used.
    */
   ownRoutesOnly?: boolean;
@@ -659,15 +659,15 @@ export function useAgentRuntimes(
     runtimeCreationTarget,
     runtimeCreationBaseUrl,
     runtimeConnection,
-    appLaunch,
+    agentLaunch,
   } = options;
 
   // Both vocabularies funnel into one value here, so no branch below has to
   // remember that the old names exist.
   const variant = toAgentRuntimeVariant(variantOption ?? runtimeCreationTarget);
-  // Launched for a deployment, its runtime answers only the application's
+  // Launched for a deployment, its runtime answers only the agent's
   // own routes (OwnRoutesOnly): nothing else is asked of it.
-  const ownRoutesOnly = launchesOwnRoutesOnly(appLaunch);
+  const ownRoutesOnly = launchesOwnRoutesOnly(agentLaunch);
 
   const { configuration } = useCoreStore();
 
@@ -809,14 +809,14 @@ export function useAgentRuntimes(
             runtimeOptions
               ? {
                   ...runtimeOptions,
-                  ...appLaunch,
+                  ...agentLaunch,
                   runtimesUrl: resolvedRuntimeCreationBaseUrl,
                 }
               : {
                   environmentName: 'ai-agents-env',
                   creditsLimit: 10,
                   givenName: safeName,
-                  ...appLaunch,
+                  ...agentLaunch,
                   runtimesUrl: resolvedRuntimeCreationBaseUrl,
                 },
           );
@@ -842,7 +842,7 @@ export function useAgentRuntimes(
       agentConfig?.name,
       agentSpec?.name,
       agentSpecId,
-      appLaunch,
+      agentLaunch,
       hasSpec,
       resolvedRuntimeCreationBaseUrl,
       storeLaunchAgent,
@@ -1006,13 +1006,13 @@ export function useAgentRuntimes(
     if (!hasSpec || runtime || lifecycleStatus !== 'idle') {
       return;
     }
-    // An application's runtime is launched for it, given its
+    // An agent's runtime is launched for it, given its
     // connections' secrets: a running one launched for another spec was not,
     // so only one launched for the same deployment is gone on with. Each
     // visit used to launch its own, and a reload while the first was still
     // being assigned paid for two (13 November 2026).
-    const deploymentUid = appLaunch?.deploymentUid;
-    if (appLaunch && !deploymentUid) {
+    const deploymentUid = agentLaunch?.deploymentUid;
+    if (agentLaunch && !deploymentUid) {
       setLookedForExisting(true);
       return;
     }
@@ -1025,7 +1025,7 @@ export function useAgentRuntimes(
           return;
         }
         const { listRuntimes } = await import('../api/runtimes/runtimes');
-        // An application's runtime is reused for its deployment, an agent's
+        // An agent's runtime is reused for its deployment, an agent's
         // for its agentspec: the kind is the Operator's (`?kind=`).
         const runtimesResponse = await listRuntimes(
           token,
@@ -1036,7 +1036,7 @@ export function useAgentRuntimes(
         const nowSeconds = Date.now() / 1000;
         const aiAgentRuntimes = runtimes.filter(rt => {
           if (deploymentUid) {
-            return reusesAppRuntime(rt, deploymentUid, nowSeconds);
+            return reusesAgentRuntime(rt, deploymentUid, nowSeconds);
           }
           if (!agentSpecId) {
             return true;
@@ -1113,7 +1113,7 @@ export function useAgentRuntimes(
     lifecycleStatus,
     getAuthHeaders,
     agentSpecId,
-    appLaunch,
+    agentLaunch,
     storeConnectAgent,
   ]);
 
@@ -1225,7 +1225,7 @@ export function useAgentRuntimes(
  * Hook to fetch the user's runtimes, of one kind or of every kind.
  *
  * The runtimes service passes the Operator's records on untouched: each one
- * carries its `kind` (`application`, `agent`, `sandbox`), decided at launch.
+ * carries its `kind` (`agent`, `agent`, `sandbox`), decided at launch.
  * `scope.kind` asks the Operator for that kind alone (`?kind=`); without it
  * every runtime is listed, the rows a remote runtimes service announces
  * included (`location: 'remote'`, no kind). Nothing here classifies a

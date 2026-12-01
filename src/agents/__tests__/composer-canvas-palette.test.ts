@@ -6,8 +6,8 @@
 /**
  * The Canvas's palette as a contribution point: the
  * blocks the enabled plugins contribute, read from Reactor, the plugins the
- * application's organization has turned off (IAM's `plugins_off`) taken off,
- * and an application's setup notes saying what its page uses from one of
+ * agent's organization has turned off (IAM's `plugins_off`) taken off,
+ * and an agent's setup notes saying what its page uses from one of
  * them; the organization's settings switch them.
  */
 
@@ -22,8 +22,8 @@ import {
   switchPlugin,
   unknownPluginsOff,
 } from '../composer/canvasPalette';
-import { appComponents } from '../agents/customComponents';
-import { parseAppspec } from '../agents/appspec';
+import { agentComponents } from '../agents/customComponents';
+import { parseAgentspec } from '../agents/agentspec';
 import { groupComponents } from '../composer/componentCatalog';
 
 const source = (...parts: string[]): string =>
@@ -44,8 +44,8 @@ describe('the palette', () => {
     );
   });
 
-  it("lists an application's own components last, under Its own, and on no other's", () => {
-    const { app } = parseAppspec({
+  it("lists an agent's own components last, under Its own, and on no other's", () => {
+    const { app } = parseAgentspec({
       schema: 'agent.app/v1',
       id: 'desk',
       name: 'Desk',
@@ -68,13 +68,13 @@ describe('the palette', () => {
     });
     const groups = groupComponents([
       ...paletteComponents([]),
-      ...appComponents(app, []),
+      ...agentComponents(app, []),
     ]);
     expect(groups[groups.length - 1].label).toBe('Its own');
     expect(
       groups[groups.length - 1].components.map(component => component.id),
     ).toEqual(['Gauge']);
-    const other = parseAppspec({
+    const other = parseAgentspec({
       schema: 'agent.app/v1',
       id: 'other',
       name: 'Other',
@@ -84,27 +84,27 @@ describe('the palette', () => {
     expect(
       groupComponents([
         ...paletteComponents([]),
-        ...appComponents(other.app, []),
+        ...agentComponents(other.app, []),
       ]).map(group => group.label),
     ).not.toContain('Its own');
   });
 
   it('is what the Canvas lists and what Add offers, for the list it is given', () => {
-    const canvas = source('composer', 'AppLayoutEditor.tsx');
+    const canvas = source('composer', 'AgentLayoutEditor.tsx');
     expect(canvas).toContain(
       "import { paletteComponents } from './canvasPalette';",
     );
-    // With the components the application's developer wrote, its own.
+    // With the components the agent's developer wrote, its own.
     expect(canvas).toContain(
       'groupComponents([...paletteComponents(pluginsOff), ...own])',
     );
-    expect(canvas).toContain('appComponents(definition.spec, [])');
+    expect(canvas).toContain('agentComponents(definition.spec, [])');
     expect(canvas).toContain('const { groups } = useCanvas();');
     expect(canvas).not.toContain('groupComponents(listComponents())');
   });
 });
 
-describe('the organization of an application', () => {
+describe('the organization of an agent', () => {
   const spaces = [
     { uid: 'personal', name_t: 'Library' },
     { uid: 'shared', organization_uid: '01ORG' },
@@ -126,7 +126,7 @@ describe("the organization's Components tab", () => {
     const [surfaces] = switches;
     expect(surfaces.on).toBe(false);
     expect(surfaces.says).toBe(
-      'Off: its components are off the Canvas, and an application using one says so.',
+      'Off: its components are off the Canvas, and an agent using one says so.',
     );
     expect(pluginSwitches([])[0].says).toMatch(
       /^On: its \d+ components are on the Canvas\.$/,

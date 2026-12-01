@@ -22,7 +22,7 @@
  *   company's enterprise number, and **Try** to send a first prompt.
  * - `CompanyChip` — the company chosen, in the chat's title bar.
  *
- * @module apps/plugins/belgian-federal/BelgianCards
+ * @module agents/plugins/belgian-federal/BelgianCards
  */
 
 import type { JSX, ReactNode } from 'react';

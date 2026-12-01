@@ -4,10 +4,10 @@
  */
 
 /**
- * Another application, asked over A2A from an agent whose loop turns in the page.
+ * Another agent, asked over A2A from an agent whose loop turns in the page.
  *
- * A team of applications says who asks whom (agentspecs `teams`, `talks_to`
- * over `a2a`). The application asked is served on a runtime with fasta2a; the
+ * A team of agents says who asks whom (agentspecs `teams`, `talks_to`
+ * over `a2a`). The agent asked is served on a runtime with fasta2a; the
  * one that asks may run here, in the browser, and asks with the A2A SDK
  * (`@a2a-js/sdk` 1.x) itself, with no wrapper of ours between them:
  *
@@ -84,7 +84,7 @@ export function faceOfCard(card: AgentCard): A2APeerFace | undefined {
 }
 
 export type ConnectA2APeerOptions = {
-  /** Where the peer is served: `…/api/v1/a2a/agents/<application id>`. */
+  /** Where the peer is served: `…/api/v1/a2a/agents/<agent id>`. */
   url: string;
   /** A key granted to the peer's route, sent as a bearer token. */
   key?: string;
@@ -115,7 +115,7 @@ function withKey(
  * Read a peer's agent card and make a client from it.
  *
  * The card's first skill is what the peer is asked for: a peer served from an
- * application has one, named for it.
+ * agent has one, named for it.
  */
 export async function connectA2APeer(
   options: ConnectA2APeerOptions,

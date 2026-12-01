@@ -7,7 +7,7 @@
  * The notebook view: the ephemeral notebook, bound to the sandbox the base
  * plugin owns.
  *
- * @module apps/plugins/notebook/NotebookView
+ * @module agents/plugins/notebook/NotebookView
  */
 
 import type { JSX } from 'react';

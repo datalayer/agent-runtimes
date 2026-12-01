@@ -25,7 +25,7 @@
  * (`chat/messages/formSubmission`), through the chat it is drawn in
  * (`ToolCardSendContext`, which `ChatBase` provides).
  *
- * @module apps/toolCards/kit
+ * @module agents/toolCards/kit
  */
 
 import {

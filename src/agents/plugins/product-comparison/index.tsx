@@ -10,7 +10,7 @@
  * A2UI renderer (`toolCards/a2uiCard`), the products' photos in a row under
  * it when they have them.
  *
- * @module apps/plugins/product-comparison
+ * @module agents/plugins/product-comparison
  */
 
 import type { JSX } from 'react';

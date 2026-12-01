@@ -6,7 +6,7 @@
 /**
  * A thread opened from a person's history, to go on with it.
  *
- * A thread is a session of an application: its uid is the conversation's
+ * A thread is a session of an agent: its uid is the conversation's
  * AG-UI thread. Opened again, its conversation is read from the runtime the
  * chat runs on — the session's messages while the runtime holds it
  * (`GET …/sessions/{uid}/messages`), else the session resumed from its
@@ -19,15 +19,15 @@
  * the web's deep link to a session, `?session=<uid>` on the chat's URL
  * (`sessionOfSearch`).
  *
- * @module apps/apps/threads
+ * @module agents/agents/threads
  */
 
 import type { ResumedThread } from '../../types/chat';
 
 /**
- * The deployment an application's agent is created for, as its create
- * payload names it (`app_instance.deployment_uid`, `appDatalayerCreatePayload`),
- * or `''` for a Preview, a test or no application.
+ * The deployment an agent's base agent is created for, as its create
+ * payload names it (`app_instance.deployment_uid`, `agentDatalayerCreatePayload`),
+ * or `''` for a Preview, a test or no agent.
  */
 export function deploymentOfPayload(
   createPayload: Record<string, unknown> | undefined,

@@ -11,7 +11,7 @@
  *
  * The openers are the spec's own.
  *
- * @module apps/plugins/agent-otel
+ * @module agents/plugins/agent-otel
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

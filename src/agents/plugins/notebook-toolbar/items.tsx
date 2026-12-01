@@ -14,7 +14,7 @@
  * `@datalayer/jupyter-react` for the indicator, and the entry point is loaded
  * with the shell.
  *
- * @module apps/plugins/notebook-toolbar/items
+ * @module agents/plugins/notebook-toolbar/items
  */
 
 import type { JSX } from 'react';

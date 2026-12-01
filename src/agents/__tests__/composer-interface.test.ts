@@ -20,7 +20,7 @@ import {
   parseInterface,
   surfaceData,
   surfaceMessages,
-} from '../composer/appInterface';
+} from '../composer/agentInterface';
 
 /** The basic catalog's components, as `@a2ui/react` names them. */
 /** A criterion, as a decision's form starts one. */

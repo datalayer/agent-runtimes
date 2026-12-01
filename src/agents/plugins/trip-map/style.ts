@@ -14,7 +14,7 @@
  * light or dark colours, labels in Noto Sans from Protomaps' public glyphs.
  * The release is the one Overture's STAC catalogue names latest.
  *
- * @module apps/plugins/trip-map/style
+ * @module agents/plugins/trip-map/style
  */
 
 /** Where Overture publishes its tiles. */

@@ -5,7 +5,7 @@
 
 /**
  * The preset per kind: which plugins an
- * application's kind needs and how its workspace is laid out — a chat, a
+ * agent's kind needs and how its workspace is laid out — a chat, a
  * widget or a worker as its agent, its page and the Canvas's blocks; a
  * decision as the page its host draws, in a workspace without a
  * conversation — and a decision drawn by the real workspace.
@@ -15,35 +15,35 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
-import { emptyAppspec } from '../agents/appspec';
-import { appPreset, AppRenderer } from '../agents/AppRenderer';
+import { emptyAgentspec } from '../agents/agentspec';
+import { agentPreset, AgentRenderer } from '../agents/AgentRenderer';
 import {
-  APP_HOST_PAGE_VIEW,
-  APP_PAGE_PLUGIN_NAME,
-  type AppHostPageProps,
+  AGENT_HOST_PAGE_VIEW,
+  AGENT_PAGE_PLUGIN_NAME,
+  type AgentHostPageProps,
 } from '../plugins/app-page';
 import { CANVAS_BLOCK_PLUGINS } from '../plugins/canvas-blocks';
 import { CHAT_PLUGIN_NAME } from '../plugins/chat';
 import { AgentViewType } from '../core';
 import { agentPlugins } from '../presets';
 import { effectiveUiOf } from '../agentUiChoices';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import { listUI } from '../../specs/ui';
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const decision = (): AppSpec => ({
-  ...emptyAppspec('decision'),
+const decision = (): AgentSpec => ({
+  ...emptyAgentspec('decision'),
   id: 'pick-a-vendor',
   name: 'Pick a vendor',
   emoji: '⚖️',
 });
 
 /** A host's page: what a decision's run page is to the workspace. */
-function DecisionPage({ app }: AppHostPageProps): React.JSX.Element {
+function DecisionPage({ app }: AgentHostPageProps): React.JSX.Element {
   return <div data-testid="decision-page">Deciding: {app.name}</div>;
 }
 
@@ -61,7 +61,7 @@ afterEach(() => {
 
 describe('the preset per kind', () => {
   it('runs a chat as its agent and the feedback its record keeps, laid out as a conversation', () => {
-    const preset = appPreset(APP_CATALOGUE['web-research']);
+    const preset = agentPreset(AGENT_CATALOGUE['web-research']);
     expect(names(preset.plugins)).toEqual([
       // Its page plugin, named as its runtime's is, and what tells
       // it which of them its runtime holds.
@@ -71,10 +71,10 @@ describe('the preset per kind', () => {
       '@datalayer/agent-plugin-app-browser-sandbox-web-research',
       '@datalayer/agent-plugin-app-feedback-web-research',
       '@datalayer/agent-plugin-app-elements',
-      // The Composer's button, every application's unless it leaves it out
+      // The Composer's button, every agent's unless it leaves it out
       // (21 November 2026).
       '@datalayer/agent-plugin-composer-portal',
-      // The plugins manager's button, every application's unless it leaves
+      // The plugins manager's button, every agent's unless it leaves
       // it out (21 November 2026).
       '@datalayer/agent-plugin-plugin-manager',
     ]);
@@ -85,9 +85,9 @@ describe('the preset per kind', () => {
   });
 
   it('gives a page its plugin and the Canvas’s blocks, which are what it draws', () => {
-    const preset = appPreset(APP_CATALOGUE['quote-calculator']);
+    const preset = agentPreset(AGENT_CATALOGUE['quote-calculator']);
     const mounted = names(preset.plugins);
-    expect(mounted).toContain(`${APP_PAGE_PLUGIN_NAME}-quote-calculator`);
+    expect(mounted).toContain(`${AGENT_PAGE_PLUGIN_NAME}-quote-calculator`);
     for (const blocks of names(CANVAS_BLOCK_PLUGINS)) {
       expect(mounted).toContain(blocks);
     }
@@ -95,21 +95,21 @@ describe('the preset per kind', () => {
   });
 
   it('leaves out the blocks of a UI plugin its organization turned off', () => {
-    const preset = appPreset(APP_CATALOGUE['quote-calculator'], {
+    const preset = agentPreset(AGENT_CATALOGUE['quote-calculator'], {
       pluginsOff: ['a2ui'],
     });
     expect(names(preset.plugins)).not.toContain(
       '@datalayer/agent-plugin-ui-a2ui',
     );
     expect(names(preset.plugins)).toContain(
-      `${APP_PAGE_PLUGIN_NAME}-quote-calculator`,
+      `${AGENT_PAGE_PLUGIN_NAME}-quote-calculator`,
     );
   });
 
   it('draws a decision as its host’s page, with no conversation', () => {
-    const preset = appPreset(decision(), { page: DecisionPage });
+    const preset = agentPreset(decision(), { page: DecisionPage });
     expect(names(preset.plugins)).toEqual([
-      `${APP_PAGE_PLUGIN_NAME}-pick-a-vendor`,
+      `${AGENT_PAGE_PLUGIN_NAME}-pick-a-vendor`,
     ]);
     expect(preset.workspace.conversation).toBe(false);
     const reactor = buildReactorFromPlugins(preset.plugins);
@@ -118,15 +118,15 @@ describe('the preset per kind', () => {
       reactor
         .getContributions(AgentViewType)
         .map(entry => entry.value.viewType),
-    ).toEqual([APP_HOST_PAGE_VIEW]);
+    ).toEqual([AGENT_HOST_PAGE_VIEW]);
   });
 
   it('refuses a decision without its host’s page, and a team, in a sentence', () => {
-    expect(() => appPreset(decision())).toThrow(
+    expect(() => agentPreset(decision())).toThrow(
       /is a decision, whose page is drawn by where it runs/,
     );
-    const team = { ...APP_CATALOGUE['web-research'], agent: '', team: 't' };
-    expect(() => appPreset(team)).toThrow(/is run by a team/);
+    const team = { ...AGENT_CATALOGUE['web-research'], agent: '', team: 't' };
+    expect(() => agentPreset(team)).toThrow(/is run by a team/);
   });
 });
 
@@ -156,7 +156,7 @@ describe('a decision, on the workspace', () => {
 
   it('is its host’s page, as the one view, with no composer', async () => {
     const { container, root } = await render(
-      <AppRenderer app={decision()} page={DecisionPage} />,
+      <AgentRenderer app={decision()} page={DecisionPage} />,
     );
     expect(
       container.querySelector('[data-testid="decision-page"]')?.textContent,
@@ -166,7 +166,9 @@ describe('a decision, on the workspace', () => {
   });
 
   it('says why it is not drawn when its host gave no page', async () => {
-    const { container, root } = await render(<AppRenderer app={decision()} />);
+    const { container, root } = await render(
+      <AgentRenderer app={decision()} />,
+    );
     expect(container.textContent).toMatch(
       /Pick a vendor” is a decision, whose page is drawn by where it runs/,
     );
@@ -175,13 +177,13 @@ describe('a decision, on the workspace', () => {
 });
 
 /**
- * The UI plugins (R8) a workspace mounts for an application: its
+ * The UI plugins (R8) a workspace mounts for an agent: its
  * preset's plugins and the workspace's own (`agentPlugins`) as its layout
- * says, each read as the UI spec it registers under — once per application,
+ * says, each read as the UI spec it registers under — once per agent,
  * source or UI when the spec says so (`<plugin>-<id>`).
  */
-function uiDrawnWith(app: AppSpec): Set<string> {
-  const preset = appPreset(app, { page: DecisionPage });
+function uiDrawnWith(app: AgentSpec): Set<string> {
+  const preset = agentPreset(app, { page: DecisionPage });
   const mounted = names([
     ...preset.plugins,
     ...agentPlugins({ ...preset.workspace }),
@@ -197,16 +199,16 @@ function uiDrawnWith(app: AppSpec): Set<string> {
   );
 }
 
-describe('the UI plugins an application of the catalogue lists', () => {
-  // What every application with a conversation is drawn with: the chat and
+describe('the UI plugins an agent of the catalogue lists', () => {
+  // What every agent with a conversation is drawn with: the chat and
   // the plugins it comes with, the A2UI surfaces and the sign-in card idle
   // until an answer needs them.
-  const everyConversation = uiDrawnWith(APP_CATALOGUE['web-research']);
+  const everyConversation = uiDrawnWith(AGENT_CATALOGUE['web-research']);
 
-  it.each(Object.keys(APP_CATALOGUE))(
+  it.each(Object.keys(AGENT_CATALOGUE))(
     '%s lists what its preset mounts for it, and nothing it does not',
     id => {
-      const app = APP_CATALOGUE[id];
+      const app = AGENT_CATALOGUE[id];
       const drawn = uiDrawnWith(app);
       // What it lists, said over what its agent lists (`effectiveUiOf`,
       // the user, 29 November 2026): its agent's UI plugins, then its own.

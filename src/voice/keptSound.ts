@@ -4,7 +4,7 @@
  */
 
 /**
- * What the person said, kept as sound: an application whose record
+ * What the person said, kept as sound: an agent whose record
  * keeps `audio` (`record.include`), and a person who agreed in the
  * microphone's first sentence, send each turn's recording with its words —
  * `forwardedProps.voice.sound`, a 16-bit mono WAV at 16 kHz — and its
@@ -24,7 +24,7 @@ export const AUDIO_KEPT_DAYS_AT_MOST = 30;
 const KEPT_SECONDS_AT_MOST = 60;
 
 /**
- * How many days an application keeps what is said as sound: `undefined`
+ * How many days an agent keeps what is said as sound: `undefined`
  * when its record does not keep `audio`, else its record's days, 30 at most.
  */
 export function keptAudioDays(record?: {
@@ -40,7 +40,7 @@ export function keptAudioDays(record?: {
 
 /** The sentence added to the microphone's first one when the sound is kept. */
 export const keptAudioSentence = (days: number): string =>
-  `This application also keeps what you say as sound, with this conversation, for ${days} ${
+  `This agent also keeps what you say as sound, with this conversation, for ${days} ${
     days === 1 ? 'day' : 'days'
   } at most: its owner can listen to it, and it is deleted with the conversation. Not now, and you type instead.`;
 

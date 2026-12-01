@@ -5,7 +5,7 @@
 
 /**
  * The code editor is controlled like an input: what the host puts in it is
- * shown, never said back as a change — an application's page that only opened
+ * shown, never said back as a change — an agent's page that only opened
  * held an edit nobody made, its spec dropped — and what
  * the person types is.
  */

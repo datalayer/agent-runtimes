@@ -14,7 +14,7 @@
  * the items, the frontend tool `set_shop_header` the agent sets them with,
  * and what each drop-down tells the agent (`toolCards/headerItems`).
  *
- * @module apps/plugins/shop-header
+ * @module agents/plugins/shop-header
  */
 
 import { defineHeaderPlugin } from '../../toolCards/headerItems';

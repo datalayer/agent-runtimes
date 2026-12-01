@@ -20,7 +20,7 @@
  * there whenever an editor is: with no editor, the conversation is all there is
  * and its icon would change nothing.
  *
- * @module apps/plugins/view-switch
+ * @module agents/plugins/view-switch
  */
 
 import type { ComponentType, JSX } from 'react';

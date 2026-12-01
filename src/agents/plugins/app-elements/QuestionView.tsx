@@ -4,7 +4,7 @@
  */
 
 /**
- * What an application's code asks, drawn from its display: `application/vnd.datalayer.agent.question+json`, shown under the
+ * What an agent's code asks, drawn from its display: `application/vnd.datalayer.agent.question+json`, shown under the
  * message that asks it in words. A choice is its buttons — a rule's prompt
  * is Allow and Refuse — the words a field, a form its fields; each press of
  * it is `reactor.answer`, through the display's `act`, which the chat sends
@@ -13,7 +13,7 @@
  * bytes never ride in the press. Answered, it says what answered it, and
  * offers nothing.
  *
- * @module apps/plugins/app-elements/QuestionView
+ * @module agents/plugins/app-elements/QuestionView
  */
 
 import type { JSX } from 'react';
@@ -23,7 +23,7 @@ import { Box } from '@datalayer/primer-addons';
 import { ANSWER_ACTION, type Display } from '@datalayer/reactor/ui';
 import type { RendererProps } from '@datalayer/reactor/ui/react';
 
-/** The display type of what an application's code asks (`QuestionShown`). */
+/** The display type of what an agent's code asks (`QuestionShown`). */
 export const QUESTION_DISPLAY_TYPE =
   'application/vnd.datalayer.agent.question+json';
 

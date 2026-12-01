@@ -10,7 +10,7 @@
  * server's own model access, or Datalayer's inference service. Cast from the
  * shared capacity mould; the openers are the spec's own.
  *
- * @module apps/plugins/agent-inference
+ * @module agents/plugins/agent-inference
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

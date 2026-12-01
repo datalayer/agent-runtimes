@@ -4,8 +4,8 @@
  */
 
 /**
- * An embedded application's conversation, picked up again after the host's
- * page reloads: the session kept under the application and the
+ * An embedded agent's conversation, picked up again after the host's
+ * page reloads: the session kept under the agent and the
  * visit its token names — in the page's storage unless the host opts out,
  * in memory always — asked for again on the server that holds it, drawn
  * again; one gone or refused is forgotten and said once.
@@ -14,7 +14,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyAppspec } from '../agents/appspec';
+import { emptyAgentspec } from '../agents/agentspec';
 
 const seen = vi.hoisted(() => ({
   renderer: [] as Array<Record<string, any>>,
@@ -24,20 +24,20 @@ const seen = vi.hoisted(() => ({
 vi.mock('../../chat/ChatFloating', () => ({
   ChatFloating: () => <div data-testid="floating" />,
 }));
-vi.mock('../agents/AppRenderer', () => ({
-  AppRenderer: (props: Record<string, any>) => {
+vi.mock('../agents/AgentRenderer', () => ({
+  AgentRenderer: (props: Record<string, any>) => {
     seen.renderer.push(props);
     return <div data-testid="renderer" />;
   },
 }));
 
 import {
-  AppEmbed,
+  EmbeddedAgent,
   useEmbedSession,
   type EmbedSession,
-} from '../embed/AppEmbed';
+} from '../embed/EmbeddedAgent';
 import { EmbedAttributeError, resumeOf } from '../embed/embedConfig';
-import type { AppEmbedHost, WindowPost } from '../embed/hostBridge';
+import type { AgentEmbedHost, WindowPost } from '../embed/hostBridge';
 import { tellAgentWindow } from '../../chat/base/agentWindow';
 import {
   WINDOW_NOT_YET,
@@ -69,7 +69,7 @@ const RENEWED = tokenFor({
 });
 const SERVER = 'https://host.example/agents';
 const app = (() => {
-  const spec = emptyAppspec('chat');
+  const spec = emptyAgentspec('chat');
   spec.id = 'notes-assistant';
   spec.name = 'Notes assistant';
   return spec;
@@ -108,7 +108,7 @@ describe('the visit an embed token names', () => {
     expect(visitOfToken(TOKEN)).toBe('visit-a');
   });
 
-  it('starts a fresh conversation when the application version changes', async () => {
+  it('starts a fresh conversation when the agent version changes', async () => {
     const oldKey = embedSessionKey(app.id, '0.0.0', 'visit-a');
     window.localStorage.setItem(oldKey, 'msg_old_version');
     globalThis.fetch = vi.fn() as unknown as typeof fetch;
@@ -137,7 +137,7 @@ describe('the session keeper', () => {
   it('keeps the uid in the host’s storage, under a namespaced key', () => {
     const keeper = sessionKeeper({ persist: true });
     keeper.keep(KEY, 'msg_1_abc');
-    expect(KEY).toBe('datalayer-app:session:notes-assistant:0.0.1:visit-a');
+    expect(KEY).toBe('datalayer-agent:session:notes-assistant:0.0.1:visit-a');
     expect(window.localStorage.getItem(KEY)).toBe('msg_1_abc');
     forgetSessionsInMemory();
     expect(sessionKeeper({ persist: true }).read(KEY)).toBe('msg_1_abc');
@@ -200,7 +200,7 @@ describe('a session’s conversation', () => {
       fetcher: fetcher as unknown as typeof fetch,
     });
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/apps/sessions/s%201/messages`,
+      `${SERVER}/api/v1/agentspecs/sessions/s%201/messages`,
       { headers: { Authorization: `Bearer ${TOKEN}` } },
     );
     expect(found.kind).toBe('resumed');
@@ -323,7 +323,7 @@ describe('useEmbedSession', () => {
     ]);
     expect(said).toBeUndefined();
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/apps/sessions/msg_kept/messages`,
+      `${SERVER}/api/v1/agentspecs/sessions/msg_kept/messages`,
       { headers: { Authorization: `Bearer ${TOKEN}` } },
     );
     await mounted.unmount();
@@ -382,7 +382,7 @@ describe('useEmbedSession', () => {
   });
 });
 
-describe('AppEmbed', () => {
+describe('EmbeddedAgent', () => {
   it('draws nothing before the kept session is asked for, then hands its thread to the conversation', async () => {
     window.localStorage.setItem(KEY, 'msg_kept');
     let answer: (response: Response) => void = () => {};
@@ -394,7 +394,7 @@ describe('AppEmbed', () => {
     const root = createRoot(container);
     await act(async () => {
       root.render(
-        <AppEmbed
+        <EmbeddedAgent
           app={app}
           mode="inline"
           serverUrl={SERVER}
@@ -424,7 +424,7 @@ describe('AppEmbed', () => {
     const root = createRoot(container);
     await act(async () => {
       root.render(
-        <AppEmbed
+        <EmbeddedAgent
           app={app}
           mode="inline"
           serverUrl={SERVER}
@@ -444,12 +444,12 @@ describe('AppEmbed', () => {
   });
 });
 
-describe('window messages, between the page and the application', () => {
+describe('window messages, between the page and the agent', () => {
   it('are posted to the session the chat goes on with, and what its code answers is raised on the page', async () => {
     const events: Array<{ type: string; detail: unknown }> = [];
     let post: WindowPost | null = null;
     const ports: Array<WindowPost | null> = [];
-    const host: AppEmbedHost = {
+    const host: AgentEmbedHost = {
       onEvent: event => events.push(event),
       onWindowPort: given => {
         ports.push(given);
@@ -469,7 +469,12 @@ describe('window messages, between the page and the application', () => {
     // On the host's own server, without a token: the machine itself.
     await act(async () => {
       root.render(
-        <AppEmbed app={app} mode="inline" serverUrl={SERVER} host={host} />,
+        <EmbeddedAgent
+          app={app}
+          mode="inline"
+          serverUrl={SERVER}
+          host={host}
+        />,
       );
     });
     expect(post).not.toBeNull();
@@ -480,7 +485,7 @@ describe('window messages, between the page and the application', () => {
     await act(async () => thread.onStarted(thread.id));
     await act(async () => post!({ page: '/cart' }));
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/apps/sessions/${encodeURIComponent(thread.id)}/window`,
+      `${SERVER}/api/v1/agentspecs/sessions/${encodeURIComponent(thread.id)}/window`,
       expect.objectContaining({ method: 'POST' }),
     );
     // What its code answers comes on the conversation's ui socket, which

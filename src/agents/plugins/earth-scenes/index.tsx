@@ -9,7 +9,7 @@
  * sensor and cloud cover as the catalogue gave them, the area and the dates
  * searched. Draws `show_scenes`.
  *
- * @module apps/plugins/earth-scenes
+ * @module agents/plugins/earth-scenes
  */
 
 import type { JSX } from 'react';

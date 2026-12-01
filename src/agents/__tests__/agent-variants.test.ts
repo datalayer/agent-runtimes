@@ -91,7 +91,7 @@ describe('choosing where the agent runs', () => {
   });
 
   it('starts where the host fixed the target, the control hidden', () => {
-    // An application deployed on Datalayer runs there: its host decided.
+    // An agent deployed on Datalayer runs there: its host decided.
     const reactor = buildReactorFromPlugins([
       configurePlugin(AgentsPlugin, {
         serverUrl: '',

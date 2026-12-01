@@ -4,7 +4,7 @@
  */
 
 /**
- * An agent's or an application's presentation, drawn from its own spec: the
+ * An agent's or an agent's presentation, drawn from its own spec: the
  * emoji and name as the heading, then its `presentation`, one Markdown
  * document (agentspecs), drawn by the Markdown renderer the chat uses with
  * this panel's own elements — a paragraph in the muted ink, a bullet list
@@ -18,7 +18,7 @@
  * elsewhere opens in a new tab. No word of it is the host's: with no
  * presentation there is no panel.
  *
- * @module apps/plugins/agent-presentation/AgentPresentation
+ * @module agents/plugins/agent-presentation/AgentPresentation
  */
 
 import type { JSX, MouseEvent, ReactNode } from 'react';

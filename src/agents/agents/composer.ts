@@ -7,20 +7,20 @@
  * Commands, modes and profiles in the composer, as rules:
  * what a command sends, which option of each mode a run is in, which profile
  * a conversation is with and what it offers. agentspecs' own
- * (`command_prompt`, `AppInterface.mode_choice`, `mode_effect`,
+ * (`command_prompt`, `AgentInterface.mode_choice`, `mode_effect`,
  * `profile_choice`, `starters_for`), said again for the page.
  *
  * Pure: no React, no network.
  *
- * @module apps/apps/composer
+ * @module agents/agents/composer
  */
 
 import type {
-  AppCommandSpec,
-  AppModeEffect,
-  AppProfileSpec,
-  AppSpec,
-  AppStarterSpec,
+  AgentCommandSpec,
+  AgentModeEffect,
+  AgentProfileSpec,
+  AgentSpec,
+  AgentStarterSpec,
 } from '../../types/agentspecs';
 
 /** Where a command's prompt takes the words typed after it. */
@@ -37,7 +37,7 @@ export const MODE_ID = /^[a-z][a-z0-9_-]{0,39}$/;
  * `{input}` — or after the prompt, when it has no `{input}`.
  */
 export function commandPrompt(
-  command: Pick<AppCommandSpec, 'prompt'>,
+  command: Pick<AgentCommandSpec, 'prompt'>,
   words = '',
 ): string {
   const said = words.trim();
@@ -49,7 +49,7 @@ export function commandPrompt(
 
 /** The option each mode starts on: its default, else its first. */
 export function modeDefaults(
-  app: Pick<AppSpec, 'interface'>,
+  app: Pick<AgentSpec, 'interface'>,
 ): Record<string, string> {
   return Object.fromEntries(
     (app.interface.modes ?? [])
@@ -60,11 +60,11 @@ export function modeDefaults(
 
 /**
  * The option of every mode a run is in: what was chosen, else where each
- * starts. A mode or an option the application does not have is refused, in a
+ * starts. A mode or an option the agent does not have is refused, in a
  * sentence, as the runtime refuses it.
  */
 export function modeChoice(
-  app: Pick<AppSpec, 'name' | 'interface'>,
+  app: Pick<AgentSpec, 'name' | 'interface'>,
   chosen: Record<string, string> = {},
 ): Record<string, string> {
   const modes = app.interface.modes ?? [];
@@ -82,13 +82,13 @@ export function modeChoice(
 
 /**
  * The profile a conversation is with: the one chosen, else the
- * first; undefined for an application without profiles. One it does not have
+ * first; undefined for an agent without profiles. One it does not have
  * is refused, in a sentence, as the runtime refuses it.
  */
 export function profileChoice(
-  app: Pick<AppSpec, 'name' | 'interface'>,
+  app: Pick<AgentSpec, 'name' | 'interface'>,
   chosen?: string,
-): AppProfileSpec | undefined {
+): AgentProfileSpec | undefined {
   const profiles = app.interface.profiles ?? [];
   if (chosen) {
     const profile = profiles.find(candidate => candidate.id === chosen);
@@ -104,11 +104,11 @@ export function profileChoice(
   return profiles[0];
 }
 
-/** The starters offered with a profile: its own, else the application's. */
+/** The starters offered with a profile: its own, else the agent's. */
 export function startersFor(
-  app: Pick<AppSpec, 'name' | 'interface'>,
+  app: Pick<AgentSpec, 'name' | 'interface'>,
   profile?: string,
-): AppStarterSpec[] {
+): AgentStarterSpec[] {
   const chosen = profileChoice(app, profile);
   return chosen && chosen.starters.length > 0
     ? chosen.starters
@@ -124,10 +124,10 @@ export function startersFor(
  * {@link profileChoice} refuse.
  */
 export function modeEffect(
-  app: Pick<AppSpec, 'name' | 'interface'>,
+  app: Pick<AgentSpec, 'name' | 'interface'>,
   chosen: Record<string, string> = {},
   profile?: string,
-): AppModeEffect {
+): AgentModeEffect {
   const choice = modeChoice(app, chosen);
   const withProfile = profileChoice(app, profile);
   const options = (app.interface.modes ?? []).flatMap(mode =>

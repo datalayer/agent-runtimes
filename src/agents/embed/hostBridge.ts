@@ -4,25 +4,25 @@
  */
 
 /**
- * The host page and an embedded application, talking.
+ * The host page and an embedded agent, talking.
  *
  * In: the values the page passes — `user`, `page`, or names of its own —
- * read by the application's agent with the tool `host_context`, only those
- * its Appspec names (`deployment.embedded.host.context`).
+ * read by the agent's base agent with the tool `host_context`, only those
+ * its Agentspec names (`deployment.embedded.host.context`).
  *
- * Out: what the application does, as events — `message` when it has said
+ * Out: what the agent does, as events — `message` when it has said
  * something, `action` when it called a function of the page,
  * `window-message` when its code told the page something outside the
  * conversation (`session.send_window_message`) — beside the
  * `decision` and `token-expired` the element raises already.
  *
  * Window messages, in: the page posts one with
- * `element.postWindowMessage(data)`; its code's `@app.window` reads it, on
+ * `element.postWindowMessage(data)`; its code's `@agent.window` reads it, on
  * the host's own server (`server`), and what it answers comes back as
  * `window-message` events.
  *
  * Who its user is: what the page says as `user` is a claim.
- * An application whose Appspec says `deployment.embedded.host.user: signed`
+ * An agent whose Agentspec says `deployment.embedded.host.user: signed`
  * takes only a token the host's **server** signed with the deployment's
  * secret (HS256: `sub`, `name`, `exp` at most an hour away), which the page
  * hands over as `userToken` (the element's `user-token`). It goes with every
@@ -31,7 +31,7 @@
  * answers `host_context`'s `user` with the user it names. The secret never
  * reaches the page.
  *
- * Offered: the functions of the page its Appspec names
+ * Offered: the functions of the page its Agentspec names
  * (`deployment.embedded.host.functions`), as Reactor has a plugin offer
  * what it does: each a **command** of the host's plugin,
  * `host.<name>` (`host.context` for the values it passes), and the plugin's
@@ -47,7 +47,7 @@
  *
  * Pure: the commands call the page, and ask, through what they are given.
  *
- * @module apps/embed/hostBridge
+ * @module agents/embed/hostBridge
  */
 
 import {
@@ -60,7 +60,7 @@ import {
   type ReactorCommand,
   type ReactorPlugin,
 } from '@datalayer/reactor';
-import type { AppBehaviour, AppSpec } from '../../types/agentspecs';
+import type { AgentBehaviour, AgentSpec } from '../../types/agentspecs';
 import {
   AgentChatExtras,
   type AgentChatExtrasValue,
@@ -77,7 +77,7 @@ import {
 
 export { HOST_CONTEXT_TOOL, HOST_NAME, hostTool, hostToolsOf, signedUser };
 
-/** What the application tells the page it sits in. */
+/** What the agent tells the page it sits in. */
 export type HostEvent =
   | {
       type: 'message';
@@ -100,7 +100,7 @@ export type HostEvent =
       detail: { data: unknown };
     };
 
-/** Posts a window message to the application's session. */
+/** Posts a window message to the agent's session. */
 export type WindowPost = (data: unknown) => Promise<void>;
 
 /** A function of the page, as the page gives it. */
@@ -108,19 +108,19 @@ export type HostFunction = (
   args: Record<string, unknown>,
 ) => unknown | Promise<unknown>;
 
-/** What the page gives an embedded application. */
-export type AppEmbedHost = {
+/** What the page gives an embedded agent. */
+export type AgentEmbedHost = {
   /** What the page passes now: its visitor (`user`), itself (`page`), values of its own. */
   context?: () => Record<string, unknown>;
   /**
    * The token the host's server signed naming its user, read as
-   * each run is sent: what an application that says `user: signed` opens its
+   * each run is sent: what an agent that says `user: signed` opens its
    * session with. Never the deployment's secret.
    */
   userToken?: () => string | undefined;
-  /** The page's functions, by the names the Appspec gives them. */
+  /** The page's functions, by the names the Agentspec gives them. */
   functions?: Record<string, HostFunction>;
-  /** Told what the application does: `message`, `action`. */
+  /** Told what the agent does: `message`, `action`. */
   onEvent?: (event: HostEvent) => void;
   /**
    * Asks the person on the page whether a call its rule says to ask first
@@ -128,7 +128,7 @@ export type AppEmbedHost = {
    */
   ask?: (question: HostQuestion) => boolean | Promise<boolean>;
   /**
-   * Handed how a window message is posted to the application's session once
+   * Handed how a window message is posted to the agent's session once
    * the embed can — on the host's own server, its conversation
    * started — and `null` when it no longer can.
    */
@@ -137,7 +137,7 @@ export type AppEmbedHost = {
 
 /** What the person is asked before a call of the page is made. */
 export type HostQuestion = {
-  /** The function, as the Appspec names it. */
+  /** The function, as the Agentspec names it. */
   function: string;
   arguments: Record<string, unknown>;
   /** The question, in a sentence. */
@@ -146,7 +146,7 @@ export type HostQuestion = {
 
 /** The sentence a call is refused with when no rule names its tool. */
 export const hostRefused = (tool: string): string =>
-  `No rule of this application names ${tool}: it is left to the person, and the page was not called.`;
+  `No rule of this agent names ${tool}: it is left to the person, and the page was not called.`;
 
 /** The sentence a call is refused with when the person did not allow it. */
 export const hostNotAllowed = (tool: string): string =>
@@ -160,7 +160,7 @@ const confirmOnPage = (question: HostQuestion): boolean =>
 
 /** The words of the rule that names the tool, for the question. */
 const actionOf = (
-  app: Pick<AppSpec, 'rules'>,
+  app: Pick<AgentSpec, 'rules'>,
   tool: string,
 ): string | undefined =>
   app.rules.find(rule => rule.appliesTo.includes(tool))?.action;
@@ -186,19 +186,19 @@ type HostCommand = ReactorCommand<
 
 /**
  * The host plugin's commands: `host.context` when the
- * Appspec names values, and `host.<name>` for each function it names, each
+ * Agentspec names values, and `host.<name>` for each function it names, each
  * decided by the rule naming its tool before the page is called. `host` is
  * read at each call, so that what the page passes is the newest.
  */
 export function hostCommands(
-  app: Pick<AppSpec, 'name' | 'connections' | 'rules' | 'deployment'>,
-  host: () => AppEmbedHost,
+  app: Pick<AgentSpec, 'name' | 'connections' | 'rules' | 'deployment'>,
+  host: () => AgentEmbedHost,
 ): HostCommand[] {
   const bridge = app.deployment.embedded?.host;
   if (!bridge) {
     return [];
   }
-  const behaviour = (tool: string): AppBehaviour => behaviourFor(app, tool);
+  const behaviour = (tool: string): AgentBehaviour => behaviourFor(app, tool);
   const ruled = (tool: string): boolean => behaviour(tool) !== 'leave_to_me';
   const commands: HostCommand[] = [];
   if (bridge.context.length > 0) {
@@ -279,11 +279,11 @@ export function hostCommands(
 
 /**
  * The host plugin's agent tools: `host_context` and
- * `host_<name>`, each running its command; `null` for an application the
- * Appspec embeds with no host bridge.
+ * `host_<name>`, each running its command; `null` for an agent the
+ * Agentspec embeds with no host bridge.
  */
 export function hostAgentTools(
-  app: Pick<AppSpec, 'name' | 'deployment'>,
+  app: Pick<AgentSpec, 'name' | 'deployment'>,
 ): AgentToolBundle | null {
   const bridge = app.deployment.embedded?.host;
   if (!bridge) {
@@ -317,11 +317,11 @@ export function hostAgentTools(
 /**
  * The host's plugin: its commands, its agent tools bundle,
  * and the chat extras that hand the bundle to the chat's agent wherever it
- * runs. `null` for an application with no host bridge.
+ * runs. `null` for an agent with no host bridge.
  */
 export function hostPlugin(
-  app: Pick<AppSpec, 'id' | 'name' | 'connections' | 'rules' | 'deployment'>,
-  host: () => AppEmbedHost,
+  app: Pick<AgentSpec, 'id' | 'name' | 'connections' | 'rules' | 'deployment'>,
+  host: () => AgentEmbedHost,
 ): ReactorPlugin<Record<string, never>, unknown, unknown> | null {
   const bundle = hostAgentTools(app);
   if (!bundle) {
@@ -348,14 +348,14 @@ export function hostPlugin(
 /**
  * What goes with every run for the host's user: the token the
  * host's server signed, as `forwardedProps.agent.user_token`, for an
- * application that says `user: signed` — read at each run, so that the
+ * agent that says `user: signed` — read at each run, so that the
  * newest is sent; nothing when the page gives none, and the runtime refuses
- * the session in a sentence. `undefined` for an application that takes what
+ * the session in a sentence. `undefined` for an agent that takes what
  * the page says.
  */
 export function hostUserRunProps(
-  app: Pick<AppSpec, 'deployment'>,
-  host: () => AppEmbedHost,
+  app: Pick<AgentSpec, 'deployment'>,
+  host: () => AgentEmbedHost,
 ): RunPropsContribution | undefined {
   if (!signedUser(app.deployment.embedded?.host)) {
     return undefined;
@@ -377,10 +377,10 @@ export type SignedUserToken = { token: string; exp: number };
  * user, with their own token: what a
  * surface that has no host server holding the deployment's secret — the
  * VS Code extension, Jupyter AI Agents, Datalayer Desktop — sends as
- * `forwardedProps.agent.user_token` with the runs of an application that
+ * `forwardedProps.agent.user_token` with the runs of an agent that
  * says `user: signed`. HS256 with the deployment's secret, `sub` the
  * person's uid, `name` theirs, fifteen minutes; refused (`403`) for an
- * application's principal or a narrowed token, and for a person the
+ * agent's principal or a narrowed token, and for a person the
  * deployment does not let in. Those surfaces share no code, so they copy
  * it.
  *
@@ -399,7 +399,7 @@ export async function fetchUserToken(
   token: string,
   fetcher: (url: string, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<SignedUserToken> {
-  const url = `${aiAgentsUrl.replace(/\/+$/, '')}/api/ai-agents/v1/apps/deployments/${encodeURIComponent(deploymentUid)}/user-token`;
+  const url = `${aiAgentsUrl.replace(/\/+$/, '')}/api/ai-agents/v1/agentspecs/deployments/${encodeURIComponent(deploymentUid)}/user-token`;
   const response = await fetcher(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },

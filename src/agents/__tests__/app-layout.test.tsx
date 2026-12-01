@@ -4,22 +4,22 @@
  */
 
 /**
- * An application drawn as its layout says: `chat` the
+ * An agent drawn as its layout says: `chat` the
  * conversation alone, `page` the page layout's sheet with the conversation
  * over it, `split` the conversation and the page side by side with a
  * hairline to drag — on the workspace's own page-layout plugin, through
- * `AppRenderer`, and so in the embed's inline mode without the embed knowing.
+ * `AgentRenderer`, and so in the embed's inline mode without the embed knowing.
  */
 
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
-import { emptyAppspec } from '../agents/appspec';
-import { appLayoutOptions } from '../agents/AppRenderer';
+import { emptyAgentspec } from '../agents/agentspec';
+import { agentLayoutOptions } from '../agents/AgentRenderer';
 import {
-  APP_PAGE_SURFACE,
-  hasAppPage,
+  AGENT_PAGE_SURFACE,
+  hasAgentPage,
   surfaceUnshown,
 } from '../plugins/app-page';
 import { AgentChatLayout, AgentPromptPanel } from '../core';
@@ -33,15 +33,15 @@ import {
   clampSplitShare,
   splitShareForKey,
 } from '../plugins/page-layout';
-import { APP_CATALOGUE } from '../../specs/apps';
-import type { AppSpec } from '../../types/agentspecs';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import type { AgentSpec } from '../../types/agentspecs';
 
 const seen = vi.hoisted(() => ({
   embed: [] as Array<Record<string, any>>,
 }));
 
 // The workspace itself is stood in for: what is tested is what the
-// application hands it.
+// agent hands it.
 vi.mock('../embed/AgentEmbed', () => ({
   AgentEmbed: (props: Record<string, any>) => {
     seen.embed.push(props);
@@ -57,14 +57,14 @@ vi.mock('../../hooks/useAgentRuntimes', () => ({
   useAgentRuntimes: () => ({ runtime: null, error: null }),
 }));
 
-import { AppRenderer } from '../agents/AppRenderer';
-import { AppEmbed } from '../embed/AppEmbed';
+import { AgentRenderer } from '../agents/AgentRenderer';
+import { EmbeddedAgent } from '../embed/EmbeddedAgent';
 
 function appOf(
-  kind: AppSpec['kind'],
-  layout: AppSpec['interface']['layout'],
-): AppSpec {
-  const app = emptyAppspec(kind);
+  kind: AgentSpec['kind'],
+  layout: AgentSpec['interface']['layout'],
+): AgentSpec {
+  const app = emptyAgentspec(kind);
   app.id = `a-${kind}-${layout}`;
   app.name = 'An App';
   app.agent = 'some-agent';
@@ -91,17 +91,17 @@ async function render(element: React.ReactElement) {
 
 describe('what each layout asks of the workspace', () => {
   it('draws a chat as the conversation alone', () => {
-    expect(appLayoutOptions(appOf('chat', 'chat'))).toEqual({
+    expect(agentLayoutOptions(appOf('chat', 'chat'))).toEqual({
       editors: false,
       showViewSelector: false,
     });
   });
 
   it('draws a page on the page layout, the page on the sheet, the composer over it', () => {
-    expect(appLayoutOptions(appOf('widget', 'page'))).toEqual({
+    expect(agentLayoutOptions(appOf('widget', 'page'))).toEqual({
       editors: false,
       showViewSelector: false,
-      defaultEditor: APP_PAGE_SURFACE,
+      defaultEditor: AGENT_PAGE_SURFACE,
       pageLayout: true,
       pageLayoutArrangement: 'page',
       pageLayoutPrompt: 'floating',
@@ -111,28 +111,29 @@ describe('what each layout asks of the workspace', () => {
   });
 
   it('draws a split apart from a page: the same page, side by side', () => {
-    const split = appLayoutOptions(appOf('worker', 'split'));
+    const split = agentLayoutOptions(appOf('worker', 'split'));
     expect(split.pageLayout).toBe(true);
     expect(split.pageLayoutArrangement).toBe('split');
-    expect(split.defaultEditor).toBe(APP_PAGE_SURFACE);
+    expect(split.defaultEditor).toBe(AGENT_PAGE_SURFACE);
   });
 
   it('keeps the editors for a layout without a page of its own (a decision)', () => {
-    const decision = appLayoutOptions(appOf('decision', 'page'));
+    const decision = agentLayoutOptions(appOf('decision', 'page'));
     expect(decision.editors).toBe(true);
     expect(decision.defaultEditor).toBeUndefined();
     expect(decision.pageLayoutArrangement).toBe('page');
   });
 
-  it('draws the catalogue as each application says', () => {
+  it('draws the catalogue as each agent says', () => {
     expect(
-      appLayoutOptions(APP_CATALOGUE['web-research']).pageLayout,
+      agentLayoutOptions(AGENT_CATALOGUE['web-research']).pageLayout,
     ).toBeUndefined();
     expect(
-      appLayoutOptions(APP_CATALOGUE['quote-calculator']).pageLayoutArrangement,
+      agentLayoutOptions(AGENT_CATALOGUE['quote-calculator'])
+        .pageLayoutArrangement,
     ).toBe('page');
     expect(
-      appLayoutOptions(APP_CATALOGUE['inbox-triage']).pageLayoutArrangement,
+      agentLayoutOptions(AGENT_CATALOGUE['inbox-triage']).pageLayoutArrangement,
     ).toBe('split');
   });
 
@@ -144,8 +145,8 @@ describe('what each layout asks of the workspace', () => {
       components: [{ id: 'root', component: 'Text', text: 'Hi' }],
       composedBy: 'canvas',
       composedAt: '',
-    } as AppSpec['interface']['surface'];
-    expect(hasAppPage(app)).toBe(false);
+    } as AgentSpec['interface']['surface'];
+    expect(hasAgentPage(app)).toBe(false);
     expect(surfaceUnshown(app)).toMatch(/layout is chat.*page or split/);
     app.interface.layout = 'split';
     expect(surfaceUnshown(app)).toBeNull();
@@ -154,15 +155,15 @@ describe('what each layout asks of the workspace', () => {
 
 describe('the renderer and the embed', () => {
   it('hands the workspace the layout, and a host still wins', async () => {
-    const one = await render(<AppRenderer app={appOf('worker', 'split')} />);
+    const one = await render(<AgentRenderer app={appOf('worker', 'split')} />);
     expect(seen.embed.at(-1)).toMatchObject({
       pageLayout: true,
       pageLayoutArrangement: 'split',
-      defaultEditor: APP_PAGE_SURFACE,
+      defaultEditor: AGENT_PAGE_SURFACE,
     });
     await act(async () => one.root.unmount());
     const two = await render(
-      <AppRenderer
+      <AgentRenderer
         app={appOf('worker', 'split')}
         pageLayoutArrangement="page"
       />,
@@ -171,11 +172,13 @@ describe('the renderer and the embed', () => {
     await act(async () => two.root.unmount());
   });
 
-  it('frames the application in a window with its face and name, when asked', async () => {
-    const one = await render(<AppRenderer app={appOf('chat', 'chat')} />);
+  it('frames the agent in a window with its face and name, when asked', async () => {
+    const one = await render(<AgentRenderer app={appOf('chat', 'chat')} />);
     expect(seen.embed.at(-1)!.frameTitle).toBeUndefined();
     await act(async () => one.root.unmount());
-    const two = await render(<AppRenderer app={appOf('chat', 'chat')} frame />);
+    const two = await render(
+      <AgentRenderer app={appOf('chat', 'chat')} frame />,
+    );
     expect(seen.embed.at(-1)!.frameTitle).toBe('🦊 An App');
     await act(async () => two.root.unmount());
   });
@@ -183,7 +186,7 @@ describe('the renderer and the embed', () => {
   it('gives the embed’s inline mode the same layout, for free', async () => {
     for (const layout of ['chat', 'page', 'split'] as const) {
       const app = appOf('widget', layout);
-      const { root } = await render(<AppEmbed app={app} mode="inline" />);
+      const { root } = await render(<EmbeddedAgent app={app} mode="inline" />);
       const props = seen.embed.at(-1)!;
       expect(props.pageLayout ?? false).toBe(layout !== 'chat');
       if (layout !== 'chat') {

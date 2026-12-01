@@ -13,7 +13,7 @@
  * once the server's fresh snapshot has arrived, so what is on screen is what
  * the agent now remembers.
  *
- * @module apps/plugins/checkpoints-sidebar/CheckpointsSidebar
+ * @module agents/plugins/checkpoints-sidebar/CheckpointsSidebar
  */
 
 import React, {

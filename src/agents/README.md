@@ -11,7 +11,7 @@ This is how to write one.
 
 A plugin depends on `@datalayer/agent-core` and on the reactor, never on the
 shell. That is what lets the same plugin run in the standalone page, inside the
-Datalayer application, and (later) inside a JupyterLab panel.
+Datalayer platform, and (later) inside a JupyterLab panel.
 
 ## The smallest plugin
 
@@ -267,7 +267,7 @@ const isReady = useSignalValue(ready);
   a method — that is how the browser sandbox keeps JupyterLite out of the page
   until someone chooses it.
 - **One navigation element.** The workspace has the view switcher and no
-  settings tree; management belongs to the application around it.
+  settings tree; management belongs to the agent around it.
 
 ## Testing one
 

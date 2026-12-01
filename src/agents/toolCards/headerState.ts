@@ -19,7 +19,7 @@
  *
  * Pure: no React, no reactor — the components are `headerItems.tsx`.
  *
- * @module apps/toolCards/headerState
+ * @module agents/toolCards/headerState
  */
 
 import type {

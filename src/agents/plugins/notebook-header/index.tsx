@@ -13,7 +13,7 @@
  * the items, the frontend tool `set_notebook_header` the agent sets them with,
  * and what each drop-down tells the agent (`toolCards/headerItems`).
  *
- * @module apps/plugins/notebook-header
+ * @module agents/plugins/notebook-header
  */
 
 import { defineHeaderPlugin } from '../../toolCards/headerItems';

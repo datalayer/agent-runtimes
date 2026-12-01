@@ -48,7 +48,7 @@ import {
   SESSION_RULES,
   SESSION_RULES_ACTION_WORDS,
 } from '../plugins/app-rules/sessionRulesAction';
-import { SessionRules } from '../plugins/app-rules/AppRulesCard';
+import { SessionRules } from '../plugins/app-rules/AgentRulesCard';
 import { sessionOfSearch } from '../agents/threads';
 import { sessionRowOf } from '../../portable/activity';
 

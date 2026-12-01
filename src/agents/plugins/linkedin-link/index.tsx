@@ -13,7 +13,7 @@
  * through IAM gets it. Nothing drawn once linked, nor for a visitor (no
  * token: *Sign in to LinkedIn* is drawn locked in its place, `locked-ui`). The `linkedin` MCP server's own sign-in is `browser-session`'s.
  *
- * @module apps/plugins/linkedin-link
+ * @module agents/plugins/linkedin-link
  */
 
 import type { JSX } from 'react';

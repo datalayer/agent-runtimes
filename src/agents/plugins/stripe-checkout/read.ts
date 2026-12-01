@@ -13,7 +13,7 @@
  * (`livemode: true`, an id not `cs_test_`) is read as refused, and its card
  * offers no Checkout.
  *
- * @module apps/plugins/stripe-checkout/read
+ * @module agents/plugins/stripe-checkout/read
  */
 
 import type { A2uiMessage } from '@a2ui/web_core/v0_9';

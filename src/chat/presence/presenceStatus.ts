@@ -4,7 +4,7 @@
  */
 
 /**
- * What an application is doing, in plain words: kept in
+ * What an agent is doing, in plain words: kept in
  * `portable/presence`, which Datalayer Mobile reads too.
  *
  * @module chat/presence/presenceStatus

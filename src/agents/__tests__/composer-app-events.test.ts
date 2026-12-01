@@ -4,29 +4,29 @@
  */
 
 /**
- * What happens when: the events an application
+ * What happens when: the events an agent
  * answers — a button pressed, a block's entry sent, a tick, a message
  * arriving, a moment — each with what it does, read from where the spec
- * keeps them and chosen among what the application handles; the Flow draws
+ * keeps them and chosen among what the agent handles; the Flow draws
  * an edge from each that does something.
  */
 
 import { describe, expect, it } from 'vitest';
-import { getApp } from '../../specs/apps';
+import { getCatalogueAgent } from '../../specs/agentCatalogue';
 import {
-  appEventsOf,
+  agentEventsOf,
   EVENT_WORDS,
   whenOf,
   type PageEvent,
-} from '../composer/appEvents';
-import { defaultInterface, kindInterface } from '../composer/appInterface';
+} from '../composer/agentEvents';
+import { defaultInterface, kindInterface } from '../composer/agentInterface';
 import { writeAction } from '../composer/canvasModel';
 
 const decision = kindInterface(null);
 const surface = defaultInterface();
 
 describe('on its page: each button and what it does, chosen among the actions its kind handles', () => {
-  const events = appEventsOf(null, surface, decision).filter(
+  const events = agentEventsOf(null, surface, decision).filter(
     (event): event is PageEvent => event.on === 'page',
   );
   const pressed = events.filter(event => event.kind === 'pressed');
@@ -46,9 +46,9 @@ describe('on its page: each button and what it does, chosen among the actions it
     }
   });
 
-  it('says an action the application has no name for, and a button that does nothing', () => {
+  it('says an action the agent has no name for, and a button that does nothing', () => {
     const first = pressed[0];
-    const unknown = appEventsOf(
+    const unknown = agentEventsOf(
       null,
       writeAction(surface, first.block, 'teleport', {
         ...decision,
@@ -64,7 +64,7 @@ describe('on its page: each button and what it does, chosen among the actions it
       doesWords: EVENT_WORDS.unknown,
       unknown: true,
     });
-    const none = appEventsOf(
+    const none = agentEventsOf(
       null,
       writeAction(surface, first.block, '', decision),
       decision,
@@ -75,8 +75,8 @@ describe('on its page: each button and what it does, chosen among the actions it
 
 describe('on its own: what starts a worker, kept under its triggers', () => {
   it('says each in words: a tick, a message arriving, a moment', () => {
-    const inbox = getApp('inbox-triage')!;
-    const own = appEventsOf(inbox, null, kindInterface(inbox)).filter(
+    const inbox = getCatalogueAgent('inbox-triage')!;
+    const own = agentEventsOf(inbox, null, kindInterface(inbox)).filter(
       event => event.on === 'own',
     );
     expect(own.map(event => event.kind)).toEqual(

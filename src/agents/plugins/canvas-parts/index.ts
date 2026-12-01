@@ -10,7 +10,7 @@
  * contributing to `agent.canvas.part`. The toolbox is what the enabled
  * plugins contribute, as the palette is (`canvas-blocks`).
  *
- * @module apps/plugins/canvas-parts
+ * @module agents/plugins/canvas-parts
  */
 
 import {
@@ -90,7 +90,7 @@ const partsPlugin = (
 /**
  * The catalogue's harnesses as the agent: each harness an
  * agent program over ACP behind the Shield, offered by the catalogue agent
- * that runs on it — dropped on the surface, it is the application's agent.
+ * that runs on it — dropped on the surface, it is the agent's base agent.
  * A harness no agent of the catalogue runs yet is offered off, and says so;
  * `custom` is an organization's own and never offered here.
  */
@@ -223,7 +223,7 @@ export const TEST_PARTS: CanvasPartContribution[] = [
   },
 ];
 
-/** The events an application answers: on a schedule, on an event, once. */
+/** The events an agent answers: on a schedule, on an event, once. */
 export const EVENT_PARTS: CanvasPartContribution[] = [
   {
     id: 'event:schedule',
@@ -285,7 +285,7 @@ export const UI_PARTS: CanvasPartContribution[] = listUI().map(ui => ({
   kind: 'ui',
   label: ui.name,
   says: ui.description,
-  // The Appspec's `ui` entry it adds: the plugin, its renderer chosen after.
+  // The Agentspec's `ui` entry it adds: the plugin, its renderer chosen after.
   example: { plugin: ui.id },
   enabled: true,
 }));
@@ -297,7 +297,7 @@ const familyWords = (family: string) =>
  * The avatars of its floating assistant, dropped on the agent, by
  * family: Datalayer's orb, the clippy.js characters (Microsoft's, fetched
  * from jsDelivr when shown), Datalayer's drawings, by id, and a 3D model
- * (the default robot; its `url` is changed in the Appspec).
+ * (the default robot; its `url` is changed in the Agentspec).
  */
 export const AVATAR_PARTS: CanvasPartContribution[] = [
   ...SHIPPED_ASSISTANT_CHARACTERS.map(character => {
@@ -328,7 +328,7 @@ export const AVATAR_PARTS: CanvasPartContribution[] = [
 
 /**
  * The accountability plane (the user, 6 November 2026), dropped on the
- * application's checks: each Guard of the catalogue, each Gate, and the
+ * agent's checks: each Guard of the catalogue, each Gate, and the
  * Track its record is kept under — by `id:version`, as `checks` names them.
  */
 export const GUARD_PARTS: CanvasPartContribution[] = listGuards().map(

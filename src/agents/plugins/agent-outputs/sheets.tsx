@@ -17,10 +17,10 @@
  * answered, so an agent asked to chart it inserts the chart into that
  * workbook — and it appears on both grids.
  *
- * Kept out of the plugin's index, which the apps barrel re-exports: only a
+ * Kept out of the plugin's index, which the agents barrel re-exports: only a
  * page that wants spreadsheets loads Cells.
  *
- * @module apps/plugins/agent-outputs/sheets
+ * @module agents/plugins/agent-outputs/sheets
  */
 
 import { useEffect, useState, type JSX } from 'react';

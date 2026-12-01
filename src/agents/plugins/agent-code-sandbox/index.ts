@@ -10,7 +10,7 @@
  * in a sandbox the server manages, whose variant can be switched live. Cast
  * from the shared capacity mould; the openers are the spec's own.
  *
- * @module apps/plugins/agent-code-sandbox
+ * @module agents/plugins/agent-code-sandbox
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

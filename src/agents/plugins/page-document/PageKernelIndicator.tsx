@@ -11,7 +11,7 @@
  * (`KernelIndicator`, with its details on hover); the words beside it say
  * the same for someone who does not read lights.
  *
- * @module apps/plugins/page-document/PageKernelIndicator
+ * @module agents/plugins/page-document/PageKernelIndicator
  */
 
 import { useEffect, useState, type JSX } from 'react';

@@ -7,7 +7,7 @@
  * The variant vocabulary.
  *
  * Two things are worth pinning down here. One is the legacy bridge: the old
- * target names are exported API that appear in applications this package does
+ * target names are exported API that appear in agents this package does
  * not own, and they have to keep resolving to the runtime they always meant.
  * The other is that the two axes stay separable — code that asks `locationOf`
  * or `harnessOf` is what makes `cloud-ax` a cheap addition later, and a test

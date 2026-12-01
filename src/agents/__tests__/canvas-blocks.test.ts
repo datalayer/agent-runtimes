@@ -6,7 +6,7 @@
 /**
  * The Canvas's palette as a contribution point (C-12): the blocks are
  * what the enabled plugins contribute, a plugin disabled takes its blocks
- * off, and an application using one of them says so in its setup notes.
+ * off, and an agent using one of them says so in its setup notes.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -22,12 +22,12 @@ import {
   pluginsOffSetupNotes,
   unknownPluginsOff,
 } from '../plugins/canvas-blocks';
-import { checkApp, checkAppspec } from '../agents/checks';
-import { dumpAppspec } from '../agents/appspec';
+import { checkAgent, checkAgentspec } from '../agents/checks';
+import { dumpAgentspec } from '../agents/agentspec';
 import { AgentCanvasBlock } from '../core';
-import { emptyAppspec } from '../agents/appspec';
+import { emptyAgentspec } from '../agents/agentspec';
 import { listComponents } from '../../specs/ui';
-import type { AppSpec, ComponentSpec } from '../../types/agentspecs';
+import type { AgentSpec, ComponentSpec } from '../../types/agentspecs';
 
 const A2UI = canvasBlocksPluginName('a2ui-surface');
 
@@ -54,8 +54,8 @@ const GaugePlugin = definePlugin({
   ],
 });
 
-const withPage = (components: string[], placed: string[] = []): AppSpec => {
-  const app = emptyAppspec('chat');
+const withPage = (components: string[], placed: string[] = []): AgentSpec => {
+  const app = emptyAgentspec('chat');
   return {
     ...app,
     interface: {
@@ -105,7 +105,7 @@ describe('the blocks of the Canvas', () => {
   });
 });
 
-describe('an application using a block whose plugin is off', () => {
+describe('an agent using a block whose plugin is off', () => {
   it('reads the components its page names, once each', () => {
     expect(
       componentsUsedBy(withPage(['Table', 'Chart'], ['Table', 'Text'])),
@@ -159,7 +159,7 @@ describe('the plugins an organization has turned off', () => {
     ).toEqual(['a2ui', 'no-such-plugin']);
   });
 
-  it('are said in the setup notes of an application using their blocks', () => {
+  it('are said in the setup notes of an agent using their blocks', () => {
     const app = withPage(['Table']);
     expect(pluginsOffSetupNotes(app, [])).toEqual([]);
     expect(pluginsOffSetupNotes(app, ['a2ui-surface'])).toEqual([
@@ -167,16 +167,17 @@ describe('the plugins an organization has turned off', () => {
     ]);
   });
 
-  it('are said by checkApp and checkAppspec, given them, and by nothing else', () => {
+  it('are said by checkAgent and checkAgentspec, given them, and by nothing else', () => {
     const app = withPage(['Table']);
     const note =
       'The UI “Surfaces in the conversation” is not enabled, and its page uses its block Table: it is off the Canvas until it is.';
-    expect(checkApp(app).setup).not.toContain(note);
-    expect(checkApp(app, [], { pluginsOff: ['a2ui-surface'] }).setup).toContain(
-      note,
-    );
+    expect(checkAgent(app).setup).not.toContain(note);
     expect(
-      checkAppspec(dumpAppspec(app), { pluginsOff: ['a2ui-surface'] }).setup,
+      checkAgent(app, [], { pluginsOff: ['a2ui-surface'] }).setup,
+    ).toContain(note);
+    expect(
+      checkAgentspec(dumpAgentspec(app), { pluginsOff: ['a2ui-surface'] })
+        .setup,
     ).toContain(note);
   });
 });

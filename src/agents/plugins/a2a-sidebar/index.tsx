@@ -11,7 +11,7 @@
  * in view while the chat scrolls, and lists every A2A agent the chat's agent
  * can reach with where it runs, its card, and what it is doing.
  *
- * @module apps/plugins/a2a-sidebar
+ * @module agents/plugins/a2a-sidebar
  */
 
 import { definePlugin } from '@datalayer/reactor';

@@ -104,7 +104,7 @@ describe('a 3D avatar', () => {
     expect(DEFAULT_AVATAR_MODEL_URL).toMatch(/^https:\/\/.+\.glb$/);
   });
 
-  it('is what the application names, winning over the person’s choice', () => {
+  it('is what the agent names, winning over the person’s choice', () => {
     const chosen = assistantCharacterFor(contributed, {
       app: { kind: 'model3d' },
       person: 'wizard',

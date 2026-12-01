@@ -23,9 +23,9 @@ import {
   lockedUiPluginsFor,
   placementOf,
 } from '../agentUiPlugins';
-import { appPreset } from '../agents/AppRenderer';
+import { agentPreset } from '../agents/AgentRenderer';
 import { ANONYMOUS_WORDS } from '../../chat/anonymous/anonymousMode';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import { listUI } from '../../specs/ui';
 import { agentPlugins } from '../presets';
 
@@ -374,17 +374,17 @@ describe('what a visitor sees locked (the user, 15 November 2026)', () => {
   });
 
   it('comes with the demo Marketer’s agent on the visitors’ path, though its app names only the chat', () => {
-    const app = APP_CATALOGUE['marketer-anonymous-shared'];
+    const app = AGENT_CATALOGUE['marketer-anonymous-shared'];
     expect(app.agent).toMatch(/^marketer/);
-    expect(appPreset(app, { visitor: true }).plugins.map(nameOf)).toContain(
+    expect(agentPreset(app, { visitor: true }).plugins.map(nameOf)).toContain(
       LOCKED,
     );
     expect(
-      appPreset(app, { kept: { visitor: true } }).plugins.map(nameOf),
+      agentPreset(app, { kept: { visitor: true } }).plugins.map(nameOf),
     ).toContain(LOCKED);
-    expect(appPreset(app).plugins.map(nameOf)).not.toContain(LOCKED);
+    expect(agentPreset(app).plugins.map(nameOf)).not.toContain(LOCKED);
     expect(
-      appPreset(app, { kept: { visitor: false } }).plugins.map(nameOf),
+      agentPreset(app, { kept: { visitor: false } }).plugins.map(nameOf),
     ).not.toContain(LOCKED);
   });
 });

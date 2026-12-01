@@ -56,7 +56,9 @@ describe('a thread opened from the history', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://pod.example/api/v1/apps/sessions/s-1/messages');
+    expect(url).toBe(
+      'https://pod.example/api/v1/agentspecs/sessions/s-1/messages',
+    );
     expect(init.headers).toEqual({ Authorization: 'Bearer t0k' });
   });
 
@@ -84,7 +86,9 @@ describe('a thread opened from the history', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://pod.example/api/v1/apps/sessions/s-1/resume');
+    expect(url).toBe(
+      'https://pod.example/api/v1/agentspecs/sessions/s-1/resume',
+    );
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body))).toEqual({ agent: 'desk' });
   });
@@ -177,7 +181,7 @@ describe("a deployment's visit (found on r1 2026-10-14)", () => {
   });
 
   it('reads the deployment from the payload the agent is created with', () => {
-    // As `appDatalayerCreatePayload` writes it: the Appspec dumped, the instance beside it.
+    // As `agentDatalayerCreatePayload` writes it: the Agentspec dumped, the instance beside it.
     const payload = {
       app_spec: { id: 'shop' },
       app_instance: { app_uid: '01APP', deployment_uid: 'dep-7', version: 1 },

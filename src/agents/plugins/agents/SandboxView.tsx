@@ -9,7 +9,7 @@
  * The browser twin of `/code-sandbox` in the terminal — the same facts, drawn
  * rather than printed.
  *
- * @module apps/plugins/agents/SandboxView
+ * @module agents/plugins/agents/SandboxView
  */
 
 import type { JSX } from 'react';

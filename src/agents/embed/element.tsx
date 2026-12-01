@@ -4,23 +4,23 @@
  */
 
 /**
- * `<datalayer-app>`: an application in another product's page, as one
- * script tag and one element, in the mode its Appspec says,
+ * `<datalayer-agent>`: an agent in another product's page, as one
+ * script tag and one element, in the mode its Agentspec says,
  * its theme isolated from the host's and overridable in the three
  * ways that matter.
  *
- *   <script src="https://datalayer.app/embed/datalayer-app.js" async></script>
- *   <datalayer-app app="01M…" origin="https://datalayer.app"></datalayer-app>
+ *   <script src="https://datalayer.app/embed/datalayer-agent.js" async></script>
+ *   <datalayer-agent agent="01M…" origin="https://datalayer.app"></datalayer-agent>
  *
  * What it shows comes from one of three places, first found first:
  *
- * 1. an Appspec written in the element, as YAML or JSON
+ * 1. an Agentspec written in the element, as YAML or JSON
  *    (`<script type="application/yaml">…</script>`);
- * 2. an Appspec at an address (`spec="https://…/support-desk.yaml"`);
- * 3. an application on Datalayer (`app`), read with its embed token
+ * 2. an Agentspec at an address (`spec="https://…/support-desk.yaml"`);
+ * 3. an agent on Datalayer (`app`), read with its embed token
  *    (`token`), or — with no token — a public one read as a visitor
- *    without an account reads it (`visitorApp`): an
- *    example Datalayer keeps warm for visitors, or an application at its
+ *    without an account reads it (`visitorAgent`): an
+ *    example Datalayer keeps warm for visitors, or an agent at its
  *    address that its owner lets anybody talk to. The conversation then
  *    runs on the Anonymous Shared Runtime with a visitor's token the chat mints
  *    from ai-inference itself (`api`), in every mode; one a visitor may not
@@ -29,61 +29,61 @@
  *    sized to it, its `decision` and `token-expired` events raised on the
  *    element.
  *
- * Every other application is drawn here, in the element's shadow root, by
- * `AIApplication` — the same React component a React host mounts in its own
+ * Every other agent is drawn here, in the element's shadow root, by
+ * `Agent` — the same React component a React host mounts in its own
  * page (the user, 16 November 2026), here in its own theme — inline, or
  * floating over the page as a bubble, a panel or the assistant. A name with
- * no token is read as `AIApplication` reads one (`resolveAIApplication`). The bundle's stylesheet is linked inside that root, the
+ * no token is read as `Agent` reads one (`resolveAgent`). The bundle's stylesheet is linked inside that root, the
  * styled-components rules are written into it, and Primer's overlays are
- * drawn in it, so nothing of the application's styles reaches the page and
- * nothing of the page's reaches the application.
+ * drawn in it, so nothing of the agent's styles reaches the page and
+ * nothing of the page's reaches the agent.
  *
- * The page and the application talk, for the names its Appspec
+ * The page and the agent talk, for the names its Agentspec
  * gives under `deployment.embedded.host`: the page sets `element.context`
  * (`{ user, page, …its own }`), which its agent reads with `host_context`,
  * and `element.functions` (`{ open_ticket: async args => … }`), which its
  * agent calls as `host_open_ticket`, each as the rule naming it decides; the
- * element raises `message` when the application has answered and `action`
+ * element raises `message` when the agent has answered and `action`
  * when it called a function of the page, beside `decision` and
  * `token-expired`. Who its user is, when it matters: the page
  * sets `user-token` (or `element.userToken`) to the token its server signed
- * naming the user, sent with every run of an application that says
+ * naming the user, sent with every run of an agent that says
  * `user: signed`.
  *
  * Window messages, on the host's own server: the element raises
- * `window-message` (`detail.data`) when the application's code tells the page
+ * `window-message` (`detail.data`) when the agent's code tells the page
  * something outside the conversation (`session.send_window_message`), and
- * `element.postWindowMessage(data)` hands the page's to its `@app.window`.
+ * `element.postWindowMessage(data)` hands the page's to its `@agent.window`.
  *
  * On the host's server (`server`) with the visit's embed token, the
- * session the application opens is kept in the page's `localStorage`, under
- * the application and the visit its token names, and picked up again after
+ * session the agent opens is kept in the page's `localStorage`, under
+ * the agent and the visit its token names, and picked up again after
  * the page reloads — its conversation drawn again; a token
- * renewed for the visit redraws the application on the same session.
+ * renewed for the visit redraws the agent on the same session.
  * `resume="false"` keeps nothing in the page's storage.
  *
- * @module apps/embed/element
+ * @module agents/embed/element
  */
 
 import { createRoot, type Root } from 'react-dom/client';
 import { StyleSheetManager } from 'styled-components';
 import { getThemeConfig } from '@datalayer/primer-addons';
 import { coreStore } from '@datalayer/core/lib/state/substates/CoreState';
-import type { AppSpec } from '../../types/agentspecs';
-import { parseAppspec, type ParsedAppspec } from '../agents/appspec';
+import type { AgentSpec } from '../../types/agentspecs';
+import { parseAgentspec, type ParsedAgentspec } from '../agents/agentspec';
 import type { DatalayerVisitors } from '../agents/visitorToken';
-import { readAppspecYaml } from '../agents/yaml';
-import { embedAssistantCharacter } from './AppEmbed';
+import { readAgentspecYaml } from '../agents/yaml';
+import { embedAssistantCharacter } from './EmbeddedAgent';
 import {
-  AIApplication,
-  resolveAIApplication,
+  Agent,
+  resolveAgent,
   visitorApiOf,
   visitorInferenceOf,
-  type AIApplicationRunsOn,
-} from '../AIApplication';
-import type { AppEmbedHost, HostFunction, WindowPost } from './hostBridge';
+  type AgentRunsOn,
+} from '../Agent';
+import type { AgentEmbedHost, HostFunction, WindowPost } from './hostBridge';
 import { WINDOW_NOT_YET } from './embedSession';
-import { MISSING_SENTENCE } from './visitorApp';
+import { MISSING_SENTENCE } from './visitorAgent';
 import {
   EMBED_HOST_VARIABLES,
   EMBED_OBSERVED_ATTRIBUTES,
@@ -112,25 +112,25 @@ export { frameInLanguage, frameSrcOf, runnable };
 
 /** What the framed run page and the element say to each other. */
 export const EMBED_MESSAGES = {
-  size: 'datalayer-app:size',
-  decision: 'datalayer-app:decision',
+  size: 'datalayer-agent:size',
+  decision: 'datalayer-agent:decision',
   /** To the frame: an embed token, the first or a new one. */
-  token: 'datalayer-app:token',
+  token: 'datalayer-agent:token',
   /** From the frame: the token lapsed; a new one is needed. */
-  tokenExpired: 'datalayer-app:token-expired',
+  tokenExpired: 'datalayer-agent:token-expired',
 } as const;
 
-/** Where an application comes from, once read. */
+/** Where an agent comes from, once read. */
 export type EmbedSource =
-  /** An Appspec to draw; with `visitors`, run as a visitor without an account on the Anonymous Shared Runtime. */
-  | { kind: 'spec'; app: AppSpec; visitors?: DatalayerVisitors }
+  /** An Agentspec to draw; with `visitors`, run as a visitor without an account on the Anonymous Shared Runtime. */
+  | { kind: 'spec'; app: AgentSpec; visitors?: DatalayerVisitors }
   | { kind: 'frame'; src: string }
   | { kind: 'said'; text: string; expired?: boolean }
   /** Nothing at the address: one sentence on screen, the detail in the console. */
   | { kind: 'missing'; detail: string };
 
-/** An Appspec from its text, YAML or JSON; refused in a sentence when it is neither. */
-export function appspecOfText(text: string): AppSpec {
+/** An Agentspec from its text, YAML or JSON; refused in a sentence when it is neither. */
+export function agentspecOfText(text: string): AgentSpec {
   // Written in a page, a document is indented with its markup: the
   // indentation every line shares is the page's, not the document's.
   const lines = text.replace(/\t/g, '  ').split('\n');
@@ -144,31 +144,31 @@ export function appspecOfText(text: string): AppSpec {
     .join('\n')
     .trim();
   if (!trimmed) {
-    throw new EmbedAttributeError('datalayer-app: the Appspec is empty.');
+    throw new EmbedAttributeError('datalayer-agent: the Agentspec is empty.');
   }
-  let parsed: ParsedAppspec;
+  let parsed: ParsedAgentspec;
   if (trimmed.startsWith('{')) {
     let document: unknown;
     try {
       document = JSON.parse(trimmed);
     } catch (error) {
       throw new EmbedAttributeError(
-        `datalayer-app: the Appspec is not JSON (${(error as Error).message}).`,
+        `datalayer-agent: the Agentspec is not JSON (${(error as Error).message}).`,
       );
     }
-    parsed = parseAppspec(document);
+    parsed = parseAgentspec(document);
   } else {
-    parsed = readAppspecYaml(trimmed);
+    parsed = readAgentspecYaml(trimmed);
   }
   return runnable(parsed);
 }
 
 /**
- * An application on Datalayer, read with its embed token: what the space
+ * An agent on Datalayer, read with its embed token: what the space
  * keeps of it (`model_s`, the stored definition), whose `spec` is the
- * Appspec. A decision is framed; so is an application that has no spec.
+ * Agentspec. A decision is framed; so is an agent that has no spec.
  */
-export async function readEmbeddedApp({
+export async function readEmbeddedAgent({
   api,
   origin,
   app,
@@ -188,14 +188,14 @@ export async function readEmbeddedApp({
   if (response.status === 401) {
     return {
       kind: 'said',
-      text: 'datalayer-app: the embed token expired or is not for this application.',
+      text: 'datalayer-agent: the embed token expired or is not for this agent.',
       expired: true,
     };
   }
   if (!response.ok) {
     return {
       kind: 'said',
-      text: `datalayer-app: the application could not be read (${response.status}).`,
+      text: `datalayer-agent: the agent could not be read (${response.status}).`,
     };
   }
   const body = (await response.json()) as { app?: { model_s?: unknown } };
@@ -210,7 +210,7 @@ export async function readEmbeddedApp({
   if (!definition.spec) {
     return { kind: 'frame', src: frameSrcOf(origin, app, token) };
   }
-  const spec = runnable(parseAppspec(definition.spec));
+  const spec = runnable(parseAgentspec(definition.spec));
   if (spec.kind === 'decision') {
     return { kind: 'frame', src: frameSrcOf(origin, app, token) };
   }
@@ -222,8 +222,8 @@ export async function readEmbeddedApp({
   return { kind: 'spec', app: spec };
 }
 
-export type DatalayerAppElementOptions = {
-  /** The element's name; `datalayer-app` by default. */
+export type DatalayerAgentElementOptions = {
+  /** The element's name; `datalayer-agent` by default. */
   tag?: string;
   /** Where the script was loaded from: the default origin, and where its stylesheet is. */
   scriptUrl?: string;
@@ -244,8 +244,8 @@ function currentScriptUrl(): string {
  * no `customElements` (a server render) — a second call returns the class
  * already defined.
  */
-export function defineDatalayerAppElement(
-  options: DatalayerAppElementOptions = {},
+export function defineDatalayerAgentElement(
+  options: DatalayerAgentElementOptions = {},
 ): CustomElementConstructor | undefined {
   if (typeof window === 'undefined' || !('customElements' in window)) {
     return undefined;
@@ -262,7 +262,7 @@ export function defineDatalayerAppElement(
     ? scriptUrl.replace(/\.js(\?.*)?$/, '.css')
     : '';
 
-  class DatalayerAppElement extends HTMLElement {
+  class DatalayerAgentElement extends HTMLElement {
     static get observedAttributes(): string[] {
       return EMBED_OBSERVED_ATTRIBUTES;
     }
@@ -274,10 +274,10 @@ export function defineDatalayerAppElement(
     private passed: Record<string, unknown> = {};
     /** One object, its functions replaced in place: the host below holds it. */
     private readonly offered: Record<string, HostFunction> = {};
-    /** How a window message reaches the application's session, once it can. */
+    /** How a window message reaches the agent's session, once it can. */
     private windowPort: WindowPost | null = null;
-    /** What the page gives the application, read at each call. */
-    private readonly host: AppEmbedHost = {
+    /** What the page gives the agent, read at each call. */
+    private readonly host: AgentEmbedHost = {
       context: () => this.passed,
       // Read as each run is sent: a renewed one goes with the next.
       userToken: () => this.getAttribute('user-token') || undefined,
@@ -305,8 +305,8 @@ export function defineDatalayerAppElement(
     }
 
     /**
-     * Post a window message to the application: its code's
-     * `@app.window` reads it, and what it answers is raised as
+     * Post a window message to the agent: its code's
+     * `@agent.window` reads it, and what it answers is raised as
      * `window-message` events. Refused, in a sentence, before its
      * conversation has started or off the host's own server.
      */
@@ -314,10 +314,10 @@ export function defineDatalayerAppElement(
       const post = this.windowPort;
       return post
         ? post(data)
-        : Promise.reject(new Error(`datalayer-app: ${WINDOW_NOT_YET}`));
+        : Promise.reject(new Error(`datalayer-agent: ${WINDOW_NOT_YET}`));
     }
 
-    /** The page's functions the application may call, by name. */
+    /** The page's functions the agent may call, by name. */
     get functions(): Record<string, HostFunction> {
       return this.offered;
     }
@@ -352,7 +352,7 @@ export function defineDatalayerAppElement(
 
     /**
      * The token the host's server signed naming its user, the
-     * `user-token` attribute's: what an application that says `user: signed`
+     * `user-token` attribute's: what an agent that says `user: signed`
      * opens its session with. Set it to hand a new one over.
      */
     get userToken(): string {
@@ -379,7 +379,7 @@ export function defineDatalayerAppElement(
     }
 
     /**
-     * A skeleton while the application is read, never "Loading…" (the user,
+     * A skeleton while the agent is read, never "Loading…" (the user,
      * 15 November 2026): inline only, since a floating mode draws nothing
      * in the page until it opens.
      */
@@ -394,10 +394,10 @@ export function defineDatalayerAppElement(
       this.setAttribute('data-embed-mode', 'inline');
       const shadow = this.skeleton();
       const box = document.createElement('div');
-      box.className = 'datalayer-app-waiting';
+      box.className = 'datalayer-agent-waiting';
       box.setAttribute('role', 'status');
       box.setAttribute('aria-busy', 'true');
-      box.setAttribute('aria-label', 'Loading the application');
+      box.setAttribute('aria-label', 'Loading the agent');
       box.style.minHeight = `${inlineHeightOf(this.getAttribute('height'))}px`;
       for (const width of ['40%', '72%', '58%', '64%']) {
         const bar = document.createElement('span');
@@ -452,7 +452,7 @@ export function defineDatalayerAppElement(
       void this.load();
     }
 
-    // No member is named after an attribute (app, origin, token, api…): React 19
+    // No member is named after an attribute (agent, origin, token, api…): React 19
     // sets a prop as a property once the element is defined, and a method of
     // that name was overwritten by its string ("this.api is not a function" on
     // a remount, 14 November 2026). token and userToken are accessors that
@@ -484,13 +484,13 @@ export function defineDatalayerAppElement(
       return { attributes, variables };
     }
 
-    /** Where the application comes from: the element's own Appspec, an address, or Datalayer. */
+    /** Where the agent comes from: the element's own Agentspec, an address, or Datalayer. */
     private async read(): Promise<EmbedSource> {
       const inline = this.querySelector(
         'script[type="application/yaml"], script[type="application/json"], script[type="text/yaml"]',
       );
       if (inline?.textContent?.trim()) {
-        return { kind: 'spec', app: appspecOfText(inline.textContent) };
+        return { kind: 'spec', app: agentspecOfText(inline.textContent) };
       }
       const spec = this.getAttribute('spec');
       if (spec) {
@@ -498,25 +498,25 @@ export function defineDatalayerAppElement(
         if (!response.ok) {
           return {
             kind: 'said',
-            text: `datalayer-app: the Appspec at ${spec} could not be read (${response.status}).`,
+            text: `datalayer-agent: the Agentspec at ${spec} could not be read (${response.status}).`,
           };
         }
-        return { kind: 'spec', app: appspecOfText(await response.text()) };
+        return { kind: 'spec', app: agentspecOfText(await response.text()) };
       }
-      const app = this.getAttribute('app');
+      const app = this.getAttribute('agent');
       if (!app) {
         return {
           kind: 'said',
-          text: 'datalayer-app: the "app" attribute names the application to show, or "spec" the address of its Appspec.',
+          text: 'datalayer-agent: the "agent" attribute names the agent to show, or "spec" the address of its Agentspec.',
         };
       }
       const token = this.token;
       if (!token) {
-        // A public application, as a visitor without an account:
+        // A public agent, as a visitor without an account:
         // an example kept warm or an address open to visitors, run on the
         // Anonymous Shared Runtime; a decision framed; a refusal said.
-        // Read as `AIApplication` reads a name (one way, `resolveAIApplication`).
-        return resolveAIApplication({
+        // Read as `Agent` reads a name (one way, `resolveAgent`).
+        return resolveAgent({
           app,
           runsOn: {
             kind: 'anonymous-shared',
@@ -526,7 +526,7 @@ export function defineDatalayerAppElement(
           },
         });
       }
-      return readEmbeddedApp({
+      return readEmbeddedAgent({
         api: this.spacerUrl(),
         origin: this.originUrl(),
         app,
@@ -559,13 +559,13 @@ export function defineDatalayerAppElement(
      * ai-inference, which mints a visitor's token: the `api` attribute, else
      * the platform's, else the AI plane's (`DEFAULT_INFERENCE`) — never the
      * control plane, where no ai-inference answers (28 October 2026: a bare
-     * `<datalayer-app app="…">` asked prod1 and got "Failed to fetch").
+     * `<datalayer-agent agent="…">` asked prod1 and got "Failed to fetch").
      */
     private inference(): string {
       return visitorInferenceOf({ api: this.getAttribute('api') || undefined });
     }
 
-    /** Spacer, where an application is read with its embed token: the `api` attribute, else the platform's, else core1's. */
+    /** Spacer, where an agent is read with its embed token: the `api` attribute, else the platform's, else core1's. */
     private spacerUrl(): string {
       return (
         this.getAttribute('api') ||
@@ -585,7 +585,7 @@ export function defineDatalayerAppElement(
           text:
             error instanceof Error
               ? error.message
-              : `datalayer-app: ${String(error)}`,
+              : `datalayer-agent: ${String(error)}`,
         };
       }
       // A later read wins over an earlier one still in flight.
@@ -597,7 +597,7 @@ export function defineDatalayerAppElement(
       if (source.kind === 'said' && source.expired) {
         this.dispatchEvent(
           new CustomEvent('token-expired', {
-            detail: { app: this.getAttribute('app') ?? '' },
+            detail: { app: this.getAttribute('agent') ?? '' },
             bubbles: true,
             composed: true,
           }),
@@ -628,7 +628,7 @@ export function defineDatalayerAppElement(
       return shadow;
     }
 
-    private say(text: string, className = 'datalayer-app-said'): void {
+    private say(text: string, className = 'datalayer-agent-said'): void {
       this.setAttribute('data-embed-mode', 'inline');
       const shadow = this.skeleton();
       const note = document.createElement('p');
@@ -649,7 +649,7 @@ export function defineDatalayerAppElement(
       }
       if (source.kind === 'missing') {
         console.warn(source.detail);
-        this.say(MISSING_SENTENCE, 'datalayer-app-missing');
+        this.say(MISSING_SENTENCE, 'datalayer-agent-missing');
         return;
       }
       if (source.kind === 'frame') {
@@ -663,7 +663,7 @@ export function defineDatalayerAppElement(
         this.setAttribute('data-embed-mode', 'inline');
         const shadow = this.skeleton();
         const frame = document.createElement('iframe');
-        frame.className = 'datalayer-app-frame';
+        frame.className = 'datalayer-agent-frame';
         frame.src = frameInLanguage(source.src, framedLanguage);
         frame.title = 'Datalayer app';
         frame.style.height = `${inlineHeightOf(this.getAttribute('height'))}px`;
@@ -675,7 +675,7 @@ export function defineDatalayerAppElement(
       let look: EmbedLook;
       let resume: boolean;
       let language: string | undefined;
-      // A public application talked to without an account: the limited
+      // A public agent talked to without an account: the limited
       // preview, the turns it counts and where Sign in goes (the user,
       // 15 November 2026).
       let preview:
@@ -711,13 +711,13 @@ export function defineDatalayerAppElement(
         }
       }
       this.setAttribute('data-embed-mode', look.mode);
-      // The theme's own stylesheet: `agent`'s, or the one the application
+      // The theme's own stylesheet: `agent`'s, or the one the agent
       // names.
       const shadow = this.skeleton(
         getThemeConfig(look.variant).themeStyles.css,
       );
       const mount = document.createElement('div');
-      mount.className = 'datalayer-app-root';
+      mount.className = 'datalayer-agent-root';
       shadow.appendChild(mount);
       this.root = createRoot(mount);
       const server = this.getAttribute('server') || undefined;
@@ -726,7 +726,7 @@ export function defineDatalayerAppElement(
       // says not; on the host's server, the visit's embed
       // token going with the conversation; else on Datalayer, with
       // the signed-in person's credentials.
-      const runsOn: AIApplicationRunsOn = source.visitors
+      const runsOn: AgentRunsOn = source.visitors
         ? {
             kind: 'anonymous-shared',
             visitors: source.visitors,
@@ -741,19 +741,19 @@ export function defineDatalayerAppElement(
               ...(this.token ? { embedToken: this.token } : {}),
             }
           : { kind: 'datalayer' };
-      // One implementation: the element is `AIApplication` in its shadow root,
+      // One implementation: the element is `Agent` in its shadow root,
       // in its own theme, its overlays drawn there too.
       this.root.render(
         <StyleSheetManager target={shadow as unknown as HTMLElement}>
-          <AIApplication
-            app={source.app}
+          <Agent
+            agent={source.app}
             runsOn={runsOn}
             theme="own"
             mode={look.mode}
             accent={look.accent}
             colorMode={look.colorMode}
             font={look.font}
-            // Its voice, when its Appspec says one: ai-agents'
+            // Its voice, when its Agentspec says one: ai-agents'
             // speech service; the microphone needs the page's
             // Permissions-Policy to allow it.
             speech={this.speech}
@@ -799,7 +799,7 @@ export function defineDatalayerAppElement(
       } else if (data.type === EMBED_MESSAGES.tokenExpired) {
         this.dispatchEvent(
           new CustomEvent('token-expired', {
-            detail: { app: this.getAttribute('app') ?? '' },
+            detail: { app: this.getAttribute('agent') ?? '' },
             bubbles: true,
             composed: true,
           }),
@@ -808,6 +808,6 @@ export function defineDatalayerAppElement(
     }
   }
 
-  customElements.define(tag, DatalayerAppElement);
-  return DatalayerAppElement;
+  customElements.define(tag, DatalayerAgentElement);
+  return DatalayerAgentElement;
 }

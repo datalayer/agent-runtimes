@@ -12,7 +12,7 @@
  * services do not know (or none) is replaced by a kernel started on them, so
  * the two editors never end up on two kernels.
  *
- * @module apps/plugins/page-document/usePageDocumentServices
+ * @module agents/plugins/page-document/usePageDocumentServices
  */
 
 import { useEffect, useMemo, useState } from 'react';

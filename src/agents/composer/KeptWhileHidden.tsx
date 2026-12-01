@@ -4,7 +4,7 @@
  */
 
 /**
- * A part of the application's page kept mounted while another is shown — a
+ * A part of the agent's page kept mounted while another is shown — a
  * running Preview, an open dialog and what each card read survive a change of
  * part — and not drawn again while it is hidden.
  *
@@ -14,7 +14,7 @@
  * A card's own state still updates it, hidden or not; shown again, it is drawn
  * with what the page has now.
  *
- * @module apps/composer/KeptWhileHidden
+ * @module agents/composer/KeptWhileHidden
  */
 
 import type { JSX, ReactNode } from 'react';

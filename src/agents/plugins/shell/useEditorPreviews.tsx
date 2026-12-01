@@ -20,7 +20,7 @@
  * document — this file must not be the import that drags lexical into every
  * bundle.
  *
- * @module apps/plugins/shell/useEditorPreviews
+ * @module agents/plugins/shell/useEditorPreviews
  */
 
 import type { JSX, ReactNode } from 'react';

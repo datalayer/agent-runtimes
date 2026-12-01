@@ -20,7 +20,7 @@
  * through the workspace's `send`, held by a silent component in the chat's
  * title-bar slot, as the A2UI surface plugin holds its own.
  *
- * @module apps/plugins/poppy-sign-in
+ * @module agents/plugins/poppy-sign-in
  */
 
 import { createElement, useEffect, type JSX } from 'react';

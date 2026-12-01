@@ -9,7 +9,7 @@
  * deductible, and the net to pay or to be refunded, summed here. Draws
  * `show_vat_summary`. Nothing is filed from it.
  *
- * @module apps/plugins/vat-summary
+ * @module agents/plugins/vat-summary
  */
 
 import type { JSX } from 'react';

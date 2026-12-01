@@ -13,11 +13,11 @@
  *
  * `mountOf` mounts a UI spec's plugin from the spec alone — its
  * `implementation`, the package, module and export that are it: the plugin
- * itself, its instances, or its factory called with an application of the
+ * itself, its instances, or its factory called with an agent of the
  * catalogue or its placement. `NOT_UI` is each plugin folder without a UI
  * spec, and why.
  *
- * @module apps/__tests__/fixtures/uiPluginRegistrations
+ * @module agents/__tests__/fixtures/uiPluginRegistrations
  */
 
 import {
@@ -26,19 +26,19 @@ import {
   type PluginRef,
   type ReactorPlugin,
 } from '@datalayer/reactor';
-import { APP_CATALOGUE } from '../../../specs/apps';
-import type { AppSpec, UISpec } from '../../../types/agentspecs';
+import { AGENT_CATALOGUE } from '../../../specs/agentCatalogue';
+import type { AgentSpec, UISpec } from '../../../types/agentspecs';
 import type { FrontendToolDefinition } from '../../../types/tools';
 import { AgentChatExtras, AgentCommand } from '../../core';
 import { CHROME_SLOTS } from '../../toolCards/chrome';
 
-/** An application of the catalogue with a page, and a component of its developer's. */
-export const FIXTURE_APP: AppSpec = (() => {
-  const app = Object.values(APP_CATALOGUE).find(
+/** An agent of the catalogue with a page, and a component of its developer's. */
+export const FIXTURE_APP: AgentSpec = (() => {
+  const app = Object.values(AGENT_CATALOGUE).find(
     each => (each.interface.surface?.components ?? []).length > 0,
   );
   if (!app) {
-    throw new Error('No application of the catalogue has a page.');
+    throw new Error('No agent of the catalogue has a page.');
   }
   return {
     ...app,
@@ -99,8 +99,8 @@ const asRef = (made: unknown): PluginRef =>
 
 /**
  * How a UI spec's plugin is mounted, from its implementation alone: the
- * plugin; its instances; or its factory called with the fixture application
- * (`per: application`), with its first placement when that is in the chat's
+ * plugin; its instances; or its factory called with the fixture agent
+ * (`per: agent`), with its first placement when that is in the chat's
  * chrome or a side panel, or with nothing.
  */
 export async function mountOf(spec: UISpec): Promise<Mount> {
@@ -126,15 +126,15 @@ export async function mountOf(spec: UISpec): Promise<Mount> {
 
 /**
  * The plugin folders without a UI spec, and why: none is a part of an
- * application's interface a Maker chooses.
+ * agent's interface a Maker chooses.
  */
 export const NOT_UI: Record<string, string> = {
   'agent-identity':
-    "A host's plugin: the page that shows an application adds it (`renderer.plugins`) to name the agent in the chat's title bar from its presentation (`AgentSlots.chatHeaderTitle`); no Appspec names it.",
+    "A host's plugin: the page that shows an agent adds it (`renderer.plugins`) to name the agent in the chat's title bar from its presentation (`AgentSlots.chatHeaderTitle`); no Agentspec names it.",
   'agent-chooser':
-    "A host's plugin, made with what the host offers (`agentChooserPlugin({ groups, onChoose })`): the agents behind the apps grid at the end of the chat's title bar (`AgentSlots.chatHeaderEnd`); no Appspec names it.",
+    "A host's plugin, made with what the host offers (`agentChooserPlugin({ groups, onChoose })`): the agents behind the apps grid at the end of the chat's title bar (`AgentSlots.chatHeaderEnd`); no Agentspec names it.",
   'agent-presentation':
-    "A host's plugin: the page that shows an application adds it (`renderer.plugins`) to present the application from its spec's `presentation` in the left panel; no Appspec names it.",
+    "A host's plugin: the page that shows an agent adds it (`renderer.plugins`) to present the agent from its spec's `presentation` in the left panel; no Agentspec names it.",
   shell:
     'The workspace itself: it opens the Contribution Points every other plugin fills, in every workspace.',
   agents: 'The agent and the machine it runs on, not a part of the interface.',
@@ -146,7 +146,7 @@ export const NOT_UI: Record<string, string> = {
     'A tool for whoever writes plugins: it lists and switches them.',
   graph: 'A tool for whoever writes plugins: it draws how they connect.',
   'shield-displays':
-    "A coding agent's diffs and terminals, drawn where its tool results carry them in the chat, the embed and Activity: renderers, not a part of the interface an application chooses (SH-16).",
+    "A coding agent's diffs and terminals, drawn where its tool results carry them in the chat, the embed and Activity: renderers, not a part of the interface an agent chooses (SH-16).",
   decks:
     'The deck editor, mounted by the decks package and not by the Agent editor.',
   assistant:
@@ -154,15 +154,15 @@ export const NOT_UI: Record<string, string> = {
   'assistant-characters':
     'The floating assistant’s characters, offered as parts of an agent on the Canvas.',
   'a2a-sidebar':
-    'A sidebar of the A2A example, not mounted by the Agent editor or an application.',
+    'A sidebar of the A2A example, not mounted by the Agent editor or an agent.',
   'checkpoints-sidebar':
-    'A sidebar of the checkpoints example, not mounted by the Agent editor or an application.',
+    'A sidebar of the checkpoints example, not mounted by the Agent editor or an agent.',
   'a2ui-scene': 'A scene of the A2UI examples, cast per example.',
   'poppy-example': 'A page of the PAP examples, cast per example.',
   'locked-ui':
     'What a visitor sees locked of the UI an agent brings (each its own UI spec), cast per agent with their words.',
   'limited-preview':
-    'An anonymous visitor’s limited preview beside the composer, with its page tools: mounted by the preset for a visitor, cast per agent with what it keeps from them, never chosen by an application.',
+    'An anonymous visitor’s limited preview beside the composer, with its page tools: mounted by the preset for a visitor, cast per agent with what it keeps from them, never chosen by an agent.',
   'agent-a2a':
     'An agent capability (which agent answers, and its openers), not a part of the interface.',
   'agent-a2ui':

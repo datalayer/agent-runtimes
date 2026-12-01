@@ -4,11 +4,11 @@
  */
 
 /**
- * The colours of an instant check's verdict (`checkApp`) on the Composer's
+ * The colours of an instant check's verdict (`checkAgent`) on the Composer's
  * editors, as Primer's tokens: a label's variant, a flash's, the text's and
  * the border's.
  *
- * @module apps/composer/tones
+ * @module agents/composer/tones
  */
 
 export type ComposerVerdict = 'Ready' | 'Needs attention' | 'Not ready';

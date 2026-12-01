@@ -110,7 +110,7 @@ describe('what hands-free is doing', () => {
     );
   });
 
-  it('implies the answers heard as they are written, from an Appspec', () => {
+  it('implies the answers heard as they are written, from an Agentspec', () => {
     const voice = chatVoiceOf(
       {
         enabled: true,

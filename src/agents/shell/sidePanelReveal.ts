@@ -12,7 +12,7 @@
  * Such a call asks here instead; the side whose panel follows the tool
  * opens and selects its tab, as a person's click would.
  *
- * @module apps/shell/sidePanelReveal
+ * @module agents/shell/sidePanelReveal
  */
 
 export type RevealRequest = { toolName: string; seq: number };

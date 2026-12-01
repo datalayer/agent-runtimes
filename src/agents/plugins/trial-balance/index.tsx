@@ -8,7 +8,7 @@
  * for a period: each account's debit, credit and balance, the totals summed
  * here and whether they agree. Draws `show_trial_balance`.
  *
- * @module apps/plugins/trial-balance
+ * @module agents/plugins/trial-balance
  */
 
 import type { JSX } from 'react';

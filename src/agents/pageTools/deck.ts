@@ -11,14 +11,14 @@
  * it, and what the deck says of itself. It began as the deck arena of
  * Datalayer's Battles, which still plays on it with three of these tools
  * (`DECK_ARENA_TOOL_NAMES`); the chat's `page-deck` plugin binds all of them
- * to the conversation's deck (`apps/plugins/page-deck`).
+ * to the conversation's deck (`agents/plugins/page-deck`).
  *
  * Everything a tool takes is checked here, in the page, and refused in a
  * sentence the model can act on. What a slide holds is text and numbers,
  * drawn by the decks library as such: no HTML, no script, no component, and
  * a picture or a link only at an https address.
  *
- * @module apps/pageTools/deck
+ * @module agents/pageTools/deck
  */
 
 import type { DeckSpec, SlideSpec } from '@datalayer/decks';
@@ -31,7 +31,7 @@ export type DeckState = {
   shown?: number;
 };
 
-/** The template a deck starts with: the application's own. */
+/** The template a deck starts with: the agent's own. */
 export const DECK_TEMPLATE = 'datalayer';
 
 /** The templates a deck may wear, as a tool names them. */

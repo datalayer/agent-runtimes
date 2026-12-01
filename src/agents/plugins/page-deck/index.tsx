@@ -16,7 +16,7 @@
  * under it, Present for the full screen — and each call before is a line.
  * Nothing leaves the page: no deck is saved or published by these tools.
  *
- * @module apps/plugins/page-deck
+ * @module agents/plugins/page-deck
  */
 
 import { Suspense, lazy, type JSX } from 'react';

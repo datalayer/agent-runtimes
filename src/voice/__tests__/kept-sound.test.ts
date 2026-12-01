@@ -4,7 +4,7 @@
  */
 
 /**
- * What is said kept as sound, on the page: only for an application
+ * What is said kept as sound, on the page: only for an agent
  * whose record keeps `audio`, 30 days at most, asked apart from being heard,
  * each turn a WAV sent with its words.
  */

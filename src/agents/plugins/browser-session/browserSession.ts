@@ -14,7 +14,7 @@
  * keeps the session for the server and starts it again. Pure but for the
  * requests, given or `fetch`.
  *
- * @module apps/plugins/browser-session/browserSession
+ * @module agents/plugins/browser-session/browserSession
  */
 
 /** The providers a session is made for. */
@@ -27,7 +27,7 @@ export const BROWSER_SESSION_SETTINGS: Readonly<
   Record<BrowserSessionProvider, string>
 > = { linkedin: '/settings/linkedin' };
 
-/** The page's size in the runtime's browser, in CSS pixels (`apps/browser.py`). */
+/** The page's size in the runtime's browser, in CSS pixels (`agents/browser.py`). */
 export const BROWSER_PAGE = { width: 1280, height: 800 } as const;
 
 /** What the runtime says of a session. */

@@ -14,7 +14,7 @@
  * what is wrong. The cards are told apart by their glyphs and by the picture
  * each draws of what a person sees, not by colours of their own.
  *
- * @module apps/composer/ConfigCard
+ * @module agents/composer/ConfigCard
  */
 
 import type { FormEvent, JSX, KeyboardEvent, ReactNode } from 'react';

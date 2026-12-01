@@ -14,7 +14,7 @@
  * the items, the frontend tool `set_trip_header` the agent sets them with,
  * and what each drop-down tells the agent (`toolCards/headerItems`).
  *
- * @module apps/plugins/trip-header
+ * @module agents/plugins/trip-header
  */
 
 import { defineHeaderPlugin } from '../../toolCards/headerItems';

@@ -16,7 +16,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useConversationSwitches } from '../useConversationSwitches';
 import {
-  appSessionsClient,
+  agentSessionsClient,
   type ConversationSwitchesState,
 } from '../../portable/sessions';
 
@@ -72,7 +72,7 @@ function runtime() {
     }
     return new Response(JSON.stringify(state), { status: 200 });
   };
-  const client = appSessionsClient({
+  const client = agentSessionsClient({
     baseUrl: 'https://r/',
     getAccessToken: () => 'visitor-token',
     fetch: fetcher,
@@ -108,7 +108,7 @@ describe('useConversationSwitches', () => {
     expect(asked).toEqual([
       {
         method: 'GET',
-        url: 'https://r/api/v1/apps/sessions/thread-1/switches',
+        url: 'https://r/api/v1/agentspecs/sessions/thread-1/switches',
         body: undefined,
         auth: 'Bearer visitor-token',
       },

@@ -4,21 +4,21 @@
  */
 
 /**
- * What an application keeps, said before the first message.
+ * What an agent keeps, said before the first message.
  *
- * A hosted or embedded application tells whoever uses it what its record
+ * A hosted or embedded agent tells whoever uses it what its record
  * keeps of the conversation — what its `record.include` names — and for how
  * long — its `record.keep_for` — before they write anything. A session's
- * start is kept whatever `include` says, so an application that keeps
+ * start is kept whatever `include` says, so an agent that keeps
  * nothing else says that the conversation took place is kept. A visitor not
  * signed in has nothing kept, and is told so.
  *
  * Pure: no React.
  *
- * @module apps/apps/kept
+ * @module agents/agents/kept
  */
 
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 import type { ChatTurnSnapshot } from '../core';
 
 /** What each item of `record.include` keeps, in a person's words. */
@@ -55,18 +55,18 @@ function inWords(items: readonly string[]): string {
 }
 
 /**
- * What an application says it keeps, before the first message.
+ * What an agent says it keeps, before the first message.
  *
  * `visitor`: the person is not signed in, and nothing of theirs is kept.
  */
 export function keptBeforeFirstMessage(
-  app: Pick<AppSpec, 'name' | 'record'>,
+  app: Pick<AgentSpec, 'name' | 'record'>,
   { visitor = false }: { visitor?: boolean } = {},
 ): string {
   if (visitor) {
     return 'Nothing of this conversation is kept: you are not signed in.';
   }
-  const name = app.name || 'This application';
+  const name = app.name || 'This agent';
   const days = keptForWords(app.record.keepFor);
   const kept = app.record.include
     .map(item => KEPT_ITEMS[item])

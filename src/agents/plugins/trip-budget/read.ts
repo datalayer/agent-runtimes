@@ -6,7 +6,7 @@
 /**
  * The Traveller's trip budget (`show_trip_budget`), read. Pure.
  *
- * @module apps/plugins/trip-budget/read
+ * @module agents/plugins/trip-budget/read
  */
 
 import { amount, records, words, type Data } from '../../toolCards/kit';

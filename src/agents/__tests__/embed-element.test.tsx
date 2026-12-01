@@ -4,16 +4,16 @@
  */
 
 /**
- * `<datalayer-app>` and `AppEmbed` in the DOM:
- * the application drawn in the element's shadow root, in its mode, in
+ * `<datalayer-agent>` and `EmbeddedAgent` in the DOM:
+ * the agent drawn in the element's shadow root, in its mode, in
  * its theme; the floating modes as `ChatFloating`'s chrome holding the
- * application as `AppRenderer` draws it, the assistant with the
- * application's character; a decision framed as before; a public chat or
+ * agent as `AgentRenderer` draws it, the assistant with the
+ * agent's character; a decision framed as before; a public chat or
  * widget named without a token run as a visitor without an account on the
  * Anonymous Shared Runtime, in every mode, one a visitor may not talk to
  * said in place.
  *
- * `ChatFloating`, `AppRenderer` and the runtime hook are stood in for: what
+ * `ChatFloating`, `AgentRenderer` and the runtime hook are stood in for: what
  * is tested is what the embed hands them.
  */
 
@@ -24,10 +24,10 @@ import { coreStore } from '@datalayer/core/lib/state/substates/CoreState';
 import { iamStore } from '@datalayer/core/lib/state/substates/IAMState';
 import { contribution, definePlugin } from '@datalayer/reactor';
 import { themeAccentVars } from '@datalayer/primer-addons';
-import { emptyAppspec, dumpAppspec } from '../agents/appspec';
+import { emptyAgentspec, dumpAgentspec } from '../agents/agentspec';
 import { AgentAssistantCharacter } from '../core';
 import { ASSISTANT_CHARACTERS } from '../../chat/assistant/characters';
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 
 /** A decision's id on Datalayer. */
 const ULID = '01M4DF584YAF36ACJRTYG341E5';
@@ -45,9 +45,9 @@ vi.mock('../../chat/ChatFloating', () => ({
   },
 }));
 
-vi.mock('../agents/AppRenderer', async importOriginal => ({
+vi.mock('../agents/AgentRenderer', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  AppRenderer: (props: Record<string, any>) => {
+  AgentRenderer: (props: Record<string, any>) => {
     seen.renderer.push(props);
     return <div data-testid="renderer" />;
   },
@@ -65,22 +65,24 @@ vi.mock('../../hooks/useAgentRuntimes', () => ({
   },
 }));
 
-import { AppEmbed, AppFloating } from '../embed/AppEmbed';
+import { EmbeddedAgent, AgentFloating } from '../embed/EmbeddedAgent';
 import {
   EMBED_ATTRIBUTES,
   EMBED_TOKEN_NAMES_NO_DEPLOYMENT,
   embedTokenDeployment,
 } from '../embed/embedConfig';
 import {
-  appspecOfText,
-  defineDatalayerAppElement,
+  agentspecOfText,
+  defineDatalayerAgentElement,
   frameInLanguage,
   frameSrcOf,
-  readEmbeddedApp,
+  readEmbeddedAgent,
 } from '../embed/element';
 
-function chatApp(change: (app: AppSpec) => void = () => undefined): AppSpec {
-  const app = emptyAppspec('chat');
+function chatAgent(
+  change: (app: AgentSpec) => void = () => undefined,
+): AgentSpec {
+  const app = emptyAgentspec('chat');
   app.id = 'support-desk';
   app.name = 'Support Desk';
   app.agent = 'support-agent';
@@ -138,20 +140,20 @@ async function render(element: React.ReactElement) {
   return { container, root };
 }
 
-describe('AppEmbed, the React component', () => {
-  it('draws the assistant with the application’s character, name, welcome and starters', async () => {
+describe('EmbeddedAgent, the React component', () => {
+  it('draws the assistant with the agent’s character, name, welcome and starters', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const app = chatApp(a => {
+    const app = chatAgent(a => {
       a.interface.avatar = 'wizard';
       a.deployment = { embedded: { mode: 'assistant', origins: [] } };
     });
-    const { root } = await render(<AppEmbed app={app} />);
+    const { root } = await render(<EmbeddedAgent app={app} />);
     const props = seen.floating.at(-1)!;
     expect(props.defaultViewMode).toBe('assistant');
     expect(props.assistantCharacter.id).toBe('wizard');
     expect(props.title).toBe('Support Desk');
     expect(props.description).toBe('Ask me about your order.');
-    // The application itself, drawn by the renderer in the window: its
+    // The agent itself, drawn by the renderer in the window: its
     // starters, its theme and its preset are the renderer's.
     expect(held().app).toBe(app);
     expect(held().hideChatHeader).toBe(true);
@@ -172,45 +174,45 @@ describe('AppEmbed, the React component', () => {
         ),
       ],
     });
-    const app = chatApp(a => {
+    const app = chatAgent(a => {
       a.interface.avatar = 'owl';
     });
     const plugins = [OwlPlugin];
     const one = await render(
-      <AppEmbed app={app} mode="assistant" plugins={plugins} />,
+      <EmbeddedAgent app={app} mode="assistant" plugins={plugins} />,
     );
     expect(seen.floating.at(-1)!.assistantCharacter).toBe(owl);
     await act(async () => one.root.unmount());
     seen.floating.length = 0;
-    const two = await render(<AppEmbed app={app} mode="assistant" />);
+    const two = await render(<EmbeddedAgent app={app} mode="assistant" />);
     expect(seen.floating).toHaveLength(0);
     expect(two.container.textContent).toBe(
-      'This application names the avatar “owl”, which nothing enabled here draws; the avatars are paperclip, wizard, cat, eyes, orb, clippy-js-clippy, clippy-js-merlin, clippy-js-links, clippy-js-rover, clippy-js-genie, clippy-js-genius, clippy-js-f1, clippy-js-peedy, clippy-js-rocky, clippy-js-bonzi.',
+      'This agent names the avatar “owl”, which nothing enabled here draws; the avatars are paperclip, wizard, cat, eyes, orb, clippy-js-clippy, clippy-js-merlin, clippy-js-links, clippy-js-rover, clippy-js-genie, clippy-js-genius, clippy-js-f1, clippy-js-peedy, clippy-js-rocky, clippy-js-bonzi.',
     );
     await act(async () => two.root.unmount());
   });
 
-  it('draws the paper clip when the application names no character', async () => {
+  it('draws the paper clip when the agent names no character', async () => {
     iamStore.setState({ token: 'jwt' } as never);
     const { root } = await render(
-      <AppEmbed app={chatApp()} mode="assistant" />,
+      <EmbeddedAgent app={chatAgent()} mode="assistant" />,
     );
     expect(seen.floating.at(-1)!.assistantCharacter.id).toBe('paperclip');
     await act(async () => root.unmount());
   });
 
-  it('carries the accent and the face into the conversation, the host’s over the application’s', async () => {
+  it('carries the accent and the face into the conversation, the host’s over the agent’s', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const app = chatApp(a => {
+    const app = chatAgent(a => {
       a.interface.accent = 'rose';
     });
-    const one = await render(<AppEmbed app={app} mode="bubble" />);
+    const one = await render(<EmbeddedAgent app={app} mode="bubble" />);
     const floating = held().themeOverrides;
     expect(floating.light).toEqual(themeAccentVars('rose', 'light'));
     expect(floating.dark).toEqual(themeAccentVars('rose', 'dark'));
     await act(async () => one.root.unmount());
     const two = await render(
-      <AppEmbed
+      <EmbeddedAgent
         app={app}
         mode="inline"
         accent="violet"
@@ -226,12 +228,12 @@ describe('AppEmbed, the React component', () => {
   it('draws the conversation in the embed’s mode, not a Datalayer setting', async () => {
     iamStore.setState({ token: 'jwt' } as never);
     const one = await render(
-      <AppEmbed app={chatApp()} mode="bubble" colorMode="light" />,
+      <EmbeddedAgent app={chatAgent()} mode="bubble" colorMode="light" />,
     );
     expect(held().colorMode).toBe('light');
     await act(async () => one.root.unmount());
     const two = await render(
-      <AppEmbed app={chatApp()} mode="inline" colorMode="dark" />,
+      <EmbeddedAgent app={chatAgent()} mode="inline" colorMode="dark" />,
     );
     expect(seen.renderer.at(-1)!.colorMode).toBe('dark');
     await act(async () => two.root.unmount());
@@ -239,20 +241,20 @@ describe('AppEmbed, the React component', () => {
 
   it('floats a bubble as the popup and a panel at the edge', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const one = await render(<AppEmbed app={chatApp()} mode="bubble" />);
+    const one = await render(<EmbeddedAgent app={chatAgent()} mode="bubble" />);
     expect(seen.floating.at(-1)!.defaultViewMode).toBe('floating-small');
     await act(async () => one.root.unmount());
-    const two = await render(<AppEmbed app={chatApp()} mode="panel" />);
+    const two = await render(<EmbeddedAgent app={chatAgent()} mode="panel" />);
     expect(seen.floating.at(-1)!.defaultViewMode).toBe('panel');
     await act(async () => two.root.unmount());
   });
 
-  it('runs the application on Datalayer through the renderer, the workspace told to report what it does and says', async () => {
+  it('runs the agent on Datalayer through the renderer, the workspace told to report what it does and says', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const app = chatApp();
+    const app = chatAgent();
     const instance = { appUid: 'app-1', deploymentUid: 'dep-1', version: 2 };
     const { root } = await render(
-      <AppEmbed app={app} mode="bubble" instance={instance} />,
+      <EmbeddedAgent app={app} mode="bubble" instance={instance} />,
     );
     expect(held()).toMatchObject({ app, target: 'datalayer', instance });
     // Its agent is the renderer's to launch and address (its session
@@ -281,7 +283,7 @@ describe('AppEmbed, the React component', () => {
 
   it('says why it cannot run on Datalayer for a visitor who is not signed in, and launches nothing', async () => {
     const { root } = await render(
-      <AppEmbed app={chatApp()} mode="assistant" />,
+      <EmbeddedAgent app={chatAgent()} mode="assistant" />,
     );
     const body = seen.floating.at(-1)!.conversation.body;
     const host = document.createElement('div');
@@ -294,11 +296,11 @@ describe('AppEmbed, the React component', () => {
     await act(async () => root.unmount());
   });
 
-  it('floats as the character alone for an application’s address, on the Anonymous Shared Runtime too', async () => {
-    const app = chatApp();
+  it('floats as the character alone for an agent’s address, on the Anonymous Shared Runtime too', async () => {
+    const app = chatAgent();
     const visitors = { url: 'https://run1.example/visitors', token: 'v' };
     const { root } = await render(
-      <AppFloating
+      <AgentFloating
         app={app}
         view="assistant"
         colorMode="light"
@@ -323,9 +325,13 @@ describe('AppEmbed, the React component', () => {
   });
 
   it('runs on the host’s own agent-runtimes server, when it names one', async () => {
-    const app = chatApp();
+    const app = chatAgent();
     const { root } = await render(
-      <AppEmbed app={app} mode="panel" serverUrl="http://localhost:8765/" />,
+      <EmbeddedAgent
+        app={app}
+        mode="panel"
+        serverUrl="http://localhost:8765/"
+      />,
     );
     expect(seen.floating.at(-1)!.defaultViewMode).toBe('panel');
     expect(held()).toMatchObject({
@@ -336,13 +342,13 @@ describe('AppEmbed, the React component', () => {
     await act(async () => root.unmount());
   });
 
-  it('draws an inline application with the renderer, on the host’s server when it names one', async () => {
-    const one = await render(<AppEmbed app={chatApp()} mode="inline" />);
+  it('draws an inline agent with the renderer, on the host’s server when it names one', async () => {
+    const one = await render(<EmbeddedAgent app={chatAgent()} mode="inline" />);
     expect(seen.renderer.at(-1)!.target).toBe('datalayer');
     await act(async () => one.root.unmount());
     const two = await render(
-      <AppEmbed
-        app={chatApp()}
+      <EmbeddedAgent
+        app={chatAgent()}
         mode="inline"
         serverUrl="http://localhost:8765"
       />,
@@ -356,8 +362,8 @@ describe('AppEmbed, the React component', () => {
 
   it('speaks to the host’s server with the visit’s embed token, and never hands it to a Datalayer runtime', async () => {
     const hosted = await render(
-      <AppEmbed
-        app={chatApp()}
+      <EmbeddedAgent
+        app={chatAgent()}
         mode="inline"
         serverUrl="http://localhost:8765"
         embedToken="embed-token-of-the-visit"
@@ -369,8 +375,8 @@ describe('AppEmbed, the React component', () => {
     });
     await act(async () => hosted.root.unmount());
     const datalayer = await render(
-      <AppEmbed
-        app={chatApp()}
+      <EmbeddedAgent
+        app={chatAgent()}
         mode="inline"
         embedToken="embed-token-of-the-visit"
       />,
@@ -380,10 +386,10 @@ describe('AppEmbed, the React component', () => {
     await act(async () => datalayer.root.unmount());
   });
 
-  it('wears the application’s accent, or the host’s, and the host’s face', async () => {
+  it('wears the agent’s accent, or the host’s, and the host’s face', async () => {
     const { container, root } = await render(
-      <AppEmbed
-        app={chatApp(a => {
+      <EmbeddedAgent
+        app={chatAgent(a => {
           a.interface.accent = 'rose';
         })}
         mode="inline"
@@ -401,8 +407,8 @@ describe('AppEmbed, the React component', () => {
     );
     await act(async () => root.unmount());
     const other = await render(
-      <AppEmbed
-        app={chatApp()}
+      <EmbeddedAgent
+        app={chatAgent()}
         mode="inline"
         accent="violet"
         colorMode="light"
@@ -419,18 +425,18 @@ describe('AppEmbed, the React component', () => {
 });
 
 describe('the element', () => {
-  const Element = defineDatalayerAppElement({
-    scriptUrl: 'https://datalayer.app/embed/datalayer-app.js',
+  const Element = defineDatalayerAgentElement({
+    scriptUrl: 'https://datalayer.app/embed/datalayer-agent.js',
   });
 
-  it('is defined once, as datalayer-app', () => {
-    expect(customElements.get('datalayer-app')).toBe(Element);
-    expect(defineDatalayerAppElement()).toBe(Element);
+  it('is defined once, as datalayer-agent', () => {
+    expect(customElements.get('datalayer-agent')).toBe(Element);
+    expect(defineDatalayerAgentElement()).toBe(Element);
   });
 
-  it('takes what the page passes and offers, and tells it what the application said', async () => {
+  it('takes what the page passes and offers, and tells it what the agent said', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const element = document.createElement('datalayer-app') as HTMLElement & {
+    const element = document.createElement('datalayer-agent') as HTMLElement & {
       context: Record<string, unknown>;
       functions: Record<string, unknown>;
     };
@@ -481,9 +487,9 @@ deployment:
     element.remove();
   });
 
-  it('sends the token the host signed naming its user with every run, when the application takes only that', async () => {
+  it('sends the token the host signed naming its user with every run, when the agent takes only that', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const element = document.createElement('datalayer-app') as HTMLElement & {
+    const element = document.createElement('datalayer-agent') as HTMLElement & {
       userToken: string;
     };
     element.innerHTML = `<script type="application/yaml">
@@ -527,9 +533,9 @@ deployment:
     element.remove();
   });
 
-  it('draws an Appspec written in it, in its shadow root, in the mode its spec says', async () => {
+  it('draws an Agentspec written in it, in its shadow root, in the mode its spec says', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const element = document.createElement('datalayer-app');
+    const element = document.createElement('datalayer-agent');
     element.innerHTML = `<script type="application/yaml">
 schema: agent.app/v1
 id: support-desk
@@ -550,12 +556,12 @@ deployment:
     const shadow = element.shadowRoot!;
     expect(element.getAttribute('data-embed-mode')).toBe('assistant');
     expect(shadow.querySelector('link')?.getAttribute('href')).toBe(
-      'https://datalayer.app/embed/datalayer-app.css',
+      'https://datalayer.app/embed/datalayer-agent.css',
     );
     expect(shadow.querySelector('style')?.textContent).toContain(
       'all: initial',
     );
-    expect(shadow.querySelector('.datalayer-app-portal')).not.toBeNull();
+    expect(shadow.querySelector('.datalayer-agent-portal')).not.toBeNull();
     expect(seen.floating.at(-1)).toMatchObject({
       defaultViewMode: 'assistant',
       assistantCharacter: { id: 'cat' },
@@ -584,7 +590,7 @@ deployment:
   });
 
   it('says an avatar nothing contributes, in place', async () => {
-    const element = document.createElement('datalayer-app');
+    const element = document.createElement('datalayer-agent');
     element.innerHTML =
       '<script type="application/json">{"id":"a","name":"A","kind":"chat","agent":"x","interface":{"avatar":"owl"},"deployment":{"embedded":{"mode":"assistant"}}}</script>';
     await act(async () => {
@@ -593,14 +599,14 @@ deployment:
     await settle();
     expect(element.getAttribute('data-embed-mode')).toBe('inline');
     expect(element.shadowRoot!.textContent).toContain(
-      'This application names the avatar “owl”, which nothing enabled here draws',
+      'This agent names the avatar “owl”, which nothing enabled here draws',
     );
     expect(seen.floating).toHaveLength(0);
     await act(async () => element.remove());
   });
 
   it('says what is wrong with an attribute, in place', async () => {
-    const element = document.createElement('datalayer-app');
+    const element = document.createElement('datalayer-agent');
     element.setAttribute('mode', 'popup');
     element.innerHTML =
       '<script type="application/json">{"id":"a","name":"A","kind":"chat","agent":"x"}</script>';
@@ -614,9 +620,9 @@ deployment:
     await act(async () => element.remove());
   });
 
-  it('reads the application in the language its host says, and refuses one that is none', async () => {
+  it('reads the agent in the language its host says, and refuses one that is none', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const element = document.createElement('datalayer-app');
+    const element = document.createElement('datalayer-agent');
     element.setAttribute('mode', 'inline');
     element.setAttribute('language', 'fr');
     element.innerHTML =
@@ -639,8 +645,8 @@ deployment:
   });
 
   it('frames a decision named by its id, as before', async () => {
-    const element = document.createElement('datalayer-app');
-    element.setAttribute('app', ULID);
+    const element = document.createElement('datalayer-agent');
+    element.setAttribute('agent', ULID);
     await act(async () => {
       document.body.appendChild(element);
     });
@@ -665,8 +671,8 @@ deployment:
     for (const mode of ['inline', 'bubble', 'panel', 'assistant'] as const) {
       seen.renderer.length = 0;
       seen.floating.length = 0;
-      const element = document.createElement('datalayer-app');
-      element.setAttribute('app', 'web-research');
+      const element = document.createElement('datalayer-agent');
+      element.setAttribute('agent', 'web-research');
       element.setAttribute('api', 'https://run1.datalayer.run');
       element.setAttribute('mode', mode);
       await act(async () => {
@@ -691,14 +697,14 @@ deployment:
   });
 
   it('asks the AI plane for a visitor’s token when the snippet names no api, the platform’s configuration over it, api over both', async () => {
-    // A bare <datalayer-app app="…">: ai-inference is on the AI plane with
+    // A bare <datalayer-agent agent="…">: ai-inference is on the AI plane with
     // the agents that call it (run1); a bundle that asked prod1 for the
     // visitor's token got "Failed to fetch" (28 October 2026).
     const configuration = coreStore.getState().configuration;
     const visitorsOf = async (attributes: Record<string, string>) => {
       seen.renderer.length = 0;
-      const element = document.createElement('datalayer-app');
-      element.setAttribute('app', 'web-research');
+      const element = document.createElement('datalayer-agent');
+      element.setAttribute('agent', 'web-research');
       for (const [name, value] of Object.entries(attributes)) {
         element.setAttribute(name, value);
       }
@@ -740,22 +746,22 @@ deployment:
     }
   });
 
-  it('says, before anything is drawn, that no application is at an address a visitor may not reach, the token it takes in the console', async () => {
+  it('says, before anything is drawn, that no agent is at an address a visitor may not reach, the token it takes in the console', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
         expect(url).toBe(
-          'https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/at/private-desk',
+          'https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/at/private-desk',
         );
         return new Response(
-          JSON.stringify({ detail: 'No application is at this address.' }),
+          JSON.stringify({ detail: 'No agent is at this address.' }),
           { status: 404, headers: { 'Content-Type': 'application/json' } },
         );
       }),
     );
-    const element = document.createElement('datalayer-app');
-    element.setAttribute('app', 'private-desk');
+    const element = document.createElement('datalayer-agent');
+    element.setAttribute('agent', 'private-desk');
     element.setAttribute('api', 'https://run1.datalayer.run/');
     element.setAttribute('mode', 'bubble');
     await act(async () => {
@@ -764,12 +770,15 @@ deployment:
     await settle();
     // The sentence said, not the shadow root's text: its stylesheet is in it too.
     expect(
-      element.shadowRoot!.querySelector('.datalayer-app-missing')?.textContent,
-    ).toBe('No application is at this address.');
-    expect(element.shadowRoot!.querySelector('.datalayer-app-said')).toBeNull();
+      element.shadowRoot!.querySelector('.datalayer-agent-missing')
+        ?.textContent,
+    ).toBe('No agent is at this address.');
+    expect(
+      element.shadowRoot!.querySelector('.datalayer-agent-said'),
+    ).toBeNull();
     // The detail is the developer's.
     expect(warn).toHaveBeenCalledWith(
-      'datalayer-app: No application is at this address. Embedded for a visitor it refuses, it takes its embed token (the "token" attribute).',
+      'datalayer-agent: No agent is at this address. Embedded for a visitor it refuses, it takes its embed token (the "token" attribute).',
     );
     warn.mockRestore();
     expect(seen.renderer).toHaveLength(0);
@@ -778,19 +787,19 @@ deployment:
   });
 
   it('asks for the app, or a spec, when given neither', async () => {
-    const element = document.createElement('datalayer-app');
+    const element = document.createElement('datalayer-agent');
     await act(async () => {
       document.body.appendChild(element);
     });
     await settle();
     expect(element.shadowRoot!.textContent).toContain(
-      'the "app" attribute names the application to show',
+      'the "agent" attribute names the agent to show',
     );
     await act(async () => element.remove());
   });
 });
 
-describe('reading an application on Datalayer with its token', () => {
+describe('reading an agent on Datalayer with its token', () => {
   const answer = (model: unknown, status = 200) =>
     vi.fn(
       async () =>
@@ -814,8 +823,8 @@ describe('reading an application on Datalayer with its token', () => {
     ].join('.');
 
   it('draws a chat from its spec, and frames a decision', async () => {
-    const spec = dumpAppspec(chatApp());
-    const chat = await readEmbeddedApp({
+    const spec = dumpAgentspec(chatAgent());
+    const chat = await readEmbeddedAgent({
       api: 'https://core1.datalayer.run/',
       origin: 'https://datalayer.app',
       app: '01M',
@@ -823,7 +832,7 @@ describe('reading an application on Datalayer with its token', () => {
       fetcher: answer({ spec }),
     });
     expect(chat.kind).toBe('spec');
-    const decision = await readEmbeddedApp({
+    const decision = await readEmbeddedAgent({
       api: 'https://core1.datalayer.run',
       origin: 'https://datalayer.app',
       app: '01M',
@@ -846,12 +855,12 @@ describe('reading an application on Datalayer with its token', () => {
     expect(embedTokenDeployment('not-a-token')).toBe(undefined);
     expect(embedTokenDeployment('a.%%%.b')).toBe(undefined);
     expect(EMBED_ATTRIBUTES).not.toHaveProperty('deployment');
-    const refused = await readEmbeddedApp({
+    const refused = await readEmbeddedAgent({
       api: 'https://core1.datalayer.run',
       origin: 'https://datalayer.app',
       app: '01M',
       token: tokenNaming({ app_uid: '01M' }),
-      fetcher: answer({ spec: dumpAppspec(chatApp()) }),
+      fetcher: answer({ spec: dumpAgentspec(chatAgent()) }),
     });
     expect(refused).toEqual({
       kind: 'said',
@@ -860,7 +869,7 @@ describe('reading an application on Datalayer with its token', () => {
   });
 
   it('says the token lapsed, so that the host hands over a new one', async () => {
-    const lapsed = await readEmbeddedApp({
+    const lapsed = await readEmbeddedAgent({
       api: 'https://core1.datalayer.run',
       origin: 'https://datalayer.app',
       app: '01M',
@@ -870,14 +879,14 @@ describe('reading an application on Datalayer with its token', () => {
     expect(lapsed).toMatchObject({ kind: 'said', expired: true });
   });
 
-  it('reads an Appspec as YAML or JSON, indented as a page indents it', () => {
+  it('reads an Agentspec as YAML or JSON, indented as a page indents it', () => {
     expect(
-      appspecOfText(
+      agentspecOfText(
         '\n      id: a\n      name: A\n      kind: chat\n      agent: x\n    ',
       ).name,
     ).toBe('A');
     expect(
-      appspecOfText('{"id":"a","name":"A","kind":"widget","agent":"x"}').kind,
+      agentspecOfText('{"id":"a","name":"A","kind":"widget","agent":"x"}').kind,
     ).toBe('widget');
     expect(frameSrcOf('https://datalayer.app/', 'a b', 'x')).toBe(
       'https://datalayer.app/public/apps/a%20b/run?embed=1#token=x',
@@ -890,12 +899,12 @@ describe('reading an application on Datalayer with its token', () => {
     );
   });
 
-  it('refuses an empty Appspec, one without an id, and one no agent answers', () => {
-    expect(() => appspecOfText('  ')).toThrow('the Appspec is empty');
-    expect(() => appspecOfText('name: A\nkind: chat\n')).toThrow(
-      'the Appspec names no application',
+  it('refuses an empty Agentspec, one without an id, and one no agent answers', () => {
+    expect(() => agentspecOfText('  ')).toThrow('the Agentspec is empty');
+    expect(() => agentspecOfText('name: A\nkind: chat\n')).toThrow(
+      'the Agentspec names no agent',
     );
-    expect(() => appspecOfText('id: a\nname: A\nkind: chat\n')).toThrow(
+    expect(() => agentspecOfText('id: a\nname: A\nkind: chat\n')).toThrow(
       '“A” names no agent to answer',
     );
   });

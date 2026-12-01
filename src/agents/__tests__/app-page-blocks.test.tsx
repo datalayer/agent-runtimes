@@ -4,10 +4,10 @@
  */
 
 /**
- * Datalayer's own blocks on an application's page (C-18, R-01, E-01):
- * a Chat block draws the conversation the application runs as and sends
+ * Datalayer's own blocks on an agent's page (C-18, R-01, E-01):
+ * a Chat block draws the conversation the agent runs as and sends
  * through it, and a File upload on a widget's page hands its agent the file.
- * The page is the plugin's own `AppPage`, fed by the chat's turn feed, its
+ * The page is the plugin's own `AgentInterfacePage`, fed by the chat's turn feed, its
  * messages going out through the chat's own send.
  */
 
@@ -21,17 +21,17 @@ import {
   definePlugin,
 } from '@datalayer/reactor';
 import { useReactor } from '@datalayer/reactor/react';
-import { APP_CATALOGUE } from '../../specs/apps';
-import type { AppSpec } from '../../types/agentspecs';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import type { AgentSpec } from '../../types/agentspecs';
 import { AgentChatTurn, type AgentWorkspaceContext } from '../core';
-import { emptyAppspec } from '../agents/appspec';
+import { emptyAgentspec } from '../agents/agentspec';
 import { createTurnFeed } from '../plugins/chat/turnState';
 import {
-  AppPage,
+  AgentInterfacePage,
   blocksMissing,
   componentsOnPage,
-} from '../plugins/app-page/AppPage';
-import { appPageMessages } from '../plugins/app-page';
+} from '../plugins/app-page/AgentInterfacePage';
+import { agentPageMessages } from '../plugins/app-page';
 import { catalogOfBlocks } from '../../components/a2ui';
 import { AgentCanvasBlock } from '../core';
 import { COMPONENT_CATALOGUE } from '../../specs/ui';
@@ -50,9 +50,9 @@ const surfaceOf = (components: Node[]) => ({
   composedAt: '',
 });
 
-/** A page drawn as AppRenderer draws it: the chat's turn feed, its controls. */
+/** A page drawn as AgentRenderer draws it: the chat's turn feed, its controls. */
 async function drawPage(
-  app: AppSpec,
+  app: AgentSpec,
   blocks: Parameters<typeof buildReactorFromPlugins>[0] = CANVAS_BLOCK_PLUGINS,
 ) {
   const feed = createTurnFeed();
@@ -80,7 +80,7 @@ async function drawPage(
     useReactor(reactor);
     return (
       <ThemeProvider>
-        <AppPage app={app} workspace={workspace} />
+        <AgentInterfacePage app={app} workspace={workspace} />
       </ThemeProvider>
     );
   }
@@ -115,14 +115,14 @@ async function type(element: HTMLTextAreaElement, value: string) {
   });
 }
 
-describe('a Chat block on a chat application’s page', () => {
-  const app: AppSpec = {
-    ...emptyAppspec('chat'),
+describe('a Chat block on a chat agent’s page', () => {
+  const app: AgentSpec = {
+    ...emptyAgentspec('chat'),
     id: 'support',
     name: 'Support',
     agent: 'chat-agent:0.0.1',
     interface: {
-      ...emptyAppspec('chat').interface,
+      ...emptyAgentspec('chat').interface,
       layout: 'page',
       surface: surfaceOf([
         { id: 'root', component: 'Column', children: ['chat'] },
@@ -138,7 +138,7 @@ describe('a Chat block on a chat application’s page', () => {
     },
   };
 
-  it('draws the conversation the application runs as, and sends through it', async () => {
+  it('draws the conversation the agent runs as, and sends through it', async () => {
     const { container, feed, send } = await drawPage(app);
     expect(container.textContent).toContain('Ask about your account.');
     const at = new Date(0);
@@ -184,8 +184,8 @@ describe('a Chat block on a chat application’s page', () => {
 });
 
 describe('a File upload on a widget’s page', () => {
-  const report = APP_CATALOGUE['report-from-a-file'];
-  const app: AppSpec = {
+  const report = AGENT_CATALOGUE['report-from-a-file'];
+  const app: AgentSpec = {
     ...report,
     interface: {
       ...report.interface,
@@ -232,8 +232,8 @@ describe('a File upload on a widget’s page', () => {
       button => button.textContent?.trim() === 'Run',
     )!;
     await act(async () => run.click());
-    // The file goes to the application's session with the run (R-04), which
-    // puts it where the application reads it.
+    // The file goes to the agent's session with the run (R-04), which
+    // puts it where the agent reads it.
     expect(send).toHaveBeenCalledTimes(1);
     const [said, forwarded] = send.mock.calls[0];
     expect(said).toBe('Report: Summary');
@@ -252,7 +252,7 @@ describe('a File upload on a widget’s page', () => {
   });
 
   it('runs at once on the file when its action is upload', async () => {
-    const onUpload: AppSpec = {
+    const onUpload: AgentSpec = {
       ...app,
       interface: {
         ...app.interface,
@@ -294,13 +294,13 @@ describe('a File upload on a widget’s page', () => {
 });
 
 describe('what the page draws is what the Canvas can place (R-01b)', () => {
-  const table: AppSpec = {
-    ...emptyAppspec('widget'),
+  const table: AgentSpec = {
+    ...emptyAgentspec('widget'),
     id: 'rows',
     name: 'Rows',
     agent: 'chat-agent:0.0.1',
     interface: {
-      ...emptyAppspec('widget').interface,
+      ...emptyAgentspec('widget').interface,
       layout: 'page',
       surface: surfaceOf([
         { id: 'root', component: 'Column', children: ['title'] },
@@ -310,7 +310,7 @@ describe('what the page draws is what the Canvas can place (R-01b)', () => {
   };
 
   it('reads what a page places from its messages', () => {
-    expect(componentsOnPage(appPageMessages(table, 'c'))).toEqual([
+    expect(componentsOnPage(agentPageMessages(table, 'c'))).toEqual([
       'Column',
       'Text',
     ]);

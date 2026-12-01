@@ -8,7 +8,7 @@
  * call applied to it. Reached by a dynamic import on the first call, so the
  * grid's engine is not in a chat's bundle until an agent makes a sheet.
  *
- * @module apps/plugins/page-sheet/workbook
+ * @module agents/plugins/page-sheet/workbook
  */
 
 import { createCellsModel, type CellsModel } from '@datalayer/cells';

@@ -87,7 +87,7 @@ export interface SkillsResponse {
 export interface SkillSpec {
   /**
    * The UI plugins it brings to the chat that uses it (agentspecs 0.0.196):
-   * injected after the agent's own while it is in use (`apps/agentUiPlugins`).
+   * injected after the agent's own while it is in use (`agents/agentUiPlugins`).
    */
   ui?: UiChoice[];
   /** Unique skill identifier */

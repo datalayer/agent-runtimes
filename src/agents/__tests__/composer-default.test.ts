@@ -4,40 +4,40 @@
  */
 
 /**
- * The Composer's button on every application's chat (the user, 21 November
+ * The Composer's button on every agent's chat (the user, 21 November
  * 2026), listed in its `ui` or not, unless its spec leaves it out
- * (`interface.composer_portal_disabled`): what `appPreset` mounts, what its
+ * (`interface.composer_portal_disabled`): what `agentPreset` mounts, what its
  * document keeps, what the checks refuse.
  */
 
 import { describe, expect, it } from 'vitest';
-import { appPreset } from '../agents/AppRenderer';
+import { agentPreset } from '../agents/AgentRenderer';
 import {
   COMPOSER_PORTAL,
   PLUGIN_MANAGER,
   drawnUiOf,
-  dumpAppspec,
-  emptyAppspec,
-  parseAppspec,
+  dumpAgentspec,
+  emptyAgentspec,
+  parseAgentspec,
   uiProblems,
-} from '../agents/appspec';
-import { checkAppspec } from '../agents/checks';
+} from '../agents/agentspec';
+import { checkAgentspec } from '../agents/checks';
 import { COMPOSER_PORTAL_PLUGIN_NAME } from '../plugins/composer-portal';
-import { APP_CATALOGUE } from '../../specs/apps';
-import type { AppSpec } from '../../types/agentspecs';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import type { AgentSpec } from '../../types/agentspecs';
 
 const names = (plugins: unknown[]) =>
   plugins.map(ref => (ref as { name: string }).name);
 
-const leftOut = (app: AppSpec): AppSpec => ({
+const leftOut = (app: AgentSpec): AgentSpec => ({
   ...app,
   interface: { ...app.interface, composerPortalDisabled: true },
 });
 
-const research = (): AppSpec => APP_CATALOGUE['web-research'];
+const research = (): AgentSpec => AGENT_CATALOGUE['web-research'];
 
-describe('the Composer’s button, every application’s', () => {
-  it('is drawn for an application that does not list it, last', () => {
+describe('the Composer’s button, every agent’s', () => {
+  it('is drawn for an agent that does not list it, last', () => {
     const app = research();
     expect(app.ui.map(choice => choice.plugin)).not.toContain(COMPOSER_PORTAL);
     expect(drawnUiOf(app)).toEqual([
@@ -46,17 +46,17 @@ describe('the Composer’s button, every application’s', () => {
       { plugin: PLUGIN_MANAGER },
     ]);
     for (const visitor of [false, true]) {
-      expect(names(appPreset(app, { visitor }).plugins)).toContain(
+      expect(names(agentPreset(app, { visitor }).plugins)).toContain(
         COMPOSER_PORTAL_PLUGIN_NAME,
       );
     }
   });
 
-  it('is drawn once for an application that lists it, where it lists it', () => {
-    const app = APP_CATALOGUE['accountant-anonymous-shared'];
+  it('is drawn once for an agent that lists it, where it lists it', () => {
+    const app = AGENT_CATALOGUE['accountant-anonymous-shared'];
     expect(drawnUiOf(app)).toEqual([...app.ui, { plugin: PLUGIN_MANAGER }]);
     expect(
-      names(appPreset(app).plugins).filter(
+      names(agentPreset(app).plugins).filter(
         name => name === COMPOSER_PORTAL_PLUGIN_NAME,
       ),
     ).toHaveLength(1);
@@ -66,34 +66,34 @@ describe('the Composer’s button, every application’s', () => {
     const app = leftOut(research());
     expect(drawnUiOf(app)).toEqual([...app.ui, { plugin: PLUGIN_MANAGER }]);
     for (const visitor of [false, true]) {
-      expect(names(appPreset(app, { visitor }).plugins)).not.toContain(
+      expect(names(agentPreset(app, { visitor }).plugins)).not.toContain(
         COMPOSER_PORTAL_PLUGIN_NAME,
       );
     }
   });
 
   it('is not drawn on a decision, which has no chat', () => {
-    const decision = emptyAppspec('decision');
+    const decision = emptyAgentspec('decision');
     expect(drawnUiOf(decision)).toEqual(decision.ui);
   });
 
   it('stays out of the document: only leaving it out is written', () => {
-    const app = emptyAppspec('chat');
+    const app = emptyAgentspec('chat');
     expect(
-      (dumpAppspec(app).interface as Record<string, unknown> | undefined)
+      (dumpAgentspec(app).interface as Record<string, unknown> | undefined)
         ?.composer_portal_disabled,
     ).toBeUndefined();
-    expect(dumpAppspec(app).ui).not.toContainEqual({
+    expect(dumpAgentspec(app).ui).not.toContainEqual({
       plugin: COMPOSER_PORTAL,
     });
-    const written = dumpAppspec(leftOut(app));
+    const written = dumpAgentspec(leftOut(app));
     expect(written.interface).toMatchObject({
       composer_portal_disabled: true,
     });
-    expect(parseAppspec(written).app.interface.composerPortalDisabled).toBe(
+    expect(parseAgentspec(written).app.interface.composerPortalDisabled).toBe(
       true,
     );
-    expect(parseAppspec(dumpAppspec(app)).app.interface).not.toHaveProperty(
+    expect(parseAgentspec(dumpAgentspec(app)).app.interface).not.toHaveProperty(
       'composerPortalDisabled',
     );
   });
@@ -107,9 +107,9 @@ describe('the Composer’s button, every application’s', () => {
       "It lists the UI plugin 'composer-portal' and leaves it out (`interface.composer_portal_disabled`): say one.",
     ]);
     expect(uiProblems(leftOut(research()))).toEqual([]);
-    const written = dumpAppspec(research());
+    const written = dumpAgentspec(research());
     expect(
-      checkAppspec({
+      checkAgentspec({
         ...written,
         interface: {
           ...(written.interface as object),

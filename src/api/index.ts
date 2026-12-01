@@ -47,7 +47,7 @@ import {
  * The runtimes URL of the PAGE's configuration, not the built-in default.
  *
  * Every function below takes an optional `baseUrl`, and the low-level API
- * layer defaults it to the production URL. Callers all over the application
+ * layer defaults it to the production URL. Callers all over the agent
  * pass nothing — so against a local plane they silently queried production,
  * and the picker offered the environments of the wrong deployment.
  */

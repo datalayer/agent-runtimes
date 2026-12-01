@@ -27,12 +27,12 @@ slides:
         content: The person. Every purchase is hers to approve.
       - heading: Shopping Desk
         type: text
-        content: An application that shops for Ada.
+        content: An agent that shops for Ada.
       - heading: Example Store
         type: text
         content: A test shop, at store.examples.datalayer.run.
     notes: >-
-      Three parties. Ada wants a mug. Shopping Desk is an application that shops
+      Three parties. Ada wants a mug. Shopping Desk is an agent that shops
       for her. Example Store is a test shop that speaks UCP.
   - id: what-happens
     type: mermaid
@@ -53,7 +53,7 @@ slides:
         Store-->>Desk: Your order is placed
         Desk->>Ada: Bought, once
     notes: >-
-      Ada asks. The application reads the shop’s profile and its catalogue, which
+      Ada asks. The agent reads the shop’s profile and its catalogue, which
       changes nothing. It fills a checkout, which the shop could still cancel, so
       nothing is bought yet. It shows Ada the exact purchase, and only when she
       approves does it complete the checkout.
@@ -106,7 +106,7 @@ slides:
     type: statement
     title: Every purchase is asked first
     statement: >-
-      Whatever the application’s rules say, **buying waits for Ada**. If she
+      Whatever the agent’s rules say, **buying waits for Ada**. If she
       declines, the checkout is cancelled and nothing is bought.
     notes: >-
       Reading can go ahead on its own, and a checkout can be filled. Buying is a

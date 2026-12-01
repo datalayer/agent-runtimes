@@ -4,7 +4,7 @@
  */
 
 /**
- * What a builder reads beside an application's page: its rules
+ * What a builder reads beside an agent's page: its rules
  * and the approvals waiting for the person (`app-rules`), and what it
  * did (`app-activity`), as plugins of the workspace's sidebar — mounted
  * by the preset when the host asks (`sidebar`), and drawn in the sidebar
@@ -21,14 +21,14 @@ import { buildReactorFromPlugins } from '@datalayer/reactor';
 import { useReactor } from '@datalayer/reactor/react';
 import { iamStore } from '@datalayer/core/lib/state/substates/IAMState';
 import { coreStore } from '@datalayer/core/lib/state/substates/CoreState';
-import { appPreset } from '../agents/AppRenderer';
+import { agentPreset } from '../agents/AgentRenderer';
 import { coverOf, BEHAVIOUR_WORDS } from '../agents/rules';
 import { entryOf, entrySaid, sessionSentence } from '../agents/records';
 import { RUN_END_WORDS } from '../../portable/records';
 import { SAVE_TOOL, SAVE_WORDS, draftOfApproval } from '../agents/saved';
 import { AgentSlots } from '../core';
-import { APP_CATALOGUE } from '../../specs/apps';
-import type { AppSpec } from '../../types/agentspecs';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import type { AgentSpec } from '../../types/agentspecs';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -58,14 +58,14 @@ vi.mock('../../hooks/useToolApprovals', () => ({
   }),
 }));
 
-import { AppRulesCard, APP_RULES_WORDS } from '../plugins/app-rules';
-import { AppActivity, APP_ACTIVITY_WORDS } from '../plugins/app-activity';
+import { AgentRulesCard, AGENT_RULES_WORDS } from '../plugins/app-rules';
+import { AgentActivity, AGENT_ACTIVITY_WORDS } from '../plugins/app-activity';
 
 const names = (plugins: unknown[]) =>
   plugins.map(ref => (ref as { name: string }).name);
 
-const app = (): AppSpec => ({
-  ...APP_CATALOGUE['web-research'],
+const app = (): AgentSpec => ({
+  ...AGENT_CATALOGUE['web-research'],
   rules: [
     {
       action: 'Email a customer',
@@ -105,7 +105,7 @@ async function render(element: React.ReactElement) {
 
 describe('the preset, asked for the sidebar', () => {
   it('mounts the rules and approvals card and the activity feed, in the sidebar slot', async () => {
-    const preset = appPreset(app(), { sidebar: true, appUid: 'app-1' });
+    const preset = agentPreset(app(), { sidebar: true, appUid: 'app-1' });
     expect(names(preset.plugins)).toEqual(
       expect.arrayContaining([
         '@datalayer/agent-plugin-app-rules-web-research',
@@ -130,7 +130,7 @@ describe('the preset, asked for the sidebar', () => {
   });
 
   it('mounts its computer alone when asked for it alone (its owner and editors at its address)', () => {
-    const mounted = names(appPreset(app(), { computer: true }).plugins);
+    const mounted = names(agentPreset(app(), { computer: true }).plugins);
     expect(mounted).toContain(
       '@datalayer/agent-plugin-app-computer-web-research',
     );
@@ -141,7 +141,7 @@ describe('the preset, asked for the sidebar', () => {
 
   it('mounts neither unless asked', () => {
     expect(
-      names(appPreset(app()).plugins).some(name =>
+      names(agentPreset(app()).plugins).some(name =>
         /app-rules|app-activity/.test(name),
       ),
     ).toBe(false);
@@ -150,13 +150,13 @@ describe('the preset, asked for the sidebar', () => {
 
 describe('the rules and approvals card', () => {
   it('says each rule in words, and what it does with no rule', async () => {
-    const { container } = await render(<AppRulesCard app={app()} />);
+    const { container } = await render(<AgentRulesCard app={app()} />);
     expect(container.textContent).toContain('Email a customer');
     expect(container.textContent).toContain(BEHAVIOUR_WORDS.ask_first.says);
     expect(container.textContent).toContain('Send, send_message (gmail)');
-    expect(container.textContent).toContain(APP_RULES_WORDS.byDefault);
+    expect(container.textContent).toContain(AGENT_RULES_WORDS.byDefault);
     // Signed out: the approvals are not read, and it says where they go.
-    expect(container.textContent).toContain(APP_RULES_WORDS.signedOut);
+    expect(container.textContent).toContain(AGENT_RULES_WORDS.signedOut);
     expect(seen.filters).toHaveLength(0);
   });
 
@@ -178,7 +178,7 @@ describe('the rules and approvals card', () => {
         tool_args: { _check: 'A review is asked.', _app: 'web-research' },
         status: 'pending',
       },
-      // Another application's: not here.
+      // Another agent's: not here.
       {
         id: 'appr-3',
         agent_id: 'desk',
@@ -187,7 +187,7 @@ describe('the rules and approvals card', () => {
         status: 'pending',
       },
     );
-    const { container } = await render(<AppRulesCard app={app()} />);
+    const { container } = await render(<AgentRulesCard app={app()} />);
     expect(seen.filters.at(-1)).toEqual({ status: 'pending' });
     expect(container.textContent).toContain('send_message');
     expect(container.textContent).toContain('Email a customer: ask me first.');
@@ -197,8 +197,8 @@ describe('the rules and approvals card', () => {
       [...container.querySelectorAll('button')].find(
         each => each.textContent === label,
       )!;
-    await act(async () => button(APP_RULES_WORDS.approve).click());
-    await act(async () => button(APP_RULES_WORDS.reject).click());
+    await act(async () => button(AGENT_RULES_WORDS.approve).click());
+    await act(async () => button(AGENT_RULES_WORDS.reject).click());
     expect(seen.approved).toEqual(['appr-1']);
     expect(seen.rejected).toEqual(['appr-1']);
   });
@@ -217,7 +217,7 @@ describe('the rules and approvals card', () => {
       },
       status: 'pending',
     });
-    const { container } = await render(<AppRulesCard app={app()} />);
+    const { container } = await render(<AgentRulesCard app={app()} />);
     const draft = container.querySelector('[data-testid="app-draft"]')!;
     expect(draft.textContent).toContain(SAVE_WORDS.where('sp-notes'));
     expect(draft.textContent).toContain('Weekly digest');
@@ -235,8 +235,8 @@ describe('the rules and approvals card', () => {
 
   it('says when nothing waits', async () => {
     iamStore.setState({ token: 'jwt' } as never);
-    const { container } = await render(<AppRulesCard app={app()} />);
-    expect(container.textContent).toContain(APP_RULES_WORDS.nothingWaiting);
+    const { container } = await render(<AgentRulesCard app={app()} />);
+    expect(container.textContent).toContain(AGENT_RULES_WORDS.nothingWaiting);
   });
 });
 
@@ -302,10 +302,10 @@ describe('the activity feed', () => {
         return new Response(JSON.stringify(body), { status: 200 });
       }),
     );
-    const { container } = await render(<AppActivity appUid="app-1" />);
+    const { container } = await render(<AgentActivity appUid="app-1" />);
     expect(calls[0][0]).toBe(
       // Real use: the sessions its tests ran are read apart.
-      'https://ai.example/api/ai-agents/v1/apps/sessions?app_uid=app-1&limit=20&tests=false',
+      'https://ai.example/api/ai-agents/v1/agentspecs/sessions?app_uid=app-1&limit=20&tests=false',
     );
     expect((calls[0][1]?.headers as Record<string, string>).Authorization).toBe(
       'Bearer jwt',
@@ -323,7 +323,7 @@ describe('the activity feed', () => {
       await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
     }
     expect(calls[1][0]).toBe(
-      'https://ai.example/api/ai-agents/v1/apps/records?session_uid=s1&limit=500',
+      'https://ai.example/api/ai-agents/v1/agentspecs/records?session_uid=s1&limit=500',
     );
     expect(container.textContent).toContain('Searched the web');
     expect(container.textContent).toContain('1 tool call, 1 answer.');
@@ -331,10 +331,10 @@ describe('the activity feed', () => {
   });
 
   it('says it is recorded once saved, and is its owner’s to read', async () => {
-    const one = await render(<AppActivity />);
-    expect(one.container.textContent).toContain(APP_ACTIVITY_WORDS.unsaved);
-    const two = await render(<AppActivity appUid="app-1" />);
-    expect(two.container.textContent).toContain(APP_ACTIVITY_WORDS.signedOut);
+    const one = await render(<AgentActivity />);
+    expect(one.container.textContent).toContain(AGENT_ACTIVITY_WORDS.unsaved);
+    const two = await render(<AgentActivity appUid="app-1" />);
+    expect(two.container.textContent).toContain(AGENT_ACTIVITY_WORDS.signedOut);
   });
 });
 

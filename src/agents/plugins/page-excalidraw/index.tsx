@@ -14,7 +14,7 @@
  * canvas is drawn there, editable, and each call here is a line; in the
  * message, the last call that changed a drawing draws it.
  *
- * @module apps/plugins/page-excalidraw
+ * @module agents/plugins/page-excalidraw
  */
 
 import { Suspense, lazy, type JSX } from 'react';

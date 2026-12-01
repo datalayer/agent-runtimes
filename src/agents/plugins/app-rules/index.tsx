@@ -4,33 +4,33 @@
  */
 
 /**
- * `@datalayer/agent-plugin-app-rules` — an application's rules and the
+ * `@datalayer/agent-plugin-app-rules` — an agent's rules and the
  * approvals it waits on, as a plugin: a card in the
  * workspace's sidebar (`AgentSlots.sidebar`), beside its page.
  *
- * @module apps/plugins/app-rules
+ * @module agents/plugins/app-rules
  */
 
 import type { JSX } from 'react';
 import { definePlugin, type ReactorPlugin } from '@datalayer/reactor';
 import { ShieldCheckIcon } from '@primer/octicons-react';
-import type { AppSpec } from '../../../types/agentspecs';
+import type { AgentSpec } from '../../../types/agentspecs';
 import { AgentSlots, type AgentWorkspaceContext } from '../../core';
-import { AppRulesCard } from './AppRulesCard';
+import { AgentRulesCard } from './AgentRulesCard';
 import { uiManifestOf } from '../../uiManifest';
 
-export const APP_RULES_PLUGIN_NAME = '@datalayer/agent-plugin-app-rules';
+export const AGENT_RULES_PLUGIN_NAME = '@datalayer/agent-plugin-app-rules';
 
-/** The plugin that lists an application's rules and the approvals waiting for the person. */
-export function defineAppRulesPlugin(
-  app: AppSpec,
+/** The plugin that lists an agent's rules and the approvals waiting for the person. */
+export function defineAgentRulesPlugin(
+  app: AgentSpec,
 ): ReactorPlugin<Record<string, never>, unknown, unknown> {
-  // One component per plugin: the slot keeps it, and the application with it.
+  // One component per plugin: the slot keeps it, and the agent with it.
   function Card(props: { workspace?: AgentWorkspaceContext }): JSX.Element {
-    return <AppRulesCard app={app} workspace={props.workspace} />;
+    return <AgentRulesCard app={app} workspace={props.workspace} />;
   }
   const plugin = definePlugin({
-    name: `${APP_RULES_PLUGIN_NAME}-${app.id}`,
+    name: `${AGENT_RULES_PLUGIN_NAME}-${app.id}`,
     ...uiManifestOf('app-rules'),
     displayName: `${app.name}: rules and approvals`,
     description: `When ${app.name} acts alone, when it asks, and what waits for your yes.`,
@@ -56,16 +56,16 @@ export function defineAppRulesPlugin(
 }
 
 export {
-  AppRulesCard,
+  AgentRulesCard,
   SessionRules,
-  APP_RULES_WORDS,
+  AGENT_RULES_WORDS,
   ruleInWords,
   ruleOfApproval,
-  approvalsOfApp,
-} from './AppRulesCard';
+  approvalsOfAgent,
+} from './AgentRulesCard';
 export {
   SESSION_RULES_WORDS,
   sessionRuleInWords,
   sessionRuleOf,
 } from '../../agents/sessionRules';
-export default defineAppRulesPlugin;
+export default defineAgentRulesPlugin;

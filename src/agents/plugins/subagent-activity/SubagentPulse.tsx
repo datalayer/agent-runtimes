@@ -13,7 +13,7 @@
  * name is a team member's, and the generic agent mark otherwise; the tooltip
  * says who it is.
  *
- * @module apps/plugins/subagent-activity/SubagentPulse
+ * @module agents/plugins/subagent-activity/SubagentPulse
  */
 
 import type { JSX } from 'react';

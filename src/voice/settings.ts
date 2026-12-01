@@ -7,7 +7,7 @@
  * A person's own voice settings, and what a chat's voice is
  * once they are taken into account.
  *
- * An application says what voice it wants — `interface.voice` in its spec,
+ * An agent says what voice it wants — `interface.voice` in its spec,
  * reaching the chat as `ChatVoice`. A person says what *they* want: the
  * language they speak, the voice they would rather hear, how fast and how
  * loud it is, whether what they say is sent at once, and whether anything
@@ -16,10 +16,10 @@
  * which case the choice holds for the page.
  *
  * **Whose choice wins.** The person's, where they have made one — a menu
- * that an application's spec could overrule would be a menu that does
+ * that an agent's spec could overrule would be a menu that does
  * nothing. Where they have not, the spec's; and for the language, where
  * neither says, the browser's. The one thing a person cannot do is turn on
- * what the application turned off: an application whose voice is `off` is
+ * what the agent turned off: an agent whose voice is `off` is
  * silent, and `onDeviceOnly` only ever takes capability away.
  *
  * @module voice/settings
@@ -42,18 +42,18 @@ export const PAUSE_RANGE = { min: 1, max: 4, default: 1 } as const;
 
 /**
  * What a person chose for themselves. Every field is optional: an absent one
- * means "whatever the application says".
+ * means "whatever the agent says".
  */
 export interface VoiceSettings {
   /** The language they speak and want to hear, BCP 47. */
   language?: string;
-  /** A voice of the catalogue, theirs rather than the application's. */
+  /** A voice of the catalogue, theirs rather than the agent's. */
   voice?: string;
   /** A multiplier on the speaking speed, 0.5 to 2. */
   rate?: number;
   /** A multiplier on the loudness, 0 to 1. */
   volume?: number;
-  /** When answers are spoken, where the application allows a choice. */
+  /** When answers are spoken, where the agent allows a choice. */
   output?: ChatVoice['output'];
   /** Send what was said at once, rather than put it in the composer. */
   sendWhatISay?: boolean;
@@ -130,7 +130,7 @@ export function keptVoiceSettings(): VoiceSettings {
     return kept ? saneVoiceSettings(JSON.parse(kept) as VoiceSettings) : {};
   } catch {
     // A page without storage, or holding something that is not ours: the
-    // application's voice is used as it is.
+    // agent's voice is used as it is.
     return {};
   }
 }
@@ -201,7 +201,7 @@ export function keepVoiceSettings(settings: VoiceSettings): VoiceSettings {
 
 /**
  * The settings with one choice changed: `undefined` forgets that
- * choice, giving it back to the application. A new language drops a voice
+ * choice, giving it back to the agent. A new language drops a voice
  * the person chose that does not speak it, for the language's own.
  */
 export function withVoiceSetting<K extends keyof VoiceSettings>(
@@ -241,10 +241,10 @@ export function browserLanguage(): string | undefined {
 /**
  * The chat's voice as the person wants it.
  *
- * The language is theirs if they chose one, else the application's, else the
+ * The language is theirs if they chose one, else the agent's, else the
  * browser's. The voice, the rate, the volume and *Send what I say* are
  * theirs where they chose. When answers are spoken is theirs too — but an
- * application that says `off` stays off, since a person's menu may not turn
+ * agent that says `off` stays off, since a person's menu may not turn
  * on what was not offered. `onDeviceOnly` drops the speech service: the
  * browser speaks or nothing does.
  */

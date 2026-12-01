@@ -13,7 +13,7 @@
  * filling the editor column, and "Show the chat" changed nothing on screen.
  * The shell's word for no surface (`'none'`) and the chat's (`''`) are one.
  *
- * @module apps/plugins/chat/surfaceChoice
+ * @module agents/plugins/chat/surfaceChoice
  */
 
 import { NONE_EDITOR } from '../shell/editorChoice';

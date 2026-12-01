@@ -304,7 +304,7 @@ export function RuntimesMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     /**
-     * Forget everything an agent or application (`app:<uid>`) remembers of
+     * Forget everything an agent or agent (`app:<uid>`) remembers of
      * the caller, no more than the `count` confirmed.
      */
     async forgetRuntimeMemories(
@@ -323,7 +323,7 @@ export function RuntimesMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     /**
-     * The caller's allowances to share what an application remembers of
+     * The caller's allowances to share what an agent remembers of
      * them with another, by `source` or by `reader`.
      */
     async listRuntimeMemoryShares(filter: {

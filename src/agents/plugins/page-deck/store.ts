@@ -7,7 +7,7 @@
  * The conversation's deck and the tools bound to it: nothing here imports
  * the decks library, so a chat pays for it only once a deck is drawn.
  *
- * @module apps/plugins/page-deck/store
+ * @module agents/plugins/page-deck/store
  */
 
 import type { FrontendToolDefinition } from '../../../types/tools';

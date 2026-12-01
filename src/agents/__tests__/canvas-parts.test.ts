@@ -6,7 +6,7 @@
 /**
  * The agent's toolbox as a contribution point: the parts are
  * what the enabled plugins contribute, a source turned off takes its parts
- * off, and every part arrives with an example the Appspec takes as it is.
+ * off, and every part arrives with an example the Agentspec takes as it is.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -19,8 +19,8 @@ import {
   canvasPartsReactorOf,
 } from '../plugins/canvas-parts';
 import { AgentCanvasPart, type CanvasPartContribution } from '../core';
-import { dumpAppspec, emptyAppspec } from '../agents/appspec';
-import { checkAppspec } from '../agents/checks';
+import { dumpAgentspec, emptyAgentspec } from '../agents/agentspec';
+import { checkAgentspec } from '../agents/checks';
 import { MCP_SERVER_LIBRARY } from '../../specs/mcpServers';
 import { getSkillSpecs } from '../../specs/skills';
 import { listProtocolSpecs } from '../../specs/protocols';
@@ -40,11 +40,11 @@ const LISTS: Record<string, readonly string[]> = {
   track: ['checks', 'track'],
 };
 
-/** An empty application with a part placed, as the Canvas places it: appended to its list, or a model set. */
+/** An empty agent with a part placed, as the Canvas places it: appended to its list, or a model set. */
 function withPart(part: CanvasPartContribution): Record<string, unknown> {
-  // Events start a worker: a chat application starts when somebody opens it.
+  // Events start a worker: a chat agent starts when somebody opens it.
   const data = {
-    ...(dumpAppspec(emptyAppspec()) as Record<string, unknown>),
+    ...(dumpAgentspec(emptyAgentspec()) as Record<string, unknown>),
     ...(part.kind === 'event' ? { kind: 'worker' } : {}),
   };
   if (part.kind === 'model') {
@@ -58,12 +58,12 @@ function withPart(part: CanvasPartContribution): Record<string, unknown> {
     return { ...data, interface: { ...face, avatar: part.example } };
   }
   if (part.kind === 'track') {
-    // One Track per application, set under its checks (6 November 2026).
+    // One Track per agent, set under its checks (6 November 2026).
     const checks = (data.checks ?? {}) as Record<string, unknown>;
     return { ...data, checks: { ...checks, track: part.example } };
   }
   if (part.kind === 'gate') {
-    // A Gate reads its Guards, which the application must run: dropped, it brings them (the Canvas does the same).
+    // A Gate reads its Guards, which the agent must run: dropped, it brings them (the Canvas does the same).
     const checks = (data.checks ?? {}) as Record<string, unknown>;
     const guards = getGate(String(part.example))?.guards ?? [];
     return {
@@ -88,7 +88,7 @@ function withPart(part: CanvasPartContribution): Record<string, unknown> {
   }
   const list = data[head];
   // A UI plugin is listed once: the Canvas selects the one a blank
-  // application already starts with (its kind's, `uiFor`) instead.
+  // agent already starts with (its kind's, `uiFor`) instead.
   if (
     part.kind === 'ui' &&
     Array.isArray(list) &&
@@ -202,8 +202,8 @@ describe('the toolbox is what the enabled plugins contribute', () => {
   });
 });
 
-describe('every part arrives with an example the Appspec takes as it is', () => {
-  const baseline = checkAppspec(dumpAppspec(emptyAppspec())).problems;
+describe('every part arrives with an example the Agentspec takes as it is', () => {
+  const baseline = checkAgentspec(dumpAgentspec(emptyAgentspec())).problems;
   it('and would say so of one it does not take', () => {
     const wrong = {
       id: 'rule:wrong',
@@ -213,7 +213,7 @@ describe('every part arrives with an example the Appspec takes as it is', () => 
       example: { action: 'Send', applies_to: ['send'], behaviour: 'whenever' },
       enabled: true,
     } as CanvasPartContribution;
-    expect(checkAppspec(withPart(wrong)).problems.length).toBeGreaterThan(
+    expect(checkAgentspec(withPart(wrong)).problems.length).toBeGreaterThan(
       baseline.length,
     );
   });
@@ -223,10 +223,10 @@ describe('every part arrives with an example the Appspec takes as it is', () => 
   )('%s', (_, part) => {
     const empty =
       part.kind === 'event'
-        ? { ...(dumpAppspec(emptyAppspec()) as object), kind: 'worker' }
-        : dumpAppspec(emptyAppspec());
-    const added = checkAppspec(withPart(part)).problems.filter(
-      problem => !checkAppspec(empty).problems.includes(problem),
+        ? { ...(dumpAgentspec(emptyAgentspec()) as object), kind: 'worker' }
+        : dumpAgentspec(emptyAgentspec());
+    const added = checkAgentspec(withPart(part)).problems.filter(
+      problem => !checkAgentspec(empty).problems.includes(problem),
     );
     // Nothing new refused: an event even answers a worker's want of one. A
     // part not enabled today is refused in its one sentence while offered —

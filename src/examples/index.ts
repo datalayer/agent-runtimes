@@ -75,7 +75,7 @@ export { default as LexicalAgentSidebarExample } from './LexicalAgentSidebarExam
 export { default as NotebookAgentExample } from './NotebookAgentExample';
 export { default as NotebookAgentSidebarExample } from './NotebookAgentSidebarExample';
 export { default as NotebookExample } from './NotebookExample';
-export { default as AgentApplicationExample } from './AgentApplicationExample';
+export { default as AgentUiExample } from './AgentUiExample';
 export { default as DatalayerNotebookExample } from './DatalayerNotebookExample';
 export { default as NotebookMutationsKernel } from './NotebookMutationsKernel';
 export { default as NotebookMutationsServiceManager } from './NotebookMutationsServiceManager';

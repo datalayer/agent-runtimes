@@ -12,7 +12,7 @@
  *
  * The openers are the spec's own.
  *
- * @module apps/plugins/agent-triggers
+ * @module agents/plugins/agent-triggers
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

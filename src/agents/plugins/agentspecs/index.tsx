@@ -9,7 +9,7 @@
  * The other half of the question `@datalayer/agent-plugin-agents` answers: that
  * one says *where* the agent runs, this one says *what* it is.
  *
- * @module apps/plugins/agents
+ * @module agents/plugins/agents
  */
 
 import { contribution, definePlugin } from '@datalayer/reactor';

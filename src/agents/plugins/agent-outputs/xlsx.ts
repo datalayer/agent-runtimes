@@ -13,7 +13,7 @@
  * workbook is drawn, so the preset mounts this in every chat for nothing
  * until one arrives.
  *
- * @module apps/plugins/agent-outputs/xlsx
+ * @module agents/plugins/agent-outputs/xlsx
  */
 
 import { contribution, definePlugin } from '@datalayer/reactor';

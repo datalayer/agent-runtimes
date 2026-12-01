@@ -18,7 +18,7 @@
  * ui-plugin-catalogue test holds each manifest here to the one the loaded
  * plugin gives the reactor, and each loader to its spec's export.
  *
- * @module apps/uiPluginCatalogue
+ * @module agents/uiPluginCatalogue
  */
 
 import {
@@ -38,7 +38,7 @@ import {
 } from './uiManifest';
 
 /**
- * Each UI plugin's module, by its folder under `apps/plugins` — the
+ * Each UI plugin's module, by its folder under `agents/plugins` — the
  * `lib/agents/plugins/<folder>` its spec's `implementation.module` names.
  * Literal imports, one per plugin: what a bundler splits on.
  */
@@ -154,7 +154,7 @@ export async function loadUiPluginExport(spec: UISpec): Promise<unknown> {
  * The lazy plugin of a UI spec: its manifest, declared up-front, and the
  * module that is it. Only a spec whose export is the plugin (`kind: plugin`)
  * loads into one; a list of instances or a factory is mounted by its host,
- * with the application or the placement it is made for, and its load says so.
+ * with the agent or the placement it is made for, and its load says so.
  */
 export function uiPluginRefOf(spec: UISpec): LazyPluginRef {
   return defineLazyPlugin({

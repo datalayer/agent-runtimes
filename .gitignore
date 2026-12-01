@@ -10,6 +10,8 @@ docs/docs/typescript_api
 agentspecs/
 !docs/docs/agentspecs/
 !docs/docs/agentspecs/**
+!src/agents/plugins/agentspecs/
+!src/agents/plugins/agentspecs/**
 
 #
 yarn.lock

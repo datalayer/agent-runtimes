@@ -7,7 +7,7 @@
  * A notebook as a page, with a team of agents working in it.
  *
  * The page layout: the notebook on a centred sheet over a quiet canvas, like
- * a document application; the composer docked directly above the sheet and
+ * a document agent; the composer docked directly above the sheet and
  * exactly as wide, as its command line; the conversation in a panel at the
  * side, opened from the header when it is wanted. Ask the Analyst for an analysis and the cells
  * appear on the page; ask the Reviewer to check it and the verdict lands

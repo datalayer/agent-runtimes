@@ -6,7 +6,7 @@
 /**
  * The Traveller's itinerary (`show_itinerary`), read. Pure.
  *
- * @module apps/plugins/trip-itinerary/read
+ * @module agents/plugins/trip-itinerary/read
  */
 
 import { records, safeUrl, words, type Data } from '../../toolCards/kit';

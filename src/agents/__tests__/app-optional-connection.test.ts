@@ -4,16 +4,16 @@
  */
 
 /**
- * An optional connection (agentspecs 0.0.189, the marketer application's
+ * An optional connection (agentspecs 0.0.189, the marketer agent's
  * Discord since 0.0.194): read, written back and checked as agentspecs and
- * the Python side do — the application starts without that server, and only
+ * the Python side do — the agent starts without that server, and only
  * a server its agent says optional may be.
  */
 
 import { describe, expect, it } from 'vitest';
-import { dumpAppspec, parseAppspec } from '../agents/appspec';
-import { checkAppspec } from '../agents/checks';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
+import { checkAgentspec } from '../agents/checks';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 
 const app = (connections: unknown[]) => ({
   schema: 'agent.app/v1',
@@ -27,7 +27,7 @@ const app = (connections: unknown[]) => ({
 
 describe('an optional connection', () => {
   it('is read and written back, and left out when not optional', () => {
-    const { app: read, problems } = parseAppspec(
+    const { app: read, problems } = parseAgentspec(
       app([
         { server: 'discord:0.0.1', access: 'write', optional: true },
         { server: 'github:0.0.1' },
@@ -38,14 +38,14 @@ describe('an optional connection', () => {
       true,
       false,
     ]);
-    expect(dumpAppspec(read).connections).toEqual([
+    expect(dumpAgentspec(read).connections).toEqual([
       { server: 'discord:0.0.1', access: 'write', optional: true },
       { server: 'github:0.0.1' },
     ]);
   });
 
-  it('is carried for the catalogue’s marketer application', () => {
-    const marketer = APP_CATALOGUE['marketer'];
+  it('is carried for the catalogue’s marketer agent', () => {
+    const marketer = AGENT_CATALOGUE['marketer'];
     expect(
       marketer.connections.find(connection =>
         connection.server.startsWith('discord'),
@@ -54,11 +54,11 @@ describe('an optional connection', () => {
   });
 
   it('is only a server its agent starts without', () => {
-    const ok = checkAppspec(
+    const ok = checkAgentspec(
       app([{ server: 'discord:0.0.1', access: 'write', optional: true }]),
     );
     expect(ok.problems.join(' ')).not.toContain('is optional');
-    const refused = checkAppspec(
+    const refused = checkAgentspec(
       app([{ server: 'github:0.0.1', optional: true }]),
     );
     expect(refused.problems).toContain(
@@ -67,7 +67,7 @@ describe('an optional connection', () => {
   });
 
   it('is true or false', () => {
-    const wrong = checkAppspec(
+    const wrong = checkAgentspec(
       app([{ server: 'discord:0.0.1', optional: 'yes' }]),
     );
     expect(wrong.problems.join(' ')).toContain('optional: is true or false');

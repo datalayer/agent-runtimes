@@ -17,7 +17,7 @@
  * would start the visitor's minute the moment the workspace painted, whether
  * or not they ever asked the agent anything.
  *
- * @module apps/plugins/agents/AnonymousKeyBadge
+ * @module agents/plugins/agents/AnonymousKeyBadge
  */
 
 import type { JSX } from 'react';

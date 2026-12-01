@@ -9,9 +9,9 @@
  * one step.
  *
  * The composer that composes a decision's interface and drafts a whole
- * application from a sentence (`composerAnswer`) is asked for the whole new
+ * agent from a sentence (`composerAnswer`) is asked for the whole new
  * layout: the current one, the components the palette offers, what the
- * application's kind publishes, takes and handles (`kindInterface`), and the
+ * agent's kind publishes, takes and handles (`kindInterface`), and the
  * request. What comes back is checked as every change on the Canvas is
  * (`interfaceFindings`): a layout with a problem the current one does
  * not have is sent back once with what was wrong, and refused with a sentence
@@ -21,7 +21,7 @@
  * Pure but for the call to the model, which is given (`AskModel`): the page
  * gives ai-inference's chat completions, a test an answer it wrote.
  *
- * @module apps/composer/canvasAskModel
+ * @module agents/composer/canvasAskModel
  */
 
 import type { ComponentSpec } from '../../types/agentspecs';
@@ -30,11 +30,11 @@ import {
   ROOT_ID,
   interfaceFindings,
   parseInterface,
-  type AppInterface,
+  type AgentInterface,
   type InterfaceComponent,
   type InterfaceOwner,
   type KindInterface,
-} from './appInterface';
+} from './agentInterface';
 
 /** One message of a conversation with a model. */
 export type ChatMessage = {
@@ -48,15 +48,15 @@ export type AskModel = (messages: ChatMessage[]) => Promise<string>;
 /** What the assistant is asked with, besides the request. */
 export type LayoutAskContext = {
   /** The layout as it is. */
-  surface: AppInterface;
-  /** The application whose layout it is: its kind and settings. */
-  /** The application, when the definition has read its spec (`kindInterface` takes none). */
+  surface: AgentInterface;
+  /** The agent whose layout it is: its kind and settings. */
+  /** The agent, when the definition has read its spec (`kindInterface` takes none). */
   app: InterfaceOwner | null;
   /** What its kind publishes, takes and handles. */
   gives: KindInterface;
   /** The components the palette offers. */
   palette: readonly ComponentSpec[];
-  /** The components the application allows; every one when empty. */
+  /** The components the agent allows; every one when empty. */
   allowed: readonly string[];
   /** Every component of the catalog. */
   catalog: readonly string[];
@@ -65,7 +65,7 @@ export type LayoutAskContext = {
 };
 
 /** What the assistant proposes: the layout, and the change in sentences. */
-export type LayoutProposal = { proposed: AppInterface; changes: string[] };
+export type LayoutProposal = { proposed: AgentInterface; changes: string[] };
 
 /** The words of a refusal when the model answers with no layout. */
 export const NO_LAYOUT = 'No layout came back: ask again, in other words.';
@@ -86,14 +86,14 @@ export function layoutAskPrompt(
 ): ChatMessage[] {
   const { gives, palette, surface } = context;
   const system = [
-    "You change the layout of an application's page, an A2UI v0.9 component tree, as the builder asks. Answer with one JSON object and nothing else — no prose, no code fence:",
+    "You change the layout of an agent's page, an A2UI v0.9 component tree, as the builder asks. Answer with one JSON object and nothing else — no prose, no code fence:",
     '{"components": [ {"id": "root", "component": "Column", "children": ["..."]}, ... ]}',
     '',
     'Rules:',
     '- Answer with the whole layout after the change. Keep every component the request does not change exactly as it is: its id, its properties, its place.',
     `- The tree starts at the component whose id is "${ROOT_ID}". Every id is unique; every id referred to exists.`,
     '- Column, Row and List take "children": a list of component ids. Card takes "child". Button takes "child" (a Text) and "action": {"event": {"name": "<action>", "context": {...}}}.',
-    '- A property shows what the application publishes when it is {"path": "<path>"}; a block sends what a person does to {"path": "<path>"} where the application takes it.',
+    '- A property shows what the agent publishes when it is {"path": "<path>"}; a block sends what a person does to {"path": "<path>"} where the agent takes it.',
     '- Any component but the root may take "visible_when": {"path": "<path>"}.',
     '',
     'The components you may use, with their properties:',
@@ -133,7 +133,7 @@ export function layoutAskPrompt(
 
 /** Where each block is: its parent and its place among its siblings. */
 const placesOf = (
-  surface: AppInterface,
+  surface: AgentInterface,
 ): Map<string, { parent: string; index: number }> => {
   const places = new Map<string, { parent: string; index: number }>();
   for (const node of surface.components) {
@@ -167,9 +167,9 @@ const same = (one: unknown, other: unknown): boolean =>
  * Canvas names it (`nameOf`).
  */
 export function layoutChanges(
-  before: AppInterface,
-  after: AppInterface,
-  nameOf: (surface: AppInterface, id: string) => string,
+  before: AgentInterface,
+  after: AgentInterface,
+  nameOf: (surface: AgentInterface, id: string) => string,
 ): string[] {
   const was = new Map(before.components.map(node => [node.id, node]));
   const is = new Map(after.components.map(node => [node.id, node]));
@@ -223,7 +223,7 @@ export function layoutChanges(
 
 /** The problems of a layout, as the Canvas says them. */
 const problemsOf = (
-  surface: AppInterface,
+  surface: AgentInterface,
   context: LayoutAskContext,
 ): string[] =>
   interfaceFindings(surface, context.allowed, context.catalog, {
@@ -240,7 +240,7 @@ export async function proposeLayout(
   request: string,
   context: LayoutAskContext,
   ask: AskModel,
-  nameOf: (surface: AppInterface, id: string) => string,
+  nameOf: (surface: AgentInterface, id: string) => string,
 ): Promise<LayoutProposal | { refused: string }> {
   if (!request.trim()) {
     return {
@@ -262,7 +262,7 @@ export async function proposeLayout(
       }
       return { refused: NO_LAYOUT };
     }
-    const proposed: AppInterface = {
+    const proposed: AgentInterface = {
       protocol: INTERFACE_PROTOCOL,
       components: parsed.components,
       composedBy: context.surface.composedBy,

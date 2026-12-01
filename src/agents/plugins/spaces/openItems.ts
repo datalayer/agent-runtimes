@@ -14,7 +14,7 @@
  * held when it was hidden. A conversation's items are its own: another
  * thread, or another workspace on the page, has none of them.
  *
- * @module apps/plugins/spaces/openItems
+ * @module agents/plugins/spaces/openItems
  */
 
 import type { INotebookContent } from '@jupyterlab/nbformat';

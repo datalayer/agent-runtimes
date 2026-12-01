@@ -28,13 +28,13 @@ slides:
         content: The person. She chooses what is allowed.
       - heading: Travel Desk
         type: text
-        content: An application that works for Ada.
+        content: An agent that works for Ada.
       - heading: Example Air Support
         type: text
         content: A business, at air.examples.datalayer.run, answered for by Example Provider.
     notes: >-
       Three parties. Ada wants to know when she flies. Travel Desk is an
-      application working for her. Example Air Support is the airline’s agent, and
+      agent working for her. Example Air Support is the airline’s agent, and
       a Provider answers for it, which is how PACT describes a business that
       reaches agents through a platform.
   - id: what-happens
@@ -54,8 +54,8 @@ slides:
         Air-->>Desk: AB123 flies on 2026-11-02
         Desk->>Ada: Your flight is on 2 November 2026
     notes: >-
-      Ada asks. The application reads the card the business publishes, and asks
-      the airline’s agent, saying which application it is. The airline asks for a
+      Ada asks. The agent reads the card the business publishes, and asks
+      the airline’s agent, saying which agent it is. The airline asks for a
       sign-in. Ada signs in on the airline’s page and allows one thing of the two
       asked. The airline answers, and signs a receipt.
   - id: identity
@@ -67,7 +67,7 @@ slides:
         detail: Published at the business’s own domain
       - label: "2"
         title: Identity
-        detail: Each request is signed, naming which application asks
+        detail: Each request is signed, naming which agent asks
       - label: "3"
         title: Ask
         detail: Over A2A, with nobody signed in yet
@@ -93,10 +93,10 @@ slides:
           - true
           - false
     notes: >-
-      The application asks for the two permissions on the card, one to read and
+      The agent asks for the two permissions on the card, one to read and
       one to change. Ada signs in on the airline’s own page with a link and a code,
       and allows reading only. The airline gives Travel Desk a permission for Ada
-      and for this application alone.
+      and for this agent alone.
   - id: step-up
     type: statement
     title: Allowing less is an answer
@@ -104,7 +104,7 @@ slides:
       If Travel Desk later needs more, the business **says what is missing**, and
       Ada is asked again.
     notes: >-
-      The application reads back what was granted. If a later request needs more,
+      The agent reads back what was granted. If a later request needs more,
       the business answers that it needs authorization, naming the missing
       permission, and Ada is asked. Nothing widens silently. What she allowed
       stays what she allowed.
@@ -126,7 +126,7 @@ slides:
         - Looked up booking AB123
     notes: >-
       The airline signs a receipt of what it did with the permission. The
-      application verifies it before it keeps it, with its record. Ada can see the
+      agent verifies it before it keeps it, with its record. Ada can see the
       permission and end it with Disconnect.
   - id: why
     type: statement

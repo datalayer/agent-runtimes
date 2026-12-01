@@ -9,10 +9,10 @@
  * Mounts the `research-writer-a2a` agent: an orchestrator whose researcher and writer
  * are separate agents reached over the A2A protocol, launched beside it on
  * the local server or on Datalayer runtimes when it runs in the cloud. Cast
- * from the shared capacity mould; see `apps/plugins/agent-capacity`. The
+ * from the shared capacity mould; see `agents/plugins/agent-capacity`. The
  * openers are the spec's own: one list, kept where the agent is described.
  *
- * @module apps/plugins/agent-a2a
+ * @module agents/plugins/agent-a2a
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

@@ -23,10 +23,10 @@
  * What it covers is what the scene's schema uses: types, required fields,
  * closed objects, choices, patterns, bounds, and `X | null`.
  *
- * @module apps/apps/sceneShape
+ * @module agents/agents/sceneShape
  */
 
-import type { JsonSchema } from '../../specs/appspecSchema';
+import type { JsonSchema } from '../../specs/agentspecSchema';
 import { SCENE_SCHEMA } from '../../specs/sceneSchema';
 import { sectionOfKey, type SceneProblem } from './sceneChecks';
 

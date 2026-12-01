@@ -6,7 +6,7 @@
 /**
  * The Accountant's VAT summary (`show_vat_summary`), read. Pure.
  *
- * @module apps/plugins/vat-summary/read
+ * @module agents/plugins/vat-summary/read
  */
 
 import { amount, records, words, type Data } from '../../toolCards/kit';

@@ -4,17 +4,17 @@
  */
 
 /**
- * The Composer's full-screen dialog (`apps/plugins/composer-portal`): Primer's
- * `Dialog` — its title naming the application, its subtitle saying what is
+ * The Composer's full-screen dialog (`agents/plugins/composer-portal`): Primer's
+ * `Dialog` — its title naming the agent, its subtitle saying what is
  * shown, Escape and its close button closing it, the focus held inside and
  * given back to the button — drawn over the whole page, in a portal under
  * `<body>`, so that no card the chat sits in holds it.
  *
- * What fills it is its host's (`AgentSlots.composerView`, given the Appspec)
+ * What fills it is its host's (`AgentSlots.composerView`, given the Agentspec)
  * when the host has contributed one, else the view its host handed through
  * `ComposerViewProvider`, otherwise `ComposerSource`.
  *
- * @module apps/plugins/composer-portal/ComposerPortal
+ * @module agents/plugins/composer-portal/ComposerPortal
  */
 
 import type { JSX, RefObject } from 'react';
@@ -23,23 +23,23 @@ import { Dialog } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { useOptionalSlotComponents } from '@datalayer/reactor/react';
 import { getAgentspecs } from '../../../specs/agents';
-import type { AppSpec } from '../../../types/agentspecs';
-import { agentAppspec } from '../../AIApplication';
+import type { AgentSpec } from '../../../types/agentspecs';
+import { specOfAgent } from '../../Agent';
 import { AgentSlots } from '../../core';
 import { COMPOSER_PORTAL_WORDS } from './words';
 import { ComposerViewContext } from './context';
 import { ComposerSource } from './ComposerSource';
 
-/** The application shown: the workspace's, else the chat's agent as an application. */
-export function composedApplication(
-  application: AppSpec | undefined,
+/** The agent shown: the workspace's, else the chat's agent as an agent. */
+export function composedAgent(
+  application: AgentSpec | undefined,
   agentSpecId: string | undefined,
-): AppSpec | undefined {
+): AgentSpec | undefined {
   if (application) {
     return application;
   }
   const spec = agentSpecId ? getAgentspecs(agentSpecId) : undefined;
-  return spec ? agentAppspec(spec) : undefined;
+  return spec ? specOfAgent(spec) : undefined;
 }
 
 /** The whole viewport, whatever the width: Primer's `fullscreen` is a phone's only. */
@@ -59,13 +59,13 @@ export function ComposerPortal({
   returnFocusRef,
   onClose,
 }: {
-  application?: AppSpec;
+  application?: AgentSpec;
   agentSpecId?: string;
   returnFocusRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
 }): JSX.Element | null {
   const app = useMemo(
-    () => composedApplication(application, agentSpecId),
+    () => composedAgent(application, agentSpecId),
     [application, agentSpecId],
   );
   // The host's own Composer, when it contributed one (an Agent workspace's).
@@ -88,7 +88,7 @@ export function ComposerPortal({
         {views.length > 0 ? (
           views.map(entry => {
             const View = entry.Component as (props: {
-              app: AppSpec;
+              app: AgentSpec;
             }) => JSX.Element | null;
             return <View key={`${entry.slot}:${entry.id}`} app={app} />;
           })

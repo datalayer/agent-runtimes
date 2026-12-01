@@ -6,19 +6,19 @@
 /**
  * The UI an agent brings to its chat, and where each goes, read from its spec
  * and its components' specs alone — no plugin loaded. What
- * `apps/agentUiPlugins` mounts, and what a page lists without mounting
- * anything (the Canvas offers an application's agent's own UI first: the
+ * `agents/agentUiPlugins` mounts, and what a page lists without mounting
+ * anything (the Canvas offers an agent's base agent's own UI first: the
  * user, 18 November 2026).
  *
- * @module apps/agentUiChoices
+ * @module agents/agentUiChoices
  */
 
 import { AGENTSPECS } from '../specs/agents';
 import { getCog } from '../specs/cogs';
 import { getSkillSpec } from '../specs/skills';
 import { UI_CATALOGUE } from '../specs/ui';
-import type { AppSpec, UiChoice } from '../types/agentspecs';
-import { mergeAppOntoAgent } from './agents/appspec';
+import type { AgentSpec, UiChoice } from '../types/agentspecs';
+import { mergeAgentOntoExtended } from './agents/agentspec';
 import type { UiPlacement } from './toolCards/chrome';
 
 /** A UI the chat injects, where it goes. */
@@ -126,10 +126,10 @@ export function uiPluginIdsOfSpec(specId: string | undefined): string[] {
 }
 
 /**
- * The attributes an application and its agent both have, in the same shape,
- * that the page reads of an application: said over its agent's here. Its
+ * The attributes an agent and its agent both have, in the same shape,
+ * that the page reads of an agent: said over its agent's here. Its
  * skills and backend tools are the runtime's to say over its agent's, from
- * its Appspec (agentspecs' `effective_app`): the page has its agent's as
+ * its Agentspec (agentspecs' `effective_app`): the page has its agent's as
  * resolved specs.
  */
 export const SAID_OVER_AGENT = [
@@ -143,8 +143,8 @@ export const SAID_OVER_AGENT = [
   'model',
 ] as const;
 
-/** An application's agent as the page knows it: a Cog's resolved spec, else the agent's. */
-function agentOfApp(ref: string): Record<string, unknown> | undefined {
+/** An agent's base agent as the page knows it: a Cog's resolved spec, else the agent's. */
+function agentOfSpec(ref: string): Record<string, unknown> | undefined {
   const agent = ref
     ? (getCog(ref)?.spec ?? AGENTSPECS[ref] ?? AGENTSPECS[bare(ref)])
     : undefined;
@@ -152,20 +152,20 @@ function agentOfApp(ref: string): Record<string, unknown> | undefined {
 }
 
 /**
- * An application said over its agent (the user, 29 November 2026: "if ui is
+ * An agent said over its agent (the user, 29 November 2026: "if ui is
  * defined in an app that extends an agent, the sum of ui plugins is
  * resolved"), for what the page reads (`SAID_OVER_AGENT`): its agent's `ui`
  * first — a Cog's, as resolved over the agent it extends — then its own, each
  * plugin once, its own entry replacing its agent's for the same plugin; its
  * agent's tags and protocols then its own; its agent's description,
  * presentation, goal, memory and model where it says nothing; what it says
- * `null` (`resets`) not inherited (`mergeAppOntoAgent`, agentspecs'
+ * `null` (`resets`) not inherited (`mergeAgentOntoExtended`, agentspecs'
  * `effective_app`). As it is for a team, or an agent this page does not know.
  */
-export function effectiveAppOf<
-  T extends Pick<AppSpec, 'agent'> & Partial<AppSpec>,
+export function resolveAgentOf<
+  T extends Pick<AgentSpec, 'agent'> & Partial<AgentSpec>,
 >(app: T): T {
-  const agent = agentOfApp(app.agent ?? '');
+  const agent = agentOfSpec(app.agent ?? '');
   if (!agent) {
     return app;
   }
@@ -179,7 +179,7 @@ export function effectiveAppOf<
     base[key] = agent[key];
     over[key] = (app.resets ?? []).includes(key) ? null : own[key];
   }
-  const merged = mergeAppOntoAgent(base, over);
+  const merged = mergeAgentOntoExtended(base, over);
   const result: Record<string, unknown> = { ...own };
   for (const key of Object.keys(base)) {
     // Reset: its own default stays.
@@ -190,9 +190,9 @@ export function effectiveAppOf<
   return result as T;
 }
 
-/** The UI plugins an application is drawn with: its agent's, then its own (`effectiveAppOf`). */
+/** The UI plugins an agent is drawn with: its agent's, then its own (`resolveAgentOf`). */
 export function effectiveUiOf(
-  app: Pick<AppSpec, 'agent' | 'ui'> & Partial<AppSpec>,
+  app: Pick<AgentSpec, 'agent' | 'ui'> & Partial<AgentSpec>,
 ): UiChoice[] {
-  return [...(effectiveAppOf(app).ui ?? [])];
+  return [...(resolveAgentOf(app).ui ?? [])];
 }

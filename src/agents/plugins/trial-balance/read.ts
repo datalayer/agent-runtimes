@@ -6,7 +6,7 @@
 /**
  * The Accountant's trial balance (`show_trial_balance`), read. Pure.
  *
- * @module apps/plugins/trial-balance/read
+ * @module agents/plugins/trial-balance/read
  */
 
 import { amount, records, words, type Data } from '../../toolCards/kit';

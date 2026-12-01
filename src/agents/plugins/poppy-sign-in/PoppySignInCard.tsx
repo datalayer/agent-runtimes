@@ -14,7 +14,7 @@
  * person's next message — when the chat can send one, otherwise a line
  * asking them to say so. What it reads is `signIn`'s.
  *
- * @module apps/plugins/poppy-sign-in/PoppySignInCard
+ * @module agents/plugins/poppy-sign-in/PoppySignInCard
  */
 
 import type { JSX } from 'react';

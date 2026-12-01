@@ -5,40 +5,40 @@ title: The Composer's editors
 
 # The Composer's editors
 
-An application is one Appspec, and it is built with four editors over it:
+An agent is one Agentspec, and it is built with four editors over it:
 its **Canvas**, where its agent and its parts are dragged and dropped, its
 **layout**, the page a person meets laid out block by block, its **YAML**,
 and its **Python** when it is written in Python. The four are React
 components of this package, under `@datalayer/agent-runtimes/lib/agents/composer`.
-Datalayer's Studio builds its applications with them, and the Composer's
+Datalayer's Studio builds its agents with them, and the Composer's
 button in a chat's toolbar shows them read only.
 
 ```tsx
 import {
-  AppCanvasEditor,
-  AppLayoutEditor,
-  AppYamlEditor,
-  AppPythonEditor,
-  draftOfAppspec,
+  AgentCanvasEditor,
+  AgentLayoutEditor,
+  AgentYamlEditor,
+  AgentPythonEditor,
+  draftOfAgentspec,
 } from '@datalayer/agent-runtimes/lib/agents/composer';
 ```
 
 Each editor also has a module of its own, such as
-`@datalayer/agent-runtimes/lib/agents/composer/AppCanvasEditor`. Import that
+`@datalayer/agent-runtimes/lib/agents/composer/AgentCanvasEditor`. Import that
 module when a page loads one editor lazily, so that React Flow, dnd-kit and
 CodeMirror load only once that editor is drawn.
 
-## The application they edit: `AppDraft`
+## The agent they edit: `AgentDraft`
 
-The editors read an `AppDraft`, which holds an application's Appspec
+The editors read an `AgentDraft`, which holds an agent's Agentspec
 (`spec`), the page its layout draws (`interface`, an A2UI tree), the
 components it may draw (`components`), the YAML its builder wrote
-(`source`), and, for an application written in Python, its `app.py`
-(`code`). `draftOfAppspec` reads one from an Appspec, either as its file holds
+(`source`), and, for an agent written in Python, its `app.py`
+(`code`). `draftOfAgentspec` reads one from an Agentspec, either as its file holds
 it or as a renderer draws it:
 
 ```tsx
-const draft = draftOfAppspec(app);
+const draft = draftOfAgentspec(app);
 ```
 
 A host usually keeps more beside the draft, such as its versions, its
@@ -48,7 +48,7 @@ the fields it changed, so the host keeps `{ ...draft, ...next }`. Saving,
 versions and undo stay with the host. The editors keep nothing and fetch
 nothing.
 
-## The Canvas: `AppCanvasEditor`
+## The Canvas: `AgentCanvasEditor`
 
 The agent sits in the centre of a graph, with an edge from it to a node for
 each kind of part: model, MCP, protocols, skills, rules, UI, tests, events,
@@ -58,7 +58,7 @@ other place refuses it), or added with a click where there is no pointer. It
 arrives with its example filled in. A part clicked on the graph, or chosen
 with the keyboard, opens its kind's section of the Controls (a skill opens
 *Skills*, an MCP server *MCP*, the agent *Agents*): the entry it was placed
-from is marked, and the part's properties, drawn from the Appspec's JSON
+from is marked, and the part's properties, drawn from the Agentspec's JSON
 Schema, unfold right under it, scrolled to and focused. A kind whose section
 is not offered (its plugin turned off by the organization) is set in the
 **Properties** panel instead. The **Events** say what happens when, and what
@@ -66,10 +66,10 @@ it does. A switch above the graph shows the other surfaces
 the host gives: *Configuration* (the layout), *Flow*, *Python* and *Preview*.
 
 ```tsx
-<AppCanvasEditor
+<AgentCanvasEditor
   definition={draft}
   onChange={(next, source) => keep({ ...draft, ...next }, source)}
-  layout={<AppLayoutEditor definition={draft} onChange={next => keep({ ...draft, ...next }, 'layout')} pluginsOff={[]} />}
+  layout={<AgentLayoutEditor definition={draft} onChange={next => keep({ ...draft, ...next }, 'layout')} pluginsOff={[]} />}
   python={draft.code ? <MyPythonTab /> : undefined}
   preview={<MyPreview />}
 />
@@ -77,7 +77,7 @@ the host gives: *Configuration* (the layout), *Flow*, *Python* and *Preview*.
 
 | Prop | What it is |
 | --- | --- |
-| `definition` | The `AppDraft` being built. |
+| `definition` | The `AgentDraft` being built. |
 | `onChange(next, source)` | A change, and the part it is of (`designer:add:rule-0`, say). A host's history can coalesce typing in one part into one undo step. |
 | `layout`, `flow`, `python`, `preview` | The other surfaces, as React nodes, drawn when chosen. One that is absent has no button. |
 | `openOnLayout`, `openOnPython`, `openOnPreview` | Open on that surface, for example when an address asks for a block or a line. |
@@ -92,17 +92,17 @@ Properties unfold, but a part dropped on it is refused with a sentence, and
 nothing is written:
 
 ```tsx
-<AppCanvasEditor mock example="accounting" />      {/* a catalogue example as it ships */}
-<AppCanvasEditor mock definition={draftOfAppspec(app)} />  {/* any application */}
-<AppCanvasEditor mock wide contentWidth={960} />   {/* the Accounting picture, for a slide */}
+<AgentCanvasEditor mock example="accounting" />      {/* a catalogue example as it ships */}
+<AgentCanvasEditor mock definition={draftOfAgentspec(app)} />  {/* any agent */}
+<AgentCanvasEditor mock wide contentWidth={960} />   {/* the Accounting picture, for a slide */}
 ```
 
-## The layout: `AppLayoutEditor`
+## The layout: `AgentLayoutEditor`
 
 This editor draws the page a person meets, as blocks of the A2UI catalogue.
 A block is dragged from the palette into place and moved by dragging, or with
 the keyboard. Selecting a block opens what it shows, what it sends and, for a
-button, what it does, each chosen in words from what the application's kind
+button, what it does, each chosen in words from what the agent's kind
 gives and takes. The block's own properties are a form drawn from its JSON
 Schema. On a chat, its welcome, its suggested questions, its settings,
 commands and modes are edited above the page. Every change is checked as it
@@ -117,16 +117,16 @@ is made.
 | `openLine(line)` | Where its code decides something is a link to that line of its `app.py`. |
 | `componentsHref` | The host's page listing every component: the palette's *More* opens it. |
 
-## The YAML: `AppYamlEditor`
+## The YAML: `AgentYamlEditor`
 
-This editor shows the Appspec as its file holds it, with completion, hover
+This editor shows the Agentspec as its file holds it, with completion, hover
 help and every instant check underlined on its line, and the checks under
 the text. It is controlled: the host holds the text and is handed each
 change with what it reads as.
 
 ```tsx
-const [text, setText] = useState(() => writeAppspecYaml(app));
-<AppYamlEditor
+const [text, setText] = useState(() => writeAgentspecYaml(app));
+<AgentYamlEditor
   value={text}
   onChange={(next, read) => {
     setText(next);
@@ -135,20 +135,20 @@ const [text, setText] = useState(() => writeAppspecYaml(app));
 />
 ```
 
-`read` replaces how a text is read and checked (`readAppYaml` by default),
+`read` replaces how a text is read and checked (`readAgentYaml` by default),
 for a host that checks more. `reveal` opens the editor at the line an
 instant check is about. `checks={false}` hides the checks. Without
 `onChange`, the editor is read only.
 
-## The Python: `AppPythonEditor`
+## The Python: `AgentPythonEditor`
 
-This editor shows an application's `app.py`, as `agent apps push` keeps it,
+This editor shows an agent's `app.py`, as `agent specs push` keeps it,
 with the line an address asks for marked and brought into view. Running the
 file, ejecting a spec into one and opening it elsewhere are the host's job:
 its controls go in `actions` and what they said goes in `children`.
 
 ```tsx
-<AppPythonEditor
+<AgentPythonEditor
   code={draft.code}
   value={text}
   onChange={setText}
@@ -158,13 +158,13 @@ its controls go in `actions` and what they said goes in `children`.
   actions={<Button onClick={run}>Run it</Button>}
 >
   {said}
-</AppPythonEditor>
+</AgentPythonEditor>
 ```
 
 ## In the Composer's portal
 
-The [Composer's button](./ai-application.mdx#extending-it) in a chat's
-toolbar opens a full-screen dialog with the application on these editors,
+The [Composer's button](./agent.mdx#extending-it) in a chat's
+toolbar opens a full-screen dialog with the agent on these editors,
 read only: the Canvas as a picture, its YAML and its Python, each loaded
 when its view is first chosen. A host that contributes its own view
 (`AgentSlots.composerView`, or `ComposerViewProvider` outside a workspace)

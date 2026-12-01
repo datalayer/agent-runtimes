@@ -236,7 +236,7 @@ export const GITHUB_PROVIDER: Partial<OAuthProviderConfig> = {
   authorizationUrl: 'https://github.com/login/oauth/authorize',
   tokenUrl: 'https://github.com/login/oauth/access_token',
   userInfoUrl: 'https://api.github.com/user',
-  revocationUrl: 'https://api.github.com/applications/{client_id}/token',
+  revocationUrl: 'https://api.github.com/agents/{client_id}/token',
   defaultScopes: ['read:user', 'user:email'],
 };
 
@@ -261,7 +261,7 @@ export const GOOGLE_PROVIDER: Partial<OAuthProviderConfig> = {
 
 /**
  * Kaggle OAuth provider configuration.
- * Note: Kaggle doesn't offer public OAuth app registration,
+ * Note: Kaggle doesn't offer public OAuth agent registration,
  * so this is only used when Kaggle provides OAuth internally (e.g., via MCP).
  * For Agent Runtimes identity, use token-based authentication instead.
  */
@@ -281,7 +281,7 @@ export const KAGGLE_PROVIDER: Partial<OAuthProviderConfig> = {
 
 /**
  * Token-based provider configuration.
- * For providers that don't support public OAuth app registration (like Kaggle).
+ * For providers that don't support public OAuth agent registration (like Kaggle).
  */
 export interface TokenProviderConfig {
   /** Provider identifier */

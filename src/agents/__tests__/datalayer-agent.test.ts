@@ -61,7 +61,7 @@ describe('the Datalayer target', () => {
   it('creates its agent on the transport the chat speaks, AG-UI', () => {
     // The chat addresses a server agent at `/api/v1/ag-ui/<agent>/`: an
     // agent created on the runtime's default, Vercel AI, answered every
-    // message with a 404 (2026-10-12). An application may still name its own.
+    // message with a 404 (2026-10-12). An agent may still name its own.
     const bridge = read('DatalayerAgentBridge.tsx');
     expect(bridge).toContain(
       "createPayload?.transport === 'vercel-ai' ? 'vercel-ai' : 'ag-ui'",
@@ -102,12 +102,12 @@ describe('the Datalayer target', () => {
   });
 
   it('has a visitor’s agent made before the page follows the runtime', () => {
-    // An application at its address has no agent on the Anonymous Shared Runtime
+    // An agent at its address has no agent on the Anonymous Shared Runtime
     // until a visitor opens it, and the runtime holds no plugin of it until
     // then: the runtime is reported only once the agent is made, and its
     // refusal is said with its reason.
     const bridge = read('DatalayerAgentBridge.tsx');
-    expect(bridge).toContain('ensureVisitorAgent(visitors, visitorAppId)');
+    expect(bridge).toContain('ensureVisitorAgent(visitors, visitorAgentId)');
     expect(bridge).toContain("service.setState('error', visitorAgent.error)");
     expect(bridge.indexOf('if (!visitorAgent.ready)')).toBeLessThan(
       bridge.indexOf('agent_base_url: already'),
@@ -141,8 +141,8 @@ describe('addressing the agent', () => {
       'agentServerOf(workspace.sandbox, workspace.serverUrl)',
     );
     expect(chat).toContain('${agentServerUrl}/api/v1/ag-ui/');
-    // An application's agent, through its session API.
-    expect(chat).toContain('${agentServerUrl}/api/v1/apps/agents/');
+    // An agent's base agent, through its session API.
+    expect(chat).toContain('${agentServerUrl}/api/v1/agentspecs/agents/');
     // And nothing still reaches for the host's URL directly.
     expect(chat).not.toContain('${workspace.serverUrl}/api/v1/');
   });

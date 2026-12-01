@@ -894,7 +894,7 @@ export type ThemeOverrides = {
 
 /**
  * A conversation the chat goes on with: an embedded
- * application's session, reattached after its page reloaded.
+ * agent's session, reattached after its page reloaded.
  */
 export type ResumedThread = {
   /** Its id, AG-UI's `threadId`: the session's uid. */
@@ -903,7 +903,7 @@ export type ResumedThread = {
   messages: ChatMessage[];
   /**
    * Opened from a person's history: its conversation is read
-   * from the runtime the application's chat runs on as the chat mounts —
+   * from the runtime the agent's chat runs on as the chat mounts —
    * held there, else resumed from its record — in place of `messages`.
    */
   fromRuntime?: boolean;
@@ -935,7 +935,7 @@ export interface ChatBaseProps {
       newChat: () => void;
       /**
        * The conversation the next message goes to, as the runtime knows it
-       * (AG-UI's thread): what an application's record keeps it under.
+       * (AG-UI's thread): what an agent's record keeps it under.
        */
       thread: () => string;
       /**
@@ -957,7 +957,7 @@ export interface ChatBaseProps {
       markInterrupted: () => void;
       /**
        * The person spoke over the run: it ends as Stop ends
-       * it, but an application's session is told it was spoken over and
+       * it, but an agent's session is told it was spoken over and
        * stays open for what is said next — Stop leaves it to be resumed.
        */
       interrupt?: () => void;
@@ -1062,7 +1062,7 @@ export interface ChatBaseProps {
   mentionableAgents?: MentionableAgent[];
   /**
    * Commands the prompt lists while `/` is typed, before its own: an
-   * application's. Picking one writes `/<name> `. Lexical only.
+   * agent's. Picking one writes `/<name> `. Lexical only.
    */
   promptCommands?: PromptCommand[];
   /**
@@ -1212,7 +1212,7 @@ export interface ChatBaseProps {
   themeVariant?: string;
 
   /**
-   * Properties laid over the theme's own, by mode — an application's accent
+   * Properties laid over the theme's own, by mode — an agent's accent
    * over the theme it wears: without them the chat would wear the
    * theme's default accent whatever the page around it set.
    */
@@ -1362,7 +1362,7 @@ export interface ChatBaseProps {
 
   /**
    * Controls at the trailing edge of the input toolbar, beside the session's
-   * menus: the agent's `toolbar` UI (`apps/agentUiPlugins`).
+   * menus: the agent's `toolbar` UI (`agents/agentUiPlugins`).
    */
   toolbarExtras?: ReactNode;
 
@@ -1665,7 +1665,7 @@ export interface ChatBaseProps {
 
   /**
    * The conversation to go on with: its AG-UI thread — an
-   * application's session — and what it holds, drawn in place of the
+   * agent's session — and what it holds, drawn in place of the
    * runtime's history, which is its agent's and not one session's. Read
    * when the chat mounts; a new thread (the header's +) is the chat's own.
    */
@@ -1761,7 +1761,7 @@ export interface ChatBaseProps {
 
   /**
    * Pending tool approval requests to render in the built-in banner.
-   * Typically sourced from the approvals websocket in the hosting app.
+   * Typically sourced from the approvals websocket in the hosting agent.
    */
   pendingApprovals?: import('../chat/tools').PendingApproval[];
 

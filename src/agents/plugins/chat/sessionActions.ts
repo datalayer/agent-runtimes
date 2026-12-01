@@ -16,7 +16,7 @@
  * turn the session does not have, a file this runtime does not read, an
  * agent it lacks — and nothing falls back to a default.
  *
- * @module apps/plugins/chat/sessionActions
+ * @module agents/plugins/chat/sessionActions
  */
 
 import type {
@@ -239,7 +239,7 @@ export const CHAT_SESSION_ACTIONS: readonly SessionActionContribution[] = [
   SWITCH_AGENT,
   CLONE_FROM_HERE,
   // The session's Rules over the thread: every chat offers them,
-  // a chat-layout application too.
+  // a chat-layout agent too.
   SESSION_RULES,
   EXPORT,
   IMPORT,

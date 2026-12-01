@@ -14,7 +14,7 @@
  * diagrams are drawn there and each call here is a line; in the message,
  * the last call that wrote one draws them.
  *
- * @module apps/plugins/page-mermaid
+ * @module agents/plugins/page-mermaid
  */
 
 import { Suspense, lazy, type JSX } from 'react';

@@ -180,7 +180,7 @@ describe('the conversation', () => {
     expect(feed.conversation.value).toEqual([]);
   });
 
-  it('keeps what the application is doing, for whoever acts it out', () => {
+  it('keeps what the agent is doing, for whoever acts it out', () => {
     const feed = createTurnFeed();
     expect(feed.presence.value).toBe('idle');
     feed.setPresence('paused');

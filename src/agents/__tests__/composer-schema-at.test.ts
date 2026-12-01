@@ -13,9 +13,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { APPSPEC_SCHEMA } from '../../specs/appspecSchema';
+import { AGENTSPEC_SCHEMA } from '../../specs/agentspecSchema';
 import { SCENE_SCHEMA } from '../../specs/sceneSchema';
-import { dumpAppspec, emptyAppspec, parseAppspec } from '../agents/appspec';
+import {
+  dumpAgentspec,
+  emptyAgentspec,
+  parseAgentspec,
+} from '../agents/agentspec';
 import {
   picked,
   pickedValue,
@@ -28,24 +32,24 @@ import {
 
 describe('a part’s schema, found where the spec puts it', () => {
   it('follows references into $defs, and names the model', () => {
-    const rule = schemaAt(APPSPEC_SCHEMA, ['rules', 0])!;
-    expect(rule.model).toBe('AppRule');
+    const rule = schemaAt(AGENTSPEC_SCHEMA, ['rules', 0])!;
+    expect(rule.model).toBe('AgentRule');
     expect(Object.keys(rule.schema.properties ?? {})).toEqual(
       expect.arrayContaining(['action', 'applies_to', 'behaviour']),
     );
-    expect(schemaAt(APPSPEC_SCHEMA, ['tests', 'cases', 0])!.model).toBe(
-      'AppTestCase',
+    expect(schemaAt(AGENTSPEC_SCHEMA, ['tests', 'cases', 0])!.model).toBe(
+      'AgentTestCase',
     );
-    expect(schemaAt(APPSPEC_SCHEMA, ['connections', 0])!.model).toBe(
+    expect(schemaAt(AGENTSPEC_SCHEMA, ['connections', 0])!.model).toBe(
       'AppConnection',
     );
   });
 
   it('reads a choice from its definition, a list’s items, and a map’s values', () => {
-    const type = schemaAt(APPSPEC_SCHEMA, ['triggers', 0, 'type'])!;
+    const type = schemaAt(AGENTSPEC_SCHEMA, ['triggers', 0, 'type'])!;
     expect(type.schema.enum).toEqual(expect.arrayContaining(['schedule']));
     expect(
-      schemaAt(APPSPEC_SCHEMA, ['connections', 0, 'only', 0])!.schema.type,
+      schemaAt(AGENTSPEC_SCHEMA, ['connections', 0, 'only', 0])!.schema.type,
     ).toBe('string');
     // A scene places each player in a map of positions.
     const place = schemaAt(SCENE_SCHEMA, ['stage', 'positions', 'sales'])!;
@@ -54,14 +58,14 @@ describe('a part’s schema, found where the spec puts it', () => {
   });
 
   it('says nothing of a path the schema does not have', () => {
-    expect(schemaAt(APPSPEC_SCHEMA, ['nothing-of-the-kind'])).toBeUndefined();
-    expect(schemaAt(APPSPEC_SCHEMA, ['name', 0])).toBeUndefined();
+    expect(schemaAt(AGENTSPEC_SCHEMA, ['nothing-of-the-kind'])).toBeUndefined();
+    expect(schemaAt(AGENTSPEC_SCHEMA, ['name', 0])).toBeUndefined();
   });
 
   it('stands a part’s schema on its own, its references still resolving', () => {
-    const rule = schemaAt(APPSPEC_SCHEMA, ['rules', 0])!;
-    expect(standalone(APPSPEC_SCHEMA, rule.schema).$defs).toBe(
-      APPSPEC_SCHEMA.$defs,
+    const rule = schemaAt(AGENTSPEC_SCHEMA, ['rules', 0])!;
+    expect(standalone(AGENTSPEC_SCHEMA, rule.schema).$defs).toBe(
+      AGENTSPEC_SCHEMA.$defs,
     );
   });
 });
@@ -95,7 +99,7 @@ describe('a part, read and written back', () => {
   });
 
   it('takes some keys as a part of their own, and puts them back beside the others', () => {
-    const agent = picked(APPSPEC_SCHEMA, ['agent', 'instructions', 'goal']);
+    const agent = picked(AGENTSPEC_SCHEMA, ['agent', 'instructions', 'goal']);
     expect(Object.keys(agent.properties ?? {})).toEqual(
       expect.arrayContaining(['agent', 'instructions', 'goal']),
     );
@@ -112,9 +116,9 @@ describe('a part, read and written back', () => {
   });
 });
 
-describe('an edit, through the Appspec’s own converters', () => {
+describe('an edit, through the Agentspec’s own converters', () => {
   it('reaches the spec: a rule’s behaviour changed in the schema’s spelling, the rest kept', () => {
-    const spec = { ...emptyAppspec('chat'), name: 'Desk' };
+    const spec = { ...emptyAgentspec('chat'), name: 'Desk' };
     spec.rules = [
       {
         action: 'Send an email',
@@ -122,14 +126,14 @@ describe('an edit, through the Appspec’s own converters', () => {
         behaviour: 'ask',
       } as never,
     ];
-    const behaviours = (schemaAt(APPSPEC_SCHEMA, ['rules', 0, 'behaviour'])!
+    const behaviours = (schemaAt(AGENTSPEC_SCHEMA, ['rules', 0, 'behaviour'])!
       .schema.enum ?? []) as string[];
     const other = behaviours.find(value => value !== 'ask')!;
     // Read in the schema's spelling, written there, read back as the spec.
-    const data = dumpAppspec(spec);
+    const data = dumpAgentspec(spec);
     // The dumper writes a one-element list as the word itself, as the schema allows (`string | string[]`).
     expect(valueAt(data, ['rules', 0, 'applies_to'])).toBe('send');
-    const read = parseAppspec(
+    const read = parseAgentspec(
       withValueAt(data, ['rules', 0, 'behaviour'], other),
     );
     expect(read.problems).toEqual([]);

@@ -6,7 +6,7 @@
 /**
  * `@datalayer/agent-plugin-agents` — the sandbox, owned in one place.
  *
- * @module apps/plugins/agents
+ * @module agents/plugins/agents
  */
 
 export {

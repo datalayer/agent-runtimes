@@ -13,7 +13,10 @@
 import * as React from 'react';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SessionRules, sessionUidOf } from '../plugins/app-rules/AppRulesCard';
+import {
+  SessionRules,
+  sessionUidOf,
+} from '../plugins/app-rules/AgentRulesCard';
 import {
   FILE_AND_SHELL_RULES,
   SESSION_RULES_WORDS,
@@ -119,11 +122,11 @@ describe('the Rules card, this session', () => {
     expect(view.getByRole('alert').textContent).toBe(sentence);
   });
 
-  it('says the runtime’s sentence when a rule would loosen the application’s own Rules', async () => {
+  it('says the runtime’s sentence when a rule would loosen the agent’s own Rules', async () => {
     const sentence =
-      "The session rule is refused, it would permit more than the application's Rules: " +
-      "the session rule 'Delete files' says do it where the application's rule " +
-      "'Delete files' says leave it to me; a session rule may only tighten the application's Rules.";
+      "The session rule is refused, it would permit more than the agent's Rules: " +
+      "the session rule 'Delete files' says do it where the agent's rule " +
+      "'Delete files' says leave it to me; a session rule may only tighten the agent's Rules.";
     runtime([
       [200, inForce([])],
       [422, { detail: sentence }],

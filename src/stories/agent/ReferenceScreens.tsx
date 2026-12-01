@@ -318,7 +318,7 @@ const AVATARS = {
   assistantAvatarBg: 'accent.emphasis',
 };
 
-/** A chat as an application shows it: its presence, its words, its composer. */
+/** A chat as an agent shows it: its presence, its words, its composer. */
 function Conversation({
   name,
   face,

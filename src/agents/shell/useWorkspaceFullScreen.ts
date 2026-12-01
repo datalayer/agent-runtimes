@@ -24,7 +24,7 @@
  * the two is in play (`usingApi`); painting the overlay stays with the caller,
  * which is the one that knows what it looks like.
  *
- * @module apps/shell/useWorkspaceFullScreen
+ * @module agents/shell/useWorkspaceFullScreen
  */
 
 import type { RefObject } from 'react';
@@ -120,7 +120,7 @@ export const FULL_SCREEN_PORTAL_CLASS = 'datalayer-fullscreen-portal';
  * anchor land where they should (the Stages' box, `StageBox`, found this first).
  *
  * The release hands the page's root back: the embed's
- * (`.datalayer-app-portal`) when the element is in one, else the page's
+ * (`.datalayer-agent-portal`) when the element is in one, else the page's
  * (`setupPrimerPortals` makes it when there is none yet). What is still open
  * at that moment — a dialog Escape did not close, the browser having taken the
  * Escape — moves out with the node into the page's root, where it is seen and
@@ -183,8 +183,9 @@ export function holdOverlaysInside(node: HTMLElement): () => void {
   return () => {
     const scope = node.getRootNode() as Document | ShadowRoot;
     const pageRoot = (): HTMLElement | null =>
-      (scope.querySelector?.('.datalayer-app-portal') as HTMLElement | null) ??
-      getPrimerPortalRoot();
+      (scope.querySelector?.(
+        '.datalayer-agent-portal',
+      ) as HTMLElement | null) ?? getPrimerPortalRoot();
     const page = pageRoot();
     if (page) {
       registerPortalRoot(page);

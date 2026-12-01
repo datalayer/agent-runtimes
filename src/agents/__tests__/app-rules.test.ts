@@ -4,26 +4,26 @@
  */
 
 /**
- * What an application does when its agent calls a tool.
+ * What an agent does when its agent calls a tool.
  *
  * The decision is written three times — in agentspecs, in the runtime, and
- * here, where it is shown before it is made. `APP_BEHAVIOURS` is what
- * agentspecs decided for every application of the catalogue: this one has to
+ * here, where it is shown before it is made. `AGENT_BEHAVIOURS` is what
+ * agentspecs decided for every agent of the catalogue: this one has to
  * agree with it, tool for tool.
  */
 
 import { describe, expect, it } from 'vitest';
 import {
-  APP_BEHAVIOURS,
-  APP_ESCALATIONS,
+  AGENT_BEHAVIOURS,
+  AGENT_ESCALATIONS,
   SERVER_ACTIONS,
   BACKEND_TOOL_ACTIONS,
 } from '../../specs/actions';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import type {
   ActionClass,
-  AppBehaviour,
-  AppSpec,
+  AgentBehaviour,
+  AgentSpec,
 } from '../../types/agentspecs';
 import {
   BEHAVIOURS,
@@ -43,8 +43,8 @@ import {
 } from '../agents/rules';
 
 const app = (
-  changes: Partial<AppSpec> = {},
-): Pick<AppSpec, 'connections' | 'rules'> => ({
+  changes: Partial<AgentSpec> = {},
+): Pick<AgentSpec, 'connections' | 'rules'> => ({
   connections: [
     {
       server: 'google-workspace:0.0.1',
@@ -57,7 +57,7 @@ const app = (
   ...changes,
 });
 
-const rule = (appliesTo: string[], behaviour: AppBehaviour) => ({
+const rule = (appliesTo: string[], behaviour: AgentBehaviour) => ({
   action: `The rule on ${appliesTo.join(', ')}`,
   appliesTo,
   behaviour,
@@ -174,18 +174,18 @@ describe('action classes', () => {
 });
 
 describe('what a rule decides', () => {
-  it('agrees with agentspecs on every tool of every application of the catalogue', () => {
-    for (const [id, expected] of Object.entries(APP_BEHAVIOURS)) {
-      expect(toolBehaviours(APP_CATALOGUE[id]), id).toEqual(expected);
+  it('agrees with agentspecs on every tool of every agent of the catalogue', () => {
+    for (const [id, expected] of Object.entries(AGENT_BEHAVIOURS)) {
+      expect(toolBehaviours(AGENT_CATALOGUE[id]), id).toEqual(expected);
     }
-    for (const [id, expected] of Object.entries(APP_ESCALATIONS)) {
-      expect(toolEscalations(APP_CATALOGUE[id]), id).toEqual(expected);
+    for (const [id, expected] of Object.entries(AGENT_ESCALATIONS)) {
+      expect(toolEscalations(AGENT_CATALOGUE[id]), id).toEqual(expected);
     }
-    expect(Object.keys(APP_ESCALATIONS['inbox-triage']).length).toBeGreaterThan(
-      0,
-    );
-    expect(Object.keys(APP_BEHAVIOURS).sort()).toEqual(
-      Object.keys(APP_CATALOGUE).sort(),
+    expect(
+      Object.keys(AGENT_ESCALATIONS['inbox-triage']).length,
+    ).toBeGreaterThan(0);
+    expect(Object.keys(AGENT_BEHAVIOURS).sort()).toEqual(
+      Object.keys(AGENT_CATALOGUE).sort(),
     );
   });
 
@@ -302,7 +302,7 @@ describe('what a rule decides', () => {
       classesOf(send, { forward_message_id: 'm1', to: 'ana@datalayer.io' }),
     ).toEqual(['send', 'publish']);
     expect(classesOf(send)).toEqual(['send']);
-    const triage = APP_CATALOGUE['inbox-triage'];
+    const triage = AGENT_CATALOGUE['inbox-triage'];
     expect(
       behaviourFor(triage, send, {
         arguments: { ...forward, to: 'ana@datalayer.io' },
@@ -327,7 +327,7 @@ describe('what a rule decides', () => {
     );
   });
 
-  it('reaches nothing the application does not name', () => {
+  it('reaches nothing the agent does not name', () => {
     expect(behaviourFor(app(), 'tavily.tavily_search')).toBe('leave_to_me');
     const scoped = app({
       connections: [
@@ -363,12 +363,12 @@ describe('what a rule decides', () => {
   });
 
   it('has Inbox triage read and draft alone, send on approval, and delete nothing', () => {
-    const decided = toolBehaviours(APP_CATALOGUE['inbox-triage']);
+    const decided = toolBehaviours(AGENT_CATALOGUE['inbox-triage']);
     expect(decided['google-workspace.search_gmail_messages']).toBe('do_it');
     expect(decided['google-workspace.draft_gmail_message']).toBe('do_it');
     expect(decided['google-workspace.send_gmail_message']).toBe('ask_first');
     expect(decided['google-workspace.manage_gmail_filter']).toBe('ask_first');
-    const triage = APP_CATALOGUE['inbox-triage'];
+    const triage = AGENT_CATALOGUE['inbox-triage'];
     expect(
       behaviourFor(triage, 'google-workspace.modify_gmail_message_labels', {
         arguments: { add_label_ids: ['TRASH'] },
@@ -416,7 +416,7 @@ describe('what a connection gives', () => {
   });
 
   it('gives nothing without a connection, nor outside its only', () => {
-    const triage = APP_CATALOGUE['inbox-triage'];
+    const triage = AGENT_CATALOGUE['inbox-triage'];
     expect(gives(triage, 'tavily.tavily_search')).toBe(false);
     expect(gives(triage, 'google-workspace.search_drive_files')).toBe(false);
     expect(gives(triage, 'google-workspace.send_gmail_message')).toBe(true);

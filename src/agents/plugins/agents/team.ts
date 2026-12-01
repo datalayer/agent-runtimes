@@ -20,7 +20,7 @@
  * is: a supervisor team routing between a tutor and a compactor needs one
  * thread both can read, and a delegation team needs the opposite.
  *
- * @module apps/plugins/agents/team
+ * @module agents/plugins/agents/team
  */
 
 import {

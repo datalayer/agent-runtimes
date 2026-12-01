@@ -57,7 +57,7 @@ import { AgentDetails } from '../agents/AgentDetails';
 import { SessionActionsMenu } from '../agents/plugins/chat/SessionActionsMenu';
 import { BrowserSessionButton } from '../agents/plugins/browser-session/BrowserSessionButton';
 import type { SessionActionContext } from '../agents/core';
-import { appSessionsClient } from '../portable/sessions';
+import { agentSessionsClient } from '../portable/sessions';
 import { openThread, THREAD_WORDS } from '../portable/thread';
 import { generateMessageId } from '../types/messages';
 
@@ -169,9 +169,9 @@ export interface ChatSessionActions {
  */
 export interface ChatProps extends ChatCommonProps {
   /**
-   * The conversation to go on with: an application's session,
+   * The conversation to go on with: an agent's session,
    * read from its runtime by uid when `fromRuntime` is set (`GET
-   * …/apps/sessions/{uid}/messages`, else resumed from its record), and
+   * …/agentspecs/sessions/{uid}/messages`, else resumed from its record), and
    * drawn in place of the runtime's history. The chat is remounted on
    * another thread's id; a thread that cannot be opened is said, and a
    * new one starts.
@@ -197,7 +197,7 @@ export interface ChatProps extends ChatCommonProps {
 
   /**
    * The agent's own UI plugins, by the ids its spec names under `ui`
-   * (`apps/agentUiPlugins`): the Marketer's linked accounts, X budget and
+   * (`agents/agentUiPlugins`): the Marketer's linked accounts, X budget and
    * post previews, the Shopper's basket, the Accountant's reconciliation…
    * Mounted on a platform of the chat's own, so the transcript draws their
    * tools and the header their chips without an Agent workspace around it.
@@ -713,7 +713,7 @@ export function Chat({
           return;
         } catch (error) {
           failure = error instanceof Error ? error.message : String(error);
-          // The runtime may still be making the application's agent.
+          // The runtime may still be making the agent's base agent.
           await new Promise(resolve => setTimeout(resolve, 1500));
         }
       }
@@ -785,7 +785,7 @@ export function Chat({
   const [actionSaid, setActionSaid] = useState('');
   const sessionsClient = useMemo(
     () =>
-      appSessionsClient({
+      agentSessionsClient({
         baseUrl,
         getAccessToken: () => runtimeToken,
         fetch: (input, init) => fetch(input, init),

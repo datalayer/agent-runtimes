@@ -10,7 +10,7 @@
  * and whoever needs it asks the reactor rather than being handed it down a
  * prop chain that would have to pass through views that do not care.
  *
- * @module apps/plugins/agents/useTeamSelection
+ * @module agents/plugins/agents/useTeamSelection
  */
 
 import { useReactorPlatform } from '@datalayer/reactor/react';

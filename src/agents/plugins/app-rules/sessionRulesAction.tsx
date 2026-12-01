@@ -5,22 +5,22 @@
 
 /**
  * *Rules for this session…* on a thread's menu: the session
- * section of the application's Rules card — what decides the session now,
+ * section of the agent's Rules card — what decides the session now,
  * the rules the person added, the presets and a rule to add — shown over the
- * thread, so an application whose layout is the conversation alone (`chat`,
+ * thread, so an agent whose layout is the conversation alone (`chat`,
  * no rail) offers it too. The card itself (`SessionRules`), never a copy.
  *
- * @module apps/plugins/app-rules/sessionRulesAction
+ * @module agents/plugins/app-rules/sessionRulesAction
  */
 
 import type { SessionActionContribution } from '../../core';
-import { SessionRules } from './AppRulesCard';
+import { SessionRules } from './AgentRulesCard';
 
 export const SESSION_RULES_ACTION_WORDS = {
   label: 'Rules for this session…',
   title: 'Rules for this session',
   noPanel:
-    'Showing the session’s rules needs a panel this page has not: use the Rules card of the application’s page.',
+    'Showing the session’s rules needs a panel this page has not: use the Rules card of the agent’s page.',
   signedOut: 'Sign in to see and add the rules of this session.',
 } as const;
 

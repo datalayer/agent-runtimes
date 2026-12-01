@@ -9,7 +9,7 @@
  * estimates, the total summed here, and what is left of the person's
  * budget. Draws `show_trip_budget`.
  *
- * @module apps/plugins/trip-budget
+ * @module agents/plugins/trip-budget
  */
 
 import type { JSX } from 'react';

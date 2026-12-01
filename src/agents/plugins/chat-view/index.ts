@@ -10,7 +10,7 @@
  * to call "None", renamed to what it actually is. Requires the input-prompt
  * plugin, whose footer the icon sits in.
  *
- * @module apps/plugins/chat-view
+ * @module agents/plugins/chat-view
  */
 
 import { CommentDiscussionIcon } from '@primer/octicons-react';

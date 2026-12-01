@@ -643,11 +643,11 @@ id is never replaced by another character.
 
 ### In an embedded application
 
-The embed's assistant mode (`<datalayer-app mode="assistant">`, `AppEmbed`)
+The embed's assistant mode (`<datalayer-agent mode="assistant">`, `EmbeddedAgent`)
 decides the same way, with no person's choice — a visitor to another
 product has none there: the application's own character, else the paper clip,
 looked up with `assistantCharacterFor` in what Datalayer's characters and the
-host's plugins contribute (`AppEmbed`'s `plugins`; the element takes none, so
+host's plugins contribute (`EmbeddedAgent`'s `plugins`; the element takes none, so
 it draws one of the four). An id nothing contributes is said in the element's
 place. See [Embedding](../apps/embedding).
 
@@ -663,7 +663,7 @@ import { configurePlugin } from '@datalayer/reactor';
 import { AssistantCharactersPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/assistant-characters';
 import { AgentAssistantPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/assistant';
 
-<AppRenderer
+<AgentRenderer
   app={app}
   plugins={[
     AssistantCharactersPlugin,

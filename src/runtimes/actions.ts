@@ -78,7 +78,7 @@ export async function createRuntime(
     );
   }
   /*
-   * An application's launch carries its Appspec, as
+   * An agent's launch carries its Agentspec, as
    * `RuntimesClient.create` does in Python: the Operator hands it to the
    * companion, which gives the runtime the secrets its connections declare
    * before its agent is made. Refused here, before any request, as the
@@ -86,12 +86,12 @@ export async function createRuntime(
    */
   if (options.deploymentUid && !options.appUid) {
     throw new Error(
-      `Deployment ${options.deploymentUid} is named without its application: give appUid.`,
+      `Deployment ${options.deploymentUid} is named without its agent: give appUid.`,
     );
   }
   if (options.appUid && !options.appSpec) {
     throw new Error(
-      `Application ${options.appUid} is launched without its Appspec: give appSpec, ` +
+      `Agent ${options.appUid} is launched without its Agentspec: give appSpec, ` +
         'so its runtime is given the secrets its connections declare.',
     );
   }

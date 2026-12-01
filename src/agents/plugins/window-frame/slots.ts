@@ -10,7 +10,7 @@
  * them can each import the names without importing each other — the same
  * reason the graph plugin keeps its view type apart.
  *
- * @module apps/plugins/window-frame/slots
+ * @module agents/plugins/window-frame/slots
  */
 
 /**

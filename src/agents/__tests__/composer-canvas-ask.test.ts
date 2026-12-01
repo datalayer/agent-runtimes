@@ -12,9 +12,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { getComponent, listComponents } from '../../specs/ui';
-import { emptyAppspec } from '../agents/appspec';
+import { emptyAgentspec } from '../agents/agentspec';
 import type { ChatMessage } from '../composer/canvasAskModel';
-import { kindInterface, type AppInterface } from '../composer/appInterface';
+import { kindInterface, type AgentInterface } from '../composer/agentInterface';
 import { insertBlock, startSurface } from '../composer/canvasModel';
 import {
   NOTHING_CHANGED,
@@ -26,13 +26,13 @@ import {
 
 const CATALOG = listComponents().map(component => component.id);
 
-const nameOf = (surface: AppInterface, id: string): string => {
+const nameOf = (surface: AgentInterface, id: string): string => {
   const node = surface.components.find(component => component.id === id);
   return id === 'root' ? 'the page' : `${node?.component ?? '?'} ${id}`;
 };
 
-const contextOf = (surface: AppInterface): LayoutAskContext => {
-  const app = emptyAppspec('chat');
+const contextOf = (surface: AgentInterface): LayoutAskContext => {
+  const app = emptyAgentspec('chat');
   return {
     surface,
     app,
@@ -71,7 +71,7 @@ describe('Ask the assistant', () => {
   });
 
   it('says the change before it is kept: added, changed, moved, removed', () => {
-    const after: AppInterface = {
+    const after: AgentInterface = {
       ...withText,
       components: [
         { id: 'root', component: 'Column', children: ['answer', 'text'] },

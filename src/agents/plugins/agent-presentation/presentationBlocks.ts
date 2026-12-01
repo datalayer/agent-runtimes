@@ -10,7 +10,7 @@
  * is a note; any other is a paragraph. Read off the paragraph's node as the
  * Markdown renderer hands it over. Pure.
  *
- * @module apps/plugins/agent-presentation/presentationBlocks
+ * @module agents/plugins/agent-presentation/presentationBlocks
  */
 
 /** A node of the rendered Markdown's tree, as far as this reads it. */

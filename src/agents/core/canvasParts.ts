@@ -9,7 +9,7 @@
  * reading the toolbox loads the reactor and the catalogue, and nothing of the
  * workspace.
  *
- * @module apps/core/canvasParts
+ * @module agents/core/canvasParts
  */
 
 import { defineContributionPoint } from '@datalayer/reactor';
@@ -56,12 +56,12 @@ export type CanvasPartContribution = {
    */
   harness?: string;
   /**
-   * What it arrives with, spelled as the Appspec's text spells it: a
+   * What it arrives with, spelled as the Agentspec's text spells it: a
    * connection's, a rule's, a test's or an event's object, a skill's, a
-   * model's, a protocol's, a UI's or an avatar's id (or a 3D avatar's object). Every example is one the Appspec's schema takes as it is.
+   * model's, a protocol's, a UI's or an avatar's id (or a 3D avatar's object). Every example is one the Agentspec's schema takes as it is.
    */
   example: unknown;
-  /** Whether what it names is enabled today; a part that is not is offered, and its application's setup notes say so. */
+  /** Whether what it names is enabled today; a part that is not is offered, and its agent's setup notes say so. */
   enabled: boolean;
   /**
    * The heading it is listed under within its kind, where the kind has

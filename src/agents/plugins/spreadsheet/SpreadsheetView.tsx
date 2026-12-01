@@ -12,7 +12,7 @@
  * switching to the notebook and back finds the same cells, as switching
  * back to a document finds the same text.
  *
- * @module apps/plugins/spreadsheet/SpreadsheetView
+ * @module agents/plugins/spreadsheet/SpreadsheetView
  */
 
 import type { JSX } from 'react';

@@ -90,8 +90,8 @@ inside the Datalayer app, and inside a JupyterLab panel.
 | `AgentCommand` | — | every plugin; each command is a slash command, a palette entry, and (optionally) a keystroke |
 | `AgentGate` | chat plugin | agents plugin — whether there is anything to talk to, and why not |
 | `AgentNotebookToolbar` / `AgentDocumentToolbar` items | toolbar plugins | the chat contributes its agent actions onto the editors' toolbars |
-| Slots (`AgentSlots.header`, `chatHeader`, `promptAction`, `inpromptMenu`, `footer`, `status`, `sidebar`, `leftPanel`, `rightPanel`, `viewOverlay`, `root`) | shell | anything with chrome to add — the floating prompt uses `root`, the + uses `promptAction`, a host's presentation of the application uses `leftPanel` ([closed until opened](./app-renderer#the-left-panel-what-a-host-says-about-it)), the agent's UI placed `right` uses `rightPanel` ([the side panels](./app-renderer#beside-its-conversation-the-side-panels)), its notices `viewOverlay` |
-| `AgentApplication` | `AppRenderer` | a host's plugins — the Appspec of the application the workspace draws |
+| Slots (`AgentSlots.header`, `chatHeader`, `promptAction`, `inpromptMenu`, `footer`, `status`, `sidebar`, `leftPanel`, `rightPanel`, `viewOverlay`, `root`) | shell | anything with chrome to add — the floating prompt uses `root`, the + uses `promptAction`, a host's presentation of the application uses `leftPanel` ([closed until opened](./agent-renderer#the-left-panel-what-a-host-says-about-it)), the agent's UI placed `right` uses `rightPanel` ([the side panels](./agent-renderer#beside-its-conversation-the-side-panels)), its notices `viewOverlay` |
+| `AgentApplication` | `AgentRenderer` | a host's plugins — the Appspec of the application the workspace draws |
 
 The segmented editor control shows **nothing at all** until a plugin
 contributes an editor: an empty workspace is an empty control, not a fake one.
@@ -412,11 +412,11 @@ sandbox with no account:
 
 ## Applications
 
-An application runs in an Agent workspace through `AppRenderer`: its agent, its
+An application runs in an Agent workspace through `AgentRenderer`: its agent, its
 starters, its layout, and its [presence](../chat/presence.mdx) — its face, name,
 welcome and line of status — in the chat. An application can also be written
 in Python: see [Applications in Python](./python-applications.mdx). In a React
-page of your own, [`AIApplication`](./ai-application.mdx) draws an application
+page of your own, [`Agent`](./agent.mdx) draws an application
 where it runs, with the plugins your page adds.
 
 On the `browser` target the agent is told what a runtime tells it: its agent's
@@ -442,7 +442,7 @@ reads them:
   application of nobody's organization.
 
 The organization is said with the agent: `app_instance.organization_uid` in
-`POST /api/v1/agents` (`AppInstance.organizationUid` for `AppRenderer`), or
+`POST /api/v1/agents` (`AppInstance.organizationUid` for `AgentRenderer`), or
 `organization_uid` in `POST /api/v1/apps/configure`. Its contexts are read
 from Datalayer IAM (`GET /api/iam/v1/organizations/{uid}/frames`) with the
 caller's token. Nothing falls back to the catalogue's: when they cannot be
@@ -459,7 +459,7 @@ that keeps to them runs on a runtime.
 
 ### An application's layout
 
-`interface.layout` says how the application is drawn, and `AppRenderer` draws
+`interface.layout` says how the application is drawn, and `AgentRenderer` draws
 it on the workspace's own page-layout plugin (`appLayoutOptions(app)` says what
 it sets), not on a layout of its own:
 
@@ -474,8 +474,8 @@ the notebook and the document on the sheet or beside the conversation. A host
 still wins over the application: any `AgentEmbed` prop it passes —
 `pageLayoutArrangement`, `editors` — replaces what the layout implies.
 `frame` draws the application in the window-frame plugin's window, titled with
-its face and name. The embed's inline mode (`AppEmbed`, `<datalayer-app>`) is
-`AppRenderer`, so an embedded application is drawn by its layout too.
+its face and name. The embed's inline mode (`EmbeddedAgent`, `<datalayer-agent>`) is
+`AgentRenderer`, so an embedded application is drawn by its layout too.
 
 **The rail.** With its sidebar (`sidebar`, what a builder reads beside its
 page: its rules and approvals, its activity, its computer), an application's
@@ -500,15 +500,15 @@ contribution, the hairline by key and pointer, the embed's inline mode) and
 ### An application's page
 
 A chat, a widget or a worker runs as its conversation. When it has a page —
-a `page` or `split` layout — `AppRenderer` mounts the `app-page` plugin (`defineAppPagePlugin`), which
+a `page` or `split` layout — `AgentRenderer` mounts the `app-page` plugin (`defineAppPagePlugin`), which
 contributes the page as the editor beside the chat (`AgentEditorView`), in place
 of the notebook and the document. It is drawn by the workspace's own A2UI
 renderer (`InlineSurface`, the one that draws surfaces in the transcript); an
 application with a page layout and no surface composed gets the default page
 of its kind, with the blocks the workspace's plugins contribute (see
-[The blocks a page draws](./app-renderer.mdx#the-blocks-a-page-draws)). A
+[The blocks a page draws](./agent-renderer.mdx#the-blocks-a-page-draws)). A
 decision's page is its host's, drawn as the one view of a workspace without a
-conversation ([A decision](./app-renderer.mdx#a-decision)).
+conversation ([A decision](./agent-renderer.mdx#a-decision)).
 
 The page's data model is published from the conversation, by path, and what a
 block writes there reaches the application through the chat — a message sent,

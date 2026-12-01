@@ -505,7 +505,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({
 };
 
 /**
- * Main App Component - Advanced React Router Example
+ * Main Agent Component - Advanced React Router Example
  */
 export const ReactRouterAdvancedExample: React.FC = () => {
   return (

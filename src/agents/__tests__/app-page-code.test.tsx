@@ -21,18 +21,25 @@ import {
   definePlugin,
 } from '@datalayer/reactor';
 import { useReactor } from '@datalayer/reactor/react';
-import type { AppPageSpec, AppSpec } from '../../types/agentspecs';
+import type { AgentPageSpec, AgentSpec } from '../../types/agentspecs';
 import { AgentChatTurn, type AgentWorkspaceContext } from '../core';
 import { ENGLISH_CHAT_WORDS } from '../../chat/words';
-import { dumpAppspec, emptyAppspec, parseAppspec } from '../agents/appspec';
-import { checkAppspec, pageProblems } from '../agents/checks';
-import { createTurnFeed } from '../plugins/chat/turnState';
-import { AppPage, PAGE_RUN_DELAY_MS } from '../plugins/app-page/AppPage';
 import {
-  appKindPaths,
-  appPageAction,
-  appPageInitialData,
-  defaultAppSurface,
+  dumpAgentspec,
+  emptyAgentspec,
+  parseAgentspec,
+} from '../agents/agentspec';
+import { checkAgentspec, pageProblems } from '../agents/checks';
+import { createTurnFeed } from '../plugins/chat/turnState';
+import {
+  AgentInterfacePage,
+  PAGE_RUN_DELAY_MS,
+} from '../plugins/app-page/AgentInterfacePage';
+import {
+  agentKindPaths,
+  agentPageAction,
+  agentPageInitialData,
+  defaultAgentSurface,
   AGENT_PAGE,
   openPageSession,
   outputsData,
@@ -53,7 +60,7 @@ beforeAll(async () => {
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const PAGE: AppPageSpec = {
+const PAGE: AgentPageSpec = {
   function: 'quote',
   inputs: {
     type: 'object',
@@ -85,24 +92,27 @@ const PAGE: AppPageSpec = {
   live: true,
 };
 
-function widget(page: AppPageSpec = PAGE, kind: AppSpec['kind'] = 'widget') {
-  const app = emptyAppspec(kind);
+function widget(
+  page: AgentPageSpec = PAGE,
+  kind: AgentSpec['kind'] = 'widget',
+) {
+  const app = emptyAgentspec(kind);
   return {
     ...app,
     id: 'quote',
     name: 'Quote',
     agent: 'data-analyst:0.0.1',
     interface: { ...app.interface, layout: 'page' as const, page },
-  } as AppSpec;
+  } as AgentSpec;
 }
 
-describe('interface.page in the Appspec', () => {
+describe('interface.page in the Agentspec', () => {
   it('is read and written as written', () => {
     const app = widget({
       ...PAGE,
       inputsUi: { seats: { 'ui:widget': 'range' } },
     });
-    const written = dumpAppspec(app);
+    const written = dumpAgentspec(app);
     const page = (written.interface as Record<string, unknown>).page as Record<
       string,
       unknown
@@ -118,10 +128,10 @@ describe('interface.page in the Appspec', () => {
       },
     ]);
     expect('live' in page).toBe(false);
-    expect(parseAppspec(written).app.interface.page).toEqual(
+    expect(parseAgentspec(written).app.interface.page).toEqual(
       app.interface.page,
     );
-    const still = dumpAppspec(widget({ ...PAGE, live: false }));
+    const still = dumpAgentspec(widget({ ...PAGE, live: false }));
     expect(
       ((still.interface as Record<string, unknown>).page as { live: boolean })
         .live,
@@ -130,10 +140,10 @@ describe('interface.page in the Appspec', () => {
 
   it('is refused as agentspecs refuses it, in sentences', () => {
     expect(pageProblems(widget())).toEqual([]);
-    const outputs = (...items: AppPageSpec['outputs']) =>
+    const outputs = (...items: AgentPageSpec['outputs']) =>
       widget({ ...PAGE, outputs: items });
     expect(pageProblems(widget(PAGE, 'chat'))).toEqual([
-      "A page of inputs and outputs is a widget's: a chat application has none. Remove `interface.page`, or make it a widget.",
+      "A page of inputs and outputs is a widget's: a chat agent has none. Remove `interface.page`, or make it a widget.",
     ]);
     expect(pageProblems(outputs())).toContain(
       'Its page shows one output at least.',
@@ -187,15 +197,17 @@ describe('interface.page in the Appspec', () => {
     expect(pageProblems(both)).toEqual([
       '“plan” is both a setting and an input of its page: name one otherwise.',
     ]);
-    expect(checkAppspec(dumpAppspec(widget(PAGE, 'chat'))).problems).toContain(
-      "A page of inputs and outputs is a widget's: a chat application has none. Remove `interface.page`, or make it a widget.",
+    expect(
+      checkAgentspec(dumpAgentspec(widget(PAGE, 'chat'))).problems,
+    ).toContain(
+      "A page of inputs and outputs is a widget's: a chat agent has none. Remove `interface.page`, or make it a widget.",
     );
   });
 });
 
 describe('what its page publishes, takes and does', () => {
   it('takes its inputs, publishes its outputs and runs it', () => {
-    const paths = appKindPaths(widget());
+    const paths = agentKindPaths(widget());
     expect(paths.accepts.map(path => path.path)).toEqual(
       expect.arrayContaining(['/inputs/seats', '/inputs/plan']),
     );
@@ -206,7 +218,7 @@ describe('what its page publishes, takes and does', () => {
       expect.objectContaining({ path: '/outputs/lines', list: true }),
     ]);
     expect(paths.actions.map(action => action.name)).toContain(PAGE_ACTION);
-    expect(appPageInitialData(widget())).toMatchObject({
+    expect(agentPageInitialData(widget())).toMatchObject({
       inputs: { seats: 10, plan: 'Team' },
       outputs: {},
     });
@@ -218,7 +230,7 @@ describe('what its page publishes, takes and does', () => {
       type: 'object',
       properties: { tone: { type: 'string', title: 'Tone' } },
     };
-    const nodes = defaultAppSurface(app);
+    const nodes = defaultAgentSurface(app);
     const form = nodes.find(node => node.id === 'inputs')!;
     expect(form).toMatchObject({
       component: 'Form',
@@ -240,7 +252,7 @@ describe('what its page publishes, takes and does', () => {
     });
     expect(nodes.some(node => node.id === 'run')).toBe(false);
     expect(nodes.some(node => node.id === 'run-page')).toBe(false);
-    const run = defaultAppSurface(widget({ ...PAGE, live: false })).find(
+    const run = defaultAgentSurface(widget({ ...PAGE, live: false })).find(
       node => node.id === 'run-page',
     );
     expect(run?.action).toEqual({ event: { name: PAGE_ACTION } });
@@ -253,7 +265,7 @@ describe('what its page publishes, takes and does', () => {
       '/inputs': { seats: '3', plan: ['Business'], tone: 'x' },
     };
     expect(
-      appPageAction(app, { name: PAGE_ACTION }, path => held[path]),
+      agentPageAction(app, { name: PAGE_ACTION }, path => held[path]),
     ).toEqual({ runPage: { seats: 3, plan: 'Business' } });
     expect(pageInputsOf(app, { seats: '' })).toEqual({});
   });
@@ -289,13 +301,13 @@ describe('over the session API', () => {
   it('opens a session, then sends its inputs to its page', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
-      if (url.endsWith('/api/v1/apps/sessions')) {
+      if (url.endsWith('/api/v1/agentspecs/sessions')) {
         expect(body).toEqual({ agent: 'quote' });
         return new Response(
           sse({ type: 'CUSTOM', name: 'agent.session', value: { uid: 's-1' } }),
         );
       }
-      expect(url).toBe('http://runtime/api/v1/apps/sessions/s-1/page');
+      expect(url).toBe('http://runtime/api/v1/agentspecs/sessions/s-1/page');
       if (body.inputs.seats === 0) {
         return new Response(
           JSON.stringify({
@@ -354,7 +366,7 @@ describe('the page drawn', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (url.endsWith('/api/v1/apps/sessions')) {
+        if (url.endsWith('/api/v1/agentspecs/sessions')) {
           return new Response(
             sse({ type: 'CUSTOM', name: 'agent.session', value: { uid: 'p' } }),
           );
@@ -405,7 +417,7 @@ describe('the page drawn', () => {
       useReactor(reactor);
       return (
         <ThemeProvider>
-          <AppPage app={app} workspace={workspace} />
+          <AgentInterfacePage app={app} workspace={workspace} />
         </ThemeProvider>
       );
     }
@@ -477,7 +489,7 @@ describe('the page drawn', () => {
       useReactor(reactor);
       return (
         <ThemeProvider>
-          <AppPage app={app} workspace={workspace} />
+          <AgentInterfacePage app={app} workspace={workspace} />
         </ThemeProvider>
       );
     }

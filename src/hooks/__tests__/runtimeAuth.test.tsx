@@ -338,7 +338,7 @@ describe('the sources', () => {
 
   it("send a Local or Jupyter workspace's chat with the host's token, and the approvals stream the person's alone", () => {
     const view = readFileSync(
-      join(SRC, 'apps/plugins/chat/ChatView.tsx'),
+      join(SRC, 'agents/plugins/chat/ChatView.tsx'),
       'utf8',
     );
     expect(view).toMatch(
@@ -364,7 +364,7 @@ describe('the sources', () => {
 
   it('resolve a server token getter when they send, not at render', () => {
     const hook = readFileSync(
-      join(SRC, 'apps/plugins/agents/useSandboxService.ts'),
+      join(SRC, 'agents/plugins/agents/useSandboxService.ts'),
       'utf8',
     );
     expect(hook).toMatch(

@@ -35,24 +35,24 @@
  * and are made when the scene is loaded by `agent`: a tool a system does not
  * offer or offers for something else (`_tool_problem`, the action classes of
  * a running server); a connection a member of the person's *own*
- * applications reaches a system through (the catalogue's applications are
- * read here, an application kept in a Space is not); and a rehearsal's
+ * agents reaches a system through (the catalogue's agents are
+ * read here, an agent kept in a Space is not); and a rehearsal's
  * recording beside the scenes on disk. They are named here so that nobody
  * writes them a second time.
  *
  * Pure: no React, no network.
  *
- * It lives in agent-runtimes beside the application's checks (`checks.ts`),
+ * It lives in agent-runtimes beside the agent's checks (`checks.ts`),
  * so that every shell that edits a scene — the Studio, and agent-runtimes' own —
  * refuses the same things in the same words (moved from the landing 2026-10-10).
  * `__tests__/scene-checks.test.ts` holds it to what
  * agentspecs itself says, sentence for sentence.
  *
- * @module apps/apps/sceneChecks
+ * @module agents/agents/sceneChecks
  */
 
 import { SERVER_ACTIONS } from '../../specs/actions';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import { FRAME_CATALOGUE } from '../../specs/frames';
 import { MCP_SERVER_LIBRARY } from '../../specs/mcpServers';
 import { getTeamSpec } from '../../specs/teams';
@@ -177,12 +177,12 @@ function castMakesNoTeam(spec: SceneSpec): string | undefined {
   const name = personaName(front) || front.member;
   if (front.ref && front.app) {
     return said(
-      `supervisor ${quoted(name)} is an agent (\`ref\`) or an application (\`app\`), not both`,
+      `supervisor ${quoted(name)} is an agent (\`ref\`) or an agent (\`app\`), not both`,
     );
   }
   if (!front.ref && !front.app) {
     return said(
-      `supervisor ${quoted(name)} needs a \`ref\` into the agent catalogue, an \`app\` from the application catalogue, or a \`model\` and \`instructions\` of its own`,
+      `supervisor ${quoted(name)} needs a \`ref\` into the agent catalogue, an \`app\` from the agent catalogue, or a \`model\` and \`instructions\` of its own`,
     );
   }
   // Each member of the cast, in its order.
@@ -192,12 +192,12 @@ function castMakesNoTeam(spec: SceneSpec): string | undefined {
     ).length;
     if (given > 1) {
       return said(
-        `member ${quoted(member.member)} is an agent (\`ref\`), an application (\`app\`) or a server (\`server\`), not two of them`,
+        `member ${quoted(member.member)} is an agent (\`ref\`), an agent (\`app\`) or a server (\`server\`), not two of them`,
       );
     }
     if (given === 0 && !personaName(member) && !member.brief) {
       return said(
-        `member ${quoted(member.member)} needs a \`ref\` into the agent catalogue, an \`app\` from the application catalogue, a \`server\` from the MCP server catalogue, or enough of its own definition (\`name\`, \`goal\`) to stand alone`,
+        `member ${quoted(member.member)} needs a \`ref\` into the agent catalogue, an \`app\` from the agent catalogue, a \`server\` from the MCP server catalogue, or enough of its own definition (\`name\`, \`goal\`) to stand alone`,
       );
     }
     if (member.server && (member.talksTo ?? []).length) {
@@ -221,7 +221,7 @@ function castMakesNoTeam(spec: SceneSpec): string | undefined {
       }
       if (link.over === 'mcp' && !servers.has(link.member)) {
         return said(
-          `member ${quoted(member.member)} talks to ${quoted(link.member)} over mcp, which is not a server: an agent or an application is asked over a2a`,
+          `member ${quoted(member.member)} talks to ${quoted(link.member)} over mcp, which is not a server: an agent or an agent is asked over a2a`,
         );
       }
       if (link.over !== 'mcp' && servers.has(link.member)) {
@@ -235,45 +235,45 @@ function castMakesNoTeam(spec: SceneSpec): string | undefined {
 }
 
 /**
- * One of the person's own applications, kept in their Space: what the checks
+ * One of the person's own agents, kept in their Space: what the checks
  * read of it when a member of the cast is one of them rather than an
- * application of the catalogue — its name and face, and what its connections
+ * agent of the catalogue — its name and face, and what its connections
  * reach. agentspecs reads the catalogue only, so to `agent` a member that is
- * the person's own application reaches no system at all; the Studio has the
- * person's applications, and judges them by what they truly reach, in the
+ * the person's own agent reaches no system at all; the Studio has the
+ * person's agents, and judges them by what they truly reach, in the
  * same sentences (decided 2026-10-10).
  */
-export type SceneOwnApp = {
+export type SceneOwnAgent = {
   name: string;
   emoji?: string;
   connections: readonly { server: string; only?: readonly string[] }[];
 };
 
-/** The user's own applications, by uid — the reference a scene's cast writes for one. */
-export type SceneOwnApps = Readonly<Record<string, SceneOwnApp>>;
+/** The user's own agents, by uid — the reference a scene's cast writes for one. */
+export type SceneOwnAgents = Readonly<Record<string, SceneOwnAgent>>;
 
-/** A member's application: the catalogue's, else one of the person's own. */
+/** A member's agent: the catalogue's, else one of the person's own. */
 function appOf(
   ref: string | undefined,
-  own: SceneOwnApps | undefined,
-): SceneOwnApp | undefined {
+  own: SceneOwnAgents | undefined,
+): SceneOwnAgent | undefined {
   if (!ref) {
     return undefined;
   }
   const id = idOf(ref);
-  const catalogued: SceneOwnApp | undefined = APP_CATALOGUE[id];
+  const catalogued: SceneOwnAgent | undefined = AGENT_CATALOGUE[id];
   return (
     catalogued ??
     (own && Object.prototype.hasOwnProperty.call(own, id) ? own[id] : undefined)
   );
 }
 
-/** Whether a member reaches a system: through its application's connection, or a link over MCP. */
+/** Whether a member reaches a system: through its agent's connection, or a link over MCP. */
 function reaches(
   member: CastMember,
   cast: readonly CastMember[],
   serverId: string,
-  own: SceneOwnApps | undefined,
+  own: SceneOwnAgents | undefined,
 ): boolean {
   const app = appOf(member.app, own);
   if (
@@ -318,7 +318,7 @@ function moveProblems(
   beatId: string,
   move: SceneMoveSpec,
   links: ReadonlySet<string>,
-  own: SceneOwnApps | undefined,
+  own: SceneOwnAgents | undefined,
 ): string[] {
   const where = `Beat '${beatId}':`;
   const mover = spec.cast.find(member => member.member === move.who);
@@ -439,7 +439,7 @@ function personaNameOf(cast: readonly CastMember[], memberId: string): string {
 
 /**
  * Why a tool of a system is not one a member may use, or undefined — in
- * agentspecs' words (`_tool_problem`): a tool its application's connections
+ * agentspecs' words (`_tool_problem`): a tool its agent's connections
  * to that server do not reach, a tool the server does not offer, or one it
  * offers for something other than what the move asks of it. What a server
  * offers is the catalogue's (`SERVER_ACTIONS`), read with the same pattern
@@ -451,7 +451,7 @@ function toolProblem(
   serverId: string,
   tool: string,
   does: string | null | undefined,
-  own: SceneOwnApps | undefined,
+  own: SceneOwnAgents | undefined,
 ): string | undefined {
   const app = appOf(member.app, own);
   if (app) {
@@ -496,8 +496,8 @@ const displayName = (member: TeamAgentspec): string =>
 
 /**
  * The cast a named team puts on stage, as its members (`cast_of`): each
- * with its persona filled — the cast's name, else its application's, else
- * what to show a person; the cast's face, else its application's.
+ * with its persona filled — the cast's name, else its agent's, else
+ * what to show a person; the cast's face, else its agent's.
  */
 function castOfTeam(
   spec: SceneSpec,
@@ -508,7 +508,7 @@ function castOfTeam(
   }
   return team.agents.map((member: TeamAgentspec) => {
     const said = spec.cast.find(one => one.member === member.id);
-    const app = member.app ? APP_CATALOGUE[idOf(member.app)] : undefined;
+    const app = member.app ? AGENT_CATALOGUE[idOf(member.app)] : undefined;
     return {
       member: member.id,
       app: member.app ?? '',
@@ -537,11 +537,11 @@ function castOfTeam(
 /**
  * The cast with every persona resolved (`cast_of`), for the names a
  * rehearsal may use and the faces a scene may not wear: a member of an
- * inline cast that says no name is read as its application's.
+ * inline cast that says no name is read as its agent's.
  */
 function resolvedCast(
   cast: readonly CastMember[],
-  own: SceneOwnApps | undefined,
+  own: SceneOwnAgents | undefined,
 ): readonly CastMember[] {
   return cast.map(member => {
     const app = appOf(member.app, own);
@@ -619,7 +619,7 @@ export function sceneShapeProblem(spec: SceneSpec): SceneProblem | undefined {
  */
 export function sceneCheck(
   spec: SceneSpec,
-  own?: SceneOwnApps,
+  own?: SceneOwnAgents,
   {
     written = false,
   }: {
@@ -698,7 +698,7 @@ export function sceneCheck(
 function sceneOverTeam(
   spec: SceneSpec,
   cast: readonly CastMember[],
-  own: SceneOwnApps | undefined,
+  own: SceneOwnAgents | undefined,
 ): SceneProblem[] {
   const problems: SceneProblem[] = [];
   const say = (section: SceneSection, says: string) =>
@@ -892,8 +892,10 @@ function sceneOverTeam(
 }
 
 /** What stops a scene from being played, in agentspecs' sentences; empty when nothing does. */
-export const sceneProblems = (spec: SceneSpec, own?: SceneOwnApps): string[] =>
-  sceneCheck(spec, own).map(problem => problem.says);
+export const sceneProblems = (
+  spec: SceneSpec,
+  own?: SceneOwnAgents,
+): string[] => sceneCheck(spec, own).map(problem => problem.says);
 
 /** The refusals of one section of the spec: the stage's, for its own panel. */
 export const problemsOfSections = (

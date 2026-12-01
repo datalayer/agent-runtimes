@@ -9,16 +9,16 @@
  * over A2A, what the entry suggests, and where the members on a runtime are
  * reached when the scene plays against local servers.
  *
- * Pure, so the examples app, the landing and the tests read a scene the
+ * Pure, so the examples agent, the landing and the tests read a scene the
  * same way.
  *
  * @module components/teams/sceneStage
  */
 
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 import type { SceneCastMemberSpec, SceneSpec } from '../../types/scenes';
 import type { TeamSpec } from '../../types/teams';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import { getAgentspecs } from '../../specs/agents';
 import { listSceneSpecs } from '../../specs/scenes';
 
@@ -36,23 +36,23 @@ export function refId(ref: string): string {
   return at > 0 && ref.slice(at + 1).includes('.') ? ref.slice(0, at) : ref;
 }
 
-/** The application a cast member is, from the catalogue, or undefined. */
-export function appOfMember(
+/** The agent a cast member is, from the catalogue, or undefined. */
+export function agentOfMember(
   member: Pick<SceneCastMemberSpec, 'app'>,
-): AppSpec | undefined {
+): AgentSpec | undefined {
   const id = refId(member.app);
-  return id && Object.prototype.hasOwnProperty.call(APP_CATALOGUE, id)
-    ? APP_CATALOGUE[id]
+  return id && Object.prototype.hasOwnProperty.call(AGENT_CATALOGUE, id)
+    ? AGENT_CATALOGUE[id]
     : undefined;
 }
 
 /**
- * An application's colour on a stage: its agent's, as its spec names it — a
+ * An agent's colour on a stage: its agent's, as its spec names it — a
  * name of the palette or a hex, drawn in the current theme by
  * `usePaletteColor` — or none, when it has no agent or its agent no colour.
  */
-export function appColorOf(
-  app: Pick<AppSpec, 'agent'> | undefined,
+export function agentColorOf(
+  app: Pick<AgentSpec, 'agent'> | undefined,
 ): string | undefined {
   return (app?.agent && getAgentspecs(app.agent)?.color) || undefined;
 }
@@ -87,7 +87,7 @@ export type SceneSuggestion = { label: string; prompt: string };
 
 /**
  * The entry's suggestions: the script's cues, each labelled by the starter
- * of the entry's Appspec that says the same words, or by its first words.
+ * of the entry's Agentspec that says the same words, or by its first words.
  * Without a scene, the starters themselves.
  */
 export function sceneCuesOf(
@@ -116,8 +116,8 @@ export function sceneCuesOf(
 export type SceneStageMember = {
   /** Its id in the cast. */
   id: string;
-  /** The application it is. */
-  app: AppSpec;
+  /** The agent it is. */
+  app: AgentSpec;
   cast: SceneCastMemberSpec;
   /** Whether it is the member the audience talks to. */
   entry: boolean;
@@ -127,7 +127,7 @@ export type SceneStageMember = {
   addressVariable?: string;
   /** Where it stands: fractions of the box, from the stage directions. */
   position?: { x: number; y: number };
-  /** What its application needs that is not set up, in sentences. */
+  /** What its agent needs that is not set up, in sentences. */
   setup: string[];
 };
 
@@ -150,16 +150,16 @@ export type SceneStage = {
 };
 
 /**
- * Read a scene's stage: its members with their applications, who the entry
+ * Read a scene's stage: its members with their agents, who the entry
  * is and whom it asks, the links, the positions. Refused when a cast member
- * is an application the catalogue does not have, or the entry is not in the
+ * is an agent the catalogue does not have, or the entry is not in the
  * cast: a page cannot stage what it cannot draw.
  */
 export function sceneStageOf(scene: SceneSpec): SceneStage {
   const members = scene.cast
     .filter(member => member.app)
     .map((member): SceneStageMember => {
-      const app = appOfMember(member);
+      const app = agentOfMember(member);
       if (!app) {
         throw new Error(
           `The scene ${scene.id} casts ${member.member} as ${member.app}, which the catalogue does not have.`,

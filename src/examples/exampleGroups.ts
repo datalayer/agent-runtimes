@@ -31,22 +31,22 @@ export const EXAMPLE_GROUP_ORDER = [
   'Navigation',
 ] as const;
 
-/** The Agent group: the shells, the workspace, an application beside its computer, the Agent Application, the strategy. */
+/** The Agent group: the shells, the workspace, an agent beside its computer, the Agent Agent, the strategy. */
 const AGENT_EXAMPLES = new Set([
   'AgentShellExample',
   'AgentWorkspaceExample',
   'AgentComputerExample',
-  'AgentApplicationExample',
+  'AgentUiExample',
   'AgentStrategyExample',
 ]);
 
 export const getExampleGroup = (id: string): string => {
   // The Agent examples together, first (the user, 22 November 2026): the
-  // shells, the workspace, an application beside its computer, the Agent
-  // Application, the strategy.
+  // shells, the workspace, an agent beside its computer, the Agent
+  // Agent, the strategy.
   if (AGENT_EXAMPLES.has(id)) return 'Agent';
   // The library of specs, the scenes of the catalogue and the decks: the
-  // Agents group (the user, 22 November 2026, renamed from Applications).
+  // Agents group (the user, 22 November 2026, renamed from Agents).
   if (
     id === 'AgentspecsExample' ||
     id === 'ScenesExample' ||

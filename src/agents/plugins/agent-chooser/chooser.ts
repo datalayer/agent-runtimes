@@ -7,7 +7,7 @@
  * The agent chooser's facts: what a host offers (its groups of agentspec
  * ids), the chooser's words, each group's tone, and how the keys move.
  *
- * @module apps/plugins/agent-chooser/chooser
+ * @module agents/plugins/agent-chooser/chooser
  */
 
 /** A category of the agents offered: its name and its agents' ids, in order. */

@@ -144,7 +144,7 @@ export function isServedCatalogueHarness(harness: string): boolean {
  * The names the two original ways to start an agent went by.
  *
  * Kept working rather than removed: they are exported API and appear in
- * applications this package does not own. New code should pass a variant.
+ * agents this package does not own. New code should pass a variant.
  *
  * @deprecated Use {@link AgentRuntimeVariant}.
  */

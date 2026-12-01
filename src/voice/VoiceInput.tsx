@@ -89,10 +89,10 @@ export interface VoiceInputProps {
   microphoneId?: string;
   /** The microphone opens: the agent stops speaking. */
   onListen?: () => void;
-  /** Whose consent is remembered: the application's id. */
+  /** Whose consent is remembered: the agent's id. */
   consentKey: string;
   /**
-   * The days the application keeps what is said as sound: asked in
+   * The days the agent keeps what is said as sound: asked in
    * the first sentence, and each turn's recording sent with its words.
    */
   keepsAudio?: number;

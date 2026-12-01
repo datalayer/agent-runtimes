@@ -129,7 +129,7 @@ export interface ComponentSpec {
 /**
  * A UI plugin (`agentspecs/ui`, R8): one Reactor plugin of this
  * package a Maker composes an interface with, read from its registration, and
- * the UI renderers it may be exposed through. An agent's or an application's
+ * the UI renderers it may be exposed through. An agent's or an agent's
  * `ui` names plugins, each with its renderer.
  */
 export interface UISpec {
@@ -150,7 +150,7 @@ export interface UISpec {
   folder: string;
   /** Where its plugin is: `import { <export> } from '<package>/<module>'`. */
   implementation: UiImplementationSpec;
-  /** Registered once per application, source or UI spec, as `<plugin>-<its id>`. */
+  /** Registered once per agent, source or UI spec, as `<plugin>-<its id>`. */
   per?: 'application' | 'source' | 'ui';
   /** Its Contributions, as the reactor registers them. */
   contributions: {
@@ -201,8 +201,8 @@ export interface UiImplementationSpec {
   export: string;
   /**
    * What the export is: the plugin; a list of plugins, one per instance
-   * (`per: source`, `per: ui`); or a factory, called with the application
-   * for a plugin `per: application`, with its placement for one whose first
+   * (`per: source`, `per: ui`); or a factory, called with the agent
+   * for a plugin `per: agent`, with its placement for one whose first
    * placement is in the chat's chrome or a side panel, with nothing otherwise.
    */
   kind: 'plugin' | 'plugins' | 'factory';
@@ -294,11 +294,11 @@ export interface UiRendererSpec {
   description: string;
   /** Its own documentation. */
   docsUrl: string;
-  /** Whether an application may be exposed through it today. */
+  /** Whether an agent may be exposed through it today. */
   enabled: boolean;
 }
 
-/** A UI plugin an agent or an application names, and the renderer it is exposed through, when it is. */
+/** A UI plugin an agent or an agent names, and the renderer it is exposed through, when it is. */
 export interface UiChoice {
   /** A UI plugin of `agentspecs/ui`, by id. */
   plugin: string;
@@ -317,7 +317,7 @@ export type ProtocolLayer =
 
 /**
  * An agent protocol Datalayer targets (`agentspecs/protocols`).
- * An agent spec's or an application's `protocols` names the ones it speaks.
+ * An agent spec's or an agent's `protocols` names the ones it speaks.
  */
 export interface ProtocolSpec {
   /** What `protocols` lists (e.g. 'poppy'). */
@@ -332,7 +332,7 @@ export interface ProtocolSpec {
   specUrl: string;
   /** The version implemented. */
   specVersion: string;
-  /** Implemented by agent-runtimes today, or only planned: an application cannot ship a planned one. */
+  /** Implemented by agent-runtimes today, or only planned: an agent cannot ship a planned one. */
   status: 'shipped' | 'planned';
   /** What it connects an agent to. */
   connects: string;
@@ -342,8 +342,8 @@ export interface ProtocolSpec {
   packages: { python: string[]; typescript: string[] };
   /** Its tools' action-class tables (`agentspecs/protocol-tools`). */
   protocolTools: string[];
-  /** The Appspec block it configures, if any: refused unless `protocols` lists it. */
-  appspecBlock?: 'pap' | 'pact' | 'a2a' | 'signed_fetch';
+  /** The Agentspec block it configures, if any: refused unless `protocols` lists it. */
+  agentspecBlock?: 'pap' | 'pact' | 'a2a' | 'signed_fetch';
 }
 
 /** How a harness is launched and driven over ACP. */
@@ -561,7 +561,7 @@ export interface HarnessSpec {
     licence: string;
     tierRestrictions?: string;
   };
-  /** Where the Shield writes an application's skills for it. */
+  /** Where the Shield writes an agent's skills for it. */
   skills: { format: 'skill-md' | 'none'; dir: string };
   /** What of an agent spec it can honour; the rest is refused at load. */
   honours: { model: boolean; subagents: boolean };
@@ -763,12 +763,12 @@ export interface TrackSpec {
 }
 
 /**
- * What an appearance on stage plays differently of its application (the
+ * What an appearance on stage plays differently of its agent (the
  * user, 7 November 2026; `agentspecs/overrides`): a Battle's contestant or a
  * scene's cast member, as a child spec says it with `extends`, for one place
  * on stage. Four keys, nothing else; each whole when said.
  */
-export interface AppOverridesSpec {
+export interface AgentOverridesSpec {
   /** The model it answers with: a model of the catalogue, `provider:name`. */
   model?: string;
   instructions?: string;
@@ -776,7 +776,7 @@ export interface AppOverridesSpec {
   context?: string[];
 }
 
-/** One side of a Battle: a scene of the catalogue played whole, or one application. */
+/** One side of a Battle: a scene of the catalogue played whole, or one agent. */
 export interface BattleContestantSpec {
   /** Its id in the Battle: `blue`, `red`, `left`. */
   id: string;
@@ -784,18 +784,18 @@ export interface BattleContestantSpec {
   name: string;
   /** A scene of the catalogue, `id` or `id:version`, played whole. One of `scene` and `app`. */
   scene: string;
-  /** An application of the catalogue, `id` or `id:version`. */
+  /** An agent of the catalogue, `id` or `id:version`. */
   app: string;
   /** For an app: `browser` or `runtime`. */
   runsIn?: 'browser' | 'runtime';
   /** Its colour on stage: a palette name or a hex; empty for none. */
   color: string;
-  /** What it plays differently of its application; on a scene, of every member played in the page. Empty, or absent, for nothing. */
-  overrides?: AppOverridesSpec;
+  /** What it plays differently of its agent; on a scene, of every member played in the page. Empty, or absent, for nothing. */
+  overrides?: AgentOverridesSpec;
   /**
    * A game's contestant played by a decision model, `provider:name` of one that answers typed decisions
    * (`cloudflare:wrk/typesafe/jev`): the page asks it a choice on what the arena shows its side and makes
-   * the move it chooses; its application gives only the face. Empty, or absent, for an agent that plays.
+   * the move it chooses; its agent gives only the face. Empty, or absent, for an agent that plays.
    */
   decisionModel?: string;
 }
@@ -847,7 +847,7 @@ export interface BattleSpec {
 
 /**
  * Something of the catalogue put on stage, and where it plays
- * (`agentspecs/stages`): exactly one of a scene played whole, an app or a
+ * (`agentspecs/stages`): exactly one of a scene played whole, an agent or a
  * Battle; each member on a runtime at the deployment that answers for it;
  * whether anyone may watch without an account. Resolved: its name, face and
  * description are what it stages says, unless it says otherwise.
@@ -859,7 +859,7 @@ export interface StageSpec {
   description: string;
   /** A scene of the catalogue, `id` or `id:version`, played whole. One of `scene`, `app` and `battle`; the others empty. */
   scene: string;
-  /** An application of the catalogue, `id` or `id:version`. */
+  /** An agent of the catalogue, `id` or `id:version`. */
   app: string;
   /** A Battle of the catalogue, `id` or `id:version`. */
   battle: string;
@@ -875,7 +875,7 @@ export interface StageSpec {
 
 /**
  * Who is acting when an agent acts, issued by whom and proven how
- * (`agentspecs/identities`): a person, an agent, an application, an
+ * (`agentspecs/identities`): a person, an agent, an agent, an
  * organization, a visitor or a service, under Datalayer IAM, the Personal
  * Agent Protocol, Amazon Bedrock AgentCore Identity or an organization's OIDC.
  */
@@ -935,7 +935,7 @@ export interface IdentitySpec {
   /** For a PAP identity: what the protocol binds. */
   pap?: {
     roles: ('personal-agent' | 'company')[];
-    clientIdPerApplication: boolean;
+    clientIdPerAgent: boolean;
     pairwise: boolean;
     dpop: boolean;
   };
@@ -1026,9 +1026,9 @@ export interface ActionConditionSpec {
   classes: ActionClass[];
 }
 
-/** A condition, and what an application does when it holds. */
-export interface AppEscalation extends ActionConditionSpec {
-  behaviour: AppBehaviour;
+/** A condition, and what an agent does when it holds. */
+export interface AgentEscalation extends ActionConditionSpec {
+  behaviour: AgentBehaviour;
 }
 
 /** What the tools of an MCP server do. */
@@ -1041,30 +1041,30 @@ export interface ServerActionsSpec {
   tools: Record<string, ActionClass[]>;
   /** What an argument makes a tool do besides, by tool. */
   conditions: Record<string, ActionConditionSpec[]>;
-  /** The argument carrying what a tool sends, signed with the application's byline, by tool. */
+  /** The argument carrying what a tool sends, signed with the agent's byline, by tool. */
   signs?: Record<string, string>;
 }
 
-/** What kind of application it is: what its user meets. */
-export type AppKind = 'chat' | 'widget' | 'decision' | 'worker';
+/** What kind of agent it is: what its user meets. */
+export type AgentKind = 'chat' | 'widget' | 'decision' | 'worker';
 
 /**
- * How an application was built: in Python (its `app.py`), on the Canvas (its
+ * How an agent was built: in Python (its `app.py`), on the Canvas (its
  * page composed there) or written out as its spec. Carried beside the
- * catalogue (`APP_BUILT`), since an Appspec does not hold it.
+ * catalogue (`AGENT_BUILT`), since an Agentspec does not hold it.
  */
-export type AppBuilt = 'python' | 'canvas' | 'written';
+export type AgentBuilt = 'python' | 'canvas' | 'written';
 
-/** What an application does when it meets an action. */
-export type AppBehaviour = 'do_it' | 'if_asked' | 'ask_first' | 'leave_to_me';
+/** What an agent does when it meets an action. */
+export type AgentBehaviour = 'do_it' | 'if_asked' | 'ask_first' | 'leave_to_me';
 
-export type AppLayout = 'chat' | 'page' | 'split';
+export type AgentLayout = 'chat' | 'page' | 'split';
 
-/** The one colour of an application; everything else is neutral. */
-export type AppAccent = 'green' | 'rose' | 'sky' | 'lime' | 'sun' | 'violet';
+/** The one colour of an agent; everything else is neutral. */
+export type AgentAccent = 'green' | 'rose' | 'sky' | 'lime' | 'sun' | 'violet';
 
-/** A theme of Appearance's, which an application may run in. */
-export type AppThemeVariant =
+/** A theme of Appearance's, which an agent may run in. */
+export type AgentThemeVariant =
   | 'datalayer'
   | 'spatial'
   | 'lovely'
@@ -1077,16 +1077,16 @@ export type AppThemeVariant =
   | 'vscode';
 
 /** The colour mode it is worn in: `auto` follows the device. */
-export type AppThemeMode = 'light' | 'dark' | 'auto';
+export type AgentThemeMode = 'light' | 'dark' | 'auto';
 
 /**
- * The theme an application runs in by default: at its address,
+ * The theme an agent runs in by default: at its address,
  * embedded, in the Studio's Preview and as an example. The user's own
  * when unsaid; the mode, when unsaid, is the person's.
  */
-export interface AppThemeSpec {
-  variant: AppThemeVariant;
-  mode?: AppThemeMode;
+export interface AgentThemeSpec {
+  variant: AgentThemeVariant;
+  mode?: AgentThemeMode;
 }
 
 /**
@@ -1096,35 +1096,35 @@ export interface AppThemeSpec {
  * `paperclip`, `wizard`, `cat` and `eyes`; the characters clippy.js
  * publishes, Microsoft's and fetched from jsDelivr when shown, are
  * `clippy-js-clippy` to `clippy-js-bonzi`; a plugin may bring another
- * Microsoft Agent character. The spec checks its shape (`APP_ASSISTANT_AVATAR_ID`);
+ * Microsoft Agent character. The spec checks its shape (`AGENT_ASSISTANT_AVATAR_ID`);
  * whether a plugin gives it is known only where the plugins are.
  */
-export type AppAvatarId = string;
+export type AgentAvatarId = string;
 
 /**
  * An avatar that is a 3D model (glTF), drawn with three.js: idle while
  * quiet, talking with its voice. Its `url` is an https `.glb` or `.gltf`;
  * Datalayer's default robot when unsaid (`DEFAULT_AVATAR_MODEL_URL`).
  */
-export interface AppAvatarModel3D {
+export interface AgentAvatarModel3D {
   kind: 'model3d';
   url?: string;
 }
 
 /**
- * The appearance an application's floating assistant shows: an avatar by
+ * The appearance an agent's floating assistant shows: an avatar by
  * id (a drawing, or a Microsoft Agent character), or a 3D model.
  */
-export type AppAvatar = AppAvatarId | AppAvatarModel3D;
+export type AgentAvatar = AgentAvatarId | AgentAvatarModel3D;
 
 /** How a floating assistant's balloon shows the conversation. */
-export type AppBalloonDisplay = 'history' | 'current';
+export type AgentBalloonDisplay = 'history' | 'current';
 
-/** How an application sits in another product's page. */
-export type AppEmbedMode = 'inline' | 'bubble' | 'panel' | 'assistant';
+/** How an agent sits in another product's page. */
+export type AgentEmbedMode = 'inline' | 'bubble' | 'panel' | 'assistant';
 
-/** Something an application reaches. */
-export interface AppConnectionSpec {
+/** Something an agent reaches. */
+export interface AgentConnectionSpec {
   /** An MCP server, `id` or `id:version`. */
   server: string;
   access: 'read' | 'write';
@@ -1143,7 +1143,7 @@ export interface AppConnectionSpec {
 export type PapInterface = 'agent' | 'openapi' | 'mcp' | 'web';
 
 /**
- * How a person signs in at a company, in the order the application prefers;
+ * How a person signs in at a company, in the order the agent prefers;
  * which of them the company offers is read from its issuer
  * (`grant_types_supported`, Mediated from its `poppy.json`; PAP draft 0.3).
  */
@@ -1158,7 +1158,7 @@ export type PapScopeChanges = 'none' | 'reversible' | 'irreversible';
  * says so, its hints (`auth.scope_hints`); left out, they are derived from
  * the Rules classes of the tools behind it.
  */
-export interface AppPapCompanyScopeSpec {
+export interface AgentPapCompanyScopeSpec {
   /** The scope: `orders:read`. */
   name: string;
   /** What it allows, as a person reads it. */
@@ -1168,7 +1168,7 @@ export interface AppPapCompanyScopeSpec {
 }
 
 /** Where an alternative points (PAP draft 0.3 §8.2). */
-export interface AppPapReferenceSpec {
+export interface AgentPapReferenceSpec {
   type: 'openapi' | 'mcp' | 'web';
   /** Its HTTPS URL: an API or server the company lists, or a page. */
   url: string;
@@ -1179,31 +1179,31 @@ export interface AppPapReferenceSpec {
 }
 
 /** Another way to do an excluded task: instructions, references, or both. */
-export interface AppPapAlternativeSpec {
+export interface AgentPapAlternativeSpec {
   instructions?: string;
-  references: AppPapReferenceSpec[];
+  references: AgentPapReferenceSpec[];
 }
 
 /** A task the company does not offer through the protocol (PAP draft 0.3 §8.1). */
-export interface AppPapExcludedTaskSpec {
+export interface AgentPapExcludedTaskSpec {
   /** The task, as a person says it, at most 200 characters. */
   task: string;
-  alternative?: AppPapAlternativeSpec;
+  alternative?: AgentPapAlternativeSpec;
 }
 
 /**
- * A company the application works with as a personal agent: named by its domain, nothing else; what discovery
+ * A company the agent works with as a personal agent: named by its domain, nothing else; what discovery
  * verifies is the deployment's, never the spec's.
  */
-export interface AppPapConnectionSpec {
-  /** Stable within the application: `orders`. */
+export interface AgentPapConnectionSpec {
+  /** Stable within the agent: `orders`. */
   id: string;
   /** The company's domain, as discovery takes it: `example.com`. */
   company: string;
   access: 'read' | 'write';
   /** In whose account: each person's own (`user`), or the builder's. */
   as: 'owner' | 'user';
-  /** The fewest scopes the application needs. */
+  /** The fewest scopes the agent needs. */
   scopes: string[];
   interfaces: PapInterface[];
   /** Sign-in modes it accepts, preferred first. */
@@ -1211,8 +1211,8 @@ export interface AppPapConnectionSpec {
   extensions: string[];
 }
 
-/** The application as a company personal agents work with. */
-export interface AppPapCompanySpec {
+/** The agent as a company personal agents work with. */
+export interface AgentPapCompanySpec {
   /** Whether it publishes itself as a company at Ship. */
   enabled: boolean;
   /** Whether a personal agent may ask before signing in. */
@@ -1223,7 +1223,7 @@ export interface AppPapCompanySpec {
    */
   signInDisabled: boolean;
   /**
-   * Whether it publishes the application's skills to personal agents as a
+   * Whether it publishes the agent's skills to personal agents as a
    * `skill_index` (PAP 0.3 §9.4): only the public, secret-free ones, which the
    * platform decides at Ship.
    */
@@ -1240,9 +1240,9 @@ export interface AppPapCompanySpec {
   webDisabled: boolean;
   interfaces: PapInterface[];
   /** The scopes it offers, each with what it allows and its hints. */
-  scopes: AppPapCompanyScopeSpec[];
+  scopes: AgentPapCompanyScopeSpec[];
   /** Tasks it does not offer through the protocol, each with another way when there is one. */
-  excludedTasks: AppPapExcludedTaskSpec[];
+  excludedTasks: AgentPapExcludedTaskSpec[];
   extensions: string[];
   /** `any`, or `registered` personal agents only. */
   personalAgents: 'any' | 'registered';
@@ -1251,20 +1251,20 @@ export interface AppPapCompanySpec {
   /**
    * What it does for the person once they confirm (the
    * `operations` extension): each action and each tool once. Derived from
-   * the application's `openapi` (its operations carrying `x-pap`), never written.
+   * the agent's `openapi` (its operations carrying `x-pap`), never written.
    */
-  operations: AppPapOperationSpec[];
+  operations: AgentPapOperationSpec[];
 }
 
 /**
- * Something a personal agent may ask the application to do for the person,
+ * Something a personal agent may ask the agent to do for the person,
  * done only once they approve its exact terms: the call of `tool` is proposed
  * instead of made, its arguments the terms.
  */
-export interface AppPapOperationSpec {
+export interface AgentPapOperationSpec {
   /** The action's name at this company: `orders.exchange`. */
   action: string;
-  /** The application's tool that does it, called with the terms. */
+  /** The agent's tool that does it, called with the terms. */
   tool: string;
   /** What the person is shown, `{term}` for each term; never the model's. */
   summary: string;
@@ -1272,38 +1272,38 @@ export interface AppPapOperationSpec {
 
 /**
  * A Personal Agent Protocol profile Datalayer speaks: `draft-01` names
- * the profile the Appspec has said since the first draft; the SDK it is read
+ * the profile the Agentspec has said since the first draft; the SDK it is read
  * with implements draft 0.3.
  */
 export type PapProfile = 'draft-01';
 
 /** Personal Agent Protocol: the companies it works with, and whether it is one. */
-export interface AppPapSpec {
+export interface AgentPapSpec {
   /** The profile its `pap` block is written for: one Datalayer speaks, or the block is refused. */
   profile: PapProfile;
-  connections: AppPapConnectionSpec[];
-  company: AppPapCompanySpec;
+  connections: AgentPapConnectionSpec[];
+  company: AgentPapCompanySpec;
 }
 
 /**
- * A business the application asks for each person over PACT 1.0: its domain, and the audience its Provider
+ * A business the agent asks for each person over PACT 1.0: its domain, and the audience its Provider
  * assigned. Always in each person's own name; never a credential.
  */
-export interface AppPactConnectionSpec {
-  /** Stable within the application: `support`. */
+export interface AgentPactConnectionSpec {
+  /** Stable within the agent: `support`. */
   id: string;
   /** The business's domain: `example.com`; its card is at `/.well-known/agent-card.json`. */
   brand: string;
   /** The audience the Brand's Provider assigned (PACT §3.1). */
   audience: string;
-  /** `read`: asks as the application alone; `write`: also for the person, delegated. */
+  /** `read`: asks as the agent alone; `write`: also for the person, delegated. */
   access: 'read' | 'write';
   /** The Brand's scopes it may ask the person for: `orders:read`. */
   scopes: string[];
 }
 
 /** A personal agent a PACT business accepts (PACT 1.0 §3.1): its issuer and its keys. */
-export interface AppPactRegisteredAgentSpec {
+export interface AgentPactRegisteredAgentSpec {
   /** The personal agent's `iss`, an HTTPS URL. */
   issuer: string;
   /** Where its public keys are (a JWKS), an HTTPS URL. */
@@ -1311,30 +1311,30 @@ export interface AppPactRegisteredAgentSpec {
 }
 
 /**
- * The application as a PACT business: its card
+ * The agent as a PACT business: its card
  * names Datalayer as the Provider and its owner as the Brand; it accepts the
  * personal agents its Maker registered, and a person delegates the scopes it
  * offers through their Datalayer sign-in.
  */
-export interface AppPactBusinessSpec {
+export interface AgentPactBusinessSpec {
   /** Whether it is published as a business at Ship. */
   enabled: boolean;
-  /** The Brand's name on its card: the application's `owner` when empty. */
+  /** The Brand's name on its card: the agent's `owner` when empty. */
   brand: string;
   /** What a person may let a personal agent do, `{scope: what the person is shown}`. */
   scopes: Record<string, string>;
-  registeredAgents: AppPactRegisteredAgentSpec[];
+  registeredAgents: AgentPactRegisteredAgentSpec[];
 }
 
 /** PACT: the businesses it asks for each person, and whether it answers as one. */
-export interface AppPactSpec {
-  connections: AppPactConnectionSpec[];
+export interface AgentPactSpec {
+  connections: AgentPactConnectionSpec[];
   /** As a business: absent or not `enabled`, it is none. Read, it is always said. */
-  business?: AppPactBusinessSpec;
+  business?: AgentPactBusinessSpec;
 }
 
 /** The most one purchase may cost at a merchant. */
-export interface AppSpendLimitSpec {
+export interface AgentSpendLimitSpec {
   /** As written: `50`, `12.50`. */
   amount: string;
   /** ISO 4217: `USD`. */
@@ -1342,12 +1342,12 @@ export interface AppSpendLimitSpec {
 }
 
 /**
- * A merchant the application shops at for each person, over UCP or ACP
+ * A merchant the agent shops at for each person, over UCP or ACP
  *. Test merchants only, every purchase asked of the
  * person (decided 2026-10-13). Never a credential.
  */
-export interface AppCommerceMerchantSpec {
-  /** Stable within the application: `example-store`. */
+export interface AgentCommerceMerchantSpec {
+  /** Stable within the agent: `example-store`. */
   id: string;
   protocol: 'ucp' | 'acp';
   /** The merchant's domain: `store.example`. */
@@ -1355,30 +1355,30 @@ export interface AppCommerceMerchantSpec {
   /** `read`: searches and reads; `write`: also fills a checkout and buys, each purchase asked. */
   access: 'read' | 'write';
   /** The most one purchase may cost: required for `write`. */
-  limit?: AppSpendLimitSpec;
+  limit?: AgentSpendLimitSpec;
 }
 
 /** UCP and ACP: the merchants it shops at for each person. */
-export interface AppCommerceSpec {
-  merchants: AppCommerceMerchantSpec[];
+export interface AgentCommerceSpec {
+  merchants: AgentCommerceMerchantSpec[];
 }
 
 /**
- * A website the application reads pages of, each request signed with its
+ * A website the agent reads pages of, each request signed with its
  * own Web Bot Auth key (decided 2026-10-13): the
  * gateway's `signed-fetch` toolset reads there with GET only. Never a
  * credential.
  */
-export interface AppSignedFetchSiteSpec {
-  /** Stable within the application: `example-verifier`. */
+export interface AgentSignedFetchSiteSpec {
+  /** Stable within the agent: `example-verifier`. */
   id: string;
   /** The site's domain, exactly: `verify.examples.datalayer.run`. */
   site: string;
 }
 
 /** Signed fetch: the exact sites it reads pages of, an allow-list. */
-export interface AppSignedFetchSpec {
-  sites: AppSignedFetchSiteSpec[];
+export interface AgentSignedFetchSpec {
+  sites: AgentSignedFetchSiteSpec[];
 }
 
 /**
@@ -1387,45 +1387,45 @@ export interface AppSignedFetchSpec {
  * copied both, the Studio registers the personal agent's copy with the
  * business's copy and points the personal agent there.
  */
-export interface AppPairSpec {
-  /** The pair's id, the same on both of its applications. */
+export interface AgentPairSpec {
+  /** The pair's id, the same on both of its agents. */
   id: string;
   /** Which side of the pair it is. */
   role: 'business' | 'personal_agent';
 }
 
 /**
- * An A2A extension the application's Agent Card advertises, beside the
+ * An A2A extension the agent's Agent Card advertises, beside the
  * runtime's own. Its params are public: never a
  * credential.
  */
-export interface AppA2AExtensionSpec {
+export interface AgentA2AExtensionSpec {
   /** The extension's URI: an `https://` URL or a `urn:`. */
   uri: string;
   /** What it adds, for whoever reads the card. */
   description: string;
-  /** Whether a client must support it to talk to the application at all. */
+  /** Whether a client must support it to talk to the agent at all. */
   required: boolean;
   /** Its parameters on the card, as the extension defines them. */
   params: Record<string, unknown>;
 }
 
 /** A2A: the extensions its Agent Card advertises. */
-export interface AppA2ASpec {
-  extensions: AppA2AExtensionSpec[];
+export interface AgentA2ASpec {
+  extensions: AgentA2AExtensionSpec[];
 }
 
-/** When an application acts alone, and when it asks. */
-export interface AppRuleSpec {
+/** When an agent acts alone, and when it asks. */
+export interface AgentRuleSpec {
   /** The action, in the words a person reads. */
   action: string;
   /** Classes of action, or tools (`server.tool`), the rule applies to. */
   appliesTo: string[];
-  behaviour: AppBehaviour;
+  behaviour: AgentBehaviour;
 }
 
-/** What an application may reach beside its connections. Nothing, unless said. */
-export interface AppPermissionsSpec {
+/** What an agent may reach beside its connections. Nothing, unless said. */
+export interface AgentPermissionsSpec {
   /** The Spaces it reads or writes. */
   spaces: Array<{ space: string; access: 'read' | 'write' }>;
   /** Its computer; each off until it is turned on. */
@@ -1434,19 +1434,19 @@ export interface AppPermissionsSpec {
     files: boolean;
     shell: boolean;
     /** A repository lent to it, checked out at one commit as its workspace. */
-    repository?: AppRepositorySpec;
+    repository?: AgentRepositorySpec;
   };
 }
 
-/** A repository lent to an application's computer, checked out at one commit as its workspace. */
-export interface AppRepositorySpec {
+/** A repository lent to an agent's computer, checked out at one commit as its workspace. */
+export interface AgentRepositorySpec {
   /** The repository, an https:// git URL. */
   url: string;
   /** The full commit sha it is checked out at. */
   revision: string;
 }
 
-export interface AppStarterSpec {
+export interface AgentStarterSpec {
   label: string;
   message: string;
   /**
@@ -1457,28 +1457,28 @@ export interface AppStarterSpec {
 }
 
 /**
- * One of several assistants in one application: picked before
+ * One of several assistants in one agent: picked before
  * the conversation starts — the first unless another is — and kept to its
  * end. Its instructions are told in every run, its model run in place of the
- * application's (a mode's wins over it), its starters offered in place of
- * the application's.
+ * agent's (a mode's wins over it), its starters offered in place of
+ * the agent's.
  */
-export interface AppProfileSpec {
+export interface AgentProfileSpec {
   id: string;
   label: string;
   description: string;
   instructions: string;
   model: string | null;
-  starters: AppStarterSpec[];
+  starters: AgentStarterSpec[];
 }
 
 /**
- * What a person reads of an application in another language:
+ * What a person reads of an agent in another language:
  * each part keyed by what names it in the spec — a starter by its label, a
  * category by its words, a setting by its field, a command by its name, a
  * mode and a profile by their ids. Every key present; empty is untranslated.
  */
-export interface AppTranslationSpec {
+export interface AgentTranslationSpec {
   name: string;
   description: string;
   welcome: string;
@@ -1500,7 +1500,7 @@ export interface AppTranslationSpec {
 }
 
 /** A slash command the user picks in the composer. */
-export interface AppCommandSpec {
+export interface AgentCommandSpec {
   /** What follows the slash: lower-case letters, digits and hyphens. */
   name: string;
   /** What the composer's menu says it does. */
@@ -1510,12 +1510,12 @@ export interface AppCommandSpec {
 }
 
 /**
- * An action of its code a person presses: `@app.action`,
+ * An action of its code a person presses: `@agent.action`,
  * typed — the JSON Schema of its payload, written from the pydantic model its
  * code declares; none when it takes nothing. The runtime offers it with a
  * token and refuses a press of anything else, or with anything else.
  */
-export interface AppActionSpec {
+export interface AgentActionSpec {
   name: string;
   /** What it does, in a sentence. */
   description?: string;
@@ -1524,22 +1524,22 @@ export interface AppActionSpec {
 }
 
 /** One position of a mode switch. */
-export interface AppModeOptionSpec {
+export interface AgentModeOptionSpec {
   id: string;
   label: string;
   description?: string;
   /** What the agent is told in every run in this mode. */
   instructions?: string;
-  /** The model a run in this mode runs on, in place of the application's. */
+  /** The model a run in this mode runs on, in place of the agent's. */
   model?: string | null;
 }
 
 /** A mode switch in the composer. */
-export interface AppModeSpec {
+export interface AgentModeSpec {
   id: string;
   label: string;
   /** Its positions, two at least. */
-  options: AppModeOptionSpec[];
+  options: AgentModeOptionSpec[];
   /** The option it starts on; the first when unsaid. */
   default?: string | null;
 }
@@ -1547,10 +1547,10 @@ export interface AppModeSpec {
 /**
  * What a run in the modes chosen is told, and the model it runs on: agentspecs' `ModeEffect`.
  */
-export interface AppModeEffect {
+export interface AgentModeEffect {
   /** The instructions of the options chosen, in the order of the modes. */
   instructions: string;
-  /** The model an option chosen names; the application's when unsaid. */
+  /** The model an option chosen names; the agent's when unsaid. */
   model?: string;
 }
 
@@ -1559,7 +1559,7 @@ export interface AppModeEffect {
  * person reads, its `default`, and what it takes (`enum`, `minimum`,
  * `maximum`…).
  */
-export type AppFormField = {
+export type AgentFormField = {
   type?: string;
   title?: string;
   description?: string;
@@ -1573,18 +1573,18 @@ export type AppFormField = {
 /**
  * The JSON Schema of a form: an object of named fields, drawn with
  * `@datalayer/primer-rjsf` and checked by the runtime against the same schema.
- * An application's settings are one (`interface.settings`), as a Form block's
+ * An agent's settings are one (`interface.settings`), as a Form block's
  * schema is.
  */
-export type AppFormSchema = {
+export type AgentFormSchema = {
   type: 'object';
-  properties: Record<string, AppFormField>;
+  properties: Record<string, AgentFormField>;
   required?: string[];
   [keyword: string]: unknown;
 };
 
 /** The component tree a user meets, over the approved catalog (A2UI). */
-export interface AppSurfaceSpec {
+export interface AgentSurfaceSpec {
   protocol: string;
   components: Array<{
     id: string;
@@ -1596,15 +1596,15 @@ export interface AppSurfaceSpec {
 }
 
 /** What a page's output is drawn with of the catalog. */
-export type AppPageOutputComponent = 'Text' | 'Image' | 'Table' | 'Chart';
+export type AgentPageOutputComponent = 'Text' | 'Image' | 'Table' | 'Chart';
 
 /**
- * A component its developer wrote, of one application only: the
+ * A component its developer wrote, of one agent only: the
  * catalog grows for it, it does not open. Reviewed as the catalog's own — its
  * properties a JSON Schema, what it shows and sends bindings — and drawn in a
  * sandboxed frame of no origin from the built ES module at `source`.
  */
-export interface AppCustomComponentSpec {
+export interface AgentCustomComponentSpec {
   /** Its name on a surface (`Gauge`); none of the catalog's own. */
   name: string;
   /** What it is for, in a sentence: what the palette says. */
@@ -1626,14 +1626,14 @@ export interface AppCustomComponentSpec {
 }
 
 /** One thing a widget's page shows for its inputs, at `/outputs/<name>`. */
-export interface AppPageOutputSpec {
+export interface AgentPageOutputSpec {
   name: string;
   /** What a person reads above it; none when empty. */
   title: string;
   /**
    * `Text` (words) unless said, `Image` (an address), `Table` (rows), `Chart`
-   * (points) — an `AppPageOutputComponent` — or a component of the
-   * application's own, its value what it shows first.
+   * (points) — an `AgentPageOutputComponent` — or a component of the
+   * agent's own, its value what it shows first.
    */
   component: string;
   /** The component's other properties: a Table's `columns`, a Chart's `kind`, `x`, `y`. */
@@ -1641,29 +1641,29 @@ export interface AppPageOutputSpec {
 }
 
 /**
- * A widget's page written in its code (`@app.page`): its inputs a
+ * A widget's page written in its code (`@agent.page`): its inputs a
  * form, drawn at `/inputs/<name>`; its outputs values, shown at
  * `/outputs/<name>`. As an input changes, the function its code names runs
  * again on all of them, and the outputs change in place.
  */
-export interface AppPageSpec {
+export interface AgentPageSpec {
   /** The function of its code that runs it. */
   function: string;
-  inputs: AppFormSchema;
+  inputs: AgentFormSchema;
   /** How the inputs are drawn, as `settingsUi` draws the settings. */
   inputsUi?: Record<string, unknown>;
-  outputs: AppPageOutputSpec[];
+  outputs: AgentPageOutputSpec[];
   /** Whether it runs again as an input changes; else when Run is pressed. */
   live: boolean;
 }
 
 /**
- * An application's voice, off unless said: whether a person
+ * An agent's voice, off unless said: whether a person
  * may talk to it, whether its answers are heard, with which voice of the
  * catalogue (`specs/voices`), in which language (BCP 47) and where its
  * speech runs.
  */
-export interface AppVoiceSpec {
+export interface AgentVoiceSpec {
   enabled: boolean;
   /** `hands_free` is refused until it is built. */
   input: 'off' | 'push_to_talk' | 'hands_free';
@@ -1678,7 +1678,7 @@ export interface AppVoiceSpec {
  * (`application/pdf`), a family (`image/*`, `audio/*`) or an extension
  * (`.csv`), lowercase.
  */
-export interface AppUploadKindSpec {
+export interface AgentUploadKindSpec {
   type: string;
   /** The largest file of this kind, in megabytes; 10 unless said, 25 at most. */
   maxMb: number;
@@ -1688,43 +1688,43 @@ export interface AppUploadKindSpec {
  * What a person may send in the composer without being asked:
  * the kinds it takes, each with its largest size, and how many at once.
  */
-export interface AppUploadsSpec {
-  kinds: AppUploadKindSpec[];
+export interface AgentUploadsSpec {
+  kinds: AgentUploadKindSpec[];
   /** The most files sent with one message; 5 unless said. */
   maxFiles: number;
 }
 
-/** What the user of an application sees. */
-export interface AppInterfaceSpec {
-  layout: AppLayout;
+/** What the user of an agent sees. */
+export interface AgentInterfaceSpec {
+  layout: AgentLayout;
   /**
    * Its one colour, over whichever theme it runs in; unsaid, it wears the
    * theme's own colours (decided 2026-10-07).
    */
-  accent?: AppAccent;
+  accent?: AgentAccent;
   /** The theme it runs in by default; the person's own when unsaid. */
-  theme?: AppThemeSpec;
+  theme?: AgentThemeSpec;
   welcome: string;
-  starters: AppStarterSpec[];
+  starters: AgentStarterSpec[];
   /** Slash commands picked in the composer: typing `/` lists them. */
-  commands: AppCommandSpec[];
+  commands: AgentCommandSpec[];
   /** Mode switches in the composer, the option picked going with every run. */
-  modes: AppModeSpec[];
+  modes: AgentModeSpec[];
   /**
    * The actions of its code a person presses, typed:
-   * written by its code (`@app.action`); absent from a spec without code.
+   * written by its code (`@agent.action`); absent from a spec without code.
    */
-  actions?: AppActionSpec[];
+  actions?: AgentActionSpec[];
   /**
-   * Several assistants in one application: two at least, or none.
+   * Several assistants in one agent: two at least, or none.
    * Absent from a spec made before profiles.
    */
-  profiles?: AppProfileSpec[];
+  profiles?: AgentProfileSpec[];
   /**
    * What a person may set: the JSON Schema of a form, drawn beside the
    * conversation and on a deployment's Ship card; none when unsaid.
    */
-  settings?: AppFormSchema;
+  settings?: AgentFormSchema;
   /**
    * How the settings' fields are drawn: a uiSchema as
    * `@datalayer/primer-rjsf` reads it, by field name — `ui:widget` one of
@@ -1735,33 +1735,33 @@ export interface AppInterfaceSpec {
   /** The language its own words are in, BCP 47; `en` when absent. */
   language?: string;
   /** Its words in other languages, by BCP 47 tag. */
-  translations?: Record<string, AppTranslationSpec>;
+  translations?: Record<string, AgentTranslationSpec>;
   /**
    * What a person may send in the composer without being asked: none
    * when unsaid — the composer offers no attachment, and the runtime refuses
    * a file sent with a message.
    */
-  uploads?: AppUploadsSpec;
+  uploads?: AgentUploadsSpec;
   /** The components of the catalog the surface may use. */
   components: string[];
   /** Components its developer wrote; absent from a spec made before them. */
-  customComponents?: AppCustomComponentSpec[];
-  surface?: AppSurfaceSpec;
+  customComponents?: AgentCustomComponentSpec[];
+  surface?: AgentSurfaceSpec;
   /** A widget's page written in its code; none when unsaid. */
-  page?: AppPageSpec;
+  page?: AgentPageSpec;
   /**
    * The avatar its floating assistant shows; the paper clip when unsaid.
    * Said, it wins over the one the person chose in their settings.
    */
-  avatar?: AppAvatar;
+  avatar?: AgentAvatar;
   /**
    * How its floating assistant's balloon shows the conversation: `history`
    * (every message, the composer last) or `current` (only what it says or
    * does now). The page's own when unsaid.
    */
-  balloon?: AppBalloonDisplay;
+  balloon?: AgentBalloonDisplay;
   /** Its voice: off unless said; absent from a spec made before voice. */
-  voice?: AppVoiceSpec;
+  voice?: AgentVoiceSpec;
   /**
    * The formats its answers come in, by media type, words first:
    * `text/markdown`, then `application/x-ipynb+json` for a Jupyter notebook.
@@ -1770,20 +1770,20 @@ export interface AppInterfaceSpec {
   outputs: string[];
   /**
    * Its chat leaves out the Composer button (`composer-portal`), which every
-   * application's chat has in its toolbar otherwise (the user, 21 November
+   * agent's chat has in its toolbar otherwise (the user, 21 November
    * 2026). Said only when true.
    */
   composerPortalDisabled?: boolean;
   /**
    * It leaves out the plugins manager's button (`plugin-manager`), which
-   * every application has in its chat's footer otherwise (the user,
+   * every agent has in its chat's footer otherwise (the user,
    * 21 November 2026). Said only when true.
    */
   pluginManagerDisabled?: boolean;
 }
 
 /** A text file a test gives with what it asks, as a person gives one on its page. */
-export interface AppTestFileSpec {
+export interface AgentTestFileSpec {
   /** Its name, without a folder: `orders.csv`. */
   name: string;
   /** What it holds. */
@@ -1795,29 +1795,29 @@ export interface AppTestFileSpec {
  * choice they pick, or an action of its code they press with its payload —
  * exactly one of `say`, `choose` and `press`.
  */
-export interface AppTestTurnSpec {
+export interface AgentTestTurnSpec {
   /** What the person says. */
   say?: string;
   /** The option they pick, of the choice it asked. */
   choose?: string;
-  /** The action of its code they press, by name (`@app.action`). */
+  /** The action of its code they press, by name (`@agent.action`). */
   press?: string;
   /** What the action is given with its press. */
   payload?: Record<string, unknown>;
 }
 
-export interface AppTestCaseSpec {
+export interface AgentTestCaseSpec {
   /** What it is asked, in one message; empty when it has `turns`. */
   ask: string;
   /**
    * The conversation it is had in, turn by turn, in place of one message,
    * judged whole. Absent for a case of one message.
    */
-  turns?: AppTestTurnSpec[];
+  turns?: AgentTestTurnSpec[];
   expect: string;
   /**
    * The function of its code that decides the case, by name
-   * (`@app.test`); `expect` still says it in words, and decides it without
+   * (`@agent.test`); `expect` still says it in words, and decides it without
    * the file. Empty, or absent, for a case in words alone.
    */
   code?: string;
@@ -1825,31 +1825,31 @@ export interface AppTestCaseSpec {
    * Text files it is given with what it is asked, each in the message after
    * it. Absent for a case in words alone.
    */
-  files?: AppTestFileSpec[];
+  files?: AgentTestFileSpec[];
 }
 
 /**
  * What was verified, and how, each in a sentence a person reads:
  * what was tried live, what runs on recorded data, what is not verified yet.
  */
-export interface AppVerifiedSpec {
+export interface AgentVerifiedSpec {
   live: string[];
   recorded: string[];
   unverified: string[];
 }
 
-/** How an application is verified. */
-export interface AppTestsSpec {
+/** How an agent is verified. */
+export interface AgentTestsSpec {
   /** The share of tests that has to pass for it to be ready. */
   readyAt: number;
   evalset: string;
-  cases: AppTestCaseSpec[];
+  cases: AgentTestCaseSpec[];
   /** What was verified live, what runs on recorded data, what is not yet. */
-  verified: AppVerifiedSpec;
+  verified: AgentVerifiedSpec;
 }
 
-/** What is kept of what an application did, and for how long. */
-export interface AppRecordSpec {
+/** What is kept of what an agent did, and for how long. */
+export interface AgentRecordSpec {
   /** The retention, e.g. `1_years`. */
   keepFor: string;
   retentionDays: number;
@@ -1861,34 +1861,34 @@ export interface AppRecordSpec {
   suggestTests: boolean;
 }
 
-/** Where a check of an application's code runs. */
-export type AppCheckStage = 'answer' | 'tool_call';
+/** Where a check of an agent's code runs. */
+export type AgentCheckStage = 'answer' | 'tool_call';
 
-/** A check written in an application's code (`@app.check`). */
-export interface AppCodeCheckSpec {
+/** A check written in an agent's code (`@agent.check`). */
+export interface AgentCodeCheckSpec {
   /** The function of its code that checks. */
   name: string;
   /** On every answer, or every tool call the rules let through. */
-  on: AppCheckStage;
+  on: AgentCheckStage;
   /** What it checks, in a sentence a person reads. */
   description: string;
 }
 
 /** Optional checks from the catalogue, and its code's own. */
-export interface AppChecksSpec {
+export interface AgentChecksSpec {
   guards: string[];
   gates: string[];
   track: string;
   /** Checks written in its code; absent when it has none. */
-  code?: AppCodeCheckSpec[];
+  code?: AgentCodeCheckSpec[];
 }
 
 /**
- * A tool of an application's own, written in its code
- * (`@app.tool`): its agent calls it, and the rules decide each call by what
+ * A tool of an agent's own, written in its code
+ * (`@agent.tool`): its agent calls it, and the rules decide each call by what
  * it `does`, or by a rule that names it by its name alone.
  */
-export interface AppToolSpec {
+export interface AgentToolSpec {
   name: string;
   /** What it does, for the agent. */
   description: string;
@@ -1898,8 +1898,8 @@ export interface AppToolSpec {
   does: string[];
 }
 
-/** A function of the host page the application's agent may call. */
-export interface AppHostFunctionSpec {
+/** A function of the host page the agent's base agent may call. */
+export interface AgentHostFunctionSpec {
   /** Lower-case words joined by `_`: called as the tool `host_<name>`. */
   name: string;
   /** What it does, for the agent: when to call it. */
@@ -1909,26 +1909,26 @@ export interface AppHostFunctionSpec {
 }
 
 /**
- * What the host page and an embedded application say to each other: the host's values it reads (`user`, `page`, or the host's own),
+ * What the host page and an embedded agent say to each other: the host's values it reads (`user`, `page`, or the host's own),
  * through the tool `host_context`, and the host's functions it may call,
  * each through `host_<name>` — every one of them decided by a rule that
  * names it.
  */
-export interface AppHostBridgeSpec {
+export interface AgentHostBridgeSpec {
   context: string[];
-  functions: AppHostFunctionSpec[];
+  functions: AgentHostFunctionSpec[];
   /**
    * Who its user is: `claimed`, what the page says (unless
    * said); `signed`, only a token the host's server signed with the
    * deployment's secret — the unsigned one refused.
    */
-  user?: AppHostUser;
+  user?: AgentHostUser;
 }
 
 /** What the host page's word on its visitor is worth. */
-export type AppHostUser = 'claimed' | 'signed';
+export type AgentHostUser = 'claimed' | 'signed';
 
-export interface AppDeploymentSpec {
+export interface AgentDeploymentSpec {
   hosted?: {
     visibility: 'private' | 'invited' | 'organization' | 'link' | 'public';
     slug: string;
@@ -1940,15 +1940,15 @@ export interface AppDeploymentSpec {
     avatarAlone?: boolean;
   };
   embedded?: {
-    mode: AppEmbedMode;
+    mode: AgentEmbedMode;
     origins: string[];
     /** What the host page passes it and the functions of the host it may call. */
-    host?: AppHostBridgeSpec;
+    host?: AgentHostBridgeSpec;
   };
 }
 
 /** What starts a worker's work. */
-export interface AppTriggerSpec {
+export interface AgentTriggerSpec {
   type: 'schedule' | 'event' | 'once';
   cron: string;
   event: string;
@@ -1957,7 +1957,7 @@ export interface AppTriggerSpec {
   prompt: string;
 }
 
-export interface AppCriterionSpec {
+export interface AgentCriterionSpec {
   name: string;
   kind: 'metric' | 'noul' | 'choice' | 'score';
   weight: number;
@@ -1967,23 +1967,23 @@ export interface AppCriterionSpec {
   measure: '' | 'pass_rate' | 'cost_per_task' | 'seconds_per_task';
 }
 
-export interface AppScenarioSpec {
+export interface AgentScenarioSpec {
   name: string;
   weights: Record<string, number>;
 }
 
-/** What a decision application decides. */
-export interface AppDecisionSpec {
+/** What a decision agent decides. */
+export interface AgentDecisionSpec {
   question: string;
   alternatives: string[];
-  criteria: AppCriterionSpec[];
+  criteria: AgentCriterionSpec[];
   minConfidence: number;
-  scenarios: AppScenarioSpec[];
+  scenarios: AgentScenarioSpec[];
   decisionModel: string;
 }
 
-/** A document of its `contents`, as Datalayer publishes it with the application. */
-export interface AppSampleDocumentSpec {
+/** A document of its `contents`, as Datalayer publishes it with the agent. */
+export interface AgentSampleDocumentSpec {
   /** The document, as its `contents` names it. */
   name: string;
   /** The file it is given as, in a sandbox: `price-list.csv`. */
@@ -1993,7 +1993,7 @@ export interface AppSampleDocumentSpec {
 }
 
 /** An alternative a decision is tried on, and what is known about it. */
-export interface AppSampleAlternativeSpec {
+export interface AgentSampleAlternativeSpec {
   name: string;
   /** What is known about it: the text its typed questions are asked on. */
   evidence: string;
@@ -2006,25 +2006,25 @@ export interface AppSampleAlternativeSpec {
  * with it by Datalayer, read only — what a visitor without an account
  * computes from, or decides on, in the browser.
  */
-export interface AppSamplesSpec {
-  documents: AppSampleDocumentSpec[];
-  alternatives: AppSampleAlternativeSpec[];
+export interface AgentSamplesSpec {
+  documents: AgentSampleDocumentSpec[];
+  alternatives: AgentSampleAlternativeSpec[];
 }
 
 /**
- * An application (`agentspecs/apps`): the Appspec. An agent with an interface,
+ * An agent (`agentspecs/agents`): the Agentspec. An agent with an interface,
  * rules, tests and a place to run — a chat, a widget, a decision or a worker.
  * It stands alone: Guards, Gates and a Track are optional, under `checks`.
  * In the generated catalogue it carries its layout, and what it names that
  * is not enabled (`setup`).
  */
-export interface AppSpec {
+export interface AgentSpec {
   /** The version of the spec itself: `agent.app/v1`. */
   schema: string;
   id: string;
   version: string;
   name: string;
-  kind: AppKind;
+  kind: AgentKind;
   description: string;
   owner: string;
   /** The agent or the Cog that does the work; empty when a team does. */
@@ -2036,7 +2036,7 @@ export interface AppSpec {
   /** Backend tools (agentspecs/backend-tools) it adds to its agent's. */
   backendTools: string[];
   /** Tools of its own, written in its code; absent when it has none. */
-  tools?: AppToolSpec[];
+  tools?: AgentToolSpec[];
   /**
    * What it answers when called, as an OpenAPI 3.1 document (agentspecs checks
    * it): its MCP tools, REST endpoints and PAP operations (`x-pap`). Absent: one
@@ -2047,7 +2047,7 @@ export interface AppSpec {
   context: string[];
   /** The documents and datasets it answers from. */
   contents: string[];
-  connections: AppConnectionSpec[];
+  connections: AgentConnectionSpec[];
   /**
    * The agent protocols it speaks, ids of `agentspecs/protocols`: its `pap`, `pact` and `a2a` blocks are refused unless their protocol
    * is listed, and a planned one only while it is not offered.
@@ -2055,33 +2055,33 @@ export interface AppSpec {
   protocols: string[];
   /** Its UI plugins, each with the renderer it is exposed through, when it is (R8). */
   ui: UiChoice[];
-  /** Personal Agent Protocol; absent, the application has none. */
-  pap?: AppPapSpec;
+  /** Personal Agent Protocol; absent, the agent has none. */
+  pap?: AgentPapSpec;
   /** PACT: the businesses it asks for each person. */
-  pact?: AppPactSpec;
+  pact?: AgentPactSpec;
   /** UCP and ACP: the merchants it shops at for each person. */
-  commerce?: AppCommerceSpec;
+  commerce?: AgentCommerceSpec;
   /** Signed fetch: the sites it reads pages of, each request signed. */
-  signed_fetch?: AppSignedFetchSpec;
+  signed_fetch?: AgentSignedFetchSpec;
   /** One of a pair of examples: a PACT business, or the personal agent that asks it. */
-  pair?: AppPairSpec;
+  pair?: AgentPairSpec;
   /** A2A: the extensions its Agent Card advertises. */
-  a2a?: AppA2ASpec;
-  rules: AppRuleSpec[];
-  permissions: AppPermissionsSpec;
-  interface: AppInterfaceSpec;
-  tests: AppTestsSpec;
-  record: AppRecordSpec;
-  checks: AppChecksSpec;
-  deployment: AppDeploymentSpec;
+  a2a?: AgentA2ASpec;
+  rules: AgentRuleSpec[];
+  permissions: AgentPermissionsSpec;
+  interface: AgentInterfaceSpec;
+  tests: AgentTestsSpec;
+  record: AgentRecordSpec;
+  checks: AgentChecksSpec;
+  deployment: AgentDeploymentSpec;
   /** For a worker: what it works toward. */
   goal: string;
-  triggers: AppTriggerSpec[];
+  triggers: AgentTriggerSpec[];
   memory: string;
   notifications: string[];
-  decision?: AppDecisionSpec;
+  decision?: AgentDecisionSpec;
   /** What it is tried on before it is anybody's, published with it. */
-  samples: AppSamplesSpec;
+  samples: AgentSamplesSpec;
   /** What it names that is not enabled today, in sentences. */
   setup: string[];
   enabled: boolean;
@@ -2092,7 +2092,7 @@ export interface AppSpec {
   unavailable_because: string;
   tags: string[];
   icon?: string;
-  /** Its face: one emoji, shown wherever the application appears. */
+  /** Its face: one emoji, shown wherever the agent appears. */
   emoji: string;
   /**
    * Its avatar, by name: a drawing of the set people choose theirs from on
@@ -2111,8 +2111,8 @@ export interface AppSpec {
   presentation?: string;
   /**
    * The attributes it says `null` (YAML `null`, `~`): what its agent says of
-   * them is reset, not inherited (`mergeAppOntoAgent`). Read from its
-   * document, written back as `null`. agentspecs' `AppSpec.resets`.
+   * them is reset, not inherited (`mergeAgentOntoExtended`). Read from its
+   * document, written back as `null`. agentspecs' `AgentSpec.resets`.
    */
   resets?: string[];
 }
@@ -2365,10 +2365,10 @@ export interface Agentspec {
   /** Subagent delegation configuration. */
   subagents?: SubAgentsConfig;
   /**
-   * Its voice, for an agent that is not an application:
-   * the fields an Appspec says under `interface.voice`; absent when unsaid.
+   * Its voice, for an agent that is not an agent:
+   * the fields an Agentspec says under `interface.voice`; absent when unsaid.
    */
-  voice?: AppVoiceSpec;
+  voice?: AgentVoiceSpec;
   /**
    * Who it acts as: an Identity of the catalogue (`agentspecs/identities`),
    * `id` or `id:version`; absent when unsaid (the platform's default).

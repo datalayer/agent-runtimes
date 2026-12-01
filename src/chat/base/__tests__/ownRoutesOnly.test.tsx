@@ -4,10 +4,10 @@
  */
 
 /**
- * A chat whose runtime answers only the application's own routes
+ * A chat whose runtime answers only the agent's own routes
  * (OwnRoutesOnly, the release gates, round 19) — a deployment's,
  * always-on or launched by its hosted page, or an anonymous shared one — opens
- * neither the monitoring stream (`/tool-approvals/ws`: an application's
+ * neither the monitoring stream (`/tool-approvals/ws`: an agent's
  * session asks its approvals in the conversation, over its ui socket) nor
  * the sandbox's socket (`/configure/sandbox/ws`, the header's indicator).
  * Both are 404s there. Any other chat opens them as before.
@@ -87,13 +87,13 @@ async function mount(extra: Partial<ProtocolConfig>) {
         <ChatBase
           protocol={{
             type: 'ag-ui',
-            endpoint: `${SERVER}/api/v1/apps/agents/my-app/ag-ui/`,
+            endpoint: `${SERVER}/api/v1/agentspecs/agents/my-app/ag-ui/`,
             agentId: 'my-app',
             authToken: 'tok',
             configEndpoint: `${SERVER}/api/v1/configure`,
             enableConfigQuery: true,
-            uiSocket: `${SERVER.replace(/^http/, 'ws')}/api/v1/apps/ui`,
-            appSessions: `${SERVER}/api/v1/apps/sessions`,
+            uiSocket: `${SERVER.replace(/^http/, 'ws')}/api/v1/agentspecs/ui`,
+            agentSessions: `${SERVER}/api/v1/agentspecs/sessions`,
             ...extra,
           }}
           useStore={false}
@@ -109,7 +109,7 @@ async function mount(extra: Partial<ProtocolConfig>) {
 
 const paths = () => opened.map(url => new URL(url).pathname);
 
-describe('a chat held to the application’s own routes', () => {
+describe('a chat held to the agent’s own routes', () => {
   it('opens neither the monitoring stream nor the sandbox socket', async () => {
     const unmount = await mount({ ownRoutesOnly: true });
     expect(paths()).not.toContain('/api/v1/tool-approvals/ws');

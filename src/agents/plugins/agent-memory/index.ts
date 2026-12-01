@@ -7,11 +7,11 @@
  * `@datalayer/agent-plugin-agent-memory` — the capacity, as a plugin.
  *
  * Mounts the `memory-agent` agent and offers what it is worth asking. Cast
- * from the shared capacity mould; see `apps/plugins/agent-capacity`.
+ * from the shared capacity mould; see `agents/plugins/agent-capacity`.
  *
  * The openers are the spec's own.
  *
- * @module apps/plugins/agent-memory
+ * @module agents/plugins/agent-memory
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

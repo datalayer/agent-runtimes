@@ -15,7 +15,7 @@
  * with it, which a landing page that lazy-loads this workspace pays for on
  * every visit. These are the names the catalogue actually uses.
  *
- * @module apps/plugins/agents/agentIcons
+ * @module agents/plugins/agents/agentIcons
  */
 
 import {

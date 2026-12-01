@@ -15,7 +15,7 @@
  * files' checks. The company's own mail, documents and filings will need
  * its enterprise number and the mandates its owner signs.
  *
- * @module apps/plugins/belgian-federal/services
+ * @module agents/plugins/belgian-federal/services
  */
 
 export type ServiceNeed = 'none' | 'business-id';

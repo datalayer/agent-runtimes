@@ -23,7 +23,7 @@
  * screen can say so rather than failing silently — which is how this went
  * unnoticed.
  *
- * @module apps/core/surfaceRequests
+ * @module agents/core/surfaceRequests
  */
 
 /** Told which surface somebody asked for. */

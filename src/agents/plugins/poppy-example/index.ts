@@ -10,7 +10,7 @@
  * therefore enters the Agent through the same extension boundary as A2A,
  * A2UI, editors and runtime capacities—not through a page-specific switch.
  *
- * @module apps/plugins/poppy-example
+ * @module agents/plugins/poppy-example
  */
 
 import type { ComponentType } from 'react';

@@ -5,13 +5,13 @@
 
 /**
  * The agent that answers on a runtime, and the session it holds: what a host
- * asks a running agent-runtimes server before it draws an `AIApplication` in
+ * asks a running agent-runtimes server before it draws an `Agent` in
  * runtime mode on it, so that nothing is guessed.
  *
  * - **Which agent** (`GET …/api/v1/agents`): the one the host's record names,
  *   else `default`, else the first listed (`runtimeAgentAnswering`).
  * - **What it keeps** (`GET …/api/v1/runtime/status`, then
- *   `…/api/v1/apps/sessions?held=true`): a runtime that says
+ *   `…/api/v1/agentspecs/sessions?held=true`): a runtime that says
  *   `agent_sessions` keeps an agent's conversation as a session, and says
  *   the one it holds now, newest first — the one to go on with after a
  *   reload (`readRuntimeSessions`).
@@ -20,7 +20,7 @@
  * and says the agent and the session to go on with — or, in one sentence,
  * why there is none.
  *
- * @module apps/runtimeAgent
+ * @module agents/runtimeAgent
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -56,7 +56,7 @@ export type RuntimeSessions = {
  * says `agent_sessions` keeps an agent's conversation as a session; one that
  * does not say it — an older runtime — keeps none. Its version is only said,
  * never compared: a checkout says a stale one. A runtime that keeps sessions
- * also says the agent session it holds now (`…/apps/sessions?held=true`),
+ * also says the agent session it holds now (`…/agentspecs/sessions?held=true`),
  * newest first.
  *
  * Throws when the runtime does not answer: the host says so, and guesses nothing.
@@ -86,7 +86,7 @@ export async function readRuntimeSessions({
   if (said.agent_sessions !== true) {
     return { version, capable: false, held: '' };
   }
-  const held = await fetcher(`${base}/api/v1/apps/sessions?held=true`, {
+  const held = await fetcher(`${base}/api/v1/agentspecs/sessions?held=true`, {
     headers,
   });
   if (!held.ok) {

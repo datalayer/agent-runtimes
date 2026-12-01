@@ -4,11 +4,11 @@
  */
 
 /**
- * The Canvas's model of an application's surface, and
- * what its blocks are bound to, chosen from what the application's kind
+ * The Canvas's model of an agent's surface, and
+ * what its blocks are bound to, chosen from what the agent's kind
  * gives and takes.
  *
- * The surface is what the Appspec holds: A2UI's flat list of components,
+ * The surface is what the Agentspec holds: A2UI's flat list of components,
  * each naming the ones it holds by id, from `root`. The Canvas does not keep
  * a second copy of it. Every operation here takes a surface and gives the
  * next one, touching only the components it is about, in place in the list,
@@ -20,26 +20,26 @@
  * Column, a List). A block a component holds another way — a Card's body, a
  * Button's label, a tab, a Modal's trigger — is part of that component: it is
  * shown inside it, and moves and goes with it. A block in no list and held by
- * nothing is hidden: kept in the application, off the layout.
+ * nothing is hidden: kept in the agent, off the layout.
  *
  * Pure: no React, no network. What cannot be done says why, as a sentence.
  *
- * @module apps/composer/canvasModel
+ * @module agents/composer/canvasModel
  */
 
 import { VISIBLE_WHEN } from '../../components/a2ui/visibility';
 import type { ComponentSpec } from '../../types/agentspecs';
-import type { AppDraft } from './draft';
+import type { AgentDraft } from './draft';
 import {
   INTERFACE_PROTOCOL,
   ROOT_ID,
   STANDARD_INPUTS,
   childIds,
-  type AppInterface,
+  type AgentInterface,
   type InterfaceComponent,
   type InterfacePath,
   type KindInterface,
-} from './appInterface';
+} from './agentInterface';
 
 /** Where a block goes: into a container's children, at an index. */
 export type CanvasPlace = { parent: string; index: number };
@@ -64,7 +64,7 @@ export const isContainer = (node: InterfaceComponent): boolean =>
   Array.isArray(node.children);
 
 /** The surface a Canvas starts from: an empty column, the root. */
-export function startSurface(): AppInterface {
+export function startSurface(): AgentInterface {
   return {
     protocol: INTERFACE_PROTOCOL,
     composedBy: 'canvas',
@@ -73,7 +73,7 @@ export function startSurface(): AppInterface {
   };
 }
 
-const nodeOf = (surface: AppInterface, id: string): InterfaceComponent => {
+const nodeOf = (surface: AgentInterface, id: string): InterfaceComponent => {
   const node = surface.components.find(component => component.id === id);
   if (!node) {
     throw new Error(`The layout has no block named ${id}.`);
@@ -82,7 +82,10 @@ const nodeOf = (surface: AppInterface, id: string): InterfaceComponent => {
 };
 
 /** The container whose list a block is in, and where; `null` when it is in none. */
-export function placeOf(surface: AppInterface, id: string): CanvasPlace | null {
+export function placeOf(
+  surface: AgentInterface,
+  id: string,
+): CanvasPlace | null {
   for (const node of surface.components) {
     if (Array.isArray(node.children)) {
       const index = node.children.indexOf(id);
@@ -96,7 +99,7 @@ export function placeOf(surface: AppInterface, id: string): CanvasPlace | null {
 
 /** The component that holds a block otherwise than in a list (a Card's body, a Button's label). */
 const holderOf = (
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
 ): InterfaceComponent | undefined =>
   surface.components.find(
@@ -106,7 +109,7 @@ const holderOf = (
   );
 
 /** A block and every block under it, by id. */
-export function subtreeOf(surface: AppInterface, id: string): Set<string> {
+export function subtreeOf(surface: AgentInterface, id: string): Set<string> {
   const byId = new Map(surface.components.map(node => [node.id, node]));
   const found = new Set<string>();
   const visit = (at: string) => {
@@ -128,7 +131,7 @@ export function subtreeOf(surface: AppInterface, id: string): Set<string> {
  * or held by nothing). Every component of the surface is in one of the two:
  * the Canvas shows the whole spec.
  */
-export function canvasTree(surface: AppInterface | null): {
+export function canvasTree(surface: AgentInterface | null): {
   root: CanvasBlock | null;
   hidden: CanvasBlock[];
 } {
@@ -173,7 +176,7 @@ export function blocksInOrder(block: CanvasBlock | null): CanvasBlock[] {
 }
 
 /** An id for a new block of a component, that no block has: `table`, `table-2`. */
-export function newBlockId(surface: AppInterface, component: string): string {
+export function newBlockId(surface: AgentInterface, component: string): string {
   const base = component.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   const taken = new Set(surface.components.map(node => node.id));
   if (!taken.has(base)) {
@@ -192,7 +195,7 @@ export function newBlockId(surface: AppInterface, component: string): string {
  * label, a Card a column to drop into, a Modal what opens it and what it shows.
  */
 export function newBlock(
-  surface: AppInterface,
+  surface: AgentInterface,
   component: string,
   spec?: ComponentSpec,
 ): InterfaceComponent[] {
@@ -272,9 +275,9 @@ export function newBlock(
 }
 
 const withComponents = (
-  surface: AppInterface,
+  surface: AgentInterface,
   components: InterfaceComponent[],
-): AppInterface => ({
+): AgentInterface => ({
   ...surface,
   components,
 });
@@ -287,7 +290,7 @@ const withChildren = (
 ): InterfaceComponent[] =>
   components.map(node => (node.id === parent ? { ...node, children } : node));
 
-const listOf = (surface: AppInterface, parent: string): string[] => {
+const listOf = (surface: AgentInterface, parent: string): string[] => {
   const node = nodeOf(surface, parent);
   if (!Array.isArray(node.children)) {
     throw new Error(
@@ -307,11 +310,11 @@ const clamp = (index: number, length: number): number =>
  * new, and the components it is made of are added at the end of the list.
  */
 export function insertBlock(
-  surface: AppInterface,
+  surface: AgentInterface,
   component: string,
   at: CanvasPlace,
   spec?: ComponentSpec,
-): { surface: AppInterface; id: string } {
+): { surface: AgentInterface; id: string } {
   const children = listOf(surface, at.parent);
   const made = newBlock(surface, component, spec);
   const id = made[0].id;
@@ -332,7 +335,7 @@ export function insertBlock(
  * end of the layout.
  */
 export function targetFor(
-  surface: AppInterface,
+  surface: AgentInterface,
   selected: string | null,
 ): CanvasPlace {
   const node = selected
@@ -350,7 +353,7 @@ export function targetFor(
 
 /** Whether a block can go into a container: not into itself, nor into what it holds. */
 export function canMoveInto(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   parent: string,
 ): boolean {
@@ -363,10 +366,10 @@ export function canMoveInto(
  * put back on the layout this way.
  */
 export function moveBlock(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   to: CanvasPlace,
-): AppInterface {
+): AgentInterface {
   if (id === ROOT_ID) {
     throw new Error('The root holds the layout: it does not move.');
   }
@@ -402,10 +405,10 @@ export function moveBlock(
  * keyboard's and the click's way of doing what a drag does.
  */
 export function moveBy(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   delta: -1 | 1,
-): AppInterface {
+): AgentInterface {
   const from = placeOf(surface, id);
   if (!from) {
     throw new Error(
@@ -420,8 +423,8 @@ export function moveBy(
   return moveBlock(surface, id, { parent: from.parent, index });
 }
 
-/** A block taken off the layout and kept in the application: hidden. */
-export function hideBlock(surface: AppInterface, id: string): AppInterface {
+/** A block taken off the layout and kept in the agent: hidden. */
+export function hideBlock(surface: AgentInterface, id: string): AgentInterface {
   const from = placeOf(surface, id);
   if (!from) {
     throw new Error(`${id} is not on the layout: there is nothing to hide.`);
@@ -440,7 +443,10 @@ export function hideBlock(surface: AppInterface, id: string): AppInterface {
  * A block removed, and every block under it. A block another one holds
  * otherwise than in a list goes with it, and the root stays.
  */
-export function removeBlock(surface: AppInterface, id: string): AppInterface {
+export function removeBlock(
+  surface: AgentInterface,
+  id: string,
+): AgentInterface {
   if (id === ROOT_ID) {
     throw new Error('The root holds the layout: it is not removed.');
   }
@@ -469,10 +475,10 @@ export function removeBlock(surface: AppInterface, id: string): AppInterface {
  * value is `undefined`. Its id, its component and what it holds stay.
  */
 export function updateBlock(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   patch: Record<string, unknown>,
-): AppInterface {
+): AgentInterface {
   nodeOf(surface, id);
   for (const key of [
     'id',
@@ -572,7 +578,7 @@ export type LabelPlace = {
  * reader says of it (`accessibility.label`).
  */
 export function labelPlace(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   spec?: ComponentSpec,
 ): LabelPlace {
@@ -599,7 +605,7 @@ export function labelPlace(
 }
 
 /** A block's label as it reads; empty when it is bound rather than written. */
-export function labelOf(surface: AppInterface, place: LabelPlace): string {
+export function labelOf(surface: AgentInterface, place: LabelPlace): string {
   const node = nodeOf(surface, place.block);
   const value = place.accessibility
     ? isRecord(node.accessibility)
@@ -611,7 +617,7 @@ export function labelOf(surface: AppInterface, place: LabelPlace): string {
 
 /** Whether a block's label is bound to data rather than written. */
 export function labelIsBound(
-  surface: AppInterface,
+  surface: AgentInterface,
   place: LabelPlace,
 ): boolean {
   const node = nodeOf(surface, place.block);
@@ -625,10 +631,10 @@ export function labelIsBound(
 
 /** The surface with a block's label written; an empty one is taken away. */
 export function writeLabel(
-  surface: AppInterface,
+  surface: AgentInterface,
   place: LabelPlace,
   words: string,
-): AppInterface {
+): AgentInterface {
   if (!place.accessibility) {
     // A standard component's words are required of it; a property of
     // Datalayer's own left empty is not written.
@@ -711,11 +717,11 @@ export type BindingChoice = { path: string; words: string };
 
 /**
  * The template a block is inside, if any: the List that repeats it for each
- * item of a list the application publishes. Inside it, a path without a
+ * item of a list the agent publishes. Inside it, a path without a
  * leading `/` reads the item.
  */
 export function templateOf(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
 ): InterfaceComponent | null {
   for (const node of surface.components) {
@@ -774,7 +780,7 @@ export function showsList(component: string, property: string | null): boolean {
 }
 
 /**
- * What a block can show: the data the application publishes to
+ * What a block can show: the data the agent publishes to
  * its surface, in plain words (`kindInterface`). A property that shows a
  * list — a Table's rows, a Chat's messages — is offered the lists, and only
  * them; any other property one value, never a list (a List repeats over a
@@ -783,7 +789,7 @@ export function showsList(component: string, property: string | null): boolean {
  */
 export function bindingChoices(
   gives: KindInterface,
-  at?: { surface: AppInterface; id: string },
+  at?: { surface: AgentInterface; id: string },
   list = false,
 ): BindingChoice[] {
   const inside = at ? templateOf(at.surface, at.id) !== null : true;
@@ -796,8 +802,8 @@ export function bindingChoices(
 }
 
 /**
- * Where what a block sends can go: what the application takes from
- * its surface, in plain words. An application that takes nothing gives an
+ * Where what a block sends can go: what the agent takes from
+ * its surface, in plain words. An agent that takes nothing gives an
  * empty list.
  */
 export function sendChoices(gives: KindInterface): BindingChoice[] {
@@ -811,7 +817,7 @@ export function sendChoices(gives: KindInterface): BindingChoice[] {
  */
 export function twoWayChoices(
   gives: KindInterface,
-  at?: { surface: AppInterface; id: string },
+  at?: { surface: AgentInterface; id: string },
 ): BindingChoice[] {
   const shown = bindingChoices(gives, at);
   return [
@@ -850,11 +856,11 @@ const UNBOUND: Record<string, unknown> = {
  * and a component of Datalayer's own loses the key.
  */
 export function writeBinding(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   property: string,
   path: string,
-): AppInterface {
+): AgentInterface {
   const node = nodeOf(surface, id);
   if (path) {
     return updateBlock(surface, id, { [property]: { path } });
@@ -866,14 +872,14 @@ export function writeBinding(
 }
 
 /**
- * What a block can be shown on: what the application publishes or
+ * What a block can be shown on: what the agent publishes or
  * takes, in plain words — a list too, shown on while it has items. What an
  * item says is offered only to a block inside the List that repeats it, when
  * the block is given.
  */
 export function conditionChoices(
   gives: KindInterface,
-  at?: { surface: AppInterface; id: string },
+  at?: { surface: AgentInterface; id: string },
 ): BindingChoice[] {
   const inside = at ? templateOf(at.surface, at.id) !== null : true;
   const entries = [...gives.publishes, ...gives.accepts].filter(
@@ -892,16 +898,16 @@ export const conditionOf = (node: InterfaceComponent): string =>
   boundPath(node, VISIBLE_WHEN);
 
 /**
- * The surface with a block shown only while what the application publishes
+ * The surface with a block shown only while what the agent publishes
  * at a path is there — `true`, or not empty — or always (`''`). Written as
  * `visible_when`, which Datalayer's renderer reads around any block: A2UI has
  * no visibility of its own.
  */
 export function writeCondition(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   path: string,
-): AppInterface {
+): AgentInterface {
   if (id === ROOT_ID) {
     throw new Error('The root holds the layout: it is always shown.');
   }
@@ -937,11 +943,11 @@ export function actionOf(node: InterfaceComponent): BlockAction | null {
  * kept for the keys the new action takes, and dropped for the others.
  */
 export function writeAction(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   name: string,
   gives: KindInterface,
-): AppInterface {
+): AgentInterface {
   const node = nodeOf(surface, id);
   if (!name) {
     return updateBlock(surface, id, { action: undefined });
@@ -963,14 +969,14 @@ export function writeAction(
 
 /**
  * The surface with what a block's action sends under a key bound to a path
- * the application publishes or takes, or taken away (`''`).
+ * the agent publishes or takes, or taken away (`''`).
  */
 export function writeActionContext(
-  surface: AppInterface,
+  surface: AgentInterface,
   id: string,
   key: string,
   path: string,
-): AppInterface {
+): AgentInterface {
   const action = actionOf(nodeOf(surface, id));
   if (!action) {
     throw new Error(`${id} does nothing yet: choose what it does first.`);
@@ -991,21 +997,21 @@ export function writeActionContext(
 }
 
 /**
- * The surface a definition holds: its interface, which reading the Appspec
- * fills from `interface.surface` for every kind of application.
+ * The surface a definition holds: its interface, which reading the Agentspec
+ * fills from `interface.surface` for every kind of agent.
  */
 export const surfaceOfDefinition = (
-  definition: AppDraft,
-): AppInterface | null => definition.interface;
+  definition: AgentDraft,
+): AgentInterface | null => definition.interface;
 
 /**
  * A definition with its surface replaced — in the interface the decision
  * form writes the spec from, and in the spec another kind is written from —
  * so that the Canvas, the form and the YAML stay one spec.
  */
-export function withSurface<D extends AppDraft>(
+export function withSurface<D extends AgentDraft>(
   definition: D,
-  surface: AppInterface | null,
+  surface: AgentInterface | null,
 ): D {
   if (!definition.spec) {
     return { ...definition, interface: surface };

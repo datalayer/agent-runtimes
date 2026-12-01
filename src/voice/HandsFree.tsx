@@ -5,7 +5,7 @@
 
 /**
  * *Talk with it*: a conversation by voice, hands-free,
- * beside the composer's microphone where the application's voice
+ * beside the composer's microphone where the agent's voice
  * says `input: hands_free`.
  *
  * On, the microphone stays open. The words are written in the composer as
@@ -70,10 +70,10 @@ export interface HandsFreeProps {
   hearing: Hearing;
   /** The language listened to, BCP 47. */
   language: string;
-  /** Whose consent to the microphone is remembered: the application's id. */
+  /** Whose consent to the microphone is remembered: the agent's id. */
   consentKey: string;
   /**
-   * The days the application keeps what is said as sound: asked in
+   * The days the agent keeps what is said as sound: asked in
    * the first sentence, and each turn's recording sent with its words.
    */
   keepsAudio?: number;

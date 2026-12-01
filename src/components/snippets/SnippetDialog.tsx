@@ -49,7 +49,7 @@ export interface ISnippetDialogProps {
   sanitizer?: IRenderMime.ISanitizer;
 
   /**
-   * Application translator
+   * Agent translator
    */
   translator?: ITranslator;
 }

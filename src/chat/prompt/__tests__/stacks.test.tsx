@@ -202,7 +202,7 @@ describe('how a band lays out', () => {
 
 describe('a band clear of the floating assistant', () => {
   it("pads its right end by the assistant's clearance, else its own padding", () => {
-    // On an application's page the character stands in the bottom-right
+    // On an agent's page the character stands in the bottom-right
     // corner, over the right end of the composer's session controls — the
     // microphone, the voice menu, *Talk with it* — and took their clicks.
     expect(clearOfAssistant('16px')).toBe('var(--assistant-clearance, 16px)');

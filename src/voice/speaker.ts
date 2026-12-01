@@ -39,7 +39,7 @@ export interface SpeakerOptions {
   voice: string;
   language: string;
   /**
-   * The person's token, an application's principal's, a visitor's or an
+   * The person's token, an agent's principal's, a visitor's or an
    * embed's — whose deployment is the one it names.
    */
   token?: string;

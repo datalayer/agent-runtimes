@@ -84,7 +84,10 @@ const exchanged = {
   principal_uid: 'alice',
   host_uid: 'inst-1',
   deployment: { uid: 'dep-1', app_uid: 'app-1', app_name: 'Desk', version: 5 },
-  session_api: { url: `${API}/rt-1/api/v1/apps/sessions`, agent: 'agent-desk' },
+  session_api: {
+    url: `${API}/rt-1/api/v1/agentspecs/sessions`,
+    agent: 'agent-desk',
+  },
 };
 
 function sse(...events: unknown[]): Response {
@@ -146,7 +149,7 @@ describe('the host agent client', () => {
   it("exchanges the host key with the shape's place, runs the turn once on the session the runtime names and maps the thread with the shape's target", async () => {
     const session = MINTED;
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(exchanged),
       [`POST ${exchanged.session_api.url}`]: () =>
         sse(
@@ -166,8 +169,8 @@ describe('the host agent client', () => {
           { type: 'TEXT_MESSAGE_CONTENT', delta: 'is safer.' },
           { type: 'RUN_FINISHED' },
         ),
-      [`PUT ${API}/api/ai-agents/v1/apps/hosts/sessions/${session}`]: () =>
-        Response.json({ success: true }),
+      [`PUT ${API}/api/ai-agents/v1/agentspecs/hosts/sessions/${session}`]:
+        () => Response.json({ success: true }),
     });
     const hostKey = async () => 'dlhk_key';
     const client = new HttpAgentClient(
@@ -242,7 +245,7 @@ describe('the host agent client', () => {
       }),
     };
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(exchanged),
       [`POST ${exchanged.session_api.url}`]: () =>
         sse(
@@ -296,7 +299,7 @@ describe('the host agent client', () => {
   it('answers a replayed turn from the session, running nothing again', async () => {
     const thread = `${exchanged.session_api.url}/S1`;
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(exchanged),
       [`POST ${thread}/messages`]: () =>
         sse({
@@ -338,7 +341,7 @@ describe('the host agent client', () => {
   it('answers a retried first turn with the session the runtime minted then, running nothing again', async () => {
     const thread = `${exchanged.session_api.url}/${MINTED}`;
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(exchanged),
       [`POST ${exchanged.session_api.url}`]: () =>
         sse({
@@ -377,7 +380,7 @@ describe('the host agent client', () => {
 
   it('refuses a new session the runtime does not name', async () => {
     const { fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(exchanged),
       [`POST ${exchanged.session_api.url}`]: () =>
         sse({ type: 'RUN_FINISHED' }),
@@ -405,7 +408,7 @@ describe('the host agent client', () => {
       visitor: true,
     };
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(visitorAnswer),
     });
     const credentials = new HostKeyCredentials(
@@ -435,7 +438,7 @@ describe('the host agent client', () => {
 
   it("says the exchange's refusal and starts nothing", async () => {
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json({ detail: 'not linked' }, { status: 403 }),
     });
     const client = new HttpAgentClient(
@@ -482,10 +485,10 @@ describe('the host agent client', () => {
   it("maps the session again with the shape's target as the speaker, or says nothing binds", async () => {
     const session = MINTED;
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(exchanged),
-      [`PUT ${API}/api/ai-agents/v1/apps/hosts/sessions/${session}`]: () =>
-        Response.json({ success: true }),
+      [`PUT ${API}/api/ai-agents/v1/agentspecs/hosts/sessions/${session}`]:
+        () => Response.json({ success: true }),
     });
     const hostKey = async () => 'dlhk_key';
     const client = new HttpAgentClient(
@@ -501,7 +504,9 @@ describe('the host agent client', () => {
     };
     await expect(client.bindSession(session, later)).resolves.toBe(true);
     const [exchange, bind] = calls;
-    expect(exchange?.url).toBe(`${API}/api/ai-agents/v1/apps/hosts/self/token`);
+    expect(exchange?.url).toBe(
+      `${API}/api/ai-agents/v1/agentspecs/hosts/self/token`,
+    );
     expect(bind?.method).toBe('PUT');
     expect(bind?.headers.authorization).toBe('Bearer host-token');
     expect(bind?.headers[contracts.headers.host_key!]).toBe('dlhk_key');
@@ -510,10 +515,10 @@ describe('the host agent client', () => {
     });
 
     const refused = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(exchanged),
-      [`PUT ${API}/api/ai-agents/v1/apps/hosts/sessions/${session}`]: () =>
-        new Response('{}', { status: 403 }),
+      [`PUT ${API}/api/ai-agents/v1/agentspecs/hosts/sessions/${session}`]:
+        () => new Response('{}', { status: 403 }),
     });
     await expect(
       new HttpAgentClient(
@@ -556,7 +561,7 @@ describe('the host agent client', () => {
     const stop = `${exchanged.session_api.url}/S1/stop`;
     for (const status of [200, 409]) {
       const { fetchImplementation } = wire({
-        [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+        [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
           Response.json(exchanged),
         [`POST ${stop}`]: () => new Response('{}', { status }),
       });
@@ -598,11 +603,11 @@ describe('agUiEventsOf', () => {
 });
 
 describe("an application's starters", () => {
-  const current = `${API}/rt-1/api/v1/apps/current`;
+  const current = `${API}/rt-1/api/v1/agentspecs/current`;
 
   function startersOf(answers: Record<string, () => Response>) {
     const { calls, fetchImplementation } = wire({
-      [`POST ${API}/api/ai-agents/v1/apps/hosts/self/token`]: () =>
+      [`POST ${API}/api/ai-agents/v1/agentspecs/hosts/self/token`]: () =>
         Response.json(exchanged),
       ...answers,
     });
@@ -730,7 +735,7 @@ describe('DevelopmentCredentials', () => {
     expect(session).toMatchObject({
       agent: 'a',
       deploymentUid: 'dep-1',
-      sessionApiUrl: 'https://rt.example/api/v1/apps/sessions',
+      sessionApiUrl: 'https://rt.example/api/v1/agentspecs/sessions',
     });
   });
 });

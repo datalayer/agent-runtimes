@@ -25,7 +25,7 @@
  * Mounted by the preset for a visitor only (`runAsAnonymous`), with the
  * names of what the visitor does not get of the agent's UI (`disabledUiOf`).
  *
- * @module apps/plugins/limited-preview
+ * @module agents/plugins/limited-preview
  */
 
 import type { JSX } from 'react';

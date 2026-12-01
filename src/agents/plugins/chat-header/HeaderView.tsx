@@ -10,7 +10,7 @@
  * pulls the kernel indicator and its friends, and the plugin's module
  * should stay a manifest.
  *
- * @module apps/plugins/chat-header/HeaderView
+ * @module agents/plugins/chat-header/HeaderView
  */
 
 import type { JSX } from 'react';

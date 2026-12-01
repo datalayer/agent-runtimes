@@ -18,7 +18,7 @@
  * the reply rather than one tab away — and this view holds the point they
  * arrive through without knowing what either of them is.
  *
- * @module apps/plugins/chat/ChatView
+ * @module agents/plugins/chat/ChatView
  */
 
 import type { JSX } from 'react';
@@ -202,7 +202,7 @@ import {
   threadOfVisit,
 } from '../../agents/threads';
 import { openThread, THREAD_WORDS } from '../../../portable/thread';
-import { appSessionsClient } from '../../../portable/sessions';
+import { agentSessionsClient } from '../../../portable/sessions';
 import {
   SessionActionsMenu,
   SessionStateLine,
@@ -239,7 +239,7 @@ type ChatControls = {
   thread: () => string;
   /** Stops the agent's voice: the chat's own speaker. */
   stopSpeaking?: () => void;
-  /** Spoken over: the run ends, an application's session stays open. */
+  /** Spoken over: the run ends, an agent's session stays open. */
   interrupt?: () => void;
   /** How loud that speaker plays now, 0 to 1: hands-free's barge-in is gated on it. */
   voiceLevel?: () => number;
@@ -258,7 +258,7 @@ type ChatControls = {
 const FULLSCREEN_HINT_PERIOD_MS = 1400;
 
 /**
- * An application's face in the empty state: the page's size of the three a
+ * An agent's face in the empty state: the page's size of the three a
  * face is drawn at (`--agent-face-large`, 72px).
  */
 const FACE_LARGE = parseInt(agentShapeVars['--agent-face-large'], 10);
@@ -277,7 +277,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const iamTokenRef = useRef<string | undefined>(undefined);
   const { setViewControls } = workspace;
   /*
-   * Say the thread a message goes on to the workspace: an application's
+   * Say the thread a message goes on to the workspace: an agent's
    * thread is its session on the runtime, which the Rules card's *This
    * session* reads. Through a ref, as the senders below are built once.
    */
@@ -481,7 +481,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    */
   const handleDisplayItemsChange = useCallback(
     (items: Array<ChatMessage | ToolCallMessage>) => {
-      // The newest tool call, for an application's line of status.
+      // The newest tool call, for an agent's line of status.
       const { open, pendingApproval } = presenceToolOf(items);
       setPresenceTool(previous =>
         previous.open === open && previous.pendingApproval === pendingApproval
@@ -632,7 +632,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * stopped deployment, a visitor's turns all taken. Set below.
    */
   const hostClosedRef = useRef<string | undefined>(undefined);
-  /** What goes with every run (an application's modes), read when it is sent. */
+  /** What goes with every run (an agent's modes), read when it is sent. */
   // How the words in the composer were heard, when they were said.
   const spokenRef = useRef<SpokenMetadata | undefined>(undefined);
   const runProps = useContributions(AgentRunProps);
@@ -641,11 +641,11 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * Every message that goes to the agent goes through here: the composer's
    * (through the workspace's dispatch and the prompt channel), a host's, and
-   * one sent from the application's page (`viewControls.send`) — so each
+   * one sent from the agent's page (`viewControls.send`) — so each
    * begins its turn, and a page reading the turn sees it asked and answered.
    *
    * What the page did besides the message goes with it as AG-UI's
-   * `forwardedProps` (`agent`): the application's session takes a
+   * `forwardedProps` (`agent`): the agent's session takes a
    * file there. An agent turned in this page has no session: one that runs
    * its code in the page's sandbox has the files put there, and the message
    * names them; to any other no file is handed — said, rather
@@ -677,7 +677,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       ) {
         const sandbox = pageSandboxRef.current;
         if (!sandbox) {
-          return 'A file is given to an application running on a runtime: run it on Datalayer or on your machine to give it one.';
+          return 'A file is given to an agent running on a runtime: run it on Datalayer or on your machine to give it one.';
         }
         let files: SandboxFile[];
         try {
@@ -1114,14 +1114,14 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const blueprintSpecId = blueprint?.specId;
   /*
    * An agent of the catalogue or a Cog's, as a runtime resolves it: an
-   * application on a Cog looked up among the agentspecs alone was turned in
+   * agent on a Cog looked up among the agentspecs alone was turned in
    * the page with no instructions at all.
    */
   const spec =
     resolveAgentspec(member?.specId ?? agentId) ??
     (blueprintSpecId ? resolveAgentspec(blueprintSpecId) : undefined);
   /*
-   * The blueprint's words and model — an application's — on top of its
+   * The blueprint's words and model — an agent's — on top of its
    * spec's, for the agent it contributes; never for a team's member.
    */
   const blueprintTurn = member ? undefined : blueprint;
@@ -1169,7 +1169,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     const hidden = new Set(hiddenOpeners ?? []);
     const offered = <T extends { text: string }>(items: T[]): T[] =>
       hidden.size === 0 ? items : items.filter(item => !hidden.has(item.text));
-    // What a plugin offers live (an application's profile's starters)
+    // What a plugin offers live (an agent's profile's starters)
     // wins over what was contributed when the reactor was built.
     if (liveOpeners) {
       return offered(liveOpeners);
@@ -1356,7 +1356,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const agentServerUrl = agentServerOf(workspace.sandbox, workspace.serverUrl);
   const sessionsClient = useMemo(
     () =>
-      appSessionsClient({
+      agentSessionsClient({
         baseUrl: agentServerUrl ?? '',
         getAccessToken: () => iamTokenRef.current,
         fetch: (input, init) => fetch(input, init),
@@ -1374,7 +1374,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    */
   /*
    * The commands the composer lists while `/` is typed: those contributed for
-   * it, an application's. Picking one writes `/<name> `, and the
+   * it, an agent's. Picking one writes `/<name> `, and the
    * workspace runs it when the message is sent.
    */
   const commands = useContributions(AgentCommand);
@@ -1435,7 +1435,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * server-backed agent authenticates itself, and minting a visitor's one
    * trial key for it would start a clock against a conversation that never
    * spends it. A visitor's key names what it is for (`visitorForOf`): the
-   * models it is served are that application's, team's or scene's.
+   * models it is served are that agent's, team's or scene's.
    */
   const visitorFor = visitorForOf(
     reactor.getConfig<AgentsConfig>(AGENTS_PLUGIN_NAME),
@@ -1461,7 +1461,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const expiredKeyIsTemporary = !signedInUser;
   /*
    * What its host said of whether there is anything to talk to
-   * (`ChatAvailabilityProvider`): an application whose model is not offered
+   * (`ChatAvailabilityProvider`): an agent whose model is not offered
    * or not served is switched off with the reason, by the
    * Studio's Preview and the hosted page, rather than left unanswered.
    */
@@ -1479,7 +1479,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       ? noRuntimeSaid(workspace.sandbox, chatText)
       : undefined;
   /*
-   * Without an account the application runs on the anonymous shared
+   * Without an account the agent runs on the anonymous shared
    * runtime, which answers a visitor's token for it and nobody signed in.
    */
   const visitors =
@@ -1488,7 +1488,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   /*
    * Run as an anonymous visitor (the user, 15 November 2026): the prompt
    * closed while the temporary key is asked for and checked — minted, and
-   * the application's agent made on the Anonymous Shared Runtime — then open until
+   * the agent's base agent made on the Anonymous Shared Runtime — then open until
    * the turns the host counts or the conversation's minutes are spent.
    */
   const anonymousConfig = config?.anonymous;
@@ -1701,31 +1701,31 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   }, [suggestion]);
 
   /*
-   * An application's session checks who is calling: its
+   * An agent's session checks who is calling: its
    * chat says so with the person's token. The embed hands its own.
    */
   /*
-   * Whether its host runs an application here, said by the host — not by
-   * whether the application's plugin is up: while its runtime does not hold
+   * Whether its host runs an agent here, said by the host — not by
+   * whether the agent's plugin is up: while its runtime does not hold
    * it, its page plugin stands down, and its chat is then never sent
    * to the runtime's bare agent route — on the Anonymous Shared Runtime one that is
-   * not published. It speaks to the application's session API,
+   * not published. It speaks to the agent's session API,
    * whose refusal says why.
    */
   const hostCreatePayload =
     reactor.getConfig<AgentsConfig>(AGENTS_PLUGIN_NAME)?.datalayerCreatePayload;
-  const runsApp = Boolean(
+  const runsAgent = Boolean(
     blueprintTurn?.createPayload?.app_spec || hostCreatePayload?.app_spec,
   );
   // The deployment its host runs, if it runs one: its agent is every visitor's.
   const deploymentUid = deploymentOfPayload(hostCreatePayload);
   const memberToken = useIAMStore(state => state.token);
   /*
-   * Without an account the application runs on the anonymous shared
+   * Without an account the agent runs on the anonymous shared
    * runtime, which answers a visitor's token for it and nobody signed in.
    */
   // `visitors` and `visitor` are read above, with the anonymous visitor's state.
-  // An embedded application's own token, for a visitor the platform does
+  // An embedded agent's own token, for a visitor the platform does
   // not know: it runs a session of its deployment, and no more.
   const embedToken =
     reactor.getConfig<AgentsConfig>(AGENTS_PLUGIN_NAME)?.embedToken;
@@ -1733,11 +1733,11 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   iamTokenRef.current = iamToken || undefined;
   /*
    * The token the agent's server takes for what is asked of it: the person's
-   * on a Datalayer runtime and for an application, the host's for its own
+   * on a Datalayer runtime and for an agent, the host's for its own
    * server (`AgentsConfig.serverToken`), none for a server on this machine.
    */
   const personToken =
-    runsApp || workspace.sandbox.target === 'datalayer'
+    runsAgent || workspace.sandbox.target === 'datalayer'
       ? iamToken || undefined
       : undefined;
   const agentServerToken =
@@ -1755,32 +1755,32 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     [config?.voice, iamToken],
   );
   /*
-   * A deployment's runtime, and the visitors', answer only the application's
+   * A deployment's runtime, and the visitors', answer only the agent's
    * own routes (OwnRoutesOnly, the release gates): its chat calls
    * nothing else — Stop is its session's, no monitoring stream, no sandbox
    * socket, no runtime-wide model switch. A Preview runs on the Maker's.
    */
   const ownRoutesOnly = Boolean(deploymentUid || visitors);
   /*
-   * What an application runs with, for its composer's dots and menus: its
+   * What an agent runs with, for its composer's dots and menus: its
    * agent's MCP servers, skills and models, each with its state, read from
-   * its runtime (`/api/v1/apps/agents/{agent}/equipment`, the models' own
+   * its runtime (`/api/v1/agentspecs/agents/{agent}/equipment`, the models' own
    * read), its spec until the runtime answers. Its servers and skills are
-   * switched in the conversation; its model is the application's, read only.
+   * switched in the conversation; its model is the agent's, read only.
    */
-  const equipmentShown = Boolean(presence) && runsApp && !inPage;
+  const equipmentShown = Boolean(presence) && runsAgent && !inPage;
   const equipment = useEquipment({
     agentServerUrl,
     agentId,
     token: iamToken || undefined,
-    specId: appAgentOf(
+    specId: agentToSpeakToOf(
       blueprintTurn?.createPayload?.app_spec ?? hostCreatePayload?.app_spec,
     ),
     enabled: equipmentShown,
   });
-  if (ownRoutesOnly && !runsApp) {
+  if (ownRoutesOnly && !runsAgent) {
     throw new Error(
-      'A deployment’s page runs its application: its host gave no app_spec.',
+      'A deployment’s page runs its agent: its host gave no app_spec.',
     );
   }
   /*
@@ -1820,7 +1820,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       actionThread ??
       threadOfVisit(
         config?.thread ??
-          (deepLinked && runsApp
+          (deepLinked && runsAgent
             ? { id: deepLinked, messages: [], fromRuntime: true }
             : undefined),
         deploymentUid,
@@ -1830,7 +1830,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       actionThread,
       config?.thread,
       deepLinked,
-      runsApp,
+      runsAgent,
       deploymentUid,
       visitThreadId,
     ],
@@ -1844,7 +1844,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     givenThread?.fromRuntime && openedThread?.given !== givenThread.id,
   );
   useEffect(() => {
-    if (!givenThread?.fromRuntime || !runsApp || !agentServerUrl) {
+    if (!givenThread?.fromRuntime || !runsAgent || !agentServerUrl) {
       return;
     }
     let current = true;
@@ -1867,7 +1867,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
           return;
         } catch (error) {
           failure = error instanceof Error ? error.message : String(error);
-          // The runtime may still be making the application's agent.
+          // The runtime may still be making the agent's base agent.
           await new Promise(resolve => setTimeout(resolve, 1500));
         }
       }
@@ -1891,7 +1891,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   }, [
     givenThread?.id,
     givenThread?.fromRuntime,
-    runsApp,
+    runsAgent,
     agentServerUrl,
     agentId,
     iamToken,
@@ -1926,7 +1926,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     Boolean(workspace.thread && workspace.thread === threadUid) ||
     sentOn.current === threadUid;
   useEffect(() => {
-    if (!runsApp || !agentServerUrl || !threadUid || busy || !held) {
+    if (!runsAgent || !agentServerUrl || !threadUid || busy || !held) {
       return undefined;
     }
     let current = true;
@@ -1938,7 +1938,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       current = false;
     };
   }, [
-    runsApp,
+    runsAgent,
     agentServerUrl,
     threadUid,
     busy,
@@ -2030,7 +2030,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
             // composer's pulse draw an in-page delegation like any other.
             onSubagentEvent: event =>
               agentRuntimeStore.getState().appendSubagentEvent(event),
-            // An application's modes: the options sent with a
+            // An agent's modes: the options sent with a
             // run tell it their instructions, on the model one names, as
             // its session API does on a runtime.
             modeEffect: blueprintTurn?.modeEffect,
@@ -2038,12 +2038,12 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         : agentServerUrl !== undefined
           ? {
               type: 'ag-ui',
-              // An application's agent is spoken to through its session API:
+              // An agent's base agent is spoken to through its session API:
               // each thread a session, recorded under its uid,
-              // run in the name the application runs in, and taking what the
+              // run in the name the agent runs in, and taking what the
               // page did besides the message — the same AG-UI events back.
-              endpoint: runsApp
-                ? `${agentServerUrl}/api/v1/apps/agents/${encodeURIComponent(agentId)}/ag-ui/`
+              endpoint: runsAgent
+                ? `${agentServerUrl}/api/v1/agentspecs/agents/${encodeURIComponent(agentId)}/ag-ui/`
                 : `${agentServerUrl}/api/v1/ag-ui/${agentId}/`,
               // The runtime's routes take the agent server's token: the
               // person's, else the host's for its own server (a Local or
@@ -2053,13 +2053,13 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               aiAgentsToken: personToken ?? null,
               // Its session's ui channel (RU-W): what its answers
               // show, its steps and its elements, beside the run's text.
-              ...(runsApp
+              ...(runsAgent
                 ? {
-                    uiSocket: `${agentServerUrl.replace(/^http/, 'ws')}/api/v1/apps/ui`,
+                    uiSocket: `${agentServerUrl.replace(/^http/, 'ws')}/api/v1/agentspecs/ui`,
                     // Its files, uploaded before what names them.
-                    uiFiles: `${agentServerUrl}/api/v1/apps/agents/${encodeURIComponent(agentId)}/files`,
+                    uiFiles: `${agentServerUrl}/api/v1/agentspecs/agents/${encodeURIComponent(agentId)}/files`,
                     // Each thread a session: Stop is its session's.
-                    appSessions: `${agentServerUrl}/api/v1/apps/sessions`,
+                    agentSessions: `${agentServerUrl}/api/v1/agentspecs/sessions`,
                     ...(ownRoutesOnly ? { ownRoutesOnly: true } : {}),
                   }
                 : {}),
@@ -2082,7 +2082,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
       blueprintTurn,
       activeModel,
       agentServerUrl,
-      runsApp,
+      runsAgent,
       personToken,
       agentServerToken,
       ownRoutesOnly,
@@ -2116,7 +2116,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * The MCP servers' live status and the conversation's switches, over the
    * runtime's monitoring stream (opened by `ChatBase`): the host's status
    * when it feeds one. Without that stream — a runtime held to the
-   * application's own routes opens none — an application's switches go
+   * agent's own routes opens none — an agent's switches go
    * through its session API instead (`conversationSwitches`, below).
    */
   const storeMcpStatus = useAgentRuntimeMcpStatus();
@@ -2128,7 +2128,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     servers: configQuery.data?.mcpServers ?? [],
   });
   const viaStream = wsState === 'connected';
-  const viaSessionApi = !viaStream && runsApp && Boolean(agentServerUrl);
+  const viaSessionApi = !viaStream && runsAgent && Boolean(agentServerUrl);
   // `undefined` until the runtime answers: its answer is then the list.
   const [catalogModels, setCatalogModels] = useState<ModelConfig[] | undefined>(
     undefined,
@@ -2269,7 +2269,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     [skillsQuery.data],
   );
   /*
-   * An application's switches through its session API (the user, 19
+   * An agent's switches through its session API (the user, 19
    * November 2026), where no monitoring stream is open — the anonymous shared
    * runtime, a deployment's: for this conversation alone, read once its
    * session is held and again after each turn, a refused one said.
@@ -2306,7 +2306,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const selectModel = useCallback(
     async (model: string) => {
       if (ownRoutesOnly) {
-        // Runtime-wide, and not the application's own: never offered here.
+        // Runtime-wide, and not the agent's own: never offered here.
         throw new Error(
           'A deployment’s chat does not switch its runtime’s model.',
         );
@@ -2455,7 +2455,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // Hands-free: the run in progress, stopped when
               // the person speaks over it, and the answer marked interrupted.
               running={busy}
-              // Spoken over, the application's session stays open.
+              // Spoken over, the agent's session stays open.
               onStopRun={() =>
                 (
                   controlsRef.current?.interrupt ?? controlsRef.current?.stop
@@ -2464,7 +2464,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               onInterrupted={() => controlsRef.current?.markInterrupted()}
               onInterimChange={setVoiceInterim}
               // The menu offers when answers are heard where the
-              // application lets them be.
+              // agent lets them be.
               answers={Boolean(
                 config?.voice?.output &&
                 config.voice.output !== 'off' &&
@@ -2482,7 +2482,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         </>
       ) : undefined,
     /*
-      An application's conversation keeps no agent chooser, no model
+      An agent's conversation keeps no agent chooser, no model
       chooser and no tools list under its composer: its builder chose them
       in its spec, and its model is listed to read (`equipment`). Its MCP
       servers and skills are listed and switched like an agent's chat's, in
@@ -2505,7 +2505,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     decisions,
     selectedModel: activeModel,
     onModelSelect: model => void selectModel(model),
-    // An anonymous application still explains all the equipment its fixed
+    // An anonymous agent still explains all the equipment its fixed
     // agent may use. The list belongs in the footer; only the compact dots in
     // the writing area stand down below.
     showToolsMenu:
@@ -2566,7 +2566,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     isA2AProtocol: false,
     hasConfigData: !!configQuery.data,
     hasSkillsData: !!skillsQuery.data,
-    // An application's equipment, as its runtime says it.
+    // An agent's equipment, as its runtime says it.
     ...(equipmentShown ? { equipment } : {}),
     switchesLocked,
   };
@@ -2790,7 +2790,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
             </Text>
           ) : (
             <ChatBase
-              // The theme it wears, when the host names one (an application's).
+              // The theme it wears, when the host names one (an agent's).
               themeVariant={config?.themeVariant}
               themeOverrides={config?.themeOverrides}
               colorMode={config?.colorMode}
@@ -2798,7 +2798,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // or one opened from the person's history.
               key={chatThread?.id}
               thread={chatThread}
-              // Its voice, when its host gives one (an application's `interface.voice`):
+              // Its voice, when its host gives one (an agent's `interface.voice`):
               // the microphone in the
               // composer, its answers heard.
               voice={askedVoice}
@@ -2814,7 +2814,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                 server: sent with each run and executed here when it calls
                 one. An in-page agent is handed them in its protocol instead
                 (above); given to both, each would run twice. Without this an
-                embedded application's run carried no tool at all (seen
+                embedded agent's run carried no tool at all (seen
                 2026-10-10: `toolsForRequest: []`).
               */
               frontendTools={inPage ? undefined : pageTools}
@@ -2863,7 +2863,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // What the workspace leads the title bar with: its left
               // panel's toggle, on the side the panel opens from.
               headerLeading={workspace.chatHeaderLeading}
-              // An application says what it is doing, in plain words, beside
+              // An agent says what it is doing, in plain words, beside
               // its name; an agent's chat keeps its header as it is.
               headerContent={
                 // Not *Ready* with no runtime: the header says why instead.
@@ -2883,7 +2883,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                 ) : undefined
               }
               emptyState={{
-                // An application's own face, at the page's size of the three:
+                // An agent's own face, at the page's size of the three:
                 // the thing a person's eye lands on first.
                 icon: presence?.face ? (
                   <span
@@ -3042,7 +3042,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                    opens — nothing for a thread that is no session; with the
                    session's state words and where it comes from.
                    */
-                ...(runsApp && agentServerUrl
+                ...(runsAgent && agentServerUrl
                   ? [
                       {
                         key: 'session-state',
@@ -3199,9 +3199,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               onLoadingChange={handleLoadingChange}
               /* Each turn's row offers what the registry places on a turn:
                  *Clone from here*, naming the turn — under the
-                 person's message, for an application's session only. */
+                 person's message, for an agent's session only. */
               renderMessageFooter={
-                runsApp && agentServerUrl
+                runsAgent && agentServerUrl
                   ? (message, at) =>
                       message.role === 'user' ? (
                         <TurnActions
@@ -3219,7 +3219,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
             />
           )}
         </Box>
-        {/* With no title bar (an application's chat), what plugins put in it
+        {/* With no title bar (an agent's chat), what plugins put in it
             is still mounted, out of sight: some hold the chat's `send` there
             for their cards — *I have signed in: check again*, a surface's
             submit — and without it those cards could never send. */}
@@ -3439,8 +3439,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
  * Rendered only when a plugin contributed one — a chat on its own has nothing
  * to pick between, and a control with a single option is noise.
  */
-/** The agent an application's spec names (`shopper:0.0.1`), if it names one. */
-function appAgentOf(appSpec: unknown): string | undefined {
+/** The agent an agent's spec names (`shopper:0.0.1`), if it names one. */
+function agentToSpeakToOf(appSpec: unknown): string | undefined {
   const agent = (appSpec as { agent?: unknown } | null | undefined)?.agent;
   return typeof agent === 'string' && agent ? agent : undefined;
 }

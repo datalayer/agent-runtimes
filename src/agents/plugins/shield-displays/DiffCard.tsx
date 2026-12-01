@@ -10,7 +10,7 @@
  * reads is `portable/displays`' (`protocolDisplayOf`, `unifiedDiffLines`),
  * so the phone draws the same thing from the same contract.
  *
- * @module apps/plugins/shield-displays/DiffCard
+ * @module agents/plugins/shield-displays/DiffCard
  */
 
 import type { JSX } from 'react';

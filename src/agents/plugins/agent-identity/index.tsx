@@ -8,15 +8,15 @@
  * bar: the agent's emoji, its name and what it does, from its presentation
  * (`specs/agentPresentations`), in place of the name the chat draws itself
  * (`AgentSlots.chatHeaderTitle`). The agent is the one the workspace runs —
- * its application's (`AgentBlueprint`), else the workspace's agent id — and
+ * its agent's (`AgentBlueprint`), else the workspace's agent id — and
  * one that says no presentation is refused. The status beside it (*Ready*)
  * and the (i) stay the chat's.
  *
- * A host adds it to the application it shows
- * (`<AIApplication renderer={{ plugins: [AgentIdentityPlugin] }} />`); no
- * Appspec names it. Its view loads lazily, so this module stays a manifest.
+ * A host adds it to the agent it shows
+ * (`<Agent renderer={{ plugins: [AgentIdentityPlugin] }} />`); no
+ * Agentspec names it. Its view loads lazily, so this module stays a manifest.
  *
- * @module apps/plugins/agent-identity
+ * @module agents/plugins/agent-identity
  */
 
 import { lazy, Suspense, type JSX } from 'react';

@@ -12,7 +12,7 @@
  * public demo has no runtime of its own; its notebook and its document's
  * cells run here, and nothing leaves the visitor's browser.
  *
- * @module apps/pageTools/usePageKernel
+ * @module agents/pageTools/usePageKernel
  */
 
 import type { ServiceManager } from '@jupyterlab/services';

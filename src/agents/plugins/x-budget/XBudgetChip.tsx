@@ -10,7 +10,7 @@
  * person not signed in, nor when it could not be read (the guardrail's own
  * refusal says it in the conversation when it applies).
  *
- * @module apps/plugins/x-budget/XBudgetChip
+ * @module agents/plugins/x-budget/XBudgetChip
  */
 
 import type { JSX } from 'react';

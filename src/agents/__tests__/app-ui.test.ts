@@ -4,11 +4,11 @@
  */
 
 /**
- * The UI plugins an application is drawn with (R8), one mapping
+ * The UI plugins an agent is drawn with (R8), one mapping
  * in two languages: `uiFor` and agentspecs' `ui_for` are held to the same
  * cases, the fixture `agent_runtimes/tests/fixtures/app_ui.json`, which the
  * Python test (`agent_runtimes/tests/test_app_ui.py`) reads too. A new blank
- * application starts with its kind's, and each application of the catalogue
+ * agent starts with its kind's, and each agent of the catalogue
  * lists what `uiOf` says of its spec.
  */
 
@@ -16,21 +16,21 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
-  APP_KINDS,
-  emptyAppspec,
+  AGENT_KINDS,
+  emptyAgentspec,
   uiFor,
   uiOf,
   uiProblems,
-} from '../agents/appspec';
-import { APP_CATALOGUE } from '../../specs/apps';
+} from '../agents/agentspec';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import { UI_CATALOGUE } from '../../specs/ui';
 import { getFrontendToolSpec } from '../../specs/frontendTools';
-import type { AppKind, AppLayout, UiChoice } from '../../types/agentspecs';
+import type { AgentKind, AgentLayout, UiChoice } from '../../types/agentspecs';
 
 interface UiCase {
   name: string;
-  kind: AppKind;
-  layout?: AppLayout;
+  kind: AgentKind;
+  layout?: AgentLayout;
   outputs: string[];
   signs_in: boolean;
   own_components: boolean;
@@ -46,7 +46,7 @@ const CASES = (
   ) as { cases: UiCase[] }
 ).cases;
 
-describe('the UI plugins an application is drawn with (R8)', () => {
+describe('the UI plugins an agent is drawn with (R8)', () => {
   it.each(CASES.map(c => [c.name, c] as const))('%s', (_name, c) => {
     expect(
       uiFor(c.kind, {
@@ -58,22 +58,22 @@ describe('the UI plugins an application is drawn with (R8)', () => {
     ).toEqual(c.ui);
   });
 
-  it.each(APP_KINDS)('a blank %s starts with its kind’s', kind => {
-    const app = emptyAppspec(kind);
+  it.each(AGENT_KINDS)('a blank %s starts with its kind’s', kind => {
+    const app = emptyAgentspec(kind);
     expect(app.ui).toEqual(uiFor(kind));
     expect(uiProblems(app)).toEqual([]);
   });
 
-  it.each(Object.keys(APP_CATALOGUE))(
+  it.each(Object.keys(AGENT_CATALOGUE))(
     '%s lists what its spec says it is drawn with',
     id => {
-      // A header UI is the application's own addition (its agent's title
+      // A header UI is the agent's own addition (its agent's title
       // bar), beside what its kind is drawn with; so is a page UI, which
       // hands its agent the frontend tool set of its own id (a deck, a sheet),
       // and the Composer's button, which a demo adds to show how it is built
       // (21 November 2026).
       expect(
-        APP_CATALOGUE[id].ui.filter(
+        AGENT_CATALOGUE[id].ui.filter(
           choice =>
             !UI_CATALOGUE[choice.plugin]?.header &&
             !getFrontendToolSpec(choice.plugin) &&
@@ -81,7 +81,7 @@ describe('the UI plugins an application is drawn with (R8)', () => {
             choice.plugin !== 'page-notebook' &&
             choice.plugin !== 'composer-portal',
         ),
-      ).toEqual(uiOf(APP_CATALOGUE[id]));
+      ).toEqual(uiOf(AGENT_CATALOGUE[id]));
     },
   );
 });

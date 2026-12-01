@@ -582,7 +582,7 @@ describe('Runtimes Environments API', () => {
 
 const encoder = new TextEncoder();
 
-/** What the build log routes answered for one build, recorded from Runtimes' in-memory app. */
+/** What the build log routes answered for one build, recorded from Runtimes' in-memory agent. */
 const FIXTURES = join(
   __dirname,
   '..',

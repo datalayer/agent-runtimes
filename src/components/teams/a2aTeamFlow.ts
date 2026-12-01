@@ -64,7 +64,7 @@ export function flowEnds(
 /**
  * A member's connection, as the graph draws it: an MCP server it reaches,
  * with its mark, and the tools that are its (`teamConnectionsOf` reads them
- * from the member's Appspec and the server's spec).
+ * from the member's Agentspec and the server's spec).
  */
 export type A2ATeamConnection = {
   /** The MCP server's id: `odoo-accounting`. */

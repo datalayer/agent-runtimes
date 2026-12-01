@@ -5,7 +5,7 @@
 
 /**
  * The language the chat speaks in: the one its host says — the
- * `language` of `AppRenderer` and of the embed — else the browser's.
+ * `language` of `AgentRenderer` and of the embed — else the browser's.
  *
  * @module chat/ChatLanguage
  */

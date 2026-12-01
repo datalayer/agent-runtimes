@@ -91,9 +91,9 @@ function makeEntry(
   };
 }
 
-/** Why an `AIApplication` has no Browser or bare Jupyter target. */
+/** Why an `Agent` has no Browser or bare Jupyter target. */
 const AI_APPLICATION_RUNS_ON =
-  'An AIApplication runs on an agent-runtimes server (Local) or a Datalayer runtime.';
+  'An Agent runs on an agent-runtimes server (Local) or a Datalayer runtime.';
 
 /**
  * Central examples registry. Keep all example definitions in this list so
@@ -281,10 +281,10 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     ['example', 'agent', 'inference', 'provider', 'runtime'],
   ),
   makeEntry(
-    'AgentApplicationExample',
-    () => import('./AgentApplicationExample'),
-    'An extensible AI application: AIApplication with an Appspec written in the page or named from the catalogue, run where the header says (Local or Datalayer), composed of the chat, the plugins manager (the plug button in its footer, which lists every plugin it runs), the presentation plugin and a plugin of its own in the title bar and the right panel.',
-    ['example', 'app', 'ai-application', 'plugins', 'extensible'],
+    'AgentUiExample',
+    () => import('./AgentUiExample'),
+    'An extensible AI agent: Agent with an Agentspec written in the page or named from the catalogue, run where the header says (Local or Datalayer), composed of the chat, the plugins manager (the plug button in its footer, which lists every plugin it runs), the presentation plugin and a plugin of its own in the title bar and the right panel.',
+    ['example', 'app', 'ai-agent', 'plugins', 'extensible'],
     { browser: AI_APPLICATION_RUNS_ON, jupyter: AI_APPLICATION_RUNS_ON },
   ),
   makeEntry(
@@ -297,13 +297,13 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
   makeEntry(
     'AgentComputerExample',
     () => import('./AgentComputerExample'),
-    'An application beside its computer: what its agent ran on its sandbox, its files, and Take over and Hand back (R-23).',
+    'An agent beside its computer: what its agent ran on its sandbox, its files, and Take over and Hand back (R-23).',
     ['example', 'agent', 'app', 'computer', 'sandbox'],
     {
       browser:
         'Its computer is a sandbox on a server: its browser, files and shell cannot run in this page.',
       jupyter:
-        'An anonymous Jupyter server brings no agent, and an application needs one.',
+        'An anonymous Jupyter server brings no agent, and an agent needs one.',
     },
   ),
   makeEntry(
@@ -372,7 +372,7 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
   makeEntry(
     'AgentA2ATeamExample',
     () => import('./AgentA2ATeamExample'),
-    'Two applications as a team over A2A: Sales in the browser (@a2a-js/sdk) asks Accounting on a runtime (fasta2a, Odoo read only), each an Office Assistant character.',
+    'Two agents as a team over A2A: Sales in the browser (@a2a-js/sdk) asks Accounting on a runtime (fasta2a, Odoo read only), each an Office Assistant character.',
   ),
   makeEntry(
     'ProtocolSignedRequestsExample',

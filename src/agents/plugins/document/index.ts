@@ -9,7 +9,7 @@
  * The same shape as the notebook plugin, contributed to the same point: an
  * editor the conversation is about, not an alternative to it.
  *
- * @module apps/plugins/document
+ * @module agents/plugins/document
  */
 
 import { FileIcon } from '@primer/octicons-react';

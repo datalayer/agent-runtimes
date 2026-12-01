@@ -120,7 +120,7 @@ export type AgentRuntimeData = {
   /** Contents attachments the runtime mounts, as recorded on its pod. */
   content_attachments?: RuntimeContentAttachment[];
   /**
-   * What it runs, as the Operator says it (`application`, `agent`,
+   * What it runs, as the Operator says it (`agent`, `agent`,
    * `sandbox`); absent only on a remote runtimes service's row.
    */
   kind?: IRuntimeKind;
@@ -130,9 +130,9 @@ export type AgentRuntimeData = {
   provider?: string;
   /** The Kagent Agent it serves, `namespace--agent`; `''` for none. */
   kagent_agent?: string;
-  /** The deployment it serves (kind `application`), `''` for none. */
+  /** The deployment it serves (kind `agent`), `''` for none. */
   deployment_uid?: string;
-  /** The application it runs (kind `application`), `''` for none. */
+  /** The agent it runs (kind `agent`), `''` for none. */
   app_uid?: string;
   /** Its deployment's slug, `''` for none. */
   deployment_slug?: string;

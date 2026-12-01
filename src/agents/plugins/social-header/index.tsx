@@ -13,7 +13,7 @@
  * the items, the frontend tool `set_social_header` the agent sets them with,
  * and what each drop-down tells the agent (`toolCards/headerItems`).
  *
- * @module apps/plugins/social-header
+ * @module agents/plugins/social-header
  */
 
 import { defineHeaderPlugin } from '../../toolCards/headerItems';

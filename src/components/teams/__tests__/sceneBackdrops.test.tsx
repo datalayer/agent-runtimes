@@ -43,7 +43,7 @@ import { edgeSelected } from '../A2ATeamGraph';
 import { faceCharacter } from '../backdrops/faces';
 import { AT_REST } from '../useA2ATeam';
 import { getColorPalette, useThemeStore } from '@datalayer/primer-addons';
-import { appColorOf } from '../sceneStage';
+import { agentColorOf } from '../sceneStage';
 import { resolvePaletteColor } from '@datalayer/primer-addons';
 
 // The design library's orb, as a plain mark: the backdrop's own drawing is what is tested.
@@ -661,7 +661,7 @@ describe('a member’s details, on every backdrop', () => {
       const figure = node.querySelector('[data-assistant-figure]')!;
       expect(card.hasAttribute('hidden')).toBe(true);
       expect(card.textContent).toContain('Reaches Odoo over MCP.');
-      // What it is: its application, its harness with its mark, its model.
+      // What it is: its agent, its harness with its mark, its model.
       expect(card.textContent).toContain('Reads the books.');
       const harness = card.querySelector('[data-member-harness="opencode"]')!;
       expect(harness.textContent).toContain('OpenCode');
@@ -1016,10 +1016,10 @@ describe('a member’s colour', () => {
     expect(drawn.container.innerHTML).not.toContain('--scene-space-glow');
   });
 
-  it('of an application is its agent’s', () => {
-    expect(appColorOf({ agent: '' })).toBeUndefined();
-    expect(appColorOf(undefined)).toBeUndefined();
-    expect(appColorOf({ agent: 'no-such-agent:0.0.1' })).toBeUndefined();
+  it('of an agent is its agent’s', () => {
+    expect(agentColorOf({ agent: '' })).toBeUndefined();
+    expect(agentColorOf(undefined)).toBeUndefined();
+    expect(agentColorOf({ agent: 'no-such-agent:0.0.1' })).toBeUndefined();
   });
 
   it('resolves a hex as it is, a role by the palette, nothing else', () => {

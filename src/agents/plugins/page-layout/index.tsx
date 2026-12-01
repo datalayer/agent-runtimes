@@ -8,7 +8,7 @@
  *
  * The chat view's default arrangement is a split: the editor beside the
  * transcript, the prompt underneath. This plugin arranges the same parts the
- * way a document application does: the notebook or the document on a centred
+ * way a document agent does: the notebook or the document on a centred
  * sheet over a quiet canvas, the composer docked in a band directly above it
  * like a toolbar, and the conversation in a panel at the side that opens when
  * it is wanted. The work is the page; the agent is the bar above it.
@@ -43,14 +43,14 @@
  *
  * Its other arrangement is the **split** (`arrangement: 'split'`):
  * the conversation and the work side by side, one hairline between
- * them that a person drags — the layout an Appspec names `split`, where
- * `page` is this plugin's sheet. `AppRenderer` picks one by the application.
+ * them that a person drags — the layout an Agentspec names `split`, where
+ * `page` is this plugin's sheet. `AgentRenderer` picks one by the agent.
  *
  * The layout component is imported statically: it is a few boxes, and a
  * layout that arrived late would draw the split first and the page a moment
  * after, which is a flash a reader notices.
  *
- * @module apps/plugins/page-layout
+ * @module agents/plugins/page-layout
  */
 
 import type { JSX } from 'react';
@@ -115,7 +115,7 @@ export type AgentPageLayoutConfig = {
    * it, the conversation in a panel that opens when wanted. `split`: the
    * conversation and the work side by side, the conversation on the left
    * with the composer under it, one hairline between them that a person
-   * drags (`SplitLayout`) — an Appspec's `layout: split`. The split keeps
+   * drags (`SplitLayout`) — an Agentspec's `layout: split`. The split keeps
    * the conversation on screen, so it has no turn panel, no conversation
    * toggle and no display modes; the other settings are the page's.
    */
@@ -135,7 +135,7 @@ export type AgentPageLayoutConfig = {
    * `docked` (the default): in a band above the canvas, at the sheet's own
    * width, so the prompt and the page read as one column. `floating`: a
    * draggable card anchored to the top of the canvas, hovering over a strip
-   * kept clear for it — the document application's title bar, movable.
+   * kept clear for it — the document agent's title bar, movable.
    */
   prompt: 'docked' | 'floating';
   /**

@@ -5,7 +5,7 @@
 
 /**
  * The UI plugins an agent brings with it, by the ids its spec (or its
- * application) names under `ui` (the user, 15 November 2026: "make sure we
+ * agent) names under `ui` (the user, 15 November 2026: "make sure we
  * have fine grained plugins to be injected in the various seed agents we
  * focus on").
  *
@@ -19,7 +19,7 @@
  *
  * - `agentPlugins` adds them for `uiPlugins`, or for the spec it creates
  *   (`datalayerAgentSpecId`, `localAgentSpec`);
- * - `appPreset` adds them for an application's `ui`;
+ * - `agentPreset` adds them for an agent's `ui`;
  * - `Chat` mounts them on a platform of its own for `uiPlugins`.
  *
  * An anonymous visitor gets only those that need no connection of the
@@ -30,9 +30,9 @@
  * are not available, indicate it visually so user is tempted to sign up /
  * sign in"): its entry's `locked` words, one chip each in the title bar,
  * each signing the visitor in (`lockedUiOf`, `lockedUiPluginsFor`,
- * `apps/plugins/locked-ui`).
+ * `agents/plugins/locked-ui`).
  *
- * @module apps/agentUiPlugins
+ * @module agents/agentUiPlugins
  */
 
 import type { ComponentType } from 'react';
@@ -252,7 +252,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
    * indicators, declared by its UI spec's `header` and set by the agent with
    * the header's frontend tool (`toolCards/headerItems`). None needs a
    * connection of the person's: a visitor's demo has them. An Agent
-   * workspace's (an Application's); `Chat` does not draw them.
+   * workspace's (an Agent's); `Chat` does not draw them.
    */
   'social-header': { needsConnection: false, chrome: socialHeaderPlugin },
   'shop-header': { needsConnection: false, chrome: shopHeaderPlugin },
@@ -316,7 +316,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
   'side-panels': { needsConnection: false, message: SidePanelsPlugin },
   notices: { needsConnection: false, message: NoticesPlugin },
   /*
-   * How the application is built, from its chat (the user, 21 November
+   * How the agent is built, from its chat (the user, 21 November
    * 2026): a button in the toolbar opening its Composer full screen — its
    * Canvas, its spec and its Python, read only. Nothing needs a connection:
    * a visitor has it.
@@ -361,12 +361,12 @@ export const PRESET_UI_LOCKED: Readonly<Record<string, string>> = {
 import { placementOf, type AgentUiChoice } from './agentUiChoices';
 
 // The agent's UI choices, read from its spec without loading any plugin
-// (`apps/agentUiChoices`): kept apart so that a page listing them (the
+// (`agents/agentUiChoices`): kept apart so that a page listing them (the
 // Canvas) does not load every plugin.
 export {
   agentUiChoicesOf,
   agentUiIdsOf,
-  effectiveAppOf,
+  resolveAgentOf,
   effectiveUiOf,
   placementOf,
   uiPluginIdsOfSpec,
@@ -525,7 +525,7 @@ export function lockedUiPluginsFor(
  * What a visitor does not get of these UIs, by their UI specs' names, each
  * once, in the order named (the user, 20 November 2026): each that needs the
  * person's own connection, wherever it goes — what the limited-preview
- * indicator names as disabled (`apps/plugins/limited-preview`).
+ * indicator names as disabled (`agents/plugins/limited-preview`).
  */
 export function disabledUiOf(
   given: ReadonlyArray<string | UiChoice | AgentUiChoice> | undefined,

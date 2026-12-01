@@ -14,7 +14,7 @@
  * Read through the sandbox service's signal rather than the workspace snapshot
  * so it tracks the sandbox itself, including while it is starting.
  *
- * @module apps/plugins/document-toolbar/SandboxStatusItem
+ * @module agents/plugins/document-toolbar/SandboxStatusItem
  */
 
 import type { JSX } from 'react';

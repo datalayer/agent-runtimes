@@ -22,7 +22,7 @@
  *   indicator, or a flash of it; refused where there is no limited preview,
  *   and for any key that would touch the count.
  *
- * @module apps/plugins/limited-preview/preview
+ * @module agents/plugins/limited-preview/preview
  */
 
 import type { FrontendToolDefinition } from '../../../types/tools';

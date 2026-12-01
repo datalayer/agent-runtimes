@@ -4,11 +4,11 @@
  */
 
 /**
- * The presentation plugin (`apps/plugins/agent-presentation`): an
- * application's `presentation`, one Markdown document of its spec, in the
+ * The presentation plugin (`agents/plugins/agent-presentation`): an
+ * agent's `presentation`, one Markdown document of its spec, in the
  * workspace's left panel — a paragraph, a bullet list with a check mark
  * before each item, a note in emphasis, and its links as actions — under the
- * application's emoji and name; an address of the site the host's to open
+ * agent's emoji and name; an address of the site the host's to open
  * first (`PresentationLinks.open`), else navigated to with core's
  * `useNavigate`; an address elsewhere in a new tab.
  */
@@ -54,7 +54,7 @@ import {
   isSiteLink,
   type MarkdownNode,
 } from '../plugins/agent-presentation/presentationBlocks';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -69,7 +69,7 @@ const element = (
 const link = (label: string, href: string) =>
   element('a', [text(label)], { href });
 
-const marketer = APP_CATALOGUE['marketer-anonymous-shared'];
+const marketer = AGENT_CATALOGUE['marketer-anonymous-shared'];
 
 beforeEach(() => navigate.mockClear());
 afterEach(() => cleanup());
@@ -234,7 +234,7 @@ describe('what a spec may write', () => {
 });
 
 describe('the plugin', () => {
-  it('fills the left panel, named by the application, only when its spec presents it', () => {
+  it('fills the left panel, named by the agent, only when its spec presents it', () => {
     const reactor = buildReactorFromPlugins([AgentPresentationPlugin as never]);
     expect(reactor.listPlugins()).toContain(AGENT_PRESENTATION_PLUGIN_NAME);
     expect(
@@ -281,7 +281,7 @@ describe('the plugin', () => {
     );
   });
 
-  it('draws nothing for an application that presents nothing', () => {
+  it('draws nothing for an agent that presents nothing', () => {
     const Panel = AGENT_PRESENTATION_COMPONENT.Component as React.ComponentType<
       Record<string, unknown>
     >;

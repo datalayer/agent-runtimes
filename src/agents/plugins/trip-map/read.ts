@@ -10,7 +10,7 @@
  * then as given), and the box that holds every option's places, which the
  * map opens on.
  *
- * @module apps/plugins/trip-map/read
+ * @module agents/plugins/trip-map/read
  */
 
 import {

@@ -18,7 +18,7 @@
  * Which agentspec the session runs is a different question, and belongs to
  * `@datalayer/agent-plugin-agentspecs`.
  *
- * @module apps/plugins/agents/plugin
+ * @module agents/plugins/agents/plugin
  */
 
 import type { DatalayerVisitors } from '../../agents/visitorToken';
@@ -102,7 +102,7 @@ export type AgentsConfig = {
   /**
    * Where the in-page kernel comes from, when the host has one of its own.
    *
-   * JupyterLab supplies `suppliedSource(app.serviceManager)`, so the agent runs
+   * JupyterLab supplies `suppliedSource(agent.serviceManager)`, so the agent runs
    * in the kernel the user is already looking at.
    */
   kernelSource?: ServiceManagerSource;
@@ -130,7 +130,7 @@ export type AgentsConfig = {
   teamId?: string;
   /**
    * What a visitor's key for an in-page agent is for (`visitorForOf`):
-   * `team:<id>`, `scene:<id>`, an application (an example's id, `at:<slug>`,
+   * `team:<id>`, `scene:<id>`, an agent (an example's id, `at:<slug>`,
    * `library:<uid>`) or `battle:<id>`. ai-inference serves the key the models
    * of what it names and mints none for nothing. Unsaid, the team's.
    */
@@ -153,14 +153,14 @@ export type AgentsConfig = {
   datalayerAgentSpecId?: string;
   /**
    * What the agent created on that runtime is created with besides its spec:
-   * an application's `app_spec`, so that the runtime runs the application and
+   * an agent's `app_spec`, so that the runtime runs the agent and
    * decides its tool calls by its rules.
    */
   datalayerCreatePayload?: Record<string, unknown>;
   /**
-   * A conversation without an account: the application's agent
+   * A conversation without an account: the agent's base agent
    * is already on the Anonymous Shared Runtime, so nothing is allocated or created,
-   * and the chat speaks to it with a visitor's token for the application.
+   * and the chat speaks to it with a visitor's token for the agent.
    */
   datalayerVisitors?: DatalayerVisitors;
   /**
@@ -182,16 +182,16 @@ export type AgentsConfig = {
     jupyter?: { url: string; token: string };
   };
   /**
-   * An embed token for the application: what an embedded
-   * application's chat speaks to its session with, for a visitor the platform
-   * does not know — it runs a session of the application's deployment, and
+   * An embed token for the agent: what an embedded
+   * agent's chat speaks to its session with, for a visitor the platform
+   * does not know — it runs a session of the agent's deployment, and
    * reaches nothing else.
    */
   embedToken?: string;
   /**
    * The target is the host's decision, not the reader's: started there even
    * with the control hidden, and, with the control shown, every other target
-   * held in it with the reason (`heldTargetReason`). For an application that
+   * held in it with the reason (`heldTargetReason`). For an agent that
    * runs where it is deployed, and for a session handed over from the
    * terminal, which runs where it was started; a workspace leaves it unset.
    */
@@ -247,8 +247,8 @@ export const AgentsPlugin = definePlugin<AgentsConfig, unknown, AgentsOutput>({
         serverToken: config.serverToken,
         // Pinned when there is no choice to make: a host that hid the control
         // must not be started on a target the reader cannot move off — unless
-        // the host fixed the target itself, as an application deployed on
-        // Datalayer is (AppRenderer): there is nothing for the reader to move.
+        // the host fixed the target itself, as an agent deployed on
+        // Datalayer is (AgentRenderer): there is nothing for the reader to move.
         //
         // And never on a target this page holds: *Local*, the default, is
         // held on the web (`heldTargetReason`), so a page starts in itself.

@@ -6,14 +6,14 @@
 /**
  * Which agent a workspace runs, and how it presents itself.
  *
- * The agent is the one its application's blueprint names (`AgentBlueprint`,
- * an application's agentspec id), else the workspace's own agent id; its
+ * The agent is the one its agent's blueprint names (`AgentBlueprint`,
+ * an agent's agentspec id), else the workspace's own agent id; its
  * presentation is the catalogue's light module of the agents that present
  * themselves (`specs/agentPresentations`). An agent that says no
  * presentation is refused, at once: a header that named it otherwise would
  * be the host's words, not its spec's.
  *
- * @module apps/plugins/agent-identity/agentOfWorkspace
+ * @module agents/plugins/agent-identity/agentOfWorkspace
  */
 
 import { useContributions } from '@datalayer/reactor/react';
@@ -26,7 +26,7 @@ import { AgentBlueprint, type AgentWorkspaceContext } from '../../core';
 /** An agent's id without its version (`shopper:0.0.1` → `shopper`). */
 export const bareAgentId = (agentId: string): string => agentId.split(':')[0];
 
-/** The agent a workspace runs: its application's, else its own id. */
+/** The agent a workspace runs: its agent's, else its own id. */
 export function useWorkspaceAgentId(
   workspace: Pick<AgentWorkspaceContext, 'agentId'> | undefined,
 ): string | undefined {

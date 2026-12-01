@@ -17,12 +17,12 @@
  *
  * Pure: no React, no network.
  *
- * @module apps/composer/agentGraph
+ * @module agents/composer/agentGraph
  */
 
 import type { Edge, Node } from '@xyflow/react';
 import type { CanvasPartKind } from '../core/canvasParts';
-import type { AppPart, AppPartKind } from './appDesign';
+import type { AgentPart, AgentPartKind } from './agentDesign';
 
 /** The kinds of part drawn as a node around the agent, in the order they are read. */
 /**
@@ -47,25 +47,26 @@ export const GROUP_KINDS: readonly GroupKind[] = [
 ];
 
 /** What each kind of part is called on the surface: its node's title, one of it, and an empty node's line. */
-export const PART_WORDS: Record<AppPartKind, { title: string; one: string }> = {
-  agent: { title: 'Agent', one: 'agent' },
-  model: { title: 'Model', one: 'model' },
-  connection: { title: 'MCP', one: 'MCP server' },
-  skill: { title: 'Skills', one: 'skill' },
-  rule: { title: 'Rules', one: 'rule' },
-  test: { title: 'Tests', one: 'test' },
-  event: { title: 'Triggers', one: 'trigger' },
-  protocol: { title: 'Protocols', one: 'protocol' },
-  ui: { title: 'UI', one: 'UI' },
-  guard: { title: 'Guards', one: 'guard' },
-  gate: { title: 'Gates', one: 'gate' },
-  track: { title: 'Track', one: 'track' },
-};
+export const PART_WORDS: Record<AgentPartKind, { title: string; one: string }> =
+  {
+    agent: { title: 'Agent', one: 'agent' },
+    model: { title: 'Model', one: 'model' },
+    connection: { title: 'MCP', one: 'MCP server' },
+    skill: { title: 'Skills', one: 'skill' },
+    rule: { title: 'Rules', one: 'rule' },
+    test: { title: 'Tests', one: 'test' },
+    event: { title: 'Triggers', one: 'trigger' },
+    protocol: { title: 'Protocols', one: 'protocol' },
+    ui: { title: 'UI', one: 'UI' },
+    guard: { title: 'Guards', one: 'guard' },
+    gate: { title: 'Gates', one: 'gate' },
+    track: { title: 'Track', one: 'track' },
+  };
 
 // --- The drop rule ----------------------------------------------------------------
 
 /** Where a dragged part may be let go: a node of a kind, the agent's node, or the surface around them. */
-export type DropTarget = AppPartKind | 'background';
+export type DropTarget = AgentPartKind | 'background';
 
 /**
  * Whether a part of a kind, dragged from the toolbox, may be dropped there: on
@@ -92,7 +93,7 @@ export const dropTargetsOf = (
 
 /** The agent's node: the agent part, drawn as the avatar its assistant shows (empty: the paper clip; `model3d`: a 3D model, at `modelUrl` when it names one). */
 export type AgentNodeData = {
-  part: AppPart;
+  part: AgentPart;
   avatar: string;
   modelUrl?: string;
 };
@@ -100,7 +101,7 @@ export type AgentNodeData = {
 export type GroupNodeData = {
   kind: GroupKind;
   title: string;
-  parts: AppPart[];
+  parts: AgentPart[];
 };
 
 // A kind's node is `kind`, not React Flow's `group`: that type wears React Flow's own border and
@@ -152,13 +153,13 @@ export const layoutFor = (width: number): AgentGraphLayout =>
   width >= GRAPH_SIZES.radialFrom ? 'radial' : 'column';
 
 /**
- * The surface's nodes and edges, from the application's parts (`appParts`):
+ * The surface's nodes and edges, from the agent's parts (`agentParts`):
  * the agent in the centre, a node per kind with its parts — the kinds the
- * application has none of included, as somewhere to drop the first — and an
+ * agent has none of included, as somewhere to drop the first — and an
  * edge from the agent to each.
  */
 export function agentGraph(
-  parts: readonly AppPart[],
+  parts: readonly AgentPart[],
   width: number,
   avatar = '',
   modelUrl?: string,

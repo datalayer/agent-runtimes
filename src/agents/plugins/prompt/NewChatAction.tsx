@@ -14,7 +14,7 @@
  * button and the slash command cannot drift: one intent, one path, and the
  * command's own error shows when no conversation is on screen.
  *
- * @module apps/plugins/prompt/NewChatAction
+ * @module agents/plugins/prompt/NewChatAction
  */
 
 import type { JSX } from 'react';

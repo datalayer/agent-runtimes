@@ -13,7 +13,7 @@
  * the loop turns in the page and the blueprint is inert; on Local the same
  * plugin creates the agent server-side.
  *
- * @module apps/plugins/agent-a2ui-jupyter-output
+ * @module agents/plugins/agent-a2ui-jupyter-output
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

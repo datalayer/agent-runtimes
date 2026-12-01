@@ -14,7 +14,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { A2APeer, A2APeerEvent } from '../../../runtimes/browser/a2aPeer';
-import { APP_CATALOGUE } from '../../../specs/apps';
+import { AGENT_CATALOGUE } from '../../../specs/agentCatalogue';
 
 /** The tools the entry asks with, as the hook makes them, by the peer's name. */
 const told = vi.hoisted(() => ({
@@ -117,19 +117,19 @@ describe('a team of three', () => {
       await import('../useA2ATeam');
     const peers = [
       {
-        app: APP_CATALOGUE['disaster-assessment'],
+        app: AGENT_CATALOGUE['disaster-assessment'],
         peer: peerNamed('Disaster Assessment'),
         connections: [EARTHDATA],
       },
       {
-        app: APP_CATALOGUE['change-detection'],
+        app: AGENT_CATALOGUE['change-detection'],
         peer: peerNamed('Change detection'),
         connections: [EARTHDATA],
       },
     ];
     const { result } = renderHook(() =>
       useA2ATeam({
-        entry: APP_CATALOGUE['event-response'],
+        entry: AGENT_CATALOGUE['event-response'],
         peers,
         inference: {} as never,
       }),
@@ -146,30 +146,30 @@ describe('a team of three', () => {
     ]);
     const instructions = agents.made.at(-1)?.instructions ?? '';
     expect(
-      instructions.startsWith(APP_CATALOGUE['event-response'].instructions),
+      instructions.startsWith(AGENT_CATALOGUE['event-response'].instructions),
     ).toBe(true);
     expect(instructions).toContain(
       'ask Disaster Assessment with `ask_disaster_assessment`, Change detection with `ask_change_detection`',
     );
     // A team of two keeps the entry's instructions as they are.
     expect(
-      teamInstructions(APP_CATALOGUE['sales'], [
-        { app: APP_CATALOGUE['accounting'], askTool: 'ask_accounting' },
+      teamInstructions(AGENT_CATALOGUE['sales'], [
+        { app: AGENT_CATALOGUE['accounting'], askTool: 'ask_accounting' },
       ]),
-    ).toBe(APP_CATALOGUE['sales'].instructions);
+    ).toBe(AGENT_CATALOGUE['sales'].instructions);
   });
 
   it('is not ready until every peer is reached', async () => {
     const { useA2ATeam } = await import('../useA2ATeam');
     const { result } = renderHook(() =>
       useA2ATeam({
-        entry: APP_CATALOGUE['event-response'],
+        entry: AGENT_CATALOGUE['event-response'],
         peers: [
           {
-            app: APP_CATALOGUE['disaster-assessment'],
+            app: AGENT_CATALOGUE['disaster-assessment'],
             peer: peerNamed('Disaster Assessment'),
           },
-          { app: APP_CATALOGUE['change-detection'], peer: null },
+          { app: AGENT_CATALOGUE['change-detection'], peer: null },
         ],
         inference: {} as never,
       }),
@@ -185,12 +185,12 @@ describe('a team of three', () => {
     const { useA2ATeam, askedLine } = await import('../useA2ATeam');
     const peers = [
       {
-        app: APP_CATALOGUE['disaster-assessment'],
+        app: AGENT_CATALOGUE['disaster-assessment'],
         peer: peerNamed('Disaster Assessment'),
         connections: [EARTHDATA],
       },
       {
-        app: APP_CATALOGUE['change-detection'],
+        app: AGENT_CATALOGUE['change-detection'],
         peer: peerNamed('Change detection'),
         connections: [EARTHDATA],
         greeting: 'I compare before and after.',
@@ -198,7 +198,7 @@ describe('a team of three', () => {
     ];
     const { result } = renderHook(() =>
       useA2ATeam({
-        entry: APP_CATALOGUE['event-response'],
+        entry: AGENT_CATALOGUE['event-response'],
         peers,
         inference: {} as never,
       }),
@@ -318,7 +318,7 @@ describe('an entry on a runtime', () => {
     const { result, rerender } = renderHook(
       ({ peer }: { peer: A2APeer | null }) =>
         useA2ATeam({
-          entry: APP_CATALOGUE['month-end-close'],
+          entry: AGENT_CATALOGUE['month-end-close'],
           entryPeer: peer,
           inference: {} as never,
         }),
@@ -363,8 +363,8 @@ describe('a button pressed on what a peer showed', () => {
     const { useA2ATeam } = await import('../useA2ATeam');
     const { result } = renderHook(() =>
       useA2ATeam({
-        entry: APP_CATALOGUE['sales'],
-        peerApp: APP_CATALOGUE['accounting'],
+        entry: AGENT_CATALOGUE['sales'],
+        peerAgent: AGENT_CATALOGUE['accounting'],
         peer: peerNamed('Accounting'),
         inference: {} as never,
       }),
@@ -372,7 +372,7 @@ describe('a button pressed on what a peer showed', () => {
     let reply = '';
     await act(async () => {
       reply = await result.current.pressAction(
-        APP_CATALOGUE['accounting'].id,
+        AGENT_CATALOGUE['accounting'].id,
         PRESSED,
       );
     });
@@ -385,7 +385,7 @@ describe('a button pressed on what a peer showed', () => {
         action: PRESSED.action,
       },
     ]);
-    const member = { id: APP_CATALOGUE['accounting'].id, name: 'Accounting' };
+    const member = { id: AGENT_CATALOGUE['accounting'].id, name: 'Accounting' };
     expect(result.current.turns).toEqual([
       { role: 'user', text: 'Send the reminders', member },
       { role: 'assistant', text: told.answer, member },
@@ -421,14 +421,14 @@ describe('a button pressed on what a peer showed', () => {
     const { useA2ATeam } = await import('../useA2ATeam');
     const { result } = renderHook(() =>
       useA2ATeam({
-        entry: APP_CATALOGUE['sales'],
-        peerApp: APP_CATALOGUE['accounting'],
+        entry: AGENT_CATALOGUE['sales'],
+        peerAgent: AGENT_CATALOGUE['accounting'],
         peer: null,
         inference: {} as never,
       }),
     );
     await expect(
-      result.current.pressAction(APP_CATALOGUE['accounting'].id, PRESSED),
+      result.current.pressAction(AGENT_CATALOGUE['accounting'].id, PRESSED),
     ).rejects.toThrow('Accounting is not reached');
     expect(told.asked).toEqual([]);
     expect(result.current.turns).toEqual([]);
@@ -529,7 +529,7 @@ describe("an entry alone in the browser with the page's tools", () => {
     ];
     const { result } = renderHook(() =>
       useA2ATeam({
-        entry: APP_CATALOGUE['sales'],
+        entry: AGENT_CATALOGUE['sales'],
         inference: { inferenceUrl: 'https://inference.test' },
         frontendTools: tools,
       }),
@@ -538,7 +538,7 @@ describe("an entry alone in the browser with the page's tools", () => {
     expect(agents.made.at(-1)?.tools).toEqual(['deck_add_slide']);
     const { result: alone } = renderHook(() =>
       useA2ATeam({
-        entry: APP_CATALOGUE['sales'],
+        entry: AGENT_CATALOGUE['sales'],
         inference: { inferenceUrl: 'https://inference.test' },
       }),
     );

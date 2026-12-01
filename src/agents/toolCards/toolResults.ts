@@ -11,7 +11,7 @@
  * store of its context; `Chat` gives each chat a store of its own, and an Agent
  * workspace shares the page's.
  *
- * @module apps/toolCards/toolResults
+ * @module agents/toolCards/toolResults
  */
 
 import {

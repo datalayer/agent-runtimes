@@ -20,7 +20,7 @@
  * page to give it. `WindowFrame` is there for the first; the second is a
  * `height` on whatever wraps this.
  *
- * @module apps/embed/AgentEmbed
+ * @module agents/embed/AgentEmbed
  */
 
 import { useMemo, useRef, type ReactNode } from 'react';
@@ -72,7 +72,7 @@ export type AgentEmbedProps = AgentPresetOptions & {
    * window's title bar, a panel of its own, a command. Without this a host
    * would have to rebuild the plugin list to add one thing to it, which is the
    * assembly this component exists to save. An extension groups some of
-   * them, as an application's own plugins are (`AppRenderer`).
+   * them, as an agent's own plugins are (`AgentRenderer`).
    */
   plugins?: PlatformInput[];
 };
@@ -172,7 +172,7 @@ export function AgentEmbed({
       }),
       // The thread a reloaded embed goes on with, by its id.
       preset.thread?.id,
-      // By its content: an application's spec written inline is a new object each render.
+      // By its content: an agent's spec written inline is a new object each render.
       JSON.stringify(preset.datalayerCreatePayload ?? null),
       JSON.stringify(preset.datalayerVisitors ?? null),
       preset.datalayerKept?.url,
@@ -229,7 +229,7 @@ export function AgentEmbed({
    * somebody dropped into their page is not this component's business.
    *
    * A host provides `DatalayerThemeProvider` (or `ThemedProvider`) once, which
-   * every Datalayer application already does.
+   * every Datalayer product already does.
    */
   /*
    * Started here, because this is what built it.

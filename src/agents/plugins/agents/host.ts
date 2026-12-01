@@ -10,7 +10,7 @@
  * in a web page (`heldTargetReason`). The question is jupyter-react's; it is
  * asked here so that a test can answer it without loading jupyter-react.
  *
- * @module apps/plugins/agents/host
+ * @module agents/plugins/agents/host
  */
 
 import { loadJupyterConfig } from '@datalayer/jupyter-react';

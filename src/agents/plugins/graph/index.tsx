@@ -11,7 +11,7 @@
  * the workspace. Keeping them apart is what lets the graph stay generic — it
  * is drawn the same way in a music store and in an agent workspace.
  *
- * @module apps/plugins/graph
+ * @module agents/plugins/graph
  */
 
 import { WorkflowIcon } from '@primer/octicons-react';

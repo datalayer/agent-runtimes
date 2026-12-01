@@ -14,7 +14,7 @@
  *
  * In its own file, loaded lazily: the plugin's module stays a manifest.
  *
- * @module apps/plugins/agent-identity/AgentIdentity
+ * @module agents/plugins/agent-identity/AgentIdentity
  */
 
 import type { JSX } from 'react';

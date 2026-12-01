@@ -31,7 +31,7 @@ export type IRuntimeLocation = 'browser' | 'local' | string;
  *
  * Composition of the control-plane runtime pod ({@link IRuntimeRecord}) and the
  * JupyterLab kernel model ({@link Kernel.IModel}, e.g. `id`, `name`,
- * `execution_state`). This is the canonical shape used across the app once a
+ * `execution_state`). This is the canonical shape used across the agent once a
  * pod has an attached kernel: `IRuntimeRecord` supplies the pod/control-plane
  * fields (snake_case) and `Kernel.IModel` supplies the live kernel fields.
  *
@@ -116,22 +116,22 @@ export interface IRuntimeRecord {
   waiting?: string;
   /**
    * The deployment this runtime serves, `''` for none. A deployment's
-   * runtime answers only its application's own routes (the session API),
+   * runtime answers only its agent's own routes (the session API),
    * never an agent picked by name.
    */
   deployment_uid?: string;
-  /** The application of the deployment this runtime serves, `''` for none. */
+  /** The agent of the deployment this runtime serves, `''` for none. */
   app_uid?: string;
   /**
-   * Its deployment's slug, `''` for none: an application's runtime is
-   * opened at `/apps/<slug>` (or its preview's).
+   * Its deployment's slug, `''` for none: an agent's runtime is
+   * opened at `/agents/<slug>` (or its preview's).
    */
   deployment_slug?: string;
   /** For a preview deployment's runtime, the version previewed; `0` otherwise. */
   deployment_preview_version?: number;
   /**
-   * The agentspec it runs: an agent's, or an application's agent (from its
-   * Appspec); `''` or absent for a sandbox.
+   * The agentspec it runs: an agent's, or an agent's base agent (from its
+   * Agentspec); `''` or absent for a sandbox.
    */
   agent_spec_id?: string;
   /**
@@ -149,7 +149,7 @@ export interface IRuntimeRecord {
   kagent_agent?: string;
   /**
    * Where it is in its life, as the Operator answers it on every record (its
-   * Runtime object): a paused or pending always-on application with no pod
+   * Runtime object): a paused or pending always-on agent with no pod
    * is answered with backend `pod`, empty ingress and token (uid
    * `deployment-<uid>` when it never ran). An ended runtime is never listed.
    * Absent only on a remote runtimes service's row.

@@ -5,20 +5,20 @@
 
 /**
  * `@datalayer/agent-plugin-agent-chooser` — the agents a host offers, behind
- * the apps grid at the trailing end of the chat's title bar
+ * the agents grid at the trailing end of the chat's title bar
  * (`AgentSlots.chatHeaderEnd`): *Choose an agent (N)* opens them, by
  * category, in a modal dialog, and the one chosen is told to the host
  * (`AgentChooser`).
  *
  * A host makes it with what it offers and what a choice does —
  * `agentChooserPlugin({ groups: [{ name, agents: [specId…] }], onChoose })` —
- * and adds it to the application it shows
- * (`<AIApplication renderer={{ plugins: [chooser] }} />`); no Appspec names
+ * and adds it to the agent it shows
+ * (`<Agent renderer={{ plugins: [chooser] }} />`); no Agentspec names
  * it. Made once, outside a render: a new plugin restarts the workspace. An
  * agent offered that says no presentation is refused when it is made. Its
  * view loads lazily.
  *
- * @module apps/plugins/agent-chooser
+ * @module agents/plugins/agent-chooser
  */
 
 import { lazy, Suspense, type JSX } from 'react';

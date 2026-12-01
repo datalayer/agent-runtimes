@@ -16,7 +16,7 @@
  * reading of the operation for Slack, the phone and the web chat. A field it
  * cannot show says so, and the reason is drawn.
  *
- * @module apps/plugins/poppy-purchase
+ * @module agents/plugins/poppy-purchase
  */
 
 import type { JSX } from 'react';

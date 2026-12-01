@@ -17,7 +17,7 @@
  * refused the session from Settings, the button says it and the dialog leads
  * with it: paste a new one, or sign in here.
  *
- * @module apps/plugins/browser-session/BrowserSessionButton
+ * @module agents/plugins/browser-session/BrowserSessionButton
  */
 
 import {
@@ -103,7 +103,7 @@ export function BrowserSessionButton({
   const [open, setOpen] = useState(false);
   const placeKey = `${place.serverUrl}|${place.token ?? ''}`;
   // A runtime without the routes (older, or a deployment's, which answers
-  // its application's alone) is asked once: no button, and no more asking.
+  // its agent's alone) is asked once: no button, and no more asking.
   const answers = useRef(true);
   const refresh = useCallback(async () => {
     if (!answers.current) {

@@ -5,7 +5,7 @@
 
 /**
  * A scene's spec, `agent.scene/v1`, as text: how it is read and how it is
- * written — what `appspec.ts` is for an application.
+ * written — what `agentspec.ts` is for an agent.
  *
  * agentspecs writes a scene in its own spelling (`talks_to`, `runs_in`) and
  * agent-runtimes' `SceneSpec` in its own (`talksTo`, `runsIn`); a text in
@@ -20,7 +20,7 @@
  * so that every shell editing a scene reads and writes
  * it alike. Pure: no React, no network.
  *
- * @module apps/apps/sceneYaml
+ * @module agents/agents/sceneYaml
  */
 
 import { parse, stringify } from 'yaml';
@@ -28,7 +28,7 @@ import type { SceneSpec } from '../../types/scenes';
 import {
   entryOf,
   sceneCheck,
-  type SceneOwnApps,
+  type SceneOwnAgents,
   type SceneProblem,
   type SceneSection,
 } from './sceneChecks';
@@ -290,7 +290,7 @@ export function sceneOfData(spec: Partial<SceneSpec>): SceneSpec {
  */
 export function sceneTextProblems(
   text: string,
-  own?: SceneOwnApps,
+  own?: SceneOwnAgents,
 ): SceneProblem[] {
   const read = sceneOfYaml(text);
   if (!read.spec) {

@@ -12,7 +12,7 @@
  * does the same from the panel (`SpacesPanel`). Each call is a line in the
  * conversation. Placed in a side panel, `right` by default.
  *
- * @module apps/plugins/spaces
+ * @module agents/plugins/spaces
  */
 
 import { lazy, Suspense, type JSX } from 'react';

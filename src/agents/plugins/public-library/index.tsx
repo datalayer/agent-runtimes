@@ -8,7 +8,7 @@
  * Searches are public; publication uses the signed-in person's browser token
  * and asks them immediately before making their owned item public.
  *
- * @module apps/plugins/public-library
+ * @module agents/plugins/public-library
  */
 
 import type { JSX } from 'react';
@@ -53,7 +53,6 @@ export const PUBLIC_LIBRARY_ITEM_TYPES = [
   'report',
   'investigation',
   'evaluator',
-  'app',
 ] as const;
 
 type LibraryItem = {

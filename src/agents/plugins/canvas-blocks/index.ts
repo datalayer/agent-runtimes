@@ -9,13 +9,13 @@
  * A2UI surfaces, `a2ui-surface`) has its components contributed to
  * `agent.canvas.block` by a Reactor plugin of its own, one per UI spec. The
  * palette lists what the enabled plugins contribute, and nothing else; a
- * plugin disabled takes its blocks off it, and an application that uses one
+ * plugin disabled takes its blocks off it, and an agent that uses one
  * of them says so in its setup notes (`blockSetupNotes`).
  *
  * A new kind of block arrives as a plugin contributing to the point, never as
  * a change to the Canvas.
  *
- * @module apps/plugins/canvas-blocks
+ * @module agents/plugins/canvas-blocks
  */
 
 import {
@@ -26,7 +26,11 @@ import {
   type ReactorPlugin,
 } from '@datalayer/reactor';
 import { listUI } from '../../../specs/ui';
-import type { AppSpec, ComponentSpec, UISpec } from '../../../types/agentspecs';
+import type {
+  AgentSpec,
+  ComponentSpec,
+  UISpec,
+} from '../../../types/agentspecs';
 import {
   AgentCanvasBlock,
   type CanvasBlockContribution,
@@ -118,12 +122,12 @@ export function unknownPluginsOff(pluginsOff: readonly string[]): string[] {
 }
 
 /**
- * What an application's page uses from a UI its organization has
+ * What an agent's page uses from a UI its organization has
  * turned off, as its setup notes say it (`blockSetupNotes`, on the palette of
  * `canvasBlocksReactorOf`).
  */
 export function pluginsOffSetupNotes(
-  app: Pick<AppSpec, 'interface'>,
+  app: Pick<AgentSpec, 'interface'>,
   pluginsOff: readonly string[],
 ): string[] {
   return pluginsOff.length > 0
@@ -138,8 +142,8 @@ export function canvasBlocksOf(reactor: BlocksReader): ComponentSpec[] {
     .map(entry => entry.value.component);
 }
 
-/** The components an application's page names: those it may use, and those its surface places. */
-export function componentsUsedBy(app: Pick<AppSpec, 'interface'>): string[] {
+/** The components an agent's page names: those it may use, and those its surface places. */
+export function componentsUsedBy(app: Pick<AgentSpec, 'interface'>): string[] {
   return [
     ...new Set([
       ...(app.interface.components ?? []),
@@ -151,13 +155,13 @@ export function componentsUsedBy(app: Pick<AppSpec, 'interface'>): string[] {
 }
 
 /**
- * What an application's page uses that no enabled plugin contributes, as its
+ * What an agent's page uses that no enabled plugin contributes, as its
  * setup notes say it: one sentence per UI of the catalogue whose
  * blocks it uses while its plugin is off. A component the catalogue does not
  * have is not a note but a problem of the instant checks.
  */
 export function blockSetupNotes(
-  app: Pick<AppSpec, 'interface'>,
+  app: Pick<AgentSpec, 'interface'>,
   reactor: BlocksReader,
 ): string[] {
   const contributed = new Set(

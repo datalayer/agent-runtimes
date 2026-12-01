@@ -4,7 +4,7 @@
  */
 
 /**
- * An application in another product's page, as its host writes it: one script tag and one element, `<datalayer-app>`,
+ * An agent in another product's page, as its host writes it: one script tag and one element, `<datalayer-agent>`,
  * whose attributes — or, for the theme, the host's CSS variables — say what
  * it shows and how it looks.
  *
@@ -13,57 +13,57 @@
  * the *Ship* tab copies. Nothing here touches the DOM, so all of it is read
  * and tested without one.
  *
- * @module apps/embed/embedConfig
+ * @module agents/embed/embedConfig
  */
 
 import type {
-  AppAccent,
-  AppEmbedMode,
-  AppSpec,
-  AppThemeVariant,
+  AgentAccent,
+  AgentEmbedMode,
+  AgentSpec,
+  AgentThemeVariant,
 } from '../../types/agentspecs';
 import {
-  APP_ACCENTS,
-  APP_EMBED_MODES,
-  type ParsedAppspec,
-} from '../agents/appspec';
+  AGENT_ACCENTS,
+  AGENT_EMBED_MODES,
+  type ParsedAgentspec,
+} from '../agents/agentspec';
 import { LANGUAGE_TAG } from '../agents/language';
 
 /** The element's name: the one a host writes. */
-export const EMBED_TAG = 'datalayer-app';
+export const EMBED_TAG = 'datalayer-agent';
 
 /** Where the script is served on a Datalayer origin; the stylesheet beside it. */
-export const EMBED_SCRIPT_PATH = '/embed/datalayer-app.js';
-export const EMBED_STYLESHEET_PATH = '/embed/datalayer-app.css';
+export const EMBED_SCRIPT_PATH = '/embed/datalayer-agent.js';
+export const EMBED_STYLESHEET_PATH = '/embed/datalayer-agent.css';
 
 /**
  * The element's attributes, each in a sentence — what the documentation and
  * the element's own refusals say.
  */
 export const EMBED_ATTRIBUTES = {
-  app: 'The application’s id on Datalayer.',
+  agent: 'The agent’s id on Datalayer.',
   origin:
     'Where Datalayer is; the origin the script was loaded from by default.',
   token:
-    'An embed token for an application that is not public, issued to your server for each visit; it names the embedded deployment the visit runs, which nothing else on the page names.',
-  spec: 'The address of an Appspec (YAML or JSON) to run, in place of `app`.',
-  mode: 'inline, bubble, panel or assistant; the Appspec’s `deployment.embedded.mode` by default, then inline.',
+    'An embed token for an agent that is not public, issued to your server for each visit; it names the embedded deployment the visit runs, which nothing else on the page names.',
+  spec: 'The address of an Agentspec (YAML or JSON) to run, in place of `agent`.',
+  mode: 'inline, bubble, panel or assistant; the Agentspec’s `deployment.embedded.mode` by default, then inline.',
   accent:
-    'green, rose, sky, lime, sun or violet; the Appspec’s `interface.accent` by default, else the theme’s own colours.',
+    'green, rose, sky, lime, sun or violet; the Agentspec’s `interface.accent` by default, else the theme’s own colours.',
   theme: 'light, dark or auto (the visitor’s system); auto by default.',
-  font: 'A CSS font family for the application’s text; Inter, then the system’s sans-serif, by default.',
+  font: 'A CSS font family for the agent’s text; Inter, then the system’s sans-serif, by default.',
   server:
-    'An agent-runtimes server the application’s agent runs on; a Datalayer runtime by default.',
-  api: 'Datalayer’s API: where an application is read with its token (Spacer), and where a visitor’s address is read (ai-agents); the platform’s by default.',
-  height: 'The height of an inline application, in pixels; 640 by default.',
+    'An agent-runtimes server the agent runs on; a Datalayer runtime by default.',
+  api: 'Datalayer’s API: where an agent is read with its token (Spacer), and where a visitor’s address is read (ai-agents); the platform’s by default.',
+  height: 'The height of an inline agent, in pixels; 640 by default.',
   resume:
     'true or false: whether a visit’s conversation is picked up again after the page reloads, kept in the page’s storage; true by default.',
   language:
-    'The language the visitor reads the application in, as BCP 47 tags it (fr, pt-BR): its translation into it, and the chat’s own words; the visitor’s browser’s by default.',
+    'The language the visitor reads the agent in, as BCP 47 tags it (fr, pt-BR): its translation into it, and the chat’s own words; the visitor’s browser’s by default.',
   'user-token':
-    'A token your server signed with the deployment’s secret, naming your user (HS256: sub, name, exp at most an hour away): what an application that says user: signed opens its session with.',
+    'A token your server signed with the deployment’s secret, naming your user (HS256: sub, name, exp at most an hour away): what an agent that says user: signed opens its session with.',
   anonymous:
-    'true or false: whether a public application talked to without an account shows the limited preview — the indicator beside the composer with the turns left and Sign in, and the temporary key’s clock; true by default.',
+    'true or false: whether a public agent talked to without an account shows the limited preview — the indicator beside the composer with the turns left and Sign in, and the temporary key’s clock; true by default.',
   'max-turns':
     'The turns a visitor without an account has today, as the preview counts and shows them (10 for Datalayer’s demos); unsaid, the preview counts none and only Datalayer’s own limits apply.',
   'sign-in':
@@ -98,7 +98,7 @@ export function embedTokenDeployment(token: string): string | undefined {
 
 /** What an embed token naming no deployment is told. */
 export const EMBED_TOKEN_NAMES_NO_DEPLOYMENT =
-  'datalayer-app: the embed token names no deployment. Your server asks for one naming the application’s embedded deployment: POST …/api/spacer/v1/apps/<id>/embed-token with {"deployment": "<its uid>"}.';
+  'datalayer-agent: the embed token names no deployment. Your server asks for one naming the agent’s embedded deployment: POST …/api/spacer/v1/apps/<id>/embed-token with {"deployment": "<its uid>"}.';
 
 /** Every attribute the element watches. */
 export const EMBED_OBSERVED_ATTRIBUTES = Object.keys(
@@ -111,9 +111,9 @@ export const EMBED_OBSERVED_ATTRIBUTES = Object.keys(
  * wins over the variable.
  */
 export const EMBED_HOST_VARIABLES = {
-  accent: '--datalayer-app-accent',
-  font: '--datalayer-app-font',
-  theme: '--datalayer-app-theme',
+  accent: '--datalayer-agent-accent',
+  font: '--datalayer-agent-font',
+  theme: '--datalayer-agent-theme',
 } as const;
 
 export type EmbedColorMode = 'light' | 'dark' | 'auto';
@@ -128,11 +128,11 @@ export type EmbedFloatingView = 'floating-small' | 'panel' | 'assistant';
  * round button that opens a popup — the copilot pattern; a **panel** is the
  * conversation at the page's right edge, at full height; the **assistant** is
  * the character that speaks in a balloon. **Inline** has no chat of
- * its own to float: the application, its page and its conversation, sit in
+ * its own to float: the agent, its page and its conversation, sit in
  * the host's page where the element is.
  */
 export const EMBED_FLOATING_VIEWS: Record<
-  Exclude<AppEmbedMode, 'inline'>,
+  Exclude<AgentEmbedMode, 'inline'>,
   EmbedFloatingView
 > = {
   bubble: 'floating-small',
@@ -142,7 +142,7 @@ export const EMBED_FLOATING_VIEWS: Record<
 
 /** The chat a mode floats in; none for inline. */
 export function floatingViewOf(
-  mode: AppEmbedMode,
+  mode: AgentEmbedMode,
 ): EmbedFloatingView | undefined {
   return mode === 'inline' ? undefined : EMBED_FLOATING_VIEWS[mode];
 }
@@ -156,21 +156,21 @@ export class EmbedAttributeError extends Error {
 }
 
 /**
- * An application the embed can run, or a sentence saying why not: one with
+ * An agent the embed can run, or a sentence saying why not: one with
  * an id, and an agent to answer — what the spec tolerates in a draft, an
  * embed cannot run.
  */
-export function runnable({ app, problems }: ParsedAppspec): AppSpec {
+export function runnable({ app, problems }: ParsedAgentspec): AgentSpec {
   if (!app.id) {
     throw new EmbedAttributeError(
-      `datalayer-app: the Appspec names no application${
+      `datalayer-agent: the Agentspec names no agent${
         problems.length ? ` (${problems[0]})` : ''
       }.`,
     );
   }
   if (app.kind !== 'decision' && !app.agent) {
     throw new EmbedAttributeError(
-      `datalayer-app: “${app.name || app.id}” names no agent to answer; an embedded application is run by an agent (a team is not supported yet).`,
+      `datalayer-agent: “${app.name || app.id}” names no agent to answer; an embedded agent is run by an agent (a team is not supported yet).`,
     );
   }
   return app;
@@ -190,7 +190,7 @@ function oneOf<T extends string>(
   }
   if (!(allowed as readonly string[]).includes(text)) {
     throw new EmbedAttributeError(
-      `datalayer-app: "${text}" is not ${what}; it is ${listed(allowed)}.`,
+      `datalayer-agent: "${text}" is not ${what}; it is ${listed(allowed)}.`,
     );
   }
   return text as T;
@@ -208,7 +208,7 @@ export function checkedFont(value: string | null | undefined): string {
   }
   if (!/^[\w\s,"'.-]+$/u.test(text)) {
     throw new EmbedAttributeError(
-      `datalayer-app: the font "${text}" is not a font family; write it as a CSS font-family is written, such as "Georgia, serif".`,
+      `datalayer-agent: the font "${text}" is not a font family; write it as a CSS font-family is written, such as "Georgia, serif".`,
     );
   }
   return text;
@@ -221,36 +221,36 @@ export type EmbedInputs = {
   variables?: Partial<Record<keyof typeof EMBED_HOST_VARIABLES, string>>;
 };
 
-/** How an application is shown and dressed in a host's page. */
+/** How an agent is shown and dressed in a host's page. */
 export type EmbedLook = {
-  mode: AppEmbedMode;
-  /** The accent the host chose, or the application's own; none: the theme's own colours. */
-  accent?: AppAccent;
+  mode: AgentEmbedMode;
+  /** The accent the host chose, or the agent's own; none: the theme's own colours. */
+  accent?: AgentAccent;
   colorMode: EmbedColorMode;
   /** The host's face; empty for the theme's own. */
   font: string;
-  /** The theme the application names; `agent` when it names none. */
-  variant: AppThemeVariant;
+  /** The theme the agent names; `agent` when it names none. */
+  variant: AgentThemeVariant;
 };
 
 /**
  * What the element shows and how, from what the host wrote and what the
- * application says: an attribute first, then the host's CSS variable, then
- * the Appspec, then the default. A value that is not one is refused with a
+ * agent says: an attribute first, then the host's CSS variable, then
+ * the Agentspec, then the default. A value that is not one is refused with a
  * sentence (`EmbedAttributeError`), never quietly replaced.
  */
 export function embedLookOf(
   inputs: EmbedInputs,
-  app?: Pick<AppSpec, 'interface' | 'deployment'>,
+  app?: Pick<AgentSpec, 'interface' | 'deployment'>,
 ): EmbedLook {
   const { attributes, variables = {} } = inputs;
   const mode =
-    oneOf(attributes.mode, APP_EMBED_MODES, 'a mode') ??
+    oneOf(attributes.mode, AGENT_EMBED_MODES, 'a mode') ??
     app?.deployment?.embedded?.mode ??
     'inline';
   const accent =
-    oneOf(attributes.accent, APP_ACCENTS, 'an accent') ??
-    oneOf(variables.accent, APP_ACCENTS, 'an accent') ??
+    oneOf(attributes.accent, AGENT_ACCENTS, 'an accent') ??
+    oneOf(variables.accent, AGENT_ACCENTS, 'an accent') ??
     app?.interface?.accent;
   const colorMode =
     oneOf(attributes.theme, EMBED_COLOR_MODES, 'a theme') ??
@@ -286,7 +286,7 @@ export function languageOf(
   }
   if (!LANGUAGE_TAG.test(text)) {
     throw new EmbedAttributeError(
-      `datalayer-app: "${text}" is not a language as BCP 47 tags it, such as fr or pt-BR.`,
+      `datalayer-agent: "${text}" is not a language as BCP 47 tags it, such as fr or pt-BR.`,
     );
   }
   return text;
@@ -316,7 +316,7 @@ export function maxTurnsAttributeOf(
   const turns = Number(text);
   if (!/^\d+$/.test(text) || !Number.isInteger(turns) || turns < 1) {
     throw new EmbedAttributeError(
-      `datalayer-app: "${text}" is not a number of turns; max-turns is a whole number, such as 10.`,
+      `datalayer-agent: "${text}" is not a number of turns; max-turns is a whole number, such as 10.`,
     );
   }
   return turns;
@@ -342,7 +342,7 @@ export function signInOf(
   if (text) {
     if (!/^https?:\/\//.test(text)) {
       throw new EmbedAttributeError(
-        `datalayer-app: "${text}" is not an address to sign in at; sign-in is an http or https address.`,
+        `datalayer-agent: "${text}" is not an address to sign in at; sign-in is an http or https address.`,
       );
     }
     return text;
@@ -355,7 +355,7 @@ export function signInOf(
   return `${base}/signin?post_auth_redirect=${encodeURIComponent(back)}`;
 }
 
-/** The height of an inline application, in pixels. */
+/** The height of an inline agent, in pixels. */
 export function inlineHeightOf(value: string | null | undefined): number {
   const height = Number.parseInt(value ?? '', 10);
   return Number.isFinite(height) && height >= 240 ? height : 640;
@@ -381,7 +381,7 @@ export const EMBED_PROPERTIES = ['context', 'functions', 'token'] as const;
  * that sets `element.functions` or `element.context` right after writing the
  * element sets them on an element not yet upgraded: each becomes a property
  * of that object, which shadows the class's accessor once it is defined, and
- * the application was never offered the page's functions (seen 2026-10-10,
+ * the agent was never offered the page's functions (seen 2026-10-10,
  * The run sent no tool). Called as the element is constructed.
  */
 export function adoptPropertiesSetEarly(
@@ -401,17 +401,17 @@ export function adoptPropertiesSetEarly(
   return adopted;
 }
 
-/** What a snippet says beside the application's id. */
+/** What a snippet says beside the agent's id. */
 export type EmbedSnippetOptions = {
   /** Where Datalayer is: the script's origin, and the element's. */
   origin: string;
-  /** The application's id. */
-  app: string;
-  /** Written when given — the *Ship* tab writes the Appspec's own. */
-  mode?: AppEmbedMode;
-  /** An embed token, for an application that is not public. */
+  /** The agent's id. */
+  agent: string;
+  /** Written when given — the *Ship* tab writes the Agentspec's own. */
+  mode?: AgentEmbedMode;
+  /** An embed token, for an agent that is not public. */
   token?: string;
-  accent?: AppAccent;
+  accent?: AgentAccent;
   theme?: EmbedColorMode;
   font?: string;
   /**
@@ -422,19 +422,19 @@ export type EmbedSnippetOptions = {
   listens?: boolean;
 };
 
-/** Said in a snippet whose application listens: the element is in the page, so the page's policy decides. */
+/** Said in a snippet whose agent listens: the element is in the page, so the page's policy decides. */
 export const EMBED_MICROPHONE_NOTE =
   '<!-- It listens: this page’s Permissions-Policy must allow the microphone (microphone=(self)), or its composer says the microphone was refused. -->';
 
-/** Whether an application's voice listens: its snippet and its frame ask for the microphone. */
-export function embedListens(app: Pick<AppSpec, 'interface'>): boolean {
+/** Whether an agent's voice listens: its snippet and its frame ask for the microphone. */
+export function embedListens(app: Pick<AgentSpec, 'interface'>): boolean {
   const voice = app.interface.voice;
   return Boolean(voice?.enabled && voice.input !== 'off');
 }
 
 /**
  * The snippet a host pastes: one script tag and one element. A public
- * application needs no token; a private one takes the token its owner was
+ * agent needs no token; a private one takes the token its owner was
  * issued for it, written as given, so the snippet works for as long as the
  * token lives — a host's own page writes the one its server is issued for
  * each visit.
@@ -442,7 +442,7 @@ export function embedListens(app: Pick<AppSpec, 'interface'>): boolean {
 export function embedSnippetOf(options: EmbedSnippetOptions): string {
   const origin = options.origin.replace(/\/+$/, '');
   const attributes: Array<[string, string | undefined]> = [
-    ['app', options.app],
+    ['agent', options.agent],
     ['origin', origin],
     ['mode', options.mode],
     ['accent', options.accent],
@@ -461,7 +461,7 @@ export function embedSnippetOf(options: EmbedSnippetOptions): string {
   ].join('\n');
 }
 
-/** The run page an application on Datalayer is framed from. */
+/** The run page an agent on Datalayer is framed from. */
 export function frameSrcOf(origin: string, app: string, token = ''): string {
   // The token in the fragment, which no server is sent: it reaches the page
   // and no access log.

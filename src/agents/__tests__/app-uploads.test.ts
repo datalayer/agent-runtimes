@@ -4,7 +4,7 @@
  */
 
 /**
- * What a person sends: the kinds and sizes an application takes
+ * What a person sends: the kinds and sizes an agent takes
  * in its composer without asking, read and written as agentspecs says them,
  * checked as it checks them, refused in the runtime's sentences before
  * anything is read, and sent once with the next message.
@@ -14,10 +14,13 @@ import { createElement, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { AgentRunProps, runForwardedProps } from '../core';
-import { defineAppComposerPlugin, holdUploads } from '../agents/AppComposer';
-import { appPreset } from '../agents/AppRenderer';
-import { dumpAppspec, parseAppspec } from '../agents/appspec';
-import { checkAppspec } from '../agents/checks';
+import {
+  defineAgentComposerPlugin,
+  holdUploads,
+} from '../agents/AgentComposer';
+import { agentPreset } from '../agents/AgentRenderer';
+import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
+import { checkAgentspec } from '../agents/checks';
 import {
   acceptsFile,
   kindTakes,
@@ -57,7 +60,7 @@ const sent = (name: string, type: string, size = 10) => ({ name, type, size });
 
 describe('what a person sends', () => {
   it('is read and written as the spec says it', () => {
-    const app = parseAppspec(DESK).app;
+    const app = parseAgentspec(DESK).app;
     expect(app.interface.uploads).toEqual({
       kinds: [
         { type: 'image/*', maxMb: 5 },
@@ -66,10 +69,10 @@ describe('what a person sends', () => {
       ],
       maxFiles: 2,
     });
-    expect(dumpAppspec(app).interface).toEqual({ uploads: UPLOADS });
-    expect(parseAppspec(dumpAppspec(app)).app).toEqual(app);
-    expect(parseAppspec(BASE).app.interface.uploads).toBeUndefined();
-    expect(checkAppspec(DESK).problems).toEqual([]);
+    expect(dumpAgentspec(app).interface).toEqual({ uploads: UPLOADS });
+    expect(parseAgentspec(dumpAgentspec(app)).app).toEqual(app);
+    expect(parseAgentspec(BASE).app.interface.uploads).toBeUndefined();
+    expect(checkAgentspec(DESK).problems).toEqual([]);
   });
 
   it('takes a kind by its type, its family or its extension', () => {
@@ -92,7 +95,7 @@ describe('what a person sends', () => {
   });
 
   it('refuses in the runtime’s sentences', () => {
-    const app = parseAppspec(DESK).app;
+    const app = parseAgentspec(DESK).app;
     expect(uploadsRefusal(app, [sent('p.png', 'image/png', 5 * MB)])).toBe(
       null,
     );
@@ -110,9 +113,9 @@ describe('what a person sends', () => {
       ]),
     ).toBe('3 files were sent at once: Desk takes at most 2.');
     expect(
-      uploadsRefusal(parseAppspec(BASE).app, [sent('a.csv', 'text/csv')]),
+      uploadsRefusal(parseAgentspec(BASE).app, [sent('a.csv', 'text/csv')]),
     ).toBe(
-      'Desk takes no file sent with a message: its Appspec names none it takes (interface.uploads).',
+      'Desk takes no file sent with a message: its Agentspec names none it takes (interface.uploads).',
     );
     const uploads = app.interface.uploads!;
     expect(uploadsAccept(uploads)).toBe('image/*,application/pdf,.csv');
@@ -123,7 +126,7 @@ describe('what a person sends', () => {
 
   it('refuses what agentspecs refuses', () => {
     const said = (uploads: unknown) =>
-      checkAppspec({ ...BASE, interface: { uploads } }).problems;
+      checkAgentspec({ ...BASE, interface: { uploads } }).problems;
     expect(said({ kinds: [] })).toContain(
       'interface.uploads.kinds: are one at least.',
     );
@@ -148,7 +151,7 @@ describe('what a person sends', () => {
   });
 
   it('reads nothing when one file is refused, and holds the rest', async () => {
-    const app = parseAppspec(DESK).app;
+    const app = parseAgentspec(DESK).app;
     const read = async (file: File): Promise<GivenFile> => ({
       name: file.name,
       type: file.type,
@@ -172,23 +175,23 @@ describe('what a person sends', () => {
     );
   });
 
-  it('is offered in the composer only by an application that names uploads', () => {
+  it('is offered in the composer only by an agent that names uploads', () => {
     const names = (spec: unknown) =>
-      appPreset(parseAppspec(spec).app).plugins.map(
+      agentPreset(parseAgentspec(spec).app).plugins.map(
         item => (item as { name: string }).name,
       );
     expect(names(DESK)).toContain('@datalayer/agent-plugin-app-composer-desk');
     expect(names(BASE)).not.toContain(
       '@datalayer/agent-plugin-app-composer-desk',
     );
-    const plugin = defineAppComposerPlugin(parseAppspec(DESK).app);
+    const plugin = defineAgentComposerPlugin(parseAgentspec(DESK).app);
     const props = (plugin.contributes ?? []).filter(
       (item: { point?: unknown }) => item.point === AgentRunProps,
     ) as Array<{ value: { props: () => Record<string, unknown> } }>;
     expect(props).toHaveLength(1);
     // Nothing held: nothing goes with the run.
     expect(runForwardedProps(props.map(entry => entry.value))).toEqual({});
-    const plain = defineAppComposerPlugin(parseAppspec(BASE).app);
+    const plain = defineAgentComposerPlugin(parseAgentspec(BASE).app);
     expect(
       (plain.contributes ?? []).filter(
         (item: { point?: unknown }) => item.point === AgentRunProps,
@@ -209,7 +212,7 @@ describe('what a person sends', () => {
   });
 
   it('holds what is attached, says a refusal, and sends the files once', async () => {
-    const plugin = defineAppComposerPlugin(parseAppspec(DESK).app);
+    const plugin = defineAgentComposerPlugin(parseAgentspec(DESK).app);
     const built = (
       plugin as unknown as {
         build: () => {

@@ -4,7 +4,7 @@
  */
 
 /**
- * An application's presence in its chat: its face, with a quiet
+ * An agent's presence in its chat: its face, with a quiet
  * motion around it while it thinks or works, and one line saying what it is
  * doing. The face is never redrawn; the motion is a soft ring in the accent,
  * still under `prefers-reduced-motion`, and the line changes at the theme's

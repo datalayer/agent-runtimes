@@ -6,7 +6,7 @@
 /**
  * The Accountant's reconciliation (`show_reconciliation`), read. Pure.
  *
- * @module apps/plugins/bank-reconciliation/read
+ * @module agents/plugins/bank-reconciliation/read
  */
 
 import { amount, records, words, type Data } from '../../toolCards/kit';

@@ -128,7 +128,7 @@ const AgentMonitoringInner: React.FC<{ onLogout: () => void }> = ({
     agentBaseUrl;
   const runtimeName = agentId;
   // The OTEL service_name resource attribute is 'agent-runtimes' (the
-  // application name), NOT the individual agent ID.  Use the correct value
+  // agent name), NOT the individual agent ID.  Use the correct value
   // so the TokenUsageChart WS filter and HTTP query match actual rows.
   const otelServiceName = 'agent-runtimes';
   const chatAuthToken: string | undefined = token === null ? undefined : token;

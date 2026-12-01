@@ -40,7 +40,7 @@ import {
   agentUiPluginsFor,
 } from '../agentUiPlugins';
 import { AgentSlots } from '../core';
-import { applicationPlugin } from '../agents/AppRenderer';
+import { workspaceAgentPlugin } from '../agents/AgentRenderer';
 import {
   COMPOSER_PORTAL_PLUGIN_NAME,
   COMPOSER_PORTAL_WORDS,
@@ -51,9 +51,9 @@ import {
   ComposerSource,
   composerPython,
 } from '../plugins/composer-portal/ComposerSource';
-import { composedApplication } from '../plugins/composer-portal/ComposerPortal';
-import { APP_CATALOGUE } from '../../specs/apps';
-import type { AppSpec } from '../../types/agentspecs';
+import { composedAgent } from '../plugins/composer-portal/ComposerPortal';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import type { AgentSpec } from '../../types/agentspecs';
 
 // jsdom has no ResizeObserver, which Primer's dialog sizes its body with.
 if (!('ResizeObserver' in globalThis)) {
@@ -113,7 +113,7 @@ describe('the Composer’s plugin', () => {
     'is named by %s and by its demo %s',
     (agent, demo) => {
       expect(agentUiIdsOf(agent)).toContain('composer-portal');
-      expect(APP_CATALOGUE[demo].ui.map(choice => choice.plugin)).toContain(
+      expect(AGENT_CATALOGUE[demo].ui.map(choice => choice.plugin)).toContain(
         'composer-portal',
       );
     },
@@ -121,12 +121,12 @@ describe('the Composer’s plugin', () => {
 });
 
 describe('the Composer’s button', () => {
-  it('draws nothing where there is no application to show', () => {
+  it('draws nothing where there is no agent to show', () => {
     const { container } = render(themed(<ComposerPortalButton />));
     expect(container.querySelector('[data-composer-portal-open]')).toBeNull();
   });
 
-  it('opens the agent’s application full screen in a `Chat`, and Escape closes it, the focus back on the button', async () => {
+  it('opens the agent’s base agent full screen in a `Chat`, and Escape closes it, the focus back on the button', async () => {
     render(themed(<ComposerPortalButton agentSpecId="marketer" />));
     const button = screen.getByRole('button', {
       name: COMPOSER_PORTAL_WORDS.open,
@@ -150,15 +150,15 @@ describe('the Composer’s button', () => {
     await waitFor(() => expect(document.activeElement).toBe(button));
   });
 
-  it('shows the workspace’s application, drawn by its host’s Composer when it contributes one', async () => {
-    const app = APP_CATALOGUE['terra-anonymous-shared'];
+  it('shows the workspace’s agent, drawn by its host’s Composer when it contributes one', async () => {
+    const app = AGENT_CATALOGUE['terra-anonymous-shared'];
     const hosted: string[] = [];
-    const HostComposer = ({ app: shown }: { app: AppSpec }) => {
+    const HostComposer = ({ app: shown }: { app: AgentSpec }) => {
       hosted.push(shown.id);
       return <p data-host-composer="">{shown.name}</p>;
     };
     withPlatform([
-      applicationPlugin(app, app),
+      workspaceAgentPlugin(app, app),
       definePlugin({
         name: 'host-composer',
         build: () => ({
@@ -188,7 +188,7 @@ describe('the Composer’s button', () => {
   });
 
   it('shows the view its host hands through the context where no workspace hosts the chat', async () => {
-    const HostView = ({ app }: { app: AppSpec }) => (
+    const HostView = ({ app }: { app: AgentSpec }) => (
       <p data-context-composer="">{app.agent}</p>
     );
     render(
@@ -209,8 +209,8 @@ describe('the Composer’s button', () => {
   });
 
   it('closes with its close button', async () => {
-    const app = APP_CATALOGUE['marketer-anonymous-shared'];
-    withPlatform([applicationPlugin(app, app)]);
+    const app = AGENT_CATALOGUE['marketer-anonymous-shared'];
+    withPlatform([workspaceAgentPlugin(app, app)]);
     render(themed(<ComposerPortalButton />));
     act(() =>
       screen.getByRole('button', { name: COMPOSER_PORTAL_WORDS.open }).click(),
@@ -223,8 +223,8 @@ describe('the Composer’s button', () => {
 });
 
 describe('the Composer’s own content', () => {
-  it('reads the application on the Composer’s own editors: its Canvas, its YAML and its Python, read only', async () => {
-    const app = APP_CATALOGUE['marketer-anonymous-shared'];
+  it('reads the agent on the Composer’s own editors: its Canvas, its YAML and its Python, read only', async () => {
+    const app = AGENT_CATALOGUE['marketer-anonymous-shared'];
     const { container } = render(themed(<ComposerSource app={app} />));
     const canvas = container.querySelector(
       '[data-composer-canvas="marketer-anonymous-shared"]',
@@ -242,7 +242,7 @@ describe('the Composer’s own content', () => {
     act(() => screen.getByRole('button', { name: 'YAML' }).click());
     const yaml = container.querySelector('[data-composer-code="yaml"]');
     await waitFor(() =>
-      expect(yaml?.querySelector('[data-app-yaml-editor]')).toBeTruthy(),
+      expect(yaml?.querySelector('[data-agent-yaml-editor]')).toBeTruthy(),
     );
     expect(yaml?.textContent).toContain('id: marketer-anonymous-shared');
     // Read only: no checks under the text, which is not being written.
@@ -251,14 +251,14 @@ describe('the Composer’s own content', () => {
     const python = container.querySelector('[data-composer-code="python"]');
     await waitFor(() =>
       expect(
-        python?.querySelector('[data-app-python-editor="app.py"]'),
+        python?.querySelector('[data-agent-python-editor="app.py"]'),
       ).toBeTruthy(),
     );
-    expect(python?.textContent).toContain('Application');
+    expect(python?.textContent).toContain('Agent');
     expect(screen.getByText(COMPOSER_PORTAL_WORDS.pythonEjected)).toBeTruthy();
   }, 30_000);
 
-  it('knows the Python of the catalogue’s applications only', () => {
+  it('knows the Python of the catalogue’s agents only', () => {
     expect(composerPython({ id: 'marketer-anonymous-shared' }).how).toBe(
       'ejected',
     );
@@ -268,10 +268,10 @@ describe('the Composer’s own content', () => {
     });
   });
 
-  it('shows the workspace’s application, else the chat’s agent as one', () => {
-    const app = APP_CATALOGUE['shopper-anonymous-shared'];
-    expect(composedApplication(app, 'marketer')).toBe(app);
-    expect(composedApplication(undefined, 'marketer')?.agent).toBe('marketer');
-    expect(composedApplication(undefined, undefined)).toBeUndefined();
+  it('shows the workspace’s agent, else the chat’s agent as one', () => {
+    const app = AGENT_CATALOGUE['shopper-anonymous-shared'];
+    expect(composedAgent(app, 'marketer')).toBe(app);
+    expect(composedAgent(undefined, 'marketer')?.agent).toBe('marketer');
+    expect(composedAgent(undefined, undefined)).toBeUndefined();
   });
 });

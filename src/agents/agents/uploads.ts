@@ -5,20 +5,20 @@
 
 /**
  * What a person sends, as rules: the kinds of file an
- * application takes in its composer without asking (`interface.uploads`),
+ * agent takes in its composer without asking (`interface.uploads`),
  * each with its largest size, and how many at once — and why a file is
  * refused, in the sentence the runtime says when it was sent all the same.
- * agentspecs' own (`AppUploads.refusal`, `too_many`, `upload_kind_takes`),
+ * agentspecs' own (`AgentUploads.refusal`, `too_many`, `upload_kind_takes`),
  * said again for the page.
  *
  * Pure: no React, no network.
  *
- * @module apps/apps/uploads
+ * @module agents/agents/uploads
  */
 
-import type { AppSpec, AppUploadsSpec } from '../../types/agentspecs';
+import type { AgentSpec, AgentUploadsSpec } from '../../types/agentspecs';
 
-/** The largest file a person may send an application, in megabytes. */
+/** The largest file a person may send an agent, in megabytes. */
 export const MAX_UPLOAD_MB = 25;
 
 /** What a kind takes when it does not say, in megabytes. */
@@ -62,16 +62,16 @@ export const acceptsFile = (
 const megabytes = (size: number): string =>
   `${(size / (1024 * 1024)).toFixed(1)} MB`;
 
-/** The `accept` of a file input for what the application takes. */
-export const uploadsAccept = (uploads: AppUploadsSpec): string =>
+/** The `accept` of a file input for what the agent takes. */
+export const uploadsAccept = (uploads: AgentUploadsSpec): string =>
   uploads.kinds.map(kind => kind.type).join(',');
 
 /**
  * Why files sent without being asked are refused, in a sentence — the
- * runtime's — or `null` when the application takes every one of them.
+ * runtime's — or `null` when the agent takes every one of them.
  */
 export function uploadsRefusal(
-  app: Pick<AppSpec, 'name' | 'interface'>,
+  app: Pick<AgentSpec, 'name' | 'interface'>,
   files: readonly SentFile[],
 ): string | null {
   if (files.length === 0) {
@@ -79,7 +79,7 @@ export function uploadsRefusal(
   }
   const uploads = app.interface.uploads;
   if (!uploads) {
-    return `${app.name} takes no file sent with a message: its Appspec names none it takes (interface.uploads).`;
+    return `${app.name} takes no file sent with a message: its Agentspec names none it takes (interface.uploads).`;
   }
   if (files.length > uploads.maxFiles) {
     return `${files.length} files were sent at once: ${app.name} takes at most ${uploads.maxFiles}.`;
@@ -100,7 +100,7 @@ export function uploadsRefusal(
 }
 
 /** What the composer says it takes, in a sentence. */
-export function uploadsInWords(uploads: AppUploadsSpec): string {
+export function uploadsInWords(uploads: AgentUploadsSpec): string {
   const kinds = uploads.kinds
     .map(kind => `${kind.type} up to ${kind.maxMb} MB`)
     .join(', ');

@@ -20,7 +20,7 @@
  * switching is a real swap rather than a flag: the old backing is disconnected
  * before the new one starts, and every signal a view reads follows across.
  *
- * @module apps/plugins/agents/switchable
+ * @module agents/plugins/agents/switchable
  */
 
 import {
@@ -112,7 +112,7 @@ export function heldTargetReason(
   if (fixed && target !== fixed) {
     return `This session runs on ${TARGET_SPECS[fixed].label}: it cannot be moved from here.`;
   }
-  // A host that names its own agent-runtimes server — `app.mount`, `agent apps
+  // A host that names its own agent-runtimes server — `app.mount`, `agent specs
   // run --web` — is not asking for the reader's machine:
   // Local is that server, and it is offered. Held, every message of a page
   // served by its own server went to the Anonymous Shared Runtime instead
@@ -245,7 +245,7 @@ export type SwitchableConfig = {
   /**
    * Where the in-page kernel comes from.
    *
-   * Defaults to JupyterLite. A JupyterLab host supplies the application's own
+   * Defaults to JupyterLite. A JupyterLab host supplies the agent's own
    * services instead, so the agent runs in the kernel the user is already
    * looking at rather than a second one beside it.
    */
@@ -514,7 +514,7 @@ export function createSwitchableSandboxService({
  * Create the agent whose per-agent Jupyter sandbox backs Local, on the
  * agent-runtimes server at `serverUrl`, unless it is there already — then
  * only its sandbox is asked for. Exported for a host that addresses the
- * agent without a workspace: the embed's floating modes (`AppEmbed`).
+ * agent without a workspace: the embed's floating modes (`EmbeddedAgent`).
  */
 export async function ensureServerAgent(
   serverUrl: string,

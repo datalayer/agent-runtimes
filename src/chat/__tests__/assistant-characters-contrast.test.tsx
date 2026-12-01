@@ -14,7 +14,7 @@
  * interface one must see to understand them (SC 1.4.11, non-text contrast),
  * and not 4.5 to 1, which is for body text. The page is the theme's
  * canvas (`agentColors.white`, `agentColors.black`) and every accent's stage,
- * the background an application's page lays behind its chat.
+ * the background an agent's page lays behind its chat.
  */
 
 import React, { act, createRef } from 'react';

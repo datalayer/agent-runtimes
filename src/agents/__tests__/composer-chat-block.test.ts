@@ -8,11 +8,11 @@
 import { describe, expect, it, test } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { getApp } from '../../specs/apps';
-import { emptyAppspec } from '../agents/appspec';
-import type { AppSpec } from '../../types/agentspecs';
-import { writeAppspecYaml } from '../agents/yaml';
-import { readAppYaml } from '../composer/AppYamlEditor';
+import { getCatalogueAgent } from '../../specs/agentCatalogue';
+import { emptyAgentspec } from '../agents/agentspec';
+import type { AgentSpec } from '../../types/agentspecs';
+import { writeAgentspecYaml } from '../agents/yaml';
+import { readAgentYaml } from '../composer/AgentYamlEditor';
 import {
   CHAT_BLOCK_WORDS,
   MAX_STARTERS,
@@ -42,11 +42,13 @@ import {
   writeWelcome,
 } from '../composer/chatBlock';
 
-const interview = (): AppSpec =>
-  JSON.parse(JSON.stringify(getApp('customer-interview'))) as AppSpec;
+const interview = (): AgentSpec =>
+  JSON.parse(
+    JSON.stringify(getCatalogueAgent('customer-interview')),
+  ) as AgentSpec;
 
 describe('a chat’s block, read from its spec', () => {
-  it('reads the welcome, the suggested questions, the settings and the face the Appspec holds', () => {
+  it('reads the welcome, the suggested questions, the settings and the face the Agentspec holds', () => {
     const spec = interview();
     const block = chatBlockOf(spec);
     expect(block.welcome).toBe(spec.interface.welcome);
@@ -78,7 +80,7 @@ describe('a chat’s block, read from its spec', () => {
   });
 });
 
-describe('edited in place, written into the Appspec’s own fields', () => {
+describe('edited in place, written into the Agentspec’s own fields', () => {
   it('writes the welcome and the face', () => {
     const spec = writeAvatar(
       writeWelcome(interview(), 'Hello. Ask me anything.'),
@@ -89,7 +91,7 @@ describe('edited in place, written into the Appspec’s own fields', () => {
   });
 
   it('adds, changes, moves and removes a suggested question', () => {
-    let spec = emptyAppspec('chat');
+    let spec = emptyAgentspec('chat');
     spec = addStarter(spec, {
       label: ' Pricing ',
       message: ' What does it cost? ',
@@ -119,7 +121,7 @@ describe('edited in place, written into the Appspec’s own fields', () => {
   });
 
   it('refuses a suggested question without both its words, twice the same, or past six', () => {
-    let spec = emptyAppspec('chat');
+    let spec = emptyAgentspec('chat');
     expect(() => addStarter(spec, { label: 'Pricing', message: ' ' })).toThrow(
       /needs the words on its button and the message/,
     );
@@ -141,7 +143,10 @@ describe('edited in place, written into the Appspec’s own fields', () => {
 
   it('says on its block a suggested question emptied in place', () => {
     const spec = writeStarter(
-      addStarter(emptyAppspec('chat'), { label: 'Pricing', message: 'Cost?' }),
+      addStarter(emptyAgentspec('chat'), {
+        label: 'Pricing',
+        message: 'Cost?',
+      }),
       0,
       { message: '' },
     );
@@ -151,7 +156,7 @@ describe('edited in place, written into the Appspec’s own fields', () => {
   });
 
   it('adds a setting of each type, named once from its first label', () => {
-    let spec = emptyAppspec('chat');
+    let spec = emptyAgentspec('chat');
     for (const { type } of SETTING_TYPES) {
       spec = addSetting(spec, `Its ${type}`, type);
     }
@@ -195,7 +200,7 @@ describe('edited in place, written into the Appspec’s own fields', () => {
   });
 
   it('keeps only what a new type reads when a setting changes type', () => {
-    let spec = addSetting(emptyAppspec('chat'), 'Length', 'number');
+    let spec = addSetting(emptyAgentspec('chat'), 'Length', 'number');
     spec = writeSetting(spec, 0, { min: 1, max: 9, default: 3 });
     spec = writeSetting(spec, 0, { type: 'select' });
     expect(chatBlockOf(spec).settings[0]).toEqual({
@@ -222,7 +227,7 @@ describe('edited in place, written into the Appspec’s own fields', () => {
 
   it('moves and removes a setting', () => {
     let spec = addSetting(
-      addSetting(emptyAppspec('chat'), 'Tone', 'text'),
+      addSetting(emptyAgentspec('chat'), 'Tone', 'text'),
       'Length',
       'number',
     );
@@ -236,12 +241,12 @@ describe('edited in place, written into the Appspec’s own fields', () => {
       'length',
     ]);
     expect(() => removeSetting(spec, 3)).toThrow(/no item 4/);
-    // The last one removed, the application has no settings.
+    // The last one removed, the agent has no settings.
     expect(removeSetting(spec, 0).interface.settings).toBeUndefined();
   });
 
   it('says what a setting lacks on its block', () => {
-    let spec = addSetting(emptyAppspec('chat'), 'Language', 'select');
+    let spec = addSetting(emptyAgentspec('chat'), 'Language', 'select');
     spec = writeSetting(spec, 0, { options: ['English'], default: 'French' });
     spec = addSetting(spec, 'Length', 'number');
     spec = writeSetting(spec, 1, { min: 10, max: 5 });
@@ -325,7 +330,7 @@ describe('commands and modes', () => {
     expect(chatBlockOf(removeMode(spec, 0)).modes).toEqual([]);
   });
 
-  it('writes them into the YAML, reads them back, and leaves an Appspec its checks accept', () => {
+  it('writes them into the YAML, reads them back, and leaves an Agentspec its checks accept', () => {
     let spec = addCommand(interview(), {
       name: 'summarise',
       description: 'Summarise',
@@ -337,10 +342,10 @@ describe('commands and modes', () => {
       0,
       { instructions: 'Two sentences.' },
     );
-    const text = writeAppspecYaml(spec);
+    const text = writeAgentspecYaml(spec);
     expect(text).toContain('name: summarise');
     expect(text).toContain('instructions: Two sentences.');
-    const read = readAppYaml(text);
+    const read = readAgentYaml(text);
     expect(read.app?.interface.commands).toEqual(spec.interface.commands);
     expect(read.app?.interface.modes).toEqual(spec.interface.modes);
     expect(
@@ -361,25 +366,25 @@ describe('one spec with the text', () => {
     spec = writeSetting(spec, chatBlockOf(spec).settings.length - 1, {
       default: 'Warm',
     });
-    const text = writeAppspecYaml(spec);
+    const text = writeAgentspecYaml(spec);
     expect(text).toContain('welcome: Hello. I ask one question at a time.');
     expect(text).toContain('label: Pricing');
     expect(text).toContain('title: Tone');
-    const read = readAppYaml(text);
+    const read = readAgentYaml(text);
     expect(read.app?.interface.welcome).toBe(spec.interface.welcome);
     expect(read.app?.interface.starters).toEqual(spec.interface.starters);
     expect(read.app?.interface.settings).toEqual(spec.interface.settings);
   });
 
-  it('leaves an Appspec its checks accept', () => {
+  it('leaves an Agentspec its checks accept', () => {
     let spec = interview();
     spec = addStarter(spec, {
       label: 'Pricing',
       message: 'Interview me about pricing.',
     });
     spec = addSetting(spec, 'Tone', 'toggle');
-    const text = writeAppspecYaml(spec);
-    const { check } = readAppYaml(text);
+    const text = writeAgentspecYaml(spec);
+    const { check } = readAgentYaml(text);
     expect(
       [...check.problems, ...check.attention].filter(problem =>
         /interface|starter|setting/i.test(problem),
@@ -391,7 +396,7 @@ describe('one spec with the text', () => {
 describe('on the Canvas', () => {
   it('is drawn on a chat’s Canvas, above its layout or alone', () => {
     const canvas = readFileSync(
-      join(__dirname, '..', 'composer', 'AppLayoutEditor.tsx'),
+      join(__dirname, '..', 'composer', 'AgentLayoutEditor.tsx'),
       'utf8',
     );
     // Whitespace aside, as Prettier lays the JSX out over lines.

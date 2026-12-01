@@ -6,7 +6,7 @@
 /**
  * A window around the workspace.
  *
- * Chrome that says "this is an application" without imitating a particular
+ * Chrome that says "this is an agent" without imitating a particular
  * one: a rounded, shadowed card with a title bar carrying window controls on
  * the leading edge, a name, and whatever the host offers on the trailing edge.
  *
@@ -19,7 +19,7 @@
  * than passed down: a plugin adds a control without the frame knowing what it
  * is, and without the host that mounted the frame having to forward it.
  *
- * @module apps/plugins/window-frame/WindowFrame
+ * @module agents/plugins/window-frame/WindowFrame
  */
 
 import type { ReactNode } from 'react';

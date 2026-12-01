@@ -11,14 +11,14 @@
  * A slot's contribution (`AgentSlots.composerView`) comes first; with
  * neither, the portal draws its own (`ComposerSource`).
  *
- * @module apps/plugins/composer-portal/context
+ * @module agents/plugins/composer-portal/context
  */
 
 import { createContext, type ComponentType } from 'react';
-import type { AppSpec } from '../../../types/agentspecs';
+import type { AgentSpec } from '../../../types/agentspecs';
 
-/** A host's Composer view: given the Appspec shown. */
-export type ComposerViewComponent = ComponentType<{ app: AppSpec }>;
+/** A host's Composer view: given the Agentspec shown. */
+export type ComposerViewComponent = ComponentType<{ app: AgentSpec }>;
 
 export const ComposerViewContext = createContext<
   ComposerViewComponent | undefined

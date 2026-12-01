@@ -51,7 +51,7 @@ export type A2ATeamGraphMember = {
   id: string;
   name: string;
   emoji?: string;
-  /** Its avatar, as its Appspec's `interface.avatar` names it: an id, or a 3D model. */
+  /** Its avatar, as its Agentspec's `interface.avatar` names it: an id, or a 3D model. */
   character: string | AssistantModel3D;
   /** Where it runs, in a few words: "in your browser", "on a runtime". */
   where: string;
@@ -63,9 +63,9 @@ export type A2ATeamGraphMember = {
    */
   color?: string;
   persona: A2ATeamPersona;
-  /** What its application does, in its details. */
+  /** What its agent does, in its details. */
   description?: string;
-  /** The harness it runs on, in its details with its mark (`memberAppDetails`). */
+  /** The harness it runs on, in its details with its mark (`memberAgentDetails`). */
   harness?: { id: string; name: string };
   /** The model it answers with, in its details. */
   model?: string;

@@ -29,14 +29,18 @@ import {
 } from 'vitest';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { dumpAppspec, emptyAppspec, parseAppspec } from '../agents/appspec';
-import type { AppSpec } from '../../types/agentspecs';
-import { canvasPartsOf, canvasPartsReactor } from '../plugins/canvas-parts';
-import { withPartAdded } from '../composer/appDesign';
 import {
-  AppCanvasEditor,
-  type AppCanvasEditorEditProps,
-} from '../composer/AppCanvasEditor';
+  dumpAgentspec,
+  emptyAgentspec,
+  parseAgentspec,
+} from '../agents/agentspec';
+import type { AgentSpec } from '../../types/agentspecs';
+import { canvasPartsOf, canvasPartsReactor } from '../plugins/canvas-parts';
+import { withPartAdded } from '../composer/agentDesign';
+import {
+  AgentCanvasEditor,
+  type AgentCanvasEditorEditProps,
+} from '../composer/AgentCanvasEditor';
 import {
   besideEditor,
   besideFullEditor,
@@ -46,18 +50,18 @@ import {
   readDock,
 } from '../composer/DesignerShell';
 
-/** An application that asks one business over PACT, as the Studio adds one. */
+/** An agent that asks one business over PACT, as the Studio adds one. */
 const withPactConnection = (
-  app: AppSpec,
+  app: AgentSpec,
   connection: {
     brand: string;
     audience: string;
     access: string;
     scopes: string[];
   },
-): AppSpec => {
-  const read = parseAppspec({
-    ...(dumpAppspec(app) as Record<string, unknown>),
+): AgentSpec => {
+  const read = parseAgentspec({
+    ...(dumpAgentspec(app) as Record<string, unknown>),
     protocols: ['pact'],
     pact: {
       connections: [
@@ -218,15 +222,15 @@ const SKILL = OFFERED.find(part => part.kind === 'skill')!;
 
 /** Support desk: one connection, one rule. */
 const definition = () => {
-  let data: unknown = dumpAppspec({
-    ...emptyAppspec('chat'),
+  let data: unknown = dumpAgentspec({
+    ...emptyAgentspec('chat'),
     name: 'Desk',
     agent: 'desk-agent',
     instructions: 'Answer from the docs.',
   });
   data = withPartAdded(data, CONNECTION).data;
   data = withPartAdded(data, RULE).data;
-  return { spec: parseAppspec(data).app, interface: null } as any;
+  return { spec: parseAgentspec(data).app, interface: null } as any;
 };
 
 /** A drag event as a browser sends it: its data carried, what it says it does written back. */
@@ -289,10 +293,10 @@ afterEach(() => {
   host.remove();
 });
 
-const draw = (props: Partial<AppCanvasEditorEditProps> = {}) =>
+const draw = (props: Partial<AgentCanvasEditorEditProps> = {}) =>
   act(() => {
     root.render(
-      <AppCanvasEditor
+      <AgentCanvasEditor
         definition={definition()}
         onChange={onChange}
         layout={<div data-layout="" />}
@@ -458,8 +462,8 @@ describe('a part clicked on the surface opens its section of the Controls (22 No
   /** Support desk with a skill too. */
   const withSkill = () => {
     const desk = definition();
-    const data = withPartAdded(dumpAppspec(desk.spec), SKILL).data;
-    return { ...desk, spec: parseAppspec(data).app };
+    const data = withPartAdded(dumpAgentspec(desk.spec), SKILL).data;
+    return { ...desk, spec: parseAgentspec(data).app };
   };
   const click = (selector: string) =>
     fire($(selector), new MouseEvent('click', { bubbles: true }));
@@ -746,8 +750,8 @@ describe('a part dragged from the toolbox: dropped on the node of its kind, nowh
   });
 
   it('says on the Protocols node what a block configures and it does not list, as stored before `protocols`', () => {
-    // An application stored before `protocols` existed: its pact block, nothing listed.
-    const listed = withPactConnection(emptyAppspec('chat'), {
+    // An agent stored before `protocols` existed: its pact block, nothing listed.
+    const listed = withPactConnection(emptyAgentspec('chat'), {
       brand: 'air.example',
       audience: 'https://provider.example/a2a',
       access: 'read',
@@ -808,7 +812,7 @@ describe('the Python surface', () => {
     );
     expect(($('[data-designer-python]') as HTMLElement).hidden).toBe(false);
     expect(host.textContent).toContain(
-      'The application written in Python: what the file builds is the application.',
+      'The agent written in Python: what the file builds is the agent.',
     );
     fire(
       $('[data-surface="Agent"]'),
@@ -914,7 +918,7 @@ describe('the controls dock (asked 14 October 2026)', () => {
     // A reader left it floating somewhere: a pinned picture (a slide) still shows it docked beside the editor.
     document.cookie = `${DOCK_COOKIE}=${encodeURIComponent(JSON.stringify({ floating: true, position: { x: 40, y: 300 } }))}; path=/`;
     act(() => {
-      root.render(<AppCanvasEditor mock wide initialDock="pinned" />);
+      root.render(<AgentCanvasEditor mock wide initialDock="pinned" />);
     });
     expect($('[data-designer-dock]').getAttribute('data-designer-dock')).toBe(
       'docked',
@@ -943,9 +947,9 @@ describe('the controls dock (asked 14 October 2026)', () => {
 
   it('floats by default in the picture of the designer too (the editor the agent’s footer opens), and shares the editors’ cookie (25 November 2026)', () => {
     act(() => {
-      root.render(<AppCanvasEditor mock />);
+      root.render(<AgentCanvasEditor mock />);
     });
-    // Never chosen: it follows the editor, floating, as the application's editor does.
+    // Never chosen: it follows the editor, floating, as the agent's editor does.
     expect(readDock()).toBeNull();
     const shell = readFileSync(
       join(__dirname, '..', 'composer', 'DesignerShell.tsx'),
@@ -1014,10 +1018,10 @@ describe('the controls dock (asked 14 October 2026)', () => {
 describe('the mock designer (`mock`): a picture of the Accounting example', () => {
   const drawMock = () =>
     act(() => {
-      root.render(<AppCanvasEditor mock />);
+      root.render(<AgentCanvasEditor mock />);
     });
 
-  it('draws the example’s parts from its Appspec, the paper clip on the agent, and no switch', () => {
+  it('draws the example’s parts from its Agentspec, the paper clip on the agent, and no switch', () => {
     drawMock();
     expect($('[data-designer-mock]')).not.toBeNull();
     expect(host.querySelector('[data-surface]')).toBeNull();

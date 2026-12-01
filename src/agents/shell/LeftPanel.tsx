@@ -5,8 +5,8 @@
 
 /**
  * The left panel: the leading side of the workspace's side panels
- * (`apps/shell/SidePanel`, `AgentSlots.leftPanel`) — what a host says about
- * the work, its presentation of the application, and the agent's UI placed
+ * (`agents/shell/SidePanel`, `AgentSlots.leftPanel`) — what a host says about
+ * the work, its presentation of the agent, and the agent's UI placed
  * `left`. The right one is the same panel on the trailing side
  * (`AgentSlots.rightPanel`).
  *
@@ -14,7 +14,7 @@
  * (`AgentLeftPanelComponent`, `AgentLeftPanelProps`, the
  * `data-agent-left-panel-close` mark on its own Close control).
  *
- * @module apps/shell/LeftPanel
+ * @module agents/shell/LeftPanel
  */
 
 import type { JSX, RefObject } from 'react';
@@ -71,7 +71,7 @@ export type LeftPanelProps = {
   panel: LeftPanelState;
   /** The row the panel and the view share: its width says whether the workspace is narrow. */
   rowRef: RefObject<HTMLElement | null>;
-  /** What each component is rendered with, beside the application. */
+  /** What each component is rendered with, beside the agent. */
   props: Record<string, unknown>;
 };
 

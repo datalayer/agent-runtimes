@@ -6,10 +6,10 @@
 /**
  * The floating assistant in the Agent workspace: the character a
  * page draws over its workspace, chosen from what the enabled plugins
- * contribute to `agent.assistant.character` — the application's own
- * (`interface.avatar`) when its Appspec names one, else the person's
+ * contribute to `agent.assistant.character` — the agent's own
+ * (`interface.avatar`) when its Agentspec names one, else the person's
  * choice from their settings, else the paper clip. It acts out what the
- * application is doing as its chat says it — paused too, when its deployment
+ * agent is doing as its chat says it — paused too, when its deployment
  * is — and the turn, says the agent's newest words in its balloon
  * while the conversation is out of sight, holds there the approval it waits
  * on, answered with *Approve* or *Deny* on the path every approval of it is
@@ -19,7 +19,7 @@
  * typed decision asked of Jev through the runtime, answered there.
  *
  * Its balloon shows the conversation as `balloon` says (the
- * Appspec's `interface.balloon`): a peek of the newest words (`history`, the
+ * Agentspec's `interface.balloon`): a peek of the newest words (`history`, the
  * default), or the one thing being said or done now (`current`). Either way
  * what the agent is doing while a tool runs — the turn's `activity` — is said
  * there, and heard once as it starts.
@@ -28,10 +28,10 @@
  * is opened and closed; where the conversation is always on screen, a click
  * takes the person to its composer.
  *
- * @module apps/plugins/assistant
+ * @module agents/plugins/assistant
  */
 
-import type { AppAvatar } from '../../../types/agentspecs';
+import type { AgentAvatar } from '../../../types/agentspecs';
 import type { JSX, RefObject } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { definePlugin, signal } from '@datalayer/reactor';
@@ -61,7 +61,7 @@ import {
   useRejectToolRequest,
   useToolApprovalsQuery,
 } from '../../../hooks/useToolApprovals';
-import { approvalsOfApp, ruleOfApproval } from '../app-rules/AppRulesCard';
+import { approvalsOfAgent, ruleOfApproval } from '../app-rules/AgentRulesCard';
 import type { PresenceState } from '../../../chat/presence/presenceStatus';
 import { useViewportDrag } from '../../../chat/useViewportDrag';
 import {
@@ -98,12 +98,12 @@ import { useChatAvailability } from '../../../chat/base/ChatAvailability';
 export const AGENT_ASSISTANT_PLUGIN_NAME = '@datalayer/agent-plugin-assistant';
 
 export type AgentAssistantConfig = {
-  /** The avatar the application's Appspec names (an id, or a 3D model); it wins. */
-  app?: AppAvatar;
+  /** The avatar the agent's Agentspec names (an id, or a 3D model); it wins. */
+  app?: AgentAvatar;
   /** The character the person chose in their settings. */
   person?: string;
   /**
-   * The application's id: the approvals it waits on are read and answered
+   * The agent's id: the approvals it waits on are read and answered
    * in the balloon, as its rules card reads them. Without it,
    * the balloon says an approval waits and the conversation answers it.
    */
@@ -120,7 +120,7 @@ export type AgentAssistantConfig = {
   /**
    * How the balloon shows the conversation: a peek of the newest
    * words (`history`, the default), or only what is said or done now
-   * (`current`). The Appspec's `interface.balloon`.
+   * (`current`). The Agentspec's `interface.balloon`.
    */
   balloon?: BalloonDisplay;
   /**
@@ -160,7 +160,7 @@ export function balloonHistoryOf(
 const NO_PRESENCE = signal<PresenceState>('idle');
 
 /**
- * What the character acts out, from what the application is doing as
+ * What the character acts out, from what the agent is doing as
  * its chat says it — idle, thinking, working, waiting for the person, paused
  * — and the turn: it speaks while the answer is written.
  */
@@ -178,7 +178,7 @@ export function assistantStateOfTurn(
 const PENDING = { status: 'pending' as const };
 
 /**
- * The approvals an application waits on, read and answered as its rules
+ * The approvals an agent waits on, read and answered as its rules
  * card does: over the ai-agents `/ws`, where every decision is
  * broadcast, so one answered here leaves every list. The first is offered
  * to the balloon; none, once all are answered.
@@ -194,7 +194,7 @@ function WaitingApprovals({
   const approve = useApproveToolRequest();
   const reject = useRejectToolRequest();
   const waiting = useMemo(
-    () => approvalsOfApp(query.data?.approvals ?? [], appId),
+    () => approvalsOfAgent(query.data?.approvals ?? [], appId),
     [query.data, appId],
   );
   const first = waiting[0];
@@ -395,7 +395,7 @@ export function AgentAssistant({
   workspace,
 }: AgentAssistantConfig): JSX.Element | null {
   const chatText = useChatWords();
-  // The balloon's display, as its menu chose it; the Appspec's until then.
+  // The balloon's display, as its menu chose it; the Agentspec's until then.
   const [chosenDisplay, setChosenDisplay] = useState<BalloonDisplay>();
   const display = chosenDisplay ?? displayGiven;
   const contributed = useContributions(AgentAssistantCharacter).map(
@@ -529,7 +529,7 @@ export function AgentAssistant({
   const cornerBottom = useCornerBottom(!onPageLayout && !drag.position, SIZE);
   // Its composer cannot take words yet: the balloon's prompt says so.
   const notReady = useComposerNotReady(stageRef);
-  // Its host switched its conversation off (an application paused, a model
+  // Its host switched its conversation off (an agent paused, a model
   // not served): the balloon's prompt is off too, with the host's reason.
   const availability = useChatAvailability();
   // Offered only when the agent decides: the runtime says it.
@@ -720,7 +720,7 @@ export const AgentAssistantPlugin = definePlugin<AgentAssistantConfig>({
   },
   displayName: 'Floating assistant',
   description:
-    'The chat as an avatar on the page: the application’s own, or the one the person chose, from the avatars the enabled plugins contribute.',
+    'The chat as an avatar on the page: the agent’s own, or the one the person chose, from the avatars the enabled plugins contribute.',
   octicon: 'paperclip',
   build: ({ config }) => {
     const Configured = ({

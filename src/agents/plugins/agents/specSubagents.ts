@@ -14,7 +14,7 @@
  * showed none. This is the spec's list in the shape the browser runtime wants,
  * with a general-purpose helper when the spec asks for one.
  *
- * @module apps/plugins/agents/specSubagents
+ * @module agents/plugins/agents/specSubagents
  */
 
 import type { BrowserSubagent } from '../../../runtimes/browser';

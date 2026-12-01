@@ -12,7 +12,7 @@
  * layout's current-turn panel is the first of these; the point is open to any
  * plugin.
  *
- * @module apps/plugins/input-prompt/ComposerView
+ * @module agents/plugins/input-prompt/ComposerView
  */
 
 import type { JSX } from 'react';

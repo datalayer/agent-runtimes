@@ -9,7 +9,7 @@
  * the last basket it showed (`show_basket`); nothing before one. Brought by
  * the `show-basket` tool.
  *
- * @module apps/plugins/basket-total
+ * @module agents/plugins/basket-total
  */
 
 import type { JSX } from 'react';

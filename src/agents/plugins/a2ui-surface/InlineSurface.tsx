@@ -13,7 +13,7 @@
  * follows, and what keeps a generated form from being the one light card in
  * a dark workspace.
  *
- * The same renderer draws an application's page (`apps/plugins/app-page`):
+ * The same renderer draws an agent's page (`agents/plugins/app-page`):
  * there the surface is fed live `data` by path as the conversation moves, and
  * an action is handed the surface it came from, so that what a block wrote
  * into its data model can be read when a button is pressed. It draws from
@@ -21,7 +21,7 @@
  * `visible_when` holds — or, given one, a catalog narrowed to the blocks
  * the workspace's plugins contribute (`catalogOfBlocks`).
  *
- * @module apps/plugins/a2ui-surface/InlineSurface
+ * @module agents/plugins/a2ui-surface/InlineSurface
  */
 
 import type { CSSProperties, JSX } from 'react';

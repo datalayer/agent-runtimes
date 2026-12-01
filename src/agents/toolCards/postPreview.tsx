@@ -14,7 +14,7 @@
  * chat's (`defaultUI`), under it: this card shows what is approved, it never
  * decides.
  *
- * @module apps/toolCards/postPreview
+ * @module agents/toolCards/postPreview
  */
 
 import type { JSX } from 'react';

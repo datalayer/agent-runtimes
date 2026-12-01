@@ -10,7 +10,7 @@
  * only while a notebook is actually contributed, and requires the
  * input-prompt plugin, whose footer the icon sits in.
  *
- * @module apps/plugins/notebook-view
+ * @module agents/plugins/notebook-view
  */
 
 // The same icon the notebook's own editor view declares, so the footer

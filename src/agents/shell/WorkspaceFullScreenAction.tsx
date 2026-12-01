@@ -23,7 +23,7 @@
  * first answer arrives because that is where the reader is looking; a header
  * icon that pulsed would be chrome asking for attention it has not earned.
  *
- * @module apps/shell/WorkspaceFullScreenAction
+ * @module agents/shell/WorkspaceFullScreenAction
  */
 
 import type { JSX } from 'react';

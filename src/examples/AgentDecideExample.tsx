@@ -7,7 +7,7 @@
  * Decide: typed decisions asked of Jev (`cloudflare:wrk/typesafe/jev`), the
  * typed-decision model, from the chat and from the floating assistant.
  *
- * The *Decide* application of the catalogue (agentspecs `apps/decide.yaml`)
+ * The *Decide* agent of the catalogue (agentspecs `agents/decide.yaml`)
  * in the Agent workspace, on the Local target: its agent — `chat-agent`
  * with the `decide` tool — runs on the local agent-runtimes server, and
  * answers a question about a text by asking a typed decision. The floating
@@ -32,12 +32,12 @@ import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import {
-  AppRenderer,
-  appDatalayerCreatePayload,
-} from '../agents/agents/AppRenderer';
+  AgentRenderer,
+  agentDatalayerCreatePayload,
+} from '../agents/agents/AgentRenderer';
 import { AssistantCharactersPlugin } from '../agents/plugins/assistant-characters';
 import { AgentAssistantPlugin } from '../agents/plugins/assistant';
-import { APP_CATALOGUE } from '../specs/apps';
+import { AGENT_CATALOGUE } from '../specs/agentCatalogue';
 
 setupPrimerPortals();
 
@@ -51,7 +51,7 @@ function serverUrlOf(): string {
 }
 
 const AgentDecideExample: React.FC = () => {
-  const app = APP_CATALOGUE['decide'];
+  const app = AGENT_CATALOGUE['decide'];
   const serverUrl = useMemo(serverUrlOf, []);
   // Made once: a new plugin on a render restarts the workspace.
   const plugins = useMemo(
@@ -64,17 +64,17 @@ const AgentDecideExample: React.FC = () => {
     ],
     [app, serverUrl],
   );
-  // The Local agent is the application's: created under its id with its
+  // The Local agent is the agent's: created under its id with its
   // spec, so that the server runs its instructions, its tool and its rule.
   const localAgent = useMemo(
-    () => ({ createPayload: appDatalayerCreatePayload(app) }),
+    () => ({ createPayload: agentDatalayerCreatePayload(app) }),
     [app],
   );
   return (
     <ThemedProvider>
       <Box height="100%" minHeight={0} display="flex" bg="canvas.default">
         <Box flex={1} minWidth={0} minHeight={0}>
-          <AppRenderer
+          <AgentRenderer
             app={app}
             serverUrl={serverUrl}
             target="local"

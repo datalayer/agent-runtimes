@@ -193,7 +193,7 @@ describe('what stays agentspecs’', () => {
     expect(AGENTSPECS_OWN.join(' ')).not.toMatch(
       /tool a system does not offer/,
     );
-    // And a person's own application since the same day: the Studio has them.
+    // And a person's own agent since the same day: the Studio has them.
     expect(AGENTSPECS_OWN.join(' ')).not.toMatch(/kept in your space/);
     expect(AGENTSPECS_OWN.join(' ')).toMatch(/recording/);
     // And a cast under a team since the same day: the editor writes an inline
@@ -264,11 +264,11 @@ describe('the pieces of the reading', () => {
   });
 });
 
-describe("a scene of the person's own applications", () => {
+describe("a scene of the person's own agents", () => {
   /*
    * agentspecs reads the catalogue only, so to `agent` a member that is one of
-   * the person's own applications — written as its uid — reaches no system.
-   * The Studio has the person's applications and judges them by what they
+   * the person's own agents — written as its uid — reaches no system.
+   * The Studio has the person's agents and judges them by what they
    * truly reach, in the same sentences (decided 2026-10-10).
    */
   const OWN = `schema: agent.scene/v1
@@ -313,19 +313,19 @@ script:
     ]);
   });
 
-  it('with them, reads what the application really reaches: nothing stands in the way', () => {
+  it('with them, reads what the agent really reaches: nothing stands in the way', () => {
     expect(said(mine())).toEqual([]);
   });
 
   it('refuses a tool its connections do not reach, naming it as the cast does', () => {
-    // No persona name is said, so the member is read by its application's name.
+    // No persona name is said, so the member is read by its agent's name.
     expect(said(mine(['odoo_accounting_get_*']))).toEqual([
       "Beat 'open': 'mine' asks 'odoo-accounting' for 'odoo_accounting_list_invoices', a tool no connection of Mine offers.",
     ]);
   });
 
-  it('never lets one of them stand in for an application of the catalogue', () => {
-    // The catalogue's answer wins: an own app may not shadow `accounting`.
+  it('never lets one of them stand in for an agent of the catalogue', () => {
+    // The catalogue's answer wins: an own agent may not shadow `accounting`.
     const shadow = { accounting: { name: 'Shadow', connections: [] } };
     const books = named('a system reached through a connection');
     expect(

@@ -24,7 +24,7 @@
  * by one; its frontend tool (`set_<id>`) handed to the chat with its extras;
  * its drop-downs sent with every run. The state is `headerState`'s.
  *
- * @module apps/toolCards/headerItems
+ * @module agents/toolCards/headerItems
  */
 
 import type { ComponentType, JSX } from 'react';

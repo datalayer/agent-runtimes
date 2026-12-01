@@ -15,7 +15,7 @@
  * first and the last; each tab controls the one tab panel, labelled by the
  * tab shown.
  *
- * @module apps/plugins/spaces/SpacesPanel
+ * @module agents/plugins/spaces/SpacesPanel
  */
 
 import {

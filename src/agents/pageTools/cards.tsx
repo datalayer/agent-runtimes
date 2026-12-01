@@ -12,7 +12,7 @@
  * would hold as many copies. So the last call that changed it draws it,
  * live, and the calls before it are a line each saying what they did.
  *
- * @module apps/pageTools/cards
+ * @module agents/pageTools/cards
  */
 
 import { useEffect, useSyncExternalStore, type JSX } from 'react';

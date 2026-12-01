@@ -4,9 +4,9 @@
  */
 
 /**
- * Components a developer writes: declared in the Appspec,
+ * Components a developer writes: declared in the Agentspec,
  * reviewed as agentspecs reviews them, listed with the catalog for that
- * application alone, contributed by its own plugin, and drawn in a sandboxed
+ * agent alone, contributed by its own plugin, and drawn in a sandboxed
  * frame of no origin — its module fetched without credentials and checked
  * against its hash, what it sends refused unless declared.
  */
@@ -28,13 +28,13 @@ import {
   integrityHolds,
 } from '../../components/a2ui';
 import { listComponents } from '../../specs/ui';
-import { dumpAppspec, parseAppspec } from '../agents/appspec';
-import { checkAppspec } from '../agents/checks';
+import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
+import { checkAgentspec } from '../agents/checks';
 import {
-  appComponents,
+  agentComponents,
   customComponentProblems,
 } from '../agents/customComponents';
-import { appPreset } from '../agents/AppRenderer';
+import { agentPreset } from '../agents/AgentRenderer';
 import { AgentA2uiComponent } from '../core/a2uiComponents';
 import { AgentCanvasBlock } from '../core/canvasBlocks';
 import {
@@ -42,8 +42,8 @@ import {
   SURFACE_CATALOG_ID,
 } from '../plugins/a2ui-surface/InlineSurface';
 import {
-  appComponentsPluginName,
-  defineAppComponentsPlugin,
+  agentComponentsPluginName,
+  defineAgentComponentsPlugin,
 } from '../plugins/app-components';
 
 (
@@ -75,22 +75,24 @@ const BASE = {
 };
 
 const declared = (changes: Record<string, unknown> = {}) =>
-  parseAppspec({
+  parseAgentspec({
     ...BASE,
     interface: { custom_components: [{ ...GAUGE, ...changes }] },
   }).app.interface.customComponents![0];
 
 describe('a component its developer wrote, reviewed', () => {
   it('is read and written as the spec says it', () => {
-    const { app } = parseAppspec({
+    const { app } = parseAgentspec({
       ...BASE,
       interface: { custom_components: [GAUGE] },
     });
     const gauge = app.interface.customComponents![0];
     expect(gauge).toMatchObject({ name: 'Gauge', height: 240, integrity: '' });
-    expect(dumpAppspec(app).interface).toEqual({ custom_components: [GAUGE] });
+    expect(dumpAgentspec(app).interface).toEqual({
+      custom_components: [GAUGE],
+    });
     expect(
-      checkAppspec({ ...BASE, interface: { custom_components: [GAUGE] } })
+      checkAgentspec({ ...BASE, interface: { custom_components: [GAUGE] } })
         .problems,
     ).toEqual([]);
   });
@@ -99,7 +101,7 @@ describe('a component its developer wrote, reviewed', () => {
     const cases: Array<[Record<string, unknown>, string]> = [
       [{ name: 'Table' }, 'The component Table is a component of the catalog'],
       [{ name: 'gauge' }, 'a word starting with a capital letter'],
-      [{ source: '../gauge.js' }, "is a file of the application's folder"],
+      [{ source: '../gauge.js' }, "is a file of the agent's folder"],
       [
         { source: 'http://elements.example.com/g.js' },
         'is loaded over `https://`',
@@ -129,14 +131,14 @@ describe('a component its developer wrote, reviewed', () => {
       );
     }
     expect(
-      checkAppspec({
+      checkAgentspec({
         ...BASE,
         interface: { custom_components: [GAUGE, GAUGE] },
       }).problems,
     ).toContain('Two of its own components have the same name.');
   });
 
-  it('is placed and drawn by its application only, checked as the catalog is', () => {
+  it('is placed and drawn by its agent only, checked as the catalog is', () => {
     const surface = (node: Record<string, unknown>) => ({
       components: [
         { id: 'root', component: 'Column', children: ['load'] },
@@ -151,21 +153,22 @@ describe('a component its developer wrote, reviewed', () => {
         surface: surface({ label: 'Load', value: { path: '/load' } }),
       },
     };
-    expect(checkAppspec(own).problems).toEqual([]);
+    expect(checkAgentspec(own).problems).toEqual([]);
     expect(
-      checkAppspec({
+      checkAgentspec({
         ...own,
         interface: { ...own.interface, surface: surface({ most: 'a lot' }) },
       }).problems,
     ).toContain(
       "The surface's “load” is a Gauge its schema refuses: 'most' is number; it needs 'label'.",
     );
-    // Another application has no Gauge: the catalog does not open.
+    // Another agent has no Gauge: the catalog does not open.
     expect(
-      checkAppspec({ ...BASE, interface: { components: ['Gauge'] } }).problems,
+      checkAgentspec({ ...BASE, interface: { components: ['Gauge'] } })
+        .problems,
     ).toContain('There is no component named “Gauge” in the catalog.');
-    const { app } = parseAppspec(own);
-    const palette = appComponents(app, listComponents());
+    const { app } = parseAgentspec(own);
+    const palette = agentComponents(app, listComponents());
     expect(palette.at(-1)).toMatchObject({
       id: 'Gauge',
       category: 'custom',
@@ -173,7 +176,7 @@ describe('a component its developer wrote, reviewed', () => {
       bindings: { shows: ['value'], sends: ['chosen'] },
     });
     expect(
-      appComponents(parseAppspec(BASE).app, listComponents()),
+      agentComponents(parseAgentspec(BASE).app, listComponents()),
     ).toHaveLength(listComponents().length);
   });
 
@@ -193,11 +196,13 @@ describe('a component its developer wrote, reviewed', () => {
         },
       },
     });
-    expect(checkAppspec(page('Gauge', { label: 'Load' })).problems).toEqual([]);
-    expect(checkAppspec(page('Gauge', {})).problems).toContain(
+    expect(checkAgentspec(page('Gauge', { label: 'Load' })).problems).toEqual(
+      [],
+    );
+    expect(checkAgentspec(page('Gauge', {})).problems).toContain(
       "The output “load” is a Gauge its schema refuses: it needs 'label'.",
     );
-    expect(checkAppspec(page('Dial', {})).problems.join(' ')).toContain(
+    expect(checkAgentspec(page('Dial', {})).problems.join(' ')).toContain(
       'or a component of its own (`custom_components`)',
     );
   });
@@ -373,7 +378,7 @@ describe('on a surface', () => {
     );
   });
 
-  it("is of its application's catalog only", () => {
+  it("is of its agent's catalog only", () => {
     const gauge = declared();
     const own = [customImplementation(gauge)];
     expect(
@@ -391,13 +396,13 @@ describe('on a surface', () => {
   });
 });
 
-describe('as a contribution of its application', () => {
+describe('as a contribution of its agent', () => {
   it('is a block and a renderer of its plugin, in its preset alone', () => {
-    const { app } = parseAppspec({
+    const { app } = parseAgentspec({
       ...BASE,
       interface: { layout: 'split', custom_components: [GAUGE] },
     });
-    const reactor = buildReactorFromPlugins([defineAppComponentsPlugin(app)]);
+    const reactor = buildReactorFromPlugins([defineAgentComponentsPlugin(app)]);
     reactor.start();
     expect(
       reactor.getContributions(AgentCanvasBlock).map(entry => entry.value.id),
@@ -408,12 +413,14 @@ describe('as a contribution of its application', () => {
         .map(entry => [entry.value.id, entry.value.app]),
     ).toEqual([['Gauge', 'desk']]);
     const names = (spec: typeof app) =>
-      appPreset(spec).plugins.map(plugin => (plugin as { name: string }).name);
-    expect(names(app)).toContain(appComponentsPluginName('desk'));
-    expect(names(parseAppspec(BASE).app)).not.toContain(
-      appComponentsPluginName('desk'),
+      agentPreset(spec).plugins.map(
+        plugin => (plugin as { name: string }).name,
+      );
+    expect(names(app)).toContain(agentComponentsPluginName('desk'));
+    expect(names(parseAgentspec(BASE).app)).not.toContain(
+      agentComponentsPluginName('desk'),
     );
-    expect(() => defineAppComponentsPlugin(parseAppspec(BASE).app)).toThrow(
+    expect(() => defineAgentComponentsPlugin(parseAgentspec(BASE).app)).toThrow(
       'has no component of its own',
     );
   });

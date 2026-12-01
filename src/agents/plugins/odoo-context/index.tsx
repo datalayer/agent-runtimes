@@ -11,7 +11,7 @@
  * until Odoo or a card said it. Brought by the `odoo` and `odoo-accounting`
  * servers.
  *
- * @module apps/plugins/odoo-context
+ * @module agents/plugins/odoo-context
  */
 
 import type { JSX } from 'react';

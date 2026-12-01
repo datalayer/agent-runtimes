@@ -4,7 +4,7 @@
  */
 
 /**
- * An application's conversation in the workspace's chat:
+ * An agent's conversation in the workspace's chat:
  * its face in the empty state at the page's size of the three, and no
  * session controls under its composer — an agent's chat keeps them.
  *
@@ -23,7 +23,7 @@ const chat = readFileSync(
 );
 const presets = readFileSync(join(__dirname, '..', 'presets.ts'), 'utf8');
 
-describe('an application in the chat', () => {
+describe('an agent in the chat', () => {
   it('draws its face in the empty state at the page’s size', () => {
     expect(agentShapeVars['--agent-face-large']).toBe('72px');
     expect(chat).toContain(
@@ -33,7 +33,7 @@ describe('an application in the chat', () => {
     expect(chat).not.toContain('fontSize: 48');
   });
 
-  it('keeps application equipment in the footer and anonymous prompt indicators out of the input', () => {
+  it('keeps agent equipment in the footer and anonymous prompt indicators out of the input', () => {
     expect(chat).toContain('showAgentsMenu: !presence,');
     expect(chat).toMatch(
       /showToolsMenu:\s+config\?\.showToolsMenu \?\? \(anonymousConfig \? true : !presence\),/,
@@ -51,21 +51,21 @@ describe('an application in the chat', () => {
   });
 
   /*
-   * A deployment's runtime, and the visitors', answer only the application's
+   * A deployment's runtime, and the visitors', answer only the agent's
    * own routes (OwnRoutesOnly, the release gates, round 19): the
    * chat says so to ChatBase, which then opens no monitoring stream and no
    * sandbox socket (ownRoutesOnly.test), Stop is the session's
-   * (appSessionStop.test), and the runtime-wide model is never switched.
+   * (agentSessionStop.test), and the runtime-wide model is never switched.
    */
-  it('on a deployment’s page, calls only the application’s own routes', () => {
+  it('on a deployment’s page, calls only the agent’s own routes', () => {
     expect(chat).toContain(
       'const ownRoutesOnly = Boolean(deploymentUid || visitors);',
     );
     expect(chat).toMatch(
-      /if \(ownRoutesOnly && !runsApp\) \{\s+throw new Error\(/,
+      /if \(ownRoutesOnly && !runsAgent\) \{\s+throw new Error\(/,
     );
     expect(chat).toContain(
-      'appSessions: `${agentServerUrl}/api/v1/apps/sessions`,',
+      'agentSessions: `${agentServerUrl}/api/v1/agentspecs/sessions`,',
     );
     expect(chat).toContain(
       '...(ownRoutesOnly ? { ownRoutesOnly: true } : {}),',
@@ -100,14 +100,14 @@ describe('an application in the chat', () => {
   });
 
   it('speaks to its session API whether or not its plugin is up', () => {
-    // The host says it runs an application: while its runtime does not hold
+    // The host says it runs an agent: while its runtime does not hold
     // it, its page plugin stands down, and its chat is still never sent to
     // the runtime's bare agent route.
     expect(chat).toMatch(
       /const hostCreatePayload =\s+reactor\.getConfig<AgentsConfig>\(AGENTS_PLUGIN_NAME\)\?\.datalayerCreatePayload;/,
     );
     expect(chat).toMatch(
-      /const runsApp = Boolean\(\s+blueprintTurn\?\.createPayload\?\.app_spec \|\| hostCreatePayload\?\.app_spec,\s+\);/,
+      /const runsAgent = Boolean\(\s+blueprintTurn\?\.createPayload\?\.app_spec \|\| hostCreatePayload\?\.app_spec,\s+\);/,
     );
   });
 });

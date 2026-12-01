@@ -19,8 +19,8 @@ import { describe, expect, it } from 'vitest';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
 import { CHAT_PLUGIN_NAME, type ChatPluginConfig } from '../plugins/chat';
 import { limitedPreviewDisabled, agentPlugins } from '../presets';
-import { appPreset } from '../agents/AppRenderer';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { agentPreset } from '../agents/AgentRenderer';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import { agentUiChoicesOf, disabledUiOf } from '../agentUiPlugins';
 import { LIMITED_PREVIEW_PLUGIN_NAME } from '../plugins/limited-preview';
 
@@ -78,8 +78,8 @@ describe('the limited preview', () => {
   });
 
   it('names an app’s own disabled features, passed through the preset', () => {
-    const app = APP_CATALOGUE['marketer-anonymous-shared'];
-    const { workspace } = appPreset(app, { visitor: true });
+    const app = AGENT_CATALOGUE['marketer-anonymous-shared'];
+    const { workspace } = agentPreset(app, { visitor: true });
     // What the app's own `ui` and its agent's keep from a visitor…
     expect(workspace.disabledUi).toEqual(
       expect.arrayContaining(agentUiChoicesOf('marketer')),
@@ -92,15 +92,15 @@ describe('the limited preview', () => {
       }),
     ).toEqual(expect.arrayContaining(['X budget']));
     expect(
-      appPreset(app, { kept: { visitor: true } }).workspace.disabledUi,
+      agentPreset(app, { kept: { visitor: true } }).workspace.disabledUi,
     ).toBeDefined();
   });
 
   it('passes nothing of an app for a person signed in', () => {
-    const app = APP_CATALOGUE['marketer-anonymous-shared'];
-    expect(appPreset(app).workspace.disabledUi).toBeUndefined();
+    const app = AGENT_CATALOGUE['marketer-anonymous-shared'];
+    expect(agentPreset(app).workspace.disabledUi).toBeUndefined();
     expect(
-      appPreset(app, { kept: { visitor: false } }).workspace.disabledUi,
+      agentPreset(app, { kept: { visitor: false } }).workspace.disabledUi,
     ).toBeUndefined();
   });
 

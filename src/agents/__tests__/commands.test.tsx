@@ -176,7 +176,7 @@ describe('where the palette renders', () => {
     expect(dialog).not.toBeNull();
 
     // `body` is themed by nobody: a palette that lands there shows light
-    // chrome over a dark workspace, whatever the application's colormode.
+    // chrome over a dark workspace, whatever the agent's colormode.
     const portalRoot = document.getElementById('__primerPortalRoot__');
     expect(portalRoot).not.toBeNull();
     expect(portalRoot!.contains(dialog!)).toBe(true);

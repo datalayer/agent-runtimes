@@ -4,8 +4,8 @@
  */
 
 /**
- * An application's page side packaged as a Reactor extension: a
- * component that is a file of the application's folder is reviewed as one,
+ * An agent's page side packaged as a Reactor extension: a
+ * component that is a file of the agent's folder is reviewed as one,
  * the page side its package carries is read with Reactor's
  * `bootstrapExtensions` and installed into the running platform, and the
  * component is fetched from where that page side says its files are.
@@ -22,21 +22,21 @@ import {
 } from '@datalayer/reactor';
 import { registerReactor } from '@datalayer/reactor/react';
 import { CustomComponentView } from '../../components/a2ui/custom';
-import { parseAppspec } from '../agents/appspec';
+import { parseAgentspec } from '../agents/agentspec';
 import {
   customComponentProblems,
   folderSourceUrl,
   hasFolderModules,
   isFolderSource,
 } from '../agents/customComponents';
-import { AgentAppFiles } from '../core/appFiles';
-import type { AppCustomComponentSpec } from '../../types/agentspecs';
+import { AgentAgentFiles } from '../core/agentFiles';
+import type { AgentCustomComponentSpec } from '../../types/agentspecs';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const DIAL: AppCustomComponentSpec = {
+const DIAL: AgentCustomComponentSpec = {
   name: 'Dial',
   description: 'A dial.',
   props: { type: 'object', properties: { label: { type: 'string' } } },
@@ -45,10 +45,10 @@ const DIAL: AppCustomComponentSpec = {
   source: 'components/dial.js',
   integrity: '',
   height: 120,
-} as unknown as AppCustomComponentSpec;
+} as unknown as AgentCustomComponentSpec;
 
 const RUNTIME = 'http://127.0.0.1:8765';
-const BASE = `${RUNTIME}/api/v1/apps/dial-desk`;
+const BASE = `${RUNTIME}/api/v1/agentspecs/dial-desk`;
 const FILES = `${BASE}/reactor-extensions/agent-app-dial-desk/`;
 
 /** What `GET <base>/plugins/frontend-extensions` answers for an installed package. */
@@ -119,9 +119,9 @@ describe('a component that is a file of its folder', () => {
     );
   });
 
-  it('marks its application as having a packaged page side', () => {
+  it('marks its agent as having a packaged page side', () => {
     const app = (source: string) =>
-      parseAppspec({
+      parseAgentspec({
         id: 'dial-desk',
         name: 'Dial desk',
         kind: 'chat',
@@ -164,7 +164,7 @@ describe('its packaged page side', () => {
     await reactor.whenReady();
     await vi.waitFor(() =>
       expect(
-        reactor.getContributions(AgentAppFiles).map(entry => entry.value),
+        reactor.getContributions(AgentAgentFiles).map(entry => entry.value),
       ).toEqual([{ app: 'dial-desk', base: FILES }]),
     );
     expect(loader.mock.calls[0][0]).toBe(
@@ -213,7 +213,7 @@ describe('its packaged page side', () => {
     // Nothing serves its folder yet: nothing fetched, and said.
     expect(fetcher).not.toHaveBeenCalled();
     expect(container.textContent).toContain(
-      "is a file of its application's folder: it is drawn once the server running the application serves its package",
+      "is a file of its agent's folder: it is drawn once the server running the agent serves its package",
     );
     // Its package's page side says where: fetched from there, and drawn.
     await act(async () => {

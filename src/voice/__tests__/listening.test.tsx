@@ -29,7 +29,7 @@ import {
 import { useVoiceSpeaker, type VoiceSpeaker } from '../useVoiceSpeaker';
 import { SYNTHESES_PATH } from '../speaker';
 import type { Transcript, TransformersModule, VadModule } from '../types';
-import type { AppVoiceSpec } from '../../types/agentspecs';
+import type { AgentVoiceSpec } from '../../types/agentspecs';
 
 vi.mock('../capture', async original => ({
   ...(await original<typeof import('../capture')>()),
@@ -448,7 +448,7 @@ describe('the composer a host holds', () => {
 });
 
 describe('a chat’s voice from its spec', () => {
-  const spec = (more: Partial<AppVoiceSpec> = {}): AppVoiceSpec => ({
+  const spec = (more: Partial<AgentVoiceSpec> = {}): AgentVoiceSpec => ({
     enabled: true,
     input: 'push_to_talk',
     output: 'on_request',

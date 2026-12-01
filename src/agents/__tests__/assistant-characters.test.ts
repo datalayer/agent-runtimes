@@ -5,7 +5,7 @@
 
 /**
  * The floating assistant's characters as contributions: the
- * catalogue is what the enabled plugins contribute, and an application names
+ * catalogue is what the enabled plugins contribute, and an agent names
  * one by id.
  */
 

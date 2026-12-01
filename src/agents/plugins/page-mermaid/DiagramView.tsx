@@ -7,7 +7,7 @@
  * The diagrams, drawn by Mermaid: the one written last first, each under its
  * title, its source a click away. Rendered in the page's colour scheme.
  *
- * @module apps/plugins/page-mermaid/DiagramView
+ * @module agents/plugins/page-mermaid/DiagramView
  */
 
 import { useEffect, useState, type JSX } from 'react';

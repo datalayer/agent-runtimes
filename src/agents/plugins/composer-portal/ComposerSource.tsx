@@ -5,17 +5,17 @@
 
 /**
  * The Composer's own content, where its host contributes none
- * (`AgentSlots.composerView`): the application read three ways under one
- * switch, as a Composer has them — its **Canvas** (`AppCanvasEditor` as a
+ * (`AgentSlots.composerView`): the agent read three ways under one
+ * switch, as a Composer has them — its **Canvas** (`AgentCanvasEditor` as a
  * picture: the agent and its parts on their graph, a part selected shows its
- * properties, nothing dropped is kept), its **YAML** (the Appspec written out,
- * `writeAppspecYaml`, in `AppYamlEditor`) and its **Python** (its own
- * `app.py` when it was built in Python, otherwise the file `agent apps eject`
- * writes from its spec, as the catalogue generates it: `APP_PYTHON`, in
- * `AppPythonEditor`). Read only. Each editor loads when its view is first
+ * properties, nothing dropped is kept), its **YAML** (the Agentspec written out,
+ * `writeAgentspecYaml`, in `AgentYamlEditor`) and its **Python** (its own
+ * `app.py` when it was built in Python, otherwise the file `agent specs eject`
+ * writes from its spec, as the catalogue generates it: `AGENT_PYTHON`, in
+ * `AgentPythonEditor`). Read only. Each editor loads when its view is first
  * chosen.
  *
- * @module apps/plugins/composer-portal/ComposerSource
+ * @module agents/plugins/composer-portal/ComposerSource
  */
 
 import type { JSX } from 'react';
@@ -23,20 +23,24 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { SegmentedControl, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import {
-  APP_BUILT,
-  APP_CATALOGUE,
-  APP_PYTHON,
-  APP_SOURCES,
-} from '../../../specs/apps';
-import type { AppSpec } from '../../../types/agentspecs';
-import { dumpAppspec } from '../../agents/appspec';
-import { writeAppspecYaml } from '../../agents/yaml';
-import { draftOfAppspec } from '../../composer/draft';
+  AGENT_BUILT,
+  AGENT_CATALOGUE,
+  AGENT_PYTHON,
+  AGENT_SOURCES,
+} from '../../../specs/agentCatalogue';
+import type { AgentSpec } from '../../../types/agentspecs';
+import { dumpAgentspec } from '../../agents/agentspec';
+import { writeAgentspecYaml } from '../../agents/yaml';
+import { draftOfAgentspec } from '../../composer/draft';
 import { COMPOSER_PORTAL_WORDS as WORDS } from './words';
 
-const AppCanvasEditor = lazy(() => import('../../composer/AppCanvasEditor'));
-const AppYamlEditor = lazy(() => import('../../composer/AppYamlEditor'));
-const AppPythonEditor = lazy(() => import('../../composer/AppPythonEditor'));
+const AgentCanvasEditor = lazy(
+  () => import('../../composer/AgentCanvasEditor'),
+);
+const AgentYamlEditor = lazy(() => import('../../composer/AgentYamlEditor'));
+const AgentPythonEditor = lazy(
+  () => import('../../composer/AgentPythonEditor'),
+);
 
 /** The three ways to read it, in the switch's order. */
 export const COMPOSER_VIEWS = ['canvas', 'spec', 'python'] as const;
@@ -45,41 +49,42 @@ export type ComposerView = (typeof COMPOSER_VIEWS)[number];
 
 /** Its Python, and what that file is: its own, ejected from its spec, or none known here. */
 export function composerPython(
-  app: Pick<AppSpec, 'id'>,
+  app: Pick<AgentSpec, 'id'>,
 ): { code: string; how: 'built' | 'ejected' } | { code: null; how: 'none' } {
-  const code = APP_CATALOGUE[app.id] ? APP_PYTHON[app.id] : undefined;
+  const code = AGENT_CATALOGUE[app.id] ? AGENT_PYTHON[app.id] : undefined;
   if (code === undefined) {
     return { code: null, how: 'none' };
   }
-  return { code, how: APP_BUILT[app.id] === 'python' ? 'built' : 'ejected' };
+  return { code, how: AGENT_BUILT[app.id] === 'python' ? 'built' : 'ejected' };
 }
 
 /** Where an editor stands while its code loads. */
 const LOADING = <Box minHeight={420} aria-busy="true" />;
 
-/** Its parts on the Canvas, read only: a catalogue example as it ships, any other read from its Appspec. */
-export function ComposerCanvas({ app }: { app: AppSpec }): JSX.Element {
+/** Its parts on the Canvas, read only: a catalogue example as it ships, any other read from its Agentspec. */
+export function ComposerCanvas({ app }: { app: AgentSpec }): JSX.Element {
   const draft = useMemo(
-    () => (APP_SOURCES[app.id] ? undefined : draftOfAppspec(dumpAppspec(app))),
+    () =>
+      AGENT_SOURCES[app.id] ? undefined : draftOfAgentspec(dumpAgentspec(app)),
     [app],
   );
   return (
     <Box data-composer-canvas={app.id}>
       <Suspense fallback={LOADING}>
         {draft ? (
-          <AppCanvasEditor mock definition={draft} />
+          <AgentCanvasEditor mock definition={draft} />
         ) : (
-          <AppCanvasEditor mock example={app.id} />
+          <AgentCanvasEditor mock example={app.id} />
         )}
       </Suspense>
     </Box>
   );
 }
 
-/** The application read three ways, under one switch. */
-export function ComposerSource({ app }: { app: AppSpec }): JSX.Element {
+/** The agent read three ways, under one switch. */
+export function ComposerSource({ app }: { app: AgentSpec }): JSX.Element {
   const [view, setView] = useState<ComposerView>('canvas');
-  const yaml = useMemo(() => writeAppspecYaml(app), [app]);
+  const yaml = useMemo(() => writeAgentspecYaml(app), [app]);
   const python = useMemo(() => composerPython(app), [app]);
   const says =
     view === 'canvas'
@@ -117,7 +122,7 @@ export function ComposerSource({ app }: { app: AppSpec }): JSX.Element {
       {view === 'spec' ? (
         <Box data-composer-code="yaml">
           <Suspense fallback={LOADING}>
-            <AppYamlEditor
+            <AgentYamlEditor
               value={yaml}
               checks={false}
               height="70vh"
@@ -129,7 +134,7 @@ export function ComposerSource({ app }: { app: AppSpec }): JSX.Element {
       {view === 'python' && python.code !== null ? (
         <Box data-composer-code="python">
           <Suspense fallback={LOADING}>
-            <AppPythonEditor
+            <AgentPythonEditor
               code={{ file: 'app.py', text: python.code }}
               height="70vh"
             />

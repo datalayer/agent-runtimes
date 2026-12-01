@@ -11,7 +11,7 @@
  * was mounted before showing it — which is a panel knowing about a plugin.
  * Contributed here, the button simply goes when the plugin does.
  *
- * @module apps/plugins/graph/GraphToggle
+ * @module agents/plugins/graph/GraphToggle
  */
 
 import type { JSX } from 'react';

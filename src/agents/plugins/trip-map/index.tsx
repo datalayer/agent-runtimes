@@ -13,7 +13,7 @@
  * The map (MapLibre, PMTiles) is a chunk of its own, loaded when a card is
  * drawn; a placeholder holds its place meanwhile.
  *
- * @module apps/plugins/trip-map
+ * @module agents/plugins/trip-map
  */
 
 import { Suspense, lazy, useMemo, useState, type JSX } from 'react';

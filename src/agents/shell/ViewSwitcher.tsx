@@ -10,7 +10,7 @@
  * is the whole difference from `EphemeralSurfaceControl`: a fifth view costs a
  * plugin, not an edit to a union type.
  *
- * @module apps/shell/ViewSwitcher
+ * @module agents/shell/ViewSwitcher
  */
 
 import type { JSX } from 'react';

@@ -4,7 +4,7 @@
  */
 
 /**
- * Window messages: what an application's code tells the page it
+ * Window messages: what an agent's code tells the page it
  * sits in, outside the conversation — ``session.send_window_message(data)``.
  *
  * The session says it with a `reactor.ui` `window` op named `message`, its

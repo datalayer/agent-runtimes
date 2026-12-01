@@ -13,7 +13,7 @@
  * (`pinned`) — what a reader looks for at the right edge, the agent chooser.
  * Each contribution is its own item, so one that draws nothing takes no room.
  *
- * @module apps/plugins/chat/headerSlotItems
+ * @module agents/plugins/chat/headerSlotItems
  */
 
 import type { ToolbarItem } from '@datalayer/primer-addons';

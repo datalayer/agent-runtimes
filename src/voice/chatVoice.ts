@@ -4,16 +4,16 @@
  */
 
 /**
- * A chat's voice, from what an application or an agent says of it:
+ * A chat's voice, from what an agent or an agent says of it:
  * the `voice` a host gives `ChatBase`, `ChatFloating` or an
- * application's workspace, with Datalayer's places filled in — the browser's
+ * agent's workspace, with Datalayer's places filled in — the browser's
  * models from Datalayer's CDN, the packages that hear loaded on first use.
  *
  * @module voice/chatVoice
  */
 
 import { voiceFor } from '../specs/voices';
-import type { AppVoiceSpec } from '../types/agentspecs';
+import type { AgentVoiceSpec } from '../types/agentspecs';
 import type { VoiceEngines } from './types';
 import { TURN_SILENCE_MS } from './handsFreeRules';
 import {
@@ -47,18 +47,18 @@ export const DATALAYER_VOICE_ENGINES: VoiceEngines = {
 export interface ChatVoicePlace {
   /** ai-agents' origin, whose speech service says the answers (`https://run1.datalayer.run`). */
   speechUrl?: string;
-  /** The token the speech service is asked with: the person's, or the application's. */
+  /** The token the speech service is asked with: the person's, or the agent's. */
   token?: string;
   /** The browser's models; Datalayer's CDN when unsaid. */
   modelsUrl?: string;
-  /** Whose consent to the microphone is remembered: the application's id. */
+  /** Whose consent to the microphone is remembered: the agent's id. */
   consentKey: string;
   /** The language the person reads in, when the spec says none; English when neither does. */
   language?: string;
 }
 
 /**
- * The chat's voice an application's `interface.voice` (or an agent spec's
+ * The chat's voice an agent's `interface.voice` (or an agent spec's
  * `voice:`) asks for, or `undefined` when it has none: off unless said.
  *
  * - **Listening**: a microphone in the composer — click it and speak, the
@@ -70,7 +70,7 @@ export interface ChatVoicePlace {
  *   or always; refused here when its host says no service.
  */
 export function chatVoiceOf(
-  spec: AppVoiceSpec | undefined,
+  spec: AgentVoiceSpec | undefined,
   place: ChatVoicePlace,
   keepsAudio?: number,
 ): ChatVoice | undefined {

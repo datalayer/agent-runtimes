@@ -8,7 +8,7 @@
  *
  * A host builds a workspace by choosing plugins, which is the point of the
  * architecture and also a lot to get right before seeing anything. This is the
- * set the examples app runs, as a function, so a third party can start from a
+ * set the examples agent runs, as a function, so a third party can start from a
  * working Agent and take things out rather than assemble one from nothing.
  *
  * It exists because the landing page was importing the *example* to get it.
@@ -25,9 +25,9 @@
  * The plugin graph is not among them: a host that shows it adds
  * `GraphViewPlugin` (`./plugins/graph`) to the list itself. It brings
  * `@datalayer/reactor-graph` and ECharts with it, which a workspace that never
- * draws the graph — an embedded application — should not load.
+ * draws the graph — an embedded agent — should not load.
  *
- * @module apps/presets
+ * @module agents/presets
  */
 
 import { configurePlugin, type PluginRef } from '@datalayer/reactor';
@@ -94,7 +94,7 @@ export type AgentPresetOptions = {
    *
    * The notebook when unsaid, and none when `editors` is off. Said with
    * `editors` off, it is honoured: the surface of a plugin the host mounts —
-   * an application's page — opens beside the chat without the notebook and
+   * an agent's page — opens beside the chat without the notebook and
    * the document.
    */
   defaultEditor?: ChatPluginConfig['defaultSurface'];
@@ -189,7 +189,7 @@ export type AgentPresetOptions = {
   teamId?: string;
   /**
    * What a visitor's key for an in-page agent is for: `team:<id>`,
-   * `scene:<id>`, an application (an example's id, `at:<slug>`,
+   * `scene:<id>`, an agent (an example's id, `at:<slug>`,
    * `library:<uid>`) or `battle:<id>`; ai-inference serves the key the models
    * of what it names. Unsaid, the team's (`team:<teamId>`), else none.
    */
@@ -204,13 +204,13 @@ export type AgentPresetOptions = {
   datalayerVisitors?: AgentsConfig['datalayerVisitors'];
   /** A deployment's agent, already on its always-on runtime. */
   datalayerKept?: AgentsConfig['datalayerKept'];
-  /** An embed token: the embedded application's session, and nothing else. */
+  /** An embed token: the embedded agent's session, and nothing else. */
   embedToken?: string;
   /** The target is the host's to fix, even with the agent control hidden. */
   targetFixed?: boolean;
   /** The theme the conversation wears, by name; the person's unless said. */
   themeVariant?: string;
-  /** Laid over that theme, by mode: an application's accent. */
+  /** Laid over that theme, by mode: an agent's accent. */
   themeOverrides?: ThemeOverrides;
   /** The mode the conversation is drawn in, when the host decides it; the person's unless said. */
   colorMode?: 'light' | 'dark';
@@ -279,7 +279,7 @@ export type AgentPresetOptions = {
    * Whether the workspace holds a conversation at all.
    *
    * True by default. A host whose one view is a page of its own — an
-   * application that answers in its page and has no agent to talk to, a
+   * agent that answers in its page and has no agent to talk to, a
    * decision — passes `false`: the chat and its composer, the
    * agents, the models, the editors and the page layout all stay out, so
    * that nothing is launched or fetched for a conversation nobody has, and
@@ -327,8 +327,8 @@ export type AgentPresetOptions = {
   /**
    * What the limited preview names as disabled for an anonymous visitor:
    * the UIs that keep from them what needs their own connection, by these
-   * choices (`disabledUiOf`). An application passes its own `ui` and its
-   * agent's (`appPreset`'s `workspace.disabledUi`), its workspace's spec
+   * choices (`disabledUiOf`). An agent passes its own `ui` and its
+   * agent's (`agentPreset`'s `workspace.disabledUi`), its workspace's spec
    * being the bootstrap one; unsaid, the agent's UI (`uiPlugins`, else the
    * spec's).
    */
@@ -337,7 +337,7 @@ export type AgentPresetOptions = {
 
 /**
  * What the limited-preview indicator names as disabled (the user, 20
- * November 2026): the application's own UI when the host passes it
+ * November 2026): the agent's own UI when the host passes it
  * (`disabledUi`), else the agent's.
  */
 export function limitedPreviewDisabled(
@@ -559,7 +559,7 @@ export function agentPlugins(options: AgentPresetOptions = {}): PluginRef[] {
     A2uiPlugin,
     AgentspecsPlugin,
     ModelsPlugin,
-    // The Primer portal root, kept in the application's color mode, and the
+    // The Primer portal root, kept in the agent's color mode, and the
     // command that toggles it. Unconditional: every workspace portals
     // something, and the palette's dependency alone would tie the theme to
     // whether Ctrl-K happens to be mounted.

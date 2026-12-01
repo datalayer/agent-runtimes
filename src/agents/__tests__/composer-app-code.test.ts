@@ -4,14 +4,14 @@
  */
 
 /**
- * An application written in Python, on the Canvas: what
- * `agent apps build` marks as decided by its code is read from the source the
+ * An agent written in Python, on the Canvas: what
+ * `agent specs build` marks as decided by its code is read from the source the
  * Studio keeps, shown, and a button whose action the code handles keeps it.
  */
 
 import { describe, expect, it } from 'vitest';
-import { emptyAppspec } from '../agents/appspec';
-import { writeAppspecYaml } from '../agents/yaml';
+import { emptyAgentspec } from '../agents/agentspec';
+import { writeAgentspecYaml } from '../agents/yaml';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
@@ -25,11 +25,11 @@ import {
   papCompanyDecidedBy,
   papRoleDecidedBy,
   whereWords,
-} from '../composer/appCode';
+} from '../composer/agentCode';
 
-/** The text `agent apps build` writes (agent-runtimes' build.spec_text). */
+/** The text `agent specs build` writes (agent-runtimes' build.spec_text). */
 const BUILT = [
-  '# Built from app.py by `agent apps build`: the file is the source; edit it there.',
+  '# Built from app.py by `agent specs build`: the file is the source; edit it there.',
   '# What its code decides; without the file, its agent answers:',
   '# agent:code start: opening (app.py:14)',
   '# agent:code message: reply (app.py:18)',
@@ -41,7 +41,7 @@ const BUILT = [
   '',
 ].join('\n');
 
-describe('what the code of an application built from a file decides', () => {
+describe('what the code of an agent built from a file decides', () => {
   it('reads the marks at the top of its source, and nothing below', () => {
     const code = codeOf(BUILT);
     expect(code?.file).toBe('app.py');
@@ -64,7 +64,7 @@ describe('what the code of an application built from a file decides', () => {
     expect(codeOf('# My desk\nschema: agent.app/v1\n')).toBeNull();
     expect(
       codeOf(
-        '# Built from app.py by `agent apps build`: the file is the source; edit it there.\n# Its code decides nothing: its agent answers.\nid: x\n',
+        '# Built from app.py by `agent specs build`: the file is the source; edit it there.\n# Its code decides nothing: its agent answers.\nid: x\n',
       ),
     ).toEqual({
       file: 'app.py',
@@ -137,14 +137,14 @@ describe('what the code of an application built from a file decides', () => {
 
   it('keeps its marks through a save from the Studio', () => {
     const app = {
-      ...emptyAppspec('chat'),
+      ...emptyAgentspec('chat'),
       id: 'echo-desk',
       name: 'Echo desk',
       agent: 'cog-crawler:0.0.1',
     };
     const header = BUILT.split('\n').slice(0, 6).join('\n');
-    const source = `${header}\n${writeAppspecYaml(app)}`;
-    const saved = writeAppspecYaml(
+    const source = `${header}\n${writeAgentspecYaml(app)}`;
+    const saved = writeAgentspecYaml(
       { ...app, name: 'Echo desk, renamed' },
       source,
     );
@@ -157,7 +157,7 @@ describe('what the code of an application built from a file decides', () => {
 describe('the app.py its item keeps, in the Python tab, and linked from the Canvas', () => {
   const code = {
     file: 'app.py',
-    text: 'from x import Application\n\napp = Application(id="desk")\n',
+    text: 'from x import Agent\n\napp = Agent(id="desk")\n',
   };
 
   it('reads the file an item keeps, and nothing else', () => {
@@ -170,9 +170,9 @@ describe('the app.py its item keeps, in the Python tab, and linked from the Canv
 
   it('numbers its lines, and shows the line asked for when the file has it', () => {
     expect(numberedLines(code)).toEqual([
-      { number: 1, text: 'from x import Application' },
+      { number: 1, text: 'from x import Agent' },
       { number: 2, text: '' },
-      { number: 3, text: 'app = Application(id="desk")' },
+      { number: 3, text: 'app = Agent(id="desk")' },
     ]);
     expect(askedLine(code, '3')).toBe(3);
     expect(askedLine(code, '4')).toBeNull();
@@ -183,16 +183,16 @@ describe('the app.py its item keeps, in the Python tab, and linked from the Canv
 
   it('says the commands that change it', () => {
     expect(codeCommands('app-1', code)).toEqual({
-      pull: 'agent apps pull app-1',
-      push: 'agent apps push app.py --app app-1',
+      pull: 'agent specs pull app-1',
+      push: 'agent specs push app.py --app app-1',
     });
   });
 });
 
 describe('what the code decides of the Personal Agent Protocol', () => {
-  /** As agent-runtimes' `agent apps build` marks its builders. */
+  /** As agent-runtimes' `agent specs build` marks its builders. */
   const PAP_BUILT = [
-    '# Built from app.py by `agent apps build`: the file is the source; edit it there.',
+    '# Built from app.py by `agent specs build`: the file is the source; edit it there.',
     '# What its code decides; without the file, its agent answers:',
     '# agent:code tool close_month: close_month (app.py:12)',
     '# agent:code pap company northwind.example: company_connection (app.py:5)',
@@ -222,7 +222,7 @@ describe('what the code decides of the Personal Agent Protocol', () => {
 describe('on the layout', () => {
   it('links where the code decides something to its line', () => {
     const canvas = readFileSync(
-      join(__dirname, '..', 'composer', 'AppLayoutEditor.tsx'),
+      join(__dirname, '..', 'composer', 'AgentLayoutEditor.tsx'),
       'utf8',
     );
     expect(canvas).toContain('<CodeWhere mark={mark} openLine={openLine} />');

@@ -7,7 +7,7 @@
  * The MCP servers and skills of a conversation (the user, 18 and 19 November
  * 2026): each listed whole — on or off — with its state and why, in one
  * overlay opened from the dot beside the send button or the footer's menu,
- * with the conversation's switches; an application's model, to read.
+ * with the conversation's switches; an agent's model, to read.
  */
 
 import { readFileSync } from 'node:fs';
@@ -148,9 +148,9 @@ afterEach(() => {
 });
 
 describe('reading what the runtime says', () => {
-  it('asks the application’s own routes', () => {
+  it('asks the agent’s own routes', () => {
     expect(equipmentUrl('https://r/api/x/', 'at-demo marketer')).toBe(
-      'https://r/api/x/api/v1/apps/agents/at-demo%20marketer/equipment',
+      'https://r/api/x/api/v1/agentspecs/agents/at-demo%20marketer/equipment',
     );
     expect(equipmentModelsUrl('https://r', 'a')).toBe(
       'https://r/api/v1/configure/models?agent_id=a',
@@ -210,7 +210,7 @@ describe('before the runtime answers', () => {
     expect(declared.skills.length).toBeGreaterThan(3);
     expect(declared.models[0].current).toBe(true);
     expect(declared.models.length).toBeGreaterThan(1);
-    // An application whose agent the catalogue does not have: nothing to list.
+    // An agent whose agent the catalogue does not have: nothing to list.
     expect(declaredEquipment('nobody')).toMatchObject({
       servers: [],
       skills: [],
@@ -734,7 +734,7 @@ describe('a refused switch', () => {
   });
 });
 
-describe('an application’s model, to read', () => {
+describe('an agent’s model, to read', () => {
   it('names the one in use, of all it may run on: in its name and tooltip, its icon alone unless the name is asked for (28 November 2026)', () => {
     const { unmount } = render(
       <ThemeProvider>
@@ -843,7 +843,7 @@ describe('useEquipment', () => {
     await waitFor(() => expect(read().modelsSource).toBe('live'));
     expect(read().models).toEqual(['bedrock:claude', 'alibaba:qwen-max']);
     expect(asked.find(each => each.url.endsWith('/equipment'))).toEqual({
-      url: 'https://r/api/v1/apps/agents/at-marketer-anonymous-shared/equipment',
+      url: 'https://r/api/v1/agentspecs/agents/at-marketer-anonymous-shared/equipment',
       authorization: 'Bearer visitor-token',
     });
   });
@@ -1245,8 +1245,8 @@ describe('the dots beside Send, or the footer (27 November 2026)', () => {
   });
 });
 
-describe('the servers of an application on a shared runtime (28 November 2026)', () => {
-  it('lists the application’s own servers alone, not the others the runtime runs (the Accountant listed Terra’s earthdata)', () => {
+describe('the servers of an agent on a shared runtime (28 November 2026)', () => {
+  it('lists the agent’s own servers alone, not the others the runtime runs (the Accountant listed Terra’s earthdata)', () => {
     const lists = traveller({
       mcpStatus: {
         ...STATUS,
@@ -1263,7 +1263,7 @@ describe('the servers of an application on a shared runtime (28 November 2026)',
     expect(lists.servers.map(row => row.id)).not.toContain('earthdata');
   });
 
-  it('still lists the runtime’s servers when no application says its own', () => {
+  it('still lists the runtime’s servers when no agent says its own', () => {
     const lists = equipmentLists({
       mcpStatus: {
         ...STATUS,

@@ -20,7 +20,7 @@
  *
  * A `message` UI is a card in the conversation (`defineToolCardPlugin`).
  *
- * @module apps/toolCards/chrome
+ * @module agents/toolCards/chrome
  */
 
 import type { ComponentType, JSX, ReactNode } from 'react';
@@ -63,7 +63,7 @@ export const isSidePlacement = (
 
 /**
  * Where an agent's UI sits in a side panel: after the host's own (a
- * presentation of the application, order 0), in the order placed.
+ * presentation of the agent, order 0), in the order placed.
  */
 export const SIDE_PANEL_ORDER = 10;
 
@@ -75,7 +75,7 @@ export const isChromePlacement = (
 export type ChromeComponentProps = {
   placement: ChromePlacement;
   /**
-   * The agent spec of the chat, where no workspace says its application
+   * The agent spec of the chat, where no workspace says its agent
    * (`Chat`'s `uiAgentSpecId`): what a chrome UI reads of the agent then.
    */
   agentSpecId?: string;

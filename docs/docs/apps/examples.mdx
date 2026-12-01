@@ -81,7 +81,7 @@ keeps `100vh`/`100vw` out of the examples.
 ## The Agent Application example
 
 *Agent Application* (`AgentApplicationExample.tsx`) is an extensible application
-drawn by [`AIApplication`](./ai-application.mdx):
+drawn by [`Agent`](./agent.mdx):
 
 - **what** it shows: an Appspec written in the page (Web Research of the
   catalogue, renamed, with a presentation of its own), or the catalogue's
@@ -89,7 +89,7 @@ drawn by [`AIApplication`](./ai-application.mdx):
 - **where** it runs: where the examples' header says, with no selector of
   its own: *Local* is the local agent-runtimes server (`runsOn: { kind: 'server' }`,
   on :8765), *Datalayer* a runtime launched on Datalayer
-  (`runsOn: { kind: 'datalayer' }`); `AIApplication` has no browser or bare
+  (`runsOn: { kind: 'datalayer' }`); `Agent` has no browser or bare
   Jupyter mode, so on *Browser* or *Jupyter* the page asks for one of the two;
 - **what it is made of**, named at the top of the page: from its Appspec, the
   chat and its UI plugins, the plugins manager and the Composer portal; added

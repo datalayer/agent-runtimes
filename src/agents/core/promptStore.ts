@@ -24,7 +24,7 @@
  * on their behalf — `submit` exists for the host that genuinely wants that,
  * and defaults to off.
  *
- * @module apps/core/promptStore
+ * @module agents/core/promptStore
  */
 
 import { create } from 'zustand';

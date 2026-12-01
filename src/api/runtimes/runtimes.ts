@@ -568,7 +568,7 @@ export const correctRuntimeMemory = async (
 };
 
 /**
- * Forget everything one agent — an application, by its key `app:<uid>` —
+ * Forget everything one agent — an agent, by its key `app:<uid>` —
  * remembers of the caller, no more than `count`: the number the person was
  * shown and confirmed. When it remembers more now, nothing is forgotten and
  * the service refuses (409) in a sentence.
@@ -605,7 +605,7 @@ export const forgetRuntimeMemories = async (
 
 /**
  * One allowance of a person: `reader` uses what `source`
- * remembers of them, both applications by their key `app:<uid>`.
+ * remembers of them, both agents by their key `app:<uid>`.
  */
 export interface RuntimeMemoryShare {
   source: string;
@@ -615,8 +615,8 @@ export interface RuntimeMemoryShare {
 }
 
 /**
- * The caller's allowances: who reads what one application remembers of them
- * (`source`), or what one application reads besides its own (`reader`).
+ * The caller's allowances: who reads what one agent remembers of them
+ * (`source`), or what one agent reads besides its own (`reader`).
  */
 export const listRuntimeMemoryShares = async (
   token: string,
@@ -652,8 +652,8 @@ export const allowRuntimeMemoryShare = async (
   baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
 ): Promise<RuntimeMemoryShare> => {
   validateToken(token);
-  validateRequiredString(source, 'The application remembering');
-  validateRequiredString(reader, 'The application reading');
+  validateRequiredString(source, 'The agent remembering');
+  validateRequiredString(reader, 'The agent reading');
   const response = await requestDatalayerAPI<{ share?: RuntimeMemoryShare }>({
     url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/memory-shares`,
     method: 'PUT',
@@ -674,8 +674,8 @@ export const stopRuntimeMemoryShare = async (
   baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
 ): Promise<void> => {
   validateToken(token);
-  validateRequiredString(source, 'The application remembering');
-  validateRequiredString(reader, 'The application reading');
+  validateRequiredString(source, 'The agent remembering');
+  validateRequiredString(reader, 'The agent reading');
   const query = new URLSearchParams({
     source: source.trim(),
     reader: reader.trim(),

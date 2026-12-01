@@ -12,7 +12,7 @@
  * is handed to the library as its host's theme, and never to the page, so a
  * dark deck does not turn the conversation dark.
  *
- * @module apps/plugins/page-deck/DeckStage
+ * @module agents/plugins/page-deck/DeckStage
  */
 
 import { useMemo, type JSX } from 'react';

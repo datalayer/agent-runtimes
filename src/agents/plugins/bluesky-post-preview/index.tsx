@@ -9,7 +9,7 @@
  * against what Bluesky takes, the images, the post it answers, and the link
  * once out (`toolCards/postPreview`). Draws `post_to_bluesky` and `reply_on_bluesky`.
  *
- * @module apps/plugins/bluesky-post-preview
+ * @module agents/plugins/bluesky-post-preview
  */
 
 import type { JSX } from 'react';

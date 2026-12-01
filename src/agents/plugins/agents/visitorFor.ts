@@ -7,11 +7,11 @@
  * What a visitor's key for an in-page agent is for.
  *
  * ai-inference serves a visitor's key the models of what it names — an
- * application, a team, a scene or a Battle — and mints none for nothing. The
+ * agent, a team, a scene or a Battle — and mints none for nothing. The
  * host says it (`visitorFor`); a workspace with a team and nothing said names
  * its team.
  *
- * @module apps/plugins/agents/visitorFor
+ * @module agents/plugins/agents/visitorFor
  */
 
 import type { AgentsConfig } from './plugin';

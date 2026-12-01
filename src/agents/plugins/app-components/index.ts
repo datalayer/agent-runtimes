@@ -4,17 +4,17 @@
  */
 
 /**
- * `app-components` — the components an application's developer wrote, registered as that application's A2UI contributions: each a block
+ * `app-components` — the components an agent's developer wrote, registered as that agent's A2UI contributions: each a block
  * of its Canvas's palette (`agent.canvas.block`, as a UI's components
  * are) and a renderer of the catalog its page, its elements and its answers
- * are drawn with (`agent.a2ui.component`). One plugin per application, in its
+ * are drawn with (`agent.a2ui.component`). One plugin per agent, in its
  * workspace's preset only: the catalog grows for it, it does not open.
  *
- * Its components are reviewed before they get here — `checkAppspec` refuses
+ * Its components are reviewed before they get here — `checkAgentspec` refuses
  * an invalid declaration — and drawn in a sandboxed frame of no origin
  * (`components/a2ui/custom`).
  *
- * @module apps/plugins/app-components
+ * @module agents/plugins/app-components
  */
 
 import {
@@ -22,28 +22,29 @@ import {
   definePlugin,
   type ReactorPlugin,
 } from '@datalayer/reactor';
-import type { AppSpec } from '../../../types/agentspecs';
+import type { AgentSpec } from '../../../types/agentspecs';
 import { customImplementation } from '../../../components/a2ui/custom';
 import { customComponentEntry } from '../../agents/customComponents';
 import { AgentA2uiComponent } from '../../core/a2uiComponents';
 import { AgentCanvasBlock } from '../../core/canvasBlocks';
 import { uiManifestOf } from '../../uiManifest';
 
-/** The name of the plugin that contributes an application's own components. */
-export const appComponentsPluginName = (appId: string): string =>
+/** The name of the plugin that contributes an agent's own components. */
+export const agentComponentsPluginName = (appId: string): string =>
   `@datalayer/agent-plugin-app-components-${appId}`;
 
-/** Whether an application's developer wrote components of its own. */
-export const hasCustomComponents = (app: Pick<AppSpec, 'interface'>): boolean =>
-  (app.interface.customComponents ?? []).length > 0;
+/** Whether an agent's developer wrote components of its own. */
+export const hasCustomComponents = (
+  app: Pick<AgentSpec, 'interface'>,
+): boolean => (app.interface.customComponents ?? []).length > 0;
 
 /**
- * The plugin contributing the components an application's developer wrote:
+ * The plugin contributing the components an agent's developer wrote:
  * a block and a renderer for each. `fetcher` is how their modules are
  * fetched; the page's `fetch` unless given (tests).
  */
-export function defineAppComponentsPlugin(
-  app: Pick<AppSpec, 'id' | 'name' | 'version' | 'interface'>,
+export function defineAgentComponentsPlugin(
+  app: Pick<AgentSpec, 'id' | 'name' | 'version' | 'interface'>,
   fetcher?: typeof fetch,
 ): ReactorPlugin<Record<string, never>, unknown, unknown> {
   const own = app.interface.customComponents ?? [];
@@ -51,7 +52,7 @@ export function defineAppComponentsPlugin(
     throw new Error(`“${app.name}” has no component of its own to contribute.`);
   }
   return definePlugin({
-    name: appComponentsPluginName(app.id),
+    name: agentComponentsPluginName(app.id),
     ...uiManifestOf('app-components'),
     displayName: `${app.name}'s components`,
     description: `The components ${app.name}'s developer wrote: ${own.map(component => component.name).join(', ')}.`,

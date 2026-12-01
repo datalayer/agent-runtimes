@@ -9,7 +9,7 @@
  * pick, what it does: the sentence the new agent will be told, shown
  * before it is sent. Declined, nothing is sent.
  *
- * @module apps/plugins/chat/SessionChooseDialog
+ * @module agents/plugins/chat/SessionChooseDialog
  */
 
 import type { JSX } from 'react';

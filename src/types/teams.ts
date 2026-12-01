@@ -75,7 +75,7 @@ export interface TeamDelegationSpec {
 export interface TeamLinkSpec {
   /** The member asked, by its id in the team. */
   member: string;
-  /** The protocol: `a2a` to an agent or an application, `mcp` to a server member. */
+  /** The protocol: `a2a` to an agent or an agent, `mcp` to a server member. */
   over: 'a2a' | 'mcp' | 'acp';
 }
 
@@ -92,8 +92,8 @@ export interface TeamAgentspec {
    */
   ref?: string;
   /**
-   * Application catalogue reference, in place of `ref`: the member is that
-   * application, with its agent, connections, rules and interface.
+   * Agent catalogue reference, in place of `ref`: the member is that
+   * agent, with its agent, connections, rules and interface.
    */
   app?: string;
   /**
@@ -145,7 +145,7 @@ export interface TeamSupervisorSpec {
   name: string;
   /** Agent catalogue reference, `id` or `id:version`. */
   ref?: string;
-  /** Application catalogue reference, in a team of applications. */
+  /** Agent catalogue reference, in a team of agents. */
   app?: string;
   /** Model id, overriding the referenced agent's. */
   model?: string;

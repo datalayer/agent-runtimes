@@ -23,7 +23,7 @@
  * notebook never fetches it at all — which is the whole reason its manifest
  * lives here and its code does not.
  *
- * @module apps/plugins/notebook-toolbar
+ * @module agents/plugins/notebook-toolbar
  */
 
 import { defineLazyPlugin, onContributionPoint } from '@datalayer/reactor';

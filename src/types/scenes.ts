@@ -10,12 +10,12 @@
  * and where it plays.
  *
  * In the generated catalogue the cast is resolved: every member of the team,
- * each with its persona filled from its application, and the `entry` said.
+ * each with its persona filled from its agent, and the `entry` said.
  *
  * @module types/scenes
  */
 
-import type { AppOverridesSpec, AppVerifiedSpec } from './agentspecs';
+import type { AgentOverridesSpec, AgentVerifiedSpec } from './agentspecs';
 import type { TeamLinkSpec } from './teams';
 
 /** How a member appears to the audience, in a scene. */
@@ -32,9 +32,9 @@ export interface ScenePersonaSpec {
 export interface SceneCastMemberSpec {
   /** Its id in the team. */
   member: string;
-  /** The application it is, `id:version`; empty for an agent or a server. */
+  /** The agent it is, `id:version`; empty for an agent or a server. */
   app: string;
-  /** The agent it is, when it is not an application. */
+  /** The agent it is, when it is not an agent. */
   ref: string;
   /** The MCP server it is, a system of the scene, when it is one. */
   server: string;
@@ -45,10 +45,10 @@ export interface SceneCastMemberSpec {
   /** Whom it asks, and over what; absent when it asks nobody. */
   talksTo?: TeamLinkSpec[];
   persona: ScenePersonaSpec;
-  /** What it is for in this scene, over its application's instructions. */
+  /** What it is for in this scene, over its agent's instructions. */
   brief: string;
-  /** What it plays differently of its application here: `model`, `instructions`, `skills`, `context`. Empty, or absent, for nothing. */
-  overrides?: AppOverridesSpec;
+  /** What it plays differently of its agent here: `model`, `instructions`, `skills`, `context`. Empty, or absent, for nothing. */
+  overrides?: AgentOverridesSpec;
 }
 
 /** A system on stage: an MCP server the cast reaches. */
@@ -262,7 +262,7 @@ export interface SceneRehearsalSpec {
   beats: SceneRehearsalBeatSpec[];
   within: string;
   recording?: SceneRecordingSpec;
-  verified: AppVerifiedSpec;
+  verified: AgentVerifiedSpec;
 }
 
 /** One beat of a rehearsal that was played: its verdict, in the Validate tab's words. */
@@ -303,7 +303,7 @@ export interface SceneDeploymentSpec {
 }
 
 /** Specification for a scene: a team, staged. */
-/** Somebody on a scripted scene: a person, an application, a company. */
+/** Somebody on a scripted scene: a person, an agent, a company. */
 export interface SceneActorSpec {
   id: string;
   /** The name the audience sees. */

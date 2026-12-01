@@ -4,34 +4,34 @@
  */
 
 /**
- * An application in the person's language.
+ * An agent in the person's language.
  *
- * An Appspec says its words in its own language (`interface.language`, `en`
+ * An Agentspec says its words in its own language (`interface.language`, `en`
  * unless said) and may say them in others (`interface.translations`, by BCP
  * 47 tag): its name, description and welcome, its starters by label and
  * their categories, its settings' fields, its commands' descriptions, its
  * modes and its profiles. The page shows the first language the person
- * prefers that the application has — the browser's, unless its host says
+ * prefers that the agent has — the browser's, unless its host says
  * another — and its own words otherwise; what is not translated stays in its
  * own words. Only what is shown changes: ids, values and prompts are the same
  * in every language, and a starter's message is sent in the person's.
  *
- * agentspecs' `LANGUAGE_TAG`, `pick_language`, `AppSpec.translated` and the
+ * agentspecs' `LANGUAGE_TAG`, `pick_language`, `AgentSpec.translated` and the
  * translation checks, said again for the page. The interface's own words —
  * the composer's, the profile picker's — are {@link interfaceWords}.
  *
  * Pure: no React, no network ({@link preferredLanguages} reads the browser's).
  *
- * @module apps/apps/language
+ * @module agents/agents/language
  */
 
 import type {
-  AppInterfaceSpec,
-  AppSpec,
-  AppStarterSpec,
-  AppTranslationSpec,
+  AgentInterfaceSpec,
+  AgentSpec,
+  AgentStarterSpec,
+  AgentTranslationSpec,
 } from '../../types/agentspecs';
-import { DEFAULT_LANGUAGE } from './appspec';
+import { DEFAULT_LANGUAGE } from './agentspec';
 
 /**
  * A language as BCP 47 tags it: two or three letters, then optionally a
@@ -84,9 +84,9 @@ export function preferredLanguages(): string[] {
   return languages.filter(Boolean);
 }
 
-/** The language an application is read in by a person who prefers these. */
-export function appLanguage(
-  app: Pick<AppSpec, 'interface'>,
+/** The language an agent is read in by a person who prefers these. */
+export function agentLanguage(
+  app: Pick<AgentSpec, 'interface'>,
   preferred: readonly string[],
 ): string {
   const own = app.interface.language ?? DEFAULT_LANGUAGE;
@@ -99,9 +99,9 @@ export function appLanguage(
 }
 
 function translatedStarter(
-  starter: AppStarterSpec,
-  words: AppTranslationSpec,
-): AppStarterSpec {
+  starter: AgentStarterSpec,
+  words: AgentTranslationSpec,
+): AgentStarterSpec {
   const said = words.starters[starter.label];
   const category = starter.category
     ? words.categories[starter.category] || starter.category
@@ -116,8 +116,8 @@ function translatedStarter(
 /** The settings' uiSchema, a translated field's values named in the language. */
 function namedOptions(
   ui: Record<string, unknown> | undefined,
-  words: AppTranslationSpec,
-  settings: AppInterfaceSpec['settings'],
+  words: AgentTranslationSpec,
+  settings: AgentInterfaceSpec['settings'],
 ): Record<string, unknown> | undefined {
   const named = Object.entries(words.settings).filter(
     ([, field]) => Object.keys(field.options).length > 0,
@@ -145,16 +145,16 @@ function namedOptions(
 }
 
 /**
- * The application as a person who prefers these languages reads it: its
+ * The agent as a person who prefers these languages reads it: its
  * name, description and interface in the first of them it is translated
  * into, else itself. What it does — its agent, its rules, its ids, its
  * values, its prompts — is the same.
  */
-export function translatedAppspec(
-  app: AppSpec,
+export function translatedAgentspec(
+  app: AgentSpec,
   preferred: readonly string[],
-): AppSpec {
-  const tag = appLanguage(app, preferred);
+): AgentSpec {
+  const tag = agentLanguage(app, preferred);
   const words = app.interface.translations?.[tag];
   if (!words) {
     return app;
@@ -226,12 +226,12 @@ export function translatedAppspec(
 }
 
 /**
- * What is wrong with an application's translations, in agentspecs'
+ * What is wrong with an agent's translations, in agentspecs'
  * sentences: its own language, and each translation's, a BCP 47 tag; no
  * translation into its own language, nor into one twice; nothing translated
  * that it does not say.
  */
-export function translationProblems(ui: AppInterfaceSpec): string[] {
+export function translationProblems(ui: AgentInterfaceSpec): string[] {
   const own = ui.language ?? DEFAULT_LANGUAGE;
   const problems: string[] = [];
   if (!LANGUAGE_TAG.test(own)) {
@@ -308,14 +308,14 @@ export function translationProblems(ui: AppInterfaceSpec): string[] {
     ];
     if (unknown.length > 0) {
       problems.push(
-        `The translation “${tag}” translates what the application does not say: ${unknown.join(', ')}.`,
+        `The translation “${tag}” translates what the agent does not say: ${unknown.join(', ')}.`,
       );
     }
   }
   return problems;
 }
 
-/** The words the application's interface says itself, in one language. */
+/** The words the agent's interface says itself, in one language. */
 export type InterfaceWords = {
   /** The profile picker's name. */
   profile: string;
@@ -326,7 +326,7 @@ export type InterfaceWords = {
 };
 
 /**
- * The words the application's own interface says — the profile picker, the
+ * The words the agent's own interface says — the profile picker, the
  * paper clip — in the languages it is said in. Another language reads
  * English.
  */

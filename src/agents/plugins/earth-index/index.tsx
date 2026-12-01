@@ -10,7 +10,7 @@
  * between the dates, the map it drew and what limits the reading. Draws
  * `show_index_result`.
  *
- * @module apps/plugins/earth-index
+ * @module agents/plugins/earth-index
  */
 
 import type { JSX } from 'react';

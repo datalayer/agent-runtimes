@@ -8,7 +8,7 @@
  * button (the user, 21 November 2026: "reactor has a plugin plugin-manager to
  * list, enable, disable the plugins of the reactor app - add that plugin as a
  * footer menu ... when user will click on that icon the overlay will be
- * shown", then "all our apps should render with that plugin").
+ * shown", then "all our agents should render with that plugin").
  *
  * A wrapper of Reactor's plugins manager (`@datalayer/reactor-manager`):
  * that plugin fills a `sidebar` slot, and a chat's footer is not one. This
@@ -25,11 +25,11 @@
  * on the first press, not with the chat. This button's plugin, the Agent's
  * sidebar panel and Reactor's manager are fixed on in the list.
  *
- * Every application has it unless its spec leaves it out
+ * Every agent has it unless its spec leaves it out
  * (`interface.plugin_manager_disabled`, `drawnUiOf`). Needs no connection:
  * an anonymous visitor has it.
  *
- * @module apps/plugins/plugin-manager
+ * @module agents/plugins/plugin-manager
  */
 
 import type { JSX, RefObject } from 'react';
@@ -126,7 +126,7 @@ export const pluginManagerPlugin = defineChromePlugin({
   id: 'plugin-manager',
   displayName: 'Plugins',
   description:
-    'A plug button in the chat’s footer that opens the plugins manager in a dialog over the page: every plugin of the application’s platform, filtered by name, each with a switch to turn it off and back on while the application runs.',
+    'A plug button in the chat’s footer that opens the plugins manager in a dialog over the page: every plugin of the agent’s platform, filtered by name, each with a switch to turn it off and back on while the agent runs.',
   octicon: 'plug',
   emoji: '\u{1F50C}',
   Component: PluginManagerButton,

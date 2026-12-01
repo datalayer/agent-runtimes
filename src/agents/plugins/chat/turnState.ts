@@ -16,7 +16,7 @@
  * shows it as the Chat component does: the chat view hands it every change
  * of its items, streaming included.
  *
- * @module apps/plugins/chat/turnState
+ * @module agents/plugins/chat/turnState
  */
 
 import { signal, type ReadonlySignal, type Signal } from '@datalayer/reactor';
@@ -50,9 +50,9 @@ export type TurnFeed = {
   conversation: ReadonlySignal<ConversationEntry[]>;
   /** The chat's items as they now stand, streaming included. */
   items: (items: DisplayItem[]) => void;
-  /** What the application is doing, as its chat says it, for readers. */
+  /** What the agent is doing, as its chat says it, for readers. */
   presence: ReadonlySignal<PresenceState>;
-  /** What the application is doing now. */
+  /** What the agent is doing now. */
   setPresence: (state: PresenceState) => void;
 };
 

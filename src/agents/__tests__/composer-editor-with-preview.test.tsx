@@ -4,7 +4,7 @@
  */
 
 /**
- * An editor and its Preview under one switch (AppEditorWithPreview): the
+ * An editor and its Preview under one switch (AgentEditorWithPreview): the
  * Python editor's *Eject · Preview* showed nothing on *Preview* (27 October
  * 2026). Its switch drew a `null` where *Python* is missing, and Primer's
  * SegmentedControl counts that slot in the index it reports — mirrored here
@@ -67,10 +67,10 @@ vi.mock('@primer/react', async () => {
 });
 
 import {
-  AppEditorWithPreview,
+  AgentEditorWithPreview,
   surfaceAt,
   surfacesOf,
-} from '../composer/AppEditorWithPreview';
+} from '../composer/AgentEditorWithPreview';
 
 let host: HTMLDivElement;
 let root: Root;
@@ -111,7 +111,7 @@ describe('an editor and its Preview, under one switch', () => {
     };
     act(() =>
       root.render(
-        <AppEditorWithPreview
+        <AgentEditorWithPreview
           editorTab={editorTab}
           editor={<i>the file</i>}
           preview={<b>the preview</b>}
@@ -138,7 +138,7 @@ describe('an editor and its Preview, under one switch', () => {
   it('shows each of the YAML editor’s three', () => {
     act(() =>
       root.render(
-        <AppEditorWithPreview
+        <AgentEditorWithPreview
           editor={<i>yaml</i>}
           python={<u>file</u>}
           preview={<b>the preview</b>}

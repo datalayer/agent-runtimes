@@ -5,7 +5,7 @@
 
 /**
  * The agent that answers on a runtime, and the session it holds
- * (`apps/runtimeAgent`): what a host asks before it draws an `AIApplication`
+ * (`agents/runtimeAgent`): what a host asks before it draws an `Agent`
  * in runtime mode, nothing guessed.
  */
 
@@ -117,7 +117,7 @@ describe('what a runtime says it can do', () => {
     ).toEqual({ version: '1.5.120', capable: true, held: 's-new' });
     expect(calls).toEqual([
       'https://x/rt/api/v1/runtime/status',
-      'https://x/rt/api/v1/apps/sessions?held=true',
+      'https://x/rt/api/v1/agentspecs/sessions?held=true',
     ]);
   });
 

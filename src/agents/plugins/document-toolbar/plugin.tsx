@@ -6,7 +6,7 @@
 /**
  * The document toolbar plugin's module.
  *
- * @module apps/plugins/document-toolbar/plugin
+ * @module agents/plugins/document-toolbar/plugin
  */
 
 import { contribution, definePlugin } from '@datalayer/reactor';

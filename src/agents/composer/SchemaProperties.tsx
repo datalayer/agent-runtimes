@@ -12,11 +12,11 @@
  * Nothing about a part is written here: the grid is told where the part is
  * (`path`, and the `keys` of a part made of some of an object's keys), finds
  * its schema (`schemaAt`), reads it from the document, and hands back the
- * whole document with the part replaced — so a part of an application, a
+ * whole document with the part replaced — so a part of an agent, a
  * scene or a stage is drawn the same way, and whoever holds the document
  * keeps it the one source of truth.
  *
- * @module apps/composer/SchemaProperties
+ * @module agents/composer/SchemaProperties
  */
 
 import type { JSX } from 'react';
@@ -25,7 +25,7 @@ import { Label, Text } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
 import { Form } from '@datalayer/primer-rjsf';
 import validator from '@rjsf/validator-ajv8';
-import type { JsonSchema } from '../../specs/appspecSchema';
+import type { JsonSchema } from '../../specs/agentspecSchema';
 import { documentWith, gridUiSchema, partOf, type PartAt } from './schemaAt';
 
 export type { PartAt };

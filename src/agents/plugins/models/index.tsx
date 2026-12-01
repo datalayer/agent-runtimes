@@ -6,7 +6,7 @@
 /**
  * `@datalayer/agent-plugin-models` — which model is answering.
  *
- * @module apps/plugins/models
+ * @module agents/plugins/models
  */
 
 import { contribution, definePlugin } from '@datalayer/reactor';

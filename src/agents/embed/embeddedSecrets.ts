@@ -14,7 +14,7 @@
  * Datalayer API key, because `import.meta.env` read whole (`env?.VITE_…`) is
  * every `VITE_` variable of the environment it was built in.
  *
- * @module apps/embed/embeddedSecrets
+ * @module agents/embed/embeddedSecrets
  */
 
 export const EMBEDDED_SECRETS: ReadonlyArray<readonly [string, RegExp]> = [

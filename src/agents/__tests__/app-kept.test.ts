@@ -4,18 +4,18 @@
  */
 
 /**
- * What an application keeps, said before the first message: its
+ * What an agent keeps, said before the first message: its
  * `record.include` and `record.keep_for` in a person's words, under its
  * prompt at its address and embedded — never in its builder's Preview — and,
  * to a visitor not signed in, that nothing is kept.
  */
 
 import { describe, expect, it } from 'vitest';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import { AgentPromptPanel } from '../core';
-import { emptyAppspec } from '../agents/appspec';
-import { appPreset } from '../agents/AppRenderer';
-import { defineAppKeptPlugin } from '../agents/AppKept';
+import { emptyAgentspec } from '../agents/agentspec';
+import { agentPreset } from '../agents/AgentRenderer';
+import { defineAgentKeptPlugin } from '../agents/AgentKept';
 import {
   beforeFirstMessage,
   keptBeforeFirstMessage,
@@ -30,7 +30,7 @@ const names = (plugins: unknown[]) =>
       (ref as { plugin: { name: string } }).plugin.name,
   );
 
-describe('what an application keeps, before the first message', () => {
+describe('what an agent keeps, before the first message', () => {
   it('says how long, in words', () => {
     expect(keptForWords('30_days')).toBe('30 days');
     expect(keptForWords('1_years')).toBe('a year');
@@ -43,7 +43,7 @@ describe('what an application keeps, before the first message', () => {
 
   it('says what its record keeps and for how long', () => {
     const app = {
-      ...emptyAppspec('chat'),
+      ...emptyAgentspec('chat'),
       name: 'Support Desk',
       record: {
         keepFor: '90_days',
@@ -67,7 +67,7 @@ describe('what an application keeps, before the first message', () => {
 
   it('says only that the conversation took place when its record keeps nothing else', () => {
     const app = {
-      ...emptyAppspec('chat'),
+      ...emptyAgentspec('chat'),
       name: 'Quiet',
       record: {
         keepFor: '1_years',
@@ -83,19 +83,21 @@ describe('what an application keeps, before the first message', () => {
 
   it('tells a visitor not signed in that nothing is kept', () => {
     expect(
-      keptBeforeFirstMessage(APP_CATALOGUE['web-research'], { visitor: true }),
+      keptBeforeFirstMessage(AGENT_CATALOGUE['web-research'], {
+        visitor: true,
+      }),
     ).toBe('Nothing of this conversation is kept: you are not signed in.');
   });
 
   it('is said under the prompt at its address and embedded, not in the Preview', () => {
-    const app = APP_CATALOGUE['web-research'];
-    expect(names(appPreset(app).plugins)).not.toContain(
+    const app = AGENT_CATALOGUE['web-research'];
+    expect(names(agentPreset(app).plugins)).not.toContain(
       '@datalayer/agent-plugin-app-kept-web-research',
     );
     expect(
-      names(appPreset(app, { kept: { visitor: false } }).plugins),
+      names(agentPreset(app, { kept: { visitor: false } }).plugins),
     ).toContain('@datalayer/agent-plugin-app-kept-web-research');
-    const plugin = defineAppKeptPlugin(app, 'Kept for a year.');
+    const plugin = defineAgentKeptPlugin(app, 'Kept for a year.');
     const panels = (plugin.contributes ?? []).filter(
       (item: { point?: unknown }) => item.point === AgentPromptPanel,
     ) as Array<{ value: Record<string, unknown> }>;
@@ -108,7 +110,7 @@ describe('what an application keeps, before the first message', () => {
 
   it('refuses, in the preset’s sentence, a retention it cannot read', () => {
     const app = {
-      ...emptyAppspec('chat'),
+      ...emptyAgentspec('chat'),
       id: 'odd',
       name: 'Odd',
       agent: 'cog-crawler:0.0.1',
@@ -119,7 +121,7 @@ describe('what an application keeps, before the first message', () => {
         suggestTests: false,
       },
     };
-    expect(() => appPreset(app, { kept: { visitor: false } })).toThrow(
+    expect(() => agentPreset(app, { kept: { visitor: false } })).toThrow(
       'Cannot read the retention `forever`',
     );
   });

@@ -4,42 +4,42 @@
  */
 
 /**
- * An application's two Reactor plugins, named once.
+ * An agent's two Reactor plugins, named once.
  *
  * Whichever editor wrote it — a spec, the Canvas, an `app.py` — an
- * application is a pair of plugins of one name, `agent-app-<id>`: the page's
- * (`defineAppPlugin`) and the runtime's (`manifest_of` in
- * `agent_runtimes.apps.plugins`, which says the same name). Each
+ * agent is a pair of plugins of one name, `agent-app-<id>`: the page's
+ * (`defineAgentPlugin`) and the runtime's (`manifest_of` in
+ * `agent_runtimes.agents.plugins`, which says the same name). Each
  * declares the other: the page's `requiredBackendPlugins`, the runtime's
  * `frontend_dependencies`; and both are delivered as one extension of that
  * name, which is how Reactor's manager and graph show them as one
- * application.
+ * agent.
  *
  * The page follows what its runtime holds with Reactor's
- * `useBackendPluginStream`, on `appPluginsBase` (`AppRuntimePlugins`).
+ * `useBackendPluginStream`, on `agentPluginsBase` (`AgentRuntimePlugins`).
  *
- * @module apps/apps/pluginPair
+ * @module agents/agents/pluginPair
  */
 
 import type { SandboxSnapshot } from '../core';
 import type { SandboxTarget } from '../plugins/agents/switchable';
 
-/** The one name of an application's two plugins, the page's and the runtime's. */
-export const appPluginName = (appId: string): string => `agent-app-${appId}`;
+/** The one name of an agent's two plugins, the page's and the runtime's. */
+export const agentPluginName = (appId: string): string => `agent-app-${appId}`;
 
-/** What each tier of an application's pair says. */
-export type AppPluginPair = {
+/** What each tier of an agent's pair says. */
+export type AgentPluginPair = {
   /** The page's plugin, and the runtime plugin it cannot work without. */
   page: { name: string; requiredBackendPlugins: string[] };
   /** The runtime's plugin, and the page plugin it cannot be used without. */
   server: { name: string; frontendDependencies: string[] };
-  /** The extension that delivers both: the application. */
+  /** The extension that delivers both: the agent. */
   extension: string;
 };
 
-/** The pair an application of this id is, on both tiers. */
-export function appPluginPair(appId: string): AppPluginPair {
-  const name = appPluginName(appId);
+/** The pair an agent of this id is, on both tiers. */
+export function agentPluginPair(appId: string): AgentPluginPair {
+  const name = agentPluginName(appId);
   return {
     page: { name, requiredBackendPlugins: [name] },
     server: { name, frontendDependencies: [name] },
@@ -48,25 +48,25 @@ export function appPluginPair(appId: string): AppPluginPair {
 }
 
 /**
- * Where Reactor's `useBackendPluginStream` reads an application's plugins on
+ * Where Reactor's `useBackendPluginStream` reads an agent's plugins on
  * its runtime: `<base>/plugins/state`, `<base>/events/stream` — about that
- * application only, so that a runtime several share says nothing of the
+ * agent only, so that a runtime several share says nothing of the
  * others.
  */
-export const appPluginsBase = (runtimeUrl: string, appId: string): string =>
-  `${runtimeUrl.replace(/\/+$/, '')}/api/v1/apps/${encodeURIComponent(appId)}`;
+export const agentPluginsBase = (runtimeUrl: string, appId: string): string =>
+  `${runtimeUrl.replace(/\/+$/, '')}/api/v1/agentspecs/${encodeURIComponent(appId)}`;
 
 /**
- * The runtime an application's page follows, or `undefined` when it runs on
+ * The runtime an agent's page follows, or `undefined` when it runs on
  * none yet.
  *
  * - **In the browser alone**: none — the page is its own runtime.
  * - **On Datalayer**: the runtime its agent was made on, once reported
  *   (`agent_base_url`) — at its address, embedded, on the Anonymous Shared Runtime.
  * - **Here** (`local`, `jupyter`): the workspace's server, once it runs —
- *   after the agent was made there with the application, never before.
+ *   after the agent was made there with the agent, never before.
  */
-export function appRuntimeOf({
+export function agentRuntimeOf({
   target,
   snapshot,
   serverUrl,

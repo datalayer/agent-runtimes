@@ -21,7 +21,7 @@
  * region: once no turn is left the composer closes, and the indicator still
  * opens onto the refusal and *Sign in*.
  *
- * @module apps/plugins/limited-preview/LimitedPreviewIndicator
+ * @module agents/plugins/limited-preview/LimitedPreviewIndicator
  */
 
 import type { JSX } from 'react';

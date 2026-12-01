@@ -15,7 +15,7 @@
  * Drawn with primer-addons' `Card` rather than the A2UI renderer: a grid and
  * a photo's placeholder while it loads are not in the A2UI catalogue.
  *
- * @module apps/plugins/product-cards
+ * @module agents/plugins/product-cards
  */
 
 import type { JSX } from 'react';

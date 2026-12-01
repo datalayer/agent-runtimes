@@ -17,7 +17,7 @@
  * grouping is only how a reader is told "these arrived together, and this is
  * what you would uninstall to lose the capability".
  *
- * @module apps/extensions
+ * @module agents/extensions
  */
 
 import { defineExtension } from '@datalayer/reactor';

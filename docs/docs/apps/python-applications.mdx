@@ -633,7 +633,7 @@ present.
 
 Woken, nobody is present: the session only reads unless one of the
 application's rules says otherwise (see *With nobody present* in the
-[app renderer](./app-renderer)) — its handler's `session.agent` and its
+[app renderer](./agent-renderer)) — its handler's `session.agent` and its
 agent alike. A handler that asks somebody something (`session.ask`) ends
 the tick as waiting: nobody is there to answer.
 
@@ -797,7 +797,7 @@ written as a spec is: `agent-app-<id>`, its manifest the application's
 identity (name, version, description, emoji, kind) — the name its page's
 plugin has too, which the manifest names as what it cannot be used without
 (`frontend_dependencies`), both delivered as one extension of that name
-([one application, two plugins](./app-renderer#one-application-two-plugins-of-one-name)).
+([one application, two plugins](./agent-renderer#one-application-two-plugins-of-one-name)).
 `agent apps eject` changes nothing of it: the `app.py` it writes is the same
 pair as the spec it was written from. Each decorator is a
 contribution of that plugin to a point of its own — `agent.app.start`,

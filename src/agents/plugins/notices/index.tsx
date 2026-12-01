@@ -14,15 +14,15 @@
  * `show_notice({tone, title, text?, edge?, seconds?})`. A notice is
  * primer-addons' `SlidingPanel`, contained in the conversation — the view
  * (`AgentSlots.viewOverlay`) between the chat's title bar and its composer:
- * never over the page around the workspace, the application's own controls
+ * never over the page around the workspace, the agent's own controls
  * or the person's typing — and says it comes from the agent. Words only: no link,
- * no button but its Close, nothing that could pass for the application's
+ * no button but its Close, nothing that could pass for the agent's
  * own controls. One per edge: a second on the same edge replaces the first,
  * and the agent is told so. It goes after its seconds (an error stays until
  * closed), with its Close button, Escape, or a click on it. Nothing is kept:
  * a conversation opened again shows none, and one started over clears them.
  *
- * @module apps/plugins/notices
+ * @module agents/plugins/notices
  */
 
 import type { JSX } from 'react';
@@ -279,7 +279,7 @@ export function conversationInsets(container: HTMLElement): {
 
 /**
  * The region the notices slide in: the conversation itself, between the
- * chat's title bar and its composer — the application's own controls and the
+ * chat's title bar and its composer — the agent's own controls and the
  * person's typing are never covered — kept as the view resizes.
  */
 function useConversationRegion(active: boolean): {

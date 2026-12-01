@@ -15,11 +15,11 @@
  * agent, and an optional `AgentChatSuggestion` contribution the chat shows
  * ahead of the spec's own.
  *
- * One folder per capacity under `apps/plugins/agent-*`, each a few lines of
+ * One folder per capacity under `agents/plugins/agent-*`, each a few lines of
  * facts handed to this mould — the way every example used to carry the same
  * facts as props into its own private `<Chat>`.
  *
- * @module apps/plugins/agent-capacity
+ * @module agents/plugins/agent-capacity
  */
 
 import {
@@ -58,7 +58,7 @@ export type AgentCapacityOptions = {
   modeEffect?: AgentBlueprintContribution['modeEffect'];
   /**
    * Its own name in place of `@datalayer/agent-plugin-agent-<key>`: an
-   * application's, the name its runtime's plugin has too.
+   * agent's, the name its runtime's plugin has too.
    */
   name?: string;
   /** The runtime plugins it cannot work without (Reactor's cross-tier declaration). */

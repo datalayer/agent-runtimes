@@ -5,23 +5,23 @@
 
 /**
  * Components a developer writes: an A2UI component of one
- * application only, declared in its Appspec (`interface.custom_components`)
+ * agent only, declared in its Agentspec (`interface.custom_components`)
  * with its name, its properties as a JSON Schema, what it shows and sends,
  * and the address of the built ES module that draws it.
  *
  * Reviewed like any component of the catalog — what agentspecs refuses is
  * refused here in the same sentences — and listed beside the catalog's for
- * that application alone (`appComponents`): the catalog grows for it, it
+ * that agent alone (`agentComponents`): the catalog grows for it, it
  * does not open. How it is drawn, in a sandboxed frame of no origin, is
  * `components/a2ui/custom`.
  *
- * @module apps/apps/customComponents
+ * @module agents/agents/customComponents
  */
 
 import { getComponent } from '../../specs/ui';
 import type {
-  AppCustomComponentSpec,
-  AppSpec,
+  AgentCustomComponentSpec,
+  AgentSpec,
   ComponentSpec,
 } from '../../types/agentspecs';
 
@@ -57,21 +57,21 @@ export const CUSTOM_SOURCE =
   /^(?:https:\/\/[A-Za-z0-9.-]+(?::\d+)?|http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)\/\S*$/;
 
 /**
- * Or a file of the application's folder, by its path in it: a
+ * Or a file of the agent's folder, by its path in it: a
  * `.js` or `.mjs` file inside the folder — no absolute path, no `..`.
- * Packaged with the application (`agent apps package`), it is served by the
- * server its package is installed beside (`AgentAppFiles`).
+ * Packaged with the agent (`agent specs package`), it is served by the
+ * server its package is installed beside (`AgentAgentFiles`).
  */
 export const CUSTOM_FILE =
   /^(?:\.\/)?(?:[A-Za-z0-9_][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.m?js$/;
 
-/** Whether a component's module is a file of its application's folder. */
+/** Whether a component's module is a file of its agent's folder. */
 export const isFolderSource = (source: string): boolean =>
   !/^[a-z][a-z0-9+.-]*:/.test(source) && CUSTOM_FILE.test(source);
 
 /**
  * The address a file of the folder is fetched from, under the base its
- * package's page side said (`AgentAppFiles`).
+ * package's page side said (`AgentAgentFiles`).
  */
 export const folderSourceUrl = (source: string, base: string): string =>
   new URL(source.replace(/^\.\//, ''), base.endsWith('/') ? base : `${base}/`)
@@ -118,7 +118,7 @@ function valueRefused(
 }
 
 /** Its properties, as its schema declares them. */
-const fieldsOf = (component: AppCustomComponentSpec): Record<string, Field> =>
+const fieldsOf = (component: AgentCustomComponentSpec): Record<string, Field> =>
   (isRecord(component.props.properties)
     ? component.props.properties
     : {}) as Record<string, Field>;
@@ -126,10 +126,10 @@ const fieldsOf = (component: AppCustomComponentSpec): Record<string, Field> =>
 /**
  * What its schema refuses of the properties given, in the words agentspecs
  * says them: one it does not have, a value of another type, one it needs.
- * `bound` are given elsewhere — bound to what the application publishes.
+ * `bound` are given elsewhere — bound to what the agent publishes.
  */
 export function customPropsRefused(
-  component: AppCustomComponentSpec,
+  component: AgentCustomComponentSpec,
   props: Record<string, unknown>,
   bound: readonly string[] = [],
 ): string[] {
@@ -158,7 +158,7 @@ export function customPropsRefused(
 
 /** What stops one component its developer wrote from being reviewed, in sentences. */
 export function customComponentProblems(
-  component: AppCustomComponentSpec,
+  component: AgentCustomComponentSpec,
 ): string[] {
   const said = `The component ${component.name || '(unnamed)'}`;
   const problems: string[] = [];
@@ -177,7 +177,7 @@ export function customComponentProblems(
   if (!/^[a-z][a-z0-9+.-]*:/.test(component.source)) {
     if (!CUSTOM_FILE.test(component.source)) {
       problems.push(
-        `${said}'s module “${component.source}” is a file of the application's folder, named by its path in it: a \`.js\` or \`.mjs\` file inside the folder (\`gauge.js\`, \`components/gauge.js\`).`,
+        `${said}'s module “${component.source}” is a file of the agent's folder, named by its path in it: a \`.js\` or \`.mjs\` file inside the folder (\`gauge.js\`, \`components/gauge.js\`).`,
       );
     }
   } else if (!CUSTOM_SOURCE.test(component.source)) {
@@ -282,16 +282,16 @@ export function customComponentProblems(
 }
 
 /**
- * Whether an application's page side is packaged: a component
+ * Whether an agent's page side is packaged: a component
  * its developer wrote is a file of its folder.
  */
-export const hasFolderModules = (app: Pick<AppSpec, 'interface'>): boolean =>
+export const hasFolderModules = (app: Pick<AgentSpec, 'interface'>): boolean =>
   (app.interface.customComponents ?? []).some(component =>
     isFolderSource(component.source),
   );
 
-/** What stops the components an application's developer wrote, in sentences. */
-export function customComponentsProblems(app: AppSpec): string[] {
+/** What stops the components an agent's developer wrote, in sentences. */
+export function customComponentsProblems(app: AgentSpec): string[] {
   const own = app.interface.customComponents ?? [];
   const problems = own.flatMap(customComponentProblems);
   const names = own.map(component => component.name);
@@ -303,9 +303,9 @@ export function customComponentsProblems(app: AppSpec): string[] {
 
 /** A component its developer wrote, by name, or undefined. */
 export function customComponentOf(
-  app: Pick<AppSpec, 'interface'>,
+  app: Pick<AgentSpec, 'interface'>,
   name: string,
-): AppCustomComponentSpec | undefined {
+): AgentCustomComponentSpec | undefined {
   return (app.interface.customComponents ?? []).find(
     component => component.name === name,
   );
@@ -313,11 +313,11 @@ export function customComponentOf(
 
 /**
  * It as the catalog lists a component: what the palette, the
- * components page and the checks read — under the application's version, its
+ * components page and the checks read — under the agent's version, its
  * category `custom`.
  */
 export function customComponentEntry(
-  component: AppCustomComponentSpec,
+  component: AgentCustomComponentSpec,
   version: string,
 ): ComponentSpec {
   return {
@@ -336,12 +336,12 @@ export function customComponentEntry(
 }
 
 /**
- * The components an application may place: the catalog's own, given, and
+ * The components an agent may place: the catalog's own, given, and
  * those its developer wrote, for it alone. A name of its own that the
  * catalog has is not listed twice: the checks refuse it.
  */
-export function appComponents(
-  app: Pick<AppSpec, 'interface' | 'version'>,
+export function agentComponents(
+  app: Pick<AgentSpec, 'interface' | 'version'>,
   catalog: readonly ComponentSpec[],
 ): ComponentSpec[] {
   const names = new Set(catalog.map(component => component.id));
@@ -355,7 +355,7 @@ export function appComponents(
 
 /** What its schema refuses of a node of a surface drawn by it, in sentences; empty when nothing. */
 export function customNodeRefused(
-  component: AppCustomComponentSpec,
+  component: AgentCustomComponentSpec,
   node: Record<string, unknown>,
 ): string[] {
   const skip = new Set<string>([

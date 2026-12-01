@@ -4,17 +4,17 @@
  */
 
 /**
- * The agent an application runs, as the page turns it.
+ * The agent an agent runs, as the page turns it.
  *
- * On a runtime, an application's agent is its agent's spec — an agent of the
+ * On a runtime, an agent's base agent is its agent's spec — an agent of the
  * catalogue, or a Cog's, which is an agent equipped with Frames, their
- * context already in its system prompt — and the application's own
+ * context already in its system prompt — and the agent's own
  * instructions on top of it (`get_library_agent_spec` and the create route
  * in `agent_runtimes/routes/agents.py`). The page turns the same agent in the
- * browser, so it resolves it the same way: an application on a Cog that the
+ * browser, so it resolves it the same way: an agent on a Cog that the
  * page looked up among the agentspecs alone ran with no instructions at all.
  *
- * @module apps/apps/agent
+ * @module agents/agents/agent
  */
 
 import { getAgentspecs } from '../../specs/agents';
@@ -28,7 +28,7 @@ export function resolveAgentspec(reference: string): Agentspec | undefined {
 
 /**
  * What the agent is told: its spec's system prompt, then what the
- * application tells it on top — as the runtime joins them.
+ * agent tells it on top — as the runtime joins them.
  */
 export function agentInstructions(
   spec: Pick<Agentspec, 'systemPrompt'> | undefined,

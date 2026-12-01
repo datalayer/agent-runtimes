@@ -4,13 +4,13 @@
  */
 
 /**
- * The instant checks of an application: what an editor
+ * The instant checks of an agent: what an editor
  * shows on every change, with no model call.
  *
- * The same checks `agent apps validate` runs with agentspecs, in the words it
+ * The same checks `agent specs validate` runs with agentspecs, in the words it
  * uses, read here from the catalogues this package generates:
  *
- * - **problems** — what stops the application from being used: what the spec
+ * - **problems** — what stops the agent from being used: what the spec
  *   refuses, and every reference that does not resolve;
  * - **attention** — what its builder should have decided rather than left to
  *   the defaults: what it can do with no rule of its own, what it reaches with
@@ -23,7 +23,7 @@
  *
  * Pure: nothing here calls a service.
  *
- * @module apps/apps/checks
+ * @module agents/agents/checks
  */
 
 import { getAgentspecs } from '../../specs/agents';
@@ -43,19 +43,19 @@ import { getTrack } from '../../specs/tracks';
 import { unservedHarnessProblem } from '../../runtimes/variants';
 import type {
   ActionClass,
-  AppPageOutputComponent,
-  AppSpec,
+  AgentPageOutputComponent,
+  AgentSpec,
   ComponentSpec,
 } from '../../types/agentspecs';
 import { pluginsOffSetupNotes } from '../plugins/canvas-blocks';
 import {
-  APP_THEME_MODES,
-  APP_THEME_VARIANTS,
+  AGENT_THEME_MODES,
+  AGENT_THEME_VARIANTS,
   isAvatarId,
   AVATAR_MODEL_URL,
   PAGE_OUTPUT_SHOWS,
-  parseAppspec,
-} from './appspec';
+  parseAgentspec,
+} from './agentspec';
 import { classesOf, splitRef, toolBehaviours } from './rules';
 import { COMMAND_INPUT, COMMAND_NAME, MODE_ID } from './composer';
 import { HOST_NAME, HOST_USERS, hostToolsOf } from './hostTools';
@@ -76,7 +76,7 @@ export const PASSES = 'Passes the instant checks';
 export type CheckVerdict =
   typeof NOT_READY | typeof NEEDS_ATTENTION | typeof PASSES;
 
-export interface AppCheck {
+export interface AgentCheck {
   verdict: CheckVerdict;
   problems: string[];
   attention: string[];
@@ -130,7 +130,7 @@ const matches = (name: string, pattern: string): boolean =>
       '$',
   ).test(name);
 
-/** The name of a function of an application's code (agentspecs' `CODE_NAME`). */
+/** The name of a function of an agent's code (agentspecs' `CODE_NAME`). */
 const CODE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
@@ -138,7 +138,7 @@ const CODE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * its checks and the tests it decides, each by a Python name, each name
  * once; a tool says what it does, by class, each class once.
  */
-export function ownCodeProblems(app: AppSpec): string[] {
+export function ownCodeProblems(app: AgentSpec): string[] {
   const problems: string[] = [];
   const tools = app.tools ?? [];
   for (const tool of tools) {
@@ -201,7 +201,7 @@ export function ownCodeProblems(app: AppSpec): string[] {
  * what their value fills or lacking what their component needs, and an input
  * named as a setting — both are on the page at `/inputs/<name>`.
  */
-export function pageProblems(app: AppSpec): string[] {
+export function pageProblems(app: AgentSpec): string[] {
   const page = app.interface.page;
   if (!page) {
     return [];
@@ -209,7 +209,7 @@ export function pageProblems(app: AppSpec): string[] {
   const problems: string[] = [];
   if (app.kind !== 'widget') {
     problems.push(
-      `A page of inputs and outputs is a widget's: a ${app.kind} application has none. Remove \`interface.page\`, or make it a widget.`,
+      `A page of inputs and outputs is a widget's: a ${app.kind} agent has none. Remove \`interface.page\`, or make it a widget.`,
     );
   }
   if (!CODE_NAME.test(page.function)) {
@@ -257,7 +257,8 @@ export function pageProblems(app: AppSpec): string[] {
       }
       continue;
     }
-    const shows = PAGE_OUTPUT_SHOWS[output.component as AppPageOutputComponent];
+    const shows =
+      PAGE_OUTPUT_SHOWS[output.component as AgentPageOutputComponent];
     if (!shows) {
       problems.push(
         `The output “${output.name}” is drawn with ${output.component}: an output is one of ${Object.keys(PAGE_OUTPUT_SHOWS).join(', ')} or a component of its own (\`custom_components\`).`,
@@ -297,24 +298,24 @@ export function pageProblems(app: AppSpec): string[] {
 export const AUDIO_KEPT_DAYS_AT_MOST = 30;
 
 /**
- * agentspecs' refusals of an application keeping audio,
+ * agentspecs' refusals of an agent keeping audio,
  * in its sentences: never public, only when it listens, and never
  * kept longer than 30 days — by `record.keep_for`, or by the Track its
  * `checks.track` names, whose retention wins.
  */
-export function keptAudioProblems(app: AppSpec): string[] {
+export function keptAudioProblems(app: AgentSpec): string[] {
   if (!app.record.include.includes('audio')) {
     return [];
   }
   if (app.deployment.hosted?.visibility === 'public') {
     return [
-      'A public application keeps no audio: remove `audio` from `record.include`, or open it to fewer people.',
+      'A public agent keeps no audio: remove `audio` from `record.include`, or open it to fewer people.',
     ];
   }
   const voice = app.interface.voice;
   if (!voice?.enabled || voice.input === 'off') {
     return [
-      'An application keeps audio only when it listens: turn `interface.voice` on.',
+      'An agent keeps audio only when it listens: turn `interface.voice` on.',
     ];
   }
   let days = app.record.retentionDays;
@@ -334,43 +335,41 @@ export function keptAudioProblems(app: AppSpec): string[] {
   return [];
 }
 
-function shapeProblems(app: AppSpec): string[] {
+function shapeProblems(app: AgentSpec): string[] {
   const problems: string[] = [];
   if (!app.id.trim()) {
-    problems.push('The application has no `id`.');
+    problems.push('The agent has no `id`.');
   } else if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(app.id)) {
     problems.push(
       `Cannot use “${app.id}” as an id: lower-case letters, digits and hyphens.`,
     );
   }
   if (!app.name.trim()) {
-    problems.push('The application has no `name`.');
+    problems.push('The agent has no `name`.');
   }
   if (Boolean(app.agent) === Boolean(app.team)) {
     problems.push(
-      'An application names who does the work: an `agent`, or a `team`, and not both.',
+      'An agent names who does the work: an `agent`, or a `team`, and not both.',
     );
   }
   // agentspecs refuses either way round: off says why, on says nothing.
   const because = (app.unavailable_because ?? '').trim();
   if (!app.enabled && !because) {
     problems.push(
-      'An application that is not offered says why, under `unavailable_because`.',
+      'An agent that is not offered says why, under `unavailable_because`.',
     );
   }
   if (app.enabled && because) {
     problems.push(
-      'An application offered today is available: remove `unavailable_because`, or set `enabled: false`.',
+      'An agent offered today is available: remove `unavailable_because`, or set `enabled: false`.',
     );
   }
   if (app.kind === 'decision' && !app.decision) {
-    problems.push(
-      'A decision application says what it decides, under `decision`.',
-    );
+    problems.push('A decision agent says what it decides, under `decision`.');
   }
   if (app.kind !== 'decision' && app.decision) {
     problems.push(
-      `A ${app.kind} application decides nothing: remove \`decision\`, or make it a decision.`,
+      `A ${app.kind} agent decides nothing: remove \`decision\`, or make it a decision.`,
     );
   }
   if (app.kind === 'worker') {
@@ -382,7 +381,7 @@ function shapeProblems(app: AppSpec): string[] {
     }
   } else if (app.triggers.length > 0) {
     problems.push(
-      `A ${app.kind} application starts when somebody opens it: \`triggers\` are a worker's.`,
+      `A ${app.kind} agent starts when somebody opens it: \`triggers\` are a worker's.`,
     );
   }
   problems.push(...keptAudioProblems(app));
@@ -391,7 +390,7 @@ function shapeProblems(app: AppSpec): string[] {
   const profiles = app.interface.profiles ?? [];
   if (profiles.length === 1) {
     problems.push(
-      'One profile is the application itself: say two at least, or put its instructions, model and starters on the application.',
+      'One profile is the agent itself: say two at least, or put its instructions, model and starters on the agent.',
     );
   }
   const profileIds = new Set<string>();
@@ -479,7 +478,7 @@ function shapeProblems(app: AppSpec): string[] {
   problems.push(...ownCodeProblems(app));
   const servers = app.connections.map(connection => idOf(connection.server));
   if (new Set(servers).size !== servers.length) {
-    problems.push('The application connects to the same server twice.');
+    problems.push('The agent connects to the same server twice.');
   }
   const seen = new Map<string, string>();
   for (const rule of app.rules) {
@@ -563,10 +562,10 @@ export const isOrganizationFrame = (ref: string): boolean =>
 /**
  * Every reference that does not resolve, in sentences. A context of an
  * organization's own resolves among `organizationFrames`, the contexts of the
- * organization the application belongs to; with none known, it is refused.
+ * organization the agent belongs to; with none known, it is refused.
  */
 function referenceProblems(
-  app: AppSpec,
+  app: AgentSpec,
   organizationFrames: readonly string[] | undefined,
 ): string[] {
   const problems: string[] = [];
@@ -591,7 +590,7 @@ function referenceProblems(
       if (!getFrame(idOf(ref))) missing('Frame', ref);
     } else if (organizationFrames === undefined) {
       problems.push(
-        `“${ref}” is a context of an organization’s own: it is checked with the organization the application belongs to, which was not said.`,
+        `“${ref}” is a context of an organization’s own: it is checked with the organization the agent belongs to, which was not said.`,
       );
     } else if (!organizationFrames.includes(idOf(ref))) {
       problems.push(`Its organization has no context named “${ref}”.`);
@@ -691,7 +690,7 @@ function referenceProblems(
     for (const guard of getGate(ref)?.guards ?? []) {
       if (!run.has(idOf(guard))) {
         problems.push(
-          `The Gate “${ref}” reads the Guard “${guard}”, which the application does not run: add it under \`checks.guards\`.`,
+          `The Gate “${ref}” reads the Guard “${guard}”, which the agent does not run: add it under \`checks.guards\`.`,
         );
       }
     }
@@ -704,11 +703,11 @@ function referenceProblems(
         .length === 0
     ) {
       problems.push(
-        `The application may write through “${connection.server}”, whose tools nobody has classed: every one of them is left to the person until they are.`,
+        `The agent may write through “${connection.server}”, whose tools nobody has classed: every one of them is left to the person until they are.`,
       );
     }
   }
-  // The tools of the host page are the application's own.
+  // The tools of the host page are the agent's own.
   const hostTools = hostToolsOf(app.deployment.embedded?.host);
   for (const rule of app.rules) {
     for (const target of rule.appliesTo) {
@@ -730,7 +729,7 @@ function referenceProblems(
       );
       if (!connection) {
         problems.push(
-          `The rule “${rule.action}” names “${target}”, and the application is not connected to “${server}”.`,
+          `The rule “${rule.action}” names “${target}”, and the agent is not connected to “${server}”.`,
         );
       } else if (
         connection.only.length > 0 &&
@@ -745,8 +744,8 @@ function referenceProblems(
   return problems;
 }
 
-/** What the application can do with no rule of its own, and what it keeps. */
-function attentionNotes(app: AppSpec): string[] {
+/** What the agent can do with no rule of its own, and what it keeps. */
+function attentionNotes(app: AgentSpec): string[] {
   const notes: string[] = [];
   // Versions aside: `slack:0.0.1.post` and `slack.post` are one tool.
   const normal = (target: string): string => {
@@ -800,7 +799,7 @@ function attentionNotes(app: AppSpec): string[] {
 }
 
 /**
- * The Guards the runtime executes (agent-runtimes `apps/guards.py`): the
+ * The Guards the runtime executes (agent-runtimes `agents/guards.py`): the
  * three of a session's start, run once before its model is first asked and
  * each written to the record, and the two of every tool call and the answer.
  */
@@ -822,7 +821,7 @@ const isOff = (spec: unknown): boolean => {
  * What it names that is not offered today: everything it references, as
  * agentspecs' `app_setup` says it.
  */
-function setupNotes(app: AppSpec): string[] {
+function setupNotes(app: AgentSpec): string[] {
   const setup: string[] = [];
   const note = (what: string, ref: string, spec: unknown) => {
     if (spec && isOff(spec)) {
@@ -861,7 +860,7 @@ function setupNotes(app: AppSpec): string[] {
 }
 
 /**
- * Where an application is checked: the plugins its organization has turned
+ * Where an agent is checked: the plugins its organization has turned
  * off (catalogue ids, `plugins_off` in IAM), none when it has decided nothing
  * or the checks run with no organization; and the ids of its organization's
  * contexts (`frames` in IAM: its versions and its own), unsaid
@@ -875,12 +874,12 @@ export interface CheckContext {
 
 const NO_ORGANIZATION: CheckContext = { pluginsOff: [] };
 
-/** The instant checks of an application as an editor holds it. */
-export function checkApp(
-  app: AppSpec,
+/** The instant checks of an agent as an editor holds it. */
+export function checkAgent(
+  app: AgentSpec,
   read: string[] = [],
   context: CheckContext = NO_ORGANIZATION,
-): AppCheck {
+): AgentCheck {
   const problems = [
     ...read,
     ...shapeProblems(app),
@@ -936,8 +935,8 @@ const ENUMS = {
   voiceInput: ['off', 'push_to_talk', 'hands_free'],
   voiceOutput: ['off', 'on_request', 'always'],
   voiceWhere: ['auto', 'device', 'server'],
-  themeVariant: APP_THEME_VARIANTS,
-  themeMode: APP_THEME_MODES,
+  themeVariant: AGENT_THEME_VARIANTS,
+  themeMode: AGENT_THEME_MODES,
   trigger: ['schedule', 'event', 'once'],
   criterion: ['metric', 'noul', 'choice', 'score'],
   direction: ['higher', 'lower'],
@@ -947,10 +946,10 @@ const ENUMS = {
 /**
  * What the document says in a shape the spec refuses — a list where a list is
  * not, a word where a choice is — which the tolerant reader replaces with a
- * default. `agent apps validate` refuses these; so does this.
+ * default. `agent specs validate` refuses these; so does this.
  */
 export function documentShapeProblems(document: unknown): string[] {
-  // An attribute said `null` resets its agent's (`mergeAppOntoAgent`): no
+  // An attribute said `null` resets its agent's (`mergeAgentOntoExtended`): no
   // shape of its own to check.
   return shapeProblemsOf(
     isRaw(document)
@@ -1584,13 +1583,13 @@ function shapeProblemsOf(document: unknown): string[] {
   return problems;
 }
 
-/** The instant checks of an application's document, what reading it found included. */
-export function checkAppspec(
+/** The instant checks of an agent's document, what reading it found included. */
+export function checkAgentspec(
   document: unknown,
   context: CheckContext = NO_ORGANIZATION,
-): AppCheck {
-  const { app, problems } = parseAppspec(document);
-  return checkApp(
+): AgentCheck {
+  const { app, problems } = parseAgentspec(document);
+  return checkAgent(
     app,
     [...problems, ...documentShapeProblems(document)],
     context,

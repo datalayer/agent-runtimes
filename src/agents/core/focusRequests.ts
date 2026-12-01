@@ -17,7 +17,7 @@
  * it renders the composer in every placement — docked, in-column, floating —
  * and the command should reach it wherever it is.
  *
- * @module apps/core/focusRequests
+ * @module agents/core/focusRequests
  */
 
 const listeners = new Set<() => void>();

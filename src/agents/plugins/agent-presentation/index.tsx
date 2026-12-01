@@ -4,17 +4,17 @@
  */
 
 /**
- * `@datalayer/agent-plugin-agent-presentation` — what the application is,
+ * `@datalayer/agent-plugin-agent-presentation` — what the agent is,
  * from its own spec, in the workspace's left panel (`AgentSlots.leftPanel`):
  * its emoji and name, and its spec's `presentation`, one Markdown document
- * (`AgentPresentation`). A host adds it to the application it shows
- * (`<AIApplication renderer={{ plugins: [AgentPresentationPlugin] }} />`);
- * no Appspec names it.
+ * (`AgentPresentation`). A host adds it to the agent it shows
+ * (`<Agent renderer={{ plugins: [AgentPresentationPlugin] }} />`);
+ * no Agentspec names it.
  *
  * The panel is the shell's: closed to start with, opened by its icon button
  * in the chat's title bar, beside the chat on a wide screen and over it on a
  * phone. This plugin names the toggle and says whether there is anything to
- * show: an application whose spec says no presentation has no toggle and no
+ * show: an agent whose spec says no presentation has no toggle and no
  * panel, and the host writes no words in its place. Open, the toggle is gone
  * and the plugin's own Close cross closes it: an X icon button at the
  * panel's top right, level with the heading, named *Close*, which calls the
@@ -27,7 +27,7 @@
  * before a link. Make it once, outside a render: a new plugin restarts the
  * workspace. The panel's code loads on its first opening.
  *
- * @module apps/plugins/agent-presentation
+ * @module agents/plugins/agent-presentation
  */
 
 import { lazy, Suspense, type JSX } from 'react';
@@ -37,7 +37,7 @@ import { SkeletonText } from '@primer/react/experimental';
 import { Box } from '@datalayer/primer-addons';
 import { definePlugin } from '@datalayer/reactor';
 import type { ReactorReactOutput } from '@datalayer/reactor/react';
-import type { AppSpec } from '../../../types/agentspecs';
+import type { AgentSpec } from '../../../types/agentspecs';
 import { AgentSlots } from '../../core';
 import type {
   AgentLeftPanelComponent,
@@ -60,18 +60,18 @@ export const AGENT_PRESENTATION_PLUGIN_NAME =
 /** Loaded when the panel first opens, not with the page. */
 const AgentPresentation = lazy(() => import('./AgentPresentation'));
 
-/** The application's presentation, as its spec says it; none when it says none. */
+/** The agent's presentation, as its spec says it; none when it says none. */
 export const presentationOf = (
-  application: Pick<AppSpec, 'presentation'> | undefined,
+  application: Pick<AgentSpec, 'presentation'> | undefined,
 ): string => (application?.presentation ?? '').trim();
 
 /** The toggle's name: what the panel says, of whom. */
 export const presentationLabel = (
-  application: Pick<AppSpec, 'name'> | undefined,
+  application: Pick<AgentSpec, 'name'> | undefined,
 ): string =>
   application?.name ? `${application.name}: what it does` : 'What it does';
 
-/** The heading's height (the application's emoji): the Close cross is centred on it. */
+/** The heading's height (the agent's emoji): the Close cross is centred on it. */
 export const PRESENTATION_HEADING_HEIGHT = 48;
 
 /**
@@ -163,7 +163,7 @@ const pluginOf = (component: AgentLeftPanelComponent) =>
     name: AGENT_PRESENTATION_PLUGIN_NAME,
     displayName: 'Agent presentation',
     description:
-      'What the application is, from its own spec: its presentation, in the left panel.',
+      'What the agent is, from its own spec: its presentation, in the left panel.',
     octicon: 'info',
     emoji: '\u{2139}\u{FE0F}',
     build: () => ({ components: [component] }),

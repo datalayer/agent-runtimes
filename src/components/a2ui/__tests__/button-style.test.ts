@@ -6,7 +6,7 @@
 /**
  * An answer's Button is the theme's filled button: its
  * fill and its label are Primer's primary-button properties, which a theme
- * and an application's accent set together — and its label, a Text, is not
+ * and an agent's accent set together — and its label, a Text, is not
  * painted in the surface's ink (a dark label on Spatial's dark accent).
  */
 

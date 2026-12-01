@@ -12,7 +12,7 @@
  * form for the components page and the Canvas's properties panel
  *.
  *
- * @module apps/composer/ComponentProperties
+ * @module agents/composer/ComponentProperties
  */
 
 import type { JSX } from 'react';

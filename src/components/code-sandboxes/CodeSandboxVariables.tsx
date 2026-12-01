@@ -173,7 +173,7 @@ export interface ICodeSandboxVariablesProps {
   transferVariables: boolean;
   setTransferVariable: (v: boolean) => void;
   /**
-   * Application translator
+   * Agent translator
    */
   translator?: ITranslator;
 }

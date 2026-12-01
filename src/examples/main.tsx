@@ -135,10 +135,10 @@ const DEFAULT_CLOUD_RUNTIME_ENVIRONMENT = 'ai-agents-env';
  */
 const ANONYMOUS_EXAMPLES = new Set([
   'AgentWorkspaceExample',
-  // The Agent Application, on the local agent-runtimes server: nothing
+  // The Agent Agent, on the local agent-runtimes server: nothing
   // allocated on Datalayer, whose target waits for a sign-in in the header.
-  'AgentApplicationExample',
-  // An application beside its computer, on the local agent-runtimes server:
+  'AgentUiExample',
+  // An agent beside its computer, on the local agent-runtimes server:
   // nothing allocated on Datalayer, and the machine itself needs no token.
   'AgentComputerExample',
   // The Sales and Accounting team: Sales in the page on a visitor's trial
@@ -737,7 +737,7 @@ const isExpiredJwt = (token: string): boolean => {
 };
 
 // Notebook-only component for iframe display - renders ONLY the notebook without any UI chrome
-const NotebookOnlyApp: React.FC = () => {
+const NotebookOnlyAgent: React.FC = () => {
   const [serviceManager, setServiceManager] =
     useState<ServiceManager.IManager | null>(null);
   const [loading, setLoading] = useState(true);
@@ -887,8 +887,8 @@ const NotebookOnlyApp: React.FC = () => {
   );
 };
 
-// Main App component that loads and renders the selected example
-export const ExampleApp: React.FC = () => {
+// Main Agent component that loads and renders the selected example
+export const ExampleAgent: React.FC = () => {
   const [ExampleComponent, setExampleComponent] = useState<React.ComponentType<
     Record<string, unknown>
   > | null>(null);
@@ -954,7 +954,7 @@ export const ExampleApp: React.FC = () => {
    * The load asked last, the only one that may mount its example. An import
    * is not instant (a cold one is seconds while Vite transforms its graph):
    * an example picked while another was still loading must not be replaced
-   * by the earlier one when it lands — which mounted the Agent Application (then named AI Application)
+   * by the earlier one when it lands — which mounted the Agent Agent (then named AI Agent)
    * under the A2UI Agent's name (22 November 2026).
    */
   const loadRequest = useRef(0);
@@ -1012,7 +1012,7 @@ export const ExampleApp: React.FC = () => {
       // with no dependencies, so anything this closure takes from render scope
       // is frozen at the first render. Switching example and then switching
       // target would otherwise bootstrap a sandbox for whichever example was
-      // on screen when the app started.
+      // on screen when the agent started.
       const exampleId = selectedExampleRef.current;
       const { configuration } = coreStore.getState();
       if (!configuration?.token) {
@@ -1410,7 +1410,7 @@ export const ExampleApp: React.FC = () => {
   };
 
   return (
-    <ExampleAppThemed
+    <ExampleAgentThemed
       selectedExample={selectedExample}
       isChangingExample={isChangingExample}
       error={error}
@@ -1431,7 +1431,7 @@ export const ExampleApp: React.FC = () => {
  * Inner shell that reads from the theme store and wires
  * DatalayerThemeProvider + the header bar with selectors.
  */
-const ExampleAppThemed: React.FC<{
+const ExampleAgentThemed: React.FC<{
   selectedExample: string;
   isChangingExample: boolean;
   error: string | null;
@@ -1497,14 +1497,14 @@ const ExampleAppThemed: React.FC<{
     for (const [groupName, examples] of groups) {
       examples.sort((left, right) => {
         if (groupName === 'Agent' || groupName === 'Agents') {
-          // The shells first, most naked first; then an application beside its
-          // computer and the Agent Application; then the strategy that drives a
+          // The shells first, most naked first; then an agent beside its
+          // computer and the Agent Agent; then the strategy that drives a
           // notebook; then the library of specs and the scenes behind them all.
           const AGENT_ORDER = [
             'AgentShellExample',
             'AgentWorkspaceExample',
             'AgentComputerExample',
-            'AgentApplicationExample',
+            'AgentUiExample',
             'AgentStrategyExample',
             'AgentspecsExample',
             'ScenesExample',
@@ -1573,7 +1573,7 @@ const ExampleAppThemed: React.FC<{
   }, [selectedExample, runtimeTarget, isChangingExample, serviceManager]);
 
   useEffect(() => {
-    // Keep iamStore aligned with persisted auth token on app load/refresh.
+    // Keep iamStore aligned with persisted auth token on agent load/refresh.
     syncTokenToIamStore(token || undefined);
   }, [token, syncTokenToIamStore]);
 
@@ -1946,7 +1946,7 @@ const ExampleAppThemed: React.FC<{
   );
 };
 
-// Mount the app - check route to determine which app to render
+// Mount the agent - check route to determine which agent to render
 const root = document.getElementById('root');
 if (root) {
   const appRoot =
@@ -1963,9 +1963,9 @@ if (root) {
       </JupyterReactTheme>,
     );
   } else if (isNotebookOnlyRoute()) {
-    appRoot.render(<NotebookOnlyApp />);
+    appRoot.render(<NotebookOnlyAgent />);
   } else {
-    appRoot.render(<ExampleApp />);
+    appRoot.render(<ExampleAgent />);
   }
 } else {
   console.error('Root element not found');

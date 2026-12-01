@@ -26,7 +26,7 @@
  * shows in the chat's title bar (`CompanyChip`) until the conversation
  * starts over. Nothing is changed anywhere: IAM is read, never written.
  *
- * @module apps/plugins/belgian-federal
+ * @module agents/plugins/belgian-federal
  */
 
 import type { JSX } from 'react';

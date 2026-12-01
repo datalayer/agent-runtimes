@@ -8,7 +8,7 @@
  * the entries that apply to the session as it stands, read when
  * the menu opens; an entry's `when` hides what does not apply.
  *
- * @module apps/plugins/chat/SessionActionsMenu
+ * @module agents/plugins/chat/SessionActionsMenu
  */
 
 import type { JSX } from 'react';

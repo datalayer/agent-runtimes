@@ -7,7 +7,7 @@
  * The words of an application's record that every client shows the same:
  * how a run ended, and what a person asked without what the runtime told the
  * application before their words. Read by the web's record feed
- * (`apps/apps/records`), the chat and Datalayer Mobile.
+ * (`agents/agents/records`), the chat and Datalayer Mobile.
  *
  * @module portable/records
  */

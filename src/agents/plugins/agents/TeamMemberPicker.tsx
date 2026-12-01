@@ -15,7 +15,7 @@
  * the default, and a person who picks somebody else should be able to see what
  * they moved away from.
  *
- * @module apps/plugins/agents/TeamMemberPicker
+ * @module agents/plugins/agents/TeamMemberPicker
  */
 
 import type { JSX } from 'react';

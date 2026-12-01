@@ -37,7 +37,7 @@
  * kernel that will run the next cell; the moment anyone runs anything, real
  * output replaces this.
  *
- * @module apps/plugins/notebook/openingNotebook
+ * @module agents/plugins/notebook/openingNotebook
  */
 
 import type { INotebookContent } from '@jupyterlab/nbformat';

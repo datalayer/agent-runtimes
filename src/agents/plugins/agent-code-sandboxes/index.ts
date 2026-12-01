@@ -16,7 +16,7 @@
  * The openers are each spec's own: the same three on every variant, the
  * first of which asks the code where it ran.
  *
- * @module apps/plugins/agent-code-sandboxes
+ * @module agents/plugins/agent-code-sandboxes
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

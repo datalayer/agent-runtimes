@@ -16,7 +16,7 @@
  * So the plugin refers to this, and this defers the rest. It renders nothing
  * either way.
  *
- * @module apps/plugins/agents/DatalayerAgentMount
+ * @module agents/plugins/agents/DatalayerAgentMount
  */
 
 import type { JSX } from 'react';

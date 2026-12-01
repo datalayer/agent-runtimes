@@ -11,10 +11,14 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { dumpAppspec, emptyAppspec } from '../agents/appspec';
+import { dumpAgentspec, emptyAgentspec } from '../agents/agentspec';
 import { canvasPartsOf, canvasPartsReactor } from '../plugins/canvas-parts';
 import type { CanvasPartKind } from '../core/canvasParts';
-import { TOOLBOX_GROUPS, appParts, withPartAdded } from '../composer/appDesign';
+import {
+  TOOLBOX_GROUPS,
+  agentParts,
+  withPartAdded,
+} from '../composer/agentDesign';
 import {
   GRAPH_SIZES,
   GROUP_KINDS,
@@ -29,14 +33,14 @@ import {
 
 const OFFERED = canvasPartsOf(canvasPartsReactor());
 const fresh = () =>
-  dumpAppspec({
-    ...emptyAppspec('chat'),
+  dumpAgentspec({
+    ...emptyAgentspec('chat'),
     name: 'Desk',
     agent: 'desk-agent',
     instructions: 'Answer from the docs.',
   });
 
-/** An application with two connections, one rule and nothing else. */
+/** An agent with two connections, one rule and nothing else. */
 const desk = () => {
   const connections = OFFERED.filter(part => part.kind === 'connection').slice(
     0,
@@ -47,7 +51,7 @@ const desk = () => {
   for (const tool of [...connections, rule]) {
     data = withPartAdded(data, tool).data;
   }
-  return appParts(data);
+  return agentParts(data);
 };
 
 describe('the drop rule: a part goes on the node of its kind, nowhere else', () => {
@@ -68,7 +72,7 @@ describe('the drop rule: a part goes on the node of its kind, nowhere else', () 
 
   it('has a node for every kind the toolbox offers: no part is left without a place', () => {
     // An avatar's place is the agent itself, whose face it is.
-    // A coding agent's place too: dropped on the agent, it is the application's agent.
+    // A coding agent's place too: dropped on the agent, it is the agent's base agent.
     expect(
       [
         ...TOOLBOX_GROUPS.map(group => group.kind).filter(

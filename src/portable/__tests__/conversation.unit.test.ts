@@ -549,7 +549,7 @@ describe('the runtime clients', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://r/agent-runtimes/rt/api/v1/apps/sessions');
+    expect(url).toBe('https://r/agent-runtimes/rt/api/v1/agentspecs/sessions');
     expect(JSON.parse(String(init.body))).toEqual({
       agent: 'desk',
       deployment_uid: 'd1',
@@ -587,7 +587,7 @@ describe('the runtime clients', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://r/api/v1/apps/sessions/s%2F1/settings');
+    expect(url).toBe('https://r/api/v1/agentspecs/sessions/s%2F1/settings');
     expect(init.method).toBe('PUT');
   });
 

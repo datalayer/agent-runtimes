@@ -6,7 +6,7 @@
 /**
  * `@datalayer/agent-plugin-a2ui` — a prompt runs code, and the result is a UI.
  *
- * @module apps/plugins/a2ui
+ * @module agents/plugins/a2ui
  */
 
 import { BrowserIcon } from '@primer/octicons-react';

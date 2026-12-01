@@ -4,7 +4,7 @@
  */
 
 /**
- * Window messages: what an application's code tells the page it
+ * Window messages: what an agent's code tells the page it
  * sits in, handed to whoever listens, and what the page posts to its code,
  * answered on the turn's stream.
  */
@@ -101,7 +101,7 @@ describe('window messages', () => {
     // What its code answers comes on the ui socket, not in the response.
     expect(said).toBeUndefined();
     expect(asked[0].url).toBe(
-      'https://shop.example/assistant/api/v1/apps/sessions/session%201/window',
+      'https://shop.example/assistant/api/v1/agentspecs/sessions/session%201/window',
     );
     expect(asked[0].init.method).toBe('POST');
     expect(asked[0].init.headers).toEqual({

@@ -4,7 +4,7 @@
  */
 
 /**
- * The designer: an application, a scene or a stage
+ * The designer: an agent, a scene or a stage
  * authored the way Visual Basic authored a form. Nothing runs here — what is
  * built is played elsewhere.
  *
@@ -14,7 +14,7 @@
  * Each panel has its title bar and folds away. Below a desktop's width the
  * panels go under the surface.
  *
- * @module apps/composer/DesignerShell
+ * @module agents/composer/DesignerShell
  */
 
 import type {
@@ -768,7 +768,7 @@ export function DesignerShell({
     return () => observer.disconnect();
   }, []);
   // Where the dock was left is remembered for the next visit, in one cookie for every canvas editor: the
-  // application's, the one the agent's footer opens, a picture of the designer (the user, 25 November 2026).
+  // agent's, the one the agent's footer opens, a picture of the designer (the user, 25 November 2026).
   // Never chosen, the dock floats beside the editor (the user, 24 November 2026).
   const [kept] = useState(() => (initialDock === 'pinned' ? null : readDock()));
   const [dock, setDock] = useState(

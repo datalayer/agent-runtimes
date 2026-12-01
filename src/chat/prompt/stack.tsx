@@ -130,7 +130,7 @@ export type PromptStack = {
    * clearance (`--assistant-clearance`), so that the character is never
    * drawn over the band's controls and never takes their clicks. For a band
    * that runs to the page's right edge, as the composer's session controls
-   * do on an application's page.
+   * do on an agent's page.
    */
   clearsAssistant?: boolean;
 };

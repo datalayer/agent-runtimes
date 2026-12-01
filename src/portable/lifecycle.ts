@@ -16,7 +16,7 @@
 /** Whether a deployment answers now. */
 export type DeploymentState = 'live' | 'paused';
 
-/** Pause or resume, for one exact version: `PATCH /apps/deployments/{uid}`'s body. */
+/** Pause or resume, for one exact version: `PATCH /agentspecs/deployments/{uid}`'s body. */
 export const stateChangeBody = (
   version: number,
   state: DeploymentState,

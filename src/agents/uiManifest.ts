@@ -19,7 +19,7 @@
  * (`reactor.getManifest`) reads what the catalogue says; agent-runtimes'
  * ui-specs test resolves each spec's export and holds the manifest to it.
  *
- * @module apps/uiManifest
+ * @module agents/uiManifest
  */
 
 import type { PluginDescription, PluginPresentation } from '@datalayer/reactor';

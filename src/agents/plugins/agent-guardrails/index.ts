@@ -7,11 +7,11 @@
  * `@datalayer/agent-plugin-agent-guardrails` — the capacity, as a plugin.
  *
  * Mounts the `budget-guard` agent and offers what it is worth asking. Cast
- * from the shared capacity mould; see `apps/plugins/agent-capacity`.
+ * from the shared capacity mould; see `agents/plugins/agent-capacity`.
  *
  * The openers are the spec's own.
  *
- * @module apps/plugins/agent-guardrails
+ * @module agents/plugins/agent-guardrails
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

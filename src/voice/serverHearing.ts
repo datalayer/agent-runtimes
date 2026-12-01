@@ -13,7 +13,7 @@
  * sound is held in the request only: the service keeps neither it nor the
  * words.
  *
- * Used where the application's voice says `where: server`, where it says
+ * Used where the agent's voice says `where: server`, where it says
  * `auto` and no model in the browser hears the language, and where the
  * person asked for their language to be detected — never when they chose to
  * keep speech on the device.
@@ -69,7 +69,7 @@ export class ServerRefused extends Error {}
 /** What decides where a chat's voice hears. */
 export interface HearingAsked {
   language: string;
-  /** The application's `interface.voice.where`; `auto` when unsaid. */
+  /** The agent's `interface.voice.where`; `auto` when unsaid. */
   where?: 'auto' | 'device' | 'server';
   /** The person asked for their language to be detected. */
   detect?: boolean;
@@ -79,7 +79,7 @@ export interface HearingAsked {
 
 /**
  * Where a chat's voice hears: in the browser unless the speech service
- * is named and the person asked for detection, the application says
+ * is named and the person asked for detection, the agent says
  * `server`, or it says `auto` and no model in the browser hears the language.
  */
 export function hearingPlace(voice: HearingAsked): HearingPlace {

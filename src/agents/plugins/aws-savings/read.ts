@@ -7,7 +7,7 @@
  * The Steward's recommendations as `list_recommendations` answers them
  * (`agent_runtimes.tools.recommendations`), read. Pure.
  *
- * @module apps/plugins/aws-savings/read
+ * @module agents/plugins/aws-savings/read
  */
 
 import { amount, record, records, words, type Data } from '../../toolCards/kit';

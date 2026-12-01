@@ -8,7 +8,7 @@
  * day: each stop with its time and place, and the place on a map. Draws
  * `show_itinerary`.
  *
- * @module apps/plugins/trip-itinerary
+ * @module agents/plugins/trip-itinerary
  */
 
 import type { JSX } from 'react';

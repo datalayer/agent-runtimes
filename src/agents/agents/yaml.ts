@@ -4,14 +4,14 @@
  */
 
 /**
- * The Appspec as a YAML file a person also edits.
+ * The Agentspec as a YAML file a person also edits.
  *
- * An application's file is reviewed like code: it has comments, an order
+ * An agent's file is reviewed like code: it has comments, an order
  * somebody chose, a way of quoting. When the Canvas changes one field and
  * writes the file back, all of that has to still be there — a comment that
  * disappears on a save is a reason never to open the Canvas again.
  *
- * {@link writeAppspecYaml} therefore does not write the application afresh
+ * {@link writeAgentspecYaml} therefore does not write the agent afresh
  * when there is a file already: it writes it **into** that file. What did not
  * change keeps its node — its comment, its style, its place — and only what
  * changed is replaced. Two things are the writer's own and are
@@ -22,11 +22,11 @@
  * comment stays with its item when the list is reordered or grows.
  *
  * With no file to write into, the document is the canonical one
- * (`dumpAppspec`): the spec's keys in the spec's order.
+ * (`dumpAgentspec`): the spec's keys in the spec's order.
  *
  * Pure: nothing here reads or writes a disk.
  *
- * @module apps/apps/yaml
+ * @module agents/agents/yaml
  */
 
 import {
@@ -40,8 +40,12 @@ import {
   isSeq,
   parseDocument,
 } from 'yaml';
-import type { AppSpec } from '../../types/agentspecs';
-import { dumpAppspec, parseAppspec, type ParsedAppspec } from './appspec';
+import type { AgentSpec } from '../../types/agentspecs';
+import {
+  dumpAgentspec,
+  parseAgentspec,
+  type ParsedAgentspec,
+} from './agentspec';
 
 type Data = Record<string, unknown>;
 
@@ -59,15 +63,15 @@ const WRITING = {
 } as const;
 
 /**
- * An application from its YAML file.
+ * An agent from its YAML file.
  *
  * What YAML itself refuses is reported with its line, before anything the
- * spec has to say; the application returned is whole either way.
+ * spec has to say; the agent returned is whole either way.
  */
-export function readAppspecYaml(text: string): ParsedAppspec {
+export function readAgentspecYaml(text: string): ParsedAgentspec {
   const document = parseDocument(text, { prettyErrors: true });
   if (document.errors.length > 0) {
-    const parsed = parseAppspec({});
+    const parsed = parseAgentspec({});
     return {
       app: parsed.app,
       problems: document.errors.map(error => {
@@ -77,7 +81,7 @@ export function readAppspecYaml(text: string): ParsedAppspec {
       }),
     };
   }
-  return parseAppspec(document.toJS());
+  return parseAgentspec(document.toJS());
 }
 
 /** What identifies an item of a list, when its items are mappings. */
@@ -149,7 +153,7 @@ const has = (data: Data, key: string): boolean =>
  * A mapping made to say `value`: its own pairs kept, changed, removed or
  * joined.
  *
- * A pair is removed only when the application stopped saying it: when the
+ * A pair is removed only when the agent stopped saying it: when the
  * canonical form had it before and has it no more. One the canonical form
  * never had — a default spelled out, a key this reader does not know — stays
  * as it was written.
@@ -232,14 +236,14 @@ function mergeSeq(
 }
 
 /**
- * An application as its YAML file.
+ * An agent as its YAML file.
  *
  * Into `previous` when there is one and it reads: what did not change keeps
  * its comments, its order and its style. Afresh otherwise, as the canonical
- * document. Either way the file reads back as the application.
+ * document. Either way the file reads back as the agent.
  */
-export function writeAppspecYaml(app: AppSpec, previous?: string): string {
-  const data = dumpAppspec(app);
+export function writeAgentspecYaml(app: AgentSpec, previous?: string): string {
+  const data = dumpAgentspec(app);
   if (previous !== undefined && previous.trim() !== '') {
     const document = parseDocument(previous);
     if (document.errors.length === 0 && isMap(document.contents)) {
@@ -247,7 +251,7 @@ export function writeAppspecYaml(app: AppSpec, previous?: string): string {
         document,
         document.contents as YAMLMap,
         data,
-        dumpAppspec(parseAppspec(document.toJS()).app),
+        dumpAgentspec(parseAgentspec(document.toJS()).app),
       );
       return document.toString(WRITING);
     }

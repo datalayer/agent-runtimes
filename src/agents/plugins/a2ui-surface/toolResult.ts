@@ -10,7 +10,7 @@
  * to reach without a chat around it — the shape of a result, the rules a
  * surface ships for its own fields, and the verdict on a submission.
  *
- * @module apps/plugins/a2ui-surface/toolResult
+ * @module agents/plugins/a2ui-surface/toolResult
  */
 
 import type { A2uiMessage } from '@a2ui/web_core/v0_9';
@@ -170,8 +170,8 @@ export function validateA2uiSubmission(
 }
 
 /**
- * The display type of what an application's answer shows:
- * `AnswerShows` in `agent_runtimes.apps.components`.
+ * The display type of what an agent's answer shows:
+ * `AnswerShows` in `agent_runtimes.agents.components`.
  */
 export const ANSWER_DISPLAY_TYPE =
   'application/vnd.datalayer.agent.answer+json';
@@ -207,7 +207,7 @@ export function answerSurface(
 /**
  * What a button pressed on what an answer shows sends: the action the
  * display offered under that name, with its token and what the button read
- * — the application's code reacts with its `@app.action(name)`. A button
+ * — the agent's code reacts with its `@agent.action(name)`. A button
  * whose action the display did not offer sends nothing: the sentence why.
  */
 export function answerPress(

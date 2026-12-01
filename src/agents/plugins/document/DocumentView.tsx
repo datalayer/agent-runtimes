@@ -10,7 +10,7 @@
  * what keeps `@datalayer/jupyter-lexical` — and the Lumino nodes it initialises
  * on import — out of the shell's bundle until someone opens a document.
  *
- * @module apps/plugins/document/DocumentView
+ * @module agents/plugins/document/DocumentView
  */
 
 import type { JSX } from 'react';

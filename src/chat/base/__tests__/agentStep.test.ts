@@ -4,7 +4,7 @@
  */
 
 /**
- * A step of an application's code: its `reactor.ui` display,
+ * A step of an agent's code: its `reactor.ui` display,
  * as the chat draws it.
  */
 

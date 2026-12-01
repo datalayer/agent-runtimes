@@ -4,11 +4,11 @@
  */
 
 /**
- * An application said over its agent, one rule in two languages (the user,
- * 29 November 2026): `mergeAppOntoAgent` and agentspecs'
+ * An agent said over its agent, one rule in two languages (the user,
+ * 29 November 2026): `mergeAgentOntoExtended` and agentspecs'
  * `merge_app_onto_agent` are held to the same cases, the fixture
  * `agent_runtimes/tests/fixtures/app_over_agent.json`, which the Python test
- * (`agent_runtimes/tests/test_app_over_agent.py`) reads too. An application
+ * (`agent_runtimes/tests/test_app_over_agent.py`) reads too. An agent
  * is drawn with its agent's UI plugins and then its own (`effectiveUiOf`).
  */
 
@@ -17,13 +17,13 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   drawnUiOf,
-  dumpAppspec,
-  mergeAppOntoAgent,
+  dumpAgentspec,
+  mergeAgentOntoExtended,
   mergeOnto,
-  parseAppspec,
-} from '../agents/appspec';
-import { effectiveAppOf, effectiveUiOf } from '../agentUiChoices';
-import { getApp } from '../../specs/apps';
+  parseAgentspec,
+} from '../agents/agentspec';
+import { resolveAgentOf, effectiveUiOf } from '../agentUiChoices';
+import { getCatalogueAgent } from '../../specs/agentCatalogue';
 import { getAgentspecs } from '../../specs/agents';
 
 interface MergeCase {
@@ -47,15 +47,15 @@ const CASES = (
 
 const plugins = (choices: { plugin: string }[]) => choices.map(c => c.plugin);
 
-describe('an application said over its agent', () => {
+describe('an agent said over its agent', () => {
   it.each(CASES.map(c => [c.name, c] as const))('%s', (_name, c) => {
-    expect(mergeAppOntoAgent(c.agent, c.app)).toEqual(c.merged);
+    expect(mergeAgentOntoExtended(c.agent, c.app)).toEqual(c.merged);
   });
 
   it('changes nothing it is given', () => {
     const agent = { ui: [{ plugin: 'books-header' }], tags: ['a'] };
     const app = { ui: [{ plugin: 'chat' }], tags: ['b'] };
-    mergeAppOntoAgent(agent, app);
+    mergeAgentOntoExtended(agent, app);
     expect(agent).toEqual({ ui: [{ plugin: 'books-header' }], tags: ['a'] });
     expect(app).toEqual({ ui: [{ plugin: 'chat' }], tags: ['b'] });
   });
@@ -70,16 +70,16 @@ describe('an application said over its agent', () => {
   });
 });
 
-describe('the UI plugins an application is drawn with, over its agent', () => {
+describe('the UI plugins an agent is drawn with, over its agent', () => {
   it('draws Deck Maker with its own, its agent listing none', () => {
-    const app = getApp('deck-maker');
+    const app = getCatalogueAgent('deck-maker');
     expect(app).toBeDefined();
     expect(getAgentspecs('deck-writer')?.ui ?? []).toEqual([]);
     expect(plugins(effectiveUiOf(app!))).toEqual(['chat']);
   });
 
-  it("draws an application with its agent's UI plugins first, then its own, each once", () => {
-    const app = getApp('accounting')!;
+  it("draws an agent with its agent's UI plugins first, then its own, each once", () => {
+    const app = getCatalogueAgent('accounting')!;
     const agentUi = plugins(getAgentspecs('accountant')?.ui ?? []);
     expect(agentUi.length).toBeGreaterThan(0);
     expect(plugins(effectiveUiOf(app))).toEqual([
@@ -89,7 +89,7 @@ describe('the UI plugins an application is drawn with, over its agent', () => {
   });
 
   it("replaces its agent's entry for the same plugin in place", () => {
-    const app = getApp('aws-steward-anonymous-shared')!;
+    const app = getCatalogueAgent('aws-steward-anonymous-shared')!;
     const agentUi = getAgentspecs('steward-aws')?.ui ?? [];
     const drawn = effectiveUiOf(app);
     expect(plugins(drawn)).toEqual(
@@ -112,7 +112,7 @@ describe('the UI plugins an application is drawn with, over its agent', () => {
   });
 
   it("counts its agent's Composer button as listed", () => {
-    const app = getApp('marketer')!;
+    const app = getCatalogueAgent('marketer')!;
     const drawn = plugins(drawnUiOf({ ...app, ui: effectiveUiOf(app) }));
     expect(drawn.filter(p => p === 'composer-portal')).toHaveLength(1);
     expect(drawn).toContain('social-header');
@@ -130,7 +130,7 @@ describe('null resets, left out inherits', () => {
   };
 
   it('keeps null apart from left out, and writes it back', () => {
-    const { app, problems } = parseAppspec({
+    const { app, problems } = parseAgentspec({
       ...marketer,
       memory: null,
       ui: null,
@@ -138,38 +138,38 @@ describe('null resets, left out inherits', () => {
     expect(problems).toEqual([]);
     expect(app.resets).toEqual(['memory', 'ui']);
     expect(app.memory).toBe('');
-    const dumped = dumpAppspec(app);
+    const dumped = dumpAgentspec(app);
     expect(dumped.memory).toBeNull();
     expect(dumped.ui).toBeNull();
-    expect(parseAppspec(dumped).app.resets).toEqual(['memory', 'ui']);
-    expect(parseAppspec(marketer).app.resets).toBeUndefined();
+    expect(parseAgentspec(dumped).app.resets).toEqual(['memory', 'ui']);
+    expect(parseAgentspec(marketer).app.resets).toBeUndefined();
   });
 
   it("inherits its agent's memory, tags, protocols and empty texts, unless it resets them", () => {
     const agent = getAgentspecs('marketer')!;
-    const unsaid = effectiveAppOf(parseAppspec(marketer).app);
+    const unsaid = resolveAgentOf(parseAgentspec(marketer).app);
     expect(unsaid.memory).toBe(agent.memory);
     expect(unsaid.description).toBe(agent.description);
     expect(unsaid.tags).toEqual(agent.tags);
     expect(plugins(unsaid.ui)).toEqual(plugins(agent.ui ?? []));
-    const reset = effectiveAppOf(
-      parseAppspec({ ...marketer, memory: null, ui: null }).app,
+    const reset = resolveAgentOf(
+      parseAgentspec({ ...marketer, memory: null, ui: null }).app,
     );
     expect(reset.memory).toBe('');
     expect(reset.ui).toEqual([]);
     // An empty list adds nothing: its agent's stay.
-    const empty = effectiveAppOf(parseAppspec({ ...marketer, ui: [] }).app);
+    const empty = resolveAgentOf(parseAgentspec({ ...marketer, ui: [] }).app);
     expect(plugins(empty.ui)).toEqual(plugins(agent.ui ?? []));
   });
 
   it('resets its agent memory in a public demo', () => {
-    const app = getApp('marketer-anonymous-shared')!;
+    const app = getCatalogueAgent('marketer-anonymous-shared')!;
     expect(app.resets).toContain('memory');
-    expect(effectiveAppOf(app).memory).toBe('');
+    expect(resolveAgentOf(app).memory).toBe('');
   });
 
   it('says a decision over its agent too', () => {
-    const app = getApp('data-quality')!;
+    const app = getCatalogueAgent('data-quality')!;
     expect(app.kind).toBe('decision');
     expect(plugins(effectiveUiOf(app))).toEqual([
       ...plugins(getAgentspecs('data-analyst')?.ui ?? []),

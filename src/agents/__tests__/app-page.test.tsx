@@ -4,7 +4,7 @@
  */
 
 /**
- * An application's page: a chat, a widget or a worker
+ * An agent's page: a chat, a widget or a worker
  * draws its A2UI surface beside its conversation, publishes what the
  * conversation says to it by path, and answers its buttons through the chat.
  */
@@ -15,24 +15,24 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
 import { basicCatalog } from '@a2ui/react/v0_9';
 import { MessageProcessor, type A2uiMessage } from '@a2ui/web_core/v0_9';
-import { APP_CATALOGUE } from '../../specs/apps';
-import type { AppSpec } from '../../types/agentspecs';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import type { AgentSpec } from '../../types/agentspecs';
 import { AgentEditorView } from '../core';
-import { emptyAppspec } from '../agents/appspec';
+import { emptyAgentspec } from '../agents/agentspec';
 import { agentPlugins } from '../presets';
 import { CHAT_PLUGIN_NAME, type ChatPluginConfig } from '../plugins/chat';
 import {
-  APP_KIND_PATHS,
-  APP_PAGE_SURFACE,
-  appKindPaths,
-  appPageAction,
-  appPageData,
-  appPageInitialData,
-  appPageMessages,
-  defaultAppSurface,
-  defineAppPagePlugin,
+  AGENT_KIND_PATHS,
+  AGENT_PAGE_SURFACE,
+  agentKindPaths,
+  agentPageAction,
+  agentPageData,
+  agentPageInitialData,
+  agentPageMessages,
+  defaultAgentSurface,
+  defineAgentPagePlugin,
   givenFiles,
-  hasAppPage,
+  hasAgentPage,
   inputsInWords,
   MAX_FILE_BYTES,
   settingsOf,
@@ -52,12 +52,12 @@ beforeAll(async () => {
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** An application of a kind, with an agent and the settings given. */
+/** An agent of a kind, with an agent and the settings given. */
 function appOf(
-  kind: AppSpec['kind'],
-  overrides: Partial<AppSpec['interface']> = {},
-): AppSpec {
-  const app = emptyAppspec(kind);
+  kind: AgentSpec['kind'],
+  overrides: Partial<AgentSpec['interface']> = {},
+): AgentSpec {
+  const app = emptyAgentspec(kind);
   return {
     ...app,
     id: `a-${kind}`,
@@ -68,7 +68,7 @@ function appOf(
   };
 }
 
-const SETTINGS: AppSpec['interface']['settings'] = {
+const SETTINGS: AgentSpec['interface']['settings'] = {
   type: 'object',
   properties: {
     product: {
@@ -95,7 +95,7 @@ const boundPaths = (components: Array<Record<string, unknown>>) =>
 
 describe('what each kind gives its page', () => {
   it('lists, per kind, what it publishes, takes and does, in words', () => {
-    for (const [kind, paths] of Object.entries(APP_KIND_PATHS)) {
+    for (const [kind, paths] of Object.entries(AGENT_KIND_PATHS)) {
       expect(paths.publishes.length, kind).toBeGreaterThan(0);
       expect(paths.actions.length, kind).toBeGreaterThan(0);
       for (const entry of [...paths.publishes, ...paths.accepts]) {
@@ -109,37 +109,37 @@ describe('what each kind gives its page', () => {
         }
       }
     }
-    expect(APP_KIND_PATHS.chat.publishes.map(entry => entry.path)).toEqual([
+    expect(AGENT_KIND_PATHS.chat.publishes.map(entry => entry.path)).toEqual([
       '/app',
       '/question',
       '/answer',
       '/status',
       '/messages',
     ]);
-    expect(APP_KIND_PATHS.widget.actions.map(action => action.name)).toEqual([
+    expect(AGENT_KIND_PATHS.widget.actions.map(action => action.name)).toEqual([
       'run',
       'upload',
       'stop',
     ]);
-    expect(APP_KIND_PATHS.widget.accepts.map(entry => entry.path)).toEqual([
+    expect(AGENT_KIND_PATHS.widget.accepts.map(entry => entry.path)).toEqual([
       '/files',
     ]);
   });
 
   it('adds each setting at /inputs/<id> for a chat and a widget, not a worker', () => {
-    const chat = appKindPaths(appOf('chat', { settings: SETTINGS }));
+    const chat = agentKindPaths(appOf('chat', { settings: SETTINGS }));
     expect(chat.accepts.map(entry => entry.path)).toEqual([
       '/draft',
       '/inputs/product',
       '/inputs/short',
     ]);
     expect(chat.publishes.at(-1)?.words).toBe('Short answers');
-    const worker = appKindPaths(appOf('worker', { settings: SETTINGS }));
+    const worker = agentKindPaths(appOf('worker', { settings: SETTINGS }));
     expect(worker.accepts.map(entry => entry.path)).toEqual(['/draft']);
   });
 
   it('gives a decision nothing: its page is the Studio’s run page', () => {
-    const decision = appKindPaths(appOf('decision'));
+    const decision = agentKindPaths(appOf('decision'));
     expect(decision).toEqual({
       publishes: [],
       accepts: [],
@@ -165,12 +165,12 @@ describe("the catalogue's pages", () => {
         : [];
 
   it('bind only what their kind publishes and takes', () => {
-    const surfaced = Object.values(APP_CATALOGUE).filter(
-      app => hasAppPage(app) && app.interface.surface,
+    const surfaced = Object.values(AGENT_CATALOGUE).filter(
+      app => hasAgentPage(app) && app.interface.surface,
     );
     expect(surfaced.map(app => app.id)).toContain('quote-calculator');
     for (const app of surfaced) {
-      const paths = appKindPaths(app);
+      const paths = agentKindPaths(app);
       const known = new Set(
         [...paths.publishes, ...paths.accepts].map(entry => entry.path),
       );
@@ -190,12 +190,12 @@ describe("the catalogue's pages", () => {
   });
 });
 
-describe('which applications have a page', () => {
+describe('which agents have a page', () => {
   it('is a chat, a widget or a worker with a page or split layout', () => {
-    expect(hasAppPage(APP_CATALOGUE['web-research'])).toBe(false);
-    expect(hasAppPage(APP_CATALOGUE['quote-calculator'])).toBe(true);
-    expect(hasAppPage(APP_CATALOGUE['inbox-triage'])).toBe(true);
-    expect(hasAppPage(APP_CATALOGUE['ship-or-fix'])).toBe(false);
+    expect(hasAgentPage(AGENT_CATALOGUE['web-research'])).toBe(false);
+    expect(hasAgentPage(AGENT_CATALOGUE['quote-calculator'])).toBe(true);
+    expect(hasAgentPage(AGENT_CATALOGUE['inbox-triage'])).toBe(true);
+    expect(hasAgentPage(AGENT_CATALOGUE['ship-or-fix'])).toBe(false);
     const composed = appOf('chat', {
       surface: {
         protocol: 'a2ui/v0.9',
@@ -205,9 +205,9 @@ describe('which applications have a page', () => {
       },
     });
     // A chat layout is the conversation alone, a surface composed or not.
-    expect(hasAppPage(composed)).toBe(false);
+    expect(hasAgentPage(composed)).toBe(false);
     expect(
-      hasAppPage({
+      hasAgentPage({
         ...composed,
         interface: { ...composed.interface, layout: 'page' },
       }),
@@ -215,21 +215,21 @@ describe('which applications have a page', () => {
   });
 
   it('is contributed as the editor beside the chat, which opens on it alone', () => {
-    const plugin = defineAppPagePlugin(APP_CATALOGUE['quote-calculator']);
+    const plugin = defineAgentPagePlugin(AGENT_CATALOGUE['quote-calculator']);
     const editors = (plugin.contributes ?? []).filter(
       (item: { point?: unknown }) => item.point === AgentEditorView,
     ) as Array<{ value: { surfaceId: string; title: string } }>;
     expect(editors.map(item => item.value.surfaceId)).toEqual([
-      APP_PAGE_SURFACE,
+      AGENT_PAGE_SURFACE,
     ]);
     expect(editors[0].value.title).toBe('Quote Calculator');
     // The preset honours the editor asked for with the notebook and the
     // document off, and offers no strip to swap it.
     const reactor = buildReactorFromPlugins(
-      agentPlugins({ editors: false, defaultEditor: APP_PAGE_SURFACE }),
+      agentPlugins({ editors: false, defaultEditor: AGENT_PAGE_SURFACE }),
     );
     const chat = reactor.getConfig<ChatPluginConfig>(CHAT_PLUGIN_NAME);
-    expect(chat?.defaultSurface).toBe(APP_PAGE_SURFACE);
+    expect(chat?.defaultSurface).toBe(AGENT_PAGE_SURFACE);
     expect(chat?.showSurfaceSelector).toBe(false);
     const alone = buildReactorFromPlugins(agentPlugins({ editors: false }));
     expect(
@@ -253,7 +253,7 @@ describe('what the conversation publishes', () => {
   ];
 
   it('gives a chat the question, the answer, where it stands and the conversation', () => {
-    expect(appPageData(appOf('chat'), turn, conversation)).toEqual({
+    expect(agentPageData(appOf('chat'), turn, conversation)).toEqual({
       '/app': 'A chat',
       '/status': 'Answering',
       '/question': 'How do I reset my password?',
@@ -263,30 +263,30 @@ describe('what the conversation publishes', () => {
   });
 
   it('gives a widget its output, a worker its goal, activity and report', () => {
-    expect(appPageData(appOf('widget'), turn, conversation)['/output']).toBe(
+    expect(agentPageData(appOf('widget'), turn, conversation)['/output']).toBe(
       'From the settings page.',
     );
-    expect(appPageData(appOf('worker'), turn, conversation)).toMatchObject({
+    expect(agentPageData(appOf('worker'), turn, conversation)).toMatchObject({
       '/goal': 'Keep the inbox sorted.',
       '/activity': 'Searching the documentation…',
       '/report': 'From the settings page.',
     });
     expect(
-      appPageData(appOf('worker'), { id: 0, status: 'idle' }, []),
+      agentPageData(appOf('worker'), { id: 0, status: 'idle' }, []),
     ).toMatchObject({ '/status': 'Ready', '/activity': '', '/report': '' });
   });
 
   it('starts the page with every setting as its input holds it, and a draft', () => {
     expect(
-      appPageInitialData(appOf('chat', { settings: SETTINGS })),
+      agentPageInitialData(appOf('chat', { settings: SETTINGS })),
     ).toMatchObject({
       app: 'A chat',
       inputs: { product: 'Cloud' },
       draft: '',
     });
-    expect(appPageInitialData(appOf('widget'))).not.toHaveProperty('draft');
-    expect(appPageInitialData(appOf('widget')).files).toEqual([]);
-    expect(appPageInitialData(appOf('chat'))).not.toHaveProperty('files');
+    expect(agentPageInitialData(appOf('widget'))).not.toHaveProperty('draft');
+    expect(agentPageInitialData(appOf('widget')).files).toEqual([]);
+    expect(agentPageInitialData(appOf('chat'))).not.toHaveProperty('files');
   });
 });
 
@@ -297,7 +297,7 @@ describe('what a button does', () => {
   it('sends a chat’s draft, its settings with it only when they changed', () => {
     const chat = appOf('chat', { settings: SETTINGS });
     const inputs = { product: ['Desktop'], short: true };
-    const first = appPageAction(
+    const first = agentPageAction(
       chat,
       { name: 'send' },
       data({ '/draft': ' Hello ', '/inputs': inputs }),
@@ -313,7 +313,7 @@ describe('what a button does', () => {
       clear: ['/draft'],
       agent,
     });
-    const again = appPageAction(
+    const again = agentPageAction(
       chat,
       { name: 'send', context: { message: 'And then?' } },
       data({ '/draft': '', '/inputs': inputs }),
@@ -325,14 +325,14 @@ describe('what a button does', () => {
       clear: [],
       agent,
     });
-    expect(appPageAction(chat, { name: 'send' }, data({}))).toEqual({
+    expect(agentPageAction(chat, { name: 'send' }, data({}))).toEqual({
       refused: 'Nothing to send: write a message first.',
     });
   });
 
   it('runs a widget on every input written, by label or by id', () => {
-    const quote = APP_CATALOGUE['quote-calculator'];
-    const outcome = appPageAction(
+    const quote = AGENT_CATALOGUE['quote-calculator'];
+    const outcome = agentPageAction(
       quote,
       { name: 'run' },
       data({ '/inputs': { seats: 50, plan: ['Team'], term: ['Annual'] } }),
@@ -349,7 +349,7 @@ describe('what a button does', () => {
         }),
       },
     });
-    expect(appPageAction(quote, { name: 'run' }, data({}))).toEqual({
+    expect(agentPageAction(quote, { name: 'run' }, data({}))).toEqual({
       refused: 'Quote Calculator has no inputs to run on: set one first.',
     });
     expect(
@@ -369,15 +369,15 @@ describe('what a button does', () => {
   });
 
   it('runs a widget on the files given, which go to its session', () => {
-    const report = APP_CATALOGUE['report-from-a-file'];
+    const report = AGENT_CATALOGUE['report-from-a-file'];
     const inputs = { report: ['Summary'], question: '' };
     const files = [given('orders.csv', 'text/csv', csv)];
-    const run = appPageAction(
+    const run = agentPageAction(
       report,
       { name: 'run' },
       data({ '/inputs': inputs, '/files': files }),
     );
-    // The file is not read here: the session puts it where the application
+    // The file is not read here: the session puts it where the agent
     // reads it, or refuses it in a sentence.
     expect(run).toEqual({
       send: 'Report: Summary',
@@ -390,17 +390,17 @@ describe('what a button does', () => {
     });
     // A File upload's own action: the files in its context, else at /files.
     expect(
-      appPageAction(
+      agentPageAction(
         report,
         { name: 'upload', context: { files } },
         data({ '/inputs': inputs }),
       ),
     ).toEqual(run);
     expect(
-      appPageAction(report, { name: 'upload' }, data({ '/files': files })),
+      agentPageAction(report, { name: 'upload' }, data({ '/files': files })),
     ).toMatchObject({ agent: { files } });
     expect(
-      appPageAction(
+      agentPageAction(
         report,
         { name: 'upload', context: { files: [] } },
         data({ '/inputs': inputs }),
@@ -409,7 +409,7 @@ describe('what a button does', () => {
     // A widget with no inputs is run on the files themselves, whatever they are.
     const pdf = given('contract.pdf', 'application/pdf', '%PDF');
     expect(
-      appPageAction(
+      agentPageAction(
         appOf('widget'),
         { name: 'upload', context: { files: [pdf] } },
         data({}),
@@ -420,7 +420,7 @@ describe('what a button does', () => {
   it('refuses what is not a file, or a file larger than a session takes, in a sentence', () => {
     const widget = appOf('widget');
     const refusedFor = (files: unknown) =>
-      appPageAction(widget, { name: 'upload', context: { files } }, data({}));
+      agentPageAction(widget, { name: 'upload', context: { files } }, data({}));
     expect(refusedFor([{ name: 'x.csv' }])).toEqual({
       refused:
         'File 1 is not a file as File upload gives it ({name, type, size, data_url}).',
@@ -461,17 +461,19 @@ describe('what a button does', () => {
 
   it('stops, starts over, and refuses what the kind does not do', () => {
     const chat = appOf('chat');
-    expect(appPageAction(chat, { name: 'stop' }, data({}))).toEqual({
+    expect(agentPageAction(chat, { name: 'stop' }, data({}))).toEqual({
       stop: true,
     });
-    expect(appPageAction(chat, { name: 'new' }, data({}))).toEqual({
+    expect(agentPageAction(chat, { name: 'new' }, data({}))).toEqual({
       newChat: true,
     });
-    expect(appPageAction(appOf('worker'), { name: 'run' }, data({}))).toEqual({
-      refused: '“run” is not something A worker does: it does send, stop.',
-    });
+    expect(agentPageAction(appOf('worker'), { name: 'run' }, data({}))).toEqual(
+      {
+        refused: '“run” is not something A worker does: it does send, stop.',
+      },
+    );
     expect(
-      appPageAction(appOf('decision'), { name: 'save' }, data({})),
+      agentPageAction(appOf('decision'), { name: 'save' }, data({})),
     ).toEqual({ refused: 'A decision handles no button.' });
   });
 });
@@ -480,7 +482,7 @@ describe('the page drawn', () => {
   it('is, without a surface composed, the default page of the kind, whole', () => {
     for (const kind of ['chat', 'widget', 'worker'] as const) {
       const app = appOf(kind, { settings: SETTINGS });
-      const components = defaultAppSurface(app);
+      const components = defaultAgentSurface(app);
       const ids = new Set(components.map(component => component.id));
       expect(components[0].id).toBe('root');
       for (const component of components) {
@@ -494,7 +496,7 @@ describe('the page drawn', () => {
       }
       // It reads only what its kind publishes or takes.
       const known = new Set(
-        [...appKindPaths(app).publishes, ...appKindPaths(app).accepts].map(
+        [...agentKindPaths(app).publishes, ...agentKindPaths(app).accepts].map(
           entry => entry.path,
         ),
       );
@@ -506,14 +508,14 @@ describe('the page drawn', () => {
 
   it('is processed by the A2UI renderer, composed or default', () => {
     for (const app of [
-      APP_CATALOGUE['inbox-triage'],
+      AGENT_CATALOGUE['inbox-triage'],
       appOf('widget', { settings: SETTINGS }),
       appOf('chat', { layout: 'page', settings: SETTINGS }),
     ]) {
       const processor = new MessageProcessor([basicCatalog]);
       expect(() =>
         processor.processMessages(
-          appPageMessages(app, basicCatalog.id) as A2uiMessage[],
+          agentPageMessages(app, basicCatalog.id) as A2uiMessage[],
         ),
       ).not.toThrow();
       const surface = processor.model.getSurface('app');
@@ -544,7 +546,7 @@ describe('the page drawn', () => {
     await act(async () =>
       root.render(
         <InlineSurface
-          messages={appPageMessages(app, basicCatalog.id) as A2uiMessage[]}
+          messages={agentPageMessages(app, basicCatalog.id) as A2uiMessage[]}
           onAction={() => undefined}
         />,
       ),
@@ -565,12 +567,12 @@ describe('the page drawn', () => {
       (action: { name: string }, surface?: InlineSurfaceModel) =>
         actions.push({ name: action.name, surface }),
     );
-    const messages = appPageMessages(app, basicCatalog.id) as A2uiMessage[];
+    const messages = agentPageMessages(app, basicCatalog.id) as A2uiMessage[];
     const render = (output: string) =>
       root.render(
         <InlineSurface
           messages={messages}
-          data={appPageData(
+          data={agentPageData(
             app,
             { id: 1, status: 'done', assistant: output },
             [],

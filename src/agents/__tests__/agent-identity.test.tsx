@@ -9,7 +9,7 @@
  * plugin draws the agent's emoji, name and what it does, from its
  * presentation, in `AgentSlots.chatHeaderTitle`, which the header draws in
  * place of its own face and name — the status (*Ready*) and the (i) kept.
- * The agent is the workspace's application's, else the workspace's own; one
+ * The agent is the workspace's agent's, else the workspace's own; one
  * with no presentation is refused.
  */
 
@@ -59,12 +59,12 @@ function withPlatform(plugins: PluginRef[]) {
   return reactor;
 }
 
-/** An application's agent, as `AppRenderer` contributes it: versioned. */
+/** An agent's base agent, as `AgentRenderer` contributes it: versioned. */
 const applicationOf = (specId: string) =>
   defineAgentCapacityPlugin({
     key: 'app-test',
-    displayName: 'Test application',
-    description: 'An application, for its agent.',
+    displayName: 'Test agent',
+    description: 'An agent, for its agent.',
     specId,
   }) as PluginRef;
 
@@ -109,7 +109,7 @@ describe('the identity plugin', () => {
     expect(AgentSlots.chatHeaderTitle).toBe('agent.chatHeader.title');
   });
 
-  it('names the application’s agent: its emoji, its name, its description and its tagline, the whole description on hover', async () => {
+  it('names the agent’s base agent: its emoji, its name, its description and its tagline, the whole description on hover', async () => {
     withPlatform([
       applicationOf('shopper:0.0.1'),
       AgentIdentityPlugin as PluginRef,
@@ -143,7 +143,7 @@ describe('the identity plugin', () => {
     expect(screen.getByRole('button', { name: 'Information' })).toBeTruthy();
   });
 
-  it('names the workspace’s own agent when no application says one', async () => {
+  it('names the workspace’s own agent when no agent says one', async () => {
     withPlatform([AgentIdentityPlugin as PluginRef]);
     header(workspaceOf('marketer:0.0.1'));
     expect(

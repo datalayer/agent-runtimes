@@ -4,19 +4,23 @@
  */
 
 /**
- * The host page and an embedded application: what the page
- * passes, read with `host_context` for the names the Appspec gives; the
+ * The host page and an embedded agent: what the page
+ * passes, read with `host_context` for the names the Agentspec gives; the
  * page's functions called as `host_<name>`, each as the rule naming it
  * decides — one no rule names refused before the page is called; what it
- * did told to the page; the Appspec read, written and checked.
+ * did told to the page; the Agentspec read, written and checked.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 import { agentToolBundles, buildReactorFromPlugins } from '@datalayer/reactor';
 import { agentBundleToolDefinitions } from '../../tools/adapters/commands';
-import { checkApp } from '../agents/checks';
-import { dumpAppspec, emptyAppspec, parseAppspec } from '../agents/appspec';
-import type { AppSpec } from '../../types/agentspecs';
+import { checkAgent } from '../agents/checks';
+import {
+  dumpAgentspec,
+  emptyAgentspec,
+  parseAgentspec,
+} from '../agents/agentspec';
+import type { AgentSpec } from '../../types/agentspecs';
 import type { FrontendToolDefinition } from '../../types/tools';
 import {
   HOST_CONTEXT_COMMAND,
@@ -28,7 +32,7 @@ import {
   hostToolsOf,
   hostUserRunProps,
   signedUser,
-  type AppEmbedHost,
+  type AgentEmbedHost,
   fetchUserToken,
 } from '../embed/hostBridge';
 
@@ -38,8 +42,8 @@ import {
  * its commands, as for any plugin's bundle.
  */
 function hostTools(
-  app: AppSpec,
-  host: () => AppEmbedHost,
+  app: AgentSpec,
+  host: () => AgentEmbedHost,
 ): FrontendToolDefinition[] {
   const plugin = hostPlugin(app, host);
   if (!plugin) {
@@ -69,8 +73,8 @@ const HOST = {
   ],
 };
 
-function hosted(rules: AppSpec['rules'] = []): AppSpec {
-  const app = emptyAppspec('chat');
+function hosted(rules: AgentSpec['rules'] = []): AgentSpec {
+  const app = emptyAgentspec('chat');
   app.id = 'shop-help';
   app.name = 'Shop help';
   app.agent = 'support-agent';
@@ -122,12 +126,12 @@ describe('the host plugin', () => {
     expect(await reactor.executeCommand(hostCommand('refund'), {})).toEqual({
       error: hostRefused('host_refund'),
     });
-    expect(hostPlugin(emptyAppspec('chat'), () => ({}))).toBeNull();
+    expect(hostPlugin(emptyAgentspec('chat'), () => ({}))).toBeNull();
   });
 });
 
 describe('the tools of the host', () => {
-  it('are host_context and host_<name>, for what the Appspec names', () => {
+  it('are host_context and host_<name>, for what the Agentspec names', () => {
     expect(hostToolsOf(HOST)).toEqual([
       'host_context',
       'host_open_ticket',
@@ -144,10 +148,10 @@ describe('the tools of the host', () => {
     expect(tool(tools, 'host_open_ticket').parameters).toEqual(
       HOST.functions[0].parameters,
     );
-    expect(hostTools(emptyAppspec('chat'), () => ({}))).toEqual([]);
+    expect(hostTools(emptyAgentspec('chat'), () => ({}))).toEqual([]);
   });
 
-  it('read what the page passes now, only the values the Appspec names', async () => {
+  it('read what the page passes now, only the values the Agentspec names', async () => {
     let passed: Record<string, unknown> = {
       user: { name: 'Ana' },
       secret: 'never',
@@ -171,7 +175,7 @@ describe('the tools of the host', () => {
       title: args.title,
     }));
     const ask = vi.fn(() => true);
-    const host: AppEmbedHost = {
+    const host: AgentEmbedHost = {
       functions: { open_ticket: openTicket },
       onEvent,
       ask,
@@ -244,7 +248,7 @@ describe('the tools of the host', () => {
     });
     expect(refund).not.toHaveBeenCalled();
     expect(onEvent.mock.calls[0][0].detail.error).toBe(
-      'No rule of this application names host_refund: it is left to the person, and the page was not called.',
+      'No rule of this agent names host_refund: it is left to the person, and the page was not called.',
     );
     // Without the rule that names it, the page's values are not read either.
     const unruled = hostTools(hosted(), () => ({
@@ -277,9 +281,9 @@ describe('the tools of the host', () => {
   });
 });
 
-describe('the Appspec of the host', () => {
+describe('the Agentspec of the host', () => {
   it('is read and written again, parameters left out when there are none', () => {
-    const written = dumpAppspec(RULED);
+    const written = dumpAgentspec(RULED);
     expect(
       (written.deployment as { embedded: { host: unknown } }).embedded.host,
     ).toEqual({
@@ -293,12 +297,12 @@ describe('the Appspec of the host', () => {
         { name: 'refund', description: 'Refund an order' },
       ],
     });
-    expect(parseAppspec(written).app.deployment.embedded?.host).toEqual(HOST);
+    expect(parseAgentspec(written).app.deployment.embedded?.host).toEqual(HOST);
   });
 
   it('is checked: a rule may name its tools, and one no rule names is said', () => {
-    const problems = (app: AppSpec) =>
-      checkApp(app).problems.filter(problem => /host/.test(problem));
+    const problems = (app: AgentSpec) =>
+      checkAgent(app).problems.filter(problem => /host/.test(problem));
     expect(problems(RULED)).toEqual([
       'No rule names “host_refund”, which the host page offers it: it is left to the person until a rule decides it.',
     ]);
@@ -326,13 +330,13 @@ describe('the Appspec of the host', () => {
 });
 
 describe('who its user is', () => {
-  const signed = (): AppSpec => {
+  const signed = (): AgentSpec => {
     const app = hosted(RULED.rules);
     app.deployment.embedded!.host = { ...HOST, user: 'signed' };
     return app;
   };
 
-  it('is what the page says unless the Appspec says signed', () => {
+  it('is what the page says unless the Agentspec says signed', () => {
     expect(signedUser(HOST)).toBe(false);
     expect(signedUser({ ...HOST, user: 'signed' })).toBe(true);
     expect(signedUser(undefined)).toBe(false);
@@ -359,24 +363,24 @@ describe('who its user is', () => {
   });
 
   it('is written, read back and checked', () => {
-    const written = dumpAppspec(signed());
+    const written = dumpAgentspec(signed());
     expect(
       (written.deployment as { embedded: { host: { user: string } } }).embedded
         .host.user,
     ).toBe('signed');
-    expect(parseAppspec(written).app.deployment.embedded?.host?.user).toBe(
+    expect(parseAgentspec(written).app.deployment.embedded?.host?.user).toBe(
       'signed',
     );
     // Claimed is what it is unless said: not written.
     expect(
       'user' in
-        (dumpAppspec(RULED).deployment as { embedded: { host: object } })
+        (dumpAgentspec(RULED).deployment as { embedded: { host: object } })
           .embedded.host,
     ).toBe(false);
     const wrong = signed();
     wrong.deployment.embedded!.host!.user = 'verified' as 'signed';
     expect(
-      checkApp(wrong).problems.filter(problem => /host/.test(problem)),
+      checkAgent(wrong).problems.filter(problem => /host/.test(problem)),
     ).toContain(
       '“verified” is not how the host’s user is taken: claimed or signed.',
     );
@@ -395,7 +399,7 @@ describe('fetchUserToken', () => {
       fetchUserToken('https://run1.datalayer.run/', 'd 1', 'tok', fetcher),
     ).resolves.toEqual({ token: 'u.t.k', exp: 2000 });
     expect(fetcher).toHaveBeenCalledWith(
-      'https://run1.datalayer.run/api/ai-agents/v1/apps/deployments/d%201/user-token',
+      'https://run1.datalayer.run/api/ai-agents/v1/agentspecs/deployments/d%201/user-token',
       { method: 'POST', headers: { Authorization: 'Bearer tok' } },
     );
     const refusing = async () =>

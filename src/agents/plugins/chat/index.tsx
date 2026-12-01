@@ -6,7 +6,7 @@
 /**
  * The chat plugin: the first view, and the proof that chat is not special.
  *
- * @module apps/plugins/chat
+ * @module agents/plugins/chat
  */
 
 import {
@@ -116,12 +116,12 @@ export type ChatSaid = {
 export type ChatPluginConfig = {
   /**
    * The theme the conversation wears, by name: the person's unless said. An
-   * application says `agent` — the conversation then takes
+   * agent says `agent` — the conversation then takes
    * the theme's bubbles, pills and colours whatever the page around it wears.
    */
   themeVariant?: string;
   /**
-   * Laid over that theme, by mode: an application's accent, so
+   * Laid over that theme, by mode: an agent's accent, so
    * that its bubbles and its one button wear its colour and not the theme's.
    */
   themeOverrides?: ThemeOverrides;
@@ -135,7 +135,7 @@ export type ChatPluginConfig = {
   /**
    * Who is answering, as the person meets them: a name, a face
    * and a welcome, in place of the agent's id and a generic icon. An
-   * application sets its own.
+   * agent sets its own.
    */
   presence?: ChatPresence;
   /**
@@ -149,13 +149,13 @@ export type ChatPluginConfig = {
    */
   anonymous?: ChatAnonymous;
   /**
-   * The conversation to go on with: an embedded application's
+   * The conversation to go on with: an embedded agent's
    * session, reattached after its page reloaded, and what it holds.
    */
   thread?: ResumedThread;
   /**
    * Whether the counters — tokens, context — are shown under the prompt.
-   * On unless said: a person using an application is not asking.
+   * On unless said: a person using an agent is not asking.
    */
   showTokenUsage?: boolean;
   /** Whether the composer footer shows the MCP server menu; on unless said. */
@@ -171,7 +171,7 @@ export type ChatPluginConfig = {
   /**
    * Its voice: a microphone in the composer,
    * the words written in it as they are heard, and the answers said by
-   * Datalayer's speech service — an application's `interface.voice`
+   * Datalayer's speech service — an agent's `interface.voice`
    * (`chatVoiceOf`). None unless said.
    */
   voice?: ChatVoice;

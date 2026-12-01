@@ -836,10 +836,10 @@ export function ChatMessageList({
    * platform's revision, so a plugin enabled later redraws the transcript.
    */
   // A `Chat` given its agent's own UI plugins draws from their platform
-  // (`apps/agentUiPlugins`); every other chat from the page's reactor.
+  // (`agents/agentUiPlugins`); every other chat from the page's reactor.
   const agentUiPlatform = useContext(AgentUiPlatformContext);
   // The calls answered, for the agent's UI in the chat's chrome to read
-  // (`apps/toolCards/toolResults`): the header chips say only what came back.
+  // (`agents/toolCards/toolResults`): the header chips say only what came back.
   const toolResults = useContext(ToolResultsContext);
   // A conversation started over (it held messages, it holds none): what its
   // calls said is forgotten, so the title bar starts over with it.

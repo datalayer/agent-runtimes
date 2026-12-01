@@ -4,7 +4,7 @@
  */
 
 /**
- * An application's line of status: idle, thinking, working,
+ * An agent's line of status: idle, thinking, working,
  * waiting for you or paused, from the turn, the newest tool call and its
  * deployment.
  */
@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { PRESENCE_LINES, presenceState } from '../presence/presenceStatus';
 
-describe('the presence of an application', () => {
+describe('the presence of an agent', () => {
   it('is ready between turns', () => {
     expect(presenceState(false)).toBe('idle');
     expect(PRESENCE_LINES.idle).toBe('Ready');

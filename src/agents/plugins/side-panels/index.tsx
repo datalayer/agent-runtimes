@@ -16,10 +16,10 @@
  *
  * What fills a panel is the UI placed there and its own tools (the deck's,
  * the sheet's); what is open is the conversation's, read from these calls by
- * the shell (`apps/shell/SidePanel`), so a conversation opened again shows
+ * the shell (`agents/shell/SidePanel`), so a conversation opened again shows
  * its panels as they stood. Each call is a line in the conversation.
  *
- * @module apps/plugins/side-panels
+ * @module agents/plugins/side-panels
  */
 
 import type { JSX } from 'react';

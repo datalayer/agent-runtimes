@@ -16,12 +16,12 @@
  * It began as the sheet arena of Datalayer's Battles, which still plays on
  * it with three of these tools (`SHEET_ARENA_TOOL_NAMES`); the chat's
  * `page-sheet` plugin binds all of them to the conversation's workbook
- * (`apps/plugins/page-sheet`).
+ * (`agents/plugins/page-sheet`).
  *
  * Everything a tool takes is checked here, in the page, and refused in a
  * sentence the model can act on.
  *
- * @module apps/pageTools/sheet
+ * @module agents/pageTools/sheet
  */
 
 import {

@@ -191,8 +191,8 @@ describe('Cells loads only when a workbook is drawn', () => {
     'components/outputs/spreadsheetOutput.ts',
     'components/outputs/SpreadsheetPreview.tsx',
     'components/outputs/index.ts',
-    'apps/plugins/agent-outputs/xlsx.ts',
-    'apps/plugins/spreadsheet/index.ts',
+    'agents/plugins/agent-outputs/xlsx.ts',
+    'agents/plugins/spreadsheet/index.ts',
   ])('%s imports no Cells', file => {
     const source = readFileSync(join(root, file), 'utf8');
     expect(source).not.toMatch(/from '@datalayer\/cells/);

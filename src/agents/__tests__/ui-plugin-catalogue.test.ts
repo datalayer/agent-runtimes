@@ -4,7 +4,7 @@
  */
 
 /**
- * The UI plugins' catalogue platform (`apps/uiPluginCatalogue`): every UI
+ * The UI plugins' catalogue platform (`agents/uiPluginCatalogue`): every UI
  * spec a lazy plugin on a reactor never started, whose manifest — read
  * before any module is fetched — is the one its loaded plugin gives, and
  * whose module is the one its spec's `implementation` names.

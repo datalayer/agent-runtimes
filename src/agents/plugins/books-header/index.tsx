@@ -12,7 +12,7 @@
  * the items, the frontend tool `set_books_header` the agent sets them with,
  * and what each drop-down tells the agent (`toolCards/headerItems`).
  *
- * @module apps/plugins/books-header
+ * @module agents/plugins/books-header
  */
 
 import { defineHeaderPlugin } from '../../toolCards/headerItems';

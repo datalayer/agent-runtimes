@@ -4,7 +4,7 @@
  */
 
 /**
- * An application's computer beside its page: a plugin of
+ * An agent's computer beside its page: a plugin of
  * the workspace's sidebar, mounted by the preset with the rules card and the
  * activity feed. It says which of its parts are off, lists what its agent
  * ran on it from the conversation's tool calls, shows its files read-only
@@ -24,7 +24,7 @@ import {
 } from '@datalayer/reactor';
 import { useReactor } from '@datalayer/reactor/react';
 import { iamStore } from '@datalayer/core/lib/state/substates/IAMState';
-import { appPreset, defineAppPlugin } from '../agents/AppRenderer';
+import { agentPreset, defineAgentPlugin } from '../agents/AgentRenderer';
 import {
   COMPUTER_WORDS,
   computerParts,
@@ -43,19 +43,19 @@ import {
   type ConversationEntry,
   type AgentWorkspaceContext,
 } from '../core';
-import { AppComputer } from '../plugins/app-computer';
+import { AgentComputer } from '../plugins/app-computer';
 import { ENGLISH_CHAT_WORDS } from '../../chat/words';
-import { APP_CATALOGUE } from '../../specs/apps';
-import type { AppSpec } from '../../types/agentspecs';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import type { AgentSpec } from '../../types/agentspecs';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const app = (
-  computer: Partial<AppSpec['permissions']['computer']>,
-): AppSpec => {
-  const base = APP_CATALOGUE['web-research'];
+  computer: Partial<AgentSpec['permissions']['computer']>,
+): AgentSpec => {
+  const base = AGENT_CATALOGUE['web-research'];
   return {
     ...base,
     permissions: {
@@ -157,7 +157,7 @@ function runtime(routes: Record<string, Route>) {
     vi.fn(async (url: string, init?: RequestInit) => {
       calls.push([url, init]);
       const tail = url.replace(
-        'http://runtime.test/api/v1/apps/agents/web-research/computer',
+        'http://runtime.test/api/v1/agentspecs/agents/web-research/computer',
         '',
       );
       const key = `${init?.method ?? 'GET'} ${tail.split('?')[0]}`;
@@ -186,7 +186,7 @@ const state = (held: unknown = null, yours = false, servedFrom = '') => ({
 });
 
 describe('the computer, as words', () => {
-  it('reads its parts from the Appspec, each off unless turned on', () => {
+  it('reads its parts from the Agentspec, each off unless turned on', () => {
     expect(computerParts(app({ files: true }))).toEqual({
       browse: false,
       files: true,
@@ -219,7 +219,7 @@ describe('the computer, as words', () => {
     expect(parentOf('files')).toBe('.');
     expect(
       computerUrl({ serverUrl: 'http://r/', agentId: 'a b' }, '/files'),
-    ).toBe('http://r/api/v1/apps/agents/a%20b/computer/files');
+    ).toBe('http://r/api/v1/agentspecs/agents/a%20b/computer/files');
   });
 
   it('shows what code printed, and its error, not the envelope it came in', () => {
@@ -265,9 +265,9 @@ describe('the computer, as words', () => {
 
 describe('its agent, created on a runtime', () => {
   it('runs code through Codemode only when its shell is on', () => {
-    const codemode = (spec: AppSpec) =>
+    const codemode = (spec: AgentSpec) =>
       (
-        (defineAppPlugin(spec).contributes ?? []).find(
+        (defineAgentPlugin(spec).contributes ?? []).find(
           (item: { point?: unknown }) => item.point === AgentBlueprint,
         ) as { value: { createPayload: Record<string, unknown> } }
       ).value.createPayload.enable_codemode;
@@ -279,7 +279,7 @@ describe('its agent, created on a runtime', () => {
 describe('the preset, asked for the sidebar', () => {
   it('mounts the computer in the sidebar slot, and not unless asked', async () => {
     const name = '@datalayer/agent-plugin-app-computer-web-research';
-    const preset = appPreset(app({ shell: true }), { sidebar: true });
+    const preset = agentPreset(app({ shell: true }), { sidebar: true });
     expect(preset.plugins.map(plugin => plugin.name)).toContain(name);
     const reactor = buildReactorFromPlugins(preset.plugins);
     await reactor.start();
@@ -291,7 +291,7 @@ describe('the preset, asked for the sidebar', () => {
       ['app-computer', AgentSlots.sidebar],
     ]);
     expect(
-      appPreset(app({ shell: true })).plugins.some(plugin =>
+      agentPreset(app({ shell: true })).plugins.some(plugin =>
         plugin.name.includes('app-computer'),
       ),
     ).toBe(false);
@@ -302,7 +302,7 @@ describe('the computer view', () => {
   it('says there is no computer when every part is off, and asks nothing', async () => {
     const calls = runtime({});
     const { container } = await render(
-      <AppComputer app={app({})} workspace={workspace} />,
+      <AgentComputer app={app({})} workspace={workspace} />,
     );
     expect(container.textContent).toContain(COMPUTER_WORDS.none);
     expect(calls).toHaveLength(0);
@@ -348,7 +348,7 @@ describe('the computer view', () => {
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => undefined);
     const { container } = await render(
-      <AppComputer
+      <AgentComputer
         app={app({ files: true, shell: true })}
         workspace={workspace}
       />,
@@ -384,7 +384,7 @@ describe('the computer view', () => {
       await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
     }
     expect(calls.map(([url]) => url)).toContain(
-      'http://runtime.test/api/v1/apps/agents/web-research/computer/file?path=files%2Fa.csv',
+      'http://runtime.test/api/v1/agentspecs/agents/web-research/computer/file?path=files%2Fa.csv',
     );
     expect(created).toEqual(['blob:1']);
     expect(saved).toHaveBeenCalledTimes(1);
@@ -395,7 +395,7 @@ describe('the computer view', () => {
     /*
      * The runtimes' host is every runtime's, so a file served from it is
      * same-origin with every other runtime. The runtime says which host is
-     * kept for what applications serve (`servedFrom`), and the panel fetches
+     * kept for what agents serve (`servedFrom`), and the panel fetches
      * the file from that one: the same runtime, the same path, another name.
      * Its state and its directories are still read from the runtime itself.
      */
@@ -415,7 +415,7 @@ describe('the computer view', () => {
       'GET ': () => state(null, false, 'https://user-apps.datalayer.run'),
       'GET /files': () => files,
       // The file is asked of the other origin, so the stub sees its whole URL.
-      'GET https://user-apps.datalayer.run/api/v1/apps/agents/web-research/computer/file':
+      'GET https://user-apps.datalayer.run/api/v1/agentspecs/agents/web-research/computer/file':
         () => 'a,b',
     });
     URL.createObjectURL = vi.fn(() => 'blob:1');
@@ -424,7 +424,7 @@ describe('the computer view', () => {
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => undefined);
     const { container } = await render(
-      <AppComputer app={app({ files: true })} workspace={workspace} />,
+      <AgentComputer app={app({ files: true })} workspace={workspace} />,
     );
     const button = (label: string) =>
       [...container.querySelectorAll('button')].find(
@@ -436,7 +436,7 @@ describe('the computer view', () => {
     }
     const asked = calls.map(([url]) => String(url));
     expect(asked).toContain(
-      'https://user-apps.datalayer.run/api/v1/apps/agents/web-research/computer/file?path=files%2Fa.csv',
+      'https://user-apps.datalayer.run/api/v1/agentspecs/agents/web-research/computer/file?path=files%2Fa.csv',
     );
     expect(asked.some(url => url.startsWith('http://runtime.test/'))).toBe(
       true,
@@ -462,7 +462,7 @@ describe('the computer view', () => {
       },
     });
     const { container } = await render(
-      <AppComputer app={app({ shell: true })} workspace={workspace} />,
+      <AgentComputer app={app({ shell: true })} workspace={workspace} />,
     );
     const button = (label: string) =>
       [...container.querySelectorAll('button')].find(
@@ -531,7 +531,7 @@ describe('the computer view', () => {
     URL.createObjectURL = vi.fn(() => 'blob:shot');
     URL.revokeObjectURL = vi.fn();
     const { container } = await render(
-      <AppComputer app={app({ browse: true })} workspace={workspace} />,
+      <AgentComputer app={app({ browse: true })} workspace={workspace} />,
     );
     const settle = async () => {
       for (let i = 0; i < 6; i += 1) {
@@ -624,7 +624,7 @@ describe('the computer view', () => {
       'GET /files': () => ({ entries: [] }),
     });
     const { container } = await render(
-      <AppComputer app={app({ browse: true })} workspace={workspace} />,
+      <AgentComputer app={app({ browse: true })} workspace={workspace} />,
     );
     expect(container.textContent).toContain(COMPUTER_WORDS.noPage);
     for (const root of mounted.splice(0)) {
@@ -638,7 +638,7 @@ describe('the computer view', () => {
       'GET /files': () => ({ entries: [] }),
     });
     const again = await render(
-      <AppComputer app={app({ browse: true })} workspace={workspace} />,
+      <AgentComputer app={app({ browse: true })} workspace={workspace} />,
     );
     expect(again.container.textContent).toContain(COMPUTER_WORDS.noBrowser);
   });
@@ -650,7 +650,7 @@ describe('the computer view', () => {
       'GET /files': () => ({ entries: [] }),
     });
     const { container } = await render(
-      <AppComputer app={app({ files: true })} workspace={workspace} />,
+      <AgentComputer app={app({ files: true })} workspace={workspace} />,
     );
     expect(container.textContent).toContain(COMPUTER_WORDS.someoneHas);
     const labels = [...container.querySelectorAll('button')].map(
@@ -664,7 +664,7 @@ describe('the computer view', () => {
     iamStore.setState({ token: 'jwt' } as never);
     runtime({});
     const { container } = await render(
-      <AppComputer app={app({ shell: true })} workspace={workspace} />,
+      <AgentComputer app={app({ shell: true })} workspace={workspace} />,
     );
     expect(container.textContent).toContain('No GET ');
   });
@@ -673,7 +673,7 @@ describe('the computer view', () => {
     const calls = runtime({});
     const reason = 'No runtime available. At capacity.';
     const { container } = await render(
-      <AppComputer
+      <AgentComputer
         app={app({ shell: true })}
         workspace={
           {

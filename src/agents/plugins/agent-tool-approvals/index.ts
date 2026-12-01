@@ -10,7 +10,7 @@
  * held for a person's approval before it runs. Cast from the shared capacity
  * mould; the openers are the spec's own.
  *
- * @module apps/plugins/agent-tool-approvals
+ * @module agents/plugins/agent-tool-approvals
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

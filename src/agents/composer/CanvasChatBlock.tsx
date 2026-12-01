@@ -6,7 +6,7 @@
 /**
  * A chat's block on the Canvas: its face, its welcome,
  * its suggested questions, its commands and modes and its settings, edited where they are seen, in
- * the Appspec's own fields (`chatBlock`). The face is chosen with the
+ * the Agentspec's own fields (`chatBlock`). The face is chosen with the
  * profile's picker. Everything is a field or a button: nothing needs
  * a pointer.
  *
@@ -18,7 +18,7 @@
  * one action when it is empty. Every change goes through `onChange` at once,
  * so the page knows it has something to save.
  *
- * @module apps/composer/CanvasChatBlock
+ * @module agents/composer/CanvasChatBlock
  */
 
 import type { FormEvent, JSX, ReactNode } from 'react';
@@ -43,9 +43,9 @@ import {
   TerminalIcon,
 } from '@primer/octicons-react';
 import { PrincipalAvatarPicker } from '@datalayer/core/lib/components/principal';
-import type { AppSpec } from '../../types/agentspecs';
-import { AppAvatar, faceOfAppspec } from './AppAvatar';
-import type { AppDraft } from './draft';
+import type { AgentSpec } from '../../types/agentspecs';
+import { AgentAvatar, faceOfAgentspec } from './AgentAvatar';
+import type { AgentDraft } from './draft';
 import {
   ConfigAddButton,
   ConfigAddForm,
@@ -93,9 +93,9 @@ import {
 } from './chatBlock';
 
 export type CanvasChatBlockProps = {
-  definition: AppDraft;
+  definition: AgentDraft;
   disabled?: boolean;
-  onChange: (next: AppDraft) => void;
+  onChange: (next: AgentDraft) => void;
 };
 
 /** The cards, each the place its refusals are said. */
@@ -270,18 +270,18 @@ export function CanvasChatBlock({
 
   const spec = definition.spec;
   if (!spec) {
-    throw new Error('A chat is drawn from its Appspec.');
+    throw new Error('A chat is drawn from its Agentspec.');
   }
   const block = chatBlockOf(spec);
   const problems = chatBlockProblems(spec);
   const problemsAt = (where: string) =>
     problems.filter(found => found.where === where).map(found => found.problem);
-  const face = faceOfAppspec(spec);
+  const face = faceOfAgentspec(spec);
 
   /** Do it, or say why it cannot be done, in the card it was done in. */
   const attempt = (
     where: Concern,
-    work: (spec: AppSpec) => AppSpec,
+    work: (spec: AgentSpec) => AgentSpec,
     said = '',
   ): boolean => {
     try {
@@ -355,7 +355,7 @@ export function CanvasChatBlock({
               alignItems="center"
               gap={2}
             >
-              <AppAvatar face={face} size="medium" ring />
+              <AgentAvatar face={face} size="medium" ring />
               <PrincipalAvatarPicker
                 value={block.avatar || undefined}
                 disabled={disabled}

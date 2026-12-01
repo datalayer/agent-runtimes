@@ -6,7 +6,7 @@
 /**
  * Terra's satellite scenes (`show_scenes`), read. Pure.
  *
- * @module apps/plugins/earth-scenes/read
+ * @module agents/plugins/earth-scenes/read
  */
 
 import {

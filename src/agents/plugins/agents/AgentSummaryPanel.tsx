@@ -15,7 +15,7 @@
  * Assembled here instead, from the sandbox service and the workspace context,
  * and contributed to the workspace's own header like every other control.
  *
- * @module apps/plugins/agents/AgentSummaryPanel
+ * @module agents/plugins/agents/AgentSummaryPanel
  */
 
 import type { JSX } from 'react';

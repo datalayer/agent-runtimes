@@ -263,7 +263,7 @@ export interface InputPromptProps {
   /**
    * Whether the MCP and skills shortcuts are repeated inside the prompt.
    *
-   * True by default. Anonymous applications keep the complete menus in the
+   * True by default. Anonymous agents keep the complete menus in the
    * footer but turn these compact prompt indicators off, leaving the writing
    * area visually quiet without hiding what the agent can use.
    */
@@ -354,7 +354,7 @@ export interface InputPromptProps {
   /** The MCP servers' live status, from the runtime's monitoring stream. */
   mcpStatusData?: McpToolsetsStatusResponse | null;
   /**
-   * An application's equipment (`useEquipment`): its MCP servers and skills
+   * An agent's equipment (`useEquipment`): its MCP servers and skills
    * as its runtime says them, each with its state and why one is off, and
    * its model, listed to read in the footer.
    */
@@ -496,7 +496,7 @@ export function InputPrompt({
   /*
    * The MCP servers and the skills, as rows: one source for the two dots
    * beside the send button and the two menus in the footer, which open the
-   * same overlay (the user, 19 November 2026). The application's equipment,
+   * same overlay (the user, 19 November 2026). The agent's equipment,
    * the runtime's servers and their status, and what the conversation
    * switched on.
    */
@@ -541,7 +541,7 @@ export function InputPrompt({
       ? { codemode: { enabled: codemodeEnabled, onToggle: onToggleCodemode } }
       : {}),
   };
-  /* An application's model, to read, where the model is not chosen. */
+  /* An agent's model, to read, where the model is not chosen. */
   const equipmentModelShown = Boolean(equipment) && !showModelSelector;
   /*
    * The suggestions control: the openers as a menu, when there are any.
@@ -784,7 +784,7 @@ export function InputPrompt({
                             />
                           )}
 
-                          {/* An application's model, to read. */}
+                          {/* An agent's model, to read. */}
                           {equipmentModelShown && equipment && (
                             <EquipmentModelMenu
                               equipment={equipment}

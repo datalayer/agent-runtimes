@@ -9,8 +9,8 @@
  *
  * ai-inference mints it (`POST /anonymous/token`) naming the visitor — the id
  * this tab keeps for them, so that a new token is the same visitor, whose
- * session, turns and rate it does not reset — and the one application it is
- * for: an example's id, or `at:<slug>` for an application at its address.
+ * session, turns and rate it does not reset — and the one agent it is
+ * for: an example's id, or `at:<slug>` for an agent at its address.
  * It lives minutes, so it is minted again before it runs out: what limits a
  * visitor is on the servers (turns a day, a session's minutes, a rate and a
  * ceiling for the day), not the life of a key.
@@ -21,7 +21,7 @@
  * Battle's scene reads the Battle from it (`fetchBattleToken`, and
  * `DatalayerVisitors.battle` for the members).
  *
- * @module apps/apps/visitorToken
+ * @module agents/agents/visitorToken
  */
 
 import { useEffect, useState } from 'react';
@@ -32,7 +32,7 @@ import { tokenLifetimeMs } from '../../runtimes/browser/anonymousToken';
 export type DatalayerVisitors = {
   /** The Anonymous Shared Runtime, as the chat addresses it. */
   url: string;
-  /** The application the visitor's token is for: an example's id, or `at:<slug>`. */
+  /** The agent the visitor's token is for: an example's id, or `at:<slug>`. */
   app: string;
   /** ai-inference, which mints the visitor's token. */
   inferenceUrl: string;
@@ -79,7 +79,7 @@ export type VisitorToken = {
   renewAt: number;
 };
 
-/** The body ai-inference is asked with: the application, the visitor once there is one, the Battle when it is played for one. */
+/** The body ai-inference is asked with: the agent, the visitor once there is one, the Battle when it is played for one. */
 export function visitorTokenRequest(
   app: string,
   visitor: string,
@@ -141,7 +141,7 @@ async function mintVisitorToken(
   };
 }
 
-/** Mint a visitor's token for an application — played for a Battle when `battle` names one; throws with ai-inference's sentence. */
+/** Mint a visitor's token for an agent — played for a Battle when `battle` names one; throws with ai-inference's sentence. */
 export async function fetchVisitorToken(
   inferenceUrl: string,
   app: string,
@@ -203,7 +203,7 @@ export async function fetchBattleToken(
 }
 
 /**
- * The visitor's token for an application while `visitors` is set: minted at
+ * The visitor's token for an agent while `visitors` is set: minted at
  * once and again before it runs out. `error` says why none could be had.
  */
 export function useVisitorToken(visitors: DatalayerVisitors | undefined): {
@@ -260,7 +260,7 @@ export function useVisitorToken(visitors: DatalayerVisitors | undefined): {
   return state;
 }
 
-/** What a token for an application at its address names: `at:<slug>`. */
+/** What a token for an agent at its address names: `at:<slug>`. */
 const AT_PREFIX = 'at:';
 
 /** The slug of an address, as ai-agents allows it. */
@@ -268,8 +268,8 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 
 /**
  * The agent of the Anonymous Shared Runtime a visitor's token reaches, as the
- * runtime names it (`agent_of` in `agent_runtimes.apps.anonymous_shared`): an
- * example's by its id, an application at its address by `at-<slug>`. The
+ * runtime names it (`agent_of` in `agent_runtimes.agents.anonymous_shared`): an
+ * example's by its id, an agent at its address by `at-<slug>`. The
  * chat speaks to that agent and to no other: the token reaches no other.
  *
  * @throws When `app` is an address with no valid slug.
@@ -280,7 +280,7 @@ export function visitorAgentOf(app: string): string {
   }
   const slug = app.slice(AT_PREFIX.length);
   if (!SLUG.test(slug)) {
-    throw new Error(`“${app}” is no application’s address.`);
+    throw new Error(`“${app}” is no agent’s address.`);
   }
   return `at-${slug}`;
 }
@@ -327,14 +327,14 @@ async function reached(
   return response;
 }
 
-/** The agent the Anonymous Shared Runtime holds for a visitor, and the application it runs. */
+/** The agent the Anonymous Shared Runtime holds for a visitor, and the agent it runs. */
 export type VisitorAgent = { agent: string; appId: string };
 
 /**
  * Ask the Anonymous Shared Runtime for the agent a visitor's token names, made
- * there if it is not (`POST /api/v1/apps/visitors/agent`): an
- * application at its address has its agent made as it is first opened, so
- * that the runtime holds the application before the page follows it.
+ * there if it is not (`POST /api/v1/agentspecs/visitors/agent`): an
+ * agent at its address has its agent made as it is first opened, so
+ * that the runtime holds the agent before the page follows it.
  * Throws with the runtime's sentence when it refuses.
  */
 export async function fetchVisitorAgent(
@@ -346,7 +346,7 @@ export async function fetchVisitorAgent(
   const response = await reached(
     fetcher,
     'The Anonymous Shared Runtime',
-    `${base}/api/v1/apps/visitors/agent`,
+    `${base}/api/v1/agentspecs/visitors/agent`,
     { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
   );
   const body = (await response.json().catch(() => ({}))) as {
@@ -357,16 +357,16 @@ export async function fetchVisitorAgent(
   if (!response.ok || !body.agent || !body.app_id) {
     throw new Error(
       body.detail ||
-        `The Anonymous Shared Runtime at ${base} did not make the application’s agent (HTTP ${response.status}).`,
+        `The Anonymous Shared Runtime at ${base} did not make the agent (HTTP ${response.status}).`,
     );
   }
   return { agent: body.agent, appId: body.app_id };
 }
 
 /**
- * The application's agent made on the Anonymous Shared Runtime for this visitor,
+ * The agent's base agent made on the Anonymous Shared Runtime for this visitor,
  * and checked to be the one the page runs: the agent the token reaches
- * (`visitorAgentOf`) running the application of `appId`. Throws with the
+ * (`visitorAgentOf`) running the agent of `appId`. Throws with the
  * sentence a visitor is told otherwise.
  */
 export async function ensureVisitorAgent(

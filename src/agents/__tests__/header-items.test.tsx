@@ -64,7 +64,7 @@ import { PAGE_TOOL_RESULTS } from '../toolCards/toolResults';
 import { UI_CATALOGUE } from '../../specs/ui';
 import { frontendToolName } from '../../tools/frontendToolNames';
 import { AGENTSPECS } from '../../specs/agents';
-import { agentAppspec } from '../AIApplication';
+import { specOfAgent } from '../Agent';
 import type { UiHeaderItemSpec } from '../../types/agentspecs';
 
 const HEADERS = [
@@ -170,7 +170,7 @@ describe('a header UI in the catalogue', () => {
   });
 
   // Its public demo names it too: held by agentspecs (`tests/test_ui_header.py`),
-  // and carried here by the applications' catalogue once it is regenerated
+  // and carried here by the agents' catalogue once it is regenerated
   // from the agentspecs release that has the header UIs.
   it.each(Object.entries(SEED))('%s names its header', (agent, [, ui]) => {
     expect(agentUiChoicesOf(agent).map(choice => choice.plugin)).toContain(ui);
@@ -186,9 +186,9 @@ describe('a header UI in the catalogue', () => {
   });
 
   it.each(Object.keys(SEED))(
-    'a person’s own %s, drawn as an application (the Personal pages), carries its header and mounts it',
+    'a person’s own %s, drawn as an agent (the Personal pages), carries its header and mounts it',
     agent => {
-      const app = agentAppspec(AGENTSPECS[agent]);
+      const app = specOfAgent(AGENTSPECS[agent]);
       const ui = SEED[agent][1];
       expect(app.ui.map(choice => choice.plugin)).toContain(ui);
       expect(

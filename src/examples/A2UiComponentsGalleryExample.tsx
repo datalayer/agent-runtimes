@@ -4,7 +4,7 @@
  */
 
 /**
- * A2UI Components Gallery, as a reactor application.
+ * A2UI Components Gallery, as a reactor agent.
  *
  * The scene lives in `./scenes/A2UiComponentsGalleryScene` and arrives as an A2UI scene
  * plugin — one workspace view, ordered ahead of the chat. The rest is the

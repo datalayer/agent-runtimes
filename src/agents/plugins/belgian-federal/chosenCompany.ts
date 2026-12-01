@@ -9,7 +9,7 @@
  * Kept in the page only — the agent is told by the person's turn — and gone
  * when the conversation starts over.
  *
- * @module apps/plugins/belgian-federal/chosenCompany
+ * @module agents/plugins/belgian-federal/chosenCompany
  */
 
 export type ChosenCompany = {

@@ -21,7 +21,7 @@
  * plugin contributes it to the manager's action slot now, so it appears and
  * disappears with the thing it opens.
  *
- * @module apps/plugins/plugins-panel
+ * @module agents/plugins/plugins-panel
  */
 
 import { definePlugin } from '@datalayer/reactor';
@@ -46,7 +46,7 @@ export const SIDEBAR_WIDTH = 420;
  * The generic graph plugin, which the Agent's own adapter wraps: by its name
  * (`GraphPlugin.name`), not its module — importing `@datalayer/reactor-graph`
  * for a string would bring ECharts to every workspace with this panel, and
- * to every one built by the preset, embedded applications too.
+ * to every one built by the preset, embedded agents too.
  * `plugins-panel.test` holds it to the plugin's own name.
  */
 export const REACTOR_GRAPH_PLUGIN_NAME = '@datalayer/reactor-graph';

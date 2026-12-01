@@ -25,7 +25,7 @@ import type { MessageHandler } from '../types';
 
 /**
  * Simulated AI responses for demo purposes.
- * In a real application, this would call your AI backend.
+ * In a real agent, this would call your AI backend.
  */
 const simulateAIResponse = async (
   message: string,

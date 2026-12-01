@@ -28,7 +28,7 @@
  * `/prompt` and `/new` commands and the **+** footer action — commands about
  * the composer, wherever it came from.
  *
- * @module apps/plugins/input-prompt
+ * @module agents/plugins/input-prompt
  */
 
 import type { JSX } from 'react';

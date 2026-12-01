@@ -43,7 +43,7 @@ export interface ICodeSandboxCellVariablesDialogProps {
   sessionContext?: ISessionContext;
 
   /**
-   * Application translator
+   * Agent translator
    */
   translator?: ITranslator;
 }

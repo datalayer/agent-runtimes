@@ -7,7 +7,7 @@
  * The agent chooser (the user, 28 November 2026: the landing's *Choose an
  * agent* moved into the agent's header): a plugin a host makes with the
  * agents it offers, by category, and what a choice does; its launcher, the
- * apps grid, sits at the trailing end of the chat's title bar
+ * agents grid, sits at the trailing end of the chat's title bar
  * (`AgentSlots.chatHeaderEnd`, after full screen, pinned) and opens them in
  * a modal dialog that keeps the focus inside, closes on Escape, the close
  * button or a click outside, gives the focus back to the launcher, and
@@ -84,11 +84,11 @@ function withPlatform(plugins: PluginRef[]) {
   return reactor;
 }
 
-/** The Shopper at work, as its application contributes it. */
-const shopperApplication = () =>
+/** The Shopper at work, as its agent contributes it. */
+const shopperAgent = () =>
   defineAgentCapacityPlugin({
     key: 'app-test',
-    displayName: 'Shopper application',
+    displayName: 'Shopper agent',
     description: 'The Shopper, for its agent.',
     specId: 'shopper:0.0.1',
   }) as PluginRef;
@@ -108,7 +108,7 @@ function chooser(
   onChoose: (agentId: string) => void = () => undefined,
   onOuterKey: () => void = () => undefined,
 ) {
-  withPlatform([shopperApplication()]);
+  withPlatform([shopperAgent()]);
   return themed(
     <div onKeyDown={onOuterKey}>
       <AgentChooser
@@ -168,7 +168,7 @@ describe('the chooser’s plugin', () => {
 
   it('draws its launcher through the slot', async () => {
     withPlatform([
-      shopperApplication(),
+      shopperAgent(),
       agentChooserPlugin({
         groups: GROUPS,
         onChoose: () => undefined,

@@ -11,7 +11,7 @@
  * (`agent_runtimes.tools.online_shop`); its operations, called over MCP or
  * PAP, answer the same `products`, `lines` and `total` without `shown`.
  *
- * @module apps/plugins/product-cards/read
+ * @module agents/plugins/product-cards/read
  */
 
 import {

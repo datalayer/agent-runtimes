@@ -6,18 +6,18 @@
 /**
  * The Canvas's palette, read from Reactor: the blocks the enabled
  * plugins contribute to `agent.canvas.block` (agent-runtimes'
- * `apps/plugins/canvas-blocks`), and nothing else — what the palette lists and
+ * `agents/plugins/canvas-blocks`), and nothing else — what the palette lists and
  * what *Add* offers.
  *
  * Which plugins are off is the organization's: IAM keeps the UI specs of
  * the catalogue an organization has turned off (`plugins_off`, catalogue ids
  * such as `a2ui`), its owner switches them on its settings' *Components* tab,
- * and an application reads the list of the organization of its Space. An
- * application in a personal Space has none off. What an application's page
+ * and an agent reads the list of the organization of its Space. An
+ * agent in a personal Space has none off. What an agent's page
  * uses from a plugin that is off is said by its instant checks
- * (`instantChecksOf`, agent-runtimes' `checkAppspec` given the list).
+ * (`instantChecksOf`, agent-runtimes' `checkAgentspec` given the list).
  *
- * @module apps/composer/canvasPalette
+ * @module agents/composer/canvasPalette
  */
 
 import {
@@ -44,7 +44,7 @@ export const paletteComponents = (
   return palette;
 };
 
-/** The organization of an application's Space, or '' for a personal Space or one not found. */
+/** The organization of an agent's Space, or '' for a personal Space or one not found. */
 export const organizationOfSpace = (
   spaces: readonly unknown[],
   spaceId: string | undefined,
@@ -81,7 +81,7 @@ export const pluginSwitches = (pluginsOff: readonly string[]): PluginSwitch[] =>
       const blocks = plugin.components.length;
       const says = on
         ? `On: its ${blocks} components are on the Canvas.`
-        : 'Off: its components are off the Canvas, and an application using one says so.';
+        : 'Off: its components are off the Canvas, and an agent using one says so.';
       return { plugin, on, says };
     });
 

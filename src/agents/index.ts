@@ -9,7 +9,7 @@
  * A host embeds the workspace through this surface — never by deep import — so
  * what is public is a decision rather than an accident of file layout.
  *
- * @module apps
+ * @module agents
  */
 
 // The contracts. A plugin depends on these and on the reactor, never on the shell.
@@ -244,42 +244,42 @@ export {
   type A2uiSceneOptions,
 } from './plugins/a2ui-scene';
 export {
-  APP_KIND_PATHS,
-  APP_PAGE_PLUGIN_NAME,
-  APP_PAGE_SURFACE,
-  AppPage,
-  appKindPaths,
-  appPageAction,
-  appPageData,
-  defineAppPagePlugin,
-  hasAppPage,
+  AGENT_KIND_PATHS,
+  AGENT_PAGE_PLUGIN_NAME,
+  AGENT_PAGE_SURFACE,
+  AgentInterfacePage,
+  agentKindPaths,
+  agentPageAction,
+  agentPageData,
+  defineAgentPagePlugin,
+  hasAgentPage,
   surfaceUnshown,
-  type AppKindPaths,
-  type AppPageAction,
-  type AppPageKind,
-  type AppPagePath,
+  type AgentKindPaths,
+  type AgentPageAction,
+  type AgentPageKind,
+  type AgentPagePath,
 } from './plugins/app-page';
 export {
-  appComponentsPluginName,
-  defineAppComponentsPlugin,
+  agentComponentsPluginName,
+  defineAgentComponentsPlugin,
   hasCustomComponents,
 } from './plugins/app-components';
 export {
-  APP_RULES_PLUGIN_NAME,
-  APP_RULES_WORDS,
-  AppRulesCard,
-  defineAppRulesPlugin,
+  AGENT_RULES_PLUGIN_NAME,
+  AGENT_RULES_WORDS,
+  AgentRulesCard,
+  defineAgentRulesPlugin,
 } from './plugins/app-rules';
 export {
-  APP_ACTIVITY_PLUGIN_NAME,
-  APP_ACTIVITY_WORDS,
-  AppActivity,
-  defineAppActivityPlugin,
+  AGENT_ACTIVITY_PLUGIN_NAME,
+  AGENT_ACTIVITY_WORDS,
+  AgentActivity,
+  defineAgentActivityPlugin,
 } from './plugins/app-activity';
 export {
-  APP_COMPUTER_PLUGIN_NAME,
-  AppComputer,
-  defineAppComputerPlugin,
+  AGENT_COMPUTER_PLUGIN_NAME,
+  AgentComputer,
+  defineAgentComputerPlugin,
 } from './plugins/app-computer';
 export {
   GraphViewPlugin,
@@ -353,26 +353,26 @@ export { AgentCommandsPlugin, COMMANDS_PLUGIN_NAME } from './plugins/commands';
 export { PromptPlugin, PROMPT_PLUGIN_NAME } from './plugins/prompt';
 // Agent, ready to drop into somebody else's page.
 export { AgentEmbed, type AgentEmbedProps } from './embed/AgentEmbed';
-// An application as a React component of the host's own page, in visitor,
-// runtime, server or Datalayer mode: what `<datalayer-app>` wraps.
+// An agent as a React component of the host's own page, in visitor,
+// runtime, server or Datalayer mode: what `<datalayer-agent>` wraps.
 export {
-  AIApplication,
-  AIApplicationSkeleton,
-  agentAppspec,
-  resolveAIApplication,
+  Agent,
+  AgentSkeleton,
+  specOfAgent,
+  resolveAgent,
   resolvedSpec,
   visitorApiOf,
   visitorInferenceOf,
-  type AIApplicationDatalayer,
-  type AIApplicationProps,
-  type AIApplicationRunsOn,
-  type AIApplicationRuntime,
-  type AIApplicationServer,
-  type AIApplicationAnonymousShared,
-  type ResolvedAIApplication,
-} from './AIApplication';
-// What an application is, from its spec's `presentation`, in the left panel:
-// a host's plugin, added to the application it shows.
+  type AgentOnDatalayer,
+  type AgentProps,
+  type AgentRunsOn,
+  type AgentOnRuntime,
+  type AgentOnServer,
+  type AgentAnonymousShared,
+  type ResolvedAgent,
+} from './Agent';
+// What an agent is, from its spec's `presentation`, in the left panel:
+// a host's plugin, added to the agent it shows.
 export {
   AgentPresentationPlugin,
   AGENT_PRESENTATION_PLUGIN_NAME,
@@ -389,25 +389,25 @@ export {
   type RuntimeAgentFound,
   type RuntimeSessions,
 } from './runtimeAgent';
-// An application in another product's page: the React component, the
-// `<datalayer-app>` element, and the snippet a host pastes.
+// An agent in another product's page: the React component, the
+// `<datalayer-agent>` element, and the snippet a host pastes.
 export {
-  AppEmbed,
-  AppFloating,
+  EmbeddedAgent,
+  AgentFloating,
   embedAssistantCharacter,
-  type AppEmbedProps,
-  type AppRendererExtras,
-  type AppFloatingProps,
+  type EmbeddedAgentProps,
+  type AgentRendererExtras,
+  type AgentFloatingProps,
   type EmbedSession,
   useEmbedSession,
   useHostBridge,
-} from './embed/AppEmbed';
+} from './embed/EmbeddedAgent';
 export {
   EMBED_SESSION_KEY_PREFIX,
   embedSessionKey,
   visitOfToken,
 } from './embed/embedSession';
-// The host page and an embedded application, talking.
+// The host page and an embedded agent, talking.
 export {
   HOST_CONTEXT_COMMAND,
   HOST_CONTEXT_TOOL,
@@ -424,14 +424,14 @@ export {
   fetchUserToken,
   signedUser,
   type SignedUserToken,
-  type AppEmbedHost,
+  type AgentEmbedHost,
   type HostEvent,
   type HostFunction,
   type HostQuestion,
 } from './embed/hostBridge';
 export {
-  defineDatalayerAppElement,
-  type DatalayerAppElementOptions,
+  defineDatalayerAgentElement,
+  type DatalayerAgentElementOptions,
 } from './embed/element';
 export {
   EMBED_ATTRIBUTES,
@@ -459,11 +459,11 @@ export { agentPlugins, type AgentPresetOptions } from './presets';
 // capability than assemble one.
 export { DocumentExtension, NotebookExtension } from './extensions';
 
-// Applications: what one does when its agent calls a tool — the rules a
+// Agents: what one does when its agent calls a tool — the rules a
 // person wrote, decided on what the tool does.
 export {
-  BEHAVIOURS as APP_BEHAVIOUR_ORDER,
-  DEFAULT_BEHAVIOURS as APP_DEFAULT_BEHAVIOURS,
+  BEHAVIOURS as AGENT_BEHAVIOUR_ORDER,
+  DEFAULT_BEHAVIOURS as AGENT_DEFAULT_BEHAVIOURS,
   behaviourFor,
   classesOf,
   isReadOnly,
@@ -471,27 +471,27 @@ export {
   toolEscalations,
   type BehaviourOptions,
   type ToolArguments,
-  APP_SCHEMA,
-  APPSPEC_KEY_ORDER,
-  DEFAULT_LAYOUTS as APP_DEFAULT_LAYOUTS,
-  dumpAppspec,
-  emptyAppspec,
-  parseAppspec,
-  AppRenderer,
-  checkApp,
-  checkAppspec,
+  AGENT_SCHEMA,
+  AGENTSPEC_KEY_ORDER,
+  DEFAULT_LAYOUTS as AGENT_DEFAULT_LAYOUTS,
+  dumpAgentspec,
+  emptyAgentspec,
+  parseAgentspec,
+  AgentRenderer,
+  checkAgent,
+  checkAgentspec,
   isOrganizationFrame,
   ORGANIZATION_FRAME_PREFIX,
-  type AppCheck,
+  type AgentCheck,
   type CheckContext,
-  defineAppPlugin,
-  type AppRendererProps,
-  type AppInstance,
-  appLayoutOptions,
-  readAppspecYaml,
-  writeAppspecYaml,
-  type ParsedAppspec,
-  appComponents,
+  defineAgentPlugin,
+  type AgentRendererProps,
+  type AgentInstance,
+  agentLayoutOptions,
+  readAgentspecYaml,
+  writeAgentspecYaml,
+  type ParsedAgentspec,
+  agentComponents,
   customComponentEntry,
   customComponentOf,
   customComponentProblems,

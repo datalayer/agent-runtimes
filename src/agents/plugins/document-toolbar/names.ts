@@ -6,7 +6,7 @@
 /**
  * The plugin's name, on its own — see the notebook toolbar's `names` module.
  *
- * @module apps/plugins/document-toolbar/names
+ * @module agents/plugins/document-toolbar/names
  */
 
 export const DOCUMENT_TOOLBAR_PLUGIN_NAME =

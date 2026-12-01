@@ -12,7 +12,7 @@
  * the items, the frontend tool `set_analysis_header` the agent sets them
  * with, and what each item tells the agent (`toolCards/headerItems`).
  *
- * @module apps/plugins/analysis-header
+ * @module agents/plugins/analysis-header
  */
 
 import { defineHeaderPlugin } from '../../toolCards/headerItems';

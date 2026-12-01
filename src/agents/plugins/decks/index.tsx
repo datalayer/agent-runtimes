@@ -27,7 +27,7 @@
  * `DeckViewPlugin` is the footer icon that switches to the deck, like the
  * notebook's and the document's.
  *
- * @module apps/plugins/decks
+ * @module agents/plugins/decks
  */
 
 import { ProjectIcon } from '@primer/octicons-react';

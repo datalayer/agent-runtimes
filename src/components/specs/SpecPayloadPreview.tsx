@@ -12,7 +12,7 @@
  * renderings of it would drift.
  *
  * The serialiser is deliberately small and local. A YAML library would be a
- * dependency for a read-only preview of data this application produced itself,
+ * dependency for a read-only preview of data this agent produced itself,
  * and the shapes here are plain objects, arrays, strings and numbers.
  *
  * @module components/specs/SpecPayloadPreview

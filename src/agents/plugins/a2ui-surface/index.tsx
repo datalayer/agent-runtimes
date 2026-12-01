@@ -28,7 +28,7 @@
  * renderer needs no example code at all; a host that wants to know what was
  * drawn or submitted asks for its own instance with callbacks.
  *
- * @module apps/plugins/a2ui-surface
+ * @module agents/plugins/a2ui-surface
  */
 
 import type { JSX } from 'react';
@@ -159,7 +159,7 @@ export function createA2uiSurfacePlugin(
     );
   }
 
-  // What an application's answer shows: its buttons press
+  // What an agent's answer shows: its buttons press
   // what the display offered, through the workspace's chat.
   function Answer({ display }: RendererProps): JSX.Element {
     return <AnswerShowsView display={display} send={send} />;

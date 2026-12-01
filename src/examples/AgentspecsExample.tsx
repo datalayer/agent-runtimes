@@ -208,7 +208,7 @@ const FILL_FRAME_PAGE_LAYOUT_SX = {
 } as const;
 
 // GitHub OAuth client ID - set via environment variable for security
-// For development, you can create a GitHub OAuth App at:
+// For development, you can create a GitHub OAuth Agent at:
 // https://github.com/settings/developers
 const GITHUB_CLIENT_ID =
   import.meta.env.VITE_GITHUB_CLIENT_ID || 'example-client-id';

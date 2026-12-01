@@ -6,9 +6,9 @@
 /**
  * The catalog of visual components, as the Composer reads it: the
  * components the enabled UI specs render, grouped as the palette shows them, and written as a node of an
- * application's surface.
+ * agent's surface.
  *
- * @module apps/composer/componentCatalog
+ * @module agents/composer/componentCatalog
  */
 
 import type { ComponentSpec } from '../../types/agentspecs';
@@ -22,7 +22,7 @@ export const COMPONENT_GROUPS: { category: string; label: string }[] = [
   { category: 'data', label: 'Data' },
   { category: 'media', label: 'Media' },
   { category: 'layout', label: 'Layout' },
-  // The components an application's developer wrote: its own.
+  // The components an agent's developer wrote: its own.
   { category: 'custom', label: 'Its own' },
 ];
 
@@ -72,7 +72,7 @@ export type SurfaceNode = {
 };
 
 /**
- * Nodes of an application's surface, in YAML: each one's id, the component
+ * Nodes of an agent's surface, in YAML: each one's id, the component
  * it is, and the properties set. Values are written as JSON, which YAML reads
  * as it is.
  */
@@ -90,7 +90,7 @@ export function nodesYaml(nodes: readonly SurfaceNode[]): string {
     .join('\n');
 }
 
-/** The component as a node of an application's surface, with what differs from its defaults. */
+/** The component as a node of an agent's surface, with what differs from its defaults. */
 export function surfaceNode(
   component: ComponentSpec,
   values: Record<string, unknown>,
@@ -103,7 +103,7 @@ export function surfaceNode(
   };
 }
 
-/** The component as a node of an application's surface, in YAML. */
+/** The component as a node of an agent's surface, in YAML. */
 export function surfaceNodeYaml(
   component: ComponentSpec,
   values: Record<string, unknown>,
@@ -145,7 +145,7 @@ export const pythonCallName = (componentId: string): string =>
   componentId.replace(/(?<!^)(?=[A-Z])/g, '_').toLowerCase();
 
 /**
- * Nodes of an application's surface as the Python that places them:
+ * Nodes of an agent's surface as the Python that places them:
  * one typed call each, `app.ui.<component>(id, **properties)`, its properties
  * typed from the catalog's JSON Schema — the schema the form and the Canvas
  * check against — and checked against it again when the call is made.

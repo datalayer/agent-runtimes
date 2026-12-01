@@ -11,7 +11,7 @@
  * person's next turn; nothing is reconciled in Odoo before. Draws
  * `show_reconciliation`.
  *
- * @module apps/plugins/bank-reconciliation
+ * @module agents/plugins/bank-reconciliation
  */
 
 import type { JSX } from 'react';

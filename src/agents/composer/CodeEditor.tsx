@@ -5,7 +5,7 @@
 
 /**
  * A code editor: CodeMirror 6 with the JSON, YAML or Python grammar, in
- * Primer's colours — what the Composer writes an Appspec and an `app.py` in.
+ * Primer's colours — what the Composer writes an Agentspec and an `app.py` in.
  *
  * Controlled from the outside like a text input — `value` in, `onChange`
  * out — so a host can put a fresh document in it (an agent rewrote the spec,
@@ -15,7 +15,7 @@
  * does, the editor never says back as a change what the host put in it — a
  * page that only opened would otherwise hold an edit nobody made.
  *
- * @module apps/composer/CodeEditor
+ * @module agents/composer/CodeEditor
  */
 
 import type { JSX } from 'react';
@@ -37,7 +37,7 @@ export type CodeEditorProps = {
   height?: string;
   ariaLabel?: string;
   readOnly?: boolean;
-  /** The grammar: JSON unless said, YAML — an application's spec — or Python, its `app.py`. */
+  /** The grammar: JSON unless said, YAML — an agent's spec — or Python, its `app.py`. */
   language?: 'json' | 'yaml' | 'python';
   /**
    * What the editor knows besides the grammar — completion, hover, lint.

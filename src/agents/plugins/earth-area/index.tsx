@@ -11,7 +11,7 @@
  * with or without the gateway's prefix). Nothing before a search. Brought by
  * the `earthdata` server.
  *
- * @module apps/plugins/earth-area
+ * @module agents/plugins/earth-area
  */
 
 import type { JSX } from 'react';

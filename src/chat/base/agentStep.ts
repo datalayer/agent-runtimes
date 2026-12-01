@@ -4,7 +4,7 @@
  */
 
 /**
- * A step of an application's code, shown in the conversation as it runs:
+ * A step of an agent's code, shown in the conversation as it runs:
  * the chain of thought.
  *
  * AG-UI's `STEP_STARTED` and `STEP_FINISHED` carry a step's name only; the

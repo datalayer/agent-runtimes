@@ -269,7 +269,7 @@ describe('switching the toolbar plugin off', () => {
   it('leaves the document with no toolbar to draw — the real plugin', async () => {
     const reactor = buildReactorFromPlugins([ChatPlugin, DocumentExtension]);
     reactor.start();
-    // Lazy, waiting on the editor's toolbar point. In the application a *read*
+    // Lazy, waiting on the editor's toolbar point. In the agent a *read*
     // fires that event — the editor renders, and looking at the point fetches
     // the plugin that fills it. Fired directly here because a read schedules
     // the load on a microtask and a dynamic import takes an unknown number of

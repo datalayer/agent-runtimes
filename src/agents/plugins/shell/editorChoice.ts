@@ -19,7 +19,7 @@
  * whether the choice came from the selector, `/editor`, or the generic
  * cycle command.
  *
- * @module apps/plugins/shell/editorChoice
+ * @module agents/plugins/shell/editorChoice
  */
 
 import {

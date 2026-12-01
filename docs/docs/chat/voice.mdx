@@ -211,7 +211,7 @@ that points at it. Deleting a person's conversations, a deployment's Reset
 and an entry past its day delete the sound with them; the bucket's own rule
 expires it at 30 days besides.
 
-`<datalayer-app>` is drawn in the host's page, so the page's
+`<datalayer-agent>` is drawn in the host's page, so the page's
 `Permissions-Policy` decides whether the microphone may be asked for. The
 snippet from *Ship* says so for an application that listens. When the policy
 refuses the microphone, the composer says so in a sentence.
@@ -238,7 +238,7 @@ be distributing it. Answers are spoken on the server, where it only runs.
 ## In a page
 
 `ChatBase`, `ChatFloating` and the workspace's chat (`ChatPlugin`'s
-`voice`, which `AppRenderer` sets from an Appspec) take a `voice`. The least
+`voice`, which `AgentRenderer` sets from an Appspec) take a `voice`. The least
 is the microphone alone, heard with the models on Datalayer's CDN:
 
 ```tsx
@@ -275,7 +275,7 @@ import { ChatFloating } from '@datalayer/agent-runtimes/lib/chat';
 />;
 ```
 
-An application's page has its voice from its Appspec: `AppRenderer` takes a
+An application's page has its voice from its Appspec: `AgentRenderer` takes a
 `speech` (`{ speechUrl, token }`, where the speech service is) and turns
 `interface.voice` into the chat's `voice` (`chatVoiceOf`); a host that gives
 no `speech` draws it without a voice. Its consent to the microphone is

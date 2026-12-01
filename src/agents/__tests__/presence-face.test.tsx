@@ -4,7 +4,7 @@
  */
 
 /**
- * An application's face in its chat, drawn in Fluent Emoji: the
+ * An agent's face in its chat, drawn in Fluent Emoji: the
  * same drawing on every platform, from Datalayer's bundle — in the header's
  * presence, in the empty state at the page's size, and on the embed's
  * bubble — and the system's emoji only for one Datalayer ships no drawing of.
@@ -42,7 +42,7 @@ async function settle(): Promise<void> {
   }
 }
 
-describe('an application’s face, in Fluent Emoji', () => {
+describe('an agent’s face, in Fluent Emoji', () => {
   it('draws the presence’s emoji as the Fluent drawing, at its size', async () => {
     await act(async () => {
       root.render(<PresenceFace face="👀" size={20} state="idle" />);
@@ -92,7 +92,7 @@ describe('an application’s face, in Fluent Emoji', () => {
       '<FaceDrawing face={presence.face} size={FACE_LARGE} />',
     );
     const embed = readFileSync(
-      join(__dirname, '..', 'embed/AppEmbed.tsx'),
+      join(__dirname, '..', 'embed/EmbeddedAgent.tsx'),
       'utf8',
     );
     expect(embed).toContain('<FluentEmoji emoji={emoji} size={20} label="" />');

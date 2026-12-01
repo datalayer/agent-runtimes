@@ -5,11 +5,11 @@
 
 /**
  * Markdown without markup: what every renderer of an agent's
- * words hands Streamdown, so that no markup a model or an application writes
+ * words hands Streamdown, so that no markup a model or an agent writes
  * reaches the page.
  *
  * Streamdown parses the HTML written in markdown (`rehype-raw`) and then
- * sanitizes it; sanitized markup still reaches the page — an application
+ * sanitizes it; sanitized markup still reaches the page — an agent
  * hosted on the platform's origin would draw what its model wrote. Here the
  * HTML is never parsed: each piece of it is shown as the text it is
  * (`<script>…</script>` reads as those characters), and the rest of

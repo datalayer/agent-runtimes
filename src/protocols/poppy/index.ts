@@ -26,7 +26,7 @@ export const PoppyPlugin = definePlugin({
   name: POPPY_PLUGIN,
   version: '1.0.0',
   description:
-    "Poppy: a person's agent at companies, and an application as a company, over the Poppy SDK.",
+    "Poppy: a person's agent at companies, and an agent as a company, over the Poppy SDK.",
   contributionPoints: [],
   contributes: [
     contribution(

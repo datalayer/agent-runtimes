@@ -4,7 +4,7 @@
  */
 
 /**
- * What an application's code asks, drawn from its display: a choice as buttons — a rule's prompt is Allow and Refuse — the
+ * What an agent's code asks, drawn from its display: a choice as buttons — a rule's prompt is Allow and Refuse — the
  * words as a field, a file chosen and uploaded first; each answer
  * pressed through the display's `act` as `reactor.answer`; answered, what answered it. The
  * `app-elements` plugin contributes the renderer for its type.
@@ -15,7 +15,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ANSWER_ACTION, type Display } from '@datalayer/reactor/ui';
 import {
-  AppElementsPlugin,
+  AgentElementsPlugin,
   QUESTION_DISPLAY_TYPE,
   QuestionView,
   questionOf,
@@ -187,7 +187,7 @@ describe('what the code asks', () => {
 
   it('is drawn by the renderer the app-elements plugin contributes', () => {
     const contributed = (
-      AppElementsPlugin as unknown as {
+      AgentElementsPlugin as unknown as {
         contributes?: { point: { id: string }; value: { type: string } }[];
       }
     ).contributes;

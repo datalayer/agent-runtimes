@@ -9,7 +9,7 @@
  * Split out so the button can name the view without importing the plugin that
  * declares it — which would be a cycle, since the plugin imports the button.
  *
- * @module apps/plugins/graph/viewType
+ * @module agents/plugins/graph/viewType
  */
 
 /** The view the graph plugin contributes. */

@@ -10,7 +10,7 @@
  * recommendations recorded (`record_recommendation`). Nothing before one.
  * Brought by the recommendation tools.
  *
- * @module apps/plugins/aws-savings-badge
+ * @module agents/plugins/aws-savings-badge
  */
 
 import type { JSX } from 'react';

@@ -21,7 +21,7 @@
  * <AgentEmbed plugins={[capacityPlugin, plugin]} … />
  * ```
  *
- * @module apps/plugins/chat-extras
+ * @module agents/plugins/chat-extras
  */
 
 import { contribution, definePlugin, signal } from '@datalayer/reactor';

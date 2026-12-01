@@ -5,7 +5,7 @@
 
 /**
  * The floating assistant is never drawn over the composer's voice controls.
- * On an application's page the character stands in the bottom-right
+ * On an agent's page the character stands in the bottom-right
  * corner, where the composer's session controls end: the microphone, the
  * voice menu and *Talk with it*. It took their clicks there (20 October
  * 2026, 1280×900); the band now ends where the character's clearance begins
@@ -44,7 +44,7 @@ async function voiceControls(page: Page): Promise<Locator[]> {
     timeout: 180_000,
   });
   const mic = page.locator('[data-voice-mic]:visible').first();
-  // Enabled once the application's runtime is assigned.
+  // Enabled once the agent's runtime is assigned.
   await expect(mic).toBeEnabled({ timeout: 180_000 });
   const controls = [mic, page.locator('[data-voice-menu]:visible').first()];
   const talk = page.locator('[data-hands-free-toggle]:visible').first();

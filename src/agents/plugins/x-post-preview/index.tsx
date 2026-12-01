@@ -9,7 +9,7 @@
  * against what X takes, the images, the post it answers, and the link
  * once out (`toolCards/postPreview`). Draws `post_to_x` and `reply_on_x`.
  *
- * @module apps/plugins/x-post-preview
+ * @module agents/plugins/x-post-preview
  */
 
 import type { JSX } from 'react';

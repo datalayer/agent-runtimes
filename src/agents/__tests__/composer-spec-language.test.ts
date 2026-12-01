@@ -4,7 +4,7 @@
  */
 
 /**
- * What the YAML editor knows of an Appspec: fields where
+ * What the YAML editor knows of an Agentspec: fields where
  * the cursor is, choices, references from the catalogues, meanings, and the
  * line a problem is on.
  */
@@ -19,7 +19,7 @@ import {
   lineOfProblem,
   referencesFor,
   schemaAt,
-} from '../composer/appSpecLanguage';
+} from '../composer/agentSpecLanguage';
 
 const DOC = [
   'schema: agent.app/v1',
@@ -51,7 +51,7 @@ const at = (line: number, column?: number) => {
 const labels = (line: number, column?: number) =>
   completionsAt(DOC, at(line, column)).options.map(o => o.label);
 
-describe('the YAML editor of an Appspec', () => {
+describe('the YAML editor of an Agentspec', () => {
   it('knows where the cursor is', () => {
     expect(contextAt(DOC, at(8))).toMatchObject({
       path: ['connections', ITEM],
@@ -190,9 +190,7 @@ describe('the YAML editor of an Appspec', () => {
     expect(
       lineOfProblem(DOC, 'There is no MCP server named “tavily:0.0.1”.'),
     ).toBe(7);
-    expect(
-      lineOfProblem(DOC, 'An application names who does the work.'),
-    ).toBeNull();
+    expect(lineOfProblem(DOC, 'An agent names who does the work.')).toBeNull();
   });
 
   /*

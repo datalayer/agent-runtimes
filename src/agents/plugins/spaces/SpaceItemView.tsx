@@ -13,7 +13,7 @@
  *
  * Loaded with the tab, not with the chat: the editors are heavy.
  *
- * @module apps/plugins/spaces/SpaceItemView
+ * @module agents/plugins/spaces/SpaceItemView
  */
 
 import { useCallback, useState, type JSX } from 'react';

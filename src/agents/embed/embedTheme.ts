@@ -6,10 +6,10 @@
 /**
  * The `agent` theme, carried inside the embed.
  *
- * The element draws the application in a shadow root: the host's styles do
- * not reach in, and the application's do not reach out. The theme travels
+ * The element draws the agent in a shadow root: the host's styles do
+ * not reach in, and the agent's do not reach out. The theme travels
  * with it as CSS custom properties, set on the theme provider's own element
- * inside that root — the `agent` theme's, with the application's accent over
+ * inside that root — the `agent` theme's, with the agent's accent over
  * it — and the theme's own stylesheet (its controls as pills) is
  * written into the root, scoped to that element, since a stylesheet in the
  * host's `<head>` does not cross into a shadow tree.
@@ -19,7 +19,7 @@
  * swapped wherever the theme names its own (`agentFontFamily`): the body, the
  * font stacks and every font shorthand.
  *
- * @module apps/embed/embedTheme
+ * @module agents/embed/embedTheme
  */
 
 import type { CSSProperties } from 'react';
@@ -31,7 +31,7 @@ import {
   themeAccentVars,
   type ThemeStyles,
 } from '@datalayer/primer-addons';
-import type { AppAccent, AppThemeVariant } from '../../types/agentspecs';
+import type { AgentAccent, AgentThemeVariant } from '../../types/agentspecs';
 import type { ThemeOverrides } from '../../types/chat';
 
 /** One mode's properties, with the theme's face replaced by the host's. */
@@ -53,7 +53,7 @@ function withFace(
 
 /** The face a theme names in a mode: `agent`'s own, or the theme's `fontFamily`. */
 function faceOf(
-  variant: AppThemeVariant,
+  variant: AgentThemeVariant,
   styles: Record<string, unknown>,
 ): string {
   if (variant === 'agent') {
@@ -64,17 +64,17 @@ function faceOf(
 
 /**
  * The accent over a theme, whichever theme (every theme since
- * 2026-10-07); none when neither the application nor the host names one —
+ * 2026-10-07); none when neither the agent nor the host names one —
  * the theme's own colours.
  */
 const accentOver = (
-  accent: AppAccent | undefined,
+  accent: AgentAccent | undefined,
   which: 'light' | 'dark',
 ): Record<string, string> => (accent ? themeAccentVars(accent, which) : {});
 
 /**
- * The theme as the embed wears it — `agent`, or the one the application
- * names — with the application's accent over it in both modes,
+ * The theme as the embed wears it — `agent`, or the one the agent
+ * names — with the agent's accent over it in both modes,
  * and the host's face when it named one.
  */
 export function embedThemeStyles({
@@ -82,9 +82,9 @@ export function embedThemeStyles({
   font = '',
   variant = 'agent',
 }: {
-  accent?: AppAccent;
+  accent?: AgentAccent;
   font?: string;
-  variant?: AppThemeVariant;
+  variant?: AgentThemeVariant;
 }): ThemeStyles {
   const base = getThemeConfig(variant).themeStyles;
   const mode = (which: 'light' | 'dark') => {
@@ -114,9 +114,9 @@ export function embedThemeOverrides({
   font = '',
   variant = 'agent',
 }: {
-  accent?: AppAccent;
+  accent?: AgentAccent;
   font?: string;
-  variant?: AppThemeVariant;
+  variant?: AgentThemeVariant;
 }): ThemeOverrides {
   const base = getThemeConfig(variant).themeStyles;
   const mode = (which: 'light' | 'dark'): Record<string, string> => {
@@ -135,9 +135,9 @@ export function embedThemeOverrides({
  * The element's own stylesheet, written into its shadow root.
  *
  * `all: initial` on the host: nothing the host page sets — a font, a colour,
- * a line height, a text alignment — is inherited by the application. The
+ * a line height, a text alignment — is inherited by the agent. The
  * theme's custom properties are set again inside, on the provider's element,
- * so a host's variable of the same name never reaches what the application
+ * so a host's variable of the same name never reaches what the agent
  * draws. A floating mode takes no room in the page: what it draws is fixed to
  * the viewport.
  *
@@ -159,11 +159,11 @@ export function embedShadowCss(themeCss?: string): string {
   width: 0;
   height: 0;
 }
-.datalayer-app-root,
-.datalayer-app-portal {
+.datalayer-agent-root,
+.datalayer-agent-portal {
   font-family: var(--fontStack-sansSerif, system-ui, sans-serif);
 }
-.datalayer-app-said {
+.datalayer-agent-said {
   font: 14px/1.5 system-ui, sans-serif;
   padding: 12px 16px;
   border: 1px solid #d0d7de;
@@ -171,7 +171,7 @@ export function embedShadowCss(themeCss?: string): string {
   color: #1f2328;
   background: #ffffff;
 }
-.datalayer-app-missing {
+.datalayer-agent-missing {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -186,7 +186,7 @@ export function embedShadowCss(themeCss?: string): string {
   line-height: 1.5;
   color: var(--fgColor-muted);
 }
-.datalayer-app-waiting {
+.datalayer-agent-waiting {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -195,21 +195,21 @@ export function embedShadowCss(themeCss?: string): string {
   border-radius: 12px;
   background: #ffffff;
 }
-.datalayer-app-waiting > span {
+.datalayer-agent-waiting > span {
   display: block;
   height: 14px;
   border-radius: 6px;
   background: #eaeef2;
-  animation: datalayer-app-pulse 1.4s ease-in-out infinite;
+  animation: datalayer-agent-pulse 1.4s ease-in-out infinite;
 }
-@keyframes datalayer-app-pulse {
+@keyframes datalayer-agent-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .datalayer-app-waiting > span { animation: none; }
+  .datalayer-agent-waiting > span { animation: none; }
 }
-iframe.datalayer-app-frame {
+iframe.datalayer-agent-frame {
   display: block;
   width: 100%;
   border: 0;

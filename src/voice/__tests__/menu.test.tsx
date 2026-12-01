@@ -211,7 +211,7 @@ describe('the composer’s voice menu', () => {
     expect(heldVoiceSettings().microphoneId).toBe('headset');
   });
 
-  it('offers no choice of answers where the application is silent', async () => {
+  it('offers no choice of answers where the agent is silent', async () => {
     draw({ ...SPEAKS, output: 'off' }, false);
     await open();
     expect(document.querySelector('[data-voice-output]')).toBeNull();
@@ -241,7 +241,7 @@ describe('the composer’s voice menu', () => {
     expect(document.querySelector('[data-voice-detect]')).toBeNull();
   });
 
-  it('gives every choice back to the application', async () => {
+  it('gives every choice back to the agent', async () => {
     keepVoiceSettings({ output: 'always', language: 'fr-FR' });
     draw(SPEAKS, true);
     expect(heard()).toBe('fr-FR always kokoro-ff-siwis');

@@ -10,7 +10,7 @@
  * goes through `configure-from-spec` — one way to reconfigure a running agent
  * rather than two that can disagree.
  *
- * @module apps/plugins/agents/AgentspecPicker
+ * @module agents/plugins/agents/AgentspecPicker
  */
 
 import type { JSX } from 'react';

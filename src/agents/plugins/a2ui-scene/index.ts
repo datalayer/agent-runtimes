@@ -16,7 +16,7 @@
  * The scene component itself stays with whoever owns the scene (the
  * examples own theirs); this module owns only the casting.
  *
- * @module apps/plugins/a2ui-scene
+ * @module agents/plugins/a2ui-scene
  */
 
 import type { ComponentType } from 'react';

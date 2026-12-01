@@ -5,7 +5,7 @@
 
 /**
  * The split: the conversation and the work side by side, one hairline
- * between them that a person drags (an Appspec's `layout: split`).
+ * between them that a person drags (an Agentspec's `layout: split`).
  *
  * The page layout's other arrangement. Where `page` puts the work on a sheet
  * and the conversation in a panel that opens when wanted, `split` keeps both
@@ -18,7 +18,7 @@
  * leaves the conversation is kept while the workspace is mounted. The page
  * opens at the theme's pace (`paneOpening`).
  *
- * @module apps/plugins/page-layout/SplitLayout
+ * @module agents/plugins/page-layout/SplitLayout
  */
 
 import type { JSX, KeyboardEvent, PointerEvent } from 'react';

@@ -4,18 +4,18 @@
  */
 
 /**
- * Applications in Agent: what an application does when its agent calls a tool.
+ * Agents in Agent: what an agent does when its agent calls a tool.
  *
- * @module apps/apps
+ * @module agents/agents
  */
 
 export * from './agent';
-export * from './AppBrowserSandbox';
-export * from './AppComposer';
-export * from './AppFeedback';
-export * from './AppKept';
-export * from './AppRenderer';
-export * from './appspec';
+export * from './AgentBrowserSandbox';
+export * from './AgentComposer';
+export * from './AgentFeedback';
+export * from './AgentKept';
+export * from './AgentRenderer';
+export * from './agentspec';
 export * from './browserSandbox';
 export * from './checks';
 export * from './composer';

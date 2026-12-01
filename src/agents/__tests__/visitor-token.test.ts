@@ -5,7 +5,7 @@
 
 /**
  * A visitor's token for the Anonymous Shared Runtime: asked of
- * ai-inference for one application, the tab's visitor kept so that a new
+ * ai-inference for one agent, the tab's visitor kept so that a new
  * token is the same visitor, and a refusal said in ai-inference's sentence.
  */
 
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe('a visitor token', () => {
-  it('names the application, and the visitor once there is one', () => {
+  it('names the agent, and the visitor once there is one', () => {
     expect(visitorTokenRequest('web-research', '')).toEqual({
       app: 'web-research',
     });
@@ -101,7 +101,7 @@ describe("a Battle's token", () => {
       ),
     );
 
-  it('names the Battle beside the application and the visitor', () => {
+  it('names the Battle beside the agent and the visitor', () => {
     expect(
       visitorTokenRequest('accounting', 'tab-0001-visitor', 'invoice-race'),
     ).toEqual({
@@ -195,13 +195,13 @@ const VISITORS = {
 const TOKEN_URL =
   'https://run1.datalayer.run/api/ai-inference/v1/anonymous/token';
 const AGENT_URL =
-  'https://run1.datalayer.run/api/anonymous-shared/v1/runtime/api/v1/apps/visitors/agent';
+  'https://run1.datalayer.run/api/anonymous-shared/v1/runtime/api/v1/agentspecs/visitors/agent';
 
 describe("a visitor's agent", () => {
   it('is the one the runtime names: an example by its id, an address by at-<slug>', () => {
     expect(visitorAgentOf('web-research')).toBe('web-research');
     expect(visitorAgentOf('at:d15-visitors')).toBe('at-d15-visitors');
-    expect(() => visitorAgentOf('at:')).toThrow('is no application’s address');
+    expect(() => visitorAgentOf('at:')).toThrow('is no agent’s address');
   });
 
   it('is asked of the Anonymous Shared Runtime with the visitor’s token', async () => {
@@ -260,7 +260,7 @@ describe("a visitor's agent", () => {
     ]);
   });
 
-  it('is made before the page follows it, and checked to run the application drawn', async () => {
+  it('is made before the page follows it, and checked to run the agent drawn', async () => {
     const fetcher = answers({
       [TOKEN_URL]: [200, { token: 'visitor-token', expires_in: 300 }],
       [AGENT_URL]: [200, { agent: 'at-desk', app_id: 'helpdesk' }],

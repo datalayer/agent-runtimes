@@ -12,7 +12,7 @@
  * recommendation's own card (Approve, Dismiss) is the A2UI surface
  * `record_recommendation` draws (`a2ui-surface`).
  *
- * @module apps/plugins/aws-savings
+ * @module agents/plugins/aws-savings
  */
 
 import type { JSX } from 'react';

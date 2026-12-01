@@ -8,7 +8,7 @@
  * `reduceConversation`'s state as the `DisplayItem`s `ChatMessageList`
  * renders, with what only the web holds beside them — what a message showed
  * and who said it (Reactor UI ops, RU-W), the steps of an
- * application's code, and what a message carried that the
+ * agent's code, and what a message carried that the
  * conversation does not keep (when it was said, a voice's metadata).
  *
  * The conversation is the reducer's; this only draws it. A turn that ended
@@ -38,7 +38,7 @@ type MessageItem = Extract<ConversationItem, { kind: 'message' }>;
 /** What a message carried that the conversation does not keep. */
 export type MessageExtras = Omit<ChatMessage, 'id' | 'role' | 'content'>;
 
-/** A step of an application's code, drawn after the row that was last when it began. */
+/** A step of an agent's code, drawn after the row that was last when it began. */
 export type StepRow = { item: ToolCallMessage; after: string | null };
 
 /** What only the web holds beside the conversation's rows. */
@@ -49,7 +49,7 @@ export type ChatLayer = {
   displays: ReadonlyMap<string, Display[]>;
   /** By message id: who said it (`meta`). */
   speakers: ReadonlyMap<string, MessageSpeaker>;
-  /** The steps of an application's code, in the order they began. */
+  /** The steps of an agent's code, in the order they began. */
   steps: readonly StepRow[];
 };
 

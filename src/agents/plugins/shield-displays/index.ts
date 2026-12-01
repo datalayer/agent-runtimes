@@ -17,7 +17,7 @@
  * it is. The web chat and the embed mount it through the preset; the phone
  * reads the same contract from `portable/displays`.
  *
- * @module apps/plugins/shield-displays
+ * @module agents/plugins/shield-displays
  */
 
 import { createElement, type JSX } from 'react';

@@ -4,7 +4,7 @@
  */
 
 /**
- * `app-elements` — what an application's code opens beside the
+ * `app-elements` — what an agent's code opens beside the
  * conversation: `session.show(..., where="panel")` a side panel,
  * `where="page"` a page of its own over the workspace, each closed by the
  * code (`session.close`) or by the person. Inline, an element is a message,
@@ -17,7 +17,7 @@
  * what the code asks (`QuestionView`), drawn under the message that
  * asks it.
  *
- * @module apps/plugins/app-elements
+ * @module agents/plugins/app-elements
  */
 
 import {
@@ -29,15 +29,16 @@ import { Renderers } from '@datalayer/reactor/ui';
 import { defineRenderer } from '@datalayer/reactor/ui/react';
 import { clearAgentElements } from '../../../chat/base/agentElement';
 import { AgentSlots } from '../../core';
-import { AppElements } from './AppElements';
+import { AgentElements } from './AgentElements';
 import { QUESTION_DISPLAY_TYPE, QuestionView } from './QuestionView';
 import { uiManifestOf } from '../../uiManifest';
 
-export const APP_ELEMENTS_PLUGIN_NAME = '@datalayer/agent-plugin-app-elements';
+export const AGENT_ELEMENTS_PLUGIN_NAME =
+  '@datalayer/agent-plugin-app-elements';
 
-/** The plugin that draws an application's side panel and pages. */
-export const AppElementsPlugin = definePlugin({
-  name: APP_ELEMENTS_PLUGIN_NAME,
+/** The plugin that draws an agent's side panel and pages. */
+export const AgentElementsPlugin = definePlugin({
+  name: AGENT_ELEMENTS_PLUGIN_NAME,
   ...uiManifestOf('app-elements'),
   contributes: [
     contribution(
@@ -51,7 +52,7 @@ export const AppElementsPlugin = definePlugin({
       {
         id: 'app-elements',
         slot: AgentSlots.root,
-        Component: AppElements as never,
+        Component: AgentElements as never,
       },
     ],
   }),
@@ -59,10 +60,14 @@ export const AppElementsPlugin = definePlugin({
   register: () => clearAgentElements,
 }) as unknown as ReactorPlugin<Record<string, never>, unknown, unknown>;
 
-export { AppElements, APP_PANEL_WIDTH, elementsByPlace } from './AppElements';
+export {
+  AgentElements,
+  AGENT_PANEL_WIDTH,
+  elementsByPlace,
+} from './AgentElements';
 export {
   QUESTION_DISPLAY_TYPE,
   QuestionView,
   questionOf,
 } from './QuestionView';
-export default AppElementsPlugin;
+export default AgentElementsPlugin;

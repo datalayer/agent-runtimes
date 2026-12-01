@@ -22,7 +22,7 @@
  * A component rather than part of the switchable service, because launching is
  * a hook and a service is not a React thing. It renders nothing.
  *
- * @module apps/plugins/agents/DatalayerAgentBridge
+ * @module agents/plugins/agents/DatalayerAgentBridge
  */
 
 import type { JSX } from 'react';
@@ -37,7 +37,7 @@ import {
 } from '../../agents/visitorToken';
 import { AGENTSPECS } from '../../../specs/agents/agents';
 import { IDLE_SANDBOX_TARGET_SIGNAL } from '../../core';
-import { appLaunchOf } from './appLaunch';
+import { agentLaunchOf } from './agentLaunch';
 import {
   AGENTS_PLUGIN_NAME,
   DEFAULT_DATALAYER_AGENTSPEC,
@@ -65,16 +65,17 @@ export function DatalayerAgentBridge(): JSX.Element | null {
   const onDatalayer = target === 'datalayer';
 
   /*
-   * On the Anonymous Shared Runtime, the application's agent made before the page
-   * follows it: an application at its address has none until
+   * On the Anonymous Shared Runtime, the agent's base agent made before the page
+   * follows it: an agent at its address has none until
    * a visitor opens it, and its runtime holds no plugin of it until then —
    * so the page's plugin of the pair would stand down and its chat
    * have nothing to speak to. Asked with a visitor's token, the runtime
    * makes it and says which agent it is; the runtime is reported only then,
    * and its refusal is said in its sentence.
    */
-  const visitorAppId = (createPayload?.app_spec as { id?: unknown } | undefined)
-    ?.id;
+  const visitorAgentId = (
+    createPayload?.app_spec as { id?: unknown } | undefined
+  )?.id;
   const [visitorAgent, setVisitorAgent] = useState<{
     ready?: boolean;
     error?: string;
@@ -84,10 +85,10 @@ export function DatalayerAgentBridge(): JSX.Element | null {
     if (!visitors || !onDatalayer) {
       return;
     }
-    if (typeof visitorAppId !== 'string' || !visitorAppId) {
+    if (typeof visitorAgentId !== 'string' || !visitorAgentId) {
       setVisitorAgent({
         error:
-          'A conversation without an account runs an application: none was given.',
+          'A conversation without an account runs an agent: none was given.',
       });
       return;
     }
@@ -102,7 +103,7 @@ export function DatalayerAgentBridge(): JSX.Element | null {
      * tried again; a refusal in the runtime's own sentence is said once.
      */
     const ask = () => {
-      ensureVisitorAgent(visitors, visitorAppId)
+      ensureVisitorAgent(visitors, visitorAgentId)
         .then(() => {
           if (current) {
             setVisitorAgent({ ready: true });
@@ -138,7 +139,7 @@ export function DatalayerAgentBridge(): JSX.Element | null {
     visitors?.url,
     visitors?.app,
     visitors?.inferenceUrl,
-    visitorAppId,
+    visitorAgentId,
     onDatalayer,
   ]);
 
@@ -163,11 +164,11 @@ export function DatalayerAgentBridge(): JSX.Element | null {
    * spec id in it and hands that over. Same thing, said in the place the
    * creation actually looks.
    */
-  // An application names its own agent and transport; a bare spec, the spec's.
+  // An agent names its own agent and transport; a bare spec, the spec's.
   const agentName =
     typeof createPayload?.name === 'string' ? createPayload.name : agentSpecId;
   /*
-   * AG-UI unless the application names another: the workspace's chat speaks
+   * AG-UI unless the agent names another: the workspace's chat speaks
    * AG-UI to an agent on a server (`/api/v1/ag-ui/<agent>/`). Left unsaid, a
    * bare spec's agent was created with the runtime's default, Vercel AI, and
    * every message the workspace sent it on Datalayer was a 404 (2026-10-12).
@@ -181,26 +182,29 @@ export function DatalayerAgentBridge(): JSX.Element | null {
       agentSpecId,
       model: AGENTSPECS[agentSpecId]?.model,
       description: AGENTSPECS[agentSpecId]?.description,
-      // An application's spec, when the workspace runs one.
+      // An agent's spec, when the workspace runs one.
       ...(createPayload ? { createPayload } : {}),
     }),
     [agentSpecId, agentName, protocol, createPayload],
   );
 
   /*
-   * The application the runtime is launched for: its Appspec
+   * The agent the runtime is launched for: its Agentspec
    * and where it runs, read from the payload its agent is created with — the
    * Studio's Preview, the hosted page signed in. Sent with the launch, so the
    * runtime is given the secrets its connections declare before its agent is
    * made; without it, a connection needing a secret is refused on the
    * runtime. A bare spec launches none.
    */
-  const appLaunch = useMemo(() => appLaunchOf(createPayload), [createPayload]);
+  const agentLaunch = useMemo(
+    () => agentLaunchOf(createPayload),
+    [createPayload],
+  );
 
   const { runtime, status, error } = useAgentRuntimes({
     agentSpecId,
     agentConfig,
-    ...(appLaunch ? { appLaunch } : {}),
+    ...(agentLaunch ? { agentLaunch } : {}),
     variant: 'cloud-pydanticai',
     autoStart: onDatalayer && !already,
     autoCreateAgent: onDatalayer && !already,

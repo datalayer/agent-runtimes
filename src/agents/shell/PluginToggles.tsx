@@ -14,7 +14,7 @@
  * Not part of the workspace itself — the workspace has one navigation element
  * and no settings tree. This belongs to the examples that demonstrate it.
  *
- * @module apps/shell/PluginToggles
+ * @module agents/shell/PluginToggles
  */
 
 import type { JSX } from 'react';

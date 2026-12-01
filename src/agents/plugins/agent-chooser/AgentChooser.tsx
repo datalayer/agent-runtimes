@@ -5,7 +5,7 @@
 
 /**
  * The agent chooser: a launcher at the trailing end of the chat's title bar,
- * the apps grid and *Choose an agent (N)*, that opens the agents a host
+ * the agents grid and *Choose an agent (N)*, that opens the agents a host
  * offers, under their categories, in a modal dialog. Choosing one closes it
  * and tells the host (`onChoose`, with the agent's id); the agent at work is
  * marked *Open now*.
@@ -23,7 +23,7 @@
  *
  * In its own file, loaded lazily: the plugin's module stays a manifest.
  *
- * @module apps/plugins/agent-chooser/AgentChooser
+ * @module agents/plugins/agent-chooser/AgentChooser
  */
 
 import {

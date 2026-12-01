@@ -10,7 +10,7 @@
  * only while a document is actually contributed, and requires the
  * input-prompt plugin, whose footer the icon sits in.
  *
- * @module apps/plugins/document-view
+ * @module agents/plugins/document-view
  */
 
 import { FileIcon } from '@primer/octicons-react';

@@ -6,7 +6,7 @@
 /**
  * The Shopper's comparison (`show_comparison`), read. Pure.
  *
- * @module apps/plugins/product-comparison/read
+ * @module agents/plugins/product-comparison/read
  */
 
 import {

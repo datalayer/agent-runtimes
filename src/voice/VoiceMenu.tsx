@@ -11,10 +11,10 @@
  * microphone, and *Keep speech on this device*. A voice whose licence asks
  * for it shows its attribution under its name (Siwis, CC BY 4.0). Each
  * choice is kept in the person's settings and heard at once by every chat
- * on the page; *Use the application's* forgets them all.
+ * on the page; *Use the agent's* forgets them all.
  *
- * When answers are heard is offered only where the application lets them be
- * heard: a menu may not turn on what the application turned off.
+ * When answers are heard is offered only where the agent lets them be
+ * heard: a menu may not turn on what the agent turned off.
  *
  * @module voice/VoiceMenu
  */
@@ -40,7 +40,7 @@ export interface VoiceMenuProps {
   /** The chat's voice as it is heard now (`settledVoice`). */
   voice: SettledVoice;
   /**
-   * The application lets its answers be heard (its own `output` is not
+   * The agent lets its answers be heard (its own `output` is not
    * `off`, and it names the speech service): the menu offers when.
    */
   answers: boolean;
@@ -252,7 +252,7 @@ export function VoiceMenu({
                 onSelect={() => keep({})}
                 data-voice-settings-reset=""
               >
-                Use the application’s
+                Use the agent’s
               </ActionList.Item>
             </>
           ) : null}

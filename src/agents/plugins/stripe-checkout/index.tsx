@@ -22,7 +22,7 @@
  *
  * Any other Stripe call keeps the chat's own row.
  *
- * @module apps/plugins/stripe-checkout
+ * @module agents/plugins/stripe-checkout
  */
 
 import type { JSX } from 'react';

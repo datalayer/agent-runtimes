@@ -4,14 +4,14 @@
  */
 
 /**
- * The record of an application, as ai-agents keeps it: what it
+ * The record of an agent, as ai-agents keeps it: what it
  * did, session by session, written by the runtime it ran on — read here for
  * its activity feed: the sessions, newest first, and what each
  * one did, step by step.
  *
  * Pure but for `fetch`: no React.
  *
- * @module apps/apps/records
+ * @module agents/agents/records
  */
 
 import { sessionPageOf, type SessionRow } from '../../portable/activity';
@@ -40,7 +40,7 @@ export type RecordKind =
   /** What one of its channels was sent, or why not. */
   | 'notification';
 
-/** One entry of an application's record. */
+/** One entry of an agent's record. */
 export type RecordEntry = {
   uid: string;
   sessionUid: string;
@@ -135,7 +135,7 @@ async function read(
     throw new Error('The record service is not configured.');
   }
   const response = await fetch(
-    `${context.aiAgentsUrl.replace(/\/+$/, '')}/api/ai-agents/v1/apps${path}`,
+    `${context.aiAgentsUrl.replace(/\/+$/, '')}/api/ai-agents/v1/agentspecs${path}`,
     {
       headers: context.token
         ? { Authorization: `Bearer ${context.token}` }
@@ -153,7 +153,7 @@ async function read(
 }
 
 /**
- * The sessions of an application, newest first, each as the record lists
+ * The sessions of an agent, newest first, each as the record lists
  * it (`sessionRowOf`: state, agent, title, lineage, turns). Real use only —
  * the sessions its tests ran are read apart — unless `tests` says
  * otherwise: `true` for the tests only, `null` for both. The first page;

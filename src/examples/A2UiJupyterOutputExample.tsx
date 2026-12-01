@@ -262,7 +262,7 @@ interface ExecutionPayload {
 
 /**
  * What the sandbox kernel returned, rendered through the same jupyter-react
- * Output component applications use for notebook output.
+ * Output component agents use for notebook output.
  */
 function JupyterOutputs({
   execution,

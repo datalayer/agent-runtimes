@@ -13,7 +13,7 @@
  * Draws `show_basket`, the items' photos in a row under it when they have
  * them.
  *
- * @module apps/plugins/shopping-basket
+ * @module agents/plugins/shopping-basket
  */
 
 import type { JSX } from 'react';

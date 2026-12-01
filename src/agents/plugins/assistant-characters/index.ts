@@ -11,7 +11,7 @@
  * jsDelivr when one is drawn. Disabled, they leave the catalogue; another
  * plugin may contribute others.
  *
- * @module apps/plugins/assistant-characters
+ * @module agents/plugins/assistant-characters
  */
 
 import {
@@ -36,7 +36,7 @@ import {
   assistantModel3D,
   type AssistantModel3D,
 } from '../../../chat/assistant/avatar3dModel';
-import type { AppAvatar } from '../../../types/agentspecs';
+import type { AgentAvatar } from '../../../types/agentspecs';
 import {
   AgentAssistantCharacter,
   type AssistantCharacterContribution,
@@ -153,7 +153,7 @@ export function assistantCharactersFrom(
 }
 
 /**
- * The character an application names, from what is contributed; an id no
+ * The character an agent names, from what is contributed; an id no
  * enabled plugin contributes is an error that says which ids there are.
  */
 export function assistantCharacterNamed(
@@ -184,7 +184,7 @@ export type AssistantCharacterChosen =
 
 /**
  * The avatar the floating assistant draws on a page: the one the
- * application's Appspec names (`interface.avatar`), which wins — a 3D model
+ * agent's Agentspec names (`interface.avatar`), which wins — a 3D model
  * drawn as it says, an id looked up — else the one the person chose in
  * their settings; else the paper clip — each id looked up in what the
  * enabled plugins contribute. An id no enabled plugin gives is not replaced
@@ -195,7 +195,7 @@ export function assistantCharacterFor(
     id: string;
     character: AssistantCharacter | AssistantCharacterData;
   }>,
-  choice: { app?: AppAvatar; person?: string },
+  choice: { app?: AgentAvatar; person?: string },
 ): AssistantCharacterChosen {
   if (typeof choice.app === 'object' && choice.app !== null) {
     const model = assistantModel3D(choice.app);
@@ -213,7 +213,7 @@ export function assistantCharacterFor(
   }
   const whose =
     saidBy === 'app'
-      ? 'This application names'
+      ? 'This agent names'
       : saidBy === 'person'
         ? 'Your settings name'
         : 'The default is';

@@ -11,7 +11,7 @@
  * here: the guardrail counts and refuses, this only reads it back. The
  * budgets are the spec's (`guardrails[].api_budget`, `apiBudgetOf`). Pure.
  *
- * @module apps/plugins/x-budget/xBudget
+ * @module agents/plugins/x-budget/xBudget
  */
 
 import { AGENTSPECS } from '../../../specs/agents';

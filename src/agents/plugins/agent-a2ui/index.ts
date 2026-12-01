@@ -10,7 +10,7 @@
  * and the answer arrives as an interactive A2UI surface, rendered in the
  * workspace's a2ui view. Cast from the shared capacity mould.
  *
- * @module apps/plugins/agent-a2ui
+ * @module agents/plugins/agent-a2ui
  */
 
 import { defineAgentCapacityPlugin } from '../agent-capacity';

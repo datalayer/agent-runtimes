@@ -4,7 +4,7 @@
  */
 
 /**
- * The rules of clean, held where an application's own chrome is
+ * The rules of clean, held where an agent's own chrome is
  * drawn: its reactions (the thumbs), the rail and the
  * split — line icons in the ink, no verdict's colour on a control, no
  * filled button beside the composer's, no gradient.
@@ -18,12 +18,12 @@ const source = (path: string) =>
   readFileSync(join(__dirname, '..', path), 'utf8');
 
 const CHROME = [
-  'apps/AppFeedback.tsx',
+  'agents/AgentFeedback.tsx',
   'shell/SidebarRail.tsx',
   'plugins/page-layout/SplitLayout.tsx',
 ];
 
-describe("an application's chrome, by the rules of clean", () => {
+describe("an agent's chrome, by the rules of clean", () => {
   it.each(CHROME)(
     '%s: no verdict colour, no filled button, no gradient',
     path => {
@@ -38,7 +38,7 @@ describe("an application's chrome, by the rules of clean", () => {
   );
 
   it('says a refused reaction in the ink, as an alert', () => {
-    const text = source('apps/AppFeedback.tsx');
+    const text = source('agents/AgentFeedback.tsx');
     expect(text).toMatch(
       /role="alert" sx=\{\{ fontSize: 0, color: 'fg.default' \}\}/,
     );

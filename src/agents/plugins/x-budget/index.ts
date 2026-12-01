@@ -12,7 +12,7 @@
  * budget. Never for an anonymous visitor (no token, no X): *Sign in to post
  * on X* is drawn locked in its place (`locked-ui`).
  *
- * @module apps/plugins/x-budget
+ * @module agents/plugins/x-budget
  */
 
 import { defineChromePlugin } from '../../toolCards/chrome';

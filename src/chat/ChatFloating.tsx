@@ -171,7 +171,7 @@ export interface ChatFloatingProps extends ChatCommonProps {
 
   /**
    * Properties laid over the theme the conversation wears, by mode — an
-   * application's accent: the chat sets its theme again inside
+   * agent's accent: the chat sets its theme again inside
    * it, so the accent the page around it set does not reach its bubbles.
    */
   themeOverrides?: ThemeOverrides;
@@ -254,7 +254,7 @@ export interface ChatFloatingProps extends ChatCommonProps {
     string | AssistantCharacter | AssistantCharacterData | AssistantModel3D;
 
   /**
-   * How the floating assistant's balloon shows the conversation (an Appspec's `interface.balloon`):
+   * How the floating assistant's balloon shows the conversation (an Agentspec's `interface.balloon`):
    * - 'history': every message, scrolled, under a header that counts them,
    *   the composer last; closed, the balloon lists the messages too.
    * - 'current': only what it says or does now — the answer being written,
@@ -899,7 +899,7 @@ export function ChatFloating({
   }, [viewMode, isMobile, isOpen, sidebarMount]);
 
   // For fixed (non-flow) panel mode, measure the host region so the docked
-  // panel aligns to the visible content area (below any app header) at full
+  // panel aligns to the visible content area (below any agent header) at full
   // height, and reserve horizontal space so the page content reflows to the
   // left instead of being covered like an overlay.
   const panelWidthPx =
@@ -1517,7 +1517,7 @@ export function ChatFloating({
                   }
                 : {
                     // Fixed panel aligned to the measured host region so it
-                    // docks below any app header at full content height,
+                    // docks below any agent header at full content height,
                     // instead of overlaying from the very top of the viewport.
                     top: panelHostRect ? `${panelHostRect.top}px` : 0,
                     right: panelHostRect ? `${panelHostRect.right}px` : 0,

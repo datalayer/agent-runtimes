@@ -6,7 +6,7 @@
 /**
  * The Shopper's basket (`show_basket`), read. Pure.
  *
- * @module apps/plugins/shopping-basket/read
+ * @module agents/plugins/shopping-basket/read
  */
 
 import {
