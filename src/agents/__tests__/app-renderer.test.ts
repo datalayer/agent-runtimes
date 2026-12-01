@@ -36,7 +36,7 @@ describe('the agent plugin', () => {
 
   it('creates the agent’s base agent with the agent in its payload', () => {
     const [blueprint] = contributed(plugin, AgentBlueprint);
-    expect(blueprint.value.specId).toBe('cog-crawler');
+    expect(blueprint.value.specId).toBe('web-research');
     expect(blueprint.value.createPayload.name).toBe('web-research');
     expect(blueprint.value.createPayload.app_spec).toEqual(
       dumpAgentspec(research),
@@ -64,18 +64,15 @@ describe('the agent plugin', () => {
   it('offers the agent’s starters on the empty chat', () => {
     const [suggestions] = contributed(plugin, AgentChatSuggestion);
     expect(suggestions.value.suggestions).toEqual(
-      research.interface.starters.map(starter => ({
-        text: starter.label,
-        message: starter.message,
+      research.suggestions.map(starter => ({
+        text: starter.summary,
+        message: starter.text,
       })),
     );
   });
 
   it('offers nothing when the agent has no starter, and names itself', () => {
-    const plain = defineAgentPlugin({
-      ...research,
-      interface: { ...research.interface, starters: [] },
-    });
+    const plain = defineAgentPlugin({ ...research, suggestions: [] });
     expect(contributed(plain, AgentChatSuggestion)).toEqual([]);
     // The name of the pair, which the runtime's plugin has too.
     expect(plugin.name).toBe('agent-app-web-research');
@@ -83,12 +80,10 @@ describe('the agent plugin', () => {
     expect(plugin.displayName).toBe('Web Research');
   });
 
-  it('names the agent without its version, a team when there is no agent', () => {
-    expect(agentIdOf({ agent: 'cog-crawler:0.0.1', team: '' })).toBe(
-      'cog-crawler',
-    );
-    expect(agentIdOf({ agent: '', team: 'jupyter:0.0.1' })).toBe('jupyter');
-    expect(agentIdOf({ agent: 'x', team: '' })).toBe('x');
+  it('names the agent it runs as without its version: the one it extends, else itself', () => {
+    expect(agentIdOf({ id: 'desk', extends: 'crawler:0.0.1' })).toBe('crawler');
+    expect(agentIdOf({ id: 'desk', extends: '' })).toBe('desk');
+    expect(agentIdOf({ id: 'desk', extends: 'x' })).toBe('x');
   });
 });
 

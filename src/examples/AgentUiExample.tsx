@@ -110,9 +110,9 @@ function Anatomy(): React.JSX.Element {
   }
   const rows: Array<[string, string]> = [
     ['Id', application.id],
-    ['Agent', String(application.agent || '—')],
+    ['Agent', String(application.extends || '—')],
     ['Layout', String(application.interface.layout || '—')],
-    ['Starters', String(application.interface.starters?.length ?? 0)],
+    ['Starters', String(application.suggestions?.length ?? 0)],
     [
       'UI plugins',
       (application.ui ?? []).map(choice => choice.plugin).join(', ') || '—',

@@ -16,18 +16,18 @@ import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
 import { readAgentspecYaml, writeAgentspecYaml } from '../agents/yaml';
 
 const FILE = `# The support desk of the Cloud product.
-schema: agent.app/v1
+schema: agent/v1
 id: support-desk
 name: Support Desk # shown in the header
 kind: chat
 emoji: "🛟"
 
-# Who does the work.
-agent: cog-crawler:0.0.1
+# What it is told.
+system_prompt: Answer from the documentation of the Cloud product.
 
-connections:
+mcp_servers:
   # Read only: it answers, it does not file.
-  - server: tavily:0.0.1
+  - tavily:0.0.1
   - server: google-workspace:0.0.1
     access: write
     only: ["*gmail*"] # mail, nothing else
@@ -38,13 +38,14 @@ rules:
     applies_to: send
     behaviour: ask_first
 
+suggestions:
+  - text: >-
+      How do I reset my password? I have lost the device I used to sign in with,
+      and the recovery address is one I no longer read.
+    summary: Reset my password
+
 interface:
   accent: sky
-  starters:
-    - label: Reset my password
-      message: >-
-        How do I reset my password? I have lost the device I used to sign in
-        with, and the recovery address is one I no longer read.
 `;
 
 const edit = (change: (app: AgentSpec) => void): string => {
@@ -60,14 +61,13 @@ describe('reading a YAML file', () => {
     expect(problems).toEqual([]);
     expect(app.name).toBe('Support Desk');
     expect(app.emoji).toBe('🛟');
-    expect(app.connections[1]).toEqual({
+    expect(app.mcpServers[1]).toEqual({
       server: 'google-workspace:0.0.1',
       access: 'write',
       as: 'owner',
       only: ['*gmail*'],
-      optional: false,
     });
-    expect(app.interface.starters[0].message).toBe(
+    expect(app.suggestions[0].text).toBe(
       'How do I reset my password? I have lost the device I used to sign in with, and the recovery address is one I no longer read.',
     );
   });
@@ -84,7 +84,7 @@ describe('reading a YAML file', () => {
 
   it('reads every agent of the catalogue from the file it would write', () => {
     for (const [id, source] of Object.entries(AGENT_SOURCES)) {
-      const text = writeAgentspecYaml(AGENT_CATALOGUE[id]);
+      const text = writeAgentspecYaml(parseAgentspec(source).app);
       const { app, problems } = readAgentspecYaml(text);
       expect(problems, id).toEqual([]);
       expect(dumpAgentspec(app), id).toEqual(source);
@@ -107,7 +107,7 @@ describe('writing into a file that exists', () => {
     for (const comment of [
       '# The support desk of the Cloud product.',
       '# shown in the header',
-      '# Who does the work.',
+      '# What it is told.',
       '# Read only: it answers, it does not file.',
       '# mail, nothing else',
       '# Never without me.',
@@ -120,33 +120,35 @@ describe('writing into a file that exists', () => {
     const written = edit(app => {
       app.interface.accent = 'rose';
     });
-    // `emoji` stays where it was written, before the agent, though the spec puts it last.
-    expect(written.indexOf('emoji:')).toBeLessThan(written.indexOf('agent:'));
+    // `emoji` stays where it was written, before its system prompt, though the spec puts it last.
+    expect(written.indexOf('emoji:')).toBeLessThan(
+      written.indexOf('system_prompt:'),
+    );
     expect(written).toContain('emoji: "🛟"');
     expect(written).toContain('only: ["*gmail*"]');
     expect(written).toContain('accent: rose');
     expect(written).toContain(
-      'message: >-\n        How do I reset my password? I have lost the device I used to sign in\n        with, and the recovery address is one I no longer read.',
+      'text: >-\n      How do I reset my password? I have lost the device I used to sign in with,\n      and the recovery address is one I no longer read.',
     );
   });
 
   it('keeps a comment with its item when the list grows or is reordered', () => {
     const written = edit(app => {
-      app.connections = [
+      app.mcpServers = [
         { server: 'slack:0.0.1', access: 'read', as: 'owner', only: [] },
-        app.connections[1],
-        app.connections[0],
+        app.mcpServers[1],
+        app.mcpServers[0],
       ];
     });
     const { app } = readAgentspecYaml(written);
-    expect(app.connections.map(connection => connection.server)).toEqual([
+    expect(app.mcpServers.map(connection => connection.server)).toEqual([
       'slack:0.0.1',
       'google-workspace:0.0.1',
       'tavily:0.0.1',
     ]);
     // The comment written on the mail connection is still on it.
     expect(written).toContain('only: ["*gmail*"] # mail, nothing else');
-    expect(written.indexOf('server: slack')).toBeLessThan(
+    expect(written.indexOf('slack:0.0.1')).toBeLessThan(
       written.indexOf('server: google-workspace'),
     );
   });
@@ -155,16 +157,17 @@ describe('writing into a file that exists', () => {
     const written = edit(app => {
       app.description = 'Answers questions about the Cloud product.';
       app.goal = '';
-      app.tests.cases = [{ ask: 'Hello?', expect: 'It greets.' }];
+      app.evals.cases = [{ ask: 'Hello?', expect: 'It greets.' }];
     });
     const keys = written
       .split('\n')
       .filter(line => /^[a-z_]+:/.test(line))
       .map(line => line.split(':')[0]);
-    // After `kind`, where the spec declares it — not at the end of the file.
-    expect(keys.indexOf('description')).toBe(keys.indexOf('kind') + 1);
-    expect(keys.indexOf('tests')).toBeGreaterThan(keys.indexOf('interface'));
-    expect(readAgentspecYaml(written).app.tests.cases).toHaveLength(1);
+    // After `name`, where the spec declares it (its kind, a chat, is the
+    // default) — not at the end of the file.
+    expect(keys.indexOf('description')).toBe(keys.indexOf('name') + 1);
+    expect(keys.indexOf('evals')).toBeGreaterThan(keys.indexOf('interface'));
+    expect(readAgentspecYaml(written).app.evals.cases).toHaveLength(1);
   });
 
   it('removes what is no longer said, and only that', () => {
@@ -202,11 +205,11 @@ describe('writing into a file that exists', () => {
         app.rules.reverse();
       },
       app => {
-        app.connections = [];
+        app.mcpServers = [];
         app.permissions.computer.browse = true;
       },
       app => {
-        app.interface.starters = [];
+        app.suggestions = [];
         app.interface.settings = {
           type: 'object',
           properties: {
@@ -233,11 +236,14 @@ describe('writing into a file that exists', () => {
 describe('what the review asked', () => {
   it('puts a new nested field where the spec puts it, not at the end', () => {
     const written = edit(app => {
-      app.interface.welcome = 'Ask me about the Cloud product.';
+      app.welcomeMessage = 'Ask me about the Cloud product.';
     });
-    const block = written.slice(written.indexOf('interface:'));
-    expect(block.indexOf('accent:')).toBeLessThan(block.indexOf('welcome:'));
-    expect(block.indexOf('welcome:')).toBeLessThan(block.indexOf('starters:'));
+    expect(written.indexOf('welcome_message:')).toBeLessThan(
+      written.indexOf('suggestions:'),
+    );
+    expect(written.indexOf('welcome_message:')).toBeGreaterThan(
+      written.indexOf('rules:'),
+    );
   });
 
   it('keeps a default its author wrote out, when nothing changed', () => {
@@ -246,8 +252,8 @@ describe('what the review asked', () => {
       'kind: chat\nenabled: true # on by default\n',
     )
       .replace(
-        '  - server: tavily:0.0.1\n',
-        '  - server: tavily:0.0.1\n    access: read\n',
+        '  - server: google-workspace:0.0.1\n    access: write\n',
+        '  - server: google-workspace:0.0.1\n    access: write\n    as: owner\n',
       )
       .concat('tags: []\n');
     const { app, problems } = readAgentspecYaml(spelled);
@@ -257,7 +263,7 @@ describe('what the review asked', () => {
     app.name = 'Help Desk';
     const changed = writeAgentspecYaml(app, spelled);
     expect(changed).toContain('enabled: true # on by default');
-    expect(changed).toContain('    access: read\n');
+    expect(changed).toContain('    as: owner\n');
     expect(changed).toContain('tags: []');
   });
 
@@ -277,8 +283,8 @@ describe('what the first save settles', () => {
       'name: Support Desk # shown',
       'name: Support Desk      # shown',
     ).replace(
-      'I have lost the device I used to sign in\n        with, and',
-      'I have lost the device\n        I used to sign in with, and',
+      'I have lost the device I used to sign in with,\n      and',
+      'I have lost the device\n      I used to sign in with, and',
     );
     expect(loose).not.toBe(FILE);
     const { app } = readAgentspecYaml(loose);
@@ -291,11 +297,11 @@ describe('what the first save settles', () => {
 describe('writing a file afresh', () => {
   it('writes the canonical document: the spec’s keys in the spec’s order', () => {
     const text = writeAgentspecYaml(AGENT_CATALOGUE['web-research']);
-    expect(text.startsWith('schema: agent.app/v1\nid: web-research\n')).toBe(
-      true,
+    expect(text.startsWith('schema: agent/v1\nid: web-research\n')).toBe(true);
+    expect(text.indexOf('\nname:')).toBeLessThan(
+      text.indexOf('\nsystem_prompt:'),
     );
-    expect(text.indexOf('\nkind:')).toBeLessThan(text.indexOf('\nagent:'));
-    expect(text.indexOf('\nconnections:')).toBeLessThan(
+    expect(text.indexOf('\nmcp_servers:')).toBeLessThan(
       text.indexOf('\ninterface:'),
     );
   });

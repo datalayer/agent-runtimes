@@ -109,7 +109,7 @@ describe('an agent’s launch from the browser', () => {
         creditsLimit: 10,
         appUid: '01APP',
       }),
-    ).rejects.toThrow(/01APP is launched without its Appspec/);
+    ).rejects.toThrow(/01APP is launched without its Agentspec/);
     expect(requestDatalayerAPI).not.toHaveBeenCalled();
   });
 
@@ -121,7 +121,7 @@ describe('an agent’s launch from the browser', () => {
         appSpec: APP,
         deploymentUid: '01DEPLOYMENT',
       }),
-    ).rejects.toThrow(/named without its application/);
+    ).rejects.toThrow(/named without its agent/);
     expect(requestDatalayerAPI).not.toHaveBeenCalled();
   });
 });

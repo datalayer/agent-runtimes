@@ -115,11 +115,23 @@ import { agentPluginPair } from './pluginPair';
 import { visitorAgentOf } from './visitorToken';
 import { defineAgentBrowserSandboxPlugin } from './AgentBrowserSandbox';
 import { browserSandboxNote, runsCodeInSandbox } from './browserSandbox';
+import { ownPromptOf, runsAsExtended } from './agent';
 import type { RuntimeEngine } from '../../specs/runtimeEngines';
 
-/** The id of an agent or a Cog, without its version. */
-export const agentIdOf = (app: Pick<AgentSpec, 'agent' | 'team'>): string => {
-  const reference = app.agent || app.team;
+/**
+ * The id of the agent it runs as, without its version: the one it extends
+ * (`runsAsExtended`), else itself.
+ */
+export const agentIdOf = (
+  app: Pick<AgentSpec, 'id' | 'extends'> &
+    Partial<Pick<AgentSpec, 'systemPromptAppend'>>,
+): string => {
+  const reference = runsAsExtended({
+    ...app,
+    systemPromptAppend: app.systemPromptAppend ?? '',
+  })
+    ? app.extends
+    : app.id;
   const at = reference.lastIndexOf(':');
   return at > 0 && reference.slice(at + 1).includes('.')
     ? reference.slice(0, at)
@@ -158,11 +170,6 @@ export function defineAgentPlugin(
     agentOnRuntime?: boolean;
   } = {},
 ): ReactorPlugin<Record<string, never>, unknown, unknown> {
-  if (!app.agent) {
-    throw new Error(
-      `“${app.name}” is run by a team, which the workspace does not run as an agent yet.`,
-    );
-  }
   const pair = agentPluginPair(app.id);
   return defineAgentCapacityPlugin({
     key: `app-${app.id}`,
@@ -186,15 +193,15 @@ export function defineAgentPlugin(
     },
     // Its starters, each under its category; with profiles, the
     // composer offers the profile's in their place.
-    suggestions: startersAsOpeners(shown.interface.starters),
+    suggestions: startersAsOpeners(shown.suggestions),
     // In the page, the agent is told what a runtime tells it: its own
     // spec's prompt, then the agent's instructions; on the
     // agent's model when it names one (`agents/agents/agent`). An agent
     // that computes in code is told where its code runs there, and where its
     // documents are (`browserSandbox`).
     instructions: runsCodeInSandbox(app)
-      ? [app.instructions, browserSandboxNote(app)].filter(Boolean).join('\n\n')
-      : app.instructions,
+      ? [ownPromptOf(app), browserSandboxNote(app)].filter(Boolean).join('\n\n')
+      : ownPromptOf(app),
     model: app.model,
     // Its modes and its profiles, as the session API
     // applies them: the profile's instructions and those of the options
@@ -343,7 +350,7 @@ export type AgentRendererProps = Omit<AgentEmbedProps, 'agentId'> & {
    * Where its voice runs, as its host knows it: the speech
    * service's origin and the token it is asked with, and the browser's
    * models (Datalayer's CDN when unsaid). Given, an agent whose
-   * `interface.voice` is on has the microphone in its composer and its
+   * `voice` is on has the microphone in its composer and its
    * answers heard; a host that gives none draws it without a voice.
    */
   speech?: Omit<ChatVoicePlace, 'consentKey' | 'language'>;
@@ -385,7 +392,7 @@ export type AgentLayoutOptions = Pick<
  * it; without one (a decision, whose page is the Studio's), the editors stay.
  */
 export function agentLayoutOptions(
-  app: Pick<AgentSpec, 'kind' | 'interface' | 'agent'>,
+  app: Pick<AgentSpec, 'kind' | 'interface' | 'extends'>,
 ): AgentLayoutOptions {
   const layout = app.interface.layout;
   if (layout === 'chat') {
@@ -503,7 +510,9 @@ export function agentPreset(
   const keptFromVisitor = visitor
     ? [
         ...(app.ui ?? []),
-        ...(app.agent ? agentUiChoicesOf(agentIdOf(app)) : []),
+        ...(app.extends
+          ? agentUiChoicesOf(agentIdOf({ id: app.extends, extends: '' }))
+          : []),
       ]
     : [];
   return {
@@ -818,7 +827,7 @@ export function AgentRenderer({
     try {
       return {
         voice: chatVoiceOf(
-          app.interface?.voice,
+          app.voice,
           {
             ...speech,
             consentKey: app.id,
@@ -837,7 +846,7 @@ export function AgentRenderer({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    JSON.stringify(app.interface?.voice ?? null),
+    JSON.stringify(app.voice ?? null),
     JSON.stringify(app.record?.include ?? null),
     visitor,
     app.id,
@@ -915,7 +924,7 @@ export function AgentRenderer({
         presence={{
           name: shown.name,
           face: app.emoji,
-          welcome: shown.interface.welcome || shown.description,
+          welcome: shown.welcomeMessage || shown.description,
           paused,
           onPresence,
           onSaying,

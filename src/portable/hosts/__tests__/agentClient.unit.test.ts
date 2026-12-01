@@ -630,7 +630,7 @@ describe("an application's starters", () => {
     const { calls, source } = startersOf({
       [`GET ${current}`]: () =>
         Response.json({
-          starters: [{ label: 'Compare', message: 'Compare the options.' }],
+          suggestions: [{ summary: 'Compare', text: 'Compare the options.' }],
         }),
     });
     await expect(source.startersOf('G', 'U', 'dep-1')).resolves.toEqual([
@@ -642,7 +642,7 @@ describe("an application's starters", () => {
     });
   });
 
-  it('refuses a runtime that answers no starters, or refuses, or an installation never bound', async () => {
+  it('refuses a runtime that answers no suggestions, or refuses, or an installation never bound', async () => {
     await expect(
       startersOf({
         [`GET ${current}`]: () => Response.json({ id: 'desk' }),

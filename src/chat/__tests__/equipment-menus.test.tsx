@@ -1122,9 +1122,9 @@ describe('the skills the generated specs name', () => {
       ),
     );
   };
-  const refs = [...named('agents/agents.ts'), ...named('cogs.ts')];
+  const refs = named('agents/agents.ts');
 
-  it('are named by the agents and the cogs', () => {
+  it('are named by the agents', () => {
     expect(refs.length).toBeGreaterThan(10);
     expect(refs).toContain('datalayer-memory-add:0.0.1');
     expect(refs).toContain('datalayer-whoami:1.0.0');
@@ -1236,7 +1236,7 @@ describe('the dots beside Send, or the footer (27 November 2026)', () => {
     );
     expect(prompt).toContain('showInlineEquipmentMenus = false,');
     const chat = readFileSync(
-      join(__dirname, '..', '..', 'apps', 'plugins', 'chat', 'ChatView.tsx'),
+      join(__dirname, '..', '..', 'agents', 'plugins', 'chat', 'ChatView.tsx'),
       'utf8',
     );
     expect(chat).toContain(

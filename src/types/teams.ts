@@ -93,17 +93,17 @@ export interface TeamAgentspec {
   ref?: string;
   /**
    * Agent catalogue reference, in place of `ref`: the member is that
-   * agent, with its agent, connections, rules and interface.
+   * agent whole, with its MCP servers, rules and interface.
    */
-  app?: string;
+  agent?: string;
   /**
-   * MCP server catalogue reference, in place of `ref` and `app`: the member
+   * MCP server catalogue reference, in place of `ref` and `agent`: the member
    * is that server, a system of the scene the others reach over MCP.
    * It asks nobody.
    */
   server?: string;
   /**
-   * Harness catalogue id, in place of `ref`, `app` and `server`: the member is
+   * Harness catalogue id, in place of `ref`, `agent` and `server`: the member is
    * that agent program over ACP behind the Shield — Claude Code, Codex, an
    * organization's own — asked over A2A or ACP.
    */
@@ -145,8 +145,8 @@ export interface TeamSupervisorSpec {
   name: string;
   /** Agent catalogue reference, `id` or `id:version`. */
   ref?: string;
-  /** Agent catalogue reference, in a team of agents. */
-  app?: string;
+  /** Agent catalogue reference: the supervisor is that agent whole. */
+  agent?: string;
   /** Model id, overriding the referenced agent's. */
   model?: string;
   /** What the supervisor is accountable for across the whole run. */

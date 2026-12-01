@@ -80,8 +80,8 @@ export type AgentspecSummary = {
   icon?: string;
   emoji?: string;
   color?: string;
-  /** The chat protocol the spec is written for: ``ag-ui`` or ``vercel-ai``. */
-  protocol?: string;
+  /** How a page reaches it: ``ag-ui`` or ``vercel-ai``. */
+  transport?: string;
 };
 
 /** A currently-registered/running agent from ``GET /api/v1/agents``. */
@@ -102,9 +102,9 @@ export type AgentTransport = 'ag-ui' | 'vercel-ai';
  * answered on an endpoint its chat never called.
  */
 export const transportForSpec = (spec: {
-  protocol?: string;
+  transport?: string;
 }): AgentTransport =>
-  spec.protocol === 'vercel-ai' || spec.protocol === 'vercel-ai-jupyter'
+  spec.transport === 'vercel-ai' || spec.transport === 'vercel-ai-jupyter'
     ? 'vercel-ai'
     : 'ag-ui';
 

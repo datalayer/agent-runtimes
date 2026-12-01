@@ -55,12 +55,13 @@ describe('the toolbox’s UI parts for an agent with an agent', () => {
   it('changes nothing without an agent, and adds nothing to the agent by itself', () => {
     expect(withAgentsOwnUiFirst(UI_PARTS, [])).toEqual(UI_PARTS);
     const app = emptyAgentspec('chat');
-    app.agent = 'shopper:0.0.1';
+    app.extends = 'shopper:0.0.1';
     // The agent lists what its kind is drawn with: no header until the Maker drops one.
     expect(app.ui.map(choice => choice.plugin)).not.toContain('shop-header');
-    const header = withAgentsOwnUiFirst(UI_PARTS, agentUiIdsOf(app.agent)).find(
-      part => plugin(part) === 'shop-header',
-    )!;
+    const header = withAgentsOwnUiFirst(
+      UI_PARTS,
+      agentUiIdsOf(app.extends),
+    ).find(part => plugin(part) === 'shop-header')!;
     const placed = withPartAdded(dumpAgentspec(app), header).data as {
       ui: Array<{ plugin: string }>;
     };

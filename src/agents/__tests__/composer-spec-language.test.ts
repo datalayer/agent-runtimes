@@ -22,12 +22,12 @@ import {
 } from '../composer/agentSpecLanguage';
 
 const DOC = [
-  'schema: agent.app/v1',
+  'schema: agent/v1',
   'id: desk',
   'name: Desk',
   'kind: chat',
-  'agent: cog-',
-  'connections:',
+  'extends: crawl',
+  'mcp_servers:',
   '  - server: tavily:0.0.1',
   '    access: ',
   'rules:',
@@ -54,7 +54,7 @@ const labels = (line: number, column?: number) =>
 describe('the YAML editor of an Agentspec', () => {
   it('knows where the cursor is', () => {
     expect(contextAt(DOC, at(8))).toMatchObject({
-      path: ['connections', ITEM],
+      path: ['mcp_servers', ITEM],
       mode: 'value',
       key: 'access',
     });
@@ -74,25 +74,25 @@ describe('the YAML editor of an Agentspec', () => {
     expect(contextAt(DOC, at(5))).toMatchObject({
       path: [],
       mode: 'value',
-      key: 'agent',
-      prefix: 'cog-',
+      key: 'extends',
+      prefix: 'crawl',
     });
   });
 
   it('completes the fields of the mapping the cursor is in', () => {
     expect(labels(17)).toEqual(
-      expect.arrayContaining(['layout', 'starters', 'settings', 'accent']),
+      expect.arrayContaining(['layout', 'commands', 'settings', 'accent']),
     );
     expect(labels(18, 0)).toEqual(
       expect.arrayContaining([
         'permissions',
-        'tests',
+        'evals',
         'record',
         'avatar',
         'banner',
       ]),
     );
-    expect(schemaAt(['connections', ITEM])?.properties).toHaveProperty('only');
+    expect(schemaAt(['mcp_servers', ITEM])?.properties).toHaveProperty('only');
   });
 
   it('completes a choice with its values, and a reference from its catalogue', () => {
@@ -103,9 +103,9 @@ describe('the YAML editor of an Agentspec', () => {
       'ask_first',
       'leave_to_me',
     ]);
-    expect(labels(5)).toEqual(expect.arrayContaining(['cog-crawler']));
+    expect(labels(5)).toEqual(expect.arrayContaining(['crawler']));
     expect(labels(15)).toEqual(expect.arrayContaining(['confidence-guard']));
-    expect(referencesFor(['connections', ITEM], 'server')).toEqual(
+    expect(referencesFor(['mcp_servers', ITEM], 'server')).toEqual(
       expect.arrayContaining(['tavily', 'slack']),
     );
     expect(referencesFor([], 'model').length).toBeGreaterThan(10);
@@ -185,7 +185,7 @@ describe('the YAML editor of an Agentspec', () => {
   it('puts a problem on its line', () => {
     expect(lineOfProblem(DOC, 'Line 3: bad indentation')).toBe(3);
     expect(
-      lineOfProblem(DOC, 'connections.0.access: is one of read, write.'),
+      lineOfProblem(DOC, 'mcp_servers.0.access: is one of read, write.'),
     ).toBe(8);
     expect(
       lineOfProblem(DOC, 'There is no MCP server named “tavily:0.0.1”.'),

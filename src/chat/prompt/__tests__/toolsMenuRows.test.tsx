@@ -80,7 +80,7 @@ describe('the tools menu’s frontend tools', () => {
         '..',
         '..',
         '..',
-        'apps',
+        'agents',
         'plugins',
         'chat',
         'ChatView.tsx',

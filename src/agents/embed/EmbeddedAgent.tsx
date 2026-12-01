@@ -191,7 +191,7 @@ export type EmbeddedAgentProps = {
   callToAction?: ChatCallToAction;
   /**
    * Where its voice runs: Datalayer's speech service and
-   * the browser's models, in every mode, when its Agentspec's `interface.voice`
+   * the browser's models, in every mode, when its Agentspec's `voice`
    * is on — the microphone in its composer, its answers heard, asked with
    * the conversation's own token. None, it is drawn without a voice.
    */
@@ -449,7 +449,7 @@ export function useHostBridge(
   const hostRef = useRef(host);
   hostRef.current = host;
   const bridge = app.deployment.embedded?.host;
-  const key = JSON.stringify([bridge ?? null, app.rules, app.connections]);
+  const key = JSON.stringify([bridge ?? null, app.rules, app.mcpServers]);
   // The host's plugin: the page's functions as its
   // commands, named for the agent by its agent tools bundle — made again
   // when what the Agentspec names, or the rules that decide them, change.
@@ -648,7 +648,7 @@ export function AgentFloating({
     },
     [bridge.onSaying],
   );
-  const welcome = app.interface.welcome || app.description;
+  const welcome = app.welcomeMessage || app.description;
   // A runtime is somebody's to pay for: on Datalayer, only for a visitor
   // Datalayer knows — said, and nothing launched, for one it does not.
   const token = useIAMStore(state => state.token);

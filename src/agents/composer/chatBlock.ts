@@ -9,8 +9,8 @@
  * what they may set, edited where they are seen.
  *
  * Every change is written into the fields the Agentspec already has, and
- * nowhere else: `avatar` (the face), `interface.welcome`,
- * `interface.starters` (`label`, `message`), `interface.commands` and
+ * nowhere else: `avatar` (the face), `welcome_message`,
+ * `suggestions` (`label`, `message`), `interface.commands` and
  * `interface.modes` and `interface.settings` — the JSON Schema
  * of a form, each setting one of its fields: a choice (`enum`), words,
  * on or off, or a number (`minimum`, `maximum`), with its `title` and its
@@ -31,7 +31,7 @@ import type {
   AgentModeOptionSpec,
   AgentModeSpec,
   AgentSpec,
-  AgentStarterSpec,
+  AgentSuggestionSpec,
 } from '../../types/agentspecs';
 
 /** The kinds of setting a Maker picks from: each a kind of field of the settings' form. */
@@ -230,7 +230,7 @@ export const CHAT_BLOCK_WORDS = {
 /** The parts of a chat a person meets first, as its spec holds them. */
 export type ChatBlock = {
   welcome: string;
-  starters: AgentStarterSpec[];
+  starters: AgentSuggestionSpec[];
   commands: AgentCommandSpec[];
   modes: AgentModeSpec[];
   settings: ChatSetting[];
@@ -240,8 +240,8 @@ export type ChatBlock = {
 /** What a chat's spec says it shows first. */
 export function chatBlockOf(spec: AgentSpec): ChatBlock {
   return {
-    welcome: spec.interface.welcome ?? '',
-    starters: spec.interface.starters ?? [],
+    welcome: spec.welcomeMessage ?? '',
+    starters: spec.suggestions ?? [],
     commands: spec.interface.commands ?? [],
     modes: spec.interface.modes ?? [],
     settings: settingsOfSpec(spec),
@@ -264,8 +264,10 @@ export const writeAvatar = (spec: AgentSpec, avatar: string): AgentSpec => ({
 });
 
 /** What it says first. */
-export const writeWelcome = (spec: AgentSpec, welcome: string): AgentSpec =>
-  withInterface(spec, { welcome });
+export const writeWelcome = (spec: AgentSpec, welcome: string): AgentSpec => ({
+  ...spec,
+  welcomeMessage: welcome,
+});
 
 /** One item of a list moved by one place; refused past either end. */
 function moved<T>(items: T[], index: number, delta: -1 | 1): T[] {
@@ -288,11 +290,11 @@ const at = <T>(items: T[], index: number): T => {
 /** A suggested question added: refused without both its words, or past six. */
 export function addStarter(
   spec: AgentSpec,
-  starter: AgentStarterSpec,
+  starter: AgentSuggestionSpec,
 ): AgentSpec {
-  const starters = spec.interface.starters ?? [];
-  const label = starter.label.trim();
-  const message = starter.message.trim();
+  const starters = spec.suggestions ?? [];
+  const label = (starter.summary ?? '').trim();
+  const message = starter.text.trim();
   if (!label || !message) {
     throw new Error(
       'A suggested question needs the words on its button and the message it sends.',
@@ -305,43 +307,49 @@ export function addStarter(
   }
   if (
     starters.some(
-      other => other.label.trim().toLowerCase() === label.toLowerCase(),
+      other =>
+        (other.summary ?? '').trim().toLowerCase() === label.toLowerCase(),
     )
   ) {
     throw new Error(`There is already a suggested question “${label}”.`);
   }
-  return withInterface(spec, { starters: [...starters, { label, message }] });
+  return {
+    ...spec,
+    suggestions: [...starters, { text: message, summary: label }],
+  };
 }
 
 /** A suggested question changed in place. */
 export function writeStarter(
   spec: AgentSpec,
   index: number,
-  patch: Partial<AgentStarterSpec>,
+  patch: Partial<AgentSuggestionSpec>,
 ): AgentSpec {
-  const starters = spec.interface.starters ?? [];
+  const starters = spec.suggestions ?? [];
   const next = { ...at(starters, index), ...patch };
-  return withInterface(spec, {
-    starters: starters.map((starter, i) => (i === index ? next : starter)),
-  });
+  return {
+    ...spec,
+    suggestions: starters.map((starter, i) => (i === index ? next : starter)),
+  };
 }
 
 export const removeStarter = (spec: AgentSpec, index: number): AgentSpec => {
-  const starters = spec.interface.starters ?? [];
+  const starters = spec.suggestions ?? [];
   at(starters, index);
-  return withInterface(spec, {
-    starters: starters.filter((_, i) => i !== index),
-  });
+  return {
+    ...spec,
+    suggestions: starters.filter((_, i) => i !== index),
+  };
 };
 
 export const moveStarter = (
   spec: AgentSpec,
   index: number,
   delta: -1 | 1,
-): AgentSpec =>
-  withInterface(spec, {
-    starters: moved(spec.interface.starters ?? [], index, delta),
-  });
+): AgentSpec => ({
+  ...spec,
+  suggestions: moved(spec.suggestions ?? [], index, delta),
+});
 
 /**
  * The name a new setting is read by: its label in lower-case letters, digits
@@ -751,13 +759,13 @@ export function chatBlockProblems(
     });
   });
   starters.forEach((starter, index) => {
-    if (!starter.label.trim()) {
+    if (!(starter.summary ?? '').trim()) {
       problems.push({
         where: `starter:${index}`,
         problem: 'Its button has no words.',
       });
     }
-    if (!starter.message.trim()) {
+    if (!starter.text.trim()) {
       problems.push({
         where: `starter:${index}`,
         problem: 'It sends no message.',

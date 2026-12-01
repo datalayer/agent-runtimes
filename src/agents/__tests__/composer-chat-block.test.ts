@@ -51,8 +51,8 @@ describe('a chat’s block, read from its spec', () => {
   it('reads the welcome, the suggested questions, the settings and the face the Agentspec holds', () => {
     const spec = interview();
     const block = chatBlockOf(spec);
-    expect(block.welcome).toBe(spec.interface.welcome);
-    expect(block.starters).toEqual(spec.interface.starters);
+    expect(block.welcome).toBe(spec.welcomeMessage);
+    expect(block.starters).toEqual(spec.suggestions);
     // Its settings are a form: each field, as the block edits it.
     expect(block.settings).toEqual([
       {
@@ -86,57 +86,57 @@ describe('edited in place, written into the Agentspec’s own fields', () => {
       writeWelcome(interview(), 'Hello. Ask me anything.'),
       'robot',
     );
-    expect(spec.interface.welcome).toBe('Hello. Ask me anything.');
+    expect(spec.welcomeMessage).toBe('Hello. Ask me anything.');
     expect(spec.avatar).toBe('robot');
   });
 
   it('adds, changes, moves and removes a suggested question', () => {
     let spec = emptyAgentspec('chat');
     spec = addStarter(spec, {
-      label: ' Pricing ',
-      message: ' What does it cost? ',
+      summary: ' Pricing ',
+      text: ' What does it cost? ',
     });
     spec = addStarter(spec, {
-      label: 'Refunds',
-      message: 'How do I get a refund?',
+      summary: 'Refunds',
+      text: 'How do I get a refund?',
     });
-    expect(spec.interface.starters).toEqual([
-      { label: 'Pricing', message: 'What does it cost?' },
-      { label: 'Refunds', message: 'How do I get a refund?' },
+    expect(spec.suggestions).toEqual([
+      { summary: 'Pricing', text: 'What does it cost?' },
+      { summary: 'Refunds', text: 'How do I get a refund?' },
     ]);
-    spec = writeStarter(spec, 0, { message: 'How much is it?' });
-    expect(spec.interface.starters[0]).toEqual({
-      label: 'Pricing',
-      message: 'How much is it?',
+    spec = writeStarter(spec, 0, { text: 'How much is it?' });
+    expect(spec.suggestions[0]).toEqual({
+      summary: 'Pricing',
+      text: 'How much is it?',
     });
     spec = moveStarter(spec, 1, -1);
-    expect(spec.interface.starters.map(starter => starter.label)).toEqual([
+    expect(spec.suggestions.map(starter => starter.summary)).toEqual([
       'Refunds',
       'Pricing',
     ]);
     spec = removeStarter(spec, 0);
-    expect(spec.interface.starters.map(starter => starter.label)).toEqual([
+    expect(spec.suggestions.map(starter => starter.summary)).toEqual([
       'Pricing',
     ]);
   });
 
   it('refuses a suggested question without both its words, twice the same, or past six', () => {
     let spec = emptyAgentspec('chat');
-    expect(() => addStarter(spec, { label: 'Pricing', message: ' ' })).toThrow(
+    expect(() => addStarter(spec, { summary: 'Pricing', text: ' ' })).toThrow(
       /needs the words on its button and the message/,
     );
     spec = addStarter(spec, {
-      label: 'Pricing',
-      message: 'What does it cost?',
+      summary: 'Pricing',
+      text: 'What does it cost?',
     });
     expect(() =>
-      addStarter(spec, { label: 'pricing', message: 'Again?' }),
+      addStarter(spec, { summary: 'pricing', text: 'Again?' }),
     ).toThrow(/already a suggested question/);
     for (let n = 1; n < MAX_STARTERS; n += 1) {
-      spec = addStarter(spec, { label: `Question ${n}`, message: `Ask ${n}` });
+      spec = addStarter(spec, { summary: `Question ${n}`, text: `Ask ${n}` });
     }
     expect(() =>
-      addStarter(spec, { label: 'One more', message: 'Ask' }),
+      addStarter(spec, { summary: 'One more', text: 'Ask' }),
     ).toThrow(/at most 6/);
     expect(() => moveStarter(spec, 0, -1)).toThrow(/already at that end/);
   });
@@ -144,11 +144,11 @@ describe('edited in place, written into the Agentspec’s own fields', () => {
   it('says on its block a suggested question emptied in place', () => {
     const spec = writeStarter(
       addStarter(emptyAgentspec('chat'), {
-        label: 'Pricing',
-        message: 'Cost?',
+        summary: 'Pricing',
+        text: 'Cost?',
       }),
       0,
-      { message: '' },
+      { text: '' },
     );
     expect(chatBlockProblems(spec)).toEqual([
       { where: 'starter:0', problem: 'It sends no message.' },
@@ -359,28 +359,30 @@ describe('one spec with the text', () => {
     let spec = interview();
     spec = writeWelcome(spec, 'Hello. I ask one question at a time.');
     spec = addStarter(spec, {
-      label: 'Pricing',
-      message: 'Interview me about pricing.',
+      summary: 'Pricing',
+      text: 'Interview me about pricing.',
     });
     spec = addSetting(spec, 'Tone', 'text');
     spec = writeSetting(spec, chatBlockOf(spec).settings.length - 1, {
       default: 'Warm',
     });
     const text = writeAgentspecYaml(spec);
-    expect(text).toContain('welcome: Hello. I ask one question at a time.');
-    expect(text).toContain('label: Pricing');
+    expect(text).toContain(
+      'welcome_message: Hello. I ask one question at a time.',
+    );
+    expect(text).toContain('summary: Pricing');
     expect(text).toContain('title: Tone');
     const read = readAgentYaml(text);
-    expect(read.app?.interface.welcome).toBe(spec.interface.welcome);
-    expect(read.app?.interface.starters).toEqual(spec.interface.starters);
+    expect(read.app?.welcomeMessage).toBe(spec.welcomeMessage);
+    expect(read.app?.suggestions).toEqual(spec.suggestions);
     expect(read.app?.interface.settings).toEqual(spec.interface.settings);
   });
 
   it('leaves an Agentspec its checks accept', () => {
     let spec = interview();
     spec = addStarter(spec, {
-      label: 'Pricing',
-      message: 'Interview me about pricing.',
+      summary: 'Pricing',
+      text: 'Interview me about pricing.',
     });
     spec = addSetting(spec, 'Tone', 'toggle');
     const text = writeAgentspecYaml(spec);

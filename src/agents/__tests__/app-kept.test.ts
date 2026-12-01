@@ -113,7 +113,7 @@ describe('what an agent keeps, before the first message', () => {
       ...emptyAgentspec('chat'),
       id: 'odd',
       name: 'Odd',
-      agent: 'cog-crawler:0.0.1',
+      extends: 'crawler:0.0.1',
       record: {
         keepFor: 'forever',
         retentionDays: 0,

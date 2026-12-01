@@ -35,16 +35,16 @@ import {
 import { formUiProblems, SETTING_INPUTS } from '../agents/settingsInputs';
 
 const BASE = {
-  schema: 'agent.app/v1',
+  schema: 'agent/v1',
   id: 'desk',
   name: 'Desk',
   kind: 'chat',
-  agent: 'cog-crawler:0.0.1',
+  extends: 'crawler:0.0.1',
 };
 
 const STARTERS = [
-  { label: 'Refund', message: 'I want a refund.', category: 'Billing' },
-  { label: 'Hello', message: 'Hello!' },
+  { text: 'I want a refund.', summary: 'Refund', category: 'Billing' },
+  { text: 'Hello!', summary: 'Hello' },
 ];
 
 const PROFILES = [
@@ -54,8 +54,8 @@ const PROFILES = [
     label: 'Sales',
     description: 'Plans and prices',
     model: 'bedrock:sales-one',
-    starters: [
-      { label: 'Pricing', message: 'What does it cost?', category: 'Plans' },
+    suggestions: [
+      { text: 'What does it cost?', summary: 'Pricing', category: 'Plans' },
     ],
   },
 ];
@@ -91,10 +91,10 @@ const SETTINGS_UI = {
 const TRANSLATIONS = {
   fr: {
     name: 'Bureau',
-    welcome: 'Bonjour',
-    starters: {
-      Refund: { label: 'Remboursement', message: 'Je veux être remboursé.' },
-      Pricing: { label: 'Tarifs' },
+    welcome_message: 'Bonjour',
+    suggestions: {
+      Refund: { summary: 'Remboursement', text: 'Je veux être remboursé.' },
+      Pricing: { summary: 'Tarifs' },
     },
     categories: { Billing: 'Facturation' },
     settings: { tone: { title: 'Ton', options: { warm: 'Chaleureux' } } },
@@ -107,8 +107,8 @@ const TRANSLATIONS = {
 
 const DESK = {
   ...BASE,
+  suggestions: STARTERS,
   interface: {
-    starters: STARTERS,
     modes: MODES,
     profiles: PROFILES,
     settings: SETTINGS,
@@ -129,7 +129,7 @@ describe('profiles, starters and settings', () => {
   it('are read and written as the spec says them', () => {
     const { app, problems } = parseAgentspec(DESK);
     expect(problems).toEqual([]);
-    expect(app.interface.starters).toEqual(STARTERS);
+    expect(app.suggestions).toEqual(STARTERS);
     expect(app.interface.profiles?.[1]).toEqual({
       ...PROFILES[1],
       instructions: '',
@@ -145,12 +145,12 @@ describe('profiles, starters and settings', () => {
   it('pick the first profile unless another is, and offer its starters, else the agent’s', () => {
     const app = parseAgentspec(DESK).app;
     expect(profileChoice(app)?.id).toBe('support');
-    expect(startersFor(app).map(s => s.label)).toEqual(['Refund', 'Hello']);
-    expect(startersFor(app, 'sales').map(s => s.label)).toEqual(['Pricing']);
+    expect(startersFor(app).map(s => s.summary)).toEqual(['Refund', 'Hello']);
+    expect(startersFor(app, 'sales').map(s => s.summary)).toEqual(['Pricing']);
     expect(() => profileChoice(app, 'buyer')).toThrow(
       'Desk has no profile “buyer”.',
     );
-    expect(startersAsOpeners(app.interface.starters)).toEqual([
+    expect(startersAsOpeners(app.suggestions)).toEqual([
       { text: 'Refund', message: 'I want a refund.', group: 'Billing' },
       { text: 'Hello', message: 'Hello!' },
     ]);
@@ -293,19 +293,19 @@ describe('an agent in the person’s language', () => {
     const french = translatedAgentspec(app, ['fr-FR', 'en']);
     expect(french.name).toBe('Bureau');
     expect(french.id).toBe('desk');
-    expect(french.interface.welcome).toBe('Bonjour');
-    expect(french.interface.starters).toEqual([
+    expect(french.welcomeMessage).toBe('Bonjour');
+    expect(french.suggestions).toEqual([
       {
-        label: 'Remboursement',
-        message: 'Je veux être remboursé.',
+        text: 'Je veux être remboursé.',
+        summary: 'Remboursement',
         category: 'Facturation',
       },
-      { label: 'Hello', message: 'Hello!' },
+      { text: 'Hello!', summary: 'Hello' },
     ]);
     expect(french.interface.profiles?.[1].label).toBe('Ventes');
-    expect(french.interface.profiles?.[1].starters[0]).toEqual({
-      label: 'Tarifs',
-      message: 'What does it cost?',
+    expect(french.interface.profiles?.[1].suggestions[0]).toEqual({
+      text: 'What does it cost?',
+      summary: 'Tarifs',
       category: 'Plans',
     });
     expect(french.interface.modes[0].label).toBe('Profondeur');
@@ -336,7 +336,7 @@ describe('an agent in the person’s language', () => {
   it('reads Support Desk in French', () => {
     const french = translatedAgentspec(AGENT_CATALOGUE['support-desk'], ['fr']);
     expect(french.name).toBe('Service client');
-    expect(french.interface.starters.map(s => s.category)).toEqual([
+    expect(french.suggestions.map(s => s.category)).toEqual([
       'Compte',
       'Commandes',
       'Compte',
@@ -361,14 +361,14 @@ describe('an agent in the person’s language', () => {
     expect(
       problems({
         fr: {
-          starters: { Nope: { label: 'Non' } },
+          suggestions: { Nope: { summary: 'Non' } },
           settings: { tone: { options: { cold: 'Froid' } } },
           modes: { depth: { options: { slow: { label: 'Lent' } } } },
           profiles: { c: { label: 'C' } },
         },
       }),
     ).toEqual([
-      'The translation “fr” translates what the agent does not say: the starter “Nope”, the option “slow” of “depth”, the profile “c”, the value “cold” of “tone”.',
+      'The translation “fr” translates what the agent does not say: the suggestion “Nope”, the option “slow” of “depth”, the profile “c”, the value “cold” of “tone”.',
     ]);
     expect(problems({}, { language: 'english' })).toEqual([
       '“english” is no language as BCP 47 tags it: `en`, `fr`, `pt-BR`.',

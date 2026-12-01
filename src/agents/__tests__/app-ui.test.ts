@@ -22,7 +22,8 @@ import {
   uiOf,
   uiProblems,
 } from '../agents/agentspec';
-import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import { AGENT_CATALOGUE, AGENT_SOURCES } from '../../specs/agentCatalogue';
+import { parseAgentspec } from '../agents/agentspec';
 import { UI_CATALOGUE } from '../../specs/ui';
 import { getFrontendToolSpec } from '../../specs/frontendTools';
 import type { AgentKind, AgentLayout, UiChoice } from '../../types/agentspecs';
@@ -64,24 +65,27 @@ describe('the UI plugins an agent is drawn with (R8)', () => {
     expect(uiProblems(app)).toEqual([]);
   });
 
-  it.each(Object.keys(AGENT_CATALOGUE))(
-    '%s lists what its spec says it is drawn with',
-    id => {
-      // A header UI is the agent's own addition (its agent's title
-      // bar), beside what its kind is drawn with; so is a page UI, which
-      // hands its agent the frontend tool set of its own id (a deck, a sheet),
-      // and the Composer's button, which a demo adds to show how it is built
-      // (21 November 2026).
-      expect(
-        AGENT_CATALOGUE[id].ui.filter(
-          choice =>
-            !UI_CATALOGUE[choice.plugin]?.header &&
-            !getFrontendToolSpec(choice.plugin) &&
-            // The notebook in the page is a page UI too: it binds the notebook tool sets to its tab.
-            choice.plugin !== 'page-notebook' &&
-            choice.plugin !== 'composer-portal',
-        ),
-      ).toEqual(uiOf(AGENT_CATALOGUE[id]));
-    },
-  );
+  // The agents that say their kind (what an application was before
+  // 1 December 2026): drawn with what their kind is drawn with.
+  it.each(
+    Object.keys(AGENT_CATALOGUE).filter(id => 'kind' in AGENT_SOURCES[id]),
+  )('%s lists what its spec says it is drawn with', id => {
+    // A header UI is the agent's own addition (its agent's title
+    // bar), beside what its kind is drawn with; so is a page UI, which
+    // hands its agent the frontend tool set of its own id (a deck, a sheet),
+    // and the Composer's button, which a demo adds to show how it is built
+    // (21 November 2026).
+    // As its file says it: the catalogue's is resolved over what it extends.
+    const own = parseAgentspec(AGENT_SOURCES[id]).app;
+    expect(
+      own.ui.filter(
+        choice =>
+          !UI_CATALOGUE[choice.plugin]?.header &&
+          !getFrontendToolSpec(choice.plugin) &&
+          // The notebook in the page is a page UI too: it binds the notebook tool sets to its tab.
+          choice.plugin !== 'page-notebook' &&
+          choice.plugin !== 'composer-portal',
+      ),
+    ).toEqual(uiOf(own));
+  });
 });

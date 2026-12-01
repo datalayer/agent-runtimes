@@ -258,7 +258,7 @@ describe('a host telling the page what its runtime holds', () => {
 describe('the editors give the same pair', () => {
   it('a spec, and the spec the Canvas writes back after an edit, are one pair', () => {
     for (const app of Object.values(AGENT_CATALOGUE)) {
-      if (!app.agent) {
+      if (!app.extends) {
         continue;
       }
       const text = writeAgentspecYaml(app);

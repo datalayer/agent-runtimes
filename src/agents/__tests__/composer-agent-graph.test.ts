@@ -36,7 +36,7 @@ const fresh = () =>
   dumpAgentspec({
     ...emptyAgentspec('chat'),
     name: 'Desk',
-    agent: 'desk-agent',
+    extends: 'desk-agent',
     instructions: 'Answer from the docs.',
   });
 

@@ -192,7 +192,7 @@ describe('the composer’s toolbar, read by name', () => {
 
   it('names an agent’s mode switch by its mode and the option it is on', () => {
     const app = parseAgentspec({
-      schema: 'agent.app/v1',
+      schema: 'agent/v1',
       id: 'desk',
       name: 'Desk',
       kind: 'chat',

@@ -940,12 +940,12 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       setModel(spec.model);
     }
     if (
-      spec.protocol === 'ag-ui' ||
-      spec.protocol === 'acp' ||
-      spec.protocol === 'vercel-ai' ||
-      spec.protocol === 'a2a'
+      spec.transport === 'ag-ui' ||
+      spec.transport === 'acp' ||
+      spec.transport === 'vercel-ai' ||
+      spec.transport === 'a2a'
     ) {
-      setTransport(spec.protocol);
+      setTransport(spec.transport);
     }
     setSelectedMcpServers(
       (spec.mcpServers || []).map(server => ({

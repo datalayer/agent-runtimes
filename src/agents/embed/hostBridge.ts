@@ -191,7 +191,7 @@ type HostCommand = ReactorCommand<
  * read at each call, so that what the page passes is the newest.
  */
 export function hostCommands(
-  app: Pick<AgentSpec, 'name' | 'connections' | 'rules' | 'deployment'>,
+  app: Pick<AgentSpec, 'name' | 'mcpServers' | 'rules' | 'deployment'>,
   host: () => AgentEmbedHost,
 ): HostCommand[] {
   const bridge = app.deployment.embedded?.host;
@@ -320,7 +320,7 @@ export function hostAgentTools(
  * runs. `null` for an agent with no host bridge.
  */
 export function hostPlugin(
-  app: Pick<AgentSpec, 'id' | 'name' | 'connections' | 'rules' | 'deployment'>,
+  app: Pick<AgentSpec, 'id' | 'name' | 'mcpServers' | 'rules' | 'deployment'>,
   host: () => AgentEmbedHost,
 ): ReactorPlugin<Record<string, never>, unknown, unknown> | null {
   const bundle = hostAgentTools(app);

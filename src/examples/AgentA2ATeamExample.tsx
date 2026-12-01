@@ -207,9 +207,9 @@ function AgentA2ATeam(): JSX.Element {
   // Sales' starters, in its balloon while it waits for a question.
   const suggestions = useMemo(
     () =>
-      (SALES.interface.starters ?? []).map(starter => ({
-        label: starter.label,
-        prompt: starter.message,
+      (SALES.suggestions ?? []).map(starter => ({
+        label: starter.summary || starter.text,
+        prompt: starter.text,
       })),
     [],
   );

@@ -302,9 +302,11 @@ export interface StarterSource<K> {
   ): Promise<readonly Starter[]>;
 }
 
-/** What `GET /api/v1/agentspecs/current` answers that a host reads: the application's starters. */
+/** What `GET /api/v1/agentspecs/current` answers that a host reads: the agent's suggestions. */
 const currentAppSchema = z.object({
-  starters: z.array(z.object({ label: z.string(), message: z.string() })),
+  suggestions: z.array(
+    z.object({ summary: z.string().optional(), text: z.string() }),
+  ),
 });
 
 /**
@@ -353,7 +355,13 @@ export class HostStarters<K, P> implements StarterSource<K> {
         'The application did not say what it suggests asking',
       );
     }
-    return currentAppSchema.parse(await response.json()).starters;
+    // Each suggestion as a host offers it: its short label, and what it sends.
+    return currentAppSchema
+      .parse(await response.json())
+      .suggestions.map(said => ({
+        label: said.summary || said.text,
+        message: said.text,
+      }));
   }
 }
 

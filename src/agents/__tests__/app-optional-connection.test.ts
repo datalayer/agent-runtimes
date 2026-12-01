@@ -4,72 +4,61 @@
  */
 
 /**
- * An optional connection (agentspecs 0.0.189, the marketer agent's
- * Discord since 0.0.194): read, written back and checked as agentspecs and
- * the Python side do — the agent starts without that server, and only
- * a server its agent says optional may be.
+ * An optional MCP server (agentspecs 0.0.189): said once for the agent,
+ * under `optional.mcp_servers`, the agent starting without that server when
+ * its secrets are not set up. Read and written back as agentspecs does;
+ * an MCP server itself carries no `optional`.
  */
 
 import { describe, expect, it } from 'vitest';
 import { dumpAgentspec, parseAgentspec } from '../agents/agentspec';
 import { checkAgentspec } from '../agents/checks';
-import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import { AGENT_SOURCES } from '../../specs/agentCatalogue';
 
-const app = (connections: unknown[]) => ({
-  schema: 'agent.app/v1',
+const agent = (extra: Record<string, unknown>) => ({
+  schema: 'agent/v1',
   id: 'posting',
   name: 'Posting',
-  kind: 'chat',
-  agent: 'marketer:0.0.1',
-  connections,
+  extends: 'marketer:0.0.1',
   ui: [{ plugin: 'chat' }],
+  ...extra,
 });
 
-describe('an optional connection', () => {
-  it('is read and written back, and left out when not optional', () => {
-    const { app: read, problems } = parseAgentspec(
-      app([
-        { server: 'discord:0.0.1', access: 'write', optional: true },
-        { server: 'github:0.0.1' },
-      ]),
-    );
+describe('an optional MCP server', () => {
+  it('is read and written back under `optional.mcp_servers`', () => {
+    const document = agent({
+      mcp_servers: [
+        { server: 'discord:0.0.1', access: 'write' },
+        'github:0.0.1',
+      ],
+      optional: { mcp_servers: ['discord:0.0.1'] },
+    });
+    const { app, problems } = parseAgentspec(document);
     expect(problems).toEqual([]);
-    expect(read.connections.map(connection => connection.optional)).toEqual([
-      true,
-      false,
+    expect(app.mcpServers.map(connection => connection.server)).toEqual([
+      'discord:0.0.1',
+      'github:0.0.1',
     ]);
-    expect(dumpAgentspec(read).connections).toEqual([
-      { server: 'discord:0.0.1', access: 'write', optional: true },
-      { server: 'github:0.0.1' },
-    ]);
+    expect(app.runSettings?.optional).toEqual({
+      mcp_servers: ['discord:0.0.1'],
+    });
+    expect(dumpAgentspec(app).optional).toEqual(document.optional);
+    expect(dumpAgentspec(app).mcp_servers).toEqual(document.mcp_servers);
   });
 
-  it('is carried for the catalogue’s marketer agent', () => {
-    const marketer = AGENT_CATALOGUE['marketer'];
+  it('is said by the catalogue’s marketer agent', () => {
     expect(
-      marketer.connections.find(connection =>
-        connection.server.startsWith('discord'),
-      )?.optional,
-    ).toBe(true);
+      (AGENT_SOURCES['marketer'].optional as Record<string, string[]>)
+        .mcp_servers,
+    ).toEqual(expect.arrayContaining(['discord:0.0.1']));
   });
 
-  it('is only a server its agent starts without', () => {
-    const ok = checkAgentspec(
-      app([{ server: 'discord:0.0.1', access: 'write', optional: true }]),
-    );
-    expect(ok.problems.join(' ')).not.toContain('is optional');
-    const refused = checkAgentspec(
-      app([{ server: 'github:0.0.1', optional: true }]),
-    );
-    expect(refused.problems).toContain(
-      'The connection “github:0.0.1” is optional, and its agent does not start without it: only a server the agent says optional may be.',
-    );
-  });
-
-  it('is true or false', () => {
+  it('is not said on an MCP server', () => {
     const wrong = checkAgentspec(
-      app([{ server: 'discord:0.0.1', optional: 'yes' }]),
+      agent({ mcp_servers: [{ server: 'discord:0.0.1', optional: true }] }),
     );
-    expect(wrong.problems.join(' ')).toContain('optional: is true or false');
+    expect(wrong.problems.join(' ')).toContain(
+      'mcp_servers.0.optional: is not a key of an MCP server',
+    );
   });
 });

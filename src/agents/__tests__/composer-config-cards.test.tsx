@@ -101,8 +101,8 @@ afterEach(() => {
 /** A chat with two of each: what the cards list. */
 const full = (): AgentSpec => {
   let spec = emptyAgentspec('chat');
-  spec = addStarter(spec, { label: 'Pricing', message: 'What does it cost?' });
-  spec = addStarter(spec, { label: 'Hours', message: 'When are you open?' });
+  spec = addStarter(spec, { summary: 'Pricing', text: 'What does it cost?' });
+  spec = addStarter(spec, { summary: 'Hours', text: 'When are you open?' });
   spec = addCommand(spec, {
     name: 'summarise',
     description: 'Summarise',
@@ -238,8 +238,8 @@ describe('the Configuration tab of a chat', () => {
     type(message, 'What does it cost?');
     expect(changes).toHaveLength(0);
     submit(form);
-    expect(last()!.interface.starters).toEqual([
-      { label: 'Pricing', message: 'What does it cost?' },
+    expect(last()!.suggestions).toEqual([
+      { summary: 'Pricing', text: 'What does it cost?' },
     ]);
     // The form closes; the card now lists it.
     expect(card(WORDS.questionsCard).querySelector('form')).toBeNull();
@@ -263,7 +263,7 @@ describe('the Configuration tab of a chat', () => {
     const { last } = draw(full());
     const questions = card(WORDS.questionsCard);
     click(button(questions, 'Move suggested question 1 down'));
-    expect(last()!.interface.starters!.map(item => item.label)).toEqual([
+    expect(last()!.suggestions!.map(item => item.summary)).toEqual([
       'Hours',
       'Pricing',
     ]);
@@ -272,12 +272,12 @@ describe('the Configuration tab of a chat', () => {
       '[data-open] input',
     );
     type(fields[0] as HTMLInputElement, 'Opening hours');
-    expect(last()!.interface.starters![0]).toEqual({
-      label: 'Opening hours',
-      message: 'When are you open?',
+    expect(last()!.suggestions![0]).toEqual({
+      summary: 'Opening hours',
+      text: 'When are you open?',
     });
     click(button(card(WORDS.questionsCard), 'Remove suggested question 2'));
-    expect(last()!.interface.starters!.map(item => item.label)).toEqual([
+    expect(last()!.suggestions!.map(item => item.summary)).toEqual([
       'Opening hours',
     ]);
   });

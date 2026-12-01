@@ -48,11 +48,11 @@ vi.mock('../../specs/agents', async importOriginal => {
 });
 
 const BASE = {
-  schema: 'agent.app/v1',
+  schema: 'agent/v1',
   id: 'desk',
   name: 'Desk',
   kind: 'chat',
-  agent: 'cog-crawler:0.0.1',
+  extends: 'crawler:0.0.1',
 };
 
 describe('the instant checks', () => {
@@ -83,7 +83,7 @@ describe('the instant checks', () => {
   it('pass an agent that only reads, and tell it its tests decide', () => {
     const check = checkAgentspec({
       ...BASE,
-      connections: [{ server: 'tavily:0.0.1' }],
+      mcp_servers: [{ server: 'tavily:0.0.1' }],
     });
     expect(check).toEqual({
       verdict: PASSES,
@@ -113,23 +113,16 @@ describe('the instant checks', () => {
       }).problems,
     ).toContain('deployment.hosted.avatar_alone: is true or false.');
     expect(checkAgentspec({ ...BASE, team: 'jupyter' }).problems).toContain(
-      'An agent names who does the work: an `agent`, or a `team`, and not both.',
+      'an agent is one agent: a team of them is a team spec (`agentspecs.teams`).',
     );
     expect(checkAgentspec({ ...BASE, id: 'Desk Top' }).problems[0]).toContain(
       'as an id',
     );
   });
 
-  it('refuse an agent off with no reason, or a reason on one offered', () => {
-    expect(checkAgentspec({ ...BASE, enabled: false }).problems).toContain(
-      'An agent that is not offered says why, under `unavailable_because`.',
-    );
-    expect(
-      checkAgentspec({ ...BASE, enabled: false, unavailable_because: '  ' })
-        .problems,
-    ).toContain(
-      'An agent that is not offered says why, under `unavailable_because`.',
-    );
+  it('refuse a reason on an agent offered', () => {
+    // Off, it may say why or not, as agentspecs reads it.
+    expect(checkAgentspec({ ...BASE, enabled: false }).problems).toEqual([]);
     expect(
       checkAgentspec({ ...BASE, unavailable_because: 'Not yet.' }).problems,
     ).toContain(
@@ -154,15 +147,15 @@ describe('the instant checks', () => {
   it('say every reference that does not resolve, by name', () => {
     const check = checkAgentspec({
       ...BASE,
-      agent: 'no-such-agent',
+      extends: 'no-such-agent',
       context: ['nope'],
       model: 'nope',
-      connections: [{ server: 'nowhere' }],
+      mcp_servers: [{ server: 'nowhere' }],
       checks: { guards: ['nope'], gates: ['low-confidence-review'] },
     });
     expect(check.problems).toEqual(
       expect.arrayContaining([
-        'There is no agent or Cog named “no-such-agent”.',
+        'There is no agent named “no-such-agent”.',
         'There is no Frame named “nope”.',
         'There is no model named “nope”.',
         'There is no MCP server named “nowhere”.',
@@ -175,7 +168,7 @@ describe('the instant checks', () => {
   it('refuse a rule on a tool it cannot reach, and writing through unclassed tools', () => {
     const check = checkAgentspec({
       ...BASE,
-      connections: [
+      mcp_servers: [
         { server: 'google-workspace', access: 'write', only: ['*gmail*'] },
         { server: 'github', access: 'write' },
       ],
@@ -204,7 +197,7 @@ describe('the instant checks', () => {
   it('need attention for what the agent can do with no rule of its own', () => {
     const check = checkAgentspec({
       ...BASE,
-      connections: [{ server: 'slack:0.0.1', access: 'write' }],
+      mcp_servers: [{ server: 'slack:0.0.1', access: 'write' }],
     });
     expect(check.verdict).toBe(NEEDS_ATTENTION);
     expect(check.attention[0]).toMatch(/^It can send \(slack\./);
@@ -213,7 +206,7 @@ describe('the instant checks', () => {
     );
     const ruled = checkAgentspec({
       ...BASE,
-      connections: [{ server: 'slack:0.0.1', access: 'write', as: 'user' }],
+      mcp_servers: [{ server: 'slack:0.0.1', access: 'write', as: 'user' }],
       rules: [{ action: 'Post', applies_to: 'send', behaviour: 'ask_first' }],
     });
     expect(ruled.verdict).toBe(PASSES);
@@ -337,7 +330,7 @@ describe('the instant checks', () => {
   it('count a rule on a versioned tool as a rule on that tool', () => {
     const slack = checkAgentspec({
       ...BASE,
-      connections: [{ server: 'slack:0.0.1', access: 'write', as: 'user' }],
+      mcp_servers: [{ server: 'slack:0.0.1', access: 'write', as: 'user' }],
     });
     const tools = (slack.attention[0].match(/slack\.[a-z_]+/g) ?? []).map(
       tool => tool.replace('slack.', 'slack:0.0.1.'),
@@ -345,7 +338,7 @@ describe('the instant checks', () => {
     expect(tools.length).toBeGreaterThan(0);
     const ruled = checkAgentspec({
       ...BASE,
-      connections: [{ server: 'slack:0.0.1', access: 'write', as: 'user' }],
+      mcp_servers: [{ server: 'slack:0.0.1', access: 'write', as: 'user' }],
       rules: [{ action: 'Post', applies_to: tools, behaviour: 'ask_first' }],
     });
     expect(ruled.attention.join(' ')).not.toMatch(/^It can send/);
@@ -354,10 +347,10 @@ describe('the instant checks', () => {
   it('refuse what the reader would otherwise replace with a default', () => {
     const check = checkAgentspec({
       ...BASE,
-      connections: [{ server: 'tavily:0.0.1', access: 'admin', as: 'me' }],
+      mcp_servers: [{ server: 'tavily:0.0.1', access: 'admin', as: 'me' }],
       rules: [{ action: 'Post', applies_to: 'send', behaviour: 'always' }],
       interface: { layout: 'grid', accent: 'blue' },
-      tests: { ready_at: 2 },
+      evals: { ready_at: 2 },
       record: { include: ['everything'] },
       triggers: 'daily',
       deployment: { embedded: { origins: ['https://example.com/path'] } },
@@ -367,11 +360,11 @@ describe('the instant checks', () => {
     expect(check.verdict).toBe(NOT_READY);
     expect(check.problems).toEqual(
       expect.arrayContaining([
-        'connections.0.access: is one of read, write.',
-        'connections.0.as: is one of owner, user.',
+        'mcp_servers.0.access: is one of read, write.',
+        'mcp_servers.0.as: is one of owner, user.',
         'rules.0.behaviour: is one of do_it, if_asked, ask_first, leave_to_me.',
         'interface.layout: is one of chat, page, split.',
-        'tests.ready_at: is a share, from 0 to 1.',
+        'evals.ready_at: is a share, from 0 to 1.',
         'record.include.0: is one of conversations, actions, decisions, approvals, checks, sources, outputs, feedback, audio, diffs, terminals.',
         'triggers: is a list.',
         'deployment.embedded.origins.0: is an origin: https://example.com, without a path.',
@@ -549,26 +542,26 @@ describe('the instant checks', () => {
 
   it('takes hands-free, built 15 October 2026, and refuses a way to talk that is not one', () => {
     const said = (voice: unknown) =>
-      checkAgentspec({ ...BASE, interface: { voice } }).problems;
+      checkAgentspec({ ...BASE, voice }).problems;
     for (const input of ['push_to_talk', 'hands_free']) {
       expect(
         said({ enabled: true, input }).filter(problem =>
-          problem.startsWith('interface.voice'),
+          problem.startsWith('voice'),
         ),
       ).toEqual([]);
     }
     expect(said({ enabled: true, input: 'shout' })).toContain(
-      'interface.voice.input: is one of off, push_to_talk, hands_free.',
+      'voice.input: is one of off, push_to_talk, hands_free.',
     );
     expect(said({ enabled: true, output: 'loud' })).toContain(
-      'interface.voice.output: is one of off, on_request, always.',
+      'voice.output: is one of off, on_request, always.',
     );
   });
 
   it('refuses kept audio as agentspecs does: public, not listening, kept over 30 days', () => {
-    const listening = { voice: { enabled: true, input: 'push_to_talk' } };
+    const listening = { enabled: true, input: 'push_to_talk' };
     const said = (extra: Record<string, unknown>) =>
-      checkAgentspec({ ...BASE, interface: listening, ...extra }).problems;
+      checkAgentspec({ ...BASE, voice: listening, ...extra }).problems;
     expect(
       said({ record: { keep_for: '30_days', include: ['audio'] } }),
     ).toEqual([]);
@@ -604,11 +597,11 @@ describe('the instant checks', () => {
       expect(
         checkAgentspec({
           ...BASE,
-          interface: { voice },
+          voice,
           record: { keep_for: '30_days', include: ['audio'] },
         }).problems,
       ).toEqual([
-        'An agent keeps audio only when it listens: turn `interface.voice` on.',
+        'An agent keeps audio only when it listens: turn `voice` on.',
       ]);
     }
     // Without audio, a year is fine.
@@ -675,7 +668,7 @@ describe('the instant checks', () => {
 describe('what its code declares', () => {
   const DECLARED = {
     ...BASE,
-    tools: [
+    code_tools: [
       {
         name: 'lookup_order',
         description: 'Find an order by its number.',
@@ -704,7 +697,7 @@ describe('what its code declares', () => {
         },
       ],
     },
-    tests: {
+    evals: {
       cases: [
         {
           ask: 'Interview me.',
@@ -719,31 +712,31 @@ describe('what its code declares', () => {
   it('reads and writes its tools, checks and tests, a rule naming its tool by name', () => {
     const { app, problems } = parseAgentspec(DECLARED);
     expect(problems).toEqual([]);
-    expect(app.tools?.map(tool => tool.name)).toEqual([
+    expect(app.codeTools.map(tool => tool.name)).toEqual([
       'lookup_order',
       'refund',
     ]);
-    expect(app.tools?.[1].parameters).toEqual({
+    expect(app.codeTools[1].parameters).toEqual({
       type: 'object',
       properties: {},
     });
     expect(app.checks.code).toEqual(DECLARED.checks.code);
-    expect(app.tests.cases.map(testCase => testCase.code)).toEqual([
+    expect(app.evals.cases.map(testCase => testCase.code)).toEqual([
       'no_leading',
       undefined,
     ]);
     const written = dumpAgentspec(app);
-    expect(written.tools).toEqual(DECLARED.tools);
+    expect(written.code_tools).toEqual(DECLARED.code_tools);
     expect(written.checks).toEqual(DECLARED.checks);
-    expect(written.tests).toEqual(DECLARED.tests);
+    expect(written.evals).toEqual(DECLARED.evals);
     expect(checkAgentspec(DECLARED).problems).toEqual([]);
   });
 
   it('passes an agent on a catalogue harness, the runtime serving it, and refuses custom', () => {
-    expect(checkAgentspec({ ...BASE, agent: 'coder:0.0.1' }).problems).toEqual(
-      [],
-    );
-    expect(checkAgentspec({ ...BASE, agent: 'own:0.0.1' }).problems).toEqual([
+    expect(
+      checkAgentspec({ ...BASE, extends: 'coder:0.0.1' }).problems,
+    ).toEqual([]);
+    expect(checkAgentspec({ ...BASE, extends: 'own:0.0.1' }).problems).toEqual([
       "The agent “own” runs on the harness “custom”, which names no command: an organization's own harness spec names it, and is never typed into a form.",
     ]);
   });
@@ -751,7 +744,7 @@ describe('what its code declares', () => {
   it('refuses what agentspecs refuses', () => {
     const wrong = {
       ...DECLARED,
-      tools: [
+      code_tools: [
         { name: 'two words', description: '', does: [] },
         { name: 'refund', description: 'Refund.', does: ['fly', 'fly'] },
         { name: 'refund', description: 'Again.', does: ['read'] },
@@ -762,7 +755,7 @@ describe('what its code declares', () => {
           { name: 'no_prices', on: 'answer', description: 'd' },
         ],
       },
-      tests: {
+      evals: {
         cases: [
           { ask: 'a', expect: 'b', code: 'same' },
           { ask: 'c', expect: 'd', code: 'same' },

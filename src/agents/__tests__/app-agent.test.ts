@@ -56,7 +56,7 @@ describe('an agent’s base agent in the page', () => {
     const app = {
       ...research,
       model: 'openai:gpt-4.1',
-      instructions: 'Answer in French.',
+      systemPromptAppend: 'Answer in French.',
     };
     const { model, instructions } = inPage(app);
     expect(model).toBe('openai:gpt-4.1');
@@ -69,12 +69,13 @@ describe('an agent’s base agent in the page', () => {
     const research = AGENT_CATALOGUE['web-research'];
     const { spec, instructions, refusal } = inPage({
       ...research,
-      agent: 'no-such-agent:0.0.1',
+      id: 'my-desk',
+      extends: 'no-such-agent:0.0.1',
     });
     expect(spec).toBeUndefined();
     expect(instructions).toBeUndefined();
     expect(refusal).toBe(
-      'There is no agent or Cog named “no-such-agent” in this page, so it cannot answer here.',
+      'There is no agent named “no-such-agent” in this page, so it cannot answer here.',
     );
   });
 });

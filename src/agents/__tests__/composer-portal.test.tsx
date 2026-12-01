@@ -189,7 +189,7 @@ describe('the Composer’s button', () => {
 
   it('shows the view its host hands through the context where no workspace hosts the chat', async () => {
     const HostView = ({ app }: { app: AgentSpec }) => (
-      <p data-context-composer="">{app.agent}</p>
+      <p data-context-composer="">{app.id}</p>
     );
     render(
       themed(
@@ -262,7 +262,7 @@ describe('the Composer’s own content', () => {
     expect(composerPython({ id: 'marketer-anonymous-shared' }).how).toBe(
       'ejected',
     );
-    expect(composerPython({ id: 'accountant' })).toEqual({
+    expect(composerPython({ id: 'nobody-of-the-catalogue' })).toEqual({
       code: null,
       how: 'none',
     });
@@ -271,7 +271,7 @@ describe('the Composer’s own content', () => {
   it('shows the workspace’s agent, else the chat’s agent as one', () => {
     const app = AGENT_CATALOGUE['shopper-anonymous-shared'];
     expect(composedAgent(app, 'marketer')).toBe(app);
-    expect(composedAgent(undefined, 'marketer')?.agent).toBe('marketer');
+    expect(composedAgent(undefined, 'marketer')?.id).toBe('marketer');
     expect(composedAgent(undefined, undefined)).toBeUndefined();
   });
 });

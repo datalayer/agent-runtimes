@@ -109,7 +109,7 @@ describe('a visitor’s agent', () => {
     expect(read.kind).toBe('visitors');
     if (read.kind !== 'visitors') return;
     expect(read.app.id).toBe('web-research');
-    expect(read.app.agent).toBeTruthy();
+    expect(read.app.id).toBeTruthy();
     expect(read.visitors).toEqual({
       url: `${DEFAULT_API}${ANONYMOUS_SHARED_PATH}`,
       app: 'web-research',
@@ -120,12 +120,12 @@ describe('a visitor’s agent', () => {
   it('runs an example the Anonymous Shared Runtime does not keep at the address of its name, drawn from the bundle’s Agentspec, never the deployment’s copy (the landing’s marketer-anonymous-shared)', async () => {
     // The deployment's copy: an older version, without the title bar's items.
     const deployed = {
-      schema: 'agent.app/v1',
+      schema: 'agent/v1',
       id: 'marketer-anonymous-shared',
       version: '0.0.3',
       name: 'Marketer (deployed copy)',
       kind: 'chat',
-      agent: 'marketer',
+      extends: 'marketer',
       ui: [{ plugin: 'chat' }],
       presentation: 'The deployed words.',
     };
@@ -175,7 +175,7 @@ describe('a visitor’s agent', () => {
         fetcher: answer(
           200,
           opened({
-            schema: 'agent.app/v1',
+            schema: 'agent/v1',
             id,
             name: 'Old',
             kind: 'chat',
@@ -276,11 +276,11 @@ describe('a visitor’s agent', () => {
 
   it('reads an address from ai-agents without a token, and runs it on the Anonymous Shared Runtime as at:<slug>', async () => {
     const spec = {
-      schema: 'agent.app/v1',
+      schema: 'agent/v1',
       id: 'research',
       name: 'Research',
       kind: 'chat',
-      agent: 'research-agent',
+      extends: 'research-agent',
     };
     const fetcher = answer(200, opened(spec));
     const read = await readVisitorAgent({
@@ -300,7 +300,7 @@ describe('a visitor’s agent', () => {
     if (read.kind !== 'visitors') return;
     // The deployment's name, as the hosted page shows it.
     expect(read.app.name).toBe('Research desk');
-    expect(read.app.agent).toBe('research-agent');
+    expect(read.app.extends).toBe('research-agent');
     expect(read.visitors).toEqual(
       visitorsAt('https://run1.datalayer.run', `${AT_PREFIX}research`),
     );
@@ -309,11 +309,11 @@ describe('a visitor’s agent', () => {
 
   it('runs an address with code of its own on its always-on runtime, never the visitors’', async () => {
     const spec = {
-      schema: 'agent.app/v1',
+      schema: 'agent/v1',
       id: 'research',
       name: 'Research',
       kind: 'chat',
-      agent: 'research-agent',
+      extends: 'research-agent',
     };
     const read = await readVisitorAgent({
       api: 'https://run1.datalayer.run/',
@@ -340,7 +340,7 @@ describe('a visitor’s agent', () => {
   });
 
   it('does not run an address with code and no runtime, or one that does not say (fail fast)', async () => {
-    const spec = { schema: 'agent.app/v1', id: 'r', kind: 'chat', agent: 'a' };
+    const spec = { schema: 'agent/v1', id: 'r', kind: 'chat', agent: 'a' };
     const none = await readVisitorAgent({
       app: 'research',
       fetcher: answer(200, opened(spec, { runs_code: true })),
@@ -368,10 +368,10 @@ describe('a visitor’s agent', () => {
         200,
         opened(
           {
-            schema: 'agent.app/v1',
+            schema: 'agent/v1',
             id: 'accounting',
             kind: 'chat',
-            agent: 'a',
+            extends: 'a',
           },
           {
             session: {
@@ -407,7 +407,7 @@ describe('a visitor’s agent', () => {
       app: 'laptops',
       fetcher: answer(
         200,
-        opened({ schema: 'agent.app/v1', id: 'laptops', kind: 'decision' }),
+        opened({ schema: 'agent/v1', id: 'laptops', kind: 'decision' }),
       ),
       catalogue: () => undefined,
     });

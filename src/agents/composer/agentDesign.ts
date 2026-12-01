@@ -58,7 +58,13 @@ export type AgentPart = {
 };
 
 /** The agent's own keys: what it is, what it is told, what it is for and what it remembers. */
-export const AGENT_KEYS = ['agent', 'instructions', 'goal', 'memory'] as const;
+export const AGENT_KEYS = [
+  'extends',
+  'system_prompt',
+  'system_prompt_append',
+  'goal',
+  'memory',
+] as const;
 
 const listAt = (data: unknown, path: SpecPath): unknown[] => {
   const value = valueAt(data, path);
@@ -78,9 +84,11 @@ export function agentParts(data: unknown): AgentPart[] {
     {
       id: 'agent',
       kind: 'agent',
-      label: text(valueAt(data, ['agent'])) || 'The agent',
+      label: text(valueAt(data, ['extends'])) || 'The agent',
       detail:
-        firstLine(valueAt(data, ['instructions'])) || 'No instructions yet',
+        firstLine(valueAt(data, ['system_prompt_append'])) ||
+        firstLine(valueAt(data, ['system_prompt'])) ||
+        'No instructions yet',
       at: { path: [], keys: AGENT_KEYS },
     },
     {
@@ -91,8 +99,17 @@ export function agentParts(data: unknown): AgentPart[] {
       at: { path: [], keys: ['model'] },
     },
   ];
-  listAt(data, ['connections']).forEach((connection, index) => {
-    const c = (connection ?? {}) as Record<string, unknown>;
+  listAt(data, ['mcp_servers']).forEach((connection, index) => {
+    // A directive of composition (`!replace`) is no server.
+    if (typeof connection === 'string' && connection.startsWith('!')) {
+      return;
+    }
+    // A ref, or `{server, access, as, only}`.
+    const c = (
+      typeof connection === 'string'
+        ? { server: connection }
+        : (connection ?? {})
+    ) as Record<string, unknown>;
     parts.push({
       id: `connection-${index}`,
       kind: 'connection',
@@ -106,7 +123,7 @@ export function agentParts(data: unknown): AgentPart[] {
       ]
         .filter(Boolean)
         .join(' · '),
-      at: { path: ['connections', index] },
+      at: { path: ['mcp_servers', index] },
     });
   });
   listAt(data, ['rules']).forEach((rule, index) => {
@@ -120,6 +137,9 @@ export function agentParts(data: unknown): AgentPart[] {
     });
   });
   listAt(data, ['skills']).forEach((skill, index) => {
+    if (typeof skill === 'string' && skill.startsWith('!')) {
+      return;
+    }
     parts.push({
       id: `skill-${index}`,
       kind: 'skill',
@@ -160,14 +180,14 @@ export function agentParts(data: unknown): AgentPart[] {
       at: { path: ['ui', index] },
     });
   });
-  listAt(data, ['tests', 'cases']).forEach((test, index) => {
+  listAt(data, ['evals', 'cases']).forEach((test, index) => {
     const t = (test ?? {}) as Record<string, unknown>;
     parts.push({
       id: `test-${index}`,
       kind: 'test',
       label: firstLine(t.ask, 6) || 'A test',
       detail: firstLine(t.expect, 8),
-      at: { path: ['tests', 'cases', index] },
+      at: { path: ['evals', 'cases', index] },
     });
   });
   listAt(data, ['triggers']).forEach((trigger, index) => {
@@ -238,11 +258,11 @@ export const kindProblemsOf = (
 /** Where each kind of part is kept in the Agentspec: the list it is added to, or, for a model, the one key it sets. */
 export const PART_PLACES: Readonly<Record<CanvasPartKind, SpecPath>> = {
   // A harness of the toolbox's Agents is the agent's base agent: its id is set, as a model's is.
-  agent: ['agent'],
-  connection: ['connections'],
+  agent: ['extends'],
+  connection: ['mcp_servers'],
   rule: ['rules'],
   skill: ['skills'],
-  test: ['tests', 'cases'],
+  test: ['evals', 'cases'],
   event: ['triggers'],
   model: ['model'],
   protocol: ['protocols'],
@@ -531,12 +551,14 @@ export function toolOfPart(
   const value = valueOfPart(data, part);
   const own = tools.filter(tool => tool.kind === part.kind);
   switch (part.kind) {
-    case 'connection':
+    case 'connection': {
+      // A ref is its server.
+      const server =
+        typeof value === 'string' ? value : fieldOf(value, 'server');
       return own.find(
-        tool =>
-          fieldOf(value, 'server') !== '' &&
-          fieldOf(tool.example, 'server') === fieldOf(value, 'server'),
+        tool => server !== '' && fieldOf(tool.example, 'server') === server,
       );
+    }
     case 'ui':
       return own.find(
         tool =>

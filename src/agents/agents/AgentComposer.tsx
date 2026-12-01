@@ -44,7 +44,7 @@ import {
   signal,
 } from '@datalayer/reactor';
 import { useSignalValue } from '@datalayer/reactor/react';
-import type { AgentSpec, AgentStarterSpec } from '../../types/agentspecs';
+import type { AgentSpec, AgentSuggestionSpec } from '../../types/agentspecs';
 import {
   readFile,
   type GivenFile,
@@ -105,11 +105,11 @@ export const AGENT_COMPOSER_PLUGIN_NAME =
 
 /** Starters as the empty chat offers them: each under its category. */
 export function startersAsOpeners(
-  starters: readonly AgentStarterSpec[],
+  starters: readonly AgentSuggestionSpec[],
 ): ChatSuggestionItem[] {
   return starters.map(starter => ({
-    text: starter.label,
-    message: starter.message,
+    text: starter.summary || starter.text,
+    message: starter.text,
     ...(starter.category ? { group: starter.category } : {}),
   }));
 }

@@ -104,7 +104,7 @@ export const selfSchema = z.object({
     .loose(),
 });
 
-/** `POST /apps/hosts/handoffs`: a one-use code that opens one session or approval. */
+/** `POST /agentspecs/hosts/handoffs`: a one-use code that opens one session or approval. */
 export const handoffSchema = z.object({
   code: z.string().startsWith('dlho_'),
   expires_in: z.number().int().nonnegative(),

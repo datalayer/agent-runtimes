@@ -297,7 +297,6 @@ export function specOfAgent(
   app.id = spec.id;
   app.name = spec.name;
   app.description = spec.description;
-  app.agent = spec.id;
   app.owner = 'Datalayer <info@datalayer.io>';
   if (spec.emoji) {
     app.emoji = spec.emoji;
@@ -322,10 +321,10 @@ export function specOfAgent(
       ),
   );
   app.interface.layout = hasWorkSurface ? 'split' : 'chat';
-  app.interface.welcome = spec.welcomeMessage || spec.description;
-  app.interface.starters = (spec.suggestions ?? []).map(suggestion => ({
-    label: suggestion.summary || suggestion.text,
-    message: suggestion.text,
+  app.welcomeMessage = spec.welcomeMessage || spec.description;
+  app.suggestions = (spec.suggestions ?? []).map(suggestion => ({
+    text: suggestion.text,
+    summary: suggestion.summary || suggestion.text,
   }));
   // Its own UI and that of the MCP servers, skills and tools it uses: the
   // Marketer's post previews, *Sign in to LinkedIn* (15 November 2026).

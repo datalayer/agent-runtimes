@@ -67,7 +67,7 @@ function appOf(
   const app = emptyAgentspec(kind);
   app.id = `a-${kind}-${layout}`;
   app.name = 'An App';
-  app.agent = 'some-agent';
+  app.extends = 'some-agent';
   app.emoji = '🦊';
   app.interface.layout = layout;
   return app;

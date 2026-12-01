@@ -52,7 +52,7 @@ export type { VoiceSpeaker } from './useVoiceSpeaker';
 /**
  * A chat's voice: what a host gives `ChatBase`, `ChatFloating` or an
  * agent's workspace to let a person talk to the agent and hear it —
- * the Agentspec's `interface.voice` (`chatVoiceOf`), with where the models and
+ * the Agentspec's `voice` (`chatVoiceOf`), with where the models and
  * the speech service are.
  *
  * The least is `{ language: 'en-US', input: 'push_to_talk' }`: a microphone
@@ -94,7 +94,7 @@ export interface ChatVoice {
    * Where what is said is heard: `device`, the browser; `server`,
    * Datalayer's speech service; `auto`, the default, the browser where a
    * model there hears the language, else the server. The Agentspec's
-   * `interface.voice.where`.
+   * `voice.where`.
    */
   where?: 'auto' | 'device' | 'server';
   /** The person asked for their language to be found by Whisper on the server. */

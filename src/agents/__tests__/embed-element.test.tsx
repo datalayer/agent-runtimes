@@ -85,12 +85,10 @@ function chatAgent(
   const app = emptyAgentspec('chat');
   app.id = 'support-desk';
   app.name = 'Support Desk';
-  app.agent = 'support-agent';
+  app.extends = 'support-agent';
   app.emoji = '🦊';
-  app.interface.welcome = 'Ask me about your order.';
-  app.interface.starters = [
-    { label: 'Where is it?', message: 'Where is my order?' },
-  ];
+  app.welcomeMessage = 'Ask me about your order.';
+  app.suggestions = [{ label: 'Where is it?', message: 'Where is my order?' }];
   change(app);
   return app;
 }
@@ -441,11 +439,11 @@ describe('the element', () => {
       functions: Record<string, unknown>;
     };
     element.innerHTML = `<script type="application/yaml">
-schema: agent.app/v1
+schema: agent/v1
 id: shop-help
 name: Shop help
 kind: chat
-agent: support-agent
+extends: support-agent
 rules:
   - action: Read what the page says
     applies_to: host_context
@@ -493,11 +491,11 @@ deployment:
       userToken: string;
     };
     element.innerHTML = `<script type="application/yaml">
-schema: agent.app/v1
+schema: agent/v1
 id: shop-orders
 name: Shop orders
 kind: chat
-agent: support-agent
+extends: support-agent
 rules:
   - action: Read what the page says
     applies_to: host_context
@@ -537,11 +535,11 @@ deployment:
     iamStore.setState({ token: 'jwt' } as never);
     const element = document.createElement('datalayer-agent');
     element.innerHTML = `<script type="application/yaml">
-schema: agent.app/v1
+schema: agent/v1
 id: support-desk
 name: Support Desk
 kind: chat
-agent: support-agent
+extends: support-agent
 interface:
   accent: sun
   avatar: cat
@@ -592,7 +590,7 @@ deployment:
   it('says an avatar nothing contributes, in place', async () => {
     const element = document.createElement('datalayer-agent');
     element.innerHTML =
-      '<script type="application/json">{"id":"a","name":"A","kind":"chat","agent":"x","interface":{"avatar":"owl"},"deployment":{"embedded":{"mode":"assistant"}}}</script>';
+      '<script type="application/json">{"id":"a","name":"A","kind":"chat","extends":"x","interface":{"avatar":"owl"},"deployment":{"embedded":{"mode":"assistant"}}}</script>';
     await act(async () => {
       document.body.appendChild(element);
     });
@@ -609,7 +607,7 @@ deployment:
     const element = document.createElement('datalayer-agent');
     element.setAttribute('mode', 'popup');
     element.innerHTML =
-      '<script type="application/json">{"id":"a","name":"A","kind":"chat","agent":"x"}</script>';
+      '<script type="application/json">{"id":"a","name":"A","kind":"chat","extends":"x"}</script>';
     await act(async () => {
       document.body.appendChild(element);
     });
@@ -626,7 +624,7 @@ deployment:
     element.setAttribute('mode', 'inline');
     element.setAttribute('language', 'fr');
     element.innerHTML =
-      '<script type="application/json">{"id":"a","name":"Support Desk","kind":"chat","agent":"x"}</script>';
+      '<script type="application/json">{"id":"a","name":"Support Desk","kind":"chat","extends":"x"}</script>';
     await act(async () => {
       document.body.appendChild(element);
     });
@@ -886,7 +884,8 @@ describe('reading an agent on Datalayer with its token', () => {
       ).name,
     ).toBe('A');
     expect(
-      agentspecOfText('{"id":"a","name":"A","kind":"widget","agent":"x"}').kind,
+      agentspecOfText('{"id":"a","name":"A","kind":"widget","extends":"x"}')
+        .kind,
     ).toBe('widget');
     expect(frameSrcOf('https://datalayer.app/', 'a b', 'x')).toBe(
       'https://datalayer.app/public/apps/a%20b/run?embed=1#token=x',
@@ -899,13 +898,12 @@ describe('reading an agent on Datalayer with its token', () => {
     );
   });
 
-  it('refuses an empty Agentspec, one without an id, and one no agent answers', () => {
+  it('refuses an empty Agentspec, and one without an id', () => {
     expect(() => agentspecOfText('  ')).toThrow('the Agentspec is empty');
     expect(() => agentspecOfText('name: A\nkind: chat\n')).toThrow(
       'the Agentspec names no agent',
     );
-    expect(() => agentspecOfText('id: a\nname: A\nkind: chat\n')).toThrow(
-      '“A” names no agent to answer',
-    );
+    // An agent that extends none answers as itself.
+    expect(agentspecOfText('id: a\nname: A\nkind: chat\n').id).toBe('a');
   });
 });

@@ -14,7 +14,6 @@ import type { AgentTriggerConfig } from './triggers';
 import type { AgentModelConfig } from './models';
 import type { AgentOutputConfig } from './outputs';
 import type { AgentGuardrail } from './guardrails';
-import type { AgentEvalConfig } from './evals';
 import type { AgentNotificationConfig } from './notifications';
 import type { AgentCodemodeConfig, AgentAdvancedConfig } from './config';
 import type { RuntimeEngine } from '../specs/runtimeEngines';
@@ -597,7 +596,7 @@ export interface FrameGuardSpec {
   required: boolean;
 }
 
-/** A reusable prompt fragment a Cog loads into its context. */
+/** A reusable prompt fragment an agent loads into its context. */
 export interface FramePromptSpec {
   id: string;
   text: string;
@@ -622,7 +621,7 @@ export interface FrameSpec {
   /** The Frames it inherits from, nearest parent first. */
   lineage: string[];
   tags: string[];
-  /** Whether a Cog may name it today. */
+  /** Whether an agent may name it today. */
   enabled: boolean;
   icon?: string;
   emoji?: string;
@@ -639,32 +638,6 @@ export interface FrameSpec {
   backendTools: string[];
   mcpServers: string[];
   guards: FrameGuardSpec[];
-}
-
-/**
- * An AI worker you can hold to account (`agentspecs/cogs`): a Cog extends an
- * agent spec and is equipped with Frames. In the generated catalogue it is
- * resolved — `spec` is the agent with the Cog's changes and its Frames.
- */
-export interface CogSpec {
-  id: string;
-  version: string;
-  name: string;
-  description: string;
-  /** The id of the agent spec it extends. */
-  agent: string;
-  /** The Frames it works under, in order. */
-  frames: string[];
-  /** Every Frame that contributed: the named ones and those they inherit from. */
-  lineage: string[];
-  /** What the Cog packages: context, model or combined. */
-  kind: string;
-  /** Whether it is offered today. */
-  enabled: boolean;
-  /** The Guards its Frames declare: what its output answers to. */
-  guards: FrameGuardSpec[];
-  /** The Cog as an agent spec, resolved and ready to launch. */
-  spec: Agentspec;
 }
 
 /** Something a Guard reports, which a Gate's condition reads. */
@@ -771,6 +744,7 @@ export interface TrackSpec {
 export interface AgentOverridesSpec {
   /** The model it answers with: a model of the catalogue, `provider:name`. */
   model?: string;
+  /** Said after its system prompt. */
   instructions?: string;
   skills?: string[];
   context?: string[];
@@ -782,11 +756,11 @@ export interface BattleContestantSpec {
   id: string;
   /** The name the audience sees; the id, capitalised, when unsaid. */
   name: string;
-  /** A scene of the catalogue, `id` or `id:version`, played whole. One of `scene` and `app`. */
+  /** A scene of the catalogue, `id` or `id:version`, played whole. One of `scene` and `agent`. */
   scene: string;
   /** An agent of the catalogue, `id` or `id:version`. */
-  app: string;
-  /** For an app: `browser` or `runtime`. */
+  agent: string;
+  /** For an agent: `browser` or `runtime`. */
   runsIn?: 'browser' | 'runtime';
   /** Its colour on stage: a palette name or a hex; empty for none. */
   color: string;
@@ -857,10 +831,10 @@ export interface StageSpec {
   version: string;
   name: string;
   description: string;
-  /** A scene of the catalogue, `id` or `id:version`, played whole. One of `scene`, `app` and `battle`; the others empty. */
+  /** A scene of the catalogue, `id` or `id:version`, played whole. One of `scene`, `agent` and `battle`; the others empty. */
   scene: string;
   /** An agent of the catalogue, `id` or `id:version`. */
-  app: string;
+  agent: string;
   /** A Battle of the catalogue, `id` or `id:version`. */
   battle: string;
   /** Each member on a runtime to the slug of the deployment that answers for it on Datalayer; none for a scripted scene or a Battle. */
@@ -946,25 +920,24 @@ export interface IdentitySpec {
 }
 
 /** What is on a Stage. */
-export type StageKind = 'scene' | 'app' | 'battle';
+export type StageKind = 'scene' | 'agent' | 'battle';
 
-/** What is on a Stage: the one of `scene`, `app` and `battle` it names. */
+/** What is on a Stage: the one of `scene`, `agent` and `battle` it names. */
 export const stageKindOf = (
-  stage: Pick<StageSpec, 'scene' | 'app' | 'battle'>,
-): StageKind => (stage.scene ? 'scene' : stage.app ? 'app' : 'battle');
+  stage: Pick<StageSpec, 'scene' | 'agent' | 'battle'>,
+): StageKind => (stage.scene ? 'scene' : stage.agent ? 'agent' : 'battle');
 
-/** What a Stage stages: the scene's, the app's or the Battle's reference. */
+/** What a Stage stages: the scene's, the agent's or the Battle's reference. */
 export const stagedRefOf = (
-  stage: Pick<StageSpec, 'scene' | 'app' | 'battle'>,
-): string => stage.scene || stage.app || stage.battle;
+  stage: Pick<StageSpec, 'scene' | 'agent' | 'battle'>,
+): string => stage.scene || stage.agent || stage.battle;
 
-/** A Cog as an Op names it. */
-export interface OpCogSpec {
+/** An agent as an Op names it. */
+export interface OpAgentSpec {
   id: string;
-  /** The agent spec the Cog extends. */
-  agent: string;
+  /** The agent it extends, `id:version`; empty when it extends none. */
+  extends: string;
   frames: string[];
-  kind: string;
 }
 
 /** The Guards of an Op, by the stage they run at, each resolved. */
@@ -989,10 +962,10 @@ export interface OpSpec {
   /** Who is accountable for the outcome. */
   owner: string;
   goal: string;
-  cogs: OpCogSpec[];
+  agents: OpAgentSpec[];
   /** Frames applied at the workflow level. */
   frames: string[];
-  /** Every Frame that orients the Op, its Cogs' included. */
+  /** Every Frame that orients the Op, its agents' included. */
   lineage: string[];
   supervisor: { model: string; instructions: string };
   guards: OpGuardsSpec;
@@ -1132,11 +1105,6 @@ export interface AgentConnectionSpec {
   as: 'owner' | 'user';
   /** The tools it may use, by name or pattern; all when empty. */
   only: string[];
-  /**
-   * Whether it runs without this connection when its secrets are not set up,
-   * as its agent does (agentspecs 0.0.189): only a server its agent says optional.
-   */
-  optional?: boolean;
 }
 
 /** How a Personal Agent Protocol company is reached (PAP §3.1). */
@@ -1446,14 +1414,19 @@ export interface AgentRepositorySpec {
   revision: string;
 }
 
-export interface AgentStarterSpec {
-  label: string;
-  message: string;
+/** A suggestion it offers before the first message: what is sent, and its short label. */
+export interface AgentSuggestionSpec {
+  /** What is sent. */
+  text: string;
+  /** Its short label; the text itself when unsaid. */
+  summary?: string;
   /**
-   * The heading it is offered under: the starters of one
+   * The heading it is offered under: the suggestions of one
    * category together, those without one first. Absent when unsaid.
    */
   category?: string;
+  emoji?: string;
+  icon?: string;
 }
 
 /**
@@ -1469,7 +1442,7 @@ export interface AgentProfileSpec {
   description: string;
   instructions: string;
   model: string | null;
-  starters: AgentStarterSpec[];
+  suggestions: AgentSuggestionSpec[];
 }
 
 /**
@@ -1481,8 +1454,8 @@ export interface AgentProfileSpec {
 export interface AgentTranslationSpec {
   name: string;
   description: string;
-  welcome: string;
-  starters: Record<string, { label: string; message: string }>;
+  welcomeMessage: string;
+  suggestions: Record<string, { summary: string; text: string }>;
   categories: Record<string, string>;
   settings: Record<
     string,
@@ -1704,8 +1677,6 @@ export interface AgentInterfaceSpec {
   accent?: AgentAccent;
   /** The theme it runs in by default; the person's own when unsaid. */
   theme?: AgentThemeSpec;
-  welcome: string;
-  starters: AgentStarterSpec[];
   /** Slash commands picked in the composer: typing `/` lists them. */
   commands: AgentCommandSpec[];
   /** Mode switches in the composer, the option picked going with every run. */
@@ -1760,8 +1731,6 @@ export interface AgentInterfaceSpec {
    * does now). The page's own when unsaid.
    */
   balloon?: AgentBalloonDisplay;
-  /** Its voice: off unless said; absent from a spec made before voice. */
-  voice?: AgentVoiceSpec;
   /**
    * The formats its answers come in, by media type, words first:
    * `text/markdown`, then `application/x-ipynb+json` for a Jupyter notebook.
@@ -1838,14 +1807,32 @@ export interface AgentVerifiedSpec {
   unverified: string[];
 }
 
+/** A benchmark suite it is evaluated on. */
+export interface AgentEvalSuiteSpec {
+  name: string;
+  category?: string;
+  taskCount?: number;
+}
+
 /** How an agent is verified. */
-export interface AgentTestsSpec {
-  /** The share of tests that has to pass for it to be ready. */
+export interface AgentEvalsSpec {
+  /** The share of cases that has to pass for it to be ready. */
   readyAt: number;
   evalset: string;
   cases: AgentTestCaseSpec[];
   /** What was verified live, what runs on recorded data, what is not yet. */
   verified: AgentVerifiedSpec;
+  /** The benchmark suites it is evaluated on. */
+  suites: AgentEvalSuiteSpec[];
+}
+
+/** A run view's evals, as its spec says them. */
+export interface AgentspecEvals {
+  ready_at?: number;
+  evalset?: string;
+  cases?: Array<{ ask?: string; expect: string; [key: string]: unknown }>;
+  verified?: { live?: string[]; recorded?: string[]; unverified?: string[] };
+  suites?: { name: string; category?: string; task_count?: number }[];
 }
 
 /** What is kept of what an agent did, and for how long. */
@@ -1888,7 +1875,7 @@ export interface AgentChecksSpec {
  * (`@agent.tool`): its agent calls it, and the rules decide each call by what
  * it `does`, or by a rule that names it by its name alone.
  */
-export interface AgentToolSpec {
+export interface AgentCodeToolSpec {
   name: string;
   /** What it does, for the agent. */
   description: string;
@@ -2019,24 +2006,30 @@ export interface AgentSamplesSpec {
  * is not enabled (`setup`).
  */
 export interface AgentSpec {
-  /** The version of the spec itself: `agent.app/v1`. */
+  /** The version of the spec itself: `agent/v1`. */
   schema: string;
   id: string;
   version: string;
   name: string;
   kind: AgentKind;
   description: string;
+  /** What it does, in one line. */
+  tagline: string;
   owner: string;
-  /** The agent or the Cog that does the work; empty when a team does. */
-  agent: string;
-  team: string;
-  instructions: string;
+  /** The agent it extends, `id` or `id:version`; empty when it extends none. */
+  extends: string;
+  /** What it is told; what the agent it extends is told when empty. */
+  systemPrompt: string;
+  /** Said after the system prompt of the agent it extends. */
+  systemPromptAppend: string;
   model: string;
   skills: string[];
-  /** Backend tools (agentspecs/backend-tools) it adds to its agent's. */
+  /** Backend tools (agentspecs/backend-tools) it adds to the agent it extends'. */
   backendTools: string[];
-  /** Tools of its own, written in its code; absent when it has none. */
-  tools?: AgentToolSpec[];
+  /** The page's tools it calls (agentspecs/frontend-tools). */
+  frontendTools: string[];
+  /** Tools of its own, written in its code. */
+  codeTools: AgentCodeToolSpec[];
   /**
    * What it answers when called, as an OpenAPI 3.1 document (agentspecs checks
    * it): its MCP tools, REST endpoints and PAP operations (`x-pap`). Absent: one
@@ -2047,7 +2040,8 @@ export interface AgentSpec {
   context: string[];
   /** The documents and datasets it answers from. */
   contents: string[];
-  connections: AgentConnectionSpec[];
+  /** The MCP servers it reaches, each with its access, in whose name and the tools it may use. */
+  mcpServers: AgentConnectionSpec[];
   /**
    * The agent protocols it speaks, ids of `agentspecs/protocols`: its `pap`, `pact` and `a2a` blocks are refused unless their protocol
    * is listed, and a planned one only while it is not offered.
@@ -2062,7 +2056,7 @@ export interface AgentSpec {
   /** UCP and ACP: the merchants it shops at for each person. */
   commerce?: AgentCommerceSpec;
   /** Signed fetch: the sites it reads pages of, each request signed. */
-  signed_fetch?: AgentSignedFetchSpec;
+  signedFetch?: AgentSignedFetchSpec;
   /** One of a pair of examples: a PACT business, or the personal agent that asks it. */
   pair?: AgentPairSpec;
   /** A2A: the extensions its Agent Card advertises. */
@@ -2070,7 +2064,13 @@ export interface AgentSpec {
   rules: AgentRuleSpec[];
   permissions: AgentPermissionsSpec;
   interface: AgentInterfaceSpec;
-  tests: AgentTestsSpec;
+  /** What it says first. */
+  welcomeMessage: string;
+  /** What it offers to ask before the first message. */
+  suggestions: AgentSuggestionSpec[];
+  /** Its voice: off unless said. */
+  voice: AgentVoiceSpec;
+  evals: AgentEvalsSpec;
   record: AgentRecordSpec;
   checks: AgentChecksSpec;
   deployment: AgentDeploymentSpec;
@@ -2085,11 +2085,13 @@ export interface AgentSpec {
   /** What it names that is not enabled today, in sentences. */
   setup: string[];
   enabled: boolean;
+  /** Whether a gallery lists it. */
+  listed: boolean;
   /**
    * Why it is not offered today, in a sentence its page shows: said when
    * `enabled` is false, and only then (empty otherwise).
    */
-  unavailable_because: string;
+  unavailableBecause: string;
   tags: string[];
   icon?: string;
   /** Its face: one emoji, shown wherever the agent appears. */
@@ -2115,6 +2117,24 @@ export interface AgentSpec {
    * document, written back as `null`. agentspecs' `AgentSpec.resets`.
    */
   resets?: string[];
+  /**
+   * What its lists say of the lists of the agent it extends, by field:
+   * `!replace` (start from nothing) or `!remove <ref>`. Read from its
+   * document, written back first in each list.
+   */
+  directives?: Record<string, string[]>;
+  /**
+   * The keys it says over the agent it extends, by their name in the spec:
+   * written back even at their default, since over another agent a default
+   * still says something.
+   */
+  explicit?: string[];
+  /**
+   * What it says of how it runs that a page does not edit — its harness,
+   * codemode, policy, identity, optional servers… — by its key in the spec,
+   * kept as written.
+   */
+  runSettings?: Record<string, unknown>;
 }
 
 /**
@@ -2194,6 +2214,8 @@ export const unmetAgentspecGroups = (
 export interface Agentspec {
   /** Unique agent identifier */
   id: string;
+  /** What it is: a chat, a widget, a decision or a worker. */
+  kind?: AgentKind;
   /** Version */
   version?: string;
   /** Display name for the agent */
@@ -2309,24 +2331,24 @@ export interface Agentspec {
    * behaviours attached to an agent rather than work handed to it.
    */
   delegable?: AgentCapability[];
-  /** Communication protocol (e.g., 'ag-ui', 'acp', 'a2a', 'vercel-ai') */
-  protocol?: string;
+  /** How a page reaches it: 'ag-ui', 'acp', 'a2a' or 'vercel-ai'. */
+  transport?: string;
   /**
-   * The agent protocols it speaks, ids of `agentspecs/protocols`. `protocol` says how a page reaches it; this, what it speaks to the world.
+   * The agent protocols it speaks, ids of `agentspecs/protocols`. `transport` says how a page reaches it; this, what it speaks to the world.
    */
   protocols?: string[];
   /** Its UI plugins, each with the renderer it is exposed through, when it is (R8). */
   ui?: UiChoice[];
-  /** Trigger configuration (type, cron, event source, prompt) */
-  trigger?: AgentTriggerConfig;
+  /** What starts it without a person: each trigger (type, cron, event source, prompt). */
+  triggers?: AgentTriggerConfig[];
   /** Model configuration (temperature, max_tokens) */
   modelConfig?: AgentModelConfig;
   /** MCP server tool configurations with approval settings */
   mcpServerTools?: AgentMCPServerToolConfig[];
   /** The agent's guardrails: the budgets and limits the runtime enforces. */
   guardrails?: AgentGuardrail[];
-  /** Evaluation configurations */
-  evals?: AgentEvalConfig[];
+  /** How it is verified: the share of cases that has to pass, its cases and its suites. */
+  evals?: AgentspecEvals;
   /** Codemode configuration (enabled, token_reduction, speedup) */
   codemode?: AgentCodemodeConfig;
   /** Output configuration (type/formats, template) */
@@ -2339,8 +2361,8 @@ export interface Agentspec {
   authorizationPolicy?: string;
   /** The agent's own ask of the Shield: its firewall rules under `shield`. */
   policy?: AgentPolicy;
-  /** Notification configuration (email, slack) */
-  notifications?: AgentNotificationConfig;
+  /** Where it sends what it notifies (email, slack). */
+  notificationAddresses?: AgentNotificationConfig;
   /** Memory backend identifier (e.g., 'ephemeral', 'mem0', 'memu', 'simplemem') */
   memory?: string;
   /**
@@ -2348,7 +2370,7 @@ export interface Agentspec {
    * (e.g. 'jev:0.0.1'). Only an agent that names one decides; it brings the
    * `decide` backend tool, asked of that spec's model.
    */
-  decisions?: string;
+  decider?: string;
   /** Pre-launch hooks (package installs and sandbox code). */
   preHooks?: {
     packages?: string[];

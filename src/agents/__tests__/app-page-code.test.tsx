@@ -101,7 +101,7 @@ function widget(
     ...app,
     id: 'quote',
     name: 'Quote',
-    agent: 'data-analyst:0.0.1',
+    extends: 'data-analyst:0.0.1',
     interface: { ...app.interface, layout: 'page' as const, page },
   } as AgentSpec;
 }

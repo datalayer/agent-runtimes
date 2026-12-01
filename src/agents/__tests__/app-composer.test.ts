@@ -28,11 +28,11 @@ import {
 } from '../agents/composer';
 
 const BASE = {
-  schema: 'agent.app/v1',
+  schema: 'agent/v1',
   id: 'desk',
   name: 'Desk',
   kind: 'chat',
-  agent: 'cog-crawler:0.0.1',
+  extends: 'crawler:0.0.1',
 };
 
 const COMMANDS = [

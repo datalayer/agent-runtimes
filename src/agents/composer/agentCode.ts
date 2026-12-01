@@ -39,7 +39,7 @@ export type CodeMark = {
 /** An agent built from a file, and what its code decides. */
 export type AgentCode = { file: string; marks: CodeMark[] };
 
-const BUILT = /^# Built from (\S+) by `agent apps build`/;
+const BUILT = /^# Built from (\S+) by `agent specs build`/;
 const MARK = /^# agent:code ([^:]+): (\S+) \(([^)]*)\)\s*$/;
 
 /** What an agent's source says its code decides; null for one not built from a file. */

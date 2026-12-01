@@ -270,12 +270,12 @@ describe('Agent in runtime mode', () => {
 
     const demo = getCatalogueAgent('data-analyst-anonymous-shared');
     expect(demo?.version).toBe('0.0.8');
-    expect(demo?.agent).toBe('data-analyst:0.0.2');
-    expect(demo?.instructions).toContain(
+    expect(demo?.extends).toBe('data-analyst:0.0.2');
+    expect(demo?.systemPrompt).toContain(
       'They require no account and no filesystem.',
     );
-    expect(demo?.instructions).toContain('documentReadAllBlocks');
-    expect(demo?.instructions).not.toContain('documentReadBlocks');
+    expect(demo?.systemPrompt).toContain('documentReadAllBlocks');
+    expect(demo?.systemPrompt).not.toContain('documentReadBlocks');
   });
 
   it('does not infer a work surface from a frontend tool declaration alone', () => {
@@ -304,12 +304,12 @@ describe('Agent in runtime mode', () => {
     const app = specOfAgent(spec);
     expect(app).toMatchObject({
       id: 'marketer',
-      agent: 'marketer',
+      extends: '',
       kind: 'chat',
+      welcomeMessage: 'What are we posting?',
+      suggestions: [{ text: 'Plan a launch week', summary: 'Plan a launch' }],
       interface: {
         layout: 'chat',
-        welcome: 'What are we posting?',
-        starters: [{ label: 'Plan a launch', message: 'Plan a launch week' }],
       },
     });
     const thread = { id: 'session-1', messages: [], fromRuntime: true };

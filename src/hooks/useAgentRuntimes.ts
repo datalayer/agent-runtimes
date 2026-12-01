@@ -866,9 +866,9 @@ export function useAgentRuntimes(
         const specDefaults: Partial<AgentConfig> = {};
         if (agentSpec) {
           if (agentSpec.model) specDefaults.model = agentSpec.model;
-          if (agentSpec.protocol)
+          if (agentSpec.transport)
             specDefaults.protocol =
-              agentSpec.protocol as AgentConfig['protocol'];
+              agentSpec.transport as AgentConfig['protocol'];
           if (agentSpec.systemPrompt)
             specDefaults.systemPrompt = agentSpec.systemPrompt;
           if (agentSpec.description)

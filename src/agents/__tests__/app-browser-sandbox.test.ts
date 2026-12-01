@@ -66,7 +66,7 @@ describe('an agent whose agent runs code', () => {
       (item: { point?: unknown }) => item.point === AgentBlueprint,
     ) as Array<{ value: { instructions?: string } }>;
     const told = blueprint.value.instructions ?? '';
-    expect(told.startsWith(quote.instructions)).toBe(true);
+    expect(told.startsWith(quote.systemPromptAppend)).toBe(true);
     // The name the chat hands the model (frontendToolNames), not the old one.
     expect(told).toContain('`executeCode`');
     expect(told).not.toContain(`\`${BROWSER_CODE_TOOL}\``);

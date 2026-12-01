@@ -242,7 +242,7 @@ function Scene({
   // The script's cues, labelled by the entry's starters: chips in
   // its balloon while it waits for a question.
   const suggestions = useMemo(
-    () => sceneCuesOf(scene, entry.app.interface.starters ?? []),
+    () => sceneCuesOf(scene, entry.app.suggestions ?? []),
     [scene, entry.app],
   );
   const [draft, setDraft] = useState('');

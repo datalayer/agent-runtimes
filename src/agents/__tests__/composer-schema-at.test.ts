@@ -37,11 +37,11 @@ describe('a part’s schema, found where the spec puts it', () => {
     expect(Object.keys(rule.schema.properties ?? {})).toEqual(
       expect.arrayContaining(['action', 'applies_to', 'behaviour']),
     );
-    expect(schemaAt(AGENTSPEC_SCHEMA, ['tests', 'cases', 0])!.model).toBe(
+    expect(schemaAt(AGENTSPEC_SCHEMA, ['evals', 'cases', 0])!.model).toBe(
       'AgentTestCase',
     );
-    expect(schemaAt(AGENTSPEC_SCHEMA, ['connections', 0])!.model).toBe(
-      'AppConnection',
+    expect(schemaAt(AGENTSPEC_SCHEMA, ['mcp_servers', 0])!.model).toBe(
+      'AgentConnection',
     );
   });
 
@@ -49,7 +49,7 @@ describe('a part’s schema, found where the spec puts it', () => {
     const type = schemaAt(AGENTSPEC_SCHEMA, ['triggers', 0, 'type'])!;
     expect(type.schema.enum).toEqual(expect.arrayContaining(['schedule']));
     expect(
-      schemaAt(AGENTSPEC_SCHEMA, ['connections', 0, 'only', 0])!.schema.type,
+      schemaAt(AGENTSPEC_SCHEMA, ['mcp_servers', 0, 'only', 0])!.schema.type,
     ).toBe('string');
     // A scene places each player in a map of positions.
     const place = schemaAt(SCENE_SCHEMA, ['stage', 'positions', 'sales'])!;
@@ -93,15 +93,19 @@ describe('a part, read and written back', () => {
     // What is beside the path is the same object, untouched.
     expect(written.tags).toBe(data.tags);
     // A container missing on the way is made: a list for an index.
-    expect(withValueAt({}, ['connections', 0, 'server'], 'tavily')).toEqual({
-      connections: [{ server: 'tavily' }],
+    expect(withValueAt({}, ['mcp_servers', 0, 'server'], 'tavily')).toEqual({
+      mcp_servers: [{ server: 'tavily' }],
     });
   });
 
   it('takes some keys as a part of their own, and puts them back beside the others', () => {
-    const agent = picked(AGENTSPEC_SCHEMA, ['agent', 'instructions', 'goal']);
+    const agent = picked(AGENTSPEC_SCHEMA, [
+      'extends',
+      'system_prompt_append',
+      'goal',
+    ]);
     expect(Object.keys(agent.properties ?? {})).toEqual(
-      expect.arrayContaining(['agent', 'instructions', 'goal']),
+      expect.arrayContaining(['extends', 'system_prompt_append', 'goal']),
     );
     expect(Object.keys(agent.properties ?? {})).not.toContain('name');
     expect(pickedValue({ agent: 'a', name: 'n' }, ['agent', 'goal'])).toEqual({

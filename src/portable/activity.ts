@@ -118,7 +118,7 @@ export type ScheduledRun = {
   deploymentUid: string;
   appUid: string;
   version: number;
-  /** Which of its triggers, by position in its Appspec. */
+  /** Which of its triggers, by position in its agent spec. */
   position: number;
   cron: string;
   description: string;

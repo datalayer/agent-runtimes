@@ -357,9 +357,9 @@ const surfaceComponents = (app: Pick<AgentSpec, 'interface'>) =>
  * `surfaceUnshown` says in a sentence.
  */
 export function hasAgentPage(
-  app: Pick<AgentSpec, 'kind' | 'interface' | 'agent'>,
+  app: Pick<AgentSpec, 'kind' | 'interface' | 'extends'>,
 ): boolean {
-  if (!app.agent || !isAgentPageKind(app.kind)) {
+  if (!isAgentPageKind(app.kind)) {
     return false;
   }
   return app.interface.layout !== 'chat';
@@ -370,10 +370,9 @@ export function hasAgentPage(
  * none): the agent's layout is `chat`, the conversation alone.
  */
 export function surfaceUnshown(
-  app: Pick<AgentSpec, 'kind' | 'interface' | 'agent'>,
+  app: Pick<AgentSpec, 'kind' | 'interface' | 'extends'>,
 ): string | null {
   if (
-    !app.agent ||
     !isAgentPageKind(app.kind) ||
     app.interface.layout !== 'chat' ||
     surfaceComponents(app).length === 0

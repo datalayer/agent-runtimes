@@ -171,7 +171,7 @@ export type ChatPluginConfig = {
   /**
    * Its voice: a microphone in the composer,
    * the words written in it as they are heard, and the answers said by
-   * Datalayer's speech service — an agent's `interface.voice`
+   * Datalayer's speech service — an agent's `voice`
    * (`chatVoiceOf`). None unless said.
    */
   voice?: ChatVoice;

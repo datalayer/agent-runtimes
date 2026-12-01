@@ -38,9 +38,9 @@ export function refId(ref: string): string {
 
 /** The agent a cast member is, from the catalogue, or undefined. */
 export function agentOfMember(
-  member: Pick<SceneCastMemberSpec, 'app'>,
+  member: Pick<SceneCastMemberSpec, 'agent'>,
 ): AgentSpec | undefined {
-  const id = refId(member.app);
+  const id = refId(member.agent);
   return id && Object.prototype.hasOwnProperty.call(AGENT_CATALOGUE, id)
     ? AGENT_CATALOGUE[id]
     : undefined;
@@ -52,9 +52,10 @@ export function agentOfMember(
  * `usePaletteColor` — or none, when it has no agent or its agent no colour.
  */
 export function agentColorOf(
-  app: Pick<AgentSpec, 'agent'> | undefined,
+  app: Pick<AgentSpec, 'id' | 'extends'> | undefined,
 ): string | undefined {
-  return (app?.agent && getAgentspecs(app.agent)?.color) || undefined;
+  const ref = app?.extends || app?.id;
+  return (ref && getAgentspecs(ref)?.color) || undefined;
 }
 
 /**
@@ -92,11 +93,11 @@ export type SceneSuggestion = { label: string; prompt: string };
  */
 export function sceneCuesOf(
   scene: Pick<SceneSpec, 'script'> | undefined,
-  starters: readonly { label: string; message: string }[],
+  starters: readonly { summary?: string; text: string }[],
 ): SceneSuggestion[] {
   const fromStarters = starters.map(starter => ({
-    label: starter.label,
-    prompt: starter.message,
+    label: starter.summary || starter.text,
+    prompt: starter.text,
   }));
   if (!scene) {
     return fromStarters;
@@ -157,12 +158,12 @@ export type SceneStage = {
  */
 export function sceneStageOf(scene: SceneSpec): SceneStage {
   const members = scene.cast
-    .filter(member => member.app)
+    .filter(member => member.agent)
     .map((member): SceneStageMember => {
       const app = agentOfMember(member);
       if (!app) {
         throw new Error(
-          `The scene ${scene.id} casts ${member.member} as ${member.app}, which the catalogue does not have.`,
+          `The scene ${scene.id} casts ${member.member} as ${member.agent}, which the catalogue does not have.`,
         );
       }
       const position = scene.stage.positions[member.member];
@@ -220,7 +221,7 @@ export function sceneRuntimeMembers(
   const seen: string[] = [];
   for (const scene of scenes) {
     for (const member of scene.cast) {
-      const id = refId(member.app);
+      const id = refId(member.agent);
       if (
         id &&
         (member.runsIn ?? 'runtime') === 'runtime' &&

@@ -11,6 +11,7 @@
  */
 
 // @vitest-environment jsdom
+import { ownPromptOf } from '../../../agents/agents/agent';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { A2APeer, A2APeerEvent } from '../../../runtimes/browser/a2aPeer';
@@ -146,7 +147,7 @@ describe('a team of three', () => {
     ]);
     const instructions = agents.made.at(-1)?.instructions ?? '';
     expect(
-      instructions.startsWith(AGENT_CATALOGUE['event-response'].instructions),
+      instructions.startsWith(ownPromptOf(AGENT_CATALOGUE['event-response'])),
     ).toBe(true);
     expect(instructions).toContain(
       'ask Disaster Assessment with `ask_disaster_assessment`, Change detection with `ask_change_detection`',
@@ -156,7 +157,7 @@ describe('a team of three', () => {
       teamInstructions(AGENT_CATALOGUE['sales'], [
         { app: AGENT_CATALOGUE['accounting'], askTool: 'ask_accounting' },
       ]),
-    ).toBe(AGENT_CATALOGUE['sales'].instructions);
+    ).toBe(ownPromptOf(AGENT_CATALOGUE['sales']));
   });
 
   it('is not ready until every peer is reached', async () => {

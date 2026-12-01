@@ -7,7 +7,7 @@
  * A person's own voice settings, and what a chat's voice is
  * once they are taken into account.
  *
- * An agent says what voice it wants — `interface.voice` in its spec,
+ * An agent says what voice it wants — `voice` in its spec,
  * reaching the chat as `ChatVoice`. A person says what *they* want: the
  * language they speak, the voice they would rather hear, how fast and how
  * loud it is, whether what they say is sent at once, and whether anything

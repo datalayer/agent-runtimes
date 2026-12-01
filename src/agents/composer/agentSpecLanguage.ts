@@ -31,7 +31,6 @@ import {
 } from 'yaml';
 import { AGENTSPEC_SCHEMA, type JsonSchema } from '../../specs/agentspecSchema';
 import { AGENTSPECS } from '../../specs/agents';
-import { TEAM_SPECS } from '../../specs/teams';
 import { MCP_SERVER_LIBRARY } from '../../specs/mcpServers';
 import { AI_MODEL_CATALOGUE } from '../../specs/models';
 import { FRAME_CATALOGUE } from '../../specs/frames';
@@ -129,7 +128,13 @@ export function concrete(
       continue;
     }
     if (current.anyOf) {
-      current = current.anyOf.find(option => option.type !== 'null');
+      // Not null; a mapping over a word (an MCP server whole, not its ref).
+      const real = current.anyOf.filter(option => option.type !== 'null');
+      current =
+        real.length > 1 && real.some(option => option.type === 'string')
+          ? (real.find(option => option.$ref || option.type === 'object') ??
+            real[0])
+          : real[0];
       continue;
     }
     return current;
@@ -168,14 +173,12 @@ export function referencesFor(
   const ids = (catalogue: Record<string, unknown>) =>
     Object.keys(catalogue).sort();
   switch (field) {
-    case 'agent':
+    case 'extends':
       return ids(AGENTSPECS);
-    case 'team':
-      return ids(TEAM_SPECS);
     case 'model':
       return ids(AI_MODEL_CATALOGUE);
     case 'server':
-      return parent === 'connections' ? ids(MCP_SERVER_LIBRARY) : [];
+      return parent === 'mcp_servers' ? ids(MCP_SERVER_LIBRARY) : [];
     case 'context':
       return ids(FRAME_CATALOGUE);
     case 'skills':

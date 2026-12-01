@@ -77,7 +77,7 @@ function hosted(rules: AgentSpec['rules'] = []): AgentSpec {
   const app = emptyAgentspec('chat');
   app.id = 'shop-help';
   app.name = 'Shop help';
-  app.agent = 'support-agent';
+  app.extends = 'support-agent';
   app.deployment = {
     embedded: { mode: 'assistant', origins: [], host: HOST },
   };

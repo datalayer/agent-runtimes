@@ -31,13 +31,13 @@ const DEFAULT_HARNESS: MemberHarness = {
 
 /** The harness an agent runs on, read from its agent's spec. */
 export function memberHarnessOf(
-  app: Pick<AgentSpec, 'agent'>,
+  app: Pick<AgentSpec, 'id' | 'extends'>,
   runsIn: 'browser' | 'runtime',
 ): MemberHarness {
   if (runsIn === 'browser') {
     return BROWSER_HARNESS;
   }
-  const id = getAgentspecs(app.agent)?.harness;
+  const id = getAgentspecs(app.extends || app.id)?.harness;
   if (!id || id === DEFAULT_HARNESS.id) {
     return DEFAULT_HARNESS;
   }
@@ -46,10 +46,10 @@ export function memberHarnessOf(
 
 /** What a member's details say of its agent. */
 export function memberAgentDetails(
-  app: Pick<AgentSpec, 'agent' | 'description' | 'model'>,
+  app: Pick<AgentSpec, 'id' | 'extends' | 'description' | 'model'>,
   runsIn: 'browser' | 'runtime',
 ): { description: string; harness: MemberHarness; model?: string } {
-  const model = app.model || getAgentspecs(app.agent)?.model;
+  const model = app.model || getAgentspecs(app.extends || app.id)?.model;
   return {
     description: app.description,
     harness: memberHarnessOf(app, runsIn),

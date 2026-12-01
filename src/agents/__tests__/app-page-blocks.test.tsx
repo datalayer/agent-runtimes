@@ -120,7 +120,7 @@ describe('a Chat block on a chat agent’s page', () => {
     ...emptyAgentspec('chat'),
     id: 'support',
     name: 'Support',
-    agent: 'chat-agent:0.0.1',
+    extends: 'chat-agent:0.0.1',
     interface: {
       ...emptyAgentspec('chat').interface,
       layout: 'page',
@@ -298,7 +298,7 @@ describe('what the page draws is what the Canvas can place (R-01b)', () => {
     ...emptyAgentspec('widget'),
     id: 'rows',
     name: 'Rows',
-    agent: 'chat-agent:0.0.1',
+    extends: 'chat-agent:0.0.1',
     interface: {
       ...emptyAgentspec('widget').interface,
       layout: 'page',

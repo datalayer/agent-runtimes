@@ -13,6 +13,7 @@
  * @module agents/plugins/canvas-parts
  */
 
+import { getCatalogueAgent } from '../../../specs/agentCatalogue';
 import {
   buildReactorFromPlugins,
   contribution,
@@ -97,7 +98,11 @@ const partsPlugin = (
 export const AGENT_PARTS: CanvasPartContribution[] = listHarnesses()
   .filter(harness => harness.id !== 'custom')
   .map(harness => {
-    const agent = listAgentspecs().find(spec => spec.harness === harness.id);
+    // The agent that runs on it as itself, not one that extends it.
+    const agent = listAgentspecs().find(
+      spec =>
+        spec.harness === harness.id && !getCatalogueAgent(spec.id)?.extends,
+    );
     return {
       id: `agent:${harness.id}`,
       kind: 'agent' as const,

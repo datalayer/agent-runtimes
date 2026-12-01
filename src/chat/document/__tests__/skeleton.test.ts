@@ -73,7 +73,7 @@ describe('a document with no runtime (24 November 2026)', () => {
         '..',
         '..',
         '..',
-        'apps',
+        'agents',
         'plugins',
         'page-document',
         'PageDocumentEditor.tsx',

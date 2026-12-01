@@ -157,8 +157,7 @@ export class EmbedAttributeError extends Error {
 
 /**
  * An agent the embed can run, or a sentence saying why not: one with
- * an id, and an agent to answer — what the spec tolerates in a draft, an
- * embed cannot run.
+ * an id — what the spec tolerates in a draft, an embed cannot run.
  */
 export function runnable({ app, problems }: ParsedAgentspec): AgentSpec {
   if (!app.id) {
@@ -166,11 +165,6 @@ export function runnable({ app, problems }: ParsedAgentspec): AgentSpec {
       `datalayer-agent: the Agentspec names no agent${
         problems.length ? ` (${problems[0]})` : ''
       }.`,
-    );
-  }
-  if (app.kind !== 'decision' && !app.agent) {
-    throw new EmbedAttributeError(
-      `datalayer-agent: “${app.name || app.id}” names no agent to answer; an embedded agent is run by an agent (a team is not supported yet).`,
     );
   }
   return app;
@@ -427,8 +421,8 @@ export const EMBED_MICROPHONE_NOTE =
   '<!-- It listens: this page’s Permissions-Policy must allow the microphone (microphone=(self)), or its composer says the microphone was refused. -->';
 
 /** Whether an agent's voice listens: its snippet and its frame ask for the microphone. */
-export function embedListens(app: Pick<AgentSpec, 'interface'>): boolean {
-  const voice = app.interface.voice;
+export function embedListens(app: Pick<AgentSpec, 'voice'>): boolean {
+  const voice = app.voice;
   return Boolean(voice?.enabled && voice.input !== 'off');
 }
 

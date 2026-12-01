@@ -38,26 +38,22 @@ function computerDesk(): AgentSpec {
     emoji: '🖥️',
     description:
       'Works on its own computer: opens web pages, runs code, reads and writes files.',
-    connections: [],
+    extends: `${base.id}:${base.version}`,
+    mcpServers: [],
     rules: [],
-    instructions:
+    systemPromptAppend:
       'You have a computer: open web pages in its browser, run Python on it with your tools, and keep what you make in files there.',
-    interface: {
-      ...base.interface,
-      welcome: 'I work on my own computer. Ask me to compute something.',
-      starters: [
-        {
-          label: 'Open a page',
-          message:
-            'Open https://example.com in your browser, tell me its title and take a screenshot.',
-        },
-        {
-          label: 'Write a file',
-          message:
-            'Run Python that writes the squares of 1 to 5 in squares.txt, then print the file.',
-        },
-      ],
-    },
+    welcomeMessage: 'I work on my own computer. Ask me to compute something.',
+    suggestions: [
+      {
+        summary: 'Open a page',
+        text: 'Open https://example.com in your browser, tell me its title and take a screenshot.',
+      },
+      {
+        summary: 'Write a file',
+        text: 'Run Python that writes the squares of 1 to 5 in squares.txt, then print the file.',
+      },
+    ],
     permissions: {
       ...base.permissions,
       computer: { browse: true, files: true, shell: true },

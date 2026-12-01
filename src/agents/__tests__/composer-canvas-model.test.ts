@@ -799,13 +799,13 @@ describe('what each kind gives its layout and takes from it', () => {
 
 describe('one spec for the Canvas and the YAML', () => {
   const YAML = [
-    'schema: agent.app/v1',
+    'schema: agent/v1',
     'id: helper',
     'version: 0.0.1',
     'name: Helper',
     'kind: chat',
     '# Who answers.',
-    'agent: datalayer-ai',
+    'extends: datalayer-ai',
     'interface:',
     '  surface:',
     '    components:',

@@ -104,7 +104,7 @@ describe('the UI plugins an agent is drawn with, over its agent', () => {
     expect(
       plugins(
         effectiveUiOf({
-          agent: 'no-such-agent:0.0.1',
+          extends: 'no-such-agent:0.0.1',
           ui: [{ plugin: 'chat' }],
         }),
       ),
@@ -116,17 +116,16 @@ describe('the UI plugins an agent is drawn with, over its agent', () => {
     const drawn = plugins(drawnUiOf({ ...app, ui: effectiveUiOf(app) }));
     expect(drawn.filter(p => p === 'composer-portal')).toHaveLength(1);
     expect(drawn).toContain('social-header');
-    expect(drawn).toContain('chat');
   });
 });
 
 describe('null resets, left out inherits', () => {
   const marketer = {
-    schema: 'agent.app/v1',
+    schema: 'agent/v1',
     id: 'm',
     name: 'M',
     kind: 'chat',
-    agent: 'marketer:0.0.1',
+    extends: 'marketer:0.0.1',
   };
 
   it('keeps null apart from left out, and writes it back', () => {

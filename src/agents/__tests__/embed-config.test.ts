@@ -233,7 +233,7 @@ describe('an agent that listens, embedded', () => {
   it('listens when its voice is on and its input is not off', () => {
     const spec = emptyAgentspec('chat');
     const voiced = (voice: Partial<AgentVoiceSpec>) => ({
-      interface: { ...spec.interface, voice: { ...DEFAULT_VOICE, ...voice } },
+      voice: { ...DEFAULT_VOICE, ...voice },
     });
     expect(embedListens(spec)).toBe(false);
     expect(embedListens(voiced({ enabled: true }))).toBe(true);

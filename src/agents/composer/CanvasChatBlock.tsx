@@ -412,8 +412,8 @@ export function CanvasChatBlock({
                     fontSize={1}
                     maxWidth="100%"
                   >
-                    <Truncate title={item.label} maxWidth={220}>
-                      {item.label || '…'}
+                    <Truncate title={item.summary ?? ''} maxWidth={220}>
+                      {item.summary || '…'}
                     </Truncate>
                   </Box>
                 ))}
@@ -432,9 +432,14 @@ export function CanvasChatBlock({
                   problems={problemsAt(`starter:${index}`)}
                   summary={
                     <>
-                      <Line text={item.label} empty="No words" strong missing />
                       <Line
-                        text={item.message}
+                        text={item.summary ?? ''}
+                        empty="No words"
+                        strong
+                        missing
+                      />
+                      <Line
+                        text={item.text}
                         empty="Sends nothing"
                         muted
                         missing
@@ -450,12 +455,12 @@ export function CanvasChatBlock({
                         <TextInput
                           block
                           autoFocus
-                          value={item.label}
+                          value={item.summary ?? ''}
                           sx={{ borderRadius: 'var(--borderRadius-full)' }}
                           onChange={event =>
                             attempt('questions', current =>
                               writeStarter(current, index, {
-                                label: event.target.value,
+                                summary: event.target.value,
                               }),
                             )
                           }
@@ -467,11 +472,11 @@ export function CanvasChatBlock({
                         </FormControl.Label>
                         <TextInput
                           block
-                          value={item.message}
+                          value={item.text}
                           onChange={event =>
                             attempt('questions', current =>
                               writeStarter(current, index, {
-                                message: event.target.value,
+                                text: event.target.value,
                               }),
                             )
                           }
@@ -508,7 +513,11 @@ export function CanvasChatBlock({
                 if (
                   attempt(
                     'questions',
-                    current => addStarter(current, starter),
+                    current =>
+                      addStarter(current, {
+                        summary: starter.label,
+                        text: starter.message,
+                      }),
                     `Suggested question “${starter.label.trim()}” added.`,
                   )
                 ) {

@@ -27,10 +27,10 @@ import { listProtocolSpecs } from '../../specs/protocols';
 import { getGate } from '../../specs/gates';
 
 const LISTS: Record<string, readonly string[]> = {
-  connection: ['connections'],
+  connection: ['mcp_servers'],
   rule: ['rules'],
   skill: ['skills'],
-  test: ['tests', 'cases'],
+  test: ['evals', 'cases'],
   event: ['triggers'],
   protocol: ['protocols'],
   ui: ['ui'],
@@ -51,7 +51,7 @@ function withPart(part: CanvasPartContribution): Record<string, unknown> {
     return { ...data, model: part.example };
   }
   if (part.kind === 'agent') {
-    return { ...data, agent: part.example };
+    return { ...data, extends: part.example };
   }
   if (part.kind === 'avatar') {
     const face = (data.interface ?? {}) as Record<string, unknown>;

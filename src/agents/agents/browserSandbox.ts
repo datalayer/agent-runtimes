@@ -61,8 +61,11 @@ export type SandboxFile = { file: string; base64: string };
  * Whether an agent's base agent runs code: its agent has a sandbox, as every
  * agent a runtime gives `execute_code` has.
  */
-export function runsCodeInSandbox(app: Pick<AgentSpec, 'agent'>): boolean {
-  return Boolean(app.agent && resolveAgentspec(app.agent)?.sandboxVariant);
+export function runsCodeInSandbox(
+  app: Pick<AgentSpec, 'id' | 'extends'>,
+): boolean {
+  const ref = app.extends || app.id;
+  return Boolean(ref && resolveAgentspec(ref)?.sandboxVariant);
 }
 
 /** Where a file is, in the page's sandbox. */

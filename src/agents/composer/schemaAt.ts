@@ -46,13 +46,21 @@ function followed(root: JsonSchema, schema: JsonSchema): SchemaAt {
   return { schema: current, model };
 }
 
-/** `X | null` is X, read as optional; any other union is left as it is. */
+/**
+ * `X | null` is X, read as optional; a word or a mapping (an MCP server
+ * written as its ref, or whole) is the mapping, what keys are read in; any
+ * other union is left as it is.
+ */
 function nonNull(root: JsonSchema, schema: JsonSchema): SchemaAt {
   const branches = Array.isArray(schema.anyOf) ? schema.anyOf : undefined;
   if (branches) {
     const real = branches.filter(branch => branch.type !== 'null');
     if (real.length === 1) {
       return followed(root, real[0]);
+    }
+    const mappings = real.filter(branch => branch.type !== 'string');
+    if (real.length === 2 && mappings.length === 1) {
+      return followed(root, mappings[0]);
     }
   }
   return followed(root, schema);

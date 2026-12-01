@@ -225,7 +225,7 @@ const definition = () => {
   let data: unknown = dumpAgentspec({
     ...emptyAgentspec('chat'),
     name: 'Desk',
-    agent: 'desk-agent',
+    extends: 'desk-agent',
     instructions: 'Answer from the docs.',
   });
   data = withPartAdded(data, CONNECTION).data;
@@ -1047,7 +1047,7 @@ describe('the mock designer (`mock`): a picture of the Accounting example', () =
       $('[data-designer-frame="test"]').querySelectorAll(
         '[data-designer-part]',
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
     expect($('[data-designer-frame="protocol"]').textContent).toContain(
       'Agent2Agent',
     );

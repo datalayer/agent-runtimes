@@ -62,6 +62,7 @@ import {
   type A2APeerArtifact,
   type A2APeerEvent,
 } from '../../runtimes/browser/a2aPeer';
+import { ownPromptOf } from '../../agents/agents/agent';
 import type { AgentSpec } from '../../types/agentspecs';
 import type { FrontendToolDefinition } from '../../types/tools';
 import { useToolEventLoop } from './toolEventLoop';
@@ -267,16 +268,19 @@ export function askedLine(connections: readonly A2ATeamConnection[]): string {
  * entry's instructions as they are.
  */
 export function teamInstructions(
-  entry: Pick<AgentSpec, 'instructions'>,
+  entry: Pick<
+    AgentSpec,
+    'id' | 'extends' | 'systemPrompt' | 'systemPromptAppend'
+  >,
   peers: readonly { app: Pick<AgentSpec, 'name'>; askTool: string }[],
 ): string {
   if (peers.length < 2) {
-    return entry.instructions;
+    return ownPromptOf(entry);
   }
   const who = peers
     .map(peer => `${peer.app.name} with \`${peer.askTool}\``)
     .join(', ');
-  return `${entry.instructions}\n\nYour team, over A2A: ask ${who}. Each answers one request on its own.`;
+  return `${ownPromptOf(entry)}\n\nYour team, over A2A: ask ${who}. Each answers one request on its own.`;
 }
 
 /** A member the entry asks over A2A. */
@@ -505,9 +509,9 @@ export function useA2ATeam(options: UseA2ATeamOptions): A2ATeam {
   const [entryPersona, setEntryPersona] = useState<A2ATeamPersona>(() => ({
     ...AT_REST,
     state: 'greeting',
-    saying: balloonLine(entry.interface.welcome ?? ''),
-    full: entry.interface.welcome ?? '',
-    insist: Boolean(entry.interface.welcome),
+    saying: balloonLine(entry.welcomeMessage ?? ''),
+    full: entry.welcomeMessage ?? '',
+    insist: Boolean(entry.welcomeMessage),
   }));
   const [personas, setPersonas] = useState<Record<string, A2ATeamPersona>>(() =>
     Object.fromEntries(

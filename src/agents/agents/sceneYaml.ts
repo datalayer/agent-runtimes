@@ -228,7 +228,7 @@ export function sceneOfYaml(text: string): {
 
 /** A cast member with nothing said: what `compactScene` dropped reads as empty again. */
 const EMPTY_MEMBER = {
-  app: '',
+  agent: '',
   ref: '',
   server: '',
   brief: '',

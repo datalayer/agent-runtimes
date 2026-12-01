@@ -69,7 +69,7 @@ export class ServerRefused extends Error {}
 /** What decides where a chat's voice hears. */
 export interface HearingAsked {
   language: string;
-  /** The agent's `interface.voice.where`; `auto` when unsaid. */
+  /** The agent's `voice.where`; `auto` when unsaid. */
   where?: 'auto' | 'device' | 'server';
   /** The person asked for their language to be detected. */
   detect?: boolean;

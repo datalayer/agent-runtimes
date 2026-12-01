@@ -68,13 +68,14 @@ import type {
   AgentPageSpec,
   AgentProfileSpec,
   AgentRuleSpec,
-  AgentStarterSpec,
+  AgentSuggestionSpec,
   AgentTestTurnSpec,
   AgentTranslationSpec,
   AgentFormSchema,
   AgentSpec,
   AgentSurfaceSpec,
-  AgentToolSpec,
+  AgentCodeToolSpec,
+  AgentEvalSuiteSpec,
   AgentTriggerSpec,
   AgentUploadsSpec,
   UiChoice,
@@ -86,7 +87,41 @@ import { UI_RENDERER_CATALOGUE } from '../../specs/uiRenderers';
 import { DEFAULT_MAX_FILES, DEFAULT_UPLOAD_MB } from './uploads';
 
 /** The version of the spec itself. */
-export const AGENT_SCHEMA = 'agent.app/v1';
+export const AGENT_SCHEMA = 'agent/v1';
+
+/** Versions of the spec it no longer reads, each with what to do about it (agentspecs' `RETIRED_SCHEMAS`). */
+export const RETIRED_SCHEMAS: Record<string, string> = {
+  'agent.app/v1':
+    'the application spec is retired: an application is an agent now. Write it as `schema: agent/v1`, `agent:` as `extends:`, `instructions` as `system_prompt_append`, `connections` as `mcp_servers`, `tools` as `code_tools`, `tests` as `evals`, `interface.starters` as `suggestions` (`label` as `summary`, `message` as `text`), `interface.welcome` as `welcome_message` and `interface.voice` as `voice`',
+};
+
+/** Fields an agent no longer says, each with its name now (agentspecs' `RENAMED_FIELDS`). */
+export const RENAMED_FIELDS: Record<string, string> = {
+  agent:
+    '`agent` is `extends` now: the agent it builds on, `id` or `id:version`',
+  instructions:
+    '`instructions` is `system_prompt_append` now, said over the agent it extends (`system_prompt` when it extends none)',
+  connections:
+    '`connections` are `mcp_servers` now: each a ref, or `{server, access, as, only}`',
+  tools:
+    "`tools` is not a field: the catalogue's tools are `backend_tools`, the page's `frontend_tools`, and the tools of its own code `code_tools`",
+  tests:
+    '`tests` are `evals` now: `ready_at`, `cases`, `verified` and `suites`',
+  trigger: '`trigger` is `triggers` now, a list',
+  protocol:
+    '`protocol` is `transport` now: how a page reaches it (`vercel-ai`, `ag-ui`, `a2a`, `acp`)',
+  decisions:
+    '`decisions` is `decider` now: the decisions spec it asks (`jev:0.0.1`)',
+  team: 'an agent is one agent: a team of them is a team spec (`agentspecs.teams`)',
+};
+
+/** Keys of `interface` an agent says at its top level now. */
+export const RENAMED_INTERFACE_FIELDS: Record<string, string> = {
+  starters:
+    '`interface.starters` are `suggestions` now, each `{text, summary, category}`',
+  welcome: '`interface.welcome` is `welcome_message` now',
+  voice: '`interface.voice` is `voice` now',
+};
 
 /** The language an agent's own words are in, unless it says. */
 export const DEFAULT_LANGUAGE = 'en';
@@ -446,7 +481,8 @@ export const DEFAULT_RECORD_INCLUDE = ['conversations', 'actions', 'approvals'];
 const DEFAULT_KEEP_FOR = '1_years';
 const DEFAULT_READY_AT = 0.8;
 const DEFAULT_PROTOCOL = 'a2ui/v0.9';
-const DEFAULT_ICON = 'apps';
+/** No icon: an agent's emoji stands for it. */
+const DEFAULT_ICON = '';
 const DEFAULT_VERSION = '0.0.1';
 
 type Data = Record<string, unknown>;
@@ -549,16 +585,19 @@ export function emptyAgentspec(kind: AgentKind = 'chat'): AgentSpec {
     name: '',
     kind,
     description: '',
+    tagline: '',
     owner: '',
-    agent: '',
-    team: '',
-    instructions: '',
+    extends: '',
+    systemPrompt: '',
+    systemPromptAppend: '',
     model: '',
     skills: [],
     backendTools: [],
+    frontendTools: [],
+    codeTools: [],
     context: [],
     contents: [],
-    connections: [],
+    mcpServers: [],
     protocols: [],
     // A blank agent starts with its kind's UI plugins (R8).
     ui: uiFor(kind),
@@ -569,8 +608,6 @@ export function emptyAgentspec(kind: AgentKind = 'chat'): AgentSpec {
     },
     interface: {
       layout: DEFAULT_LAYOUTS[kind],
-      welcome: '',
-      starters: [],
       commands: [],
       modes: [],
       actions: [],
@@ -580,11 +617,15 @@ export function emptyAgentspec(kind: AgentKind = 'chat'): AgentSpec {
       components: [],
       outputs: [],
     },
-    tests: {
+    welcomeMessage: '',
+    suggestions: [],
+    voice: { ...DEFAULT_VOICE },
+    evals: {
       readyAt: DEFAULT_READY_AT,
       evalset: '',
       cases: [],
       verified: { live: [], recorded: [], unverified: [] },
+      suites: [],
     },
     record: {
       keepFor: DEFAULT_KEEP_FOR,
@@ -601,7 +642,8 @@ export function emptyAgentspec(kind: AgentKind = 'chat'): AgentSpec {
     samples: { documents: [], alternatives: [] },
     setup: [],
     enabled: true,
-    unavailable_because: '',
+    listed: true,
+    unavailableBecause: '',
     tags: [],
     icon: DEFAULT_ICON,
     emoji: DEFAULT_EMOJI,
@@ -612,6 +654,7 @@ export function emptyAgentspec(kind: AgentKind = 'chat'): AgentSpec {
 
 // --- reading --------------------------------------------------------------------------
 
+/** The keys of the spec, in the order agentspecs writes them. */
 const KNOWN_KEYS = [
   'schema',
   'id',
@@ -619,18 +662,34 @@ const KNOWN_KEYS = [
   'name',
   'kind',
   'description',
+  'tagline',
   'owner',
-  'agent',
-  'team',
-  'instructions',
+  'domain',
+  'extends',
+  'includes',
+  'system_prompt',
+  'system_prompt_prepend',
+  'system_prompt_append',
+  'system_prompt_codemode_addons',
   'model',
+  'model_additionals',
+  'model_config',
+  'inference_provider',
+  'goal',
+  'mcp_servers',
   'skills',
   'backend_tools',
-  'tools',
+  'frontend_tools',
+  'frontend_render_tools',
+  'code_tools',
+  'mcp_server_tools',
+  'disable_tool_approvals',
+  'envvars',
+  'optional',
   'openapi',
   'context',
   'contents',
-  'connections',
+  'transport',
   'protocols',
   'ui',
   'pap',
@@ -641,32 +700,109 @@ const KNOWN_KEYS = [
   'a2a',
   'rules',
   'permissions',
+  'welcome_message',
+  'welcome_notebook',
+  'welcome_document',
+  'suggestions',
+  'voice',
   'interface',
-  'tests',
+  'evals',
   'record',
   'checks',
   'deployment',
-  'goal',
   'triggers',
   'memory',
+  'memory_config',
   'notifications',
+  'notification_addresses',
   'decision',
   'samples',
+  'decider',
+  'harness',
+  'runtime_engine',
+  'sandbox_variant',
+  'environment_name',
+  'identity',
+  'delegable',
+  'subagents',
+  'codemode',
+  'capabilities',
+  'guardrails',
+  'output',
+  'advanced',
+  'checkpoints',
+  'authorization_policy',
+  'policy',
+  'pre_hooks',
+  'post_hooks',
+  'tool_hooks',
+  'parameters',
   'enabled',
+  'listed',
   'unavailable_because',
   'tags',
   'icon',
   'emoji',
+  'color',
   'avatar',
   'banner',
   'presentation',
 ] as const;
 
+/**
+ * What it says of how it runs that the page does not edit (its harness,
+ * codemode, policy, identity…): kept as written, written back as read.
+ */
+const RUN_SETTINGS_KEYS = [
+  'domain',
+  'includes',
+  'system_prompt_prepend',
+  'system_prompt_codemode_addons',
+  'model_additionals',
+  'model_config',
+  'inference_provider',
+  'frontend_render_tools',
+  'mcp_server_tools',
+  'disable_tool_approvals',
+  'envvars',
+  'optional',
+  'transport',
+  'welcome_notebook',
+  'welcome_document',
+  'memory_config',
+  'notification_addresses',
+  'decider',
+  'harness',
+  'runtime_engine',
+  'sandbox_variant',
+  'environment_name',
+  'identity',
+  'delegable',
+  'subagents',
+  'codemode',
+  'capabilities',
+  'guardrails',
+  'output',
+  'advanced',
+  'checkpoints',
+  'authorization_policy',
+  'policy',
+  'pre_hooks',
+  'post_hooks',
+  'tool_hooks',
+  'parameters',
+  'color',
+] as const;
+
+/** The lists that may open with a directive of composition: `!replace`, or `!remove <ref>`. */
+const isDirective = (entry: unknown): entry is string =>
+  typeof entry === 'string' && entry.startsWith('!');
+
 /** Where a check of its code runs. */
 const CHECK_STAGES = ['answer', 'tool_call'] as const;
 
 /** A tool of its own, written in its code; a wrong one is said by the checks. */
-function parseTool(data: Data): AgentToolSpec {
+function parseTool(data: Data): AgentCodeToolSpec {
   return {
     name: text(data.name),
     description: text(data.description),
@@ -677,14 +813,14 @@ function parseTool(data: Data): AgentToolSpec {
   };
 }
 
-function parseConnection(data: Data): AgentConnectionSpec {
+/** An MCP server it reaches: a ref, or `{server, access, as, only}`. */
+function parseConnection(entry: Data | string): AgentConnectionSpec {
+  const data: Data = typeof entry === 'string' ? { server: entry } : entry;
   return {
     server: text(data.server),
     access: oneOf(data.access, ['read', 'write'] as const, 'read'),
     as: oneOf(data.as, ['owner', 'user'] as const, 'owner'),
     only: texts(data.only),
-    // Optional as its agent says (agentspecs 0.0.189): it starts without it.
-    optional: data.optional === true,
   };
 }
 
@@ -1160,16 +1296,18 @@ function parseMode(data: Data): AgentModeSpec {
   return mode;
 }
 
-/** A starter, its category said only when it has one. */
-function parseStarter(data: Data): AgentStarterSpec {
-  const starter: AgentStarterSpec = {
-    label: text(data.label),
-    message: text(data.message),
+/** A suggestion, what it does not say left out. */
+function parseSuggestion(data: Data): AgentSuggestionSpec {
+  const suggestion: AgentSuggestionSpec = {
+    text: text(data.text),
+    summary: text(data.summary),
   };
-  if (typeof data.category === 'string' && data.category) {
-    starter.category = data.category;
+  for (const key of ['category', 'emoji', 'icon'] as const) {
+    if (typeof data[key] === 'string' && data[key]) {
+      suggestion[key] = data[key] as string;
+    }
   }
-  return starter;
+  return suggestion;
 }
 
 /** One of several assistants in one agent. */
@@ -1180,7 +1318,7 @@ function parseProfile(data: Data): AgentProfileSpec {
     description: text(data.description),
     instructions: text(data.instructions),
     model: typeof data.model === 'string' && data.model ? data.model : null,
-    starters: records(data.starters).map(parseStarter),
+    suggestions: records(data.suggestions).map(parseSuggestion),
   };
 }
 
@@ -1215,10 +1353,10 @@ function parseTranslation(data: Data): AgentTranslationSpec {
   return {
     name: text(data.name),
     description: text(data.description),
-    welcome: text(data.welcome),
-    starters: mapValues(recordsBy(data.starters), starter => ({
-      label: text(starter.label),
-      message: text(starter.message),
+    welcomeMessage: text(data.welcome_message),
+    suggestions: mapValues(recordsBy(data.suggestions), suggestion => ({
+      summary: text(suggestion.summary),
+      text: text(suggestion.text),
     })),
     categories: wordsBy(data.categories),
     settings: mapValues(recordsBy(data.settings), field => ({
@@ -1424,8 +1562,6 @@ function parseInterface(data: Data, kind: AgentKind): AgentInterfaceSpec {
     accent: AGENT_ACCENTS.includes(data.accent as AgentAccent)
       ? (data.accent as AgentAccent)
       : undefined,
-    welcome: text(data.welcome),
-    starters: records(data.starters).map(parseStarter),
     commands: records(data.commands).map(parseCommand),
     modes: records(data.modes).map(parseMode),
     actions: records(data.actions).map(parseAction),
@@ -1433,7 +1569,6 @@ function parseInterface(data: Data, kind: AgentKind): AgentInterfaceSpec {
     language: text(data.language, DEFAULT_LANGUAGE),
     translations: mapValues(recordsBy(data.translations), parseTranslation),
     components: texts(data.components),
-    voice: parseVoice(data.voice),
     outputs: texts(data.outputs),
   };
   // Its settings are the JSON Schema of a form, kept as written: what
@@ -1630,31 +1765,53 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
       problems: ['The document is not an agent.'],
     };
   }
-  const data = document;
-  for (const key of Object.keys(data)) {
-    if (!(KNOWN_KEYS as readonly string[]).includes(key)) {
-      problems.push(`\`${key}\` is not a field of the spec.`);
+  // What its lists say of the lists of the agent it extends (`!replace`,
+  // `!remove <ref>`): kept apart, the entries read without them.
+  const directives: Record<string, string[]> = {};
+  const data: Data = {};
+  for (const [key, value] of Object.entries(document)) {
+    if (Array.isArray(value) && value.some(isDirective)) {
+      directives[key] = value.filter(isDirective);
+      data[key] = value.filter(entry => !isDirective(entry));
+    } else {
+      data[key] = value;
     }
   }
-  problems.push(...uiShapeProblems(data.ui));
   const schema = text(data.schema, AGENT_SCHEMA);
-  if (schema !== AGENT_SCHEMA) {
+  if (schema in RETIRED_SCHEMAS) {
+    problems.push(`${schema}: ${RETIRED_SCHEMAS[schema]}.`);
+  } else if (schema !== AGENT_SCHEMA) {
     problems.push(
       `This reads ${AGENT_SCHEMA}; the agent is written in ${schema}.`,
     );
   }
-  if (!AGENT_KINDS.includes(data.kind as AgentKind)) {
+  for (const key of Object.keys(data)) {
+    if (key in RENAMED_FIELDS) {
+      problems.push(`${RENAMED_FIELDS[key]}.`);
+    } else if (!(KNOWN_KEYS as readonly string[]).includes(key)) {
+      problems.push(`\`${key}\` is not a field of the spec.`);
+    }
+  }
+  const said = isData(data.interface) ? data.interface : {};
+  for (const key of Object.keys(said)) {
+    if (key in RENAMED_INTERFACE_FIELDS) {
+      problems.push(`${RENAMED_INTERFACE_FIELDS[key]}.`);
+    }
+  }
+  problems.push(...uiShapeProblems(data.ui));
+  if (
+    data.kind !== undefined &&
+    !AGENT_KINDS.includes(data.kind as AgentKind)
+  ) {
     problems.push(
-      data.kind === undefined
-        ? 'The agent does not say its `kind`.'
-        : `\`${String(data.kind)}\` is not a kind: chat, widget, decision or worker.`,
+      `\`${String(data.kind)}\` is not a kind: chat, widget, decision or worker.`,
     );
   }
   const kind = oneOf(data.kind, AGENT_KINDS, 'chat');
   const base = emptyAgentspec(kind);
   const permissions = isData(data.permissions) ? data.permissions : {};
   const computer = isData(permissions.computer) ? permissions.computer : {};
-  const tests = isData(data.tests) ? data.tests : {};
+  const tests = isData(data.evals) ? data.evals : {};
   const verified = isData(tests.verified) ? tests.verified : {};
   const record = isData(data.record) ? data.record : {};
   const checks = isData(data.checks) ? data.checks : {};
@@ -1680,18 +1837,22 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
     name: text(data.name),
     kind,
     description: text(data.description),
+    tagline: text(data.tagline),
     owner: text(data.owner),
-    agent: text(data.agent),
-    team: text(data.team),
-    instructions: text(data.instructions),
+    extends: text(data.extends),
+    systemPrompt: text(data.system_prompt),
+    systemPromptAppend: text(data.system_prompt_append),
     model: text(data.model),
     skills: texts(data.skills),
     backendTools: texts(data.backend_tools),
-    tools: records(data.tools).map(parseTool),
+    frontendTools: texts(data.frontend_tools),
+    codeTools: records(data.code_tools).map(parseTool),
     ...(isData(data.openapi) ? { openapi: data.openapi } : {}),
     context: texts(data.context),
     contents: texts(data.contents),
-    connections: records(data.connections).map(parseConnection),
+    mcpServers: (Array.isArray(data.mcp_servers) ? data.mcp_servers : [])
+      .filter(entry => typeof entry === 'string' || isData(entry))
+      .map(entry => parseConnection(entry as Data | string)),
     protocols: texts(data.protocols),
     ui: uiChoices(data.ui),
     rules: records(data.rules).map(parseRule),
@@ -1715,11 +1876,11 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
           : {}),
       },
     },
-    interface: parseInterface(
-      isData(data.interface) ? data.interface : {},
-      kind,
-    ),
-    tests: {
+    interface: parseInterface(said, kind),
+    welcomeMessage: text(data.welcome_message),
+    suggestions: records(data.suggestions).map(parseSuggestion),
+    voice: parseVoice(data.voice),
+    evals: {
       readyAt: Math.min(
         1,
         Math.max(0, numberOf(tests.ready_at, DEFAULT_READY_AT)),
@@ -1749,6 +1910,14 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
         recorded: texts(verified.recorded),
         unverified: texts(verified.unverified),
       },
+      suites: records(tests.suites).map(suite => {
+        const read: AgentEvalSuiteSpec = { name: text(suite.name) };
+        if (text(suite.category)) read.category = text(suite.category);
+        if (typeof suite.task_count === 'number') {
+          read.taskCount = suite.task_count;
+        }
+        return read;
+      }),
     },
     record: {
       keepFor,
@@ -1775,7 +1944,8 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
     notifications: texts(data.notifications),
     samples: parseSamples(isData(data.samples) ? data.samples : {}),
     enabled: flag(data.enabled, true),
-    unavailable_because: text(data.unavailable_because),
+    listed: flag(data.listed, true),
+    unavailableBecause: text(data.unavailable_because),
     tags: texts(data.tags),
     icon: text(data.icon, DEFAULT_ICON),
     emoji: text(data.emoji, DEFAULT_EMOJI) || DEFAULT_EMOJI,
@@ -1795,6 +1965,24 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
     .sort();
   if (resets.length > 0) {
     app.resets = resets;
+  }
+  if (Object.keys(directives).length > 0) {
+    app.directives = directives;
+  }
+  // Over the agent it extends, what it says at its default is kept.
+  if (app.extends) {
+    app.explicit = Object.keys(data).filter(
+      key => data[key] !== null && key !== 'schema',
+    );
+  }
+  // What it says of how it runs, kept as written.
+  const runSettings = Object.fromEntries(
+    RUN_SETTINGS_KEYS.filter(
+      key => key in data && data[key] !== null && data[key] !== undefined,
+    ).map(key => [key, data[key]]),
+  );
+  if (Object.keys(runSettings).length > 0) {
+    app.runSettings = runSettings;
   }
   if (isData(data.decision)) {
     app.decision = parseDecision(data.decision);
@@ -1821,7 +2009,7 @@ export function parseAgentspec(document: unknown): ParsedAgentspec {
     app.commerce = parseCommerce(data.commerce);
   }
   if (isData(data.signed_fetch)) {
-    app.signed_fetch = parseSignedFetch(data.signed_fetch);
+    app.signedFetch = parseSignedFetch(data.signed_fetch);
   }
   if (isData(data.pair)) {
     const pair = parsePair(data.pair);
@@ -1951,7 +2139,7 @@ export function protocolsProblems(
     | 'pact'
     | 'a2a'
     | 'commerce'
-    | 'signed_fetch'
+    | 'signedFetch'
   >,
 ): string[] {
   const problems: string[] = [];
@@ -1982,9 +2170,7 @@ export function protocolsProblems(
       (app.pact.connections.length > 0 || app.pact.business?.enabled),
     ),
     a2a: Boolean(app.a2a && app.a2a.extensions.length > 0),
-    signed_fetch: Boolean(
-      app.signed_fetch && app.signed_fetch.sites.length > 0,
-    ),
+    signed_fetch: Boolean(app.signedFetch && app.signedFetch.sites.length > 0),
   };
   for (const spec of Object.values(PROTOCOL_CATALOGUE)) {
     const block = spec.agentspecBlock;
@@ -2016,22 +2202,25 @@ const sameList = (a: unknown[], b: unknown[]): boolean =>
 class Writer {
   readonly data: Data = {};
 
+  /** The keys written even at their default: what an agent says over the one it extends. */
+  constructor(private readonly kept: ReadonlySet<string> = new Set()) {}
+
   text(key: string, value: string, otherwise = ''): this {
-    if (value !== otherwise) {
+    if (value !== otherwise || this.kept.has(key)) {
       this.data[key] = value;
     }
     return this;
   }
 
   value<T>(key: string, value: T, otherwise: T): this {
-    if (value !== otherwise) {
+    if (value !== otherwise || this.kept.has(key)) {
       this.data[key] = value;
     }
     return this;
   }
 
   list(key: string, value: unknown[], otherwise: unknown[] = []): this {
-    if (!sameList(value, otherwise)) {
+    if (!sameList(value, otherwise) || this.kept.has(key)) {
       this.data[key] = value;
     }
     return this;
@@ -2039,7 +2228,7 @@ class Writer {
 
   /** A nested object, written only when it says something. */
   part(key: string, value: Data): this {
-    if (Object.keys(value).length > 0) {
+    if (Object.keys(value).length > 0 || this.kept.has(key)) {
       this.data[key] = value;
     }
     return this;
@@ -2083,11 +2272,13 @@ function dumpSurface(surface: AgentSurfaceSpec): Data {
     .text('composed_at', surface.composedAt).data;
 }
 
-function dumpStarter(starter: AgentStarterSpec): Data {
+function dumpSuggestion(suggestion: AgentSuggestionSpec): Data {
   return new Writer()
-    .text('label', starter.label, '\u0000')
-    .text('message', starter.message, '\u0000')
-    .text('category', starter.category ?? '').data;
+    .text('text', suggestion.text, '\u0000')
+    .text('summary', suggestion.summary ?? '', '\u0000')
+    .text('category', suggestion.category ?? '')
+    .text('emoji', suggestion.emoji ?? '')
+    .text('icon', suggestion.icon ?? '').data;
 }
 
 /** Words by key, what is empty left out. */
@@ -2103,15 +2294,15 @@ function dumpTranslation(words: AgentTranslationSpec): Data {
   return new Writer()
     .text('name', words.name)
     .text('description', words.description)
-    .text('welcome', words.welcome)
+    .text('welcome_message', words.welcomeMessage)
     .part(
-      'starters',
+      'suggestions',
       parts(
-        words.starters,
-        starter =>
+        words.suggestions,
+        suggestion =>
           new Writer()
-            .text('label', starter.label)
-            .text('message', starter.message).data,
+            .text('summary', suggestion.summary)
+            .text('text', suggestion.text).data,
       ),
     )
     .part('categories', saidWords(words.categories))
@@ -2161,8 +2352,6 @@ function dumpInterface(spec: AgentInterfaceSpec, kind: AgentKind): Data {
     // A layout is written when it is not the one its kind starts with.
     .value<string>('layout', spec.layout, DEFAULT_LAYOUTS[kind])
     .value<string | undefined>('accent', spec.accent, undefined)
-    .text('welcome', spec.welcome)
-    .list('starters', spec.starters.map(dumpStarter))
     .list(
       'commands',
       spec.commands.map(command => ({
@@ -2217,7 +2406,7 @@ function dumpInterface(spec: AgentInterfaceSpec, kind: AgentKind): Data {
             .text('description', profile.description)
             .text('instructions', profile.instructions)
             .text('model', profile.model ?? '')
-            .list('starters', profile.starters.map(dumpStarter)).data,
+            .list('suggestions', profile.suggestions.map(dumpSuggestion)).data,
       ),
     )
     .part('settings', spec.settings ? { ...spec.settings } : {});
@@ -2264,19 +2453,6 @@ function dumpInterface(spec: AgentInterfaceSpec, kind: AgentKind): Data {
     writer.data.theme = spec.theme.mode
       ? { variant: spec.theme.variant, mode: spec.theme.mode }
       : { variant: spec.theme.variant };
-  }
-  // Its voice, when it says one: a spec made before voice has none.
-  if (spec.voice) {
-    writer.part(
-      'voice',
-      new Writer()
-        .value('enabled', spec.voice.enabled, DEFAULT_VOICE.enabled)
-        .value<string>('input', spec.voice.input, DEFAULT_VOICE.input)
-        .value<string>('output', spec.voice.output, DEFAULT_VOICE.output)
-        .text('voice', spec.voice.voice)
-        .text('language', spec.voice.language)
-        .value<string>('where', spec.voice.where, DEFAULT_VOICE.where).data,
-    );
   }
   // The formats its answers come in, words first, when it says any.
   writer.list('outputs', spec.outputs ?? []);
@@ -2368,24 +2544,28 @@ export function dumpAgentspec(app: AgentSpec): Data {
           }
         : undefined,
     ).data;
-  const writer = new Writer();
+  // Said over the agent it extends, a value at its default still says
+  // something (`enabled: true` over one that is not enabled).
+  const writer = new Writer(new Set(app.extends ? (app.explicit ?? []) : []));
   writer.data.schema = AGENT_SCHEMA;
   writer
     .text('id', app.id, '\u0000')
     .text('version', app.version, DEFAULT_VERSION)
     .text('name', app.name, '\u0000')
-    .text('kind', app.kind, '\u0000')
+    .text('kind', app.kind, 'chat')
     .text('description', app.description)
+    .text('tagline', app.tagline)
     .text('owner', app.owner)
-    .text('agent', app.agent)
-    .text('team', app.team)
-    .text('instructions', app.instructions)
+    .text('extends', app.extends)
+    .text('system_prompt', app.systemPrompt)
+    .text('system_prompt_append', app.systemPromptAppend ?? '')
     .text('model', app.model)
     .list('skills', app.skills)
     .list('backend_tools', app.backendTools)
+    .list('frontend_tools', app.frontendTools)
     .list(
-      'tools',
-      (app.tools ?? []).map(tool => ({
+      'code_tools',
+      app.codeTools.map(tool => ({
         name: tool.name,
         description: tool.description,
         // No arguments is what it is unless said.
@@ -2400,17 +2580,16 @@ export function dumpAgentspec(app: AgentSpec): Data {
     .list('context', app.context)
     .list('contents', app.contents)
     .list(
-      'connections',
-      app.connections.map(
-        connection =>
-          new Writer()
-            .text('server', connection.server, '\u0000')
-            .value<string>('access', connection.access, 'read')
-            .value<string>('as', connection.as, 'owner')
-            .list('only', connection.only)
-            .value<boolean>('optional', connection.optional ?? false, false)
-            .data,
-      ),
+      'mcp_servers',
+      app.mcpServers.map(connection => {
+        const written = new Writer()
+          .text('server', connection.server, '\u0000')
+          .value<string>('access', connection.access, 'read')
+          .value<string>('as', connection.as, 'owner')
+          .list('only', connection.only).data;
+        // Nothing but its server said: a ref, as a person writes it.
+        return Object.keys(written).length === 1 ? connection.server : written;
+      }),
     )
     .list('protocols', app.protocols)
     .list(
@@ -2425,7 +2604,7 @@ export function dumpAgentspec(app: AgentSpec): Data {
     .part('pap', dumpPap(app.pap))
     .part('pact', dumpPact(app.pact))
     .part('commerce', dumpCommerce(app.commerce))
-    .part('signed_fetch', dumpSignedFetch(app.signed_fetch))
+    .part('signed_fetch', dumpSignedFetch(app.signedFetch))
     .part('pair', app.pair ? { id: app.pair.id, role: app.pair.role } : {})
     .part('a2a', dumpA2A(app.a2a))
     .list(
@@ -2455,15 +2634,27 @@ export function dumpAgentspec(app: AgentSpec): Data {
         )
         .part('computer', computer).data,
     )
+    .text('welcome_message', app.welcomeMessage)
+    .list('suggestions', app.suggestions.map(dumpSuggestion))
+    .part(
+      'voice',
+      new Writer()
+        .value('enabled', app.voice.enabled, DEFAULT_VOICE.enabled)
+        .value<string>('input', app.voice.input, DEFAULT_VOICE.input)
+        .value<string>('output', app.voice.output, DEFAULT_VOICE.output)
+        .text('voice', app.voice.voice)
+        .text('language', app.voice.language)
+        .value<string>('where', app.voice.where, DEFAULT_VOICE.where).data,
+    )
     .part('interface', dumpInterface(app.interface, app.kind))
     .part(
-      'tests',
+      'evals',
       new Writer()
-        .value('ready_at', app.tests.readyAt, DEFAULT_READY_AT)
-        .text('evalset', app.tests.evalset)
+        .value('ready_at', app.evals.readyAt, DEFAULT_READY_AT)
+        .text('evalset', app.evals.evalset)
         .list(
           'cases',
-          app.tests.cases.map(testCase => ({
+          app.evals.cases.map(testCase => ({
             // One message, or a conversation in its place.
             ...(testCase.turns?.length
               ? {
@@ -2485,9 +2676,19 @@ export function dumpAgentspec(app: AgentSpec): Data {
         .part(
           'verified',
           new Writer()
-            .list('live', app.tests.verified.live)
-            .list('recorded', app.tests.verified.recorded)
-            .list('unverified', app.tests.verified.unverified).data,
+            .list('live', app.evals.verified.live)
+            .list('recorded', app.evals.verified.recorded)
+            .list('unverified', app.evals.verified.unverified).data,
+        )
+        .list(
+          'suites',
+          (app.evals.suites ?? []).map(
+            suite =>
+              new Writer()
+                .text('name', suite.name, '\u0000')
+                .text('category', suite.category ?? '')
+                .value('task_count', suite.taskCount ?? 0, 0).data,
+          ),
         ).data,
     )
     .part(
@@ -2584,18 +2785,23 @@ export function dumpAgentspec(app: AgentSpec): Data {
   writer
     .part('samples', dumpSamples(app.samples))
     .value('enabled', app.enabled, true)
-    .text('unavailable_because', app.unavailable_because)
+    .value('listed', app.listed, true)
+    .text('unavailable_because', app.unavailableBecause)
     .list('tags', app.tags)
     .text('icon', app.icon ?? DEFAULT_ICON, DEFAULT_ICON)
     .text('emoji', app.emoji, DEFAULT_EMOJI)
     .text('avatar', app.avatar ?? '', '')
     .text('banner', app.banner ?? '', '')
     .text('presentation', app.presentation ?? '', '');
-  if ((app.resets ?? []).length === 0) {
-    return writer.data;
+  // What it says of how it runs, as it was read.
+  Object.assign(writer.data, app.runSettings ?? {});
+  // What its lists say of the agent it extends' lists, first in each.
+  for (const [key, said] of Object.entries(app.directives ?? {})) {
+    const entries = Array.isArray(writer.data[key]) ? writer.data[key] : [];
+    writer.data[key] = [...said, ...(entries as unknown[])];
   }
   // Said `null`, written `null`, where the spec declares it.
-  const resets = new Set(app.resets);
+  const resets = new Set(app.resets ?? []);
   const keys = [...new Set([...Object.keys(writer.data), ...resets])].sort(
     (a, b) => keyRank(a) - keyRank(b),
   );

@@ -4,21 +4,47 @@
  */
 
 /**
- * The agent an agent runs, as the page turns it.
+ * The agent an agent runs as, as the page turns it.
  *
- * On a runtime, an agent's base agent is its agent's spec — an agent of the
- * catalogue, or a Cog's, which is an agent equipped with Frames, their
- * context already in its system prompt — and the agent's own
- * instructions on top of it (`get_library_agent_spec` and the create route
- * in `agent_runtimes/routes/agents.py`). The page turns the same agent in the
- * browser, so it resolves it the same way: an agent on a Cog that the
- * page looked up among the agentspecs alone ran with no instructions at all.
+ * On a runtime, an agent runs as the agent it extends — an agent of the
+ * catalogue, its context already in its system prompt — with what it says
+ * after that prompt on top (`system_prompt_append`), or as itself when it
+ * extends none. The page turns the same agent in the browser, so it
+ * resolves it the same way.
  *
  * @module agents/agents/agent
  */
 
 import { getAgentspecs } from '../../specs/agents';
-import type { Agentspec } from '../../types/agentspecs';
+import type { AgentSpec, Agentspec } from '../../types/agentspecs';
+
+/**
+ * Whether it runs as the agent it extends, told what it says over it: one
+ * not in the catalogue, or one that says something over it here. An agent
+ * of the catalogue runs as itself, its prompt already resolved there.
+ */
+export const runsAsExtended = (
+  app: Pick<AgentSpec, 'id' | 'extends' | 'systemPromptAppend'>,
+): boolean =>
+  Boolean(app.extends) &&
+  (Boolean((app.systemPromptAppend ?? '').trim()) || !getAgentspecs(app.id));
+
+/**
+ * What the agent is told over the agent it runs as: what it says after the
+ * prompt of the agent it extends; nothing for an agent of the catalogue,
+ * which runs as itself; its own system prompt otherwise.
+ */
+export const ownPromptOf = (
+  app: Pick<
+    AgentSpec,
+    'id' | 'extends' | 'systemPrompt' | 'systemPromptAppend'
+  >,
+): string =>
+  runsAsExtended(app)
+    ? app.systemPromptAppend
+    : getAgentspecs(app.id)
+      ? ''
+      : app.systemPrompt;
 
 /** An agent of the catalogue, by `id` or `id:version`. */
 export function resolveAgentspec(reference: string): Agentspec | undefined {
@@ -50,6 +76,6 @@ export function inPageAgentRefusal(
   spec: Agentspec | undefined,
 ): string | undefined {
   return reference && !spec
-    ? `There is no agent or Cog named “${reference}” in this page, so it cannot answer here.`
+    ? `There is no agent named “${reference}” in this page, so it cannot answer here.`
     : undefined;
 }

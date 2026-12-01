@@ -28,7 +28,7 @@
 import type {
   AgentInterfaceSpec,
   AgentSpec,
-  AgentStarterSpec,
+  AgentSuggestionSpec,
   AgentTranslationSpec,
 } from '../../types/agentspecs';
 import { DEFAULT_LANGUAGE } from './agentspec';
@@ -99,16 +99,17 @@ export function agentLanguage(
 }
 
 function translatedStarter(
-  starter: AgentStarterSpec,
+  starter: AgentSuggestionSpec,
   words: AgentTranslationSpec,
-): AgentStarterSpec {
-  const said = words.starters[starter.label];
+): AgentSuggestionSpec {
+  const said = words.suggestions[starter.summary || starter.text];
   const category = starter.category
     ? words.categories[starter.category] || starter.category
     : undefined;
   return {
-    label: said?.label || starter.label,
-    message: said?.message || starter.message,
+    ...starter,
+    text: said?.text || starter.text,
+    summary: said?.summary || starter.summary,
     ...(category ? { category } : {}),
   };
 }
@@ -184,10 +185,12 @@ export function translatedAgentspec(
     ...app,
     name: words.name || app.name,
     description: words.description || app.description,
+    welcomeMessage: words.welcomeMessage || app.welcomeMessage,
+    suggestions: app.suggestions.map(starter =>
+      translatedStarter(starter, words),
+    ),
     interface: {
       ...ui,
-      welcome: words.welcome || ui.welcome,
-      starters: ui.starters.map(starter => translatedStarter(starter, words)),
       commands: ui.commands.map(command => ({
         ...command,
         description: words.commands[command.name] || command.description,
@@ -213,7 +216,7 @@ export function translatedAgentspec(
         label: words.profiles[profile.id]?.label || profile.label,
         description:
           words.profiles[profile.id]?.description || profile.description,
-        starters: profile.starters.map(starter =>
+        suggestions: profile.suggestions.map(starter =>
           translatedStarter(starter, words),
         ),
       })),
@@ -231,7 +234,10 @@ export function translatedAgentspec(
  * translation into its own language, nor into one twice; nothing translated
  * that it does not say.
  */
-export function translationProblems(ui: AgentInterfaceSpec): string[] {
+export function translationProblems(
+  ui: AgentInterfaceSpec,
+  suggestions: readonly AgentSuggestionSpec[] = [],
+): string[] {
   const own = ui.language ?? DEFAULT_LANGUAGE;
   const problems: string[] = [];
   if (!LANGUAGE_TAG.test(own)) {
@@ -241,11 +247,13 @@ export function translationProblems(ui: AgentInterfaceSpec): string[] {
   }
   const profiles = ui.profiles ?? [];
   const starters = new Set([
-    ...ui.starters.map(starter => starter.label),
-    ...profiles.flatMap(profile => profile.starters.map(item => item.label)),
+    ...suggestions.map(starter => starter.summary || starter.text),
+    ...profiles.flatMap(profile =>
+      profile.suggestions.map(item => item.summary || item.text),
+    ),
   ]);
   const categories = new Set(
-    [...ui.starters, ...profiles.flatMap(profile => profile.starters)]
+    [...suggestions, ...profiles.flatMap(profile => profile.suggestions)]
       .map(starter => starter.category)
       .filter(Boolean),
   );
@@ -269,9 +277,9 @@ export function translationProblems(ui: AgentInterfaceSpec): string[] {
     }
     seen.set(tag.toLowerCase(), tag);
     const unknown = [
-      ...Object.keys(words.starters)
+      ...Object.keys(words.suggestions)
         .filter(label => !starters.has(label))
-        .map(label => `the starter “${label}”`),
+        .map(label => `the suggestion “${label}”`),
       ...Object.keys(words.categories)
         .filter(name => !categories.has(name))
         .map(name => `the category “${name}”`),

@@ -20,7 +20,7 @@ import type {
   AgentModeEffect,
   AgentProfileSpec,
   AgentSpec,
-  AgentStarterSpec,
+  AgentSuggestionSpec,
 } from '../../types/agentspecs';
 
 /** Where a command's prompt takes the words typed after it. */
@@ -106,13 +106,13 @@ export function profileChoice(
 
 /** The starters offered with a profile: its own, else the agent's. */
 export function startersFor(
-  app: Pick<AgentSpec, 'name' | 'interface'>,
+  app: Pick<AgentSpec, 'name' | 'interface' | 'suggestions'>,
   profile?: string,
-): AgentStarterSpec[] {
+): AgentSuggestionSpec[] {
   const chosen = profileChoice(app, profile);
-  return chosen && chosen.starters.length > 0
-    ? chosen.starters
-    : app.interface.starters;
+  return chosen && chosen.suggestions.length > 0
+    ? chosen.suggestions
+    : app.suggestions;
 }
 
 /**

@@ -175,29 +175,29 @@ function castMakesNoTeam(spec: SceneSpec): string | undefined {
   const said = (why: string) => `Its cast makes no team: ${why}`;
   // The supervisor: the member the audience talks to, as the team's front.
   const name = personaName(front) || front.member;
-  if (front.ref && front.app) {
+  if (front.ref && front.agent) {
     return said(
-      `supervisor ${quoted(name)} is an agent (\`ref\`) or an agent (\`app\`), not both`,
+      `supervisor ${quoted(name)} names its agent once: by reference (\`ref\`) or whole (\`agent\`), not both`,
     );
   }
-  if (!front.ref && !front.app) {
+  if (!front.ref && !front.agent) {
     return said(
-      `supervisor ${quoted(name)} needs a \`ref\` into the agent catalogue, an \`app\` from the agent catalogue, or a \`model\` and \`instructions\` of its own`,
+      `supervisor ${quoted(name)} needs a \`ref\` into the agent catalogue, an \`agent\` from the agent catalogue, or a \`model\` and \`instructions\` of its own`,
     );
   }
   // Each member of the cast, in its order.
   for (const member of cast) {
-    const given = [member.ref, member.app, member.server].filter(
+    const given = [member.ref, member.agent, member.server].filter(
       Boolean,
     ).length;
     if (given > 1) {
       return said(
-        `member ${quoted(member.member)} is an agent (\`ref\`), an agent (\`app\`) or a server (\`server\`), not two of them`,
+        `member ${quoted(member.member)} is an agent taken by reference (\`ref\`), an agent whole (\`agent\`), a server (\`server\`) or a harness (\`harness\`), not two of them`,
       );
     }
     if (given === 0 && !personaName(member) && !member.brief) {
       return said(
-        `member ${quoted(member.member)} needs a \`ref\` into the agent catalogue, an \`app\` from the agent catalogue, a \`server\` from the MCP server catalogue, or enough of its own definition (\`name\`, \`goal\`) to stand alone`,
+        `member ${quoted(member.member)} needs a \`ref\` into the agent catalogue, an \`agent\` from the agent catalogue, a \`server\` from the MCP server catalogue, or enough of its own definition (\`name\`, \`goal\`) to stand alone`,
       );
     }
     if (member.server && (member.talksTo ?? []).length) {
@@ -221,7 +221,7 @@ function castMakesNoTeam(spec: SceneSpec): string | undefined {
       }
       if (link.over === 'mcp' && !servers.has(link.member)) {
         return said(
-          `member ${quoted(member.member)} talks to ${quoted(link.member)} over mcp, which is not a server: an agent or an agent is asked over a2a`,
+          `member ${quoted(member.member)} talks to ${quoted(link.member)} over mcp, which is not a server: an agent is asked over a2a`,
         );
       }
       if (link.over !== 'mcp' && servers.has(link.member)) {
@@ -246,7 +246,7 @@ function castMakesNoTeam(spec: SceneSpec): string | undefined {
 export type SceneOwnAgent = {
   name: string;
   emoji?: string;
-  connections: readonly { server: string; only?: readonly string[] }[];
+  mcpServers: readonly { server: string; only?: readonly string[] }[];
 };
 
 /** The user's own agents, by uid — the reference a scene's cast writes for one. */
@@ -275,10 +275,10 @@ function reaches(
   serverId: string,
   own: SceneOwnAgents | undefined,
 ): boolean {
-  const app = appOf(member.app, own);
+  const app = appOf(member.agent, own);
   if (
     app &&
-    app.connections.some(connection => idOf(connection.server) === serverId)
+    app.mcpServers.some(connection => idOf(connection.server) === serverId)
   ) {
     return true;
   }
@@ -453,9 +453,9 @@ function toolProblem(
   does: string | null | undefined,
   own: SceneOwnAgents | undefined,
 ): string | undefined {
-  const app = appOf(member.app, own);
+  const app = appOf(member.agent, own);
   if (app) {
-    const connections = app.connections.filter(
+    const connections = app.mcpServers.filter(
       connection => idOf(connection.server) === serverId,
     );
     const reached = (only: readonly string[] | undefined) =>
@@ -491,7 +491,7 @@ function toolProblem(
 /** What to show a person of a team member: its name, what it references, or its id (`display_name`). */
 const displayName = (member: TeamAgentspec): string =>
   member.name ||
-  idOf(member.ref || member.app || member.server || '') ||
+  idOf(member.ref || member.agent || member.server || '') ||
   member.id;
 
 /**
@@ -508,10 +508,10 @@ function castOfTeam(
   }
   return team.agents.map((member: TeamAgentspec) => {
     const said = spec.cast.find(one => one.member === member.id);
-    const app = member.app ? AGENT_CATALOGUE[idOf(member.app)] : undefined;
+    const app = member.agent ? AGENT_CATALOGUE[idOf(member.agent)] : undefined;
     return {
       member: member.id,
-      app: member.app ?? '',
+      agent: member.agent ?? '',
       ref: member.ref ?? '',
       server: member.server ?? '',
       role: member.role ?? '',
@@ -544,7 +544,7 @@ function resolvedCast(
   own: SceneOwnAgents | undefined,
 ): readonly CastMember[] {
   return cast.map(member => {
-    const app = appOf(member.app, own);
+    const app = appOf(member.agent, own);
     return {
       ...member,
       persona: {
@@ -553,7 +553,8 @@ function resolvedCast(
           member.persona?.name ||
           (app
             ? app.name
-            : idOf(member.ref || member.app || member.server) || member.member),
+            : idOf(member.ref || member.agent || member.server) ||
+              member.member),
         face: member.persona?.face || (app?.emoji ?? ''),
       },
     };
@@ -662,7 +663,7 @@ export function sceneCheck(
           section: 'cast',
         });
       } else if (
-        Boolean(said.app || said.ref || said.server) ||
+        Boolean(said.agent || said.ref || said.server) ||
         said.role != null ||
         said.runsIn != null ||
         Boolean(said.talksTo?.length)

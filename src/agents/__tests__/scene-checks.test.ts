@@ -278,7 +278,7 @@ name: Probe
 entry: mine
 cast:
   - member: mine
-    app: 01MYOWNAPPUID000000000000
+    agent: 01MYOWNAPPUID000000000000
     role: contributor
     runs_in: runtime
 setting:
@@ -300,7 +300,7 @@ script:
     '01MYOWNAPPUID000000000000': {
       name: 'Mine',
       emoji: '\u{1F4D2}',
-      connections: [{ server: 'odoo-accounting', ...(only ? { only } : {}) }],
+      mcpServers: [{ server: 'odoo-accounting', ...(only ? { only } : {}) }],
     },
   });
   const said = (own?: Parameters<typeof sceneTextProblems>[1]) =>
@@ -326,7 +326,7 @@ script:
 
   it('never lets one of them stand in for an agent of the catalogue', () => {
     // The catalogue's answer wins: an own agent may not shadow `accounting`.
-    const shadow = { accounting: { name: 'Shadow', connections: [] } };
+    const shadow = { accounting: { name: 'Shadow', mcpServers: [] } };
     const books = named('a system reached through a connection');
     expect(
       sceneTextProblems(books.yaml, shadow).map(problem => problem.says),

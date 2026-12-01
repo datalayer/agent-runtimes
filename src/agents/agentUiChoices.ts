@@ -152,17 +152,17 @@ function agentOfSpec(ref: string): Record<string, unknown> | undefined {
  * An agent said over its agent (the user, 29 November 2026: "if ui is
  * defined in an app that extends an agent, the sum of ui plugins is
  * resolved"), for what the page reads (`SAID_OVER_AGENT`): its agent's `ui`
- * first — a Cog's, as resolved over the agent it extends — then its own, each
+ * first — the agent it extends, resolved — then its own, each
  * plugin once, its own entry replacing its agent's for the same plugin; its
  * agent's tags and protocols then its own; its agent's description,
  * presentation, goal, memory and model where it says nothing; what it says
  * `null` (`resets`) not inherited (`mergeAgentOntoExtended`, agentspecs'
- * `effective_app`). As it is for a team, or an agent this page does not know.
+ * `merge_spec`). As it is for an agent that extends none, or one this page does not know.
  */
 export function resolveAgentOf<
-  T extends Pick<AgentSpec, 'agent'> & Partial<AgentSpec>,
+  T extends Pick<AgentSpec, 'extends'> & Partial<AgentSpec>,
 >(app: T): T {
-  const agent = agentOfSpec(app.agent ?? '');
+  const agent = agentOfSpec(app.extends ?? '');
   if (!agent) {
     return app;
   }
@@ -189,7 +189,7 @@ export function resolveAgentOf<
 
 /** The UI plugins an agent is drawn with: its agent's, then its own (`resolveAgentOf`). */
 export function effectiveUiOf(
-  app: Pick<AgentSpec, 'agent' | 'ui'> & Partial<AgentSpec>,
+  app: Pick<AgentSpec, 'extends' | 'ui'> & Partial<AgentSpec>,
 ): UiChoice[] {
   return [...(resolveAgentOf(app).ui ?? [])];
 }

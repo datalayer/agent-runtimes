@@ -18,27 +18,33 @@ import {
 describe('a member’s harness', () => {
   it('is its agent’s on a runtime, by its catalogue name', () => {
     expect(
-      memberHarnessOf({ agent: 'coding-agent-opencode:0.0.1' }, 'runtime'),
+      memberHarnessOf(
+        { id: 'mine', extends: 'coding-agent-opencode:0.0.1' },
+        'runtime',
+      ),
     ).toEqual({ id: 'opencode', name: 'OpenCode' });
   });
 
   it('is Pydantic AI for an agent that runs on ours', () => {
-    expect(memberHarnessOf({ agent: 'accountant:0.0.1' }, 'runtime')).toEqual({
+    expect(
+      memberHarnessOf({ id: 'mine', extends: 'accountant:0.0.1' }, 'runtime'),
+    ).toEqual({
       id: 'pydantic-ai',
       name: 'Pydantic AI',
     });
   });
 
   it('is the page’s loop in the browser', () => {
-    expect(memberHarnessOf({ agent: 'accountant:0.0.1' }, 'browser')).toBe(
-      BROWSER_HARNESS,
-    );
+    expect(
+      memberHarnessOf({ id: 'mine', extends: 'accountant:0.0.1' }, 'browser'),
+    ).toBe(BROWSER_HARNESS);
   });
 
   it('comes with the agent’s words and its agent’s model', () => {
     const details = memberAgentDetails(
       {
-        agent: 'accountant:0.0.1',
+        id: 'mine',
+        extends: 'accountant:0.0.1',
         description: 'Reads the books.',
         model: '',
       },

@@ -85,8 +85,8 @@ const fresh = () =>
   dumpAgentspec({
     ...emptyAgentspec('chat'),
     name: 'Desk',
-    agent: 'desk-agent',
-    instructions: 'Answer from the docs.',
+    extends: 'desk-agent',
+    systemPromptAppend: 'Answer from the docs.',
   });
 
 describe('the surface: every part of the agent, selectable', () => {
@@ -311,7 +311,7 @@ describe('a part on the surface, found in its section of the Controls (22 Novemb
           behaviour: 'ask_first',
         },
       ],
-      tests: {
+      evals: {
         cases: [{ ask: 'Something nobody offers?', expect: 'An answer.' }],
       },
     };
@@ -505,7 +505,7 @@ describe('the Agents of the toolbox: a coding agent behind the Shield', () => {
     const added = withPartAdded(fresh(), claude);
     expect(added.id).toBe('agent');
     expect(added.at).toEqual({ path: [], keys: AGENT_KEYS });
-    expect((added.data as Record<string, unknown>).agent).toBe(
+    expect((added.data as Record<string, unknown>).extends).toBe(
       'coding-agent-claude-code',
     );
   });

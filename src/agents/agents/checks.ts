@@ -36,7 +36,6 @@ import { getMemory } from '../../specs/memory';
 import { getModel } from '../../specs/models';
 import { getNotificationSpec } from '../../specs/notifications';
 import { getSkillSpec } from '../../specs/skills';
-import { getTeamSpec } from '../../specs/teams';
 import { getBackendToolSpec } from '../../specs/backendTools';
 import { getTrack } from '../../specs/tracks';
 import { unservedHarnessProblem } from '../../runtimes/variants';
@@ -139,7 +138,7 @@ const CODE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
  */
 export function ownCodeProblems(app: AgentSpec): string[] {
   const problems: string[] = [];
-  const tools = app.tools ?? [];
+  const tools = app.codeTools ?? [];
   for (const tool of tools) {
     if (!CODE_NAME.test(tool.name)) {
       problems.push(
@@ -182,7 +181,7 @@ export function ownCodeProblems(app: AgentSpec): string[] {
   if (new Set(checks).size !== checks.length) {
     problems.push('Two checks of its code have the same name.');
   }
-  const decided = app.tests.cases.flatMap(testCase =>
+  const decided = app.evals.cases.flatMap(testCase =>
     testCase.code ? [testCase.code] : [],
   );
   if (new Set(decided).size !== decided.length) {
@@ -311,11 +310,9 @@ export function keptAudioProblems(app: AgentSpec): string[] {
       'A public agent keeps no audio: remove `audio` from `record.include`, or open it to fewer people.',
     ];
   }
-  const voice = app.interface.voice;
+  const voice = app.voice;
   if (!voice?.enabled || voice.input === 'off') {
-    return [
-      'An agent keeps audio only when it listens: turn `interface.voice` on.',
-    ];
+    return ['An agent keeps audio only when it listens: turn `voice` on.'];
   }
   let days = app.record.retentionDays;
   let keeper = `\`record.keep_for\` (${app.record.keepFor})`;
@@ -346,18 +343,14 @@ function shapeProblems(app: AgentSpec): string[] {
   if (!app.name.trim()) {
     problems.push('The agent has no `name`.');
   }
-  if (Boolean(app.agent) === Boolean(app.team)) {
+  // What it says over another is said over the agent it extends.
+  if (!app.extends && (app.systemPromptAppend ?? '').trim()) {
     problems.push(
-      'An agent names who does the work: an `agent`, or a `team`, and not both.',
+      '`system_prompt_append` and `system_prompt_prepend` are said over the agent it extends: say `extends`, or write its `system_prompt`.',
     );
   }
-  // agentspecs refuses either way round: off says why, on says nothing.
-  const because = (app.unavailable_because ?? '').trim();
-  if (!app.enabled && !because) {
-    problems.push(
-      'An agent that is not offered says why, under `unavailable_because`.',
-    );
-  }
+  // An agent offered today is available: it says no reason it is not.
+  const because = (app.unavailableBecause ?? '').trim();
   if (app.enabled && because) {
     problems.push(
       'An agent offered today is available: remove `unavailable_because`, or set `enabled: false`.',
@@ -378,10 +371,6 @@ function shapeProblems(app: AgentSpec): string[] {
     if (app.triggers.length === 0) {
       problems.push('A worker says what starts its work, under `triggers`.');
     }
-  } else if (app.triggers.length > 0) {
-    problems.push(
-      `A ${app.kind} agent starts when somebody opens it: \`triggers\` are a worker's.`,
-    );
   }
   problems.push(...keptAudioProblems(app));
   // Its profiles: two at least, or none; each id slash-safe and
@@ -424,7 +413,7 @@ function shapeProblems(app: AgentSpec): string[] {
     }
   }
   // Its words in other languages: of languages, of what it says.
-  problems.push(...translationProblems(app.interface));
+  problems.push(...translationProblems(app.interface, app.suggestions));
   // What the host page passes and offers: named once each, in words
   // its agent's tools can carry, each function saying what it does.
   const host = app.deployment.embedded?.host;
@@ -475,7 +464,7 @@ function shapeProblems(app: AgentSpec): string[] {
   }
   // What its code declares, as agentspecs refuses it.
   problems.push(...ownCodeProblems(app));
-  const servers = app.connections.map(connection => idOf(connection.server));
+  const servers = app.mcpServers.map(connection => idOf(connection.server));
   if (new Set(servers).size !== servers.length) {
     problems.push('The agent connects to the same server twice.');
   }
@@ -570,19 +559,16 @@ function referenceProblems(
   const problems: string[] = [];
   const missing = (what: string, ref: string) =>
     problems.push(`There is no ${what} named “${ref}”.`);
-  if (app.agent && !getAgentspecs(idOf(app.agent))) {
-    missing('agent', app.agent);
+  if (app.extends && !getAgentspecs(idOf(app.extends))) {
+    missing('agent', app.extends);
   }
   // An agent on a catalogue harness is served by the runtime's ACP adapter;
   // `custom` and a harness that is none are refused, not run
   // on pydantic-ai in their place.
-  const agent = app.agent ? getAgentspecs(idOf(app.agent)) : undefined;
+  const agent = app.extends ? getAgentspecs(idOf(app.extends)) : undefined;
   const unserved = agent ? unservedHarnessProblem(agent) : undefined;
   if (unserved) {
     problems.push(unserved);
-  }
-  if (app.team && !getTeamSpec(idOf(app.team))) {
-    missing('team', app.team);
   }
   for (const ref of app.context) {
     if (!isOrganizationFrame(ref)) {
@@ -595,18 +581,9 @@ function referenceProblems(
       problems.push(`Its organization has no context named “${ref}”.`);
     }
   }
-  // An optional connection follows its agent's rule (agentspecs 0.0.189): the
-  // agent starts without that server, and its groups say which one at least
-  // it needs; only a server the agent says optional may be.
-  const agentOptional = new Set((agent?.optional?.mcpServers ?? []).map(idOf));
-  for (const connection of app.connections) {
+  for (const connection of app.mcpServers) {
     if (!own(MCP_SERVER_LIBRARY, idOf(connection.server))) {
       missing('MCP server', connection.server);
-    }
-    if (connection.optional && !agentOptional.has(idOf(connection.server))) {
-      problems.push(
-        `The connection “${connection.server}” is optional, and its agent does not start without it: only a server the agent says optional may be.`,
-      );
     }
   }
   for (const ref of app.skills) {
@@ -694,11 +671,11 @@ function referenceProblems(
       }
     }
   }
-  for (const connection of app.connections) {
+  for (const connection of app.mcpServers) {
     if (
       connection.access === 'write' &&
       own(MCP_SERVER_LIBRARY, idOf(connection.server)) &&
-      Object.keys(toolBehaviours({ ...app, connections: [connection] }))
+      Object.keys(toolBehaviours({ ...app, mcpServers: [connection] }))
         .length === 0
     ) {
       problems.push(
@@ -715,7 +692,7 @@ function referenceProblems(
       if (server === undefined) {
         if (hostTools.includes(target)) continue;
         // A tool of its own, written in its code.
-        if ((app.tools ?? []).some(tool => tool.name === target)) continue;
+        if ((app.codeTools ?? []).some(tool => tool.name === target)) continue;
         if (!getBackendToolSpec(name)) {
           problems.push(
             `The rule “${rule.action}” names the tool “${target}”, which the catalogue does not have.`,
@@ -723,7 +700,7 @@ function referenceProblems(
         }
         continue;
       }
-      const connection = app.connections.find(
+      const connection = app.mcpServers.find(
         c => idOf(c.server) === idOf(server),
       );
       if (!connection) {
@@ -768,7 +745,7 @@ function attentionNotes(app: AgentSpec): string[] {
       `It can ${ACTIONS[action]} (${shown}${more}), and no rule of its own says what then: it will ask first. Write the rule.`,
     );
   }
-  for (const connection of app.connections) {
+  for (const connection of app.mcpServers) {
     if (connection.as === 'owner' && connection.access === 'write') {
       notes.push(
         `It writes through ${connection.server} with its builder's account, for everybody who uses it. Is that meant?`,
@@ -827,12 +804,11 @@ function setupNotes(app: AgentSpec): string[] {
       setup.push(`The ${what} “${ref}” is not enabled.`);
     }
   };
-  if (app.agent) {
-    note('agent', app.agent, getAgentspecs(idOf(app.agent)));
+  if (app.extends) {
+    note('agent', app.extends, getAgentspecs(idOf(app.extends)));
   }
-  if (app.team) note('team', app.team, getTeamSpec(idOf(app.team)));
   for (const ref of app.context) note('Frame', ref, getFrame(idOf(ref)));
-  for (const connection of app.connections) {
+  for (const connection of app.mcpServers) {
     note(
       'MCP server',
       connection.server,
@@ -973,6 +949,13 @@ function shapeProblemsOf(document: unknown): string[] {
       at(path, 'is a list of words');
     }
   };
+  /** A list without the directives of composition it opens with (`!replace`, `!remove <ref>`). */
+  const entries = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.filter(
+          item => !(typeof item === 'string' && item.startsWith('!')),
+        )
+      : value;
   const records = (
     value: unknown,
     path: string,
@@ -1014,12 +997,14 @@ function shapeProblemsOf(document: unknown): string[] {
     'version',
     'name',
     'description',
+    'tagline',
     'owner',
-    'agent',
-    'team',
-    'instructions',
+    'extends',
+    'system_prompt',
+    'system_prompt_append',
     'model',
     'goal',
+    'welcome_message',
     'memory',
     'emoji',
     'icon',
@@ -1049,23 +1034,62 @@ function shapeProblemsOf(document: unknown): string[] {
   for (const key of [
     'skills',
     'backend_tools',
+    'frontend_tools',
     'context',
     'contents',
     'notifications',
     'tags',
   ])
-    texts(d[key], key);
+    texts(entries(d[key]), key);
+  if (d.listed !== undefined && typeof d.listed !== 'boolean')
+    at('listed', 'is true or false');
   if (d.enabled !== undefined && typeof d.enabled !== 'boolean')
     at('enabled', 'is true or false');
-  records(d.connections, 'connections', (item, where) => {
-    required(item, 'server', where);
-    text(item.server, `${where}.server`);
-    oneOf(item.access, ENUMS.access, `${where}.access`);
-    oneOf(item.as, ENUMS.as, `${where}.as`);
-    texts(item.only, `${where}.only`);
-    if (item.optional !== undefined && typeof item.optional !== 'boolean')
-      at(`${where}.optional`, 'is true or false');
+  // Its MCP servers: each a ref, or `{server, access, as, only}`.
+  const servers = entries(d.mcp_servers);
+  if (servers !== undefined && !Array.isArray(servers)) {
+    at('mcp_servers', 'is a list');
+  } else {
+    (servers ?? []).forEach((item, index) => {
+      const where = `mcp_servers.${index}`;
+      if (typeof item === 'string') return;
+      if (!isRaw(item)) {
+        at(where, 'is a ref, or a mapping `{server, access, as, only}`');
+        return;
+      }
+      required(item, 'server', where);
+      text(item.server, `${where}.server`);
+      oneOf(item.access, ENUMS.access, `${where}.access`);
+      oneOf(item.as, ENUMS.as, `${where}.as`);
+      texts(item.only, `${where}.only`);
+      unknownKeys(
+        item,
+        ['server', 'access', 'as', 'only'],
+        where,
+        'an MCP server',
+      );
+    });
+  }
+  // Its voice.
+  mapping(d.voice, 'voice', voice => {
+    oneOf(voice.input, ENUMS.voiceInput, 'voice.input');
+    oneOf(voice.output, ENUMS.voiceOutput, 'voice.output');
+    oneOf(voice.where, ENUMS.voiceWhere, 'voice.where');
   });
+  // Its suggestions.
+  const suggestion = (item: Raw, where: string) => {
+    required(item, 'text', where);
+    for (const key of ['text', 'summary', 'category', 'emoji', 'icon']) {
+      text(item[key], `${where}.${key}`);
+    }
+    unknownKeys(
+      item,
+      ['text', 'summary', 'category', 'emoji', 'icon'],
+      where,
+      'a suggestion',
+    );
+  };
+  records(entries(d.suggestions), 'suggestions', suggestion);
   records(d.rules, 'rules', (item, where) => {
     required(item, 'action', where);
     required(item, 'applies_to', where);
@@ -1154,13 +1178,6 @@ function shapeProblemsOf(document: unknown): string[] {
         unknownKeys(model, ['kind', 'url'], 'interface.avatar', 'a 3D avatar');
       }
     }
-    // Its voice.
-    mapping(ui.voice, 'interface.voice', voice => {
-      oneOf(voice.input, ENUMS.voiceInput, 'interface.voice.input');
-      oneOf(voice.output, ENUMS.voiceOutput, 'interface.voice.output');
-      oneOf(voice.where, ENUMS.voiceWhere, 'interface.voice.where');
-    });
-    text(ui.welcome, 'interface.welcome');
     if (
       ui.composer_portal_disabled !== undefined &&
       typeof ui.composer_portal_disabled !== 'boolean'
@@ -1172,13 +1189,6 @@ function shapeProblemsOf(document: unknown): string[] {
     )
       at('interface.plugin_manager_disabled', 'is true or false');
     texts(ui.components, 'interface.components');
-    const starter = (item: Raw, where: string) => {
-      required(item, 'label', where);
-      required(item, 'message', where);
-      text(item.category, `${where}.category`);
-      unknownKeys(item, ['label', 'message', 'category'], where, 'a starter');
-    };
-    records(ui.starters, 'interface.starters', starter);
     // Its profiles, as agentspecs refuses them: no key unknown.
     records(ui.profiles, 'interface.profiles', (profile, where) => {
       required(profile, 'id', where);
@@ -1194,11 +1204,11 @@ function shapeProblemsOf(document: unknown): string[] {
       }
       unknownKeys(
         profile,
-        ['id', 'label', 'description', 'instructions', 'model', 'starters'],
+        ['id', 'label', 'description', 'instructions', 'model', 'suggestions'],
         where,
         'a profile',
       );
-      records(profile.starters, `${where}.starters`, starter);
+      records(profile.suggestions, `${where}.suggestions`, suggestion);
     });
     text(ui.language, 'interface.language');
     mapping(ui.translations, 'interface.translations', translations => {
@@ -1209,8 +1219,8 @@ function shapeProblemsOf(document: unknown): string[] {
             [
               'name',
               'description',
-              'welcome',
-              'starters',
+              'welcome_message',
+              'suggestions',
               'categories',
               'settings',
               'commands',
@@ -1417,16 +1427,16 @@ function shapeProblemsOf(document: unknown): string[] {
       });
     });
   });
-  mapping(d.tests, 'tests', tests => {
+  mapping(d.evals, 'evals', tests => {
     const readyAt = tests.ready_at;
     if (
       readyAt !== undefined &&
       (typeof readyAt !== 'number' || readyAt < 0 || readyAt > 1)
     ) {
-      at('tests.ready_at', 'is a share, from 0 to 1');
+      at('evals.ready_at', 'is a share, from 0 to 1');
     }
-    text(tests.evalset, 'tests.evalset');
-    records(tests.cases, 'tests.cases', (item, where) => {
+    text(tests.evalset, 'evals.evalset');
+    records(tests.cases, 'evals.cases', (item, where) => {
       // One message (`ask`) or a conversation (`turns`), never both.
       const asks = typeof item.ask === 'string' && item.ask.trim() !== '';
       const converses = Array.isArray(item.turns) && item.turns.length > 0;

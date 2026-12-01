@@ -2798,7 +2798,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
               // or one opened from the person's history.
               key={chatThread?.id}
               thread={chatThread}
-              // Its voice, when its host gives one (an agent's `interface.voice`):
+              // Its voice, when its host gives one (an agent's `voice`):
               // the microphone in the
               // composer, its answers heard.
               voice={askedVoice}

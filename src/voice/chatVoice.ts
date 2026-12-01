@@ -58,7 +58,7 @@ export interface ChatVoicePlace {
 }
 
 /**
- * The chat's voice an agent's `interface.voice` (or an agent spec's
+ * The chat's voice an agent's `voice` (or an agent spec's
  * `voice:`) asks for, or `undefined` when it has none: off unless said.
  *
  * - **Listening**: a microphone in the composer — click it and speak, the

@@ -27,7 +27,8 @@ import { CHAT_PLUGIN_NAME } from '../plugins/chat';
 import { AgentViewType } from '../core';
 import { agentPlugins } from '../presets';
 import { effectiveUiOf } from '../agentUiChoices';
-import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
+import { AGENT_CATALOGUE, AGENT_SOURCES } from '../../specs/agentCatalogue';
+import { parseAgentspec } from '../agents/agentspec';
 import { listUI } from '../../specs/ui';
 import type { AgentSpec } from '../../types/agentspecs';
 
@@ -121,12 +122,10 @@ describe('the preset per kind', () => {
     ).toEqual([AGENT_HOST_PAGE_VIEW]);
   });
 
-  it('refuses a decision without its host’s page, and a team, in a sentence', () => {
+  it('refuses a decision without its host’s page, in a sentence', () => {
     expect(() => agentPreset(decision())).toThrow(
       /is a decision, whose page is drawn by where it runs/,
     );
-    const team = { ...AGENT_CATALOGUE['web-research'], agent: '', team: 't' };
-    expect(() => agentPreset(team)).toThrow(/is run by a team/);
   });
 });
 
@@ -205,26 +204,28 @@ describe('the UI plugins an agent of the catalogue lists', () => {
   // until an answer needs them.
   const everyConversation = uiDrawnWith(AGENT_CATALOGUE['web-research']);
 
-  it.each(Object.keys(AGENT_CATALOGUE))(
-    '%s lists what its preset mounts for it, and nothing it does not',
-    id => {
-      const app = AGENT_CATALOGUE[id];
-      const drawn = uiDrawnWith(app);
-      // What it lists, said over what its agent lists (`effectiveUiOf`,
-      // the user, 29 November 2026): its agent's UI plugins, then its own.
-      // A decision has no conversation for its agent's to go in: its host's
-      // page alone is drawn.
-      const listed = (
-        app.kind === 'decision' ? app.ui : effectiveUiOf(app)
-      ).map(choice => choice.plugin);
-      // Nothing it lists is left out of its workspace…
-      expect(listed.filter(plugin => !drawn.has(plugin))).toEqual([]);
-      // …it lists the conversation when it has one…
-      expect(listed.includes('chat')).toBe(drawn.has('chat'));
-      // …and every plugin its kind, layout and blocks add to a conversation's.
-      expect(
-        [...drawn].filter(plugin => !everyConversation.has(plugin)).sort(),
-      ).toEqual(listed.filter(plugin => !everyConversation.has(plugin)).sort());
-    },
-  );
+  // The agents that say their kind (what an application was before
+  // 1 December 2026).
+  it.each(
+    Object.keys(AGENT_CATALOGUE).filter(id => 'kind' in AGENT_SOURCES[id]),
+  )('%s lists what its preset mounts for it, and nothing it does not', id => {
+    // As its file says it: the catalogue's is resolved over what it extends.
+    const app = parseAgentspec(AGENT_SOURCES[id]).app;
+    const drawn = uiDrawnWith(app);
+    // What it lists, said over what its agent lists (`effectiveUiOf`,
+    // the user, 29 November 2026): its agent's UI plugins, then its own.
+    // A decision has no conversation for its agent's to go in: its host's
+    // page alone is drawn.
+    const listed = (app.kind === 'decision' ? app.ui : effectiveUiOf(app)).map(
+      choice => choice.plugin,
+    );
+    // Nothing it lists is left out of its workspace…
+    expect(listed.filter(plugin => !drawn.has(plugin))).toEqual([]);
+    // …it lists the conversation when it has one…
+    expect(listed.includes('chat')).toBe(drawn.has('chat'));
+    // …and every plugin its kind, layout and blocks add to a conversation's.
+    expect(
+      [...drawn].filter(plugin => !everyConversation.has(plugin)).sort(),
+    ).toEqual(listed.filter(plugin => !everyConversation.has(plugin)).sort());
+  });
 });

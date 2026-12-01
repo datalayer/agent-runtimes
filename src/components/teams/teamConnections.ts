@@ -30,10 +30,10 @@ const idOf = (ref: string): string => {
  * left out: there is nothing to draw it with.
  */
 export function teamConnectionsOf(
-  app: Pick<AgentSpec, 'connections'>,
+  app: Pick<AgentSpec, 'mcpServers'>,
 ): A2ATeamConnection[] {
   const connections: A2ATeamConnection[] = [];
-  for (const connection of app.connections ?? []) {
+  for (const connection of app.mcpServers ?? []) {
     const id = idOf(connection.server);
     const server = MCP_SERVER_LIBRARY[id];
     if (!server || connections.some(known => known.id === id)) {

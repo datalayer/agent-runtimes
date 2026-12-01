@@ -275,10 +275,10 @@ export const strictest = (behaviours: AgentBehaviour[]): AgentBehaviour =>
   );
 
 const connectionTo = (
-  app: Pick<AgentSpec, 'connections'>,
+  app: Pick<AgentSpec, 'mcpServers'>,
   server: string,
 ): AgentConnectionSpec | undefined =>
-  app.connections.find(connection => idOf(connection.server) === server);
+  app.mcpServers.find(connection => idOf(connection.server) === server);
 
 const reaches = (connection: AgentConnectionSpec, tool: string): boolean =>
   connection.only.length === 0 ||
@@ -298,7 +298,7 @@ const reaches = (connection: AgentConnectionSpec, tool: string): boolean =>
  *   spec's `tools`, not by a connection.
  */
 export function gives(
-  app: Pick<AgentSpec, 'connections'>,
+  app: Pick<AgentSpec, 'mcpServers'>,
   tool: string,
 ): boolean {
   const [server, name] = splitRef(tool);
@@ -357,7 +357,7 @@ export interface BehaviourOptions {
  * of the catalogue. Its classes are the catalogue's, unless given.
  */
 export function behaviourFor(
-  app: Pick<AgentSpec, 'connections' | 'rules'>,
+  app: Pick<AgentSpec, 'mcpServers' | 'rules'>,
   tool: string,
   options: BehaviourOptions = {},
 ): AgentBehaviour {
@@ -411,10 +411,10 @@ export function behaviourFor(
  * pattern is reported by that pattern.
  */
 export function toolBehaviours(
-  app: Pick<AgentSpec, 'connections' | 'rules'>,
+  app: Pick<AgentSpec, 'mcpServers' | 'rules'>,
 ): Record<string, AgentBehaviour> {
   const behaviours: Record<string, AgentBehaviour> = {};
-  for (const connection of app.connections) {
+  for (const connection of app.mcpServers) {
     const server = idOf(connection.server);
     const actions = own(SERVER_ACTIONS, server);
     if (!actions) {
@@ -440,10 +440,10 @@ export function toolBehaviours(
 
 /** Where what a tool is asked changes what the agent does about it. */
 export function toolEscalations(
-  app: Pick<AgentSpec, 'connections' | 'rules'>,
+  app: Pick<AgentSpec, 'mcpServers' | 'rules'>,
 ): Record<string, AgentEscalation[]> {
   const escalations: Record<string, AgentEscalation[]> = {};
-  for (const connection of app.connections) {
+  for (const connection of app.mcpServers) {
     const server = idOf(connection.server);
     const actions = own(SERVER_ACTIONS, server);
     if (!actions) {

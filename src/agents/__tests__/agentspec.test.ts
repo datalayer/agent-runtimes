@@ -24,14 +24,40 @@ import {
   dumpAgentspec,
   emptyAgentspec,
   parseAgentspec,
+  RENAMED_FIELDS,
+  RENAMED_INTERFACE_FIELDS,
+  RETIRED_SCHEMAS,
   retentionDays,
 } from '../agents/agentspec';
 import { documentShapeProblems } from '../agents/checks';
 
-/** An agent without what the catalogue adds to it. */
-const spec = (app: AgentSpec): Omit<AgentSpec, 'setup'> => {
-  const { setup: _setup, ...rest } = app;
-  return rest;
+/** An agent without what the catalogue adds to it, nor what it keeps as written. */
+const spec = (
+  app: AgentSpec,
+): Omit<AgentSpec, 'setup' | 'runSettings' | 'directives' | 'explicit'> => {
+  const {
+    setup: _setup,
+    runSettings: _runSettings,
+    directives: _directives,
+    explicit: _explicit,
+    ...rest
+  } = app;
+  // The catalogue holds its texts each line flattened, as agentspecs' readers do.
+  const flat = (text: string) =>
+    text
+      .split('\n')
+      .map(line => line.split(/\s+/).filter(Boolean).join(' '))
+      .join('\n')
+      .trim();
+  return {
+    ...rest,
+    // The page's tools its UI plugins bring are added in the catalogue.
+    frontendTools: [],
+    description: flat(rest.description),
+    systemPrompt: flat(rest.systemPrompt),
+    goal: flat(rest.goal),
+    welcomeMessage: flat(rest.welcomeMessage),
+  };
 };
 
 const ids = Object.keys(AGENT_SOURCES);
@@ -42,7 +68,10 @@ describe('reading an Agentspec', () => {
     for (const id of ids) {
       const { app, problems } = parseAgentspec(AGENT_SOURCES[id]);
       expect(problems, id).toEqual([]);
-      expect(spec(app), id).toEqual(spec(AGENT_CATALOGUE[id]));
+      // One that extends another is resolved over it in the catalogue.
+      if (!AGENT_SOURCES[id].extends) {
+        expect(spec(app), id).toEqual(spec(AGENT_CATALOGUE[id]));
+      }
     }
   });
 
@@ -83,7 +112,7 @@ describe('reading an Agentspec', () => {
       spaces: [],
       computer: { browse: false, files: false, shell: false },
     });
-    expect(app.connections).toEqual([]);
+    expect(app.mcpServers).toEqual([]);
   });
 
   it('opens a draft whole, and says what is wrong with it', () => {
@@ -93,32 +122,42 @@ describe('reading an Agentspec', () => {
       colour: 'red',
       record: { keep_for: 'forever' },
       rules: 'none',
-      connections: [{ server: 'tavily', access: 'everything', as: 'me' }],
+      mcp_servers: [{ server: 'tavily', access: 'everything', as: 'me' }],
     });
     expect(problems).toEqual([
+      'This reads agent/v1; the agent is written in agent.app/v9.',
       '`colour` is not a field of the spec.',
-      'This reads agent.app/v1; the agent is written in agent.app/v9.',
       '`robot` is not a kind: chat, widget, decision or worker.',
       'Cannot read the retention `forever`: write 90_days, 18_months or 1_years.',
     ]);
     // Whole, so that an editor can open it: what could not be read took its default.
     expect(app.kind).toBe('chat');
     expect(app.rules).toEqual([]);
-    expect(app.connections).toEqual([
+    expect(app.mcpServers).toEqual([
       // Not optional unless it says so, as agentspecs reads it.
       {
         server: 'tavily',
         access: 'read',
         as: 'owner',
         only: [],
-        optional: false,
       },
     ]);
     expect(parseAgentspec('not an agent').problems).toEqual([
       'The document is not an agent.',
     ]);
-    expect(parseAgentspec({ id: 'a' }).problems).toEqual([
-      'The agent does not say its `kind`.',
+    // Unsaid, its kind is a chat.
+    expect(parseAgentspec({ id: 'a' }).problems).toEqual([]);
+    // The application spec is refused, and so are the fields it said.
+    expect(
+      parseAgentspec({
+        schema: 'agent.app/v1',
+        agent: 'a:0.0.1',
+        interface: { starters: [] },
+      }).problems,
+    ).toEqual([
+      `agent.app/v1: ${RETIRED_SCHEMAS['agent.app/v1']}.`,
+      `${RENAMED_FIELDS.agent}.`,
+      `${RENAMED_INTERFACE_FIELDS.starters}.`,
     ]);
   });
 
@@ -234,7 +273,6 @@ describe('writing an Agentspec', () => {
       schema: AGENT_SCHEMA,
       id: '',
       name: '',
-      kind: 'chat',
       ui: [{ plugin: 'chat' }],
     });
     const worker = emptyAgentspec('worker');
@@ -251,12 +289,12 @@ describe('writing an Agentspec', () => {
   it('writes why it is not offered only when it says so', () => {
     const off = AGENT_CATALOGUE['pipeline-report'];
     expect(off.enabled).toBe(false);
-    expect(off.unavailable_because).toMatch(/\.$/);
+    expect(off.unavailableBecause).toMatch(/\.$/);
     const written = dumpAgentspec(off);
     expect(written.enabled).toBe(false);
-    expect(written.unavailable_because).toBe(off.unavailable_because);
-    expect(parseAgentspec(written).app.unavailable_because).toBe(
-      off.unavailable_because,
+    expect(written.unavailable_because).toBe(off.unavailableBecause);
+    expect(parseAgentspec(written).app.unavailableBecause).toBe(
+      off.unavailableBecause,
     );
     const on = AGENT_CATALOGUE['quote-calculator'];
     expect(on.enabled).toBe(true);
@@ -265,7 +303,7 @@ describe('writing an Agentspec', () => {
 
   it('reads and writes a test that is a conversation, and refuses one that does not hold', () => {
     const interview = AGENT_CATALOGUE['customer-interview'];
-    const [declined, , , finished] = interview.tests.cases;
+    const [declined, , , finished] = interview.evals.cases;
     expect(declined.ask).toBe('');
     expect(declined.turns).toEqual([
       { choose: 'No' },
@@ -279,40 +317,40 @@ describe('writing an Agentspec', () => {
       'finish',
     ]);
     const written = dumpAgentspec(interview) as {
-      tests: { cases: Array<Record<string, unknown>> };
+      evals: { cases: Array<Record<string, unknown>> };
     };
-    expect(written.tests.cases[0]).not.toHaveProperty('ask');
-    expect(written.tests.cases[3].turns).toEqual(finished.turns);
-    expect(parseAgentspec(written).app.tests.cases).toEqual(
-      interview.tests.cases,
+    expect(written.evals.cases[0]).not.toHaveProperty('ask');
+    expect(written.evals.cases[3].turns).toEqual(finished.turns);
+    expect(parseAgentspec(written).app.evals.cases).toEqual(
+      interview.evals.cases,
     );
     expect(documentShapeProblems(written)).toEqual([]);
     const shaped = (cases: unknown[]) =>
-      documentShapeProblems({ ...written, tests: { cases } });
+      documentShapeProblems({ ...written, evals: { cases } });
     expect(shaped([{ expect: 'x' }])).toEqual([
-      'tests.cases.0: asks one message (ask) or has a conversation (turns).',
+      'evals.cases.0: asks one message (ask) or has a conversation (turns).',
     ]);
     expect(
       shaped([{ turns: [{ say: 'Hi', press: 'save' }], expect: 'x' }]),
-    ).toEqual(['tests.cases.0.turns.0: says, chooses or presses one thing.']);
+    ).toEqual(['evals.cases.0.turns.0: says, chooses or presses one thing.']);
     expect(
       shaped([{ turns: [{ say: 'Hi', payload: { a: 1 } }], expect: 'x' }]),
-    ).toEqual(['tests.cases.0.turns.0.payload: goes with an action pressed.']);
+    ).toEqual(['evals.cases.0.turns.0.payload: goes with an action pressed.']);
   });
 
   it('writes the files a test gives, and none for a test in words alone', () => {
     const report = AGENT_CATALOGUE['report-from-a-file'];
-    const [orders, , pdf] = report.tests.cases;
+    const [orders, , pdf] = report.evals.cases;
     expect(orders.files?.map(file => file.name)).toEqual(['orders.csv']);
     expect(pdf.files).toBeUndefined();
     const written = dumpAgentspec(report) as {
-      tests: { cases: Array<Record<string, unknown>> };
+      evals: { cases: Array<Record<string, unknown>> };
     };
-    expect(written.tests.cases[0].files).toEqual([
+    expect(written.evals.cases[0].files).toEqual([
       { name: 'orders.csv', text: orders.files?.[0].text },
     ]);
-    expect(written.tests.cases[2]).not.toHaveProperty('files');
-    expect(parseAgentspec(written).app.tests.cases).toEqual(report.tests.cases);
+    expect(written.evals.cases[2]).not.toHaveProperty('files');
+    expect(parseAgentspec(written).app.evals.cases).toEqual(report.evals.cases);
   });
 
   it('writes that its conversations may suggest tests only when they may', () => {
@@ -862,7 +900,7 @@ describe('writing an Agentspec', () => {
     };
     const { app, problems } = parseAgentspec(document);
     expect(problems).toEqual([]);
-    expect(app.signed_fetch?.sites).toEqual(document.signed_fetch.sites);
+    expect(app.signedFetch?.sites).toEqual(document.signed_fetch.sites);
     // Written back as read; an agent reading no site says nothing of it.
     expect(dumpAgentspec(app).signed_fetch).toEqual(document.signed_fetch);
     expect(dumpAgentspec(emptyAgentspec('chat'))).not.toHaveProperty(

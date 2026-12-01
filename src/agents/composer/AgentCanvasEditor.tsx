@@ -1113,7 +1113,7 @@ function Designer({
   } | null>(null);
   const offered = toolboxOf(pluginsOff);
   // Its agent's own UI first in the UI group: offered, never added for the Maker.
-  const agentRef = definition.spec?.agent ?? '';
+  const agentRef = definition.spec?.extends ?? '';
   const groups = useMemo(
     () =>
       toolboxGroupsOf(

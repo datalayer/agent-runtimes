@@ -44,8 +44,8 @@ import {
 
 const app = (
   changes: Partial<AgentSpec> = {},
-): Pick<AgentSpec, 'connections' | 'rules'> => ({
-  connections: [
+): Pick<AgentSpec, 'mcpServers' | 'rules'> => ({
+  mcpServers: [
     {
       server: 'google-workspace:0.0.1',
       access: 'write',
@@ -330,7 +330,7 @@ describe('what a rule decides', () => {
   it('reaches nothing the agent does not name', () => {
     expect(behaviourFor(app(), 'tavily.tavily_search')).toBe('leave_to_me');
     const scoped = app({
-      connections: [
+      mcpServers: [
         {
           server: 'google-workspace',
           access: 'write',
@@ -349,7 +349,7 @@ describe('what a rule decides', () => {
 
   it('carries no tool that acts on a connection that only reads', () => {
     const reader = app({
-      connections: [
+      mcpServers: [
         { server: 'google-workspace', access: 'read', as: 'owner', only: [] },
       ],
       rules: [rule(['send'], 'do_it')],
@@ -396,7 +396,7 @@ describe('what a rule decides', () => {
 
 describe('what a connection gives', () => {
   const at = (server: string, access: 'read' | 'write') =>
-    app({ connections: [{ server, access, as: 'owner', only: [] }] });
+    app({ mcpServers: [{ server, access, as: 'owner', only: [] }] });
 
   it('a read connection gives no tool that writes, anywhere in the catalogue', () => {
     for (const [server, actions] of Object.entries(SERVER_ACTIONS)) {

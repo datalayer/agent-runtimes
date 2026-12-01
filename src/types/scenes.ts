@@ -32,9 +32,9 @@ export interface ScenePersonaSpec {
 export interface SceneCastMemberSpec {
   /** Its id in the team. */
   member: string;
-  /** The agent it is, `id:version`; empty for an agent or a server. */
-  app: string;
-  /** The agent it is, when it is not an agent. */
+  /** The agent it is whole, `id:version`; empty for a catalogue agent it builds on (`ref`) or a server. */
+  agent: string;
+  /** The catalogue agent it builds on, when it is not one whole. */
   ref: string;
   /** The MCP server it is, a system of the scene, when it is one. */
   server: string;

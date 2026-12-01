@@ -35,7 +35,7 @@ const BUILT = [
   '# agent:code message: reply (app.py:18)',
   '# agent:code action save: save (app.py:23)',
   '# agent:code schedule weekly: weekly (app.py:31)',
-  'schema: agent.app/v1',
+  'schema: agent/v1',
   'id: echo-desk',
   '# agent:code action later: later (app.py:40)',
   '',
@@ -61,7 +61,7 @@ describe('what the code of an agent built from a file decides', () => {
 
   it('is nothing for a spec written by hand', () => {
     expect(codeOf(undefined)).toBeNull();
-    expect(codeOf('# My desk\nschema: agent.app/v1\n')).toBeNull();
+    expect(codeOf('# My desk\nschema: agent/v1\n')).toBeNull();
     expect(
       codeOf(
         '# Built from app.py by `agent specs build`: the file is the source; edit it there.\n# Its code decides nothing: its agent answers.\nid: x\n',
@@ -140,7 +140,7 @@ describe('what the code of an agent built from a file decides', () => {
       ...emptyAgentspec('chat'),
       id: 'echo-desk',
       name: 'Echo desk',
-      agent: 'cog-crawler:0.0.1',
+      extends: 'crawler:0.0.1',
     };
     const header = BUILT.split('\n').slice(0, 6).join('\n');
     const source = `${header}\n${writeAgentspecYaml(app)}`;
@@ -198,7 +198,7 @@ describe('what the code decides of the Personal Agent Protocol', () => {
     '# agent:code pap company northwind.example: company_connection (app.py:5)',
     '# agent:code pap company-role: as_company (app.py:9)',
     '# agent:code pap operation books.close_month: close_month (app.py:12)',
-    'schema: agent.app/v1',
+    'schema: agent/v1',
     '',
   ].join('\n');
 
@@ -215,7 +215,7 @@ describe('what the code decides of the Personal Agent Protocol', () => {
       'as_company, app.py line 9',
     );
     // A spec written by hand: nothing is the code's.
-    expect(papRoleDecidedBy(codeOf('schema: agent.app/v1\n'))).toBeUndefined();
+    expect(papRoleDecidedBy(codeOf('schema: agent/v1\n'))).toBeUndefined();
   });
 });
 

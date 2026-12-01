@@ -47,7 +47,7 @@ const APP = writeAgentspecYaml({
   ...emptyAgentspec('chat'),
   id: 'desk',
   name: 'Desk',
-  agent: 'datalayer-ai',
+  extends: 'datalayer-ai',
   instructions: 'Answer from the docs.',
 });
 
