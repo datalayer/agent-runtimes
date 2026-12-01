@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Ops, Guards, Gates and Tracks: four catalogues generated from agentspecs 0.0.14.
+"""Ops, Guards, Gates and Tracks: four catalogues generated from agentspecs.
 
 Guards check, Gates decide, Tracks record, and an Op orchestrates agents under
 a validation strategy made of the three. A Guard extends a Policy. All

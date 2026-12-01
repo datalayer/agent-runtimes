@@ -3,8 +3,8 @@
 
 """Who may call an agent's addresses is its deployment's, as it says now.
 
-Decided 18 November 2026: "Someone removed from 'People I invite' should lose access
-at once, rather than when the runtime restarts." A runtime launched for a deployment
+Someone removed from *People I invite* loses access at once, not when the
+runtime restarts. A runtime launched for a deployment
 reads its record from ai-agents again when a request comes and the last read is
 ``POLICY_READ_SECONDS`` old (one read at a time), for every way in at its four
 addresses. Somebody removed is refused on their next request after that window, their

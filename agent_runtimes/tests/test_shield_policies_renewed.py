@@ -3,9 +3,8 @@
 
 """A kept harness keeps reading the Shield's policy for as long as it runs.
 
-Found on r1, 31 October 2026: about an hour after a kept OpenCode harness
-started, every step was refused, *IAM answered 401 ... and its copy expired*.
-The runtime read IAM with the one credential it first held. These tests go
+The credential it reads IAM with is renewed, not the one it first held. These
+tests go
 through the real path, ``policies_in_force`` to ``ManagedPolicies`` to
 ``IamPolicySource`` over HTTP, against an IAM on a loopback port that takes
 the tokens it is told to and answers 401 to every other, as the route does.

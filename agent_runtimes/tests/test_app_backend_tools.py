@@ -5,9 +5,7 @@
 
 A local process refuses an agent with backend tools and sends it to a
 runtime; the runtime's create route gives the agent the agent's tools
-beside its agent's, each once. Found shipping the Online Shop on r1: its agent,
-`blank`, brings no tools, and without the agent's
-`online-shop-*` tools it answered its operations with products it made up.
+beside its agent's, each once.
 """
 
 from pathlib import Path

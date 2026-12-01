@@ -3,7 +3,7 @@
 
 """A configure that cannot finish answers with an error, and no secret is logged.
 
-The demo team's cloud deploy (2026-10-06): the companion's
+The demo team's cloud deploy: the companion's
 ``configure-from-spec`` set the account's secrets and started the default
 agent's MCP servers in the background; the CLI's ``/agents/configure`` then
 started the agent's connection, behind one lock every MCP start shared,

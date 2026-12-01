@@ -32,7 +32,6 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
-from agent_runtimes.app import create_app
 from agent_runtimes.agents import principal
 from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
 from agent_runtimes.agents.principal import (
@@ -44,6 +43,7 @@ from agent_runtimes.agents.principal import (
     give_runtime_proof,
     launched_for,
 )
+from agent_runtimes.app import create_app
 from agent_runtimes.routes.configure import InferenceTokenRequest
 
 OUTSIDE = ("203.0.113.9", 50000)
@@ -97,7 +97,9 @@ def test_only_the_pod_gives_it(app: FastAPI) -> None:
 def test_a_proof_that_names_no_deployment_is_refused(app: FastAPI) -> None:
     pod = TestClient(app, client=POD)
     for proof in ("not-a-token", ""):
-        answered = pod.put("/api/v1/agents/runtime-proof", json={"proof": proof, **GIVEN})
+        answered = pod.put(
+            "/api/v1/agents/runtime-proof", json={"proof": proof, **GIVEN}
+        )
         assert answered.status_code == 422
     assert launched_for() == ""
 
@@ -221,7 +223,10 @@ def test_the_route_refuses_another_agent_from_outside(app: FastAPI) -> None:
     give_runtime_proof(_proof(), SECRET)
     answered = TestClient(app, client=OUTSIDE).post(
         "/api/v1/runtime-agents",
-        json={"name": "somebody-elses", "agentspec_instance": {"deployment_uid": "another"}},
+        json={
+            "name": "somebody-elses",
+            "agentspec_instance": {"deployment_uid": "another"},
+        },
     )
     assert answered.status_code == 403
     assert "no other" in answered.json()["detail"]
@@ -664,7 +669,7 @@ async def test_the_launcher_is_asked_once_before_the_kernel_is_decided(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The keeper's relaunch configures the agent before the companion read the
-    owner's secrets (7 November 2026): the runtime asks ai-agents itself, once."""
+    owner's secrets: the runtime asks ai-agents itself, once."""
     calls: list[httpx.Request] = []
 
     def answer(request: httpx.Request) -> httpx.Response:

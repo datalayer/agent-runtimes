@@ -1,11 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A create naming an environment priced in the last hour does not list again (21 November 2026).
+"""A create naming an environment priced in the last hour does not list again.
 
-`datalayer sandboxes create` listed every environment for its burning rate
-before asking for its runtime: a request of 0.7 to 1 s on r1, on every create.
-The listing's prices are now remembered for an hour (`environment_prices`);
+The listing's prices are remembered for an hour (`environment_prices`);
 the platform's answer to the create says whether the environment launches,
 and a refused launch forgets the prices.
 """

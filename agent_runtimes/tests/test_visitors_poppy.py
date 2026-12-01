@@ -18,9 +18,9 @@ import httpx
 import pytest
 
 from agent_runtimes.agents import (
+    anonymous_shared,
     poppy_connections,
     principal,
-    anonymous_shared,
     visitors_poppy,
 )
 from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
@@ -257,7 +257,7 @@ def _company_tools(toolsets: list[Any]) -> list[str]:
 async def test_a_visitors_run_is_offered_read_propose_and_confirm_at_that_company_and_no_other_tool(
     world: Any, monkeypatch: Any
 ) -> None:
-    """Decided 18 November 2026: `pap_mcp_call` and every company tool outside the three are
+    """`pap_mcp_call` and every company tool outside the three are
     not offered to the model on the Anonymous Shared Runtime — it could reach the order operation
     around the approval the gateway records."""
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
@@ -349,7 +349,7 @@ def test_the_filter_offers_the_names_given_and_no_other() -> None:
 async def test_an_ended_execution_drops_the_token_and_asks_ai_agents_once(
     world: Any, monkeypatch: Any
 ) -> None:
-    """Decided 19 November 2026: after the deployment moved to a new spec version, the
+    """After the deployment moved to a new spec version, the
     gateway refused every call with the token held; the Anonymous Shared Runtime drops it,
     asks for a new one once, and the call is asked again with it."""
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)

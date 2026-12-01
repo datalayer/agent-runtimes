@@ -3,8 +3,7 @@
 
 """LinkedIn's server, sign-in browser and session in the Pod's Jupyter container.
 
-The user, 15 November 2026: "OK in the jupyter which is not a sidecar, but a
-container as such - no new sidecar/container, reuse the existing jupyter one."
+No sidecar: the existing Jupyter container is reused.
 """
 
 from __future__ import annotations

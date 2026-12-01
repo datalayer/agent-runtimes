@@ -339,8 +339,7 @@ def test_what_a_deployment_learns_and_reads_of_its_week_is_asked_as_its_principa
     actor,
 ):
     """Its learned skills and its recommendations are asked as its principal, so to
-    the principal's address (review of 1.8.8): at the usual one the placeholder is
-    nobody's and every such call was refused."""
+    the principal's address: at the usual one the placeholder is nobody's."""
     from agent_runtimes.agents import learning
     from agent_runtimes.tools import recommendations
 

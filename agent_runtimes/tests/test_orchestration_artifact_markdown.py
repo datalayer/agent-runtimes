@@ -3,10 +3,8 @@
 
 """A worker's answer is read as the markdown it usually is.
 
-Found live, 2026-09-13: a document opened at `.../documents/{uid}` showed
-`# Heading` and `**bold**` literally — the `#`s and `*`s as text — because
-`artifact_document` wrapped every line of the body as a plain paragraph with
-no markdown read at all. `jupyter-lexical`'s own
+A document opened at `.../documents/{uid}` shows `# Heading` and `**bold**`
+as a heading and bold, not as text. `jupyter-lexical`'s own
 `convert/markdown/MarkdownTransformers.ts` is the reference for both the
 syntax and the priority a marker is tried in.
 

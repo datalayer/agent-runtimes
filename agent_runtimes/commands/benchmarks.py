@@ -185,9 +185,5 @@ def benchmarks_web(
         raise typer.Exit(1)
 
 
-# Convenience aliases
-benchmarks_web_alias = benchmarks_web
-
-
 if __name__ == "__main__":
     app()

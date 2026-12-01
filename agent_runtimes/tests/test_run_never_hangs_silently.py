@@ -1,16 +1,14 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A Preview run always ends with an answer or a stated error (PAP browser pass, 2026-10-12).
+"""A Preview run always ends with an answer or a stated error.
 
-An agent's Preview run "On Datalayer" reached the runtime, opened its
-MCP session to the gateway's `pap` toolset, and gave no answer for five
-minutes, with nothing in the runtime's logs. What these hold:
+What these hold:
 
 - the gateway's toolsets wait long enough for a cold gateway worker to answer
   its handshake (7 to 10 s; pydantic-ai's default is 5 s), and their HTTP
-  client is not httpx's 5 s for every phase, which cut tool calls longer than
-  5 s and made the idle GET stream reconnect into a 409 every 5 s;
+  client is not httpx's 5 s for every phase, which cuts tool calls longer than
+  5 s and makes the idle GET stream reconnect into a 409 every 5 s;
 - a server that does not open ends the run with a sentence naming it and how
   long it was given — not "Client failed to connect: ";
 - the AG-UI stream logs how a run ended — an error, a page that closed the
@@ -38,7 +36,7 @@ from agent_runtimes.mcp.displays import (
 from agent_runtimes.mcp.tracing import MCP_HTTP_READ_TIMEOUT, tracing_client
 from agent_runtimes.transports.agui import watch_run_stream
 
-#: How long a cold gateway worker took to answer `initialize` on r1.
+#: How long a cold gateway worker takes to answer `initialize`.
 COLD_GATEWAY_WORKER_SECONDS = 9.6
 
 

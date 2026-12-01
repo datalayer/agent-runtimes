@@ -108,7 +108,7 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
     reports = {
         path.stem: validate_file(path) for path in sorted(CATALOGUE.glob("*.yaml"))
     }
-    # Every agent: the former applications among them.
+    # Every agent.
     assert {
         "accounting",
         "customer-interview",
@@ -147,9 +147,9 @@ def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
         "data-analyst",
     ):
         assert setup(f"{demo}-anonymous-shared") == [], demo
-    # The team over A2A: sales-pipeline-board-report is enabled since agentspecs 0.1.6.
+    # The team over A2A: sales-pipeline-board-report is enabled.
     assert setup("sales") == []
-    # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.
+    # odoo-accounting is enabled: it is no setup step.
     assert not any("odoo-accounting" in step for step in reports["accounting"].setup)
 
 

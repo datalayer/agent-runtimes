@@ -248,12 +248,12 @@ class TestTheRun:
 
 class TestTheApplicationsRules:
     def test_accounting_writes_its_notebook_as_reading_even_for_a_visitor(self) -> None:
-        from agent_runtimes.agents.enforcement import AgentRulesCapability
         from agent_runtimes.agents.anonymous_shared import (
             enter_visitor_run,
             leave_visitor_run,
             visitor_refusal,
         )
+        from agent_runtimes.agents.enforcement import AgentRulesCapability
         from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 
         rules = AgentRulesCapability(app=AGENT_CATALOGUE["accounting"])
@@ -375,10 +375,9 @@ class TestTheComponents:
         assert part["data"]["title"] == "Open invoices"
 
     def test_a_refused_surface_is_the_calls_answer_not_its_failure(self) -> None:
-        """Found 2026-10-08: Odoo had no open invoice, Accounting showed an
-        empty table, and the refusal (`ModelRetry`) made the transcript say
-        *show_components failed*. The call now answers why, for the answer to
-        say; nothing is kept; a correct call after it is shown."""
+        """A refused surface (an empty table when Odoo has no open invoice) is
+        no failed call: the call answers why, for the answer to say; nothing is
+        kept; a correct call after it is shown."""
         outputs = RunOutputs(accepted=(formats.A2UI_MEDIA_TYPE,))
         token = enter_run_outputs(outputs)
         try:

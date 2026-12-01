@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Scenes: the catalogue generated from agentspecs 0.0.61.
+"""Scenes: the catalogue generated from agentspecs.
 
 A scene stages a team; the generated catalogue carries it with its cast
 resolved, its entry said, what each beat shows, and what it needs set up.
@@ -127,7 +127,7 @@ def test_the_demo_stages_say_the_hero_backdrop_and_the_others_the_studio() -> No
 def test_what_a_scene_needs_arrives_as_setup() -> None:
     # Folded into its agent, which is enabled.
     assert SCENE_CATALOGUE["crop-monitoring"].setup == []
-    # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.
+    # odoo-accounting is enabled: it is no setup step.
     assert not any(
         "odoo-accounting" in step
         for step in SCENE_CATALOGUE["sales-and-accounting"].setup

@@ -3,7 +3,7 @@
 
 """The harnesses catalogue as agent-runtimes reads it.
 
-An agent program driven over ACP, generated from agentspecs 0.0.100. An
+An agent program driven over ACP, generated from agentspecs. An
 agent spec names one with `harness:` beside `pydantic-ai` and `vercel-ai`;
 what the harness cannot honour is refused at load, in a sentence; and an
 agent on a catalogue harness is served by the ACP adapter
@@ -52,7 +52,7 @@ class TestTheHarnessCatalogue:
         assert all(isinstance(spec, HarnessSpec) for spec in list_harnesses())
 
     def test_four_are_offered_and_the_others_say_why_not(self) -> None:
-        """The restriction to four (28 October 2026): Claude Code,
+        """The restriction to four: Claude Code,
         Codex, OpenCode and pi are offered; Gemini CLI, fast-agent, goose and
         OpenHands are described, not offered, each with its reason; `custom`
         is the organization's own."""
@@ -130,7 +130,7 @@ class TestTheHarnessCatalogue:
 
     def test_every_catalogue_agent_names_a_harness_the_catalogue_knows(self) -> None:
         """A built-in one (pydantic-ai, vercel-ai) or a harness of the catalogue
-        (agentspecs 0.0.101's coding-agent-claude-code names claude-code)."""
+        (coding-agent-claude-code names claude-code)."""
         for spec in list_agentspecs():
             assert spec.harness in ("pydantic-ai", "vercel-ai", *HARNESS_CATALOGUE), (
                 spec.id

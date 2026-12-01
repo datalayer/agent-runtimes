@@ -4,11 +4,9 @@
 """A session of a paused deployment: marked in the list, asked about before
 anything is launched.
 
-Found on 12 November 2026: a session listed `paused` was resumed from the
-picker, an environment was asked for, a runtime launched and waited for —
-and only then did the runtime answer that the deployment was paused (its
-principal acts for nobody). The check is made first now, on what the
-person's own list of deployments says; a runtime launched for an
+The check is made first, before an environment is asked for and a runtime
+launched, on what the person's own list of deployments says (a paused
+deployment's principal acts for nobody); a runtime launched for an
 agent that never came up on it is stopped without asking; and a
 refusal is a sentence.
 """
@@ -110,9 +108,7 @@ def test_the_check_is_made_before_the_application_is_read_or_anything_launched(
     import agent_runtimes.agents.store as studio
 
     def pull(store: Any, agentspec_uid: str) -> Any:
-        raise AssertionError(
-            "the agent is not read for a deployment that stays paused"
-        )
+        raise AssertionError("the agent is not read for a deployment that stays paused")
 
     monkeypatch.setattr(studio, "pull", pull)
     monkeypatch.setattr(command, "launch_cloud", _never, raising=False)
@@ -213,7 +209,9 @@ def test_a_session_of_ones_own_paused_deployment_is_listed_as_paused() -> None:
     # Its State says the session's state alone: the deployment is asked
     # about when the session is resumed.
     assert row.state == "paused" and cells_of_row(row, 1)[2] == "paused"
-    live = _rows({"dep-1": {"uid": "dep-1", "agentspec_name": "mh49-pi", "state": "live"}})
+    live = _rows(
+        {"dep-1": {"uid": "dep-1", "agentspec_name": "mh49-pi", "state": "live"}}
+    )
     assert not live.deployment_paused and cells_of_row(live, 1)[2] == "paused"
     # Somebody else's, paused or not: not the caller's to resume, not listed.
     theirs = _rows({})
@@ -222,11 +220,16 @@ def test_a_session_of_ones_own_paused_deployment_is_listed_as_paused() -> None:
 
 def test_a_session_of_an_agent_that_left_the_catalogue_is_not_listed() -> None:
     gone = _rows(
-        {}, agentspec_uid="agent:retired-agent", deployment_uid="", agent="retired-agent"
+        {},
+        agentspec_uid="agent:retired-agent",
+        deployment_uid="",
+        agent="retired-agent",
     )
     assert gone.why_not == AGENT_WHY_NOT.format(
         agent="retired-agent"
     ) and not is_listed(gone)
     assert "no longer an agentspec of the catalogue" in why_not("resume", gone)
-    kept = _rows({}, agentspec_uid="agent:chat-agent", deployment_uid="", agent="chat-agent")
+    kept = _rows(
+        {}, agentspec_uid="agent:chat-agent", deployment_uid="", agent="chat-agent"
+    )
     assert kept.why_not == "" and is_listed(kept)

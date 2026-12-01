@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A person's LinkedIn browser session, made in the runtime's browser (15 November 2026)."""
+"""A person's LinkedIn browser session, made in the runtime's browser."""
 
 from __future__ import annotations
 

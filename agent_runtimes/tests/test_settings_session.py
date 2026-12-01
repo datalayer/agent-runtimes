@@ -3,10 +3,10 @@
 
 """LinkedIn's session pasted in Settings, written as the server's on the runtime.
 
-The user, 15 November 2026: LinkedIn's reCAPTCHA loops forever on the sign-in
-made from the runtime's browser (an AWS address); "Keep it in Vault per person —
-paste once in Settings › LinkedIn; stored encrypted in your Vault secrets and
-handed to each new Marketer runtime automatically." The interactive sign-in
+LinkedIn's reCAPTCHA loops forever on the sign-in made from the runtime's
+browser (an AWS address), so the session is kept in the person's Vault: pasted
+once in Settings › LinkedIn, stored encrypted in their Vault secrets and handed
+to each new Marketer runtime. The interactive sign-in
 stays beside it. Every value here is a fake: never a real session.
 """
 
@@ -212,7 +212,7 @@ class _Answer:
         return b""
 
 
-#: What LinkedIn answered a fake li_at, 15 November 2026: the feed again, the session deleted.
+#: What LinkedIn answers a fake li_at: the feed again, the session deleted.
 DELETED = (
     "li_at=delete me; Version=1; Path=/; Domain=.www.linkedin.com; "
     "Expires=Thu, 01-Jan-1970 00:00:00 GMT; Max-Age=0; Secure; SameSite=None; HttpOnly",

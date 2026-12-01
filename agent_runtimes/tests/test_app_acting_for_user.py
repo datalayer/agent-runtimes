@@ -123,11 +123,9 @@ def test_the_servers_in_the_users_name_are_reached_with_their_token(
 def test_a_company_in_each_persons_name_is_left_out_of_a_turn_nobody_signed_in_to_datalayer_asked(
     monkeypatch: Any,
 ) -> None:
-    """Found on r1 (runtime image 0.0.30): a company agent's
-    turn for a personal agent runs as its deployment's principal; its own company connection
-    in each person's name had no token, was opened with `Bearer ` and the MCP client refused
-    the header — the whole turn failed (*could not answer just now*). That company is left
-    out of the turn now; one reached as the owner stays."""
+    """A company agent's turn for a personal agent runs as its deployment's
+    principal; its own company connection in each person's name has no token,
+    so that company is left out of the turn; one reached as the owner stays."""
     seen: list = []
 
     def client(

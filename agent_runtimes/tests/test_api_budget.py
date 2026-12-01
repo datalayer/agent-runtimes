@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What X costs Datalayer, held to budgets by the agent's guardrail (15 November 2026).
+"""What X costs Datalayer, held to budgets by the agent's guardrail.
 
 The user: "move X read/write to iam but create a guardrail to cap the usage to
 a limited amount to avoid paying too much", then "we want to use a agent
@@ -161,9 +161,7 @@ class TestTheSpec:
     def test_the_runtime_builds_it_from_the_spec(self) -> None:
         built = [
             c
-            for c in build_capabilities_from_agent_spec(
-                MARKETER, agent_id="marketer"
-            )
+            for c in build_capabilities_from_agent_spec(MARKETER, agent_id="marketer")
             if isinstance(c, ApiBudgetCapability)
         ]
         assert len(built) == 1
@@ -552,7 +550,7 @@ class TestInThePostgreSQL:
 
 
 class TestBeforeTheApproval:
-    """The estimate runs before the person is asked (15 November 2026): a call
+    """The estimate runs before the person is asked: a call
     past a budget is refused with the guardrail's sentence, and the approval
     guardrail is never reached for it.
     """
@@ -733,7 +731,7 @@ def alerting(
 
 
 class TestSupportIsMailed:
-    """15 November 2026: support is told once a month at 80% of the platform's X budget, and once at the cap."""
+    """Support is told once a month at 80% of the platform's X budget, and once at the cap."""
 
     @pytest.mark.asyncio
     async def test_nothing_below_80_percent(self, store: Any) -> None:
@@ -872,9 +870,7 @@ class TestSupportIsMailed:
     def test_the_spec_says_when(self) -> None:
         built = [
             c
-            for c in build_capabilities_from_agent_spec(
-                MARKETER, agent_id="marketer"
-            )
+            for c in build_capabilities_from_agent_spec(MARKETER, agent_id="marketer")
             if isinstance(c, ApiBudgetCapability)
         ]
         assert built[0].alert_at == (0.8, 1.0)

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an agent learns (decided 2026-10-06).
+"""What an agent learns.
 
 A conversation proposes a skill, which queues for its owner; the agent reads
 and follows only the skills its owner approved, read from ai-agents each
@@ -58,12 +58,17 @@ class AiAgents:
 
 
 @pytest.fixture()
-def learning(monkeypatch: pytest.MonkeyPatch) -> Tuple[AgentLearningCapability, AiAgents]:
+def learning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Tuple[AgentLearningCapability, AiAgents]:
     monkeypatch.setattr(record, "token_for", lambda deployment: ("the-token", ""))
     service = AiAgents()
     return (
         AgentLearningCapability(
-            app=load_agent(SPEC), agentspec_uid="app-1", deployment_uid="dep-1", ask=service
+            app=load_agent(SPEC),
+            agentspec_uid="app-1",
+            deployment_uid="dep-1",
+            ask=service,
         ),
         service,
     )

@@ -210,8 +210,7 @@ class TestTheHostedDatalayerServer:
         assert headers["Authorization"] == "Bearer ${DATALAYER_API_KEY}"
 
     def test_it_is_enabled_in_the_catalogue(self) -> None:
-        """In the catalogue for everyone signed in (the user, 14 November
-        2026): an agent adds it, with its owner's DATALAYER_API_KEY, to act on
+        """In the catalogue for everyone signed in: an agent adds it, with its owner's DATALAYER_API_KEY, to act on
         the owner's other notebooks."""
         assert MCP_SERVER_CATALOG["datalayer"].enabled is True
 

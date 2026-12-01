@@ -298,7 +298,7 @@ NEEDS_A_SECRET = {
     "id": "scout",
     "name": "Scout",
     # Its github skill requires GITHUB_TOKEN (Tavily, which web-researcher names,
-    # is optional since agentspecs 0.1.24: it would start without it).
+    # is optional: it would start without it).
     "extends": "skills-agent:0.0.1",
 }
 

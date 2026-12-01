@@ -875,8 +875,7 @@ def test_diff_names_the_versions_that_have_no_lock_yet(registry: Registry) -> No
 def test_diff_reads_each_lock_from_its_own_route(registry: Registry) -> None:
     """A version's answer names its lock by digest only — a lock is tens of
     kilobytes and every listing would carry it — so `diff` reads the document
-    itself. Before that route existed it could only say "whose content the
-    service does not answer yet", which is what it said on r1 on 2026-09-16.
+    itself.
     """
     before = locked(1, ["geopandas==1.1.1"], None)
     after = locked(2, ["geopandas==1.1.2"], None)

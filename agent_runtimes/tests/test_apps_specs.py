@@ -39,7 +39,11 @@ from agent_runtimes.specs.actions import (
     BACKEND_TOOL_ACTIONS,
     SERVER_ACTIONS,
 )
-from agent_runtimes.specs.catalogue import AGENT_CATALOGUE, get_catalogue_agent, list_catalogue_agents
+from agent_runtimes.specs.catalogue import (
+    AGENT_CATALOGUE,
+    get_catalogue_agent,
+    list_catalogue_agents,
+)
 from agent_runtimes.types import ActionConditionSpec, AgentSpec
 
 REPO = Path(__file__).resolve().parents[2]
@@ -108,7 +112,9 @@ class TestTheCatalogue:
             "pipeline-report",
         ]
         assert get_catalogue_agent("web-research") is AGENT_CATALOGUE["web-research"]
-        assert get_catalogue_agent("web-research:0.0.1") is AGENT_CATALOGUE["web-research"]
+        assert (
+            get_catalogue_agent("web-research:0.0.1") is AGENT_CATALOGUE["web-research"]
+        )
         assert get_catalogue_agent("nope") is None
 
     def test_an_application_arrives_with_its_layout_and_its_setup(self) -> None:
@@ -117,8 +123,10 @@ class TestTheCatalogue:
         assert triage.record.retention_days == 365
         assert triage.mcp_servers[0].acts_as == "user"
         assert triage.mcp_servers[0].only == ["*gmail*"]
-        # Its worker is out of the picker since agentspecs 0.0.164 (enabled: false).
-        assert triage.setup == ["The agent 'mail-triage:0.0.1' it extends is not enabled."]
+        # Its worker is out of the picker (enabled: false).
+        assert triage.setup == [
+            "The agent 'mail-triage:0.0.1' it extends is not enabled."
+        ]
         assert AGENT_CATALOGUE["web-research"].setup == []
         assert AGENT_CATALOGUE["web-research"].interface.layout == "chat"
 
@@ -389,7 +397,9 @@ COMMITTED = {
 }
 
 
-@pytest.mark.skipif(not (CLONE / "agents").is_dir(), reason="needs the agentspecs clone")
+@pytest.mark.skipif(
+    not (CLONE / "agents").is_dir(), reason="needs the agentspecs clone"
+)
 class TestTheGenerator:
     def test_what_is_committed_is_what_it_writes(self, tmp_path: Path) -> None:
         outputs = {flag: tmp_path / path.name for flag, path in COMMITTED.items()}

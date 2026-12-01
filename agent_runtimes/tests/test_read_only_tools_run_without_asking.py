@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Tools the catalogue classes read run without asking (the user, 26 November 2026).
+"""Tools the catalogue classes read run without asking.
 
 "Yes, approve read-only by default: tools classed read in the catalogue run
 without asking; tools that write or act still ask. People can still turn
@@ -296,7 +296,7 @@ def test_the_status_says_which_tools_run_without_asking(
     assert approved["github"] == [] and approved["my-server"] == []
 
 
-# --- review of 1.8.10 -------------------------------------------------------------
+# --- what the classes leave out -----------------------------------------------------
 
 
 def test_a_custom_endpoint_under_a_catalogue_id_in_codemode_makes_its_tools_ask(

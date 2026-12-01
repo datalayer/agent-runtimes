@@ -44,7 +44,7 @@ def _given_a_token() -> None:
 
 
 SONNET = "bedrock:us.anthropic.claude-sonnet-5-5"
-#: The former default, which the agent may still be switched to.
+#: Another Sonnet, which the agent may be switched to.
 FORMER = "bedrock:us.anthropic.claude-sonnet-4-6"
 QWEN = "alibaba:qwen-max"
 OPUS = "bedrock:us.anthropic.claude-opus-5"
@@ -213,12 +213,10 @@ def test_a_library_agent_off_the_default_model_is_switched_too(
     monkeypatch: pytest.MonkeyPatch,
     creation_spy: dict[str, object],  # noqa: F811
 ) -> None:
-    """Its library spec's model no longer wins over the model asked for.
+    """Its library spec's model never wins over the model asked for.
 
     ``chat-agent`` on Qwen, with Sonnet 4.6 — the runtime's default
-    model — beside it: the library spec's model used to be applied first,
-    and the forwarded spec's only while the default was still in place, so
-    a switch recreated the agent on Qwen again.
+    model — beside it: a switch does not recreate the agent on Qwen again.
     """
     library = agents_route.get_library_agent_spec(SPEC)
     assert library is not None

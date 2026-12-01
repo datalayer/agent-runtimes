@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A skill with optional secrets and an any-of rule (the user, 18 November 2026).
+"""A skill with optional secrets and an any-of rule.
 
 The stock image skill requires no secret: each provider's key is given to the
 runtime and its sandbox when the account has it, and the skill is activated
@@ -162,7 +162,7 @@ def test_an_agent_with_one_key_has_the_skill(
 def test_the_toolset_itself_keeps_it_out_without_a_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """agent-skills 1.5.0: the skill's own SKILL.md says the same rule, read at each call."""
+    """agent-skills: the skill's own SKILL.md says the same rule, read at each call."""
     from agent_skills import AgentSkill, AgentSkillsToolset
 
     for name in KEYS:

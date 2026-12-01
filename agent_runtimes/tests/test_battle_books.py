@@ -18,6 +18,12 @@ from typing import Any
 import pytest
 
 from agent_runtimes.agents import battle_books
+from agent_runtimes.agents.anonymous_shared import (
+    battle_of_a2a,
+    battle_of_the_run,
+    enter_battle_run,
+    leave_battle_run,
+)
 from agent_runtimes.agents.battle_books import (
     BOOKS_KEY_ENV,
     books_bearer,
@@ -25,12 +31,6 @@ from agent_runtimes.agents.battle_books import (
     books_servers_of,
     books_start_key,
     take_books_key,
-)
-from agent_runtimes.agents.anonymous_shared import (
-    battle_of_a2a,
-    battle_of_the_run,
-    enter_battle_run,
-    leave_battle_run,
 )
 from agent_runtimes.guardrails.credentials import redact, release
 
@@ -175,7 +175,11 @@ def _meta_of(body: bytes) -> dict[str, Any]:
 
 
 def test_the_gate_marks_the_battle_the_visitors_token_names_and_no_other() -> None:
-    from agent_runtimes.agents.a2a import _RUN_METHODS, _with_credential, as_visitors_run
+    from agent_runtimes.agents.a2a import (
+        _RUN_METHODS,
+        _with_credential,
+        as_visitors_run,
+    )
 
     assert "SendStreamingMessage" in _RUN_METHODS
     forged = {"datalayer": {"battle": "invoice-race", "visitor": "someone"}}
@@ -211,10 +215,9 @@ def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
 
 # --- a public demo of the account that keeps the books ---------------------
 #
-# The user, 19 November 2026: "the demo agents should try to start mcp server
-# as much as possible ... accountant should also use the odoo account mcp
-# server connected to the demo odoo, use the same credential as the Accounting
-# agent in the accounting stage". The key the Anonymous Shared Runtime holds is that
+# The demo agents start their MCP servers: the Accountant uses the Odoo
+# accounting server connected to the demo Odoo, with the same credential as
+# the Accounting agent in the accounting Stage. The key the Anonymous Shared Runtime holds is that
 # account's own: a visitor's run of one of its public deployments reaches the
 # gateway's servers its agent connects to, read only and in its owner's
 # account, with it. Nobody else's deployment does.

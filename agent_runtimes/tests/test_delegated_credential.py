@@ -286,10 +286,9 @@ class TestTheAdapterBuildsTheRunsToolset:
 
 
 class TestAnApplicationsRunOverA2AReachesItsCompanies:
-    """Found on r1: a company's turn reached its always-on deployment over
-    A2A, and its agent answered that it had no tool to ask the company it works with — the
-    adapter, which runs every A2A task, reached the gateway with the run's token alone and
-    without the agent's companies, which only the AG-UI and Vercel runs were given.
+    """A company's turn reaches its always-on deployment over A2A: the adapter,
+    which runs every A2A task, reaches the gateway with the agent's companies,
+    as the AG-UI and Vercel runs do.
     """
 
     @pytest.mark.asyncio

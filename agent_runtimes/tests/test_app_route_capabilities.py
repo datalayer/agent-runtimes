@@ -5,9 +5,8 @@
 capabilities.
 
 The create route builds an agent's capabilities through the one
-builder, `app_capabilities` — it used to build its own, without the saving
-tool, so an agent on a cloud runtime of an agent granted a Space to
-write answered *I don't have a save_to_space tool* (drilled 2026-10-07).
+builder, `app_capabilities`: an agent on a cloud runtime granted a Space to
+write has the saving tool.
 Everything runs in process through the real route, the heavy parts stubbed
 by `creation_spy`.
 """
@@ -105,8 +104,7 @@ def test_the_route_builds_exactly_what_the_terminal_builds(
         type(c) for c in in_terminal if isinstance(c, ours)
     ]
     assert [type(c) for c in on_runtime[:3]] == [type(c) for c in in_terminal[:3]]
-    # What the route used to wire by itself is wired by the builder now: the
-    # channels it is asked through, what was approved in advance, under
+    # What the builder wires: the channels it is asked through, what was approved in advance, under
     # which agent.
     rules = on_runtime[0]
     assert rules.notify is not None and rules.granted is not None

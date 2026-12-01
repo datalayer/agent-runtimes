@@ -290,7 +290,7 @@ async def test_an_agent_whose_sandbox_is_the_browser_is_refused_on_a_runtime(
 ) -> None:
     """The `browser` sandbox is Pyodide in the page: an agent that names it is
     refused in a sentence (422), not failed (500, *Unknown sandbox variant:
-    browser*, drilled 2026-10-08 with `jupyter-notebook-reviewer`)."""
+    browser*)."""
     from fastapi import HTTPException
 
     # The catalogue's own: its spec names the browser's sandbox.

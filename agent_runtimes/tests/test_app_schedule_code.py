@@ -604,7 +604,7 @@ def test_ai_agents_is_asked_for_the_version_the_agent_runs(
 def test_the_deployed_version_is_the_authority_over_a_code_that_says_none(
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
-    """Drilled 2026-10-08: the Studio stamps the deployed agent spec
+    """The Studio stamps the deployed agent spec
     `version: 0.0.4` while the version's ejected `app.py` holds a `SPEC`
     with no version — the always-on runtime refused it 422 three times. A code
     that says no version is of the version deployed; one that says another
@@ -763,7 +763,7 @@ def test_the_stream_of_a_turn_ends_only_once_its_record_is_sent(
 ) -> None:
     """The agent's turn is sent to ai-agents in a task after `RUN_FINISHED`;
     a scheduler stops the runtime as the stream ends, so the stream waits for
-    it (drilled 2026-10-07: turns never reached the record)."""
+    it."""
     import asyncio as aio
 
     made, _ = deployed
@@ -801,9 +801,7 @@ def test_a_woken_session_running_code_keeps_its_run_turn_and_output(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
 ) -> None:
-    """No agent's run frames a handler, so nothing recorded it: the record
-    held the session's start only (drilled 2026-10-07, evening). It is kept
-    as an agent's run is: the run, the turn — what woke it, what its code
+    """No agent's run frames a handler, so it is kept as an agent's run is: the run, the turn — what woke it, what its code
     said — and its output, before the stream ends."""
     from agent_runtimes.agents.application import load_agent_source
 
@@ -891,7 +889,7 @@ def test_a_kept_runtimes_code_keeps_each_turn_and_takes_feedback(
     remote: TestClient,  # noqa: F811 - the fixture
     answers_itself: bool,
 ) -> None:
-    """Drilled 2026-10-08: a hosted Python agent on its kept
+    """A hosted Python agent on its kept
     runtime, whose code answered with no model, showed *0 turns* after three
     questions and was not found by the words asked; its page's feedback was
     refused, *This runtime runs no agent.* Each question is now a turn

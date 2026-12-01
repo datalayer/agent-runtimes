@@ -75,7 +75,11 @@ def test_a_principals_own_token_is_a_principal_never_a_person() -> None:
     caller = asyncio.run(
         verifier.verify(token(sub="01P", agent_uid="01P", agentspec_uid="01APP"))
     )
-    assert (caller.kind, caller.uid, caller.agentspec_uid) == ("principal", "01P", "01APP")
+    assert (caller.kind, caller.uid, caller.agentspec_uid) == (
+        "principal",
+        "01P",
+        "01APP",
+    )
     assert platform.asked == ["http://iam/api/iam/v1/whoami"]
     # A person's token acting through an agent stays the person's.
     through = asyncio.run(verifier.verify(token(sub="u1", agent_uid="01P")))
@@ -95,8 +99,8 @@ class Grants:
 
 
 def test_a_task_grants_token_is_verified_where_iam_takes_it() -> None:
-    """IAM's whoami refuses a run's token (narrowed tokens fail closed, 14
-    October 2026): it is verified at the task grant's own route, and only
+    """IAM's whoami refuses a run's token (narrowed tokens fail closed): it is
+    verified at the task grant's own route, and only
     while its grant stands."""
     whoami, grants = Platform(), Grants()
     verifier = CallerVerifier(fetch=whoami, fetch_live=grants)
@@ -106,7 +110,9 @@ def test_a_task_grants_token_is_verified_where_iam_takes_it() -> None:
     assert whoami.asked == []
     principal = asyncio.run(
         verifier.verify(
-            token(sub="01P", agent_uid="01P", agentspec_uid="01APP", task_grant_uid="g2")
+            token(
+                sub="01P", agent_uid="01P", agentspec_uid="01APP", task_grant_uid="g2"
+            )
         )
     )
     assert (principal.kind, principal.uid) == ("principal", "01P")
@@ -131,7 +137,9 @@ def test_an_embed_token_is_whom_spacer_accepts_for_its_application() -> None:
     embed = token(sub="owner", aud=AGENT_EMBED_AUDIENCE, agentspec_uid="web-research")
     caller = asyncio.run(verifier.verify(embed, "web-research"))
     assert (caller.kind, caller.agentspec_uid) == ("embed", "web-research")
-    assert platform.asked == ["http://spacer/api/spacer/v1/agents/web-research/embedded"]
+    assert platform.asked == [
+        "http://spacer/api/spacer/v1/agents/web-research/embedded"
+    ]
     with pytest.raises(CallerRefused, match="another agent"):
         asyncio.run(verifier.verify(embed, "inbox-triage"))
 
@@ -140,7 +148,11 @@ def test_an_embed_token_says_its_visit_and_what_it_may_do() -> None:
     """The visit its owner's server issued it for, kept across the
     tokens renewed for it — else the token's own id — and its scope."""
     verifier = CallerVerifier(fetch=Platform())
-    claims = {"sub": "owner", "aud": AGENT_EMBED_AUDIENCE, "agentspec_uid": "web-research"}
+    claims = {
+        "sub": "owner",
+        "aud": AGENT_EMBED_AUDIENCE,
+        "agentspec_uid": "web-research",
+    }
     named = token(**claims, jti="t-1", visit="v-9", scope="read decide session")
     caller = asyncio.run(verifier.verify(named, "web-research"))
     assert (caller.visit, caller.scopes) == ("v-9", ("read", "decide", "session"))
@@ -312,7 +324,9 @@ def test_a_page_elsewhere_cannot_reach_a_local_runtime_through_the_browser(
     with TestClient(create_app(), client=("127.0.0.1", 50000)) as local:
         hostile = {"Origin": "https://evil.example"}
         response = local.post(
-            "/api/v1/agents/configure", headers=hostile, json={"agentspec": WEB_RESEARCH}
+            "/api/v1/agents/configure",
+            headers=hostile,
+            json={"agentspec": WEB_RESEARCH},
         )
         assert response.status_code == 403
         assert (
@@ -344,7 +358,8 @@ def test_an_application_configured_while_a_token_is_checked_is_not_answered_for(
         "Authorization": f"Bearer {token(sub='u1', aud=AGENT_EMBED_AUDIENCE, agentspec_uid='web-research')}"
     }
     assert (
-        remote.get("/api/v1/agents/current", headers=embed).json()["id"] == "web-research"
+        remote.get("/api/v1/agents/current", headers=embed).json()["id"]
+        == "web-research"
     )
 
 
@@ -372,6 +387,8 @@ def test_a_public_application_answers_nobody_without_a_token(
         == 403
     )
     assert (
-        remote.post("/api/v1/agents/configure", json={"agentspec": WEB_RESEARCH}).status_code
+        remote.post(
+            "/api/v1/agents/configure", json={"agentspec": WEB_RESEARCH}
+        ).status_code
         == 401
     )

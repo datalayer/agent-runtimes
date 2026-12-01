@@ -137,7 +137,9 @@ def test_a_clone_at_turn_2_of_4_has_two_turns_and_both_lineage_rows(
     ) == ("paused", 2, False, "notes-assistant")
     assert described["lineage"]["forked_from"] == {"uid": "session-c001", "at_turn": 2}
     # The source: untouched but for its `cloned {to}` row.
-    source = remote.get("/api/v1/agents/sessions/session-c001", headers=as_("ada")).json()
+    source = remote.get(
+        "/api/v1/agents/sessions/session-c001", headers=as_("ada")
+    ).json()
     assert source["turns"] == 4 and source["state"] == "open"
     [row] = [
         e for e in asyncio.run(store.entries("session-c001")) if e["kind"] == "cloned"
@@ -238,7 +240,9 @@ def test_export_redacts_counts_carries_files_as_entries_and_writes_the_digest(
             "include": ["conversations", "outputs", "actions"],
         },
     }
-    through_store.make("notes-assistant", acting, {"agentspec_uid": "app-1", "version": 3})
+    through_store.make(
+        "notes-assistant", acting, {"agentspec_uid": "app-1", "version": 3}
+    )
     recorder = agent_recorder("notes-assistant")
     assert recorder is not None
     recorder.send = send_to_store
@@ -342,7 +346,9 @@ def test_export_redacts_counts_carries_files_as_entries_and_writes_the_digest(
     assert exported["payload"]["redactions"] == head["redactions"]
     # A running turn is left out: the record holds the complete turns, the session line says so.
     live.turn = "running"
-    again = remote.get("/api/v1/agents/sessions/session-e001/export", headers=as_("ada"))
+    again = remote.get(
+        "/api/v1/agents/sessions/session-e001/export", headers=as_("ada")
+    )
     live.turn = "idle"
     assert json.loads(again.text.split("\n")[0])["turns"] == 2
     unknown = remote.get(
@@ -457,7 +463,7 @@ def test_import_answers_a_new_paused_session_that_resumes(
         m["content"].split("\n")[0] for m in snapshot["messages"] if m["role"] == "user"
     ] == ["Hello there", "Two"]
     # An imported session's own export imports again: its lineage is the
-    # schema's (found on r1, 22 October 2026: refused on `redactions`).
+    # schema's.
     assert set(said["lineage"]["imported_from"]) == {
         "digest",
         "exported_at",

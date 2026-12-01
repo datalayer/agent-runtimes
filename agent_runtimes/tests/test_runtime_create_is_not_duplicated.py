@@ -3,9 +3,8 @@
 
 """A create that timed out is looked for before another is asked.
 
-Found live on 2026-09-19: a launch that took longer than the read timeout was
-retried three times, and each attempt made a sandbox, so one launch reserved
-credits four times over.
+A launch that takes longer than the read timeout is not retried into a
+sandbox per attempt, each reserving credits.
 """
 
 from __future__ import annotations

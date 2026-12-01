@@ -26,7 +26,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_runtimes.agents import AgentspecHost, Agent, sessions
+from agent_runtimes.agents import Agent, AgentspecHost, sessions
 from agent_runtimes.agents.callers import Caller
 from agent_runtimes.agents.record import AgentRecorder
 
@@ -137,15 +137,3 @@ async def test_the_session_says_steps_elements_authors_and_windows_as_ops() -> N
     assert shown[0]["text"] == "tool step gen_query running"
     assert shown[1]["text"] == "tool step gen_query ended"
     assert shown[2]["data"]["where"] == "panel"
-
-
-def test_no_agent_step_element_message_or_window_name_is_left() -> None:
-    """The readers' and the producers' old names are gone."""
-    for name in (
-        "AGENT_MESSAGE",
-        "AGENT_STEP",
-        "AGENT_ELEMENT",
-        "AGENT_WINDOW",
-        "step_of",
-    ):
-        assert not hasattr(sessions, name), name

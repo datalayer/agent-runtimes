@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An agent answers with its model while its MCP servers start (8 November 2026).
+"""An agent answers with its model while its MCP servers start.
 
 On r1 a runtime's configure-from-spec waited about 72 s on ``tavily``, whose
 ``npx tavily-mcp`` could not reach registry.npmjs.org, before it created the
@@ -176,8 +176,8 @@ def client(monkeypatch: pytest.MonkeyPatch, manager: Any) -> Any:
     from fastapi.testclient import TestClient
     from reactor import PluginPlatform
 
-    from agent_runtimes.app import create_app
     from agent_runtimes.agents import plugins
+    from agent_runtimes.app import create_app
     from agent_runtimes.routes import agents
     from agent_runtimes.routes import agentspecs as routes
     from agent_runtimes.routes.acp import _agents

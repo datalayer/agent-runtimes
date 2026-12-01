@@ -5,8 +5,7 @@
 
 Every MCP server and skill its agent declares is listed, running or not,
 with its state and why one is off — by the names of the variables it needs,
-never by a value (the user, 18 November 2026: "those selectors should
-indicate all the available (enabled or disabled)").
+never by a value.
 """
 
 from __future__ import annotations

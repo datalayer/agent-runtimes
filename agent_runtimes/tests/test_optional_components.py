@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an agent starts without (the user, 14 November 2026).
+"""What an agent starts without.
 
 An agent's spec names the MCP servers and skills it can do without (``optional``) and
 groups of which one at least must be set up (``optional.at_least_one``). One whose
@@ -114,7 +114,7 @@ def test_an_optional_one_is_never_refused_and_the_group_wants_one_network():
     for server, names in NETWORKS.items():
         one = declared.missing(_having(names), who="Marketer")
         assert not any("one at least of" in sentence for sentence in one), server
-    # Bluesky's app password and X's bearer token no longer count: the linked account does.
+    # Bluesky's app password and X's bearer token do not count: the linked account does.
     pasted = declared.missing(
         _having(["BLUESKY_IDENTIFIER", "BLUESKY_APP_PASSWORD", "BLUESKY_SERVICE_URL"]),
         who="Marketer",
@@ -147,7 +147,7 @@ def test_linkedin_counts_for_the_group_once_its_browser_session_is_held(
 def test_linkedin_counts_for_the_group_with_its_session_from_settings(
     tmp_path, monkeypatch
 ):
-    """LINKEDIN_LI_AT (15 November 2026): given, never required, and the Marketer's one network."""
+    """LINKEDIN_LI_AT: given, never required, and the Marketer's one network."""
     monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / ".linkedin-mcp" / "profile"))
     declared = declared_secrets(get_agent_spec("marketer"))
     assert "LINKEDIN_LI_AT" in declared.runtime
@@ -217,8 +217,8 @@ async def test_the_agent_starts_without_them_and_is_told(
     monkeypatch: pytest.MonkeyPatch,
     creation_spy: dict[str, object],  # noqa: F811
 ) -> None:
-    # TAVILY_API_KEY is not set either: the crawl skill asks no key (agentspecs,
-    # 25 November 2026), so it is there all the same.
+    # TAVILY_API_KEY is not set either: the crawl skill asks no key, so it is
+    # there all the same.
     for name in ("X_BEARER_TOKEN", "TAVILY_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("GITHUB_TOKEN", "a-token")

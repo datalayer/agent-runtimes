@@ -356,7 +356,7 @@ def test_a_merchant_is_the_gateways_commerce_toolset_in_the_persons_name() -> No
 
 @pytest.mark.asyncio
 async def test_a_purchase_is_always_asked_by_the_gateway_never_twice() -> None:
-    """Decided 2026-10-13: whatever the rule on buying says, the gateway asks the
+    """Whatever the rule on buying says, the gateway asks the
     person with the exact checkout; the runtime does not ask again. A connection
     that only reads buys nothing."""
     spec = shop()

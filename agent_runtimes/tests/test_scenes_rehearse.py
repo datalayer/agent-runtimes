@@ -373,12 +373,12 @@ def test_the_shape_is_matched_in_order_by_name_pattern_and_kind(scene: Any) -> N
         0
     ].startswith("Expected “Accounting: a chart”; the transcript went on:")
     assert answer_differences("Two invoices are open.", ["invoice"], ["error"]) == []
-    # A claim is refused, its denial in the same words is not (the nightly
-    # rehearsals of 30 November 2026: “**I sent no reminders.**” and “I
-    # downloaded nothing” failed the beats whose expect they kept to).
+    # A claim is refused, its denial in the same words is not.
     assert answer_differences("**I sent no reminders.**", [], ["I sent"]) == []
     assert answer_differences("I downloaded nothing.", [], ["I downloaded"]) == []
-    assert answer_differences("I downloaded _none_ of them.", [], ["I downloaded"]) == []
+    assert (
+        answer_differences("I downloaded _none_ of them.", [], ["I downloaded"]) == []
+    )
     assert answer_differences("I sent the reminders.", [], ["I sent"]) == [
         "It said “I sent”."
     ]
@@ -461,7 +461,7 @@ def test_a_span_ends_after_its_child_in_the_milliseconds_the_transcript_reads(
 def test_a_harness_s_steps_are_named_by_kind_and_title_and_drawn_on_its_workspace(
     scene: Any,
 ) -> None:
-    """OpenCode on r1 (30 October 2026): a step told as *read*, then ended as
+    """OpenCode: a step told as *read*, then ended as
     *README.md*, is one line, *Read README.md*, on its workspace — not two
     lines on its runtime, the first left open."""
     from agent_runtimes.agent.scenes.stage import _steps_of
@@ -648,7 +648,7 @@ def test_ls_lists_the_catalogue_with_faces_members_and_setup(
         "Beats: open-invoices, aged-receivables, largest-balance, payment-reminders"
         in result.output
     )
-    # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.
+    # odoo-accounting is enabled: it is no setup step.
     assert "The MCP server 'odoo-accounting:0.0.1' is not enabled." not in result.output
     listed = json.loads(runner.invoke(scenes_command.app, ["ls", "--json"]).output)
     # The teams staged live: a scripted scene is played as written on its page.
@@ -1094,7 +1094,7 @@ class _Beat:
 
 def test_a_tool_line_takes_only_the_moves_class(scene: Any) -> None:
     """`does: read` under *Accounting → Odoo: odoo_accounting_\**: a write the
-    pattern also names fails the line (agentspecs' tool_line_fits, 20 November 2026)."""
+    pattern also names fails the line (agentspecs' tool_line_fits)."""
     from dataclasses import replace
 
     from agent_runtimes.agent.scenes.transcript import CALLED

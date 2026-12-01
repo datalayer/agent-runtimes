@@ -630,7 +630,7 @@ def harnesses_command() -> None:
     harnesses()
 
 
-# Register events command group and root aliases.
+# Register the command groups.
 app.add_typer(events_app)
 app.add_typer(executions_app)
 app.add_typer(runtimes_app)

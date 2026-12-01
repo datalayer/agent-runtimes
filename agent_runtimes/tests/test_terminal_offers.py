@@ -124,8 +124,6 @@ class TestWordmark:
 
 class TestVersionShown:
     def test_the_terminal_shows_the_version_of_the_library_it_is_part_of(self) -> None:
-        # It used to show the chat package's own number, frozen at 0.0.2,
-        # which said nothing about what was installed.
         assert AGENT_VERSION == agent_runtimes.__version__
 
     def test_no_version_is_typed_into_a_panel_title(self) -> None:

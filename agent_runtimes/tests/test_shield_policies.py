@@ -701,7 +701,7 @@ class TestTheApplicationsRulesAreACeiling:
             )
 
     def test_the_implicit_default_is_part_of_the_ceiling(self) -> None:
-        """Decided by the user, 21 October 2026: on a class the agent's Rules
+        """On a class the agent's Rules
         do not name, reading is done and anything else asks first — a session rule
         that would do more is refused in a sentence naming that default."""
         rules = SessionRules()
@@ -961,8 +961,7 @@ class TestTheModelBudget:
         """The streaming path, left as soon as the answer's text begins (as a
         terminal does), before the response is whole: what pydantic-ai
         counted for the run reaches the session's total at the run's end,
-        and the third request is refused by the hard limit (r1 drill
-        of 15 October 2026)."""
+        and the third request is refused by the hard limit."""
         import json
 
         from pydantic_ai.messages import (

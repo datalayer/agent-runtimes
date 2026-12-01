@@ -1,15 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Tavily is a local process again, and optional for the agents that name it.
+"""Tavily is a local process, and optional for the agents that name it.
 
-agentspecs 0.1.22 made the catalogue's ``tavily`` Tavily's hosted server
-(Streamable HTTP, the key in a header). Codemode's registry takes a server's
-address only for ``transport == "http"`` and agent-codemode's server config
-carries no headers, so every codemode agent saw Tavily with no tool
-(``crawler``, ``web-researcher-codemode``). agentspecs 0.1.24 puts back
-``npx -y tavily-mcp`` with ``TAVILY_API_KEY`` in its environment (the user,
-26 November 2026), and every agent that names it lists it optional: started
+Codemode's registry takes a server's address only for ``transport == "http"``
+and agent-codemode's server config carries no headers, so the catalogue's
+``tavily`` is ``npx -y tavily-mcp`` with ``TAVILY_API_KEY`` in its
+environment, and every agent that names it lists it optional: started
 whenever the key is there, left out without it, never refused.
 """
 
@@ -62,7 +59,7 @@ def test_its_tools_are_the_ones_the_specs_and_the_approvals_name() -> None:
 async def test_a_codemode_registry_has_tavily_s_tools_when_the_key_is_there(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    """The regression of 1.8.8: the registry's client for Tavily must reach a server.
+    """The registry's client for Tavily must reach a server.
 
     agent-codemode's MCPClient is replaced by one that answers like the
     package when it is started as the catalogue says (``npx -y tavily-mcp``
@@ -160,7 +157,7 @@ async def test_a_tavily_only_codemode_agent_without_the_key_reaches_no_server(
     creation_spy: dict[str, object],  # noqa: F811
 ) -> None:
     """Left out, Tavily empties the selection: codemode is built with no MCP
-    server, never with every server the runtime knows (review of 1.8.10)."""
+    server, never with every server the runtime knows."""
     from agent_runtimes.routes import agents as agents_route
     from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
 

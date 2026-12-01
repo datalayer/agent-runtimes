@@ -3,8 +3,7 @@
 
 """An operation a person approves (``x-pap``) needs their approval at every address.
 
-Decided 18 November 2026, after a company's API placed a proposed order at once: at
-its API, its MCP server and its web page such an operation is refused
+At its API, its MCP server and its web page such an operation is refused
 ``403 approval_required`` to anybody, a key of its owner's included, and nothing is
 done. A personal agent calling the API in its Session gets the operation to approve
 from the company's own service (the PAP SDK), sends the same request again with the
@@ -254,8 +253,7 @@ async def test_a_private_companys_contribution_admits_only_whom_its_owner_allows
 
 def test_the_url_handed_to_the_company_is_the_one_the_agent_called() -> None:
     """Behind the ingress the server sees plain http and its own side of the connection;
-    a Session JWT is signed for the public URL (found on r1, 18 November 2026: every
-    such call was `invalid_session`)."""
+    a Session JWT is signed for the public URL."""
     from types import SimpleNamespace
 
     from agent_runtimes.addresses.api import called_url

@@ -234,8 +234,7 @@ class TestDelegation:
         self, monkeypatch
     ):
         # The seat's agent session, on the completed status, is the
-        # attempt's — what the run swaps, clones and exports (found on r1, 22
-        # October 2026: a completed seat's attempt carried none).
+        # attempt's — what the run swaps, clones and exports.
         ended = (
             "status",
             {
@@ -553,11 +552,9 @@ class TestRecoveryAndCancellation:
     async def test_a_dropped_stream_reattaches_instead_of_failing_outright(
         self, monkeypatch
     ):
-        """A live infra finding, 2026-09-14: a worker genuinely working had its
-        stream's connection closed by something between it and the control
-        plane, well before it finished — and the step reported a fabricated
-        `worker_unreachable` for what a `tasks/get` moments later would have
-        shown was still running. `dispatch` must not trust a broken stream
+        """A worker working for minutes may have its stream's connection closed
+        by something between it and the control plane, well before it
+        finishes. `dispatch` must not trust a broken stream
         over a fresh poll when it has not yet seen a real ending.
 
         The polling mock answers 'working' once, then 'completed' — a

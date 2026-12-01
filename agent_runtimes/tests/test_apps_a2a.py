@@ -443,10 +443,8 @@ class TestWhoIsAnswered:
     async def test_its_own_deployments_principal_is_answered_and_no_other(
         self, state: Any, monkeypatch: Any
     ) -> None:
-        """Found on r1: ai-agents sends a company agent's
-        agent each turn with the deployment's principal token, and the gate refused it
-        (IAM's whoami answered 500 for a principal, then no task grant for this route).
-        The principal this runtime acts as, for the same deployment grant, is answered,
+        """ai-agents sends a company agent's agent each turn with the
+        deployment's principal token. The principal this runtime acts as, for the same deployment grant, is answered,
         its run acting with that token; another principal, or another grant, is not."""
         from agent_runtimes.agents import principal as principals
 

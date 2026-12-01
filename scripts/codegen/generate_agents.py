@@ -50,10 +50,7 @@ def _fmt_ts_literal(value: Any) -> str:
 def _suggestion_fields(item: Any) -> dict[str, Any]:
     """A suggestion's fields, from either shape it may be written in.
 
-    A bare string is still read as a suggestion with no marks. Specs were all
-    migrated to the mapping form, so nothing in the catalogue takes this path —
-    it is here so a hand-written spec, or one restored from an older branch,
-    generates rather than crashing the build with an attribute error.
+    A bare string is a suggestion with no marks.
     """
     if isinstance(item, str):
         return {"text": item}
@@ -871,10 +868,9 @@ from agent_runtimes.types import (
                     sa_items.append("SubAgentspecConfig(" + ", ".join(sa_fields) + ")")
                 sa_list_str = "[" + ", ".join(sa_items) + "]"
 
-                # The specs are written in camelCase (`includeGeneralPurpose`),
-                # matching the TypeScript aliases, but only snake_case was read
-                # here — so `maxNestingDepth: 2` in a YAML silently generated
-                # the default of 0. Accept both spellings.
+                # The specs write these options in camelCase
+                # (`includeGeneralPurpose`), as the TypeScript does, or in
+                # snake_case.
                 def _subagents_option(snake: str) -> Any:
                     camel = "".join(
                         part if index == 0 else part.capitalize()

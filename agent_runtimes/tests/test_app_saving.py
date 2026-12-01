@@ -481,9 +481,8 @@ async def test_a_space_not_granted_is_refused_before_anybody_is_asked() -> None:
 
     rules = rules_for(app)
     rules.ask = ask
-    # What the record says of it (found in a drill of 2026-10-07: it
-    # said `do_it`): refused, not granted — never the behaviour that let the
-    # tool run only to refuse it.
+    # What the record says of it: refused, not granted — never the behaviour
+    # that let the tool run only to refuse it.
     recorder = AgentRecorder(
         app=app.model_copy(
             update={"record": app.record.model_copy(update={"include": ["decisions"]})}

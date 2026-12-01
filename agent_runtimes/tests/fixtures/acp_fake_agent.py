@@ -3,7 +3,7 @@
 
 # The ACP SDK agent of agent-shield's tests (tests/fixtures/fake_agent.py at
 # 75e60f2), carried here because the published package ships no tests: the
-# harness every drill of ACPAgent runs against while a funded key is missing.
+# harness ACPAgent's tests run against without a funded key.
 """A small ACP agent on the official SDK, for the tests and for a keyless spike.
 
 On a prompt it streams a thought and an answer; when the prompt says
@@ -439,7 +439,9 @@ class FakeAgent(Agent):
                 raw_input={"command": command, "cwd": cwd},
             ),
             options=[
-                PermissionOption(option_id="once", name="Allow once", kind="allow_once"),
+                PermissionOption(
+                    option_id="once", name="Allow once", kind="allow_once"
+                ),
                 PermissionOption(option_id="reject", name="Reject", kind="reject_once"),
             ],
         )
@@ -450,7 +452,8 @@ class FakeAgent(Agent):
                 update=update_tool_call("c6", status="completed"),
             )
             await say(
-                session_id=session_id, update=update_agent_message_text("shell: allowed")
+                session_id=session_id,
+                update=update_agent_message_text("shell: allowed"),
             )
             return
         await say(session_id=session_id, update=update_tool_call("c6", status="failed"))

@@ -80,7 +80,7 @@ def test_no_audience_no_connection() -> None:
 
 
 def test_as_business_writes_the_business_and_lists_pact() -> None:
-    """The agent (decided 2026-10-13) as a PACT business."""
+    """The agent as a PACT business."""
     app = Agent("air-desk", "chat", extends="blank:0.0.1")
     agent = {
         "issuer": "https://agent.example/pact",

@@ -1,9 +1,8 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A conversation's switches, on the session API (the user, 19 November 2026:
-the switches of an agent's page work on its runtime, for visitors and
-people signed in alike).
+"""A conversation's switches, on the session API: the switches of an agent's
+page work on its runtime, for visitors and people signed in alike.
 
 ``PUT /api/v1/agents/sessions/{uid}/switches`` switches a server's tools, a
 tool, a tool's approval, a skill, all the skills, a skill's approval, for that
@@ -379,7 +378,9 @@ def test_its_switches_are_in_force_for_its_turns(
     )
     assert seen[-1] == ConversationSwitches().as_dict()
     events_of(
-        local.post("/api/v1/agents/sessions/thread-0001/messages", json={"text": "Again"})
+        local.post(
+            "/api/v1/agents/sessions/thread-0001/messages", json={"text": "Again"}
+        )
     )
     assert seen[-1]["mcp_tools"] == {"kiwi": ["search-flight"]}
     # Outside its turns, nobody's.
@@ -410,9 +411,16 @@ def test_a_visitors_switches_are_their_conversations_alone(
         sessions.new_session(
             agent_id="notes-assistant",
             app=load_agent(ASSISTANT),
-            instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 3},
+            instance={
+                "agentspec_uid": "app-1",
+                "deployment_uid": "dep-1",
+                "version": 3,
+            },
             opened_by=Caller(
-                kind="visitor", uid=visitor, visit=f"visit-{visitor}", agentspec_uid="app-1"
+                kind="visitor",
+                uid=visitor,
+                visit=f"visit-{visitor}",
+                agentspec_uid="app-1",
             ),
             acts_as={"kind": "person", "uid": visitor},
             uid=uid,

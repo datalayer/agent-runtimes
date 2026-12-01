@@ -902,11 +902,8 @@ def test_the_cli_says_the_setup_from_its_options() -> None:
 
 
 def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
-    """agentspecs 0.0.187 (the user, 14 November 2026): the local picker offers
-    the agents the catalogue enables and lists, the eight seed
-    agents (the Traveller since 15 November 2026, the Data Analyst since
-    18 November 2026, the Functional Analyst since 19 November 2026, the Belgian
-    Federal Assistant since 29 November 2026); chat-agent, enabled and not
+    """The local picker offers the agents the catalogue enables and lists,
+    the eight seed agents; chat-agent, enabled and not
     listed, is the shipped default agentspec (no picker on Datalayer)."""
     from agent_runtimes.chat import cli
     from agent_runtimes.specs.agents import get_agent_spec, list_agentspecs

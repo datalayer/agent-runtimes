@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An agent said over the agent it extends, one rule in two languages (the user, 29 November 2026).
+"""An agent said over the agent it extends, one rule in two languages.
 
 agentspecs' ``merge_spec`` (``extends``: lists add, mappings merge, scalars
 override, an explicit ``null`` resets) is held to the cases of the fixture

@@ -162,10 +162,8 @@ def test_a_run_starts_in_the_record_at_once() -> None:
 
 
 def test_a_start_that_names_no_agent_names_its_applications() -> None:
-    """Every start that gave no facts — a harness's session, a schedule's
-    tick, a question asked — wrote an opening naming an agent of ``""``, and
-    the record listed such a session nowhere (run1, 29 November 2026: a Code
-    Explainer's sessions). The agent's agent is named, without its
+    """A start that gives no facts — a harness's session, a schedule's
+    tick, a question asked — names the agent's agent, without its
     version; what the facts do say is kept; an agent with no agent
     names itself, as the record's re-index does."""
     sent: list = []
@@ -256,8 +254,7 @@ def test_a_swapped_in_recorder_goes_on_with_the_session_without_a_second_opening
 
 def test_a_swapped_in_recorder_keeps_the_sessions_opener() -> None:
     """The new agent's turns after a swap are sent with the session's opener,
-    so the person's read of the session has them (r1, 22 October 2026: a
-    Codex turn after a swap had its `turn` row left out of the read)."""
+    so the person's read of the session has them."""
     sent: list = []
 
     async def send(body: dict) -> None:

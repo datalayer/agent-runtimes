@@ -154,7 +154,9 @@ def test_an_identity_iam_no_longer_accepts_is_said(
     assert owner.identity_refusal("datalayer-whoami") == owner.EXPIRED
 
 
-def test_the_anonymous_shared_runtime_runs_for_nobody(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_anonymous_shared_runtime_runs_for_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The Anonymous Shared Runtime answers no account."""
     from agent_runtimes.agents.anonymous_shared import ANONYMOUS_SHARED_ENV
 
@@ -510,7 +512,7 @@ def test_the_sandbox_reaches_the_identity_and_the_events_only_while_code_runs(
     assert sandbox.get("/api/v1/owner/events?agent_id=a").status_code == 404
 
 
-# --- review of 1.8.7: the address and the identity are never the caller's to choose ----
+# --- the address and the identity are never the caller's to choose ----
 
 
 def _run_of(agent_id: str) -> Any:
@@ -860,11 +862,13 @@ def test_a_publication_is_not_ready_without_the_owners_launch(
         owner.identity_refusal("datalayer-library-publish")
         == owner.NOT_THE_OWNERS_ASKING
     )
-    monkeypatch.setattr("agent_runtimes.agents.enforcement.code_is_running", lambda: True)
+    monkeypatch.setattr(
+        "agent_runtimes.agents.enforcement.code_is_running", lambda: True
+    )
     assert sandbox_may_publish("POST", "/api/v1/library/items/x/publish") is False
 
 
-# --- second review of 1.8.7 ----------------------------------------------------------
+# --- the identity's routes ----------------------------------------------------------
 
 
 @pytest.mark.parametrize(

@@ -3,8 +3,6 @@
 
 """What keeps a deployment on its runtime answers its owner alone, and asks again safely.
 
-the release gates, round 19:
-
 - ai-agents' keeper makes an always-on runtime's agent with ``POST /api/v1/runtime-agents``
   (`deployments.create_agent`). When the answer is lost and it asks again, the
   runtime already serves the deployment and answers that route 404 to anybody
@@ -16,7 +14,7 @@ the release gates, round 19:
   that read answer the deployment's owner — the account its principal's
   token held here names — and the pod itself; another signed-in person 403,
   nobody 401.
-- An organization's deployment (decided 14 October 2026) answers the people
+- An organization's deployment answers the people
   IAM says administer the organization (``organization_owner`` in their
   membership, read with their own token); a member without it 403; when IAM
   cannot say, 503.

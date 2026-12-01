@@ -206,8 +206,8 @@ def fake_mem0(monkeypatch: pytest.MonkeyPatch) -> type[FakeMem0]:
     return FakeMem0
 
 
-#: The catalogue agents that keep the person's memories across a pause (the
-#: user, 9 November 2026): the Marketer and the Crawler.
+#: The catalogue agents that keep the person's memories across a pause: the
+#: Marketer and the Crawler.
 REMEMBERING_AGENTS = ["marketer", "crawler"]
 
 

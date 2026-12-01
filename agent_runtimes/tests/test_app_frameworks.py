@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Tuple
 
 import pytest
 
-from agent_runtimes.agents import AgentspecHost, Agent, MemoryChannel, Session
+from agent_runtimes.agents import Agent, AgentspecHost, MemoryChannel, Session
 from agent_runtimes.agents.build import build
 from agent_runtimes.agents.enforcement import AgentRuleBlockedError
 from agent_runtimes.agents.frameworks import (
@@ -124,7 +124,7 @@ def test_a_plain_function_answers_streamed_and_is_a_step() -> None:
 def test_a_framework_turns_end_is_kept_without_its_answer_when_outputs_are_not() -> (
     None
 ):
-    """Decided 2026-10-13: every run's end is kept, so
+    """Every run's end is kept, so
     Activity never reads the session *In progress* once it answered."""
     app = Agent(id="echo", kind="chat", extends=AGENT)
 

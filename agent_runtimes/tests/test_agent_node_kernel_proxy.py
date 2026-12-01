@@ -224,9 +224,8 @@ async def test_ws_send_before_open_completes_is_not_lost(
     """Frames sent while the local socket is still opening wait for it, in order.
 
     ``ws.open`` and the ``ws.send`` frames behind it are dispatched as separate
-    tasks, and a kernel session opens with a burst of sends. They used to be
-    dropped when they beat the handshake — which every session's first
-    messages did.
+    tasks, and a kernel session opens with a burst of sends: none is dropped
+    for beating the handshake.
     """
     monkeypatch.setattr(
         proxy_mod, "_local_jupyter_target", lambda: ("http://127.0.0.1:2300", "")

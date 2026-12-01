@@ -306,9 +306,7 @@ def test_agent_sessions_pause(wired: TestClient, marketer: Said) -> None:  # noq
 
 
 def test_an_older_runtime_is_talked_to_as_before_and_said() -> None:
-    """Found on r1, 11 November 2026: the pool ran 1.5.128, and the prompt's
-    first turn answered 404 *The agent default runs no agent*. A
-    runtime says whether it keeps agent sessions; its version is no proof (a
+    """A runtime says whether it keeps agent sessions; its version is no proof (a
     checkout says a stale one).
     """
     from agent_runtimes.agent.session import AgentRefused, conversation_url
@@ -343,9 +341,8 @@ def test_an_older_runtime_is_talked_to_as_before_and_said() -> None:
 
 
 def test_the_local_runtime_is_asked_what_it_runs_with_its_token() -> None:
-    """1.8.9: the runtime's loopback is no proof of anybody, so the CLI asks
-    the runtime it started what it runs with that runtime's token (an
-    enforcing runtime answered the question 401, and the prompt never started).
+    """The runtime's loopback is no proof of anybody, so the CLI asks
+    the runtime it started what it runs with that runtime's token.
     """
     from agent_runtimes.agent.session import conversation_url
 

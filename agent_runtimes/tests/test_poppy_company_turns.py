@@ -103,9 +103,7 @@ async def test_a_declared_operation_is_proposed_not_made(turn: PoppyTurn) -> Non
 
 @pytest.mark.asyncio
 async def test_a_proposal_does_not_end_the_turn(turn: PoppyTurn) -> None:
-    # Found on r1, 13 October 2026: Exchange Desk's exchange_order, proposed in
-    # a personal agent's turn over A2A, raised out of the run, which failed
-    # whole (*The agent could not answer just now*), nothing proposed.
+    # A tool proposed in a personal agent's turn over A2A does not fail the run.
     ran: list[dict] = []
     returned: list[ToolReturnPart] = []
 
@@ -137,8 +135,7 @@ async def test_a_proposal_does_not_end_the_turn(turn: PoppyTurn) -> None:
         "Proposed to the person, not done: Send Your exchange"
     )
     assert [proposal["action"] for proposal in turn.proposals] == ["mail.send"]
-    # Its Rule's decision is in the record, as every decision is (found on r1,
-    # 14 October 2026: Exchange Desk's proposal left none).
+    # Its Rule's decision is in the record, as every decision is.
     assert [enforced.tool_name for enforced in harness.recorded] == [SEND]
 
 
@@ -199,8 +196,7 @@ ISSUER = "https://core1.datalayer.run/api/iam/v1/pap/agents/01ERRAND"
 def test_a_turn_asked_of_its_pact_business_says_who_asks_for_whom_and_what_was_granted() -> (
     None
 ):
-    # Found on r1, 13 October 2026: never told, the business
-    # answered a person who had signed in and granted profile:read that nobody had.
+    # The business is told who signed in and what they granted.
     for_person = {
         "pact": {
             "personal_agent": ISSUER,
@@ -229,7 +225,7 @@ def test_a_turn_asked_of_its_pact_business_says_who_asks_for_whom_and_what_was_g
 
 
 def test_under_profile_read_a_business_is_told_the_persons_handle_and_name() -> None:
-    # Decided 2026-10-13: profile:read tells a PACT business the
+    # profile:read tells a PACT business the
     # person's handle and display name, as ai-agents sends them; never without that grant.
     profile = {"handle": "ada", "name": "Ada Lovelace"}
     granted = {
@@ -284,7 +280,7 @@ def test_the_runtime_tells_the_application_before_the_request() -> None:
 def test_a_turn_asked_of_its_company_says_who_asks_for_whom_and_what_was_granted() -> (
     None
 ):
-    # Found on r1, 13 October 2026: never told, Exchange Desk asked a signed-in person to sign in.
+    # The company is told the person signed in.
     signed_in = {
         "pap": {
             "account": "acc-1",
@@ -307,10 +303,8 @@ def test_a_turn_asked_of_its_company_says_who_asks_for_whom_and_what_was_granted
 async def test_a_run_over_a2a_is_offered_the_tools_of_the_applications_code(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Found on r1, 13 October 2026: a personal agent asked Exchange Desk, shipped
-    # with its app.py, to exchange an order, and its agent answered that it had
-    # no exchange_order tool — a company's turn comes over A2A, outside a
-    # session, and only a session added the tools of its code.
+    # A company's turn comes over A2A, outside a session, and is offered the
+    # tools of its code all the same.
     from pathlib import Path
 
     import agentspecs

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The Python API as its review asked for it (28 October 2026).
+"""The Python API as its review asked for it.
 
 A reviewer who did not design the API built three agents from the
 reference alone and wrote back the names to change. Each is held here: the
@@ -24,10 +24,10 @@ import pytest
 from pydantic_ai import Agent as PydanticAgent
 
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
     AgentRecorder,
     AgentRuleBlockedError,
+    AgentspecHost,
     ChoiceQuestion,
     MemoryChannel,
     Session,
@@ -64,7 +64,9 @@ async def test_the_record_is_kept_in_memory_unless_a_recorder_is_given():
     async def reply(session: Session, text: str) -> None:
         await session.record({"text": text}, summary="kept")
 
-    host = AgentspecHost(app, MemoryChannel(), agent=lambda spec: PydanticAgent(scripted("Done.")))
+    host = AgentspecHost(
+        app, MemoryChannel(), agent=lambda spec: PydanticAgent(scripted("Done."))
+    )
     assert isinstance(host.recorder, AgentRecorder) and host.recorder.sent == []
     session = await host.open(opened_by="ada")
     await host.message(session, "hello")
@@ -121,9 +123,7 @@ async def test_a_schedule_is_a_workers_refused_at_the_decorator_and_ticked_by_na
         ValueError, match='chat is a chat, and a schedule is a worker\'s.*kind="worker"'
     ):
         chat.schedule("0 9 * * *")
-    worker = Agent(
-        id="digest", kind="worker", extends="blank:0.0.1", goal="A digest"
-    )
+    worker = Agent(id="digest", kind="worker", extends="blank:0.0.1", goal="A digest")
     worker.record(include=["outputs"])
     ticks: list = []
 
@@ -134,7 +134,9 @@ async def test_a_schedule_is_a_workers_refused_at_the_decorator_and_ticked_by_na
 
     assert worker.schedule_at(0) == "morning" and "digest" not in worker.schedules
     channel = MemoryChannel()
-    host = AgentspecHost(worker, channel, agent=lambda spec: PydanticAgent(scripted("Done.")))
+    host = AgentspecHost(
+        worker, channel, agent=lambda spec: PydanticAgent(scripted("Done."))
+    )
     own = await host.tick("morning")
     assert ticks == [own.uid] and channel.messages[-1].text == "Digest sent."
     assert host.recorder.sent[-1]["woken_by"]["schedule"] == "morning"
@@ -154,7 +156,9 @@ async def test_one_word_each_uid_press_and_opened_by():
     async def save(session: Session) -> None:
         pressed.append(session.opened_by)
 
-    host = AgentspecHost(app, MemoryChannel(), agent=lambda spec: PydanticAgent(scripted("Done.")))
+    host = AgentspecHost(
+        app, MemoryChannel(), agent=lambda spec: PydanticAgent(scripted("Done."))
+    )
     session = await host.open(opened_by="ada", uid="s-42")
     assert session.uid == "s-42" and session.opened_by == "ada"
     assert not hasattr(session, "id") and not hasattr(session, "user")
@@ -214,7 +218,9 @@ async def test_a_memory_channel_says_its_steps_as_they_are_now():
             step.output = "said"
 
     channel = MemoryChannel()
-    host = AgentspecHost(app, channel, agent=lambda spec: PydanticAgent(scripted("Done.")))
+    host = AgentspecHost(
+        app, channel, agent=lambda spec: PydanticAgent(scripted("Done."))
+    )
     await host.message(await host.open(), "hello")
     assert [
         (s.name, s.kind, s.output, s.ended_at is not None) for s in channel.steps

@@ -33,8 +33,7 @@ def import_from_clone(specs_dir: Path, module: str) -> ModuleType:
     if not (package / module).exists() and not (package / f"{module}.py").exists():
         raise SystemExit(
             f"Error: agentspecs.{module} not found in {package} — the clone is "
-            "older than the generators (Frames need agentspecs >= 0.0.12, "
-            "the marks of the catalogues >= 0.0.31)"
+            "older than the generators"
         )
     for name in [
         name

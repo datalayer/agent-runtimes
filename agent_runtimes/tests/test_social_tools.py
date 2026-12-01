@@ -3,8 +3,7 @@
 
 """The datalayer-social tools: posting to X, Bluesky and LinkedIn on the person's linked accounts, through IAM.
 
-The runtime holds a social token the companion gives it (decided 14 November
-2026), renews it with itself ahead of its expiry, and calls IAM's social routes
+The runtime holds a social token the companion gives it, renews it with itself ahead of its expiry, and calls IAM's social routes
 with it; IAM posts with the accounts' tokens, which never reach the runtime.
 The posting tools are ``publish`` and wait for approval; they need no pasted
 secret; an optional posting tool counts in the Marketer's group of networks
@@ -417,7 +416,7 @@ def test_it_comments_under_the_linkedin_post_the_person_names(iam):
 
 
 def test_no_tool_reads_linkedin_posts():
-    """LinkedIn grants Datalayer's agent no reading scope (14 November 2026): nothing pretends to."""
+    """LinkedIn grants Datalayer's agent no reading scope: nothing pretends to."""
     tools = {spec.id: spec for spec in BACKEND_TOOL_CATALOG.values()}
     linkedin = {
         tool_id: spec
@@ -597,7 +596,7 @@ def test_its_social_token_is_the_pod_s_to_give(iam, monkeypatch):
 
 
 class TestBlueskyEverything:
-    """15 November 2026: Bluesky read and acted on as the person, through IAM's read routes and records."""
+    """Bluesky read and acted on as the person, through IAM's read routes and records."""
 
     def test_the_timeline_is_read_through_iam_and_made_short(self, iam):
         answer = asyncio.run(social.read_bluesky("timeline", limit=5))
@@ -752,7 +751,7 @@ class TestBlueskyEverything:
 
 
 class TestXEverything:
-    """15 November 2026: X read and acted on as the person through IAM ("move X read/write to iam"), every call held to the X budget."""
+    """X read and acted on as the person through IAM ("move X read/write to iam"), every call held to the X budget."""
 
     def test_the_timeline_is_read_through_iam_made_short_with_what_x_returned(
         self, iam
@@ -847,7 +846,7 @@ class TestXEverything:
 
 
 class TestAMail:
-    """15 November 2026: a mail through Datalayer's mailer (IAM's /social/mail), to support or the person alone."""
+    """A mail through Datalayer's mailer (IAM's /social/mail), to support or the person alone."""
 
     def test_to_the_person_and_to_support_through_iam(self, iam):
         assert asyncio.run(

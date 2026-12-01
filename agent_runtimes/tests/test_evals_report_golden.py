@@ -208,12 +208,8 @@ class FakeStoreClient:
 
 
 def test_the_latest_run_is_the_newest_one_and_drift_points_the_right_way():
-    """The service answers runs newest first, and so does this fixture.
-
-    This used to take the last rate as the latest and the first slice as the
-    baseline, which is the opposite way round: a benchmark that improved
-    reported its oldest rate and a negative drift. Only an experiment with more
-    than one run has a drift to be wrong about, which is why it survived.
+    """The service answers runs newest first, and so does this fixture: the
+    first rate is the latest, the last slice the baseline.
     """
     newest_first = [
         {"metrics": {"pass_rate": 0.9}},

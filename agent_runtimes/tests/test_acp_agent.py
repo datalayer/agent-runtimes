@@ -1425,7 +1425,7 @@ class TestSkillsLentInTheHarnessFormat:
     def test_a_skill_with_secrets_says_datalayer_holds_them(self) -> None:
         from agent_runtimes.specs.skills import get_skill_spec
 
-        # crawl asks no key since agentspecs 0.1.22; github needs its token.
+        # crawl asks no key; github needs its token.
         github = get_skill_spec("github")
         assert github is not None
         text = skill_markdown(github, reading_skills())
@@ -2106,8 +2106,7 @@ class TestResolvingACatalogueHarness:
             "X-Datalayer-Agentspec-Uid": "app-1",
             "Authorization": "Bearer t",
         }
-        # Every step asks, so the Shield decides it (r1, 30 October 2026: an
-        # edit OpenCode was allowed by its own defaults went through).
+        # Every step asks, so the Shield decides it.
         assert config["permission"] == harness_inference.opencode_permission()
         # Off Datalayer, the person's own key, as the spec says, and the same
         # asking: OpenCode never acts before the Shield has answered.
@@ -2244,11 +2243,9 @@ class TestResolvingACatalogueHarness:
     async def test_a_routed_harness_waits_for_the_token_the_companion_is_giving_the_runtime(
         self, monkeypatch, tmp_path: Path
     ) -> None:
-        """An always-on deployment's first keep on a fresh runtime (r1, 28 October
-        2026, an OpenCode agent) started its harness as the companion
-        was still giving the runtime its token: refused "This runtime has no
-        ai-inference token yet", and fine on the next try. The start waits,
-        bounded, for the token instead."""
+        """An always-on deployment's first keep on a fresh runtime starts its
+        harness as the companion is still giving the runtime its token: the
+        start waits, bounded, for the token."""
         from agent_runtimes.models import offered
 
         given: dict = {"token": None, "expires_at": None}
@@ -2512,8 +2509,7 @@ class TestPapThroughTheShield:
         self, workspace: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A harness the keeper relaunched starts under the owner's minted key
-        (fifteen minutes): bound at creation, every decision after its life
-        answered 401 (r1). The authorizer now asks IAM with the
+        (fifteen minutes). The authorizer asks IAM with the
         deployment's principal token the runtime holds *now*, renewed by the
         keeper, and the subject is the deployment served."""
         import time
@@ -2556,11 +2552,7 @@ class TestPapThroughTheShield:
         self, workspace: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An always-on agent loads its agent before the keeper hands the
-        deployment's principal token. On r1 (21 October 2026, image 0.0.59)
-        the subject stayed the creator's account, bound at creation, while
-        the credential moved on to the principal token, and IAM answered
-        every decision *403: a principal asks what it may do itself*. The
-        subject is read when it is needed, like the credential: the
+        deployment's principal token. The subject is read when it is needed, like the credential: the
         creator's account until the deployment's token is held, the
         deployment from then on — and in the session the Shield opens."""
         from agent_runtimes.agents import principal

@@ -4,7 +4,7 @@
 """The avatar of an agent written in Python: ``Agent(avatar=…)``.
 
 It writes the agent spec's ``interface.avatar`` — an id a plugin contributes, or a
-3D model — and the spec refuses what it refuses in YAML, the old names included.
+3D model — and the spec refuses what it refuses in YAML.
 """
 
 from __future__ import annotations

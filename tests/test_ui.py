@@ -12,7 +12,7 @@ from agent_runtimes.types import Agentspec
 
 
 def test_the_catalogue_lists_every_plugin_with_its_implementation() -> None:
-    # The A2UI renderer is two plugins since agentspecs 0.0.196: surfaces in the conversation, and views.
+    # The A2UI renderer is two plugins: surfaces in the conversation, and views.
     assert {"a2ui-surface", "a2ui-view"} <= set(UI_CATALOGUE)
     for plugin in list_ui():
         assert plugin.name and plugin.implementation.module, plugin.id
@@ -27,7 +27,9 @@ def test_an_agent_spec_names_its_ui_and_an_older_key_is_refused() -> None:
 
     base = {"id": "x", "name": "X", "description": "x"}
     # A list of the UI plugins it brings, each by its id (and the renderer it is exposed through, when it is).
-    spec = Agentspec.model_validate({**base, "ui": [{"plugin": "a2ui-surface", "renderer": "a2ui"}]})
+    spec = Agentspec.model_validate(
+        {**base, "ui": [{"plugin": "a2ui-surface", "renderer": "a2ui"}]}
+    )
     assert [choice.plugin for choice in spec.ui] == ["a2ui-surface"]
     assert spec.model_dump(by_alias=True)["ui"][0]["plugin"] == "a2ui-surface"
     # One plugin's name alone, as before, is refused: it is a list.

@@ -67,7 +67,7 @@ def _records_changed(before: Dict[str, int], after: Dict[str, int]) -> List[str]
 
 @pytest.fixture(autouse=True)
 def _no_test_leaves_the_worker_transports_patched() -> Iterator[None]:
-    """No test leaves httpx instrumented for the next one (26 November 2026).
+    """No test leaves httpx instrumented for the next one.
 
     `monitoring.otel.instrument_worker_transports` patches httpx globally the
     first time an orchestration attempt's span records, and remembers it in a
@@ -96,7 +96,7 @@ def _no_test_leaves_the_worker_transports_patched() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _environment_prices_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
-    """Each test keeps the environment prices it lists in a file of its own (21 November 2026).
+    """Each test keeps the environment prices it lists in a file of its own.
 
     `AgentClient.create_runtime` prices a launch from a listing of the last
     hour, kept under the user's cache directory: a test must neither read the
@@ -123,7 +123,7 @@ def _agent_preferences_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> Non
 
 @pytest.fixture(autouse=True)
 def _no_test_writes_a_scene_s_rehearsal() -> Iterator[None]:
-    """No test writes a scene's kept rehearsal in the installed agentspecs (20 November 2026).
+    """No test writes a scene's kept rehearsal in the installed agentspecs.
 
     A test run wrote its fake model's transcript into the agentspecs checkout
     beside this one as sales-and-accounting's last rehearsal three times (17

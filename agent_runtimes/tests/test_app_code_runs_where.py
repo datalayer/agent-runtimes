@@ -48,7 +48,9 @@ def test_a_spec_of_anybodys_own_runs_no_code_whatever_it_is_called() -> None:
     example = AGENT_CATALOGUE["report-from-a-file"]
     own = load_agent(
         {
-            **agentspecs_apps.dump_agent(agentspecs_apps.get_agent("report-from-a-file")),
+            **agentspecs_apps.dump_agent(
+                agentspecs_apps.get_agent("report-from-a-file")
+            ),
             "version": "9.9.9",
         }
     )
@@ -84,8 +86,7 @@ def test_a_hosted_deployment_not_kept_runs_its_own_code(
     `appDatalayerCreatePayload`: the agent spec and the deployment as its
     instance, nothing woke it, no code) runs the version's own ``app.py``,
     read from the deployment: its handlers answer, not the plain agent —
-    whether or not the deployment is always-on (drilled on r1, 14
-    October 2026: a shipped app's code ran only when kept)."""
+    whether or not the deployment is always-on."""
     from agent_runtimes.agents import principal
     from agent_runtimes.agents.application import Agent
     from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
@@ -98,9 +99,7 @@ def test_a_hosted_deployment_not_kept_runs_its_own_code(
         "async def answer(session, text):\n"
         "    await session.send('OWN-CODE')\n"
     )
-    spec = Agent(
-        "hosted-own", extends="crawler:0.0.1", version="0.0.3"
-    ).document
+    spec = Agent("hosted-own", extends="crawler:0.0.1", version="0.0.3").document
     asked: List[tuple] = []
 
     async def read(deployment: str, version: int, bearer: Any) -> Dict[str, str]:

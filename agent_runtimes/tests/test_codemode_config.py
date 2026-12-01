@@ -25,8 +25,7 @@ class _DummyRequest:
 async def test_codemode_reranker_wiring() -> None:
     """Test that codemode toolset is created successfully.
 
-    Note: The tool_reranker feature is no longer wired through the factory.
-    This test now just verifies basic toolset creation.
+    The tool reranker is not wired through the factory.
     """
     request = CreateAgentRequest(
         name="test-agent",
@@ -40,7 +39,7 @@ async def test_codemode_reranker_wiring() -> None:
     if toolset is None:
         pytest.skip("agent-codemode not available")
 
-    # Verify toolset was created (tool_reranker no longer part of factory pattern)
+    # Verify toolset was created
     assert toolset is not None
 
 

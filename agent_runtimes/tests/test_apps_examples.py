@@ -124,7 +124,7 @@ def test_the_report_from_a_file_takes_a_csv_and_refuses_anything_else() -> None:
 def test_the_exchange_desk_exchanges_at_manzanita_once_per_confirmed_operation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Decided 2026-10-13: its exchange_order exchanges
+    """Its exchange_order exchanges
     against the hosted Manzanita's back office, keyed by the confirmed
     operation's ticket; a stand-in answers as Manzanita does."""
     import importlib.util

@@ -171,7 +171,7 @@ async def test_only_what_the_application_keeps_is_kept():
 
 
 async def test_a_runs_end_is_kept_without_its_words_when_outputs_are_not():
-    """Decided 2026-10-13: a session whose run has no end
+    """A session whose run has no end
     reads *In progress* and never *Completed*; its end is kept whatever
     `include` says — how and when it ended, never what it answered."""
     agent, sent = recorded(app([]), "Here is the news.")

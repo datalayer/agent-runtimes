@@ -499,7 +499,7 @@ def test_each_kind_of_token_is_taken_where_it_should_be_and_nowhere_else(
 def test_the_machine_itself_sends_a_token_as_anybody_does(
     apps: dict[str, Any],
 ) -> None:
-    # 1.8.9: on a person's machine a page in their browser reaches the
+    # On a person's machine a page in their browser reaches the
     # loopback too, so an address proves nothing.
     local = _client(apps["enforce"], LOOPBACK)
     assert local.get("/api/v1/runtime-agents/default/history").status_code == 401

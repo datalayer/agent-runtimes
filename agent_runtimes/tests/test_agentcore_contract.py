@@ -395,8 +395,7 @@ def test_a_prompt_after_ag_ui_runs_carries_their_conversation(
     client: TestClient, model: Said
 ) -> None:
     # The Studio's turns (AG-UI, through ai-agents), then a `agent` prompt on the
-    # same session: the prompt goes after the conversation the last run had
-    # (the drill's step 2, 10 November 2026).
+    # same session: the prompt goes after the conversation the last run had.
     events_of(
         client.post(
             "/invocations",

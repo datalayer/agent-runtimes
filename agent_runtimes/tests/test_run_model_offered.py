@@ -48,7 +48,7 @@ from agent_runtimes.tests.test_app_sessions import (
 
 #: crawler's model and its model_additionals, as the library has them.
 SONNET = "bedrock:us.anthropic.claude-sonnet-5-5"
-#: The former default, which an agent may still be switched to.
+#: Another Sonnet, which an agent may be switched to.
 FORMER = "bedrock:us.anthropic.claude-sonnet-4-6"
 QWEN = "alibaba:qwen-max"
 #: Another model of the catalogue: not one crawler offers.

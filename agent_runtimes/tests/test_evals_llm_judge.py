@@ -350,7 +350,7 @@ def _scored():
 
 
 def test_at_its_limit_the_judge_gives_way_to_qwen_max_and_says_so(monkeypatch):
-    """Bedrock refused Claude for the day (8 November 2026): AI Inference's 429
+    """Bedrock refused Claude for the day: AI Inference's 429
     makes the judge ask Qwen-Max once, and the verdict names who judged."""
     import httpx
 

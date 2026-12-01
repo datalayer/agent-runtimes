@@ -3,7 +3,7 @@
 
 """A Preview is held to its agent's Space grants.
 
-Decided 2026-10-06: a Preview, though it runs as the person trying it, reaches
+A Preview, though it runs as the person trying it, reaches
 only the Spaces its agent is granted, as its deployments do. As its
 session opens, and on each of its requests, the runtime asks ai-agents with
 the person's token for a token of theirs narrowed to the Spaces the agent spec
@@ -246,8 +246,8 @@ def test_no_grant_reaches_no_space(
 def test_its_companies_are_asked_for_with_its_spaces(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
-    """Found in a Preview on r1: its token named no company, so
-    the gateway refused every call of its `pap` toolset. The Preview asks for the
+    """A token that names no company has every call of the `pap` toolset
+    refused at the gateway. The Preview asks for the
     companies its agent spec works with beside its Spaces."""
     shop: dict[str, Any] = {
         **DESK,

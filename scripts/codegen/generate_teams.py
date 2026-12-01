@@ -25,7 +25,7 @@ from versioning import ensure_spec_version, version_suffix
 def _suggestion_fields(item: Any) -> Dict[str, Any]:
     """A suggestion's fields, from either shape it may be written in.
 
-    A bare string is still read as a suggestion with no marks — see the same
+    A bare string is a suggestion with no marks — see the same
     helper in `generate_agents.py`.
     """
     if isinstance(item, str):
@@ -350,7 +350,9 @@ from agent_runtimes.types import (
                     .strip()
                 )
                 sup_app = (
-                    f'agent="{supervisor["agent"]}", ' if supervisor.get("agent") else ""
+                    f'agent="{supervisor["agent"]}", '
+                    if supervisor.get("agent")
+                    else ""
                 )
                 supervisor_code = (
                     f'TeamSupervisorSpec(name="{sup_name}", ref="{sup_ref}", {sup_app}'
@@ -641,7 +643,9 @@ import type {{ TeamSpec }} from '{types_import_path}';
                     .strip()
                 )
                 sup_app_ts = (
-                    f"agent: '{supervisor['agent']}', " if supervisor.get("agent") else ""
+                    f"agent: '{supervisor['agent']}', "
+                    if supervisor.get("agent")
+                    else ""
                 )
                 supervisor_ts = (
                     f"{{ name: '{sup_name}', ref: '{sup_ref}', {sup_app_ts}"

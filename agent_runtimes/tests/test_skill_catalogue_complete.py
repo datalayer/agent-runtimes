@@ -4,10 +4,8 @@
 """Every skill a generated agent spec names is in the skills catalogue.
 
 The chat's Skills menu draws a skill's icon, its display name and its
-description from the catalogue. A skill an agent named with no entry of its
-own was listed as its bare id, with nothing under it (``datalayer-memory-add``
-and its three siblings, on the visitors' page, 25 November 2026): the
-equipment route answered the id as the name. No skill ships without them.
+description from the catalogue: a skill with no entry of its own would be
+listed as its bare id, with nothing under it. No skill ships without them.
 """
 
 import re

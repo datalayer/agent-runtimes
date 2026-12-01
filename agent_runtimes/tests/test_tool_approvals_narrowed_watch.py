@@ -2,9 +2,9 @@
 # Distributed under the terms of the Modified BSD License.
 
 """A narrowed token's approvals (a Preview's, held to its agent) are read
-at ai-agents one by one: its ``/ws`` takes no narrowed token (fail closed,
-the release gates), and a Preview's tool call waited on an approval
-the person had already given until it timed out (round 23, on r1).
+at ai-agents one by one: its ``/ws`` takes no narrowed token (fail closed),
+and a Preview's tool call would wait on an approval the person had already
+given until it timed out.
 """
 
 from __future__ import annotations
