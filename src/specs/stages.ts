@@ -21,9 +21,9 @@ export const ACCOUNTING_STAGE_0_0_1: StageSpec = {
   version: '0.0.1',
   name: 'Accounting, on its own',
   description:
-    'Accounting alone on stage, answering from the demo books at its address: a Stage made from one application.',
+    'Accounting alone on stage, answering from the demo books at its address: a Stage made from one agent.',
   scene: '',
-  app: 'accounting:0.0.2',
+  agent: 'accounting:0.0.2',
   battle: '',
   deployments: {
     accounting: 'accounting-stage',
@@ -42,7 +42,7 @@ export const BUY_FROM_A_SHOP_STAGE_0_0_1: StageSpec = {
   description:
     "A person's Shopper asks a shop for tennis gear, gets the basket quoted and places a test order; the shop answers from its own catalogue, with photos, and charges nothing.",
   scene: 'buy-from-a-shop:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {
     'online-shop': 'online-shop',
@@ -61,7 +61,7 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_STAGE_0_0_1: StageSpec = {
   description:
     'A coding agent lent one repository to read explains a file; the edit it is then asked for is refused by the Shield, which says the rule.',
   scene: 'coding-agent-behind-the-shield:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {
     'code-explainer': 'code-explainer-stage',
@@ -80,7 +80,7 @@ export const CROP_MONITORING_STAGE_0_0_1: StageSpec = {
   description:
     'One agent follows crop vigour and growth over a season from the satellite imagery NASA Earthdata holds, and flags the fields that need attention.',
   scene: 'crop-monitoring:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {
     'crop-monitoring': 'crop-monitoring-stage',
@@ -99,7 +99,7 @@ export const DISASTER_ASSESSMENT_STAGE_0_0_1: StageSpec = {
   description:
     'An event desk asks two specialists what a disaster affected and what changed on the ground, each reading NASA Earthdata, and reports.',
   scene: 'disaster-assessment:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {
     'disaster-assessment': 'disaster-assessment-stage',
@@ -119,7 +119,7 @@ export const MONTH_END_CLOSE_STAGE_0_0_1: StageSpec = {
   description:
     'One agent drives the close from the Odoo books it only reads: where the close stands, what is to book, what is still open.',
   scene: 'month-end-close:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {
     'month-end-close': 'month-end-close-stage',
@@ -138,7 +138,7 @@ export const PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_STAGE_0_0_1: StageSpec = {
   description:
     'Ada’s Travel Desk asks an airline about her flight, and she allows it to read her bookings, not to change them.',
   scene: 'pact-a-personal-agent-at-a-business:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {},
   public: true,
@@ -155,7 +155,7 @@ export const PONG_STAGE_0_0_1: StageSpec = {
   description:
     "Two players at the Pong arena, each with a paddle: Blue, a Player with the arena's tools; Red, played by Jev, a decision model choosing its moves. The arena keeps the score; the first to eleven wins.",
   scene: '',
-  app: '',
+  agent: '',
   battle: 'pong:0.0.1',
   deployments: {},
   public: false,
@@ -172,7 +172,7 @@ export const POPPY_A_PERSON_AND_A_COMPANY_STAGE_0_0_1: StageSpec = {
   description:
     'Ada’s agent asks a shop about her order, and she signs in at the shop itself.',
   scene: 'poppy-a-person-and-a-company:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {},
   public: true,
@@ -189,7 +189,7 @@ export const POPPY_APPROVE_ONCE_STAGE_0_0_1: StageSpec = {
   description:
     'The shop proposes an exchange; Ada approves its exact terms, and it is done once.',
   scene: 'poppy-approve-once:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {},
   public: true,
@@ -206,7 +206,7 @@ export const POPPY_TWO_COMPANIES_STAGE_0_0_1: StageSpec = {
   description:
     'An accounting firm pays a bill at Ada’s bank, and every payment is Ada’s approval.',
   scene: 'poppy-two-companies:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {},
   public: true,
@@ -219,11 +219,11 @@ export const POPPY_TWO_COMPANIES_STAGE_0_0_1: StageSpec = {
 export const POPPY_YOUR_APPLICATION_A_COMPANY_STAGE_0_0_1: StageSpec = {
   id: 'poppy-your-application-a-company',
   version: '0.0.1',
-  name: 'Your Application, a Company',
+  name: 'Your Agent, a Company',
   description:
-    'An application built in the Studio answers people’s own agents as a company does.',
+    'An agent built in the Studio answers people’s own agents as a company does.',
   scene: 'poppy-your-application-a-company:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {},
   public: true,
@@ -240,7 +240,7 @@ export const SALES_AND_ACCOUNTING_STAGE_0_0_1: StageSpec = {
   description:
     'A sales desk asks Accounting for the figures and hands them over; Accounting reads the Odoo books and answers, and changes nothing.',
   scene: 'sales-and-accounting:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {
     accounting: 'accounting-stage',
@@ -259,7 +259,7 @@ export const UCP_A_PURCHASE_APPROVED_STAGE_0_0_1: StageSpec = {
   description:
     'Ada’s Shopping Desk fills a basket at a test shop, and buys only once she approves the exact purchase.',
   scene: 'ucp-a-purchase-approved:0.0.1',
-  app: '',
+  agent: '',
   battle: '',
   deployments: {},
   public: true,

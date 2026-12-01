@@ -316,8 +316,8 @@ WORKERS = {
     "job-hunter": (
         "personal-assistant",
         "Job Hunter",
-        "Searches for relevant jobs and prepares tailored application materials.",
-        "Find relevant roles and prepare tailored application materials for review.",
+        "Searches for relevant jobs and prepares tailored agent materials.",
+        "Find relevant roles and prepare tailored agent materials for review.",
     ),
     "coding-tutor": (
         "personal-assistant",

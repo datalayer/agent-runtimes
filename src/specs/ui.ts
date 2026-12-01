@@ -4060,7 +4060,7 @@ export const UI_CATALOGUE: Record<string, UISpec> = {
   'x-post-preview': X_POST_PREVIEW_UI_0_0_1,
 };
 
-/** The UI plugin an agent's or an application's `ui` names, or undefined. */
+/** The UI plugin an agent's or an agent's `ui` names, or undefined. */
 export function getUI(pluginId: string): UISpec | undefined {
   return UI_CATALOGUE[pluginId];
 }

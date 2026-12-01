@@ -30,7 +30,7 @@ A2A_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@a2a-js/sdk"],
     ),
     protocol_tools=[],
-    appspec_block="a2a",
+    agentspec_block="a2a",
 )
 
 A2UI_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -50,7 +50,7 @@ A2UI_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@a2ui/react", "@a2ui/web_core"],
     ),
     protocol_tools=[],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 ACP_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -70,7 +70,7 @@ ACP_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/agent-runtimes"],
     ),
     protocol_tools=["agentic-commerce"],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 AG_UI_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -90,7 +90,7 @@ AG_UI_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@ag-ui/client", "@ag-ui/core"],
     ),
     protocol_tools=[],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 MCP_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -110,7 +110,7 @@ MCP_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@modelcontextprotocol/sdk", "@mcp-ui/client"],
     ),
     protocol_tools=[],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 PACT_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -130,7 +130,7 @@ PACT_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/agent-runtimes"],
     ),
     protocol_tools=["pact"],
-    appspec_block="pact",
+    agentspec_block="pact",
 )
 
 POPPY_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -150,7 +150,7 @@ POPPY_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/personal-agent-protocol"],
     ),
     protocol_tools=["poppy"],
-    appspec_block="pap",
+    agentspec_block="pap",
 )
 
 TAP_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -170,7 +170,7 @@ TAP_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/agent-runtimes", "http-message-sig"],
     ),
     protocol_tools=[],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 UCP_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -190,7 +190,7 @@ UCP_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@ucp-js/sdk", "@datalayer/agent-runtimes"],
     ),
     protocol_tools=["ucp"],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 WEB_BOT_AUTH_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -210,7 +210,7 @@ WEB_BOT_AUTH_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/agent-runtimes", "web-bot-auth"],
     ),
     protocol_tools=["signed-fetch"],
-    appspec_block="signed_fetch",
+    agentspec_block="signed_fetch",
 )
 
 

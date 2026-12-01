@@ -43,7 +43,7 @@ BOARD_REPORTING_FRAME_0_0_1 = FrameSpec(
     terminology={
         "Agentspec": "The declarative YAML specification of an agent.",
         "Frame": "The context work happens in, written down, owned, versioned and inherited.",
-        "Cog": "An AI worker you can hold to account — an agent equipped with Frames.",
+        "agent": "An AI worker you can hold to account — an agent equipped with Frames.",
         "Guard": "A check the output of a piece of work has to pass.",
         "Sandbox": "The isolated environment an agent runs code in, beside the data.",
     },
@@ -138,7 +138,7 @@ CUSTOMER_RESEARCH_FRAME_0_0_1 = FrameSpec(
     terminology={
         "Agentspec": "The declarative YAML specification of an agent.",
         "Frame": "The context work happens in, written down, owned, versioned and inherited.",
-        "Cog": "An AI worker you can hold to account — an agent equipped with Frames.",
+        "agent": "An AI worker you can hold to account — an agent equipped with Frames.",
         "Guard": "A check the output of a piece of work has to pass.",
         "Sandbox": "The isolated environment an agent runs code in, beside the data.",
         "Insight": "A pattern in what interviewees said that explains a behavior or a decision, with its evidence.",
@@ -237,7 +237,7 @@ DATALAYER_FRAME_0_0_1 = FrameSpec(
     terminology={
         "Agentspec": "The declarative YAML specification of an agent.",
         "Frame": "The context work happens in, written down, owned, versioned and inherited.",
-        "Cog": "An AI worker you can hold to account — an agent equipped with Frames.",
+        "agent": "An AI worker you can hold to account — an agent equipped with Frames.",
         "Guard": "A check the output of a piece of work has to pass.",
         "Sandbox": "The isolated environment an agent runs code in, beside the data.",
     },
@@ -300,7 +300,7 @@ MARKETING_FRAME_0_0_1 = FrameSpec(
     terminology={
         "Agentspec": "The declarative YAML specification of an agent.",
         "Frame": "The context work happens in, written down, owned, versioned and inherited.",
-        "Cog": "An AI worker you can hold to account — an agent equipped with Frames.",
+        "agent": "An AI worker you can hold to account — an agent equipped with Frames.",
         "Guard": "A check the output of a piece of work has to pass.",
         "Sandbox": "The isolated environment an agent runs code in, beside the data.",
         "Campaign": "A run of posts with one stated goal, a start, an end and a way to tell whether it worked.",
@@ -402,7 +402,7 @@ SALES_PIPELINE_FRAME_0_0_1 = FrameSpec(
     terminology={
         "Agentspec": "The declarative YAML specification of an agent.",
         "Frame": "The context work happens in, written down, owned, versioned and inherited.",
-        "Cog": "An AI worker you can hold to account — an agent equipped with Frames.",
+        "agent": "An AI worker you can hold to account — an agent equipped with Frames.",
         "Guard": "A check the output of a piece of work has to pass.",
         "Sandbox": "The isolated environment an agent runs code in, beside the data.",
         "Pipeline": "The open opportunities, each at a stage, with an amount and an expected close date.",
@@ -504,7 +504,7 @@ WEB_RESEARCH_FRAME_0_0_1 = FrameSpec(
     terminology={
         "Agentspec": "The declarative YAML specification of an agent.",
         "Frame": "The context work happens in, written down, owned, versioned and inherited.",
-        "Cog": "An AI worker you can hold to account — an agent equipped with Frames.",
+        "agent": "An AI worker you can hold to account — an agent equipped with Frames.",
         "Guard": "A check the output of a piece of work has to pass.",
         "Sandbox": "The isolated environment an agent runs code in, beside the data.",
         "Primary source": "The party a fact originates from — the vendor's own page, the repository itself, the paper.",
@@ -596,7 +596,7 @@ FRAME_CATALOGUE: Dict[str, FrameSpec] = {
 
 
 def get_frame(frame_id: str) -> FrameSpec | None:
-    """The Frame a Cog names, by `id` or `id:version`, or None."""
+    """The Frame an agent names, by `id` or `id:version`, or None."""
     frame = FRAME_CATALOGUE.get(frame_id)
     if frame is not None:
         return frame

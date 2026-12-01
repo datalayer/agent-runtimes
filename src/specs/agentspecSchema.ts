@@ -4,10 +4,10 @@
  */
 
 /**
- * The Appspec's JSON Schema, generated from agentspecs by
- * `scripts/codegen/generate_apps.py`. Do not edit.
+ * The agent spec's JSON Schema, generated from agentspecs by
+ * `scripts/codegen/generate_agents.py`. Do not edit.
  *
- * @module specs/appspecSchema
+ * @module specs/agentspecSchema
  */
 
 export type JsonSchema = {
@@ -22,11 +22,10 @@ export type JsonSchema = {
   $defs?: Record<string, JsonSchema>;
 };
 
-export const APPSPEC_SCHEMA: JsonSchema = {
+export const AGENTSPEC_SCHEMA: JsonSchema = {
   $defs: {
     Accent: {
-      description:
-        'The one colour of an application; everything else is neutral.',
+      description: 'The one colour of an agent; everything else is neutral.',
       enum: ['green', 'rose', 'sky', 'lime', 'sun', 'violet'],
       title: 'Accent',
       type: 'string',
@@ -49,28 +48,28 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       title: 'ActsAs',
       type: 'string',
     },
-    AppA2A: {
+    AgentA2A: {
       additionalProperties: false,
       description:
-        "A2A: what the application's Agent Card says beside its name and skill.",
+        "A2A: what the agent's Agent Card says beside its name and skill.",
       properties: {
         extensions: {
           description:
             "Extensions its card advertises, besides the runtime's own",
           items: {
-            $ref: '#/$defs/AppA2AExtension',
+            $ref: '#/$defs/AgentA2AExtension',
           },
           title: 'Extensions',
           type: 'array',
         },
       },
-      title: 'AppA2A',
+      title: 'AgentA2A',
       type: 'object',
     },
-    AppA2AExtension: {
+    AgentA2AExtension: {
       additionalProperties: false,
       description:
-        "An A2A extension the application's Agent Card advertises (A2A 1.0\n*Extensions*), beside the runtime's own.\n\nNamed by its URI, as `capabilities.extensions` writes it; its params are\npublished on the card as they are, so they never hold a credential.\nDatalayer's own extensions (orchestration, the face) are the runtime's,\nnever declared here.",
+        "An A2A extension the agent's Agent Card advertises (A2A 1.0\n*Extensions*), beside the runtime's own.\n\nNamed by its URI, as `capabilities.extensions` writes it; its params are\npublished on the card as they are, so they never hold a credential.\nDatalayer's own extensions (orchestration, the face) are the runtime's,\nnever declared here.",
       properties: {
         uri: {
           description:
@@ -87,7 +86,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         required: {
           default: false,
           description:
-            'Whether a client must support it to talk to the application at all',
+            'Whether a client must support it to talk to the agent at all',
           title: 'Required',
           type: 'boolean',
         },
@@ -100,10 +99,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['uri'],
-      title: 'AppA2AExtension',
+      title: 'AgentA2AExtension',
       type: 'object',
     },
-    AppAction: {
+    AgentAction: {
       additionalProperties: false,
       description:
         'An action of its code a person presses (`@app.action`).\n\nWhat its payload is, typed: the JSON Schema of an object, written from the\npydantic model its code declares (`@app.action(name, payload=Model)`); an\naction declaring none takes nothing. The runtime offers it only where a\ndisplay showed it, or to the session that runs it, each press with a\ntoken; a press of an action not declared here is refused, and its payload\nis checked against this schema before its code runs.',
@@ -137,10 +136,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name'],
-      title: 'AppAction',
+      title: 'AgentAction',
       type: 'object',
     },
-    AppChecks: {
+    AgentChecks: {
       additionalProperties: false,
       description:
         "Optional: checks from the catalogue, for a builder who wants them — and its code's own.",
@@ -171,19 +170,19 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'Checks written in its code (`@app.check`), each run at its stage',
           items: {
-            $ref: '#/$defs/AppCodeCheck',
+            $ref: '#/$defs/AgentCodeCheck',
           },
           title: 'Code',
           type: 'array',
         },
       },
-      title: 'AppChecks',
+      title: 'AgentChecks',
       type: 'object',
     },
-    AppCodeCheck: {
+    AgentCodeCheck: {
       additionalProperties: false,
       description:
-        "A check written in the application's code: `@app.check`.\n\nRun at its stage beside the built-in checks and the catalogue's Guards;\nwhat it refuses is said in its own sentence. Without its file nothing\nruns it, and validation says so.",
+        "A check written in the agent's code: `@app.check`.\n\nRun at its stage beside the built-in checks and the catalogue's Guards;\nwhat it refuses is said in its own sentence. Without its file nothing\nruns it, and validation says so.",
       properties: {
         name: {
           description: 'The function of its code that checks, by name',
@@ -203,13 +202,52 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name', 'on', 'description'],
-      title: 'AppCodeCheck',
+      title: 'AgentCodeCheck',
       type: 'object',
     },
-    AppCommand: {
+    AgentCodeTool: {
       additionalProperties: false,
       description:
-        "A slash command the user picks in the composer.\n\nTyping `/` lists the application's commands; picking one sends its\n`prompt`, `{input}` replaced by the words typed after the command.",
+        "A tool of the agent's own, written in its code: `@app.tool`.\n\nIts agent calls it as any tool; the rules decide each call by what it\n`does` — a rule may name it, by its name alone — and the Canvas lists it.\nWithout its file the agent is not given it.",
+      properties: {
+        name: {
+          description: 'Its name: what the agent calls, and a rule names',
+          pattern: '^[A-Za-z_][A-Za-z0-9_]*$',
+          title: 'Name',
+          type: 'string',
+        },
+        description: {
+          description: 'What it does, for the agent: when to call it',
+          minLength: 1,
+          title: 'Description',
+          type: 'string',
+        },
+        parameters: {
+          additionalProperties: true,
+          description:
+            'The JSON Schema of its arguments, an object; none when unsaid',
+          title: 'Parameters',
+          type: 'object',
+        },
+        does: {
+          description:
+            'What it does, by class of action (`read`, `write`, `send`…): what the rules decide',
+          items: {
+            $ref: '#/$defs/ActionClass',
+          },
+          minItems: 1,
+          title: 'Does',
+          type: 'array',
+        },
+      },
+      required: ['name', 'description', 'does'],
+      title: 'AgentCodeTool',
+      type: 'object',
+    },
+    AgentCommand: {
+      additionalProperties: false,
+      description:
+        "A slash command the user picks in the composer.\n\nTyping `/` lists the agent's commands; picking one sends its\n`prompt`, `{input}` replaced by the words typed after the command.",
       properties: {
         name: {
           description:
@@ -226,17 +264,17 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         prompt: {
           description:
-            "What is sent when it is picked: `{input}` stands for the words typed after it; without `{input}`, those words follow the prompt. An application's code answers `/<name> {input}` itself (`@app.command`)",
+            "What is sent when it is picked: `{input}` stands for the words typed after it; without `{input}`, those words follow the prompt. An agent's code answers `/<name> {input}` itself (`@app.command`)",
           minLength: 1,
           title: 'Prompt',
           type: 'string',
         },
       },
       required: ['name', 'description', 'prompt'],
-      title: 'AppCommand',
+      title: 'AgentCommand',
       type: 'object',
     },
-    AppCommerce: {
+    AgentCommerce: {
       additionalProperties: false,
       description: 'Commerce: the merchants it shops at for each person.',
       properties: {
@@ -244,22 +282,22 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'Merchants, over UCP or ACP: test merchants only for now',
           items: {
-            $ref: '#/$defs/AppCommerceMerchant',
+            $ref: '#/$defs/AgentCommerceMerchant',
           },
           title: 'Merchants',
           type: 'array',
         },
       },
-      title: 'AppCommerce',
+      title: 'AgentCommerce',
       type: 'object',
     },
-    AppCommerceMerchant: {
+    AgentCommerceMerchant: {
       additionalProperties: false,
       description:
-        "A merchant the application shops at for each person, over UCP or ACP.\n\nDecided 2026-10-13: test merchants only, with no real payment — a\npurchase is always asked of the person first (*Ask me first*),\nas the exact checkout, and made at most once; Datalayer's gateway pays\nwith a test instrument and refuses any merchant it does not know as a\ntest one. Named by its domain (its profile at `/.well-known/ucp`, or\n`/.well-known/acp.json`), always in each person's own name. No\ncredential is ever part of a spec.",
+        "A merchant the agent shops at for each person, over UCP or ACP.\n\nDecided 2026-10-13: test merchants only, with no real payment — a\npurchase is always asked of the person first (*Ask me first*),\nas the exact checkout, and made at most once; Datalayer's gateway pays\nwith a test instrument and refuses any merchant it does not know as a\ntest one. Named by its domain (its profile at `/.well-known/ucp`, or\n`/.well-known/acp.json`), always in each person's own name. No\ncredential is ever part of a spec.",
       properties: {
         id: {
-          description: 'Stable within the application: `example-store`',
+          description: 'Stable within the agent: `example-store`',
           title: 'Id',
           type: 'string',
         },
@@ -281,7 +319,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         limit: {
           anyOf: [
             {
-              $ref: '#/$defs/AppSpendLimit',
+              $ref: '#/$defs/AgentSpendLimit',
             },
             {
               type: 'null',
@@ -293,13 +331,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['id', 'protocol', 'merchant'],
-      title: 'AppCommerceMerchant',
+      title: 'AgentCommerceMerchant',
       type: 'object',
     },
-    AppComputer: {
+    AgentComputer: {
       additionalProperties: false,
       description:
-        'What the application may do on its own computer. Each is off until it is turned on.',
+        'What the agent may do on its own computer. Each is off until it is turned on.',
       properties: {
         browse: {
           default: false,
@@ -322,7 +360,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         repository: {
           anyOf: [
             {
-              $ref: '#/$defs/AppRepository',
+              $ref: '#/$defs/AgentRepository',
             },
             {
               type: 'null',
@@ -332,12 +370,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description: 'A repository lent to it, checked out as its workspace',
         },
       },
-      title: 'AppComputer',
+      title: 'AgentComputer',
       type: 'object',
     },
-    AppConnection: {
+    AgentConnection: {
       additionalProperties: false,
-      description: 'Something the application reaches.',
+      description:
+        "An MCP server the agent reaches: an entry of its `mcp_servers`.\n\nWritten as a ref alone (`tavily:0.0.1`), it is the server at its defaults:\nread, in the builder's name, every tool. Whether the agent starts without it\nwhen its secrets are not set up is said once for the agent, under\n`optional.mcp_servers`.",
       properties: {
         server: {
           description: 'An MCP server of the catalogue, `id` or `id:version`',
@@ -357,26 +396,19 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         only: {
           description:
-            'The tools of the server the application may use, by name or pattern (`*gmail*`: `*` is any run of characters, `?` any one); all of them when empty. A tool left out is not reached at all',
+            'The tools of the server the agent may use, by name or pattern (`*gmail*`: `*` is any run of characters, `?` any one); all of them when empty. A tool left out is not reached at all',
           items: {
             type: 'string',
           },
           title: 'Only',
           type: 'array',
         },
-        optional: {
-          default: false,
-          description:
-            "Whether it runs without this connection when its secrets are not set up, as its agent does (the agent's `optional`, whose `at_least_one` groups it follows): only a server its agent says optional",
-          title: 'Optional',
-          type: 'boolean',
-        },
       },
       required: ['server'],
-      title: 'AppConnection',
+      title: 'AgentConnection',
       type: 'object',
     },
-    AppCriterion: {
+    AgentCriterion: {
       additionalProperties: false,
       description: 'What an alternative is weighed on.',
       properties: {
@@ -428,13 +460,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name'],
-      title: 'AppCriterion',
+      title: 'AgentCriterion',
       type: 'object',
     },
-    AppCustomComponent: {
+    AgentCustomComponent: {
       additionalProperties: false,
       description:
-        "A component the developer writes, an A2UI component of this\napplication only: the catalog grows for it, it does not open.\n\nReviewed like any component of the catalog — its properties a JSON\nSchema, what it shows and sends bindings into the page's data — and drawn\nin a sandboxed frame of no origin, its module loaded from `source` and\nnothing else: what it is given is its properties and data, and what it\ngives back is what it sends.",
+        "A component the developer writes, an A2UI component of this\nagent only: the catalog grows for it, it does not open.\n\nReviewed like any component of the catalog — its properties a JSON\nSchema, what it shows and sends bindings into the page's data — and drawn\nin a sandboxed frame of no origin, its module loaded from `source` and\nnothing else: what it is given is its properties and data, and what it\ngives back is what it sends.",
       properties: {
         name: {
           description:
@@ -476,7 +508,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         source: {
           description:
-            "Its module, a built ES module whose default export draws it (`export default function (root, {props, send})`): an address over `https://`, or `http://localhost` while it is written; or a file of the application's folder, by its path in it (`gauge.js`), packaged with the application and served by the server its package is installed beside",
+            "Its module, a built ES module whose default export draws it (`export default function (root, {props, send})`): an address over `https://`, or `http://localhost` while it is written; or a file of the agent's folder, by its path in it (`gauge.js`), packaged with the agent and served by the server its package is installed beside",
           title: 'Source',
           type: 'string',
         },
@@ -512,12 +544,12 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name', 'description', 'source'],
-      title: 'AppCustomComponent',
+      title: 'AgentCustomComponent',
       type: 'object',
     },
-    AppDecision: {
+    AgentDecision: {
       additionalProperties: false,
-      description: 'What a decision application decides.',
+      description: 'What a decision agent decides.',
       properties: {
         question: {
           description: 'The question it answers',
@@ -535,7 +567,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         criteria: {
           description: 'What each is weighed on',
           items: {
-            $ref: '#/$defs/AppCriterion',
+            $ref: '#/$defs/AgentCriterion',
           },
           title: 'Criteria',
           type: 'array',
@@ -552,7 +584,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         scenarios: {
           description: 'Named sets of weights',
           items: {
-            $ref: '#/$defs/AppScenario',
+            $ref: '#/$defs/AgentScenario',
           },
           title: 'Scenarios',
           type: 'array',
@@ -565,12 +597,12 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['question'],
-      title: 'AppDecision',
+      title: 'AgentDecision',
       type: 'object',
     },
-    AppDeployment: {
+    AgentDeployment: {
       additionalProperties: false,
-      description: 'Where the application goes.',
+      description: 'Where the agent goes.',
       properties: {
         hosted: {
           anyOf: [
@@ -597,10 +629,85 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description: 'Inside another product',
         },
       },
-      title: 'AppDeployment',
+      title: 'AgentDeployment',
       type: 'object',
     },
-    AppFieldTranslation: {
+    AgentEvalSuite: {
+      additionalProperties: false,
+      description:
+        "A suite it is evaluated on, as the agents' cards list it: a name, a category, its size.",
+      properties: {
+        name: {
+          description: 'Its name',
+          minLength: 1,
+          title: 'Name',
+          type: 'string',
+        },
+        category: {
+          default: '',
+          description: 'What it measures: `coding`, `reasoning`, `safety`…',
+          title: 'Category',
+          type: 'string',
+        },
+        task_count: {
+          default: 0,
+          description: 'How many tasks it has',
+          minimum: 0,
+          title: 'Task Count',
+          type: 'integer',
+        },
+      },
+      required: ['name'],
+      title: 'AgentEvalSuite',
+      type: 'object',
+    },
+    AgentEvals: {
+      additionalProperties: false,
+      description:
+        "How the agent is verified: its test conversations, and the suites it is evaluated on\n(an application's `tests` and an agent's `evals`, before).",
+      properties: {
+        ready_at: {
+          default: 0.8,
+          description:
+            'The share of tests that has to pass for the agent to be ready',
+          maximum: 1,
+          minimum: 0,
+          title: 'Ready At',
+          type: 'number',
+        },
+        evalset: {
+          default: '',
+          description:
+            'An evalset its runs validate against, when one is chosen',
+          title: 'Evalset',
+          type: 'string',
+        },
+        cases: {
+          description: 'Its test conversations',
+          items: {
+            $ref: '#/$defs/AgentTestCase',
+          },
+          title: 'Cases',
+          type: 'array',
+        },
+        verified: {
+          $ref: '#/$defs/AgentVerified',
+          description:
+            'What was verified live, what runs on recorded data, and what is not verified yet',
+        },
+        suites: {
+          description: 'The evaluation suites it is measured on, by name',
+          items: {
+            $ref: '#/$defs/AgentEvalSuite',
+          },
+          title: 'Suites',
+          type: 'array',
+        },
+      },
+      title: 'AgentEvals',
+      type: 'object',
+    },
+    AgentFieldTranslation: {
       additionalProperties: false,
       description: 'A field of the settings in another language.',
       properties: {
@@ -626,12 +733,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           type: 'object',
         },
       },
-      title: 'AppFieldTranslation',
+      title: 'AgentFieldTranslation',
       type: 'object',
     },
-    AppInterface: {
+    AgentInterface: {
       additionalProperties: false,
-      description: 'What the user sees.',
+      description:
+        'What the user sees, beside its welcome message, its suggestions and its voice.',
       properties: {
         layout: {
           anyOf: [
@@ -656,12 +764,12 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           ],
           default: null,
           description:
-            "The application's one colour, over whichever theme it runs in; unsaid, it wears the theme's own colours",
+            "The agent's one colour, over whichever theme it runs in; unsaid, it wears the theme's own colours",
         },
         theme: {
           anyOf: [
             {
-              $ref: '#/$defs/AppTheme',
+              $ref: '#/$defs/AgentTheme',
             },
             {
               type: 'null',
@@ -671,25 +779,11 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             "The theme it runs in by default, at its address, embedded, in the Studio's Preview and as an example: a `variant` and, optionally, a colour `mode`. The user's own when unsaid. Its `accent`, when it names one, colours it, whichever theme it is",
         },
-        welcome: {
-          default: '',
-          description: 'What the application says first',
-          title: 'Welcome',
-          type: 'string',
-        },
-        starters: {
-          description: 'First messages offered to the user',
-          items: {
-            $ref: '#/$defs/AppStarter',
-          },
-          title: 'Starters',
-          type: 'array',
-        },
         commands: {
           description:
             'Slash commands the user picks in the composer: typing `/` lists them',
           items: {
-            $ref: '#/$defs/AppCommand',
+            $ref: '#/$defs/AgentCommand',
           },
           title: 'Commands',
           type: 'array',
@@ -698,7 +792,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'Mode switches in the composer: the option picked goes with every run, its instructions told to the agent and its model run on',
           items: {
-            $ref: '#/$defs/AppMode',
+            $ref: '#/$defs/AgentMode',
           },
           title: 'Modes',
           type: 'array',
@@ -707,16 +801,16 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'The actions of its code a person presses (`@app.action`), each with the JSON Schema of its payload: what its buttons offer, with a token, and nothing else',
           items: {
-            $ref: '#/$defs/AppAction',
+            $ref: '#/$defs/AgentAction',
           },
           title: 'Actions',
           type: 'array',
         },
         profiles: {
           description:
-            'Several assistants in one application, two at least: the person picks one before the conversation starts — the first unless they do — and keeps it to the end; its instructions, model and starters go with every run. None when unsaid',
+            'Several assistants in one agent, two at least: the person picks one before the conversation starts — the first unless they do — and keeps it to the end; its instructions, model and suggestions go with every run. None when unsaid',
           items: {
-            $ref: '#/$defs/AppProfile',
+            $ref: '#/$defs/AgentProfile',
           },
           title: 'Profiles',
           type: 'array',
@@ -760,17 +854,17 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         translations: {
           additionalProperties: {
-            $ref: '#/$defs/AppTranslation',
+            $ref: '#/$defs/AgentTranslation',
           },
           description:
-            "What a person reads of it in other languages, by BCP 47 tag: its name, welcome, starters and their categories, settings, commands, modes and profiles. The page shows the person's language when it has it, else its own words",
+            "What a person reads of it in other languages, by BCP 47 tag: its name, welcome message, suggestions and their categories, settings, commands, modes and profiles. The page shows the person's language when it has it, else its own words",
           title: 'Translations',
           type: 'object',
         },
         uploads: {
           anyOf: [
             {
-              $ref: '#/$defs/AppUploads',
+              $ref: '#/$defs/AgentUploads',
             },
             {
               type: 'null',
@@ -791,9 +885,9 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         custom_components: {
           description:
-            "Components its developer wrote, of this application only: each named, its props a JSON Schema, its module's address; placed, shown and drawn as the catalog's own",
+            "Components its developer wrote, of this agent only: each named, its props a JSON Schema, its module's address; placed, shown and drawn as the catalog's own",
           items: {
-            $ref: '#/$defs/AppCustomComponent',
+            $ref: '#/$defs/AgentCustomComponent',
           },
           title: 'Custom Components',
           type: 'array',
@@ -801,7 +895,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         surface: {
           anyOf: [
             {
-              $ref: '#/$defs/AppSurface',
+              $ref: '#/$defs/AgentSurface',
             },
             {
               type: 'null',
@@ -813,7 +907,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         page: {
           anyOf: [
             {
-              $ref: '#/$defs/AppPage',
+              $ref: '#/$defs/AgentPage',
             },
             {
               type: 'null',
@@ -855,11 +949,6 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             "How its floating assistant's balloon shows the conversation: `history` (every message, scrolled, the composer last) or `current` (only what it says or does now, the answer being written or the tool it calls, in one balloon). The page's own when unsaid: `history` for the floating chat",
         },
-        voice: {
-          $ref: '#/$defs/AppVoice',
-          description:
-            'Its voice: whether it listens and speaks, with which voice, in which language (off unless said)',
-        },
         outputs: {
           description:
             "The formats its answers come in, by media type, words first: `text/markdown`, then `application/x-ipynb+json` for a Jupyter notebook. Over A2A, its agent card's output modes; a caller asks for some of them (`acceptedOutputModes`). Plain text alone when unsaid",
@@ -874,28 +963,28 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         composer_portal_disabled: {
           default: false,
           description:
-            "Whether its chat leaves out the Composer button (the `composer-portal` UI plugin), which every application's chat has in its toolbar otherwise, without listing it in `ui`: how it is built (its Canvas, its spec, its Python) is then not shown from its chat. An application that sets it does not list `composer-portal` in `ui`",
+            "Whether its chat leaves out the Composer button (the `composer-portal` UI plugin), which every agent's chat has in its toolbar otherwise, without listing it in `ui`: how it is built (its Canvas, its spec, its Python) is then not shown from its chat. An agent that sets it does not list `composer-portal` in `ui`",
           title: 'Composer Portal Disabled',
           type: 'boolean',
         },
         plugin_manager_disabled: {
           default: false,
           description:
-            "Whether it leaves out the plugins manager's button (the `plugin-manager` UI plugin), which every application has in its chat's footer otherwise, without listing it in `ui`: its plugins are then not listed nor switched on and off from its page. An application that sets it does not list `plugin-manager` in `ui`",
+            "Whether it leaves out the plugins manager's button (the `plugin-manager` UI plugin), which every agent has in its chat's footer otherwise, without listing it in `ui`: its plugins are then not listed nor switched on and off from its page. An agent that sets it does not list `plugin-manager` in `ui`",
           title: 'Plugin Manager Disabled',
           type: 'boolean',
         },
       },
-      title: 'AppInterface',
+      title: 'AgentInterface',
       type: 'object',
     },
-    AppKind: {
-      description: 'What kind of application it is: what its user meets.',
+    AgentKind: {
+      description: 'What kind of agent it is: what its user meets.',
       enum: ['chat', 'widget', 'decision', 'worker'],
-      title: 'AppKind',
+      title: 'AgentKind',
       type: 'string',
     },
-    AppMode: {
+    AgentMode: {
       additionalProperties: false,
       description:
         'A mode switch in the composer: the person picks one of its options.',
@@ -915,7 +1004,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         options: {
           description: 'Its positions, two at least',
           items: {
-            $ref: '#/$defs/AppModeOption',
+            $ref: '#/$defs/AgentModeOption',
           },
           minItems: 2,
           title: 'Options',
@@ -936,10 +1025,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['id', 'label', 'options'],
-      title: 'AppMode',
+      title: 'AgentMode',
       type: 'object',
     },
-    AppModeOption: {
+    AgentModeOption: {
       additionalProperties: false,
       description:
         'One position of a mode switch: what the agent is told, the model it runs on.',
@@ -980,15 +1069,15 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           ],
           default: null,
           description:
-            "The model a run in this mode runs on, in place of the application's",
+            "The model a run in this mode runs on, in place of the agent's",
           title: 'Model',
         },
       },
       required: ['id', 'label'],
-      title: 'AppModeOption',
+      title: 'AgentModeOption',
       type: 'object',
     },
-    AppModeTranslation: {
+    AgentModeTranslation: {
       additionalProperties: false,
       description: 'A mode in another language.',
       properties: {
@@ -1000,17 +1089,17 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         options: {
           additionalProperties: {
-            $ref: '#/$defs/AppOptionTranslation',
+            $ref: '#/$defs/AgentOptionTranslation',
           },
           description: 'Its options, by id',
           title: 'Options',
           type: 'object',
         },
       },
-      title: 'AppModeTranslation',
+      title: 'AgentModeTranslation',
       type: 'object',
     },
-    AppOptionTranslation: {
+    AgentOptionTranslation: {
       additionalProperties: false,
       description: 'An option of a mode in another language.',
       properties: {
@@ -1027,10 +1116,50 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           type: 'string',
         },
       },
-      title: 'AppOptionTranslation',
+      title: 'AgentOptionTranslation',
       type: 'object',
     },
-    AppPact: {
+    AgentOptional: {
+      additionalProperties: false,
+      description:
+        'What an agent starts without when its secrets are not set up: its own MCP servers,\nskills and backend tools, by id; `at_least_one`, groups of them of which one at least is.',
+      properties: {
+        mcp_servers: {
+          items: {
+            type: 'string',
+          },
+          title: 'Mcp Servers',
+          type: 'array',
+        },
+        skills: {
+          items: {
+            type: 'string',
+          },
+          title: 'Skills',
+          type: 'array',
+        },
+        backend_tools: {
+          items: {
+            type: 'string',
+          },
+          title: 'Backend Tools',
+          type: 'array',
+        },
+        at_least_one: {
+          items: {
+            items: {
+              type: 'string',
+            },
+            type: 'array',
+          },
+          title: 'At Least One',
+          type: 'array',
+        },
+      },
+      title: 'AgentOptional',
+      type: 'object',
+    },
+    AgentPact: {
       additionalProperties: false,
       description:
         'PACT: the businesses it asks for each person, and\nwhether it answers as one.',
@@ -1038,23 +1167,23 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         connections: {
           description: 'Businesses, over PACT',
           items: {
-            $ref: '#/$defs/AppPactConnection',
+            $ref: '#/$defs/AgentPactConnection',
           },
           title: 'Connections',
           type: 'array',
         },
         business: {
-          $ref: '#/$defs/AppPactBusiness',
+          $ref: '#/$defs/AgentPactBusiness',
           description: 'As a business',
         },
       },
-      title: 'AppPact',
+      title: 'AgentPact',
       type: 'object',
     },
-    AppPactBusiness: {
+    AgentPactBusiness: {
       additionalProperties: false,
       description:
-        "The application answers as a PACT business.\n\nPublished at its deployment's own address: its A2A Agent Card names\nDatalayer as the Provider and the application's owner as the Brand; its\nA2A interface verifies each personal-agent JWT against a registered\nissuer's keys; with `scopes`, a person delegates to a personal agent\nthrough the Provider's device-code sign-in — their Datalayer sign-in — and\nevery answer under their delegation carries a signed receipt.",
+        "The agent answers as a PACT business.\n\nPublished at its deployment's own address: its A2A Agent Card names\nDatalayer as the Provider and the agent's owner as the Brand; its\nA2A interface verifies each personal-agent JWT against a registered\nissuer's keys; with `scopes`, a person delegates to a personal agent\nthrough the Provider's device-code sign-in — their Datalayer sign-in — and\nevery answer under their delegation carries a signed receipt.",
       properties: {
         enabled: {
           default: false,
@@ -1065,7 +1194,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         brand: {
           default: '',
           description:
-            "The Brand's name on its card: the application's `owner` when unsaid",
+            "The Brand's name on its card: the agent's `owner` when unsaid",
           title: 'Brand',
           type: 'string',
         },
@@ -1082,22 +1211,22 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'The personal agents it accepts, each its issuer and its keys',
           items: {
-            $ref: '#/$defs/AppPactRegisteredAgent',
+            $ref: '#/$defs/AgentPactRegisteredAgent',
           },
           title: 'Registered Agents',
           type: 'array',
         },
       },
-      title: 'AppPactBusiness',
+      title: 'AgentPactBusiness',
       type: 'object',
     },
-    AppPactConnection: {
+    AgentPactConnection: {
       additionalProperties: false,
       description:
-        "A business the application asks for each person, over PACT 1.0.\n\nThe Brand is named by its domain — its Agent Card is at\n`https://<brand>/.well-known/agent-card.json` (PACT §2.1) — and its\nProvider's `audience`, which the Provider assigns at registration and\nthe personal-agent JWT carries. Always in each person's own name:\nPACT acts for a person. No credential is ever part of a spec.",
+        "A business the agent asks for each person, over PACT 1.0.\n\nThe Brand is named by its domain — its Agent Card is at\n`https://<brand>/.well-known/agent-card.json` (PACT §2.1) — and its\nProvider's `audience`, which the Provider assigns at registration and\nthe personal-agent JWT carries. Always in each person's own name:\nPACT acts for a person. No credential is ever part of a spec.",
       properties: {
         id: {
-          description: 'Stable within the application: `support`',
+          description: 'Stable within the agent: `support`',
           title: 'Id',
           type: 'string',
         },
@@ -1115,7 +1244,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           $ref: '#/$defs/Access',
           default: 'read',
           description:
-            'How far: `read` (asks as the application alone), or `write` (also for the person, delegated)',
+            'How far: `read` (asks as the agent alone), or `write` (also for the person, delegated)',
         },
         scopes: {
           description:
@@ -1128,10 +1257,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['id', 'brand', 'audience'],
-      title: 'AppPactConnection',
+      title: 'AgentPactConnection',
       type: 'object',
     },
-    AppPactRegisteredAgent: {
+    AgentPactRegisteredAgent: {
       additionalProperties: false,
       description:
         'A personal agent the business accepts (PACT 1.0 §3.1): its issuer, and where its keys are.\n\nRegistered by the Maker, as `pap.company.registered_agents`: a personal-agent JWT is verified against the keys of a registered\nissuer only, and any other is refused.',
@@ -1148,10 +1277,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['issuer', 'jwks_uri'],
-      title: 'AppPactRegisteredAgent',
+      title: 'AgentPactRegisteredAgent',
       type: 'object',
     },
-    AppPage: {
+    AgentPage: {
       additionalProperties: false,
       description:
         "A widget's page written in its code: `@app.page`.\n\nIts inputs are a form, drawn on the page; as one changes, the function\nof its code runs again on them and the page shows what it returned, in\nplace. Without its file nothing runs it, and validation says so.",
@@ -1188,7 +1317,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'What it shows for its inputs, in order, each at `/outputs/<name>`',
           items: {
-            $ref: '#/$defs/AppPageOutput',
+            $ref: '#/$defs/AgentPageOutput',
           },
           minItems: 1,
           title: 'Outputs',
@@ -1203,10 +1332,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['function', 'inputs', 'outputs'],
-      title: 'AppPage',
+      title: 'AgentPage',
       type: 'object',
     },
-    AppPageOutput: {
+    AgentPageOutput: {
       additionalProperties: false,
       description:
         'One thing a page shows for its inputs: a value, drawn with a component.',
@@ -1227,7 +1356,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         component: {
           default: 'Text',
           description:
-            "What draws it: `Text` (words, unless said), `Image` (an address), `Table` (rows) or `Chart` (points), or a component of the application's own (`interface.custom_components`), its value what it shows first",
+            "What draws it: `Text` (words, unless said), `Image` (an address), `Table` (rows) or `Chart` (points), or a component of the agent's own (`interface.custom_components`), its value what it shows first",
           title: 'Component',
           type: 'string',
         },
@@ -1240,16 +1369,16 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name'],
-      title: 'AppPageOutput',
+      title: 'AgentPageOutput',
       type: 'object',
     },
-    AppPair: {
+    AgentPair: {
       additionalProperties: false,
       description:
-        "One of a pair of examples, a PACT business and the personal agent that asks it.\n\nA personal agent's issuer is its own application's, known only once a copy\nexists: when a person has copied both of a pair, the Studio registers the\npersonal agent's copy with the business's copy (`pact.business.registered_agents`)\nand points the personal agent at the business's own domain.",
+        "One of a pair of examples, a PACT business and the personal agent that asks it.\n\nA personal agent's issuer is its own agent's, known only once a copy\nexists: when a person has copied both of a pair, the Studio registers the\npersonal agent's copy with the business's copy (`pact.business.registered_agents`)\nand points the personal agent at the business's own domain.",
       properties: {
         id: {
-          description: "The pair's id, the same on both of its applications",
+          description: "The pair's id, the same on both of its agents",
           title: 'Id',
           type: 'string',
         },
@@ -1259,13 +1388,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['id', 'role'],
-      title: 'AppPair',
+      title: 'AgentPair',
       type: 'object',
     },
-    AppPap: {
+    AgentPap: {
       additionalProperties: false,
       description:
-        'Personal Agent Protocol: the companies it works with, and whether it is one.\n\nA `pap` block names the profile it is written for: one\nDatalayer speaks, or it is refused in a sentence. An application without the\nblock has none.',
+        'Personal Agent Protocol: the companies it works with, and whether it is one.\n\nA `pap` block names the profile it is written for: one\nDatalayer speaks, or it is refused in a sentence. An agent without the\nblock has none.',
       properties: {
         profile: {
           anyOf: [
@@ -1285,20 +1414,20 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         connections: {
           description: 'Companies, as a personal agent',
           items: {
-            $ref: '#/$defs/AppPapConnection',
+            $ref: '#/$defs/AgentPapConnection',
           },
           title: 'Connections',
           type: 'array',
         },
         company: {
-          $ref: '#/$defs/AppPapCompany',
+          $ref: '#/$defs/AgentPapCompany',
           description: 'As a company',
         },
       },
-      title: 'AppPap',
+      title: 'AgentPap',
       type: 'object',
     },
-    AppPapAlternative: {
+    AgentPapAlternative: {
       additionalProperties: false,
       description:
         'Another way to do an excluded task (Poppy draft 0.3 §8.2): instructions, references, or both.',
@@ -1320,19 +1449,19 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         references: {
           description: 'Where to do it instead',
           items: {
-            $ref: '#/$defs/AppPapReference',
+            $ref: '#/$defs/AgentPapReference',
           },
           title: 'References',
           type: 'array',
         },
       },
-      title: 'AppPapAlternative',
+      title: 'AgentPapAlternative',
       type: 'object',
     },
-    AppPapCompany: {
+    AgentPapCompany: {
       additionalProperties: false,
       description:
-        "The application is a company personal agents work with.\n\nPublished at Poppy 0.3 as published: the application's `avatar` is served to personal agents\nas the company's logo (`organization.logo_uri`), and `sign_in_disabled` turns sign-in off\nfor them (`auth.disabled`), the company then answering them signed out only. At Poppy draft 0.4\nits website says two things of itself (§6): `web_unscoped`, a browser signed in for the person\nhas everything the account can do there (`web.unscoped`), and `web_disabled`, personal agents\nare asked to use its agent and APIs rather than its website (`web.disabled`). The protocol\nversions it serves are the platform's, never an Appspec's.",
+        "The agent is a company personal agents work with.\n\nPublished at Poppy 0.3 as published: the agent's `avatar` is served to personal agents\nas the company's logo (`organization.logo_uri`), and `sign_in_disabled` turns sign-in off\nfor them (`auth.disabled`), the company then answering them signed out only. At Poppy draft 0.4\nits website says two things of itself (§6): `web_unscoped`, a browser signed in for the person\nhas everything the account can do there (`web.unscoped`), and `web_disabled`, personal agents\nare asked to use its agent and APIs rather than its website (`web.disabled`). The protocol\nversions it serves are the platform's, never an Agentspec's.",
       properties: {
         enabled: {
           default: false,
@@ -1370,7 +1499,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         publish_skills: {
           default: false,
           description:
-            "Whether it publishes the application's skills to personal agents as a `skill_index` (Poppy 0.3 §9.4, the pinned Agent Skills revision): only the skills whose SKILL.md says it is public and that need no secret are listed, Company content granting no access",
+            "Whether it publishes the agent's skills to personal agents as a `skill_index` (Poppy 0.3 §9.4, the pinned Agent Skills revision): only the skills whose SKILL.md says it is public and that need no secret are listed, Company content granting no access",
           title: 'Publish Skills',
           type: 'boolean',
         },
@@ -1387,7 +1516,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'The scopes it offers, each with what it allows and its hints',
           items: {
-            $ref: '#/$defs/AppPapCompanyScope',
+            $ref: '#/$defs/AgentPapCompanyScope',
           },
           title: 'Scopes',
           type: 'array',
@@ -1396,7 +1525,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'Tasks it does not offer through the protocol, each with another way when there is one',
           items: {
-            $ref: '#/$defs/AppPapExcludedTask',
+            $ref: '#/$defs/AgentPapExcludedTask',
           },
           title: 'Excluded Tasks',
           type: 'array',
@@ -1424,10 +1553,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           type: 'array',
         },
       },
-      title: 'AppPapCompany',
+      title: 'AgentPapCompany',
       type: 'object',
     },
-    AppPapCompanyScope: {
+    AgentPapCompanyScope: {
       additionalProperties: false,
       description:
         'A scope the company offers: its name, what it allows, and its hints (Poppy draft 0.3 §4.4).\n\nThe description is published in `auth.scopes`; the hints, when given, in\n`auth.scope_hints`. Without them the hints are derived from the Rules\nclasses of the tools behind the scope.',
@@ -1471,16 +1600,16 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name', 'description'],
-      title: 'AppPapCompanyScope',
+      title: 'AgentPapCompanyScope',
       type: 'object',
     },
-    AppPapConnection: {
+    AgentPapConnection: {
       additionalProperties: false,
       description:
-        'A company the application works with as a Personal Agent.\n\nThe company is named by its domain, the discovery input, and nothing else:\nits endpoints, issuer and metadata are what discovery verifies and are kept\nby the deployment, never here, and no credential is ever part of a spec.\n`access` and `as` mean what they mean for every connection.',
+        'A company the agent works with as a Personal Agent.\n\nThe company is named by its domain, the discovery input, and nothing else:\nits endpoints, issuer and metadata are what discovery verifies and are kept\nby the deployment, never here, and no credential is ever part of a spec.\n`access` and `as` mean what they mean for every connection.',
       properties: {
         id: {
-          description: 'Stable within the application: `orders`',
+          description: 'Stable within the agent: `orders`',
           title: 'Id',
           type: 'string',
         },
@@ -1502,7 +1631,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
             'In whose account: `user` (each person signs in to their own) or `owner`',
         },
         scopes: {
-          description: 'The fewest scopes the application needs',
+          description: 'The fewest scopes the agent needs',
           items: {
             type: 'string',
           },
@@ -1519,7 +1648,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         sign_in: {
           description:
-            'Sign-in modes the application accepts, preferred first; which of them the company offers is read from its issuer (`grant_types_supported`, Mediated from its `poppy.json`)',
+            'Sign-in modes the agent accepts, preferred first; which of them the company offers is read from its issuer (`grant_types_supported`, Mediated from its `poppy.json`)',
           items: {
             $ref: '#/$defs/PapSignIn',
           },
@@ -1536,10 +1665,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['id', 'company'],
-      title: 'AppPapConnection',
+      title: 'AgentPapConnection',
       type: 'object',
     },
-    AppPapExcludedTask: {
+    AgentPapExcludedTask: {
       additionalProperties: false,
       description:
         'A task the company chose not to offer through the protocol (Poppy draft 0.3 §8.1).',
@@ -1552,7 +1681,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         alternative: {
           anyOf: [
             {
-              $ref: '#/$defs/AppPapAlternative',
+              $ref: '#/$defs/AgentPapAlternative',
             },
             {
               type: 'null',
@@ -1563,10 +1692,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['task'],
-      title: 'AppPapExcludedTask',
+      title: 'AgentPapExcludedTask',
       type: 'object',
     },
-    AppPapReference: {
+    AgentPapReference: {
       additionalProperties: false,
       description:
         'One place an alternative points to: an OpenAPI operation, an MCP tool, or a page.',
@@ -1609,34 +1738,34 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['type', 'url'],
-      title: 'AppPapReference',
+      title: 'AgentPapReference',
       type: 'object',
     },
-    AppPermissions: {
+    AgentPermissions: {
       additionalProperties: false,
       description:
-        'What the application may reach beside its connections. Nothing, unless said.',
+        'What the agent may reach beside its connections. Nothing, unless said.',
       properties: {
         spaces: {
           description: 'The Spaces it reads or writes',
           items: {
-            $ref: '#/$defs/AppSpaceGrant',
+            $ref: '#/$defs/AgentSpaceGrant',
           },
           title: 'Spaces',
           type: 'array',
         },
         computer: {
-          $ref: '#/$defs/AppComputer',
+          $ref: '#/$defs/AgentComputer',
           description: 'Its computer: browse, files, shell',
         },
       },
-      title: 'AppPermissions',
+      title: 'AgentPermissions',
       type: 'object',
     },
-    AppProfile: {
+    AgentProfile: {
       additionalProperties: false,
       description:
-        "One of several assistants in one application: a variant of its agent.\n\nThe person picks a profile before the conversation starts, and keeps it to\nthe end: its instructions are told to the agent on top of the\napplication's in every run, its model run in place of the application's\n(a mode's model wins over it), and its starters offered in place of the\napplication's.",
+        "One of several assistants in one agent: a variant of it.\n\nThe person picks a profile before the conversation starts, and keeps it to\nthe end: its instructions are told to the agent on top of the\nagent's in every run, its model run in place of the agent's\n(a mode's model wins over it), and its suggestions offered in place of the\nagent's.",
       properties: {
         id: {
           description: 'Its id, what a conversation says it is with',
@@ -1674,24 +1803,24 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           ],
           default: null,
           description:
-            "The model it runs on, in place of the application's; a mode's model wins over it",
+            "The model it runs on, in place of the agent's; a mode's model wins over it",
           title: 'Model',
         },
-        starters: {
+        suggestions: {
           description:
-            "The first messages it offers, in place of the application's; the application's when empty",
+            "The first messages it offers, in place of the agent's; the agent's when empty",
           items: {
-            $ref: '#/$defs/AppStarter',
+            $ref: '#/$defs/AgentSuggestion',
           },
-          title: 'Starters',
+          title: 'Suggestions',
           type: 'array',
         },
       },
       required: ['id', 'label'],
-      title: 'AppProfile',
+      title: 'AgentProfile',
       type: 'object',
     },
-    AppProfileTranslation: {
+    AgentProfileTranslation: {
       additionalProperties: false,
       description: 'A profile in another language.',
       properties: {
@@ -1708,13 +1837,12 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           type: 'string',
         },
       },
-      title: 'AppProfileTranslation',
+      title: 'AgentProfileTranslation',
       type: 'object',
     },
-    AppRecord: {
+    AgentRecord: {
       additionalProperties: false,
-      description:
-        'What is kept of what the application did, and for how long.',
+      description: 'What is kept of what the agent did, and for how long.',
       properties: {
         keep_for: {
           default: '1_years',
@@ -1738,10 +1866,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           type: 'boolean',
         },
       },
-      title: 'AppRecord',
+      title: 'AgentRecord',
       type: 'object',
     },
-    AppRepository: {
+    AgentRepository: {
       additionalProperties: false,
       description:
         "A repository lent to its computer: checked out at one revision, as its workspace.\n\nThe same git content an Environment brings (a public repository at a\npinned commit): an agent that works in a workspace — a coding harness —\nfinds it there when it starts. What it may do to it is its Rules'.",
@@ -1758,12 +1886,12 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['url', 'revision'],
-      title: 'AppRepository',
+      title: 'AgentRepository',
       type: 'object',
     },
-    AppRule: {
+    AgentRule: {
       additionalProperties: false,
-      description: 'When the application acts alone, and when it asks.',
+      description: 'When the agent acts alone, and when it asks.',
       properties: {
         action: {
           description:
@@ -1793,10 +1921,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['action', 'applies_to', 'behaviour'],
-      title: 'AppRule',
+      title: 'AgentRule',
       type: 'object',
     },
-    AppSampleAlternative: {
+    AgentSampleAlternative: {
       additionalProperties: false,
       description:
         'An alternative a decision is tried on, and what is known about it.',
@@ -1823,13 +1951,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name', 'evidence'],
-      title: 'AppSampleAlternative',
+      title: 'AgentSampleAlternative',
       type: 'object',
     },
-    AppSampleDocument: {
+    AgentSampleDocument: {
       additionalProperties: false,
       description:
-        'A document it answers from, as Datalayer publishes it with the application.',
+        'A document it answers from, as Datalayer publishes it with the agent.',
       properties: {
         name: {
           description: 'The document, as its `contents` names it',
@@ -1849,10 +1977,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name', 'file', 'text'],
-      title: 'AppSampleDocument',
+      title: 'AgentSampleDocument',
       type: 'object',
     },
-    AppSamples: {
+    AgentSamples: {
       additionalProperties: false,
       description:
         "What it is tried on before it is anybody's.\n\nPublished with it by Datalayer and read only: what a visitor without an\naccount tries it on, in the browser.",
@@ -1861,7 +1989,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'Documents of its `contents`, as Datalayer publishes them',
           items: {
-            $ref: '#/$defs/AppSampleDocument',
+            $ref: '#/$defs/AgentSampleDocument',
           },
           title: 'Documents',
           type: 'array',
@@ -1869,16 +1997,16 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         alternatives: {
           description: 'For a decision: alternatives with their evidence',
           items: {
-            $ref: '#/$defs/AppSampleAlternative',
+            $ref: '#/$defs/AgentSampleAlternative',
           },
           title: 'Alternatives',
           type: 'array',
         },
       },
-      title: 'AppSamples',
+      title: 'AgentSamples',
       type: 'object',
     },
-    AppScenario: {
+    AgentScenario: {
       additionalProperties: false,
       description:
         'A named set of weights: one way of looking at the same findings.',
@@ -1898,10 +2026,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name'],
-      title: 'AppScenario',
+      title: 'AgentScenario',
       type: 'object',
     },
-    AppSignedFetch: {
+    AgentSignedFetch: {
       additionalProperties: false,
       description:
         'Signed fetch: the sites it reads pages of, signed with its Web Bot Auth key.',
@@ -1910,22 +2038,22 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'Sites, each by its exact domain: read with GET only, every request signed',
           items: {
-            $ref: '#/$defs/AppSignedFetchSite',
+            $ref: '#/$defs/AgentSignedFetchSite',
           },
           title: 'Sites',
           type: 'array',
         },
       },
-      title: 'AppSignedFetch',
+      title: 'AgentSignedFetch',
       type: 'object',
     },
-    AppSignedFetchSite: {
+    AgentSignedFetchSite: {
       additionalProperties: false,
       description:
-        "A website the application reads pages of, each request signed.\n\nDecided 2026-10-13: a *signed fetch* names exact sites, an allow-list.\nDatalayer's gateway reads a page there with `GET` only, on its safe\negress path (public addresses only), each request signed with the\napplication's own Web Bot Auth key and recorded; reading is under the\napplication's Rules like any read. Named by its domain: no other host is\nreached, and no credential is ever part of a spec.",
+        "A website the agent reads pages of, each request signed.\n\nDecided 2026-10-13: a *signed fetch* names exact sites, an allow-list.\nDatalayer's gateway reads a page there with `GET` only, on its safe\negress path (public addresses only), each request signed with the\nagent's own Web Bot Auth key and recorded; reading is under the\nagent's Rules like any read. Named by its domain: no other host is\nreached, and no credential is ever part of a spec.",
       properties: {
         id: {
-          description: 'Stable within the application: `example-verifier`',
+          description: 'Stable within the agent: `example-verifier`',
           title: 'Id',
           type: 'string',
         },
@@ -1937,12 +2065,12 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['id', 'site'],
-      title: 'AppSignedFetchSite',
+      title: 'AgentSignedFetchSite',
       type: 'object',
     },
-    AppSpaceGrant: {
+    AgentSpaceGrant: {
       additionalProperties: false,
-      description: 'A Space the application may reach.',
+      description: 'A Space the agent may reach.',
       properties: {
         space: {
           description: 'The Space, by its handle or its id',
@@ -1956,10 +2084,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['space'],
-      title: 'AppSpaceGrant',
+      title: 'AgentSpaceGrant',
       type: 'object',
     },
-    AppSpendLimit: {
+    AgentSpendLimit: {
       additionalProperties: false,
       description: 'The most one purchase may cost at a merchant.',
       properties: {
@@ -1975,56 +2103,71 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['amount', 'currency'],
-      title: 'AppSpendLimit',
+      title: 'AgentSpendLimit',
       type: 'object',
     },
-    AppStarter: {
+    AgentSuggestion: {
       additionalProperties: false,
-      description: 'A first message offered to the user.',
+      description:
+        "A first message offered to the user (an application's starter, before).",
       properties: {
-        label: {
-          description: 'What the button says',
-          title: 'Label',
+        text: {
+          description: 'What is sent when it is chosen',
+          minLength: 1,
+          title: 'Text',
           type: 'string',
         },
-        message: {
-          description: 'What is sent when it is chosen',
-          title: 'Message',
+        summary: {
+          default: '',
+          description: 'What its button says; its text when unsaid',
+          title: 'Summary',
           type: 'string',
         },
         category: {
           default: '',
           description:
-            'The heading it is offered under: the starters of one category are shown together, those without one first',
+            'The heading it is offered under: the suggestions of one category are shown together, those without one first',
           title: 'Category',
           type: 'string',
         },
-      },
-      required: ['label', 'message'],
-      title: 'AppStarter',
-      type: 'object',
-    },
-    AppStarterTranslation: {
-      additionalProperties: false,
-      description: 'A starter in another language.',
-      properties: {
-        label: {
+        emoji: {
           default: '',
-          description: 'What the button says',
-          title: 'Label',
+          description: 'An emoji its button shows',
+          title: 'Emoji',
           type: 'string',
         },
-        message: {
+        icon: {
+          default: '',
+          description: 'An icon its button shows, by name',
+          title: 'Icon',
+          type: 'string',
+        },
+      },
+      required: ['text'],
+      title: 'AgentSuggestion',
+      type: 'object',
+    },
+    AgentSuggestionTranslation: {
+      additionalProperties: false,
+      description: 'A suggestion in another language.',
+      properties: {
+        summary: {
+          default: '',
+          description: 'What its button says',
+          title: 'Summary',
+          type: 'string',
+        },
+        text: {
           default: '',
           description: 'What is sent when it is chosen',
-          title: 'Message',
+          title: 'Text',
           type: 'string',
         },
       },
-      title: 'AppStarterTranslation',
+      title: 'AgentSuggestionTranslation',
       type: 'object',
     },
-    AppSurface: {
+    AgentSurface: {
       additionalProperties: false,
       description:
         'The component tree the user meets, over the approved catalog (A2UI).',
@@ -2059,13 +2202,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           type: 'string',
         },
       },
-      title: 'AppSurface',
+      title: 'AgentSurface',
       type: 'object',
     },
-    AppTestCase: {
+    AgentTestCase: {
       additionalProperties: false,
       description:
-        "An example of what the application should do, in plain words.\n\nA case is one message (`ask`) or a short conversation (`turns`): what\nthe person says, chooses and presses, in order, each after the\napplication answered the turn before — and what it should do is judged\non the whole conversation.\n\nWhen plain words are not enough, its code decides it: `code`\nnames the function of the application's `app.py` that is given the\nconversation and says whether it passed — `@app.test` writes it. `expect`\nstill says it in words: without its file, the case is judged by them.",
+        "An example of what the agent should do, in plain words.\n\nA case is one message (`ask`) or a short conversation (`turns`): what\nthe person says, chooses and presses, in order, each after the\nagent answered the turn before — and what it should do is judged\non the whole conversation.\n\nWhen plain words are not enough, its code decides it: `code`\nnames the function of the agent's `app.py` that is given the\nconversation and says whether it passed — `@app.test` writes it. `expect`\nstill says it in words: without its file, the case is judged by them.",
       properties: {
         ask: {
           default: '',
@@ -2078,7 +2221,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'The conversation it is had in, turn by turn, in place of one message: what the person says, chooses and presses',
           items: {
-            $ref: '#/$defs/AppTestTurn',
+            $ref: '#/$defs/AgentTestTurn',
           },
           title: 'Turns',
           type: 'array',
@@ -2100,17 +2243,17 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           description:
             'Text files it is given with what it is asked, each in the message after it',
           items: {
-            $ref: '#/$defs/AppTestFile',
+            $ref: '#/$defs/AgentTestFile',
           },
           title: 'Files',
           type: 'array',
         },
       },
       required: ['expect'],
-      title: 'AppTestCase',
+      title: 'AgentTestCase',
       type: 'object',
     },
-    AppTestFile: {
+    AgentTestFile: {
       additionalProperties: false,
       description:
         'A text file a test gives with what it asks, as a person gives one on its page.',
@@ -2127,13 +2270,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['name', 'text'],
-      title: 'AppTestFile',
+      title: 'AgentTestFile',
       type: 'object',
     },
-    AppTestTurn: {
+    AgentTestTurn: {
       additionalProperties: false,
       description:
-        "One turn of a test's conversation: what the person says, the option of a\nchoice they pick, or an action of its code they press, with its payload.\n\nEach is sent as its page sends it, after the application answered the turn\nbefore: a message, a choice answered in its option's words, an action by\nits name (``@app.action``).",
+        "One turn of a test's conversation: what the person says, the option of a\nchoice they pick, or an action of its code they press, with its payload.\n\nEach is sent as its page sends it, after the agent answered the turn\nbefore: a message, a choice answered in its option's words, an action by\nits name (``@app.action``).",
       properties: {
         say: {
           default: '',
@@ -2162,49 +2305,12 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           type: 'object',
         },
       },
-      title: 'AppTestTurn',
+      title: 'AgentTestTurn',
       type: 'object',
     },
-    AppTests: {
+    AgentTheme: {
       additionalProperties: false,
-      description: 'How the application is verified.',
-      properties: {
-        ready_at: {
-          default: 0.8,
-          description:
-            'The share of tests that has to pass for the application to be ready',
-          maximum: 1,
-          minimum: 0,
-          title: 'Ready At',
-          type: 'number',
-        },
-        evalset: {
-          default: '',
-          description:
-            'An evalset its runs validate against, when one is chosen',
-          title: 'Evalset',
-          type: 'string',
-        },
-        cases: {
-          description: 'Its test conversations',
-          items: {
-            $ref: '#/$defs/AppTestCase',
-          },
-          title: 'Cases',
-          type: 'array',
-        },
-        verified: {
-          $ref: '#/$defs/AppVerified',
-          description:
-            'What was verified live, what runs on recorded data, and what is not verified yet',
-        },
-      },
-      title: 'AppTests',
-      type: 'object',
-    },
-    AppTheme: {
-      additionalProperties: false,
-      description: 'The theme an application runs in by default.',
+      description: 'The theme an agent runs in by default.',
       properties: {
         variant: {
           $ref: '#/$defs/ThemeVariant',
@@ -2226,52 +2332,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['variant'],
-      title: 'AppTheme',
+      title: 'AgentTheme',
       type: 'object',
     },
-    AppTool: {
+    AgentTranslation: {
       additionalProperties: false,
       description:
-        "A tool of the application's own, written in its code: `@app.tool`.\n\nIts agent calls it as any tool; the rules decide each call by what it\n`does` — a rule may name it, by its name alone — and the Canvas lists it.\nWithout its file the agent is not given it.",
-      properties: {
-        name: {
-          description: 'Its name: what the agent calls, and a rule names',
-          pattern: '^[A-Za-z_][A-Za-z0-9_]*$',
-          title: 'Name',
-          type: 'string',
-        },
-        description: {
-          description: 'What it does, for the agent: when to call it',
-          minLength: 1,
-          title: 'Description',
-          type: 'string',
-        },
-        parameters: {
-          additionalProperties: true,
-          description:
-            'The JSON Schema of its arguments, an object; none when unsaid',
-          title: 'Parameters',
-          type: 'object',
-        },
-        does: {
-          description:
-            'What it does, by class of action (`read`, `write`, `send`…): what the rules decide',
-          items: {
-            $ref: '#/$defs/ActionClass',
-          },
-          minItems: 1,
-          title: 'Does',
-          type: 'array',
-        },
-      },
-      required: ['name', 'description', 'does'],
-      title: 'AppTool',
-      type: 'object',
-    },
-    AppTranslation: {
-      additionalProperties: false,
-      description:
-        "What a person reads of an application, in another language.\n\nEach part is keyed by what names it in the spec: a starter by its label,\na category by its words, a setting by its field, a command by its name,\na mode and a profile by their ids. What is not translated is shown in\nthe spec's own words; what is translated is shown, never sent, but a\nstarter's message — the agent is written to in the person's language.",
+        "What a person reads of an agent, in another language.\n\nEach part is keyed by what names it in the spec: a suggestion by its label (its summary, else its text),\na category by its words, a setting by its field, a command by its name,\na mode and a profile by their ids. What is not translated is shown in\nthe spec's own words; what is translated is shown, never sent, but a\nsuggestion's text — the agent is written to in the person's language.",
       properties: {
         name: {
           default: '',
@@ -2285,31 +2352,31 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           title: 'Description',
           type: 'string',
         },
-        welcome: {
+        welcome_message: {
           default: '',
           description: 'What it says first',
-          title: 'Welcome',
+          title: 'Welcome Message',
           type: 'string',
         },
-        starters: {
+        suggestions: {
           additionalProperties: {
-            $ref: '#/$defs/AppStarterTranslation',
+            $ref: '#/$defs/AgentSuggestionTranslation',
           },
-          description: "Its starters and its profiles', by their label",
-          title: 'Starters',
+          description: "Its suggestions and its profiles', by their label",
+          title: 'Suggestions',
           type: 'object',
         },
         categories: {
           additionalProperties: {
             type: 'string',
           },
-          description: "The starters' categories, by their words",
+          description: "The suggestions' categories, by their words",
           title: 'Categories',
           type: 'object',
         },
         settings: {
           additionalProperties: {
-            $ref: '#/$defs/AppFieldTranslation',
+            $ref: '#/$defs/AgentFieldTranslation',
           },
           description: 'The fields of its settings, by name',
           title: 'Settings',
@@ -2325,7 +2392,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         modes: {
           additionalProperties: {
-            $ref: '#/$defs/AppModeTranslation',
+            $ref: '#/$defs/AgentModeTranslation',
           },
           description: 'Its modes, by id',
           title: 'Modes',
@@ -2333,17 +2400,17 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
         profiles: {
           additionalProperties: {
-            $ref: '#/$defs/AppProfileTranslation',
+            $ref: '#/$defs/AgentProfileTranslation',
           },
           description: 'Its profiles, by id',
           title: 'Profiles',
           type: 'object',
         },
       },
-      title: 'AppTranslation',
+      title: 'AgentTranslation',
       type: 'object',
     },
-    AppTrigger: {
+    AgentTrigger: {
       additionalProperties: false,
       description: "What starts a worker's work.",
       properties: {
@@ -2383,10 +2450,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['type'],
-      title: 'AppTrigger',
+      title: 'AgentTrigger',
       type: 'object',
     },
-    AppUploadKind: {
+    AgentUploadKind: {
       additionalProperties: false,
       description: 'A kind of file a person may send, and how large.',
       properties: {
@@ -2409,10 +2476,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['type'],
-      title: 'AppUploadKind',
+      title: 'AgentUploadKind',
       type: 'object',
     },
-    AppUploads: {
+    AgentUploads: {
       additionalProperties: false,
       description:
         'What a person may send in the composer without being asked: images, files, audio.\n\nA file of a kind it does not name, larger than its kind takes, or one too\nmany is refused, in a sentence — by the page before it is sent, and by the\nruntime when it is sent all the same.',
@@ -2420,7 +2487,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         kinds: {
           description: 'The kinds of file it takes, each with its largest size',
           items: {
-            $ref: '#/$defs/AppUploadKind',
+            $ref: '#/$defs/AgentUploadKind',
           },
           minItems: 1,
           title: 'Kinds',
@@ -2436,10 +2503,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         },
       },
       required: ['kinds'],
-      title: 'AppUploads',
+      title: 'AgentUploads',
       type: 'object',
     },
-    AppVerified: {
+    AgentVerified: {
       additionalProperties: false,
       description:
         'What was verified, and how, each in a sentence a person reads.\n\nAn example says it on its card and on its page: what was tried live,\nwhat runs on recorded data instead, and what is not verified yet. Said\nby whoever tried it; nothing here is computed.',
@@ -2469,10 +2536,10 @@ export const APPSPEC_SCHEMA: JsonSchema = {
           type: 'array',
         },
       },
-      title: 'AppVerified',
+      title: 'AgentVerified',
       type: 'object',
     },
-    AppVoice: {
+    AgentVoice: {
       additionalProperties: false,
       description:
         'Its voice: whether it listens, whether it speaks, with which voice, in which language.\n\nOff unless said. What is said becomes a message, and what is heard is the\nanswer the conversation shows: the text stays the truth.',
@@ -2517,7 +2584,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
             "Where its speech runs: `auto`, `device` (the person's browser) or `server` (Datalayer's)",
         },
       },
-      title: 'AppVoice',
+      title: 'AgentVoice',
       type: 'object',
     },
     BalloonDisplay: {
@@ -2528,7 +2595,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     },
     Behaviour: {
       description:
-        'What an application does when it meets an action: the four a person chooses from.',
+        'What an agent does when it meets an action: the four a person chooses from.',
       enum: ['do_it', 'if_asked', 'ask_first', 'leave_to_me'],
       title: 'Behaviour',
       type: 'string',
@@ -2552,14 +2619,14 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       type: 'string',
     },
     EmbedMode: {
-      description: "How an application sits in another product's page.",
+      description: "How an agent sits in another product's page.",
       enum: ['inline', 'bubble', 'panel', 'assistant'],
       title: 'EmbedMode',
       type: 'string',
     },
     EmbeddedDeployment: {
       additionalProperties: false,
-      description: "The application inside another product's page.",
+      description: "The agent inside another product's page.",
       properties: {
         mode: {
           $ref: '#/$defs/EmbedMode',
@@ -2594,7 +2661,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     HostBridge: {
       additionalProperties: false,
       description:
-        "What the host page and the application say to each other.\n\nThe values of the host it reads (`context`: `user`, `page`, or a name of\nthe host's own), through the tool `host_context`; the functions of the\nhost it may call, each through `host_<name>`. Every one of these tools is\ndecided by a rule that names it, as any tool is: one no rule names is\nleft to the person.\n\nWho its user is (`user`): what the page says (`claimed`), or\nonly what the host's server signed (`signed`) — a short token, HS256\nwith the deployment's secret, naming `sub`, `name` and `exp` at most an\nhour away. An application that acts in each user's name, or shows data\nthat is theirs, says `signed`.",
+        "What the host page and the agent say to each other.\n\nThe values of the host it reads (`context`: `user`, `page`, or a name of\nthe host's own), through the tool `host_context`; the functions of the\nhost it may call, each through `host_<name>`. Every one of these tools is\ndecided by a rule that names it, as any tool is: one no rule names is\nleft to the person.\n\nWho its user is (`user`): what the page says (`claimed`), or\nonly what the host's server signed (`signed`) — a short token, HS256\nwith the deployment's secret, naming `sub`, `name` and `exp` at most an\nhour away. An agent that acts in each user's name, or shows data\nthat is theirs, says `signed`.",
       properties: {
         context: {
           description:
@@ -2625,8 +2692,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     },
     HostFunction: {
       additionalProperties: false,
-      description:
-        "A function of the host page the application's agent may call.",
+      description: 'A function of the host page the agent may call.',
       properties: {
         name: {
           description:
@@ -2658,7 +2724,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     },
     HostedDeployment: {
       additionalProperties: false,
-      description: 'The application at an address of its own.',
+      description: 'The agent at an address of its own.',
       properties: {
         visibility: {
           $ref: '#/$defs/Visibility',
@@ -2683,7 +2749,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       type: 'object',
     },
     Layout: {
-      description: 'How the application is laid out.',
+      description: 'How the agent is laid out.',
       enum: ['chat', 'page', 'split'],
       title: 'Layout',
       type: 'string',
@@ -2714,13 +2780,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       type: 'object',
     },
     PairRole: {
-      description: 'Which side of a pair of examples an application is.',
+      description: 'Which side of a pair of examples an agent is.',
       enum: ['business', 'personal_agent'],
       title: 'PairRole',
       type: 'string',
     },
     PapAgents: {
-      description: 'Which personal agents a company application accepts.',
+      description: 'Which personal agents a company agent accepts.',
       enum: ['any', 'registered'],
       title: 'PapAgents',
       type: 'string',
@@ -2747,13 +2813,13 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     },
     PapSignIn: {
       description:
-        'How a person signs in at a company, in the order the application prefers.',
+        'How a person signs in at a company, in the order the agent prefers.',
       enum: ['direct', 'device', 'mediated'],
       title: 'PapSignIn',
       type: 'string',
     },
     RecordItem: {
-      description: 'What an application may keep of what it did.',
+      description: 'What an agent may keep of what it did.',
       enum: [
         'conversations',
         'actions',
@@ -2803,7 +2869,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     UiChoice: {
       additionalProperties: false,
       description:
-        'A UI plugin an agent or an application names, and the renderer it is exposed through, when it is.',
+        'A UI plugin an agent names, and the renderer it is exposed through, when it is.',
       properties: {
         plugin: {
           description: 'A UI plugin of `agentspecs/ui`, by id',
@@ -2875,14 +2941,14 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       type: 'string',
     },
     Visibility: {
-      description: 'Who can open a hosted application.',
+      description: 'Who can open a hosted agent.',
       enum: ['private', 'invited', 'organization', 'link', 'public'],
       title: 'Visibility',
       type: 'string',
     },
     VoiceInput: {
       description:
-        'How a person talks to the application.\n\n`push_to_talk`: the microphone in the composer, clicked or held.\n`hands_free`: a conversation by voice — the composer offers *Talk with\nit*; a turn ends after a short silence and is sent, the answer is said,\nand listening goes on; speaking over the agent stops its voice.\nHands-free implies answers said as they are written (`output: always`).',
+        'How a person talks to the agent.\n\n`push_to_talk`: the microphone in the composer, clicked or held.\n`hands_free`: a conversation by voice — the composer offers *Talk with\nit*; a turn ends after a short silence and is sent, the answer is said,\nand listening goes on; speaking over the agent stops its voice.\nHands-free implies answers said as they are written (`output: always`).',
       enum: ['off', 'push_to_talk', 'hands_free'],
       title: 'VoiceInput',
       type: 'string',
@@ -2902,22 +2968,23 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     },
   },
   additionalProperties: false,
-  description: 'Specification for an application.',
+  description:
+    "Specification for an agent (`schema: agent/v1`): what an application and an agent\nsaid, as one spec. The field mapping from the two former specs is the module's.",
   properties: {
     schema: {
       description: 'The version of the spec itself',
       title: 'Schema',
-      const: 'agent.app/v1',
-      default: 'agent.app/v1',
+      const: 'agent/v1',
+      default: 'agent/v1',
     },
     id: {
-      description: 'Unique application identifier',
+      description: 'Unique agent identifier',
       title: 'Id',
       type: 'string',
     },
     version: {
       default: '0.0.1',
-      description: 'Application version',
+      description: 'Agent version',
       title: 'Version',
       type: 'string',
     },
@@ -2927,13 +2994,21 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       type: 'string',
     },
     kind: {
-      $ref: '#/$defs/AppKind',
-      description: '`chat`, `widget`, `decision` or `worker`',
+      $ref: '#/$defs/AgentKind',
+      default: 'chat',
+      description: '`chat` (when unsaid), `widget`, `decision` or `worker`',
     },
     description: {
       default: '',
       description: 'What it does, in a sentence',
       title: 'Description',
+      type: 'string',
+    },
+    tagline: {
+      default: '',
+      description:
+        'What it does on its own, in one line: under its name in a list',
+      title: 'Tagline',
       type: 'string',
     },
     owner: {
@@ -2942,23 +3017,52 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       title: 'Owner',
       type: 'string',
     },
-    agent: {
+    domain: {
       default: '',
       description:
-        'The agent or the Cog that does the work, `id` or `id:version`',
-      title: 'Agent',
+        'The domain it is grouped under in the gallery (`earth-observation`)',
+      title: 'Domain',
       type: 'string',
     },
-    team: {
+    extends: {
       default: '',
-      description: 'Or a team of them, `id` or `id:version`',
-      title: 'Team',
+      description:
+        'The agent it builds on, `id` or `id:version`: it is that agent with what it says over it (lists add, mappings merge, scalars override, an explicit `null` resets; `agentspecs.compose`)',
+      title: 'Extends',
       type: 'string',
     },
-    instructions: {
+    includes: {
+      description:
+        'Fragments whose capability it takes (`fragments/`), `id:version`',
+      items: {
+        type: 'string',
+      },
+      title: 'Includes',
+      type: 'array',
+    },
+    system_prompt: {
       default: '',
-      description: 'What this application tells its agent, on top of its own',
-      title: 'Instructions',
+      description: 'Its system prompt',
+      title: 'System Prompt',
+      type: 'string',
+    },
+    system_prompt_prepend: {
+      default: '',
+      description: 'Said before the system prompt of the agent it extends',
+      title: 'System Prompt Prepend',
+      type: 'string',
+    },
+    system_prompt_append: {
+      default: '',
+      description:
+        'Said after the system prompt of the agent it extends: what an application told its agent on top of its own (`instructions`, before)',
+      title: 'System Prompt Append',
+      type: 'string',
+    },
+    system_prompt_codemode_addons: {
+      default: '',
+      description: 'What its system prompt says besides when codemode is on',
+      title: 'System Prompt Codemode Addons',
       type: 'string',
     },
     model: {
@@ -2967,8 +3071,60 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       title: 'Model',
       type: 'string',
     },
+    model_additionals: {
+      description: 'Other models of the catalogue it may be switched to',
+      items: {
+        type: 'string',
+      },
+      title: 'Model Additionals',
+      type: 'array',
+    },
+    model_config: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: "The model's configuration: `temperature`, `max_tokens`",
+      title: 'Model Config',
+    },
+    inference_provider: {
+      default: 'local',
+      description:
+        "`local` (the model provider, called directly) or `datalayer` (Datalayer's AI inference)",
+      enum: ['local', 'datalayer'],
+      title: 'Inference Provider',
+      type: 'string',
+    },
+    goal: {
+      default: '',
+      description: "What it works toward; a worker's is said",
+      title: 'Goal',
+      type: 'string',
+    },
+    mcp_servers: {
+      description:
+        "The MCP servers it reaches: each a ref (`tavily:0.0.1`, read, in the builder's name, every tool) or `{server, access, as, only}` (an application's `connections`, before)",
+      items: {
+        anyOf: [
+          {
+            type: 'string',
+          },
+          {
+            $ref: '#/$defs/AgentConnection',
+          },
+        ],
+      },
+      title: 'Mcp Servers',
+      type: 'array',
+    },
     skills: {
-      description: "Skills it adds to its agent's",
+      description: 'Skills of the catalogue, `id:version`',
       items: {
         type: 'string',
       },
@@ -2976,21 +3132,79 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       type: 'array',
     },
     backend_tools: {
-      description: "Backend tools of the catalogue it adds to its agent's",
+      description:
+        'Backend tools of the catalogue (`backend-tools/`), `id:version`',
       items: {
         type: 'string',
       },
       title: 'Backend Tools',
       type: 'array',
     },
-    tools: {
+    frontend_tools: {
       description:
-        'Tools of its own, written in its code (`@app.tool`): the agent calls them, rules decide them',
+        'Frontend tools of the catalogue (`frontend-tools/`): run on the page',
       items: {
-        $ref: '#/$defs/AppTool',
+        type: 'string',
       },
-      title: 'Tools',
+      title: 'Frontend Tools',
       type: 'array',
+    },
+    frontend_render_tools: {
+      description:
+        'Bindings of backend tools to the frontend renderers that draw them, by `tool`',
+      items: {
+        additionalProperties: true,
+        type: 'object',
+      },
+      title: 'Frontend Render Tools',
+      type: 'array',
+    },
+    code_tools: {
+      description:
+        "Tools of its own, written in its code (`@app.tool`): the agent calls them, rules decide them (an application's `tools`, before)",
+      items: {
+        $ref: '#/$defs/AgentCodeTool',
+      },
+      title: 'Code Tools',
+      type: 'array',
+    },
+    mcp_server_tools: {
+      description:
+        "Per-tool settings of its MCP servers' tools, their approvals",
+      items: {
+        additionalProperties: true,
+        type: 'object',
+      },
+      title: 'Mcp Server Tools',
+      type: 'array',
+    },
+    disable_tool_approvals: {
+      default: false,
+      description: 'Whether its tool calls need no approval',
+      title: 'Disable Tool Approvals',
+      type: 'boolean',
+    },
+    envvars: {
+      description:
+        'The secrets and variables it needs (`env-vars/`), `NAME:version`',
+      items: {
+        type: 'string',
+      },
+      title: 'Envvars',
+      type: 'array',
+    },
+    optional: {
+      anyOf: [
+        {
+          $ref: '#/$defs/AgentOptional',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description:
+        'What it starts without when its secrets are not set up — MCP servers, skills, backend tools — and groups of which one at least must be',
     },
     openapi: {
       anyOf: [
@@ -3004,7 +3218,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       ],
       default: null,
       description:
-        "What it answers when called, as an OpenAPI 3.1 document: each operation's `summary` and `description` its instruction to the agent, its JSON request body and parameters its inputs, its `200` JSON schema what the agent answers. Its MCP tools, its REST endpoints and its Personal Agent Protocol operations (`x-pap`) all come from it. Without it, the application answers one operation, `ask`. In a file, a path relative to the spec",
+        "What it answers when called, as an OpenAPI 3.1 document: each operation's `summary` and `description` its instruction to the agent, its JSON request body and parameters its inputs, its `200` JSON schema what the agent answers. Its MCP tools, its REST endpoints and its Personal Agent Protocol operations (`x-pap`) all come from it. Without it, the agent answers one operation, `ask`. In a file, a path relative to the spec",
       title: 'Openapi',
     },
     context: {
@@ -3024,13 +3238,12 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       title: 'Contents',
       type: 'array',
     },
-    connections: {
-      description: 'What it reaches',
-      items: {
-        $ref: '#/$defs/AppConnection',
-      },
-      title: 'Connections',
-      type: 'array',
+    transport: {
+      default: '',
+      description:
+        'How a page reaches it: `vercel-ai`, `ag-ui`, `a2a` or `acp` (`protocol`, before); `protocols` says what it speaks to the world',
+      title: 'Transport',
+      type: 'string',
     },
     protocols: {
       description:
@@ -3043,7 +3256,7 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     },
     ui: {
       description:
-        "Its UI plugins, added to its agent's: its agent's `ui` first, then these, each plugin once, an entry here replacing its agent's for the same plugin. Each `{plugin, renderer}`: a plugin of `agentspecs/ui`, each once, and the renderer of `agentspecs/ui-renderers` it is exposed through, when it is — one the plugin may be exposed through, and one that is not enabled only while the application is not offered. Its chat has the Composer button (`composer-portal`) in its toolbar besides, listed or not, unless `interface.composer_portal_disabled` leaves it out; and the plugins manager's button (`plugin-manager`) in its footer, listed or not, unless `interface.plugin_manager_disabled` leaves it out",
+        "Its UI plugins, added to those of the agent it extends: that agent's `ui` first, then these, each plugin once, an entry here replacing that agent's for the same plugin. Each `{plugin, renderer}`: a plugin of `agentspecs/ui`, each once, and the renderer of `agentspecs/ui-renderers` it is exposed through, when it is — one the plugin may be exposed through, and one that is not enabled only while the agent is not offered. Its chat has the Composer button (`composer-portal`) in its toolbar besides, listed or not, unless `interface.composer_portal_disabled` leaves it out; and the plugins manager's button (`plugin-manager`) in its footer, listed or not, unless `interface.plugin_manager_disabled` leaves it out",
       items: {
         $ref: '#/$defs/UiChoice',
       },
@@ -3051,27 +3264,27 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       type: 'array',
     },
     pap: {
-      $ref: '#/$defs/AppPap',
+      $ref: '#/$defs/AgentPap',
       description:
         'Personal Agent Protocol: companies it works with, or being one',
     },
     pact: {
-      $ref: '#/$defs/AppPact',
+      $ref: '#/$defs/AgentPact',
       description: 'PACT: businesses it asks for each person',
     },
     commerce: {
-      $ref: '#/$defs/AppCommerce',
+      $ref: '#/$defs/AgentCommerce',
       description: 'UCP and ACP: merchants it shops at for each person',
     },
     signed_fetch: {
-      $ref: '#/$defs/AppSignedFetch',
+      $ref: '#/$defs/AgentSignedFetch',
       description:
         'Web Bot Auth: the sites it reads pages of, GET only, each request signed with its key',
     },
     pair: {
       anyOf: [
         {
-          $ref: '#/$defs/AppPair',
+          $ref: '#/$defs/AgentPair',
         },
         {
           type: 'null',
@@ -3082,74 +3295,134 @@ export const APPSPEC_SCHEMA: JsonSchema = {
         'One of a pair of examples: a PACT business, or the personal agent that asks it',
     },
     a2a: {
-      $ref: '#/$defs/AppA2A',
+      $ref: '#/$defs/AgentA2A',
       description: 'A2A: the extensions its Agent Card advertises',
     },
     rules: {
       description: 'When it acts alone, and when it asks',
       items: {
-        $ref: '#/$defs/AppRule',
+        $ref: '#/$defs/AgentRule',
       },
       title: 'Rules',
       type: 'array',
     },
     permissions: {
-      $ref: '#/$defs/AppPermissions',
+      $ref: '#/$defs/AgentPermissions',
       description:
         'What else it may reach: Spaces, its computer. Nothing, unless said',
     },
+    welcome_message: {
+      default: '',
+      description:
+        "What it says first (an application's `interface.welcome`, before)",
+      title: 'Welcome Message',
+      type: 'string',
+    },
+    welcome_notebook: {
+      default: '',
+      description: 'A Jupyter notebook shown when it is created',
+      title: 'Welcome Notebook',
+      type: 'string',
+    },
+    welcome_document: {
+      default: '',
+      description: 'A Lexical document shown when it is created',
+      title: 'Welcome Document',
+      type: 'string',
+    },
+    suggestions: {
+      description:
+        "First messages offered to the user (an application's `interface.starters`, before)",
+      items: {
+        $ref: '#/$defs/AgentSuggestion',
+      },
+      title: 'Suggestions',
+      type: 'array',
+    },
+    voice: {
+      $ref: '#/$defs/AgentVoice',
+      description:
+        "Its voice: whether it listens and speaks, with which voice, in which language (off unless said; an application's `interface.voice`, before)",
+    },
     interface: {
-      $ref: '#/$defs/AppInterface',
+      $ref: '#/$defs/AgentInterface',
       description: 'What the user sees',
     },
-    tests: {
-      $ref: '#/$defs/AppTests',
-      description: 'How it is verified',
+    evals: {
+      $ref: '#/$defs/AgentEvals',
+      description:
+        "How it is verified: its test conversations and its suites (an application's `tests`, before)",
     },
     record: {
-      $ref: '#/$defs/AppRecord',
+      $ref: '#/$defs/AgentRecord',
       description: 'What is kept of what it did',
     },
     checks: {
-      $ref: '#/$defs/AppChecks',
+      $ref: '#/$defs/AgentChecks',
       description: 'Optional checks from the catalogue',
     },
     deployment: {
-      $ref: '#/$defs/AppDeployment',
+      $ref: '#/$defs/AgentDeployment',
       description: 'Where it goes',
     },
-    goal: {
-      default: '',
-      description: 'For a worker: what it works toward',
-      title: 'Goal',
-      type: 'string',
-    },
     triggers: {
-      description: 'For a worker: what starts its work',
+      description:
+        'What starts its work besides a person: a worker says one at least',
       items: {
-        $ref: '#/$defs/AppTrigger',
+        $ref: '#/$defs/AgentTrigger',
       },
       title: 'Triggers',
       type: 'array',
     },
     memory: {
       default: '',
-      description: 'A memory of the catalogue, when it remembers',
+      description:
+        'A memory of the catalogue (`mem0`, `ephemeral`), when it remembers',
       title: 'Memory',
       type: 'string',
     },
+    memory_config: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: "Its memory backend's own configuration",
+      title: 'Memory Config',
+    },
     notifications: {
-      description: 'Where an approval reaches a person',
+      description:
+        'Where an approval reaches a person: channels of `notifications/`',
       items: {
         type: 'string',
       },
       title: 'Notifications',
       type: 'array',
     },
+    notification_addresses: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description:
+        "Addresses its reports are sent to, `email` and `slack` (an agent's `notifications`, before)",
+      title: 'Notification Addresses',
+    },
     decision: {
       anyOf: [
         {
-          $ref: '#/$defs/AppDecision',
+          $ref: '#/$defs/AgentDecision',
         },
         {
           type: 'null',
@@ -3159,9 +3432,239 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       description: 'For a decision: what it decides',
     },
     samples: {
-      $ref: '#/$defs/AppSamples',
+      $ref: '#/$defs/AgentSamples',
       description:
         "What it is tried on before it is anybody's: published with it by Datalayer, read only",
+    },
+    decider: {
+      default: '',
+      description:
+        "Who it asks to decide: a spec of the decisions catalogue, `id:version` (`jev:0.0.1`), which brings the `decide` backend tool (an agent's `decisions`, before)",
+      title: 'Decider',
+      type: 'string',
+    },
+    harness: {
+      default: 'pydantic-ai',
+      description: 'Which agent framework turns its loop (`harnesses/`)',
+      title: 'Harness',
+      type: 'string',
+    },
+    runtime_engine: {
+      default: '',
+      description:
+        "What runs and hosts it (`runtime-engines/`); the catalogue's first when unsaid",
+      title: 'Runtime Engine',
+      type: 'string',
+    },
+    sandbox_variant: {
+      default: '',
+      description: 'The sandbox its code runs in: `eval`, `jupyter-server`…',
+      title: 'Sandbox Variant',
+      type: 'string',
+    },
+    environment_name: {
+      default: '',
+      description: 'The runtime environment it is launched in',
+      title: 'Environment Name',
+      type: 'string',
+    },
+    identity: {
+      default: '',
+      description:
+        'Who it acts as: an Identity of the catalogue (`identities/`)',
+      title: 'Identity',
+      type: 'string',
+    },
+    delegable: {
+      description: 'The work it can be delegated, by capability id',
+      items: {
+        additionalProperties: true,
+        type: 'object',
+      },
+      title: 'Delegable',
+      type: 'array',
+    },
+    subagents: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'The specialists it may delegate to',
+      title: 'Subagents',
+    },
+    codemode: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'Codemode: `enabled` and its settings',
+      title: 'Codemode',
+    },
+    capabilities: {
+      anyOf: [
+        {
+          items: {
+            additionalProperties: true,
+            type: 'object',
+          },
+          type: 'array',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'pydantic-ai capability configurations',
+      title: 'Capabilities',
+    },
+    guardrails: {
+      anyOf: [
+        {
+          items: {
+            additionalProperties: true,
+            type: 'object',
+          },
+          type: 'array',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'Its guardrails, budgets included',
+      title: 'Guardrails',
+    },
+    output: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'What it delivers: formats, a template',
+      title: 'Output',
+    },
+    advanced: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description:
+        'Limits: `cost_limit`, `time_limit`, `max_iterations`, `validation`',
+      title: 'Advanced',
+    },
+    checkpoints: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'Conversation checkpoints',
+      title: 'Checkpoints',
+    },
+    authorization_policy: {
+      default: '',
+      description: 'Its authorization policy',
+      title: 'Authorization Policy',
+      type: 'string',
+    },
+    policy: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description:
+        'Its own ask of the Shield: `shield.egress`, `shield.ingress`',
+      title: 'Policy',
+    },
+    pre_hooks: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'Pre-launch hooks: `packages`, `sandbox`',
+      title: 'Pre Hooks',
+    },
+    post_hooks: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'Post-stop hooks: `sandbox`',
+      title: 'Post Hooks',
+    },
+    tool_hooks: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'Per-tool-call hooks',
+      title: 'Tool Hooks',
+    },
+    parameters: {
+      anyOf: [
+        {
+          additionalProperties: true,
+          type: 'object',
+        },
+        {
+          type: 'null',
+        },
+      ],
+      default: null,
+      description: 'The JSON Schema of its launch parameters',
+      title: 'Parameters',
     },
     enabled: {
       default: true,
@@ -3169,10 +3672,17 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       title: 'Enabled',
       type: 'boolean',
     },
+    listed: {
+      default: true,
+      description:
+        'Whether the pickers offer it: an enabled agent that is not listed runs by id, without being offered',
+      title: 'Listed',
+      type: 'boolean',
+    },
     unavailable_because: {
       default: '',
       description:
-        'Why it is not offered today, in a sentence its page shows: said when `enabled` is false, and only then',
+        'Why it is not offered today, in a sentence its page shows: said only when `enabled` is false',
       title: 'Unavailable Because',
       type: 'string',
     },
@@ -3184,16 +3694,21 @@ export const APPSPEC_SCHEMA: JsonSchema = {
       type: 'array',
     },
     icon: {
-      default: 'apps',
-      description: 'Icon identifier',
+      default: '',
+      description: "Icon identifier, an Octicon's name",
       title: 'Icon',
       type: 'string',
     },
     emoji: {
       default: '👀',
-      description:
-        'Its face: one emoji, shown wherever the application appears',
+      description: 'Its face: one emoji, shown wherever the agent appears',
       title: 'Emoji',
+      type: 'string',
+    },
+    color: {
+      default: '',
+      description: 'Its theme colour, by name or hex code',
+      title: 'Color',
       type: 'string',
     },
     avatar: {
@@ -3216,15 +3731,15 @@ export const APPSPEC_SCHEMA: JsonSchema = {
     presentation: {
       default: '',
       description:
-        'What it is, as one Markdown document, for a page that presents it beside its conversation (a panel a host adds to the application): a paragraph, a bullet list of what it does, a note wholly in emphasis, and a paragraph of links for its actions, the main one in bold. Its name and its emoji are the heading above it; raw HTML and headings are refused. Nothing is presented when unsaid',
+        'What it is, as one Markdown document, for a page that presents it beside its conversation (a panel a host adds to the agent): a paragraph, a bullet list of what it does, a note wholly in emphasis, and a paragraph of links for its actions, the main one in bold. Its name and its emoji are the heading above it; raw HTML and headings are refused. Nothing is presented when unsaid',
       maxLength: 4000,
       title: 'Presentation',
       type: 'string',
     },
   },
-  required: ['id', 'name', 'kind'],
-  title: 'Appspec',
+  required: ['id', 'name'],
+  title: 'Agentspec',
   type: 'object',
   $schema: 'https://json-schema.org/draft/2020-12/schema',
-  $id: 'https://agentspecs.datalayer.tech/schemas/agent.app/v1.json',
+  $id: 'https://agentspecs.datalayer.tech/schemas/agent/v1.json',
 };

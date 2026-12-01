@@ -3,7 +3,7 @@
 
 """Importing the `agentspecs` package from the clone the specs are read from.
 
-Frames and Cogs are resolved by `agentspecs` itself — inheritance, composition
+Frames and agents are resolved by `agentspecs` itself — inheritance, composition
 and rendering are its rules (agentspecs >= 0.0.12) — so the generators import
 it rather than restate them. From the clone `make specs` checked out, not from
 whatever `agentspecs` happens to be installed: the YAML and the code that
@@ -33,7 +33,7 @@ def import_from_clone(specs_dir: Path, module: str) -> ModuleType:
     if not (package / module).exists() and not (package / f"{module}.py").exists():
         raise SystemExit(
             f"Error: agentspecs.{module} not found in {package} — the clone is "
-            "older than the generators (Frames and Cogs need agentspecs >= 0.0.12, "
+            "older than the generators (Frames need agentspecs >= 0.0.12, "
             "the marks of the catalogues >= 0.0.31)"
         )
     for name in [

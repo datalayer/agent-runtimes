@@ -6,7 +6,7 @@
 Generate Python and TypeScript code from YAML Op, Guard, Gate and Track specifications.
 
 The accountability plane of agentspecs (>= 0.0.14): Guards check, Gates
-decide, Tracks record, and an Op orchestrates Cogs under a validation
+decide, Tracks record, and an Op orchestrates agents under a validation
 strategy made of the three. One YAML per spec under ``agentspecs/guards``,
 ``gates``, ``tracks`` and ``ops``.
 
@@ -85,7 +85,7 @@ KINDS: dict[str, dict[str, str]] = {
         "One": "Identity",
         "Many": "Identities",
         "title": "Identity Catalog.",
-        "about": "Who is acting when an agent acts: a person, an agent, an application, an\norganization, a visitor or a service, issued by Datalayer IAM, the Personal Agent\nProtocol, Amazon Bedrock AgentCore Identity or an organization's OIDC provider;\nhow each proves it, the token it holds, where its third-party credentials are kept.",
+        "about": "Who is acting when an agent acts: a person, an agent, an agent, an\norganization, a visitor or a service, issued by Datalayer IAM, the Personal Agent\nProtocol, Amazon Bedrock AgentCore Identity or an organization's OIDC provider;\nhow each proves it, the token it holds, where its third-party credentials are kept.",
     },
     "ops": {
         "model": "OpSpec",
@@ -94,7 +94,7 @@ KINDS: dict[str, dict[str, str]] = {
         "one": "op",
         "One": "Op",
         "title": "Op Catalog.",
-        "about": "Orchestrated, supervised workflows: Cogs, and how their work is verified.\nEvery Op is resolved: its Guards, its Gates and its Track are in it.",
+        "about": "Orchestrated, supervised workflows: agents, and how their work is verified.\nEvery Op is resolved: its Guards, its Gates and its Track are in it.",
     },
 }
 

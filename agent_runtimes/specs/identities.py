@@ -3,7 +3,7 @@
 """
 Identity Catalog.
 
-Who is acting when an agent acts: a person, an agent, an application, an
+Who is acting when an agent acts: a person, an agent, an agent, an
 organization, a visitor or a service, issued by Datalayer IAM, the Personal Agent
 Protocol, Amazon Bedrock AgentCore Identity or an organization's OIDC provider;
 how each proves it, the token it holds, where its third-party credentials are kept.

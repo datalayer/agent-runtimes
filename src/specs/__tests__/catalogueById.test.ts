@@ -7,8 +7,8 @@
  * Code reads a catalogue entry by its id, never by a version-named constant
  * (decided 14 October 2026).
  *
- * `make specs` still generates `SALES_APP_0_0_3` and the like, for anyone
- * outside, but code here reads `APP_CATALOGUE['sales']`, `TEAM_SPECS[...]`,
+ * `make specs` still generates `SALES_AGENT_0_0_3` and the like, for anyone
+ * outside, but code here reads `AGENT_CATALOGUE['sales']`, `TEAM_SPECS[...]`,
  * `SCENE_CATALOGUE[...]` or `AGENTSPECS[...]`, so a version bump touches no
  * caller. Generated files (`src/specs/**` but its tests) and the generated
  * typedoc pages are not read.
@@ -23,7 +23,7 @@ const ROOT = resolve(__dirname, '../../..');
 /** The hand-written TypeScript roots of the repository. */
 const SOURCE_ROOTS = ['src', 'examples/nextjs', 'docs/src', 'e2e', 'pictures'];
 
-/** A version-named constant: `SALES_APP_0_0_3`, `JUPYTER_TEAM_SPEC_0_0_1`. */
+/** A version-named constant: `SALES_AGENT_0_0_3`, `JUPYTER_TEAM_SPEC_0_0_1`. */
 const VERSION_NAMED = /\b[A-Z][A-Z0-9_]*_\d+_\d+_\d+\b/g;
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'lib', 'dist', 'build']);
@@ -82,14 +82,14 @@ describe('catalogue entries are read by id', () => {
   it('catches a version-named constant and lets a model id through', () => {
     const named = (text: string) =>
       [...withoutStrings(text).matchAll(VERSION_NAMED)].map(([name]) => name);
-    expect(named("import { SALES_APP_0_0_3 } from '../specs/apps';")).toEqual([
-      'SALES_APP_0_0_3',
-    ]);
+    expect(
+      named("import { SALES_AGENT_0_0_3 } from '../specs/agentCatalogue';"),
+    ).toEqual(['SALES_AGENT_0_0_3']);
     expect(named('const team = SALES_AND_ACCOUNTING_TEAM_SPEC_0_0_1;')).toEqual(
       ['SALES_AND_ACCOUNTING_TEAM_SPEC_0_0_1'],
     );
-    expect(named("const app = APP_CATALOGUE['sales'];")).toEqual([]);
-    expect(named("expect(code).toContain('SALES_APP_0_0_3');")).toEqual([]);
+    expect(named("const agent = AGENT_CATALOGUE['sales'];")).toEqual([]);
+    expect(named("expect(code).toContain('SALES_AGENT_0_0_3');")).toEqual([]);
     expect(
       named('AIModels.BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0'),
     ).toEqual([]);

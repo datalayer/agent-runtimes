@@ -4,33 +4,33 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { APP_CATALOGUE } from '../apps';
+import { AGENT_CATALOGUE } from '../agentCatalogue';
 import { BATTLE_CATALOGUE } from '../battles';
 import {
   hasOverrides,
   overridesWords,
-  withAppOverrides,
-} from '../appOverrides';
+  withAgentOverrides,
+} from '../agentOverrides';
 
-describe('an application overridden on stage', () => {
-  const app = Object.values(APP_CATALOGUE)[0];
+describe('an agent overridden on stage', () => {
+  const app = Object.values(AGENT_CATALOGUE)[0];
 
-  it('is the same application when nothing is overridden', () => {
-    expect(withAppOverrides(app, undefined)).toBe(app);
-    expect(withAppOverrides(app, {})).toBe(app);
+  it('is the same agent when nothing is overridden', () => {
+    expect(withAgentOverrides(app, undefined)).toBe(app);
+    expect(withAgentOverrides(app, {})).toBe(app);
     expect(hasOverrides({ skills: [] })).toBe(false);
     expect(overridesWords({})).toBe('');
   });
 
   it('answers with the model said, keeps the rest, and says what changed', () => {
-    const played = withAppOverrides(app, {
+    const played = withAgentOverrides(app, {
       model: 'alibaba:qwen-max',
       skills: ['pdf'],
     });
     expect(played).not.toBe(app);
     expect(played.model).toBe('alibaba:qwen-max');
     expect(played.skills).toEqual(['pdf']);
-    expect(played.instructions).toBe(app.instructions);
+    expect(played.systemPrompt).toBe(app.systemPrompt);
     expect(played.id).toBe(app.id);
     expect(
       overridesWords({ model: 'alibaba:qwen-max', instructions: 'Be brief.' }),

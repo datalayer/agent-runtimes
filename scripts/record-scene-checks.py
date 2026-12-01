@@ -6,9 +6,9 @@
 
 One validation over the three — what the spec editor
 refuses, the stage refuses and ``agent`` refuses, in the same words. The
-browser's half is ``src/apps/apps/sceneChecks.ts``; this script
+browser's half is ``src/agents/agents/sceneChecks.ts``; this script
 writes down what agentspecs itself says of the same scenes, and
-``src/apps/__tests__/scene-checks.test.ts`` holds it to it sentence by
+``src/agents/__tests__/scene-checks.test.ts`` holds it to it sentence by
 sentence. Two copies of a rule drift unless something compares them.
 
 Each case is a scene as a person writes it, in agentspecs' own spelling, so
@@ -17,7 +17,7 @@ the table also exercises the editor's reader (``sceneOfYaml``).
 Usage:
     python3 scripts/record-scene-checks.py \
       --agentspecs agentspecs \
-      --output src/apps/__tests__/fixtures/sceneCheckCases.json
+      --output src/agents/__tests__/fixtures/sceneCheckCases.json
 """
 
 from __future__ import annotations

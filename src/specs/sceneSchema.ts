@@ -10,7 +10,7 @@
  * @module specs/sceneSchema
  */
 
-import type { JsonSchema } from './appspecSchema';
+import type { JsonSchema } from './agentspecSchema';
 
 export const SCENE_SCHEMA: JsonSchema = {
   $defs: {
@@ -20,24 +20,7 @@ export const SCENE_SCHEMA: JsonSchema = {
       title: 'ActionClass',
       type: 'string',
     },
-    AnswerKind: {
-      description: 'What kind of answer comes back, and what the page shows.',
-      enum: [
-        'words',
-        'table',
-        'chart',
-        'notebook',
-        'map',
-        'file',
-        'image',
-        'sources',
-        'choice',
-        'approval',
-      ],
-      title: 'AnswerKind',
-      type: 'string',
-    },
-    AppVerified: {
+    AgentVerified: {
       additionalProperties: false,
       description:
         'What was verified, and how, each in a sentence a person reads.\n\nAn example says it on its card and on its page: what was tried live,\nwhat runs on recorded data instead, and what is not verified yet. Said\nby whoever tried it; nothing here is computed.',
@@ -67,8 +50,25 @@ export const SCENE_SCHEMA: JsonSchema = {
           type: 'array',
         },
       },
-      title: 'AppVerified',
+      title: 'AgentVerified',
       type: 'object',
+    },
+    AnswerKind: {
+      description: 'What kind of answer comes back, and what the page shows.',
+      enum: [
+        'words',
+        'table',
+        'chart',
+        'notebook',
+        'map',
+        'file',
+        'image',
+        'sources',
+        'choice',
+        'approval',
+      ],
+      title: 'AnswerKind',
+      type: 'string',
     },
     Backdrop: {
       description:
@@ -138,7 +138,7 @@ export const SCENE_SCHEMA: JsonSchema = {
     SceneActor: {
       additionalProperties: false,
       description:
-        'Somebody on a scripted scene: a person, an application, a company — never a team member.',
+        'Somebody on a scripted scene: a person, an agent, a company — never a team member.',
       properties: {
         id: {
           description: 'Its id, as the lines name it',
@@ -341,17 +341,17 @@ export const SCENE_SCHEMA: JsonSchema = {
     SceneCastMember: {
       additionalProperties: false,
       description:
-        'A member of the cast.\n\nOn a staged team, it names a member of the team (`member`) and says only\nhow it appears here (`persona`) and what it is for in this scene\n(`brief`). Written inline — a scene with no `team` — it is the member:\nwhat it is (`app`, `ref` or `server`), its `role`, where it `runs_in`\nand whom it `talks_to`, as a team member says them.',
+        'A member of the cast.\n\nOn a staged team, it names a member of the team (`member`) and says only\nhow it appears here (`persona`) and what it is for in this scene\n(`brief`). Written inline — a scene with no `team` — it is the member:\nwhat it is (`agent`, `ref` or `server`), its `role`, where it `runs_in`\nand whom it `talks_to`, as a team member says them.',
       properties: {
         member: {
           description: 'Its id: in the team, or in this cast',
           title: 'Member',
           type: 'string',
         },
-        app: {
+        agent: {
           default: '',
-          description: 'Inline: the application it is, `id` or `id:version`',
-          title: 'App',
+          description: 'Inline: the agent it is, `id` or `id:version`',
+          title: 'Agent',
           type: 'string',
         },
         ref: {
@@ -405,14 +405,14 @@ export const SCENE_SCHEMA: JsonSchema = {
         brief: {
           default: '',
           description:
-            "What it is for in this scene, over its application's instructions",
+            "What it is for in this scene, over its agent's instructions",
           title: 'Brief',
           type: 'string',
         },
         overrides: {
           additionalProperties: true,
           description:
-            'What it plays differently of its application here: `model`, `instructions`, `skills`, `context`',
+            'What it plays differently of its agent here: `model`, `instructions`, `skills`, `context`',
           title: 'Overrides',
           type: 'object',
         },
@@ -619,14 +619,13 @@ export const SCENE_SCHEMA: JsonSchema = {
       properties: {
         name: {
           default: '',
-          description:
-            "The name the audience sees; its application's when unsaid",
+          description: "The name the audience sees; its agent's when unsaid",
           title: 'Name',
           type: 'string',
         },
         face: {
           default: '',
-          description: "One emoji; its application's when unsaid",
+          description: "One emoji; its agent's when unsaid",
           title: 'Face',
           type: 'string',
         },
@@ -701,7 +700,7 @@ export const SCENE_SCHEMA: JsonSchema = {
           description: 'A recording, for when it cannot play live',
         },
         verified: {
-          $ref: '#/$defs/AppVerified',
+          $ref: '#/$defs/AgentVerified',
           description:
             'What was verified live, what runs on recorded data, and what is not verified yet',
         },
@@ -932,7 +931,7 @@ export const SCENE_SCHEMA: JsonSchema = {
           $ref: '#/$defs/TeamProtocol',
           default: 'a2a',
           description:
-            'The protocol it is asked over: `a2a` to an agent, an application or a harness, `acp` to a harness, `mcp` to a server',
+            'The protocol it is asked over: `a2a` to an agent or a harness, `acp` to a harness, `mcp` to a server',
         },
       },
       required: ['member'],
@@ -941,7 +940,7 @@ export const SCENE_SCHEMA: JsonSchema = {
     },
     TeamPlace: {
       description:
-        "Where a member's loop turns.\n\nA team of applications can be split between the person's page and a\nruntime: what reads the person's screen and talks to them turns in their\nbrowser, what reaches a company's systems turns on a runtime, where its\nconnections and its credentials are.",
+        "Where a member's loop turns.\n\nA team of agents can be split between the person's page and a\nruntime: what reads the person's screen and talks to them turns in their\nbrowser, what reaches a company's systems turns on a runtime, where its\nconnections and its credentials are.",
       enum: ['browser', 'runtime'],
       title: 'TeamPlace',
       type: 'string',

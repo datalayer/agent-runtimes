@@ -5,12 +5,12 @@
 """
 Generate Python and TypeScript code from YAML UI specifications.
 
-A UI spec is one Reactor plugin of this package (``src/apps/plugins/``) a
+A UI spec is one Reactor plugin of this package (``src/agents/plugins/``) a
 Maker composes an interface with (R8): its registered name, its
 Contributions, the Contribution Points it offers, its settings, the visual
 components it renders and the UI renderers it may be exposed
 through (``agentspecs/ui-renderers``, ``generate_ui_renderers.py``). One YAML
-per plugin under ``agentspecs/ui``; an agent's or an application's ``ui``
+per plugin under ``agentspecs/ui``; an agent's or an agent's ``ui``
 names plugins, each with its renderer.
 
 Usage:
@@ -166,7 +166,7 @@ def _py_calls(specs: list[dict[str, Any]]) -> list[str]:
         "# The components as typed calls",
         "# " + "=" * 76,
         "",
-        '#: A property bound to what the application publishes or takes: ``{"path": "/runs"}``.',
+        '#: A property bound to what the agent publishes or takes: ``{"path": "/runs"}``.',
         "Bound = Mapping[str, str]",
         "",
         "",
@@ -174,9 +174,9 @@ def _py_calls(specs: list[dict[str, Any]]) -> list[str]:
         '    """Every component of the catalog as a typed call: ``app.ui.table("runs", columns=[...])``.',
         "",
         "    Each places the node the Canvas and the YAML write, through",
-        "    `Application.component`, which checks it against the same JSON Schema; an",
+        "    `Agent.component`, which checks it against the same JSON Schema; an",
         "    IDE completes its properties, and a type checker refuses a wrong value",
-        "    before the application runs. A property may be bound instead",
+        "    before the agent runs. A property may be bound instead",
         '    (``{"path": ...}``); a property left as ``None`` is not written.',
         '    """',
         "",
@@ -339,7 +339,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             "",
             "",
             "def get_ui(plugin_id: str) -> UISpec | None:",
-            '    """The UI plugin an agent\'s or an application\'s `ui` names, or None."""',
+            '    """The UI plugin an agent\'s or an agent\'s `ui` names, or None."""',
             "    return UI_CATALOGUE.get(plugin_id)",
             "",
             "",
@@ -445,7 +445,7 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
         [
             "};",
             "",
-            "/** The UI plugin an agent's or an application's `ui` names, or undefined. */",
+            "/** The UI plugin an agent's or an agent's `ui` names, or undefined. */",
             "export function getUI(pluginId: string): UISpec | undefined {",
             "  return UI_CATALOGUE[pluginId];",
             "}",

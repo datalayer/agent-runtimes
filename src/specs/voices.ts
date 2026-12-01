@@ -22,7 +22,7 @@ export interface SpeechLicence {
   dataset?: string;
 }
 
-/** A voice an application may speak with. */
+/** A voice an agent may speak with. */
 export interface VoiceSpec {
   id: string;
   version: string;

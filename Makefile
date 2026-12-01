@@ -182,7 +182,6 @@ RUFF_TARGETS = \
 	agent_runtimes/specs/runtime_engines.py \
 	agent_runtimes/specs/protocols.py \
 	agent_runtimes/specs/frames.py \
-	agent_runtimes/specs/cogs.py \
 	agent_runtimes/specs/harnesses.py \
 	agent_runtimes/specs/session_files.py \
 	agent_runtimes/specs/policies.py \
@@ -191,7 +190,7 @@ RUFF_TARGETS = \
 	agent_runtimes/specs/gates.py \
 	agent_runtimes/specs/tracks.py \
 	agent_runtimes/specs/ops.py \
-	agent_runtimes/specs/apps.py \
+	agent_runtimes/specs/catalogue.py \
 	agent_runtimes/specs/actions.py \
 	agent_runtimes/specs/models.py \
 	agent_runtimes/specs/model_providers.py \
@@ -435,7 +434,7 @@ agent-demo-nocodemode: # agent-demo-nocodemode
 list-specs: # list specs
 	agent-runtimes list-specs
 
-specs: specs-clone specs-sandbox-variants specs-generate specs-format ## generate Python and TypeScript code from YAML specifications (agents, teams, scenes, frames, cogs, ops, guards, gates, tracks, battles, stages, identities, applications, MCP servers, skills, envvars)
+specs: specs-clone specs-sandbox-variants specs-generate specs-format ## generate Python and TypeScript code from YAML specifications (agents, teams, scenes, frames, ops, guards, gates, tracks, battles, stages, identities, MCP servers, skills, envvars)
 	# After its prerequisites, not beside them: with make -j the export would read half-written specs.
 	$(MAKE) specs-manifests
 
@@ -469,12 +468,17 @@ specs-clone: ## clone/update agentspecs repository
 	@cd $(AGENTSPECS_DIR) && git checkout $(AGENTSPECS_BRANCH) && git merge --ff-only origin/$(AGENTSPECS_BRANCH)
 
 specs-generate: ## generate all Python and TypeScript specs from YAML
-	$(call step,Generating agent specifications)
+	$(call step,Generating agent specifications: the run views, the agent catalogue and the action classes)
 	python scripts/codegen/generate_agents.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/agents \
 	  --python-output agent_runtimes/specs/agents.py \
 	  --typescript-output src/specs/agents.ts \
-	  --subfolder-structure
+	  --subfolder-structure \
+	  --catalogue-python-output agent_runtimes/specs/catalogue.py \
+	  --catalogue-typescript-output src/specs/agentCatalogue.ts \
+	  --actions-python-output agent_runtimes/specs/actions.py \
+	  --actions-typescript-output src/specs/actions.ts \
+	  --schema-typescript-output src/specs/agentspecSchema.ts
 	$(call step,Generating team specifications)
 	python scripts/codegen/generate_teams.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/teams \
@@ -544,15 +548,6 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	    --typescript-output src/specs/frames.ts; \
 	else \
 	  echo "Skipping Frame specifications: $(AGENTSPECS_DIR)/agentspecs/frames not found (agentspecs < 0.0.12)"; \
-	fi
-	$(call step,Generating Cog specifications)
-	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/cogs" ]; then \
-	  python scripts/codegen/generate_cogs.py \
-	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/cogs \
-	    --python-output agent_runtimes/specs/cogs.py \
-	    --typescript-output src/specs/cogs.ts; \
-	else \
-	  echo "Skipping Cog specifications: $(AGENTSPECS_DIR)/agentspecs/cogs not found (agentspecs < 0.0.12)"; \
 	fi
 	$(call step,Generating harness specifications)
 	python scripts/codegen/generate_harnesses.py \
@@ -640,17 +635,6 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	    --typescript-output src/specs/ops.ts; \
 	else \
 	  echo "Skipping Op specifications: $(AGENTSPECS_DIR)/agentspecs/ops not found (agentspecs < 0.0.14)"; \
-	fi
-	$(call step,Generating application specifications)
-	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/apps" ]; then \
-	  python scripts/codegen/generate_apps.py \
-	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/apps \
-	    --python-output agent_runtimes/specs/apps.py \
-	    --typescript-output src/specs/apps.ts \
-	    --actions-python-output agent_runtimes/specs/actions.py \
-	    --actions-typescript-output src/specs/actions.ts; \
-	else \
-	  echo "Skipping application specifications: $(AGENTSPECS_DIR)/agentspecs/apps not found (agentspecs < 0.0.15)"; \
 	fi
 	$(call step,Generating scene specifications)
 	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/scenes" ]; then \

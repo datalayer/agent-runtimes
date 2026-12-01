@@ -3,7 +3,7 @@
 """
 Op Catalog.
 
-Orchestrated, supervised workflows: Cogs, and how their work is verified.
+Orchestrated, supervised workflows: agents, and how their work is verified.
 Every Op is resolved: its Guards, its Gates and its Track are in it.
 
 This file is AUTO-GENERATED from YAML specifications.
@@ -26,18 +26,11 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
         "description": "Builds the sales pipeline report for the board: figures computed from the pipeline data by the definitions the sales organization uses, checked against their sources and by an independent path, reviewed by Finance, and approved by a person before they reach the board.",
         "owner": "Datalayer Finance <info@datalayer.io>",
         "goal": "Produce the board's sales pipeline report for the period — stage health, conversion, weighted forecast, regional performance and risks — with every figure traceable to the pipeline data.",
-        "cogs": [
-            {
-                "id": "cog-sales-pipeline-board-report",
-                "agent": "sales-pipeline-board-report",
-                "frames": ["sales-pipeline", "board-reporting"],
-                "kind": "context",
-            }
-        ],
-        "frames": ["datalayer"],
+        "agents": [{"id": "sales-pipeline-board-report", "extends": "", "frames": []}],
+        "frames": ["sales-pipeline", "board-reporting", "datalayer"],
         "supervisor": {
             "model": "bedrock:us.anthropic.claude-sonnet-5-5",
-            "instructions": "Run the Cog on the pipeline data of the period. Send a step back to the Cog when a Gate asks for a retry or a revision, with what the Guard found. Never release the report yourself: it leaves through the release approval Gate.",
+            "instructions": "Run the agent on the pipeline data of the period. Send a step back to the agent when a Gate asks for a retry or a revision, with what the Guard found. Never release the report yourself: it leaves through the release approval Gate.",
         },
         "guards": {
             "preflight": [
@@ -45,11 +38,11 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                     "id": "required-frame-guard",
                     "version": "0.0.1",
                     "name": "Required Frame Guard",
-                    "description": "Checks, before any work starts, that every Frame the Op and its Cogs declare exists, is enabled and has been applied to the Cogs' context.",
+                    "description": "Checks, before any work starts, that every Frame the Op and its agents declare exists, is enabled and has been applied to the agents' context.",
                     "category": "policy-safety",
                     "stages": ["preflight"],
                     "method": "algorithmic",
-                    "check": "Every Frame named by the Op and by its Cogs resolves, is enabled, and appears in the context each Cog was given.",
+                    "check": "Every Frame named by the Op and by its agents resolves, is enabled, and appears in the context each agent was given.",
                     "signals": [
                         {
                             "name": "frames_missing",
@@ -68,11 +61,11 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                     "id": "permission-guard",
                     "version": "0.0.1",
                     "name": "Permission Guard",
-                    "description": "Checks that the person or the system launching the Op may do what the Op's Cogs do, by the rules of the Policy it extends.",
+                    "description": "Checks that the person or the system launching the Op may do what the Op's agents do, by the rules of the Policy it extends.",
                     "category": "policy-safety",
                     "stages": ["preflight"],
                     "method": "algorithmic",
-                    "check": "Each class of action the Op's Cogs take — read, write, delete, execute, send, buy — is one the Policy's rules allow or ask about for the launching identity; none is a class the Policy denies, or needs an authorization the identity does not hold.",
+                    "check": "Each class of action the Op's agents take — read, write, delete, execute, send, buy — is one the Policy's rules allow or ask about for the launching identity; none is a class the Policy denies, or needs an authorization the identity does not hold.",
                     "signals": [
                         {
                             "name": "permission_denied",
@@ -116,11 +109,11 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                     "id": "tool-use-policy-guard",
                     "version": "0.0.1",
                     "name": "Tool Use Policy Guard",
-                    "description": "Watches each tool call a Cog makes: the tool is one the Cog declares, and the calls stay within the Policy's limits.",
+                    "description": "Watches each tool call an agent makes: the tool is one the agent declares, and the calls stay within the Policy's limits.",
                     "category": "policy-safety",
                     "stages": ["in_flight"],
                     "method": "algorithmic",
-                    "check": "Every tool called is declared by the calling Cog; the number of calls stays within the Policy's `tool_calls` limit.",
+                    "check": "Every tool called is declared by the calling agent; the number of calls stays within the Policy's `tool_calls` limit.",
                     "signals": [
                         {
                             "name": "tool_violation",
@@ -139,7 +132,7 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                     "id": "sensitive-data-guard",
                     "version": "0.0.1",
                     "name": "Sensitive Data Guard",
-                    "description": "Detects credentials and personal data in what a Cog is about to send out, and in the final output.",
+                    "description": "Detects credentials and personal data in what an agent is about to send out, and in the final output.",
                     "category": "policy-safety",
                     "stages": ["in_flight", "post_run"],
                     "method": "algorithmic",
@@ -162,16 +155,16 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                     "id": "confidence-guard",
                     "version": "0.0.1",
                     "name": "Confidence Guard",
-                    "description": "Collects the confidence each Cog reports on its result, and the lowest of them for the run, so that a Gate can route unsure work to a person.",
+                    "description": "Collects the confidence each agent reports on its result, and the lowest of them for the run, so that a Gate can route unsure work to a person.",
                     "category": "algorithmic",
                     "stages": ["in_flight", "post_run"],
                     "method": "algorithmic",
-                    "check": "Each Cog result carries a confidence between 0 and 1; the Guard reports the lowest, and fails when a result carries none.",
+                    "check": "Each agent result carries a confidence between 0 and 1; the Guard reports the lowest, and fails when a result carries none.",
                     "signals": [
                         {
                             "name": "confidence",
                             "type": "number",
-                            "description": "The lowest confidence a Cog reported, between 0 and 1.",
+                            "description": "The lowest confidence an agent reported, between 0 and 1.",
                         }
                     ],
                     "required": True,
@@ -233,7 +226,7 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                     "id": "consensus-guard",
                     "version": "0.0.1",
                     "name": "Consensus Guard",
-                    "description": "Recomputes the key figures by an independent path — another Cog, or the same Cog on another model — and measures how far the two disagree.",
+                    "description": "Recomputes the key figures by an independent path — another agent, or the same agent on another model — and measures how far the two disagree.",
                     "category": "consensus",
                     "stages": ["post_run"],
                     "method": "cog",
@@ -256,7 +249,7 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                     "id": "sensitive-data-guard",
                     "version": "0.0.1",
                     "name": "Sensitive Data Guard",
-                    "description": "Detects credentials and personal data in what a Cog is about to send out, and in the final output.",
+                    "description": "Detects credentials and personal data in what an agent is about to send out, and in the final output.",
                     "category": "policy-safety",
                     "stages": ["in_flight", "post_run"],
                     "method": "algorithmic",
@@ -309,7 +302,7 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                     "id": "regression-guard",
                     "version": "0.0.1",
                     "name": "Regression Guard",
-                    "description": "Replays a golden set of past runs after a model, a Frame, a Cog or the Op itself changes, and compares the results with the validated ones.",
+                    "description": "Replays a golden set of past runs after a model, a Frame, an agent or the Op itself changes, and compares the results with the validated ones.",
                     "category": "regression-drift",
                     "stages": ["continuous"],
                     "method": "algorithmic",
@@ -384,7 +377,7 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                 "id": "sensitive-data-stop",
                 "version": "0.0.1",
                 "name": "Sensitive Data Stop",
-                "description": "Stops the Op and tells the data protection officer when sensitive data is detected in what a Cog is about to send out, or in the output.",
+                "description": "Stops the Op and tells the data protection officer when sensitive data is detected in what an agent is about to send out, or in the output.",
                 "stage": "in_flight",
                 "guards": ["sensitive-data-guard:0.0.1"],
                 "when": "sensitive_data_detected",
@@ -402,7 +395,7 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                 "id": "tool-violation-retry",
                 "version": "0.0.1",
                 "name": "Tool Violation Retry",
-                "description": "Sends a step back to its Cog when it called a tool it does not declare or exceeded a tool limit; after the retries are used up the Op stops.",
+                "description": "Sends a step back to its agent when it called a tool it does not declare or exceeded a tool limit; after the retries are used up the Op stops.",
                 "stage": "in_flight",
                 "guards": ["tool-use-policy-guard:0.0.1"],
                 "when": "tool_violation",
@@ -420,7 +413,7 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
                 "id": "low-confidence-review",
                 "version": "0.0.1",
                 "name": "Low Confidence Review",
-                "description": "Routes the output to human review when the lowest confidence a Cog reported is under 0.80. Low confidence is not a failure: it is where the autonomy granted to the Op ends.",
+                "description": "Routes the output to human review when the lowest confidence an agent reported is under 0.80. Low confidence is not a failure: it is where the autonomy granted to the Op ends.",
                 "stage": "post_run",
                 "guards": ["confidence-guard:0.0.1"],
                 "when": "confidence < 0.80",
@@ -516,7 +509,7 @@ OP_SALES_PIPELINE_BOARD_REPORT_0_0_1 = OpSpec.model_validate(
             "include": [
                 "op",
                 "frames_used",
-                "cogs_invoked",
+                "agents_invoked",
                 "input_data",
                 "source_documents",
                 "model_versions",

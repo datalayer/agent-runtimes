@@ -1009,7 +1009,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           }
         ],
         "protocol": {
-          "appspec_block": "a2a",
+          "agentspec_block": "a2a",
           "connects": "Other agents, each at its address with its Agent Card",
           "description": "How agents talk to agents: teams and scenes talk over it, an application's route serves it, and its Agent Card advertises its extensions.",
           "id": "a2a",
@@ -1069,7 +1069,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "metadata": {
         "points": [],
         "protocol": {
-          "appspec_block": null,
+          "agentspec_block": null,
           "connects": "The person, through components an answer draws",
           "description": "How an agent's answer becomes an interface: components the host renders from a declarative surface.",
           "id": "a2ui",
@@ -1167,7 +1167,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           }
         ],
         "protocol": {
-          "appspec_block": null,
+          "agentspec_block": null,
           "connects": "Sellers, to check out with a delegated payment",
           "description": "Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token (decided 2026-10-13): each purchase asked of the person first, made at most once.",
           "id": "acp",
@@ -1227,7 +1227,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "metadata": {
         "points": [],
         "protocol": {
-          "appspec_block": null,
+          "agentspec_block": null,
           "connects": "The page a person talks to the agent on",
           "description": "How an agent streams its run to a page: messages, tool calls and state as events.",
           "id": "ag-ui",
@@ -1287,7 +1287,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "metadata": {
         "points": [],
         "protocol": {
-          "appspec_block": null,
+          "agentspec_block": null,
           "connects": "Tools, resources and prompts served by MCP servers",
           "description": "How an agent calls tools and reads resources: clients and servers in both languages, and the MCP gateway every connection goes through.",
           "id": "mcp",
@@ -1373,7 +1373,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           }
         ],
         "protocol": {
-          "appspec_block": "pact",
+          "agentspec_block": "pact",
           "connects": "Businesses' agents, asked for a person with their delegation",
           "description": "A personal agent asking a business's agent over A2A, first as itself, then for a person who delegated some of their permissions.",
           "id": "pact",
@@ -1442,7 +1442,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           }
         ],
         "protocol": {
-          "appspec_block": "pap",
+          "agentspec_block": "pap",
           "connects": "Companies, as a person's agent there, or being one",
           "description": "A person's agent working with a company for them — signed out, then signed in at the company, its changes confirmed by the person — and an application being a company personal agents reach.",
           "id": "poppy",
@@ -1503,7 +1503,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
       "metadata": {
         "points": [],
         "protocol": {
-          "appspec_block": null,
+          "agentspec_block": null,
           "connects": "Merchants that recognise an agent by its signature",
           "description": "An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications (2026-10-13) until Visa confirms it. In applications at test merchants only (decided 2026-10-14): the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
           "id": "tap",
@@ -1601,7 +1601,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           }
         ],
         "protocol": {
-          "appspec_block": null,
+          "agentspec_block": null,
           "connects": "Merchants, to search, check out and follow orders",
           "description": "Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment (decided 2026-10-13): each purchase asked of the person first, made at most once.",
           "id": "ucp",
@@ -1695,7 +1695,7 @@ export const PLUGIN_MANIFESTS: PluginManifestsExport = {
           }
         ],
         "protocol": {
-          "appspec_block": "signed_fetch",
+          "agentspec_block": "signed_fetch",
           "connects": "Websites, which can tell the application's requests from someone pretending",
           "description": "Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only (decided 2026-10-13).",
           "id": "web-bot-auth",

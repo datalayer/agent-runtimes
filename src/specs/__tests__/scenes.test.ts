@@ -94,7 +94,7 @@ describe('the scene catalogue', () => {
         team.agents.map(agent => agent.id),
       );
       for (const member of scene.cast) {
-        expect(member.app).toBeTruthy();
+        expect(member.agent).toBeTruthy();
         expect(member.persona.name).toBeTruthy();
         expect(member.persona.face).toBeTruthy();
         expect(member.brief).toBeTruthy();
@@ -161,7 +161,7 @@ describe('the scene catalogue', () => {
   it('lets a coding agent act in its workspace behind the Shield', () => {
     const scene = SCENE_CATALOGUE['coding-agent-behind-the-shield'];
     expect(scene.team).toBe('');
-    expect(scene.cast.map(member => [member.member, member.app])).toEqual([
+    expect(scene.cast.map(member => [member.member, member.agent])).toEqual([
       ['code-explainer', 'code-explainer:0.0.1'],
     ]);
     expect(scene.rehearsal.beats.flatMap(item => item.lines)).toContain(

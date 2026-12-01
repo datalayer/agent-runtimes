@@ -3,45 +3,36 @@
 # Distributed under the terms of the Modified BSD License.
 
 """
-Generate Python and TypeScript code from YAML application specifications.
+The agent catalogue and the action classes, written by ``generate_agents.py``.
 
-Applications (agentspecs >= 0.0.15): an agent with an interface, rules, tests
-and a place to run — a chat, a widget, a decision or a worker, in one spec,
-the Appspec. One YAML per application under ``agentspecs/apps``.
+Every agent (``schema: agent/v1``, ``agentspecs/agents``) as its spec says
+it: a chat, a widget, a decision or a worker, with its interface, rules,
+evals and a place to run. Each is validated and resolved here by
+``agentspecs`` itself — what it says over the agent it ``extends`` merged —
+and arrives flat, with its layout said and with what it names that is not
+enabled (``setup``). How it runs is its run view (``Agentspec``,
+``agent_runtimes.specs.agents``), generated beside it from the same YAML.
 
 A rule is written in a person's words and enforced on what a tool does, so
-the classes of action travel with the applications: this generator also
-writes what every tool of the catalogue and every MCP server's tools do —
-read, write, send, buy, delete, publish — read from ``agentspecs.actions``.
+the classes of action travel with the agents: this module also writes what
+every tool of the catalogue and every MCP server's tools do — read, write,
+send, buy, delete, publish — read from ``agentspecs.actions``.
 
-Each application is validated here, by ``agentspecs`` itself, and arrives
-with its layout said and with what it names that is not enabled (`setup`).
-
-How each was built travels beside it (``APP_BUILT``), since an Appspec does
-not hold it: ``python`` when ``apps/<id>/app.py`` sits beside its spec
-(agentspecs >= 0.0.15), ``canvas`` when its page says it was composed on the
-Canvas (``composed_by: canvas``, agentspecs >= 0.0.23), else ``written``.
-
-Usage:
-    python generate_apps.py \\
-      --specs-dir agentspecs/agentspecs/apps \\
-      --python-output agent_runtimes/specs/apps.py \\
-      --typescript-output src/specs/apps.ts \\
-      --actions-python-output agent_runtimes/specs/actions.py \\
-      --actions-typescript-output src/specs/actions.ts
+How each was built travels beside it (``AGENT_BUILT``), since a spec does
+not hold it: ``python`` when ``agents/<id>/app.py`` sits beside its spec,
+``canvas`` when its page says it was composed on the Canvas
+(``composed_by: canvas``), else ``written``.
 """
 
-import argparse
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
 from agentspecs_clone import import_from_clone
-from generate_decisions import check_app_decisions
 from versioning import ensure_spec_version, version_suffix
 
-#: The keys of an Appspec, as TypeScript spells them. Keys inside a surface's
+#: The keys of an agent spec, as TypeScript spells them. Keys inside a surface's
 #: components are the protocol's own and are left alone.
 CAMEL = {
     "applies_to": "appliesTo",
@@ -54,6 +45,14 @@ CAMEL = {
     "min_confidence": "minConfidence",
     "decision_model": "decisionModel",
     "backend_tools": "backendTools",
+    "frontend_tools": "frontendTools",
+    "code_tools": "codeTools",
+    "mcp_servers": "mcpServers",
+    "system_prompt": "systemPrompt",
+    "welcome_message": "welcomeMessage",
+    "unavailable_because": "unavailableBecause",
+    "signed_fetch": "signedFetch",
+    "task_count": "taskCount",
     "avatar_alone": "avatarAlone",
     "composer_portal_disabled": "composerPortalDisabled",
     "plugin_manager_disabled": "pluginManagerDisabled",
@@ -78,7 +77,7 @@ CAMEL = {
 #: and a sample's metrics by name.
 VERBATIM = ("components", "weights", "metrics")
 
-#: The keys whose value is a JSON Schema, kept whole as the Appspec's readers
+#: The keys whose value is a JSON Schema, kept whole as the spec's readers
 #: keep it: its keys as written and its nulls too (`default: null` says
 #: something there).
 WHOLE = ("settings", "settings_ui")
@@ -88,95 +87,122 @@ def _flat(text: Any) -> str:
     """
     Return a text with each of its lines on one line.
 
-    Its paragraphs are kept, as the Appspec's readers keep them.
+    Its paragraphs are kept, as the spec's readers keep them.
     """
     lines = (" ".join(line.split()) for line in str(text or "").split("\n"))
     return "\n".join(lines).strip()
 
 
-def built_of(specs_dir: Path, identity: str, app: Any) -> str:
-    """How an application was built: `python`, `canvas` or `written`."""
+def built_of(specs_dir: Path, identity: str, agent: Any) -> str:
+    """How an agent was built: `python`, `canvas` or `written`."""
     if (specs_dir / identity / "app.py").is_file():
         return "python"
-    surface = app.interface.surface
+    surface = agent.interface.surface
     if surface is not None and surface.composed_by == "canvas":
         return "canvas"
     return "written"
 
 
-def python_of(specs_dir: Path, identity: str) -> str:
-    """Each application in Python, as the example pages show it.
+def python_of(specs_dir: Path, identity: str) -> str | None:
+    """Each agent in Python, as the example pages show it.
 
     Its own ``app.py`` when it was built in Python; otherwise the file `agent
-    apps eject` writes from its spec, so every example can be read in Python.
+    specs eject` writes from its spec, so an example can be read in Python.
+    None for a spec an ``app.py`` cannot hold as it is written (a backslash or
+    triple quotes in its words): its page shows its spec alone.
     """
-    from agent_runtimes.apps.scaffold import eject_text  # noqa: PLC0415
+    from agent_runtimes.agents.scaffold import InitRefused, eject_text  # noqa: PLC0415
 
     code = specs_dir / identity / "app.py"
     if code.is_file():
         return code.read_text()
-    return eject_text((specs_dir / f"{identity}.yaml").read_text()).code
+    try:
+        return eject_text((specs_dir / f"{identity}.yaml").read_text()).code
+    except InitRefused:
+        return None
+
+
+def catalogue_keys() -> set[str]:
+    """The keys the catalogue carries: the runtime's `AgentSpec`'s, as spelt in a spec."""
+    from agent_runtimes.types import AgentSpec  # noqa: PLC0415
+
+    return {field.alias or name for name, field in AgentSpec.model_fields.items()} - {
+        "resets"
+    }
 
 
 def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Every application, validated, as plain data — and the action classes."""
-    apps_module = import_from_clone(specs_dir, "apps")
+    """Every agent, validated and flat, as plain data — and the action classes."""
+    agents_module = import_from_clone(specs_dir, "agents")
     actions_module = sys.modules["agentspecs.actions"]
-    apps = apps_module.load_apps(specs_dir)
+    written = agents_module.load_agents(specs_dir)
+    keys = catalogue_keys()
     specs: list[dict[str, Any]] = []
     behaviours: dict[str, dict[str, str]] = {}
     escalations: dict[str, dict[str, Any]] = {}
     sources: dict[str, Any] = {}
     built: dict[str, str] = {}
     python: dict[str, str] = {}
-    for identity in sorted(apps):
-        app = apps[identity]
-        spec = app.model_dump(mode="json", by_alias=True)
-        spec["interface"]["layout"] = app.layout.value
-        spec["record"]["retention_days"] = app.record.retention_days
-        spec["setup"] = apps_module.app_setup(app)
-        # What it says `null`: its agent's is reset, not inherited (`effective_app`).
-        if app.resets:
-            spec["resets"] = list(app.resets)
+    for identity in sorted(written):
+        agent = agents_module.resolve_agent(written[identity])
+        spec = {
+            key: value
+            for key, value in agent.model_dump(mode="json", by_alias=True).items()
+            if key in keys
+        }
+        # The agent it builds on, as it was written: the run view of an agent
+        # that is not in the catalogue is the one it extends.
+        spec["extends"] = written[identity].extends
+        spec["interface"]["layout"] = agent.layout.value
+        spec["record"]["retention_days"] = agent.record.retention_days
+        spec["setup"] = agents_module.agent_setup(agent)
+        # What it says `null`: what it extends is reset, not inherited.
+        if written[identity].resets:
+            spec["resets"] = list(written[identity].resets)
         # What TypeScript reads only when it is said: off, or none.
         deployment = spec.get("deployment") or {}
         if (deployment.get("hosted") or {}).get("avatar_alone") is False:
             del deployment["hosted"]["avatar_alone"]
         if deployment.get("embedded") and deployment["embedded"].get("host") is None:
             del deployment["embedded"]["host"]
-        # The Composer button is every chat's: only an application leaving it out says so.
+        # The Composer button is every chat's: only an agent leaving it out says so.
         if spec["interface"].get("composer_portal_disabled") is False:
             del spec["interface"]["composer_portal_disabled"]
-        # So is the plugins manager's button: only an application leaving it out says so.
+        # So is the plugins manager's button: only an agent leaving it out says so.
         if spec["interface"].get("plugin_manager_disabled") is False:
             del spec["interface"]["plugin_manager_disabled"]
         behaviours[identity] = {
             tool: behaviour.value
-            for tool, behaviour in sorted(apps_module.tool_behaviours(app).items())
+            for tool, behaviour in sorted(agents_module.tool_behaviours(agent).items())
         }
-        escalations[identity] = dict(sorted(apps_module.tool_escalations(app).items()))
-        sources[identity] = apps_module.dump_app(app)
-        built[identity] = built_of(specs_dir, identity, app)
-        python[identity] = python_of(specs_dir, identity)
+        escalations[identity] = dict(
+            sorted(agents_module.tool_escalations(agent).items())
+        )
+        sources[identity] = agents_module.dump_agent(written[identity])
+        built[identity] = built_of(specs_dir, identity, agent)
+        ejected = python_of(specs_dir, identity)
+        if ejected is not None:
+            python[identity] = ejected
         for rule in spec["rules"]:
             rule["applies_to"] = (
                 [rule["applies_to"]]
                 if isinstance(rule["applies_to"], str)
                 else rule["applies_to"]
             )
-        # A starter offered under a category names it; the others say nothing of it.
-        for starter in [
-            *spec["interface"]["starters"],
+        # A suggestion offered under a category names it; its marks only when said.
+        for suggestion in [
+            *spec["suggestions"],
             *(
                 item
                 for profile in spec["interface"]["profiles"]
-                for item in profile["starters"]
+                for item in profile["suggestions"]
             ),
         ]:
-            if not starter.get("category"):
-                starter.pop("category", None)
+            for key in ("category", "summary", "emoji", "icon"):
+                if not suggestion.get(key):
+                    suggestion.pop(key, None)
         # A case decided by code names it; the others say nothing of it.
-        for case in spec["tests"]["cases"]:
+        for case in spec["evals"]["cases"]:
             if not case.get("code"):
                 case.pop("code", None)
             # A case given files names them; the others say nothing of them.
@@ -194,10 +220,10 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         # Components of its own: said only when it has some.
         if not spec["interface"].get("custom_components"):
             spec["interface"].pop("custom_components", None)
-        # Personal Agent Protocol only when the application says something of it:
-        # an Appspec that does not mention `pap` reads back with none (the TypeScript
+        # Personal Agent Protocol only when the agent says something of it:
+        # a spec that does not mention `pap` reads back with none (the TypeScript
         # reader's rule), so the catalogue leaves the defaults out too.
-        if "pap" in spec and spec["pap"] == type(app.pap)().model_dump(
+        if "pap" in spec and spec["pap"] == type(agent.pap)().model_dump(
             mode="json", by_alias=True
         ):
             spec.pop("pap")
@@ -206,20 +232,19 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
             # carried in the catalogue for its readers.
             spec["pap"]["company"]["operations"] = [
                 operation.model_dump(mode="json")
-                for operation in app.pap.company.operations
+                for operation in agent.pap.company.operations
             ]
         # `openapi` only when it has one.
         if spec.get("openapi") is None:
             spec.pop("openapi", None)
         # PACT, commerce, signed fetch and A2A's extensions the same way.
         for block in ("pact", "commerce", "signed_fetch", "a2a"):
-            if block in spec and spec[block] == type(getattr(app, block))().model_dump(
-                mode="json", by_alias=True
-            ):
+            if block in spec and spec[block] == type(
+                getattr(agent, block)
+            )().model_dump(mode="json", by_alias=True):
                 spec.pop(block)
-        for key in ("description", "instructions", "goal"):
+        for key in ("description", "system_prompt", "goal", "welcome_message"):
             spec[key] = _flat(spec.get(key))
-        spec["interface"]["welcome"] = _flat(spec["interface"].get("welcome"))
         ensure_spec_version(spec)
         specs.append(spec)
 
@@ -287,19 +312,18 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         "built": built,
         "python": python,
     }
-    # An application that lists `decide` runs an agent that names decisions.
-    check_app_decisions(specs, specs_dir)
     return specs, actions
 
 
 def _const_name(spec: dict[str, Any]) -> str:
-    """`web-research` 0.0.1 → `WEB_RESEARCH_APP_0_0_1`."""
+    """`web-research` 0.0.1 → `WEB_RESEARCH_AGENT_0_0_1`: apart from the run views'
+    `*_AGENTSPEC_*` and every other catalogue's names in the specs barrel."""
     base = spec["id"].upper().replace("-", "_").replace(".", "_")
-    return f"{base}_APP" + version_suffix(spec["version"])
+    return f"{base}_AGENT" + version_suffix(spec["version"])
 
 
 def _typescript_value(value: Any, verbatim: bool = False) -> Any:
-    """An application as the TypeScript interfaces read it; nulls left out."""
+    """An agent as the TypeScript interfaces read it; nulls left out."""
     if isinstance(value, dict):
         return {
             (key if verbatim else CAMEL.get(key, key)): (
@@ -320,11 +344,12 @@ HEADER = [
     "DO NOT EDIT MANUALLY - run 'make specs' to regenerate.",
 ]
 
-ABOUT_APPS = [
-    "Application Catalog.",
+ABOUT_AGENTS = [
+    "Agent Catalogue.",
     "",
-    "What a person uses and relies on: an agent with an interface, rules, tests",
-    "and a place to run. A chat, a widget, a decision or a worker, in one spec.",
+    "What a person uses and relies on: a chat, a widget, a decision or a worker,",
+    "with its interface, rules, evals and a place to run, as its spec says it,",
+    "flat. How each runs is its run view, of the same id (`agents`).",
 ]
 
 ABOUT_ACTIONS = [
@@ -336,37 +361,37 @@ ABOUT_ACTIONS = [
 
 
 def generate_python_code(specs: list[dict[str, Any]], built: dict[str, str]) -> str:
-    """Generate the Python application catalogue."""
+    """Generate the Python agent catalogue."""
     lines = [
         "# Copyright (c) 2025-2026 Datalayer, Inc.",
         "# Distributed under the terms of the Modified BSD License.",
         '"""',
-        *ABOUT_APPS,
+        *ABOUT_AGENTS,
         "",
         *HEADER,
         '"""',
         "",
         "from typing import Dict, Literal",
         "",
-        "from agent_runtimes.types import AppSpec",
+        "from agent_runtimes.types import AgentSpec",
         "",
         "# " + "=" * 76,
-        "# Application Definitions",
+        "# Agent Definitions",
         "# " + "=" * 76,
         "",
     ]
     for spec in specs:
         lines.extend(
-            [f"{_const_name(spec)} = AppSpec.model_validate(", f"    {spec!r}", ")", ""]
+            [f"{_const_name(spec)} = AgentSpec.model_validate(", f"    {spec!r}", ")", ""]
         )
     lines.extend(
         [
             "",
             "# " + "=" * 76,
-            "# Application Catalog",
+            "# Agent Catalogue",
             "# " + "=" * 76,
             "",
-            "APP_CATALOGUE: Dict[str, AppSpec] = {",
+            "AGENT_CATALOGUE: Dict[str, AgentSpec] = {",
         ]
     )
     for spec in specs:
@@ -375,23 +400,23 @@ def generate_python_code(specs: list[dict[str, Any]], built: dict[str, str]) -> 
         [
             "}",
             "",
-            "#: How each application was built: `python` (its `app.py`), `canvas` (its",
+            "#: How each agent was built: `python` (its `app.py`), `canvas` (its",
             "#: page composed on the Canvas) or `written` (its spec written out).",
-            f"APP_BUILT: Dict[str, Literal['python', 'canvas', 'written']] = {built!r}",
+            f"AGENT_BUILT: Dict[str, Literal['python', 'canvas', 'written']] = {built!r}",
             "",
             "",
-            "def get_app(app_id: str) -> AppSpec | None:",
-            '    """An application, by `id` or `id:version`, or None."""',
-            "    found = APP_CATALOGUE.get(app_id)",
+            "def get_catalogue_agent(agent_id: str) -> AgentSpec | None:",
+            '    """An agent, by `id` or `id:version`, or None."""',
+            "    found = AGENT_CATALOGUE.get(agent_id)",
             "    if found is not None:",
             "        return found",
-            '    base, _, version = app_id.rpartition(":")',
-            '    return APP_CATALOGUE.get(base) if base and "." in version else None',
+            '    base, _, version = agent_id.rpartition(":")',
+            '    return AGENT_CATALOGUE.get(base) if base and "." in version else None',
             "",
             "",
-            "def list_apps(kind: str | None = None) -> list[AppSpec]:",
-            '    """Every application of the catalogue, or those of a kind."""',
-            "    return [app for app in APP_CATALOGUE.values() if kind is None or app.kind == kind]",
+            "def list_catalogue_agents(kind: str | None = None) -> list[AgentSpec]:",
+            '    """Every agent of the catalogue, or those of a kind."""',
+            "    return [agent for agent in AGENT_CATALOGUE.values() if kind is None or agent.kind == kind]",
             "",
         ]
     )
@@ -404,7 +429,7 @@ def generate_typescript_code(
     built: dict[str, str],
     python: dict[str, str],
 ) -> str:
-    """Generate the TypeScript application catalogue."""
+    """Generate the TypeScript agent catalogue."""
     lines = [
         "/*",
         " * Copyright (c) 2025-2026 Datalayer, Inc.",
@@ -412,33 +437,33 @@ def generate_typescript_code(
         " */",
         "",
         "/**",
-        *[f" * {line}".rstrip() for line in ABOUT_APPS],
+        *[f" * {line}".rstrip() for line in ABOUT_AGENTS],
         " *",
         *[f" * {line}" for line in HEADER],
         " */",
         "",
-        "import type { AppBuilt, AppKind, AppSpec } from '../types/agentspecs';",
+        "import type { AgentBuilt, AgentKind, AgentSpec } from '../types/agentspecs';",
         "",
     ]
     for spec in specs:
-        # What TypeScript reads only when it is said: an application's presentation,
-        # as the Appspec's readers leave an empty one out.
+        # What TypeScript reads only when it is said: an agent's presentation,
+        # as the spec's readers leave an empty one out.
         said = {k: v for k, v in spec.items() if k != "presentation" or v}
         body = json.dumps(_typescript_value(said), indent=2, ensure_ascii=False)
-        lines.extend([f"export const {_const_name(spec)}: AppSpec = {body};", ""])
-    lines.append("export const APP_CATALOGUE: Record<string, AppSpec> = {")
+        lines.extend([f"export const {_const_name(spec)}: AgentSpec = {body};", ""])
+    lines.append("export const AGENT_CATALOGUE: Record<string, AgentSpec> = {")
     for spec in specs:
         lines.append(f"  {json.dumps(spec['id'])}: {_const_name(spec)},")
     lines.extend(
         [
             "};",
             "",
-            "/** An application, by `id` or `id:version`, or undefined. */",
-            "export function getApp(ref: string): AppSpec | undefined {",
-            "  // Own entries only: `constructor` and `toString` are not applications.",
-            "  const own = (id: string): AppSpec | undefined =>",
-            "    Object.prototype.hasOwnProperty.call(APP_CATALOGUE, id)",
-            "      ? APP_CATALOGUE[id]",
+            "/** An agent, by `id` or `id:version`, or undefined. */",
+            "export function getCatalogueAgent(ref: string): AgentSpec | undefined {",
+            "  // Own entries only: `constructor` and `toString` are not agents.",
+            "  const own = (id: string): AgentSpec | undefined =>",
+            "    Object.prototype.hasOwnProperty.call(AGENT_CATALOGUE, id)",
+            "      ? AGENT_CATALOGUE[id]",
             "      : undefined;",
             "  const at = ref.lastIndexOf(':');",
             "  return (",
@@ -450,34 +475,34 @@ def generate_typescript_code(
             "}",
             "",
             "/**",
-            " * Each application as the document its file holds: the spec's own words,",
+            " * Each agent as the document its file holds: the spec's own words,",
             " * nothing written that is at its default. What reading and writing an",
-            " * Appspec have to give back.",
+            " * agent spec have to give back.",
             " */",
-            "export const APP_SOURCES: Record<string, Record<string, unknown>> = "
+            "export const AGENT_SOURCES: Record<string, Record<string, unknown>> = "
             + json.dumps(sources, indent=2, ensure_ascii=False)
             + ";",
             "",
             "/**",
-            " * How each application was built: `python` (its `app.py`), `canvas` (its",
+            " * How each agent was built: `python` (its `app.py`), `canvas` (its",
             " * page composed on the Canvas) or `written` (its spec written out).",
             " */",
-            "export const APP_BUILT: Record<string, AppBuilt> = "
+            "export const AGENT_BUILT: Record<string, AgentBuilt> = "
             + json.dumps(built, indent=2)
             + ";",
             "",
             "/**",
-            " * Each application in Python: its own `app.py` when it was built in",
-            " * Python, otherwise the file `agent apps eject` writes from its spec.",
+            " * Each agent in Python: its own `app.py` when it was built in",
+            " * Python, otherwise the file `agent specs eject` writes from its spec.",
             " */",
-            "export const APP_PYTHON: Record<string, string> = "
+            "export const AGENT_PYTHON: Record<string, string> = "
             + json.dumps(python, indent=2, ensure_ascii=False)
             + ";",
             "",
-            "/** Every application of the catalogue, or those of a kind. */",
-            "export function listApps(kind?: AppKind): AppSpec[] {",
-            "  return Object.values(APP_CATALOGUE).filter(",
-            "    app => kind === undefined || app.kind === kind,",
+            "/** Every agent of the catalogue, or those of a kind. */",
+            "export function listCatalogueAgents(kind?: AgentKind): AgentSpec[] {",
+            "  return Object.values(AGENT_CATALOGUE).filter(",
+            "    agent => kind === undefined || agent.kind === kind,",
             "  );",
             "}",
             "",
@@ -521,14 +546,14 @@ def generate_actions_python_code(actions: dict[str, Any]) -> str:
             "#: connections take (`pap:<domain>`) and each tool's classes.",
             f"PROTOCOL_TOOL_CLASSES: Dict[str, Dict[str, Any]] = {actions['protocols']!r}",
             "",
-            "#: What each application of the catalogue does about each classed tool of the",
+            "#: What each agent of the catalogue does about each classed tool of the",
             "#: servers it connects to, as agentspecs decides it: `do_it`, `if_asked`,",
             "#: `ask_first` or `leave_to_me`. What the rules engine has to reproduce.",
-            f"APP_BEHAVIOURS: Dict[str, Dict[str, str]] = {actions['behaviours']!r}",
+            f"AGENT_BEHAVIOURS: Dict[str, Dict[str, str]] = {actions['behaviours']!r}",
             "",
-            "#: Where what a tool is asked changes what an application does about it: by",
-            "#: application and tool, each condition and the behaviour when it holds.",
-            f"APP_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {actions['escalations']!r}",
+            "#: Where what a tool is asked changes what an agent does about it: by",
+            "#: agent and tool, each condition and the behaviour when it holds.",
+            f"AGENT_ESCALATIONS: Dict[str, Dict[str, List[Dict[str, Any]]]] = {actions['escalations']!r}",
             "",
         ]
     )
@@ -551,8 +576,8 @@ def generate_actions_typescript_code(actions: dict[str, Any]) -> str:
         "",
         "import type {",
         "  ActionClass,",
-        "  AppBehaviour,",
-        "  AppEscalation,",
+        "  AgentBehaviour,",
+        "  AgentEscalation,",
         "  ServerActionsSpec,",
         "} from '../types/agentspecs';",
         "",
@@ -582,21 +607,21 @@ def generate_actions_typescript_code(actions: dict[str, Any]) -> str:
         "> = " + json.dumps(actions["protocols"], indent=2) + ";",
         "",
         "/**",
-        " * What each application of the catalogue does about each classed tool of the",
+        " * What each agent of the catalogue does about each classed tool of the",
         " * servers it connects to, as agentspecs decides it. What the rules engine has",
         " * to reproduce.",
         " */",
-        "export const APP_BEHAVIOURS: Record<string, Record<string, AppBehaviour>> = "
+        "export const AGENT_BEHAVIOURS: Record<string, Record<string, AgentBehaviour>> = "
         + json.dumps(actions["behaviours"], indent=2)
         + ";",
         "",
         "/**",
-        " * Where what a tool is asked changes what an application does about it: by",
-        " * application and tool, each condition and the behaviour when it holds.",
+        " * Where what a tool is asked changes what an agent does about it: by",
+        " * agent and tool, each condition and the behaviour when it holds.",
         " */",
-        "export const APP_ESCALATIONS: Record<",
+        "export const AGENT_ESCALATIONS: Record<",
         "  string,",
-        "  Record<string, AppEscalation[]>",
+        "  Record<string, AgentEscalation[]>",
         "> = " + json.dumps(actions["escalations"], indent=2) + ";",
         "",
     ]
@@ -615,12 +640,12 @@ def _drop_nulls(value: Any) -> Any:
 
 
 def generate_schema_typescript_code() -> str:
-    """The Appspec's JSON Schema, for the editors of the page.
+    """The agent spec's JSON Schema, for the editors of the page.
 
     Taken from the agentspecs the catalogue is generated from, so that what
     an editor completes and explains is what the spec accepts.
     """
-    from agentspecs.apps import json_schema
+    from agentspecs.agents import json_schema
 
     schema = json.dumps(json_schema(), indent=2, ensure_ascii=False, sort_keys=False)
     return "\n".join(
@@ -631,10 +656,10 @@ def generate_schema_typescript_code() -> str:
             " */",
             "",
             "/**",
-            " * The Appspec's JSON Schema, generated from agentspecs by",
-            " * `scripts/codegen/generate_apps.py`. Do not edit.",
+            " * The agent spec's JSON Schema, generated from agentspecs by",
+            " * `scripts/codegen/generate_agents.py`. Do not edit.",
             " *",
-            " * @module specs/appspecSchema",
+            " * @module specs/agentspecSchema",
             " */",
             "",
             "export type JsonSchema = {",
@@ -649,52 +674,39 @@ def generate_schema_typescript_code() -> str:
             "  $defs?: Record<string, JsonSchema>;",
             "};",
             "",
-            f"export const APPSPEC_SCHEMA: JsonSchema = {schema};",
+            f"export const AGENTSPEC_SCHEMA: JsonSchema = {schema};",
             "",
         ]
     )
 
 
-def main() -> None:
-    """Generate the application catalogue and the action classes."""
-    parser = argparse.ArgumentParser(
-        description="Generate Python and TypeScript code from YAML application specifications"
-    )
-    parser.add_argument("--specs-dir", type=Path, required=True)
-    parser.add_argument("--python-output", type=Path, required=True)
-    parser.add_argument("--typescript-output", type=Path, required=True)
-    parser.add_argument("--actions-python-output", type=Path, required=True)
-    parser.add_argument("--actions-typescript-output", type=Path, required=True)
-    args = parser.parse_args()
-
-    if not args.specs_dir.exists():
-        print(f"Error: Specs directory not found: {args.specs_dir}", file=sys.stderr)
-        sys.exit(1)
-    specs, actions = load_specs(args.specs_dir)
+def write_catalogue(
+    specs_dir: Path,
+    python_output: Path,
+    typescript_output: Path,
+    actions_python_output: Path,
+    actions_typescript_output: Path,
+    schema_typescript_output: Path,
+) -> None:
+    """Write the agent catalogue, the action classes and the spec's JSON Schema."""
+    specs, actions = load_specs(specs_dir)
     outputs = [
-        (args.python_output, generate_python_code(specs, actions["built"])),
+        (python_output, generate_python_code(specs, actions["built"])),
         (
-            args.typescript_output,
+            typescript_output,
             generate_typescript_code(
                 specs, actions["sources"], actions["built"], actions["python"]
             ),
         ),
-        (args.actions_python_output, generate_actions_python_code(actions)),
-        (args.actions_typescript_output, generate_actions_typescript_code(actions)),
-        (
-            args.typescript_output.with_name("appspecSchema.ts"),
-            generate_schema_typescript_code(),
-        ),
+        (actions_python_output, generate_actions_python_code(actions)),
+        (actions_typescript_output, generate_actions_typescript_code(actions)),
+        (schema_typescript_output, generate_schema_typescript_code()),
     ]
     for path, text in outputs:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
         print(f"Generated: {path}")
     print(
-        f"\n✓ Successfully generated code from {len(specs)} application specs, "
+        f"✓ The agent catalogue: {len(specs)} agents, "
         f"{len(actions['tools'])} tools and {len(actions['servers'])} MCP servers"
     )
-
-
-if __name__ == "__main__":
-    main()

@@ -404,7 +404,7 @@ class UiImplementationSpec(BaseModel):
 class UISpec(BaseModel):
     """A UI plugin (`agentspecs/ui`, R8): one Reactor plugin of
     agent-runtimes a Maker composes an interface with, and the UI renderers it
-    may be exposed through. An agent's or an application's `ui` names plugins,
+    may be exposed through. An agent's or an agent's `ui` names plugins,
     each with its renderer.
     """
 
@@ -417,14 +417,14 @@ class UISpec(BaseModel):
     emoji: str = Field(..., description="Its face")
     octicon: Optional[str] = Field(default=None, description="Its Octicon")
     plugin: str = Field(..., description="The name the Reactor plugin registers under")
-    folder: str = Field(..., description="Its folder under src/apps/plugins")
+    folder: str = Field(..., description="Its folder under src/agents/plugins")
     implementation: UiImplementationSpec = Field(
         ...,
         description="Where its plugin is: the npm package, the module and the export",
     )
     per: Optional[str] = Field(
         default=None,
-        description="Registered once per application, source or UI spec, as `<plugin>-<its id>`",
+        description="Registered once per agent, source or UI spec, as `<plugin>-<its id>`",
     )
     contributions: UiContributionsSpec = Field(default_factory=UiContributionsSpec)
     contribution_points: List[str] = Field(
@@ -477,7 +477,7 @@ class UiRendererSpec(BaseModel):
     docs_url: str = Field(default="", description="Its own documentation")
     enabled: bool = Field(
         default=True,
-        description="Whether an application may be exposed through it today",
+        description="Whether an agent may be exposed through it today",
     )
 
 
@@ -505,7 +505,7 @@ class RuntimeEngineSpec(BaseModel):
 
 
 class UiChoiceSpec(BaseModel):
-    """A UI plugin an agent or an application names, and the renderer it is
+    """A UI plugin an agent or an agent names, and the renderer it is
     exposed through, when it is (R8).
     """
 
@@ -548,7 +548,7 @@ class ProtocolPackagesSpec(BaseModel):
 
 class ProtocolSpec(BaseModel):
     """An agent protocol Datalayer targets (`agentspecs/protocols`).
-    An agent spec's or an application's `protocols`
+    An agent spec's or an agent's `protocols`
     names the ones it speaks.
     """
 
@@ -570,8 +570,8 @@ class ProtocolSpec(BaseModel):
     protocol_tools: List[str] = Field(
         default_factory=list, description="Its tools' action-class tables"
     )
-    appspec_block: Optional[str] = Field(
-        default=None, description="The Appspec block it configures, if any"
+    agentspec_block: Optional[str] = Field(
+        default=None, description="The agent spec block it configures, if any"
     )
 
 
@@ -661,7 +661,7 @@ class HarnessTermsSpec(BaseModel):
 
 
 class HarnessSkillsSpec(BaseModel):
-    """Where the Shield writes an application's skills for a harness."""
+    """Where the Shield writes an agent's skills for a harness."""
 
     format: str = Field(..., description="skill-md, or none")
     dir: str = Field(
@@ -699,7 +699,7 @@ class PolicySpec(BaseModel):
 class StandardSpec(BaseModel):
     """A standard a conformance report answers (`agentspecs/standards`):
     its version, domains and controls, each control
-    carried whole — id, title, application, cadence, evidence items,
+    carried whole — id, title, agent, cadence, evidence items,
     crosswalks — so a screen names nothing by hand.
     """
 
@@ -732,7 +732,7 @@ class StandardSpec(BaseModel):
     domains: List[Dict[str, Any]] = Field(default_factory=list)
     controls: List[Dict[str, Any]] = Field(
         default_factory=list,
-        description="Each control as the spec carries it: id, title, domain, application, retired, cadence_months, evidence, crosswalks",
+        description="Each control as the spec carries it: id, title, domain, agent, retired, cadence_months, evidence, crosswalks",
     )
 
 
@@ -868,7 +868,7 @@ class FrameGuardSpec(BaseModel):
 
 
 class FramePromptSpec(BaseModel):
-    """A reusable prompt fragment a Cog loads into its context."""
+    """A reusable prompt fragment an agent loads into its context."""
 
     id: str = Field(..., description="Identity within the Frame")
     text: str = Field(default="", description="The fragment")
@@ -902,7 +902,7 @@ class FrameSpec(BaseModel):
         description="The Frames it inherits from, nearest parent first",
     )
     tags: List[str] = Field(default_factory=list)
-    enabled: bool = Field(default=True, description="Whether a Cog may name it today")
+    enabled: bool = Field(default=True, description="Whether an agent may name it today")
     icon: Optional[str] = Field(default=None, description="Icon identifier")
     emoji: Optional[str] = Field(default=None, description="Emoji representation")
     rules: List[str] = Field(default_factory=list)
@@ -1651,6 +1651,10 @@ class AgentSuggestion(BaseModel):
             "one — a chip, a menu row; the text itself is then the tooltip"
         ),
     )
+    category: str = Field(
+        default="",
+        description="The heading it is offered under; those without one first",
+    )
     icon: Optional[str] = Field(
         default=None,
         description="Octicon name to show beside it",
@@ -1659,6 +1663,11 @@ class AgentSuggestion(BaseModel):
         default=None,
         description="Unicode emoji to show beside it",
     )
+
+    @property
+    def label(self) -> str:
+        """What its button says: its summary, else its text."""
+        return self.summary or self.text
 
 
 class MCPServerAuth(BaseModel):
@@ -2143,8 +2152,8 @@ class AgentCapability(BaseModel):
         return value
 
 
-class AppVoiceSpec(BaseModel):
-    """An application's voice: off unless said.
+class AgentVoiceSpec(BaseModel):
+    """An agent's voice: off unless said.
 
     What is said becomes a message and what is heard is the answer the
     conversation shows; `voice` is an id of the voice catalogue
@@ -2206,6 +2215,10 @@ class Agentspec(BaseModel):
     id: str = Field(..., description="Unique agent identifier")
     version: str = Field(default="0.0.1", description="Agent version")
     name: str = Field(..., description="Display name for the agent")
+    kind: str = Field(
+        default="chat",
+        description="`chat` (when unsaid), `widget`, `decision` or `worker`",
+    )
     description: str = Field(default="", description="Agent description")
     tags: List[str] = Field(default_factory=list, description="Tags for categorization")
     domain: Optional[str] = Field(
@@ -2332,7 +2345,7 @@ class Agentspec(BaseModel):
         from agent_runtimes.tools.decisions import tools_with_decisions
 
         self.backend_tools = tools_with_decisions(
-            self.backend_tools, self.decisions, self.id
+            self.backend_tools, self.decider, self.id
         )
         return self
 
@@ -2508,9 +2521,9 @@ class Agentspec(BaseModel):
             "attached to an agent rather than work an orchestrator may hand it."
         ),
     )
-    protocol: Optional[str] = Field(
+    transport: Optional[str] = Field(
         default=None,
-        description="Communication protocol (e.g., 'ag-ui', 'acp', 'a2a', 'vercel-ai')",
+        description="How a page reaches it (e.g., 'ag-ui', 'acp', 'a2a', 'vercel-ai')",
     )
     ui: List[UiChoiceSpec] = Field(
         default_factory=list,
@@ -2526,9 +2539,9 @@ class Agentspec(BaseModel):
             "`protocol` above says how a page reaches it; this, what it speaks to the world."
         ),
     )
-    trigger: Optional[Dict[str, Any]] = Field(
-        default=None,
-        description="Trigger configuration (type, cron, description)",
+    triggers: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="What starts its work, each `{type, cron, event, at, description, prompt}`",
     )
     model_configuration: Optional[Dict[str, Any]] = Field(
         default=None,
@@ -2548,9 +2561,9 @@ class Agentspec(BaseModel):
         default=None,
         description="Optional pydantic-ai capability configurations",
     )
-    evals: Optional[List[Dict[str, Any]]] = Field(
+    evals: Optional[Dict[str, Any]] = Field(
         default=None,
-        description="Evaluation configurations",
+        description="How it is verified: `ready_at`, `cases`, `verified` and `suites`",
     )
     codemode: Optional[Dict[str, Any]] = Field(
         default=None,
@@ -2585,9 +2598,9 @@ class Agentspec(BaseModel):
             "`ingress` (who may reach the agent's ports)."
         ),
     )
-    notifications: Optional[Dict[str, Any]] = Field(
+    notification_addresses: Optional[Dict[str, Any]] = Field(
         default=None,
-        description="Notification configuration (email, slack)",
+        description="Where it notifies (email, slack)",
     )
     memory: Optional[str] = Field(
         default=None,
@@ -2598,7 +2611,7 @@ class Agentspec(BaseModel):
         alias="memoryConfig",
         description="Optional backend-specific memory configuration (for example Mem0 faiss/pgvector settings).",
     )
-    decisions: Optional[str] = Field(
+    decider: Optional[str] = Field(
         default=None,
         description=(
             "How the agent decides: a decisions spec of the catalogue, `id:version` "
@@ -2644,11 +2657,10 @@ class Agentspec(BaseModel):
             "SubagentsCapability."
         ),
     )
-    voice: Optional[AppVoiceSpec] = Field(
+    voice: Optional[AgentVoiceSpec] = Field(
         default=None,
         description=(
-            "Its voice, for an agent that is not an application "
-            ": the fields an Appspec says under `interface.voice`."
+            "Its voice: whether it listens and speaks, with which voice"
         ),
     )
     identity: Optional[str] = Field(
@@ -2657,43 +2669,6 @@ class Agentspec(BaseModel):
             "Who it acts as: an Identity of the catalogue (`agentspecs/identities`), "
             "`id` or `id:version`; unsaid, the platform's default."
         ),
-    )
-
-
-class CogSpec(BaseModel):
-    """An AI worker you can hold to account (`agentspecs/cogs`).
-
-    A Cog extends an agent spec and is equipped with Frames. In the generated
-    catalogue it is resolved: `spec` is the agent it extends with the Cog's
-    changes, the Frames' skills, tools and MCP servers added, and their
-    context rendered onto the system prompt.
-    """
-
-    id: str = Field(..., description="Unique Cog identifier")
-    version: str = Field(default="0.0.1", description="Specification version")
-    name: str = Field(..., description="Display name")
-    description: str = Field(default="", description="What the Cog does")
-    agent: str = Field(..., description="The id of the agent spec it extends")
-    frames: List[str] = Field(
-        default_factory=list, description="The Frames it works under, in order"
-    )
-    lineage: List[str] = Field(
-        default_factory=list,
-        description=(
-            "Every Frame that contributed: the named ones and those they inherit from"
-        ),
-    )
-    kind: str = Field(
-        default="context",
-        description="What the Cog packages: context, model or combined",
-    )
-    enabled: bool = Field(default=False, description="Whether it is offered today")
-    guards: List[FrameGuardSpec] = Field(
-        default_factory=list,
-        description="The Guards its Frames declare: what its output answers to",
-    )
-    spec: Agentspec = Field(
-        ..., description="The Cog as an agent spec, resolved and ready to launch"
     )
 
 
@@ -2811,19 +2786,19 @@ class TrackSpec(BaseModel):
 
 
 class BattleContestantSpec(BaseModel):
-    """One side of a Battle: a scene played whole, or one application (`agentspecs/battles`)."""
+    """One side of a Battle: a scene played whole, or one agent (`agentspecs/battles`)."""
 
     id: str = Field(..., description="Its id in the Battle: `blue`, `red`, `left`")
     name: str = Field(default="", description="The name the audience sees")
     scene: str = Field(default="", description="A scene of the catalogue, played whole")
-    app: str = Field(default="", description="An application of the catalogue")
+    agent: str = Field(default="", description="An agent of the catalogue")
     runs_in: Optional[str] = Field(
-        default=None, description="For an app: `browser` or `runtime`"
+        default=None, description="For an agent: `browser` or `runtime`"
     )
     color: str = Field(default="", description="Its colour on stage")
     overrides: Dict[str, Any] = Field(
         default_factory=dict,
-        description="What it plays differently of its application: model, instructions, skills, context",
+        description="What it plays differently of its agent: model, instructions, skills, context",
     )
     decision_model: str = Field(
         default="",
@@ -2980,9 +2955,9 @@ class StageSpec(BaseModel):
     description: str = Field(default="", description="What it shows")
     scene: str = Field(
         default="",
-        description="A scene of the catalogue, played whole; one of scene, app and battle",
+        description="A scene of the catalogue, played whole; one of scene, agent and battle",
     )
-    app: str = Field(default="", description="An application of the catalogue")
+    agent: str = Field(default="", description="An agent of the catalogue")
     battle: str = Field(default="", description="A Battle of the catalogue")
     deployments: Dict[str, str] = Field(
         default_factory=dict,
@@ -2999,24 +2974,23 @@ class StageSpec(BaseModel):
 
     @property
     def kind(self) -> str:
-        """What is on it: `scene`, `app` or `battle`."""
-        return "scene" if self.scene else "app" if self.app else "battle"
+        """What is on it: `scene`, `agent` or `battle`."""
+        return "scene" if self.scene else "agent" if self.agent else "battle"
 
 
-class OpCogSpec(BaseModel):
-    """A Cog as an Op names it."""
+class OpAgentSpec(BaseModel):
+    """An agent as an Op names it."""
 
-    id: str = Field(..., description="The Cog, in the Cog catalogue")
-    agent: str = Field(..., description="The agent spec the Cog extends")
-    frames: List[str] = Field(default_factory=list, description="The Cog's Frames")
-    kind: str = Field(default="context", description="What the Cog packages")
+    id: str = Field(..., description="The agent, in the agent catalogue")
+    extends: str = Field(default="", description="The agent it extends, when it does")
+    frames: List[str] = Field(default_factory=list, description="The Frames it carries")
 
 
 class OpSupervisorSpec(BaseModel):
-    """What coordinates the Cogs of an Op."""
+    """What coordinates the agents of an Op."""
 
     model: str = Field(..., description="The model that supervises")
-    instructions: str = Field(default="", description="How the Cogs are sequenced")
+    instructions: str = Field(default="", description="How the agents are sequenced")
 
 
 class OpGuardsSpec(BaseModel):
@@ -3031,7 +3005,7 @@ class OpGuardsSpec(BaseModel):
 class OpSpec(BaseModel):
     """An orchestrated, supervised workflow (`agentspecs/ops`).
 
-    Cogs do the work; a validation strategy says how it is verified: Guards
+    Agents do the work; a validation strategy says how it is verified: Guards
     by stage, the Gates that decide, and the Track kept as evidence. In the
     generated catalogue an Op is resolved: everything it names is in it.
     """
@@ -3042,17 +3016,17 @@ class OpSpec(BaseModel):
     description: str = Field(default="", description="The outcome it produces")
     owner: str = Field(..., description="Who is accountable for the outcome")
     goal: str = Field(default="", description="What a run is asked to achieve")
-    cogs: List[OpCogSpec] = Field(
-        default_factory=list, description="The Cogs that do the work"
+    agents: List[OpAgentSpec] = Field(
+        default_factory=list, description="The agents that do the work"
     )
     frames: List[str] = Field(
         default_factory=list, description="Frames applied at the workflow level"
     )
     lineage: List[str] = Field(
         default_factory=list,
-        description="Every Frame that orients the Op, its Cogs' included",
+        description="Every Frame that orients the Op, its agents' included",
     )
-    supervisor: OpSupervisorSpec = Field(..., description="What coordinates the Cogs")
+    supervisor: OpSupervisorSpec = Field(..., description="What coordinates the agents")
     guards: OpGuardsSpec = Field(
         default_factory=OpGuardsSpec, description="The Guards, by stage"
     )
@@ -3112,13 +3086,13 @@ class ServerActionsSpec(BaseModel):
         default_factory=dict,
         description=(
             "The argument carrying what a tool sends, signed with the "
-            "application's byline, by tool"
+            "agent's byline, by tool"
         ),
     )
 
 
-class AppConnectionSpec(BaseModel):
-    """Something an application reaches."""
+class AgentConnectionSpec(BaseModel):
+    """Something an agent reaches."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -3135,22 +3109,22 @@ class AppConnectionSpec(BaseModel):
     )
 
 
-class AppPapOperationSpec(BaseModel):
-    """What a company application does for the person once they confirm."""
+class AgentPapOperationSpec(BaseModel):
+    """What a company agent does for the person once they confirm."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     action: str = Field(..., description="The action's name at this company")
     tool: str = Field(
-        ..., description="The application's tool that does it, called with the terms"
+        ..., description="The agent's tool that does it, called with the terms"
     )
     summary: str = Field(
         ..., description="What the person is shown, `{term}` for each term"
     )
 
 
-class AppPapCompanyScopeSpec(BaseModel):
-    """A scope a company application offers (PAP draft 0.3 §4.4), as agentspecs checks it."""
+class AgentPapCompanyScopeSpec(BaseModel):
+    """A scope a company agent offers (PAP draft 0.3 §4.4), as agentspecs checks it."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -3165,8 +3139,8 @@ class AppPapCompanyScopeSpec(BaseModel):
     )
 
 
-class AppPapExcludedTaskSpec(BaseModel):
-    """A task a company application does not offer through the protocol (PAP draft 0.3 §8.1)."""
+class AgentPapExcludedTaskSpec(BaseModel):
+    """A task a company agent does not offer through the protocol (PAP draft 0.3 §8.1)."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -3177,8 +3151,8 @@ class AppPapExcludedTaskSpec(BaseModel):
     )
 
 
-class AppPapCompanySpec(BaseModel):
-    """The application as a company personal agents work with."""
+class AgentPapCompanySpec(BaseModel):
+    """The agent as a company personal agents work with."""
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -3187,7 +3161,7 @@ class AppPapCompanySpec(BaseModel):
     #: Whether it offers personal agents no sign-in (PAP `auth.disabled`, 0.3 as published): they ask
     #: only what anybody may ask, in nobody's account.
     sign_in_disabled: bool = Field(default=False)
-    #: Whether it publishes the application's public skills to personal agents as a `skill_index`
+    #: Whether it publishes the agent's public skills to personal agents as a `skill_index`
     #: (PAP 0.3 §9.4).
     publish_skills: bool = Field(default=False)
     #: Its website's two flags at PAP draft 0.4 (§6): a signed-in browser has the account's full
@@ -3196,21 +3170,21 @@ class AppPapCompanySpec(BaseModel):
     web_disabled: bool = Field(default=False)
     #: How personal agents reach it: `agent`, `openapi`, `mcp`, `web` (PAP §3.1).
     interfaces: List[str] = Field(default_factory=lambda: ["agent"])
-    scopes: List[AppPapCompanyScopeSpec] = Field(default_factory=list)
-    excluded_tasks: List[AppPapExcludedTaskSpec] = Field(default_factory=list)
+    scopes: List[AgentPapCompanyScopeSpec] = Field(default_factory=list)
+    excluded_tasks: List[AgentPapExcludedTaskSpec] = Field(default_factory=list)
     extensions: List[str] = Field(default_factory=list)
     #: `any`, or `registered` personal agents only, each by its `client_id` URL.
     personal_agents: str = Field(default="any")
     registered_agents: List[str] = Field(default_factory=list)
-    #: Derived from the application's `openapi` (its operations carrying `x-pap`), never written.
-    operations: List[AppPapOperationSpec] = Field(default_factory=list, exclude=True)
+    #: Derived from the agent's `openapi` (its operations carrying `x-pap`), never written.
+    operations: List[AgentPapOperationSpec] = Field(default_factory=list, exclude=True)
 
     def scope_names(self) -> List[str]:
         """The names of the scopes it offers, in order."""
         return [scope.name for scope in self.scopes]
 
 
-class AppPapSpec(BaseModel):
+class AgentPapSpec(BaseModel):
     """Personal Agent Protocol: the companies it works with, and whether it is one."""
 
     model_config = ConfigDict(populate_by_name=True)
@@ -3220,10 +3194,10 @@ class AppPapSpec(BaseModel):
         description="The Personal Agent Protocol profile it is written for: `draft-01`",
     )
     connections: List[Dict[str, Any]] = Field(default_factory=list)
-    company: AppPapCompanySpec = Field(default_factory=AppPapCompanySpec)
+    company: AgentPapCompanySpec = Field(default_factory=AgentPapCompanySpec)
 
 
-class AppPactRegisteredAgentSpec(BaseModel):
+class AgentPactRegisteredAgentSpec(BaseModel):
     """A personal agent a PACT business accepts (PACT 1.0 §3.1): its issuer and its keys."""
 
     model_config = ConfigDict(populate_by_name=True)
@@ -3232,8 +3206,8 @@ class AppPactRegisteredAgentSpec(BaseModel):
     jwks_uri: str
 
 
-class AppPactBusinessSpec(BaseModel):
-    """The application as a PACT business: Datalayer
+class AgentPactBusinessSpec(BaseModel):
+    """The agent as a PACT business: Datalayer
     the Provider, its owner the Brand (`brand` when said), the scopes a person
     may delegate and the personal agents its Maker registered.
     """
@@ -3243,10 +3217,10 @@ class AppPactBusinessSpec(BaseModel):
     enabled: bool = Field(default=False)
     brand: str = Field(default="")
     scopes: Dict[str, str] = Field(default_factory=dict)
-    registered_agents: List[AppPactRegisteredAgentSpec] = Field(default_factory=list)
+    registered_agents: List[AgentPactRegisteredAgentSpec] = Field(default_factory=list)
 
 
-class AppPactSpec(BaseModel):
+class AgentPactSpec(BaseModel):
     """PACT 1.0: the businesses it works with as a person's agent,
     and whether it answers as one.
 
@@ -3258,10 +3232,10 @@ class AppPactSpec(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     connections: List[Dict[str, Any]] = Field(default_factory=list)
-    business: AppPactBusinessSpec = Field(default_factory=AppPactBusinessSpec)
+    business: AgentPactBusinessSpec = Field(default_factory=AgentPactBusinessSpec)
 
 
-class AppCommerceSpec(BaseModel):
+class AgentCommerceSpec(BaseModel):
     """UCP and ACP: the merchants it shops at for each person.
 
     Each merchant names its protocol (`ucp` or `acp`), its domain
@@ -3276,12 +3250,12 @@ class AppCommerceSpec(BaseModel):
     merchants: List[Dict[str, Any]] = Field(default_factory=list)
 
 
-class AppSignedFetchSpec(BaseModel):
+class AgentSignedFetchSpec(BaseModel):
     """Signed fetch: the sites it reads pages of (decided 2026-10-13).
 
     Each site names an `id` and its exact domain (`site`); never a
     credential. The gateway's `signed-fetch` toolset reads a page there with
-    GET only, every request signed with the application's Web Bot Auth key.
+    GET only, every request signed with the agent's Web Bot Auth key.
     """
 
     model_config = ConfigDict(populate_by_name=True)
@@ -3289,7 +3263,7 @@ class AppSignedFetchSpec(BaseModel):
     sites: List[Dict[str, Any]] = Field(default_factory=list)
 
 
-class AppPairSpec(BaseModel):
+class AgentPairSpec(BaseModel):
     """One of a pair of examples, a PACT business and the personal agent that asks it
     (decided 2026-10-13): when a person has copied both, the
     Studio registers the personal agent's copy with the business's copy.
@@ -3298,15 +3272,15 @@ class AppPairSpec(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     id: str = Field(
-        ..., description="The pair's id, the same on both of its applications"
+        ..., description="The pair's id, the same on both of its agents"
     )
     role: Literal["business", "personal_agent"] = Field(
         ..., description="Which side of the pair it is"
     )
 
 
-class AppA2AExtensionSpec(BaseModel):
-    """An A2A extension the application's Agent Card advertises."""
+class AgentA2AExtensionSpec(BaseModel):
+    """An A2A extension the agent's Agent Card advertises."""
 
     uri: str = Field(..., description="The extension's URI")
     description: str = Field(default="")
@@ -3314,14 +3288,14 @@ class AppA2AExtensionSpec(BaseModel):
     params: Dict[str, Any] = Field(default_factory=dict)
 
 
-class AppA2ASpec(BaseModel):
+class AgentA2ASpec(BaseModel):
     """A2A: the extensions its Agent Card advertises, beside the runtime's own."""
 
-    extensions: List[AppA2AExtensionSpec] = Field(default_factory=list)
+    extensions: List[AgentA2AExtensionSpec] = Field(default_factory=list)
 
 
-class AppRuleSpec(BaseModel):
-    """When an application acts alone, and when it asks."""
+class AgentRuleSpec(BaseModel):
+    """When an agent acts alone, and when it asks."""
 
     action: str = Field(..., description="The action, in the words a person reads")
     applies_to: List[str] = Field(
@@ -3333,45 +3307,37 @@ class AppRuleSpec(BaseModel):
     )
 
 
-class AppSpaceGrantSpec(BaseModel):
-    """A Space an application may reach."""
+class AgentSpaceGrantSpec(BaseModel):
+    """A Space an agent may reach."""
 
     space: str
     access: str = Field(default="read", description="`read` or `write`")
 
 
-class AppRepositorySpec(BaseModel):
-    """A repository lent to an application's computer, checked out at one commit as its workspace."""
+class AgentRepositorySpec(BaseModel):
+    """A repository lent to an agent's computer, checked out at one commit as its workspace."""
 
     url: str = Field(..., description="The repository, an https:// git URL")
     revision: str = Field(..., description="The full commit sha it is checked out at")
 
 
-class AppComputerSpec(BaseModel):
-    """What an application may do on its own computer; each off until turned on."""
+class AgentComputerSpec(BaseModel):
+    """What an agent may do on its own computer; each off until turned on."""
 
     browse: bool = False
     files: bool = False
     shell: bool = False
-    repository: Optional[AppRepositorySpec] = None
+    repository: Optional[AgentRepositorySpec] = None
 
 
-class AppPermissionsSpec(BaseModel):
-    """What an application may reach beside its connections. Nothing, unless said."""
+class AgentPermissionsSpec(BaseModel):
+    """What an agent may reach beside its connections. Nothing, unless said."""
 
-    spaces: List[AppSpaceGrantSpec] = Field(default_factory=list)
-    computer: AppComputerSpec = Field(default_factory=AppComputerSpec)
-
-
-class AppStarterSpec(BaseModel):
-    """A first message offered to the user."""
-
-    label: str
-    message: str
-    category: str = Field(default="", description="The heading it is offered under")
+    spaces: List[AgentSpaceGrantSpec] = Field(default_factory=list)
+    computer: AgentComputerSpec = Field(default_factory=AgentComputerSpec)
 
 
-class AppCommandSpec(BaseModel):
+class AgentCommandSpec(BaseModel):
     """A slash command the user picks in the composer."""
 
     name: str = Field(..., description="What follows the slash")
@@ -3381,7 +3347,7 @@ class AppCommandSpec(BaseModel):
     )
 
 
-class AppModeOptionSpec(BaseModel):
+class AgentModeOptionSpec(BaseModel):
     """One position of a mode switch."""
 
     id: str
@@ -3395,19 +3361,19 @@ class AppModeOptionSpec(BaseModel):
     )
 
 
-class AppModeSpec(BaseModel):
+class AgentModeSpec(BaseModel):
     """A mode switch in the composer."""
 
     id: str
     label: str
-    options: List[AppModeOptionSpec]
+    options: List[AgentModeOptionSpec]
     default: Optional[str] = Field(
         default=None, description="The option it starts on; the first when unsaid"
     )
 
 
-class AppProfileSpec(BaseModel):
-    """One of several assistants in one application."""
+class AgentProfileSpec(BaseModel):
+    """One of several assistants in one agent."""
 
     id: str
     label: str
@@ -3419,20 +3385,20 @@ class AppProfileSpec(BaseModel):
         default=None,
         description="The model it runs on; a mode's model wins over it",
     )
-    starters: List[AppStarterSpec] = Field(
+    suggestions: List[AgentSuggestion] = Field(
         default_factory=list,
-        description="Its first messages, in place of the application's",
+        description="Its first messages, in place of the agent's",
     )
 
 
-class AppStarterTranslationSpec(BaseModel):
-    """A starter in another language."""
+class AgentSuggestionTranslationSpec(BaseModel):
+    """A suggestion in another language."""
 
-    label: str = ""
-    message: str = ""
+    summary: str = ""
+    text: str = ""
 
 
-class AppFieldTranslationSpec(BaseModel):
+class AgentFieldTranslationSpec(BaseModel):
     """A field of the settings in another language."""
 
     title: str = ""
@@ -3442,44 +3408,44 @@ class AppFieldTranslationSpec(BaseModel):
     )
 
 
-class AppOptionTranslationSpec(BaseModel):
+class AgentOptionTranslationSpec(BaseModel):
     """An option of a mode in another language."""
 
     label: str = ""
     description: str = ""
 
 
-class AppModeTranslationSpec(BaseModel):
+class AgentModeTranslationSpec(BaseModel):
     """A mode in another language."""
 
     label: str = ""
-    options: Dict[str, AppOptionTranslationSpec] = Field(default_factory=dict)
+    options: Dict[str, AgentOptionTranslationSpec] = Field(default_factory=dict)
 
 
-class AppProfileTranslationSpec(BaseModel):
+class AgentProfileTranslationSpec(BaseModel):
     """A profile in another language."""
 
     label: str = ""
     description: str = ""
 
 
-class AppTranslationSpec(BaseModel):
-    """What a person reads of an application in another language."""
+class AgentTranslationSpec(BaseModel):
+    """What a person reads of an agent in another language."""
 
     name: str = ""
     description: str = ""
-    welcome: str = ""
-    starters: Dict[str, AppStarterTranslationSpec] = Field(
-        default_factory=dict, description="By the starter's label"
+    welcome_message: str = ""
+    suggestions: Dict[str, AgentSuggestionTranslationSpec] = Field(
+        default_factory=dict, description="By the suggestion's label"
     )
     categories: Dict[str, str] = Field(default_factory=dict)
-    settings: Dict[str, AppFieldTranslationSpec] = Field(default_factory=dict)
+    settings: Dict[str, AgentFieldTranslationSpec] = Field(default_factory=dict)
     commands: Dict[str, str] = Field(default_factory=dict)
-    modes: Dict[str, AppModeTranslationSpec] = Field(default_factory=dict)
-    profiles: Dict[str, AppProfileTranslationSpec] = Field(default_factory=dict)
+    modes: Dict[str, AgentModeTranslationSpec] = Field(default_factory=dict)
+    profiles: Dict[str, AgentProfileTranslationSpec] = Field(default_factory=dict)
 
 
-class AppSurfaceSpec(BaseModel):
+class AgentSurfaceSpec(BaseModel):
     """The component tree a user meets, over the approved catalog (A2UI)."""
 
     protocol: str = Field(default="a2ui/v0.9")
@@ -3488,7 +3454,7 @@ class AppSurfaceSpec(BaseModel):
     composed_at: str = Field(default="")
 
 
-class AppUploadKindSpec(BaseModel):
+class AgentUploadKindSpec(BaseModel):
     """A kind of file a person may send, and how large."""
 
     type: str = Field(
@@ -3500,17 +3466,17 @@ class AppUploadKindSpec(BaseModel):
     )
 
 
-class AppUploadsSpec(BaseModel):
+class AgentUploadsSpec(BaseModel):
     """What a person may send in the composer without being asked."""
 
-    kinds: List[AppUploadKindSpec] = Field(default_factory=list)
+    kinds: List[AgentUploadKindSpec] = Field(default_factory=list)
     max_files: int = Field(
         default=5, description="The most files sent with one message"
     )
 
 
-class AppCustomComponentSpec(BaseModel):
-    """A component its developer wrote, of one application only.
+class AgentCustomComponentSpec(BaseModel):
+    """A component its developer wrote, of one agent only.
 
     Reviewed as the catalog's own — its properties a JSON Schema, what it
     shows and sends bindings — and drawn in a sandboxed frame of no origin
@@ -3532,7 +3498,7 @@ class AppCustomComponentSpec(BaseModel):
     source: str = Field(
         ...,
         description=(
-            "Its built ES module: an address, or a file of the application's "
+            "Its built ES module: an address, or a file of the agent's "
             "folder served from its package"
         ),
     )
@@ -3561,7 +3527,7 @@ class AppCustomComponentSpec(BaseModel):
         )
 
 
-class AppPageOutputSpec(BaseModel):
+class AgentPageOutputSpec(BaseModel):
     """One thing a widget's page shows for its inputs."""
 
     name: str = Field(..., description="Where the page shows it: `/outputs/<name>`")
@@ -3570,7 +3536,7 @@ class AppPageOutputSpec(BaseModel):
         default="Text",
         description=(
             "`Text`, `Image`, `Table` or `Chart`, or a component of the "
-            "application's own"
+            "agent's own"
         ),
     )
     props: Dict[str, Any] = Field(
@@ -3578,7 +3544,7 @@ class AppPageOutputSpec(BaseModel):
     )
 
 
-class AppPageSpec(BaseModel):
+class AgentPageSpec(BaseModel):
     """A widget's page written in its code: `@app.page`."""
 
     function: str = Field(..., description="The function of its code that runs it")
@@ -3588,7 +3554,7 @@ class AppPageSpec(BaseModel):
     inputs_ui: Optional[Dict[str, Any]] = Field(
         default=None, description="How its inputs are drawn: a uiSchema by field name"
     )
-    outputs: List[AppPageOutputSpec] = Field(
+    outputs: List[AgentPageOutputSpec] = Field(
         default_factory=list, description="What it shows, each at `/outputs/<name>`"
     )
     live: bool = Field(
@@ -3597,8 +3563,8 @@ class AppPageSpec(BaseModel):
     )
 
 
-class AppActionSpec(BaseModel):
-    """An action of an application's code a person presses (`@app.action`):
+class AgentActionSpec(BaseModel):
+    """An action of an agent's code a person presses (`@app.action`):
     its name, and the JSON Schema of its payload.
     """
 
@@ -3610,37 +3576,38 @@ class AppActionSpec(BaseModel):
     )
 
 
-class AppAvatarModel3DSpec(BaseModel):
+class AgentAvatarModel3DSpec(BaseModel):
     """An avatar that is a 3D model (glTF): the default robot when no url is said."""
 
     kind: Literal["model3d"] = "model3d"
     url: str = Field(default="", description="The https address of a `.glb` or `.gltf`")
 
 
-class AppInterfaceSpec(BaseModel):
-    """What the user of an application sees."""
+class AgentInterfaceSpec(BaseModel):
+    """What the user of an agent sees."""
 
     layout: str = Field(default="chat", description="`chat`, `page` or `split`")
-    accent: str = Field(default="green", description="The application's one colour")
+    accent: Optional[str] = Field(
+        default=None,
+        description="The agent's one colour over its theme; the theme's own colours when unsaid",
+    )
     theme: Optional[Dict[str, Any]] = Field(
         default=None,
         description="Its theme, `{variant, mode}` (primer-addons' themes), when it names one",
     )
-    welcome: str = Field(default="")
-    starters: List[AppStarterSpec] = Field(default_factory=list)
-    commands: List[AppCommandSpec] = Field(
+    commands: List[AgentCommandSpec] = Field(
         default_factory=list, description="Slash commands picked in the composer"
     )
-    modes: List[AppModeSpec] = Field(
+    modes: List[AgentModeSpec] = Field(
         default_factory=list, description="Mode switches in the composer"
     )
-    actions: List[AppActionSpec] = Field(
+    actions: List[AgentActionSpec] = Field(
         default_factory=list,
         description="The actions of its code a person presses, typed",
     )
-    profiles: List[AppProfileSpec] = Field(
+    profiles: List[AgentProfileSpec] = Field(
         default_factory=list,
-        description="Several assistants in one application, picked before the conversation",
+        description="Several assistants in one agent, picked before the conversation",
     )
     settings: Optional[Dict[str, Any]] = Field(
         default=None,
@@ -3657,11 +3624,11 @@ class AppInterfaceSpec(BaseModel):
         default="en",
         description="The language its own words are in, BCP 47",
     )
-    translations: Dict[str, AppTranslationSpec] = Field(
+    translations: Dict[str, AgentTranslationSpec] = Field(
         default_factory=dict,
         description="Its words in other languages, by BCP 47 tag",
     )
-    uploads: Optional[AppUploadsSpec] = Field(
+    uploads: Optional[AgentUploadsSpec] = Field(
         default=None,
         description=(
             "What a person may send in the composer without being asked, by "
@@ -3672,19 +3639,19 @@ class AppInterfaceSpec(BaseModel):
         default_factory=list,
         description="The components of the catalog the surface may use",
     )
-    custom_components: List[AppCustomComponentSpec] = Field(
+    custom_components: List[AgentCustomComponentSpec] = Field(
         default_factory=list,
         description="Components its developer wrote, of it alone",
     )
-    surface: Optional[AppSurfaceSpec] = None
-    page: Optional[AppPageSpec] = Field(
+    surface: Optional[AgentSurfaceSpec] = None
+    page: Optional[AgentPageSpec] = Field(
         default=None,
         description=(
             "A widget's page written in its code: its inputs a form, "
             "its outputs values, run again as an input changes"
         ),
     )
-    avatar: Optional[Union[str, AppAvatarModel3DSpec]] = Field(
+    avatar: Optional[Union[str, AgentAvatarModel3DSpec]] = Field(
         default=None,
         description=(
             "The avatar its floating assistant shows: by the id a plugin "
@@ -3704,10 +3671,6 @@ class AppInterfaceSpec(BaseModel):
             "what it says or does now); the page's own when unsaid"
         ),
     )
-    voice: AppVoiceSpec = Field(
-        default_factory=AppVoiceSpec,
-        description="Its voice: whether it listens and speaks, with which voice",
-    )
     outputs: List[str] = Field(
         default_factory=list,
         description=(
@@ -3721,26 +3684,26 @@ class AppInterfaceSpec(BaseModel):
         default=False,
         description=(
             "Whether its chat leaves out the Composer button (`composer-portal`), "
-            "which every application's chat has in its toolbar otherwise"
+            "which every agent's chat has in its toolbar otherwise"
         ),
     )
     plugin_manager_disabled: bool = Field(
         default=False,
         description=(
             "Whether it leaves out the plugins manager's button (`plugin-manager`), "
-            "which every application has in its chat's footer otherwise"
+            "which every agent has in its chat's footer otherwise"
         ),
     )
 
 
-class AppTestFileSpec(BaseModel):
+class AgentTestFileSpec(BaseModel):
     """A text file a test gives with what it asks, as a person gives one on its page."""
 
     name: str
     text: str
 
 
-class AppTestTurnSpec(BaseModel):
+class AgentTestTurnSpec(BaseModel):
     """One turn of a test's conversation: what the person says, the option of
     a choice they pick, or an action of its code they press, with its payload.
     """
@@ -3760,15 +3723,15 @@ class AppTestTurnSpec(BaseModel):
         return f"The person presses {self.press}" + (f" with {given}" if given else "")
 
 
-class AppTestCaseSpec(BaseModel):
-    """An example of what an application should do, in plain words: one
+class AgentTestCaseSpec(BaseModel):
+    """An example of what an agent should do, in plain words: one
     message (``ask``), or a short conversation (``turns``) judged whole.
     """
 
     ask: str = Field(
         default="", description="What it is asked, in one message; none with turns"
     )
-    turns: List[AppTestTurnSpec] = Field(
+    turns: List[AgentTestTurnSpec] = Field(
         default_factory=list,
         description=(
             "The conversation it is had in, turn by turn, in place of one message"
@@ -3782,7 +3745,7 @@ class AppTestCaseSpec(BaseModel):
             "`expect` says it in words"
         ),
     )
-    files: List[AppTestFileSpec] = Field(
+    files: List[AgentTestFileSpec] = Field(
         default_factory=list,
         description="Text files it is given with what it is asked, in the message after it",
     )
@@ -3794,7 +3757,7 @@ class AppTestCaseSpec(BaseModel):
         return "\n".join(turn.in_words() for turn in self.turns)
 
 
-class AppVerifiedSpec(BaseModel):
+class AgentVerifiedSpec(BaseModel):
     """What was verified, and how, each in a sentence."""
 
     live: List[str] = Field(default_factory=list, description="What was tried live")
@@ -3806,19 +3769,29 @@ class AppVerifiedSpec(BaseModel):
     )
 
 
-class AppTestsSpec(BaseModel):
-    """How an application is verified."""
+class AgentEvalSuiteSpec(BaseModel):
+    """A suite an agent is evaluated on: a name, a category, its size."""
+
+    name: str
+    category: str = ""
+    task_count: int = 0
+
+
+class AgentEvalsSpec(BaseModel):
+    """How an agent is verified: its test conversations, and the suites it is
+    evaluated on (agentspecs `AgentEvals`)."""
 
     ready_at: float = Field(
         default=0.8, description="The share of tests that has to pass"
     )
     evalset: str = Field(default="")
-    cases: List[AppTestCaseSpec] = Field(default_factory=list)
-    verified: AppVerifiedSpec = Field(default_factory=AppVerifiedSpec)
+    cases: List[AgentTestCaseSpec] = Field(default_factory=list)
+    verified: AgentVerifiedSpec = Field(default_factory=AgentVerifiedSpec)
+    suites: List[AgentEvalSuiteSpec] = Field(default_factory=list)
 
 
-class AppRecordSpec(BaseModel):
-    """What is kept of what an application did, and for how long."""
+class AgentRecordSpec(BaseModel):
+    """What is kept of what an agent did, and for how long."""
 
     keep_for: str = Field(default="1_years")
     retention_days: int = Field(default=365, description="The retention, as days")
@@ -3829,27 +3802,27 @@ class AppRecordSpec(BaseModel):
     )
 
 
-class AppCodeCheckSpec(BaseModel):
-    """A check written in an application's code: `@app.check`."""
+class AgentCodeCheckSpec(BaseModel):
+    """A check written in an agent's code: `@app.check`."""
 
     name: str = Field(..., description="The function of its code that checks")
     on: str = Field(..., description="`answer` or `tool_call`: where it runs")
     description: str = Field(..., description="What it checks, in a sentence")
 
 
-class AppChecksSpec(BaseModel):
+class AgentChecksSpec(BaseModel):
     """Optional checks from the catalogue, and its code's own."""
 
     guards: List[str] = Field(default_factory=list)
     gates: List[str] = Field(default_factory=list)
     track: str = Field(default="")
-    code: List[AppCodeCheckSpec] = Field(
+    code: List[AgentCodeCheckSpec] = Field(
         default_factory=list, description="Checks written in its code"
     )
 
 
-class AppToolSpec(BaseModel):
-    """A tool of an application's own, written in its code: `@app.tool`."""
+class AgentCodeToolSpec(BaseModel):
+    """A tool of an agent's own, written in its code: `@app.tool`."""
 
     name: str = Field(..., description="What the agent calls, and a rule names")
     description: str = Field(..., description="What it does, for the agent")
@@ -3862,15 +3835,15 @@ class AppToolSpec(BaseModel):
     )
 
 
-class AppHostedSpec(BaseModel):
-    """An application at an address of its own."""
+class AgentHostedSpec(BaseModel):
+    """An agent at an address of its own."""
 
     visibility: str = Field(default="private")
     slug: str = Field(default="")
 
 
-class AppHostFunctionSpec(BaseModel):
-    """A function of the host page the application's agent may call."""
+class AgentHostFunctionSpec(BaseModel):
+    """A function of the host page the agent it extends may call."""
 
     name: str = Field(..., description="Called as the tool `host_<name>`")
     description: str = Field(..., description="What it does, for the agent")
@@ -3880,14 +3853,14 @@ class AppHostFunctionSpec(BaseModel):
     )
 
 
-class AppHostBridgeSpec(BaseModel):
-    """What the host page and an embedded application say to each other."""
+class AgentHostBridgeSpec(BaseModel):
+    """What the host page and an embedded agent say to each other."""
 
     context: List[str] = Field(
         default_factory=list,
         description="The host's values it reads with `host_context`: `user`, `page`, its own",
     )
-    functions: List[AppHostFunctionSpec] = Field(default_factory=list)
+    functions: List[AgentHostFunctionSpec] = Field(default_factory=list)
     user: str = Field(
         default="claimed",
         description=(
@@ -3902,27 +3875,27 @@ class AppHostBridgeSpec(BaseModel):
         return self.user == "signed"
 
 
-class AppEmbeddedSpec(BaseModel):
-    """An application inside another product's page."""
+class AgentEmbeddedSpec(BaseModel):
+    """An agent inside another product's page."""
 
     mode: str = Field(
         default="inline", description="`inline`, `bubble`, `panel` or `assistant`"
     )
     origins: List[str] = Field(default_factory=list)
-    host: Optional[AppHostBridgeSpec] = Field(
+    host: Optional[AgentHostBridgeSpec] = Field(
         default=None,
         description="What the host page passes it, the functions it offers, and who its user is",
     )
 
 
-class AppDeploymentSpec(BaseModel):
-    """Where an application goes."""
+class AgentDeploymentSpec(BaseModel):
+    """Where an agent goes."""
 
-    hosted: Optional[AppHostedSpec] = None
-    embedded: Optional[AppEmbeddedSpec] = None
+    hosted: Optional[AgentHostedSpec] = None
+    embedded: Optional[AgentEmbeddedSpec] = None
 
 
-class AppTriggerSpec(BaseModel):
+class AgentTriggerSpec(BaseModel):
     """What starts a worker's work."""
 
     type: str = Field(..., description="`schedule`, `event` or `once`")
@@ -3933,7 +3906,7 @@ class AppTriggerSpec(BaseModel):
     prompt: str = Field(default="")
 
 
-class AppCriterionSpec(BaseModel):
+class AgentCriterionSpec(BaseModel):
     """What an alternative is weighed on."""
 
     name: str
@@ -3945,33 +3918,33 @@ class AppCriterionSpec(BaseModel):
     measure: str = Field(default="")
 
 
-class AppScenarioSpec(BaseModel):
+class AgentScenarioSpec(BaseModel):
     """A named set of weights."""
 
     name: str
     weights: Dict[str, float] = Field(default_factory=dict)
 
 
-class AppDecisionSpec(BaseModel):
-    """What a decision application decides."""
+class AgentDecisionSpec(BaseModel):
+    """What a decision agent decides."""
 
     question: str
     alternatives: List[str] = Field(default_factory=list)
-    criteria: List[AppCriterionSpec] = Field(default_factory=list)
+    criteria: List[AgentCriterionSpec] = Field(default_factory=list)
     min_confidence: float = Field(default=0)
-    scenarios: List[AppScenarioSpec] = Field(default_factory=list)
+    scenarios: List[AgentScenarioSpec] = Field(default_factory=list)
     decision_model: str = Field(default="")
 
 
-class AppSampleDocumentSpec(BaseModel):
-    """A document of its `contents`, as Datalayer publishes it with the application."""
+class AgentSampleDocumentSpec(BaseModel):
+    """A document of its `contents`, as Datalayer publishes it with the agent."""
 
     name: str
     file: str
     text: str
 
 
-class AppSampleAlternativeSpec(BaseModel):
+class AgentSampleAlternativeSpec(BaseModel):
     """An alternative a decision is tried on, and what is known about it."""
 
     name: str
@@ -3979,40 +3952,63 @@ class AppSampleAlternativeSpec(BaseModel):
     metrics: Dict[str, float] = Field(default_factory=dict)
 
 
-class AppSamplesSpec(BaseModel):
+class AgentSamplesSpec(BaseModel):
     """What it is tried on before it is anybody's: read only."""
 
-    documents: List[AppSampleDocumentSpec] = Field(default_factory=list)
-    alternatives: List[AppSampleAlternativeSpec] = Field(default_factory=list)
+    documents: List[AgentSampleDocumentSpec] = Field(default_factory=list)
+    alternatives: List[AgentSampleAlternativeSpec] = Field(default_factory=list)
 
 
-class AppSpec(BaseModel):
-    """An application (`agentspecs/apps`): the Appspec.
+class AgentSpec(BaseModel):
+    """An agent as its spec says it (`schema: agent/v1`, agentspecs `AgentSpec`).
 
-    An agent with an interface, rules, tests and a place to run: a chat, a
-    widget, a decision or a worker. It stands alone — Guards, Gates and a
-    Track are optional, under `checks`. In the generated catalogue it carries
-    its layout, and what it names that is not enabled (`setup`).
+    What a person uses and relies on: a chat, a widget, a decision or a
+    worker, with its interface, rules, evals and a place to run. In the
+    generated catalogue (`agent_runtimes.specs.catalogue`) it is flat — what it
+    says over the agent it `extends` resolved by agentspecs — and carries its
+    layout and what it names that is not enabled (`setup`). How it runs (model,
+    harness, runtime engine) is its run view, `Agentspec`, of the same id.
     """
 
-    model_config = ConfigDict(populate_by_name=True)
+    # What it does not know is refused: a document of the retired application
+    # spec (`agent`, `connections`, `instructions`…) is never read as an agent.
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     schema_: str = Field(
-        default="agent.app/v1", alias="schema", description="The version of the spec"
+        default="agent/v1", alias="schema", description="The version of the spec"
     )
-    id: str = Field(..., description="Unique application identifier")
-    version: str = Field(default="0.0.1", description="Application version")
+    id: str = Field(..., description="Unique agent identifier")
+    version: str = Field(default="0.0.1", description="Agent version")
     name: str = Field(..., description="Display name")
-    kind: str = Field(..., description="`chat`, `widget`, `decision` or `worker`")
+    kind: str = Field(
+        default="chat", description="`chat` (when unsaid), `widget`, `decision` or `worker`"
+    )
     description: str = Field(default="", description="What it does")
+    tagline: str = Field(default="", description="What it does, in one line")
+    presentation: str = Field(
+        default="", description="What it is, as one Markdown document"
+    )
     owner: str = Field(default="", description="Who answers for it")
-    agent: str = Field(default="", description="The agent or Cog that does the work")
-    team: str = Field(default="", description="Or a team of them")
-    instructions: str = Field(default="")
+    extends: str = Field(
+        default="",
+        description="The agent it builds on, `id` or `id:version`, as it was written",
+    )
+    system_prompt: str = Field(
+        default="",
+        description="Its system prompt, flat: what it says over the agent it extends included",
+    )
+    system_prompt_append: str = Field(
+        default="",
+        description=(
+            "What it says after the system prompt of the agent it extends, as written: "
+            "told on top of that agent's run view when it runs on it"
+        ),
+    )
     model: str = Field(default="")
     skills: List[str] = Field(default_factory=list)
     backend_tools: List[str] = Field(default_factory=list)
-    tools: List[AppToolSpec] = Field(
+    frontend_tools: List[str] = Field(default_factory=list)
+    code_tools: List[AgentCodeToolSpec] = Field(
         default_factory=list,
         description="Tools of its own, written in its code",
     )
@@ -4029,7 +4025,10 @@ class AppSpec(BaseModel):
     contents: List[str] = Field(
         default_factory=list, description="The documents it answers from"
     )
-    connections: List[AppConnectionSpec] = Field(default_factory=list)
+    mcp_servers: List[AgentConnectionSpec] = Field(
+        default_factory=list,
+        description="The MCP servers it reaches: each how far, in whose name and which tools",
+    )
     protocols: List[str] = Field(
         default_factory=list,
         description="The agent protocols it speaks, ids of `agentspecs/protocols`",
@@ -4038,26 +4037,36 @@ class AppSpec(BaseModel):
         default_factory=list,
         description="Its UI plugins, each `{plugin, renderer}` (R8)",
     )
-    pap: AppPapSpec = Field(default_factory=AppPapSpec)
-    pact: AppPactSpec = Field(default_factory=AppPactSpec)
-    commerce: AppCommerceSpec = Field(default_factory=AppCommerceSpec)
-    signed_fetch: AppSignedFetchSpec = Field(default_factory=AppSignedFetchSpec)
-    pair: Optional[AppPairSpec] = None
-    a2a: AppA2ASpec = Field(default_factory=AppA2ASpec)
-    rules: List[AppRuleSpec] = Field(default_factory=list)
-    permissions: AppPermissionsSpec = Field(default_factory=AppPermissionsSpec)
-    interface: AppInterfaceSpec = Field(default_factory=AppInterfaceSpec)
-    tests: AppTestsSpec = Field(default_factory=AppTestsSpec)
-    record: AppRecordSpec = Field(default_factory=AppRecordSpec)
-    checks: AppChecksSpec = Field(default_factory=AppChecksSpec)
-    deployment: AppDeploymentSpec = Field(default_factory=AppDeploymentSpec)
+    pap: AgentPapSpec = Field(default_factory=AgentPapSpec)
+    pact: AgentPactSpec = Field(default_factory=AgentPactSpec)
+    commerce: AgentCommerceSpec = Field(default_factory=AgentCommerceSpec)
+    signed_fetch: AgentSignedFetchSpec = Field(default_factory=AgentSignedFetchSpec)
+    pair: Optional[AgentPairSpec] = None
+    a2a: AgentA2ASpec = Field(default_factory=AgentA2ASpec)
+    rules: List[AgentRuleSpec] = Field(default_factory=list)
+    permissions: AgentPermissionsSpec = Field(default_factory=AgentPermissionsSpec)
+    interface: AgentInterfaceSpec = Field(default_factory=AgentInterfaceSpec)
+    welcome_message: str = Field(default="", description="What it says first")
+    suggestions: List[AgentSuggestion] = Field(
+        default_factory=list, description="The first messages it offers"
+    )
+    voice: AgentVoiceSpec = Field(
+        default_factory=AgentVoiceSpec,
+        description="Its voice: whether it listens and speaks, with which voice",
+    )
+    evals: AgentEvalsSpec = Field(default_factory=AgentEvalsSpec)
+    record: AgentRecordSpec = Field(default_factory=AgentRecordSpec)
+    checks: AgentChecksSpec = Field(default_factory=AgentChecksSpec)
+    deployment: AgentDeploymentSpec = Field(default_factory=AgentDeploymentSpec)
     goal: str = Field(default="", description="For a worker: what it works toward")
-    triggers: List[AppTriggerSpec] = Field(default_factory=list)
+    triggers: List[AgentTriggerSpec] = Field(default_factory=list)
     memory: str = Field(default="")
-    notifications: List[str] = Field(default_factory=list)
-    decision: Optional[AppDecisionSpec] = None
-    samples: AppSamplesSpec = Field(
-        default_factory=AppSamplesSpec,
+    notifications: List[str] = Field(
+        default_factory=list, description="The channels it notifies on"
+    )
+    decision: Optional[AgentDecisionSpec] = None
+    samples: AgentSamplesSpec = Field(
+        default_factory=AgentSamplesSpec,
         description="What it is tried on before it is anybody's, published with it",
     )
     setup: List[str] = Field(
@@ -4065,6 +4074,9 @@ class AppSpec(BaseModel):
         description="What it names that is not enabled today, in sentences",
     )
     enabled: bool = Field(default=True, description="Whether it is offered today")
+    listed: bool = Field(
+        default=True, description="Whether the pickers offer it; run by id when not"
+    )
     unavailable_because: str = Field(
         default="",
         description=(
@@ -4076,7 +4088,7 @@ class AppSpec(BaseModel):
     icon: Optional[str] = Field(default=None, description="Icon identifier")
     emoji: str = Field(
         default="\U0001f440",
-        description="Its face: one emoji, shown wherever the application appears",
+        description="Its face: one emoji, shown wherever the agent appears",
     )
     avatar: str = Field(
         default="",
@@ -4091,7 +4103,7 @@ class AppSpec(BaseModel):
         exclude=True,
         description=(
             "The attributes it says `null`: what its agent says of them is reset, "
-            "not inherited (agentspecs `AppSpec.resets`, `effective_app`)"
+            "not inherited (agentspecs `AgentSpec.resets`)"
         ),
     )
 
@@ -4109,20 +4121,20 @@ class AppSpec(BaseModel):
         return kept
 
     @model_validator(mode="after")
-    def _pap_operations_of_its_openapi(self) -> "AppSpec":
+    def _pap_operations_of_its_openapi(self) -> "AgentSpec":
         """`pap.company.operations`, from its `openapi` (agentspecs `pap_operations`)."""
         if self.openapi:
-            from agentspecs.apps import pap_operations
+            from agentspecs.agents import pap_operations
 
             self.pap.company.operations = [
-                AppPapOperationSpec.model_validate(operation.model_dump(mode="json"))
+                AgentPapOperationSpec.model_validate(operation.model_dump(mode="json"))
                 for operation in pap_operations(self.openapi)
             ]
         return self
 
-    def tool(self, name: str) -> Optional[AppToolSpec]:
+    def tool(self, name: str) -> Optional[AgentCodeToolSpec]:
         """Find its own tool of that name, or None."""
-        for tool in self.tools:
+        for tool in self.code_tools:
             if tool.name == name:
                 return tool
         return None
@@ -4155,7 +4167,7 @@ class TeamLinkSpec(BaseModel):
     member: str = Field(..., description="The member asked, by its id in the team")
     over: Literal["a2a", "mcp", "acp"] = Field(
         default="a2a",
-        description="The protocol: `a2a` to an agent or an application, `mcp` to a server member",
+        description="The protocol: `a2a` to an agent or an agent, `mcp` to a server member",
     )
 
 
@@ -4172,11 +4184,11 @@ class TeamAgentspec(BaseModel):
             "fields below then say what is different about it in this team."
         ),
     )
-    app: str = Field(
+    agent: str = Field(
         default="",
         description=(
-            "Application catalogue reference, in place of `ref`: the member is "
-            "that application, with its agent, connections, rules and interface"
+            "Agent catalogue reference, in place of `ref`: the member is that "
+            "agent whole, with its prompt, connections, rules and interface"
         ),
     )
     server: str = Field(
@@ -4320,9 +4332,9 @@ class TeamSupervisorSpec(BaseModel):
         default="",
         description="Agent catalogue reference, `id` or `id:version`",
     )
-    app: str = Field(
+    agent: str = Field(
         default="",
-        description="Application catalogue reference, in a team of applications",
+        description="Agent catalogue reference: the supervisor is that agent whole",
     )
     model: str = Field(
         default="", description="Model id, overriding the referenced agent's"
@@ -4571,9 +4583,9 @@ class SceneCastMemberSpec(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     member: str = Field(..., description="Its id in the team")
-    app: str = Field(default="", description="The application it is, `id:version`")
+    agent: str = Field(default="", description="The agent it is whole, `id:version`")
     ref: str = Field(
-        default="", description="The agent it is, when it is not an application"
+        default="", description="The agent it is, as a team member names one by `ref`"
     )
     server: str = Field(
         default="", description="The MCP server it is, a system of the scene"
@@ -4591,7 +4603,7 @@ class SceneCastMemberSpec(BaseModel):
     brief: str = Field(default="", description="What it is for in this scene")
     overrides: Dict[str, Any] = Field(
         default_factory=dict,
-        description="What it plays differently of its application here: model, instructions, skills, context",
+        description="What it plays differently of its agent here: model, instructions, skills, context",
     )
 
 
@@ -4760,7 +4772,7 @@ class SceneRehearsalSpec(BaseModel):
     beats: List[SceneRehearsalBeatSpec] = Field(default_factory=list)
     within: str = Field(default="")
     recording: Optional[SceneRecordingSpec] = Field(default=None)
-    verified: AppVerifiedSpec = Field(default_factory=AppVerifiedSpec)
+    verified: AgentVerifiedSpec = Field(default_factory=AgentVerifiedSpec)
 
 
 class ScenePlayedBeatSpec(BaseModel):
@@ -4845,7 +4857,7 @@ class SceneSpec(BaseModel):
 
     The team says who is on stage; the scene says what happens there. In the
     generated catalogue the cast is resolved — every member of the team, its
-    persona filled from its application — the `entry` said, and what the
+    persona filled from its agent — the `entry` said, and what the
     scene names that is not enabled carried as `setup`.
     """
 

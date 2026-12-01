@@ -4030,7 +4030,7 @@ UI_CATALOGUE: Dict[str, UISpec] = {
 
 
 def get_ui(plugin_id: str) -> UISpec | None:
-    """The UI plugin an agent's or an application's `ui` names, or None."""
+    """The UI plugin an agent's or an agent's `ui` names, or None."""
     return UI_CATALOGUE.get(plugin_id)
 
 
@@ -4060,7 +4060,7 @@ def list_components() -> list[ComponentSpec]:
 # The components as typed calls
 # ============================================================================
 
-#: A property bound to what the application publishes or takes: ``{"path": "/runs"}``.
+#: A property bound to what the agent publishes or takes: ``{"path": "/runs"}``.
 Bound = Mapping[str, str]
 
 
@@ -4068,9 +4068,9 @@ class SurfaceComponents:
     """Every component of the catalog as a typed call: ``app.ui.table("runs", columns=[...])``.
 
     Each places the node the Canvas and the YAML write, through
-    `Application.component`, which checks it against the same JSON Schema; an
+    `Agent.component`, which checks it against the same JSON Schema; an
     IDE completes its properties, and a type checker refuses a wrong value
-    before the application runs. A property may be bound instead
+    before the agent runs. A property may be bound instead
     (``{"path": ...}``); a property left as ``None`` is not written.
     """
 

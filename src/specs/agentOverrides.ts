@@ -4,20 +4,21 @@
  */
 
 /**
- * An application as an appearance on stage plays it (the user, 7 November
+ * An agent as an appearance on stage plays it (the user, 7 November
  * 2026): its spec with what a Battle's contestant or a scene's cast member
  * overrides — the model, the instructions, the skills, the context — each
- * whole when said, the rest the application's own. Pure.
+ * whole when said, the rest the agent's own. The instructions are told
+ * after its system prompt. Pure.
  *
- * @module specs/appOverrides
+ * @module specs/agentOverrides
  */
 
-import type { AppOverridesSpec, AppSpec } from '../types/agentspecs';
+import type { AgentOverridesSpec, AgentSpec } from '../types/agentspecs';
 
 /** Whether anything is overridden. */
 export const hasOverrides = (
-  overrides: AppOverridesSpec | undefined,
-): overrides is AppOverridesSpec =>
+  overrides: AgentOverridesSpec | undefined,
+): overrides is AgentOverridesSpec =>
   Boolean(
     overrides &&
     (overrides.model ||
@@ -26,18 +27,24 @@ export const hasOverrides = (
       overrides.context?.length),
   );
 
-/** The application with its overrides applied; the same object when nothing is overridden. */
-export function withAppOverrides(
-  app: AppSpec,
-  overrides: AppOverridesSpec | undefined,
-): AppSpec {
+/** The agent with its overrides applied; the same object when nothing is overridden. */
+export function withAgentOverrides(
+  agent: AgentSpec,
+  overrides: AgentOverridesSpec | undefined,
+): AgentSpec {
   if (!hasOverrides(overrides)) {
-    return app;
+    return agent;
   }
   return {
-    ...app,
+    ...agent,
     ...(overrides.model ? { model: overrides.model } : {}),
-    ...(overrides.instructions ? { instructions: overrides.instructions } : {}),
+    ...(overrides.instructions
+      ? {
+          systemPrompt: [agent.systemPrompt, overrides.instructions]
+            .filter(Boolean)
+            .join('\n\n'),
+        }
+      : {}),
     ...(overrides.skills?.length ? { skills: [...overrides.skills] } : {}),
     ...(overrides.context?.length ? { context: [...overrides.context] } : {}),
   };
@@ -45,7 +52,7 @@ export function withAppOverrides(
 
 /** What is overridden, said: `model alibaba:qwen-max · instructions`; empty for nothing. */
 export function overridesWords(
-  overrides: AppOverridesSpec | undefined,
+  overrides: AgentOverridesSpec | undefined,
 ): string {
   if (!hasOverrides(overrides)) {
     return '';

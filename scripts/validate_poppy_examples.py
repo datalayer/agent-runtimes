@@ -4,7 +4,7 @@
 """Build every Agent Runtimes PAP example, run its read tools, and reject duplicate identifiers.
 
 Each example's argument-free ``read`` tool is run once: the demo worlds are in
-process, with no network and no model. An application that is a company
+process, with no network and no model. An agent that is a company
 (``pap.company``) must declare each operation on a tool of its own.
 """
 
@@ -15,7 +15,7 @@ import json
 import sys
 from pathlib import Path
 
-from agent_runtimes.apps.build import build
+from agent_runtimes.agents.build import build
 
 ROOT = Path(__file__).parents[1]
 EXAMPLES = ROOT / "examples" / "personal-agent-protocol"
@@ -33,7 +33,7 @@ HOST_ONLY_TOOL_ARGUMENTS = {
 
 
 def main() -> int:
-    """Validate each PAP application definition."""
+    """Validate each PAP agent definition."""
 
     app_ids: set[str] = set()
     tool_names: set[tuple[str, str]] = set()
@@ -44,7 +44,7 @@ def main() -> int:
         built = build(str(path))
         app_id = built.application.spec.id
         if app_id in app_ids:
-            raise RuntimeError(f"Duplicate example application id: {app_id}")
+            raise RuntimeError(f"Duplicate example agent id: {app_id}")
         app_ids.add(app_id)
         for tool in built.application.spec.tools:
             key = (app_id, tool.name)

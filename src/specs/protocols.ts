@@ -32,7 +32,7 @@ export const A2A_PROTOCOL_0_0_1: ProtocolSpec = {
     typescript: ['@a2a-js/sdk'],
   },
   protocolTools: [],
-  appspecBlock: 'a2a',
+  agentspecBlock: 'a2a',
 };
 
 export const A2UI_PROTOCOL_0_0_1: ProtocolSpec = {
@@ -134,7 +134,7 @@ export const PACT_PROTOCOL_0_0_1: ProtocolSpec = {
     typescript: ['@datalayer/agent-runtimes'],
   },
   protocolTools: ['pact'],
-  appspecBlock: 'pact',
+  agentspecBlock: 'pact',
 };
 
 export const POPPY_PROTOCOL_0_0_1: ProtocolSpec = {
@@ -155,7 +155,7 @@ export const POPPY_PROTOCOL_0_0_1: ProtocolSpec = {
     typescript: ['@datalayer/personal-agent-protocol'],
   },
   protocolTools: ['poppy'],
-  appspecBlock: 'pap',
+  agentspecBlock: 'pap',
 };
 
 export const TAP_PROTOCOL_0_0_1: ProtocolSpec = {
@@ -219,7 +219,7 @@ export const WEB_BOT_AUTH_PROTOCOL_0_0_1: ProtocolSpec = {
     typescript: ['@datalayer/agent-runtimes', 'web-bot-auth'],
   },
   protocolTools: ['signed-fetch'],
-  appspecBlock: 'signed_fetch',
+  agentspecBlock: 'signed_fetch',
 };
 
 export const PROTOCOL_CATALOGUE: Record<string, ProtocolSpec> = {

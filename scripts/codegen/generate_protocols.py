@@ -5,7 +5,7 @@
 """
 Generate Python and TypeScript code from the YAML protocol specifications.
 
-One YAML per agent protocol under ``agentspecs/protocols``; an agent spec's or an application's ``protocols`` names the ones it
+One YAML per agent protocol under ``agentspecs/protocols``; an agent spec's or an agent's ``protocols`` names the ones it
 speaks.
 
 Usage:
@@ -54,8 +54,8 @@ def load_protocol_specs(specs_dir: Path) -> list[dict[str, Any]]:
             )
         if len(set(roles)) != len(roles):
             raise ValueError(f"{yaml_file.name}: roles, each said once")
-        if spec.get("appspec_block") not in (None, *BLOCKS):
-            raise ValueError(f"{yaml_file.name}: appspec_block one of {BLOCKS}")
+        if spec.get("agentspec_block") not in (None, *BLOCKS):
+            raise ValueError(f"{yaml_file.name}: agentspec_block one of {BLOCKS}")
         specs.append(spec)
     return specs
 
@@ -91,7 +91,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
     ]
     for spec in specs:
         packages = spec.get("packages") or {}
-        block = spec.get("appspec_block")
+        block = spec.get("agentspec_block")
         lines += [
             "",
             f"{_const(spec)} = ProtocolSpec(",
@@ -111,7 +111,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             f"        typescript={json.dumps(list(packages.get('typescript') or []))},",
             "    ),",
             f"    protocol_tools={json.dumps(list(spec.get('protocol_tools') or []))},",
-            f"    appspec_block={_s(block) if block else 'None'},",
+            f"    agentspec_block={_s(block) if block else 'None'},",
             ")",
         ]
     lines += [
@@ -159,7 +159,7 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
     ]
     for spec in specs:
         packages = spec.get("packages") or {}
-        block = spec.get("appspec_block")
+        block = spec.get("agentspec_block")
         lines += [
             "",
             f"export const {_const(spec)}: ProtocolSpec = {{",
@@ -179,7 +179,7 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
             f"    typescript: {json.dumps(list(packages.get('typescript') or []))},",
             "  },",
             f"  protocolTools: {json.dumps(list(spec.get('protocol_tools') or []))},",
-            *([f"  appspecBlock: {_t(block)},"] if block else []),
+            *([f"  agentspecBlock: {_t(block)},"] if block else []),
             "};",
         ]
     lines += [

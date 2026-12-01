@@ -42,7 +42,8 @@ export const BOARD_REPORTING_FRAME_0_0_1: FrameSpec = {
     Agentspec: 'The declarative YAML specification of an agent.',
     Frame:
       'The context work happens in, written down, owned, versioned and inherited.',
-    Cog: 'An AI worker you can hold to account — an agent equipped with Frames.',
+    agent:
+      'An AI worker you can hold to account — an agent equipped with Frames.',
     Guard: 'A check the output of a piece of work has to pass.',
     Sandbox: 'The isolated environment an agent runs code in, beside the data.',
   },
@@ -135,7 +136,8 @@ export const CUSTOMER_RESEARCH_FRAME_0_0_1: FrameSpec = {
     Agentspec: 'The declarative YAML specification of an agent.',
     Frame:
       'The context work happens in, written down, owned, versioned and inherited.',
-    Cog: 'An AI worker you can hold to account — an agent equipped with Frames.',
+    agent:
+      'An AI worker you can hold to account — an agent equipped with Frames.',
     Guard: 'A check the output of a piece of work has to pass.',
     Sandbox: 'The isolated environment an agent runs code in, beside the data.',
     Insight:
@@ -233,7 +235,8 @@ export const DATALAYER_FRAME_0_0_1: FrameSpec = {
     Agentspec: 'The declarative YAML specification of an agent.',
     Frame:
       'The context work happens in, written down, owned, versioned and inherited.',
-    Cog: 'An AI worker you can hold to account — an agent equipped with Frames.',
+    agent:
+      'An AI worker you can hold to account — an agent equipped with Frames.',
     Guard: 'A check the output of a piece of work has to pass.',
     Sandbox: 'The isolated environment an agent runs code in, beside the data.',
   },
@@ -297,7 +300,8 @@ export const MARKETING_FRAME_0_0_1: FrameSpec = {
     Agentspec: 'The declarative YAML specification of an agent.',
     Frame:
       'The context work happens in, written down, owned, versioned and inherited.',
-    Cog: 'An AI worker you can hold to account — an agent equipped with Frames.',
+    agent:
+      'An AI worker you can hold to account — an agent equipped with Frames.',
     Guard: 'A check the output of a piece of work has to pass.',
     Sandbox: 'The isolated environment an agent runs code in, beside the data.',
     Campaign:
@@ -400,7 +404,8 @@ export const SALES_PIPELINE_FRAME_0_0_1: FrameSpec = {
     Agentspec: 'The declarative YAML specification of an agent.',
     Frame:
       'The context work happens in, written down, owned, versioned and inherited.',
-    Cog: 'An AI worker you can hold to account — an agent equipped with Frames.',
+    agent:
+      'An AI worker you can hold to account — an agent equipped with Frames.',
     Guard: 'A check the output of a piece of work has to pass.',
     Sandbox: 'The isolated environment an agent runs code in, beside the data.',
     Pipeline:
@@ -506,7 +511,8 @@ export const WEB_RESEARCH_FRAME_0_0_1: FrameSpec = {
     Agentspec: 'The declarative YAML specification of an agent.',
     Frame:
       'The context work happens in, written down, owned, versioned and inherited.',
-    Cog: 'An AI worker you can hold to account — an agent equipped with Frames.',
+    agent:
+      'An AI worker you can hold to account — an agent equipped with Frames.',
     Guard: 'A check the output of a piece of work has to pass.',
     Sandbox: 'The isolated environment an agent runs code in, beside the data.',
     'Primary source':
@@ -590,7 +596,7 @@ export const FRAME_CATALOGUE: Record<string, FrameSpec> = {
   'web-research': WEB_RESEARCH_FRAME_0_0_1,
 };
 
-/** The Frame a Cog names, by `id` or `id:version`, or undefined. */
+/** The Frame an agent names, by `id` or `id:version`, or undefined. */
 export function getFrame(frameId: string): FrameSpec | undefined {
   // Own entries only: `constructor` and `toString` are not Frames.
   const own = (id: string): FrameSpec | undefined =>

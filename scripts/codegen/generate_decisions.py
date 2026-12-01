@@ -9,7 +9,7 @@ A decisions spec says how an agent decides: the model asked typed decisions,
 the question types it answers, the limits of one call. The specs are read and
 checked by ``agentspecs.decisions`` of the clone they come from, so the rules
 are the catalogue's own; this module also holds the two checks the agents'
-and the applications' generators make against it.
+and the agents' generators make against it.
 
 Usage:
     python generate_decisions.py \\
@@ -48,13 +48,13 @@ def load_decisions_specs(specs_dir: Path) -> list[dict[str, Any]]:
 
 
 def apply_agent_decisions(agents: list[dict[str, Any]], agents_dir: Path) -> None:
-    """Check every agent's `decisions`, and give those that name one the `decide` tool.
+    """Check every agent's `decider`, and give those that name one the `decide` tool.
 
     Refused, in a sentence naming the agent (``agentspecs.decisions``): a spec
     the catalogue does not have or that is not enabled, and `decide` listed
-    under `backend_tools` by an agent that names no decisions. An agent that
+    under `backend_tools` by an agent that names no decider. An agent that
     names one gets `decide:<version>` among its backend tools, and its
-    `decisions` as `id:version`.
+    `decider` as `id:version`.
     """
     decisions_dir = agents_dir.parent / "decisions"
     module = import_from_clone(decisions_dir, "decisions")
@@ -72,36 +72,13 @@ def apply_agent_decisions(agents: list[dict[str, Any]], agents_dir: Path) -> Non
             continue
         if spec is None:
             continue
-        agent["decisions"] = versioned_ref(spec.id, spec.version)
+        agent["decider"] = versioned_ref(spec.id, spec.version)
         tools = list(agent.get("backend_tools") or [])
         if module.DECIDE_TOOL not in [split_spec_ref(ref)[0] for ref in tools]:
             tools.append(tool_ref)
         agent["backend_tools"] = tools
     if problems:
         raise SystemExit("\n".join(f"Error: {problem}" for problem in problems))
-
-
-def check_app_decisions(apps: list[dict[str, Any]], apps_dir: Path) -> None:
-    """Refuse an application that lists `decide` and runs an agent that names no decisions."""
-    module = import_from_clone(apps_dir.parent / "decisions", "decisions")
-    agents_dir = apps_dir.parent / "agents"
-    problems: list[str] = []
-    for app in apps:
-        tools = app.get("backendTools") or app.get("backend_tools") or []
-        if module.DECIDE_TOOL not in [split_spec_ref(ref)[0] for ref in tools]:
-            continue
-        agent_id = split_spec_ref(app.get("agent"))[0]
-        agent_file = agents_dir / f"{agent_id}.yaml"
-        agent = yaml.safe_load(agent_file.read_text()) if agent_file.is_file() else {}
-        if not (agent or {}).get("decisions"):
-            problems.append(
-                f"Error: application {app.get('id')!r} lists the backend tool "
-                f"`{module.DECIDE_TOOL}` but its agent "
-                f"{agent_id or '(none)'!r} names no decisions: an application "
-                "decides through an agent whose spec says `decisions: <id>:<version>`"
-            )
-    if problems:
-        raise SystemExit("\n".join(problems))
 
 
 def _clean(text: str) -> str:

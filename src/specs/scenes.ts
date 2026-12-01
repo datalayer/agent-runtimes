@@ -31,7 +31,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'shopper',
-      app: 'shopper:0.0.2',
+      agent: 'shop-at-online-shop:0.0.2',
       ref: '',
       server: '',
       role: 'initiator',
@@ -53,7 +53,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
     },
     {
       member: 'online-shop',
-      app: 'online-shop:0.0.1',
+      agent: 'online-shop:0.0.1',
       ref: '',
       server: '',
       role: 'contributor',
@@ -272,7 +272,7 @@ export const BUY_FROM_A_SHOP_SCENE_0_0_1: SceneSpec = {
   actors: [],
   lines: [],
   live: '',
-  setup: [],
+  setup: ["The memory 'ephemeral' is not enabled."],
 };
 
 export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
@@ -291,7 +291,7 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'code-explainer',
-      app: 'code-explainer:0.0.1',
+      agent: 'code-explainer:0.0.1',
       ref: '',
       server: '',
       role: 'initiator',
@@ -312,7 +312,7 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
     period: '',
     language: 'en',
     assumes:
-      "One coding agent, OpenCode, on Datalayer, lent one repository to read; the Shield in front of it decides every file it opens and every edit it tries, by the application's Rules.",
+      "One coding agent, OpenCode, on Datalayer, lent one repository to read; the Shield in front of it decides every file it opens and every edit it tries, by the agent's Rules.",
   },
   script: [
     {
@@ -435,7 +435,7 @@ export const CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1: SceneSpec = {
   actors: [],
   lines: [],
   live: '',
-  setup: ["The agent 'coding-agent-opencode:0.0.1' is not enabled."],
+  setup: ["The memory 'ephemeral' is not enabled."],
   played: {
     at: '2026-10-30T06:00:14+00:00',
     where: 'on Datalayer',
@@ -475,7 +475,7 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'crop-monitoring',
-      app: 'crop-monitoring:0.0.2',
+      agent: 'crop-monitoring:0.0.3',
       ref: '',
       server: '',
       role: 'initiator',
@@ -755,7 +755,7 @@ export const CROP_MONITORING_SCENE_0_0_1: SceneSpec = {
   actors: [],
   lines: [],
   live: '',
-  setup: ["The agent 'crop-monitoring:0.0.1' is not enabled."],
+  setup: [],
   played: {
     at: '2026-10-29T14:24:34+00:00',
     where: 'on Datalayer',
@@ -807,7 +807,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'event-response',
-      app: 'event-response:0.0.3',
+      agent: 'event-response:0.0.4',
       ref: '',
       server: '',
       role: 'initiator',
@@ -833,7 +833,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
     },
     {
       member: 'disaster-assessment',
-      app: 'disaster-assessment:0.0.2',
+      agent: 'disaster-assessment:0.0.3',
       ref: '',
       server: '',
       role: 'contributor',
@@ -849,7 +849,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
     },
     {
       member: 'change-detection',
-      app: 'change-detection:0.0.2',
+      agent: 'change-detection:0.0.3',
       ref: '',
       server: '',
       role: 'contributor',
@@ -1203,11 +1203,7 @@ export const DISASTER_ASSESSMENT_SCENE_0_0_1: SceneSpec = {
   actors: [],
   lines: [],
   live: '',
-  setup: [
-    "The agent 'event-response:0.0.1' is not enabled.",
-    "The agent 'disaster-assessment:0.0.1' is not enabled.",
-    "The agent 'change-detection:0.0.1' is not enabled.",
-  ],
+  setup: [],
   played: {
     at: '2026-10-29T14:31:19+00:00',
     where: 'on Datalayer',
@@ -1259,7 +1255,7 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'month-end-close',
-      app: 'month-end-close:0.0.2',
+      agent: 'month-end-close:0.0.3',
       ref: '',
       server: '',
       role: 'initiator',
@@ -1535,7 +1531,7 @@ export const MONTH_END_CLOSE_SCENE_0_0_1: SceneSpec = {
   actors: [],
   lines: [],
   live: '',
-  setup: ["The agent 'month-end-close:0.0.1' is not enabled."],
+  setup: [],
   played: {
     at: '2026-10-29T14:17:04+00:00',
     where: 'on Datalayer',
@@ -1634,7 +1630,7 @@ export const PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_SCENE_0_0_1: SceneSpec = {
       id: 'agent',
       name: 'Travel Desk',
       face: '🤖',
-      is: 'an application on Datalayer, working for Ada',
+      is: 'an agent on Datalayer, working for Ada',
     },
     {
       id: 'air',
@@ -1668,13 +1664,13 @@ export const PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_SCENE_0_0_1: SceneSpec = {
         ],
         lines: [],
       },
-      how: 'The application reads the card the business publishes for agents, at its own domain.',
+      how: 'The agent reads the card the business publishes for agents, at its own domain.',
     },
     {
       from: 'agent',
       to: 'air',
       says: 'Asks the airline’s agent about Ada’s bookings, as Travel Desk.',
-      how: 'Each request says which application asks, signed by Datalayer; nobody is signed in yet.',
+      how: 'Each request says which agent asks, signed by Datalayer; nobody is signed in yet.',
     },
     {
       from: 'air',
@@ -1707,7 +1703,7 @@ export const PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_SCENE_0_0_1: SceneSpec = {
       from: 'ada',
       to: 'air',
       says: 'Signs in on the airline’s page and allows “See your bookings and their status” only.',
-      how: 'The airline gives Travel Desk a permission of its own, for Ada and for this application only; Datalayer keeps it, out of the agent’s reach.',
+      how: 'The airline gives Travel Desk a permission of its own, for Ada and for this agent only; Datalayer keeps it, out of the agent’s reach.',
     },
     {
       from: 'air',
@@ -1805,7 +1801,7 @@ export const POPPY_A_PERSON_AND_A_COMPANY_SCENE_0_0_1: SceneSpec = {
       id: 'agent',
       name: 'Her agent',
       face: '🤖',
-      is: 'an application on Datalayer, working for Ada',
+      is: 'an agent on Datalayer, working for Ada',
     },
     {
       id: 'manzanita',
@@ -1906,7 +1902,7 @@ export const POPPY_A_PERSON_AND_A_COMPANY_SCENE_0_0_1: SceneSpec = {
       how: 'Ada sees it under In your name, and ends it there with Disconnect.',
     },
   ],
-  live: 'Connecting an application to a company is built in the Studio (its Connections card); signing in at a company through Datalayer waits for the services to be shipped.',
+  live: 'Connecting an agent to a company is built in the Studio (its Connections card); signing in at a company through Datalayer waits for the services to be shipped.',
   setup: [],
 };
 
@@ -1973,7 +1969,7 @@ export const POPPY_APPROVE_ONCE_SCENE_0_0_1: SceneSpec = {
       id: 'agent',
       name: 'Her agent',
       face: '🤖',
-      is: 'an application on Datalayer, working for Ada',
+      is: 'an agent on Datalayer, working for Ada',
     },
     {
       id: 'manzanita',
@@ -2244,9 +2240,9 @@ export const POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1: SceneSpec = {
   schema: 'agent.scene/v1',
   id: 'poppy-your-application-a-company',
   version: '0.0.1',
-  name: 'Your Application, a Company',
+  name: 'Your Agent, a Company',
   description:
-    'An application built in the Studio answers people’s own agents as a company does.',
+    'An agent built in the Studio answers people’s own agents as a company does.',
   tags: ['stage', 'poppy', 'slice-3'],
   icon: 'people',
   emoji: '🏪',
@@ -2297,13 +2293,13 @@ export const POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1: SceneSpec = {
       id: 'maker',
       name: 'Maker',
       face: '🛠️',
-      is: 'who builds the application',
+      is: 'who builds the agent',
     },
     {
       id: 'app',
       name: 'Exchange desk',
       face: '🏪',
-      is: 'an application on Datalayer',
+      is: 'an agent on Datalayer',
     },
     {
       id: 'visitor-agent',
@@ -2339,7 +2335,7 @@ export const POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1: SceneSpec = {
       from: 'visitor-agent',
       to: 'app',
       says: 'Finds Exchange desk by its domain and asks, before Sam signed in: “Do you exchange jackets?”',
-      how: 'The application answers what anybody may ask, as its Maker allowed.',
+      how: 'The agent answers what anybody may ask, as its Maker allowed.',
     },
     {
       from: 'app',
@@ -2406,7 +2402,7 @@ export const POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1: SceneSpec = {
       how: '',
     },
   ],
-  live: 'The Studio’s card to make an application a company is built; its own domain and the company answering on Datalayer wait for the services to be shipped.',
+  live: 'The Studio’s card to make an agent a company is built; its own domain and the company answering on Datalayer wait for the services to be shipped.',
   setup: [],
 };
 
@@ -2426,7 +2422,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
   cast: [
     {
       member: 'sales',
-      app: 'sales:0.0.3',
+      agent: 'sales:0.0.3',
       ref: '',
       server: '',
       role: 'initiator',
@@ -2448,7 +2444,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
     },
     {
       member: 'accounting',
-      app: 'accounting:0.0.2',
+      agent: 'accounting:0.0.2',
       ref: '',
       server: '',
       role: 'contributor',
@@ -2768,7 +2764,7 @@ export const SALES_AND_ACCOUNTING_SCENE_0_0_1: SceneSpec = {
   actors: [],
   lines: [],
   live: '',
-  setup: [],
+  setup: ["The memory 'ephemeral' is not enabled."],
   played: {
     at: '2026-11-20T14:20:26+00:00',
     where: 'on Datalayer',
@@ -2867,7 +2863,7 @@ export const UCP_A_PURCHASE_APPROVED_SCENE_0_0_1: SceneSpec = {
       id: 'agent',
       name: 'Shopping Desk',
       face: '🤖',
-      is: 'an application on Datalayer, shopping for Ada',
+      is: 'an agent on Datalayer, shopping for Ada',
     },
     {
       id: 'store',
@@ -2887,7 +2883,7 @@ export const UCP_A_PURCHASE_APPROVED_SCENE_0_0_1: SceneSpec = {
       from: 'agent',
       to: 'store',
       says: 'Searches the shop for a mug.',
-      how: 'The application reads the page every shop publishes for agents, then its catalogue; reading changes nothing, so its rule lets it do it.',
+      how: 'The agent reads the page every shop publishes for agents, then its catalogue; reading changes nothing, so its rule lets it do it.',
     },
     {
       from: 'store',
@@ -2969,7 +2965,7 @@ export const UCP_A_PURCHASE_APPROVED_SCENE_0_0_1: SceneSpec = {
         ],
         lines: [],
       },
-      how: 'The purchase shows in the application’s Activity with its amount.',
+      how: 'The purchase shows in the agent’s Activity with its amount.',
     },
   ],
   live: 'Buying at a test shop is built in the Studio and its services, always asked first, under a limit, with no real payment; the test shops answering on Datalayer wait for them to be shipped.',

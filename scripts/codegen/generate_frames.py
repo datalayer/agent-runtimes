@@ -8,7 +8,7 @@ Generate Python and TypeScript code from YAML Frame specifications.
 A Frame is the context work happens in, written down — rules, terminology,
 goals, style, norms, process — owned, scoped, versioned and inherited, with
 the Guards an output has to pass. One YAML per Frame under
-``agentspecs/frames``; a Cog names the Frames it works under.
+``agentspecs/frames``; an agent names the Frames it works under (`context`).
 
 A Frame inherits with ``extends``. It is resolved here, by ``agentspecs``
 itself, so the generated catalogue is flat: every Frame carries what it
@@ -151,7 +151,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             "",
             "",
             "def get_frame(frame_id: str) -> FrameSpec | None:",
-            '    """The Frame a Cog names, by `id` or `id:version`, or None."""',
+            '    """The Frame an agent names, by `id` or `id:version`, or None."""',
             "    frame = FRAME_CATALOGUE.get(frame_id)",
             "    if frame is not None:",
             "        return frame",
@@ -209,7 +209,7 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
         [
             "};",
             "",
-            "/** The Frame a Cog names, by `id` or `id:version`, or undefined. */",
+            "/** The Frame an agent names, by `id` or `id:version`, or undefined. */",
             "export function getFrame(frameId: string): FrameSpec | undefined {",
             "  // Own entries only: `constructor` and `toString` are not Frames.",
             "  const own = (id: string): FrameSpec | undefined =>",
