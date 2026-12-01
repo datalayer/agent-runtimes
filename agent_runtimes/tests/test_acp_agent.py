@@ -2104,6 +2104,7 @@ class TestResolvingACatalogueHarness:
             "$schema": "https://opencode.ai/config.json",
             "permission": harness_inference.opencode_permission(),
             "agent": harness_inference.opencode_agents_asking(),
+            "experimental": {"continue_loop_on_deny": True},
         }
 
     def test_opencode_asks_the_shield_for_every_step_and_allows_none(self) -> None:
@@ -2130,6 +2131,11 @@ class TestResolvingACatalogueHarness:
             )
         )
         assert routed["permission"] == permission and routed["agent"] == agents
+        # A refused step does not end OpenCode's loop, routed or not.
+        assert routed["experimental"] == {"continue_loop_on_deny": True}
+        assert json.loads(harness_inference.opencode_asking_config())[
+            "experimental"
+        ] == {"continue_loop_on_deny": True}
         text = json.dumps(routed) + json.dumps(
             json.loads(harness_inference.opencode_asking_config())
         )

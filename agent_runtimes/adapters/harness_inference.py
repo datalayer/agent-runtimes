@@ -192,6 +192,18 @@ def opencode_agents_asking() -> dict[str, dict[str, Any]]:
     return {name: {"permission": opencode_permission()} for name in OPENCODE_AGENTS}
 
 
+def opencode_experimental() -> dict[str, Any]:
+    """Keep OpenCode's loop going past a step the Shield refused.
+
+    OpenCode breaks its loop at a denied permission by default: on run1, on
+    1 December 2026, a read-only pipe the Shield answered *leave it to me*
+    ended the Code Explainer's turn before it said a word of its explanation.
+    Told the step was refused, the agent goes on without it. An edit refused
+    under a rule still ends the turn: the Shield fails it, in a sentence.
+    """
+    return {"continue_loop_on_deny": True}
+
+
 def opencode_asking_config() -> str:
     """Write OpenCode's configuration where its calls are not routed: the asking alone."""
     return json.dumps(
@@ -199,6 +211,7 @@ def opencode_asking_config() -> str:
             "$schema": "https://opencode.ai/config.json",
             "permission": opencode_permission(),
             "agent": opencode_agents_asking(),
+            "experimental": opencode_experimental(),
         }
     )
 
@@ -277,6 +290,7 @@ def opencode_config(
             "model": f"{OPENCODE_PROVIDER}/{model}",
             "permission": opencode_permission(),
             "agent": opencode_agents_asking(),
+            "experimental": opencode_experimental(),
         }
     )
 
