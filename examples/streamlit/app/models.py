@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Pydantic models for the Streamlit sklearn example agent."""
+"""Pydantic models for the Streamlit sklearn example application."""
 
 from pydantic import BaseModel
 

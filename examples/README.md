@@ -94,7 +94,7 @@ Available at http://localhost:3000/:
 - ReactRouterNavigationExample: basic navigation with route parameters
 - NativeNavigationExample: browser-native navigation fallback
 
-### Next.js Agent Example
+### Next.js Application Example
 
 See [Next.js + Datalayer Notebook](./nextjs/README.md).
 

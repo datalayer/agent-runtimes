@@ -4,7 +4,7 @@
 
 # Streamlit + Datalayer Client Example
 
-This example demonstrates how to integrate the Datalayer Client with a [Streamlit](https://streamlit.io/) agent to serve machine learning models using Runtime snapshots.
+This example demonstrates how to integrate the Datalayer Client with a [Streamlit](https://streamlit.io/) application to serve machine learning models using Runtime snapshots.
 
 ## Overview
 
@@ -14,7 +14,7 @@ This example showcases:
 - **Datalayer Client**: Integration with Datalayer's client.
 - **Snapshot Loading**: Loading and serving pre-trained models from Runtime snapshots.
 - **Scikit-learn Models**: Example implementation using sklearn models
-- **Web UI**: Use the streamlit agent UI to get results
+- **Web UI**: Use the streamlit application UI to get results
 
 ## Features
 
@@ -53,7 +53,7 @@ This example showcases:
    python app/scripts/snapshot.py
    ```
 
-2. **Run the local streamlit agent**:
+2. **Run the local streamlit application**:
 
    ```bash
    streamlit run app/main.py
@@ -72,7 +72,7 @@ streamlit/
 ├── requirements.txt      # Python dependencies
 ├── README.md             # This file
 └── app/
-    ├── main.py           # Streamlit agent
+    ├── main.py           # Streamlit application
     ├── models.py         # Pydantic model definition
     └── scripts/
         ├── predict.py    # Model prediction logic
