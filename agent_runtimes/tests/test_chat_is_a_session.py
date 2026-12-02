@@ -419,6 +419,7 @@ def test_a_vercel_ai_request_is_refused_while_a_turn_of_its_session_runs(
     chat = uid("vercel-busy")
     first = _text_of(_vercel(web, chat, ["Hello"], []))
     live = session_of(chat)
+    assert live is not None
     # A turn of the chat runs: another request for the same conversation is not run.
     turn = live.chat_turn("Slow one", "ada")
     heard = len(steward.prompts)
@@ -442,6 +443,7 @@ def test_a_vercel_ai_run_is_cancelled_and_waited_for_as_its_session_closes(
     chat = uid(f"vercel-{how}")
     _text_of(_vercel(web, chat, ["Hello"], []))
     live = session_of(chat)
+    assert live is not None
     seen: Dict[str, Any] = {}
 
     async def body() -> Any:
@@ -486,6 +488,7 @@ def test_a_vercel_ai_turn_stopped_before_its_run_starts_is_not_run(
     chat = uid("vercel-early")
     _text_of(_vercel(web, chat, ["Hello"], []))
     live = session_of(chat)
+    assert live is not None
     ran: List[str] = []
 
     async def body() -> Any:
