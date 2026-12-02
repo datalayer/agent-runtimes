@@ -1,18 +1,51 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Agent runtimes: `agent runtimes …` (create, list, get, update, terminate,
-inspect, health), on Datalayer or on this machine."""
+"""Agent runtimes on Datalayer: `agent runtimes …`.
+
+``create``, ``ls``, ``get``, ``say``, ``pause``, ``resume``, ``terminate``
+(``delete``), ``update``, ``inspect`` and ``health`` drive an agent's runtime
+end to end without a person at the keyboard: every input is a flag or an
+argument, a missing one is a one-sentence refusal (never a prompt), and
+``--json`` prints the answer as data. Progress goes to standard error, the
+answers to standard output; every refusal is a sentence and the command exits 1.
+
+What each calls, through Runtimes (which proxies the Operator):
+
+- ``create``: ``POST /api/runtimes/v1/runtimes`` (`AgentClient.create_runtime`,
+  the body ``{environment: {name}, given_name, credits_limit, agent_spec_id}``);
+  ``--wait`` reads ``GET /api/runtimes/v1/runtimes/{uid}`` until the phase is
+  ``running``, then the runtime's own ``GET /api/v1/runtime-agents`` for its
+  agent's ULID.
+- ``ls``: ``GET /api/runtimes/v1/runtimes`` — each with its ``phase``, ``kind``,
+  ``agent_spec_id`` and how many ``sessions`` are on it.
+- ``get``: ``GET /api/runtimes/v1/runtimes/{uid}`` — its ``agents`` (ULIDs) and
+  ``sessions`` as the Operator answers them (how many; whose is nobody's to
+  know but theirs), and your own sessions on it from
+  ``GET /api/runtimes/v1/sessions``, by address.
+- ``pause``: ``POST /api/runtimes/v1/runtimes/{uid}/pause`` ``{mode, why?}``,
+  202; ``--wait`` reads the phase until ``paused`` (a pause that did not go
+  through puts the runtime back to ``running`` and says why in
+  ``pause.failed``, surfaced in a sentence).
+- ``resume``: ``POST /api/runtimes/v1/runtimes/{uid}/resume``, 202, on the
+  same uid; ``--wait`` reads the phase until ``running`` (``pause.failed`` the
+  same way, the runtime left ``paused``).
+- ``say``: the runtime's own session API under its agent's ULID — ``POST
+  /api/v1/agents/{agent_uid}/sessions`` ``{opener}`` opens a session with its
+  first turn, ``POST …/sessions/{session_uid}/messages`` ``{text}`` is the next
+  turn of one (`RuntimePlace.say`).
+- ``terminate``: ``DELETE /api/runtimes/v1/runtimes/{uid}``, running or paused.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import json
-from pathlib import Path
-from typing import Any, Optional
+import time
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import requests
 import typer
-import yaml
 from datalayer_core.utils.date import timestamp_to_local_date
 from datalayer_core.utils.network import fetch
 from datalayer_core.utils.urls import DatalayerURLs
@@ -20,35 +53,74 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from agent_runtimes.agent.launch import stopped_said, stopping_said
 from agent_runtimes.client import AgentClient
-from agent_runtimes.client.agent_client import (
-    DEFAULT_LOCAL_AGENT_NAME,
-    DEFAULT_LOCAL_HOST,
-    DEFAULT_LOCAL_LOG_LEVEL,
-    DEFAULT_LOCAL_PROTOCOL,
-    ensure_local_agent,
-    start_local_agent_runtime,
-    terminate_local_agent_runtime,
-)
 
-DEFAULT_AGENT_SPEC_ID = "chat-agent"
+#: The environment a runtime is created in when none is named.
+DEFAULT_ENVIRONMENT = "ai-agents-env"
+#: How long a runtime is reserved for when nothing else is said, in minutes.
+DEFAULT_MINUTES = 30
+#: How long `--wait` waits for a create or a pause, and for a resume, in seconds.
+WAIT_SECONDS = 300.0
+RESUME_WAIT_SECONDS = 600.0
+#: How often the phase is read while waiting.
+POLL_SECONDS = 2.0
+
+#: The phases the Operator says (`clouder: architecture/sessions`).
+PHASES = (
+    "pending",
+    "starting",
+    "running",
+    "pausing",
+    "paused",
+    "resuming",
+    "stopping",
+    "ended",
+)
+#: The phases a runtime passes through on its way somewhere.
+IN_TRANSITION = ("pending", "starting", "pausing", "resuming")
 
 app = typer.Typer(
     name="runtimes",
-    help="Agent runtimes: create, list, inspect and terminate them.",
+    help=(
+        "Agent runtimes on Datalayer: create, ls, get, say, pause, resume, terminate, "
+        "update, inspect, health. Nothing is asked: every input is a flag or an argument."
+    ),
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
 
-console = Console()
+console = Console(soft_wrap=True)
+errors = Console(stderr=True, soft_wrap=True)
+
+
+class RuntimesRefused(RuntimeError):
+    """What was refused, in a sentence."""
 
 
 @app.callback()
 def runtimes_callback(ctx: typer.Context) -> None:
-    """Agent runtimes: create, list, inspect and terminate them."""
+    """Agent runtimes on Datalayer: create, list, drive, pause, resume and terminate them."""
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
+
+
+# --- what the commands reach ----------------------------------------------------------
+
+_clients: Dict[str, Any] = {"datalayer": None, "runtime": None}
+
+
+def use_clients(datalayer: Any = None, runtime: Any = None) -> None:
+    """What the commands reach, for a test: ``datalayer`` stands for the
+    `AgentClient` (its ``runtimes`` API and ``create_runtime``), ``runtime``
+    for an ``httpx`` client reaching the runtime's own routes; ``None`` puts
+    the network back.
+    """
+    _clients["datalayer"] = datalayer
+    _clients["runtime"] = runtime
+
+
+#: The waits of `--wait`, a test's to shorten.
+_sleep = time.sleep
 
 
 def _make_client(
@@ -56,52 +128,868 @@ def _make_client(
     iam_url: Optional[str] = None,
     runtimes_url: Optional[str] = None,
 ) -> AgentClient:
+    if _clients["datalayer"] is not None:
+        return _clients["datalayer"]
     urls = DatalayerURLs.from_environment(iam_url=iam_url, runtimes_url=runtimes_url)
     return AgentClient(urls=urls, api_key=token)
 
 
-def _is_url(value: str) -> bool:
-    lowered = value.lower()
-    return lowered.startswith("http://") or lowered.startswith("https://")
+def _token_of(client: Any) -> str:
+    try:
+        return str(client._get_api_key() or "").strip()
+    except Exception:  # noqa: BLE001 - a client without credentials
+        return ""
 
 
-def _load_agent_spec(spec_source: str) -> dict[str, Any]:
-    source = spec_source.strip()
-    if not source:
-        raise typer.BadParameter("--agentspec must be a non-empty URL or file path.")
+def _bearer(client: Any) -> Dict[str, str]:
+    token = _token_of(client)
+    return {"Authorization": f"Bearer {token}"} if token else {}
 
-    raw_text = ""
-    if _is_url(source):
-        try:
-            response = requests.get(source, timeout=30)
-        except Exception as exc:
-            raise RuntimeError(
-                f"Failed to fetch --agentspec URL '{source}': {exc}"
-            ) from exc
-        if response.status_code >= 400:
-            preview = (response.text or "")[:500]
-            raise RuntimeError(
-                f"--agentspec URL returned HTTP {response.status_code}: {source}\n{preview}"
+
+def _say(line: str) -> None:
+    """A line of progress, on standard error."""
+    errors.print(line, markup=False, highlight=False)
+
+
+def _refuse(refused: Any) -> None:
+    errors.print(f"✗ {refused}", markup=False, highlight=False)
+    raise typer.Exit(1)
+
+
+def _print_json(payload: Any) -> None:
+    print(json.dumps(payload, indent=1, ensure_ascii=False))
+
+
+_API_KEY = typer.Option(
+    None, "--api-key", help="API key (Bearer token for API requests)."
+)
+_IAM_URL = typer.Option(None, "--iam-url", help="Datalayer IAM server URL")
+_RUNTIMES_URL = typer.Option(
+    None, "--runtimes-url", help="Datalayer Runtimes server URL"
+)
+
+
+def _json_option(what: str) -> Any:
+    return typer.Option(False, "--json", help=f"Print {what} as JSON.")
+
+
+# --- a runtime, as Runtimes answers it --------------------------------------------------
+
+
+def record_of(client: Any, uid: str) -> Dict[str, Any]:
+    """One runtime as Runtimes answers it (``GET /api/runtimes/v1/runtimes/{uid}``).
+
+    Raises
+    ------
+    RuntimesRefused
+        When it is not the caller's, or Runtimes did not answer.
+    """
+    answer = client.runtimes.get(uid)
+    if not isinstance(answer, Mapping) or not answer.get("success", True):
+        message = (
+            (answer or {}).get("message") if isinstance(answer, Mapping) else answer
+        )
+        raise RuntimesRefused(
+            f"Runtime {uid} could not be read: {message or 'no answer'}."
+        )
+    record = answer.get("runtime")
+    if not isinstance(record, Mapping):
+        raise RuntimesRefused(
+            f"Runtime {uid} could not be read: Runtimes answered no runtime."
+        )
+    return dict(record)
+
+
+def phase_of(record: Mapping[str, Any]) -> str:
+    """Its phase, lowercase (`PHASES`); ``unknown`` when it says none."""
+    return str(record.get("phase") or "").strip().lower() or "unknown"
+
+
+def environment_of(record: Mapping[str, Any]) -> str:
+    environment = record.get("environment")
+    if isinstance(environment, Mapping):
+        return str(environment.get("name") or "")
+    return str(environment or "")
+
+
+def agents_of(record: Mapping[str, Any]) -> List[Dict[str, str]]:
+    """The agents the Operator recorded on it: ``agent_uid``, ``agent_spec_id``, ``id``."""
+    listed = []
+    for agent in record.get("agents") or []:
+        if not isinstance(agent, Mapping):
+            continue
+        listed.append(
+            {
+                "agent_uid": str(agent.get("agentUid") or agent.get("agent_uid") or ""),
+                "agent_spec_id": str(
+                    agent.get("agentSpecId") or agent.get("agent_spec_id") or ""
+                ),
+                "id": str(agent.get("id") or ""),
+            }
+        )
+    return listed
+
+
+def sessions_count_of(record: Mapping[str, Any]) -> int:
+    """How many sessions are on it: the Operator answers a count."""
+    sessions = record.get("sessions")
+    if isinstance(sessions, (list, tuple)):
+        return len(sessions)
+    try:
+        return int(sessions or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def pause_of(record: Mapping[str, Any]) -> Dict[str, Any]:
+    """The record of its pause, while pausing, paused or resuming: ``mode``,
+    ``at``, ``by``, ``why``, ``failed`` (why a pause or a resume did not go through)."""
+    pause = record.get("pause")
+    return dict(pause) if isinstance(pause, Mapping) else {}
+
+
+def row_of(record: Mapping[str, Any]) -> Dict[str, Any]:
+    """A runtime as `ls` and `get` say it: no token, no ingress secret."""
+    return {
+        "uid": str(record.get("uid") or record.get("runtime_name") or ""),
+        "name": str(record.get("given_name") or ""),
+        "phase": phase_of(record),
+        "kind": str(record.get("kind") or ""),
+        "agent_spec_id": str(record.get("agent_spec_id") or ""),
+        "environment": environment_of(record),
+        "sessions": sessions_count_of(record),
+        "agents": agents_of(record),
+        "expired_at": record.get("expired_at") or "",
+    }
+
+
+def _markdown_table(names: Sequence[str], rows: Sequence[Sequence[str]]) -> List[str]:
+    """A markdown table, aligned, nothing cut: readable in a terminal, greppable piped."""
+    widths = [
+        max(len(name), 3, *(len(str(row[index])) for row in rows))
+        for index, name in enumerate(names)
+    ]
+
+    def line(cells: Sequence[str]) -> str:
+        return (
+            "| "
+            + " | ".join(str(cell).ljust(widths[i]) for i, cell in enumerate(cells))
+            + " |"
+        )
+
+    return [
+        line(names),
+        "| " + " | ".join("-" * w for w in widths) + " |",
+        *(line(row) for row in rows),
+    ]
+
+
+def _expires(expired_at: Any) -> str:
+    # An unmetered runtime says '' (never expires), not None.
+    if not expired_at:
+        return "never"
+    try:
+        return timestamp_to_local_date(expired_at)
+    except Exception:  # noqa: BLE001 - said as it came
+        return str(expired_at)
+
+
+def wait_for_phase(
+    client: Any,
+    uid: str,
+    wanted: str,
+    *,
+    undone: str = "",
+    timeout: float = WAIT_SECONDS,
+    say: Any = _say,
+    said: str = "",
+) -> Dict[str, Any]:
+    """Read the runtime's phase until it is ``wanted``, a sentence per change.
+
+    ``undone`` is the phase a failed transition falls back to (``running``
+    for a pause, ``paused`` for a resume): seen with ``pause.failed`` set,
+    the transition did not go through and its reason is the refusal. A
+    runtime that is ``stopping`` or ``ended`` meanwhile is a refusal too.
+    ``said`` is the phase already said to the person (a 202's), not repeated.
+
+    Raises
+    ------
+    RuntimesRefused
+        The transition failed, the runtime ended, or ``timeout`` seconds passed.
+    """
+    started = time.monotonic()
+    last = said
+    while True:
+        record = record_of(client, uid)
+        phase = phase_of(record)
+        if phase != last:
+            say(f"Runtime {uid} is {phase}.")
+            last = phase
+        if phase == wanted:
+            return record
+        failed = str(pause_of(record).get("failed") or "")
+        if failed and phase not in IN_TRANSITION and (not undone or phase == undone):
+            raise RuntimesRefused(
+                f"Runtime {uid} is {phase}: it did not go through. {failed}"
             )
-        raw_text = response.text or ""
-    else:
-        path = Path(source)
-        if not path.exists():
-            raise RuntimeError(f"--agentspec file does not exist: {path}")
-        if not path.is_file():
-            raise RuntimeError(f"--agentspec path is not a file: {path}")
-        raw_text = path.read_text(encoding="utf-8")
+        if phase in ("stopping", "ended"):
+            raise RuntimesRefused(
+                f"Runtime {uid} is {phase}: nothing more to wait for."
+            )
+        if time.monotonic() - started >= timeout:
+            raise RuntimesRefused(
+                f"Runtime {uid} is still {phase} after {int(timeout)} s: "
+                f"`agent runtimes get {uid}` reads it again."
+            )
+        _sleep(POLL_SECONDS)
+
+
+# --- the runtime's own routes --------------------------------------------------------------
+
+
+def runtime_base(record: Mapping[str, Any]) -> str:
+    """Where the runtime's own routes are (its agent-runtimes server), from its ingress."""
+    from agent_runtimes.client.agent_client import build_agent_runtimes_base_url
+
+    ingress = str(record.get("ingress") or "").strip()
+    if not ingress:
+        raise RuntimesRefused(
+            f"Runtime {row_of(record)['uid']} has no address while it is {phase_of(record)}."
+        )
+    return build_agent_runtimes_base_url(ingress).rstrip("/")
+
+
+def runtime_agents(base: str, headers: Mapping[str, str]) -> List[Dict[str, Any]]:
+    """The agents the runtime serves, each with its ULID (``GET /api/v1/runtime-agents``)."""
+    from agent_runtimes.sessions.remote import AgentNotFound, agents_at
 
     try:
-        parsed = yaml.safe_load(raw_text)
-    except Exception as exc:
-        raise RuntimeError(f"Failed to parse --agentspec as YAML/JSON: {exc}") from exc
+        return agents_at(base, headers=headers, client=_clients["runtime"])
+    except AgentNotFound as missing:
+        raise RuntimesRefused(str(missing)) from None
 
-    if not isinstance(parsed, dict):
-        raise RuntimeError("--agentspec must decode to an object (mapping).")
-    if not parsed:
-        raise RuntimeError("--agentspec decoded to an empty object.")
-    return parsed
+
+def agent_uid_on(
+    record: Mapping[str, Any],
+    base: str,
+    headers: Mapping[str, str],
+    wanted: str = "",
+) -> str:
+    """The ULID of the agent a turn goes to on the runtime: ``wanted`` (a
+    ULID, or the id the runtime serves the agent under), else the one agent
+    with sessions the runtime serves, else the one made from the runtime's
+    agentspec; several left is a refusal naming them.
+    """
+    from agent_runtimes.sessions.remote import agent_uid_of_listing
+    from agent_runtimes.utils.ulid import is_ulid
+
+    wanted = str(wanted or "").strip()
+    if wanted and is_ulid(wanted.upper()):
+        return wanted.upper()
+    listed = runtime_agents(base, headers)
+    uid = row_of(record)["uid"]
+    if wanted:
+        found = agent_uid_of_listing(listed, wanted)
+        if not found:
+            raise RuntimesRefused(
+                f"Runtime {uid} serves no agent {wanted!r} with sessions: "
+                f"{', '.join(str(a.get('id')) for a in listed) or 'none'}."
+            )
+        return found
+    with_sessions = [agent for agent in listed if agent.get("agent_uid")]
+    if not with_sessions:
+        raise RuntimesRefused(f"Runtime {uid} serves no agent with sessions yet.")
+    if len(with_sessions) > 1:
+        spec = str(record.get("agent_spec_id") or "")
+        of_spec = [a for a in with_sessions if spec and a.get("agent_spec_id") == spec]
+        if len(of_spec) == 1:
+            with_sessions = of_spec
+    if len(with_sessions) > 1:
+        raise RuntimesRefused(
+            f"Runtime {uid} serves {len(with_sessions)} agents: --agent <ULID> names one of "
+            + ", ".join(f"{a.get('id')} ({a.get('agent_uid')})" for a in with_sessions)
+            + "."
+        )
+    return str(with_sessions[0]["agent_uid"])
+
+
+def _own_sessions_on(token: str, uid: str) -> List[Dict[str, Any]]:
+    """The caller's sessions on the runtime, as the Operator lists them
+    (``GET /api/runtimes/v1/sessions``), each by its address; none when
+    Datalayer could not be asked, said on standard error.
+    """
+    from agent_runtimes.agent.cloud_sessions import (
+        CloudSessionsRefused,
+        as_listed,
+        operator_sessions,
+    )
+
+    try:
+        answers = asyncio.run(operator_sessions(token))
+    except CloudSessionsRefused as refused:
+        _say(str(refused))
+        return []
+    mine = []
+    for answer in answers:
+        placement = answer.get("placement") or {}
+        on = str(answer.get("runtime_uid") or placement.get("runtimeUid") or "")
+        if on and on.lower() == uid.lower():
+            mine.append(as_listed(answer))
+    return mine
+
+
+# --- the commands ----------------------------------------------------------------------------
+
+
+@app.command(name="ls")
+def ls(
+    as_json: bool = _json_option("the runtimes"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Your runtimes on Datalayer, each with its phase (pending, starting,
+    running, pausing, paused, resuming, stopping), kind, agentspec and how
+    many sessions are on it.
+    """
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        answer = client.runtimes.list()
+        if not isinstance(answer, Mapping) or not answer.get("success", True):
+            raise RuntimesRefused(
+                f"Your runtimes could not be listed: {(answer or {}).get('message') or 'no answer'}."
+            )
+        rows = [
+            row_of(record)
+            for record in answer.get("runtimes") or []
+            if isinstance(record, Mapping)
+        ]
+    except RuntimesRefused as refused:
+        _refuse(refused)
+        return
+    except Exception as exc:  # noqa: BLE001 - said in a sentence
+        _refuse(f"Your runtimes could not be listed: {exc}")
+        return
+    if as_json:
+        _print_json({"runtimes": rows})
+        return
+    if not rows:
+        console.print("No runtime of yours runs on Datalayer.", markup=False)
+        return
+    names = (
+        "UID",
+        "Name",
+        "Phase",
+        "Kind",
+        "Agentspec",
+        "Sessions",
+        "Environment",
+        "Expires",
+    )
+    cells = [
+        (
+            row["uid"],
+            row["name"],
+            row["phase"],
+            row["kind"],
+            row["agent_spec_id"],
+            str(row["sessions"]),
+            row["environment"],
+            _expires(row["expired_at"]),
+        )
+        for row in rows
+    ]
+    for line in _markdown_table(names, cells):
+        console.print(line, markup=False, highlight=False)
+
+
+@app.command(name="create")
+def create(
+    agent: Optional[str] = typer.Option(
+        None,
+        "--agent",
+        "-a",
+        help="The agentspec the runtime's agent is made from; your default agentspec unsaid (`agent specs default`).",
+    ),
+    name: Optional[str] = typer.Option(
+        None, "--name", help="The runtime's given name."
+    ),
+    environment: str = typer.Option(
+        DEFAULT_ENVIRONMENT, "--environment", "-e", help="The environment it runs in."
+    ),
+    minutes: int = typer.Option(
+        DEFAULT_MINUTES, "--minutes", "-m", min=1, help="How long it is reserved for."
+    ),
+    wait: bool = typer.Option(
+        False,
+        "--wait",
+        help="Wait until it runs and its agent is made; the agent's ULID is answered.",
+    ),
+    timeout: float = typer.Option(
+        WAIT_SECONDS,
+        "--timeout",
+        help="How many seconds --wait waits before giving up.",
+    ),
+    as_json: bool = _json_option("the runtime"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Create a runtime on Datalayer for an agent, asking nothing: its uid
+    and phase are answered, and with --wait its agent's ULID once it runs.
+    """
+    from agent_runtimes.agent.launch import default_agentspec
+
+    agent_id = str(agent or "").strip()
+    if not agent_id:
+        agent_id = default_agentspec()
+        _say(
+            f"The runtime's agent is {agent_id}, your default agentspec; -a <agentspec> names another."
+        )
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        _say(
+            f"Creating a runtime for {agent_id} on {environment}, reserved {minutes} min…"
+        )
+        try:
+            created = client.create_runtime(
+                name=name,
+                environment=environment,
+                time_reservation=minutes,
+                agent_spec_id=agent_id,
+            )
+        except (RuntimeError, ValueError) as refused:
+            raise RuntimesRefused(f"Datalayer refused the runtime: {refused}") from None
+        uid = str(
+            getattr(created, "uid", "") or getattr(created, "runtime_name", "") or ""
+        )
+        if not uid:
+            raise RuntimesRefused("Datalayer created a runtime but named no uid.")
+        agent_uid = ""
+        if wait:
+            record = wait_for_phase(client, uid, "running", timeout=timeout)
+            base = runtime_base(record)
+            headers = _bearer(client)
+            started = time.monotonic()
+            while True:
+                try:
+                    agent_uid = agent_uid_on(record, base, headers)
+                    break
+                except RuntimesRefused as not_yet:
+                    if time.monotonic() - started >= timeout:
+                        raise RuntimesRefused(
+                            f"Runtime {uid} runs but its agent is not up after {int(timeout)} s: {not_yet}"
+                        ) from None
+                    _sleep(POLL_SECONDS)
+        else:
+            try:
+                record = record_of(client, uid)
+            except RuntimesRefused as unread:
+                _say(str(unread))
+                record = {"uid": uid, "given_name": getattr(created, "name", "") or ""}
+    except RuntimesRefused as refused:
+        _refuse(refused)
+        return
+    row = row_of(record)
+    row.update(
+        {
+            "uid": uid,
+            "runtime_name": str(getattr(created, "runtime_name", "") or uid),
+            "agent_spec_id": row["agent_spec_id"] or agent_id,
+            "environment": row["environment"] or environment,
+            "minutes": minutes,
+            "agent_uid": agent_uid,
+        }
+    )
+    if as_json:
+        _print_json(row)
+        return
+    console.print(
+        f"Runtime {uid} ({row['phase']}) runs {row['agent_spec_id']} on {row['environment']}, "
+        f"reserved {minutes} min.",
+        markup=False,
+    )
+    if agent_uid:
+        console.print(f"Agent {agent_uid}.", markup=False)
+    _say(
+        f'Talk to it: agent runtimes say {uid} "…"  Pause: agent runtimes pause {uid} --wait  '
+        f"Stop: agent runtimes terminate {uid}"
+    )
+
+
+@app.command(name="get")
+def get(
+    uid: Optional[str] = typer.Argument(None, help="The runtime's uid."),
+    as_json: bool = _json_option("the runtime"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """One runtime: its phase, kind, agentspec, environment, the agents on
+    it (their ULIDs), how many sessions are on it, your sessions on it by
+    address, and the record of its pause when it is in one.
+    """
+    if not uid:
+        _refuse(
+            "Name the runtime: agent runtimes get <uid> (`agent runtimes ls` lists them)."
+        )
+        return
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        record = record_of(client, uid)
+    except RuntimesRefused as refused:
+        _refuse(refused)
+        return
+    row = row_of(record)
+    row["pause"] = pause_of(record)
+    row["your_sessions"] = _own_sessions_on(_token_of(client), row["uid"])
+    if as_json:
+        _print_json(row)
+        return
+    lines = [
+        f"uid          {row['uid']}",
+        f"name         {row['name'] or '(none)'}",
+        f"phase        {row['phase']}",
+        f"kind         {row['kind'] or '(unsaid)'}",
+        f"agentspec    {row['agent_spec_id'] or '(none)'}",
+        f"environment  {row['environment'] or '(unsaid)'}",
+        f"expires      {_expires(row['expired_at'])}",
+    ]
+    if row["agents"]:
+        for agent in row["agents"]:
+            lines.append(
+                f"agent        {agent['agent_uid'] or '(no ULID)'}"
+                + (f"  {agent['agent_spec_id']}" if agent["agent_spec_id"] else "")
+                + (f"  as {agent['id']}" if agent["id"] else "")
+            )
+    else:
+        lines.append(
+            "agents       none recorded (the Operator records them at a pause)"
+        )
+    lines.append(f"sessions     {row['sessions']} on the runtime")
+    for session in row["your_sessions"]:
+        turns = int(session.get("turns") or 0)
+        lines.append(
+            f"             {session.get('address')}  {session.get('state')}  "
+            f"{turns} turn{'s' if turns != 1 else ''}"
+            + (f"  — {session['title']}" if session.get("title") else "")
+        )
+    pause = row["pause"]
+    if pause:
+        said = ", ".join(
+            f"{key} {pause[key]}"
+            for key in ("mode", "by", "at", "why", "failed")
+            if pause.get(key)
+        )
+        lines.append(f"pause        {said or 'recorded'}")
+    for line in lines:
+        console.print(line, markup=False, highlight=False)
+
+
+def _transition(
+    verb: str,
+    uid: Optional[str],
+    *,
+    body: Dict[str, Any],
+    wanted: str,
+    undone: str,
+    wait: bool,
+    timeout: float,
+    as_json: bool,
+    token: Optional[str],
+    iam_url: Optional[str],
+    runtimes_url: Optional[str],
+) -> None:
+    """A pause or a resume: asked of Runtimes, 202, then waited for when asked."""
+    if not uid:
+        _refuse(
+            f"Name the runtime: agent runtimes {verb} <uid> (`agent runtimes ls` lists them)."
+        )
+        return
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        answer = getattr(client.runtimes, verb)(uid, **body)
+        if not isinstance(answer, Mapping) or not answer.get("success", True):
+            raise RuntimesRefused(
+                f"Runtime {uid} was not {verb}d: {(answer or {}).get('message') or 'no answer'}."
+            )
+        phase = str(
+            answer.get("phase") or ("pausing" if verb == "pause" else "resuming")
+        )
+        _say(f"Runtime {uid} is {phase}.")
+        record: Dict[str, Any] = {}
+        if wait:
+            record = wait_for_phase(
+                client, uid, wanted, undone=undone, timeout=timeout, said=phase
+            )
+            phase = phase_of(record)
+    except RuntimesRefused as refused:
+        _refuse(refused)
+        return
+    if as_json:
+        _print_json(
+            {
+                "uid": uid,
+                "phase": phase,
+                **({"mode": body["mode"]} if "mode" in body else {}),
+                "message": str(answer.get("message") or ""),
+                "pause": pause_of(record) if record else {},
+            }
+        )
+        return
+    console.print(f"Runtime {uid} is {phase}.", markup=False)
+
+
+@app.command(name="pause")
+def pause(
+    uid: Optional[str] = typer.Argument(None, help="The runtime's uid."),
+    criu: bool = typer.Option(
+        False, "--criu", help="A CRIU checkpoint of the pod (mode criu); light unsaid."
+    ),
+    why: str = typer.Option("", "--why", help="Why, recorded with the pause."),
+    wait: bool = typer.Option(
+        False, "--wait", help="Wait until it is paused, a sentence per phase change."
+    ),
+    timeout: float = typer.Option(
+        WAIT_SECONDS,
+        "--timeout",
+        help="How many seconds --wait waits before giving up.",
+    ),
+    as_json: bool = _json_option("the answer"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Pause a runtime: its sessions' conversations are kept by the platform
+    and its pod removed; it is listed paused under the same uid, with Resume.
+    """
+    body: Dict[str, Any] = {"mode": "criu" if criu else "light"}
+    if why:
+        body["why"] = why
+    _transition(
+        "pause",
+        uid,
+        body=body,
+        wanted="paused",
+        undone="running",
+        wait=wait,
+        timeout=timeout,
+        as_json=as_json,
+        token=token,
+        iam_url=iam_url,
+        runtimes_url=runtimes_url,
+    )
+
+
+@app.command(name="resume")
+def resume(
+    uid: Optional[str] = typer.Argument(None, help="The paused runtime's uid."),
+    wait: bool = typer.Option(
+        False, "--wait", help="Wait until it runs again, a sentence per phase change."
+    ),
+    timeout: float = typer.Option(
+        RESUME_WAIT_SECONDS,
+        "--timeout",
+        help="How many seconds --wait waits before giving up.",
+    ),
+    as_json: bool = _json_option("the answer"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Resume a paused runtime on the same uid: a new pod, its agents made
+    again with their ULIDs and their conversations given back; every session
+    address is what it was.
+    """
+    _transition(
+        "resume",
+        uid,
+        body={},
+        wanted="running",
+        undone="paused",
+        wait=wait,
+        timeout=timeout,
+        as_json=as_json,
+        token=token,
+        iam_url=iam_url,
+        runtimes_url=runtimes_url,
+    )
+
+
+@app.command(name="say")
+def say(
+    uid: Optional[str] = typer.Argument(None, help="The runtime's uid."),
+    line: Optional[str] = typer.Argument(None, help="What to say to its agent."),
+    session: str = typer.Option(
+        "",
+        "--session",
+        help="The session it is the next turn of (its ULID, or its address); a new session opens unsaid.",
+    ),
+    agent: str = typer.Option(
+        "",
+        "--agent",
+        help="The agent, by its ULID or the id the runtime serves it under; the runtime's one agent unsaid.",
+    ),
+    title: str = typer.Option("", "--title", help="The new session's title."),
+    timeout: float = typer.Option(
+        600.0, "--timeout", help="How many seconds to wait for the answer."
+    ),
+    as_json: bool = _json_option("the turn"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """One turn with the agent of a running runtime: a new session opened on
+    the line (its address said), or the next turn of --session. The answer
+    goes to standard output.
+    """
+    from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
+    from agent_runtimes.sessions.capability import SessionsRefused
+    from agent_runtimes.sessions.places import RuntimePlace
+    from agent_runtimes.utils.ulid import is_ulid
+
+    if not uid:
+        _refuse('Name the runtime and the line: agent runtimes say <uid> "<line>".')
+        return
+    if not (line or "").strip():
+        _refuse(f'Say something: agent runtimes say {uid} "<line>".')
+        return
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        record = record_of(client, uid)
+        phase = phase_of(record)
+        if phase != "running":
+            if phase == "paused":
+                raise RuntimesRefused(
+                    f"Runtime {uid} is paused: `agent runtimes resume {uid} --wait` first."
+                )
+            if phase in IN_TRANSITION:
+                raise RuntimesRefused(
+                    f"Runtime {uid} is {phase}: `agent runtimes get {uid}` until it runs."
+                )
+            raise RuntimesRefused(f"Runtime {uid} is {phase}: nothing answers on it.")
+        base = runtime_base(record)
+        headers = _bearer(client)
+        session_uid = ""
+        if session:
+            try:
+                if ":" in session:
+                    address = parse_address(session)
+                    agent = agent or address.agent_uid
+                    if agent.upper() != address.agent_uid:
+                        raise RuntimesRefused(
+                            f"Session {session} is not a session of agent {agent.upper()}."
+                        )
+                    session_uid = address.session_uid
+                elif is_ulid(session.upper()):
+                    session_uid = session.upper()
+                else:
+                    raise RuntimesRefused(
+                        f"--session names a session by its ULID or its address, not {session!r}."
+                    )
+            except NotAnAddress as wrong:
+                raise RuntimesRefused(str(wrong)) from None
+        agent_uid = agent_uid_on(record, base, headers, agent)
+        place = RuntimePlace(
+            base=base, agent_uid=agent_uid, headers=headers, client=_clients["runtime"]
+        )
+        try:
+            said = asyncio.run(
+                place.say(line, session_uid=session_uid, title=title, timeout=timeout)
+            )
+        except SessionsRefused as refused:
+            raise RuntimesRefused(refused.reason) from None
+    except RuntimesRefused as refused:
+        _refuse(refused)
+        return
+    said = {"runtime": uid, "agent_uid": agent_uid, **said}
+    if as_json:
+        _print_json(said)
+        if said["status"] == "failed":
+            raise typer.Exit(1)
+        return
+    _say(f"Session {said['address']}" + ("." if session_uid else " opened."))
+    if said["answer"]:
+        console.print(said["answer"], markup=False, highlight=False)
+    if said["status"] == "waiting":
+        _say(said["failure_cause"])
+    elif said["status"] == "failed":
+        _refuse(said["failure_cause"] or "The turn failed.")
+
+
+@app.command(name="delete")
+@app.command(name="terminate")
+def terminate(
+    uid: Optional[str] = typer.Argument(
+        None, help="The runtime's uid, running or paused."
+    ),
+    as_json: bool = _json_option("the answer"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Stop a runtime, running or paused: its sessions end, their
+    conversations kept by the platform 30 days.
+    """
+    if not uid:
+        _refuse(
+            "Name the runtime: agent runtimes terminate <uid> (`agent runtimes ls` lists them)."
+        )
+        return
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        answer = client.runtimes.stop(uid)
+        if not isinstance(answer, Mapping) or not answer.get("success", False):
+            raise RuntimesRefused(
+                f"Runtime {uid} was not stopped: {(answer or {}).get('message') or 'no answer'}."
+            )
+    except RuntimesRefused as refused:
+        _refuse(refused)
+        return
+    if as_json:
+        _print_json({"uid": uid, "stopped": True})
+        return
+    console.print(f"Stopped runtime {uid}.", markup=False)
+
+
+@app.command(name="update")
+def update(
+    uid: Optional[str] = typer.Argument(None, help="The runtime's uid."),
+    capability: List[str] = typer.Option(
+        [],
+        "--capability",
+        help="Capability to apply (repeatable). Replaces existing capabilities.",
+    ),
+    as_json: bool = _json_option("the answer"),
+    token: Optional[str] = _API_KEY,
+    iam_url: Optional[str] = _IAM_URL,
+    runtimes_url: Optional[str] = _RUNTIMES_URL,
+) -> None:
+    """Update a runtime's capabilities."""
+    if not uid:
+        _refuse("Name the runtime: agent runtimes update <uid> --capability <c>.")
+        return
+    try:
+        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
+        if not client.update_runtime(uid, list(capability)):
+            raise RuntimesRefused(f"Runtime {uid} was not updated.")
+    except RuntimesRefused as refused:
+        _refuse(refused)
+        return
+    except Exception as exc:  # noqa: BLE001 - said in a sentence
+        _refuse(f"Runtime {uid} was not updated: {exc}")
+        return
+    if as_json:
+        _print_json({"uid": uid, "capabilities": list(capability)})
+        return
+    console.print(
+        f"Runtime {uid} updated"
+        + (f": {', '.join(capability)}." if capability else "."),
+        markup=False,
+    )
+
+
+# --- inspect and health: a runtime's sandbox, read through its ingress -----------------------
 
 
 def _resolve_billing_entity_details(
@@ -225,698 +1113,6 @@ def _print_runtime_summary_panel(
             border_style="green",
         )
     )
-
-
-def _create_local_agent_runtime(
-    *,
-    agent_spec_id: str,
-    agent_name: str,
-    host: str,
-    port: Optional[int],
-    protocol: str,
-    log_level: str,
-    token: Optional[str],
-    raw: bool,
-) -> None:
-    """Launch a local agent-runtimes server and serve until interrupted."""
-    runtime = start_local_agent_runtime(
-        agent_spec_id=agent_spec_id,
-        agent_name=agent_name,
-        host=host,
-        port=port,
-        protocol=protocol,
-        log_level=log_level,
-    )
-
-    resolved_token = (token or "").strip()
-    if resolved_token:
-        try:
-            ensure_local_agent(
-                base_url=runtime.base_url,
-                agent_name=agent_name,
-                token=resolved_token,
-                agent_spec_id=agent_spec_id,
-                transport=protocol,
-            )
-        except Exception as exc:
-            terminate_local_agent_runtime(runtime)
-            raise RuntimeError(f"Failed to register local agent: {exc}") from exc
-
-    if raw:
-        payload = {
-            "success": True,
-            "local": True,
-            "runtime": {
-                "base_url": runtime.base_url,
-                "agent_name": runtime.agent_name,
-                "agent_spec_id": runtime.agent_spec_id,
-                "chat_endpoint": runtime.chat_endpoint,
-            },
-        }
-        console.print(json.dumps(payload, ensure_ascii=False))
-    else:
-        console.print(f"[green]Local agent runtime '{agent_name}' started![/green]")
-        console.print(f"Base URL: {runtime.base_url}")
-        console.print(f"Agentspec id: {agent_spec_id}")
-        console.print(f"Chat endpoint: {runtime.chat_endpoint}")
-        console.print("[dim]Press Ctrl+C to stop the local runtime.[/dim]")
-
-    process = runtime.process
-    try:
-        if process is not None:
-            process.wait()
-    except KeyboardInterrupt:
-        console.print(f"\n[yellow]{stopping_said(cloud=False, app=False)}[/yellow]")
-    finally:
-        terminate_local_agent_runtime(runtime)
-        console.print(stopped_said(cloud=False, app=False), style="dim")
-
-
-@app.command(name="ls")
-def list_agents(
-    token: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="API key (Bearer token for API requests).",
-    ),
-    iam_url: Optional[str] = typer.Option(
-        None,
-        "--iam-url",
-        help="Datalayer IAM server URL",
-    ),
-    runtimes_url: Optional[str] = typer.Option(
-        None,
-        "--runtimes-url",
-        help="Datalayer Runtimes server URL",
-    ),
-) -> None:
-    """List running agent runtimes."""
-    try:
-        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
-        runtimes = client.list_runtimes()
-
-        authenticated_uid = str(
-            _resolve_billing_entity_details(
-                client=client,
-                billing_entity_uid="",
-            ).get("uid")
-            or ""
-        ).strip()
-
-        table = Table(title="Agents")
-        table.add_column("ID", style="cyan", no_wrap=True)
-        table.add_column("Name", style="cyan", no_wrap=True)
-        table.add_column("Environment", style="cyan", no_wrap=True)
-        table.add_column("Billing Entity UID", style="cyan", no_wrap=True)
-        table.add_column("Expired At", style="cyan", no_wrap=True)
-
-        for runtime in runtimes:
-            runtime_payload: dict[str, Any] = {}
-            ownership_payload: dict[str, Any] = {}
-            runtime_name = str(runtime.runtime_name or "")
-            if runtime_name:
-                try:
-                    runtime_response = client.runtimes.get(runtime_name)
-                    runtime_payload = runtime_response.get("runtime") or {}
-                    ownership_payload = runtime_payload.get("ownership") or {}
-                except Exception:
-                    runtime_payload = {}
-                    ownership_payload = {}
-
-            billing_uid = str(
-                runtime_payload.get("billing_entity_uid")
-                or ownership_payload.get("billing_entity_uid")
-                or getattr(runtime, "billing_entity_uid", "")
-                or ""
-            ).strip()
-            if not billing_uid and authenticated_uid:
-                billing_uid = authenticated_uid
-
-            display_billing_uid = _billing_uid_label(
-                billing_uid=billing_uid,
-                authenticated_uid=authenticated_uid,
-                rich=True,
-            )
-
-            # An unmetered runtime says '' (never expires), not None: the
-            # listing said Never for one and crashed on the other.
-            expired_at = runtime.expired_at
-            table.add_row(
-                runtime_name,
-                str(runtime.name or ""),
-                str(runtime.environment or ""),
-                display_billing_uid,
-                "Never" if not expired_at else timestamp_to_local_date(expired_at),
-            )
-
-        console.print(table)
-    except Exception as exc:
-        console.print(f"[red]Error listing agent runtimes: {exc}[/red]")
-        raise typer.Exit(1)
-
-
-@app.command(name="create")
-def create_agent_runtime(
-    environment: Optional[str] = typer.Argument(None, help="Environment name."),
-    given_name: Optional[str] = typer.Option(
-        None,
-        "--given-name",
-        help="Custom name for the runtime.",
-    ),
-    spec_id: Optional[str] = typer.Option(
-        None,
-        "--agentspec-id",
-        help=(
-            "Agentspec id for runtime bootstrap. "
-            f"Defaults to {DEFAULT_AGENT_SPEC_ID} when --agentspec is omitted."
-        ),
-    ),
-    spec: Optional[str] = typer.Option(
-        None,
-        "--agentspec",
-        help="Agentspec source as YAML/JSON URL or local file path.",
-    ),
-    time_reservation: Optional[float] = typer.Option(
-        10.0,
-        "--time-reservation",
-        help="Time reservation in minutes for the runtime.",
-    ),
-    billing_entity_uid: Optional[str] = typer.Option(
-        None,
-        "--billing-entity-uid",
-        help="Account UID to bill the runtime to (org/team).",
-    ),
-    billing_entity_type: Optional[str] = typer.Option(
-        None,
-        "--billing-entity-type",
-        help="Billing Entity type: user, organization, or team.",
-    ),
-    billing_entity_handle: Optional[str] = typer.Option(
-        None,
-        "--billing-entity-handle",
-        help="Billing Entity handle (informational).",
-    ),
-    raw: bool = typer.Option(
-        False,
-        "--raw",
-        help="Print machine-readable JSON payload.",
-    ),
-    token: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="API key (Bearer token for API requests).",
-    ),
-    iam_url: Optional[str] = typer.Option(
-        None,
-        "--iam-url",
-        help="Datalayer IAM server URL",
-    ),
-    runtimes_url: Optional[str] = typer.Option(
-        None,
-        "--runtimes-url",
-        help="Datalayer Runtimes server URL",
-    ),
-    local: bool = typer.Option(
-        False,
-        "--local",
-        help="Launch the agent as a local agent-runtimes server.",
-    ),
-    cloud: bool = typer.Option(
-        False,
-        "--cloud",
-        help="Launch the agent as a cloud runtime.",
-    ),
-    host: str = typer.Option(
-        DEFAULT_LOCAL_HOST,
-        "--host",
-        help="Host interface for the local runtime (only with --local).",
-    ),
-    port: Optional[int] = typer.Option(
-        None,
-        "--port",
-        help="Port for the local runtime (random free port when omitted, only with --local).",
-    ),
-    protocol: str = typer.Option(
-        DEFAULT_LOCAL_PROTOCOL,
-        "--protocol",
-        help="Transport protocol for the local runtime (only with --local).",
-    ),
-    log_level: str = typer.Option(
-        DEFAULT_LOCAL_LOG_LEVEL,
-        "--log-level",
-        help="Log level for the local runtime process (only with --local).",
-    ),
-) -> None:
-    """Create a new runtime preloaded with an agentspec.
-
-    By default creates a cloud runtime. Use ``--local`` for a local
-    ``agent-runtimes`` server, or ``--cloud`` to be explicit.
-    """
-    import questionary
-
-    try:
-        if spec and spec_id:
-            raise typer.BadParameter(
-                "Use either --agentspec-id or --agentspec, not both."
-            )
-
-        if local and cloud:
-            raise typer.BadParameter("Use only one of --local or --cloud.")
-
-        if local:
-            if spec:
-                raise typer.BadParameter(
-                    "--agentspec is not supported with --local; use --agentspec-id."
-                )
-            _create_local_agent_runtime(
-                agent_spec_id=(spec_id or "").strip() or DEFAULT_AGENT_SPEC_ID,
-                agent_name=(given_name or "").strip() or DEFAULT_LOCAL_AGENT_NAME,
-                host=host,
-                port=port,
-                protocol=protocol,
-                log_level=log_level,
-                token=token,
-                raw=raw,
-            )
-            return
-
-        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
-
-        if environment is None:
-            environments = client.list_environments()
-            if not environments:
-                console.print("[yellow]No environments available.[/yellow]")
-                raise typer.Exit(0)
-            choices = []
-            for env in environments:
-                label = env.name
-                if env.title:
-                    label += f"  ({env.title})"
-                choices.append(questionary.Choice(title=label, value=env.name))
-
-            selected = questionary.select(
-                "Select the environment for the new agent runtime:",
-                choices=choices,
-            ).ask()
-            if selected is None:
-                raise typer.Exit(0)
-            environment = selected
-
-        agent_spec_payload: dict[str, Any] | None = None
-        resolved_spec_id: str | None = None
-        if spec:
-            agent_spec_payload = _load_agent_spec(spec)
-        else:
-            resolved_spec_id = (spec_id or "").strip() or DEFAULT_AGENT_SPEC_ID
-
-        final_time_reservation = time_reservation or 10.0
-        runtime = client.create_runtime(
-            name=given_name,
-            environment=environment,
-            time_reservation=final_time_reservation,
-            agent_spec_id=resolved_spec_id,
-            agent_spec=agent_spec_payload,
-            billing_entity_uid=billing_entity_uid,
-            billing_entity_type=billing_entity_type,
-            billing_entity_handle=billing_entity_handle,
-        )
-
-        authenticated_uid = str(
-            _resolve_billing_entity_details(
-                client=client,
-                billing_entity_uid="",
-            ).get("uid")
-            or ""
-        ).strip()
-
-        created_runtime_payload: dict[str, Any] = {}
-        ownership_payload: dict[str, Any] = {}
-        created_runtime_name = str(runtime.runtime_name or "")
-        if created_runtime_name:
-            try:
-                created_runtime_response = client.runtimes.get(created_runtime_name)
-                created_runtime_payload = created_runtime_response.get("runtime") or {}
-                ownership_payload = created_runtime_payload.get("ownership") or {}
-            except Exception:
-                created_runtime_payload = {}
-                ownership_payload = {}
-
-        billing_uid = str(
-            created_runtime_payload.get("billing_entity_uid")
-            or ownership_payload.get("billing_entity_uid")
-            or billing_entity_uid
-            or ""
-        ).strip()
-        if not billing_uid and authenticated_uid:
-            billing_uid = authenticated_uid
-
-        if raw:
-            payload = {
-                "success": True,
-                "runtime": {
-                    "given_name": runtime.name,
-                    "environment": {
-                        "name": runtime.environment,
-                    },
-                    "runtime_name": runtime.runtime_name,
-                    "uid": runtime.uid,
-                    "ingress": runtime.ingress,
-                    "reservation_id": runtime.reservation_id,
-                    "burning_rate": runtime.burning_rate,
-                    "started_at": runtime.started_at,
-                    "expired_at": runtime.expired_at,
-                    "billing_entity_uid": billing_uid or None,
-                    "billing_entity_uid_label": _billing_uid_label(
-                        billing_uid=billing_uid,
-                        authenticated_uid=authenticated_uid,
-                    ),
-                },
-                "agent_spec_id": resolved_spec_id,
-                "agent_spec_source": spec or "",
-            }
-            console.print(json.dumps(payload, ensure_ascii=False))
-            return
-
-        spec_label = resolved_spec_id or spec or "n/a"
-        identifier = str(runtime.runtime_name or runtime.uid or runtime.name or "")
-        url = str(runtime.ingress or "")
-        _print_runtime_summary_panel(
-            title="Agent Runtime Created",
-            identifier=identifier,
-            agentspec=spec_label,
-            url=url,
-        )
-
-    except typer.Exit:
-        raise
-    except Exception as exc:
-        console.print("[red]Error creating agent runtime.[/red]")
-        console.print(f"[red]{exc}[/red]")
-        raise typer.Exit(1)
-
-
-@app.command(name="get")
-def get_agent_runtime(
-    runtime_name: Optional[str] = typer.Argument(
-        None,
-        help="Pod name of the agent runtime to read.",
-    ),
-    raw: bool = typer.Option(
-        False,
-        "--raw",
-        help="Print machine-readable JSON payload.",
-    ),
-    token: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="API key (Bearer token for API requests).",
-    ),
-    iam_url: Optional[str] = typer.Option(
-        None,
-        "--iam-url",
-        help="Datalayer IAM server URL",
-    ),
-    runtimes_url: Optional[str] = typer.Option(
-        None,
-        "--runtimes-url",
-        help="Datalayer Runtimes server URL",
-    ),
-) -> None:
-    """Read a single agent runtime by pod name."""
-    import questionary
-
-    try:
-        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
-
-        if runtime_name is None:
-            runtimes = client.list_runtimes()
-            if not runtimes:
-                console.print("[yellow]No running runtimes found.[/yellow]")
-                raise typer.Exit(0)
-            choices = []
-            for runtime in runtimes:
-                label = runtime.runtime_name or ""
-                if runtime.name:
-                    label = f"{runtime.runtime_name}  ({runtime.name})"
-                if runtime.environment:
-                    label += f"  [{runtime.environment}]"
-                choices.append(
-                    questionary.Choice(title=label, value=runtime.runtime_name)
-                )
-
-            selected = questionary.select(
-                "Select the agent runtime to read:",
-                choices=choices,
-            ).ask()
-            if selected is None:
-                raise typer.Exit(0)
-            runtime_name = selected
-
-        runtime_response = client.runtimes.get(runtime_name)
-        runtime_payload = runtime_response.get("runtime") or {}
-        ownership_payload = runtime_payload.get("ownership") or {}
-        runtime = client.get_runtime(runtime_name)
-
-        authenticated_uid = str(
-            _resolve_billing_entity_details(
-                client=client,
-                billing_entity_uid="",
-            ).get("uid")
-            or ""
-        ).strip()
-
-        billing_uid = str(
-            runtime_payload.get("billing_entity_uid")
-            or ownership_payload.get("billing_entity_uid")
-            or getattr(runtime, "billing_entity_uid", "")
-            or ""
-        ).strip()
-        if not billing_uid and authenticated_uid:
-            billing_uid = authenticated_uid
-
-        runtime_dict = {
-            "given_name": runtime.name,
-            "environment": {
-                "name": runtime.environment,
-            },
-            "runtime_name": runtime.runtime_name,
-            "ingress": runtime.ingress,
-            "reservation_id": runtime.reservation_id,
-            "uid": runtime.uid,
-            "burning_rate": runtime.burning_rate,
-            "token": runtime.jupyter_token,
-            "started_at": runtime.started_at,
-            "expired_at": runtime.expired_at,
-            "billing_entity_uid": billing_uid or None,
-            "billing_entity_uid_label": _billing_uid_label(
-                billing_uid=billing_uid,
-                authenticated_uid=authenticated_uid,
-            ),
-        }
-
-        if raw:
-            console.print(
-                json.dumps(
-                    {"success": True, "runtime": runtime_dict}, ensure_ascii=False
-                )
-            )
-            return
-
-        _print_runtime_summary_panel(
-            title="Agent Runtime",
-            identifier=str(runtime.runtime_name or runtime.uid or runtime.name or ""),
-            agentspec=_resolve_agentspec_label(runtime_payload),
-            url=str(runtime.ingress or ""),
-        )
-
-    except typer.Exit:
-        raise
-    except Exception as exc:
-        console.print(f"[red]Error reading agent runtime: {exc}[/red]")
-        raise typer.Exit(1)
-
-
-@app.command(name="update")
-def update_agent_runtime(
-    runtime_name: Optional[str] = typer.Argument(
-        None,
-        help="Pod name of the agent runtime to update.",
-    ),
-    capability: list[str] = typer.Option(
-        [],
-        "--capability",
-        help="Capability to apply (repeatable). Replaces existing capabilities.",
-    ),
-    raw: bool = typer.Option(
-        False,
-        "--raw",
-        help="Print machine-readable JSON payload.",
-    ),
-    token: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="API key (Bearer token for API requests).",
-    ),
-    iam_url: Optional[str] = typer.Option(
-        None,
-        "--iam-url",
-        help="Datalayer IAM server URL",
-    ),
-    runtimes_url: Optional[str] = typer.Option(
-        None,
-        "--runtimes-url",
-        help="Datalayer Runtimes server URL",
-    ),
-) -> None:
-    """Update an agent runtime's capabilities."""
-    import questionary
-
-    try:
-        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
-
-        if runtime_name is None:
-            runtimes = client.list_runtimes()
-            if not runtimes:
-                console.print("[yellow]No running runtimes found.[/yellow]")
-                raise typer.Exit(0)
-            choices = []
-            for runtime in runtimes:
-                label = runtime.runtime_name or ""
-                if runtime.name:
-                    label = f"{runtime.runtime_name}  ({runtime.name})"
-                if runtime.environment:
-                    label += f"  [{runtime.environment}]"
-                choices.append(
-                    questionary.Choice(title=label, value=runtime.runtime_name)
-                )
-
-            selected = questionary.select(
-                "Select the agent runtime to update:",
-                choices=choices,
-            ).ask()
-            if selected is None:
-                raise typer.Exit(0)
-            runtime_name = selected
-
-        client.update_runtime(runtime_name, list(capability))
-
-        if raw:
-            console.print(
-                json.dumps(
-                    {
-                        "success": True,
-                        "runtime_name": runtime_name,
-                        "capabilities": list(capability),
-                    },
-                    ensure_ascii=False,
-                )
-            )
-            return
-
-        console.print(
-            f"[green]Agent runtime '{runtime_name}' updated successfully![/green]"
-        )
-        if capability:
-            console.print(f"Capabilities: {', '.join(capability)}")
-
-    except typer.Exit:
-        raise
-    except Exception as exc:
-        console.print(f"[red]Error updating agent runtime: {exc}[/red]")
-        raise typer.Exit(1)
-
-
-@app.command(name="delete")
-@app.command(name="terminate")
-def terminate_agent_runtime(
-    runtime_name: Optional[str] = typer.Argument(
-        None,
-        help="Pod name of the runtime to terminate.",
-    ),
-    token: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="API key (Bearer token for API requests).",
-    ),
-    iam_url: Optional[str] = typer.Option(
-        None,
-        "--iam-url",
-        help="Datalayer IAM server URL",
-    ),
-    runtimes_url: Optional[str] = typer.Option(
-        None,
-        "--runtimes-url",
-        help="Datalayer Runtimes server URL",
-    ),
-) -> None:
-    """Terminate a running agent runtime."""
-    import questionary
-
-    try:
-        client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
-
-        if runtime_name is None:
-            runtimes = client.list_runtimes()
-            if not runtimes:
-                console.print("[yellow]No running runtimes found.[/yellow]")
-                raise typer.Exit(0)
-
-            choices = []
-            for runtime in runtimes:
-                label = runtime.runtime_name or ""
-                if runtime.name:
-                    label = f"{runtime.runtime_name}  ({runtime.name})"
-                if runtime.environment:
-                    label += f"  [{runtime.environment}]"
-                choices.append(
-                    questionary.Choice(title=label, value=runtime.runtime_name)
-                )
-
-            selected = questionary.select(
-                "Select the agent runtime to terminate:",
-                choices=choices,
-            ).ask()
-            if selected is None:
-                raise typer.Exit(0)
-            runtime_name = selected
-
-        success = client.stop_runtime(runtime_name)
-        if success:
-            console.print(
-                f"[green]Agent runtime '{runtime_name}' terminated successfully![/green]"
-            )
-        else:
-            console.print(
-                f"[red]Failed to terminate agent runtime '{runtime_name}'[/red]"
-            )
-            raise typer.Exit(1)
-
-    except typer.Exit:
-        raise
-    except Exception as exc:
-        console.print(f"[red]Error terminating agent runtime: {exc}[/red]")
-        raise typer.Exit(1)
-
-
-def runtimes_ls(
-    token: Optional[str] = typer.Option(
-        None,
-        "--api-key",
-        help="API key (Bearer token for API requests).",
-    ),
-    iam_url: Optional[str] = typer.Option(
-        None,
-        "--iam-url",
-        help="Datalayer IAM server URL",
-    ),
-    runtimes_url: Optional[str] = typer.Option(
-        None,
-        "--runtimes-url",
-        help="Datalayer Runtimes server URL",
-    ),
-) -> None:
-    """List running agent runtimes."""
-    list_agents(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
 
 
 @app.command(name="inspect")

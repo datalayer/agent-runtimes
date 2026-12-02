@@ -168,23 +168,37 @@ class RuntimePlace(Place):
     async def get(self, session_uid: str) -> Dict[str, Any]:
         return dict(await self._ask("GET", f"/{session_uid}"))
 
-    async def open(self, *, title: str = "", scope: str = "") -> Dict[str, Any]:
-        # The opening streams: its first event says what the session is.
-        import json
-
+    async def _stream(self, path: str, body: Mapping[str, Any], timeout: float) -> str:
+        """POST to a route that streams AG-UI events; the whole stream, as text."""
         import httpx
 
-        request = {"headers": self.headers, "json": {"title": title}}
-        if self.client is not None:
-            response = self.client.request("POST", self.url, **request)
-            text = response.text
-            status = response.status_code
-        else:
-            async with httpx.AsyncClient(timeout=120.0) as http:
-                response = await http.request("POST", self.url, **request)
-                text, status = response.text, response.status_code
-        if status >= 300:
-            raise SessionsRefused(status, text[:300])
+        request = {
+            "headers": {**self.headers, "Accept": "text/event-stream"},
+            "json": dict(body),
+        }
+        try:
+            if self.client is not None:
+                response = self.client.request("POST", f"{self.url}{path}", **request)
+            else:
+                async with httpx.AsyncClient(timeout=timeout) as http:
+                    response = await http.request("POST", f"{self.url}{path}", **request)
+        except httpx.HTTPError as error:
+            raise SessionsRefused(
+                503, f"The runtime at {self.base} did not answer: {error}"
+            ) from None
+        if response.status_code >= 300:
+            try:
+                detail = response.json().get("detail")
+            except ValueError:
+                detail = None
+            raise SessionsRefused(response.status_code, str(detail or response.text[:300]))
+        return response.text
+
+    @staticmethod
+    def _session_said(text: str) -> Optional[Dict[str, Any]]:
+        """What the stream's ``agent.session`` event says the session is, or None."""
+        import json
+
         for block in text.split("\n\n"):
             data = "".join(
                 line[len("data:") :].strip()
@@ -195,7 +209,53 @@ class RuntimePlace(Place):
                 event = json.loads(data)
                 if event.get("type") == "CUSTOM" and event.get("name") == "agent.session":
                     return dict(event.get("value") or {})
-        raise SessionsRefused(502, "The runtime opened the session but did not say it.")
+        return None
+
+    async def open(self, *, title: str = "", scope: str = "") -> Dict[str, Any]:
+        # The opening streams: its first event says what the session is.
+        said = self._session_said(await self._stream("", {"title": title}, 120.0))
+        if said is None:
+            raise SessionsRefused(502, "The runtime opened the session but did not say it.")
+        return said
+
+    async def say(
+        self,
+        text: str,
+        *,
+        session_uid: str = "",
+        title: str = "",
+        timeout: float = 600.0,
+    ) -> Dict[str, Any]:
+        """One turn of the agent: ``text`` as the next message of the session
+        ``session_uid`` (``POST …/sessions/{session_uid}/messages``), or, with
+        no session named, as the opener of a new one (``POST …/sessions``).
+
+        Answers ``{address, session_uid, status, answer, failure_cause}``:
+        ``status`` is ``completed``, ``waiting`` (the agent asked something
+        and nobody is there to answer) or ``failed``, said in
+        ``failure_cause``; ``answer`` is what the agent said.
+        """
+        from agent_runtimes.agents.deployments import session_result
+
+        if session_uid:
+            streamed = await self._stream(
+                f"/{session_uid}/messages", {"text": text}, timeout
+            )
+        else:
+            streamed = await self._stream(
+                "", {"opener": text, **({"title": title} if title else {})}, timeout
+            )
+        said_uid, result = session_result(streamed.splitlines())
+        uid = session_uid or said_uid
+        if not uid:
+            raise SessionsRefused(502, "The runtime answered the turn but named no session.")
+        return {
+            "address": self.address_of(uid),
+            "session_uid": uid,
+            "status": str(result.get("status") or ""),
+            "answer": str((result.get("output") or {}).get("text") or ""),
+            "failure_cause": str(result.get("failure_cause") or ""),
+        }
 
     async def rename(self, session_uid: str, title: str) -> Dict[str, Any]:
         return dict(await self._ask("PUT", f"/{session_uid}", json={"title": title}))
