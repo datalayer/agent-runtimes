@@ -9,8 +9,8 @@ command line. They cannot behave the same way with no arguments — one should
 open a prompt, the other should say what it can do — so the behaviour is
 selected from ``sys.argv[0]`` rather than baked into the Typer callback.
 
-Anything typed after the name still routes normally: ``agent sandboxes list``
-reaches the same command group as ``agent-runtimes sandboxes list``.
+Anything typed after the name still routes normally: ``agent sandboxes ls``
+reaches the same command group as ``agent-runtimes sandboxes ls``.
 """
 
 from __future__ import annotations

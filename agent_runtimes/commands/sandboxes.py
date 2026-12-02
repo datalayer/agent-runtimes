@@ -129,7 +129,7 @@ app.add_typer(providers_app)
 def providers_callback(ctx: typer.Context) -> None:
     """List the providers when no subcommand is given."""
     if ctx.invoked_subcommand is None:
-        # `providers` on its own means `providers list`: the bare word asks
+        # `providers` on its own means `providers ls`: the bare word asks
         # the same question, and answering with a help page would be a step
         # for nothing.
         list_providers(all_providers=False)
@@ -158,7 +158,7 @@ def _requirement_lines(provider: Any) -> str:
     return "\n".join(lines)
 
 
-@providers_app.command(name="list")
+@providers_app.command(name="ls")
 def list_providers(
     all_providers: bool = typer.Option(
         False,
@@ -213,7 +213,7 @@ def list_providers(
         hidden = len(every) - len(shown)
         console.print(
             f"{hidden} more provider(s) need credentials — "
-            "`agent-runtimes sandboxes providers list --all` says which."
+            "`agent-runtimes sandboxes providers ls --all` says which."
         )
 
 

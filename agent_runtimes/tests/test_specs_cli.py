@@ -1,11 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent specs list` and `agent specs search`: the catalogue of agent specs as a table."""
+"""`agent specs ls` and `agent specs search`: the catalogue of agent specs as a table."""
 
 from __future__ import annotations
 
 import json
+import re
 from typing import Iterator
 
 import pytest
@@ -82,13 +83,13 @@ def _ids(output: str) -> list[str]:
 
 
 def test_list_puts_the_enabled_first_then_orders_by_name() -> None:
-    result = runner.invoke(app, ["specs", "list"])
+    result = runner.invoke(app, ["specs", "ls"])
     assert result.exit_code == 0, result.output
     assert _ids(result.output) == ["auditor", "books", "analyst", "zeta-writer"]
 
 
 def test_list_shows_id_name_with_emoji_mark_description_tags_and_count() -> None:
-    result = runner.invoke(app, ["specs", "list"])
+    result = runner.invoke(app, ["specs", "ls"])
     out = result.output
     for header in ("ID", "Name", "Enabled", "Description", "Tags"):
         assert header in out
@@ -103,13 +104,13 @@ def test_list_shows_id_name_with_emoji_mark_description_tags_and_count() -> None
 
 
 def test_list_enabled_only() -> None:
-    result = runner.invoke(app, ["specs", "list", "--enabled-only"])
+    result = runner.invoke(app, ["specs", "ls", "--enabled-only"])
     assert _ids(result.output) == ["auditor", "books"]
     assert "2 agent spec(s), 2 enabled." in result.output
 
 
 def test_list_json() -> None:
-    result = runner.invoke(app, ["specs", "list", "--json"])
+    result = runner.invoke(app, ["specs", "ls", "--json"])
     assert result.exit_code == 0, result.output
     records = json.loads(result.output)
     assert [r["id"] for r in records] == ["auditor", "books", "analyst", "zeta-writer"]
@@ -188,7 +189,7 @@ def test_search_enabled_only() -> None:
 def test_specs_without_a_subcommand_shows_its_help() -> None:
     result = runner.invoke(app, ["specs"])
     assert result.exit_code == 0
-    assert "list" in result.output and "search" in result.output
+    assert re.search(r"\bls\b", result.output) and "search" in result.output
 
 
 # --- the default agentspec ------------------------------------------------------

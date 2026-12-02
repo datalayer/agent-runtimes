@@ -87,7 +87,7 @@ def _print_events(events: list[dict[str, Any]]) -> None:
     typer.echo(json.dumps(events, indent=2, default=str))
 
 
-@app.command(name="list")
+@app.command(name="ls")
 def events_list(
     agent_id: Optional[str] = typer.Option(
         None, "--agent-id", help="Filter events by agent runtime ID."
@@ -122,23 +122,6 @@ def events_list(
     except Exception as e:
         typer.echo(f"Error listing events: {e}", err=True)
         raise typer.Exit(1)
-
-
-@app.command(name="ls")
-def events_ls(
-    agent_id: Optional[str] = typer.Option(
-        None, "--agent-id", help="Filter events by agent runtime ID."
-    ),
-    kind: Optional[str] = typer.Option(None, "--kind", help="Filter events by kind."),
-    token: Optional[str] = typer.Option(
-        None, "--api-key", help="API key (Bearer token for API requests)."
-    ),
-    base_url: Optional[str] = typer.Option(
-        None, "--base-url", help="Datalayer run base URL."
-    ),
-) -> None:
-    """List agent events."""
-    events_list(agent_id=agent_id, kind=kind, token=token, base_url=base_url)
 
 
 @app.command(name="get")

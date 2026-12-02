@@ -3,7 +3,7 @@
 
 """Agent specs, their lifecycle: `agent specs validate|init|eject|build|package|run|deploy|pull|protocols|push`.
 
-Merged into `agent specs` (`agent_runtimes.commands.specs`), beside `list`,
+Merged into `agent specs` (`agent_runtimes.commands.specs`), beside `ls`,
 `search` and `default`. An agent is kept as an agent spec, a YAML file reviewed like code
 (`agentspecs.agents`). `agent specs validate` runs the checks that take no model
 call — the instant checks of the Studio — in a terminal and in CI:

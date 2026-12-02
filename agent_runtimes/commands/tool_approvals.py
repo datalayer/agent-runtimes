@@ -204,8 +204,7 @@ def tool_approvals_callback(ctx: typer.Context) -> None:
         typer.echo(ctx.get_help())
 
 
-@app.command(name="ls", hidden=True)
-@app.command(name="list")
+@app.command(name="ls")
 def tool_approvals_list(
     status: str = typer.Option(
         "pending",

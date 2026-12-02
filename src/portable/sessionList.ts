@@ -8,7 +8,7 @@
  * on Datalayer (the platform's, through ai-agents) and on this machine
  * (a local runtime's `GET /api/v1/agents/{agent_uid}/sessions`, one agent's
  * sessions under its ULID) — grouped by place then application,
- * each row as `agent sessions list` prints it (title, state with the turn
+ * each row as `agent sessions ls` prints it (title, state with the turn
  * phase, agent and harness, turns, lineage, *not held*), filtered by
  * application, state and title, the archived hidden; the person's team runs
  * with their seats.
@@ -308,7 +308,7 @@ export function rowLabel(row: SessionRow): string {
 }
 
 /**
- * A row's description, as `agent sessions list` prints it: the state with the
+ * A row's description, as `agent sessions ls` prints it: the state with the
  * turn phase, the agent with its harness, the turns, the lineage, *not held*
  * for an open session whose runtime is gone.
  *

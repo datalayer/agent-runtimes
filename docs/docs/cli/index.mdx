@@ -258,15 +258,15 @@ Datalayer needs your credentials in the job: set `DATALAYER_API_KEY`. On this ma
 When an agent's tool call needs your approval, its run waits until you decide. Decide from the terminal, from another shell while the run waits, or after it:
 
 ```bash
-agent tool-approvals list                       # the calls waiting on you
-agent tool-approvals list --status all --tool tavily_search
+agent tool-approvals ls                       # the calls waiting on you
+agent tool-approvals ls --status all --tool tavily_search
 agent tool-approvals approve 01M6Y0SQ --note "ok for this search"
 agent tool-approvals reject 01M6Y1AA --note "not this file"
 ```
 
 | Command | What it does |
 | --- | --- |
-| `list` | Lists your pending approvals: id, tool, agent, runtime, when it was asked, and its arguments. `--status` takes `approved`, `rejected`, `expired` or `all`; `--agent` and `--tool` filter; `--json` prints the records. |
+| `ls` | Lists your pending approvals: id, tool, agent, runtime, when it was asked, and its arguments. `--status` takes `approved`, `rejected`, `expired` or `all`; `--agent` and `--tool` filter; `--json` prints the records. |
 | `approve <id>` | Approves the call; the waiting run goes on with it. |
 | `reject <id>` | Rejects the call; the waiting run is refused it, and the agent is told your `--note`. |
 
@@ -575,9 +575,9 @@ description cut to the terminal's width, and its tags. The enabled come
 first, then the rest, each by name, and a last line counts them.
 
 ```bash
-agent specs list                       # every agent spec, the enabled first
-agent specs list --enabled-only        # only the enabled ones
-agent specs list --json                # as JSON: id, name, emoji, enabled, description, tags, tagline, skills, mcp_servers
+agent specs ls                       # every agent spec, the enabled first
+agent specs ls --enabled-only        # only the enabled ones
+agent specs ls --json                # as JSON: id, name, emoji, enabled, description, tags, tagline, skills, mcp_servers
 agent specs search odoo                # the specs that say "odoo"
 agent specs search odoo invoice        # the specs that say both words
 agent specs search accounting --enabled-only --json   # each with the fields it matched in
@@ -618,7 +618,7 @@ Your default agentspec is chat-agent, the shipped one: `agent specs default <id>
 $ agent specs default crawler
 Your default agentspec is now crawler.
 $ agent specs default nobody
-There is no agent spec nobody in the catalogue: `agent specs list` lists them. Your default is still crawler.
+There is no agent spec nobody in the catalogue: `agent specs ls` lists them. Your default is still crawler.
 ```
 
 It is kept in `~/.datalayer/agent.json`, as `{"default_agentspec": "<id>"}`. `-a <agentspec>` still names another for one launch.
@@ -1057,7 +1057,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run` (see below) |
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
-| `specs` | Agent specs: `list` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
+| `specs` | Agent specs: `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
 | `runtimes` | Agent runtimes: `ls`, `create`, `get`, `update`, `terminate` (`delete`), `inspect`, `health` |
 | `agent-nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |

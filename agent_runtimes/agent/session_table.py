@@ -1,14 +1,14 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The table sessions are listed in: `agent sessions list`, the picker's two
+"""The table sessions are listed in: `agent sessions ls`, the picker's two
 groups, and the listing printed where nobody is at the terminal.
 
 One row a session, one line a row: its number, its uid, its state, its
 agent, its turns, its age and its title. It is a markdown table
 (`table_lines`) wherever it is drawn:
 
-- in a terminal — `agent sessions list`, and the picker, where a row can be
+- in a terminal — `agent sessions ls`, and the picker, where a row can be
   highlighted — with the terminal's width, so that a row is one line and
   nothing wraps: the session's column is as wide as the longest uid up to 32
   characters (a ULID and a hexadecimal uid whole; a longer one cut in its

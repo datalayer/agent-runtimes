@@ -79,7 +79,6 @@ def memory_callback(ctx: typer.Context) -> None:
 
 
 @app.command(name="ls")
-@app.command(name="list")
 def memory_list(
     user_id: Optional[str] = typer.Option(
         None,

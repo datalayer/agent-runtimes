@@ -675,7 +675,7 @@ def fork_command(row: Paused) -> str:
     if row.team_run:
         return f"agent-teams sessions clone {row.team_run}"
     if row.agentspec_uid.startswith("team:"):
-        return "agent-teams sessions clone <run> (`agent-teams sessions list --all` names its run)"
+        return "agent-teams sessions clone <run> (`agent-teams sessions ls --all` names its run)"
     return f"agent sessions fork {row.session_address}"
 
 

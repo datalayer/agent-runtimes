@@ -6,7 +6,7 @@
 The catalogue of agent specs this package carries
 (`agent_runtimes.specs.agents`, generated from agentspecs).
 
-- ``agent specs list`` shows every agent spec as a table — its id, its name
+- ``agent specs ls`` shows every agent spec as a table — its id, its name
   with its emoji, whether it is enabled, its description and its tags — the
   enabled first, then by name, and how many there are.
 - ``agent specs search <words>`` shows the same table for the specs that say
@@ -181,7 +181,7 @@ EnabledOnly = typer.Option(
 AsJson = typer.Option(False, "--json", help="Print the agent specs as JSON.")
 
 
-@app.command(name="list")
+@app.command(name="ls")
 def specs_list(
     enabled_only: bool = EnabledOnly,
     as_json: bool = AsJson,
@@ -211,7 +211,7 @@ def specs_search(
     A spec is shown when each word is found, whatever its case, in its id,
     name, description, tags, tagline, domain, presentation, goal, skills or
     MCP servers: `agent specs search odoo invoice` shows the specs that say
-    both. They are listed as `agent specs list` lists them.
+    both. They are listed as `agent specs ls` lists them.
     """
     specs = search(words, enabled_only=enabled_only)
     if as_json:
@@ -269,7 +269,7 @@ def specs_default(
     if wanted not in known:
         typer.echo(
             f"There is no agent spec {wanted} in the catalogue: "
-            "`agent specs list` lists them. Your default is still "
+            "`agent specs ls` lists them. Your default is still "
             f"{default_agentspec()}.",
             err=True,
         )
