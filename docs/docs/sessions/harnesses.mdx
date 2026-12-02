@@ -6,12 +6,12 @@ title: Harness capabilities
 # Harness capabilities
 
 What a session may rely on of each harness, declared in its spec
-(`capabilities:` in `agentspecs/harnesses/*.yaml`) and read by swap, clone
+(`capabilities:` in `agentspecs/harnesses/*.yaml`) and read by swap, fork
 and resume instead of a branch per harness. `resume` says how the harness's
 own session comes back after its process ended (`none`, `load` through ACP's
 `session/load`, `native` through the vendor's own resume); `fork_history`
-what a clone carries of its history (`none`, `replay` as text, `rebuild` of
-the vendor's file); `interrupt` whether a turn can be cancelled; `steering`
+what a fork carries of the harness's own history (`none`, `replay` as text,
+`rebuild` of the vendor's file); `interrupt` whether a turn can be cancelled; `steering`
 whether it takes input mid-turn (ACP has none); `images` whether a prompt
 may carry an image; `compaction` who compacts the context; `vendor id`
 whether the adapter exposes the vendor's own session id (`acp.native_session`);

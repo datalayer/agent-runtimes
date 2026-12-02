@@ -90,7 +90,12 @@ POST /api/v1/runtime-agents
 Content-Type: application/json
 ```
 
-Create a new agent.
+Create a new agent. Every agent gets a ULID, `agent_uid`, under which its
+sessions are addressed (`<agent_uid>:<session_uid>`); the body may name it
+(`agent_uid`, the Operator passes the recorded one when it resumes a paused
+runtime, so addresses survive the pause), else a cloud runtime mints one and
+a local runtime uses the one its agentspec keeps on the machine. A value
+that is not a ULID is refused (422).
 
 **Request Body:**
 
@@ -98,9 +103,19 @@ Create a new agent.
 {
   "name": "My Custom Agent",
   "model": "gpt-4o",
-  "system_prompt": "You are a helpful assistant."
+  "system_prompt": "You are a helpful assistant.",
+  "agent_uid": "01M8TC4K0Q6V0Z3S7F6YQ4W1AH"
 }
 ```
+
+**Response:**
+
+```json
+{"id": "my-custom-agent", "name": "My Custom Agent", "description": "", "transport": "ag-ui", "status": "running", "agent_uid": "01M8TC4K0Q6V0Z3S7F6YQ4W1AH"}
+```
+
+`GET /api/v1/runtime-agents` lists each agent with its `agent_uid` and
+`agent_spec_id`; `?agent_spec_id=<id>` lists the agents of one agentspec.
 
 ### Update Agent
 
@@ -1418,6 +1433,101 @@ The tunnel provides bidirectional routing for central chat:
 
 The websocket endpoint requires authenticated query parameters (`node_id` and
 `token`) and keeps a persistent node session.
+
+## Sessions
+
+An agent's sessions, under the agent's ULID. A session is one conversation
+of one person with the agent, a Pydantic AI `Conversation` kept by the
+agent's sessions capability ([Sessions](../sessions/index.mdx)). A caller
+sees and drives **their own** sessions: another person's is a 404 ("No
+session `<agent_uid>:<session_uid>` is kept here."). Session uids are ULIDs;
+one that is not is a 422.
+
+| Route | Does |
+| --- | --- |
+| `GET /api/v1/agents/{agent_uid}/sessions?state=&locality=&q=&limit=` | The caller's sessions of the agent, most recently active first: `{sessions: [{address, agent_uid, session_uid, locality, scope, title, state, turns, usage, opened_at, last_activity_at, agent_spec_id, forked_from, …}]}`; one the runtime holds says its `turn`, `asking`, `actions`, `files`, `settings` too. |
+| `POST /api/v1/agents/{agent_uid}/sessions` | Open one: `{session_uid?, title?, opener?, settings?, profile?, agentspec_uid?, version?, deployment_uid?, woken_by?, user_token?, external_event_id?, provenance?}`; streams AG-UI events, the first a `CUSTOM` `agent.session` saying what the session is, then the opener's turn when there is one. |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}` | One session's details (as the runtime holds it, or as its store keeps it). |
+| `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}` | Rename: `{title}` (at most 200 characters; `""` takes it back). |
+| `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}` | End and delete it for good; the answer is its export (the same JSON as `GET …/conversation`). |
+| `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/fork` | `{at?, title?}` → 201, the new session: the same agent, sharing the history so far (its first `at` messages). |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation` | Export: `{address, agent_uid, session_uid, details, revision, messages, usage}`, `messages` as `ModelMessagesTypeAdapter` writes them. |
+| `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation?replace=` | Import the same body under the address's session uid, as the caller's session → 201; kept already, 409 unless `replace=true`; a body of another session, 422. |
+| `GET /api/v1/agents/{agent_uid}/conversations` | Every session of the agent exported, `{agent_uid, agent_spec_id, conversations: [<export>]}` — the platform's route (below). |
+| `PUT /api/v1/agents/{agent_uid}/conversations?replace=` | Every session of an export imported, `{imported: [<session>]}` — the platform's route. |
+| `POST …/sessions/{session_uid}/messages` | A message: the next turn, or the answer to what the agent asked (`{text, external_event_id?, provenance?}`); streams. |
+| `GET …/sessions/{session_uid}/messages` | The conversation as AG-UI messages, `{uid, address, messages}`. |
+| `POST …/sessions/{session_uid}/press` | A press of what the session offered (Reactor's `UiAction`); streams. |
+| `POST …/sessions/{session_uid}/page` | A widget's page run on its inputs; streams. |
+| `PUT …/sessions/{session_uid}/settings` | A settings change (`{values}`); streams. |
+| `GET`, `PUT …/sessions/{session_uid}/switches` | What the conversation switched of its agent's MCP tools and skills. |
+| `GET`, `POST`, `DELETE …/sessions/{session_uid}/rules[/{name}]` | The rules in force; a rule added; a rule taken back. |
+| `POST …/sessions/{session_uid}/window` | A message from the page the agent sits in; streams. |
+| `POST …/sessions/{session_uid}/audio?language=` | The turn's sound as the body (WAV, FLAC, Ogg Opus, WebM; a minute at most), heard first; streams. Nothing of the sound is kept. |
+| `POST …/sessions/{session_uid}/interrupt` | The person spoke over the agent: what runs is cancelled, the session stays open. |
+| `POST …/sessions/{session_uid}/stop` | Pause: what runs is cancelled; `{…, remembered}` says what the agent's memory was given. |
+| `POST …/sessions/{session_uid}/resume` | Resume (`{user_token?}`): the conversation so far as a `MESSAGES_SNAPSHOT`, the session open again; one the runtime no longer holds is held again from its store. |
+| `POST …/sessions/{session_uid}/agent` | Swap the session's agent in place (`{agent}`); the new agent is told in a sentence. |
+| `POST /api/v1/agents/{agent_uid}/sessions/logout` | The caller signed out: each of their sessions of the agent ends. |
+| `POST /api/v1/agents/agents/{agent}/ag-ui/` | The agent's AG-UI endpoint: each thread a session (the thread id a ULID). |
+| `POST /api/v1/agents/agents/{agent}/files`, `GET /api/v1/agents/files/{scope}/{ref}` | A file uploaded for a conversation, and fetched by its signed url. |
+| `WS /api/v1/agents/ui` | The ui socket: what a session shows besides its text, and the presses up. |
+
+**Who is calling.** A person is told by their Datalayer token (or an embed's
+or a visitor's token, for one agent); the platform — the Operator pausing or
+resuming a runtime, the companion — by the runtime's own token: the token of
+the runtime process (`AGENT_RUNTIMES_TOKEN`, which a local runtime prints and
+its own calls send) or of its Jupyter sandbox (the one the platform keeps
+with the runtime's record), or the pod's secret header from the loopback.
+The platform is the machine itself: it reaches every session of the runtime
+and, importing one session, keeps whose the export says it is. The
+whole-agent `GET`/`PUT …/conversations` routes accept the platform alone; a
+person is refused (403) and pointed at their own session's `…/conversation`.
+
+An export:
+
+```json
+{
+  "address": "01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM",
+  "agent_uid": "01M8TC4K0Q6V0Z3S7F6YQ4W1AH",
+  "session_uid": "01M8TD0Z8QW5R2N7K4P1V9B3HM",
+  "details": {"scope": "01jq…", "title": "Tea", "forked_from": null, "locality": "local", "state": "paused",
+              "opened_at": "2026-12-02T10:00:00Z", "last_activity_at": "2026-12-02T10:04:12Z", "turns": 2,
+              "agent_spec_id": "chat-agent", "settings": {"tone": "Warm"}, "files": [], "rules": [], "…": "…"},
+  "revision": "0193…",
+  "messages": [{"kind": "request", "parts": [{"part_kind": "user-prompt", "content": "My name is Ada.", "…": "…"}]},
+               {"kind": "response", "parts": [{"part_kind": "text", "content": "Hello Ada."}], "…": "…"}],
+  "usage": {"input_tokens": 120, "output_tokens": 18, "requests": 2, "tool_calls": 0, "…": "…"}
+}
+```
+
+### Session events
+
+The runtime writes no session record. After each turn it tells ai-agents
+what happened, so the inbox's notices, the hosts' fan-out, the agent's
+incidents and the Operator's session objects follow from one event:
+
+```http
+POST {DATALAYER_AI_AGENTS_URL}/api/ai-agents/v1/sessions/{address}/events
+Authorization: Bearer <the caller's token, else the runtime's>
+Content-Type: application/json
+
+{"kind": "turn.completed", "at": "2026-12-02T10:04:12Z", "turn": 2, "usage": {"input_tokens": 120, "…": "…"}, "title": "Tea"}
+```
+
+| Kind | When | Fields |
+| --- | --- | --- |
+| `turn.completed` | A turn of the person's ended | `turn` (its number), `usage` (so far), `title` (once set) |
+| `question.asked` | The agent waits for the person | `question` (`{kind, prompt, options?, accept?, …}`), `run` |
+| `question.answered` | The person answered it | `question`, `run` |
+| `run.failed` | A run ended in a refusal or an error | `error` (a sentence), `run` |
+| `run.finished` | A run ended | `run` |
+| `tool.called` | A tool of the agent ran | `tool` (`{name, outcome}`: `success` or `failed`), `run` |
+
+Each event is sent in a task of its own, with a five-second timeout and one
+warning log on a failure: a session never waits on an event. A runtime with
+no `DATALAYER_AI_AGENTS_URL` configured (a machine's local runtime) emits
+nothing. Module: `agent_runtimes.sessions.events`.
 
 ## Conversations
 

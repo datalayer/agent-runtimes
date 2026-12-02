@@ -254,14 +254,13 @@ token names. It keeps the session's uid only, never the conversation.
 After a reload, your server issues the page a token **for the same visit**
 (the `visit` you pass to `POST …/apps/<id>/embed-token`). The element asks
 the server for that session's conversation
-(`GET <server>/api/v1/agents/sessions/<uid>/messages`, see
-[the session API](./session-api.mdx#reading-a-conversation-again)), draws
-it again and continues it. A new token for the same visit (`token-expired`,
+(`GET <server>/api/v1/agents/<agent_uid>/sessions/<uid>/messages`, see
+[the session API](./session-api.mdx#reading-forking-exporting-importing)),
+draws it again and continues it. A new token for the same visit (`token-expired`,
 then a new `token`) redraws the agent on the same session.
 
-A session can be gone or refused. The runtime may have let it go (it is
-not resumed from its record), it may have restarted, or the token may name
-another visit. In that case the element forgets the stored uid, starts a new
+A session can be gone or refused. The runtime may have let it go, it may
+have restarted, or the token may name another visit. In that case the element forgets the stored uid, starts a new
 conversation and says so once above it: *Your earlier conversation with
 &lt;name&gt; has ended, so this is a new one.*
 

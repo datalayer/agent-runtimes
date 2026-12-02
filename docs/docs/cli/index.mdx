@@ -759,44 +759,45 @@ agent-runtimes chat agents --server https://agents.datalayer.ai
 
 ### Sessions: list, pause, resume
 
-In `agent`'s prompt the conversation is a **session** from its first message:
-it is kept in the record, listed, paused and resumed — on this machine and on
-Datalayer (`--cloud`) alike. The whole of it is on the [`agent sessions`](../sessions/cli.mdx) page; in short:
+In `agent`'s prompt the conversation is a **session** from its first message,
+addressed `<agent_uid>:<session_uid>`: listed, paused and resumed — on this
+machine and on Datalayer (`--cloud`) alike. The whole of it is on the
+[`agent sessions`](../sessions/cli.mdx) page; in short:
 
-- **`agents`** opens the screen `agent sessions` opens, with its launch rows first: *Start a new session on Datalayer* with your default agentspec, highlighted, and *on this machine* (this machine's only, signed out), and under them your sessions in the same two groups and table. Enter on a launch row starts a new session (`agent`, or `agent --local`); on a session, resumes it where it lives, as `agent --resume <uid>` does; Esc leaves. See [`agents`](#agents-join-a-session-or-start-one).
-- **`/sessions`** lists your sessions, numbered, each with its kind (`agent` or `app`) and its state (`open`, `paused`, `ended`).
+- **`agents`** opens the screen `agent sessions` opens, with its launch rows first: *Start a new session on Datalayer* with your default agentspec, highlighted, and *on this machine* (this machine's only, signed out), and under them your sessions in the same two groups and table. Enter on a launch row starts a new session (`agent`, or `agent --local`); on a session, resumes it where it lives, as `agent --resume <address>` does; Esc leaves. See [`agents`](#agents-join-a-session-or-start-one).
+- **`/sessions`** lists this agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions new`, `fork`, `rename <title>`, `delete` and `export [file]` act on the current one.
 - **`/pause`** pauses this session and leaves. What the conversation holds is given to the agent's memory first, when its agentspec has one. Under `--cloud` the runtime is given back without asking; on this machine the server stops with the prompt. It prints the way back.
-- **`/resume <n or uid>`** goes on with a session, by its number in the last `/sessions` or by its id: its conversation is loaded and your next message is its next turn.
-- **`/sessions <n or uid>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
-- **`/transfer`** moves this session to the other place — from this machine to Datalayer, or back — under the same uid, and goes on with it there.
-- **`agent sessions`**, alone, is the picker of `agents`: your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, pause, end, transfer, export, delete or start over, or a new one to start. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <uid>`** with the one named, and `agent --resume` alone opens the picker.
-- **Outside the prompt**: `agent sessions list`, `agent sessions pause <uid>` and `agent sessions resume <uid>` do the same against a runtime (`--server`, or the local one), and `--cloud` signs the calls with the token `datalayer login` left, for a runtime on Datalayer. `agent sessions transfer <uid> --to cloud|local` and `agent sessions delete <uid>` need no runtime.
+- **`/resume <n or address>`** goes on with a session, by its number in the last `/sessions` or by its address: its conversation is loaded and your next message is its next turn.
+- **`/sessions <n or address>`** switches the prompt to that session, as `/resume` does; the one it was on is left as it is.
+- **`/transfer`** moves this session to the other place — from this machine to Datalayer, or back — under the same session uid, and goes on with it there.
+- **`agent sessions`**, alone, is the picker of `agents`: your sessions in two groups, *On this machine* and *On Datalayer*, one to choose and resume, fork, export, delete or start over, or a new one to start. **`agent --continue`** (`-c`) goes on with the most recent one without asking, **`agent --resume <address>`** with the one named, and `agent --resume` alone opens the picker.
+- **Outside the prompt**: `agent sessions ls`, `show`, `new`, `rename`, `delete`, `fork`, `export` and `import` act on a session by its address — in this machine's files for a local agent, through its runtime on Datalayer for a cloud one, or on the runtime `--server` names.
 
-A session on this machine is a folder of `~/.datalayer/sessions`, named by its uid, kept until you delete it and seen only here; an ended one is deleted as a listing reads it, 30 days after its last entry, and the listing's index (`index.json`) is written under a lock (`index.json.lock`). A session on Datalayer is in your account's record, seen on the web, in the desktop app and from any machine signed in. Signed out, only those on this machine are listed. A session keeps its uid for its whole life, wherever it lives.
+A session on this machine is kept in the files of its agent under `~/.datalayer/agent-runtimes/sessions/<agent_uid>/`, until you delete it, seen only here. A session on Datalayer is kept by its runtime, and by the platform while paused; it is seen on the web, in the desktop app and from any machine signed in. Signed out, only those on this machine are listed. A session keeps its session uid for its whole life; its address changes with its agent when it moves.
 
 An agent is paused through its session. Runtime checkpoints are switched off on Datalayer: no checkpoint is taken by a pause, and none is needed to resume.
 
 ### `agents`: join a session, or start one
 
-`agents` is a program of its own, installed with `agent`: your sessions on this machine (the folders of `~/.datalayer/sessions`) and on Datalayer (your account's record) in one picker, and above them the launch rows, *Start a new session on Datalayer* with your default agentspec, highlighted, and *Start a new session on this machine*. Enter on a session goes on with it where it lives, as `agent --resume <uid>` does; on a launch row, `agent` (or `agent --local`) starts. The other keys are `agent sessions`' own (pause, end, transfer, export, delete, start over).
+`agents` is a program of its own, installed with `agent`: your sessions on this machine (the files of its agents) and on Datalayer (the Operator's) in one picker, and above them the launch rows, *Start a new session on Datalayer* with your default agentspec, highlighted, and *Start a new session on this machine*. Enter on a session goes on with it where it lives, as `agent --resume <address>` does; on a launch row, `agent` (or `agent --local`) starts. The other keys are `agent sessions`' own (fork, export, delete, start over).
 
 ```bash
 agents             # the picker: join a session, or start a new one
 agents --json      # the sessions as JSON, nothing started
-agents --all       # the ended sessions too
 ```
 
-Signed out, only the sessions of this machine are listed, and only this machine is offered. Piped, the tables are printed and nothing starts. `agent sessions` alone and `agent --resume` alone open the same picker. The sessions on Datalayer are read from ai-agents' record today. The whole screen is described on the [`agent sessions`](../sessions/cli.mdx#agents-join-a-session-or-start-one) page.
+Signed out, only the sessions of this machine are listed, and only this machine is offered. Piped, the tables are printed and nothing starts. `agent sessions` alone and `agent --resume` alone open the same picker. The whole screen is described on the [`agent sessions`](../sessions/cli.mdx#agents-join-a-session-or-start-one) page.
 
 ### Slash Commands
 
 | Command | Shortcut | Description |
 |---------|----------|-------------|
 | `/help` | `Esc H` | Show available commands, the session's under **Sessions** |
-| `/sessions` | | Your sessions, held and recorded, numbered, each with its kind and state; `/sessions <n or uid>` switches the prompt to that one. See [Sessions](#sessions-list-pause-resume) |
-| `/transfer` | | Move this session to Datalayer, or from Datalayer to this machine, under the same uid, and go on with it there |
-| `/pause` | | Pause this session and leave: the conversation is kept in the record, what it holds is given to the agent's memory first; on Datalayer the runtime is given back |
-| `/resume <n or uid>` | | Go on with a session, by its number in the last `/sessions` or by its id |
+| `/sessions` | | This agent's sessions, numbered, local and cloud told apart, the current one marked; `/sessions <n or address>` switches the prompt to that one; `/sessions new\|fork\|rename <title>\|delete\|export [file]` act on the current one. See [Sessions](#sessions-list-pause-resume) |
+| `/transfer` | | Move this session to Datalayer, or from Datalayer to this machine, under the same session uid, and go on with it there |
+| `/pause` | | Pause this session and leave: the conversation is kept, what it holds is given to the agent's memory first; on Datalayer the runtime is given back |
+| `/resume <n or address>` | | Go on with a session, by its number in the last `/sessions` or by its address |
+| `/swap <agent>` | | Swap this session's agent in place; the new agent is told in a sentence |
 | `/status` | `Esc S` | Model, tokens, and connectivity |
 | `/context` | `Esc X` | Visualize context usage grid |
 | `/clear` | `Esc C` | Clear conversation history |
@@ -957,7 +958,7 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `runtimes` | Agent runtimes: `ls`, `create`, `get`, `update`, `terminate` (`delete`), `inspect`, `health` |
 | `agent-nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |
-| `sessions` | Alone, the picker of `agents`: your sessions on this machine and on Datalayer, or a new one. A session's verbs: `list`, `show`, `pause`, `resume`, `swap`, `clone`, `export`, `import`, `end`, `transfer`, `delete`; `--cloud` for a runtime on Datalayer. See [`agent sessions`](../sessions/cli.mdx) |
+| `sessions` | Alone, the picker of `agents`: your sessions on this machine and on Datalayer, or a new one. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `delete`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
 | `checkpoints` | Runtime checkpoint commands. Checkpoints are switched off on Datalayer: an agent is paused and resumed through its session (`sessions pause`, `sessions resume`) |
 | `console` | Runtime console commands |
 | `envs` | Environment management commands |

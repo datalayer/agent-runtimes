@@ -50,8 +50,8 @@ These examples demonstrate the Datalayer Client and runtime workflows.
 
 ## Sessions
 
-- 🔁 [A session's life, in process](./sessions/README.md): open, two turns, the agent swapped in place and told in a sentence, a clone from turn 1, the export as a `datalayer-session/1` file, the import as a new session and its resume, the list — on an in-process runtime with a model that answers what it was told, no key.
-- 🧩 [A harness and a file format from packages of their own](./plugins/README.md): `aider-harness` contributes a harness through the reactor, `omnigent-format` a second session file format; `show_contributed.py` lists them as `agent plugins` would and shows a yaml without terms refused by name.
+- 🔁 [A session's life, in process](./sessions/README.md): open, two turns, the agent swapped in place and told in a sentence, a fork, the conversation exported as JSON, deleted, imported under the same session uid and resumed, the list — on an in-process runtime with a model that answers what it was told, no key.
+- 🧩 [A harness from a package of its own](./plugins/README.md): `aider-harness` contributes a harness through the reactor; `show_contributed.py` lists the session's points as `agent plugins` would and shows a yaml without terms refused by name.
 
 ## The Shield
 

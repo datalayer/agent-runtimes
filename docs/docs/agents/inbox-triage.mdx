@@ -184,11 +184,9 @@ labels, archives, drafts — and a send waits for an approval.
 
 ## What it did against its rules
 
-ai-agents measures each deployment from its record of real use
-(`GET /api/ai-agents/v1/agents/deployments/{uid}/measures`): every send against
-its approval, every call that ran against a rule, and the weeks it ran. Each
-decision of the record says what the call does (`classes`), so that a send is
-told from another call.
+ai-agents measures each deployment from the session events its runtimes emit
+(`GET /api/ai-agents/v1/agents/deployments/{uid}/measures`): every tool
+called, every run finished or failed, and the weeks it ran.
 
 ## What is tested, and what is not
 

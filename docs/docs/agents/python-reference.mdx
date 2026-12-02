@@ -142,12 +142,11 @@ answered is an `UploadedFile`; `Feedback` is a person's word on an answer.
 
 ## `AgentRecorder`
 
-`AgentRecorder(app, agentspec_uid="", deployment_uid="", version=0, purpose="", launch_uid="", woken_by={}, visitors=False, send=send_to_store, keep_sound=…)`
-keeps a session's entries until they are sent — through `send`, the active
-session store on a runtime. `AgentRecorder.in_memory(app, **facts)` is the one a
-host makes when given none: `recorder.sent` holds each body as it would
-have been sent, `recorder.entries` flattens them, each entry with its body's
-`session_uid`, `opened_by` and `woken_by`. `INCLUDED_BY`
+`AgentRecorder(app, agentspec_uid="", deployment_uid="", version=0, purpose="", launch_uid="", woken_by={}, visitors=False)`
+keeps a session's entries in the process (`recorder.entries`, every entry
+kept, each with its session's `session_uid`, `opened_by` and `woken_by`;
+`recorder.entries_of(session_uid)` one session's), the oldest going past
+5 000 a session; a session ended takes its record with it. `INCLUDED_BY`
 (`agent_runtimes.agents.record`) says under which `record.include` word each
 kind of entry is kept.
 

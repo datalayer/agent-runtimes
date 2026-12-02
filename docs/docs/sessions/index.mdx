@@ -5,147 +5,105 @@ title: Sessions
 
 # Sessions
 
-A **session** is one conversation of one person with one agent's
-agent, kept in the agent's record: one id a person lists, resumes,
-hands to another agent, clones, exports and ends — on the web, in `agent`,
-from a script. The runtime that runs the agent holds a session while
-it is open; the record is its truth, so a session outlives its runtime and
-its agent.
+A **session** is one conversation of one person with one agent. It is a
+Pydantic AI `Conversation`, kept by the agent's **sessions capability**
+(`SessionsCapability`, one per `Agent`) in a `ConversationStore`: in files on
+the machine that runs the agent, or in the process of a runtime on Datalayer.
+It is addressed by its agent and itself, `<AGENT_ULID>:<SESSION_ULID>`, on
+every surface — the terminal, the web, the routes, the Operator.
 
 ## What a session is
 
 | Field | Meaning |
 | --- | --- |
-| `uid` | The session's id, the same on every surface (8 to 128 letters, digits, hyphens or underscores). |
-| `state` | `open` (held by a runtime, a turn may run), `paused` (nothing runs; held or not) or `ended` (its code's `end` ran; the record stays). `stopped` is no state: posted or read as one, it is refused in a sentence. |
-| `turn` | While `open`, what the runtime does: `idle`, `running` or `waiting` (a question asked). |
-| `held` | Whether a runtime holds it now. |
-| `agent`, `harness` | The agentspec bound to it now; its harness when the agent runs on one (Claude Code, Codex, OpenCode, pi — see [Harness capabilities](./harnesses.mdx)). |
-| `turns` | The person's turns — the cursor a clone is cut at. |
-| `title`, `archived` | The person's title, else the first turn's first line; an archived session is hidden from the list unless asked for. |
-| `runs_on` | `{kind: runtime, uid}` where it runs when open, `{kind: team_run, execution_id, seat}` for a seat of a team run; `null` on no runtime. |
-| `lineage` | `forked_from: {uid, at_turn}` for a clone; `imported_from: {digest, exported_at, exported_by, redactions}` for an import. |
+| `address` | `<agent_uid>:<session_uid>`: the agent's ULID and the session's. ULIDs are 26 characters of Crockford's base32, minted uppercase and compared without regard to case. |
+| `agent_uid` | The agent's ULID. A local agent (`agent` on a machine) gets one the first time its agentspec is started on the machine and keeps it across restarts (`agents.json` in the sessions folder). A cloud agent gets one when its runtime creates it (`POST /api/v1/runtime-agents`), unless the body names `agent_uid` — the Operator passes the recorded one when it resumes a paused runtime, so addresses survive a pause. |
+| `session_uid` | The session's ULID: its AG-UI thread id. |
+| `locality` | `local` (kept in files on this machine) or `cloud` (kept by its runtime on Datalayer, exported whole when the runtime pauses). A local agent may hold a cloud session, transferred from Datalayer; a cloud agent holds cloud ones. |
+| `scope` | Whose it is: the person who opened it. On a runtime shared with other people, each sees and drives **their own sessions only**; another person's is not said to exist (404). |
+| `title` | The person's title, else the first turn's first line; `""` until one is. |
+| `state` | `open` (a turn may run) or `paused` (nothing runs until it is resumed). There is no `ended` state: an ended session is deleted, and nothing of it stays. |
+| `turn` | While held by a runtime: `idle`, `running` or `waiting` (a question asked). |
+| `turns` | The person's turns so far. |
+| `usage` | The tokens and requests the conversation has cost so far, Pydantic AI's `RunUsage`. |
+| `opened_at`, `last_activity_at` | When it opened; when it last changed. |
+| `forked_from` | The session uid this one was forked from, or `null`. |
 
-### What is listed
-
-A listing — `GET /api/v1/agents/sessions`, `agent sessions list`, the picker,
-the Sessions page — answers **the sessions that run (`open`) and those that
-can be gone on with (`paused`)**. A paused session is always resumable: a
-session ends with what it runs on, so a seat of a team run
-(`runs_on: {kind: team_run, execution_id, seat}`) is `ended` when its run is over —
-completed, failed or cancelled — and a deployment's session when its
-deployment is taken down; a session said `open` on a runtime that no longer
-exists is `paused`. The record is made to say so when it happens, and as a
-session is read for one written before.
-
-The rule is one, kept in two places that stay in step: the platform's
-record (the services' `session_rule`) and this machine's files
-(`agent_runtimes.agents.local_rule`), where an `open` session whose process is
-gone is `paused` and a seat of a self-hosted team run ends with its run. A
-session of a **paused** deployment stays `paused` — pausing a deployment is
-its owner's, and reversible: its owner's list marks it (`paused, deployment
-paused`) and resuming it asks first to resume the deployment.
-
-An ended session is not resumed and not listed by default; it is not
-deleted either. `?state=ended` (`agent sessions list --state ended`, the
-page's *Ended* filter) lists the ended ones, and one is still shown, cloned
-and exported by its uid. Only `DELETE` (`agent sessions delete <uid>`, a
-row's *Delete*) deletes a session.
-
-The record keeps the session's shape on its opening entry and says every
-change of state (`paused`, `ended`) and every operation (`swapped`,
-`cloned`, `exported`, `imported`, `titled`) as an entry of its own, so a
-listing of sessions the runtime no longer holds says the truth.
+A session's conversation is its messages as Pydantic AI keeps them
+(`ModelRequest`, `ModelResponse`), with the usage so far and what a paused
+run waits on. An agent's turn runs with the store holding the history: the
+AG-UI adapter loads the session's conversation, takes the client's new turn,
+runs the agent and saves what the run added. A Python agent's code appends
+what it says and the conversation is saved as the turn ends. Nothing of a
+session is written anywhere else: the runtime emits
+[session events](../endpoints/index.mdx#session-events) to the platform,
+and the Operator exports a paused runtime's conversations whole.
 
 ## The operations
 
-| Operation | Route | What carries | What does not |
-| --- | --- | --- | --- |
-| **open** | `POST /api/v1/agents/sessions` | — | — |
-| **pause** | `POST /sessions/{uid}/stop` → the session, `paused`, with `remembered` | The whole conversation, in the record; what it holds is given to the agent's memory first, when the agent has one (`remembered: {saved, turns}`) | The turn that was running and the question waited on, both cancelled and said |
-| **resume** | `POST /sessions/{uid}/resume` | The whole conversation from the record: turns, tool rows with their displays, the files given (their places in the sandbox re-stated), the session's Rules; then the harness's own session when it can load it (the replay compared with the record, a difference said), else a start-over said in a sentence | A turn that was running (cancelled, said) |
-| **swap** | `POST /sessions/{uid}/agent {agent}` | The conversation, the files, the Rules, the settings, the workspace; the new agent is told in a sentence | The harness's own state (kept for a swap back when it can be loaded again), model and effort picks, *always* answers given to the old harness's tools |
-| **clone** | `POST /sessions/{uid}/clone {up_to_turn?, agent?, title?}` → `201`, a new uid, `paused` | The conversation up to the turn, the files, the Rules | The harness's own session, what came after the turn, the mode (reset to the agent's default) |
-| **export** | `GET /sessions/{uid}/export` → `application/x-ndjson` | Every entry of the record, redacted and counted; the files as entries (name, size, digest, place) | Credentials, a signed user, the runtime's addresses, a file's bytes |
-| **import** | `POST /sessions/import` (the file as the body) → `201`, always a new uid, `paused` | The entries, validated one by one | The source's uid, owner, runtime; an agent the runtime lacks (refused unless `?agent=` names one it has) |
-| **list** | `GET /sessions` | The caller's sessions, held and recorded, paged (`?limit=`, `?after=`, `has_more`), filtered (`?app=`, `?agent=`, `?state=`, `?q=`, `?archived=true`) | — |
-| **end** | `POST /sessions/{uid}/end` | — | — |
+| Operation | How | What it does |
+| --- | --- | --- |
+| **open** | `POST /api/v1/agents/{agent_uid}/sessions`, `agent sessions new <agent>`, `/sessions new`, the first message of a chat | A new session of the agent, the caller's, with a new ULID unless the body names one. |
+| **turn** | the session's `messages`, `press`, `audio` routes, the agent's AG-UI endpoint | The conversation grows by what was asked and answered; the store saves it as the turn ends. |
+| **pause** | `POST …/stop`, `/pause` | What runs is cancelled; the conversation is given to the agent's memory when it has one; the session is `paused` until resumed. |
+| **resume** | `POST …/resume`, `/resume <address>`, `agent --resume <address>` | The conversation so far replayed as a `MESSAGES_SNAPSHOT`, a Python agent's `resume` run, the session open again — on this runtime, or on a new one that holds it again from its store. |
+| **rename** | `PUT …/sessions/{session_uid}`, `agent sessions rename`, `/sessions rename <title>` | Its title, at most 200 characters. |
+| **fork** | `POST …/fork`, `agent sessions fork`, `/sessions fork` | A new session of the same agent sharing the history so far (or its first `at` messages) — the entries are shared, not copied — open, going its own way. |
+| **export** | `GET …/conversation`, `agent sessions export`, `/sessions export` | The conversation whole as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`. |
+| **import** | `PUT …/conversation`, `agent sessions import` | The same JSON, read under the address's session uid as the caller's session; a transfer landing, the Operator resuming one session. |
+| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions delete`, `/sessions delete` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays. |
+| **swap** | `POST …/agent`, `/swap <agent>` | Another agentspec bound to the session's agent in place; the conversation carried, the new agent told in a sentence. |
+| **transfer** | `/transfer` | The conversation exported from where it is, imported into the other place under the same session uid, deleted where it was. |
 
-**An agent's sessions.** An agent made without an agent spec (`agent -a
-<agentspec>`, an agent launched from the Agent Gallery) is the agent
-of that one agent: its conversations are sessions of the same model, under
-the same routes. Its record names its agent `agent:<agentspec id>`,
-and every described session says `kind: agent` or `kind: agent`. A
-runtime that keeps agent sessions says so in `GET /api/v1/runtime/status`
-(`agent_sessions: true`); a client asks before it sends an agent's turns to
-`/api/v1/agents/agents/<agent>/ag-ui/`, and refuses a runtime that does not
-say so.
-
-Every refusal is a sentence that says what to do instead; none falls back to
-a default the caller did not ask for:
+Every refusal is a sentence that says what to do instead:
 
 ```text
-POST /api/v1/agents/sessions/e67a52b2/agent {"agent": "shield-mvp-codex"}
-→ 200 {"uid": "e67a52b2", "agent": "shield-mvp-codex", "harness": "codex", "state": "open",
-       "said": "This conversation was with Claude Code until turn 4; from here it is with Codex. What was said stays; what Claude Code kept for itself waits for a swap back.",
-       "carried": {"turns": 4, "files": 1, "rules": 2, "settings": ["tone"], "workspace": true},
-       "dropped": {"allow_always": 1, "harness_state": "kept for a swap back"}}
-→ 409 {"detail": "Session e67a52b2 is answering turn 5: swap it when the turn is over, or interrupt it first."}
+GET /api/v1/agents/01M8…/sessions/01M9…        (another person's)
+→ 404 {"detail": "No session 01M8…:01M9… is kept here."}
 
-POST /api/v1/agents/sessions/e67a52b2/clone {"up_to_turn": 7}
-→ 422 {"detail": "Session e67a52b2 has 4 turns; there is no turn 7 to clone it at."}
+POST /api/v1/agents/01M8…/sessions {"session_uid": "s-1"}
+→ 422 {"detail": "A session's uid is a ULID, 26 characters of Crockford's base32, not 's-1'."}
 
-POST /api/v1/agents/sessions/e67a52b2/resume        (an ended session)
-→ 409 {"detail": "Session e67a52b2 ended; an ended session is not resumed — clone it to go on from it."}
+PUT /api/v1/agents/01M8…/sessions/01M9…/conversation      (kept already)
+→ 409 {"detail": "Session 01M8…:01M9… is kept here already: delete it first, or import with replace."}
 
-GET /api/v1/agents/sessions?state=stopped
-→ 422 {"detail": "There is no session state 'stopped': one of open, paused, ended."}
-
+GET /api/v1/agents/01M8…/conversations                     (a person)
+→ 403 {"detail": "An agent's conversations whole are the platform's to export and import, with the runtime's token; your own session is at /sessions/{session_uid}/conversation."}
 ```
-
-## What a swap says
-
-The sentence the new agent is told, appended to the conversation and read
-with its first turn, depends on the old harness's `resume` capability (see
-[Harness capabilities](./harnesses.mdx)):
-
-- *This conversation was with Claude Code until turn 4; from here it is with
-  Codex. What was said stays; what Claude Code kept for itself waits for a
-  swap back.* — the old harness loads its own session again on a swap back.
-- *… what OpenCode kept for itself is gone.* — it cannot (`resume: none`).
-- *A swap back to Codex later will start it over.* — added when the target's
-  `resume` is `none`.
-
-## Who may
-
-The opener, or a host session's linked person signed in as themselves, for
-every operation; the machine itself on a local runtime. An embed's visitor
-may neither clone, export nor resume: nothing is kept of them. A stranger's
-session — an organization's administrator included — is a `404`. A pending
-question answered from any surface first wins; the second answer is a `409`.
 
 ## Where sessions are kept
 
-Through the `session.store` point (see [Plugins](./plugins.mdx)): the
-platform's record when `DATALAYER_AI_AGENTS_URL` or `DATALAYER_API_KEY` is
-set, a file store (`~/.datalayer/sessions/<uid>/entries.jsonl`, with an
-`index.json` of what a listing says) otherwise; a runtime `agent` starts on
-this machine keeps the file store, signed in or not (see
-[Where a session lives](./cli.mdx#where-a-session-lives));
-`AGENT_RUNTIMES_SESSION_STORE` names one (`record` or `file`). Naming two,
-or one nothing contributes, refuses the runtime at start. The harness's own
-rows — the ACP session id and the vendor's own session id per (session,
-agent) — stay in the protocol state store.
+**On this machine.** `~/.datalayer/agent-runtimes/sessions/` (or
+`AGENT_RUNTIMES_SESSIONS_PATH`): `agents.json` names each agentspec's agent
+ULID, and one folder per agent ULID holds `records.json` (every session's
+record: its head, usage, scope, title, details, revision) and
+`entries.jsonl` (every message once, each pointing at the one before it, so
+a fork shares the history it was cut from). Two processes writing the same
+agent's folder take turns under a lock. A session is kept until you delete
+it.
 
-## Not built yet
+**On Datalayer.** A runtime keeps its agents' sessions in its process
+(`MemoryConversationStore`). The Operator's `AgentSession` objects say which
+sessions exist and where they run; when a runtime pauses, the Operator reads
+each agent's conversations whole (`GET /api/v1/agents/{agent_uid}/conversations`)
+and keeps them; when it resumes the runtime, it creates the agents with their
+recorded ULIDs and puts the conversations back (`PUT …/conversations`). A
+session ended on Datalayer is answered to the Operator as its export and kept
+there as an ended conversation.
 
-- The phone's session list and deep link.
-- Sharing a session with a second person (clone and export are the owner's alone).
-- Cross-plane import with people mapping; import of a vendor's own transcripts (`~/.claude`).
-- The harness bench provoking each capability live.
-- Side chats, projects, pins; a follow-up queued mid-turn; credits per session.
-- A clone rebuilding the vendor's own session file; an agent's own child sessions.
+A save that lost a race — the same session saved by somebody else meanwhile
+— is Pydantic AI's `ConversationConflict`, answered as a 409 in a sentence:
+nothing is lost, the session is loaded again before it is saved.
 
-See also: [`agent sessions`](./cli.mdx), [the session file](./files.mdx),
-[the plugin points and the worked examples](./plugins.mdx), the
-[`examples/sessions`](https://github.com/datalayer/agent-runtimes/tree/main/examples/sessions) scripts.
+## Who may
+
+The person who opened a session, for every operation; the machine itself on
+a local runtime; the platform, with the runtime's own token, for the
+whole-agent export and import. An embed's visitor and a visitor not signed
+in drive their own session and nothing else: they fork, export and import
+nothing. A stranger's session — an organization's administrator included —
+is a 404.
+
+See also: [the capability in Python](./python.mdx), [`agent sessions`](./cli.mdx),
+[the routes](../endpoints/index.mdx#sessions), [the plugin points](./plugins.mdx),
+[harness capabilities](./harnesses.mdx).

@@ -107,8 +107,8 @@ const sidebars = {
       label: 'Sessions',
       link: { type: 'doc', id: 'sessions/index' },
       items: [
+        'sessions/python',
         'sessions/cli',
-        'sessions/files',
         'sessions/plugins',
         'sessions/harnesses',
       ],

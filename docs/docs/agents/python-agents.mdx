@@ -190,11 +190,12 @@ Customer interview - Tell me about week one.
 
 `kept` is `True` because `app.record(include=["outputs"])` says so: the
 agent keeps nothing in its record unless its agent spec names it (see
-[The record](#the-record)). Given no `recorder`, the host keeps the record
-in memory — `host.recorder` is an `AgentRecorder` whose `sent` holds each body
-as it would have been sent, and whose `entries` flattens them — which is
-what a script or a test wants; a runtime, and `agent specs run`, give one that
-sends it to the session store (`AgentRecorder(app=app.spec, send=…)`).
+[The record](#the-record)). The record is kept in the process for the
+session's life — `host.recorder` is an `AgentRecorder` whose `entries` are
+every entry kept, each with its session's facts — and written nowhere else:
+a session's conversation is the agent's sessions capability's
+([Sessions](../sessions/index.mdx)), and what happens in a session reaches
+the platform as [session events](../endpoints/index.mdx#session-events).
 
 The scenario is the one `agent_runtimes/tests/test_agent_app_api.py` runs
 (`interview()`, `hosted()`), where the model is scripted turn by turn.
@@ -594,8 +595,8 @@ the agent's rules, as `agent specs run` does. The runtime reads code
 for a deployment's agent only, once it holds the deployment's principal
 token, with the same caller's token. A version written as a spec has no
 code, and its agent is asked the prompt. The stream of a woken
-session ends only once its turn is on the record, so a scheduler that stops
-the runtime as the stream ends loses nothing of it. A tick run by your code
+session ends only once its turn is saved in the agent's store, so a scheduler
+that stops the runtime as the stream ends loses nothing of it. A tick run by your code
 is recorded as an agent's run is: the run, its turn — the trigger's prompt
 and what your handler sent — and its output, beside the steps it took,
 as far as the agent spec's `record.include` keeps them. Each tick reserves a
@@ -1466,10 +1467,9 @@ agent specs feedback <session>                       # 👎 on answer-2 by bob: 
 ```
 
 A thread is opened again from the history: the chat reads its conversation
-from the runtime that holds it (`GET /api/v1/agents/sessions/{uid}/messages`),
-else resumes it from its record (`POST …/sessions/{uid}/resume`), and goes on
-with it on the same thread (see the [Session API](./session-api)). A thread
-whose agent keeps no conversations cannot be resumed from its record.
+from the runtime that holds it (`GET /api/v1/agents/{agent_uid}/sessions/{uid}/messages`),
+else resumes it from the agent's store (`POST …/sessions/{uid}/resume`), and
+goes on with it on the same thread (see the [Session API](./session-api)).
 
 ### The agent
 
@@ -1674,7 +1674,7 @@ app.mount(api, path="/assistant")
   `<datalayer-agent server="…/assistant">` and its agent spec written in the
   element (see [Embedding](./embedding));
 - **the runtime's own routes**: the [Session API](./session-api) at
-  `/assistant/api/v1/agents/sessions`, the chat's AG-UI at
+  `/assistant/api/v1/agents/{agent_uid}/sessions`, the chat's AG-UI at
   `/assistant/api/v1/agents/agents/<id>/ag-ui/`, and the rest of
   agent-runtimes' routes — the runtime is mounted as it is;
 - **its agent**, made when your FastAPI starts, as the platform makes an
