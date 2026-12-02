@@ -625,7 +625,7 @@ def test_a_session_is_deleted_where_it_is_kept(
             command.delete_session(address, "the-token")
         # Signed out, nothing on Datalayer is asked.
         elsewhere = f"{uid('the-cloud-agent')}:{uid('cloud-1')}"
-        with pytest.raises(command.SessionsRefused, match="datalayer login"):
+        with pytest.raises(command.SessionsRefused, match="datalayer signin"):
             command.delete_session(elsewhere, "")
         # On Datalayer: asked of the Operator, as the person; a paused one is
         # acted on from its page, or resumed first.

@@ -62,7 +62,7 @@ For several lines in one session, slash commands among them, see [Run without in
 
 ### Here, or on Datalayer
 
-`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer login`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. The sessions to go on with are not drawn as `agent` starts: [`agents`](#agents-join-a-session-or-start-one) lists them.
+`agent` alone starts your **default agentspec on Datalayer**: a cloud runtime, billed by the second, with Datalayer's models. Nothing is asked about where: `--local` runs the agent on this machine instead (a local server, with your own model keys), where `agent` lists the agentspecs your local model keys allow to pick one. Signed out (`datalayer signin`, or `DATALAYER_API_KEY`), the cloud launch says so in one line and offers this machine. The sessions to go on with are not drawn as `agent` starts: [`agents`](#agents-join-a-session-or-start-one) lists them.
 
 The default agentspec is `chat-agent`, the shipped one, until you set another with `agent specs default <id>` ([The default agentspec](#the-default-agentspec)); `-a <agentspec>` names another for one launch. On Datalayer no agentspec list is shown; launching an agent in the cloud needs an environment that supports it, so you pick an environment instead. The list is read through the Datalayer SDK (`AgentClient.list_environments`):
 

@@ -19,7 +19,6 @@ import os
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from agent_runtimes.mcp.displays import DisplayMCPToolset
 from agent_runtimes.mcp.tracing import tracing_client
 
 logger = logging.getLogger(__name__)
@@ -163,6 +162,10 @@ def toolsets_for_the_run(
         some of its toolsets), each with a gateway toolset authenticated by
         the run's token, and the same toolsets chosen, in its place.
     """
+    # Here, not at the top: it loads pydantic_ai, which `gateway_url` (read by
+    # `datalayer mcp`) must not.
+    from agent_runtimes.mcp.displays import DisplayMCPToolset
+
     kept: list[Any] = []
     swapped: list[Any] = []
     # Whether the run reaches the gateway at all: a server of it left out is never handed back

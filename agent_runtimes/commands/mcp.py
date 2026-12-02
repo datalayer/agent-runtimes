@@ -49,8 +49,8 @@ from agent_runtimes.utils.logs import QUIET_LOGGERS, quiet_loggers
 app = typer.Typer(
     name="mcp",
     help=(
-        "Talk to the Datalayer MCP gateway (or any MCP server): toolsets, "
-        "tools, calls and scripts on one session."
+        "Talk to the Datalayer MCP gateway or any MCP server, on one session.\n\n"
+        "Toolsets, tools, calls and scripts."
     ),
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
@@ -327,7 +327,7 @@ def toolsets_command(
     output_json: JsonOption = False,
     verbose: VerboseOption = False,
 ) -> None:
-    """List the gateway's toolsets; `*` marks those the session would have."""
+    """List the gateway's toolsets, a `*` beside those the session would have."""
     if verbose:
         configure_logging(True)
     options = _session_options(url, toolset, only, param, token_env, header, company)
@@ -561,8 +561,9 @@ def call_command(
     retry_wait: RetryWaitOption = DEFAULT_RETRY_WAIT,
     verbose: VerboseOption = False,
 ) -> None:
-    """Call a tool and print its result; exit 1 when the tool errs, 2 when no session.
+    """Call a tool and print its result.
 
+    Exit 1 when the tool errs, 2 when there is no session.
     A result of one content is printed alone, several as a JSON list. The call
     itself is never retried: only opening the session is.
     """

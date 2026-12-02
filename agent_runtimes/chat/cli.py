@@ -1066,7 +1066,7 @@ def _launch_on_datalayer(
         )
     except NotSignedIn:
         console.print(
-            "[yellow]Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY.[/yellow]"
+            "[yellow]Not signed in to Datalayer: run `datalayer signin`, or set DATALAYER_API_KEY.[/yellow]"
         )
         if interactive():
             import questionary
@@ -1259,7 +1259,7 @@ def run_prompts(
                 )
             except NotSignedIn:
                 _say(
-                    "Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY."
+                    "Not signed in to Datalayer: run `datalayer signin`, or set DATALAYER_API_KEY."
                 )
                 return 1
             except (CloudRefused, RuntimeError, ValueError) as refused:

@@ -54,7 +54,7 @@ def _fetch_scheduler(
     resolved_token = _resolve_token(token)
     if not resolved_token:
         raise RuntimeError(
-            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer login'."
+            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer signin'."
         )
 
     urls = DatalayerURLs.from_environment()

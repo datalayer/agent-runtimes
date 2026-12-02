@@ -39,9 +39,10 @@ from rich.console import Console
 app = typer.Typer(
     name="sessions",
     help=(
-        "Sessions. With nothing else: the picker of `agents`, your sessions on this machine and "
+        "Your agent sessions, on this machine and on Datalayer, by address.\n\n"
+        "With nothing else: the picker of `agents`, your sessions on this machine and "
         "on Datalayer to resume, export, delete, fork or start over, or a new one. "
-        "Else: ls, show, new, rename, delete, fork, export, import — each by a session's "
+        "Else: ls, show, new, rename, delete, fork, export, import, each by a session's "
         "address <agent>:<session>."
     ),
     invoke_without_command=True,
@@ -233,7 +234,7 @@ def place_of_address(
     if not token:
         raise SessionsRefused(
             f"Agent {parsed.agent_uid} is not on this machine, and you are not signed in: "
-            "`datalayer login` reaches your sessions on Datalayer."
+            "`datalayer signin` reaches your sessions on Datalayer."
         )
     runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
     if not runtime_uid or found.get("state") != "open":
@@ -716,8 +717,10 @@ def ls(
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """List your sessions, newest first, each by its address: local ones from
-    this machine's files, cloud ones as Datalayer says them (signed in).
+    """List your sessions, newest first, each by its address.
+
+    Local ones from this machine's files, cloud ones as Datalayer says them
+    (signed in).
     """
     _quiet()
     try:
@@ -748,7 +751,7 @@ def show(
     as_json: bool = typer.Option(False, "--json", help="Print the session as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """What a session is: its address, locality, title, state, agent, turns, usage, where it runs."""
+    """Show a session: its address, where it is, title, state, agent, turns and usage."""
     _quiet()
     if not address:
         _exit(
@@ -776,9 +779,10 @@ def new(
     title: str = typer.Option("", "--title", help="Its title."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Open a new session of an agent: in this machine's files for a local
-    agent (nothing runs until `agent --resume <address>`), or on the runtime
-    ``--server`` names.
+    """Open a new session of an agent.
+
+    In this machine's files for a local agent (nothing runs until
+    `agent --resume <address>`), or on the runtime ``--server`` names.
     """
     _quiet()
     try:
@@ -833,8 +837,9 @@ def delete(
     ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Delete a session for good, where it is kept; nothing of it stays.
-    `--export <file>` keeps its conversation in a file first.
+    """Delete a session for good, where it is kept.
+
+    Nothing of it stays: `--export <file>` keeps its conversation in a file first.
     """
     _quiet()
     if not address:
@@ -966,8 +971,9 @@ def import_(
     ),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Import a session's conversation onto an agent, under its own session
-    uid: into this machine's files, or onto the runtime ``--server`` names.
+    """Import a session's conversation onto an agent, under its own session uid.
+
+    Into this machine's files, or onto the runtime ``--server`` names.
     """
     _quiet()
     if not file.is_file():

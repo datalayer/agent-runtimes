@@ -404,7 +404,7 @@ def delete_sandbox(
         _report(f"delete the sandbox {sandbox_id}", error)
         return
     if deleted:
-        console.print(f"[green]Deleted the sandbox {sandbox_id}.[/green]")
+        console.print(f"[green]Code sandbox {sandbox_id} deleted.[/green]")
         return
     console.print(f"[yellow]No sandbox was deleted: {sandbox_id}[/yellow]")
     raise typer.Exit(code=1)

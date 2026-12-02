@@ -1,68 +1,60 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Capability-native guardrails for pydantic-ai agents."""
+"""Capability-native guardrails for pydantic-ai agents.
 
-from .common import GuardrailBlockedError, _contains_any, _parse_token_limit
-from .execution_hooks import (
-    AsyncGuardrailCapability,
-    InputGuardCapability,
-    OutputGuardCapability,
-)
-from .input_output_safety import (
-    BlockedKeywordsCapability,
-    ContentSafetyCapability,
-    DataScopeCapability,
-    NoRefusalsCapability,
-    PiiDetectorCapability,
-    PromptInjectionCapability,
-    SecretRedactionCapability,
-)
-from .mcp_tools import MCPToolsGuardrailCapability
-from .skills import SkillsGuardrailCapability
-from .tool_access import (
-    DEFAULT_TOOL_PERMISSION_MAP,
-    PermissionCapability,
-    ToolGuardCapability,
-)
-from .tool_approvals import (
-    ToolApprovalConfig,
-    ToolApprovalManager,
-    ToolApprovalRejectedError,
-    ToolApprovalTimeoutError,
-    ToolsGuardrailCapability,
-)
-from .usage_limits import (
-    ApiBudgetCapability,
-    CostBudgetCapability,
-    TokenLimitCapability,
-)
+Each name is loaded from its module when first asked for: importing one light
+module of this package (``guardrails.credentials``, which the MCP config reads)
+must not load pydantic_ai through ``execution_hooks``, or every `datalayer`
+command would pay for it when the agent CLI's groups register.
+"""
 
-__all__ = [
-    "GuardrailBlockedError",
-    "_contains_any",
-    "_parse_token_limit",
-    "DEFAULT_TOOL_PERMISSION_MAP",
-    "ApiBudgetCapability",
-    "AsyncGuardrailCapability",
-    "BlockedKeywordsCapability",
-    "ContentSafetyCapability",
-    "CostBudgetCapability",
-    "DataScopeCapability",
-    "InputGuardCapability",
-    "MCPToolsGuardrailCapability",
-    "NoRefusalsCapability",
-    "OutputGuardCapability",
-    "PermissionCapability",
-    "PiiDetectorCapability",
-    "PromptInjectionCapability",
-    "SecretRedactionCapability",
-    "SkillsGuardrailCapability",
-    "TokenLimitCapability",
-    "ToolGuardCapability",
-    "ToolApprovalConfig",
-    "ToolApprovalManager",
-    "ToolApprovalRejectedError",
-    "ToolApprovalTimeoutError",
-    "ToolsGuardrailCapability",
-]
+from __future__ import annotations
+
+from importlib import import_module
+from typing import Any
+
+#: Where each exported name lives.
+_EXPORTS: dict[str, str] = {
+    "GuardrailBlockedError": "common",
+    "_contains_any": "common",
+    "_parse_token_limit": "common",
+    "AsyncGuardrailCapability": "execution_hooks",
+    "InputGuardCapability": "execution_hooks",
+    "OutputGuardCapability": "execution_hooks",
+    "BlockedKeywordsCapability": "input_output_safety",
+    "ContentSafetyCapability": "input_output_safety",
+    "DataScopeCapability": "input_output_safety",
+    "NoRefusalsCapability": "input_output_safety",
+    "PiiDetectorCapability": "input_output_safety",
+    "PromptInjectionCapability": "input_output_safety",
+    "SecretRedactionCapability": "input_output_safety",
+    "MCPToolsGuardrailCapability": "mcp_tools",
+    "SkillsGuardrailCapability": "skills",
+    "DEFAULT_TOOL_PERMISSION_MAP": "tool_access",
+    "PermissionCapability": "tool_access",
+    "ToolGuardCapability": "tool_access",
+    "ToolApprovalConfig": "tool_approvals",
+    "ToolApprovalManager": "tool_approvals",
+    "ToolApprovalRejectedError": "tool_approvals",
+    "ToolApprovalTimeoutError": "tool_approvals",
+    "ToolsGuardrailCapability": "tool_approvals",
+    "ApiBudgetCapability": "usage_limits",
+    "CostBudgetCapability": "usage_limits",
+    "TokenLimitCapability": "usage_limits",
+}
+
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name: str) -> Any:
+    module = _EXPORTS.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module(f".{module}", __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS))

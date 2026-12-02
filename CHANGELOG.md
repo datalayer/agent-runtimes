@@ -868,7 +868,7 @@ Needs agentspecs 0.0.123 and datalayer-agent-shield 0.2.13.
 - **Voice at the terminal hears and speaks on the person's machine**: `agent-runtimes[voice]` carries `faster-whisper` beside `sounddevice` and `kokoro-onnx`; only what the catalogue says runs on a machine (`where: machine`, agentspecs 0.0.110: whisper-small, kokoro-82m and the Kokoro voices) runs there.
 - **Kokoro asked first, in a process of its own**: eSpeak NG ending the process it runs in is a sentence at the start of `loop --voice --speak`, and the answers go to the speech service.
 - **A voice is given its own language** (`Voice.spoken_as`): `fr` is said as `fr-fr`, which eSpeak NG knows; a language the voice does not speak is refused in a sentence.
-- **`loop --cloud` hears and speaks on Datalayer**, whatever the machine has, with the `datalayer login` token when no variable names one.
+- **`loop --cloud` hears and speaks on Datalayer**, whatever the machine has, with the `datalayer signin` token when no variable names one.
 
 ## 1.5.49
 

@@ -170,7 +170,7 @@ class CodeSandboxExecService:
                 console.print(
                     "[yellow]Hint: Make sure you're authenticated. You can:[/yellow]"
                 )
-                console.print("[yellow]  1. Run 'dla login' to authenticate[/yellow]")
+                console.print("[yellow]  1. Run 'dla signin' to authenticate[/yellow]")
                 console.print(
                     "[yellow]  2. Set DATALAYER_API_KEY environment variable[/yellow]"
                 )
@@ -1008,7 +1008,7 @@ def _select_code_sandbox(token: Optional[str] = None) -> str:
     except Exception as e:
         console.print(f"[red]Error checking available code sandboxes: {e}[/red]")
         console.print(
-            "[yellow]Hint: Make sure you're authenticated with 'dla login'[/yellow]"
+            "[yellow]Hint: Make sure you're authenticated with 'dla signin'[/yellow]"
         )
         raise typer.Exit(1)
 

@@ -254,7 +254,7 @@ class Hearing:
             if self.on_datalayer:
                 return (
                     "Your agent runs on Datalayer, where what you say is heard: that needs you "
-                    "signed in — datalayer login, or set DATALAYER_API_KEY."
+                    "signed in — datalayer signin, or set DATALAYER_API_KEY."
                 )
             return (
                 "Heard on Datalayer's servers, which needs you signed in: set DATALAYER_TOKEN "
@@ -422,7 +422,7 @@ class Speaker:
         if not self.token:
             if self.not_here:
                 raise VoiceRefused(
-                    f"{self.not_here} That needs you signed in: datalayer login, "
+                    f"{self.not_here} That needs you signed in: datalayer signin, "
                     "or set DATALAYER_API_KEY."
                 )
             raise VoiceRefused(
@@ -542,7 +542,7 @@ def _token() -> Optional[str]:
 
 
 def _signed_in_token() -> Optional[str]:
-    """The token ``datalayer login`` keeps, read as ``agent --cloud`` reads it; ``None`` when signed out."""
+    """The token ``datalayer signin`` keeps, read as ``agent --cloud`` reads it; ``None`` when signed out."""
     from agent_runtimes.agent.launch import NotSignedIn, make_client  # noqa: PLC0415
 
     try:

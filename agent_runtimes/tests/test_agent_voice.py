@@ -63,7 +63,7 @@ class Stream:
 
 @pytest.fixture(autouse=True)
 def _signed_out(monkeypatch):
-    """No `datalayer login` token from this machine leaks into a test: a test names its token."""
+    """No `datalayer signin` token from this machine leaks into a test: a test names its token."""
     monkeypatch.setattr(voice, "_signed_in_token", lambda: None)
 
 
@@ -640,7 +640,7 @@ def test_on_datalayer_what_is_said_is_heard_and_said_there_whatever_is_here(
     # Signed out, on Datalayer: one sentence that says why and how.
     signed_out = voice.Hearing(models_dir=tmp_path, token="", on_datalayer=True)
     assert "runs on Datalayer" in (signed_out.problem() or "")
-    assert "datalayer login" in (signed_out.problem() or "")
+    assert "datalayer signin" in (signed_out.problem() or "")
 
 
 def test_the_terminal_on_datalayer_hears_and_speaks_there(monkeypatch):
@@ -772,7 +772,7 @@ def test_only_what_the_catalogue_says_runs_on_the_machine_runs_here(
 
 
 def test_the_signed_in_token_is_used_when_no_variable_names_one(monkeypatch):
-    """`datalayer login`'s token, as `agent --cloud` reads it, hears and says on Datalayer."""
+    """`datalayer signin`'s token, as `agent --cloud` reads it, hears and says on Datalayer."""
     monkeypatch.delenv("DATALAYER_TOKEN", raising=False)
     monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
     monkeypatch.setattr(voice, "_signed_in_token", lambda: "from-login")

@@ -103,7 +103,7 @@ def ask(tux: "CliTux", method: str, path: str, **kwargs: Any) -> httpx.Response:
 
 def signing_headers(tux: "CliTux") -> Dict[str, str]:
     """What the prompt signs its calls to its runtime with: the session's
-    token; else the key `datalayer login` left, as `agent sessions` signs
+    token; else the key `datalayer signin` left, as `agent sessions` signs
     its calls — a runtime on this machine writes and reads the platform's
     record with it, in the person's name. Nothing without either.
     """

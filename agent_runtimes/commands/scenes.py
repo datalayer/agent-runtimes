@@ -59,7 +59,7 @@ from rich.console import Console
 
 app = typer.Typer(
     name="scenes",
-    help="Scenes: the catalogue, and a scene's rehearsal.",
+    help="List the catalogue's scenes, show one, and rehearse it.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -417,7 +417,7 @@ def stage_in_cloud(
                 agentspec=member.document,
             )
         except NotSignedIn:
-            member.reason = "Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY."
+            member.reason = "Not signed in to Datalayer: run `datalayer signin`, or set DATALAYER_API_KEY."
             continue
         except (CloudRefused, RuntimeError) as refused:
             member.reason = str(refused)
@@ -512,7 +512,9 @@ def scenes_rehearse(
         help="Also write what was played as a transcript (JSON, version 1): what `agent scenes record` keeps.",
     ),
 ) -> None:
-    """Play each beat's cue through the scene and compare the transcript to what the rehearsal expects.
+    """Play each beat's cue through the scene and check the transcript.
+
+    The transcript is compared to what the rehearsal expects.
 
     Exit 1 when a beat failed, 3 when one was not run, 0 when every beat passed.
     """
@@ -812,7 +814,7 @@ def scenes_push(
     try:
         client, token = make_client()
     except NotSignedIn as refused:
-        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer login`.")
+        console.print(f"[red]✗[/red] {refused} Sign in with `datalayer signin`.")
         raise typer.Exit(1)
     store = SceneStore(client.urls.spacer_url, token)
     try:

@@ -32,6 +32,7 @@ import asyncio
 import logging
 import os
 import sys
+from importlib import import_module
 from typing import Annotated, Optional
 
 import typer
@@ -45,18 +46,8 @@ from agent_runtimes.commands.agent_mcp_servers import (
     start_agent_mcp_servers,
     stop_agent_mcp_servers,
 )
-from agent_runtimes.commands.agent_nodes import app as agent_nodes_app
-from agent_runtimes.commands.agentcore import app as agentcore_app
-from agent_runtimes.commands.benchmarks import app as benchmarks_app
-from agent_runtimes.commands.checkpoints import app as checkpoints_app
-from agent_runtimes.commands.console import app as console_app
-from agent_runtimes.commands.envs import app as envs_app
-from agent_runtimes.commands.evals import app as evals_app
-from agent_runtimes.commands.events import app as events_app
 from agent_runtimes.commands.events import events_list
 from agent_runtimes.commands.exec import main as exec_main
-from agent_runtimes.commands.executions import app as executions_app
-from agent_runtimes.commands.kagent import app as kagent_app
 from agent_runtimes.commands.list_agents import (
     ListAgentsError,
     OutputFormat,
@@ -68,7 +59,6 @@ from agent_runtimes.commands.list_specs import (
 from agent_runtimes.commands.list_specs import (
     list_agentspecs,
 )
-from agent_runtimes.commands.mcp import app as mcp_app
 from agent_runtimes.commands.mcp_servers_catalog import (
     OutputFormat as CatalogOutputFormat,
 )
@@ -81,15 +71,6 @@ from agent_runtimes.commands.mcp_servers_config import (
 from agent_runtimes.commands.mcp_servers_config import (
     list_mcp_servers_config,
 )
-from agent_runtimes.commands.memory import app as memory_app
-from agent_runtimes.commands.plugins import app as plugins_app
-from agent_runtimes.commands.pools import app as pools_app
-from agent_runtimes.commands.ray import app as ray_app
-from agent_runtimes.commands.runtimes import app as runtimes_app
-from agent_runtimes.commands.sandbox_snapshots import app as snapshots_app
-from agent_runtimes.commands.sandboxes import app as sandboxes_app
-from agent_runtimes.commands.scenes import app as scenes_app
-from agent_runtimes.commands.schedules import app as schedules_app
 from agent_runtimes.commands.serve import (
     LogLevel,
     Protocol,
@@ -97,9 +78,7 @@ from agent_runtimes.commands.serve import (
     Target,
     serve_server,
 )
-from agent_runtimes.commands.sessions import app as sessions_app
-from agent_runtimes.commands.specs import app as specs_app
-from agent_runtimes.commands.tool_approvals import app as tool_approvals_app
+from agent_runtimes.reactor_extension import COMMAND_GROUPS
 from agent_runtimes.utils.logs import AWS_LOGGERS, asked_verbose, quiet_loggers
 
 
@@ -356,7 +335,7 @@ def main_callback(
             "Run the agent on Datalayer, in a cloud runtime billed by the second "
             "(chat mode), what `agent` does unless --local: the agent is your "
             "default agentspec (`agent specs default`) unless -a names another. "
-            "Needs `datalayer login` or DATALAYER_API_KEY."
+            "Needs `datalayer signin` or DATALAYER_API_KEY."
         ),
     ),
     runtime: str | None = typer.Option(
@@ -494,7 +473,7 @@ def main_callback(
         if not resolved_token:
             raise typer.BadParameter(
                 "Cannot resolve --billing-entity-handle without authentication. "
-                "Pass --api-key, set DATALAYER_API_KEY, or login first."
+                "Pass --api-key, set DATALAYER_API_KEY, or run `datalayer signin` first."
             )
 
         resolved_from_handle = _lookup_billing_entity_uid_by_handle(
@@ -630,30 +609,10 @@ def harnesses_command() -> None:
     harnesses()
 
 
-# Register the command groups.
-app.add_typer(events_app)
-app.add_typer(executions_app)
-app.add_typer(runtimes_app)
-app.add_typer(agent_nodes_app)
-app.add_typer(benchmarks_app)
-app.add_typer(checkpoints_app)
-app.add_typer(sandboxes_app)
-app.add_typer(console_app)
-app.add_typer(memory_app)
-app.add_typer(tool_approvals_app)
-app.add_typer(mcp_app)
-app.add_typer(envs_app)
-app.add_typer(evals_app)
-app.add_typer(pools_app)
-app.add_typer(snapshots_app)
-app.add_typer(ray_app)
-app.add_typer(schedules_app)
-app.add_typer(plugins_app)
-app.add_typer(agentcore_app)
-app.add_typer(kagent_app)
-app.add_typer(sessions_app)
-app.add_typer(scenes_app)
-app.add_typer(specs_app)
+# Register the command groups: the plugin's list, so the Datalayer CLI
+# carries every one of them (`datalayer sessions` is `agent sessions`).
+for _group in COMMAND_GROUPS:
+    app.add_typer(import_module(_group).app)
 app.command("list-events")(events_list)
 app.command("exec")(exec_main)
 

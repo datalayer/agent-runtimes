@@ -25,7 +25,7 @@ from agent_runtimes.agents import (
 )
 from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
 from agent_runtimes.agents.rules import ASK_FIRST, DO_IT
-from agent_runtimes.mcp import datalayer_gateway
+from agent_runtimes.mcp import datalayer_gateway, displays
 from agent_runtimes.models.models import remember_agentspec_instance
 
 AGENT = "agent-shopper-anonymous-shared"
@@ -260,7 +260,7 @@ async def test_a_visitors_run_is_offered_read_propose_and_confirm_at_that_compan
     """`pap_mcp_call` and every company tool outside the three are
     not offered to the model on the Anonymous Shared Runtime — it could reach the order operation
     around the approval the gateway records."""
-    monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     _let_in(world)
     toolsets = await gateway_toolsets_of_the_run(AGENT, [], "visitors-token")
     assert _company_tools(toolsets) == sorted(
@@ -293,7 +293,7 @@ async def test_a_visitors_run_is_offered_read_propose_and_confirm_at_that_compan
 async def test_a_deployment_not_let_further_and_another_company_are_offered_no_company_tool(
     world: Any, monkeypatch: Any
 ) -> None:
-    monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     # ai-agents lets this deployment no further: no company tool at all.
     assert (
         _company_tools(await gateway_toolsets_of_the_run(AGENT, [], "visitors-token"))
@@ -319,7 +319,7 @@ async def test_a_signed_in_persons_run_keeps_every_company_tool(
     world: Any, monkeypatch: Any
 ) -> None:
     """Only the Anonymous Shared Runtime narrows the list: elsewhere the company's toolset is whole."""
-    monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     toolsets = datalayer_gateway.toolsets_for_the_run(
         [],
         "principal",
@@ -352,7 +352,7 @@ async def test_an_ended_execution_drops_the_token_and_asks_ai_agents_once(
     """After the deployment moved to a new spec version, the
     gateway refused every call with the token held; the Anonymous Shared Runtime drops it,
     asks for a new one once, and the call is asked again with it."""
-    monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     _GatewayTools.made.clear()
     _let_in(world)
     await gateway_toolsets_of_the_run(AGENT, [], "visitors-token")
@@ -375,7 +375,7 @@ async def test_concurrent_ended_calls_ask_ai_agents_once(
 ) -> None:
     import asyncio
 
-    monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     _GatewayTools.made.clear()
     _let_in(world)
     await gateway_toolsets_of_the_run(AGENT, [], "visitors-token")
@@ -394,7 +394,7 @@ async def test_concurrent_ended_calls_ask_ai_agents_once(
 async def test_an_ended_execution_ai_agents_will_not_renew_gives_no_token(
     world: Any, monkeypatch: Any
 ) -> None:
-    monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", _GatewayTools)
+    monkeypatch.setattr(displays, "DisplayMCPToolset", _GatewayTools)
     _GatewayTools.made.clear()
     _let_in(world)
     await gateway_toolsets_of_the_run(AGENT, [], "visitors-token")

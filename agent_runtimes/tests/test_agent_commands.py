@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 import pytest
+import typer
 
 from agent_runtimes.agent import (
     AgentSession,
@@ -331,7 +332,24 @@ class TestPrograms:
         assert done.value.code == 0 and called == [(True, False)]
 
     def test_the_datalayer_cli_carries_the_runtimes_group(self) -> None:
-        from agent_runtimes.reactor_extension import _COMMAND_GROUPS
+        from agent_runtimes.reactor_extension import COMMAND_GROUPS
 
-        assert "agent_runtimes.commands.runtimes" in _COMMAND_GROUPS
-        assert "agent_runtimes.commands.agents" not in _COMMAND_GROUPS
+        assert "agent_runtimes.commands.runtimes" in COMMAND_GROUPS
+        assert "agent_runtimes.commands.sessions" in COMMAND_GROUPS
+        assert "agent_runtimes.commands.agents" not in COMMAND_GROUPS
+
+    def test_the_datalayer_cli_carries_every_group_of_the_agent_cli(self) -> None:
+        from typer.main import get_command
+
+        from agent_runtimes.__main__ import app
+        from agent_runtimes.reactor_extension import plugin
+
+        host = typer.Typer(name="datalayer")
+        plugin()[1].provide_cli(host)
+        hosted = set(get_command(host).commands)
+        agent_groups = {
+            name
+            for name, command in get_command(app).commands.items()
+            if hasattr(command, "commands") and name != "chat"
+        }
+        assert agent_groups - hosted == set()

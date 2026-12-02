@@ -46,7 +46,7 @@ def _api_get(path: str, *, token: Optional[str], runtimes_url: Optional[str]) ->
     resolved_token = _resolve_token(token)
     if not resolved_token:
         raise RuntimeError(
-            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer login'."
+            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer signin'."
         )
     url = f"{_runtimes_base_url(runtimes_url)}/api/runtimes/v1{path}"
     headers = {"Authorization": f"Bearer {resolved_token}"}
@@ -65,7 +65,7 @@ def _api_post(
     resolved_token = _resolve_token(token)
     if not resolved_token:
         raise RuntimeError(
-            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer login'."
+            "No authentication token found. Pass --api-key, set DATALAYER_API_KEY, or run 'datalayer signin'."
         )
     url = f"{_runtimes_base_url(runtimes_url)}/api/runtimes/v1{path}"
     headers = {"Authorization": f"Bearer {resolved_token}"}

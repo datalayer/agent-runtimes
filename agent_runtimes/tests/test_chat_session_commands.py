@@ -526,7 +526,7 @@ def test_transfer_pauses_moves_and_goes_on_where_it_was_sent(
     asyncio.run(transfer_command.execute(other, "--yes", token=""))
     assert other.console.lines[-2] == (
         "[red]Not signed in: a session is transferred to Datalayer with your token "
-        "(`datalayer login`).[/red]"
+        "(`datalayer signin`).[/red]"
     )
     assert other.console.lines[-1].startswith(
         "The session is paused where it was: `/resume "

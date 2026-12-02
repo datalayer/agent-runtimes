@@ -41,8 +41,8 @@ from rich.text import Text
 app = typer.Typer(
     name="specs",
     help=(
-        "Agent specs: list the catalogue, search it, show and set your default; "
-        "validate, build, run and deploy an agent spec."
+        "List, search, validate, build, run and deploy agent specs.\n\n"
+        "Show and set your default one."
     ),
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,

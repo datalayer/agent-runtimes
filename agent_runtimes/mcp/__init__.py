@@ -6,147 +6,89 @@ MCP module for agent-runtimes.
 
 Provides MCP (Model Context Protocol) server management and tools integration
 that can be used by both Jupyter and FastAPI servers.
+
+Each name is loaded from its module when first asked for: `datalayer mcp`
+imports ``mcp.hosted_client`` alone, and must not load the servers' lifecycle,
+the guardrails and pydantic_ai under them when the agent CLI's groups register.
 """
 
-from .catalog_mcp_servers import (
-    MCP_SERVER_CATALOG,
-    check_env_vars_available,
-    get_catalog_server,
-    list_catalog_servers,
-)
-from .client import (
-    MCPClient,
-    MCPToolManager,
-)
-from .config_mcp_servers import (
-    create_mcp_servers_with_tools,
-    discover_mcp_server_tools,
-    expand_config_env_vars,
-    expand_env_vars,
-    get_config_mcp_servers,
-    get_config_mcp_servers_sync,
-    get_mcp_config_path,
-    get_mcp_servers_from_config,
-    initialize_config_mcp_servers,
-    load_mcp_config,
-)
-from .hosted_client import (
-    HostedMCPClient,
-    MCPConnectError,
-    MCPToolError,
-    connect,
-)
-from .lifecycle import (
-    MCPLifecycleManager,
-    MCPServerInstance,
-    get_mcp_lifecycle_manager,
-    set_mcp_lifecycle_manager,
-)
-from .manager import (
-    MCPManager,
-    get_mcp_manager,
-    set_mcp_manager,
-)
-from .tasks import (
-    TASKS_EXTENSION,
-    TaskCancelled,
-    TaskFailed,
-    TaskHandle,
-    TaskTimeout,
-    TaskUnsupported,
-    TaskWatcher,
-    await_task,
-    call_tool_and_wait,
-    call_tool_as_task,
-    cancel_task,
-    client_extensions,
-    durable_call_tool,
-    get_task,
-    list_tasks,
-    task_result,
-)
-from .tools import (
-    create_mcp_server,
-    extract_tool_names,
-    generate_name_from_id,
-    get_available_tools,
-    get_tools_from_mcp,
-    tools_to_builtin_list,
-)
-from .toolsets import (
-    ensure_config_mcp_toolsets_event,
-    get_config_mcp_toolsets,
-    get_config_mcp_toolsets_info,
-    get_config_mcp_toolsets_status,
-    initialize_config_mcp_toolsets,
-    is_config_mcp_toolsets_initialized,
-    shutdown_config_mcp_toolsets,
-    wait_for_config_mcp_toolsets,
-)
+from __future__ import annotations
 
-# Note: get_frontend_config is available from agent_runtimes.config
-# Not re-exported here to avoid circular imports
+from importlib import import_module
+from typing import Any
 
-__all__ = [
-    "MCPClient",
-    # hosted_client.py exports: one session to the gateway or any MCP server
-    "HostedMCPClient",
-    "MCPConnectError",
-    "MCPToolError",
-    "connect",
-    # tasks.py exports: a call whose answer outlives the request
-    "TASKS_EXTENSION",
-    "TaskCancelled",
-    "TaskFailed",
-    "TaskHandle",
-    "TaskTimeout",
-    "TaskUnsupported",
-    "TaskWatcher",
-    "await_task",
-    "call_tool_and_wait",
-    "call_tool_as_task",
-    "cancel_task",
-    "client_extensions",
-    "durable_call_tool",
-    "get_task",
-    "list_tasks",
-    "task_result",
-    "MCPLifecycleManager",
-    "MCPManager",
-    "MCPServerInstance",
-    "MCPToolManager",
-    # config_mcp_servers.py exports
-    "create_mcp_servers_with_tools",
-    "create_mcp_server",
-    "discover_mcp_server_tools",
-    "expand_config_env_vars",
-    "expand_env_vars",
-    "extract_tool_names",
-    "generate_name_from_id",
-    "get_available_tools",
-    "get_mcp_config_path",
-    "get_mcp_lifecycle_manager",
-    "get_mcp_manager",
-    "get_config_mcp_servers",
-    "get_mcp_servers_from_config",
-    "get_config_mcp_servers_sync",
-    "get_config_mcp_toolsets",
-    "get_config_mcp_toolsets_info",
-    "get_config_mcp_toolsets_status",
-    "is_config_mcp_toolsets_initialized",
-    "get_tools_from_mcp",
-    "ensure_config_mcp_toolsets_event",
-    "initialize_config_mcp_servers",
-    "initialize_config_mcp_toolsets",
-    "load_mcp_config",
-    "set_mcp_lifecycle_manager",
-    "set_mcp_manager",
-    "shutdown_config_mcp_toolsets",
-    "wait_for_config_mcp_toolsets",
-    "tools_to_builtin_list",
-    # catalog_mcp_servers.py exports
-    "MCP_SERVER_CATALOG",
-    "check_env_vars_available",
-    "get_catalog_server",
-    "list_catalog_servers",
-]
+#: Where each exported name lives.
+_EXPORTS: dict[str, str] = {
+    "MCP_SERVER_CATALOG": "catalog_mcp_servers",
+    "check_env_vars_available": "catalog_mcp_servers",
+    "get_catalog_server": "catalog_mcp_servers",
+    "list_catalog_servers": "catalog_mcp_servers",
+    "MCPClient": "client",
+    "MCPToolManager": "client",
+    "create_mcp_servers_with_tools": "config_mcp_servers",
+    "discover_mcp_server_tools": "config_mcp_servers",
+    "expand_config_env_vars": "config_mcp_servers",
+    "expand_env_vars": "config_mcp_servers",
+    "get_config_mcp_servers": "config_mcp_servers",
+    "get_config_mcp_servers_sync": "config_mcp_servers",
+    "get_mcp_config_path": "config_mcp_servers",
+    "get_mcp_servers_from_config": "config_mcp_servers",
+    "initialize_config_mcp_servers": "config_mcp_servers",
+    "load_mcp_config": "config_mcp_servers",
+    "HostedMCPClient": "hosted_client",
+    "MCPConnectError": "hosted_client",
+    "MCPToolError": "hosted_client",
+    "connect": "hosted_client",
+    "MCPLifecycleManager": "lifecycle",
+    "MCPServerInstance": "lifecycle",
+    "get_mcp_lifecycle_manager": "lifecycle",
+    "set_mcp_lifecycle_manager": "lifecycle",
+    "MCPManager": "manager",
+    "get_mcp_manager": "manager",
+    "set_mcp_manager": "manager",
+    "TASKS_EXTENSION": "tasks",
+    "TaskCancelled": "tasks",
+    "TaskFailed": "tasks",
+    "TaskHandle": "tasks",
+    "TaskTimeout": "tasks",
+    "TaskUnsupported": "tasks",
+    "TaskWatcher": "tasks",
+    "await_task": "tasks",
+    "call_tool_and_wait": "tasks",
+    "call_tool_as_task": "tasks",
+    "cancel_task": "tasks",
+    "client_extensions": "tasks",
+    "durable_call_tool": "tasks",
+    "get_task": "tasks",
+    "list_tasks": "tasks",
+    "task_result": "tasks",
+    "create_mcp_server": "tools",
+    "extract_tool_names": "tools",
+    "generate_name_from_id": "tools",
+    "get_available_tools": "tools",
+    "get_tools_from_mcp": "tools",
+    "tools_to_builtin_list": "tools",
+    "ensure_config_mcp_toolsets_event": "toolsets",
+    "get_config_mcp_toolsets": "toolsets",
+    "get_config_mcp_toolsets_info": "toolsets",
+    "get_config_mcp_toolsets_status": "toolsets",
+    "initialize_config_mcp_toolsets": "toolsets",
+    "is_config_mcp_toolsets_initialized": "toolsets",
+    "shutdown_config_mcp_toolsets": "toolsets",
+    "wait_for_config_mcp_toolsets": "toolsets",
+}
+
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name: str) -> Any:
+    module = _EXPORTS.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module(f".{module}", __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_EXPORTS))
