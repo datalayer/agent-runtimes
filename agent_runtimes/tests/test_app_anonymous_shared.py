@@ -52,10 +52,12 @@ from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
+    S,
     answer_of,
     events_of,
     remote,  # noqa: F401  (the fixture, registered under its own name)
     runtime,  # noqa: F401  (the fixture, registered under its own name)
+    uid,
 )
 
 
@@ -97,7 +99,7 @@ def as_visitor(visitor: str, app: str = "notes-assistant") -> Dict[str, str]:
 
 def agui(thread: str, text: str = "Hello") -> Dict[str, Any]:
     return {
-        "threadId": thread,
+        "threadId": uid(thread),
         "runId": f"run-{thread}",
         "state": None,
         "messages": [{"id": f"m-{thread}", "role": "user", "content": text}],
@@ -131,7 +133,7 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     )
     assert answer_of(ada)
     said = anonymous_shared_runtime.get(
-        "/api/v1/agents/sessions/thread-ada", headers=as_visitor("tab-ada-0001")
+        f"{S()}/{uid('thread-ada')}", headers=as_visitor("tab-ada-0001")
     ).json()
     assert said["opened_by"] == {"kind": "visitor", "uid": "tab-ada-0001"}
     assert said["acts_as"] == {"kind": "visitor", "uid": "tab-ada-0001"}
@@ -140,13 +142,13 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     # Not read, not driven, not listed, not stopped: it is not said to exist.
     assert (
         anonymous_shared_runtime.get(
-            "/api/v1/agents/sessions/thread-ada", headers=bob
+            f"{S()}/{uid('thread-ada')}", headers=bob
         ).status_code
         == 404
     )
     assert (
         anonymous_shared_runtime.post(
-            "/api/v1/agents/sessions/thread-ada/messages",
+            f"{S()}/{uid('thread-ada')}/messages",
             headers=bob,
             json={"text": "What did they say?"},
         ).status_code
@@ -160,16 +162,11 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     )
     assert (
         anonymous_shared_runtime.post(
-            "/api/v1/agents/sessions/thread-ada/stop", headers=bob
+            f"{S()}/{uid('thread-ada')}/stop", headers=bob
         ).status_code
         == 404
     )
-    assert anonymous_shared_runtime.get(
-        "/api/v1/agents/sessions", headers=bob
-    ).json() == {
-        "sessions": [],
-        "has_more": False,
-    }
+    assert anonymous_shared_runtime.get(S(), headers=bob).json() == {"sessions": []}
 
     # Their own, on the same agent, apart.
     own = events_of(
@@ -177,9 +174,9 @@ def test_one_visitor_never_reaches_anothers_session_on_the_same_runtime(
     )
     assert "My secret plan" not in answer_of(own)
     listed = anonymous_shared_runtime.get(
-        "/api/v1/agents/sessions", headers=as_visitor("tab-ada-0001")
+        S(), headers=as_visitor("tab-ada-0001")
     ).json()
-    assert [entry["uid"] for entry in listed["sessions"]] == ["thread-ada"]
+    assert [entry["uid"] for entry in listed["sessions"]] == [uid("thread-ada")]
 
 
 def test_a_token_reaches_the_one_application_it_names(
@@ -212,9 +209,9 @@ def test_nothing_is_kept_so_nothing_is_resumed_or_judged(
     make_example(runtime)
     headers = as_visitor("tab-ada-0001")
     resumed = anonymous_shared_runtime.post(
-        "/api/v1/agents/sessions/gone-0001/resume",
+        f"{S()}/{uid('gone-0001')}/resume",
         headers=headers,
-        json={"agent": "notes-assistant"},
+        json={},
     )
     assert (
         resumed.status_code == 404

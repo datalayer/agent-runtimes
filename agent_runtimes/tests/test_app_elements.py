@@ -12,8 +12,8 @@ import pytest
 from rich.console import Console
 
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
+    AgentspecHost,
     Closed,
     MemoryChannel,
     Message,
@@ -24,12 +24,10 @@ from agent_runtimes.agents import (
 from agent_runtimes.agents.callers import Caller
 from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.agents.terminal import TerminalChannel
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
+from agent_runtimes.tests.test_app_sessions import uid
 
 pytest.importorskip("agentspecs.agents")
-
-
-async def _nothing(_body: Any = None) -> None:
-    return None
 
 
 def runs_app() -> Agent:
@@ -41,7 +39,7 @@ async def opened(channel: Any) -> Any:
     host = AgentspecHost(
         application,
         channel,
-        recorder=AgentRecorder(app=application.spec, send=_nothing),
+        recorder=AgentRecorder(app=application.spec),
     )
     return await host.open()
 
@@ -161,14 +159,14 @@ async def test_over_the_session_api_an_element_is_a_display_with_where_it_shows(
 ):
     application = runs_app()
     app = application.spec
-    live = sessions.LiveSession(
-        uid="session-0018",
+    new_sessions("runs-desk", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="runs-desk",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AgentRecorder(app=app, send=_nothing),
+        uid=uid("session-0018"),
     )
     live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)

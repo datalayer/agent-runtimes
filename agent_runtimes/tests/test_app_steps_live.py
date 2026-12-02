@@ -15,8 +15,8 @@ from pydantic_ai import Agent as PydanticAgent
 from rich.console import Console
 
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
+    AgentspecHost,
     MemoryChannel,
     Step,
     StepDelta,
@@ -25,10 +25,11 @@ from agent_runtimes.agents import (
 from agent_runtimes.agents.agent import local_agent
 from agent_runtimes.agents.callers import Caller
 from agent_runtimes.agents.enforcement import AgentRuleBlockedError
-from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.agents.scaffold import BLANK_PYTHON_AGENT
 from agent_runtimes.agents.terminal import TerminalChannel
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
 from agent_runtimes.tests.test_app_own_code import desk, hosted
+from agent_runtimes.tests.test_app_sessions import uid
 from agent_runtimes.tests.test_apps_guards import scripted
 
 pytest.importorskip("agentspecs.agents")
@@ -108,14 +109,14 @@ async def test_a_step_streams_text_only_and_writes_on() -> None:
 async def test_the_session_api_says_the_step_again_with_what_it_wrote_so_far() -> None:
     application = writer()
     app = application.spec
-    live = sessions.LiveSession(
-        uid="session-0031",
+    new_sessions("sql-writer", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="sql-writer",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AgentRecorder(app=app, send=lambda body: _nothing()),
+        uid=uid("session-0031"),
     )
     live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
@@ -151,10 +152,6 @@ async def test_the_session_api_says_the_step_again_with_what_it_wrote_so_far() -
         ("SELECT 1", True),
     ]
     assert [e["type"] for e in events].count("STEP_STARTED") == 1
-
-
-async def _nothing() -> None:
-    return None
 
 
 async def test_the_terminal_writes_a_step_as_it_comes() -> None:
@@ -289,16 +286,18 @@ async def test_on_a_runtime_a_tool_call_of_the_codes_agent_reaches_the_chat_as_a
         return SessionAgent(app=session.app, agent=agent, session_id=session.uid)
 
     app = application.spec
-    live = sessions.LiveSession(
-        uid="session-0033",
+    new_sessions("order-desk", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="order-desk",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AgentRecorder(app=app, send=lambda body: _nothing()),
+        uid=uid("session-0033"),
     )
-    live.host = AgentspecHost(application, live, recorder=live.recorder, agent_maker=made)
+    live.host = AgentspecHost(
+        application, live, recorder=live.recorder, agent_maker=made
+    )
     live.session = await live.host.open(uid=live.uid)
     queue = live._open_stream()
     await live.host.message(live.session, "Where is order 42?")

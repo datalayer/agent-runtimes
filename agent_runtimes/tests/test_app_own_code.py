@@ -68,12 +68,9 @@ def desk() -> Agent:
     return app
 
 
-def hosted(app: Agent, *turns: Any) -> tuple[AgentspecHost, MemoryChannel, list]:
-    sent: list = []
-
-    async def send(body: dict) -> None:
-        sent.append(body)
-
+def hosted(
+    app: Agent, *turns: Any
+) -> tuple[AgentspecHost, MemoryChannel, AgentRecorder]:
     channel = MemoryChannel()
     spec = app.spec.model_copy(
         update={
@@ -82,13 +79,14 @@ def hosted(app: Agent, *turns: Any) -> tuple[AgentspecHost, MemoryChannel, list]
             )
         }
     )
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1")
     host = AgentspecHost(
         app,
         channel,
         agent=lambda spec: PydanticAgent(scripted(*turns)),
-        recorder=AgentRecorder(app=spec, agentspec_uid="app-1", send=send),
+        recorder=recorder,
     )
-    return host, channel, sent
+    return host, channel, recorder
 
 
 # --- declared in the spec ---------------------------------------------------------
@@ -294,7 +292,7 @@ async def test_a_rule_names_its_tool_by_its_name() -> None:
 
 
 async def test_an_answer_its_check_refuses_is_asked_again_and_recorded() -> None:
-    host, _, sent = hosted(desk(), "It costs $40.", "It is affordable.")
+    host, _, recorder = hosted(desk(), "It costs $40.", "It is affordable.")
     session = await host.open()
     answer = await session.agent.run("How much is it?")
     assert answer.text == "It is affordable."
@@ -302,11 +300,11 @@ async def test_an_answer_its_check_refuses_is_asked_again_and_recorded() -> None
         part.content
         for message in session.agent.history
         for part in message.parts
-        if part.part_kind == "retry-prompt"
+        if part.part_kind == "retry-feedback"
     ]
     assert retried == ["It quoted a price. Answer again without it."]
     await host.recorder.flush(session.uid)
-    checks = [e for body in sent for e in body["entries"] if e["kind"] == "check"]
+    checks = [e for e in recorder.entries if e["kind"] == "check"]
     assert [(e["summary"], e["payload"]["stage"]) for e in checks] == [
         ("It quoted a price.", "post_run")
     ]
@@ -315,14 +313,14 @@ async def test_an_answer_its_check_refuses_is_asked_again_and_recorded() -> None
 async def test_a_tool_call_its_check_refuses_is_stopped() -> None:
     app = desk()
     app.rule("Refund an order", applies_to="refund", behaviour="do_it")
-    host, _, sent = hosted(app, ("refund", {"number": "42", "amount": 500}), "Done.")
+    host, _, recorder = hosted(app, ("refund", {"number": "42", "amount": 500}), "Done.")
     session = await host.open()
     with pytest.raises(
         AgentCheckBlockedError, match="The check small_refunds refused it."
     ):
         await session.agent.run("Refund 500.")
     await host.recorder.flush(session.uid)
-    checks = [e for body in sent for e in body["entries"] if e["kind"] == "check"]
+    checks = [e for e in recorder.entries if e["kind"] == "check"]
     assert [(e["summary"], e["payload"]["stage"]) for e in checks] == [
         ("The check small_refunds refused it.", "in_flight")
     ]

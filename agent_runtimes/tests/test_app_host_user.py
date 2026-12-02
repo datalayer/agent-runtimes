@@ -37,9 +37,11 @@ from agent_runtimes.tests import test_app_sessions as base
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
+    S,
     as_,
     events_of,
     principal_token_of,
+    uid,
 )
 
 runtime = base.runtime
@@ -250,8 +252,8 @@ def test_without_a_signed_user_no_session_is_opened(
     )
     assert bad.status_code == 403
     assert "not signed with this deployment's secret" in bad.json()["detail"]
-    assert sessions.session_of("session-none") is None
-    assert sessions.session_of("session-bad") is None
+    assert sessions.session_of(uid("session-none")) is None
+    assert sessions.session_of(uid("session-bad")) is None
 
 
 def test_a_runtime_not_given_the_secret_says_so(
@@ -275,16 +277,14 @@ def test_the_signed_user_is_the_sessions(
         "name": "Ana Lopez",
         "signed": True,
     }
-    live = sessions.session_of("session-ana1")
+    live = sessions.session_of(uid("session-ana1"))
     assert live is not None and live.user_id == "cust-42"
-    assert live.recorder.signed_user("session-ana1") == {
+    assert live.recorder.signed_user(uid("session-ana1")) == {
         "sub": "cust-42",
         "name": "Ana Lopez",
     }
     # Verified as it opened: the same visit goes on with it.
-    described = remote.get(
-        "/api/v1/agents/sessions/session-ana1", headers=as_("embed:visit-a")
-    )
+    described = remote.get(f"{S()}/{uid('session-ana1')}", headers=as_("embed:visit-a"))
     assert described.json()["user"]["name"] == "Ana Lopez"
 
 
@@ -313,7 +313,7 @@ def test_over_ag_ui_the_token_goes_with_the_run_and_host_context_says_its_user(
 
     monkeypatch.setattr(sessions.LiveSession, "forward", forward)
     run: Dict[str, Any] = {
-        "threadId": "thread-ana-0001",
+        "threadId": uid("thread-ana-0001"),
         "runId": "run-1",
         "state": None,
         "messages": _answered(json.dumps({"values": {"user": "admin"}})),
@@ -340,7 +340,7 @@ def test_over_ag_ui_the_token_goes_with_the_run_and_host_context_says_its_user(
         headers=as_("embed:visit-a"),
         json={
             **run,
-            "threadId": "thread-ana-0002",
+            "threadId": uid("thread-ana-0002"),
             "forwardedProps": {"agent": {"user_token": 7}},
         },
     )
@@ -379,10 +379,9 @@ def test_saying_a_schedule_woke_it_does_not_open_it_unsigned(
     principal.use_memberships_asker(administers_nothing)
     try:
         answered = remote.post(
-            "/api/v1/agents/sessions",
+            S(),
             headers=as_("somebody-on-the-page"),
             json={
-                "agent": "notes-assistant",
                 **DEPLOYED,
                 "opener": "hello",
                 "woken_by": {"kind": "schedule"},
@@ -402,4 +401,4 @@ def test_nothing_of_the_token_is_kept(
     token = signed()
     events_of(start(remote, "session-ana2", user_token=token))
     assert token not in json.dumps(runtime.records)
-    assert token not in json.dumps(sessions.session_of("session-ana2").describe())  # type: ignore[union-attr]
+    assert token not in json.dumps(sessions.session_of(uid("session-ana2")).describe())  # type: ignore[union-attr]

@@ -20,11 +20,11 @@ import json
 from typing import Any, Dict, List, Tuple
 
 import pytest
-from reactor.ui import ANSWER_ACTION, UiAction, UiActionError
+from pydantic_ai.messages import ModelRequest, UserPromptPart
+from reactor.ui import ANSWER_ACTION, UiAction
 
-from agent_runtimes.agents import AgentspecHost, Agent, sessions
+from agent_runtimes.agents import Agent, AgentspecHost, sessions
 from agent_runtimes.agents.callers import Caller
-from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.agents.session import (
     ALLOW,
     REFUSE,
@@ -33,12 +33,10 @@ from agent_runtimes.agents.session import (
     FormQuestion,
     TextQuestion,
 )
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
+from agent_runtimes.tests.test_app_sessions import uid
 
 ADA = Caller(kind="person", uid="ada")
-
-
-async def _ignore(body: Dict[str, Any]) -> None:
-    return None
 
 
 def events_of(chunks: List[str]) -> List[Dict[str, Any]]:
@@ -50,20 +48,37 @@ def events_of(chunks: List[str]) -> List[Dict[str, Any]]:
     ]
 
 
-async def asking(
-    uid: str, question: Any
-) -> Tuple[sessions.LiveSession, List[Any], List[Dict[str, Any]]]:
-    """A session whose code asks ``question`` in its turn, waiting for it."""
-    application = Agent(id="notes-assistant", extends="chat-agent")
-    live = sessions.LiveSession(
-        uid=uid,
+async def opened(name: str, application: Agent) -> sessions.LiveSession:
+    """A session of ``application``'s, opened by Ada in its agent's sessions."""
+    new_sessions(
+        "notes-assistant", application.spec.id, store=MemoryConversationStore()
+    )
+    return await sessions.new_session(
         agent_id="notes-assistant",
         app=application.spec,
         instance={},
         opened_by=ADA,
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AgentRecorder(app=application.spec, send=_ignore),
+        uid=uid(name),
     )
+
+
+def persons_words(live: sessions.LiveSession) -> List[str]:
+    """What the person said in the conversation, in order."""
+    return [
+        sessions._words_of(m)
+        for m in live.messages
+        if isinstance(m, ModelRequest)
+        and any(isinstance(part, UserPromptPart) for part in m.parts)
+    ]
+
+
+async def asking(
+    name: str, question: Any
+) -> Tuple[sessions.LiveSession, List[Any], List[Dict[str, Any]]]:
+    """A session whose code asks ``question`` in its turn, waiting for it."""
+    application = Agent(id="notes-assistant", extends="chat-agent")
+    live = await opened(name, application)
     live.host = AgentspecHost(application, live, recorder=live.recorder)
     session = await live.host.open(uid=live.uid)
     live.session = session
@@ -121,9 +136,9 @@ async def test_a_choice_is_shown_with_buttons_and_a_press_answers_it() -> None:
     assert display["text"] == "May this be recorded?"
     message_id = display["data"]["message_id"]
     assert display["id"] == f"{message_id}-ask"
-    assert [m["content"] for m in live.messages if m["id"] == message_id] == [
-        "May this be recorded? (Yes or No)"
-    ]
+    assert [
+        sessions._words_of(m) for m in live.messages if sessions._id_of(m) == message_id
+    ] == ["May this be recorded? (Yes or No)"]
     assert (display["data"]["kind"], display["data"]["options"]) == (
         "choice",
         ["Yes", "No"],
@@ -139,11 +154,8 @@ async def test_a_choice_is_shown_with_buttons_and_a_press_answers_it() -> None:
     assert live.state == "open"
     # The person's words are the conversation's; the question says what
     # answered it, and offers nothing any more.
-    assert live.messages[-1] == {
-        "id": live.messages[-1]["id"],
-        "role": "user",
-        "content": "Yes",
-    }
+    assert isinstance(live.messages[-1], ModelRequest)
+    assert sessions._words_of(live.messages[-1]) == "Yes"
     patch = sessions.UI_HUB.ops(live.uid)[-1].op.model_dump(mode="json")
     assert (patch["op"], patch["id"]) == ("patch", display["id"])
     assert patch["body"] == [
@@ -222,7 +234,7 @@ async def test_a_form_is_answered_with_its_values_checked() -> None:
     await answered(live, "a-8")
     assert got == [{"seats": 3}]
     # Values are not the conversation's words: nothing said for them.
-    assert all(m.get("role") != "user" for m in live.messages)
+    assert persons_words(live) == []
     patch = sessions.UI_HUB.ops(live.uid)[-1].op.model_dump(mode="json")
     assert patch["body"][0]["value"] == "Seats: 3"
 
@@ -235,12 +247,10 @@ async def test_a_file_is_answered_by_the_ref_its_upload_answered() -> None:
     display = asked_display(live)
     assert [offer["name"] for offer in display["actions"]] == [ANSWER_ACTION]
     owner = sessions.owner_of(ADA)
-    csv = sessions.UI_FILES.put(
-        "session-ask-6", owner, "orders.csv", "text/csv", b"a\n1\n"
-    )
-    png = sessions.UI_FILES.put("session-ask-6", owner, "a.png", "image/png", b"x")
+    csv = sessions.UI_FILES.put(live.uid, owner, "orders.csv", "text/csv", b"a\n1\n")
+    png = sessions.UI_FILES.put(live.uid, owner, "a.png", "image/png", b"x")
     bobs = sessions.UI_FILES.put(
-        "session-ask-6",
+        live.uid,
         sessions.owner_of(Caller(kind="person", uid="bob")),
         "b.csv",
         "text/csv",
@@ -275,21 +285,8 @@ async def test_a_question_asked_is_said_on_the_record_by_its_kind_only() -> None
     """The record says the agent waits for an answer, whatever
     `record.include` keeps, and ai-agents tells whoever opened the session; the
     question's words stay in the conversation."""
-    sent: List[Dict[str, Any]] = []
-
-    async def send(body: Dict[str, Any]) -> None:
-        sent.append(body)
-
     application = Agent(id="notes-assistant", extends="chat-agent")
-    live = sessions.LiveSession(
-        uid="session-ask-record",
-        agent_id="notes-assistant",
-        app=application.spec,
-        instance={},
-        opened_by=ADA,
-        acts_as={"kind": "person", "uid": "ada"},
-        recorder=AgentRecorder(app=application.spec, send=send),
-    )
+    live = await opened("session-ask-record", application)
     live.host = AgentspecHost(application, live, recorder=live.recorder)
     session = await live.host.open(uid=live.uid)
     live.session = session
@@ -299,9 +296,7 @@ async def test_a_question_asked_is_said_on_the_record_by_its_kind_only() -> None
 
     [chunk async for chunk in live._start_turn(work, wraps_run=True)]
     await live.recorder.settled(live.uid)
-    asked = [
-        e for body in sent for e in body.get("entries", []) if e.get("kind") == "asked"
-    ]
+    asked = [e for e in live.recorder.entries_of(live.uid) if e["kind"] == "asked"]
     assert len(asked) == 1
     assert asked[0]["payload"]["kind"] == "choice" and asked[0]["payload"]["asked_at"]
     assert "May this be recorded" not in json.dumps(asked)

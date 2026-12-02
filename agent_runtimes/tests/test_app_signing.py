@@ -31,6 +31,11 @@ from agent_runtimes.agents.saving import (
     signature,
     signed,
 )
+from agent_runtimes.sessions import (
+    MemoryConversationStore,
+    forget_sessions,
+    new_sessions,
+)
 from agent_runtimes.specs.actions import SERVER_ACTIONS
 from agent_runtimes.types import AgentSpec, ServerActionsSpec
 
@@ -107,10 +112,7 @@ class Run:
 
 
 def recorder_for(app: AgentSpec) -> AgentRecorder:
-    async def nothing(body: Dict[str, Any]) -> None:
-        return None
-
-    return AgentRecorder(app=app, send=nothing)
+    return AgentRecorder(app=app)
 
 
 def test_the_catalogue_says_which_argument_a_tool_sends_its_words_in() -> None:
@@ -257,9 +259,10 @@ def test_a_person_is_named_from_the_token_iam_accepted_and_never_by_uid(
     assert (caller.kind, caller.uid, caller.name) == ("person", "u-ana", "Ana Lopez")
 
 
-def test_the_session_it_opens_keeps_who_opened_it_by_name() -> None:
+async def test_the_session_it_opens_keeps_who_opened_it_by_name() -> None:
     app = desk()
-    live = sessions.new_session(
+    new_sessions("help-desk-i10", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="help-desk-i10",
         app=app,
         instance={},
@@ -272,7 +275,7 @@ def test_the_session_it_opens_keeps_who_opened_it_by_name() -> None:
     finally:
         sessions._SESSIONS.pop(live.uid, None)
     # An embed's visitor is nobody known, by uid or by name.
-    visit = sessions.new_session(
+    visit = await sessions.new_session(
         agent_id="help-desk-i10",
         app=app,
         instance={},
@@ -283,6 +286,7 @@ def test_the_session_it_opens_keeps_who_opened_it_by_name() -> None:
         assert visit.recorder.acts_for(visit.uid) == ""
     finally:
         sessions._SESSIONS.pop(visit.uid, None)
+        forget_sessions("help-desk-i10")
 
 
 def test_the_host_s_user_comes_first_then_who_opened_it() -> None:

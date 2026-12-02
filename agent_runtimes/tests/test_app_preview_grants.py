@@ -49,12 +49,14 @@ from agent_runtimes.agents.record import (
 )
 from agent_runtimes.routes import agents
 from agent_runtimes.routes.agui import register_agui_agent
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
 
 runtime = sessions_api.runtime
 remote = sessions_api.remote
 events_of = sessions_api.events_of
 answer_of = sessions_api.answer_of
 as_ = sessions_api.as_
+S = sessions_api.S
 
 DESK = {
     "schema": "agent/v1",
@@ -160,12 +162,15 @@ def _make(
         agentspec_uid=str(instance.get("agentspec_uid") or ""),
         deployment_uid="",
         version=int(instance.get("version") or 0),
-        send=_kept,
     )
+    # Its sessions, kept in memory for the test.
+    kept = new_sessions(agent_id, app.id, store=MemoryConversationStore())
     model = ReachesSpaces(["support", "finance"])
     # Without its rules: the tool is the test's, and what it reaches is
     # Spacer's to say, by the token it carries.
-    agent = Agent(FunctionModel(model, stream_function=model.stream))
+    agent = Agent(
+        FunctionModel(model, stream_function=model.stream), capabilities=[kept]
+    )
     carried: List[str] = []
 
     @agent.tool_plain
@@ -186,19 +191,15 @@ def _make(
     return carried
 
 
-async def _kept(body: Dict[str, Any]) -> None:
-    return None
-
-
 def test_a_previews_run_carries_the_narrowed_token_and_an_ungranted_space_is_refused(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
     carried = _make("support-desk", DESK, {"agentspec_uid": "app-1"}, ai_agents)
     started = events_of(
         remote.post(
-            "/api/v1/agents/sessions",
+            S("support-desk"),
             headers=as_("ada"),
-            json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
+            json={"agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     # Asked with the person's token, for the Spaces the agent spec it runs grants.
@@ -232,9 +233,9 @@ def test_no_grant_reaches_no_space(
     carried = _make("support-desk", plain, {"agentspec_uid": "app-1"}, ai_agents)
     started = events_of(
         remote.post(
-            "/api/v1/agents/sessions",
+            S("support-desk"),
             headers=as_("ada"),
-            json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
+            json={"agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     assert ai_agents.asked[0][1]["permissions"]["spaces"] == []
@@ -266,9 +267,9 @@ def test_its_companies_are_asked_for_with_its_spaces(
     _make("support-desk", shop, {"agentspec_uid": "app-1"}, ai_agents)
     events_of(
         remote.post(
-            "/api/v1/agents/sessions",
+            S("support-desk"),
             headers=as_("ada"),
-            json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
+            json={"agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     asked = ai_agents.asked[0][1]
@@ -316,9 +317,9 @@ def test_its_businesses_and_merchants_are_asked_for_too(
     _make("support-desk", desk, {"agentspec_uid": "app-1"}, ai_agents)
     events_of(
         remote.post(
-            "/api/v1/agents/sessions",
+            S("support-desk"),
             headers=as_("ada"),
-            json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
+            json={"agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     asked = ai_agents.asked[0][1]
@@ -355,9 +356,9 @@ def test_without_its_token_a_preview_runs_nothing(
     carried = _make("support-desk", DESK, {"agentspec_uid": "app-1"}, ai_agents)
     ai_agents.refuse = "ai-agents gave the Preview of app-1 no token (403): A Preview is tried by the owner and the editors of its agent, with their own token."
     refused = remote.post(
-        "/api/v1/agents/sessions",
+        S("support-desk"),
         headers=as_("bob"),
-        json={"agent": "support-desk", "agentspec_uid": "app-1", "opener": "Look"},
+        json={"agentspec_uid": "app-1", "opener": "Look"},
     )
     assert refused.status_code == 403
     assert "owner and the editors" in refused.json()["detail"]
@@ -369,9 +370,9 @@ def test_an_application_not_on_datalayer_is_not_previewed_with_a_persons_token(
 ) -> None:
     _make("support-desk", DESK, {}, ai_agents)
     refused = remote.post(
-        "/api/v1/agents/sessions",
+        S("support-desk"),
         headers=as_("ada"),
-        json={"agent": "support-desk", "opener": "Look"},
+        json={"opener": "Look"},
     )
     assert refused.status_code == 403
     assert "save it first" in refused.json()["detail"]

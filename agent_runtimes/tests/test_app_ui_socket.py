@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Any, Dict, List, Tuple
+from typing import Any, List, Tuple
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,11 +25,12 @@ from starlette.websockets import WebSocketDisconnect
 
 from agent_runtimes.agents import AgentspecHost, Agent, sessions
 from agent_runtimes.agents.callers import Caller
-from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
     remote,
     runtime,
+    uid,
 )
 
 
@@ -43,11 +44,7 @@ SOCKET = "/api/v1/agents/ui"
 PROTOCOL = "reactor.ui.v1"
 
 
-async def _ignore(body: Dict[str, Any]) -> None:
-    return None
-
-
-def held(uid: str) -> Tuple[sessions.LiveSession, List[Any]]:
+def held(name: str) -> Tuple[sessions.LiveSession, List[Any]]:
     """A session of ada's held here, whose answer shows a button."""
     application = Agent(id="notes-assistant", extends="chat-agent")
     pressed: List[Any] = []
@@ -57,18 +54,20 @@ def held(uid: str) -> Tuple[sessions.LiveSession, List[Any]]:
         pressed.append(payload.model_dump())
         await session.send("Again.")
 
-    live = sessions.LiveSession(
-        uid=uid,
-        agent_id="notes-assistant",
-        app=application.spec,
-        instance={},
-        opened_by=Caller(kind="person", uid="ada"),
-        acts_as={"kind": "person", "uid": "ada"},
-        recorder=AgentRecorder(app=application.spec, send=_ignore),
+    new_sessions(
+        "notes-assistant", application.spec.id, store=MemoryConversationStore()
     )
-    live.host = AgentspecHost(application, live, recorder=live.recorder)
 
-    async def opened() -> None:
+    async def opened() -> sessions.LiveSession:
+        live = await sessions.new_session(
+            agent_id="notes-assistant",
+            app=application.spec,
+            instance={},
+            opened_by=Caller(kind="person", uid="ada"),
+            acts_as={"kind": "person", "uid": "ada"},
+            uid=uid(name),
+        )
+        live.host = AgentspecHost(application, live, recorder=live.recorder)
         live.session = await live.host.open(uid=live.uid)
         live._open_stream()
         await live.session.send(
@@ -81,9 +80,9 @@ def held(uid: str) -> Tuple[sessions.LiveSession, List[Any]]:
             ],
         )
         live._end_stream()
+        return live
 
-    asyncio.run(opened())
-    sessions._SESSIONS[uid] = live
+    live = asyncio.run(opened())
     return live, pressed
 
 
@@ -192,9 +191,9 @@ def test_two_tabs_on_one_session_each_receive_every_op(
 @pytest.mark.parametrize(
     ("token", "scope", "code"),
     [
-        ("expired", "session-ws-003", 4401),
-        ("bob", "session-ws-003", 4403),
-        ("ada", "session-not-here", 4403),
+        ("expired", uid("session-ws-003"), 4401),
+        ("bob", uid("session-ws-003"), 4403),
+        ("ada", uid("session-not-here"), 4403),
     ],
 )
 def test_a_hello_that_is_not_the_sessions_is_refused(

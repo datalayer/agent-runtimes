@@ -24,9 +24,11 @@ from agent_runtimes.tests import test_app_sessions as base
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
+    S,
     Said,
     as_,
     events_of,
+    uid,
 )
 
 # The session API's own fixtures: an agent made as the platform makes one,
@@ -95,12 +97,11 @@ def embedded(
 
 def start(remote: TestClient, who: str, session: str, **body: Any) -> Any:
     return remote.post(
-        "/api/v1/agents/sessions",
+        S(),
         headers=as_(who),
         json={
-            "agent": "notes-assistant",
             "deployment_uid": "dep-1",
-            "session": session,
+            "session_uid": uid(session),
             "opener": "Hello",
             **body,
         },
@@ -137,23 +138,20 @@ def test_one_visit_never_reaches_anothers_session(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     events_of(start(remote, "embed:visit-a", "session-visa"))
     other = as_("embed:visit-b")
-    assert (
-        remote.get("/api/v1/agents/sessions/session-visa", headers=other).status_code
-        == 404
-    )
+    assert remote.get(f"{S()}/{uid('session-visa')}", headers=other).status_code == 404
     assert (
         remote.post(
-            "/api/v1/agents/sessions/session-visa/messages",
+            f"{S()}/{uid('session-visa')}/messages",
             headers=other,
             json={"text": "What did they ask?"},
         ).status_code
         == 404
     )
-    listed = remote.get("/api/v1/agents/sessions", headers=other)
+    listed = remote.get(S(), headers=other)
     assert listed.status_code != 200 or listed.json()["sessions"] == []
     # The same visit, with a renewed token for it, goes on.
     again = remote.post(
-        "/api/v1/agents/sessions/session-visa/messages",
+        f"{S()}/{uid('session-visa')}/messages",
         headers=as_("embed:visit-a"),
         json={"text": "And then?"},
     )
@@ -165,9 +163,9 @@ def test_an_embed_never_opens_a_preview(
 ) -> None:
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2})
     refused = remote.post(
-        "/api/v1/agents/sessions",
+        S(),
         headers=as_("embed:visit-a"),
-        json={"agent": "notes-assistant", "opener": "Hello"},
+        json={"opener": "Hello"},
     )
     assert refused.status_code == 403
     assert refused.json()["detail"] == (
@@ -191,9 +189,9 @@ def test_an_embed_reaches_nothing_beyond_its_session(
     embed = as_("embed:visit-a")
     # Not resumed from a record that names nobody.
     resumed = remote.post(
-        "/api/v1/agents/sessions/session-gone/resume",
+        f"{S()}/{uid('session-gone')}/resume",
         headers=embed,
-        json={"agent": "notes-assistant"},
+        json={},
     )
     assert resumed.status_code == 404
     assert "only while this runtime holds it" in resumed.json()["detail"]
@@ -232,23 +230,21 @@ def test_the_page_an_embed_is_on_is_said_to_ai_agents(
     opening.use_opener(opens)
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     on_host = remote.post(
-        "/api/v1/agents/sessions",
+        S(),
         headers={**as_("embed:visit-a"), "Origin": "https://host.example"},
         json={
-            "agent": "notes-assistant",
             "deployment_uid": "dep-1",
-            "session": "session-host",
+            "session_uid": uid("session-host"),
             "opener": "Hello",
         },
     )
     assert on_host.status_code == 200, on_host.text
     elsewhere = remote.post(
-        "/api/v1/agents/sessions",
+        S(),
         headers={**as_("embed:visit-a"), "Origin": "https://other.example"},
         json={
-            "agent": "notes-assistant",
             "deployment_uid": "dep-1",
-            "session": "session-other",
+            "session_uid": uid("session-other"),
             "opener": "Hello",
         },
     )
@@ -269,20 +265,20 @@ def test_a_visit_reads_its_thread_again_after_a_reload(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     events_of(start(remote, "embed:visit-a", "session-visa"))
     thread = remote.get(
-        "/api/v1/agents/sessions/session-visa/messages", headers=as_("embed:visit-a")
+        f"{S()}/{uid('session-visa')}/messages", headers=as_("embed:visit-a")
     )
     assert thread.status_code == 200, thread.text
     body = thread.json()
-    assert body["uid"] == "session-visa"
+    assert body["uid"] == uid("session-visa")
     roles = [message["role"] for message in body["messages"]]
     assert roles[0] == "user" and "assistant" in roles
     assert body["messages"][0]["content"].startswith("Hello")
     assert all(message["id"] for message in body["messages"])
     other = remote.get(
-        "/api/v1/agents/sessions/session-visa/messages", headers=as_("embed:visit-b")
+        f"{S()}/{uid('session-visa')}/messages", headers=as_("embed:visit-b")
     )
     assert other.status_code == 404
     gone = remote.get(
-        "/api/v1/agents/sessions/session-gone/messages", headers=as_("embed:visit-a")
+        f"{S()}/{uid('session-gone')}/messages", headers=as_("embed:visit-a")
     )
     assert gone.status_code == 404
