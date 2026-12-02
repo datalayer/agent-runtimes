@@ -188,7 +188,7 @@ def place_of_address(address: str, *, server: Optional[str] = None, token: str =
         parsed = parse_address(address)
     except NotAnAddress as wrong:
         raise SessionsRefused(str(wrong)) from None
-    if server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None:
+    if _on_a_runtime(server):
         return runtime_place(server or "", parsed.agent_uid, token)
     if parsed.agent_uid in set(local_agent_uids().values()):
         return local_place(parsed.agent_uid)
@@ -215,6 +215,44 @@ def place_of_address(address: str, *, server: Optional[str] = None, token: str =
 def _place_of_row(row: Any, token: str) -> Any:
     """The place a listed session is acted on."""
     return place_of_address(row.session_address, token=token)
+
+
+def _on_a_runtime(server: Optional[str]) -> bool:
+    """Whether the verbs act on a runtime (named, in the environment, or a test's client)."""
+    return bool(server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None)
+
+
+def runtime_agent_uid(server: Optional[str], agent: str, token: str = "") -> str:
+    """The ULID of an agent on a runtime, given its ULID or its agentspec id
+    (asked of the runtime's ``GET /api/v1/runtime-agents``).
+
+    Raises
+    ------
+    SessionsRefused
+        When the runtime serves no such agent, or does not answer.
+    """
+    from agent_runtimes.sessions.remote import (
+        AgentNotFound,
+        agent_uid_at,
+        agent_uid_of_listing,
+    )
+    from agent_runtimes.utils.ulid import is_ulid
+
+    if not agent:
+        raise SessionsRefused("Name the agent: --agent <ulid|agentspec>.")
+    if is_ulid(agent.upper()):
+        return agent.upper()
+    base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
+    try:
+        if _clients["make"] is not None:
+            listing = _clients["make"](base).request("GET", "/api/v1/runtime-agents").json()
+            found = agent_uid_of_listing(listing.get("agents"), agent)
+            if not found:
+                raise AgentNotFound(f"The runtime serves no agent {agent!r} with sessions.")
+            return found
+        return agent_uid_at(base, agent, headers=_headers(token))
+    except AgentNotFound as missing:
+        raise SessionsRefused(str(missing)) from None
 
 
 def _run(coro: Any) -> Any:
@@ -579,28 +617,11 @@ def sessions(
 
 def _listed_rows(local: bool, cloud: bool, agent: str, server: Optional[str]) -> List[Dict[str, Any]]:
     """What `ls` lists, as sessions are described."""
-    if server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None:
+    if _on_a_runtime(server):
         # A runtime's own sessions, of the agent named (an agentspec id or a ULID).
-        from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_of_listing
-        from agent_runtimes.utils.ulid import is_ulid
-
         if not agent:
             raise SessionsRefused("With --server, name the agent: --agent <ulid|agentspec>.")
-        agent_uid = agent.upper()
-        if not is_ulid(agent_uid):
-            base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
-            from agent_runtimes.sessions.remote import agent_uid_at
-
-            try:
-                if _clients["make"] is not None:
-                    listing = _clients["make"](base).request("GET", "/api/v1/runtime-agents").json()
-                    agent_uid = agent_uid_of_listing(listing.get("agents"), agent)
-                else:
-                    agent_uid = agent_uid_at(base, agent, headers=_headers(_token()))
-            except AgentNotFound as missing:
-                raise SessionsRefused(str(missing)) from None
-            if not agent_uid:
-                raise SessionsRefused(f"The runtime serves no agent {agent!r} with sessions.")
+        agent_uid = runtime_agent_uid(server, agent, _token())
         return _run(runtime_place(server or "", agent_uid, _token()).list())
     token = "" if local else _token()
     rows = every_session(token)
@@ -693,17 +714,8 @@ def new(
     """
     _quiet()
     try:
-        if server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None:
-            from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_at
-            from agent_runtimes.utils.ulid import is_ulid
-
-            agent_uid = agent.upper() if is_ulid(agent.upper()) else ""
-            if not agent_uid:
-                base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
-                try:
-                    agent_uid = agent_uid_at(base, agent, headers=_headers(_token()))
-                except AgentNotFound as missing:
-                    raise SessionsRefused(str(missing)) from None
+        if _on_a_runtime(server):
+            agent_uid = runtime_agent_uid(server, agent, _token())
             opened = _run(runtime_place(server or "", agent_uid, _token()).open(title=title))
         else:
             opened = _run(local_place(agent).open(title=title))
@@ -875,18 +887,8 @@ def import_(
         return
     session_uid = str(exported["session_uid"])
     try:
-        if server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None:
-            from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_at
-            from agent_runtimes.utils.ulid import is_ulid
-
-            agent_uid = agent.upper() if is_ulid(agent.upper()) else ""
-            if not agent_uid:
-                base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
-                try:
-                    agent_uid = agent_uid_at(base, agent, headers=_headers(_token()))
-                except AgentNotFound as missing:
-                    raise SessionsRefused(str(missing)) from None
-            place = runtime_place(server or "", agent_uid, _token())
+        if _on_a_runtime(server):
+            place = runtime_place(server or "", runtime_agent_uid(server, agent, _token()), _token())
         else:
             place = local_place(agent)
         imported = _run(place.import_(session_uid, exported, replace=replace))

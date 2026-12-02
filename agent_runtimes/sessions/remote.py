@@ -52,17 +52,20 @@ def agent_uid_at(
         When the runtime lists no such agent, or one without a ULID.
     """
     url = f"{base.rstrip('/')}/api/v1/runtime-agents"
-    if get is not None:
-        response = get(url, headers=dict(headers or {}), timeout=timeout)
-    else:
-        import httpx
+    try:
+        if get is not None:
+            response = get(url, headers=dict(headers or {}), timeout=timeout)
+        else:
+            import httpx
 
-        http = client or httpx.Client(timeout=timeout)
-        try:
-            response = http.get(url, headers=dict(headers or {}))
-        finally:
-            if client is None:
-                http.close()
+            http = client or httpx.Client(timeout=timeout)
+            try:
+                response = http.get(url, headers=dict(headers or {}))
+            finally:
+                if client is None:
+                    http.close()
+    except Exception as error:  # noqa: BLE001 - no runtime there: one sentence, never a traceback
+        raise AgentNotFound(f"No runtime answers at {base}: {error}") from None
     if response.status_code >= 300:
         raise AgentNotFound(
             f"The runtime's agents could not be listed ({response.status_code}): {response.text[:200]}"

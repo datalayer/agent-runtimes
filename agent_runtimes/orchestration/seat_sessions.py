@@ -85,10 +85,6 @@ async def _resumed(live: Any) -> None:
     """
     from ..agents.sessions import run_hooks
 
-    if live.state == "ended":
-        raise SeatRefused(
-            f"Session {live.uid} ended; an ended session is not resumed — clone it to go on from it."
-        )
     held = not live.resumed
     live.state = "open"
     live.turn = "idle"
@@ -290,10 +286,6 @@ async def seat_run(
                 )
             if live.state == "paused":
                 await _resumed(live)
-            elif live.state == "ended":
-                raise SeatRefused(
-                    f"Session {uid} ended; an ended session is not resumed — clone it to go on from it."
-                )
         elif uid:
             live = await held_from_store(
                 agent_id=agent_id or bound or "seat",

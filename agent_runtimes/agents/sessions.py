@@ -174,6 +174,7 @@ from agent_runtimes.sessions import (
     sessions_of,
     turns_of,
 )
+from agent_runtimes.sessions import events as session_events
 from agent_runtimes.sessions.capability import ulid_or_refused
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
@@ -782,6 +783,8 @@ class LiveSession:
     """What its last run asked of the page, and what failed in the turn (`page_tools`)."""
     _unsaved: bool = field(default=False, init=False, repr=False)
     """Whether `history` holds messages the store does not: said by its code, saved as the turn ends."""
+    _originals: Dict[int, Any] = field(default_factory=dict, init=False, repr=False)
+    """The stored message behind each one `_stamped` with the agent that had its turn, by id."""
     _forwarded: bool = field(default=False, init=False, repr=False)
     """Whether an agent's run saved the conversation through the store: `history` is loaded again as the turn ends."""
 
@@ -1126,6 +1129,9 @@ class LiveSession:
             "runs_on": dict(self.runs_on),
             "remembered_turns": self.remembered_turns,
             "python": self.written_in_python,
+            # Which agent had each of the person's turns: a swap back compares
+            # its own spans (`_stamped`).
+            "turn_agents": self._turn_agents(),
             # Which process holds it, on a runtime started by hand: a listing
             # of this machine's sessions tells an open one from one whose
             # process is gone (`agent.paused`).
@@ -1136,6 +1142,69 @@ class LiveSession:
             ),
         }
 
+    def _turn_agents(self) -> List[str]:
+        """The agent that had each of the person's turns, in order: as the
+        messages say it, else as the details kept it, else the one bound now.
+        """
+        kept = list((self.info.metadata or {}).get("turn_agents") or [])
+        said: List[str] = []
+        for index, message in enumerate(
+            m
+            for m in self.history.messages
+            if isinstance(m, ModelRequest)
+            and any(isinstance(part, UserPromptPart) for part in m.parts)
+        ):
+            tagged = str((getattr(message, "metadata", None) or {}).get("agent") or "")
+            said.append(
+                tagged or (kept[index] if index < len(kept) else self.agent_spec)
+            )
+        return said
+
+    def _stamped(self, messages: List[Any], agents: List[str]) -> List[Any]:
+        """The messages, each of the person's turns tagged with the agent that
+        had it (``metadata.agent``) when the store's copy says none: a copy,
+        the stored message kept behind it for the next save.
+        """
+        from dataclasses import replace as replaced
+
+        self._originals = {}
+        stamped: List[Any] = []
+        turn = 0
+        for message in messages:
+            if isinstance(message, ModelRequest) and any(
+                isinstance(part, UserPromptPart) for part in message.parts
+            ):
+                metadata = dict(getattr(message, "metadata", None) or {})
+                if not metadata.get("agent"):
+                    # A turn the details knew, by the agent that had it; a new
+                    # one, by the agent bound now.
+                    had = agents[turn] if turn < len(agents) else self.agent_spec
+                    copy = replaced(message, metadata={**metadata, "agent": had})
+                    self._originals[id(copy)] = message
+                    message = copy
+                turn += 1
+            stamped.append(message)
+        return stamped
+
+    def _unstamped(self) -> Conversation:
+        """`history` as the store knows it: the stamped turns replaced by the stored messages."""
+        from dataclasses import replace as replaced
+
+        return replaced(
+            self.history,
+            messages=[
+                self._originals.get(id(message), message)
+                for message in self.history.messages
+            ],
+        )
+
+    async def _reload(self) -> None:
+        """`history` loaded again from the store, its turns tagged."""
+        agents = self._turn_agents()
+        loaded = await self.sessions.conversation(self.uid)
+        loaded.messages = self._stamped(list(loaded.messages), agents)
+        self.history = loaded
+
     async def _sync(self) -> None:
         """The store brought up to date with the session: the conversation
         loaded again after an agent's run saved it, saved when its code said
@@ -1144,11 +1213,14 @@ class LiveSession:
         try:
             if self._forwarded:
                 self._forwarded = False
-                self.history = await self.sessions.conversation(self.uid)
+                await self._reload()
                 self._unsaved = False
             if self._unsaved:
                 self._unsaved = False
-                self.info = await self.sessions.save(self.history)
+                saved = self._unstamped()
+                self.info = await self.sessions.save(saved)
+                self.history.revision = saved.revision
+                self.history.new_message_index = saved.new_message_index
             if self.title != self.info.title:
                 self.info = await self.sessions.rename(self.uid, self.title)
             details = self._kept_details()
@@ -1396,6 +1468,7 @@ class LiveSession:
         self.turn = "running"
         # The caller's token, set by the route: what they allow is read with it.
         token = get_request_user_jwt() or ""
+        turns_before = self.turns
 
         async def runner() -> None:
             """The turn, framed, its failure said on the stream."""
@@ -1428,6 +1501,7 @@ class LiveSession:
             if host_visitor:
                 enter_visitor_run(f"host:{self.opened_by.visit}:{self.opened_by.uid}")
             cancelled = False
+            failed = ""
             try:
                 if wraps_run:
                     self.emit(RunStartedEvent(thread_id=self.uid, run_id=self._run_id))
@@ -1438,7 +1512,8 @@ class LiveSession:
                 cancelled = True
                 raise
             except (SessionRefused, InvalidAnswer) as refused:
-                self.emit(RunErrorEvent(message=redact(str(refused))))
+                failed = redact(str(refused))
+                self.emit(RunErrorEvent(message=failed))
             except Exception as error:  # noqa: BLE001 - said on the stream
                 # Said, and logged, with any credential in it withheld.
                 logger.error(
@@ -1446,9 +1521,8 @@ class LiveSession:
                     self.uid,
                     redact("".join(traceback.format_exception(error))),
                 )
-                self.emit(
-                    RunErrorEvent(message=f"The turn failed: {redact(str(error))}")
-                )
+                failed = f"The turn failed: {redact(str(error))}"
+                self.emit(RunErrorEvent(message=failed))
             finally:
                 self._question = None
                 self._answer = None
@@ -1467,10 +1541,38 @@ class LiveSession:
                             self.uid,
                             refused.reason,
                         )
+                    # What the platform is told of the turn (`sessions.events`).
+                    self._turn_events(failed, turns_before, token)
                 self._end_stream()
 
         self._task = asyncio.get_running_loop().create_task(runner())
         return self._drain(queue, head)
+
+    def _turn_events(self, failed: str, turns_before: int, bearer: str) -> None:
+        """The events of a turn that ended: ``run.failed`` with the sentence,
+        else ``run.finished`` and, when the person had a turn, ``turn.completed``
+        with its number, the usage so far and the title.
+        """
+        if self.turn == "waiting":
+            # The run ended on a question: `ask` said so.
+            return
+        if failed:
+            session_events.emit(
+                self.address, "run.failed", bearer=bearer, error=failed, run=self._run_id
+            )
+            return
+        session_events.emit(
+            self.address, "run.finished", bearer=bearer, run=self._run_id
+        )
+        if self.turns > turns_before:
+            session_events.emit(
+                self.address,
+                "turn.completed",
+                bearer=bearer,
+                turn=self.turns,
+                usage=dict(self.info.usage),
+                **({"title": self.title} if self.title else {}),
+            )
 
     # --- the code's channel --------------------------------------------------------
 
@@ -1795,9 +1897,17 @@ class LiveSession:
             )
         )
         self.turn = "waiting"
-        # Its record says it waits: whoever opened it is told.
+        # Its record says it waits, and the platform is told: whoever opened
+        # it sees it needs their answer.
         self.recorder.start(self.uid)
         self.recorder.asked(self.uid, question_of(question).get("kind", ""))
+        session_events.emit(
+            self.address,
+            "question.asked",
+            bearer=get_request_user_jwt() or "",
+            question=question_of(question),
+            run=self._run_id,
+        )
         self._end_stream()
         return await future
 
@@ -1833,6 +1943,14 @@ class LiveSession:
         self._question = None
         self._answer = None
         self.emit(RunStartedEvent(thread_id=self.uid, run_id=self._run_id))
+        if question is not None:
+            session_events.emit(
+                self.address,
+                "question.answered",
+                bearer=get_request_user_jwt() or "",
+                question=question_of(question),
+                run=self._run_id,
+            )
         future.set_result(answer)
         return self._drain(queue, head)
 
@@ -3041,12 +3159,15 @@ class LiveSession:
 
 def scope_of(caller: Caller) -> str:
     """Whose a session is in the store: a person's or a host's by their uid;
-    anybody else's by their kind and uid (an embed's visitor, a visitor not
-    signed in, a principal); the machine itself ``local``.
+    an embed's or a host's visitor by their visit (one visit never reaches
+    another's); anybody else's by their kind and uid (a visitor not signed
+    in, a principal); the machine itself ``local``.
     """
     if caller.kind in ("person", "host"):
         return str(caller.uid or "")
-    return f"{caller.kind}:{caller.uid}" if caller.uid else str(caller.kind)
+    visit = str(getattr(caller, "visit", "") or "")
+    said = f"{caller.kind}:{caller.uid}" if caller.uid else str(caller.kind)
+    return f"{said}:{visit}" if visit else said
 
 
 def scope_for(caller: Caller) -> Optional[str]:

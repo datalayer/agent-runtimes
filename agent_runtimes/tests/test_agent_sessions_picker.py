@@ -195,9 +195,7 @@ def test_two_groups_every_state_and_a_filter(files: Path) -> None:
     assert picker.LEGEND in " ".join(drawn)
     for word in (
         "Enter: resume",
-        "Ctrl-P: pause",
-        "Ctrl-E: end",
-        "Ctrl-T: transfer",
+        "Ctrl-F: fork",
         "Ctrl-X: export",
         "Ctrl-D: delete",
         "Ctrl-N: start over (a new session of the same agent",
@@ -206,7 +204,7 @@ def test_two_groups_every_state_and_a_filter(files: Path) -> None:
     # A row says its uid, state, kind, name, turns, when and title.
     line = picker.row_line(groups["cloud"][0], NOW)
     assert line == (
-        f"{uid('cloud-agent')}  paused  runtime  default  4 turns  3 hours ago  — The autumn campaign"
+        f"{groups['cloud'][0].session_address}  paused  runtime  default  4 turns  3 hours ago  — The autumn campaign"
     )
     # Typing filters; a number chooses a row; arrows move.
     model.type("autumn")
@@ -228,24 +226,19 @@ def test_an_action_applies_or_says_why_not(files: Path) -> None:
     by_uid = named(_rows(files))
     paused_here, open_here = by_uid["local-paused"], by_uid["local-open"]
     cloud, deployed = by_uid["cloud-agent"], by_uid["cloud-deployed"]
-    for action in ("resume", "end", "transfer", "export", "delete", "start_over"):
+    for action in ("resume", "fork", "export", "delete", "start_over"):
         assert why_not(action, paused_here) == ""
-    assert "nothing to pause" in why_not("pause", paused_here)
-    assert "pause it there, with /pause" in why_not("pause", open_here)
-    assert "not signed in" in why_not("transfer", paused_here, signed_in=False)
-    assert "a paused session is transferred" in why_not("transfer", open_here)
-    assert "belongs to its deployment" in why_not(
-        "transfer",
-        by_uid["cloud-deployed"].__class__(**{**deployed.__dict__, "state": "paused"}),
-    )
-    # A session on Datalayer is deleted signed in; one of a deployment starts over at its address.
-    assert why_not("delete", cloud) == ""
+    assert "pause it there first (/pause)" in why_not("delete", open_here)
+    assert "forked where it runs" in why_not("fork", deployed)
+    # A session on Datalayer is deleted signed in, and acted on while a runtime
+    # runs it; one of a deployment starts over at its address.
+    assert why_not("delete", cloud) == "" if cloud.state == "open" else "no runtime running it" in why_not("delete", cloud)
     assert "deleted signed in" in why_not("delete", cloud, signed_in=False)
     assert "opened at its address" in why_not("start_over", deployed)
-    assert why_not("transfer", cloud) == "" and why_not("start_over", cloud) == ""
+    assert why_not("start_over", cloud) == ""
     # The model says why, and answers nothing to do.
     model = Picker([open_here])
-    assert model.act("pause") is None and "pause it there, with /pause" in model.said
+    assert model.act("delete") is None and "pause it there first" in model.said
     assert Picker([paused_here]).act("resume") == ("resume", paused_here)
 
 
@@ -307,10 +300,10 @@ def test_the_picker_in_a_terminal_answers_the_key_pressed(
             rows[1],
         )
     with create_pipe_input() as keys:
-        # Its number, then Ctrl-T: the first is transferred.
-        keys.send_text("1\x14")
+        # Its number, then Ctrl-F: the first is forked.
+        keys.send_text("1\x06")
         assert picker.pick(Picker(rows), input=keys, output=DummyOutput()) == (
-            "transfer",
+            "fork",
             rows[0],
         )
     with create_pipe_input() as keys:

@@ -77,15 +77,21 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
             tux.last_error = said
             return None
     try:
-        response = ask(tux, "POST", f"/{uid}/resume", json={})
         described = ask(tux, "GET", f"/{uid}").json()
+        # A paused session is resumed; an open one — left by `/sessions <n>`
+        # as it was — is simply gone on with.
+        replay = (
+            ask(tux, "POST", f"/{uid}/resume", json={}).text
+            if described.get("state") == "paused" or not described.get("held")
+            else ""
+        )
         thread = ask(tux, "GET", f"/{uid}/messages").json()
     except (RuntimeError, OSError) as refused:
         tux.console.print(f"[red]{refused}[/red]")
         tux.last_error = str(refused)
         return None
-    replayed = 0
-    for block in response.text.split("\n\n"):
+    replayed = sum(1 for m in thread.get("messages") or [] if m.get("role") == "user")
+    for block in replay.split("\n\n"):
         data = "".join(
             line[len("data:") :].strip()
             for line in block.splitlines()
@@ -98,7 +104,7 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         except ValueError:
             continue
         if event.get("type") == "MESSAGES_SNAPSHOT":
-            replayed += sum(
+            replayed = sum(
                 1 for m in event.get("messages") or [] if m.get("role") == "user"
             )
     if session is not None:
@@ -107,11 +113,12 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         session.agent_uid = str(described.get("agent_uid") or session.agent_uid)
         if described.get("agent"):
             session.agent_id = str(described["agent"])
+    agent = described.get("agent") or described.get("agent_spec_id") or getattr(tux, "agent_id", "")
     # The prompt goes on with it: its next message is the session's next
     # turn, sent with the conversation so far.
     await load_conversation(tux, uid, thread.get("messages") or [])
     tux.console.print(
-        f"Resumed {described.get('address') or uid} ({described.get('agent')}, {described.get('locality', 'local')}): "
+        f"Resumed {described.get('address') or uid} ({agent}, {described.get('locality', 'local')}): "
         f"{replayed} turn{'s' if replayed != 1 else ''} replayed. "
         "Your next message goes on with it; /pause, /swap and the /sessions family act on it.",
         markup=False,

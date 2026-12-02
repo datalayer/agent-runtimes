@@ -575,6 +575,11 @@ class SessionsCapability(AbstractCapability[Any]):
         owner = scope if scope is not None else str(details.pop("scope", "") or "")
         title = check_title(str(details.pop("title", "") or ""))
         details.pop("forked_from", None)
+        # The export's rules were its exporter's, on their session: an
+        # imported session starts from its agent's own; the process that held
+        # it there is nobody here.
+        details.pop("rules", None)
+        details.pop("held_by", None)
         if await self.store.read_record(uid) is not None:
             if not replace:
                 raise SessionsRefused(

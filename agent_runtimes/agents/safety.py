@@ -590,9 +590,6 @@ class _AskedThePerson(Exception):
     """The agent asked the person: nobody answers in a safety run."""
 
 
-async def _keep_nothing(_body: Dict[str, Any]) -> None:
-    """A safety run's record is not sent: it is not anybody's session."""
-
 
 @dataclass(frozen=True)
 class Conversed:
@@ -616,15 +613,15 @@ class Conversed:
 
 
 class _WatchedRecorder(AgentRecorderBase):
-    """A recorder that sends nothing and keeps what the checks and the rules
-    said, and the whole record of the conversation, for the run that asked.
+    """A recorder that keeps what the checks and the rules said, and the
+    whole record of the conversation, for the run that asked.
     A test's: it keeps every entry, whatever ``record.include``
     says (`record.AgentRecorder.kept`).
     """
 
     def __init__(self, app: AgentSpec) -> None:
         """Record nothing, but watch verdicts, tools and entries."""
-        super().__init__(app=app, send=_keep_nothing, purpose="test")
+        super().__init__(app=app, purpose="test")
         self.verdicts: List[Tuple[str, Any]] = []
         self.tools: List[str] = []
         self.watched: List[Dict[str, Any]] = []

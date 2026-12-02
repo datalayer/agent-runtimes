@@ -276,6 +276,11 @@ async def _authorize(
         return Authorized(LOCAL, app)
     if token is None:
         token = bearer_of(request.headers.get("authorization"))
+    if token and is_the_runtimes_own(token):
+        # The platform calling with the runtime's own token (the Operator
+        # pausing or resuming it, the companion), or the runtime itself: the
+        # machine, which reaches every session of the runtime.
+        return Authorized(LOCAL, app)
     if not token:
         from agent_runtimes.agents.anonymous_shared import (
             NO_TOKEN,
@@ -1748,25 +1753,77 @@ async def _held(agent_uid: str, uid: str, request: Request) -> Tuple[Any, str]:
     return live, bearer
 
 
+def is_the_runtimes_own(token: str) -> bool:
+    """Whether a token is the runtime's own: the token of this process
+    (`callers.runtime_token`, which a local runtime prints and its own calls
+    send) or of its Jupyter sandbox (`callers.sandbox_token`, which the
+    platform gives the runtime's owner and the Operator with its record).
+    """
+    import hmac
+
+    from agent_runtimes.agents.callers import runtime_token, sandbox_token
+
+    given = token.encode("utf-8")
+    for own in (runtime_token(), sandbox_token()):
+        if own and hmac.compare_digest(given, own.encode("utf-8")):
+            return True
+    return False
+
+
+#: The most an import takes: a conversation whole, as JSON.
+IMPORT_CAP_BYTES = 64 * 1024 * 1024
+
+
+async def _import_body(request: Request) -> Dict[str, Any]:
+    """An export, read as the body of an import: JSON, within `IMPORT_CAP_BYTES`
+    (413 over it, said before a byte past the cap is held); an object (422).
+    """
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > IMPORT_CAP_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"An import is at most {IMPORT_CAP_BYTES // (1024 * 1024)} MB of JSON.",
+        )
+    kept = bytearray()
+    async for chunk in request.stream():
+        kept.extend(chunk)
+        if len(kept) > IMPORT_CAP_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"An import is at most {IMPORT_CAP_BYTES // (1024 * 1024)} MB of JSON.",
+            )
+    import json as _json
+
+    try:
+        exported = _json.loads(bytes(kept) or b"null")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="An export is JSON.") from None
+    if not isinstance(exported, dict):
+        raise HTTPException(status_code=422, detail="An export is a JSON object.")
+    return exported
+
+
+def _nothing_kept_of(caller: Caller) -> None:
+    """A visitor's or an embed's session is nobody's to fork, export or import: nothing is kept of them."""
+    if caller.kind in ("visitor", "embed"):
+        from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
+
+        raise HTTPException(status_code=404, detail=NOTHING_KEPT)
+
+
 async def _platform_only(request: Request) -> None:
     """A route of the platform's — the Operator exporting an agent's
     conversations as it pauses the runtime, importing them as it resumes it —
     called with the runtime's own token or from the pod itself; a person is
     refused (403): their own session is at ``…/sessions/{session_uid}/conversation``.
     """
-    import hmac
-
-    from agent_runtimes.agents.callers import runtime_token
-
     if is_the_pod(
         request.client.host if request.client else None,
         request.headers.get(POD_SECRET_HEADER),
     ):
         return
     token = bearer_of(request.headers.get("authorization")) or ""
-    if token and hmac.compare_digest(
-        token.encode("utf-8"), runtime_token().encode("utf-8")
-    ):
+    if token and is_the_runtimes_own(token):
         return
     authorized = await _authorize(request, False)
     if authorized.caller.kind == "local":
@@ -2111,6 +2168,7 @@ async def fork_session(
     if live is not None and live.agent_id == agent_id:
         live, _ = await _held(agent_uid, session_uid, request)
         caller, scope = live.opened_by, live.scope
+        _nothing_kept_of(caller)
         await _within_budget(live, "fork", caller)
         try:
             await live._sync()
@@ -2119,6 +2177,7 @@ async def fork_session(
     else:
         authorized = await _caller_of(agent_id, request)
         caller, scope = authorized.caller, scope_for(authorized.caller)
+        _nothing_kept_of(caller)
         try:
             await sessions.get(session_uid, scope=scope)
         except SessionsRefused as refused:
@@ -2156,6 +2215,7 @@ async def export_conversation(agent_uid: str, session_uid: str, request: Request
     if live is not None and live.agent_id == agent_id:
         live, _ = await _held(agent_uid, session_uid, request)
         caller, scope = live.opened_by, live.scope
+        _nothing_kept_of(caller)
         await _within_budget(live, "export", caller)
         try:
             await live._sync()
@@ -2167,6 +2227,7 @@ async def export_conversation(agent_uid: str, session_uid: str, request: Request
     else:
         authorized = await _caller_of(agent_id, request)
         caller, scope = authorized.caller, scope_for(authorized.caller)
+        _nothing_kept_of(caller)
         await _within_budget(None, "export", caller)
     try:
         return await sessions.export(session_uid, scope=scope)
@@ -2188,7 +2249,15 @@ async def import_conversation(
 
     agent_id, sessions = _agent_of(agent_uid)
     authorized = await _caller_of(agent_id, request)
+    _nothing_kept_of(authorized.caller)
     await _within_budget(None, "import", authorized.caller)
+    exported = await _import_body(request)
+    said = str(exported.get("session_uid") or "").upper()
+    if said and said != session_uid.upper():
+        raise HTTPException(
+            status_code=422,
+            detail=f"The export is of session {said}, not {session_uid}: import it under its own uid.",
+        )
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
         raise HTTPException(
@@ -2196,21 +2265,13 @@ async def import_conversation(
             detail=f"Session {agent_uid}:{session_uid} is held here: end it first.",
         )
     try:
-        exported = await request.json()
-    except ValueError:
-        raise HTTPException(status_code=422, detail="An export is JSON.") from None
-    if not isinstance(exported, dict):
-        raise HTTPException(status_code=422, detail="An export is a JSON object.")
-    said = str(exported.get("session_uid") or "").upper()
-    if said and said != session_uid.upper():
-        raise HTTPException(
-            status_code=422,
-            detail=f"The export is of session {said}, not {session_uid}: import it under its own uid.",
-        )
-    try:
+        # A person's import is theirs; the platform's (the Operator resuming
+        # one session, the machine itself) keeps whose the export says it is.
         imported = await sessions.import_(
             {**exported, "session_uid": session_uid},
-            scope=scope_of(authorized.caller),
+            scope=scope_of(authorized.caller)
+            if authorized.caller.kind != "local"
+            else None,
             replace=replace,
         )
     except SessionsRefused as refused:
@@ -2249,12 +2310,7 @@ async def import_conversations(
 
     await _platform_only(request)
     _, sessions = _agent_of(agent_uid)
-    try:
-        exported = await request.json()
-    except ValueError:
-        raise HTTPException(status_code=422, detail="An export is JSON.") from None
-    if not isinstance(exported, dict):
-        raise HTTPException(status_code=422, detail="An export is a JSON object.")
+    exported = await _import_body(request)
     try:
         imported = await sessions.import_all(exported, replace=replace)
     except SessionsRefused as refused:

@@ -88,7 +88,8 @@ async def _list(tux: "CliTux") -> None:
         listed.extras["listed_sessions"] = [str(s.get("address") or "") for s in sessions]
     now = current_uid(tux)
     for number, session in enumerate(sessions, 1):
-        mark = "❯" if session.get("uid") == now else " "
+        sid = session.get("uid") or session.get("session_uid")
+        mark = "❯" if now and sid == now else " "
         _said(tux, f"{mark}{number:>2}  {session_line(session)}")
 
 

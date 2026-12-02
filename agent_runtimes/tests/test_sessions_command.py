@@ -103,11 +103,11 @@ def test_ls_and_show(fake: Runtime, remote: TestClient) -> None:  # noqa: F811 -
         "Title",
     ]
     assert set("".join(rows[1])) <= set("-:")
-    by_uid = {row[1]: row for row in rows[2:]}
-    assert by_uid[uid("session-k001")][2] == "paused"
+    by_uid = {row[1].rpartition(":")[2]: row for row in rows[2:]}
+    assert by_uid[uid("session-k001")][2] == "paused, local"
     assert by_uid[uid("session-k001")][5] == "1"
     assert by_uid[uid("session-k001")][7] == "Refactor the billing module"
-    assert by_uid[uid("session-k002")][2] == "open"
+    assert by_uid[uid("session-k002")][2] == "open, local"
     assert by_uid[uid("session-k002")][7] == "Two"
     listed = runner.invoke(
         command.app, ["ls", "--agent", agent_uid_of("notes-assistant"), "--json"]

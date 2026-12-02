@@ -255,9 +255,9 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
         _column(lines, "Agent"),
         _column(lines, "Title"),
     )
-    # A long uid never widens its column past 32: it is cut in its middle,
+    # A long uid never widens its column past 53 (an address whole): it is cut in its middle,
     # its start and its end kept.
-    assert max(len(uid) for uid in sessions) <= 32
+    assert max(len(uid) for uid in sessions) <= 53
     assert sessions[2].startswith("sched") and sessions[2].endswith("1111")
     assert "…" in sessions[2] and SCHEDULED not in lines[4]
     # "(no title)" is never cut.
@@ -269,7 +269,9 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
         # So is a hexadecimal uid; the agent's name has 19 characters and more
         # and the title's column its 20 (a cut never ends on a space).
         assert sessions[1] == HEX
-        assert sessions[2] == "scheduled-e63f8642-a01…-20261111"
+        # The long uid is cut in its middle, its start and its end kept.
+        assert sessions[2].startswith("scheduled-e63f8642-") and sessions[2].endswith("-20261111")
+        assert "…" in sessions[2] and len(sessions[2]) < len(SCHEDULED)
         assert len(agents[0]) >= 19 and len(titles[2]) >= 19
     if width >= 160:
         # Nothing but the long uid and the long title is cut, and the title

@@ -1229,6 +1229,26 @@ class AgentRecorder:
         )
 
 
+def _tool_called(ctx: RunContext[Any], name: str, outcome: str) -> None:
+    """The platform told of a tool call of a session's turn (`sessions.events`):
+    nothing for a run of no session this runtime holds.
+    """
+    from agent_runtimes.agents.sessions import session_of
+    from agent_runtimes.context.identities import get_request_user_jwt
+    from agent_runtimes.sessions import events
+
+    live = session_of(str(ctx.conversation_id or ""))
+    if live is None:
+        return
+    events.emit(
+        live.address,
+        "tool.called",
+        bearer=get_request_user_jwt() or "",
+        tool={"name": name, "outcome": outcome},
+        run=str(ctx.run_id or ""),
+    )
+
+
 @dataclass
 class AgentRecordCapability(AbstractCapability[Any]):
     """Write the record of an agent's sessions.
@@ -1305,7 +1325,20 @@ class AgentRecordCapability(AbstractCapability[Any]):
                 "result": _short(result, 300),
             },
         )
+        _tool_called(ctx, call.tool_name, "success")
         return result
+
+    async def on_tool_execute_error(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: Any,
+        error: Exception,
+    ) -> Any:
+        _tool_called(ctx, call.tool_name, "failed")
+        raise error
 
     async def _close(
         self,
