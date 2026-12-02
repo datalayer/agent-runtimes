@@ -262,6 +262,16 @@ def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
         f"{host.CLI_PLUGIN_EMOJI} decks-cli 1.0.7",
         "   commands: decks",
     ]
+    # The command-line plugins by name, whatever order they are given in.
+    monkeypatch.setattr(
+        host, "describe_cli_plugins", lambda: list(reversed(CLI_PLUGINS))
+    )
+    again = host.plugins_lines(host.describe_plugins(platform))
+    shield, decks = (
+        again.index("🛡️ agent-shield 0.2.26"),
+        again.index(f"{host.CLI_PLUGIN_EMOJI} decks-cli 1.0.7"),
+    )
+    assert shield < decks
     # Styled for a terminal: the headings bold, the descriptions dim.
     styled = host.plugins_lines(described, styled=True)
     assert styled[0] == "[bold]Extensions[/bold]"

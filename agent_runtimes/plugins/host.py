@@ -155,7 +155,10 @@ def describe_plugins(platform: PluginPlatform, name: str = "") -> Dict[str, Any]
             )
     plugins = {held["name"]: held for held in platform.list_plugins()}
     extensions = []
-    for extension in platform.list_extensions():
+    # By name: the order the entry points happened to load in says nothing.
+    for extension in sorted(
+        platform.list_extensions(), key=lambda each: each["name"].lower()
+    ):
         if name and extension["name"] != name:
             continue
         extensions.append(
@@ -190,7 +193,10 @@ def describe_plugins(platform: PluginPlatform, name: str = "") -> Dict[str, Any]
         for entry_name, (entry_point, error) in _state(platform).failed.items()
         if not name or entry_name == name
     ]
-    cli = [each for each in describe_cli_plugins() if not name or each["name"] == name]
+    cli = sorted(
+        (each for each in describe_cli_plugins() if not name or each["name"] == name),
+        key=lambda each: each["name"].lower(),
+    )
     return {
         "extensions": extensions,
         "cli": cli,
@@ -198,7 +204,7 @@ def describe_plugins(platform: PluginPlatform, name: str = "") -> Dict[str, Any]
         "failed": failed,
         "name": name,
         "known": [entry["name"] for entry in platform.list_extensions()]
-        + [each["name"] for each in describe_cli_plugins()],
+        + sorted((each["name"] for each in describe_cli_plugins()), key=str.lower),
     }
 
 
