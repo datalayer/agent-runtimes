@@ -52,7 +52,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -1764,22 +1764,35 @@ async def _held(agent_uid: str, uid: str, request: Request) -> Tuple[Any, str]:
     return live, bearer
 
 
-async def _ended_through_runtimes(session_uid: str, bearer: str) -> Any:
-    """A person's end of a session on a cloud runtime, through Runtimes
-    (`sessions.platform.end_on_platform`): the Operator ends it, exporting the
-    conversation from this runtime with the runtime's own token, and the
-    person is answered what the Operator answered. Runtimes not answering is
-    a 502 in a sentence.
+async def _ended_through_runtimes(
+    session_uid: str, credentials: Mapping[str, str], why: str
+) -> Any:
+    """An end of a session on a cloud runtime by anybody but the platform,
+    through Runtimes with what the call goes with
+    (`sessions.platform.credentials_of`, `end_on_platform`): the Operator
+    ends it, exporting the conversation from this runtime with the runtime's
+    own token, and the caller is answered what the Operator answered.
+    Runtimes not answering is a 502 in a sentence.
     """
     from fastapi.responses import JSONResponse
 
     from agent_runtimes.sessions.platform import PlatformUnreachable, end_on_platform
 
     try:
-        status, body = await end_on_platform(session_uid, bearer, "ended by its person")
+        status, body = await end_on_platform(session_uid, credentials, why)
     except PlatformUnreachable as unreachable:
         raise HTTPException(status_code=502, detail=str(unreachable)) from None
     return JSONResponse(status_code=status, content=body)
+
+
+def _ended_by(caller: Any) -> str:
+    """Why a session ended, as the Operator keeps it: who ended it."""
+    kind = getattr(caller, "kind", "")
+    if kind == "principal":
+        return "ended by its deployment's principal"
+    if kind == "host":
+        return "ended by its person, through a host"
+    return "ended by its person"
 
 
 def is_the_runtimes_own(token: str) -> bool:
@@ -2134,36 +2147,45 @@ async def delete_session(
     One this runtime holds is ended first (what runs is cancelled, its code's
     ``end`` runs); a paused one kept in the store alone is deleted from it.
 
-    On a cloud runtime a **person's** end goes through Runtimes
-    (`_ended_through_runtimes`): the Operator ends the session, exports the
-    conversation from here with the runtime's own token and keeps it, and
-    the person is answered what the Operator answered. The platform's own
-    call deletes here and answers the export: one writer of the ended
-    conversation.
+    On a cloud runtime a **person's** end, and that of a session that came
+    through a deployment (its **principal's**, a **host's**), goes through
+    Runtimes (`_ended_through_runtimes`): the
+    Operator ends the session, exports the conversation from here with the
+    runtime's own token and keeps it, and the caller is answered what the
+    Operator answered. The platform's own call deletes here and answers the
+    export: one writer of the ended conversation.
     """
+    from agent_runtimes.agents.principal import launched_for
     from agent_runtimes.agents.sessions import SessionRefused, scope_for, session_of
     from agent_runtimes.sessions import SessionsRefused
-    from agent_runtimes.sessions.platform import through_runtimes
+    from agent_runtimes.sessions.platform import credentials_of, credentials_of_call
 
     agent_id, sessions = _agent_of(agent_uid)
     live = session_of(session_uid)
     if live is not None and live.agent_id == agent_id:
         live, bearer, caller = await _held_by(agent_uid, session_uid, request)
-        if through_runtimes(caller, bearer):
-            return await _ended_through_runtimes(session_uid, bearer)
+        credentials = credentials_of_call(live, caller, bearer or "")
+        if credentials:
+            return await _ended_through_runtimes(
+                session_uid, credentials, _ended_by(caller)
+            )
         try:
             return await live.end()
         except SessionRefused as refused:
             raise _refused(refused) from None
     authorized = await _caller_of(agent_id, request)
     bearer = bearer_of(request.headers.get("authorization")) or ""
-    if through_runtimes(authorized.caller, bearer):
+    # One that came through a deployment is the one's this runtime was launched for.
+    credentials = credentials_of(authorized.caller, bearer, launched_for())
+    if credentials:
         try:
             # Theirs, kept here: else not said to exist, whatever the Operator knows.
             await sessions.get(session_uid, scope=scope_for(authorized.caller))
         except SessionsRefused as refused:
             raise _sessions_refused(refused) from None
-        return await _ended_through_runtimes(session_uid, bearer)
+        return await _ended_through_runtimes(
+            session_uid, credentials, _ended_by(authorized.caller)
+        )
     try:
         return await sessions.delete(session_uid, scope=scope_for(authorized.caller))
     except SessionsRefused as refused:
@@ -2893,18 +2915,23 @@ async def stop_session(
     """Stop a session: what runs is cancelled; it is ``paused`` until resumed,
     and what its conversation holds is given to its agent's memory first,
     when it has one (``remembered``). A paused one answers 409. On a cloud
-    runtime a person's pause is reported to the Operator through Runtimes
+    runtime the pause of a person's session, or of a deployment's
+    principal's, is reported to the Operator through Runtimes
     (`sessions.platform.report`), fire-and-forget.
     """
     from agent_runtimes.agents.sessions import SessionRefused
     from agent_runtimes.sessions.platform import report
 
-    live, bearer, _ = await _held_by(agent_uid, session_uid, request)
+    live, bearer, caller = await _held_by(agent_uid, session_uid, request)
     try:
         await live.stop()
     except SessionRefused as refused:
         raise _refused(refused) from None
-    report(live, bearer, state="paused", why="paused by its person")
+    why = {
+        "principal": "paused by its deployment's principal",
+        "host": "paused by its person, through a host",
+    }.get(caller.kind, "paused by its person")
+    report(live, bearer, state="paused", why=why)
     # What its agent's memory was given first, when it has one.
     return {**live.describe(), "remembered": dict(live.remembered)}
 
@@ -2933,7 +2960,8 @@ async def resume_session(
     """Resume a paused session: one this runtime holds, or one its store
     keeps — paused here earlier, imported, transferred — held again first,
     its conversation, settings, files and rules given back. On a cloud
-    runtime a person's resume is reported to the Operator through Runtimes
+    runtime the resume of a person's session, or of a deployment's
+    principal's, is reported to the Operator through Runtimes
     (`sessions.platform.report`), fire-and-forget.
     """
     from agent_runtimes.agents.sessions import (

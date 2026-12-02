@@ -32,7 +32,10 @@ deployment's owner only with it. It is held in this process's memory alone: it
 is no variable of the environment, so no subprocess, harness or kernel inherits
 it; no route reads it back; it is written in no log, and it is sent to the one
 ai-agents this runtime knew as it was given it, whatever the environment says
-since. The same proof puts the runtime behind the agent's own routes from
+since — and, for a session that came through the deployment (its
+principal's, a host's), to the one Runtimes it knew then, for the Operator that minted it
+(`runtime_proof_for_sessions`: the session's object, `sessions.platform`).
+The same proof puts the runtime behind the agent's own routes from
 its launch rather than from its first agent (`launched_for`).
 
 **What it runs is not the launcher's to say.** A proof is minted for whoever
@@ -116,6 +119,7 @@ __all__ = [
     "give_principal_token",
     "give_runtime_proof",
     "runtime_proof_header",
+    "runtime_proof_for_sessions",
     "holds_principal_token",
     "holds_a_pod_secret",
     "pod_secret_is",
@@ -160,8 +164,8 @@ RUNTIME_PROOF_HEADER = "X-Datalayer-Runtime-Proof"
 #: platform has finished its start hooks.
 RUNTIME_PROOF_WAIT = 15.0
 
-#: This runtime's proof: {"token", "pod_secret", "deployment_uid", "ai_agents_url"}, as it was
-#: given. Process memory only: never `os.environ`, which a harness or a kernel
+#: This runtime's proof: {"token", "pod_secret", "deployment_uid", "ai_agents_url",
+#: "runtimes_url"}, as it was given. Process memory only: never `os.environ`, which a harness or a kernel
 #: could read, and never answered by a route.
 _PROOF: dict[str, str] = {}
 
@@ -335,6 +339,7 @@ def give_runtime_proof(proof: str, pod_secret: str) -> str:
         ai_agents_url=(DatalayerURLs.from_environment().ai_agents_url or "").rstrip(
             "/"
         ),
+        runtimes_url=(DatalayerURLs.from_environment().runtimes_url or "").rstrip("/"),
     )
     return deployment
 
@@ -433,6 +438,24 @@ def runtime_proof_header(url: str) -> dict[str, str]:
     or the address is another's.
     """
     if not _PROOF.get("token") or _PROOF.get("ai_agents_url") != url.rstrip("/"):
+        return {}
+    return {RUNTIME_PROOF_HEADER: _PROOF["token"]}
+
+
+def runtime_proof_for_sessions(deployment_uid: str, url: str) -> dict[str, str]:
+    """The header proving this runtime to the Operator, through Runtimes at
+    that address, for a session of the deployment it was launched for
+    (`sessions.platform`): what a session that came through the deployment
+    (its principal's, a host's) is opened and reported with, where a
+    person's goes with their bearer. Nothing when
+    no proof is held, the deployment is another's, or the address is not the
+    Runtimes this runtime knew as it was given its proof.
+    """
+    if not deployment_uid or _PROOF.get("deployment_uid") != deployment_uid:
+        return {}
+    if not _PROOF.get("token") or not url:
+        return {}
+    if _PROOF.get("runtimes_url") != url.rstrip("/"):
         return {}
     return {RUNTIME_PROOF_HEADER: _PROOF["token"]}
 
