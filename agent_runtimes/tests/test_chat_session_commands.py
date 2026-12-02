@@ -2,26 +2,28 @@
 # Distributed under the terms of the Modified BSD License.
 
 """The prompt's conversation is a session of its agent: `/sessions`, `/pause`
-and `/resume <uid>` on an agent run as such, against a runtime in process.
+and `/resume <n|address>` on an agent run as such, against a runtime in process.
 
 The prompt sends its turns to its agent's AG-UI endpoint whose threads are
 sessions; `/pause` pauses this one, says what its memory was given and how
 to resume it, and ends the prompt (on Datalayer, its runtime is given back
-without asking); `/resume <uid>` in a new prompt rebuilds it from its record
-on the prompt's agent and loads its conversation, so the next message goes
-on with it; `agent sessions pause <uid>` pauses one from the shell.
+without asking); `/resume <address>` in a new prompt holds it again from its
+agent's store and loads its conversation, so the next message goes on with
+it; `/transfer` moves it to another place under the same session uid.
 """
 
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, Iterator, List
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from typer.testing import CliRunner
+from pydantic_ai import Agent
+from pydantic_ai.models.function import FunctionModel
 
 from agent_runtimes.agent import launch
 from agent_runtimes.agent.session import (
@@ -32,14 +34,17 @@ from agent_runtimes.agent.session import (
 from agent_runtimes.agents import sessions
 from agent_runtimes.chat.commands import _BUILTIN_GROUPS, pause, resume
 from agent_runtimes.chat.commands import sessions as sessions_command
-from agent_runtimes.commands import sessions as command
-from agent_runtimes.memory.registry import register_memory_backend
-from agent_runtimes.tests.test_agent_sessions import (  # noqa: F401 - fixtures
-    AGENT,
-    SESSIONS,
-    SPEC,
-    Memory,
-    marketer,
+from agent_runtimes.memory.registry import (
+    register_memory_backend,
+    unregister_memory_backend,
+)
+from agent_runtimes.routes import agents
+from agent_runtimes.routes.agui import register_agui_agent, unregister_agui_agent
+from agent_runtimes.sessions import (
+    MemoryConversationStore,
+    agent_uid_of,
+    forget_sessions,
+    new_sessions,
 )
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
@@ -50,8 +55,58 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     remote,
     runtime,
 )
+from agent_runtimes.utils.ulid import new_ulid
 
-runner = CliRunner()
+AGENT = "default"
+SPEC = "marketer"
+
+
+def S(agent: str = AGENT) -> str:
+    """Where an agent's sessions are: ``/api/v1/agents/<agent_uid>/sessions``."""
+    return f"/api/v1/agents/{agent_uid_of(agent)}/sessions"
+
+
+class Memory:
+    """A memory that keeps what it is given, or refuses."""
+
+    def __init__(self, refuses: str = "") -> None:
+        self.given: List[List[Dict[str, Any]]] = []
+        self.refuses = refuses
+
+    async def add(self, messages: List[Dict[str, Any]], metadata: Any = None) -> None:
+        if self.refuses:
+            raise RuntimeError(self.refuses)
+        self.given.append([dict(m) for m in messages])
+
+
+def _make(agent_id: str, model: Said) -> None:
+    """An agent made as such, its sessions kept by its capability."""
+    from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
+    from agent_runtimes.transports import AGUITransport
+
+    kept = new_sessions(agent_id, SPEC, store=MemoryConversationStore())
+    agent = Agent(
+        FunctionModel(model, stream_function=model.stream), capabilities=[kept]
+    )
+    register_agui_agent(
+        agent_id,
+        AGUITransport(PydanticAIAdapter(agent, agent_id=agent_id), agent_id=agent_id),
+    )
+    agents._agentspecs[agent_id] = {"agent_spec_id": SPEC, "name": "The Marketer"}
+
+
+@pytest.fixture()
+def marketer(runtime: Runtime) -> Iterator[Said]:  # noqa: F811 - the fixture
+    """An agent made as such — no agent spec — its sessions in its store."""
+    model = Said()
+    _make(AGENT, model)
+    try:
+        yield model
+    finally:
+        unregister_agui_agent(AGENT)
+        agents._agentspecs.pop(AGENT, None)
+        unregister_memory_backend(AGENT)
+        forget_sessions(AGENT)
 
 
 class Console:
@@ -73,7 +128,12 @@ def _prompt(cloud_runtime: str = "") -> Any:
         cloud_runtime=cloud_runtime or None,
         running=True,
         _agui_client=None,
-        session=AgentSession(server_url="http://runtime", agent_id=AGENT, token="ada"),
+        session=AgentSession(
+            server_url="http://runtime",
+            agent_id=AGENT,
+            token="ada",
+            agent_uid=agent_uid_of(AGENT),
+        ),
     )
 
 
@@ -82,6 +142,7 @@ def wired(
     marketer: Said,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> Iterator[TestClient]:
     """
     The commands' HTTP calls reach the runtime in process.
@@ -100,9 +161,15 @@ def wired(
         )
 
     monkeypatch.setattr(httpx, "request", request)
+    monkeypatch.setattr(
+        httpx,
+        "get",
+        lambda url, headers=None, timeout=None: request("GET", url, headers=headers),
+    )
     # No key of the person's in the test's environment: the prompt signs as
-    # the fixture says, and its sessions are in files, not on the platform.
+    # the fixture says; a local agent's files are the test's.
     monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
+    monkeypatch.setenv("AGENT_RUNTIMES_SESSIONS_PATH", str(tmp_path / "sessions"))
     yield remote
 
 
@@ -182,21 +249,20 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     first = _say(wired, tux, "My name is Ada.")
     second = _say(wired, tux, "And I sell tea.")
     uid = tux.session.session_uid
+    address = f"{agent_uid_of(AGENT)}:{uid}"
 
     managed, line = _run(sessions_command, tux)
     assert managed.startswith(
-        "On this machine: a session is a folder of ~/.datalayer/sessions"
+        "On this machine: a session is kept in the files of its agent on this machine"
     )
-    assert line.startswith(
-        f" 1  {uid}  open    runtime  {SPEC}  2 turns  on runtime local"
-    )
+    assert line.startswith(f"❯ 1  {address}  local  open    runtime  {SPEC}  2 turns")
 
     said = _run(pause, tux)
     assert said == [
-        f"Paused {uid} ({SPEC}, 2 turns): it is kept in the record.",
+        f"Paused {address} ({SPEC}, 2 turns, local): its conversation is kept.",
         "Its memory was given 4 messages of the conversation.",
-        f"Resume it: `agents` lists it; or `agent --resume {uid}`; "
-        f"or `agent --local -a {SPEC}`, then `/resume {uid}`.",
+        f"Resume it: `agents` lists it; or `agent --resume {address}`; "
+        f"or `agent --local -a {SPEC}`, then `/resume {address}`.",
     ]
     # The prompt ends; nothing is given back on this machine.
     assert tux.running is False and tux._agui_client is None
@@ -212,14 +278,15 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     sessions._SESSIONS.clear()
     again = _prompt()
     _, listed = _run(sessions_command, again)
-    assert listed.startswith(f" 1  {uid}  paused  runtime  {SPEC}  2 turns")
-    # By its number in the list, as well as by its id.
+    assert listed.startswith(f"  1  {address}  local  paused")
+    assert "2 turns" in listed
+    # By its number in the list, as well as by its address.
     [no_such] = _run(resume, again, "7")
     assert no_such.startswith("There is no session 7 in the last /sessions")
     [resumed] = _run(resume, again, "1")
     assert resumed == (
-        f"Resumed {uid} ({SPEC}): 2 turns replayed. "
-        "Your next message goes on with it; /pause, /swap, /clone and /export act on it."
+        f"Resumed {address} ({SPEC}, local): 2 turns replayed. "
+        "Your next message goes on with it; /pause, /swap and the /sessions family act on it."
     )
     conversation = again._agui_client.conversation
     assert conversation.thread_id == uid and again.session.session_uid == uid
@@ -232,7 +299,7 @@ def test_sessions_pause_a_new_prompt_and_resume_go_on_with_the_conversation(
     # The third turn is the session's, with what was said before.
     third = _say(wired, again, "What do I sell?")
     assert third.startswith("Heard 3: What do I sell?")
-    described = wired.get(f"{SESSIONS}/{uid}", headers=as_("ada")).json()
+    described = wired.get(f"{S()}/{uid}", headers=as_("ada")).json()
     assert (described["state"], described["turns"]) == ("open", 3)
     asyncio.run(again._agui_client.disconnect())
 
@@ -241,8 +308,11 @@ def test_a_session_of_another_agent_is_refused_in_a_sentence(
     wired: TestClient,
 ) -> None:
     tux = _prompt()
-    [said] = _run(resume, tux, "session-nobody-knows")
-    assert "session-nobody-knows" in said and tux._agui_client is None
+    elsewhere = f"{new_ulid()}:{new_ulid()}"
+    [said] = _run(resume, tux, elsewhere)
+    assert said.startswith(f"Session {elsewhere} is another agent's")
+    assert f"Start `agent --resume {elsewhere}`" in said
+    assert tux._agui_client is None and tux.last_error == said
 
 
 def test_on_datalayer_pause_gives_the_runtime_back_without_asking(
@@ -252,13 +322,13 @@ def test_on_datalayer_pause_gives_the_runtime_back_without_asking(
 
     tux = _prompt(cloud_runtime="runtime-1")
     _say(wired, tux, "One")
-    uid = tux.session.session_uid
+    address = f"{agent_uid_of(AGENT)}:{tux.session.session_uid}"
     said = _run(pause, tux)
     assert said[-2] == (
-        f"Resume it: `agents` lists it; or `agent --resume {uid}`; "
-        f"or `agent -a {SPEC}`, then `/resume {uid}`."
+        f"Resume it: `agents` lists it; or `agent --resume {address}`; "
+        f"or `agent -a {SPEC}`, then `/resume {address}`."
     )
-    # Kept in the platform's record: where it is on the web.
+    # Kept by the platform while it is paused: where it is on the web.
     assert (
         said[-1] == "On the web: https://datalayer.ai/sessions, under Paused sessions."
     )
@@ -276,33 +346,6 @@ def test_on_datalayer_pause_gives_the_runtime_back_without_asking(
     assert client.stopped == ["runtime-1"]
     assert told == ["Cloud agent runtime runtime-1 given back: its session is paused."]
     assert launch._GIVEN_BACK == set()
-
-
-def test_agent_sessions_pause(wired: TestClient, marketer: Said) -> None:  # noqa: F811
-    register_memory_backend(AGENT, Memory())  # type: ignore[arg-type]
-    tux = _prompt()
-    _say(wired, tux, "One")
-    uid = tux.session.session_uid
-
-    class Signed:
-        def request(self, method: str, path: str, **kwargs: Any) -> Any:
-            return wired.request(method, path, headers=as_("ada"), **kwargs)
-
-    command.use_client(lambda server, cloud: Signed())
-    try:
-        listed = runner.invoke(command.app, ["list"])
-        assert f"| {uid} | open  | runtime | {SPEC} |     1 |" in listed.output
-        paused = runner.invoke(command.app, ["pause", uid])
-        assert paused.exit_code == 0, paused.output
-        assert paused.output.splitlines() == [
-            f"Paused {uid} ({SPEC}, 1 turn).",
-            "Its memory was given 2 messages of the conversation.",
-            f"Resume it: agent sessions resume {uid}",
-        ]
-        again = runner.invoke(command.app, ["pause", uid])
-        assert again.exit_code == 1 and "is paused already" in again.output
-    finally:
-        command.use_client(None)
 
 
 def test_the_prompt_talks_to_the_agents_sessions_endpoint() -> None:
@@ -363,73 +406,93 @@ def test_this_runtime_says_it_keeps_agent_sessions(wired: TestClient) -> None:
     assert said["agent_sessions"] is True and said["version"]
 
 
-def test_sessions_with_a_number_or_a_uid_switches_the_prompt(
+def test_sessions_with_a_number_or_an_address_switches_the_prompt(
     wired: TestClient,
     marketer: Said,  # noqa: F811 - the fixture
 ) -> None:
     tux = _prompt()
     _say(wired, tux, "My name is Ada.")
-    first_uid = tux.session.session_uid
+    first = f"{agent_uid_of(AGENT)}:{tux.session.session_uid}"
     _run(pause, tux)
 
     # A new prompt of the agent, on a session of its own.
     sessions._SESSIONS.clear()
     again = _prompt()
     _say(wired, again, "Another conversation.")
-    other = again.session.session_uid
-    assert other != first_uid
+    other = f"{agent_uid_of(AGENT)}:{again.session.session_uid}"
+    assert other != first
     listed = _run(sessions_command, again)
     number = next(
-        line.split()[0] for line in listed if f"  {first_uid}  " in f"  {line}"
+        line[1:].split()[0] for line in listed if f"  {first}  " in line
     )
     # `/sessions <n>`: the prompt goes on with that session, and says which
     # it is on; the one it was on is left as it is.
     said = _run(sessions_command, again, number)
-    assert said[0].startswith(f"Resumed {first_uid} ({SPEC}): 1 turn replayed.")
+    assert said[0].startswith(f"Resumed {first} ({SPEC}, local): 1 turn replayed.")
     assert said[-1] == (
-        f"This prompt is on session {first_uid} now; {other} is left as it is: "
+        f"This prompt is on session {first} now; {other} is left as it is: "
         f"`/sessions {other}` comes back to it."
     )
-    assert again.session.session_uid == first_uid
-    left = wired.get(f"{SESSIONS}/{other}", headers=as_("ada")).json()
+    assert again.session.address == first
+    left = wired.get(f"{S()}/{other.split(':')[1]}", headers=as_("ada")).json()
     assert left["state"] == "open"
-    # By its uid as well; `--agent` still lists one agent's.
-    assert _run(sessions_command, again, "--agent no-such-app") == [
-        "No session of no-such-app yet."
-    ]
+    # By its address as well.
+    back = _run(sessions_command, again, other)
+    assert back[-1].startswith(f"This prompt is on session {other} now")
     asyncio.run(again._agui_client.disconnect())
+
+
+class Reached:
+    """``httpx.AsyncClient`` reaching the runtime in process: the prompt's own runtime."""
+
+    def __init__(self, client: TestClient) -> None:
+        self.client = client
+
+    def __call__(self, **kwargs: Any) -> "Reached":
+        return self
+
+    async def __aenter__(self) -> "Reached":
+        return self
+
+    async def __aexit__(self, *exc: Any) -> None:
+        return None
+
+    async def request(self, method: str, url: str, **kwargs: Any) -> Any:
+        return self.client.request(method, url.replace("http://runtime", ""), **kwargs)
 
 
 def test_transfer_pauses_moves_and_goes_on_where_it_was_sent(
     wired: TestClient,
     marketer: Said,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_runtimes.agent.transfer import Transferred
     from agent_runtimes.chat.commands import transfer as transfer_command
+    from agent_runtimes.sessions.places import LocalPlace
 
     assert "transfer" in dict(_BUILTIN_GROUPS)["Sessions"]
     tux = _prompt()
     _say(wired, tux, "My name is Ada.")
     uid = tux.session.session_uid
-    moved: List[Any] = []
+    address = f"{agent_uid_of(AGENT)}:{uid}"
     went: List[List[str]] = []
     asked: List[str] = []
-
-    async def mover(session_uid: str, *, source: Any, destination: Any) -> Any:
-        # Paused before it moves: nothing runs while it is carried.
-        state = wired.get(f"{SESSIONS}/{session_uid}", headers=as_("ada")).json()
-        moved.append((session_uid, source.where, destination.where, state["state"]))
-        return Transferred(
-            session_uid, destination.where, SPEC, "agent", 1, 3, 0, False
-        )
+    # The agent on Datalayer: a store of its own, apart from the runtime's.
+    datalayer = LocalPlace(new_ulid(), agent_spec_id=SPEC, where="cloud")
 
     def run(argv: str, **more: Any) -> List[str]:
         tux.console.lines.clear()
-        asyncio.run(
-            transfer_command.execute(
-                tux, argv, mover=mover, token="the-token", go_on=went.append, **more
+        with monkeypatch.context() as patched:
+            patched.setattr(httpx, "AsyncClient", Reached(wired))
+            asyncio.run(
+                transfer_command.execute(
+                    tux,
+                    argv,
+                    destination=datalayer,
+                    token="the-token",
+                    go_on=went.append,
+                    **more,
+                )
             )
-        )
         return list(tux.console.lines)
 
     # Not the place it is in.
@@ -443,17 +506,28 @@ def test_transfer_pauses_moves_and_goes_on_where_it_was_sent(
 
     # Asked first, naming what is sent; declined, nothing is paused or sent.
     assert run("", confirm=declined) == ["Not transferred: nothing was sent."]
-    assert f"Transfer this session ({uid}) to Datalayer?" in asked[0] and moved == []
+    assert f"Transfer this session ({address}) to Datalayer?" in asked[0]
+    assert wired.get(f"{S()}/{uid}", headers=as_("ada")).json()["state"] == "open"
     said = run("--yes")
-    assert moved == [(uid, "local", "cloud", "paused")]
+    to_address = f"{datalayer.agent_uid}:{uid}"
     assert said[-2:] == [
-        f"Transferred {uid} to Datalayer: 1 turn, 3 entries. It lives on Datalayer now, "
-        "under the same uid, and is ended where it was.",
-        f"Going on with it on Datalayer: `agent --resume {uid}`.",
+        f"Transferred {address} to Datalayer as {to_address}: 1 turn, 2 messages. "
+        "It lives on Datalayer now, under the same session uid, and is gone from this machine.",
+        f"Going on with it on Datalayer: `agent --resume {to_address}`.",
     ]
-    # The prompt ends, and `agent --resume <uid>` goes on with it there.
-    assert tux.running is False and went == [["--resume", uid]]
-    # Signed out, it says so.
-    tux.running = True
-    asyncio.run(transfer_command.execute(tux, "--yes", token=""))
-    assert "You are not signed in" in tux.console.lines[-1]
+    # Gone from here, kept there, paused, under the same session uid.
+    assert wired.get(f"{S()}/{uid}", headers=as_("ada")).status_code == 404
+    there = asyncio.run(datalayer.get(uid))
+    assert (there["state"], there["turns"]) == ("paused", 1)
+    # The prompt ends, and `agent --resume <address>` goes on with it there.
+    assert tux.running is False and went == [["--resume", to_address]]
+    # Signed out, it says so; the session is paused where it was.
+    other = _prompt()
+    _say(wired, other, "Another.")
+    other.console.lines.clear()
+    asyncio.run(transfer_command.execute(other, "--yes", token=""))
+    assert other.console.lines[-2] == (
+        "[red]Not signed in: a session is transferred to Datalayer with your token "
+        "(`datalayer login`).[/red]"
+    )
+    assert other.console.lines[-1].startswith("The session is paused where it was: `/resume ")

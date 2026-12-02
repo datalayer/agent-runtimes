@@ -1,14 +1,16 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The REPL's session commands: `/sessions`, `/resume <uid>`,
-`/swap <agent>`, `/clone [turn]`, `/export [file]` through `AgentSession`,
-each against a fake session; `/swap` shows the sentence; `/browser` unchanged.
+"""The REPL's session commands: `/sessions`, `/resume <n|address>`,
+`/swap <agent>`, `/sessions fork`, `/sessions export [file]` through
+`AgentSession`, each against a fake session; `/swap` shows the sentence;
+`/browser` unchanged.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Iterator, List
@@ -19,16 +21,18 @@ from fastapi.testclient import TestClient
 
 from agent_runtimes.agent.session import AgentSession
 from agent_runtimes.agents import sessions
-from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
-from agent_runtimes.chat.commands import clone, export, resume, swap
+from agent_runtimes.chat.commands import resume, swap
 from agent_runtimes.chat.commands import sessions as sessions_command
+from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
+    S,
     as_,
     events_of,
     remote,
     runtime,
+    uid,
 )
 
 HARNESS_AGENT = "coding-agent-codex"
@@ -46,17 +50,10 @@ class Console:
 def tux(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
-    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Any]:  # noqa: F811 - the fixtures
     """A REPL bound to the test runtime: httpx reaches the TestClient, signed as Ada."""
-    from agent_runtimes.agents.record import agent_recorder, send_to_store
-
-    use_session_store(FileSessionStore(root=tmp_path / "sessions"))
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
-    recorder = agent_recorder("notes-assistant")
-    assert recorder is not None
-    recorder.send = send_to_store
 
     def request(
         method: str, url: str, headers: Any = None, timeout: Any = None, **kwargs: Any
@@ -79,7 +76,10 @@ def tux(
 
     sessions.use_rebinder(rebound)
     session = AgentSession(
-        server_url="http://runtime", agent_id="notes-assistant", token="ada"
+        server_url="http://runtime",
+        agent_id="notes-assistant",
+        token="ada",
+        agent_uid=agent_uid_of("notes-assistant"),
     )
     made = SimpleNamespace(
         console=Console(),
@@ -91,20 +91,18 @@ def tux(
         yield made
     finally:
         sessions.use_rebinder(None)
-        use_session_store(None)
 
 
-def _open(client: TestClient, uid: str, opener: str = "One") -> None:
+def _open(client: TestClient, session_uid: str, opener: str = "One") -> None:
     events_of(
         client.post(
-            "/api/v1/agents/sessions",
+            S(),
             headers=as_("ada"),
             json={
-                "agent": "notes-assistant",
                 "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": opener,
-                "session": uid,
+                "session_uid": session_uid,
             },
         )
     )
@@ -131,26 +129,34 @@ def test_the_commands_act_on_the_session_this_conversation_is(
             served(Policy(scope="organization", harnesses=Harnesses(admit=["codex"])))
         )
     )
+    address = f"{agent_uid_of('notes-assistant')}:{uid('session-r101')}"
     try:
-        _open(remote, "session-r101", opener="Hello there")
-        remote.post("/api/v1/agents/sessions/session-r101/stop", headers=as_("ada"))
-        # Not a session yet: /swap, /clone and /export say so.
-        for command, argv in ((swap, HARNESS_AGENT), (clone, ""), (export, "")):
+        _open(remote, uid("session-r101"), opener="Hello there")
+        remote.post(f"{S()}/{uid('session-r101')}/stop", headers=as_("ada"))
+        # Not a session yet: /swap, /sessions fork and /sessions export say so.
+        for command, argv in (
+            (swap, HARNESS_AGENT),
+            (sessions_command, "fork"),
+            (sessions_command, "export"),
+        ):
             [said] = _run(command, tux, argv)
             assert "This conversation is not a session yet" in said
         listed = _run(sessions_command, tux)
         assert any(
-            line.startswith(" 1  session-r101  paused  agent    notes-assistant  1 turn")
+            line.startswith(f"  1  {address}  local  paused") and "1 turn" in line
             for line in listed
+        ), listed
+        [resumed] = _run(resume, tux, "1")
+        assert resumed == (
+            f"Resumed {address} (notes-assistant, local): 1 turn replayed. "
+            "Your next message goes on with it; /pause, /swap and the /sessions family act on it."
         )
-        [resumed] = _run(resume, tux, "session-r101")
         assert (
-            resumed == "Resumed session-r101 (notes-assistant): 1 turn replayed. "
-            "Your next message goes on with it; /pause, /swap, /clone and /export act on it."
+            tux.session.session_uid == uid("session-r101")
+            and tux.session.conversation_id == uid("session-r101")
         )
-        assert (
-            tux.session.session_uid == "session-r101"
-            and tux.session.conversation_id == "session-r101"
+        assert any(
+            line.startswith(f"❯ 1  {address}") for line in _run(sessions_command, tux)
         )
         told, swapped = _run(swap, tux, HARNESS_AGENT)
         assert told.startswith(
@@ -160,18 +166,13 @@ def test_the_commands_act_on_the_session_this_conversation_is(
         assert tux.agent_id == HARNESS_AGENT and tux.session.said.startswith(
             "This conversation was with"
         )
-        [cloned] = _run(clone, tux, "1")
-        assert (
-            cloned.startswith("Cloned as ") and "(paused, 1 turn). /resume " in cloned
-        )
-        [refused] = _run(clone, tux, "x")
-        assert "the turn is a number" in refused
-        out = tmp_path / "r101.session.jsonl"
-        [exported] = _run(export, tux, str(out))
-        assert (
-            exported.startswith("Exported 1 turn, ") and f"→ {out} (sha256:" in exported
-        )
-        assert out.read_text().startswith('{"record_type": "session"')
+        [forked] = _run(sessions_command, tux, "fork")
+        assert forked.startswith(f"Forked as {agent_uid_of('notes-assistant')}:")
+        assert "(1 turn): `/sessions " in forked
+        out = tmp_path / "r101.session.json"
+        [exported] = _run(sessions_command, tux, f"export {out}")
+        assert exported.startswith(f"Exported {address}: ") and f"→ {out}." in exported
+        assert json.loads(out.read_text())["session_uid"] == uid("session-r101")
         [again] = _run(swap, tux, HARNESS_AGENT)
         assert f"is with {HARNESS_AGENT} already" in again
     finally:
