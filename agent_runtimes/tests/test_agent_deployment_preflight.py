@@ -17,7 +17,12 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_runtimes.agent.paused import AGENT_WHY_NOT, is_listed, paused_of
+from agent_runtimes.agent.paused import (
+    AGENT_WHY_NOT,
+    ON_DATALAYER,
+    is_listed,
+    paused_of,
+)
 from agent_runtimes.agent.picker import why_not
 from agent_runtimes.agent.session_table import cells_of_row
 from agent_runtimes.agents.deployments import Deployment, DeployRefused
@@ -193,10 +198,10 @@ def _rows(deployments: Dict[str, Dict[str, Any]], **session: Any) -> Any:
     }
     [row] = paused_of(
         [described],
-        "record",
+        ON_DATALAYER,
         deployments,
         {},
-        ("open", "paused", "ended"),
+        ("open", "paused"),
         lambda spec: spec == "chat-agent",
     )
     return row

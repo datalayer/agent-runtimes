@@ -71,9 +71,11 @@ from agent_runtimes.tests.test_acp_agent import an_agent, catalogued_fake, fake_
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
+    S,
     Verifier,
     as_,
     events_of,
+    uid,
 )
 
 NOW = datetime.now(timezone.utc)
@@ -812,19 +814,18 @@ class TestTheApplicationsRulesAreACeiling:
         )
         events_of(
             remote.post(
-                "/api/v1/agents/sessions",
+                S(),
                 headers=as_("ada"),
                 json={
-                    "agent": "notes-assistant",
                     "agentspec_uid": "app-1",
                     "version": 3,
                     "opener": "Hello",
-                    "session": "session-0002",
+                    "session_uid": uid("session-0002"),
                 },
             )
         )
         refused = remote.post(
-            "/api/v1/agents/sessions/session-0002/rules",
+            f"{S()}/{uid('session-0002')}/rules",
             headers=as_("ada"),
             json={"name": "delete freely", "decision": "allow", "classes": ["delete"]},
         )
@@ -834,7 +835,7 @@ class TestTheApplicationsRulesAreACeiling:
             "the session rule 'delete freely' says do it where the agent's rule "
             "'Delete files' says leave it to me"
         )
-        assert session_rules().of("session-0002") == []
+        assert session_rules().of(uid("session-0002")) == []
 
 
 class TestTheSessionRulesRoutes:
@@ -846,25 +847,22 @@ class TestTheSessionRulesRoutes:
         )
         events_of(
             remote.post(
-                "/api/v1/agents/sessions",
+                S(),
                 headers=as_("ada"),
                 json={
-                    "agent": "notes-assistant",
                     "agentspec_uid": "app-1",
                     "version": 3,
                     "opener": "Hello",
-                    "session": "session-0001",
+                    "session_uid": uid("session-0001"),
                 },
             )
         )
-        before = remote.get(
-            "/api/v1/agents/sessions/session-0001/rules", headers=as_("ada")
-        )
+        before = remote.get(f"{S()}/{uid('session-0001')}/rules", headers=as_("ada"))
         assert before.status_code == 200, before.text
         assert before.json()["session_rules"] == [] and before.json()["harness"] is None
         assert [p["scope"] for p in before.json()["policies"]] == ["session"]
         added = remote.post(
-            "/api/v1/agents/sessions/session-0001/rules",
+            f"{S()}/{uid('session-0001')}/rules",
             headers=as_("ada"),
             json={"name": "no sends", "decision": "deny", "classes": ["send"]},
         )
@@ -872,42 +870,42 @@ class TestTheSessionRulesRoutes:
         assert [(r["name"], r["decision"]) for r in added.json()["session_rules"]] == [
             ("no sends", "deny")
         ]
-        assert session_rules().of("session-0001")[0].name == "no sends"
+        assert session_rules().of(uid("session-0001"))[0].name == "no sends"
         bad = remote.post(
-            "/api/v1/agents/sessions/session-0001/rules",
+            f"{S()}/{uid('session-0001')}/rules",
             headers=as_("ada"),
             json={"name": "x", "decision": "maybe", "classes": ["send"]},
         )
         assert bad.status_code == 422 and "decision" in bad.json()["detail"]
         gone = remote.delete(
-            "/api/v1/agents/sessions/session-0001/rules/no%20sends", headers=as_("ada")
+            f"{S()}/{uid('session-0001')}/rules/no%20sends", headers=as_("ada")
         )
         assert gone.status_code == 200 and gone.json()["session_rules"] == []
         assert (
             remote.delete(
-                "/api/v1/agents/sessions/session-0001/rules/nope", headers=as_("ada")
+                f"{S()}/{uid('session-0001')}/rules/nope", headers=as_("ada")
             ).status_code
             == 404
         )
         # Somebody else's session is not said to exist.
         assert (
             remote.get(
-                "/api/v1/agents/sessions/session-0001/rules", headers=as_("bob")
+                f"{S()}/{uid('session-0001')}/rules", headers=as_("bob")
             ).status_code
             == 404
         )
         remote.post(
-            "/api/v1/agents/sessions/session-0001/rules",
+            f"{S()}/{uid('session-0001')}/rules",
             headers=as_("ada"),
             json={"name": "x", "decision": "deny"},
         )
         assert (
-            remote.post(
-                "/api/v1/agents/sessions/session-0001/end", headers=as_("ada")
+            remote.delete(
+                f"{S()}/{uid('session-0001')}", headers=as_("ada")
             ).status_code
             == 200
         )
-        assert session_rules().of("session-0001") == [], "gone with the session"
+        assert session_rules().of(uid("session-0001")) == [], "gone with the session"
 
 
 # --- The budget, soft then hard -------------------------------------------------------
