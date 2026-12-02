@@ -1,0 +1,179 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""A cloud agent's sessions read from a terminal: `agent sessions ls --cloud
+--agent <ULID>` lists that agent's alone, and `agent sessions show <address>
+--cloud` reads the session from the runtime the Operator says runs it,
+reached at its own address with the person's token (no relay, no attach).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, Iterator, List
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from typer.testing import CliRunner
+
+from agent_runtimes.agent import cloud_sessions
+from agent_runtimes.commands import sessions as command
+from agent_runtimes.sessions import agent_uid_of
+from agent_runtimes.sessions.places import RuntimePlace
+from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
+    ASSISTANT,
+    Runtime,
+    S,
+    as_,
+    events_of,
+    remote,
+    runtime,
+    uid,
+)
+from agent_runtimes.utils.ulid import new_ulid
+
+runner = CliRunner()
+
+RUNTIME_UID = new_ulid()
+
+
+class Signed:
+    """The runtime's test client, signing every call as Ada."""
+
+    def __init__(self, client: TestClient) -> None:
+        self.client = client
+
+    def request(self, method: str, url: str, **kwargs: Any) -> Any:
+        headers = {**as_("ada"), **(kwargs.pop("headers", None) or {})}
+        return self.client.request(method, url, headers=headers, **kwargs)
+
+
+def _session(session_uid: str, agent_uid: str, state: str, **more: Any) -> Dict[str, Any]:
+    return {
+        "session_uid": session_uid,
+        "agent_uid": agent_uid,
+        "state": state,
+        "title": more.pop("title", ""),
+        "turns": more.pop("turns", 1),
+        "runs": {"kind": "agent", "agentSpecId": "notes-assistant"},
+        "last_activity_at": 1794470400,
+        **more,
+    }
+
+
+@pytest.fixture()
+def signed_in(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[List[str]]:
+    asked: List[str] = []
+    monkeypatch.delenv("AGENT_RUNTIMES_URL", raising=False)
+    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "http://runtimes.test")
+    monkeypatch.setenv("AGENT_RUNTIMES_SESSIONS_PATH", str(tmp_path / "sessions"))
+    monkeypatch.setattr(command, "_token", lambda: "the-token")
+    command.use_client(None)
+    try:
+        yield asked
+    finally:
+        cloud_sessions.use_operator_transport(None)
+
+
+def test_ls_cloud_lists_one_agents_sessions_by_its_ulid(signed_in: List[str]) -> None:
+    first, second = new_ulid(), new_ulid()
+    agent_a, agent_b = new_ulid(), new_ulid()
+
+    def operator(request: httpx.Request) -> httpx.Response:
+        assert request.headers["authorization"] == "Bearer the-token"
+        signed_in.append(request.url.path)
+        return httpx.Response(
+            200,
+            json={
+                "sessions": [
+                    _session(first, agent_a, "open", runtime_uid=RUNTIME_UID, title="Tea"),
+                    _session(second, agent_b, "paused", title="Coffee"),
+                ]
+            },
+        )
+
+    cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
+    result = runner.invoke(command.app, ["ls", "--cloud", "--agent", agent_a.lower(), "--json"])
+    assert result.exit_code == 0, result.output
+    assert signed_in == ["/api/runtimes/v1/sessions"]
+    [listed] = json.loads(result.stdout)["sessions"]
+    assert (listed["address"], listed["agent_uid"], listed["state"], listed["title"]) == (
+        f"{agent_a}:{first}",
+        agent_a,
+        "open",
+        "Tea",
+    )
+    assert listed["runs_on"] == {"kind": "runtime", "uid": RUNTIME_UID}
+    everything = runner.invoke(command.app, ["ls", "--cloud", "--json"])
+    assert {s["address"] for s in json.loads(everything.stdout)["sessions"]} == {
+        f"{agent_a}:{first}",
+        f"{agent_b}:{second}",
+    }
+
+
+def test_show_cloud_reads_the_session_from_the_runtime_that_runs_it(
+    signed_in: List[str],
+    runtime: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
+    session_uid = uid("cloud-shown")
+    events_of(
+        remote.post(
+            S(),
+            headers=as_("ada"),
+            json={"agentspec_uid": "app-1", "version": 3, "opener": "Hello", "session_uid": session_uid},
+        )
+    )
+    agent_uid = agent_uid_of("notes-assistant")
+    address = f"{agent_uid}:{session_uid}"
+
+    def operator(request: httpx.Request) -> httpx.Response:
+        signed_in.append(request.url.path)
+        assert request.url.path == f"/api/runtimes/v1/sessions/{session_uid}"
+        return httpx.Response(
+            200,
+            json={"session": _session(session_uid, agent_uid, "open", runtime_uid=RUNTIME_UID)},
+        )
+
+    cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
+    reached: List[tuple] = []
+
+    def runtime_base_of(token: str, runtime_uid: str) -> str:
+        reached.append((token, runtime_uid))
+        return "http://runtime.test"
+
+    def runtime_place(server: str, agent: str, token: str = "") -> Any:
+        assert (server, agent, token) == ("http://runtime.test", agent_uid, "the-token")
+        return RuntimePlace(base="", agent_uid=agent, client=Signed(remote), where="cloud")
+
+    monkeypatch.setattr(command, "_runtime_base_of", runtime_base_of)
+    monkeypatch.setattr(command, "runtime_place", runtime_place)
+
+    result = runner.invoke(command.app, ["show", address, "--cloud"])
+    assert result.exit_code == 0, result.output
+    assert reached == [("the-token", RUNTIME_UID)]
+    assert f"address    {address}" in result.stdout
+    assert "state      open" in result.stdout and "turns      1" in result.stdout
+    as_json = runner.invoke(command.app, ["show", address, "--cloud", "--json"])
+    assert json.loads(as_json.stdout)["address"] == address
+
+
+def test_show_of_a_paused_cloud_session_says_to_resume_its_runtime(signed_in: List[str]) -> None:
+    agent_uid, session_uid = new_ulid(), new_ulid()
+
+    def operator(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"session": _session(session_uid, agent_uid, "paused", runtime_uid=RUNTIME_UID)},
+        )
+
+    cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
+    result = runner.invoke(command.app, ["show", f"{agent_uid}:{session_uid}", "--cloud"])
+    assert result.exit_code == 1
+    assert f"agent runtimes resume {RUNTIME_UID} --wait" in result.output
+    nothing = runner.invoke(command.app, ["show"])
+    assert nothing.exit_code == 1 and "Name the session" in nothing.output

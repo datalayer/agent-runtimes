@@ -170,16 +170,49 @@ def _runtime_of_cloud_session(token: str, session_uid: str) -> Tuple[str, Dict[s
     return str(runs_on.get("uid") or ""), found
 
 
-def place_of_address(address: str, *, server: Optional[str] = None, token: str = "") -> Any:
+def _runtime_base_of(token: str, runtime_uid: str) -> str:
+    """Where a runtime on Datalayer serves its own routes, read from Runtimes
+    (``GET /api/runtimes/v1/runtimes/{uid}``, its ingress) with the person's token.
+
+    Raises
+    ------
+    SessionsRefused
+        When Runtimes does not answer it, or it has no address (not running).
+    """
+    from agent_runtimes.client.agent_client import AgentClient, build_agent_runtimes_base_url
+
+    try:
+        answer = AgentClient(api_key=token).runtimes.get(runtime_uid)
+    except Exception as error:  # noqa: BLE001 - said in a sentence
+        raise SessionsRefused(f"Runtime {runtime_uid} could not be read: {error}") from None
+    if not answer.get("success", True) or not isinstance(answer.get("runtime"), dict):
+        raise SessionsRefused(
+            f"Runtime {runtime_uid} could not be read: {answer.get('message') or 'no answer'}."
+        )
+    record = answer["runtime"]
+    ingress = str(record.get("ingress") or "").strip()
+    if not ingress:
+        raise SessionsRefused(
+            f"Runtime {runtime_uid} has no address while it is {record.get('phase') or 'not running'}: "
+            f"`agent runtimes resume {runtime_uid} --wait` brings it back."
+        )
+    return build_agent_runtimes_base_url(ingress).rstrip("/")
+
+
+def place_of_address(
+    address: str, *, server: Optional[str] = None, token: str = "", cloud: bool = False
+) -> Any:
     """The place a session address is acted on: a runtime named with
     ``--server``; else the local agent's files when the agent is one of this
-    machine's; else, signed in, the runtime that runs it on Datalayer.
+    machine's (unless ``cloud`` says the address is Datalayer's); else, signed
+    in, the runtime that runs it on Datalayer, reached at its own address with
+    your token.
 
     Raises
     ------
     SessionsRefused
         For an address that is none, an agent nowhere, a paused cloud session
-        (acted on from its web page, or resumed first).
+        (resumed first, or acted on from its web page).
     """
     from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
     from agent_runtimes.sessions.agents import local_agent_uids
@@ -190,7 +223,7 @@ def place_of_address(address: str, *, server: Optional[str] = None, token: str =
         raise SessionsRefused(str(wrong)) from None
     if _on_a_runtime(server):
         return runtime_place(server or "", parsed.agent_uid, token)
-    if parsed.agent_uid in set(local_agent_uids().values()):
+    if not cloud and parsed.agent_uid in set(local_agent_uids().values()):
         return local_place(parsed.agent_uid)
     if not token:
         raise SessionsRefused(
@@ -200,16 +233,11 @@ def place_of_address(address: str, *, server: Optional[str] = None, token: str =
     runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
     if not runtime_uid or found.get("state") != "open":
         raise SessionsRefused(
-            f"Session {address} is paused on Datalayer, with no runtime running it: resume it "
-            "(`agent --resume <address>`) and act on it there, or on its page at https://datalayer.ai/sessions."
+            f"Session {address} is paused on Datalayer, with no runtime running it: resume its runtime "
+            f"(`agent runtimes resume {runtime_uid or '<uid>'} --wait`, or `agent --resume {address}`) "
+            "and act on it there, or on its page at https://datalayer.ai/sessions."
         )
-    from agent_runtimes.agent.launch import CloudRefused, join_runtime
-
-    try:
-        joined = join_runtime(runtime_uid, status=lambda line: errors.print(line, markup=False))
-    except CloudRefused as refused:
-        raise SessionsRefused(str(refused)) from None
-    return runtime_place(joined.server_url, parsed.agent_uid, token)
+    return runtime_place(_runtime_base_of(token, runtime_uid), parsed.agent_uid, token)
 
 
 def _place_of_row(row: Any, token: str) -> Any:
@@ -687,16 +715,28 @@ def ls(
 
 @app.command(name="show")
 def show(
-    address: str = typer.Argument(..., help="The session's address, <agent>:<session>."),
+    address: str = typer.Argument("", help="The session's address, <agent>:<session>."),
+    cloud: bool = typer.Option(
+        False,
+        "--cloud",
+        help="A session on Datalayer: read from the runtime that runs it, whatever this machine holds.",
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print the session as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
     """What a session is: its address, locality, title, state, agent, turns, usage, where it runs."""
     _quiet()
+    if not address:
+        _exit(SessionsRefused("Name the session: agent sessions show <agent>:<session>."))
+        return
     try:
-        place = place_of_address(address, server=server, token=_token())
+        place = place_of_address(address, server=server, token=_token(), cloud=cloud)
         session = _run(place.get(address.rpartition(":")[2]))
     except SessionsRefused as refused:
         _exit(refused)
+        return
+    if as_json:
+        print(json.dumps(session, indent=1))
         return
     for line in show_lines(session):
         console.print(line, markup=False)
