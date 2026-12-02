@@ -40,6 +40,20 @@ PROTOCOL_KEY = "protocol"
 POINTS_KEY = "points"
 #: Every protocol plugin's icon (the Agentspecs pages' globe).
 OCTICON = "globe"
+#: Each protocol's emoji, by its catalogue id, for a host with no icon set
+#: (`datalayer plugins`); one the catalogue adds later shows the extension's.
+EMOJIS: dict[str, str] = {
+    "mcp": "🔧",
+    "a2a": "🤝",
+    "web-bot-auth": "🪪",
+    "ucp": "🛒",
+    "acp": "💳",
+    "pact": "📜",
+    "poppy": "🌸",
+    "a2ui": "🖼️",
+    "ag-ui": "🖥️",
+    "tap": "🛡️",
+}
 
 
 def protocol_spec(catalogue: str) -> Any:
@@ -105,6 +119,7 @@ def protocol_manifest(
         display_name=spec.name,
         description=" ".join(spec.description.split()),
         octicon=OCTICON,
+        emoji=EMOJIS.get(catalogue, ""),
         package=PACKAGE,
         tags=["agent-protocols", spec.layer],
         contribution_points=declared,

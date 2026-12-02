@@ -41,6 +41,7 @@ def extension() -> ReactorExtension:
             display_name="Agent protocols",
             description="MCP, A2A, Web Bot Auth, UCP, the Agentic Commerce Protocol, PACT and PAP, each a plugin; their extensions its contribution points. A2UI, AG-UI and TAP, implemented elsewhere, listed by a plugin of their own.",
             octicon="plug",
+            emoji="🔌",
         ),
         plugins=[
             core_plugin(),

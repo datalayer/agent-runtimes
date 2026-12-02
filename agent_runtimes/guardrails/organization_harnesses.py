@@ -225,6 +225,7 @@ def organization_plugin() -> Tuple[Any, OrganizationHarnessesPlugin]:
             name=ORGANIZATION_PLUGIN,
             version="1.0.0",
             description="An organization's own harnesses, read from IAM and admitted by its policy, contributed to `harness` for that organization alone.",
+            emoji="🏢",
             tags=["agent-runtimes", "harnesses"],
         ),
         OrganizationHarnessesPlugin(),

@@ -163,9 +163,11 @@ def describe_plugins(platform: PluginPlatform, name: str = "") -> Dict[str, Any]
                 "name": extension["name"],
                 "version": extension["version"],
                 "description": extension["description"],
+                "emoji": extension.get("emoji") or "",
                 "plugins": [
                     {
                         "name": plugin_name,
+                        "emoji": plugins.get(plugin_name, {}).get("emoji") or "",
                         "enabled": plugins.get(plugin_name, {}).get("enabled", False),
                         "contributions": by_plugin.get(plugin_name, []),
                     }
@@ -197,22 +199,48 @@ def describe_plugins(platform: PluginPlatform, name: str = "") -> Dict[str, Any]
     }
 
 
+#: The emoji of an extension that declares none.
+EXTENSION_EMOJI = "🧩"
+
+
+def contributions_said(contributions: List[Dict[str, Any]]) -> str:
+    """A plugin's contributions, grouped by point: ``harness (claude-code)``,
+    ``session.hook (audit, otel)``; ``nothing contributed`` for none.
+    """
+    by_point: Dict[str, List[str]] = {}
+    for contribution in contributions:
+        by_point.setdefault(contribution["point"], []).append(contribution["id"])
+    return (
+        ", ".join(f"{point} ({', '.join(ids)})" for point, ids in by_point.items())
+        or "nothing contributed"
+    )
+
+
 def plugins_lines(description: Dict[str, Any]) -> List[str]:
-    """The description, as ``agent plugins`` prints it."""
+    """The description, as ``agent plugins`` and ``datalayer plugins`` print it.
+
+    Each extension with its emoji (as its manifest declares it, else
+    `EXTENSION_EMOJI`), name and version, its description under it, then its
+    plugins, each with its emoji (its extension's when it declares none) and
+    what it contributes, aligned; a blank line between extensions.
+    """
     lines: List[str] = []
     for extension in description["extensions"]:
-        lines.append(
-            f"{extension['name']} {extension['version']} — {extension['description']}".rstrip(
-                " —"
-            )
-        )
-        for plugin in extension["plugins"]:
-            said = (
-                ", ".join(f"{c['point']} ({c['id']})" for c in plugin["contributions"])
-                or "nothing contributed"
-            )
+        if lines:
+            lines.append("")
+        emoji = extension.get("emoji") or EXTENSION_EMOJI
+        lines.append(f"{emoji} {extension['name']} {extension['version']}")
+        if extension["description"]:
+            lines.append(f"   {extension['description']}")
+        named = [
+            f"{plugin['name']}{'' if plugin['enabled'] else ' (disabled)'}"
+            for plugin in extension["plugins"]
+        ]
+        width = max((len(name) for name in named), default=0)
+        for plugin, name in zip(extension["plugins"], named):
             lines.append(
-                f"  {plugin['name']}{'' if plugin['enabled'] else ' (disabled)'}: {said}"
+                f"   {plugin.get('emoji') or emoji} {name.ljust(width)}  "
+                f"{contributions_said(plugin['contributions'])}"
             )
     if description["refused"] or description["failed"]:
         lines.append("Refused:")

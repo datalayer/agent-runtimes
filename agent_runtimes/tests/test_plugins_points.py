@@ -211,11 +211,19 @@ def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
         }
     ]
     lines = host.plugins_lines(described)
-    assert lines[0].startswith(
-        "agent-runtimes 1.0.0 — The session as the unit of agent-runtimes"
-    )
-    assert lines[1].startswith(f"  {host.BUILTIN_PLUGIN}: session.carry (default)")
-    assert lines[2] == "  agent-runtimes.harnesses.claude-code: harness (claude-code)"
+    # The extension with its emoji, name and version; its description under it.
+    assert lines[0] == "🤖 agent-runtimes 1.0.0"
+    assert lines[1].startswith("   The session as the unit of agent-runtimes")
+    # Each plugin with its emoji, its name padded, its contributions grouped by point.
+    assert lines[2].split()[:3] == ["💬", host.BUILTIN_PLUGIN, "session.carry"]
+    assert "session.hook (audit, otel)" in lines[2]
+    assert lines[3].split() == [
+        "🧰",
+        "agent-runtimes.harnesses.claude-code",
+        "harness",
+        "(claude-code)",
+    ]
+    assert lines[2].index("session.carry") == lines[3].index("harness (claude-code)")
     assert lines[-2:] == [
         "Refused:",
         "  broken-one (entry point broken_one:extension): ImportError: aider is not installed",
