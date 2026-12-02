@@ -35,6 +35,11 @@ session on this machine said `open` whose runtime process is gone is listed
 `paused`, and written so, as the list is read. There is no ended session:
 one ended is deleted, nothing of it stays.
 
+A session a runtime on this machine opens is written **from its first
+turn**: a prompt started and closed with nothing said leaves no session
+here and nothing in this list. `agent sessions new <agent>` is the
+exception: you asked for that session, so it is written as it opens.
+
 Not listed, though kept: a session of a deployment that is not yours and has
 no address to open it at, and a seat of a team run whose run is not named.
 A session of one of **your own** deployments that is paused stays listed;

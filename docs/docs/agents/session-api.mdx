@@ -199,6 +199,23 @@ failed, a tool called — each a `POST` to ai-agents after the fact, and the
 session never waits on one. A runtime with no platform URL configured emits
 nothing.
 
+On Datalayer a session's existence and state are the platform's as well:
+the runtime tells Runtimes' sessions API (`/api/runtimes/v1/sessions`) when
+one is opened, paused, resumed or ended, so it is listed on the web, by
+`agent sessions ls --cloud` and on its runtime's record
+(`agent runtimes get`). Who the call is made as decides whose session it
+is:
+
+| Who opened it | The runtime's call carries | Whose session it is |
+| --- | --- | --- |
+| A person, signed in | Their bearer | Theirs |
+| A deployment's principal (a schedule, an event, another agent) or a host (a channel: Slack, Discord, WhatsApp) | The runtime's proof of the deployment it was launched for (`X-Datalayer-Runtime-Proof`), no bearer | The deployment's owner's, said opened by `principal:<uid>` or `host:<the person's uid>` |
+| A visitor (not signed in, an embed's, a host's unlinked user) | Nothing: no call | Nobody's: it is not listed |
+
+A runtime that holds no proof of its deployment says so in one warning and
+tells nothing: no other credential stands in for it. A runtime on your
+machine tells the platform nothing.
+
 ## From a native app
 
 `@datalayer/agent-runtimes/lib/portable` is what a client with no DOM —
