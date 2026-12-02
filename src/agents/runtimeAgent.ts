@@ -286,7 +286,13 @@ export function useRuntimeAgent({
           return;
         }
         if (!sessions.capable) {
-          setFound({ error: said.current.olderRuntime('') });
+          // A runtime just launched lists its agent before the agent has its
+          // ULID: asked again, and said older only when it keeps having none.
+          if (attempt >= askAtMost) {
+            setFound({ error: said.current.olderRuntime('') });
+          } else {
+            timer = setTimeout(() => void ask(attempt + 1), askEveryMs);
+          }
           return;
         }
         const uid = said.current.resumed?.() || sessions.held;

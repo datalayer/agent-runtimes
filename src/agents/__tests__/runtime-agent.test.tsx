@@ -246,23 +246,55 @@ describe('useRuntimeAgent', () => {
     });
   });
 
-  it('says an agent that keeps no session, in the host’s words or its own', async () => {
-    const { fetcher } = runtime([{ id: 'default' }]);
+  it('says an agent that keeps no session, after asking again, in the host’s words or its own', async () => {
+    const { fetcher, calls } = runtime([{ id: 'default' }]);
     const { result } = renderHook(() =>
-      useRuntimeAgent({ url: 'https://x/rt', fetcher }),
+      useRuntimeAgent({
+        url: 'https://x/rt',
+        fetcher,
+        askEveryMs: 1,
+        askAtMost: 3,
+      }),
     );
     await waitFor(() => expect(result.current).toBeDefined());
     expect(result.current).toEqual({ error: OLDER_RUNTIME('') });
+    expect(
+      calls.filter(url => url.endsWith('/api/v1/runtime-agents')),
+    ).toHaveLength(3);
     const own = renderHook(() =>
       useRuntimeAgent({
         url: 'https://x/rt',
         fetcher,
+        askEveryMs: 1,
+        askAtMost: 2,
         olderRuntime: version => `old ${version || 'runtime'}`,
       }),
     );
     await waitFor(() =>
       expect(own.result.current).toEqual({ error: 'old runtime' }),
     );
+  });
+
+  it('finds the agent once a runtime just launched gives it its ULID', async () => {
+    let asked = 0;
+    const base = runtime([DEFAULT]).fetcher;
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/runtime-agents') && asked++ === 0) {
+        return new Response(JSON.stringify({ agents: [{ id: 'default' }] }), {
+          status: 200,
+        });
+      }
+      return base(input, init);
+    }) as typeof fetch;
+    const { result } = renderHook(() =>
+      useRuntimeAgent({ url: 'https://x/rt', fetcher, askEveryMs: 1 }),
+    );
+    await waitFor(() => expect(result.current).toBeDefined());
+    expect(result.current).toMatchObject({
+      agentId: 'default',
+      agentUid: AGENT_UID,
+    });
   });
 
   it('asks again while the runtime comes up, then says why', async () => {
