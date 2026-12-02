@@ -3249,7 +3249,7 @@ async def chat_session(
             except SessionsRefused as refused:
                 raise SessionRefused(refused.status, refused.reason) from None
             _prune()
-            opening = dict(
+            opening: Dict[str, Any] = dict(
                 agent_id=agent,
                 app=app,
                 instance=instance,
