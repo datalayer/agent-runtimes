@@ -55,18 +55,14 @@ def test_an_example_s_app_py_builds_the_spec_committed_beside_it(identity: str) 
     assert built.text == (CATALOGUE / f"{identity}.yaml").read_text()
 
 
-def _host(identity: str, says: str, records: List[Any]) -> tuple:
+def _host(identity: str, says: str) -> tuple:
     application = load_agent_file(CATALOGUE / identity / "app.py")
     channel = MemoryChannel()
-
-    async def send(body: Any) -> None:
-        records.append(body)
-
     host = AgentspecHost(
         application,
         channel,
         agent=lambda spec: Agent(TestModel(custom_output_text=says)),
-        recorder=AgentRecorder(app=application.spec, send=send),
+        recorder=AgentRecorder(app=application.spec),
     )
     return host, channel
 
@@ -75,10 +71,7 @@ def test_the_customer_interview_asks_consent_then_interviews_and_keeps_its_resul
     None
 ):
     async def scenario() -> None:
-        records: List[Any] = []
-        host, channel = _host(
-            "customer-interview", "What happened in week one?", records
-        )
+        host, channel = _host("customer-interview", "What happened in week one?")
         channel.reply("Yes")
         channel.reply("why people leave after the trial")
         session = await host.open(opened_by="ada")
@@ -92,9 +85,9 @@ def test_the_customer_interview_asks_consent_then_interviews_and_keeps_its_resul
         assert session.state["insights"] == [
             {"insight": "setup is slow", "quote": "a week"}
         ]
-        assert records
+        assert host.recorder.entries
 
-        declined, channel = _host("customer-interview", "unused", [])
+        declined, channel = _host("customer-interview", "unused")
         channel.reply("No")
         session = await declined.open(opened_by="bob")
         await declined.message(session, "Hello")
@@ -106,13 +99,13 @@ def test_the_customer_interview_asks_consent_then_interviews_and_keeps_its_resul
 
 def test_the_report_from_a_file_takes_a_csv_and_refuses_anything_else() -> None:
     async def scenario() -> None:
-        host, channel = _host("report-from-a-file", "3 rows, 2 columns.", [])
+        host, channel = _host("report-from-a-file", "3 rows, 2 columns.")
         session = await host.open(opened_by="ada", settings={"report": "Full"})
         channel.reply(UploadedFile("orders.csv", "text/csv", b"a,b\n1,2\n3,4\n5,6\n"))
         await host.message(session, "Run")
         assert channel.messages[-1].text == "3 rows, 2 columns."
 
-        host, channel = _host("report-from-a-file", "unused", [])
+        host, channel = _host("report-from-a-file", "unused")
         session = await host.open()
         channel.reply(UploadedFile("a.pdf", "application/pdf", b"%PDF"))
         with pytest.raises(InvalidAnswer):

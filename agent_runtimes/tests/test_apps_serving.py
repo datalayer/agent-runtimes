@@ -19,9 +19,11 @@ from fastapi.testclient import TestClient
 from agent_runtimes.agents import mounting, serving
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
+    S,
     answer_of,
     events_of,
     runtime,
+    uid,
 )
 
 pytest.importorskip("agentspecs.agents")
@@ -107,7 +109,8 @@ def test_the_page_is_the_embed_served_here_with_its_reload(
     page = client.get("/app").text
     # The embed's script from this server, its build served at /embed/.
     assert (
-        '<script src="http://testserver/embed/datalayer-agent.js" async></script>' in page
+        '<script src="http://testserver/embed/datalayer-agent.js" async></script>'
+        in page
     )
     assert client.get("/embed/datalayer-agent.js").text == "/* the embed */"
     # Its agent on this server; a new conversation at each reload.
@@ -117,8 +120,8 @@ def test_the_page_is_the_embed_served_here_with_its_reload(
     # Its code answers its sessions, as on a runtime.
     started = events_of(
         client.post(
-            "/app/api/v1/agents/sessions",
-            json={"agent": "echo-desk", "session": "session-w-001", "opener": "Hi"},
+            f"/app{S('echo-desk')}",
+            json={"session_uid": uid("session-w-001"), "opener": "Hi"},
         )
     )
     assert answer_of(started) == "Echo: Hi"
@@ -147,8 +150,8 @@ def test_a_change_builds_it_again_and_the_page_reads_the_new_one(
     # …and its next session runs the new code.
     started = events_of(
         client.post(
-            "/app/api/v1/agents/sessions",
-            json={"agent": "echo-desk", "session": "session-w-002", "opener": "Hi"},
+            f"/app{S('echo-desk')}",
+            json={"session_uid": uid("session-w-002"), "opener": "Hi"},
         )
     )
     assert answer_of(started) == "Again: Hi"
@@ -178,8 +181,8 @@ def test_a_change_that_does_not_build_is_refused_and_it_runs_on_as_it_was(
     assert spec_in(client.get("/app").text)["name"] == "Echo Desk"
     started = events_of(
         client.post(
-            "/app/api/v1/agents/sessions",
-            json={"agent": "echo-desk", "session": "session-w-003", "opener": "Hi"},
+            f"/app{S('echo-desk')}",
+            json={"session_uid": uid("session-w-003"), "opener": "Hi"},
         )
     )
     assert answer_of(started) == "Echo: Hi"

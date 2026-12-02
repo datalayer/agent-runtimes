@@ -18,6 +18,7 @@ from agent_runtimes.agents.deployments import (
     slug_problem,
     version_of_model,
 )
+from agent_runtimes.utils.ulid import new_ulid
 
 
 class FakeSpacer:
@@ -286,6 +287,16 @@ def _sse(*events: dict) -> bytes:
 
 SESSION_SAID = {"type": "CUSTOM", "name": "agent.session", "value": {"uid": "s-1"}}
 
+#: The ULID the runtime lists its agent with: what its sessions are addressed under.
+AGENT_UID = new_ulid()
+
+
+def _listed() -> httpx.Response:
+    """The runtime's agents, as it lists them: the digest with its ULID."""
+    return httpx.Response(
+        200, json={"agents": [{"id": "digest", "agent_uid": AGENT_UID}]}
+    )
+
 
 def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
     """The agent made, then a session of it on the session API —
@@ -299,6 +310,7 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
         [
             httpx.Response(503, text="starting"),
             httpx.Response(201, json={"id": "digest"}),
+            _listed(),
             httpx.Response(
                 200,
                 content=_sse(
@@ -329,11 +341,11 @@ def test_a_woken_session_creates_its_agent_then_opens_a_session_woken():
     assert [str(request.url) for request in seen] == [
         "https://run1.example/agent-runtimes/rt-1/api/v1/runtime-agents",
         "https://run1.example/agent-runtimes/rt-1/api/v1/runtime-agents",
-        "https://run1.example/agent-runtimes/rt-1/api/v1/agents/sessions",
+        "https://run1.example/agent-runtimes/rt-1/api/v1/runtime-agents",
+        f"https://run1.example/agent-runtimes/rt-1/api/v1/agents/{AGENT_UID}/sessions",
     ]
     assert {request.headers["authorization"] for request in seen} == {"Bearer tok"}
-    assert json.loads(seen[2].content) == {
-        "agent": "digest",
+    assert json.loads(seen[3].content) == {
         "agentspec_uid": "app-1",
         "version": 4,
         "deployment_uid": "dep-1",
@@ -386,6 +398,7 @@ def test_a_woken_session_that_fails_asks_or_breaks_off_is_said(events, result):
     client = _runtime(
         [
             httpx.Response(201, json={"id": "digest"}),
+            _listed(),
             httpx.Response(200, content=_sse(*events)),
         ],
         [],
@@ -427,6 +440,7 @@ def test_a_woken_session_the_runtime_refuses_is_said():
     session_refused = _runtime(
         [
             httpx.Response(201, json={"id": "digest"}),
+            _listed(),
             httpx.Response(409, json={"detail": "its code and its agent spec differ"}),
         ],
         seen,

@@ -230,12 +230,7 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
 
     keeps = {**WEB_RESEARCH, "record": {"include": ["outputs", "feedback"]}}
     assert client.post("/api/v1/agents/configure", json={"agentspec": keeps}).status_code == 200
-    sent: list = []
-
-    async def send(body: dict) -> None:
-        sent.append(body)
-
-    recorder = AgentRecorder(app=load_agent(keeps), agentspec_uid="app-7", send=send)
+    recorder = AgentRecorder(app=load_agent(keeps), agentspec_uid="app-7")
     recorder.start("thread-7")
     answer = client.post(
         "/api/v1/agents/feedback",
@@ -253,8 +248,9 @@ def test_feedback_on_a_conversation_is_kept_in_the_record(
         "summary": "Liked it: Clear.",
         "heard": False,
     }
-    assert sent[0]["agentspec_uid"] == "app-7"
-    assert sent[0]["entries"][0]["payload"] == {
+    [kept] = [e for e in recorder.entries_of("thread-7") if e["kind"] == "feedback"]
+    assert kept["agentspec_uid"] == "app-7"
+    assert kept["payload"] == {
         "liked": True,
         "comment": "Clear.",
         "by": "local",
@@ -293,33 +289,39 @@ def test_feedback_is_heard_by_its_code(
         if not feedback.liked:
             session.tags = [*session.tags, "to-review"]
 
-    sent: list = []
+    import asyncio
 
-    async def send(body: dict) -> None:
-        sent.append(body)
+    from agent_runtimes.agents.record import keep_agent_recorder
+    from agent_runtimes.sessions import (
+        MemoryConversationStore,
+        forget_sessions,
+        new_sessions,
+    )
+    from agent_runtimes.tests.test_app_sessions import uid
 
     app = load_agent(keeps)
-    recorder = AgentRecorder(app=app, agentspec_uid="app-7", send=send)
-    live = sessions.LiveSession(
-        uid="thread-9",
-        agent_id="default",
-        app=app,
-        instance={},
-        opened_by=Caller(kind="local", uid=""),
-        acts_as={"kind": "person", "uid": ""},
-        recorder=recorder,
+    recorder = AgentRecorder(app=app, agentspec_uid="app-7")
+    # The session's recorder is its agent's.
+    keep_agent_recorder("default", recorder)
+    new_sessions("default", app.id, store=MemoryConversationStore())
+    live = asyncio.run(
+        sessions.new_session(
+            agent_id="default",
+            app=app,
+            instance={},
+            opened_by=Caller(kind="local", uid=""),
+            acts_as={"kind": "person", "uid": ""},
+            uid=uid("thread-9"),
+        )
     )
-    sessions._SESSIONS[live.uid] = live
     live.host = AgentspecHost(application, live, recorder=recorder)
     try:
-        recorder.start("thread-9")
-        import asyncio
-
+        recorder.start(live.uid)
         live.session = asyncio.run(live.host.open(uid=live.uid))
         answer = client.post(
             "/api/v1/agents/feedback",
             json={
-                "session": "thread-9",
+                "session": live.uid,
                 "liked": False,
                 "comment": "Too long.",
                 "message": "answer-1",
@@ -329,7 +331,7 @@ def test_feedback_is_heard_by_its_code(
         assert answer.json()["heard"] is True
         assert heard == [
             (
-                "thread-9",
+                live.uid,
                 Feedback(
                     liked=False, comment="Too long.", message="answer-1", by="local"
                 ),
@@ -338,14 +340,13 @@ def test_feedback_is_heard_by_its_code(
         # What its code did with it is kept with the conversation.
         assert live.session.tags == ("to-review",)
         threads = [
-            entry
-            for body in sent
-            for entry in body["entries"]
-            if entry["kind"] == "thread"
+            entry for entry in recorder.entries_of(live.uid) if entry["kind"] == "thread"
         ]
         assert threads[-1]["payload"]["tags"] == ["to-review"]
     finally:
         sessions.forget_sessions()
+        forget_sessions("default")
+        keep_agent_recorder("default", None)
 
 
 def test_feedback_is_refused_when_the_application_keeps_none(client: Any) -> None:
@@ -356,10 +357,7 @@ def test_feedback_is_refused_when_the_application_keeps_none(client: Any) -> Non
         == 200
     )
 
-    async def send(body: dict) -> None:
-        raise AssertionError("nothing is sent")
-
-    recorder = AgentRecorder(app=load_agent(WEB_RESEARCH), send=send)
+    recorder = AgentRecorder(app=load_agent(WEB_RESEARCH))
     recorder.start("thread-8")
     refused = client.post(
         "/api/v1/agents/feedback", json={"session": "thread-8", "liked": True}
