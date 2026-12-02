@@ -1,16 +1,17 @@
-# Sessions: open, swap, clone, export, import
+# Sessions: open, swap, fork, export, delete, import
 
-A session is one conversation of one person with one agent's agent,
-kept in the agent's record — one id a person lists, resumes, hands to
-another agent, clones, exports and ends. These examples do with the session
-API what a person does on the web or with `agent sessions`.
+A session is one conversation of one person with one agent, kept by the
+agent's `SessionsCapability` and addressed `<AGENT_ULID>:<SESSION_ULID>` — one
+address a person lists, resumes, hands to another agent, forks, exports and
+deletes. These examples do with the session API what a person does on the web
+or with `agent sessions`.
 
 **What they need.** A checkout of agent-runtimes with its Python environment
 (`pip install -e .`). No key, no Datalayer account, nothing running: the
-runtime's own routes run in the process, the agent's agent is a model
-that answers what it was told, and the sessions are kept in a file store of
-the run's own. Run each from this folder. Each script is run by
-`agent_runtimes/tests/test_the_sessions_examples.py`, which asserts what it
+runtime's own routes run in the process, the agent's model answers what it was
+told, and the sessions are kept in files under a folder of the run's own
+(`AGENT_RUNTIMES_SESSIONS_PATH`). Run each from this folder. Each script is run
+by `agent_runtimes/tests/test_the_sessions_examples.py`, which asserts what it
 prints.
 
 ## A session's life, in process
@@ -18,46 +19,44 @@ prints.
 `sessions_in_process.py` opens a session, has two turns with it, swaps its
 agent in place — a framework agentspec of the library, so no key and no
 organization's policy to pull as a harness would need; the new agent is told
-in a sentence —, clones it from turn 1
-(a new session, paused, with its lineage), exports it as a
-`datalayer-session/1` file, imports that file as a new session and resumes
-it, lists what the record holds, and ends the first.
+in a sentence —, forks it at its second message (a new session sharing its
+history), exports its conversation as JSON, deletes it for good (the delete
+answers the export), imports the export back under the same session uid,
+resumes it, and lists the agent's sessions.
 
 ```bash
 python sessions_in_process.py
 ```
 
 ```text
-opened     e67a52b2…: Claude: Plan the refactor
+opened     01M8TBJW…:01M8TBJW…: Claude: Plan the refactor
 turn 2     Claude: Start with the tests
-swapped    <an agentspec of the library> is told: "This conversation was with notes-claude until turn 2; from here it is with <its name>. What was said stays; what notes-claude kept for itself is gone."
+swapped    <an agentspec of the library> is told: "This conversation was with notes-claude until turn 2; from here it is with <its name>. What was said stays; what notes-claude kept for itself is gone. …"
 turn 3     Second: Go on
-cloned     c1a9f0e3… (paused, 1 turn, from e67a52b2… at turn 1)
-refused    Session e67a52b2… has 3 turns; there is no turn 9 to clone it at.
-exported   3 turns, 11 entries, 0 redactions → e67a52b2….session.jsonl
-imported   7d2c4b10… (paused, 3 turns, from sha256:…)
-resumed    7d2c4b10…: 3 turns replayed
+forked     01M8TBJW…:01M8TBJW… (1 turn, from 01M8TBJW…)
+exported   7 messages → 01M8TBJW….session.json
+deleted    01M8TBJW…:01M8TBJW… (then 404)
+imported   01M8TBJW…:01M8TBJW… (open, 3 turns)
+resumed    01M8TBJW…:01M8TBJW…: 3 turns replayed
 listed     …
-ended      e67a52b2… (ended)
 ```
 
 On a real runtime the swap binds the other agent through
-`configure-from-spec`; here, with no model, a stand-in re-registers the agent
-with a second answering model (`_rebind`), so what the swap itself does —
-the refusals, the sentence, the record's `swapped` row — is the runtime's.
+`configure-from-spec`; here, with no model, a stand-in registers the agent
+again with a second answering model (`_rebind`), so what the swap itself does
+— the refusals, the sentence, the record's `swapped` row — is the runtime's.
 
-## The same against Datalayer
+## The same from the terminal
 
-With an always-on deployment of an agent on Datalayer, the same verbs from
-the terminal, signed with the token `datalayer login` left (`--cloud`) and
-pointed at the deployment's runtime (`--server`, as the Studio shows it):
+The same verbs on a session's address, from the terminal: a local agent's
+sessions in its files, a session on Datalayer through its runtime, or a runtime
+named with `--server`:
 
 ```bash
-agent sessions list --agent shield-mvp --cloud --server https://…/agent-runtimes/01m5d3e8
-agent sessions swap e67a52b2 --agent shield-mvp-codex --cloud --server …
-agent sessions clone e67a52b2 --at 1 --title "Before the refactor" --cloud --server …
-agent sessions export e67a52b2 -o before.session.jsonl --cloud --server …
-agent sessions import before.session.jsonl --agent shield-mvp-claude-code --cloud --server …
+agent sessions ls
+agent sessions show <agent>:<session>
+agent sessions fork <agent>:<session> --at 2 --title "Before the tests"
+agent sessions export <agent>:<session> --to before.session.json
+agent sessions delete <agent>:<session> --yes
+agent sessions import <agent> before.session.json
 ```
-
-The session id is the same in both, because the record is one.
