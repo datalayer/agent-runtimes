@@ -283,13 +283,22 @@ def test_a_cloud_run_stops_the_runtime_unless_kept(
 
 def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
     on_datalayer: FakeDatalayer,
+    cloud_runtime: Any,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture,
 ) -> None:
-    # The fake runtime has no agent route: the message is answered with a 404.
-    assert cli.run_prompts(["Hello"], agent_id=None, cloud=True) == 1
+    fake, _ = cloud_runtime
+    # The messages are the turns of one session of the runtime's agent, opened
+    # at the first; the agent's error at the second stops the run.
+    assert cli.run_prompts(["Hello", "fail"], agent_id=None, cloud=True) == 1
     assert on_datalayer.stopped == ["runtime-1"]
-    assert "Stopped at step 1 of 1" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "Stopped at step 2 of 2: Error: model down" in err
+    assert [kept["turns"] for kept in fake.sessions.values()] == [["Hello", "fail"]]
+    # The turns went to the agent's endpoint whose threads are sessions.
+    assert ("POST", "/api/v1/agents/agents/default/ag-ui/") in {
+        (method, path) for method, path, _ in fake.seen
+    }
 
     async def interrupted(tux: Any, lines: List[str]) -> int:
         raise KeyboardInterrupt
@@ -298,6 +307,41 @@ def test_a_failed_line_or_an_interrupt_still_stops_the_runtime(
     on_datalayer.stopped.clear()
     assert cli.run_prompts(["/help"], agent_id=None, cloud=True) == 130
     assert on_datalayer.stopped == ["runtime-1"]
+
+
+def test_a_runtime_that_keeps_no_sessions_is_refused_and_stopped(
+    datalayer: FakeDatalayer,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+) -> None:
+    """A runtime from before agent sessions says it keeps none: no line runs
+    on it, the sentence says which version it is, and it is stopped.
+    """
+    from agent_runtimes.agent.launch import Relay
+
+    from .test_agent_cloud import VERSION_WITHOUT_SESSIONS, FakeRuntime
+
+    fake = FakeRuntime(sessions=False).start()
+    relay = Relay(target=fake.url, token="the-token").start()
+    monkeypatch.setattr(
+        "agent_runtimes.client.agent_client.build_agent_runtimes_base_url",
+        lambda ingress: fake.url,
+    )
+    try:
+        assert cli.run_prompts(["/help"], agent_id=None, cloud=True, minutes=5) == 1
+    finally:
+        relay.stop()
+        fake.stop()
+    err = capsys.readouterr().err
+    assert (
+        f"The runtime (agent-runtimes {VERSION_WITHOUT_SESSIONS}) keeps no session "
+        "of an agent."
+    ) in err
+    assert "[1/1]" not in err
+    assert datalayer.stopped == ["runtime-1"]
+    assert ("GET", "/api/v1/runtime/status") in {
+        (method, path) for method, path, _ in fake.seen
+    }
 
 
 def test_a_refused_launch_exits_non_zero_and_runs_nothing(

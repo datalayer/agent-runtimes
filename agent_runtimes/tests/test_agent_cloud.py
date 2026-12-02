@@ -494,17 +494,105 @@ def test_a_runtime_gone_back_to_is_left_running_without_somebody_to_ask() -> Non
 # --- a cloud runtime, behind the relay --------------------------------------------
 
 
-class FakeRuntime:
-    """A cloud agent runtime: what the slash commands read, and who asked."""
+#: The ULID of the fake runtime's one agent, under which its sessions are
+#: addressed (``<agent_uid>:<session_uid>``).
+AGENT_UID = "01JRUNTIME9AGENTDEFAULT0000"
+#: What a runtime from before agent sessions said of itself.
+VERSION_WITHOUT_SESSIONS = "1.5.128"
 
-    def __init__(self, spec_id: str = "chat-agent", library: tuple = ()):
+
+class FakeRuntime:
+    """A cloud agent runtime of the current version: what the slash commands
+    read, who asked, and its one agent's sessions — each thread of the
+    prompt's AG-UI runs a session of the agent (``POST
+    /api/v1/agents/agents/default/ag-ui/``), opened at its first turn, listed
+    and read under the agent's ULID (``/api/v1/agents/<agent_uid>/sessions``).
+
+    ``sessions=False`` is a runtime from before agent sessions: an old version,
+    saying it keeps none, its agent listed without a ULID.
+    """
+
+    def __init__(
+        self, spec_id: str = "chat-agent", library: tuple = (), sessions: bool = True
+    ):
         self.spec_id = spec_id
         self.library = set(library) | {spec_id}
+        self.keeps_sessions = sessions
         self.seen: List[tuple[str, str, Optional[str]]] = []
         self.configured: List[dict] = []
         self.models_asked_for: List[Optional[str]] = []
+        #: The agent's sessions, by uid: each its turns (what was asked).
+        self.sessions: dict[str, dict] = {}
         self.server: Any = None
         self.url = ""
+
+    def _agent_listed(self) -> dict:
+        listed: dict = {"id": "default", "transport": "ag-ui"}
+        if self.keeps_sessions:
+            listed["agent_uid"] = AGENT_UID
+        return listed
+
+    def _session_said(self, uid: str) -> dict:
+        kept = self.sessions[uid]
+        return {
+            "uid": uid,
+            "address": f"{AGENT_UID}:{uid}",
+            "agent": "default",
+            "state": "open",
+            "locality": "cloud",
+            "turns": len(kept["turns"]),
+            "held": True,
+            "turn": "idle",
+        }
+
+    def _run(self, body: dict) -> Any:
+        """The agent's answer to one AG-UI run, its thread the session:
+        the ``ag_ui`` package's own events, as the real route streams them.
+        A turn asking ``fail`` is the agent's error.
+        """
+        from ag_ui.core import (
+            EventType,
+            RunErrorEvent,
+            RunFinishedEvent,
+            RunStartedEvent,
+            TextMessageContentEvent,
+            TextMessageEndEvent,
+            TextMessageStartEvent,
+        )
+        from ag_ui.encoder import EventEncoder
+        from starlette.responses import StreamingResponse
+
+        # Either spelling an AG-UI client sends, as the real route reads it.
+        thread = str(body.get("threadId") or body.get("thread_id") or "")
+        run = str(body.get("runId") or body.get("run_id") or "")
+        asked = str((body.get("messages") or [{}])[-1].get("content") or "")
+        self.sessions.setdefault(thread, {"turns": []})["turns"].append(asked)
+        encoder = EventEncoder()
+
+        def events() -> Any:
+            yield RunStartedEvent(
+                type=EventType.RUN_STARTED, thread_id=thread, run_id=run
+            )
+            if asked == "fail":
+                yield RunErrorEvent(type=EventType.RUN_ERROR, message="model down")
+                return
+            yield TextMessageStartEvent(
+                type=EventType.TEXT_MESSAGE_START, message_id="m", role="assistant"
+            )
+            yield TextMessageContentEvent(
+                type=EventType.TEXT_MESSAGE_CONTENT,
+                message_id="m",
+                delta=f"I am the runtime's agent, in session {thread}.",
+            )
+            yield TextMessageEndEvent(type=EventType.TEXT_MESSAGE_END, message_id="m")
+            yield RunFinishedEvent(
+                type=EventType.RUN_FINISHED, thread_id=thread, run_id=run
+            )
+
+        return StreamingResponse(
+            (encoder.encode(event) for event in events()),
+            media_type="text/event-stream",
+        )
 
     def app(self) -> Any:
         from starlette.applications import Starlette
@@ -512,10 +600,13 @@ class FakeRuntime:
         from starlette.responses import JSONResponse
         from starlette.routing import Route
 
+        from agent_runtimes._version import __version__
+
         prefix = "/agent-runtimes/pool/runtime-9"
         runtime = self
+        sessions_base = f"/api/v1/agents/{AGENT_UID}/sessions"
 
-        async def route(request: Request) -> JSONResponse:
+        async def route(request: Request) -> Any:
             path = request.url.path[len(prefix) :]
             runtime.seen.append(
                 (request.method, path, request.headers.get("authorization"))
@@ -525,6 +616,26 @@ class FakeRuntime:
             if path == "/health/startup":
                 return JSONResponse(
                     {"agent": {"id": "default", "model": "bedrock:claude"}}
+                )
+            if path == "/api/v1/agents/agents/default/ag-ui/":
+                if not runtime.keeps_sessions:
+                    return JSONResponse({"detail": f"no route {path}"}, status_code=404)
+                return runtime._run(await request.json())
+            if path == sessions_base and runtime.keeps_sessions:
+                return JSONResponse(
+                    {
+                        "sessions": [
+                            runtime._session_said(uid) for uid in runtime.sessions
+                        ]
+                    }
+                )
+            if path.startswith(f"{sessions_base}/") and runtime.keeps_sessions:
+                uid = path[len(sessions_base) + 1 :]
+                if uid in runtime.sessions:
+                    return JSONResponse(runtime._session_said(uid))
+                return JSONResponse(
+                    {"detail": f"No session {uid} of default is held here."},
+                    status_code=404,
                 )
             if path == "/api/v1/configure/models":
                 runtime.models_asked_for.append(request.query_params.get("agent_id"))
@@ -562,13 +673,19 @@ class FakeRuntime:
                     {"agent_spec_id": runtime.spec_id, "skills": ["pdf"]}
                 )
             if path == "/api/v1/runtime/status":
-                # What the prompt asks first: this one keeps no agent sessions,
-                # so its turns go to the plain AG-UI endpoint the fake serves.
-                return JSONResponse(
-                    {"status": "ready", "version": "1.5.128", "agent_sessions": False}
-                )
+                # What the prompt asks first: whether the runtime keeps its
+                # agent's conversations as sessions. One that does is of the
+                # current version; one that does not is from before them.
+                if runtime.keeps_sessions:
+                    said = {"version": __version__, "agent_sessions": True}
+                else:
+                    said = {
+                        "version": VERSION_WITHOUT_SESSIONS,
+                        "agent_sessions": False,
+                    }
+                return JSONResponse({"status": "ready", **said})
             if path == "/api/v1/runtime-agents":
-                return JSONResponse({"agents": [{"id": "default"}]})
+                return JSONResponse({"agents": [runtime._agent_listed()]})
             if path == "/api/v1/runtime-agents/default":
                 return JSONResponse(
                     {
@@ -603,7 +720,13 @@ class FakeRuntime:
             return JSONResponse({"detail": f"no route {path}"}, status_code=404)
 
         return Starlette(
-            routes=[Route("/{path:path}", route, methods=["GET", "POST", "PUT"])]
+            routes=[
+                Route(
+                    "/{path:path}",
+                    route,
+                    methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+                )
+            ]
         )
 
     def start(self) -> "FakeRuntime":
