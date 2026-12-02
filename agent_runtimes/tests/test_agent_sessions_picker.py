@@ -54,7 +54,10 @@ def _kept(
     """A session of a local agent in its files, one turn said; its address."""
     agent_uid = kept_agent_uid(agent, root)
     sessions = SessionsCapability(
-        agent_uid, store=local_store(agent_uid, root), locality=LOCAL, agent_spec_id=agent
+        agent_uid,
+        store=local_store(agent_uid, root),
+        locality=LOCAL,
+        agent_spec_id=agent,
     )
     Agent(FunctionModel(_answer), capabilities=[sessions])
     opened = asyncio.run(
@@ -289,7 +292,9 @@ def test_the_picker_in_a_terminal_answers_the_key_pressed(
     from prompt_toolkit.output import DummyOutput
 
     rows = [
-        row for row in _rows(files) if row.uid in (uid("local-paused"), uid("cloud-agent"))
+        row
+        for row in _rows(files)
+        if row.uid in (uid("local-paused"), uid("cloud-agent"))
     ]
     # As drawn: this machine's first.
     rows = Picker(rows).visible()
@@ -531,7 +536,9 @@ def test_a_transfer_is_refused_in_a_sentence(files: Path) -> None:
         _move(taken, here, there)
     # A deployment's session belongs to its deployment.
     deployed = _kept(
-        files, "deployed", instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1"}
+        files,
+        "deployed",
+        instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
     )
     with pytest.raises(TransferRefused, match="belongs to its deployment"):
         _move(deployed, here, there)
@@ -564,7 +571,11 @@ def test_a_new_sessions_uid_is_a_ulid_wherever_it_is_minted() -> None:
     conversation.clear()
     assert is_ulid(conversation.thread_id)
     # Nothing else is a session uid: the shapes minted before are refused.
-    for before in ("f857341d" * 4, "79787ffc-4685-4915-b511-23b9b9c3525d", "session-0001"):
+    for before in (
+        "f857341d" * 4,
+        "79787ffc-4685-4915-b511-23b9b9c3525d",
+        "session-0001",
+    ):
         assert not is_ulid(before)
 
 
@@ -607,9 +618,11 @@ def test_a_session_is_deleted_where_it_is_kept(
         # This machine's: in its agent's files, nothing asked of Datalayer.
         said = command.delete_session(address, "the-token")
         assert said == f"Deleted {address}: nothing of it is kept."
-        assert not list(local_store(kept_agent_uid("chat-agent", files)).folder.glob(
-            f"*{uid('here-1')}*"
-        ))
+        assert not list(
+            local_store(kept_agent_uid("chat-agent", files)).folder.glob(
+                f"*{uid('here-1')}*"
+            )
+        )
         assert asked == []
         with pytest.raises(command.SessionsRefused, match="is kept here"):
             command.delete_session(address, "the-token")
@@ -661,9 +674,7 @@ def test_delete_without_an_address_goes_through_every_session_and_asks_each() ->
 
     def delete(address: str, token: str) -> str:
         if address == "AG:01-c":
-            raise command.SessionsRefused(
-                f"Session {address} is open: pause it first."
-            )
+            raise command.SessionsRefused(f"Session {address} is open: pause it first.")
         deleted.append((address, token))
         return f"Deleted {address}."
 

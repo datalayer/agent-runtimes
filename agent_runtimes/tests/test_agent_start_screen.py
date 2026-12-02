@@ -8,7 +8,7 @@ launch rows come first — *Start a new session on Datalayer* with the default
 agentspec, highlighted, then *on this machine* — and under them the sessions
 exactly as `agent sessions` draws them. Enter on a launch row starts a new
 session (`agent`, or `agent --local`); on a session, resumes it as
-`agent --resume <uid>` does. A session is listed once, and only when it can
+`agent --resume <address>` does. A session is listed once, and only when it can
 be gone on with.
 """
 
@@ -48,19 +48,19 @@ def _rows() -> List[Paused]:
             "chat-agent",
             "List my GitHub repositories, names only.",
             ON_THIS_MACHINE,
-            "file",
             "2026-11-11T11:00:00Z",
+            agent_uid="01M75JVX5C26R21YXGM1Q0W2AA",
             turns=2,
             agentspec_uid="agent:chat-agent",
         ),
         Paused(
-            "72a52412b51f401ab91555394f4ef82c",
+            "01M75JVX5C26R21YXGM1Q0W2BB",
             "runtime-agent",
             "marketer",
             "The autumn campaign",
             ON_DATALAYER,
-            "record",
             "2026-11-11T09:00:00Z",
+            agent_uid="01M75JVX5C26R21YXGM1Q0W2CC",
             turns=4,
             agentspec_uid="agent:marketer",
         ),
@@ -132,7 +132,7 @@ def test_filtering_highlights_the_first_session_that_matches(tmp_path: Path) -> 
     start.type("marketer")
     highlighted = start.highlighted()
     assert highlighted is not None
-    assert highlighted.uid == "72a52412b51f401ab91555394f4ef82c"
+    assert highlighted.uid == "01M75JVX5C26R21YXGM1Q0W2BB"
     start.erase()
     for _ in "markete":
         start.erase()
@@ -168,7 +168,7 @@ def test_the_start_screen_in_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None
     # Enter: the new session highlighted by default.
     assert _screen(monkeypatch, rows, "\r") == (LOCAL, None)
     # Down past the launch rows, Enter: the first session, answered to
-    # `agent`, which resumes it as `agent --resume <uid>` does, nothing run here.
+    # `agent`, which resumes it as `agent --resume <address>` does, nothing run here.
     assert _screen(monkeypatch, rows, "\x1b[B\x1b[B\r") == ("resume", rows[0])
     # End: the last session.
     assert _screen(monkeypatch, rows, "\x1b[F\r") == ("resume", rows[1])
@@ -198,9 +198,10 @@ def test_agents_starts_what_is_picked(monkeypatch: pytest.MonkeyPatch) -> None:
     assert ran == [[]]
     assert [key for key, _ in asked[0]["launch"]] == [CLOUD, LOCAL]
     assert asked[0]["highlighted"] == CLOUD
-    # A session: joined where it lives.
+    # A session: joined where it lives, by its address.
     agents.pick_or_start(run=ran.append)
-    assert ran[-1] == ["--resume", row.uid]
+    assert ran[-1] == ["--resume", row.session_address]
+    assert row.session_address == f"{row.agent_uid}:{row.uid}"
     # On this machine.
     agents.pick_or_start(run=ran.append)
     assert ran[-1] == ["--local"]
@@ -217,7 +218,7 @@ def test_agents_starts_what_is_picked(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_agent_sessions_and_agents_are_one_picker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`agents`, `agent sessions` alone and `agent --resume` alone draw it."""
+    """`agents` and `agent sessions` alone draw it."""
     from typer.testing import CliRunner
 
     from agent_runtimes.__main__ import app
@@ -228,8 +229,8 @@ def test_agent_sessions_and_agents_are_one_picker(
         agents, "pick_or_start", lambda *args, **kwargs: called.append(args)
     )
     assert CliRunner().invoke(agents.app, ["--json"]).exit_code == 0
-    assert CliRunner().invoke(app, ["sessions", "--all"]).exit_code == 0
-    assert called == [(True, False), (False, True)]
+    assert CliRunner().invoke(app, ["sessions"]).exit_code == 0
+    assert called == [(True, False), (False, False)]
 
 
 def test_a_picked_row_goes_on_as_the_agent_program(
@@ -247,13 +248,15 @@ def test_a_picked_row_goes_on_as_the_agent_program(
     assert sessions.agent_program() == str(agent_program)
     became: List[Any] = []
     monkeypatch.setattr(os, "execvp", lambda file, argv: became.append((file, argv)))
-    sessions._run_loop(["--resume", "01M7"])
-    assert became == [(str(agent_program), [str(agent_program), "--resume", "01M7"])]
+    address = "01M75JVX5C26R21YXGM1Q0W2CC:01M75JVX5C26R21YXGM1Q0W2BB"
+    sessions._run_loop(["--resume", address])
+    assert became == [(str(agent_program), [str(agent_program), "--resume", address])]
 
 
-def _record_session(uid: str, deployment_uid: str, title: str) -> dict:
+def _operator_session(uid: str, deployment_uid: str, title: str) -> dict:
     return {
         "uid": uid,
+        "agent_uid": "01M4DF584YAF36ACJRTYG341AA",
         "agentspec_uid": "01M4DF584YAF36ACJRTYG341E5",
         "deployment_uid": deployment_uid,
         "state": "paused",
@@ -270,25 +273,26 @@ def test_a_session_is_listed_once_and_only_when_it_can_be_gone_on_with() -> None
         # Sessions of a deployment the person does not have (somebody
         # else's, or taken down), with no address to open: drawn greyed at
         # the start before, never resumable; not listed.
-        _record_session(f"msg_17920692409_{n:02d}", "dep-gone", same)
+        _operator_session(f"01M4DF584YAF36ACJRTYG3410{n}", "dep-gone", same)
         for n in range(3)
     ] + [
-        _record_session("msg_mine_01", "dep-mine", "Mine"),
-        # The record answering a session twice: listed once.
-        _record_session("msg_mine_01", "dep-mine", "Mine"),
+        _operator_session("01M4DF584YAF36ACJRTYG34199", "dep-mine", "Mine"),
+        # A session answered twice: listed once.
+        _operator_session("01M4DF584YAF36ACJRTYG34199", "dep-mine", "Mine"),
     ]
     rows = paused_of(
         described,
-        "record",
+        ON_DATALAYER,
         {"dep-mine": {"uid": "dep-mine", "agentspec_name": "Books"}},
         {},
     )
     assert [row.why_not for row in rows[:3]] == [DEPLOYMENT_WHY_NOT] * 3
     shown = listed(rows)
-    assert [row.uid for row in shown] == ["msg_mine_01"]
+    assert [row.uid for row in shown] == ["01M4DF584YAF36ACJRTYG34199"]
     assert all(row.resumable for row in shown)
     drawn = "\n".join(line for _, line in Picker(shown, now=NOW, width=120).lines())
-    assert drawn.count("msg_mine_01") == 1 and "msg_17920692409" not in drawn
+    assert drawn.count("01M4DF584YAF36ACJRTYG34199") == 1
+    assert "01M4DF584YAF36ACJRTYG3410" not in drawn
 
 
 def test_a_paused_deployments_session_says_paused_and_gives_the_width_back() -> None:
@@ -298,7 +302,6 @@ def test_a_paused_deployments_session_says_paused_and_gives_the_width_back() -> 
         "mh49-pi",
         "Which coding agent are you?",
         ON_DATALAYER,
-        "record",
         "2026-10-28T09:00:00Z",
         agentspec_uid="app-1",
         agentspec_name="shield-mv-guardian",

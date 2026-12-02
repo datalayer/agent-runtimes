@@ -37,7 +37,10 @@ def _kept(root: Path, name: str, agentspec_uid: str, state: str) -> None:
     spec = agentspec_uid.removeprefix("agent:")
     agent_uid = kept_agent_uid(spec, root)
     sessions = SessionsCapability(
-        agent_uid, store=local_store(agent_uid, root), locality=LOCAL, agent_spec_id=spec
+        agent_uid,
+        store=local_store(agent_uid, root),
+        locality=LOCAL,
+        agent_spec_id=spec,
     )
     asyncio.run(
         sessions.open(scope="local", title=f"Title of {name}", session_uid=uid(name))
@@ -201,7 +204,10 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: Path) -> None:
         "cloud",
         "cloud",
     )
-    assert by_uid["cloud-agent-1"].session_address == f"{CLOUD_AGENT}:{uid('cloud-agent-1')}"
+    assert (
+        by_uid["cloud-agent-1"].session_address
+        == f"{CLOUD_AGENT}:{uid('cloud-agent-1')}"
+    )
     # Held on Datalayer, whatever ran it last: it lives on Datalayer.
     assert by_uid["own-machine-1"].where == "cloud"
     assert by_uid["cloud-agent-1"].resumable
@@ -217,7 +223,12 @@ def test_the_rows_from_this_machine_and_from_datalayer(files: Path) -> None:
     # A session of one of the person's own deployments is resumed from the
     # terminal too, on Datalayer, where it lives; its address is kept.
     deployed = by_uid["cloud-app-1"]
-    assert (deployed.kind, deployed.resumable, deployed.agentspec_name, deployed.where) == (
+    assert (
+        deployed.kind,
+        deployed.resumable,
+        deployed.agentspec_name,
+        deployed.where,
+    ) == (
         "agent",
         True,
         "Exchange Desk",
@@ -316,7 +327,11 @@ def test_each_session_is_resumed_where_it_lives(files: Path) -> None:
 
     # An agent's Preview is resumed by starting its agent.
     plan = resume_plan(by_uid["preview-1"])
-    assert (plan.uid, plan.agentspec_uid, plan.cloud) == (uid("preview-1"), "decide", True)
+    assert (plan.uid, plan.agentspec_uid, plan.cloud) == (
+        uid("preview-1"),
+        "decide",
+        True,
+    )
     assert plan.deployment == ""
 
     # A cloud one is resumed on Datalayer, a local one on this machine,
@@ -421,7 +436,9 @@ def test_an_application_picked_is_started_and_resumed() -> None:
     assert "if plan.agentspec_uid:" in wiring
     assert "resume_agent_session(" in wiring
     source = P(apps.__file__).read_text()
-    assert "configure_on(base_url, document, agentspec_uid=studio_uid or None)" in source
+    assert (
+        "configure_on(base_url, document, agentspec_uid=studio_uid or None)" in source
+    )
     assert "resume=session_uid," in source
     assert "session_agui_url(base_url, agent_name)" in source
     assert "deployment_uid=plan.deployment," in wiring
@@ -457,7 +474,10 @@ def test_an_application_kept_on_datalayer_is_configured_under_its_uid(
         "agentspec_uid": "01M4APP",
     }
     assert "agentspec_uid" not in sent[1]
-    assert ConfigureAppRequest(agentspec={}, agentspec_uid="01M4APP").agentspec_uid == "01M4APP"
+    assert (
+        ConfigureAppRequest(agentspec={}, agentspec_uid="01M4APP").agentspec_uid
+        == "01M4APP"
+    )
     assert ConfigureAppRequest(agentspec={}).agentspec_uid is None
 
 
@@ -480,7 +500,11 @@ def test_a_deployment_of_the_persons_is_read_to_start_its_agent_again() -> None:
             self.kept = kept
 
         def list(self) -> List[Deployment]:
-            return [Deployment(uid="dep-1", agentspec_uid="01M4APP", version=3, slug="notes")]
+            return [
+                Deployment(
+                    uid="dep-1", agentspec_uid="01M4APP", version=3, slug="notes"
+                )
+            ]
 
         def item(self, uid: str) -> Any:
             assert uid == "01M4APP"

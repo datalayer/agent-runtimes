@@ -163,7 +163,10 @@ def test_new_rename_fork_export_delete_import(
     deleted = runner.invoke(command.app, ["delete", address, "--yes"])
     assert deleted.exit_code == 0, deleted.output
     assert f"Deleted {address}: nothing of it is kept." in deleted.output
-    assert remote.get(f"{S()}/{uid('session-k010')}", headers=as_("ada")).status_code == 404
+    assert (
+        remote.get(f"{S()}/{uid('session-k010')}", headers=as_("ada")).status_code
+        == 404
+    )
     imported = runner.invoke(command.app, ["import", agent, str(out)])
     assert imported.exit_code == 0, imported.output
     assert f"Imported as {address} (" in imported.output

@@ -422,9 +422,7 @@ def test_sessions_with_a_number_or_an_address_switches_the_prompt(
     other = f"{agent_uid_of(AGENT)}:{again.session.session_uid}"
     assert other != first
     listed = _run(sessions_command, again)
-    number = next(
-        line[1:].split()[0] for line in listed if f"  {first}  " in line
-    )
+    number = next(line[1:].split()[0] for line in listed if f"  {first}  " in line)
     # `/sessions <n>`: the prompt goes on with that session, and says which
     # it is on; the one it was on is left as it is.
     said = _run(sessions_command, again, number)
@@ -530,4 +528,6 @@ def test_transfer_pauses_moves_and_goes_on_where_it_was_sent(
         "[red]Not signed in: a session is transferred to Datalayer with your token "
         "(`datalayer login`).[/red]"
     )
-    assert other.console.lines[-1].startswith("The session is paused where it was: `/resume ")
+    assert other.console.lines[-1].startswith(
+        "The session is paused where it was: `/resume "
+    )

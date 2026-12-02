@@ -151,10 +151,9 @@ def test_the_commands_act_on_the_session_this_conversation_is(
             f"Resumed {address} (notes-assistant, local): 1 turn replayed. "
             "Your next message goes on with it; /pause, /swap and the /sessions family act on it."
         )
-        assert (
-            tux.session.session_uid == uid("session-r101")
-            and tux.session.conversation_id == uid("session-r101")
-        )
+        assert tux.session.session_uid == uid(
+            "session-r101"
+        ) and tux.session.conversation_id == uid("session-r101")
         assert any(
             line.startswith(f"❯ 1  {address}") for line in _run(sessions_command, tux)
         )
