@@ -4,21 +4,20 @@
 """The ``session.hook`` point and its first two hooks: the audit
 rows in the record, and an OTEL span per operation.
 
-Every operation of the session — open, resume, swap, clone, export, import,
+Every operation of the session — open, resume, swap, fork, export, import,
 end — runs its hooks first (:func:`fire`), each given the session and the
 operation's facts; a hook that refuses stops the operation with its sentence
 (:class:`~agent_runtimes.plugins.points.HookRefused`), and one that raises
 anything else stops it too, saying which hook raised — never swallowed.
 
 The **audit hook** writes the session's audit rows through the
-recorder: ``swapped``, ``cloned`` (on both sessions), ``exported``,
+recorder: ``swapped``, ``forked`` (on the source), ``exported``,
 ``imported``; ``paused`` and ``ended`` are the session's own and written by
 it. The **OTEL hook** opens a span under the session's trace through the
 runtime's own tracer (``otel/tracer.py``) — ``session.swap``,
-``session.clone``, … with the session's uid and the operation's facts as
-attributes — which is what the platform counts swaps, clones, exports and
-imports per agent from (§6: the MVP's metrics). IAM's sharing check
-is a third hook later (MH-P11).
+``session.fork``, … with the session's uid and the operation's facts as
+attributes — which is what the platform counts swaps, forks, exports and
+imports per agent from.
 """
 
 from __future__ import annotations
@@ -85,16 +84,14 @@ class AuditHook:
             dropped=dict(facts.get("dropped") or {}),
         )
 
-    def on_clone(self, session: Any, facts: Mapping[str, Any]) -> None:
-        # On the source: `to`; the clone's own `from` is written as it opens.
+    def on_fork(self, session: Any, facts: Mapping[str, Any]) -> None:
+        # On the source: `to` the fork.
         recorder = getattr(session, "recorder", None)
         if recorder is None or not facts.get("to"):
             return
         session.recorder.start(session.uid, facts=session.facts())
-        session.recorder.cloned(
-            session.uid,
-            target=str(facts.get("to") or ""),
-            at_turn=int(facts.get("at_turn") or 0),
+        session.recorder.forked(
+            session.uid, target=str(facts.get("to") or ""), at=facts.get("at")
         )
 
     def on_export(self, session: Any, facts: Mapping[str, Any]) -> None:
@@ -105,9 +102,7 @@ class AuditHook:
         recorder.exported(
             session.uid,
             by=str(facts.get("by") or ""),
-            entries=int(facts.get("entries") or 0),
-            redactions=int(facts.get("redactions") or 0),
-            digest=str(facts.get("digest") or ""),
+            messages=int(facts.get("messages") or 0),
         )
 
     def on_import(self, session: Any, facts: Mapping[str, Any]) -> None:
@@ -117,13 +112,9 @@ class AuditHook:
         session.recorder.start(session.uid, facts=session.facts())
         session.recorder.imported(
             session.uid,
-            digest=str(facts.get("digest") or ""),
-            exported_at=str(facts.get("exported_at") or ""),
-            exported_by=str(facts.get("exported_by") or ""),
-            redactions=int(facts.get("redactions") or 0),
-            file_version=int(facts.get("file_version") or 0),
-            current_version=int(facts.get("current_version") or 0),
-            source_uid=str(facts.get("source_uid") or ""),
+            by=str(facts.get("by") or ""),
+            source=str(facts.get("source") or ""),
+            messages=int(facts.get("messages") or 0),
         )
 
 
@@ -162,8 +153,8 @@ class OtelHook:
     def on_swap(self, session: Any, facts: Mapping[str, Any]) -> None:
         self._span("swap", session, facts)
 
-    def on_clone(self, session: Any, facts: Mapping[str, Any]) -> None:
-        self._span("clone", session, facts)
+    def on_fork(self, session: Any, facts: Mapping[str, Any]) -> None:
+        self._span("fork", session, facts)
 
     def on_export(self, session: Any, facts: Mapping[str, Any]) -> None:
         self._span("export", session, facts)

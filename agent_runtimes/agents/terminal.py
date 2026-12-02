@@ -26,12 +26,12 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Set
 
 from rich.console import Console
 
-from agent_runtimes.agents.application import AgentspecHost, Agent
+from agent_runtimes.agents.application import Agent, AgentspecHost
 from agent_runtimes.agents.composer import command_called, command_prompt
 from agent_runtimes.agents.forms import form_fields
 from agent_runtimes.agents.loading import AgentNotRunnable
 from agent_runtimes.agents.pages import page_values
-from agent_runtimes.agents.record import AgentRecorder, send_to_store
+from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.agents.session import (
     ChoiceQuestion,
     Closed,
@@ -248,11 +248,8 @@ class TerminalChannel:
 
 
 def _store_recorder(application: Agent) -> AgentRecorder:
-    """The terminal's record goes to the active session store (a file on a
-    laptop, the record on Datalayer), as a runtime's does — not in memory,
-    the host's default for a script.
-    """
-    return AgentRecorder(app=application.spec, send=send_to_store)
+    """The terminal's record, kept in the process as a runtime's is."""
+    return AgentRecorder(app=application.spec)
 
 
 class AgentTux(CliTux):

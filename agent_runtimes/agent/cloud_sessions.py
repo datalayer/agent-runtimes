@@ -1,25 +1,18 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Your sessions on Datalayer that are open or paused, as the Operator says them.
+"""Your sessions on Datalayer, as the Operator says them.
 
-A cloud session that is open or paused is an ``AgentSession`` object the
-Operator alone writes, read by its owner through Runtimes
-(``GET /api/runtimes/v1/sessions[?state=open|paused]``,
-``GET /api/runtimes/v1/sessions/{uid}``) with their Datalayer token. Which
-sessions exist, their state, where they run (``placement``, ``runtime_uid``)
-and their last activity come from there only. What a session *says* — its
-title, turns, lineage, whether it is archived, when it started — is the
-record's content (Solr, through ai-agents), joined by uid from one listing of
-ai-agents. An ended session is not the Operator's: it is the record's
-history, still read from ai-agents (``/agents/sessions?state=ended``).
+A cloud session is an ``AgentSession`` object the Operator alone writes, read
+by its owner through Runtimes (``GET /api/runtimes/v1/sessions[?state=open|paused]``,
+``GET /api/runtimes/v1/sessions/{uid}``) with their Datalayer token: which
+sessions exist, each with its agent's ULID (its address), its state, its
+title and turns as its runtime reported them, where it runs (``placement``,
+``runtime_uid``) and its last activity. A session's conversation is its
+runtime's while it runs, and the platform's while it is paused.
 
-The CLI never opens a cloud session at the Operator: a session's opening
-entry, written by its runtime to ai-agents (``POST /agents/records``), is what
-opens its ``AgentSession`` (ai-agents calls the Operator; one writer).
-
-Nothing falls back to ai-agents for the live sessions: an Operator that does
-not answer is a refusal, in one sentence (`CloudSessionsRefused`).
+An Operator that does not answer is a refusal, in one sentence
+(`CloudSessionsRefused`).
 """
 
 from __future__ import annotations
@@ -32,11 +25,8 @@ from agent_runtimes.agents.record import agentspec_uid_of_runtime_agent, session
 #: Where Runtimes serves the Operator's sessions API.
 SESSIONS_PATH = "/api/runtimes/v1/sessions"
 
-#: The states the Operator holds; an ended session is the record's.
+#: The states the Operator holds; an ended session is nobody's.
 LIVE_STATES = ("open", "paused")
-
-#: How many of the record's sessions are read to join their content.
-CONTENT_READ = 200
 
 #: A transport standing in for Runtimes in a test; ``None`` for the network.
 _TRANSPORT: Optional[Any] = None
@@ -143,14 +133,11 @@ def _moment(epoch: Any) -> str:
     return datetime.fromtimestamp(float(epoch), tz=timezone.utc).isoformat()
 
 
-def as_listed(
-    answer: Mapping[str, Any], content: Optional[Mapping[str, Any]] = None
-) -> Dict[str, Any]:
-    """An Operator's session in the shape the listings read (a record's
-    session): its existence, state, place and last activity the Operator's,
-    its title, turns, lineage and archived flag the record's ``content``.
+def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
+    """An Operator's session in the shape the listings read (`describe`'s):
+    its existence, address, state, place, title, turns and last activity,
+    all the Operator's.
     """
-    content = content or {}
     runs = answer.get("runs") or {}
     # Every session runs an agent (`runs.kind` agent): one naming its saved
     # agent spec (`agentspecUid`) is that spec's, the others the agent's own.
@@ -158,77 +145,46 @@ def as_listed(
     agentspec_uid = str(runs.get("agentspecUid") or "") or agentspec_uid_of_runtime_agent(spec)
     kind = session_kind(agentspec_uid)
     last_activity = _moment(answer.get("last_activity_at"))
+    agent_uid = str(answer.get("agent_uid") or answer.get("agentUid") or "")
     return {
         "uid": str(answer.get("session_uid") or ""),
+        "agent_uid": agent_uid,
+        "address": str(answer.get("address") or "")
+        or (f"{agent_uid}:{answer.get('session_uid')}" if agent_uid else ""),
         "state": str(answer.get("state") or ""),
         "kind": kind,
         "agentspec_uid": agentspec_uid,
         "deployment_uid": str(runs.get("deploymentUid") or ""),
-        "agent": str(content.get("agent") or spec),
-        "harness": str(runs.get("harness") or content.get("harness") or ""),
+        "agent": spec,
+        "harness": str(runs.get("harness") or ""),
         "runs_on": runs_on_of(answer),
         "last_activity_at": last_activity,
         "paused_at": _moment(answer.get("paused_at")),
-        "title": str(content.get("title") or ""),
-        "turns": int(content.get("turns") or 0),
-        "lineage": content.get("lineage") or {},
-        "archived": bool(content.get("archived")),
-        "started_at": str(content.get("started_at") or last_activity),
-        "agentspec": content.get("agentspec") or {},
+        "title": str(answer.get("title") or ""),
+        "turns": int(answer.get("turns") or 0),
+        "started_at": str(answer.get("opened_at") or answer.get("started_at") or "")
+        or last_activity,
+        "locality": "cloud",
     }
-
-
-async def _contents(token: str, person_uid: str) -> Dict[str, Dict[str, Any]]:
-    """The record's content of the person's sessions, by uid: one listing of ai-agents."""
-    from agent_runtimes.agents.session_store import SessionStoreError, _list_sessions
-
-    if not person_uid:
-        raise CloudSessionsRefused(
-            "The Operator answered a session with no owner: its content cannot be read as yours."
-        )
-    try:
-        answered = await _list_sessions(
-            token, {"opened_by": person_uid, "archived": "true", "limit": CONTENT_READ}
-        )
-    except SessionStoreError as refused:
-        raise CloudSessionsRefused(
-            f"The titles of your sessions on Datalayer could not be read: {refused.reason}"
-        ) from None
-    return {
-        str(one.get("uid") or ""): dict(one) for one in answered.get("sessions") or []
-    }
-
-
-def _owner_of(answers: List[Dict[str, Any]]) -> str:
-    return str(
-        ((answers[0].get("owner") or {}) if answers else {}).get("userUid") or ""
-    )
 
 
 async def live_sessions(token: str, state: str = "") -> List[Dict[str, Any]]:
     """The person's open and paused sessions on Datalayer (or those of one
-    ``state``), newest activity first, each with its record's content.
+    ``state``), newest activity first.
     """
     answers = await operator_sessions(token, state)
-    if not answers:
-        return []
-    contents = await _contents(token, _owner_of(answers))
-    listed = [
-        as_listed(answer, contents.get(str(answer.get("session_uid") or "")))
-        for answer in answers
-    ]
+    listed = [as_listed(answer) for answer in answers]
     return sorted(listed, key=lambda one: one["last_activity_at"], reverse=True)
 
 
 async def live_session(token: str, uid: str) -> Optional[Dict[str, Any]]:
-    """One open or paused session on Datalayer, with its record's content, or
-    ``None`` when the Operator holds none of the person's by that uid.
+    """One open or paused session on Datalayer, or ``None`` when the
+    Operator holds none of the person's by that uid.
     """
     answer = await operator_session(token, uid)
     if answer is None:
         return None
-    contents = await _contents(token, _owner_of([answer]))
-    return as_listed(answer, contents.get(uid))
+    return as_listed(answer)
 
 
 __all__ = [

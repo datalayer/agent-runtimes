@@ -23,7 +23,7 @@ which is also the policy session the AgentCore Gateway's calls are decided in
 (`mcp.agentcore_gateway.policy_session`).
 A run naming another thread is refused in a sentence. A session this process
 has not held is resumed from its record before the turn runs — the session model's
-resume (`agents.sessions.rebuilt_from_record`): its turns and tool rows
+resume: its turns
 given to the run as the conversation so far.
 
 Each run's ``output`` entry in the record carries its invocation
@@ -39,7 +39,7 @@ caller's token, once the secrets its MCP servers and skills declare were read
 at IAM as the caller and given to this process (`secrets`: never in the image,
 never in the agent runtime's environment at AWS). Its runs go through the agent's session routes — a session
 opened by its first run (``/api/v1/agents/agents/{agent}/ag-ui/``), resumed from its
-record when this process does not hold it (``/api/v1/agents/sessions/{uid}/resume``)
+store when this process does not hold it
 — so each session is recorded under the deployment, where it runs said as
 ``{kind: agentcore, arn}``.
 
@@ -356,55 +356,47 @@ def remember_turns(uid: str, messages: list[Any]) -> None:
 
 
 async def resumed(body: dict[str, Any], uid: str, bearer: str) -> dict[str, Any]:
-    """The run, with the session's conversation from its record when this process never held it.
+    """The run, with the session's conversation from the agent's store when
+    this process never held the session.
 
-    The resume is the session model's (`rebuilt_from_record`): the turns and
-    the tool rows of the record, on the agent the agent runs. A run
-    bringing its own conversation, a session the record has no turn of (its
-    first), and an agent running no agent (nothing of its sessions is
-    recorded) are run as they come.
-
-    Raises
-    ------
-    ContractRefused
-        When the record refuses the resume — an ended session, no token to
-        read it with, another agent's session — in its sentence.
+    The agent's sessions capability keeps the session's `Conversation`; a run
+    bringing its own conversation, a session the store does not keep (its
+    first turn), and an agent running no agent are run as they come.
     """
-    from agent_runtimes.agents.sessions import (
-        SessionRefused,
-        agent_app,
-        rebuilt_from_record,
-        session_of,
-    )
+    from agent_runtimes.agents.sessions import SessionRefused, agent_app, session_of
+    from agent_runtimes.sessions import SessionsRefused, sessions_of
 
     if uid in _HELD or session_of(uid) is not None or _carries_history(body):
         _HELD.add(uid)
         return body
     try:
-        app, instance = agent_app(AGENT_ID)
+        agent_app(AGENT_ID)
     except SessionRefused:
         _HELD.add(uid)
         return body
+    sessions = sessions_of(AGENT_ID)
+    if sessions is None:
+        _HELD.add(uid)
+        return body
     try:
-        rebuilt = await rebuilt_from_record(uid, app, instance, bearer)
-    except SessionRefused as refused:
+        conversation = await sessions.conversation(uid)
+    except SessionsRefused as refused:
         if refused.status == 404:
             _HELD.add(uid)
             return body
         raise ContractRefused(refused.status, refused.reason) from None
+    from agent_runtimes.agents.sessions import _snapshot
+
     history = [
         {
-            "id": str(m.get("id") or uuid.uuid4()),
-            "role": m["role"],
-            "content": str(m["content"]),
+            "id": str(message.id),
+            "role": message.role,
+            "content": str(message.content or ""),
         }
-        for m in rebuilt.messages
-        if m.get("role") in ("user", "assistant") and m.get("content")
+        for message in _snapshot(conversation.messages)
     ]
-    logger.info(
-        "AgentCore session %s resumed from its record: %d message(s)", uid, len(history)
-    )
     _HELD.add(uid)
+    remember_turns(uid, history)
     return {**body, "messages": history + list(body.get("messages") or [])}
 
 
@@ -600,24 +592,25 @@ async def opened_from_record(
     """
     from agent_runtimes.agents.principal import deployment_of
     from agent_runtimes.agents.sessions import agent_app, session_of
+    from agent_runtimes.sessions import agent_uid_of
 
     if session_of(uid) is not None:
         return
     app, instance = agent_app(agent)
     include = {str(getattr(item, "value", item)) for item in app.record.include}
-    sessions = f"{_API_PREFIX['prefix']}/agents/sessions"
+    sessions = f"{_API_PREFIX['prefix']}/agents/{agent_uid_of(agent)}/sessions"
     if "conversations" in include:
         status, _, raw = await collected(
             Runner(server, f"{sessions}/{uid}/resume", False),
             scope,
-            {"agent": agent},
+            {},
             headers,
             tokens=tokens,
         )
         if status == 200:
             live = session_of(uid)
             if live is not None:
-                remember_turns(uid, live.messages)
+                remember_turns(uid, live.thread())
             logger.info("AgentCore session %s resumed from its record", uid)
             return
         if status != 404:
@@ -626,9 +619,8 @@ async def opened_from_record(
         Runner(server, sessions, False),
         scope,
         {
-            "agent": agent,
             "deployment_uid": deployment_of(instance),
-            "session": uid,
+            "session_uid": uid,
             **({"woken_by": dict(woken_by)} if woken_by else {}),
         },
         headers,
@@ -1135,16 +1127,6 @@ async def configure_at_start(app: Any, api_prefix: str) -> None:
     runtime_exchange()
     _API_PREFIX["prefix"] = api_prefix
     deployment = deployment_of_runtime()
-    if deployment:
-        from agent_runtimes.agents.session_store import configured_store_name
-
-        if configured_store_name() != "record":
-            # A microVM's files go with it: a session kept there is never
-            # resumed on the next one, nor recorded under the deployment.
-            raise RuntimeError(
-                f"Deployment {deployment} keeps its sessions in the platform's record: "
-                "set DATALAYER_AI_AGENTS_URL (the record store), not a file store."
-            )
     if deployment and not serves_seat():
         # The deployment's agent is made at its first invocation, with that
         # caller's token: ai-agents says what the deployment runs to them.

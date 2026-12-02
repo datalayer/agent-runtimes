@@ -422,14 +422,6 @@ def _start_agent_runtime_server(
 
         os.environ["AG_CHAT_DEBUG"] = "1"
 
-    # A runtime on this machine keeps its sessions on this machine, in the
-    # files of ~/.datalayer/sessions, unless the environment names the store.
-    import os as _os
-
-    from agent_runtimes.agents.session_store import STORE_VARIABLE
-
-    _os.environ.setdefault(STORE_VARIABLE, "file")
-
     # The runtime's token, drawn before its process starts, which inherits
     # it: its loopback is no proof of anybody, and the CLI signs its calls
     # with it (`runtime_auth`).
@@ -1009,9 +1001,6 @@ def _prompt_session(
             f"Session {plan.uid} lives on this machine: drop --runtime, which attaches on Datalayer."
         )
         raise typer.Exit(2)
-    if plan.session_store:
-        # Kept in files on this machine: its server reads them there.
-        os.environ["AGENT_RUNTIMES_SESSION_STORE"] = plan.session_store
     return plan
 
 
@@ -1684,9 +1673,6 @@ def main_callback(
             except TeamResumeUnavailable as unavailable:
                 print(f"{GREEN_DARK}[ERROR]{RESET} {unavailable}", file=sys.stderr)
                 raise typer.Exit(1)
-        if plan.session_store:
-            # Kept in files on this machine: its server reads them there.
-            os.environ["AGENT_RUNTIMES_SESSION_STORE"] = plan.session_store
         if plan.agentspec_uid:
             # An agent's session: its agent is started, as
             # `agent specs run` starts it, and the session resumed on it.

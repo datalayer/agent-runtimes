@@ -38,7 +38,7 @@ from agent_runtimes.agent.paused import (
     PLACE_TITLES,
     Paused,
     _ago,
-    clone_command,
+    fork_command,
     grouped,
 )
 from agent_runtimes.agent.session_table import cells_of_row, table_lines
@@ -114,8 +114,8 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
                 else "ended; an ended session is not resumed"
             )
             return (
-                f"Session {row.uid} {what} — clone it to go on from it "
-                f"(`{clone_command(row)}`), or start over."
+                f"Session {row.session_address} {what} — fork it to go on from it "
+                f"(`{fork_command(row)}`), or start over."
             )
         if not row.resumable:
             where = f": open {row.address}" if row.address else ""

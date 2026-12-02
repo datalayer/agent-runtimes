@@ -253,6 +253,32 @@ def run_instructions(instructions: str | None) -> Iterator[None]:
         _run_instructions.reset(token)
 
 
+#: The conversation store, and the scope in it, the runs started inside
+#: `run_conversation` hold their history with: a session's turn (the AG-UI
+#: adapter loads the thread's conversation, takes the client's new turn and
+#: saves what the run added). ``None`` outside one: the client holds the history.
+_run_conversation: contextvars.ContextVar[tuple[Any, str | None] | None] = (
+    contextvars.ContextVar("agui_run_conversation", default=None)
+)
+
+
+@contextmanager
+def run_conversation(store: Any, scope: str | None) -> Iterator[None]:
+    """Hold the history of the runs started inside this block in ``store``,
+    under ``scope`` (whose the conversation is): the thread is the conversation.
+    """
+    token = _run_conversation.set((store, scope))
+    try:
+        yield
+    finally:
+        _run_conversation.reset(token)
+
+
+def run_conversation_of() -> tuple[Any, str | None] | None:
+    """The store and scope the current run holds its history with, or ``None``."""
+    return _run_conversation.get()
+
+
 class AGUITransport(BaseTransport):
     """
     AG-UI (Agent UI) protocol adapter.
@@ -840,6 +866,9 @@ class AGUITransport(BaseTransport):
                     told = "\n\n".join(
                         part for part in (_run_instructions.get(), header_told) if part
                     )
+                    # A session's turn: the store holds the thread's
+                    # conversation, and the adapter saves the run to it.
+                    held = _run_conversation.get()
                     response = await AGUIAdapter.dispatch_request(
                         request,
                         agent=pydantic_agent,
@@ -847,6 +876,11 @@ class AGUITransport(BaseTransport):
                         toolsets=runtime_toolsets,
                         on_complete=on_complete,
                         **({"instructions": told} if told else {}),
+                        **(
+                            {"conversation_store": held[0], "conversation_scope": held[1]}
+                            if held is not None
+                            else {}
+                        ),
                         **agui_kwargs,
                     )
 

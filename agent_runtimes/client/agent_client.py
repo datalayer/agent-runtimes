@@ -807,8 +807,8 @@ def run_cloud_app_conversation(
 ) -> dict[str, Any]:
     """Play a test that is a conversation on an agent's
     session, as its page has it: the session opened on the session API
-    (``/api/v1/agents/sessions``, named ``session`` — the record it is kept
-    under), then each turn sent once the one before was answered — a message
+    (``/api/v1/agents/{agent_uid}/sessions``, under the agent's ULID, named
+    ``session_uid``), then each turn sent once the one before was answered — a message
     for what the person says, the option's words for a choice they pick (as
     the chat answers a choice), and for what they press the action the
     session offered under that name, its token and its payload
@@ -826,14 +826,35 @@ def run_cloud_app_conversation(
     played = [_conversation_turn(raw) for raw in turns]
     if not played:
         raise ValueError("A test's conversation has at least one turn.")
-    base = (
-        build_agent_runtimes_base_url(ingress).rstrip("/") + "/api/v1/agents/sessions"
-    )
+    from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_at, sessions_url
+
+    runtime = build_agent_runtimes_base_url(ingress).rstrip("/")
     headers = {
         "Content-Type": "application/json",
         "Accept": "text/event-stream",
         "Authorization": f"Bearer {token}",
     }
+    try:
+        agent_uid = agent_uid_at(
+            runtime,
+            agent,
+            headers={"Authorization": f"Bearer {token}"},
+            get=requests.get,
+        )
+    except AgentNotFound as missing:
+        return {
+            "status": "failed",
+            "output": {"text": "", "raw_stream_excerpt": ""},
+            "turns": [],
+            "failure_cause": {
+                "stage": "runtime_execution",
+                "type": "agent_not_found",
+                "message": str(missing),
+                "detail_excerpt": str(missing),
+                "execution_url": runtime,
+            },
+        }
+    base = sessions_url(runtime, agent_uid)
     lines: list[str] = []
     said: list[dict[str, Any]] = []
     # What the session offers of its code's actions, with their tokens: each
@@ -899,7 +920,7 @@ def run_cloud_app_conversation(
         played = played[1:]
     stopped = send(
         base,
-        {"agent": agent, "session": session, "opener": opener},
+        {"session_uid": session, "opener": opener},
         _turn_in_words(first) if opener else "",
         framed=bool(opener),
     )

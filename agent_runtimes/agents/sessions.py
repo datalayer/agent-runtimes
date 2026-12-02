@@ -8,8 +8,14 @@ resume — for the sessions of an agent whose agent runs on this
 runtime, each streamed as the AG-UI events the chat already reads. The routes
 are `agent_runtimes.routes.agentspecs`'; this module is what they drive.
 
-A session is one conversation of one caller with one agent, by its
-uid, which is also its AG-UI thread and the session its record is kept under.
+A session is one conversation of one caller with one agent, addressed
+``<AGENT_ULID>:<SESSION_ULID>``: its uid is its AG-UI thread, and its history
+is the session's `Conversation`, kept by the agent's sessions capability
+(:mod:`agent_runtimes.sessions`) — in files on a machine, in the runtime
+process on Datalayer. A `LiveSession` holds the conversation while the
+session is open on this runtime: an agent's turn is run with the store
+holding the history (the AG-UI adapter loads and saves it), a Python
+agent's turn appends what was said and saves it as the turn ends.
 It is opened on the agent the platform made for the agent —
 `POST /api/v1/runtime-agents` with its ``agentspec`` and ``agentspec_instance`` — and runs
 as that agent does: a deployment's as its agent's principal, a
@@ -82,10 +88,11 @@ from typing import (
     Optional,
     Sequence,
     Tuple,
-    Union,
 )
 
 from pydantic import BaseModel
+from pydantic_ai.conversation import Conversation
+from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from reactor.ui import (
     ANSWER_ACTION,
     ActionRegistry,
@@ -123,7 +130,6 @@ from agent_runtimes.agents.record import (
     agent_recorder,
     agentspec_uid_of_runtime_agent,
     runtime_runs_on,
-    send_later,
     session_kind,
 )
 from agent_runtimes.agents.session import (
@@ -160,6 +166,15 @@ from agent_runtimes.agents.uploads import (
 )
 from agent_runtimes.context.identities import get_request_user_jwt
 from agent_runtimes.guardrails.credentials import redact
+from agent_runtimes.sessions import (
+    SessionInfo,
+    SessionsCapability,
+    SessionsRefused,
+    saving_elsewhere,
+    sessions_of,
+    turns_of,
+)
+from agent_runtimes.sessions.capability import ulid_or_refused
 from agent_runtimes.types import AgentRecordSpec, AgentSpec
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT, VOICE_SAY_EVENT
 from agent_runtimes.voice import heard as heard_input
@@ -191,16 +206,12 @@ def first_line_title(text: str) -> str:
     return line[:FIRST_LINE_TITLE]
 
 
-#: A session's uid, when its caller names it (the chat's thread).
-SESSION_UID = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
-
-#: The states of a session.
-#: A session's states: `open` (held by a runtime, a turn may
-#: run), `paused` (nothing runs; held or not), `ended` (its code's `end` ran;
-#: the record stays). `stopped` is not one, and is refused wherever a state
-#: is read or written (`check_state`). The runtime's run end `stopped`
+#: A session's states: `open` (held by a runtime, a turn may run) or
+#: `paused` (nothing runs until it is resumed). An ended session is deleted
+#: and has no state. `stopped` is not one, and is refused wherever a state
+#: is read (`check_state`). The runtime's run end `stopped`
 #: (`record.RUN_ENDS`) is another vocabulary, untouched.
-STATES = ("open", "paused", "ended")
+STATES = ("open", "paused")
 
 #: The turn phases of an `open` session: the runtime's, said as
 #: `turn` beside `state`, never a state of the record.
@@ -471,12 +482,10 @@ def _new_id() -> str:
 
 
 def new_session_uid() -> str:
-    """A new session's uid: a ULID, wherever it is minted. A session keeps
-    the uid it was opened with, whatever its shape.
-    """
-    from agent_runtimes.utils.ulid import new_ulid
+    """A new session's uid: a ULID, wherever it is minted."""
+    from agent_runtimes.sessions import new_session_uid as minted
 
-    return new_ulid()
+    return minted()
 
 
 # --- Python agents on a runtime -----------------------------------------------
@@ -706,6 +715,12 @@ class LiveSession:
     acts_as: Dict[str, str]
     """In whose name it runs: ``{kind: principal, uid, deployment_uid}`` or ``{kind: person, uid}``."""
     recorder: AgentRecorder
+    sessions: SessionsCapability
+    """Its agent's sessions: where its conversation is kept."""
+    history: Conversation
+    """Its conversation, as loaded from the store: what a turn continues."""
+    info: SessionInfo
+    """What the store says of it: its address, locality, scope, title, state, turns, usage."""
     settings: Dict[str, Any] = field(default_factory=dict)
     modes: Dict[str, str] = field(default_factory=dict)
     """The option of each of its modes the person is in, as the last run said."""
@@ -714,22 +729,15 @@ class LiveSession:
     user: Optional[HostUser] = None
     """Embedded, the user the host's server signed: who `host_context` says, and its code's user."""
     state: str = "open"
-    """One of `STATES`: open, paused or ended."""
+    """One of `STATES`: open or paused."""
     turn: str = "idle"
     """One of `TURNS`: what the runtime does in an open session — idle, running, waiting for an answer."""
     title: str = ""
     """The person's title, else the first turn's first line; ``""`` until one is."""
-    archived: bool = False
-    lineage: Dict[str, Any] = field(
-        default_factory=lambda: {"forked_from": None, "imported_from": None}
-    )
-    """`forked_from: {uid, at_turn}` and `imported_from: {digest, exported_at, exported_by}`, each or None."""
     runs_on: Dict[str, Any] = field(default_factory=dict)
     """Where it runs: `{kind: runtime, uid}` here; a team seat's says `{kind: team_run, execution_id, seat}`."""
     bound_agent: str = ""
-    """The agentspec a swap bound; ``""`` until one, then the record's `agent`."""
-    messages: List[Dict[str, Any]] = field(default_factory=list)
-    """The conversation so far, as AG-UI messages: what a run is given."""
+    """The agentspec a swap bound; ``""`` until one, then the session's `agent`."""
     files: List[Dict[str, Any]] = field(default_factory=list)
     """The files given, each ``{name, type, size, path}`` (``path`` in the sandbox, or ``""``)."""
     started_at: str = field(
@@ -772,8 +780,37 @@ class LiveSession:
     """What its code said in a turn recorded as a run of its own, by message id."""
     _page_calls: PageCalls = field(default_factory=PageCalls, init=False, repr=False)
     """What its last run asked of the page, and what failed in the turn (`page_tools`)."""
+    _unsaved: bool = field(default=False, init=False, repr=False)
+    """Whether `history` holds messages the store does not: said by its code, saved as the turn ends."""
+    _forwarded: bool = field(default=False, init=False, repr=False)
+    """Whether an agent's run saved the conversation through the store: `history` is loaded again as the turn ends."""
 
     # --- what the session is -----------------------------------------------------
+
+    @property
+    def agent_uid(self) -> str:
+        """Its agent's ULID."""
+        return self.sessions.agent_uid
+
+    @property
+    def address(self) -> str:
+        """Its address: ``<AGENT_ULID>:<SESSION_ULID>``."""
+        return self.sessions.address_of(self.uid)
+
+    @property
+    def scope(self) -> str:
+        """Whose it is in the store: who opened it (`scope_of`)."""
+        return scope_of(self.opened_by)
+
+    @property
+    def messages(self) -> List[Any]:
+        """Its conversation's messages, Pydantic AI's."""
+        return self.history.messages
+
+    @property
+    def turns(self) -> int:
+        """The person's turns so far."""
+        return turns_of(self.history.messages)
 
     @property
     def deployment_uid(self) -> str:
@@ -846,7 +883,7 @@ class LiveSession:
                 ),
             )
         if self.turn in ("running", "waiting"):
-            turns = sum(1 for m in self.messages if m.get("role") == "user")
+            turns = self.turns
             raise SessionRefused(
                 409,
                 f"Session {self.uid} is answering turn {turns}: swap it when the turn is over, or interrupt it first."
@@ -885,24 +922,20 @@ class LiveSession:
             "model": str(getattr(spec, "model", "") or ""),
         }
 
-    def swapped_to(self, target: Mapping[str, Any], carried: Any) -> Dict[str, Any]:
+    async def swapped_to(self, target: Mapping[str, Any], carried: Any) -> Dict[str, Any]:
         """After the rebind: the new agent is the session's, the
         sentence is appended to the conversation — the new agent reads it
         with its first turn — and the swap is answered.
         """
         self.bound_agent = str(target["agent"])
         if carried.said:
-            self.messages.append(
-                {
-                    "id": _new_id(),
-                    "role": "assistant",
-                    "content": carried.said,
-                    "name": self.app.name,
-                    "agent": self.bound_agent,
-                }
+            self._said_by_agent(
+                _new_id(), carried.said, name=self.app.name, agent=self.bound_agent
             )
+        await self._sync()
         return {
             "uid": self.uid,
+            "address": self.address,
             "agent": self.bound_agent,
             "harness": target.get("harness"),
             "state": self.state,
@@ -931,14 +964,12 @@ class LiveSession:
         return shield.harness.capabilities.model_dump(mode="json")
 
     def facts(self) -> Dict[str, Any]:
-        """The session's shape as its record says it (§2)."""
+        """The session's shape as its record says it."""
         return {
             "agent": self.agent_spec,
             "harness": self.harness,
             "runs_on": dict(self.runs_on),
             "title": self.title,
-            "archived": self.archived,
-            "lineage": dict(self.lineage),
         }
 
     # --- the rules while running --------------------------------
@@ -999,8 +1030,10 @@ class LiveSession:
             "unavailable": unavailable,
         }
 
-    def add_rule(self, data: Any) -> Dict[str, Any]:
-        """A rule the person adds or tightens on this session: in force at once, gone with it."""
+    async def add_rule(self, data: Any) -> Dict[str, Any]:
+        """A rule the person adds or tightens on this session: in force at
+        once, kept with the session for a resume, gone with it.
+        """
         from agent_runtimes.guardrails.session_rules import (
             SessionRuleRefused,
             rule_from,
@@ -1015,14 +1048,15 @@ class LiveSession:
             raise SessionRefused(422, str(refused)) from None
         except Exception as refused:  # noqa: BLE001 - IAM unreadable: nothing is tightened under nothing
             raise SessionRefused(503, str(refused)) from None
-        # In the record too: a resume from it has the rule again.
         self.recorder.start(self.uid, facts=self.facts())
         self.recorder.ruled(
             self.uid, rule=json.loads(rule.model_dump_json(exclude_none=True))
         )
+        # With the session: a resume has the rule again.
+        await self._sync()
         return self.rules_in_force()
 
-    def remove_rule(self, name: str) -> Dict[str, Any]:
+    async def remove_rule(self, name: str) -> Dict[str, Any]:
         """Take a session rule back."""
         from agent_runtimes.guardrails.session_rules import (
             SessionRuleRefused,
@@ -1035,42 +1069,106 @@ class LiveSession:
             raise SessionRefused(404, str(refused)) from None
         self.recorder.start(self.uid, facts=self.facts())
         self.recorder.ruled(self.uid, removed=name)
+        await self._sync()
         return self.rules_in_force()
 
     def _title_from_turn(self, text: str) -> None:
-        """The first turn's first line as the title, until the person gives one."""
-        if self.title or any(m.get("role") == "user" for m in self.messages):
+        """The first turn's first line as the title, until the person gives
+        one; in the store as the turn ends (`_sync`).
+        """
+        if self.title or self.turns:
             return
         title = first_line_title(text)
         if not title:
             return
         self.title = title
         self.recorder.start(self.uid, facts=self.facts())
-        self.recorder.titled(self.uid, title=self.title, archived=self.archived)
+        self.recorder.titled(self.uid, title=self.title)
 
-    def retitle(self, title: str) -> Dict[str, Any]:
-        """The person's title: at most 200 characters, in the record."""
-        title = str(title or "").strip()
-        if len(title) > TITLE_LIMIT:
-            raise SessionRefused(
-                422,
-                f"A session's title is at most {TITLE_LIMIT} characters; this one has {len(title)}.",
-            )
-        self.title = title
+    async def retitle(self, title: str) -> Dict[str, Any]:
+        """The person's title: at most 200 characters, in the store."""
+        try:
+            self.info = await self.sessions.rename(self.uid, title)
+        except SessionsRefused as refused:
+            raise SessionRefused(refused.status, refused.reason) from None
+        self.title = self.info.title
         self.recorder.start(self.uid, facts=self.facts())
-        self.recorder.titled(self.uid, title=self.title, archived=self.archived)
+        self.recorder.titled(self.uid, title=self.title)
         return self.describe()
 
-    def set_archived(self, archived: bool) -> Dict[str, Any]:
-        """Hide the session from the list, or bring it back."""
-        self.archived = bool(archived)
-        self.recorder.start(self.uid, facts=self.facts())
-        self.recorder.titled(self.uid, title=self.title, archived=self.archived)
-        return self.describe()
+    def _kept_details(self) -> Dict[str, Any]:
+        """What the store keeps of it besides its messages: enough to hold it again after a pause."""
+        from agent_runtimes.agent.paused import holder
+        from agent_runtimes.guardrails.session_rules import session_rules
+
+        return {
+            "state": self.state,
+            "turns": self.turns,
+            "agent": self.agent_spec,
+            "kind": self.kind,
+            "agentspec": {"id": self.app.id, "version": self.app.version},
+            "instance": {
+                "agentspec_uid": str(self.instance.get("agentspec_uid") or ""),
+                "deployment_uid": self.deployment_uid,
+                "version": int(self.instance.get("version") or 0),
+            },
+            "opened_by": {
+                "kind": self.opened_by.kind,
+                "uid": self.opened_by.uid,
+                "name": self.opened_by.name,
+            },
+            "user": self.user.as_value() if self.user is not None else None,
+            "settings": dict(self.settings),
+            "modes": dict(self.modes),
+            "profile": self.profile,
+            "files": [dict(item) for item in self.files],
+            "rules": session_rules().as_values(self.uid),
+            "runs_on": dict(self.runs_on),
+            "remembered_turns": self.remembered_turns,
+            "python": self.written_in_python,
+            # Which process holds it, on a runtime started by hand: a listing
+            # of this machine's sessions tells an open one from one whose
+            # process is gone (`agent.paused`).
+            **(
+                {"held_by": holder()}
+                if self.runs_on == {"kind": "runtime", "uid": "local"}
+                else {}
+            ),
+        }
+
+    async def _sync(self) -> None:
+        """The store brought up to date with the session: the conversation
+        loaded again after an agent's run saved it, saved when its code said
+        something, the title and the details written when they changed.
+        """
+        try:
+            if self._forwarded:
+                self._forwarded = False
+                self.history = await self.sessions.conversation(self.uid)
+                self._unsaved = False
+            if self._unsaved:
+                self._unsaved = False
+                self.info = await self.sessions.save(self.history)
+            if self.title != self.info.title:
+                self.info = await self.sessions.rename(self.uid, self.title)
+            details = self._kept_details()
+            kept = self.info.metadata
+            if any(kept.get(key) != value for key, value in details.items()):
+                self.info = await self.sessions.set_details(self.uid, **details)
+        except SessionsRefused as refused:
+            if refused.status == 404:
+                # Deleted meanwhile: there is nothing to bring up to date.
+                return
+            raise SessionRefused(refused.status, refused.reason) from None
 
     def describe(self) -> Dict[str, Any]:
-        """The session as the API says it."""
+        """The session as the API says it: what the store says of it
+        (`SessionInfo`), and what the runtime holding it adds."""
         return {
+            **self.info.as_dict(),
+            "title": self.title,
+            "state": self.state,
+            "turns": self.turns,
             "uid": self.uid,
             "kind": self.kind,
             "agent": self.agent_spec,
@@ -1089,13 +1187,9 @@ class LiveSession:
             "acts_as": dict(self.acts_as),
             "opened_by": {"kind": self.opened_by.kind, "uid": self.opened_by.uid},
             "user": self.user.as_value() if self.user is not None else None,
-            "state": self.state,
             "turn": self.turn,
             "held": True,
             "harness": self.harness,
-            "title": self.title,
-            "archived": self.archived,
-            "lineage": dict(self.lineage),
             "runs_on": dict(self.runs_on),
             "settings": dict(self.settings),
             "profile": self.profile or None,
@@ -1104,7 +1198,6 @@ class LiveSession:
             "actions": self.offered(),
             "files": [dict(item) for item in self.files],
             "python": self.written_in_python,
-            "turns": sum(1 for m in self.messages if m.get("role") == "user"),
             "started_at": self.started_at,
             "resumed": self.resumed,
         }
@@ -1115,8 +1208,58 @@ class LiveSession:
         """
         return [
             message.model_dump(mode="json", by_alias=True, exclude_none=True)
-            for message in _snapshot(self.messages)
+            for message in _snapshot(self.history.messages)
         ]
+
+    # --- what its code says, in the conversation ----------------------------------
+
+    def _said_by_person(self, text: str, message_id: str = "") -> None:
+        """The person's words, in the conversation; saved as the turn ends."""
+        self.history.messages.append(
+            ModelRequest(
+                parts=[UserPromptPart(text)],
+                metadata={"id": message_id or _new_id(), "agent": self.agent_spec},
+            )
+        )
+        self._unsaved = True
+
+    def _said_by_agent(
+        self,
+        message_id: str,
+        text: str,
+        *,
+        name: str = "",
+        shows: Optional[Dict[str, Any]] = None,
+        agent: str = "",
+    ) -> None:
+        """What its code, or a swap, said, in the conversation under the
+        message's id: a message said again under its id is that message
+        changed. Saved as the turn ends.
+        """
+        metadata: Dict[str, Any] = {"id": message_id}
+        if name:
+            metadata["name"] = name
+        if shows:
+            metadata["shows"] = shows
+        if agent:
+            metadata["agent"] = agent
+        said = ModelResponse(parts=[TextPart(text)], metadata=metadata)
+        for index, message in enumerate(self.history.messages):
+            if _id_of(message) == message_id:
+                self.history.messages[index] = said
+                break
+        else:
+            self.history.messages.append(said)
+        self._unsaved = True
+
+    def _unsaid(self, message_id: str) -> None:
+        """A message taken away from the conversation."""
+        self.history.messages = [
+            message
+            for message in self.history.messages
+            if _id_of(message) != message_id
+        ]
+        self._unsaved = True
 
     def answers_to(self, caller: Caller) -> bool:
         """Whether a caller may drive this session: who opened it, or the machine itself.
@@ -1312,10 +1455,18 @@ class LiveSession:
                 self._asked = None
                 self.turn = "idle"
                 if not cancelled:
-                    # The stream ends once the turn is on the record: a
+                    # The stream ends once the turn is in the store: a
                     # scheduler stopping the runtime as it ends loses
                     # nothing.
                     await self.recorder.settled(self.uid)
+                    try:
+                        await self._sync()
+                    except SessionRefused as refused:
+                        logger.warning(
+                            "Session %s was not brought up to date: %s",
+                            self.uid,
+                            refused.reason,
+                        )
                 self._end_stream()
 
         self._task = asyncio.get_running_loop().create_task(runner())
@@ -1358,11 +1509,7 @@ class LiveSession:
                         TextMessageContentEvent(message_id=event.id, delta=event.text)
                     )
             self.emit(TextMessageEndEvent(message_id=event.id))
-            kept: Dict[str, Any] = {
-                "id": event.id,
-                "role": "assistant",
-                "content": event.text,
-            }
+            shows: Optional[Dict[str, Any]] = None
             if event.components:
                 # What it shows: a display under the message, its buttons
                 # offered with the tokens this session minted.
@@ -1374,30 +1521,27 @@ class LiveSession:
                     event.data,
                 )
                 self.show_op(ShowOp(scope=self.uid, id=shown.id, body=shown))
-                kept["shows"] = shown.model_dump(mode="json")
+                shows = shown.model_dump(mode="json")
                 # And on the run's record, as the answer is.
                 self.recorder.start(self.uid)
                 self.recorder.shown(
                     event.id, event.author, event.components, event.data
                 )
             if event.author != self.app.name:
-                kept["name"] = event.author
                 # Who said it, a fact about the message.
                 self.show_op(
                     MetaOp(scope=self.uid, id=event.id, body={"author": event.author})
                 )
             if self._said is not None:
                 self._said[event.id] = event.text
-            for index, said in enumerate(self.messages):
-                if said.get("id") == event.id:
-                    self.messages[index] = kept
-                    break
-            else:
-                self.messages.append(kept)
+            self._said_by_agent(
+                event.id,
+                event.text,
+                name=event.author if event.author != self.app.name else "",
+                shows=shows,
+            )
         elif isinstance(event, Removed):
-            self.messages = [
-                said for said in self.messages if said.get("id") != event.message_id
-            ]
+            self._unsaid(event.message_id)
             # The message goes, and what it showed with it.
             self.show_op(RemoveOp(scope=self.uid, id=event.message_id))
         elif isinstance(event, StepDelta):
@@ -1830,31 +1974,23 @@ class LiveSession:
     def _with_turn(
         self, text: str, parts: Sequence[Mapping[str, Any]] = ()
     ) -> List[Dict[str, Any]]:
-        """The conversation with the person's next message — and the files a
-        model is given whole with it.
+        """The person's next message — and the files a model is given whole
+        with it — as the AG-UI run's messages: the new turn alone, the
+        conversation before it being the store's.
         """
         content: Any = (
             [{"type": "text", "text": text}, *[dict(part) for part in parts]]
             if parts
             else text
         )
-        self.messages.append(
-            {
-                "id": _new_id(),
-                "role": "user",
-                "content": content,
-                # Which agent had the turn: a swap back compares its own spans.
-                "agent": self.agent_spec,
-            }
-        )
-        return list(self.messages)
+        return [{"id": _new_id(), "role": "user", "content": content}]
 
     async def _message_code(self, text: str) -> None:
         """A message, for the code: its ``message``, or its agent's answer."""
         if self.session is None:
             await self._open_code()
         assert self.session is not None
-        self.messages.append({"id": _new_id(), "role": "user", "content": text})
+        self._said_by_person(text)
         session = self.session
         spoken = heard_input()
         if spoken is not None and self.host.app.handler("audio") is not None:
@@ -1911,13 +2047,7 @@ class LiveSession:
         assert self.session is not None
         names = ", ".join(file.name for file in given)
         said = text.strip()
-        self.messages.append(
-            {
-                "id": _new_id(),
-                "role": "user",
-                "content": f"{said}\n\n(Sent {names}.)" if said else f"Sent {names}.",
-            }
-        )
+        self._said_by_person(f"{said}\n\n(Sent {names}.)" if said else f"Sent {names}.")
         session = self.session
         await self._code_turn(
             f"{said}\n\n(Sent {names}.)" if said else f"Sent {names}.",
@@ -1970,7 +2100,7 @@ class LiveSession:
         if isinstance(question, FileQuestion):
             self._keep([value])
         if isinstance(question, (TextQuestion, ChoiceQuestion)):
-            self.messages.append({"id": _new_id(), "role": "user", "content": value})
+            self._said_by_person(str(value))
         return self._go_on(value, run_id=run_id, head=head)
 
     def _answer_waiting(
@@ -1986,7 +2116,7 @@ class LiveSession:
         if isinstance(question, FormQuestion) and values is not None:
             return self._go_on(dict(values), run_id=run_id, head=head)
         if isinstance(question, (TextQuestion, ChoiceQuestion)) and text:
-            self.messages.append({"id": _new_id(), "role": "user", "content": text})
+            self._said_by_person(text)
             return self._go_on(text, run_id=run_id, head=head)
         raise SessionRefused(409, self._waiting_for())
 
@@ -2291,29 +2421,6 @@ class LiveSession:
 
         return self._start_turn(work, wraps_run=self.host is not None, head=head)
 
-    def keep_said_later(
-        self, sound: bytes, content_type: str, seconds: float, language: str
-    ) -> None:
-        """Keep what the person said as sound, beside the turn:
-        ai-agents keeps it when the agent's record keeps ``audio``;
-        what refuses it is logged, and the turn goes on as words.
-        """
-        if self.opened_by.kind != "person":
-            return
-
-        async def keep() -> None:
-            await self.recorder.keep_said(
-                self.uid,
-                sound,
-                content_type=content_type,
-                language=language,
-                seconds=seconds,
-            )
-
-        task = asyncio.ensure_future(keep())
-        _KEEPING.add(task)
-        task.add_done_callback(_KEEPING.discard)
-
     async def interrupt(self) -> None:
         """The person spoke over the agent: the client reading
         the turn is told (``voice.interrupted``) before its stream ends, what
@@ -2347,6 +2454,7 @@ class LiveSession:
             )
         cancelled = {"turn": self.turn == "running", "question": self.turn == "waiting"}
         await self._close()
+        await self._sync()
         # What the conversation holds is given to its agent's memory first,
         # when it has one: a session resumed, or a new one, has it.
         self.remembered = await self._remember()
@@ -2358,6 +2466,8 @@ class LiveSession:
             # Its own `stop` has nothing left to cancel: it runs, and what it
             # shows is kept in the conversation for whoever resumes it.
             await self.host.stop(self.session)
+        # Paused in the store: a listing says so, a resume finds it.
+        await self._sync()
 
     async def _remember(self) -> Dict[str, Any]:
         """Give the turns of the conversation not given yet to its agent's
@@ -2378,11 +2488,10 @@ class LiveSession:
         if why:
             return {"saved": 0, "turns": self.remembered_turns, "refused": why}
         turns = [
-            {"role": str(m.get("role")), "content": _text_of(m.get("content"))}
-            for m in self.messages
-            if m.get("role") in ("user", "assistant") and not m.get("shows")
+            turn
+            for turn in _spoken_turns(self.history.messages)
+            if turn["content"]
         ]
-        turns = [turn for turn in turns if turn["content"]]
         asked = [i for i, turn in enumerate(turns) if turn["role"] == "user"]
         fresh = (
             turns[asked[self.remembered_turns] :]
@@ -2407,42 +2516,55 @@ class LiveSession:
         self.remembered_turns = len(asked)
         return {"saved": len(fresh), "turns": self.remembered_turns}
 
-    async def end(self) -> None:
-        """End: what runs is cancelled, the code's ``end`` runs, and the
-        runtime no longer holds the session.
-
-        Its record stays, with an ``ended`` entry: it is read, cloned and
-        exported from it, never resumed (a clone is the way on).
+    async def end(self) -> Dict[str, Any]:
+        """End: what runs is cancelled, the code's ``end`` runs, the runtime
+        no longer holds the session and the store no longer keeps it. Its
+        conversation is answered, exported, to whoever ended it: nothing of
+        the session stays anywhere else.
         """
-        if self.state == "ended":
-            raise SessionRefused(
-                409, f"Session {self.uid} ended already; there is nothing to end."
-            )
         await run_hooks("end", self, {"by": "end"})
         await self._close()
         if self.host is not None and self.session is not None:
             # Nobody reads what it shows: the conversation is closed.
             await self.host.end(self.session)
-        await self._ended(by="end")
+        return await self._ended(by="end")
 
-    async def logout(self) -> None:
+    async def logout(self) -> Dict[str, Any]:
         """The person signed out: the code's ``logout`` runs, then the session ends."""
         await self._close()
         if self.host is not None and self.session is not None:
             await self.host.logout(self.session)
-        await self._ended(by="logout")
+        return await self._ended(by="logout")
 
-    async def _ended(self, *, by: str) -> None:
-        """The session ended: said in the record, sent, and let go of."""
-        self.state = "ended"
+    async def _ended(self, *, by: str) -> Dict[str, Any]:
+        """The session ended: said in the record, deleted from the store (its
+        export answered), and let go of.
+        """
+        await self._sync()
         self.turn = "idle"
         self.recorder.start(self.uid, facts=self.facts())
         self.recorder.session_ended(self.uid, by=by)
         await self.recorder.settled(self.uid)
+        try:
+            exported = await self.sessions.delete(self.uid)
+        except SessionsRefused as refused:
+            if refused.status != 404:
+                raise SessionRefused(refused.status, refused.reason) from None
+            exported = {
+                "address": self.address,
+                "agent_uid": self.agent_uid,
+                "session_uid": self.uid,
+                "details": {},
+                "revision": None,
+                "messages": [],
+                "usage": {},
+            }
         _SESSIONS.pop(self.uid, None)
         UI_HUB.forget(self.uid)
         UI_FILES.discard(self.uid)
         _forget_rules(self.uid)
+        self.recorder.forget(self.uid)
+        return exported
 
     async def _close(self) -> None:
         """Cancel the turn and the question waited on, and end the stream."""
@@ -2461,11 +2583,6 @@ class LiveSession:
         """Resume: the conversation so far, then the code's ``resume``; open again."""
         from ag_ui.core import MessagesSnapshotEvent
 
-        if self.state == "ended":
-            raise SessionRefused(
-                409,
-                f"Session {self.uid} ended; an ended session is not resumed — clone it to go on from it.",
-            )
         if self.state != "paused":
             raise SessionRefused(409, f"Session {self.uid} is open, not paused.")
         self.state = "open"
@@ -2473,11 +2590,11 @@ class LiveSession:
 
         async def work() -> None:
             """The turn."""
-            self.emit(MessagesSnapshotEvent(messages=_snapshot(self.messages)))
+            self.emit(MessagesSnapshotEvent(messages=_snapshot(self.history.messages)))
             # What its messages showed, and what was open beside the
             # conversation, shown again on the socket (RU-W).
-            for message in self.messages:
-                display = message.get("shows")
+            for message in self.history.messages:
+                display = (getattr(message, "metadata", None) or {}).get("shows")
                 if display:
                     self.show_op(ShowOp(scope=self.uid, id=display["id"], body=display))
             for shown in self._elements.values():
@@ -2491,6 +2608,8 @@ class LiveSession:
             self.recorder.forget_started(self.uid)
             self.recorder.start(self.uid, resumed=True, facts=self.facts())
             await self.recorder.flush(self.uid)
+            # Open in the store again.
+            await self._sync()
             if self.host is not None:
                 state = dict(self.session.state) if self.session is not None else {}
                 self.session = await self.host.resume(
@@ -2543,8 +2662,7 @@ class LiveSession:
         said = [dict(m) for m in body.get("messages") or [] if isinstance(m, Mapping)]
         self._title_from_turn(asked)
         self.recorder.start(self.uid, facts=self.facts())
-        self.messages = said
-        answered_from = len(self.messages)
+        answered = ""
         run = {
             "state": None,
             "tools": [],
@@ -2557,32 +2675,17 @@ class LiveSession:
         }
         completed = False
         try:
-            await self.forward(run, bearer=bearer, instructions=told)
+            answered = await self.forward(run, bearer=bearer, instructions=told)
             completed = True
         finally:
-            answered = "\n\n".join(
-                str(m.get("content") or "")
-                for m in self.messages[answered_from:]
-                if m.get("role") == "assistant"
-            )
             if completed or answered:
-                # Kept at once, with nothing awaited first, and sent in a
-                # task of its own: a prompt that has its answer stops
-                # reading — which cancels the turn — and may stop its
-                # runtime with it. A turn cut before its answer leaves none.
+                # Kept at once, with nothing awaited first: a prompt that
+                # has its answer stops reading — which cancels the turn —
+                # and may stop its runtime with it. A turn cut before its
+                # answer leaves none.
                 self.recorder.start(self.uid, facts=self.facts())
                 self.recorder.turned(asked, answered)
-
-                async def sent() -> None:
-                    """The turn, sent in the name of whoever asked it."""
-                    from agent_runtimes.context.identities import (
-                        set_request_user_jwt,
-                    )
-
-                    set_request_user_jwt(bearer or None)
-                    await self.recorder.flush(self.uid)
-
-                send_later(self.uid, sent())
+                self.recorder.keep(self.uid)
 
     def run_token(self, bearer: str) -> str:
         """The token a run of the session carries: the request's, but in a
@@ -2615,8 +2718,13 @@ class LiveSession:
 
     async def forward(
         self, body: Dict[str, Any], *, bearer: str, instructions: str = ""
-    ) -> None:
-        """Run the agent on an AG-UI input, its events streamed and its answer kept.
+    ) -> str:
+        """Run the agent on an AG-UI input, its events streamed: the session's
+        conversation is held by the store for the run (the AG-UI adapter
+        loads it, takes the client's new turn, and saves what the run added),
+        so the run's messages are the new turn alone. What it answered, in
+        words, is returned — for the record of a turn — and `history` is
+        loaded again as the turn ends.
 
         ``instructions`` are told to the agent for this run besides its own —
         the modes the person is in: set by the runtime, never read
@@ -2629,7 +2737,7 @@ class LiveSession:
         reading the agent's documents (`record.own_token_for`).
         """
         from agent_runtimes.agents.record import persons_own_token
-        from agent_runtimes.transports.agui import run_instructions
+        from agent_runtimes.transports.agui import run_conversation, run_instructions
 
         app = agui_app_of(self.agent_id)
         if app is None:
@@ -2705,34 +2813,31 @@ class LiveSession:
                 elif event.get("type") == "RUN_FINISHED":
                     finished = True
 
-        def keep() -> None:
-            """What it answered, in the conversation."""
-            for message_id, pieces in answers.items():
-                text = "".join(pieces)
-                if text:
-                    self.messages.append(
-                        {"id": message_id, "role": "assistant", "content": text}
-                    )
+        def answered() -> str:
+            """What it answered, in words."""
+            return "\n\n".join(
+                text for text in ("".join(pieces) for pieces in answers.values()) if text
+            )
 
-        try:
-            with (
-                run_instructions(instructions),
-                persons_own_token(persons if bearer != persons else None),
-            ):
-                await app(scope, receive, send)
-        except asyncio.CancelledError:
-            # A client that has the whole answer stops reading, which
-            # cancels the turn while its agent's run winds up: the answer
-            # of an agent run as such is the conversation's all the same.
-            if finished and self.kind == "runtime-agent":
-                keep()
-            raise
+        # The adapter saves the run to the session's conversation: once it
+        # has, `history` is stale until the turn ends and loads it again.
+        self._forwarded = True
+        with (
+            run_instructions(instructions),
+            run_conversation(self.sessions.store, self.scope),
+            saving_elsewhere(),
+            persons_own_token(persons if bearer != persons else None),
+        ):
+            # A client that has the whole answer stops reading, which cancels
+            # the turn while its agent's run winds up: the store has the
+            # answer once the run has saved it.
+            await app(scope, receive, send)
         if status >= 300:
             said = b"".join(refused).decode("utf-8", errors="replace")[:500]
             raise SessionRefused(
                 status, f"The agent refused the turn ({status}): {said}"
             )
-        keep()
+        return answered()
 
     def run_agui(
         self, body: Dict[str, Any], *, agent_props: Mapping[str, Any], bearer: str
@@ -2890,7 +2995,6 @@ class LiveSession:
             # host's server signed: never what the page says.
             if reads_user(self.app):
                 said = signed_host_context(said, self.user)
-            self.messages = [dict(m) for m in said]
             # The profile the conversation is with, and the modes the person
             # is in, for this run only.
             effect = run_effect(self.app, self.profile or None, self.modes)
@@ -2929,14 +3033,69 @@ class LiveSession:
         self.emit(TextMessageStartEvent(message_id=message_id, role="assistant"))
         self.emit(TextMessageContentEvent(message_id=message_id, delta=sentence))
         self.emit(TextMessageEndEvent(message_id=message_id))
-        self.messages = [
-            *messages,
-            {"id": message_id, "role": "assistant", "content": sentence},
-        ]
+        last = messages[-1] if messages else {}
+        if last.get("role") == "user":
+            self._said_by_person(_text_of(last.get("content")), str(last.get("id") or ""))
+        self._said_by_agent(message_id, sentence)
 
 
-def _snapshot(messages: List[Dict[str, Any]]) -> List[Any]:
-    """The conversation as AG-UI messages, for a snapshot: its text only.
+def scope_of(caller: Caller) -> str:
+    """Whose a session is in the store: a person's or a host's by their uid;
+    anybody else's by their kind and uid (an embed's visitor, a visitor not
+    signed in, a principal); the machine itself ``local``.
+    """
+    if caller.kind in ("person", "host"):
+        return str(caller.uid or "")
+    return f"{caller.kind}:{caller.uid}" if caller.uid else str(caller.kind)
+
+
+def scope_for(caller: Caller) -> Optional[str]:
+    """What a caller reads sessions of: their own scope; the machine itself every session."""
+    return None if caller.kind == "local" else scope_of(caller)
+
+
+def _id_of(message: Any) -> str:
+    """The AG-UI id a message was said under, or ``""``."""
+    return str((getattr(message, "metadata", None) or {}).get("id") or "")
+
+
+def _words_of(message: Any) -> str:
+    """What a message says: a request's user prompts, a response's text."""
+    if isinstance(message, ModelRequest):
+        return "\n".join(
+            part.content if isinstance(part.content, str) else _text_of(part.content)
+            for part in message.parts
+            if isinstance(part, UserPromptPart)
+        )
+    if isinstance(message, ModelResponse):
+        return "".join(
+            part.content for part in message.parts if isinstance(part, TextPart)
+        )
+    return ""
+
+
+def _spoken_turns(messages: Sequence[Any]) -> List[Dict[str, str]]:
+    """The conversation as ``{role, content}`` turns, its words only: what
+    the person asked and what was answered, a message that only shows
+    something left out.
+    """
+    turns: List[Dict[str, str]] = []
+    for message in messages:
+        metadata = getattr(message, "metadata", None) or {}
+        if isinstance(message, ModelRequest) and any(
+            isinstance(part, UserPromptPart) for part in message.parts
+        ):
+            turns.append({"role": "user", "content": _words_of(message)})
+        elif isinstance(message, ModelResponse) and not metadata.get("shows"):
+            text = _words_of(message)
+            if text:
+                turns.append({"role": "assistant", "content": text})
+    return turns
+
+
+def _snapshot(messages: Sequence[Any]) -> List[Any]:
+    """The conversation as AG-UI messages, for a snapshot: its words only,
+    each under the id it was said with when it has one.
 
     What a message showed is said on the ui socket (RU-W), shown
     again from the hub, and again by a resume.
@@ -2944,20 +3103,21 @@ def _snapshot(messages: List[Dict[str, Any]]) -> List[Any]:
     from ag_ui.core import AssistantMessage, UserMessage
 
     shown: List[Any] = []
-    for message in messages:
-        content = _text_of(message.get("content"))
-        if message.get("role") == "user":
-            shown.append(
-                UserMessage(id=str(message.get("id") or _new_id()), content=content)
-            )
-        elif message.get("role") == "assistant":
-            shown.append(
-                AssistantMessage(
-                    id=str(message.get("id") or _new_id()),
-                    content=content,
-                    name=message.get("name") or None,
+    for index, message in enumerate(messages):
+        metadata = getattr(message, "metadata", None) or {}
+        message_id = str(metadata.get("id") or f"m{index}")
+        if isinstance(message, ModelRequest) and any(
+            isinstance(part, UserPromptPart) for part in message.parts
+        ):
+            shown.append(UserMessage(id=message_id, content=_words_of(message)))
+        elif isinstance(message, ModelResponse):
+            text = _words_of(message)
+            if text:
+                shown.append(
+                    AssistantMessage(
+                        id=message_id, content=text, name=metadata.get("name") or None
+                    )
                 )
-            )
     return shown
 
 
@@ -3028,9 +3188,7 @@ async def rebind(live: "LiveSession", agent: str, request: Any) -> None:
 
 
 async def run_hooks(
-    event: str,
-    session: Union["LiveSession", "RecordedSession"],
-    facts: Mapping[str, Any],
+    event: str, session: "LiveSession", facts: Mapping[str, Any]
 ) -> None:
     """The ``session.hook`` contributions before an operation: a
     refusal is the operation's, in the hook's sentence.
@@ -3059,10 +3217,10 @@ def _forget_rules(session: str) -> None:
 
 
 #: What one caller may ask of the session API in an hour,
-#: by operation: a clone copies a record, an export reads one whole, an import
-#: writes one of up to 20 000 entries. Past the budget, 429 in a sentence that
-#: says when it resets; the refusal is in the source session's record.
-SESSION_BUDGETS: Dict[str, int] = {"clone": 20, "export": 20, "import": 10}
+#: by operation: a fork, an export of a conversation whole, an import of
+#: one. Past the budget, 429 in a sentence that says when it resets; the
+#: refusal is in the source session's record.
+SESSION_BUDGETS: Dict[str, int] = {"fork": 20, "export": 20, "import": 10}
 
 #: The budget's hour, in seconds.
 BUDGET_HOUR = 3600.0
@@ -3080,7 +3238,7 @@ def spend_budget(operation: str, caller: Caller) -> None:
     Parameters
     ----------
     operation : str
-        One of `SESSION_BUDGETS`: ``clone``, ``export`` or ``import``.
+        One of `SESSION_BUDGETS`: ``fork``, ``export`` or ``import``.
     caller : Caller
         Who asks; the budget is theirs, by kind and uid.
 
@@ -3105,18 +3263,13 @@ def spend_budget(operation: str, caller: Caller) -> None:
 
 
 async def refused_by_budget(
-    source: Any, operation: str, caller: Caller, refused: "SessionRefused"
+    source: "LiveSession", operation: str, caller: Caller, refused: "SessionRefused"
 ) -> None:
-    """Say a refusal of the budget in the source session's record:
-    the row is written and sent before the refusal is answered.
-    """
+    """Say a refusal of the budget in the source session's record before the refusal is answered."""
     source.recorder.refused(
         source.uid, operation=operation, by=caller.uid, sentence=refused.reason
     )
-    if isinstance(source, LiveSession):
-        await source.recorder.settled(source.uid)
-    else:
-        await source.recorder.flush(source.uid)
+    await source.recorder.settled(source.uid)
 
 
 def session_of(uid: str) -> Optional[LiveSession]:
@@ -3259,7 +3412,7 @@ def _agent_maker(agent_id: str) -> Callable[[Session], SessionAgent]:
     return make
 
 
-def new_session(
+async def new_session(
     *,
     agent_id: str,
     app: AgentSpec,
@@ -3268,33 +3421,36 @@ def new_session(
     acts_as: Dict[str, str],
     settings: Optional[Mapping[str, Any]] = None,
     uid: str = "",
-    messages: Optional[List[Dict[str, Any]]] = None,
-    resumed: bool = False,
     profile: str = "",
     user: Optional[HostUser] = None,
     title: str = "",
-    lineage: Optional[Mapping[str, Any]] = None,
     runs_on: Optional[Mapping[str, Any]] = None,
-    archived: bool = False,
-    files: Optional[List[Dict[str, Any]]] = None,
+    locality: str = "",
 ) -> LiveSession:
-    """A session of the agent an agent extends on this runtime, kept by uid.
-
-    A session resumed from its record (``resumed``) is held ``paused`` until
-    its ``resume`` runs; its title, lineage and archive flag are the record's.
+    """A session of the agent an agent extends on this runtime, opened in
+    the agent's store and held by uid.
 
     ``user`` is the user the host's server signed, embedded
-    (`host_user_of`): verified before it is made.
+    (`host_user_of`): verified before it is made. ``locality`` says what
+    the session is when it is not the agent's own (a cloud session
+    transferred to a local agent).
 
     Raises
     ------
     SessionRefused
-        For a uid that is not one, or is taken; settings its inputs refuse.
+        For a uid that is not a ULID, or is taken (held, or kept in the
+        store); settings its inputs refuse; an agent that keeps no sessions.
     """
-    if uid and not SESSION_UID.match(uid):
+    sessions = sessions_of(agent_id)
+    if sessions is None:
         raise SessionRefused(
-            422, "A session's uid is 8 to 128 letters, digits, hyphens or underscores."
+            409, f"The agent {agent_id} keeps no sessions: it was made without them."
         )
+    if uid:
+        try:
+            uid = ulid_or_refused(uid)
+        except SessionsRefused as refused:
+            raise SessionRefused(refused.status, refused.reason) from None
     uid = uid or new_session_uid()
     if uid in _SESSIONS:
         raise SessionRefused(409, f"Session {uid} is already open.")
@@ -3324,6 +3480,16 @@ def new_session(
     )
     # Who it acts for, embedded, as the host's server signed them.
     recorder.signed(uid, {"sub": user.sub, "name": user.name} if user else None)
+    try:
+        info = await sessions.open(
+            scope=scope_of(opened_by),
+            title=title,
+            session_uid=uid,
+            locality=locality or None,
+        )
+        history = await sessions.conversation(uid)
+    except SessionsRefused as refused:
+        raise SessionRefused(refused.status, refused.reason) from None
     live = LiveSession(
         uid=uid,
         agent_id=agent_id,
@@ -3332,19 +3498,108 @@ def new_session(
         opened_by=opened_by,
         acts_as=acts_as,
         recorder=recorder,
+        sessions=sessions,
+        history=history,
+        info=info,
         settings=values,
-        messages=list(messages or []),
-        files=[dict(item) for item in (files or [])],
-        resumed=resumed,
         profile=profile,
         user=user,
-        title=str(title or "")[:200],
-        archived=bool(archived),
-        lineage=dict(lineage)
-        if lineage
-        else {"forked_from": None, "imported_from": None},
+        title=info.title,
         runs_on=dict(runs_on) if runs_on else runtime_runs_on(),
     )
+    _with_code(live, agent_id, app, recorder)
+    _SESSIONS[uid] = live
+    # Its details in the store from the start: a listing says what it is.
+    await live._sync()
+    return live
+
+
+async def held_from_store(
+    *,
+    agent_id: str,
+    app: AgentSpec,
+    instance: Mapping[str, Any],
+    opened_by: Caller,
+    acts_as: Dict[str, str],
+    uid: str,
+    user: Optional[HostUser] = None,
+    runs_on: Optional[Mapping[str, Any]] = None,
+) -> LiveSession:
+    """A session the store keeps and this runtime does not hold — paused
+    here earlier, imported on a resume, transferred — held again, paused,
+    until its ``resume`` runs: its conversation loaded, its settings, files,
+    rules, title and what else the store kept of it given back.
+
+    Raises
+    ------
+    SessionRefused
+        404 when the store keeps no such session of this caller's; 409 when
+        it is held already; an agent that keeps no sessions.
+    """
+    sessions = sessions_of(agent_id)
+    if sessions is None:
+        raise SessionRefused(
+            409, f"The agent {agent_id} keeps no sessions: it was made without them."
+        )
+    if uid in _SESSIONS:
+        raise SessionRefused(409, f"Session {uid} is already open.")
+    try:
+        info = await sessions.get(uid, scope=scope_for(opened_by))
+        history = await sessions.conversation(uid)
+    except SessionsRefused as refused:
+        raise SessionRefused(refused.status, refused.reason) from None
+    kept = info.metadata
+    recorder = agent_recorder(agent_id) or AgentRecorder(
+        app=app,
+        agentspec_uid=str(instance.get("agentspec_uid") or ""),
+        deployment_uid=str(instance.get("deployment_uid") or ""),
+        version=int(instance.get("version") or 0),
+    )
+    recorder.opened(
+        uid,
+        opened_by.uid if opened_by.kind in ("person", "host") else "",
+        name=opened_by.name if opened_by.kind in ("person", "host") else "",
+    )
+    recorder.signed(uid, {"sub": user.sub, "name": user.name} if user else None)
+    try:
+        settings = form_values(app.interface.settings, dict(kept.get("settings") or {}))
+    except InvalidAnswer as wrong:
+        raise SessionRefused(422, str(wrong)) from None
+    live = LiveSession(
+        uid=uid,
+        agent_id=agent_id,
+        app=app,
+        instance=dict(instance),
+        opened_by=opened_by,
+        acts_as=acts_as,
+        recorder=recorder,
+        sessions=sessions,
+        history=history,
+        info=info,
+        settings=settings,
+        modes=dict(kept.get("modes") or {}),
+        profile=str(kept.get("profile") or ""),
+        user=user,
+        title=info.title,
+        files=[dict(item) for item in (kept.get("files") or [])],
+        resumed=True,
+        remembered_turns=int(kept.get("remembered_turns") or 0),
+        runs_on=dict(runs_on) if runs_on else runtime_runs_on(),
+    )
+    bound = str(kept.get("agent") or "")
+    if bound and bound != live.agent_spec:
+        live.bound_agent = bound
+    _with_code(live, agent_id, app, recorder)
+    live.state = "paused"
+    apply_rules(live, list(kept.get("rules") or []))
+    _SESSIONS[uid] = live
+    return live
+
+
+def _with_code(
+    live: LiveSession, agent_id: str, app: AgentSpec, recorder: AgentRecorder
+) -> None:
+    """The code of a Python agent, in front of the session."""
     application = code_of(app, agent_id)
     if application is not None:
         from agent_runtimes.agents.application import AgentspecHost
@@ -3355,16 +3610,12 @@ def new_session(
             recorder=recorder,
             agent_maker=_agent_maker(agent_id),
         )
-    if resumed:
-        live.state = "paused"
-    _SESSIONS[uid] = live
-    return live
 
 
 async def pause_held() -> List[str]:
     """Pause every open session this runtime holds, as it stops gracefully:
-    each gets its ``paused`` entry, sent before the runtime goes,
-    so a listing from the record says the truth. The uids paused.
+    each is paused in its store before the runtime goes, so a listing says
+    the truth. The uids paused.
     """
     paused: List[str] = []
     for live in list(_SESSIONS.values()):
@@ -3379,932 +3630,6 @@ async def pause_held() -> List[str]:
                 "Session %s was not paused as the runtime stops: %s", live.uid, error
             )
     return paused
-
-
-# --- the record, read back -------------------------------------------------------------
-
-
-def use_record_reader(
-    reader: Optional[Callable[[str, str], Awaitable[List[Dict[str, Any]]]]],
-) -> None:
-    """Who reads a session's record back for the record store; ``None`` for ai-agents (a test)."""
-    from agent_runtimes.agents.session_store import use_record_reader as use
-
-    use(reader)
-
-
-async def record_entries(
-    session_uid: str, up_to_turn: Optional[int] = None
-) -> List[Dict[str, Any]]:
-    """A session's entries from the active session store.
-
-    Raises
-    ------
-    SessionRefused
-        When the store cannot answer, in its sentence.
-    """
-    from agent_runtimes.agents.session_store import (
-        SessionStoreError,
-        SessionStoreRefused,
-        active_store,
-    )
-
-    try:
-        return await active_store().entries(session_uid, up_to_turn=up_to_turn)
-    except SessionStoreRefused as refused:
-        raise SessionRefused(503, str(refused)) from None
-    except SessionStoreError as refused:
-        raise SessionRefused(refused.status, refused.reason) from None
-
-
-def _store_reads_with_a_token() -> bool:
-    """Whether the active session store reads a session back with the
-    caller's token: the record store does (ai-agents answers for the
-    bearer); the file store reads its own files, so a local resume — the
-    REPL's, a seat's on a self-hosted runtime — needs none.
-
-    Raises
-    ------
-    SessionRefused
-        When the store cannot be named, in its sentence (503).
-    """
-    from agent_runtimes.agents.session_store import (
-        SessionStoreRefused,
-        active_store,
-    )
-
-    try:
-        return str(getattr(active_store(), "name", "") or "") == "record"
-    except SessionStoreRefused as refused:
-        raise SessionRefused(503, str(refused)) from None
-
-
-@dataclass
-class Rebuilt:
-    """A session rebuilt from its record: everything a resume gives back."""
-
-    messages: List[Dict[str, Any]]
-    files: List[Dict[str, Any]]
-    rules: List[Dict[str, Any]]
-    title: str
-    archived: bool
-    lineage: Dict[str, Any]
-    state: str
-    agent: str
-    turns: int
-    #: Who opened it, as the record says: the uid, ``""`` when nobody (a
-    #: session woken for an event). A resume is theirs alone.
-    opened_by: str = ""
-    #: How many of its turns its agent's memory was given, as its pauses said.
-    remembered: int = 0
-
-
-def opener_may(opened_by: str, caller: Caller) -> bool:
-    """Whether a caller may act on a recorded session that ``opened_by`` opened.
-
-    The opener — a person, or a host session's linked person signed in as
-    themselves — or the machine itself; never a stranger, the agent's
-    owner and an organization's admin included, who are told the session
-    does not exist. A session nobody opened answers nobody but the
-    machine.
-    """
-    if caller.kind == "local":
-        return True
-    return (
-        bool(opened_by)
-        and opened_by == caller.uid
-        and caller.kind
-        in (
-            "person",
-            "host",
-        )
-    )
-
-
-_ROW_FACTS = (
-    "kind",
-    "class",
-    "path",
-    "command",
-    "url",
-    "what",
-    "status",
-    "behaviour",
-    "because",
-    "classes",
-    "outcome",
-    "note",
-    "input",
-)
-
-
-def _row_shown(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """A tool row, a step, a decision or an approval of the record as a
-    display (`StepShown`), re-shown on a resume as the live one was.
-
-    Kept as the wire form (`DisplayWire`), the shape a message's ``shows``
-    has for a live row: it is what the page received, and what the resume
-    shows again as a ``ShowOp`` — a display's own dump has no ``type`` or
-    ``text`` and the op refuses it.
-    """
-    kind = str(entry.get("kind") or "")
-    payload = dict(entry.get("payload") or {})
-    at = str(entry.get("at") or "")
-    if kind == "step":
-        return (
-            StepShown(
-                id=str(payload.get("id") or _new_id()),
-                name=str(payload.get("name") or payload.get("event") or "step"),
-                kind=str(payload.get("kind") or "step"),
-                parent_id=payload.get("parent_id") or None,
-                input=payload.get("input"),
-                output=payload.get("output") or payload.get("what"),
-                error=str(payload.get("error") or ""),
-                started_at=str(payload.get("started_at") or at),
-                ended_at=payload.get("ended_at") or at,
-            )
-            .wire()
-            .model_dump(mode="json")
-        )
-    if kind in ("tool_call", "decision", "approval"):
-        name = str(payload.get("tool") or payload.get("name") or kind)
-        facts = {key: value for key, value in payload.items() if key in _ROW_FACTS}
-        return (
-            StepShown(
-                id=str(payload.get("tool_call_id") or _new_id()) + f"-{kind}",
-                name=name,
-                kind="tool" if kind == "tool_call" else kind,
-                input=facts or None,
-                output=payload.get("display")
-                or payload.get("output")
-                or str(entry.get("summary") or ""),
-                error=str(payload.get("refused") or ""),
-                started_at=at,
-                ended_at=at,
-            )
-            .wire()
-            .model_dump(mode="json")
-        )
-    return None
-
-
-async def conversation_from_record(
-    session_uid: str, app: AgentSpec, instance: Mapping[str, Any], bearer: str
-) -> List[Dict[str, Any]]:
-    """The conversation of a session this runtime no longer holds, from its record, as AG-UI messages."""
-    return (await rebuilt_from_record(session_uid, app, instance, bearer)).messages
-
-
-async def rebuilt_from_record(
-    session_uid: str, app: AgentSpec, instance: Mapping[str, Any], bearer: str
-) -> Rebuilt:
-    """A session this runtime no longer holds, rebuilt whole from its record.
-
-    Its turns — what was asked and answered — as AG-UI messages; its tool
-    rows, steps, decisions and approvals as displays under them, re-shown on
-    the resume; the files given, their places in the sandbox re-stated; the
-    session's Rules, applied again; its title, archive flag, lineage, state
-    and agent as the record says them.
-
-    Raises
-    ------
-    SessionRefused
-        When the agent keeps no conversations, the caller has no token
-        to read the record with (the record store's; the file store reads
-        its own files and asks for none), the record is not this agent's, the
-        session ended (409, naming clone), or the record holds no turn of it.
-    """
-    from agent_runtimes.agents.record import session_from_entries
-
-    include = {str(getattr(item, "value", item)) for item in app.record.include}
-    if "conversations" not in include:
-        raise SessionRefused(
-            409,
-            f"{app.name} keeps no conversations in its record, so a session of it "
-            "cannot be resumed from there.",
-        )
-    if not bearer and _store_reads_with_a_token():
-        raise SessionRefused(
-            401,
-            f"Session {session_uid} is read back from its record with your token: send one.",
-        )
-    entries = await record_entries(session_uid)
-    agentspec_uid = str(instance.get("agentspec_uid") or app.id)
-    if any(
-        str(entry.get("agentspec_uid") or agentspec_uid) != agentspec_uid
-        for entry in entries
-    ):
-        raise SessionRefused(
-            409, f"Session {session_uid} is not a session of {app.name}."
-        )
-    try:
-        described = session_from_entries(session_uid, entries)
-    except ValueError as wrong:
-        raise SessionRefused(422, str(wrong)) from None
-    if described is not None and described["state"] == "ended":
-        raise SessionRefused(
-            409,
-            f"Session {session_uid} ended; an ended session is not resumed — clone it to go on from it.",
-        )
-    # The recommendations it recorded, with their states as decided, held
-    # again: a card decided on after the resume is this session's.
-    from agent_runtimes.tools.recommendations import restore_recommendations
-
-    restore_recommendations(session_uid, entries)
-    messages: List[Dict[str, Any]] = []
-    files: List[Dict[str, Any]] = []
-    rules: Dict[str, Dict[str, Any]] = {}
-    remembered = 0
-    for entry in entries:
-        kind = entry.get("kind")
-        payload = entry.get("payload") or {}
-        if kind == "paused":
-            said_kept = (payload.get("remembered") or {}).get("turns")
-            remembered = int(said_kept) if said_kept is not None else remembered
-        if kind == "turn":
-            asked, answered = (
-                str(payload.get("asked") or ""),
-                str(payload.get("answered") or ""),
-            )
-            if asked:
-                messages.append({"id": _new_id(), "role": "user", "content": asked})
-            if answered:
-                messages.append(
-                    {"id": _new_id(), "role": "assistant", "content": answered}
-                )
-        elif kind == "file":
-            file = {
-                "name": str(payload.get("name") or ""),
-                "type": str(payload.get("type") or ""),
-                "size": int(payload.get("size") or 0),
-                "path": str(payload.get("path") or ""),
-                "digest": str(payload.get("digest") or ""),
-            }
-            files.append(file)
-            messages.append(
-                {
-                    "id": _new_id(),
-                    "role": "assistant",
-                    "content": f"The file {file['name']} ({file['size']} bytes) was given"
-                    + (
-                        f"; it is at {file['path']} in the sandbox."
-                        if file["path"]
-                        else "."
-                    ),
-                    "name": app.name,
-                }
-            )
-        elif kind == "swapped":
-            said = str(payload.get("said") or "")
-            if said:
-                messages.append(
-                    {
-                        "id": _new_id(),
-                        "role": "assistant",
-                        "content": said,
-                        "name": app.name,
-                        "agent": str(payload.get("agent") or payload.get("to") or ""),
-                    }
-                )
-        elif kind == "rule":
-            if payload.get("removed"):
-                rules.pop(str(payload["removed"]), None)
-            elif isinstance(payload.get("rule"), dict) and payload["rule"].get("name"):
-                rules[str(payload["rule"]["name"])] = dict(payload["rule"])
-        else:
-            shown = _row_shown(entry)
-            if shown is not None:
-                messages.append(
-                    {
-                        "id": _new_id(),
-                        "role": "assistant",
-                        "content": str(entry.get("summary") or ""),
-                        "name": app.name,
-                        "shows": shown,
-                    }
-                )
-    if not any(m.get("role") == "user" for m in messages):
-        raise SessionRefused(
-            404, f"The record holds no turn of session {session_uid} to resume it from."
-        )
-    return Rebuilt(
-        messages=messages,
-        files=files,
-        rules=list(rules.values()),
-        title=str(described["title"] if described else ""),
-        archived=bool(described["archived"] if described else False),
-        lineage=dict(
-            described["lineage"]
-            if described
-            else {"forked_from": None, "imported_from": None}
-        ),
-        state=str(described["state"] if described else "paused"),
-        agent=str(described["agent"] if described else ""),
-        turns=sum(1 for m in messages if m.get("role") == "user"),
-        opened_by=str((described["opened_by"] if described else {}).get("uid") or ""),
-        remembered=remembered,
-    )
-
-
-# --- the session operations over held and recorded sessions ---
-
-
-@dataclass
-class RecordedSession:
-    """A session this runtime does not hold, as the operations act on it:
-    what the record says of it, with a recorder of its own so the audit rows
-    (`cloned`, `exported`, `imported`) are written through the hooks as a
-    held session's are.
-    """
-
-    uid: str
-    app: AgentSpec
-    instance: Dict[str, Any]
-    described: Dict[str, Any]
-    recorder: AgentRecorder
-
-    @property
-    def agent_id(self) -> str:
-        return str(self.described.get("agent") or "")
-
-    @property
-    def agent_spec(self) -> str:
-        return str(self.described.get("agent") or "")
-
-    @property
-    def agent_name(self) -> str:
-        harness = self.described.get("harness")
-        if harness:
-            from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
-
-            spec = HARNESS_CATALOGUE.get(str(harness))
-            if spec is not None:
-                return spec.name
-        return self.agent_spec
-
-    @property
-    def harness(self) -> Optional[str]:
-        return self.described.get("harness") or None
-
-    @property
-    def capabilities(self) -> Dict[str, Any]:
-        from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
-
-        spec = HARNESS_CATALOGUE.get(str(self.harness or ""))
-        return spec.capabilities.model_dump(mode="json") if spec is not None else {}
-
-    @property
-    def state(self) -> str:
-        return str(self.described.get("state") or "paused")
-
-    @property
-    def title(self) -> str:
-        return str(self.described.get("title") or "")
-
-    @property
-    def archived(self) -> bool:
-        return bool(self.described.get("archived"))
-
-    @property
-    def lineage(self) -> Dict[str, Any]:
-        return dict(
-            self.described.get("lineage")
-            or {"forked_from": None, "imported_from": None}
-        )
-
-    @property
-    def files(self) -> List[Dict[str, Any]]:
-        return list(self.described.get("files") or [])
-
-    @property
-    def settings(self) -> Dict[str, Any]:
-        return {}
-
-    @property
-    def messages(self) -> List[Dict[str, Any]]:
-        return [{"role": "user", "content": ""}] * int(self.described.get("turns") or 0)
-
-    @property
-    def opened_by(self) -> Caller:
-        return Caller(
-            kind="person",
-            uid=str((self.described.get("opened_by") or {}).get("uid") or ""),
-        )
-
-    def facts(self) -> Dict[str, Any]:
-        return {
-            "agent": self.agent_spec,
-            "harness": self.harness,
-            "runs_on": self.described.get("runs_on") or {},
-            "title": self.title,
-            "archived": self.archived,
-            "lineage": self.lineage,
-        }
-
-    def describe(self) -> Dict[str, Any]:
-        return dict(self.described)
-
-
-def recorded_session(
-    uid: str, described: Dict[str, Any], app: AgentSpec, instance: Mapping[str, Any]
-) -> RecordedSession:
-    """A recorded session as the operations act on it, its recorder sending through the active store."""
-    from agent_runtimes.agents.record import send_to_store
-
-    recorder = AgentRecorder(
-        app=app,
-        agentspec_uid=str(
-            instance.get("agentspec_uid")
-            or described.get("instance", {}).get("agentspec_uid")
-            or app.id
-        ),
-        deployment_uid=str(instance.get("deployment_uid") or ""),
-        version=int(
-            instance.get("version") or described.get("instance", {}).get("version") or 0
-        ),
-        send=send_to_store,
-    )
-    recorder.opened(uid, str((described.get("opened_by") or {}).get("uid") or ""))
-    return RecordedSession(
-        uid=uid,
-        app=app,
-        instance=dict(instance),
-        described=described,
-        recorder=recorder,
-    )
-
-
-def turns_of(source: Any) -> int:
-    """How many turns the person had in a session, held or recorded."""
-    if isinstance(source, LiveSession):
-        return sum(1 for m in source.messages if m.get("role") == "user")
-    return int(source.described.get("turns") or 0)
-
-
-async def _store() -> Any:
-    from agent_runtimes.agents.session_store import (
-        SessionStoreError,
-        SessionStoreRefused,
-        active_store,
-    )
-
-    try:
-        return active_store()
-    except SessionStoreRefused as refused:
-        raise SessionRefused(503, str(refused)) from None
-    except SessionStoreError as refused:
-        raise SessionRefused(refused.status, refused.reason) from None
-
-
-async def _store_call(call: Awaitable[Any]) -> Any:
-    from agent_runtimes.agents.session_store import (
-        SessionStoreError,
-        SessionStoreRefused,
-    )
-
-    try:
-        return await call
-    except SessionStoreRefused as refused:
-        raise SessionRefused(503, str(refused)) from None
-    except SessionStoreError as refused:
-        raise SessionRefused(refused.status, refused.reason) from None
-
-
-def _opening_entry(
-    *,
-    state: str,
-    agent: str,
-    harness: Optional[str],
-    title: str,
-    archived: bool,
-    lineage: Mapping[str, Any],
-    app_id: str,
-) -> Dict[str, Any]:
-    """A session's opening entry written by an operation, not a runtime: `paused`, on no runtime."""
-    from agent_runtimes.agents.record import session_facts
-
-    return {
-        "kind": "session",
-        "summary": "A session opened " + ("paused" if state == "paused" else state),
-        "payload": {
-            "agentspec": app_id,
-            "state": state,
-            **session_facts(
-                {
-                    "agent": agent,
-                    "harness": harness,
-                    "runs_on": {"kind": "none"},
-                    "title": title,
-                    "archived": archived,
-                    "lineage": lineage,
-                }
-            ),
-        },
-    }
-
-
-async def clone_session(
-    source: Any,
-    *,
-    up_to_turn: Optional[int],
-    agent: str,
-    title: str,
-    caller: Caller,
-) -> Dict[str, Any]:
-    """Clone a session from a turn: a new uid, `paused`, on no runtime.
-
-    The entries up to the turn are copied under the new uid through the
-    store; `cloned` on both; the session's Rules go with the entries, the mode
-    starts at the agent's default, the harness's own session never
-    carries; `agent` named, the clone is told as a swap is (a `swapped` entry
-    the resume reads as the sentence). An `ended` source clones like any
-    other; a turn the source lacks is 422.
-
-    Raises
-    ------
-    SessionRefused
-        In a sentence.
-    """
-    from agent_runtimes.agents.session_carry import carry_policy
-    from agent_runtimes.specs.agents.agents import get_agent_spec
-    from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
-
-    total = turns_of(source)
-    at_turn = total if up_to_turn is None else int(up_to_turn)
-    if at_turn < 0 or at_turn > total:
-        raise SessionRefused(
-            422,
-            f"Session {source.uid} has {total} turn{'s' if total != 1 else ''}; there is no turn {at_turn} to clone it at.",
-        )
-    if len(title) > TITLE_LIMIT:
-        raise SessionRefused(
-            422,
-            f"A session's title is at most {TITLE_LIMIT} characters; this one has {len(title)}.",
-        )
-    target_agent = source.agent_spec
-    target_harness = source.harness
-    target_name = source.agent_name
-    if agent:
-        spec = get_agent_spec(agent)
-        if spec is None:
-            raise SessionRefused(
-                404, f"There is no agentspec {agent!r} on this runtime to clone onto."
-            )
-        target_agent = spec.id
-        harness = HARNESS_CATALOGUE.get(str(getattr(spec, "harness", "") or ""))
-        target_harness = harness.id if harness is not None else None
-        target_name = harness.name if harness is not None else str(spec.name or spec.id)
-    capabilities = (
-        HARNESS_CATALOGUE[target_harness].capabilities.model_dump(mode="json")
-        if target_harness in HARNESS_CATALOGUE
-        else {}
-    )
-    carried = carry_policy().clone(
-        source,
-        {
-            "agent": target_agent,
-            "name": target_name,
-            "harness": target_harness,
-            "at_turn": at_turn,
-            "capabilities": capabilities,
-        },
-    )
-    new_uid = new_session_uid()
-    await run_hooks(
-        "clone",
-        source,
-        {
-            "to": new_uid,
-            "at_turn": at_turn,
-            "agent": target_agent,
-            "said": carried.said,
-        },
-    )
-    if isinstance(source, LiveSession):
-        await source.recorder.settled(source.uid)
-    store = await _store()
-    copied = await _store_call(store.copy(source.uid, new_uid, up_to_turn=at_turn))
-    lineage = {
-        "forked_from": {"uid": source.uid, "at_turn": at_turn},
-        "imported_from": None,
-    }
-    opening = _opening_entry(
-        state="paused",
-        agent=target_agent,
-        harness=target_harness,
-        title=title or source.title,
-        archived=False,
-        lineage=lineage,
-        app_id=source.app.id,
-    )
-    entries: List[Dict[str, Any]] = [
-        opening,
-        {
-            "kind": "cloned",
-            "summary": f"Cloned from {source.uid} at turn {at_turn}",
-            "payload": {"from": source.uid, "at_turn": at_turn},
-        },
-    ]
-    if carried.said:
-        entries.append(
-            {
-                "kind": "swapped",
-                "summary": f"Cloned onto {target_agent} at turn {at_turn}",
-                "payload": {
-                    "from": source.agent_spec,
-                    "to": target_agent,
-                    "from_harness": source.harness,
-                    "to_harness": target_harness,
-                    "agent": target_agent,
-                    "harness": target_harness,
-                    "at_turn": at_turn,
-                    "said": carried.said,
-                    "carried": dict(carried.carried),
-                    "dropped": dict(carried.dropped),
-                },
-            }
-        )
-    instance = (
-        source.instance if isinstance(source, (LiveSession, RecordedSession)) else {}
-    )
-    await _store_call(
-        store.append(
-            new_uid,
-            entries,
-            agentspec_uid=str(instance.get("agentspec_uid") or source.app.id),
-            deployment_uid=str(instance.get("deployment_uid") or ""),
-            version=int(instance.get("version") or 0),
-            opened_by=caller.uid if caller.kind in ("person", "host") else "",
-        )
-    )
-    return {
-        "uid": new_uid,
-        "state": "paused",
-        "runs_on": None,
-        "turns": at_turn,
-        "entries": copied,
-        "agent": target_agent,
-        "harness": target_harness,
-        "title": title or source.title,
-        "lineage": lineage,
-        "said": carried.said,
-        "dropped": dict(carried.dropped),
-    }
-
-
-def _declared_secret_values(source: Any) -> Dict[str, str]:
-    """The values of the secrets the session's harness declares, by name, from the environment."""
-    import os
-
-    from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
-
-    names: List[str] = []
-    harness = HARNESS_CATALOGUE.get(str(source.harness or ""))
-    if harness is not None:
-        names.extend(harness.requires.secrets)
-    return {
-        name: os.environ[name] for name in names if (os.environ.get(name) or "").strip()
-    }
-
-
-async def export_session(
-    source: Any, *, format_id: str, caller: Caller
-) -> Tuple[Any, str]:
-    """Export a session as a file: the lines, and the file's digest.
-
-    Refused 409 when the agent keeps no conversations in its record;
-    a turn running when the export is asked is not in the record yet, so the
-    file holds the complete turns and its session line says so; `exported`
-    in the record with the digest, through the hooks.
-    """
-    from agent_runtimes.agents.session_files import (
-        SessionFormatRefused,
-        digest_of,
-        format_named,
-    )
-
-    include = {str(getattr(item, "value", item)) for item in source.app.record.include}
-    if "conversations" not in include:
-        raise SessionRefused(
-            409,
-            f"{source.app.name} keeps no conversations in its record, so a session of it cannot be exported.",
-        )
-    try:
-        fmt = format_named(format_id)
-    except SessionFormatRefused as refused:
-        raise SessionRefused(refused.status, refused.reason) from None
-    if isinstance(source, LiveSession):
-        await source.recorder.settled(source.uid)
-    store = await _store()
-    entries = await _store_call(store.entries(source.uid))
-    described = source.describe()
-    exported = fmt.export(
-        described,
-        entries,
-        exported_by=caller.uid,
-        secrets=_declared_secret_values(source),
-    )
-    digest = digest_of(exported.lines)
-    await run_hooks(
-        "export",
-        source,
-        {
-            "by": caller.uid,
-            "entries": exported.entries,
-            "redactions": exported.redactions,
-            "digest": digest,
-        },
-    )
-    if isinstance(source, LiveSession):
-        await source.recorder.settled(source.uid)
-    else:
-        await source.recorder.flush(source.uid)
-    return exported, digest
-
-
-async def import_session(
-    body: bytes,
-    *,
-    format_id: str,
-    agent: str,
-    caller: Caller,
-    app_of: Callable[[str], Optional[Tuple[AgentSpec, Dict[str, Any]]]],
-) -> Dict[str, Any]:
-    """Import a session file: always a new uid, the importer its
-    author, `paused`, lineage `imported_from`.
-
-    The file is untrusted data: the caps first, then each line by the
-    format; the file's `app.id` must be an agent of the runtime
-    (`app_of` answers it, with the instance it serves) else 422; a different
-    `app.version` is said in the `imported` entry; the file's
-    agent when the runtime has it, else `agent`, else 422 in a sentence; the
-    files' entries re-stated as *not present*.
-    """
-    from agentspecs.sessions import within_caps
-
-    from agent_runtimes.agents.session_files import (
-        SessionFormatRefused,
-        digest_of,
-        format_named,
-    )
-    from agent_runtimes.specs.agents.agents import get_agent_spec
-    from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
-
-    if caller.kind not in ("person", "host", "local"):
-        from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
-
-        raise SessionRefused(404, NOTHING_KEPT)
-    text = body.decode("utf-8", "replace")
-    lines = text.splitlines()
-    over = within_caps(len(body), max(0, len(lines) - 1))
-    if over:
-        raise SessionRefused(413, over)
-    try:
-        fmt = format_named(format_id)
-        imported = fmt.import_(lines)
-    except SessionFormatRefused as refused:
-        raise SessionRefused(refused.status, refused.reason) from None
-    head = imported.session
-    found = app_of(str(head["agentspec"]["id"]))
-    if found is None:
-        raise SessionRefused(
-            422,
-            f"The file's agent {head['agentspec']['id']!r} is not on this runtime: a session is imported where its agent runs.",
-        )
-    app, instance = found
-    current_version = int(instance.get("version") or 0)
-    file_version = int(head["agentspec"]["version"])
-    from agent_runtimes.routes.agents import get_stored_agent_spec
-
-    def known(name: str) -> bool:
-        # An agentspec of the library, or an agent this runtime holds.
-        return bool(name) and (
-            get_agent_spec(name) is not None or get_stored_agent_spec(name) is not None
-        )
-
-    file_agent = str(head.get("agent") or "")
-    chosen = file_agent if known(file_agent) else ""
-    if agent:
-        if not known(agent):
-            raise SessionRefused(
-                422,
-                f"There is no agent {agent!r} on this runtime to import the session onto.",
-            )
-        chosen = agent
-    if not chosen:
-        raise SessionRefused(
-            422,
-            f"The file's agent {file_agent} is not on this runtime: name one with ?agent=.",
-        )
-    spec = get_agent_spec(chosen)
-    harness = HARNESS_CATALOGUE.get(str(getattr(spec, "harness", "") or ""))
-    harness_id = harness.id if harness is not None else None
-    new_uid = new_session_uid()
-    digest = digest_of(lines)
-    lineage: Dict[str, Any] = {
-        "forked_from": None,
-        "imported_from": {
-            "digest": digest,
-            "exported_at": str(head.get("exported_at") or ""),
-            # The schema's ImportedFrom: digest, when, by whom — the
-            # redactions are the `imported` entry's: the schema refuses them here.
-            "exported_by": str((head.get("exported_by") or {}).get("uid") or ""),
-        },
-    }
-    entries: List[Dict[str, Any]] = [
-        _opening_entry(
-            state="paused",
-            agent=chosen,
-            harness=harness_id,
-            title=str(head.get("title") or ""),
-            archived=bool(head.get("archived")),
-            lineage=lineage,
-            app_id=app.id,
-        )
-    ]
-    for entry in imported.entries:
-        kind = str(entry.get("kind") or "")
-        if kind in ("session", "paused", "ended", "imported", "exported", "cloned"):
-            # The file's own state and audit rows are its session's, not this one's.
-            continue
-        if kind == "rule":
-            # The file's Rules were its exporter's, on their session: an
-            # imported session starts from the agent's default Rules,
-            # and an untrusted file plants none.
-            continue
-        payload = dict(entry.get("payload") or {})
-        if kind == "file":
-            payload = {**payload, "present": False, "path": ""}
-        entries.append(
-            {
-                "kind": kind,
-                "summary": str(entry.get("summary") or ""),
-                "payload": payload,
-                "at": entry.get("at") or "",
-                "imported": True,
-            }
-        )
-    # The person's turns are counted from the entries kept, never read from
-    # the file's first line: a file is untrusted data, its own count included.
-    turns = sum(1 for entry in entries if entry.get("kind") == "turn")
-    described = {
-        "uid": new_uid,
-        "agent": chosen,
-        "harness": harness_id,
-        "agentspec": {"id": app.id, "version": current_version},
-        "instance": {
-            "agentspec_uid": str(instance.get("agentspec_uid") or ""),
-            "deployment_uid": str(instance.get("deployment_uid") or ""),
-            "version": current_version,
-        },
-        "opened_by": {"kind": caller.kind, "uid": caller.uid},
-        "state": "paused",
-        "turn": "idle",
-        "held": False,
-        "title": str(head.get("title") or ""),
-        "archived": bool(head.get("archived")),
-        "lineage": lineage,
-        "runs_on": None,
-        "turns": turns,
-    }
-    store = await _store()
-    await _store_call(
-        store.append(
-            new_uid,
-            entries,
-            agentspec_uid=str(instance.get("agentspec_uid") or app.id),
-            deployment_uid=str(instance.get("deployment_uid") or ""),
-            version=current_version,
-            opened_by=caller.uid if caller.kind in ("person", "host") else "",
-        )
-    )
-    target = recorded_session(new_uid, described, app, instance)
-    await run_hooks(
-        "import",
-        target,
-        {
-            "digest": digest,
-            "exported_at": str(head.get("exported_at") or ""),
-            "exported_by": lineage["imported_from"]["exported_by"],
-            "redactions": int(imported.redactions),
-            "file_version": file_version,
-            "current_version": current_version,
-            "source_uid": str(head.get("uid") or ""),
-        },
-    )
-    await target.recorder.flush(new_uid)
-    return {
-        "uid": new_uid,
-        "state": "paused",
-        "runs_on": None,
-        "turns": turns,
-        "redactions": int(imported.redactions),
-        "agent": chosen,
-        "harness": harness_id,
-        "title": described["title"],
-        "lineage": lineage,
-        "versions": {"file": file_version, "current": current_version},
-    }
 
 
 def apply_rules(live: "LiveSession", rules: List[Dict[str, Any]]) -> List[str]:
@@ -4348,31 +3673,24 @@ __all__ = [
     "check_state",
     "code_of",
     "serve_agent_code",
-    "Rebuilt",
-    "RecordedSession",
     "TITLE_LIMIT",
     "apply_rules",
-    "clone_session",
-    "export_session",
-    "import_session",
-    "recorded_session",
-    "turns_of",
-    "conversation_from_record",
     "first_line_title",
     "forget_sessions",
     "given_files",
+    "held_from_store",
     "is_text",
     "new_session",
-    "opener_may",
+    "new_session_uid",
     "pause_held",
     "placed_in_words",
     "put_in_sandbox",
     "question_in_words",
     "question_of",
     "rebind",
-    "rebuilt_from_record",
-    "record_entries",
     "run_hooks",
+    "scope_for",
+    "scope_of",
     "session_of",
     "spend_budget",
     "refused_by_budget",
@@ -4380,5 +3698,4 @@ __all__ = [
     "BUDGET_HOUR",
     "text_in_words",
     "use_rebinder",
-    "use_record_reader",
 ]

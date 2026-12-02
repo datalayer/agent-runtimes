@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Slash command: /resume <uid> - Go on with a session here, its conversation loaded."""
+"""Slash command: /resume <address> - Go on with a session here, its conversation loaded."""
 
 from __future__ import annotations
 
@@ -17,61 +17,72 @@ if TYPE_CHECKING:
 
 NAME = "resume"
 ALIASES: list[str] = []
-DESCRIPTION = "Resume a paused session here, by its number in /sessions or its id"
+DESCRIPTION = "Resume a paused session here, by its number in /sessions or its address"
 SHORTCUT = None
 GROUP = "Sessions"
 ARGS = (
     CommandArgSpec(
-        name="uid", description="The session's number in /sessions, or its id"
-    ),
-    CommandArgSpec(
-        name="agent",
-        description="The agent that runs it here, when it is not this prompt's",
+        name="address",
+        description="The session's number in /sessions, or its address <agent>:<session>",
     ),
 )
 
 
 async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     """Resume the session, replaying its conversation, and make it this conversation's."""
-    parts = (argv or "").split()
-    if not parts:
-        tux.console.print("  /resume <uid> [<agent>]")
+    from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
+
+    named = (argv or "").strip().split()
+    if not named:
+        tux.console.print("  /resume <n or address>")
         return None
     session = session_of(tux)
-    # A session this runtime no longer holds is rebuilt from its record on
-    # the agent named: this prompt's, unless another is.
-    uid = parts[0]
-    # Its number in the last `/sessions`, as well as its id.
+    given = named[0]
+    # Its number in the last `/sessions`, as well as its address.
     listed = (
         list(session.extras.get("listed_sessions") or []) if session is not None else []
     )
-    if uid.isdigit() and len(uid) < 8:
-        if not 1 <= int(uid) <= len(listed):
+    if given.isdigit() and len(given) < 8:
+        if not 1 <= int(given) <= len(listed):
             said = (
-                f"There is no session {uid} in the last /sessions: list them first, "
-                "or give the session's id."
+                f"There is no session {given} in the last /sessions: list them first, "
+                "or give the session's address."
             )
             tux.console.print(said, markup=False)
             # Lines run after it (`agent --prompt`) would start afresh: stopped.
             tux.last_error = said
             return None
-        uid = listed[int(uid) - 1]
-    agent = parts[1] if len(parts) > 1 else str(getattr(tux, "agent_id", "") or "")
+        given = listed[int(given) - 1]
+    uid = given
+    if ":" in given:
+        try:
+            address = parse_address(given)
+        except NotAnAddress as wrong:
+            tux.console.print(f"[red]{wrong}[/red]")
+            tux.last_error = str(wrong)
+            return None
+        uid = address.session_uid
+        mine = ""
+        if session is not None:
+            try:
+                mine = session.agent_uid_known()
+            except Exception:  # noqa: BLE001 - said below by the runtime, if it refuses
+                mine = ""
+        if mine and address.agent_uid != mine.upper():
+            said = (
+                f"Session {given} is another agent's ({address.agent_uid}); this prompt's agent is {mine}. "
+                f"Start `agent --resume {given}`: its agent is started and it is resumed there."
+            )
+            tux.console.print(said, markup=False)
+            tux.last_error = said
+            return None
     try:
-        response = ask(tux, "POST", f"/{uid}/resume", json={"agent": agent})
+        response = ask(tux, "POST", f"/{uid}/resume", json={})
         described = ask(tux, "GET", f"/{uid}").json()
         thread = ask(tux, "GET", f"/{uid}/messages").json()
     except (RuntimeError, OSError) as refused:
         tux.console.print(f"[red]{refused}[/red]")
         tux.last_error = str(refused)
-        if "is not a session of" in str(refused):
-            # Another agent's or agent's: `agent` starts what it is a
-            # session of when it is picked as it starts.
-            tux.console.print(
-                "Start `agent` with nothing else and pick it among your paused sessions: "
-                "its agent, or its agent, is started and it is resumed there.",
-                markup=False,
-            )
         return None
     replayed = 0
     for block in response.text.split("\n\n"):
@@ -93,14 +104,16 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     if session is not None:
         session.session_uid = uid
         session.conversation_id = uid
+        session.agent_uid = str(described.get("agent_uid") or session.agent_uid)
         if described.get("agent"):
             session.agent_id = str(described["agent"])
     # The prompt goes on with it: its next message is the session's next
     # turn, sent with the conversation so far.
     await load_conversation(tux, uid, thread.get("messages") or [])
     tux.console.print(
-        f"Resumed {uid} ({described.get('agent')}): {replayed} turn{'s' if replayed != 1 else ''} replayed. "
-        "Your next message goes on with it; /pause, /swap, /clone and /export act on it.",
+        f"Resumed {described.get('address') or uid} ({described.get('agent')}, {described.get('locality', 'local')}): "
+        f"{replayed} turn{'s' if replayed != 1 else ''} replayed. "
+        "Your next message goes on with it; /pause, /swap and the /sessions family act on it.",
         markup=False,
     )
     return None

@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The ``session.carry`` point's default policy: what a swap or a
-clone carries, what it drops, and the sentence the new agent is told.
+"""The ``session.carry`` point's default policy: what a swap carries, what
+it drops, and the sentence the new agent is told.
 
-Swap and clone never decide on their own: they ask the policy read through
-the point (:func:`carry_policy`), so an organization's Shield document may
-narrow it later by contributing a stricter one.
+A swap never decides on its own: it asks the policy read through the point
+(:func:`carry_policy`), so an organization's Shield document may narrow it
+later by contributing a stricter one.
 
 **On a swap** (§2 of the session model): the conversation, the files, the
 session's Rules and the settings carry (the settings only when the target
@@ -18,14 +18,8 @@ is with Codex. What was said stays; what Claude Code kept for itself waits
 for a swap back.* — the last clause *is gone* when the old harness's
 ``resume`` capability is ``none``, since nothing of it can be loaded again;
 a target whose ``resume`` is ``none`` is warned that a swap back to it will
-start over.
-
-**On a clone**: the conversation up to the turn, the files and the
-Rules carry; the mode is reset to the agent's default (a
-``bypassPermissions`` source is not inherited), ``allow_always`` answers are
-not copied, the harness's own session never is (a clone starts the harness
-anew and replays); a clone with another agent is told as a swap is, and a
-clone on a harness whose ``fork_history`` is ``none`` is told the start-over.
+start over. A fork shares the conversation's history and carries nothing
+else: it asks no policy.
 """
 
 from __future__ import annotations
@@ -77,26 +71,9 @@ def swap_sentence(
     return said
 
 
-def clone_sentence(
-    *, old_name: str, new_name: str, at_turn: int, fork_history: str
-) -> str:
-    """What a clone's agent is told: the swap sentence when it differs, the start-over when nothing carries."""
-    said = ""
-    if old_name != new_name:
-        said = (
-            f"This conversation was with {old_name} until turn {at_turn}; from here, cloned, it is with {new_name}. "
-            "What was said stays; nothing of what the harness kept for itself carries into a clone."
-        )
-    if fork_history == "none":
-        said = (said + " " if said else "") + (
-            f"{new_name} carries no history into a clone: it starts over, and the earlier turns were not replayed to it."
-        )
-    return said
-
-
 @dataclass
 class DefaultCarry:
-    """The default policy of §2."""
+    """The default policy."""
 
     def swap(self, session: Any, target: Mapping[str, Any]) -> Carried:
         """``target``: ``{agent, name, harness, capabilities: {resume, …}, model}``."""
@@ -105,9 +82,7 @@ class DefaultCarry:
         kept_by_harness = int(getattr(session, "allow_always_count", lambda: 0)() or 0)
         old_capabilities = dict(getattr(session, "capabilities", None) or {})
         new_capabilities = dict(target.get("capabilities") or {})
-        turns = sum(
-            1 for m in getattr(session, "messages", []) if m.get("role") == "user"
-        )
+        turns = int(getattr(session, "turns", 0) or 0)
         said = swap_sentence(
             old_name=str(getattr(session, "agent_name", "") or session.agent_spec),
             new_name=_name(target),
@@ -133,41 +108,12 @@ class DefaultCarry:
             dropped["model"] = str(model)
         return Carried(carried=carried, dropped=dropped, said=said)
 
-    def clone(self, session: Any, target: Mapping[str, Any]) -> Carried:
-        """``target``: as for ``swap``, with ``at_turn`` and ``fork_history`` in its capabilities."""
-        rules = _rules_of(session)
-        always = _always(rules)
-        at_turn = int(target.get("at_turn") or 0)
-        capabilities = dict(target.get("capabilities") or {})
-        said = clone_sentence(
-            old_name=str(getattr(session, "agent_name", "") or session.agent_spec),
-            new_name=_name(target),
-            at_turn=at_turn,
-            fork_history=str(capabilities.get("fork_history") or "replay"),
-        )
-        return Carried(
-            carried={
-                "turns": at_turn,
-                "files": len(getattr(session, "files", [])),
-                "rules": len(rules) - len(always),
-                "settings": sorted(dict(getattr(session, "settings", {}) or {})),
-            },
-            dropped={
-                "allow_always": len(always),
-                "mode": "reset to the agent's default",
-                "harness_state": "gone",
-            },
-            said=said,
-            mode="",
-        )
-
-
 #: The default policy.
 DEFAULT_CARRY = DefaultCarry()
 
 
 def carry_policy(platform: Any = None) -> Any:
-    """The policy swap and clone read: the first contributed (the default unless a stricter one comes first)."""
+    """The policy a swap reads: the first contributed (the default unless a stricter one comes first)."""
     from agent_runtimes.plugins.host import accepted, session_platform
 
     policies = accepted(session_platform(platform), SESSION_CARRY)
@@ -183,6 +129,5 @@ __all__ = [
     "DEFAULT_CARRY",
     "DefaultCarry",
     "carry_policy",
-    "clone_sentence",
     "swap_sentence",
 ]

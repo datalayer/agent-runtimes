@@ -1119,7 +1119,7 @@ class CliTux:
             client = self._agui_client
             if is_session_agui_url(self.agent_url):
                 # The thread is a session of the agent from this message on:
-                # what `/pause`, `/swap`, `/clone` and `/export` act on.
+                # what `/pause`, `/swap` and the `/sessions` family act on.
                 self.session.session_uid = client.thread_id
                 self.session.conversation_id = client.thread_id
 

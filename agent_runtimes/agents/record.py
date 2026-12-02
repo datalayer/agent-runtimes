@@ -1,13 +1,16 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The record of an agent, written for every session.
+"""The record of an agent: what the runtime saw it do in each session.
 
-What the runtime saw the agent do — a session starting, each tool
-call, the rule that decided it, each check that did not let it pass, the
-answer — is sent to ai-agents (`/api/ai-agents/v1/agents/records`), which keeps
-the living instances of agents. Only what the agent's
-`record.include` names is kept, for as long as its `record.keep_for` says.
+A session starting, each tool call, the rule that decided it, each check
+that did not let it pass, the answer: each is an entry of the session's
+record, kept in this process for the session's life — what an agent's code
+reads back (``host.recorder.entries``), what a test grades, what the
+terminal shows — and written nowhere else. A session's conversation is not
+the record's: it is the session's `Conversation`, kept by the agent's
+sessions capability (:mod:`agent_runtimes.sessions`). Only what the agent's
+`record.include` names is kept.
 
 A session run to test the agent (the Evals engine's runs) says so:
 the instance names its `purpose`, `test`, and the launch that ran it, and
@@ -28,26 +31,20 @@ nobody opened, or opened by somebody nobody knows (an embed's visitor, a
 visitor not signed in), names nobody.
 
 A session is a conversation when the run names one, a run otherwise. The
-record is sent after each run, with the token the run was made with; a
-record that cannot be sent is logged, and never fails the run.
+record is kept as each run ends; keeping it never fails the run.
 
 What a person says of a conversation — a thumb up or down, and a comment
-— is written to the same record, as a ``feedback`` entry of that
-session, by the recorder that recorded it (`recorder_of`); only when the
-agent's ``record.include`` names ``feedback``. Unlike the rest, it is
-sent at once and a failure to send it is said: the person is waiting for it.
+— is a ``feedback`` entry of that session, written by the recorder that
+recorded it (`recorder_of`); only when the agent's ``record.include`` names
+``feedback``.
 
 What its code names a conversation — its title, tags and metadata
 (``session.title``, ``session.tags``, ``session.metadata``) — is
-a ``thread`` entry of that session, always kept, sent as it changes: the
-person's history lists their threads under it, their own word over its.
+a ``thread`` entry of that session, always kept.
 
 What was said — each turn of a conversation, what the person asked and what
 it answered — is kept as a ``turn`` entry, under ``conversations``, the
-item of ``record.include`` that names it. Each turn says whether the
-agent let its conversations be used to suggest tests when it was had
-(``record.suggest_tests``): only a turn kept while it was on may
-be sampled into a suggested test, and ai-agents samples no other.
+item of ``record.include`` that names it.
 """
 
 from __future__ import annotations
@@ -63,8 +60,6 @@ from datetime import datetime, timezone
 from typing import (
     Any,
     AsyncIterable,
-    Awaitable,
-    Callable,
     Dict,
     Iterator,
     List,
@@ -118,26 +113,23 @@ INCLUDED_BY = {
     "file": "conversations",
 }
 
-#: The session's own entries: its state as the record says it —
-#: `session` (opened, or opened again on a resume: `open`), `paused`, `ended`
-#: — and what was done to it as a session: `swapped`, `cloned`, `imported`,
-#: `exported`, `titled`. Kept whatever `record.include` says: the record is
-#: the session's truth, and a listing of sessions the runtime no longer holds
-#: reads them.
+#: The session's own entries: its state — `session` (opened, or opened again
+#: on a resume: `open`), `paused`, `ended` — and what was done to it as a
+#: session: `swapped`, `forked`, `imported`, `exported`, `titled`. Kept
+#: whatever `record.include` says.
 SESSION_KINDS = (
     "paused",
     "ended",
     "swapped",
-    "cloned",
+    "forked",
     "imported",
     "exported",
     "titled",
 )
 
-#: A session's state, as the record says it: `open` (held by a
-#: runtime, a turn may run), `paused` (nothing runs; held or not), `ended`.
-#: `stopped` is not one: it is refused wherever a state is read or written.
-SESSION_STATES = ("open", "paused", "ended")
+#: A session's state: `open` (a turn may run) or `paused` (nothing runs
+#: until it is resumed). An ended session is deleted, and has none.
+SESSION_STATES = ("open", "paused")
 
 #: What the record names as the agent of a session of a runtime agent — an
 #: agent made in the runtime's process (``/api/v1/runtime-agents``) without a
@@ -206,8 +198,6 @@ _SESSION: contextvars.ContextVar[str] = contextvars.ContextVar(
     "agent_app_session", default=""
 )
 
-Send = Callable[[Dict[str, Any]], Awaitable[None]]
-
 #: The recorder of each session this runtime recorded, by session.
 _RECORDERS: Dict[str, "AgentRecorder"] = {}
 
@@ -215,29 +205,9 @@ _RECORDERS: Dict[str, "AgentRecorder"] = {}
 #: one the session API writes a session's start to.
 _AGENT_RECORDERS: Dict[str, "AgentRecorder"] = {}
 
-#: The sends begun as a run starts, held until done: a task nothing refers to may be collected.
-#: The sends in flight, by session: a stream of the session ends
-#: only once they are done (`AgentRecorder.settled`), so a scheduler that stops
-#: the runtime as the stream ends finds the turn on the record.
-_SENDING: Dict[str, Set[Any]] = {}
-
-
-def send_later(session: str, sending: Any) -> Any:
-    """Send ``session``'s record in a task of its own, held until done — a
-    task nothing refers to may be collected — and counted among what
-    `AgentRecorder.settled` waits for.
-    """
-    task = asyncio.get_running_loop().create_task(sending)
-    held = _SENDING.setdefault(session, set())
-    held.add(task)
-
-    def done(finished: Any) -> None:
-        held.discard(finished)
-        if not held and _SENDING.get(session) is held:
-            _SENDING.pop(session, None)
-
-    task.add_done_callback(done)
-    return task
+#: The most entries a session's record keeps in the process: the oldest go
+#: first past it.
+KEPT_LIMIT = 5000
 
 
 #: The longest comment kept with a thumb.
@@ -376,12 +346,8 @@ def _short(value: Any, limit: int = 500) -> str:
     return redact(str(value))[:limit]
 
 
-class RecordNotSent(RuntimeError):
-    """A record that did not reach ai-agents, and why, in a sentence."""
-
-
 def token_for(deployment_uid: str) -> Tuple[Optional[str], str]:
-    """The token an agent's runtime writes to ai-agents with, or why there is none.
+    """The token an agent's runtime acts on the platform with, or why there is none.
 
     A deployment's is its agent's principal's, and nobody
     else's; anything else — a Preview, a test — writes as the person whose
@@ -406,20 +372,6 @@ def token_for(deployment_uid: str) -> Tuple[Optional[str], str]:
         token = None
     token = token or os.environ.get("DATALAYER_USER_TOKEN")
     return (token, "") if token else (None, "no token.")
-
-
-def _written_at(deployment_uid: str, url: str) -> str:
-    """Where a record is written: ai-agents as this runtime knows it; for a deployment
-    whose principal the runtime acts as without holding its token, the address that
-    token is put in for (`principal.principal_address`). A person's record, written
-    with their own token, always goes to the usual address.
-    """
-    deployment = deployment_uid.strip()
-    if not deployment:
-        return url
-    from agent_runtimes.agents.principal import principal_address
-
-    return principal_address(deployment, url)
 
 
 #: The user's own token during a Preview's run, whose request token is
@@ -450,121 +402,6 @@ def own_token_for(deployment_uid: str) -> Tuple[Optional[str], str]:
     return token_for(deployment_uid)
 
 
-async def send_to_ai_agents(body: Dict[str, Any]) -> None:
-    """Send a session's entries to ai-agents, with the token of the run.
-
-    Raises
-    ------
-    RecordNotSent
-        When there is no token or no ai-agents to send it to, or ai-agents
-        refused it. A run's record is logged and let go (`AgentRecorder.flush`);
-        a person's feedback is said to them.
-    """
-    import httpx
-
-    token, refusal = token_for(str(body.get("deployment_uid") or ""))
-    if not token:
-        raise RecordNotSent(
-            f"The record of {body.get('agentspec_uid')} is not sent: {refusal}"
-        )
-    from datalayer_core.utils.urls import DatalayerURLs
-
-    url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
-    if not url:
-        raise RecordNotSent(
-            f"The record of {body.get('agentspec_uid')} is not sent: no ai-agents."
-        )
-    url = _written_at(str(body.get("deployment_uid") or ""), url)
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        response = await client.post(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agents/records",
-            json=body,
-            headers={"Authorization": f"Bearer {token}"},
-        )
-    if response.status_code >= 300:
-        raise RecordNotSent(
-            f"The record of {body.get('agentspec_uid')} was refused "
-            f"({response.status_code}): {response.text[:200]}"
-        )
-    logger.info(
-        "The record of %s sent: %d entries, session %s.",
-        body.get("agentspec_uid"),
-        len(body.get("entries") or []),
-        body.get("session_uid"),
-    )
-
-
-async def keep_sound_in_ai_agents(
-    sound: bytes, *, content_type: str, params: Dict[str, Any]
-) -> None:
-    """Send a turn's sound to ai-agents to keep: its object store
-    keeps it, the session's record points at it. With the token of the run,
-    as the record is sent.
-
-    Raises
-    ------
-    RecordNotSent
-        When there is no token or no ai-agents, or ai-agents refused it.
-    """
-    import httpx
-
-    token, refusal = token_for(str(params.get("deployment_uid") or ""))
-    if not token:
-        raise RecordNotSent(
-            f"The sound of {params.get('agentspec_uid')} is not kept: {refusal}"
-        )
-    from datalayer_core.utils.urls import DatalayerURLs
-
-    url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", "") or ""
-    if not url:
-        raise RecordNotSent(
-            f"The sound of {params.get('agentspec_uid')} is not kept: no ai-agents."
-        )
-    url = _written_at(str(params.get("deployment_uid") or ""), url)
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        response = await client.post(
-            f"{url.rstrip('/')}/api/ai-agents/v1/agents/records/audio",
-            params=params,
-            content=sound,
-            headers={"Authorization": f"Bearer {token}", "Content-Type": content_type},
-        )
-    if response.status_code >= 300:
-        raise RecordNotSent(
-            f"The sound of {params.get('agentspec_uid')} was not kept "
-            f"({response.status_code}): {response.text[:200]}"
-        )
-
-
-async def send_to_store(body: Dict[str, Any]) -> None:
-    """Send a session's entries through the active session store:
-    ai-agents for the record store, a file for the file store.
-
-    Raises
-    ------
-    RecordNotSent
-        As :func:`send_to_ai_agents` does; a file that cannot be written too.
-    """
-    from agent_runtimes.agents.session_store import (
-        SessionStoreRefused,
-        send_through_store,
-    )
-
-    try:
-        await send_through_store(body)
-    except SessionStoreRefused as refused:
-        raise RecordNotSent(
-            f"The record of {body.get('agentspec_uid')} is not sent: {refused}"
-        ) from None
-    except OSError as refused:
-        raise RecordNotSent(
-            f"The record of {body.get('agentspec_uid')} is not kept: {refused}"
-        ) from None
-
-
-#: Sends a turn's sound to keep: ``(sound, content_type=, params=)``.
-KeepSound = Callable[..., Awaitable[None]]
-
-
 def runtime_runs_on() -> Dict[str, Any]:
     """Where a session of this runtime runs: ``{kind: runtime, uid}``,
     the runtime's uid as the platform names it (``DATALAYER_RUNTIME_ID``),
@@ -583,28 +420,9 @@ def runtime_runs_on() -> Dict[str, Any]:
     }
 
 
-def local_holder() -> Optional[Dict[str, Any]]:
-    """The process that holds a session of a runtime started by hand
-    (`local_rule.holder`), when its sessions are kept in files on this
-    machine; ``None`` when they are sent to the platform's record, which is
-    told nothing of this machine.
-    """
-    from agent_runtimes.agents.local_rule import holder
-    from agent_runtimes.agents.session_store import active_store
-
-    if str(getattr(active_store(), "name", "")) != "file":
-        return None
-    return holder()
-
-
-def no_lineage() -> Dict[str, Any]:
-    """A session that was neither cloned nor imported: both keys said, each ``None``."""
-    return {"forked_from": None, "imported_from": None}
-
-
 def session_facts(facts: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     """The session's shape on its ``session`` entry, every key said:
-    ``agent``, ``harness``, ``runs_on``, ``title``, ``archived``, ``lineage``.
+    ``agent``, ``harness``, ``runs_on``, ``title``.
     """
     given = dict(facts or {})
     return {
@@ -612,134 +430,7 @@ def session_facts(facts: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
         "harness": given.get("harness") or None,
         "runs_on": dict(given.get("runs_on") or runtime_runs_on()),
         "title": str(given.get("title") or "")[:200],
-        "archived": bool(given.get("archived", False)),
-        "lineage": dict(given.get("lineage") or no_lineage()),
     }
-
-
-def session_from_entries(
-    uid: str, entries: List[Dict[str, Any]]
-) -> Optional[Dict[str, Any]]:
-    """A session as the record says it (§2), from its entries in order
-    — the shape ``GET /sessions`` lists and ``GET /sessions/{uid}`` answers
-    for a session no runtime holds: ``None`` when the entries hold no
-    ``session`` entry (a session that cannot be listed, never a default).
-
-    Raises
-    ------
-    ValueError
-        When an entry says a state that is none (``stopped`` included).
-    """
-    opened = next((e for e in entries if e.get("kind") == "session"), None)
-    if opened is None:
-        return None
-    facts = session_facts(opened.get("payload") or {})
-    payload = opened.get("payload") or {}
-    described: Dict[str, Any] = {
-        "uid": uid,
-        "kind": session_kind(opened.get("agentspec_uid")),
-        "agent": facts["agent"],
-        "harness": facts["harness"],
-        "agentspec": {
-            "id": str(payload.get("agentspec") or ""),
-            "version": int(opened.get("version") or 0),
-        },
-        "instance": {
-            "agentspec_uid": str(opened.get("agentspec_uid") or ""),
-            "deployment_uid": str(opened.get("deployment_uid") or ""),
-            "version": int(opened.get("version") or 0),
-        },
-        "preview": not str(opened.get("deployment_uid") or ""),
-        "opened_by": {
-            "kind": "person" if opened.get("opened_by") else "nobody",
-            "uid": str(opened.get("opened_by") or ""),
-        },
-        "state": "open",
-        "turn": "idle",
-        "held": False,
-        "title": facts["title"],
-        "archived": facts["archived"],
-        "lineage": facts["lineage"],
-        "runs_on": facts["runs_on"],
-        "turns": 0,
-        "started_at": str(opened.get("at") or ""),
-        "resumed": False,
-        "kinds": sorted({str(e.get("kind") or "") for e in entries}),
-    }
-    for entry in entries:
-        kind, payload = entry.get("kind"), entry.get("payload") or {}
-        if kind in ("session", "paused", "ended"):
-            said = str(payload.get("state") or "open")
-            if said not in SESSION_STATES:
-                raise ValueError(
-                    f"There is no session state {said!r}: one of {', '.join(SESSION_STATES)}."
-                )
-            described["state"] = said
-            if kind == "session":
-                described["runs_on"] = dict(
-                    payload.get("runs_on") or described["runs_on"]
-                )
-                # The process that holds it, when a runtime started by hand said so.
-                described["held_by"] = payload.get("held_by") or None
-                described["resumed"] = bool(payload.get("resumed"))
-        elif kind == "turn":
-            described["turns"] += 1
-        elif kind == "swapped":
-            described["agent"] = str(
-                payload.get("agent") or payload.get("to") or described["agent"]
-            )
-            described["harness"] = payload.get("harness") or payload.get("to_harness")
-        elif kind == "titled":
-            described["title"] = str(payload.get("title") or "")[:200]
-            described["archived"] = bool(payload.get("archived", described["archived"]))
-        elif kind == "cloned" and payload.get("from"):
-            described["lineage"] = {
-                **described["lineage"],
-                "forked_from": {
-                    "uid": str(payload["from"]),
-                    "at_turn": int(payload.get("at_turn") or 0),
-                },
-            }
-        elif kind == "imported":
-            described["lineage"] = {
-                **described["lineage"],
-                "imported_from": {
-                    "digest": str(payload.get("digest") or ""),
-                    "exported_at": str(payload.get("exported_at") or ""),
-                    # The schema's ImportedFrom; the redactions stay the
-                    # `imported` entry's (an export of it imports again).
-                    "exported_by": str(payload.get("exported_by") or ""),
-                },
-            }
-    if described["state"] == "ended":
-        described["runs_on"] = None
-    if described["state"] != "open":
-        described.pop("held_by", None)
-    elif not described.get("held_by"):
-        described.pop("held_by", None)
-    return described
-
-
-def session_state_of(entries: List[Dict[str, Any]]) -> str:
-    """A session's state from its record: the last of its ``session``,
-    ``paused`` and ``ended`` entries says it; ``open`` when none does.
-
-    Raises
-    ------
-    ValueError
-        When an entry says a state that is not one (``stopped`` included):
-        the record is not read as a default.
-    """
-    state = "open"
-    for entry in entries:
-        if entry.get("kind") in ("session", "paused", "ended"):
-            said = str((entry.get("payload") or {}).get("state") or "open")
-            if said not in SESSION_STATES:
-                raise ValueError(
-                    f"There is no session state {said!r}: one of {', '.join(SESSION_STATES)}."
-                )
-            state = said
-    return state
 
 
 @dataclass
@@ -760,10 +451,9 @@ class AgentRecorder:
     #: The agent only visitors without an account talk to, on the runtime its
     #: deployment is kept on: nothing of it is kept, as on theirs.
     visitors: bool = False
-    send: Send = send_to_store
-    keep_sound: KeepSound = keep_sound_in_ai_agents
-    #: The bodies sent, when the record is kept in memory (`in_memory`); ``None`` otherwise.
-    sent: Optional[List[Dict[str, Any]]] = None
+    #: The entries kept, by session, each with its body's facts — ``session_uid``,
+    #: ``opened_by``, ``woken_by`` — beside its ``kind``, ``summary`` and ``payload``.
+    kept_entries: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
 
     _pending: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict, init=False)
     _started: Set[str] = field(default_factory=set, init=False)
@@ -773,44 +463,17 @@ class AgentRecorder:
     _signed: Dict[str, Dict[str, Any]] = field(default_factory=dict, init=False)
     _turns: Dict[str, int] = field(default_factory=dict, init=False)
 
-    @classmethod
-    def in_memory(cls, app: AgentSpec, **facts: Any) -> "AgentRecorder":
-        """A recorder that keeps the record in this process: what an
-        `AgentspecHost` records when given none — a script's, a test's. ``sent``
-        holds each body as it would have been sent; `entries` reads them.
-
-        Parameters
-        ----------
-        app : AgentSpec
-            The agent, as its spec says it.
-        **facts : Any
-            The recorder's other fields (``purpose``, ``woken_by``…).
-
-        Returns
-        -------
-        AgentRecorder
-            The recorder, its ``send`` keeping in memory.
-        """
-        recorder = cls(app=app, sent=[], **facts)
-
-        async def keep(body: Dict[str, Any]) -> None:
-            assert recorder.sent is not None
-            recorder.sent.append(body)
-
-        recorder.send = keep
-        return recorder
-
     @property
     def entries(self) -> List[Dict[str, Any]]:
-        """The entries kept in memory, each with its body's facts —
+        """Every entry kept, in order, each with its body's facts —
         ``session_uid``, ``opened_by``, ``woken_by`` — beside its ``kind``,
-        ``summary`` and ``payload``; ``[]`` for a recorder that sends.
+        ``summary`` and ``payload``.
         """
-        kept: List[Dict[str, Any]] = []
-        for body in self.sent or []:
-            facts = {k: v for k, v in body.items() if k != "entries"}
-            kept.extend({**facts, **entry} for entry in body.get("entries") or [])
-        return kept
+        return [entry for kept in self.kept_entries.values() for entry in kept]
+
+    def entries_of(self, session: str) -> List[Dict[str, Any]]:
+        """The entries kept of one session, in order."""
+        return list(self.kept_entries.get(session) or [])
 
     def kept(self, kind: str) -> bool:
         # Nothing is kept of a conversation without an account.
@@ -887,43 +550,6 @@ class AgentRecorder:
         signed = str((self._signed.get(session) or {}).get("name") or "").strip()
         return signed or self._opener_names.get(session, "")
 
-    async def keep_said(
-        self,
-        session: str,
-        sound: bytes,
-        *,
-        content_type: str,
-        language: str = "",
-        seconds: float = 0.0,
-    ) -> str:
-        """Keep what the person said in ``session`` as sound, when
-        the agent's record keeps ``audio`` and a person known opened
-        it: ai-agents keeps the sound, the record points at it. Why it was
-        not kept, in a sentence, or ``""``.
-        """
-        if self.purpose == "test" or not self.kept("audio"):
-            return "This agent's record does not keep what is said as sound."
-        opener = self.opener(session)
-        if not opener:
-            return "Sound is kept only for a person who is signed in."
-        params = {
-            "agentspec_uid": self.agentspec_uid or self.app.id,
-            "session_uid": session,
-            "deployment_uid": self.deployment_uid,
-            "version": self.version,
-            "opened_by": opener,
-            "keep_days": keep_days_of(self.app),
-            "turn": self._turns.get(session, 0),
-            "seconds": round(max(0.0, float(seconds or 0.0)), 2),
-            "language": str(language or "")[:35],
-        }
-        try:
-            await self.keep_sound(sound, content_type=content_type, params=params)
-        except RecordNotSent as refused:
-            logger.warning("%s", refused)
-            return str(refused)
-        return ""
-
     def woken(self, session: str) -> Dict[str, Any]:
         """What woke a session: its own, or every session's; empty when a person opened it."""
         return self._woken.get(session) or self.woken_by
@@ -994,17 +620,7 @@ class AgentRecorder:
                     "state": "open",
                     **({"woken_by": woken} if woken else {}),
                     **({"resumed": True} if resumed else {}),
-                    **(written := session_facts(self._named(session, facts))),
-                    # A runtime started by hand says which process holds the
-                    # session, so that a listing of this machine's sessions
-                    # can tell an open one from one whose process is gone
-                    # (`local_rule`).
-                    **(
-                        {"held_by": held_by}
-                        if written["runs_on"] == {"kind": "runtime", "uid": "local"}
-                        and (held_by := local_holder())
-                        else {}
-                    ),
+                    **session_facts(self._named(session, facts)),
                 },
             )
 
@@ -1056,14 +672,10 @@ class AgentRecorder:
     def _session_entry(
         self, session: str, kind: str, summary: str, payload: Dict[str, Any]
     ) -> None:
-        """One of the session's own entries, sent at once when a loop runs."""
+        """One of the session's own entries, kept at once."""
         _SESSION.set(session)
         self.add(kind, summary, payload)
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        send_later(session, self.flush(session))
+        self.keep(session)
 
     def paused(
         self,
@@ -1139,24 +751,19 @@ class AgentRecorder:
             },
         )
 
-    def cloned(
-        self, session: str, *, source: str = "", target: str = "", at_turn: int
+    def forked(
+        self, session: str, *, source: str = "", target: str = "", at: Optional[int]
     ) -> None:
-        """A clone: on the source, ``to`` the clone; on the clone,
-        ``from`` the source — both at the turn it was cut at.
+        """A fork: on the source, ``to`` the fork; on the fork, ``from`` the
+        source — both at the message it was cut at (``None`` for the whole).
         """
         if bool(source) == bool(target):
-            raise ValueError("A cloned entry names its source or its target, not both.")
+            raise ValueError("A forked entry names its source or its target, not both.")
         self._session_entry(
             session,
-            "cloned",
-            f"Cloned from {source} at turn {at_turn}"
-            if source
-            else f"Cloned to {target} at turn {at_turn}",
-            {
-                **({"from": source} if source else {"to": target}),
-                "at_turn": at_turn,
-            },
+            "forked",
+            f"Forked from {source}" if source else f"Forked to {target}",
+            {**({"from": source} if source else {"to": target}), "at": at},
         )
 
     def refused(self, session: str, *, operation: str, by: str, sentence: str) -> None:
@@ -1178,58 +785,24 @@ class AgentRecorder:
                 "by": by,
             },
         )
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        send_later(session, self.flush(session))
+        self.keep(session)
 
-    def exported(
-        self, session: str, *, by: str, entries: int, redactions: int, digest: str
-    ) -> None:
-        """The session was exported: who, how many entries, how many
-        values redacted, the file's digest.
-        """
+    def exported(self, session: str, *, by: str, messages: int) -> None:
+        """The session's conversation was exported: who, how many messages."""
         self._session_entry(
             session,
             "exported",
-            f"Exported {entries} entries, {redactions} redactions",
-            {"by": by, "entries": entries, "redactions": redactions, "digest": digest},
+            f"Exported {messages} messages",
+            {"by": by, "messages": messages},
         )
 
-    def imported(
-        self,
-        session: str,
-        *,
-        digest: str,
-        exported_at: str,
-        exported_by: str,
-        redactions: int,
-        file_version: int,
-        current_version: int,
-        source_uid: str,
-    ) -> None:
-        """The session was imported from a file: its lineage, said
-        with the agent versions when they differ.
-        """
+    def imported(self, session: str, *, by: str, source: str, messages: int) -> None:
+        """The session's conversation was imported: who, from which address, how many messages."""
         self._session_entry(
             session,
             "imported",
-            f"Imported from a file exported {exported_at} ({redactions} redactions)"
-            + (
-                f"; the file is version {file_version} of the agent, this is {current_version}"
-                if file_version != current_version
-                else ""
-            ),
-            {
-                "digest": digest,
-                "exported_at": exported_at,
-                "exported_by": exported_by,
-                "redactions": redactions,
-                "file_version": file_version,
-                "current_version": current_version,
-                "source_uid": source_uid,
-            },
+            f"Imported {messages} messages from {source}",
+            {"by": by, "source": source, "messages": messages},
         )
 
     def ruled(
@@ -1273,17 +846,12 @@ class AgentRecorder:
             },
         )
 
-    def titled(self, session: str, *, title: str, archived: bool) -> None:
-        """The session's title and archive flag, as they stand now."""
-        self._session_entry(
-            session,
-            "titled",
-            title or ("Archived" if archived else "Untitled"),
-            {"title": title, "archived": archived},
-        )
+    def titled(self, session: str, *, title: str) -> None:
+        """The session's title, as it stands now."""
+        self._session_entry(session, "titled", title or "Untitled", {"title": title})
 
-    def _body(self, session: str, entries: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """What is sent to ai-agents for a session's entries."""
+    def facts_for(self, session: str) -> Dict[str, Any]:
+        """What every entry of ``session`` is kept with."""
         return {
             "agentspec_uid": self.agentspec_uid or self.app.id,
             "session_uid": session,
@@ -1293,40 +861,33 @@ class AgentRecorder:
             "launch_uid": self.launch_uid,
             "woken_by": self.woken(session),
             "opened_by": self.opener(session),
-            "keep_days": keep_days_of(self.app),
-            "entries": entries,
         }
 
-    async def settled(self, session: str) -> None:
-        """Wait until every send of ``session``'s record in flight is done,
-        then send what is still pending: what a stream's end waits for,
-        so nothing of the turn is lost to a runtime stopped as
-        the stream ends. Never fails: a record is never worth a run.
+    def keep(self, session: str) -> None:
+        """Keep what is pending of ``session``, each entry with the session's
+        facts and when it was kept; the oldest go past `KEPT_LIMIT`.
         """
-        while _SENDING.get(session):
-            # Shielded: whoever waits may be cancelled — a turn whose client
-            # stopped reading — and a cancelled gather cancels what it
-            # gathers, which lost the entries a send had taken to send.
-            await asyncio.gather(
-                *(asyncio.shield(sending) for sending in list(_SENDING[session])),
-                return_exceptions=True,
-            )
-            # Sends that are done leave the set in their callbacks, which a
-            # gather of done tasks does not wait for: let them run.
-            await asyncio.sleep(0)
-        await self.flush(session)
-
-    async def flush(self, session: str) -> None:
         entries = self._pending.pop(session, [])
         if not entries:
             return
-        body = self._body(session, entries)
-        try:
-            await self.send(body)
-        except Exception as error:  # noqa: BLE001 - a record is never worth a run
-            logger.warning(
-                "The record of %s was not sent: %s", body["agentspec_uid"], error
-            )
+        facts = self.facts_for(session)
+        at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        kept = self.kept_entries.setdefault(session, [])
+        kept.extend({**facts, **entry, "at": at} for entry in entries)
+        del kept[:-KEPT_LIMIT]
+
+    def forget(self, session: str) -> None:
+        """The session is gone: so is its record."""
+        self.kept_entries.pop(session, None)
+        self._pending.pop(session, None)
+
+    async def settled(self, session: str) -> None:
+        """What is pending of ``session``, kept: what a stream's end waits for."""
+        self.keep(session)
+
+    async def flush(self, session: str) -> None:
+        """What is pending of ``session``, kept."""
+        self.keep(session)
 
     def named(
         self,
@@ -1352,11 +913,7 @@ class AgentRecorder:
                 ),
             }
         )
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        send_later(session, self.flush(session))
+        self.keep(session)
 
     async def feedback(
         self,
@@ -1367,7 +924,7 @@ class AgentRecorder:
         by: str = "",
         message: str = "",
     ) -> Dict[str, Any]:
-        """Write a person's word on a session to the record, and send it now.
+        """Keep a person's word on a session in its record.
 
         Parameters
         ----------
@@ -1416,7 +973,8 @@ class AgentRecorder:
                 **({"message": message[:200]} if message else {}),
             },
         }
-        await self.send(self._body(session, [entry]))
+        self._pending.setdefault(session, []).append(entry)
+        self.keep(session)
         return entry
 
     def turned(
@@ -1592,21 +1150,17 @@ class AgentRecorder:
         )
 
     def ran(self, session: str) -> None:
-        """Say that a run of ``session`` began, and send it now.
-
-        What Activity reads as *in progress*: a run that began and has not
-        answered yet. Sent at once, with the session's start when it is its
-        first run, in a task of its own; never fails the run.
+        """Say that a run of ``session`` began: what reads as *in progress*,
+        a run that began and has not answered yet.
         """
         _SESSION.set(session)
         self.add("run", f"{self.app.name} is working", {})
-        send_later(session, self.flush(session))
+        self.keep(session)
 
     def asked(self, session: str, kind: str) -> None:
         """Say that the agent asked the person and waits for the answer
-        (`agent.ask`), and send it now: ai-agents tells whoever opened the
-        session — on their phone too. Its kind only, never the
-        question's words, which the conversation keeps.
+        (`agent.ask`). Its kind only, never the question's words, which the
+        conversation keeps.
         """
         _SESSION.set(session)
         self.add(
@@ -1619,7 +1173,7 @@ class AgentRecorder:
                 .replace("+00:00", "Z"),
             },
         )
-        send_later(session, self.flush(session))
+        self.keep(session)
 
     def ended(
         self, status: str, summary: str, payload: Optional[Dict[str, Any]] = None
@@ -1679,7 +1233,7 @@ class AgentRecorder:
 class AgentRecordCapability(AbstractCapability[Any]):
     """Write the record of an agent's sessions.
 
-    Sent when the run ends — and, since a client that has its answer may go
+    Kept when the run ends — and, since a client that has its answer may go
     before the run has ended (the terminal stops its runtime at once, a
     browser closes its tab), as soon as the stream that carried the final
     answer ends, or is cancelled, in a task of its own. Once per run.
@@ -1823,8 +1377,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
                 # stops reading at `RUN_FINISHED` (and stops the runtime with
                 # it, as the terminal does) takes away.
                 answer = self._answers.get(key, "")
-                task = send_later(
-                    self._sessions[key],
+                task = asyncio.get_running_loop().create_task(
                     self._close(
                         ctx,
                         "answered" if final else "gone",
@@ -1832,7 +1385,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
                         {"length": len(answer)},
                         # A client gone before the answer leaves no turn.
                         answered=answer if final else None,
-                    ),
+                    )
                 )
                 # Held until done: a task nothing refers to may be collected.
                 self._sending.add(task)
@@ -1882,14 +1435,10 @@ __all__ = [
     "RUN_ENDS",
     "SESSION_KINDS",
     "SESSION_STATES",
-    "no_lineage",
+    "KEPT_LIMIT",
     "runtime_runs_on",
-    "send_to_store",
     "session_facts",
-    "session_from_entries",
     "session_kind",
-    "session_state_of",
-    "RecordNotSent",
     "TURN_LIMIT",
     "agentspec_uid_of_runtime_agent",
     "agent_recorder",
@@ -1898,7 +1447,6 @@ __all__ = [
     "keep_days_of",
     "kept_of",
     "recorder_of",
-    "send_to_ai_agents",
     "own_token_for",
     "persons_own_token",
     "token_for",

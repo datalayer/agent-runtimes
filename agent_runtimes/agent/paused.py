@@ -4,28 +4,25 @@
 """The sessions `agent` lists: the paused ones it offers to resume as it
 starts, and every one of them for `agent sessions`.
 
-A session lives in one of two places, and is listed under it:
+A session is addressed ``<AGENT_ULID>:<SESSION_ULID>`` and lives in one of
+two places, listed under it:
 
-- **On this machine**: a folder of ``~/.datalayer/sessions/``, named by the
-  session's uid. Kept until it is deleted, seen only here, resumed by a
-  runtime on this machine.
-- **On Datalayer**: in the person's Datalayer account. Seen on the web, in
-  the desktop app and from any machine signed in, resumed on a runtime
-  Datalayer launches. Signed out, these are not listed. The open and the
-  paused ones are the Operator's (its sessions API, read through Runtimes:
-  `agent_runtimes.agent.cloud_sessions`), their titles and turns joined from
-  the record; the ended ones are the record's history (ai-agents).
-
-A session has one uid for its whole life, wherever it lives; `transfer`
-moves it from one place to the other under the same uid.
+- **On this machine**: in the files of a local agent — one folder per agent
+  ULID under the machine's sessions folder (``~/.datalayer/agent-runtimes/
+  sessions``, or ``AGENT_RUNTIMES_SESSIONS_PATH``). Kept until it is
+  deleted, seen only here, resumed by a runtime on this machine.
+- **On Datalayer**: in the process of a runtime there — the Operator's
+  AgentSession objects say which exist, their state, where they run
+  (`agent_runtimes.agent.cloud_sessions`, read through Runtimes with your
+  token). Signed out, these are not listed.
 
 As it starts, `agent` draws the screen `agent sessions` draws (its picker,
 `agent_runtimes.agent.picker`), its launch rows first — *Start a new
 session*, on this machine or on Datalayer when where it runs is still to be
 asked, highlighted — and under them the same sessions in the same two
 groups, *On this machine* first. One picked is resumed where it lives, its
-conversation loaded, as `agent --resume <uid>` resumes it. With no session
-listed nothing is drawn and the usual questions follow.
+conversation loaded, as `agent --resume <address>` resumes it. With no
+session listed nothing is drawn and the usual questions follow.
 
 What `agent` resumes from a terminal:
 
@@ -37,28 +34,26 @@ What `agent` resumes from a terminal:
 
 A **seat of a team run** is offered too: its session goes on with its run,
 so picking it lets the paused run go on, as `agent-teams sessions resume
-<run>` does (`resume_team_run`), and each seat's session with it. A run that
-is not paused, or ended, says so in the command's own sentence.
+<run>` does (`resume_team_run`), and each seat's session with it.
 
 What it does not, listed all the same with the reason and where to open it:
 
 - **a session of somebody else's deployment**: a terminal starts a runtime
   for a deployment of its owner's only; it is gone on with at its address.
 
-A session of **one of the person's own deployments** is resumed from here
-too: a runtime is launched on Datalayer for the deployment, its agent made
-as its page makes it (its agent spec and the instance it runs), so the runtime
-lets the person in as the deployment decides and acts as its principal.
-
-The platform's list failing — offline, a key
-refused — is said in one line and never blocks the start.
+The platform's list failing — offline, a key refused — is said in one line
+and never blocks the start.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import os
+import socket
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from agent_runtimes.agents.record import session_kind
@@ -70,14 +65,10 @@ READ = 50
 ON_THIS_MACHINE = "local"
 ON_DATALAYER = "cloud"
 
-#: The store a session on this machine is kept in.
-FILE = "file"
-RECORD = "record"
-
 
 @dataclass(frozen=True)
 class Paused:
-    """One paused session, as the start offers it."""
+    """One session, as the start offers it and `agent sessions` lists it."""
 
     uid: str
     kind: str
@@ -85,13 +76,13 @@ class Paused:
     agent: str
     title: str
     where: str
-    """`ON_THIS_MACHINE` or `ON_DATALAYER`: where it ran, and is resumed."""
-    store: str
-    """`FILE` or `RECORD`: where its conversation is kept."""
+    """`ON_THIS_MACHINE` or `ON_DATALAYER`: where it is kept, and resumed."""
     started_at: str
+    agent_uid: str = ""
+    """The ULID of the agent it is a session of: the first half of its address."""
     turns: int = 0
     agentspec_uid: str = ""
-    """The agent its record names: a catalogue's id, the Studio's uid, or ``agent:<agentspec>``."""
+    """The agent it names: a catalogue's id, the Studio's uid, or ``agent:<agentspec>``."""
     agentspec_name: str = ""
     """An agent's name, when the catalogue or the caller's deployments say it."""
     deployment_uid: str = ""
@@ -99,19 +90,26 @@ class Paused:
     why_not: str = ""
     """Why `agent` does not resume it, in a sentence; ``""`` when it does."""
     address: str = ""
-    """Where one `agent` does not resume is opened instead."""
+    """Where one `agent` does not resume is opened instead (a web address)."""
     state: str = "paused"
-    """``open``, ``paused`` or ``ended``."""
+    """``open`` or ``paused``."""
     team_run: str = ""
     """For a seat of a team run, its run (the root execution): resumed with it."""
     deployment_paused: bool = False
     """Whether it is a session of one of the person's own deployments that is
-    paused: resuming it asks first to resume the deployment. Not shown in a
-    listing, whose State says the session's state alone."""
+    paused: resuming it asks first to resume the deployment."""
     runs_on: str = ""
-    """What its record says it runs on: ``runtime``, ``agentcore``, ``team_run``, or ``""``."""
+    """What it runs on: ``runtime``, ``agentcore``, ``team_run``, or ``""``."""
     runs_on_id: str = ""
     """The runtime's uid (``local`` for one started by hand), or AgentCore's ARN."""
+    locality: str = ""
+    """What the session says it is, ``local`` or ``cloud``: a cloud session
+    transferred to a local agent stays ``cloud``."""
+
+    @property
+    def session_address(self) -> str:
+        """Its address, ``<agent_uid>:<uid>``; the uid alone when the agent is not known."""
+        return f"{self.agent_uid}:{self.uid}" if self.agent_uid else self.uid
 
     @property
     def resumable(self) -> bool:
@@ -130,13 +128,11 @@ class ResumePlan:
     agent: str
     """The agentspec `agent` starts: the session's."""
     cloud: bool
-    """On Datalayer, where it ran; else on this machine. Nobody is asked where."""
-    session_store: str
-    """The store its server must read (``AGENT_RUNTIMES_SESSION_STORE``), or
-    ``""`` for the one the environment names: a session kept in files is
-    read from the files, signed in or not."""
+    """On Datalayer, where it is kept; else on this machine. Nobody is asked where."""
+    address: str = ""
+    """The session's address, what the prompt resumes."""
     agentspec_uid: str = ""
-    """For an agent's session, the agent to start (its uid in the record);
+    """For an agent's session, the agent to start (its uid);
     ``""`` for a runtime agent's, whose catalogue agentspec is started."""
     deployment: str = ""
     """For a deployment's session, the deployment a runtime is launched for."""
@@ -146,8 +142,6 @@ class ResumePlan:
 
 def resume_plan(row: Paused) -> ResumePlan:
     """A paused session resumed where it lives."""
-    # An agent's session names its agentspec in its agent's uid; the
-    # agent of its record is the one its runtime called it by.
     agent = (
         row.agentspec_uid[len("agent:") :]
         if row.kind == "runtime-agent" and row.agentspec_uid.startswith("agent:")
@@ -157,7 +151,7 @@ def resume_plan(row: Paused) -> ResumePlan:
         uid=row.uid,
         agent=agent,
         cloud=row.where == ON_DATALAYER,
-        session_store=FILE if row.store == FILE else "",
+        address=row.session_address,
         agentspec_uid=row.agentspec_uid
         if row.kind == "agent" and not row.team_run
         else "",
@@ -232,7 +226,7 @@ DEPLOYMENT_WHY_NOT = (
 )
 AGENT_WHY_NOT = (
     "a session of the agent {agent}, which is no longer an agentspec of the catalogue: "
-    "a runtime on Datalayer cannot start it — clone it onto another agent to go on"
+    "a runtime on Datalayer cannot start it — fork it onto another agent to go on"
 )
 
 
@@ -244,7 +238,7 @@ def agentspec_in_catalogue(agent: str) -> bool:
 
 
 TEAM_WHY_NOT = (
-    "a seat of a team run whose run the record does not name: it is resumed "
+    "a seat of a team run whose run is not named: it is resumed "
     "with its run, agent-teams sessions resume <run>"
 )
 
@@ -252,15 +246,15 @@ TEAM_WHY_NOT = (
 #: What the two places are called, wherever sessions are listed.
 PLACE_TITLES = {ON_THIS_MACHINE: "On this machine", ON_DATALAYER: "On Datalayer"}
 
-#: How the sessions of each place are managed, in a sentence: said under the
+#: How the sessions of each place are kept, in a sentence: said under the
 #: place's title by the picker and by `agent sessions` printed.
 MANAGED_BY_PLACE = {
-    ON_THIS_MACHINE: "A session is a folder of ~/.datalayer/sessions, named by its uid, "
-    "kept until you delete it (an ended one, 30 days after its last entry), seen only here "
-    "and resumed by a runtime on this machine.",
-    ON_DATALAYER: "A session is in your Datalayer account's record, seen on the web, in the "
-    "desktop app and from any machine signed in, and resumed on a runtime Datalayer launches. "
-    "Signed out, only the sessions on this machine are listed.",
+    ON_THIS_MACHINE: "A session is kept in the files of its agent on this machine, under its "
+    "address <agent>:<session>, until you delete it, seen only here and resumed by a runtime "
+    "on this machine.",
+    ON_DATALAYER: "A session is kept by its runtime on Datalayer (paused, by the platform), seen "
+    "on the web, in the desktop app and from any machine signed in, and resumed on a runtime "
+    "Datalayer launches. Signed out, only the sessions on this machine are listed.",
 }
 
 #: The same, each sentence naming its place: said by `/sessions` and by
@@ -286,14 +280,16 @@ def catalogue_names() -> Dict[str, str]:
 
 def paused_of(
     sessions: Sequence[Mapping[str, Any]],
-    store: str,
+    where: str,
     deployments: Optional[Mapping[str, Mapping[str, Any]]] = None,
     names: Optional[Mapping[str, str]] = None,
     states: Tuple[str, ...] = ("paused",),
     in_catalogue: Optional[Callable[[str], bool]] = None,
 ) -> List[Paused]:
-    """The sessions among described ones, as a store lists them: the paused
-    ones, unless other ``states`` are named.
+    """The sessions among described ones (`describe`'s shape: ``uid``,
+    ``agent_uid``, ``state``, ``title``, ``turns``, ``agent``, ``kind``,
+    ``instance``, ``runs_on``, ``opened_at``…): the paused ones, unless other
+    ``states`` are named.
 
     ``deployments`` are the person's, by uid (their agent's name, their
     address, whether it is paused); ``names`` the catalogue's agents'
@@ -305,7 +301,7 @@ def paused_of(
     in_catalogue = in_catalogue or agentspec_in_catalogue
     rows: List[Paused] = []
     for session in sessions:
-        if session.get("state") not in states or session.get("archived"):
+        if session.get("state") not in states:
             continue
         instance = session.get("instance") or {}
         agentspec_uid = str(
@@ -314,29 +310,23 @@ def paused_of(
         deployment_uid = str(
             session.get("deployment_uid") or instance.get("deployment_uid") or ""
         )
-        kind = session_kind(agentspec_uid)
+        kind = str(session.get("kind") or session_kind(agentspec_uid))
         runs_on = session.get("runs_on") or {}
         deployment = deployments.get(deployment_uid) or {}
         why_not = address = team_run = ""
         if runs_on.get("kind") == "team_run":
-            # Resumed with its run, which `agent` lets go on; a seat whose
-            # run is not named cannot be.
             team_run = str(runs_on.get("execution_id") or "")
             if team_run:
                 address = f"{SITE}/executions/{team_run}"
             else:
                 why_not = TEAM_WHY_NOT
         elif kind == "agent" and deployment_uid:
-            # One of the person's own is resumed from here, on a runtime
-            # launched for it; somebody else's at its address.
             if not deployment:
                 why_not = DEPLOYMENT_WHY_NOT
             slug = str(deployment.get("slug") or "")
             if slug and deployment.get("target") == "hosted":
                 address = f"{SITE}/agents/{slug}?thread={session.get('uid') or ''}"
-        elif kind == "runtime-agent" and store == RECORD:
-            # On Datalayer a runtime starts an agentspec of the catalogue:
-            # one that left it cannot be started again.
+        elif kind == "runtime-agent" and where == ON_DATALAYER:
             spec = (
                 agentspec_uid[len("agent:") :]
                 if agentspec_uid.startswith("agent:")
@@ -353,15 +343,15 @@ def paused_of(
             )
         rows.append(
             Paused(
-                uid=str(session.get("uid") or ""),
+                uid=str(session.get("uid") or session.get("session_uid") or ""),
                 kind=kind,
-                agent=str(session.get("agent") or ""),
+                agent=str(session.get("agent") or session.get("agent_spec_id") or ""),
                 title=str(session.get("title") or ""),
-                # It lives where it is kept: in files on this machine, or
-                # in the account's record on Datalayer, whatever ran it last.
-                where=ON_THIS_MACHINE if store == FILE else ON_DATALAYER,
-                store=store,
-                started_at=str(session.get("started_at") or ""),
+                where=where,
+                started_at=str(
+                    session.get("started_at") or session.get("opened_at") or ""
+                ),
+                agent_uid=str(session.get("agent_uid") or ""),
                 turns=int(session.get("turns") or 0),
                 agentspec_uid=agentspec_uid,
                 agentspec_name=agentspec_name,
@@ -372,33 +362,116 @@ def paused_of(
                 team_run=team_run,
                 runs_on=str(runs_on.get("kind") or ""),
                 runs_on_id=str(runs_on.get("uid") or runs_on.get("arn") or ""),
-                # One of the person's own, paused: its owner resumes it, so
-                # the session stays listed, and resuming it asks first.
                 deployment_paused=bool(deployment)
                 and str(deployment.get("state") or "live") == "paused",
+                locality=str(session.get("locality") or where),
             )
         )
     return rows
 
 
+# --- this machine ---------------------------------------------------------------------
+
+
+def this_machine() -> str:
+    """The machine a session names as holding it: a digest of its name, never the name."""
+    return hashlib.sha256(socket.gethostname().encode()).hexdigest()[:16]
+
+
+def holder() -> Dict[str, Any]:
+    """The process that holds a session opened on this machine: written in
+    the session's details by a local runtime, so a listing can tell an open
+    session from one whose process is gone.
+    """
+    return {"pid": os.getpid(), "host": this_machine()}
+
+
+def process_gone(held_by: Any) -> Optional[bool]:
+    """Whether the process that held a session is gone from this machine:
+    ``None`` when that is not known — nobody said who held it, or it was held
+    on another machine.
+    """
+    if not isinstance(held_by, Mapping):
+        return None
+    try:
+        pid = int(held_by.get("pid") or 0)
+    except (TypeError, ValueError):
+        return None
+    if pid <= 0 or str(held_by.get("host") or "") != this_machine():
+        return None
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    return False
+
+
+async def _local_described(root: Optional[Path]) -> List[Dict[str, Any]]:
+    """Every session of every local agent on this machine, described; an
+    ``open`` one whose process is gone is paused, and written so.
+    """
+    from agent_runtimes.sessions import SessionsCapability, local_store
+    from agent_runtimes.sessions.agents import local_agent_uids
+    from agent_runtimes.sessions.stores import sessions_root
+
+    folder = root or sessions_root()
+    by_spec = local_agent_uids(folder)
+    uids = dict(by_spec)
+    if folder.is_dir():
+        # Agents whose folder is here, named in `agents.json` or not.
+        for child in folder.iterdir():
+            if child.is_dir() and child.name not in uids.values():
+                uids[child.name] = child.name
+    described: List[Dict[str, Any]] = []
+    for spec_id, agent_uid in uids.items():
+        store = local_store(agent_uid, folder)
+        if not store.folder.is_dir():
+            continue
+        sessions = SessionsCapability(
+            agent_uid,
+            store=store,
+            agent_spec_id=spec_id if spec_id != agent_uid else "",
+        )
+        for info in await sessions.list():
+            kept = dict(info.metadata)
+            state = str(kept.get("state") or "open")
+            if state == "open" and process_gone(kept.get("held_by")):
+                # The runtime that held it is gone: paused, as the rule says.
+                info = await sessions.set_details(info.session_uid, state="paused")
+                kept = dict(info.metadata)
+                state = "paused"
+            described.append(
+                {
+                    **kept,
+                    "uid": info.session_uid,
+                    "agent_uid": info.agent_uid,
+                    "state": state,
+                    "title": info.title,
+                    "turns": info.turns,
+                    "agent": str(kept.get("agent") or info.agent_spec_id or spec_id),
+                    "opened_at": info.opened_at,
+                    "locality": info.locality,
+                }
+            )
+    return described
+
+
 def local_paused(
-    store: Any = None,
+    root: Optional[Path] = None,
     names: Optional[Mapping[str, str]] = None,
     states: Tuple[str, ...] = ("paused",),
 ) -> List[Paused]:
     """The sessions kept in files on this machine: the paused ones, unless
     other ``states`` are named.
     """
-    from agent_runtimes.agents.local_rule import reconciled
-    from agent_runtimes.agents.session_store import FileSessionStore
+    return paused_of(
+        asyncio.run(_local_described(root)), ON_THIS_MACHINE, None, names, states
+    )
 
-    files = store or FileSessionStore()
-    described = files.described()
-    if hasattr(files, "write"):
-        # As the rule says them (`local_rule`): a seat whose local run is
-        # over is ended, an open one whose process is gone is paused.
-        described = reconciled(files, described)
-    return paused_of(described, FILE, None, names, states)
+
+# --- Datalayer ------------------------------------------------------------------------
 
 
 async def _deployments_of(
@@ -423,23 +496,10 @@ async def _deployments_of(
     return []
 
 
-async def _ended_in_the_record(token: str) -> List[Dict[str, Any]]:
-    """The person's ended sessions: the record's history (ai-agents), never the Operator's."""
-    from agent_runtimes.agents.callers import VERIFIER
-    from agent_runtimes.agents.session_store import _list_sessions
-
-    person = await VERIFIER.verify(token, "")
-    answered = await _list_sessions(
-        token, {"opened_by": person.uid, "state": "ended", "limit": READ}
-    )
-    return [dict(item) for item in answered.get("sessions") or []]
-
-
 async def _ask_datalayer(token: str, states: Tuple[str, ...]) -> Dict[str, Any]:
     """The person's sessions on Datalayer of the ``states`` named, and their
-    deployments: ``{sessions, deployments}``. The open and the paused ones are
-    the Operator's (`agent_runtimes.agent.cloud_sessions`), each with its
-    record's content; the ended ones the record's.
+    deployments: ``{sessions, deployments}`` — the Operator's AgentSession
+    objects (`agent_runtimes.agent.cloud_sessions`).
     """
     from agent_runtimes.agent.cloud_sessions import LIVE_STATES, live_sessions
 
@@ -447,25 +507,17 @@ async def _ask_datalayer(token: str, states: Tuple[str, ...]) -> Dict[str, Any]:
     sessions: List[Dict[str, Any]] = []
     if live:
         sessions += await live_sessions(token, live[0] if len(live) == 1 else "")
-    if "ended" in states:
-        known = {session.get("uid") for session in sessions}
-        sessions += [
-            session
-            for session in await _ended_in_the_record(token)
-            if session.get("uid") not in known
-        ]
     return {"sessions": sessions, "deployments": await _deployments_of(token, sessions)}
 
 
-def record_paused(
+def cloud_paused(
     token: str,
     asker: Optional[Callable[[str], Dict[str, Any]]] = None,
     names: Optional[Mapping[str, str]] = None,
     states: Tuple[str, ...] = ("paused",),
 ) -> List[Paused]:
     """The person's sessions on Datalayer: the paused ones, unless other
-    ``states`` are named. The open and the paused ones as the Operator says
-    them, the ended ones from the record.
+    ``states`` are named, as the Operator says them.
 
     Raises
     ------
@@ -479,73 +531,68 @@ def record_paused(
         for deployment in answered.get("deployments") or []
     }
     return paused_of(
-        list(answered.get("sessions") or []), RECORD, deployments, names, states
+        list(answered.get("sessions") or []), ON_DATALAYER, deployments, names, states
     )
 
 
 def session_named(
     token: str,
-    uid: str,
+    named: str,
     *,
-    store: Any = None,
+    root: Optional[Path] = None,
     names: Optional[Mapping[str, str]] = None,
 ) -> List[Paused]:
-    """The sessions of one uid, wherever they live: on this machine (its
-    files) and, with a token, on Datalayer — read from the Operator
-    (``GET /api/runtimes/v1/sessions/{uid}``) when it is open or paused there,
-    else from the record's history when it ended. A transferred session is
-    listed in each place.
+    """The sessions one address, or one uid, names, wherever they live: on
+    this machine (its files) and, with a token, on Datalayer (the Operator's
+    ``GET /api/runtimes/v1/sessions/{uid}``).
 
     Raises
     ------
     agent_runtimes.agent.cloud_sessions.CloudSessionsRefused
-        The Operator did not answer: nothing falls back to the record.
+        The Operator did not answer.
     """
     from agent_runtimes.agent.cloud_sessions import live_session
 
     names = catalogue_names() if names is None else names
-    rows = [row for row in local_paused(store, names, STATES) if row.uid == uid]
+    agent_uid, _, uid = named.rpartition(":")
+    agent_uid, uid = agent_uid.upper(), uid.upper()
+    rows = [
+        row
+        for row in local_paused(root, names, STATES)
+        if row.uid == uid and (not agent_uid or row.agent_uid == agent_uid)
+    ]
     if not token:
         return rows
     live = asyncio.run(live_session(token, uid))
-    if live is not None:
-        found = [live]
-    else:
-        found = [
-            session
-            for session in asyncio.run(_ended_in_the_record(token))
-            if session.get("uid") == uid
-        ]
+    found = [live] if live is not None else []
+    if agent_uid:
+        found = [one for one in found if str(one.get("agent_uid") or "").upper() in ("", agent_uid)]
     deployments = {
         str(deployment.get("uid") or ""): deployment
         for deployment in asyncio.run(_deployments_of(token, found))
     }
-    return rows + paused_of(found, RECORD, deployments, names, STATES)
+    return rows + paused_of(found, ON_DATALAYER, deployments, names, STATES)
 
 
 def paused_sessions(
     *,
     token: str = "",
-    store: Any = None,
+    root: Optional[Path] = None,
     asker: Optional[Callable[[str], Dict[str, Any]]] = None,
     say: Callable[[str], None] = print,
     names: Optional[Mapping[str, str]] = None,
     states: Tuple[str, ...] = ("paused",),
 ) -> List[Paused]:
     """Every paused session the person may go on with, newest first: those
-    on this machine and, with a token, those of the platform's record. Not
-    signed in, the local ones only; the record failing is said in a line.
-    Every state with ``states=STATES``: what `agent sessions` lists.
-
-    A session is listed where it lives. One transferred is ended where it
-    was, and lives where it went, under the same uid: both are listed, each
-    in its place and its state.
+    on this machine and, with a token, those on Datalayer. Not signed in,
+    the local ones only; Datalayer failing is said in a line. Every state
+    with ``states=STATES``: what `agent sessions ls` lists.
     """
     names = catalogue_names() if names is None else names
-    rows = local_paused(store, names, states)
+    rows = local_paused(root, names, states)
     if token:
         try:
-            rows += record_paused(token, asker, names, states)
+            rows += cloud_paused(token, asker, names, states)
         except Exception as refused:  # noqa: BLE001 - said, never fatal to the start
             say(
                 f"Your sessions on Datalayer could not be listed ({str(refused)[:160]}): going on without them."
@@ -554,18 +601,16 @@ def paused_sessions(
 
 
 #: Every state a session has, for a listing of all of them.
-STATES = ("open", "paused", "ended")
+STATES = ("open", "paused")
 
-#: What is listed unless more is asked: the sessions that run (``open``) and
-#: those that can be gone on with (``paused``).
+#: What is listed: the sessions that run (``open``) and those that can be
+#: gone on with (``paused``).
 LISTED_STATES = ("open", "paused")
 
 
 def is_listed(row: Paused) -> bool:
-    """Whether a session is listed by default: it runs, or it can be gone on
-    with — from here, or at the address it is opened at. An ended one is
-    not (it is cloned or exported, by its uid), nor a paused one nothing
-    resumes (a seat whose run the record does not name).
+    """Whether a session is listed: it runs, or it can be gone on with —
+    from here, or at the address it is opened at.
     """
     if row.state == "open":
         return True
@@ -573,10 +618,7 @@ def is_listed(row: Paused) -> bool:
 
 
 def listed(rows: Sequence[Paused]) -> List[Paused]:
-    """The sessions among some that are listed by default (`is_listed`),
-    each once in its place: a record that answers a session twice lists it
-    once (a transferred session is listed in each place, ended in one).
-    """
+    """The sessions among some that are listed (`is_listed`), each once in its place."""
     seen: set[tuple[str, str]] = set()
     kept: List[Paused] = []
     for row in rows:
@@ -594,9 +636,7 @@ def joined_runtime(row: Paused, running: Callable[[], Sequence[str]]) -> str:
     """The runtime an open session runs on, to be joined rather than resumed:
     its uid, when it runs on a runtime on Datalayer that ``running`` (the
     names and uids of the person's running runtimes) still lists. ``""``
-    for a session that is resumed as a paused one is — not open, kept on
-    this machine, or open on a runtime that is gone (the record's rule: an
-    open session whose runtime no longer exists is paused).
+    for a session that is resumed as a paused one is.
 
     Raises
     ------
@@ -608,14 +648,14 @@ def joined_runtime(row: Paused, running: Callable[[], Sequence[str]]) -> str:
         return ""
     if row.team_run:
         raise RunsElsewhere(
-            f"Session {row.uid} is a seat of team run {row.team_run}, which is running: "
+            f"Session {row.session_address} is a seat of team run {row.team_run}, which is running: "
             f"follow it with `agent-teams sessions show {row.team_run}` or at {row.address}; "
             f"once it is paused, `{team_resume_command(row.team_run)}` goes on with it."
         )
     if row.runs_on == "agentcore":
         where = f": open it at {row.address}" if row.address else ""
         raise RunsElsewhere(
-            f"Session {row.uid} is running now in AgentCore, where a terminal cannot "
+            f"Session {row.session_address} is running now in AgentCore, where a terminal cannot "
             f"join a run{where}. Once its run ends it is paused, and resumed from here."
         )
     if row.runs_on == "runtime" and row.runs_on_id not in ("", "local"):
@@ -624,17 +664,15 @@ def joined_runtime(row: Paused, running: Callable[[], Sequence[str]]) -> str:
     return ""
 
 
-def clone_command(row: Paused) -> str:
-    """The command that clones a session to go on from it: a team run's
-    seat is cloned with its run, any other session by its uid.
+def fork_command(row: Paused) -> str:
+    """The command that forks a session to go on from it: a team run's
+    seat is forked with its run, any other session by its address.
     """
     if row.team_run:
         return f"agent-teams sessions clone {row.team_run}"
     if row.agentspec_uid.startswith("team:"):
         return "agent-teams sessions clone <run> (`agent-teams sessions list --all` names its run)"
-    return f"agent sessions clone {row.uid}" + (
-        " --cloud" if row.where == ON_DATALAYER else ""
-    )
+    return f"agent sessions fork {row.session_address}"
 
 
 def grouped(rows: List[Paused]) -> List[Tuple[str, List[Paused]]]:
@@ -668,13 +706,12 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
         part
         for part in (
             f"{'Runtime agent' if row.kind == 'runtime-agent' else 'Agent'} session",
-            # An agent's by its agentspec; an agent's by its name.
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),
             f"“{title}”",
-            # Its uid, the same wherever it lives: what `--resume` takes.
-            row.uid,
+            # Its address: what `--resume` takes.
+            row.session_address,
             f"started {_ago(row.started_at, now)}" if _ago(row.started_at, now) else "",
         )
         if part
@@ -685,11 +722,12 @@ __all__ = [
     "ON_DATALAYER",
     "ON_THIS_MACHINE",
     "Paused",
+    "ResumePlan",
     "local_paused",
     "paused_line",
     "paused_of",
     "paused_sessions",
-    "record_paused",
+    "cloud_paused",
     "session_named",
     "AGENT_WHY_NOT",
     "DEPLOYMENT_WHY_NOT",
@@ -701,8 +739,10 @@ __all__ = [
     "LISTED_STATES",
     "STATES",
     "TEAM_WHY_NOT",
-    "clone_command",
+    "fork_command",
+    "holder",
     "joined_runtime",
+    "process_gone",
     "RunsElsewhere",
     "is_listed",
     "listed",
@@ -712,4 +752,5 @@ __all__ = [
     "resume_plan",
     "resume_team_run",
     "team_resume_command",
+    "this_machine",
 ]

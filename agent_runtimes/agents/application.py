@@ -118,6 +118,7 @@ from agent_runtimes.specs.ui import SurfaceComponents
 from agent_runtimes.types import (
     AgentActionSpec,
     AgentCodeCheckSpec,
+    AgentCodeToolSpec,
     AgentCommandSpec,
     AgentConnectionSpec,
     AgentCustomComponentSpec,
@@ -128,7 +129,6 @@ from agent_runtimes.types import (
     AgentSpec,
     AgentSuggestion,
     AgentTestCaseSpec,
-    AgentCodeToolSpec,
     AgentTriggerSpec,
 )
 
@@ -2742,7 +2742,7 @@ class AgentspecHost:
         self.spec = app.spec
         self._agent = agent
         self._agent_maker = agent_maker
-        self.recorder = recorder or AgentRecorder.in_memory(self.spec)
+        self.recorder = recorder or AgentRecorder(app=self.spec)
         self._running: Dict[str, asyncio.Task[Any]] = {}
         self._stopped: set[str] = set()
         self._ended: set[str] = set()

@@ -66,7 +66,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # List, pause, resume: the three verbs of a session, together.
     (
         "Sessions",
-        ("sessions", "pause", "resume", "transfer", "swap", "clone", "export"),
+        ("sessions", "pause", "resume", "transfer", "swap"),
     ),
     ("Context", ("context", "context_export")),
     (
@@ -146,7 +146,6 @@ def build_registry(
         browser_document,
         browser_notebook,
         clear,
-        clone,
         cls,
         code_sandbox,
         codemode_toggle,
@@ -155,7 +154,6 @@ def build_registry(
         datalayer,
         decisions,
         exit,
-        export,
         help,
         mcp_servers,
         models,
@@ -204,8 +202,6 @@ def build_registry(
         resume,
         transfer,
         swap,
-        clone,
-        export,
     ]
 
     # Conditionally add egg commands

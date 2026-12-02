@@ -6,35 +6,27 @@
 With nothing else, `agent sessions` is the picker of `agents`
 (`agent_runtimes.commands.agents.pick_or_start`): your sessions in two
 groups, **On this machine** and **On Datalayer**, one to choose and resume
-where it lives, pause, end, transfer, export, delete or start over
+where it lives, export, delete, fork or start over
 (`agent_runtimes.agent.picker`), or a new session to start; without a
-terminal, or with `--json`, the same two groups printed. A session on this machine is a folder of
-``~/.datalayer/sessions`` named by its uid; one on Datalayer is in the
-person's account: open or paused, it is the Operator's (its sessions API,
-``/api/runtimes/v1/sessions`` through Runtimes, read with your token), its
-title and turns joined from the record; ended, it is the record's history
-(ai-agents). The CLI never opens a cloud session at the Operator: the
-opening entry its runtime writes to ai-agents (``POST /agents/records``) is
-what opens its ``AgentSession`` there (ai-agents calls the Operator; one
-writer). `transfer` moves one between the two under the same uid,
-`delete` deletes one, on this machine or, signed in, on Datalayer.
+terminal, or with `--json`, the same two groups printed.
 
-A session is one conversation of one person with one agent's agent,
-kept in the agent's record: one id a person lists, resumes, swaps,
-clones, exports and ends — on the web, here, from the phone later. The verbs
-act on a runtime that runs the agent, through its session API
-(``/api/v1/agents/sessions``): ``--server`` names it (``AGENT_RUNTIMES_URL``,
-else the local server on port 8000); ``--cloud`` signs the calls with the
-token ``datalayer login`` left (or ``DATALAYER_API_KEY``), for a runtime on
-Datalayer. The session id is the same in both, because the record is one.
+A session is addressed ``<AGENT_ULID>:<SESSION_ULID>``. One on this machine
+is in the files of its agent (`LocalPlace`), acted on here with no runtime;
+one on Datalayer is its runtime's while it runs (its routes, reached through
+the runtime; `RuntimePlace`) and the platform's while it is paused (the
+Operator's AgentSession objects, read through Runtimes with your token). The
+verbs: ``ls``, ``show``, ``new``, ``rename``, ``delete``, ``fork``,
+``export``, ``import``. ``--server <url>`` names a runtime to act on
+directly (a local server, or one on Datalayer at its address).
 
 Progress goes to standard error, the answers to standard output, as
-``agent --prompt`` does; every refusal is the runtime's sentence, and the
-command exits 1 on it.
+``agent --prompt`` does; every refusal is a sentence, and the command exits
+1 on it.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sys
@@ -50,8 +42,9 @@ app = typer.Typer(
     name="sessions",
     help=(
         "Sessions. With nothing else: the picker of `agents`, your sessions on this machine and "
-        "on Datalayer to resume, pause, end, transfer, export, delete or start over, or a new one. "
-        "Else: list, show, resume, pause, swap, clone, export, import, end, transfer, delete."
+        "on Datalayer to resume, export, delete, fork or start over, or a new one. "
+        "Else: ls, show, new, rename, delete, fork, export, import — each by a session's "
+        "address <agent>:<session>."
     ),
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
@@ -59,12 +52,9 @@ app = typer.Typer(
 console = Console(soft_wrap=True)
 errors = Console(stderr=True, soft_wrap=True)
 
-#: Where the local runtime answers when nothing names one.
-DEFAULT_SERVER = "http://localhost:8000"
-
 
 class SessionsRefused(RuntimeError):
-    """What the runtime refused, in its sentence."""
+    """What was refused, in a sentence."""
 
 
 def _server_option() -> Any:
@@ -72,140 +62,16 @@ def _server_option() -> Any:
         None,
         "--server",
         "-s",
-        help="The runtime that runs the agent (AGENT_RUNTIMES_URL, else the local server).",
+        help="A runtime to act on directly, by its address (AGENT_RUNTIMES_URL when set).",
     )
 
 
-def _cloud_option() -> Any:
-    return typer.Option(
-        False,
-        "--cloud",
-        help="Sign the calls with your Datalayer token, for a runtime on Datalayer.",
-    )
-
-
-def _client(server: Optional[str], cloud: bool) -> Any:
-    """An HTTP client of the runtime's session API, signed when asked.
-
-    A test installs its own through :func:`use_client`.
-    """
-    if _clients["make"] is not None:
-        return _clients["make"](server, cloud)
-    import httpx
-
-    base = (server or os.environ.get("AGENT_RUNTIMES_URL") or DEFAULT_SERVER).rstrip(
-        "/"
-    )
-    headers: Dict[str, str] = {}
-    if cloud:
-        from agent_runtimes.agent.launch import NotSignedIn, make_client
-
-        try:
-            _, token = make_client()
-        except NotSignedIn as refused:
-            raise SessionsRefused(
-                f"{refused} Sign in with `datalayer login`."
-            ) from None
-        headers["Authorization"] = f"Bearer {token}"
-    elif os.environ.get("DATALAYER_API_KEY"):
-        headers["Authorization"] = f"Bearer {os.environ['DATALAYER_API_KEY']}"
-    return httpx.Client(base_url=base, headers=headers, timeout=120.0)
-
-
-_clients: Dict[str, Any] = {"make": None, "record": None}
-
-
-def use_record(read: Any) -> None:
-    """What reads Datalayer's record — ``(params) -> {sessions, has_more}`` — for a test; ``None`` for the real one."""
-    _clients["record"] = read
+_clients: Dict[str, Any] = {"make": None}
 
 
 def use_client(make: Any) -> None:
-    """What makes the runtime's client — ``(server, cloud) -> client`` — for a test; ``None`` for httpx."""
+    """What reaches a runtime — ``(server) -> client`` with ``request(method, url, **kw)`` — for a test; ``None`` for httpx."""
     _clients["make"] = make
-
-
-def _refusal_of(response: Any) -> str:
-    try:
-        detail = response.json().get("detail")
-    except ValueError:
-        detail = None
-    if isinstance(detail, dict):
-        detail = "; ".join(str(p) for p in detail.get("problems") or [detail])
-    return str(
-        detail or response.text or f"The runtime answered {response.status_code}."
-    )
-
-
-def _ask(client: Any, method: str, path: str, **kwargs: Any) -> Any:
-    import httpx
-
-    try:
-        response = client.request(method, f"/api/v1/agents/sessions{path}", **kwargs)
-    except httpx.TransportError:
-        # No runtime there: one sentence, never a traceback.
-        base = str(getattr(client, "base_url", "") or DEFAULT_SERVER).rstrip("/")
-        raise SessionsRefused(
-            f"No runtime answers at {base}. Start one with `agent-runtimes serve local:`, "
-            "or name it with --server (or AGENT_RUNTIMES_URL)."
-        ) from None
-    if response.status_code >= 300:
-        raise SessionsRefused(_refusal_of(response))
-    return response
-
-
-def _record_listing(params: Dict[str, Any]) -> Dict[str, Any]:
-    """Your sessions on Datalayer, asked with your token: ``{sessions, has_more}``.
-
-    The cloud half of `agent sessions list --cloud`. The open and the paused
-    ones are the Operator's (``GET /api/runtimes/v1/sessions[?state=]``,
-    `agent_runtimes.agent.cloud_sessions`), their titles and turns joined
-    from the record; ``--state ended`` reads the record's history
-    (ai-agents' ``/agents/sessions?state=ended``). An Operator that does not
-    answer is a refusal: nothing falls back to the record. A test installs
-    its own through :func:`use_record`.
-    """
-    if _clients["record"] is not None:
-        return _clients["record"](params)
-    import asyncio
-
-    from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused, live_sessions
-    from agent_runtimes.agent.launch import NotSignedIn, make_client
-    from agent_runtimes.agents.callers import VERIFIER
-    from agent_runtimes.agents.session_store import SessionStoreError, _list_sessions
-
-    try:
-        _, token = make_client()
-    except NotSignedIn as refused:
-        raise SessionsRefused(f"{refused} Sign in with `datalayer login`.") from None
-
-    state = str(params.get("state") or "")
-    if state == "ended":
-
-        async def ended() -> Dict[str, Any]:
-            person = await VERIFIER.verify(token, "")
-            return await _list_sessions(token, {"opened_by": person.uid, **params})
-
-        try:
-            return asyncio.run(ended())
-        except SessionStoreError as refused:
-            raise SessionsRefused(refused.reason) from None
-    try:
-        live = asyncio.run(live_sessions(token, state))
-    except CloudSessionsRefused as refused:
-        raise SessionsRefused(str(refused)) from None
-    app_id = str(params.get("agentspec") or "")
-    kept = [
-        session
-        for session in live
-        if (
-            not app_id
-            or app_id in (session["agentspec_uid"], session["deployment_uid"])
-        )
-        and (params.get("archived") or not session["archived"])
-    ]
-    limit = int(params.get("limit") or 50)
-    return {"sessions": kept[:limit], "has_more": len(kept) > limit}
 
 
 def _exit(refused: Exception) -> None:
@@ -213,8 +79,158 @@ def _exit(refused: Exception) -> None:
     raise typer.Exit(1)
 
 
+def _token() -> str:
+    """The person's Datalayer token, or ``""`` signed out."""
+    from agent_runtimes.agent.launch import make_client
+
+    try:
+        _, token = make_client()
+    except Exception:  # noqa: BLE001 - signed out: the sessions of this machine only
+        return ""
+    return str(token or "")
+
+
+# --- places -----------------------------------------------------------------------
+
+
+def _headers(token: str) -> Dict[str, str]:
+    if token:
+        return {"Authorization": f"Bearer {token}"}
+    from agent_runtimes.chat.runtime_auth import runtime_headers
+
+    return runtime_headers()
+
+
+def runtime_place(server: str, agent_uid: str, token: str = "") -> Any:
+    """An agent's sessions on a runtime, through its routes."""
+    from agent_runtimes.sessions.places import RuntimePlace
+
+    base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
+    if _clients["make"] is not None:
+        return RuntimePlace(
+            base="", agent_uid=agent_uid, client=_clients["make"](base), where="local"
+        )
+    if not base:
+        raise SessionsRefused(
+            "No runtime is named: say --server <url>, or set AGENT_RUNTIMES_URL."
+        )
+    where = "local" if "127.0.0.1" in base or "localhost" in base else "cloud"
+    return RuntimePlace(
+        base=base, agent_uid=agent_uid, headers=_headers(token), where=where
+    )
+
+
+def local_agent(agent: str) -> Tuple[str, str]:
+    """The local agent ``agent`` names — an agentspec id, or an agent ULID of
+    this machine — as ``(agent_spec_id, agent_uid)``.
+
+    Raises
+    ------
+    SessionsRefused
+        When no local agent is that.
+    """
+    from agent_runtimes.sessions.agents import kept_agent_uid, local_agent_uids
+    from agent_runtimes.utils.ulid import is_ulid
+
+    known = local_agent_uids()
+    wanted = str(agent or "").strip()
+    if is_ulid(wanted.upper()):
+        for spec_id, agent_uid in known.items():
+            if agent_uid == wanted.upper():
+                return spec_id, agent_uid
+        raise SessionsRefused(
+            f"No agent {wanted.upper()} is on this machine: `agent sessions ls --local` lists those that are."
+        )
+    if not wanted:
+        raise SessionsRefused("Name the agent: an agentspec id, or an agent's ULID.")
+    return wanted, known.get(wanted) or kept_agent_uid(wanted)
+
+
+def local_place(agent: str) -> Any:
+    """The local place of the agent ``agent`` names (an agentspec id, or an agent ULID)."""
+    from agent_runtimes.sessions.places import LocalPlace
+
+    spec_id, agent_uid = local_agent(agent)
+    return LocalPlace(agent_uid, agent_spec_id=spec_id)
+
+
+def _runtime_of_cloud_session(token: str, session_uid: str) -> Tuple[str, Dict[str, Any]]:
+    """The runtime a cloud session runs on, as the Operator says it, and the session."""
+    from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused, live_session
+
+    try:
+        found = asyncio.run(live_session(token, session_uid))
+    except CloudSessionsRefused as refused:
+        raise SessionsRefused(str(refused)) from None
+    if found is None:
+        raise SessionsRefused(
+            f"No session {session_uid} of yours is on Datalayer: `agent sessions ls --cloud` lists them."
+        )
+    runs_on = found.get("runs_on") or {}
+    return str(runs_on.get("uid") or ""), found
+
+
+def place_of_address(address: str, *, server: Optional[str] = None, token: str = "") -> Any:
+    """The place a session address is acted on: a runtime named with
+    ``--server``; else the local agent's files when the agent is one of this
+    machine's; else, signed in, the runtime that runs it on Datalayer.
+
+    Raises
+    ------
+    SessionsRefused
+        For an address that is none, an agent nowhere, a paused cloud session
+        (acted on from its web page, or resumed first).
+    """
+    from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
+    from agent_runtimes.sessions.agents import local_agent_uids
+
+    try:
+        parsed = parse_address(address)
+    except NotAnAddress as wrong:
+        raise SessionsRefused(str(wrong)) from None
+    if server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None:
+        return runtime_place(server or "", parsed.agent_uid, token)
+    if parsed.agent_uid in set(local_agent_uids().values()):
+        return local_place(parsed.agent_uid)
+    if not token:
+        raise SessionsRefused(
+            f"Agent {parsed.agent_uid} is not on this machine, and you are not signed in: "
+            "`datalayer login` reaches your sessions on Datalayer."
+        )
+    runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
+    if not runtime_uid or found.get("state") != "open":
+        raise SessionsRefused(
+            f"Session {address} is paused on Datalayer, with no runtime running it: resume it "
+            "(`agent --resume <address>`) and act on it there, or on its page at https://datalayer.ai/sessions."
+        )
+    from agent_runtimes.agent.launch import CloudRefused, join_runtime
+
+    try:
+        joined = join_runtime(runtime_uid, status=lambda line: errors.print(line, markup=False))
+    except CloudRefused as refused:
+        raise SessionsRefused(str(refused)) from None
+    return runtime_place(joined.server_url, parsed.agent_uid, token)
+
+
+def _place_of_row(row: Any, token: str) -> Any:
+    """The place a listed session is acted on."""
+    return place_of_address(row.session_address, token=token)
+
+
+def _run(coro: Any) -> Any:
+    from agent_runtimes.sessions.capability import SessionsRefused as Refused
+
+    try:
+        return asyncio.run(coro)
+    except Refused as refused:
+        raise SessionsRefused(refused.reason) from None
+
+
+# --- what is printed -------------------------------------------------------------
+
+
 def session_line(session: Dict[str, Any]) -> str:
-    """One session as `agent sessions list` prints it (§5 of the session model)."""
+    """One session as `/sessions` prints it."""
     turns = int(session.get("turns") or 0)
     runs_on = session.get("runs_on") or {}
     where = (
@@ -224,25 +240,19 @@ def session_line(session: Dict[str, Any]) -> str:
         if runs_on and runs_on.get("kind") == "team_run"
         else "not running"
     )
-    lineage = session.get("lineage") or {}
-    said = ""
-    if lineage.get("forked_from"):
-        said = f"cloned from {lineage['forked_from']['uid']} at turn {lineage['forked_from']['at_turn']}"
-    elif lineage.get("imported_from"):
-        said = f"imported from {str(lineage['imported_from'].get('digest') or '')[:19]}"
     title = str(session.get("title") or "")
+    forked = session.get("forked_from")
     return "  ".join(
         part
         for part in (
-            str(session.get("uid") or ""),
+            str(session.get("address") or session.get("uid") or ""),
+            f"{session.get('locality', ''):<5}",
             f"{session.get('state', ''):<6}",
-            # What it is a session of: an agent, or a runtime agent.
             f"{session_kind_label(session.get('kind')):<7}",
-            str(session.get("agent") or ""),
+            str(session.get("agent") or session.get("agent_spec_id") or ""),
             f"{turns} turn{'s' if turns != 1 else ''}",
             where,
-            "archived" if session.get("archived") else "",
-            said,
+            f"forked from {forked}" if forked else "",
             f"— {title}" if title else "",
         )
         if part
@@ -274,18 +284,21 @@ def print_sessions_table(sessions: List[Dict[str, Any]], out: Any = None) -> Non
 
 def show_lines(session: Dict[str, Any]) -> List[str]:
     """A session, field by field, as `agent sessions show` prints it."""
+    usage = session.get("usage") or {}
     lines = [
-        f"uid        {session.get('uid')}",
+        f"address    {session.get('address') or session.get('uid')}",
+        f"locality   {session.get('locality')}",
         f"title      {session.get('title') or '(none)'}",
         f"state      {session.get('state')}  turn {session.get('turn', 'idle')}  held {'yes' if session.get('held') else 'no'}",
-        f"agent      {session.get('agent')}"
+        f"agent      {session.get('agent') or session.get('agent_spec_id')}"
         + (f"  harness {session['harness']}" if session.get("harness") else ""),
-        f"agent      {(session.get('agentspec') or {}).get('id')}  version {(session.get('instance') or session.get('agentspec') or {}).get('version')}",
+        f"scope      {session.get('scope')}",
         f"turns      {session.get('turns')}",
+        f"usage      {usage.get('input_tokens', 0)} in, {usage.get('output_tokens', 0)} out, {usage.get('requests', 0)} requests",
         f"runs on    {json.dumps(session.get('runs_on')) if session.get('runs_on') else 'nothing'}",
-        f"lineage    {json.dumps(session.get('lineage'))}",
-        f"archived   {'yes' if session.get('archived') else 'no'}",
-        f"started    {session.get('started_at')}",
+        f"forked     {session.get('forked_from') or 'no'}",
+        f"opened     {session.get('opened_at')}",
+        f"active     {session.get('last_activity_at')}",
     ]
     row = session.get("harness_session")
     if row:
@@ -299,20 +312,9 @@ def show_lines(session: Dict[str, Any]) -> List[str]:
 # --- the picker: every session, in its two places -------------------------------
 
 
-def _token() -> str:
-    """The person's Datalayer token, or ``""`` signed out."""
-    from agent_runtimes.agent.launch import make_client
-
-    try:
-        _, token = make_client()
-    except Exception:  # noqa: BLE001 - signed out: the sessions of this machine only
-        return ""
-    return str(token or "")
-
-
 def every_session(token: str, **stubs: Any) -> List[Any]:
-    """Every session of the person, of every state, newest first: those on
-    this machine and, signed in, those on Datalayer.
+    """Every session of the person, newest first: those on this machine and,
+    signed in, those on Datalayer.
     """
     from agent_runtimes.agent.paused import STATES, paused_sessions
 
@@ -324,11 +326,9 @@ def every_session(token: str, **stubs: Any) -> List[Any]:
     )
 
 
-def sessions_named(token: str, uid: str) -> List[Any]:
-    """The sessions of one uid, on this machine and, signed in, on Datalayer:
-    open or paused there as the Operator says it (``GET
-    /api/runtimes/v1/sessions/{uid}``), else ended in the record. What
-    `agent --resume <uid>` goes on with.
+def sessions_named(token: str, named: str) -> List[Any]:
+    """The sessions one address (or uid) names, on this machine and, signed
+    in, on Datalayer: what `agent --resume <address>` goes on with.
 
     Raises
     ------
@@ -339,15 +339,14 @@ def sessions_named(token: str, uid: str) -> List[Any]:
     from agent_runtimes.agent.paused import session_named
 
     try:
-        return session_named(token, uid)
+        return session_named(token, named)
     except CloudSessionsRefused as refused:
         raise SessionsRefused(str(refused)) from None
 
 
 def listed_sessions(token: str, **stubs: Any) -> List[Any]:
     """The sessions the picker lists: those that run and those that can be
-    gone on with (`agent_runtimes.agent.paused.is_listed`), newest first. An
-    ended session is not among them: `every_session` reads it.
+    gone on with (`agent_runtimes.agent.paused.is_listed`), newest first.
     """
     from agent_runtimes.agent.paused import LISTED_STATES, listed, paused_sessions
 
@@ -361,20 +360,13 @@ def listed_sessions(token: str, **stubs: Any) -> List[Any]:
     )
 
 
-def _place_of(row: Any, token: str) -> Any:
-    from agent_runtimes.agent.paused import ON_THIS_MACHINE
-    from agent_runtimes.agent.transfer import OnDatalayer, ThisMachine
-
-    return ThisMachine() if row.where == ON_THIS_MACHINE else OnDatalayer(token)
-
-
 def resume_command(row: Any) -> List[str]:
     """What goes on with a session where it lives."""
-    return ["--resume", row.uid]
+    return ["--resume", row.session_address]
 
 
 def start_over_command(row: Any) -> List[str]:
-    """What opens a new session of the same agent or agent, where this one lives."""
+    """What opens a new session of the same agent, where this one lives."""
     from agent_runtimes.agent.paused import ON_DATALAYER
 
     place = "--cloud" if row.where == ON_DATALAYER else "--local"
@@ -406,79 +398,25 @@ def _run_loop(arguments: List[str]) -> None:
 
 
 def export_to_file(row: Any, token: str, folder: Optional[Path] = None) -> str:
-    """A session written as a session file in the folder, from where it is kept."""
-    import asyncio
-
-    from agent_runtimes.agents.record import session_from_entries
-    from agent_runtimes.agents.session_files import format_named
-
-    entries = asyncio.run(_place_of(row, token).entries(row.uid))
-    described = session_from_entries(row.uid, [dict(entry) for entry in entries])
-    if described is None:
-        raise SessionsRefused(f"There is no session {row.uid} to export.")
-    # A session file names its owner; this machine's own sessions, opened by
-    # nobody signed in, are said `local`.
-    owner = str((described.get("opened_by") or {}).get("uid") or "local")
-    exported = format_named("").export(
-        {**described, "opened_by": {"uid": owner}}, entries, exported_by=owner
-    )
-    out = (folder or Path.cwd()) / f"{row.uid}.session.jsonl"
-    out.write_text("\n".join(exported.lines) + "\n")
+    """A session's conversation written as JSON in the folder, from where it is kept."""
+    exported = _run(_place_of_row(row, token).export(row.uid))
+    out = (folder or Path.cwd()) / f"{row.session_address.replace(':', '-')}.session.json"
+    out.write_text(json.dumps(exported, indent=1), encoding="utf-8")
     return (
-        f"Exported {exported.turns} turn{'s' if exported.turns != 1 else ''}, {exported.entries} entries, "
-        f"{exported.redactions} redaction{'s' if exported.redactions != 1 else ''} → {out}."
+        f"Exported {row.session_address}: {len(exported.get('messages') or [])} messages → {out}."
     )
 
 
-def end_session(row: Any, token: str) -> str:
-    """A paused session ended, in its record, where it is kept."""
-    import asyncio
-
-    asyncio.run(
-        _place_of(row, token).append(
-            row.uid,
-            [
-                {
-                    "kind": "ended",
-                    "summary": "Ended from the terminal",
-                    "payload": {"state": "ended"},
-                }
-            ],
-            {"agentspec_uid": row.agentspec_uid},
-        )
-    )
-    return f"Ended {row.uid}: its record stays, and it is not resumed. Clone it to go on from it."
-
-
-def delete_session(uid: str, token: str, where: str = "") -> str:
-    """A session deleted for good where it is kept: a folder of this machine,
-    or, signed in, the person's record on Datalayer (one session they opened;
-    an open one is refused there, in its sentence). ``where`` names the place
-    when it is known (the picker's row); otherwise this machine first.
+def delete_session(address: str, token: str, export_to: Optional[Path] = None) -> str:
+    """A session deleted for good where it is kept; its conversation written
+    to ``export_to`` first when a file is named.
     """
-    import asyncio
-
-    from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
-    from agent_runtimes.agent.transfer import OnDatalayer
-    from agent_runtimes.agents.session_store import FileSessionStore, SessionStoreError
-
-    store = FileSessionStore()
-    if where != ON_DATALAYER and store.delete(uid):
-        return f"Deleted {uid} from this machine ({store.root / uid})."
-    if where == ON_THIS_MACHINE:
-        raise SessionsRefused(
-            f"There is no session {uid} on this machine ({store.root})."
-        )
-    if not token:
-        raise SessionsRefused(
-            f"There is no session {uid} on this machine ({store.root}). A session on Datalayer is "
-            "deleted signed in: `datalayer login`."
-        )
-    try:
-        asyncio.run(OnDatalayer(token).remove(uid))
-    except SessionStoreError as refused:
-        raise SessionsRefused(refused.reason) from None
-    return f"Deleted {uid} from your Datalayer account's record."
+    exported = _run(place_of_address(address, token=token).delete(address.rpartition(":")[2]))
+    said = f"Deleted {address}: nothing of it is kept."
+    if export_to is not None:
+        export_to.write_text(json.dumps(exported, indent=1), encoding="utf-8")
+        said += f" Its conversation ({len(exported.get('messages') or [])} messages) is in {export_to}."
+    return said
 
 
 #: The answers `delete_across` takes for each session.
@@ -495,11 +433,10 @@ def delete_across(
     """Go through every session, asking of each whether to delete it.
 
     ``ask(row)`` answers ``DELETE_YES``, ``DELETE_KEEP`` or ``DELETE_STOP``
-    (nothing more is asked); a refused delete (an open session on Datalayer, one
-    nobody may delete) is said and the walk goes on. Returns how many were
-    deleted and how many kept.
+    (nothing more is asked); a refused delete is said and the walk goes on.
+    Returns how many were deleted and how many kept.
     """
-    delete = delete or delete_session
+    delete = delete or (lambda address, token: delete_session(address, token))
     deleted = kept = 0
     for row in rows:
         answer = ask(row)
@@ -509,39 +446,12 @@ def delete_across(
             kept += 1
             continue
         try:
-            say(delete(row.uid, token, row.where))
+            say(delete(row.session_address, token))
             deleted += 1
         except SessionsRefused as refused:
             say(f"Not deleted: {refused}")
             kept += 1
     return deleted, kept
-
-
-def transfer_session(
-    uid: str, to: str, token: str, *, yes: bool, ask: Any = None
-) -> Any:
-    """A session moved to ``cloud`` or to ``local``, asked first unless ``yes``."""
-    import asyncio
-
-    from agent_runtimes.agent.transfer import TransferRefused, places, transfer
-
-    try:
-        source, destination = places(to, token)
-        confirm = None
-        if not yes:
-            from agent_runtimes.agent.launch import interactive
-
-            if ask is None and not interactive():
-                raise TransferRefused(
-                    "A transfer sends a session's conversation off this machine, or brings it here: "
-                    "say `--yes` where nobody can be asked."
-                )
-            confirm = ask or _confirm
-        return asyncio.run(
-            transfer(uid, source=source, destination=destination, confirm=confirm)
-        )
-    except TransferRefused as refused:
-        raise SessionsRefused(str(refused)) from None
 
 
 def _confirm(question: str) -> bool:
@@ -552,27 +462,20 @@ def _confirm(question: str) -> bool:
 
 def perform(action: str, row: Any, token: str) -> str:
     """Do to a session what the picker was asked, and say what was done."""
-    from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
+    from agent_runtimes.agent.paused import ON_THIS_MACHINE
 
     if action == "export":
         return export_to_file(row, token)
-    if action == "end":
-        if not _confirm(
-            f"End session {row.uid}? It is not resumed afterwards; its record stays."
-        ):
-            return "Not ended."
-        return end_session(row, token)
-    if action == "delete":
+    if action == "end" or action == "delete":
         place = "this machine" if row.where == ON_THIS_MACHINE else "Datalayer"
         if not _confirm(
-            f"Delete session {row.uid} from {place}, for good? Its conversation and its record go with it."
+            f"Delete session {row.session_address} from {place}, for good? Nothing of it stays."
         ):
             return "Not deleted."
-        return delete_session(row.uid, token, row.where)
-    if action == "transfer":
-        to = ON_DATALAYER if row.where == ON_THIS_MACHINE else ON_THIS_MACHINE
-        done = transfer_session(row.uid, to, token, yes=False)
-        return f"{done.said} Enter resumes it there."
+        return delete_session(row.session_address, token)
+    if action == "fork":
+        forked = _run(_place_of_row(row, token).fork(row.uid))
+        return f"Forked as {forked.get('address')}: `agent --resume {forked.get('address')}` goes on from it."
     raise SessionsRefused(f"There is no action {action!r}.")
 
 
@@ -593,21 +496,19 @@ def run_picker(
 ) -> Optional[Tuple[str, Any]]:
     """The sessions screen, for `agent sessions`, `agent --resume` and the
     start of `agent`: the picker in a terminal, the two groups printed
-    otherwise — each a markdown table. Listed: the sessions that run and
-    those that can be gone on with; ``everything`` lists the ended ones too.
+    otherwise — each a markdown table.
 
     ``launch``, from the start of `agent`: its launch rows ``(id, label)``,
     drawn above the sessions, ``highlighted`` (an id) the one Enter picks.
     Then what was chosen is answered, nothing run: ``(id, None)`` for a
     launch row, ``("resume", session)`` for a session, which `agent` resumes
-    as `agent --resume <uid>` does, with its own flags; ``None`` when the
+    as `agent --resume <address>` does, with its own flags; ``None`` when the
     person left. With no session listed, the highlighted launch row is
     answered at once, unasked. Without ``launch``, Enter goes on as
-    `agent --resume <uid>` and this process becomes it.
+    `agent --resume <address>` and this process becomes it.
     """
     from agent_runtimes.agent.launch import interactive
     from agent_runtimes.agent.picker import (
-        NOT_LISTED,
         Launch,
         Picker,
         listing_json,
@@ -627,11 +528,7 @@ def run_picker(
             print(json.dumps(listing_json(rows, signed_in=bool(token)), indent=1))
             return None
         if not interactive():
-            # Printed as it is, never wrapped: a table's row is one line.
-            for line in (
-                *listing_lines(rows, signed_in=bool(token)),
-                *([] if everything else [NOT_LISTED]),
-            ):
+            for line in listing_lines(rows, signed_in=bool(token)):
                 print(line)
             return None
         picker = Picker(rows, launch=rows_above, signed_in=bool(token), said=said)
@@ -662,113 +559,221 @@ def sessions(
     as_json: bool = typer.Option(
         False, "--json", help="Print the two groups as JSON, and pick nothing."
     ),
-    everything: bool = typer.Option(
-        False,
-        "--all",
-        help="The ended sessions too: they are not resumed, and are cloned, exported or deleted.",
-    ),
 ) -> None:
     """Your sessions. With nothing else: the picker of `agents`.
 
-    Two groups, each a table: a session's uid, state, kind, agent or
-    agent, turns, age and title. Listed: the sessions that run (open)
-    and those you can go on with (paused); an ended one is not resumed, and
-    is listed with --all. Piped, the tables are markdown.
-
-    On this machine: a session is a folder of ~/.datalayer/sessions, named by
-    its uid, kept until you delete it (an ended one, 30 days after its last
-    entry), seen only here and resumed by a runtime on this machine.
-
-    On Datalayer: a session is in your Datalayer account's record, seen on
-    the web, in the desktop app and from any machine signed in, and resumed
-    on a runtime Datalayer launches. Signed out, only the sessions on this
-    machine are listed.
-
-    A session keeps its uid for its whole life; `transfer` moves it between
-    the two places under that uid. Arrow keys or a number choose, typing
-    filters, Enter resumes; the keys for pause, end, transfer, export,
-    delete and start over are said under the list. Above the sessions, a new
-    session on Datalayer with your default agentspec, or on this machine.
-    The verbs below act on a runtime's sessions (`--server`, `--cloud`).
+    Two groups, each a table: a session's address, state, kind, agent,
+    turns, age and title. Enter resumes one where it lives; the keys for
+    export, delete, fork and start over are said under the list. Above the
+    sessions, a new session on Datalayer with your default agentspec, or on
+    this machine. The verbs below act on a session by its address.
     """
     if ctx.invoked_subcommand is None:
         from agent_runtimes.commands.agents import pick_or_start
 
-        pick_or_start(as_json, everything)
+        pick_or_start(as_json, False)
 
 
-@app.command(name="transfer")
-def transfer_command(
-    uid: str = typer.Argument(..., help="The session's uid."),
-    to: str = typer.Option(
-        ...,
-        "--to",
-        help="Where it goes: cloud (your Datalayer account) or local (this machine).",
-    ),
-    yes: bool = typer.Option(
-        False, "--yes", "-y", help="Do not ask before the conversation is sent."
-    ),
+# --- the verbs ---------------------------------------------------------------------
+
+
+def _listed_rows(local: bool, cloud: bool, agent: str, server: Optional[str]) -> List[Dict[str, Any]]:
+    """What `ls` lists, as sessions are described."""
+    if server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None:
+        # A runtime's own sessions, of the agent named (an agentspec id or a ULID).
+        from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_of_listing
+        from agent_runtimes.utils.ulid import is_ulid
+
+        if not agent:
+            raise SessionsRefused("With --server, name the agent: --agent <ulid|agentspec>.")
+        agent_uid = agent.upper()
+        if not is_ulid(agent_uid):
+            base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
+            from agent_runtimes.sessions.remote import agent_uid_at
+
+            try:
+                if _clients["make"] is not None:
+                    listing = _clients["make"](base).request("GET", "/api/v1/runtime-agents").json()
+                    agent_uid = agent_uid_of_listing(listing.get("agents"), agent)
+                else:
+                    agent_uid = agent_uid_at(base, agent, headers=_headers(_token()))
+            except AgentNotFound as missing:
+                raise SessionsRefused(str(missing)) from None
+            if not agent_uid:
+                raise SessionsRefused(f"The runtime serves no agent {agent!r} with sessions.")
+        return _run(runtime_place(server or "", agent_uid, _token()).list())
+    token = "" if local else _token()
+    rows = every_session(token)
+    if cloud:
+        rows = [row for row in rows if row.where == "cloud"]
+    if local:
+        rows = [row for row in rows if row.where == "local"]
+    if agent:
+        wanted = agent.upper()
+        rows = [
+            row
+            for row in rows
+            if row.agent_uid == wanted
+            or agent in (row.agent, row.agentspec_uid, row.agentspec_uid[len("agent:") :])
+        ]
+    return [
+        {
+            "address": row.session_address,
+            "uid": row.uid,
+            "agent_uid": row.agent_uid,
+            "locality": row.locality or row.where,
+            "state": row.state,
+            "kind": row.kind,
+            "agent": row.agent,
+            "turns": row.turns,
+            "title": row.title,
+            "started_at": row.started_at,
+            "opened_at": row.started_at,
+            "runs_on": {"kind": row.runs_on, "uid": row.runs_on_id} if row.runs_on else {},
+            "where": row.where,
+        }
+        for row in rows
+    ]
+
+
+@app.command(name="ls")
+def ls(
+    local: bool = typer.Option(False, "--local", help="This machine's sessions alone."),
+    cloud: bool = typer.Option(False, "--cloud", help="Your sessions on Datalayer alone."),
+    agent: str = typer.Option("", "--agent", help="One agent's, by its ULID or its agentspec id."),
+    as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
+    server: Optional[str] = _server_option(),
 ) -> None:
-    """Move a paused session between this machine and Datalayer, under the same uid.
-
-    Its conversation and its record are carried as a session file is written
-    and read (credentials redacted; the files it was given are named, their
-    contents not sent). It lives where it was sent, and is ended where it
-    was, its record saying where it went. Refused in a sentence: signed out,
-    an open or ended session, a deployment's, a seat of a team run, an agent
-    that is not of the catalogue, a uid the other place keeps as another
-    session.
+    """List your sessions, newest first, each by its address: local ones from
+    this machine's files, cloud ones as Datalayer says them (signed in).
     """
     _quiet()
     try:
-        done = transfer_session(uid, to, _token(), yes=yes)
+        listed = _listed_rows(local, cloud, agent, server)
     except SessionsRefused as refused:
         _exit(refused)
         return
-    console.print(done.said, markup=False)
-    console.print(f"Go on with it: `agent --resume {uid}`.", markup=False)
+    if as_json:
+        print(json.dumps({"sessions": listed}, indent=1))
+        return
+    if not listed:
+        console.print(
+            "No session" + (f" of {agent}" if agent else "") + " to go on with.", markup=False
+        )
+        return
+    print_sessions_table(listed)
+
+
+@app.command(name="show")
+def show(
+    address: str = typer.Argument(..., help="The session's address, <agent>:<session>."),
+    server: Optional[str] = _server_option(),
+) -> None:
+    """What a session is: its address, locality, title, state, agent, turns, usage, where it runs."""
+    _quiet()
+    try:
+        place = place_of_address(address, server=server, token=_token())
+        session = _run(place.get(address.rpartition(":")[2]))
+    except SessionsRefused as refused:
+        _exit(refused)
+        return
+    for line in show_lines(session):
+        console.print(line, markup=False)
+
+
+@app.command(name="new")
+def new(
+    agent: str = typer.Argument(..., help="The agent: an agentspec id, or an agent's ULID."),
+    title: str = typer.Option("", "--title", help="Its title."),
+    server: Optional[str] = _server_option(),
+) -> None:
+    """Open a new session of an agent: in this machine's files for a local
+    agent (nothing runs until `agent --resume <address>`), or on the runtime
+    ``--server`` names.
+    """
+    _quiet()
+    try:
+        if server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None:
+            from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_at
+            from agent_runtimes.utils.ulid import is_ulid
+
+            agent_uid = agent.upper() if is_ulid(agent.upper()) else ""
+            if not agent_uid:
+                base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
+                try:
+                    agent_uid = agent_uid_at(base, agent, headers=_headers(_token()))
+                except AgentNotFound as missing:
+                    raise SessionsRefused(str(missing)) from None
+            opened = _run(runtime_place(server or "", agent_uid, _token()).open(title=title))
+        else:
+            opened = _run(local_place(agent).open(title=title))
+    except SessionsRefused as refused:
+        _exit(refused)
+        return
+    console.print(
+        f"Opened {opened.get('address')} ({opened.get('locality')}). "
+        f"Go on with it: agent --resume {opened.get('address')}",
+        markup=False,
+    )
+
+
+@app.command(name="rename")
+def rename(
+    address: str = typer.Argument(..., help="The session's address."),
+    title: str = typer.Argument(..., help="Its title; '' takes it back."),
+    server: Optional[str] = _server_option(),
+) -> None:
+    """Rename a session: at most 200 characters."""
+    _quiet()
+    try:
+        place = place_of_address(address, server=server, token=_token())
+        renamed = _run(place.rename(address.rpartition(":")[2], title))
+    except SessionsRefused as refused:
+        _exit(refused)
+        return
+    console.print(f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}", markup=False)
 
 
 @app.command(name="delete")
-def delete_command(
-    uid: str = typer.Argument(
-        "",
-        help="The session's uid. Without one, every session is gone through, each asked of in turn.",
+def delete(
+    address: str = typer.Argument(
+        "", help="The session's address. Without one, every session is gone through, each asked of in turn."
     ),
-    yes: bool = typer.Option(
-        False, "--yes", "-y", help="Do not ask (one named session only)."
+    export_to: Optional[Path] = typer.Option(
+        None, "--export", help="Write its conversation to this file first."
     ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask (one named session only)."),
+    server: Optional[str] = _server_option(),
 ) -> None:
-    """Delete a session for good: on this machine, else in your Datalayer account's record.
-
-    One on Datalayer is deleted signed in, and only one you opened; an open
-    one is refused: pause or end it first. Without a uid, every session (this
-    machine's and, signed in, Datalayer's) is gone through, newest first, and
-    you are asked of each: delete it, keep it, or stop.
+    """Delete a session for good, where it is kept; nothing of it stays.
+    `--export <file>` keeps its conversation in a file first.
     """
-    if not uid:
+    _quiet()
+    if not address:
         if yes:
-            _exit(
-                SessionsRefused(
-                    "Name the session to delete without asking: `--yes` deletes one session, never all."
-                )
-            )
+            _exit(SessionsRefused("Name the session to delete without asking: `--yes` deletes one session, never all."))
             return
         _delete_each()
         return
     try:
-        if not yes and not _confirm(
-            f"Delete session {uid} for good? Its conversation and its record go with it."
-        ):
+        if not yes and not _confirm(f"Delete session {address} for good? Nothing of it stays."):
             console.print("Not deleted.")
             return
-        console.print(delete_session(uid, _token()), markup=False)
+        if server:
+            exported = _run(place_of_address(address, server=server, token=_token()).delete(address.rpartition(":")[2]))
+            said = f"Deleted {address}: nothing of it is kept."
+            if export_to is not None:
+                export_to.write_text(json.dumps(exported, indent=1), encoding="utf-8")
+                said += f" Its conversation is in {export_to}."
+            console.print(said, markup=False)
+            return
+        console.print(delete_session(address, _token(), export_to), markup=False)
     except SessionsRefused as refused:
         _exit(refused)
 
 
 def _delete_each() -> None:
-    """`agent sessions delete` with no uid: every session, asked of in turn."""
+    """`agent sessions delete` with no address: every session, asked of in turn."""
     import questionary
 
     from agent_runtimes.agent.paused import ON_THIS_MACHINE, paused_line
@@ -794,7 +799,6 @@ def _delete_each() -> None:
             ],
             default=DELETE_KEEP,
         ).ask()
-        # Ctrl-C or Escape stops, deleting nothing more.
         return answer or DELETE_STOP
 
     deleted, kept = delete_across(
@@ -803,371 +807,108 @@ def _delete_each() -> None:
     console.print(f"Deleted {deleted}, kept {kept}.", markup=False)
 
 
-@app.command(name="list")
-def list_sessions(
-    app_id: str = typer.Option("", "--agent", help="One agent's sessions, by its id."),
-    archived: bool = typer.Option(
-        False, "--archived", help="The archived ones too; each is marked `archived`."
-    ),
-    state: str = typer.Option(
-        "",
-        "--state",
-        help="open, paused or ended. Unsaid: the open and the paused ones.",
-    ),
-    limit: int = typer.Option(50, "--limit", min=1, max=200),
+@app.command(name="fork")
+def fork(
+    address: str = typer.Argument(..., help="The session's address."),
+    at: Optional[int] = typer.Option(None, "--at", help="How many of its messages the fork keeps; all unsaid."),
+    title: str = typer.Option("", "--title", help="The fork's title."),
     server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
 ) -> None:
-    """List your sessions, held and recorded, newest first, as a table.
-
-    Listed: the sessions that run (open) and those you can go on with
-    (paused). An ended session is not resumed: `--state ended` lists them,
-    and `show`, `clone` and `export` still act on one by its uid. In a
-    terminal the table fits its width, the title cut; piped, it is a
-    markdown table.
-    """
-    params: Dict[str, Any] = {"limit": limit}
-    if app_id:
-        params["agentspec"] = app_id
-    if archived:
-        params["archived"] = "true"
-    if state:
-        params["state"] = state
+    """Fork a session: a new session of the same agent sharing its history up to a message."""
+    _quiet()
     try:
-        if cloud and not (server or os.environ.get("AGENT_RUNTIMES_URL")):
-            # Your sessions on Datalayer are in its record, not on a runtime:
-            # read there, with your token, as the picker's second group does.
-            answer = _record_listing(params)
-        else:
-            answer = _ask(_client(server, cloud), "GET", "", params=params).json()
+        place = place_of_address(address, server=server, token=_token())
+        forked = _run(place.fork(address.rpartition(":")[2], at=at, title=title))
     except SessionsRefused as refused:
         _exit(refused)
         return
-    # A runtime older than this rule answers every state: what is listed is
-    # decided here too.
-    sessions = [
-        session
-        for session in answer.get("sessions") or []
-        if state or session.get("state") != "ended"
-    ]
-    if not sessions:
-        what = f"{state} session" if state else "session to go on with"
-        console.print(
-            f"No {what}"
-            + (f" of {app_id}" if app_id else "")
-            + "."
-            + ("" if state else " Ended ones: `agent sessions list --state ended`."),
-            markup=False,
-        )
-        return
-    print_sessions_table(sessions)
-    if answer.get("has_more"):
-        errors.print(f"More: `agent sessions list --limit {limit * 2}`.")
-    if not state:
-        errors.print(
-            "Ended sessions are not listed: `agent sessions list --state ended`.",
-            markup=False,
-            style="dim",
-        )
-
-
-@app.command(name="show")
-def show(
-    uid: str = typer.Argument(..., help="The session's id."),
-    server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
-) -> None:
-    """What a session is: its state, agent, turns, lineage, where it runs, its harness row."""
-    try:
-        session = _ask(_client(server, cloud), "GET", f"/{uid}").json()
-    except SessionsRefused as refused:
-        _exit(refused)
-        return
-    for line in show_lines(session):
-        console.print(line, markup=False)
-
-
-def _stream_events(response: Any) -> List[Dict[str, Any]]:
-    events: List[Dict[str, Any]] = []
-    for block in response.text.split("\n\n"):
-        data = "".join(
-            line[len("data:") :].strip()
-            for line in block.splitlines()
-            if line.startswith("data:")
-        )
-        if data:
-            try:
-                events.append(json.loads(data))
-            except ValueError:
-                continue
-    return events
-
-
-@app.command(name="resume")
-def resume(
-    uid: str = typer.Argument(..., help="The session's id."),
-    agent: str = typer.Option(
-        "",
-        "--agent",
-        help="The agent's agent on the runtime, for a session it no longer holds.",
-    ),
-    server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
-) -> None:
-    """Resume a paused session — held, or from its record on a runtime of its agent."""
-    try:
-        client = _client(server, cloud)
-        response = _ask(client, "POST", f"/{uid}/resume", json={"agent": agent})
-        session = _ask(client, "GET", f"/{uid}").json()
-    except SessionsRefused as refused:
-        _exit(refused)
-        return
-    events = _stream_events(response)
-    replayed = sum(
-        1
-        for e in events
-        if e.get("type") == "MESSAGES_SNAPSHOT"
-        for m in e.get("messages") or []
-        if m.get("role") == "user"
-    )
-    said = [
-        str(e.get("delta") or "")
-        for e in events
-        if e.get("type") == "TEXT_MESSAGE_CONTENT"
-    ]
-    where = (
-        f"on runtime {session['runs_on']['uid']}" if session.get("runs_on") else "here"
-    )
     console.print(
-        f"Resuming {uid} {where} ({session.get('agent')}): {replayed} turn{'s' if replayed != 1 else ''} replayed."
-        + (f" {''.join(said).strip()}" if said else ""),
+        f"Forked as {forked.get('address')} ({forked.get('turns')} turn{'s' if forked.get('turns') != 1 else ''}). "
+        f"Go on from it: agent --resume {forked.get('address')}",
         markup=False,
     )
-
-
-@app.command(name="pause")
-def pause(
-    uid: str = typer.Argument(..., help="The session's id."),
-    server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
-) -> None:
-    """Pause a session its runtime holds: its conversation is given to its agent's memory first, when it has one."""
-    from agent_runtimes.chat.commands.pause import remembered_line
-
-    try:
-        answer = _ask(_client(server, cloud), "POST", f"/{uid}/stop").json()
-    except SessionsRefused as refused:
-        _exit(refused)
-        return
-    turns = int(answer.get("turns") or 0)
-    console.print(
-        f"Paused {answer.get('uid')} ({answer.get('agent')}, {turns} turn{'s' if turns != 1 else ''}).",
-        markup=False,
-    )
-    said = remembered_line(answer.get("remembered") or {})
-    if said:
-        console.print(said, markup=False)
-    console.print(f"Resume it: agent sessions resume {answer.get('uid')}", markup=False)
-
-
-@app.command(name="swap")
-def swap(
-    uid: str = typer.Argument(..., help="The session's id."),
-    agent: str = typer.Option(..., "--agent", help="The agentspec to go on with."),
-    server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
-) -> None:
-    """Swap the session's agent in place; the new agent is told in a sentence."""
-    try:
-        answer = _ask(
-            _client(server, cloud), "POST", f"/{uid}/agent", json={"agent": agent}
-        ).json()
-    except SessionsRefused as refused:
-        _exit(refused)
-        return
-    dropped = answer.get("dropped") or {}
-    always = int(dropped.get("allow_always") or 0)
-    console.print(
-        f'{answer.get("agent")} is told: "{answer.get("said")}"', markup=False
-    )
-    if always:
-        console.print(
-            f"{always} allow-always answer{'s' if always != 1 else ''} dropped.",
-            markup=False,
-        )
-    console.print(
-        f"Swapped. {answer.get('agent')} answers from turn {int((answer.get('carried') or {}).get('turns') or 0) + 1}.",
-        markup=False,
-    )
-
-
-@app.command(name="clone")
-def clone(
-    uid: str = typer.Argument(..., help="The session's id."),
-    at: Optional[int] = typer.Option(
-        None, "--at", help="The turn to cut at; the last one unsaid."
-    ),
-    agent: str = typer.Option("", "--agent", help="Another agentspec for the clone."),
-    title: str = typer.Option("", "--title", help="The clone's title."),
-    server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
-) -> None:
-    """Clone a session from a turn: a new session, paused, the same or another agent."""
-    try:
-        answer = _ask(
-            _client(server, cloud),
-            "POST",
-            f"/{uid}/clone",
-            json={"up_to_turn": at, "agent": agent or None, "title": title},
-        ).json()
-    except SessionsRefused as refused:
-        _exit(refused)
-        return
-    console.print(
-        f"Cloned as {answer['uid']} (paused, {answer['turns']} turn{'s' if answer['turns'] != 1 else ''}"
-        + (f", on {answer['agent']}" if agent else "")
-        + f"). Resume it: agent sessions resume {answer['uid']}",
-        markup=False,
-    )
-    if answer.get("said"):
-        console.print(
-            f'{answer["agent"]} will be told: "{answer["said"]}"', markup=False
-        )
 
 
 @app.command(name="export")
 def export(
-    uid: str = typer.Argument(..., help="The session's id."),
-    output: Optional[Path] = typer.Option(
-        None, "--output", "-o", help="The file; <uid>.session.jsonl beside you unsaid."
-    ),
-    format_id: str = typer.Option(
-        "", "--format", help="The file format; datalayer-session/1 unsaid."
-    ),
+    address: str = typer.Argument(..., help="The session's address."),
+    to: Optional[Path] = typer.Option(None, "--to", help="The file; <agent>-<session>.session.json beside you unsaid."),
     server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
 ) -> None:
-    """Export a session as a file: the session line, every entry, redacted."""
+    """Export a session's conversation as JSON: its address, details, messages and usage."""
+    _quiet()
     try:
-        response = _ask(
-            _client(server, cloud),
-            "GET",
-            f"/{uid}/export",
-            params={"format": format_id} if format_id else None,
-        )
+        place = place_of_address(address, server=server, token=_token())
+        exported = _run(place.export(address.rpartition(":")[2]))
     except SessionsRefused as refused:
         _exit(refused)
         return
-    path = output or Path(f"{uid}.session.jsonl")
-    path.write_text(response.text, encoding="utf-8")
-    head = json.loads(response.text.split("\n", 1)[0])
+    path = to or Path(f"{address.replace(':', '-')}.session.json")
+    path.write_text(json.dumps(exported, indent=1), encoding="utf-8")
     console.print(
-        f"Exported {head['turns']} turn{'s' if head['turns'] != 1 else ''}, {head['entries']} entries, "
-        f"{head['redactions']} redaction{'s' if head['redactions'] != 1 else ''} → {path} "
-        f"({response.headers.get('x-session-digest', '')}).",
+        f"Exported {exported.get('address')}: {len(exported.get('messages') or [])} messages → {path}.",
         markup=False,
     )
 
 
 @app.command(name="import")
 def import_(
-    file: Path = typer.Argument(..., help="A .session.jsonl file."),
-    agent: str = typer.Option(
-        "",
-        "--agent",
-        help="The agent to import onto, when the file's is not on the runtime.",
-    ),
-    format_id: str = typer.Option(
-        "", "--format", help="The file format; datalayer-session/1 unsaid."
-    ),
+    agent: str = typer.Argument(..., help="The agent to import onto: an agentspec id, or an agent's ULID."),
+    file: Path = typer.Argument(..., help="A .session.json file, as `export` writes it."),
+    replace: bool = typer.Option(False, "--replace", help="Write over a session kept under the same uid."),
     server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
 ) -> None:
-    """Import a session file: a new session, paused, you its author."""
+    """Import a session's conversation onto an agent, under its own session
+    uid: into this machine's files, or onto the runtime ``--server`` names.
+    """
+    _quiet()
     if not file.is_file():
         _exit(SessionsRefused(f"There is no file {file}."))
         return
     try:
-        params: Dict[str, str] = {}
-        if agent:
-            params["agent"] = agent
-        if format_id:
-            params["format"] = format_id
-        answer = _ask(
-            _client(server, cloud),
-            "POST",
-            "/import",
-            params=params or None,
-            content=file.read_bytes(),
-            headers={"Content-Type": "application/x-ndjson"},
-        ).json()
+        exported = json.loads(file.read_text(encoding="utf-8"))
+    except ValueError as wrong:
+        _exit(SessionsRefused(f"{file} is not JSON: {wrong}"))
+        return
+    if not isinstance(exported, dict) or not exported.get("session_uid"):
+        _exit(SessionsRefused(f"{file} is not a session's export: it names no session_uid."))
+        return
+    session_uid = str(exported["session_uid"])
+    try:
+        if server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None:
+            from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_at
+            from agent_runtimes.utils.ulid import is_ulid
+
+            agent_uid = agent.upper() if is_ulid(agent.upper()) else ""
+            if not agent_uid:
+                base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
+                try:
+                    agent_uid = agent_uid_at(base, agent, headers=_headers(_token()))
+                except AgentNotFound as missing:
+                    raise SessionsRefused(str(missing)) from None
+            place = runtime_place(server or "", agent_uid, _token())
+        else:
+            place = local_place(agent)
+        imported = _run(place.import_(session_uid, exported, replace=replace))
     except SessionsRefused as refused:
         _exit(refused)
         return
-    versions = answer.get("versions") or {}
     console.print(
-        f"Imported as {answer['uid']} (paused, {answer['turns']} turn{'s' if answer['turns'] != 1 else ''}, "
-        f"{answer['redactions']} redaction{'s' if answer['redactions'] != 1 else ''}"
-        + (
-            f"; the file is version {versions['file']} of the agent, this is {versions['current']}"
-            if versions and versions.get("file") != versions.get("current")
-            else ""
-        )
-        + f"). Resume it: agent sessions resume {answer['uid']}",
+        f"Imported as {imported.get('address')} ({imported.get('turns')} turn{'s' if imported.get('turns') != 1 else ''}, "
+        f"{imported.get('locality')}). Go on with it: agent --resume {imported.get('address')}",
         markup=False,
     )
 
 
-@app.command(name="end")
-def end(
-    uid: str = typer.Argument(..., help="The session's id."),
-    server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
-) -> None:
-    """End a session for good; its record stays."""
-    try:
-        answer = _ask(_client(server, cloud), "POST", f"/{uid}/end").json()
-    except SessionsRefused as refused:
-        _exit(refused)
-        return
-    console.print(f"Ended {answer.get('uid')}.", markup=False)
-
-
-@app.command(name="feedback")
-def feedback(
-    uid: str = typer.Argument(..., help="The session's id."),
-    server: Optional[str] = _server_option(),
-    cloud: bool = _cloud_option(),
-) -> None:
-    """What people said of a session's answers: each thumb and comment, oldest first."""
-    try:
-        entries = _ask(_client(server, cloud), "GET", f"/{uid}/export").text
-    except SessionsRefused as refused:
-        _exit(refused)
-        return
-    said = []
-    for line in entries.split("\n")[1:]:
-        if not line.strip():
-            continue
-        entry = json.loads(line)
-        if entry.get("kind") == "feedback":
-            payload = entry.get("payload") or {}
-            said.append(
-                f"{entry.get('at', '')}  {payload.get('thumb', '')}  {payload.get('comment', '') or entry.get('summary', '')}"
-            )
-    if not said:
-        console.print(f"Nothing was said of {uid}'s answers.")
-        return
-    for line in said:
-        console.print(line, markup=False)
-
-
 __all__ = [
-    "DEFAULT_SERVER",
     "SessionsRefused",
     "app",
+    "delete_session",
     "listed_sessions",
+    "local_place",
+    "place_of_address",
     "print_sessions_table",
+    "runtime_place",
     "session_line",
     "show_lines",
     "use_client",

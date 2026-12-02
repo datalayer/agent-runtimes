@@ -39,9 +39,13 @@ class AgentSession:
     #: Free-form extras a front-end wants to carry without subclassing.
     extras: dict[str, Any] = field(default_factory=dict)
     #: The session this conversation is — an agent's, or the session of
-    #: an agent run as such, from its first message: what `/pause`, `/swap`,
-    #: `/clone` and `/export` act on; none before the first message.
+    #: an agent run as such, from its first message: what `/pause`, `/swap`
+    #: and the `/sessions` family act on; none before the first message.
     session_uid: Optional[str] = None
+    #: The ULID of the agent on the runtime, under which its sessions are
+    #: addressed (``<agent_uid>:<session_uid>``); learnt from the runtime
+    #: when first needed (`agent_uid_known`).
+    agent_uid: str = ""
     #: What the last swap said to the new agent.
     said: str = ""
     #: The token the session route is called with, when one is needed.
@@ -51,6 +55,39 @@ class AgentSession:
     def api_base(self) -> str:
         """Versioned API root for this session's server."""
         return f"{self.server_url.rstrip('/')}/api/v1"
+
+    @property
+    def address(self) -> str:
+        """The session's address, ``<agent_uid>:<session_uid>``, or ``""`` before its first message."""
+        if not self.session_uid or not self.agent_uid:
+            return ""
+        return f"{self.agent_uid}:{self.session_uid}"
+
+    def agent_uid_known(self) -> str:
+        """The agent's ULID, asked of the runtime once (``GET /api/v1/runtime-agents``).
+
+        Raises
+        ------
+        AgentRefused
+            When the runtime serves no such agent.
+        """
+        if self.agent_uid:
+            return self.agent_uid
+        from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_at
+
+        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        try:
+            self.agent_uid = agent_uid_at(
+                self.server_url, self.agent_id, headers=headers
+            )
+        except AgentNotFound as missing:
+            raise AgentRefused(str(missing)) from None
+        return self.agent_uid
+
+    @property
+    def sessions_base(self) -> str:
+        """Where the agent's sessions are on the runtime: ``…/api/v1/agents/<agent_uid>/sessions``."""
+        return f"{self.api_base}/agents/{self.agent_uid_known()}/sessions"
 
     @property
     def session_agui_url(self) -> str:
@@ -80,7 +117,7 @@ class AgentSession:
 
     def with_agent(self, agent_id: str) -> "AgentSession":
         """The same session, its agent swapped in place through the session
-        route: ``POST /api/v1/agents/sessions/{uid}/agent``, the
+        route: ``POST /api/v1/agents/{agent_uid}/sessions/{uid}/agent``, the
         sentence the new agent was told kept in ``said``.
 
         Raises
@@ -99,7 +136,7 @@ class AgentSession:
             )
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         response = httpx.post(
-            f"{self.api_base}/agents/sessions/{self.session_uid}/agent",
+            f"{self.sessions_base}/{self.session_uid}/agent",
             json={"agent": agent_id},
             headers=headers,
             timeout=120.0,

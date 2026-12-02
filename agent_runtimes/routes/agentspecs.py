@@ -77,7 +77,7 @@ from agent_runtimes.agents.plugins import (
     register_app,
     rules_for,
 )
-from agent_runtimes.agents.record import COMMENT_LIMIT, RecordNotSent, recorder_of
+from agent_runtimes.agents.record import COMMENT_LIMIT, recorder_of
 from agent_runtimes.types import AgentSpec
 from agent_runtimes.voice import hear, spoken_of, voice_settings
 
@@ -1178,16 +1178,13 @@ async def feedback(body: FeedbackRequest, request: Request) -> Dict[str, Any]:
             detail=f"{app.name} keeps no feedback: its record does not name it.",
         )
     caller = authorized.caller
-    try:
-        entry = await recorder.feedback(
-            body.session,
-            liked=body.liked,
-            comment=body.comment,
-            by=caller.uid or caller.kind,
-            message=body.message,
-        )
-    except RecordNotSent as error:
-        raise HTTPException(status_code=502, detail=str(error)) from None
+    entry = await recorder.feedback(
+        body.session,
+        liked=body.liked,
+        comment=body.comment,
+        by=caller.uid or caller.kind,
+        message=body.message,
+    )
     # Its code hears it, once kept: `@app.feedback`.
     from agent_runtimes.agents.sessions import session_of
 
@@ -1211,11 +1208,14 @@ async def feedback(body: FeedbackRequest, request: Request) -> Dict[str, Any]:
 
 # --- the session API ------------------------------------------------
 #
-# An agent's sessions over the wire: start, message, action, settings
-# change, stop and resume, each streamed as AG-UI events (`text/event-stream`),
-# the first a `agent.session` custom event saying what the session is. And an
-# agent's agent spoken to over AG-UI as any agent is, each thread a
-# session: what the chat of an agent's page sends.
+# An agent's sessions over the wire, under the agent's ULID
+# (``/api/v1/agents/{agent_uid}/sessions…``): start, message, action,
+# settings change, stop and resume, each streamed as AG-UI events
+# (`text/event-stream`), the first a `agent.session` custom event saying what
+# the session is; list, get, rename, delete, fork, export and import, each
+# JSON. A caller sees and drives their own sessions alone: another person's
+# is not said to exist (404). And an agent's agent spoken to over AG-UI as
+# any agent is, each thread a session: what the chat of an agent's page sends.
 
 
 #: The most a turn's provenance takes, serialized.
@@ -1262,13 +1262,8 @@ def _provenance_within_limit(
 
 
 class StartSessionRequest(BaseModel):
-    """What a session is started with."""
+    """What a session is started with; the agent is the route's."""
 
-    agent: str = Field(
-        ...,
-        min_length=1,
-        description="The agent the platform made for the agent on this runtime",
-    )
     agentspec_uid: str = Field(
         "", description="Its `app` item, checked against the agent's"
     )
@@ -1284,7 +1279,8 @@ class StartSessionRequest(BaseModel):
     profile: str = Field(
         "", description="The profile it is with (P-20); the first when unsaid"
     )
-    session: str = Field("", description="Its uid, when the caller names it")
+    session_uid: str = Field("", description="Its uid (a ULID), when the caller names it")
+    title: str = Field("", description="Its title, when the caller gives one")
     woken_by: Dict[str, Any] = Field(
         default_factory=dict, description="What woke it, when nobody opened it (R-14)"
     )
@@ -1369,10 +1365,6 @@ class SessionWindowRequest(BaseModel):
 class ResumeSessionRequest(BaseModel):
     """What a session is resumed with."""
 
-    agent: str = Field(
-        "",
-        description="The agent's agent here, for a session this runtime no longer holds",
-    )
     user_token: str = Field(
         "",
         description=(
@@ -1650,7 +1642,7 @@ def _prune() -> None:
 
 
 def _check_instance(
-    body: StartSessionRequest, app: AgentSpec, instance: Dict[str, Any]
+    body: StartSessionRequest, agent_id: str, app: AgentSpec, instance: Dict[str, Any]
 ) -> None:
     """The session asked for is the one the agent runs: the same deployment, or a Preview."""
     from agent_runtimes.agents.sessions import SessionRefused
@@ -1660,13 +1652,13 @@ def _check_instance(
         raise _refused(
             SessionRefused(
                 409,
-                f"The agent {body.agent} runs {app.name} as deployment {runs}, "
+                f"The agent {agent_id} runs {app.name} as deployment {runs}, "
                 f"not {body.deployment_uid}."
                 if runs and body.deployment_uid
-                else f"The agent {body.agent} runs {app.name} as deployment {runs}: "
+                else f"The agent {agent_id} runs {app.name} as deployment {runs}: "
                 "a Preview runs on an agent of its own."
                 if runs
-                else f"The agent {body.agent} runs a Preview of {app.name}, not "
+                else f"The agent {agent_id} runs a Preview of {app.name}, not "
                 f"deployment {body.deployment_uid}.",
             )
         )
@@ -1675,7 +1667,7 @@ def _check_instance(
         raise _refused(
             SessionRefused(
                 409,
-                f"The agent {body.agent} runs {agentspec_uid}, not {body.agentspec_uid}.",
+                f"The agent {agent_id} runs {agentspec_uid}, not {body.agentspec_uid}.",
             )
         )
     version = int(instance.get("version") or 0)
@@ -1683,30 +1675,110 @@ def _check_instance(
         raise _refused(
             SessionRefused(
                 409,
-                f"The agent {body.agent} runs version {version}, not {body.version}.",
+                f"The agent {agent_id} runs version {version}, not {body.version}.",
             )
         )
 
 
-async def _held(uid: str, request: Request) -> Tuple[Any, str]:
-    """A session of this runtime its caller may drive, and the caller's token."""
+def _agent_of(agent_uid: str) -> Tuple[str, Any]:
+    """The agent an address names on this runtime: its id and its sessions
+    capability; an agent nobody made here, or made without sessions, is 404.
+    """
+    from agent_runtimes.sessions import agent_id_of, sessions_of
+
+    agent_id = agent_id_of(agent_uid)
+    sessions = sessions_of(agent_id) if agent_id else None
+    if agent_id is None or sessions is None:
+        raise HTTPException(
+            status_code=404, detail=f"No agent {agent_uid} is on this runtime."
+        )
+    return agent_id, sessions
+
+
+def _not_kept(agent_uid: str, session_uid: str) -> HTTPException:
+    """A session not kept here, or not the caller's: the same sentence for both."""
+    return HTTPException(
+        status_code=404, detail=f"No session {agent_uid}:{session_uid} is kept here."
+    )
+
+
+def _sessions_refused(refused: Any) -> HTTPException:
+    """A refusal of the sessions capability as an HTTP one."""
+    return HTTPException(status_code=refused.status, detail=refused.reason)
+
+
+async def _caller_of(agent_id: str, request: Request) -> Authorized:
+    """Who calls about an agent's sessions, authorized for the agent it runs."""
+    from agent_runtimes.agents.sessions import SessionRefused, session_app
+    from agent_runtimes.context.identities import set_request_user_jwt
+
+    try:
+        app, instance = session_app(agent_id)
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+    authorized = await _authorize(
+        request, False, app, str(instance.get("agentspec_uid") or "")
+    )
+    _reaches(authorized.caller, agent_id)
+    set_request_user_jwt(bearer_of(request.headers.get("authorization")) or None)
+    return authorized
+
+
+async def _held(agent_uid: str, uid: str, request: Request) -> Tuple[Any, str]:
+    """A session of this runtime its caller may drive, under the agent the
+    address names, and the caller's token; anybody else's is not said to exist.
+    """
     from agent_runtimes.agents.sessions import session_of
     from agent_runtimes.context.identities import set_request_user_jwt
 
+    agent_id, _ = _agent_of(agent_uid)
     live = session_of(uid)
-    if live is None:
-        raise HTTPException(status_code=404, detail=f"No session {uid} is held here.")
+    if live is None or live.agent_id != agent_id:
+        raise _not_kept(agent_uid, uid)
     authorized = await _authorize(
         request, False, live.app, str(live.instance.get("agentspec_uid") or "")
     )
     if not live.answers_to(authorized.caller):
         # Somebody else's is not said to exist.
-        raise HTTPException(status_code=404, detail=f"No session {uid} is held here.")
+        raise _not_kept(agent_uid, uid)
     _reaches(authorized.caller, live.agent_id)
     bearer = bearer_of(request.headers.get("authorization"))
     set_request_user_jwt(bearer or None)
     live.acts_as = await _acts_as(live.instance, authorized.caller, bearer, live.app)
     return live, bearer
+
+
+async def _platform_only(request: Request) -> None:
+    """A route of the platform's — the Operator exporting an agent's
+    conversations as it pauses the runtime, importing them as it resumes it —
+    called with the runtime's own token or from the pod itself; a person is
+    refused (403): their own session is at ``…/sessions/{session_uid}/conversation``.
+    """
+    import hmac
+
+    from agent_runtimes.agents.callers import runtime_token
+
+    if is_the_pod(
+        request.client.host if request.client else None,
+        request.headers.get(POD_SECRET_HEADER),
+    ):
+        return
+    token = bearer_of(request.headers.get("authorization")) or ""
+    if token and hmac.compare_digest(
+        token.encode("utf-8"), runtime_token().encode("utf-8")
+    ):
+        return
+    authorized = await _authorize(request, False)
+    if authorized.caller.kind == "local":
+        return
+    raise HTTPException(
+        status_code=403,
+        detail=(
+            "An agent's conversations whole are the platform's to export and import, "
+            "with the runtime's token; your own session is at "
+            "/sessions/{session_uid}/conversation."
+        ),
+    )
 
 
 #: The header a host names a turn in, to be answered it again on a retry.
@@ -1779,22 +1851,28 @@ async def _external_turn(
     return _stream(tracked(key, turn, chunks))
 
 
-@router.post("/sessions")
-async def start_session(body: StartSessionRequest, request: Request) -> Any:
-    """Start a session of the agent an agent of this runtime runs."""
+@router.post("/{agent_uid}/sessions")
+async def start_session(
+    agent_uid: str, body: StartSessionRequest, request: Request
+) -> Any:
+    """Start a session of the agent the address names: opened in the agent's
+    store as the caller's, its opening streamed (the ``agent.session`` event
+    first, then the opener's turn when there is one).
+    """
     from agent_runtimes.agents.sessions import SessionRefused, new_session, session_app
     from agent_runtimes.context.identities import set_request_user_jwt
 
-    await _visitors_agent(body.agent, request)
+    agent_id, _ = _agent_of(agent_uid)
+    await _visitors_agent(agent_id, request)
     try:
-        app, instance = session_app(body.agent)
+        app, instance = session_app(agent_id)
     except SessionRefused as refused:
         raise _refused(refused) from None
     authorized = await _authorize(
         request, False, app, str(instance.get("agentspec_uid") or "")
     )
-    _reaches(authorized.caller, body.agent)
-    _check_instance(body, app, instance)
+    _reaches(authorized.caller, agent_id)
+    _check_instance(body, agent_id, app, instance)
     bearer = bearer_of(request.headers.get("authorization"))
     set_request_user_jwt(bearer or None)
     acts_as = await _acts_as(instance, authorized.caller, bearer, app)
@@ -1814,16 +1892,17 @@ async def start_session(body: StartSessionRequest, request: Request) -> Any:
             return _replay(known)
     _prune()
     try:
-        live = new_session(
-            agent_id=body.agent,
+        live = await new_session(
+            agent_id=agent_id,
             app=app,
             instance=instance,
             opened_by=authorized.caller,
             acts_as=acts_as,
             settings=body.settings,
-            uid=body.session,
+            uid=body.session_uid,
             profile=body.profile,
             user=user,
+            title=body.title,
         )
         if turn_key:
             return await _external_turn(
@@ -1850,184 +1929,79 @@ async def start_session(body: StartSessionRequest, request: Request) -> Any:
         raise _refused(refused) from None
 
 
-def _owner_of(caller: Any) -> Dict[str, str]:
-    """Who a listing is for: the caller, as the store filters by opener."""
-    return {"kind": str(caller.kind), "uid": str(caller.uid or "")}
-
-
-async def _record_owner(caller: Any, bearer: str) -> Dict[str, str]:
-    """Who the record's listing is for. The machine itself with a person's
-    token — a runtime on one's own machine keeping its sessions in the
-    platform's record — lists that person's: the record lists what a
-    person opened, and is asked in their name.
-    """
-    if caller.kind == "local" and bearer:
-        try:
-            person = await VERIFIER.verify(bearer, "")
-        except CallerRefused as refused:
-            raise HTTPException(
-                status_code=refused.status, detail=refused.reason
-            ) from None
-        return _owner_of(person)
-    return _owner_of(caller)
-
-
-async def _store_refused(call: Any) -> Any:
-    """A store's answer, its refusal as the route's."""
-    from agent_runtimes.agents.session_store import (
-        SessionStoreError,
-        SessionStoreRefused,
-    )
-    from agent_runtimes.agents.sessions import SessionRefused
-
-    try:
-        return await call
-    except SessionStoreRefused as refused:
-        raise _refused(SessionRefused(503, str(refused))) from None
-    except SessionStoreError as refused:
-        raise _refused(SessionRefused(refused.status, refused.reason)) from None
-
-
-@router.get("/sessions")
+@router.get("/{agent_uid}/sessions")
 async def list_sessions(
+    agent_uid: str,
     request: Request,
-    agent: str = "",
     state: str = "",
-    agentspec: str = "",
+    locality: str = "",
     q: str = "",
-    archived: bool = False,
-    after: str = "",
     limit: int = 50,
-    held: bool = False,
 ) -> Dict[str, Any]:
-    """The caller's sessions, held by this runtime **and** recorded:
-    each with its state, turn phase, whether it is held here, agent, harness,
-    turns, title, lineage, where it runs and when it started, and the folder
-    (``workspace``) of a harness session from its harness row; newest first,
-    paged (``?limit=``, 50 and at most 200; ``?after=<uid>``; ``has_more``),
-    filtered (``?agentspec=`` — the agent it is a session of, by its id or uid —, ``?agent=``, ``?state=`` — an unknown word is 422 —,
-    ``?q=`` on the title, ``?archived=true`` to include the archived).
-    ``?held=true`` lists what this runtime holds alone.
-
-    With no ``?state=``, the sessions that run (``open``) and those that
-    can be gone on with (``paused``) are listed; an ended one — not resumed,
-    still shown, cloned and exported by its uid — with ``?state=ended``.
+    """The caller's sessions of the agent, most recently active first:
+    each with its address, locality, scope, title, state, turns, usage and
+    times — and, for one this runtime holds, its turn phase and what it
+    asks. ``?state=open|paused``, ``?locality=local|cloud``, ``?q=`` on the
+    title, ``?limit=`` (50, at most 200).
     """
-    from agent_runtimes.agents import sessions
-    from agent_runtimes.agents.record import session_kind
-    from agent_runtimes.agents.session_store import active_store
-    from agent_runtimes.agents.session_workspace import with_workspaces
-    from agent_runtimes.agents.sessions import SessionRefused, check_state
-    from agent_runtimes.context.identities import set_request_user_jwt
+    from agent_runtimes.agents.sessions import (
+        SessionRefused,
+        check_state,
+        scope_for,
+        session_of,
+    )
+    from agent_runtimes.sessions import SessionsRefused
 
+    agent_id, sessions = _agent_of(agent_uid)
     try:
         wanted = check_state(state) if state else ""
     except SessionRefused as refused:
         raise _refused(refused) from None
-    authorized = await _authorize(request, False)
-    # The record is read as the caller: the store takes the bearer from the
-    # request's context.
-    bearer = bearer_of(request.headers.get("authorization")) or ""
-    set_request_user_jwt(bearer or None)
-    limit = max(1, min(int(limit or 50), 200))
-    held_here = [
-        live.describe()
-        for live in sessions._SESSIONS.values()
-        if (not agent or live.agent_spec == agent)
-        and (live.state == wanted if wanted else live.state != "ended")
-        and (
-            not agentspec
-            or live.app.id == agentspec
-            or str(live.instance.get("agentspec_uid") or "") == agentspec
+    authorized = await _caller_of(agent_id, request)
+    try:
+        kept = await sessions.list(
+            scope=scope_for(authorized.caller), locality=locality or None
         )
-        and (not q or q.lower() in live.title.lower())
-        and (archived or not live.archived)
-        and live.answers_to(authorized.caller)
-    ]
-    if held:
-        return {"sessions": await with_workspaces(held_here), "has_more": False}
-    store = active_store()
-    owner = (
-        await _record_owner(authorized.caller, bearer)
-        if str(getattr(store, "name", "")) == "record"
-        else _owner_of(authorized.caller)
-    )
-    page = await _store_refused(
-        store.list(
-            owner,
-            agentspec=agentspec,
-            after=after,
-            limit=limit,
-            agent=agent,
-            state=wanted,
-            query=q,
-            archived=archived,
-        )
-    )
-    by_uid = {item["uid"]: item for item in held_here}
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
     listed: List[Dict[str, Any]] = []
-    for recorded in page.sessions:
-        if not wanted and recorded.get("state") == "ended":
-            # A record older than this rule answers every state.
+    for info in kept:
+        live = session_of(info.session_uid)
+        if live is not None and live.agent_id == agent_id:
+            said = live.describe()
+        else:
+            said = {**info.as_dict(), "held": False, "turn": "idle"}
+        if wanted and said["state"] != wanted:
             continue
-        # A session held here is said as the runtime holds it: its turn phase
-        # and what it asks are the runtime's, not the record's.
-        listed.append(
-            by_uid.pop(recorded["uid"], {})
-            or {
-                **recorded,
-                "held": False,
-                # The record's own listing names the agent's uid, which
-                # says whether the session is an agent's, run as such.
-                "kind": session_kind(
-                    recorded.get("agentspec_uid")
-                    or (recorded.get("instance") or {}).get("agentspec_uid")
-                ),
-            }
-        )
-    if not after:
-        # Held sessions the record does not list yet (its write in flight): first.
-        listed = [*by_uid.values(), *listed]
-    # A harness session's row says its folder.
-    return {"sessions": await with_workspaces(listed), "has_more": page.has_more}
+        if q and q.lower() not in str(said.get("title") or "").lower():
+            continue
+        listed.append(said)
+    return {"sessions": listed[: max(1, min(int(limit or 50), 200))]}
 
 
-async def _recorded(uid: str, request: Request) -> Dict[str, Any]:
-    """A session this runtime does not hold, from the record, for its owner:
-    a stranger's — an organization's admin included — is a 404.
-    """
-    from agent_runtimes.agents.session_store import active_store
-    from agent_runtimes.agents.sessions import opener_may
-    from agent_runtimes.context.identities import set_request_user_jwt
+@router.get("/{agent_uid}/sessions/{session_uid}")
+async def get_session(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+    """One session's details: as this runtime holds it, or as its store keeps it."""
+    from agent_runtimes.agents.sessions import scope_for, session_of
+    from agent_runtimes.sessions import SessionsRefused
 
-    authorized = await _authorize(request, False)
-    set_request_user_jwt(bearer_of(request.headers.get("authorization")) or None)
-    described = await _store_refused(active_store().get(uid))
-    if described is None:
-        raise HTTPException(status_code=404, detail=f"No session {uid} is held here.")
-    owner = str(described.get("opened_by", {}).get("uid") or "")
-    if not opener_may(owner, authorized.caller):
-        raise HTTPException(status_code=404, detail=f"No session {uid} is held here.")
-    return described
-
-
-@router.get("/sessions/{uid}")
-async def get_session(uid: str, request: Request) -> Dict[str, Any]:
-    """What a session is: its agent, in whose name it runs, where it
-    stands — held here, or, for its owner, as its record says it.
-    """
-    from agent_runtimes.agents.sessions import session_of
-
-    if session_of(uid) is not None:
-        live, _ = await _held(uid, request)
+    agent_id, sessions = _agent_of(agent_uid)
+    live = session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        live, _ = await _held(agent_uid, session_uid, request)
         described = dict(live.describe())
         # Its harness's row, with the vendor's own session id when the
         # adapter exposes it: what `agent sessions show` prints.
         shield = live._shield()
         if shield is not None and hasattr(shield, "harness_row"):
-            described["harness_session"] = await shield.harness_row(uid)
+            described["harness_session"] = await shield.harness_row(session_uid)
         return described
-    return await _recorded(uid, request)
+    authorized = await _caller_of(agent_id, request)
+    try:
+        info = await sessions.get(session_uid, scope=scope_for(authorized.caller))
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
+    return {**info.as_dict(), "held": False, "turn": "idle"}
 
 
 class TitleRequest(BaseModel):
@@ -2036,96 +2010,71 @@ class TitleRequest(BaseModel):
     title: str = Field("", description="At most 200 characters; empty takes it back")
 
 
-class ArchivedRequest(BaseModel):
-    """Whether a session is hidden from the list."""
-
-    archived: bool
-
-
-async def _titled_in_record(
-    uid: str, request: Request, *, title: Optional[str], archived: Optional[bool]
+@router.put("/{agent_uid}/sessions/{session_uid}")
+async def rename_session(
+    agent_uid: str, session_uid: str, body: TitleRequest, request: Request
 ) -> Dict[str, Any]:
-    """A `titled` entry on a session this runtime does not hold, through the store."""
-    from agent_runtimes.agents.session_store import active_store
+    """Rename a session: at most 200 characters, 422 over it."""
+    from agent_runtimes.agents.sessions import SessionRefused, scope_for, session_of
+    from agent_runtimes.sessions import SessionsRefused
 
-    described = await _recorded(uid, request)
-    if described["state"] == "ended" and title is None:
-        pass
-    new_title = described["title"] if title is None else title
-    new_archived = described["archived"] if archived is None else archived
-    await _store_refused(
-        active_store().append(
-            uid,
-            [
-                {
-                    "kind": "titled",
-                    "summary": new_title
-                    or ("Archived" if new_archived else "Untitled"),
-                    "payload": {"title": new_title, "archived": new_archived},
-                }
-            ],
-            agentspec_uid=described["instance"]["agentspec_uid"]
-            or described["agentspec"]["id"],
-            deployment_uid=described["instance"]["deployment_uid"],
-            version=described["instance"]["version"],
-            opened_by=described["opened_by"]["uid"],
-        )
-    )
-    return {**described, "title": new_title, "archived": new_archived}
-
-
-def _app_of(app_id: str) -> Optional[Tuple[AgentSpec, Dict[str, Any]]]:
-    """The agent an agent of this runtime runs, by the agent's id or `app` item, with its instance."""
-    from agent_runtimes.agents.loading import load_agent
-    from agent_runtimes.routes.agents import _agentspecs
-
-    for stored in _agentspecs.values():
-        spec = (stored or {}).get("agentspec")
-        if not spec:
-            continue
-        instance = dict((stored or {}).get("agentspec_instance") or {})
+    agent_id, sessions = _agent_of(agent_uid)
+    live = session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        live, _ = await _held(agent_uid, session_uid, request)
         try:
-            app = load_agent(spec)
-        except Exception:  # nosec B112  # noqa: BLE001 - another agent's spec, not this one's
-            continue
-        if app.id == app_id or str(instance.get("agentspec_uid") or "") == app_id:
-            return app, instance
-    return None
-
-
-async def _source(uid: str, request: Request) -> Tuple[Any, Caller]:
-    """A session the caller may clone, export or resume: held here,
-    or recorded, for its owner; an embed's visitor refused with
-    `NOTHING_KEPT`; a stranger's — an organization's admin included — 404.
-    """
-    from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
-    from agent_runtimes.agents.sessions import recorded_session, session_of
-
-    if session_of(uid) is not None:
-        live, _ = await _held(uid, request)
-        if live.opened_by.kind in ("visitor", "embed"):
-            raise HTTPException(status_code=404, detail=NOTHING_KEPT)
-        return live, live.opened_by
-    authorized = await _authorize(request, False)
-    if authorized.caller.kind in ("visitor", "embed"):
-        raise HTTPException(status_code=404, detail=NOTHING_KEPT)
-    described = await _recorded(uid, request)
-    found = _app_of(
-        str(described["instance"]["agentspec_uid"] or described["agentspec"]["id"])
-    )
-    if found is None:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Session {uid} is of {described['agentspec']['id']}, which no agent of this runtime runs.",
+            return dict(await live.retitle(body.title))
+        except SessionRefused as refused:
+            raise _refused(refused) from None
+    authorized = await _caller_of(agent_id, request)
+    try:
+        info = await sessions.rename(
+            session_uid, body.title, scope=scope_for(authorized.caller)
         )
-    app, instance = found
-    return recorded_session(uid, described, app, instance), authorized.caller
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
+    return {**info.as_dict(), "held": False, "turn": "idle"}
+
+
+@router.delete("/{agent_uid}/sessions/{session_uid}")
+async def delete_session(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+    """End a session and delete it for good, answering its conversation
+    exported (the same JSON as ``GET …/conversation``): whoever ends a
+    session gets its conversation in one call, and nothing of it stays here.
+    One this runtime holds is ended first (what runs is cancelled, its code's
+    ``end`` runs); a paused one kept in the store alone is deleted from it.
+    """
+    from agent_runtimes.agents.sessions import SessionRefused, scope_for, session_of
+    from agent_runtimes.sessions import SessionsRefused
+
+    agent_id, sessions = _agent_of(agent_uid)
+    live = session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        live, _ = await _held(agent_uid, session_uid, request)
+        try:
+            return await live.end()
+        except SessionRefused as refused:
+            raise _refused(refused) from None
+    authorized = await _caller_of(agent_id, request)
+    try:
+        return await sessions.delete(session_uid, scope=scope_for(authorized.caller))
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
+
+
+class ForkRequest(BaseModel):
+    """Where to cut a fork, and what to call it."""
+
+    at: Optional[int] = Field(
+        None, ge=0, description="How many of its messages the fork keeps; all of them unsaid"
+    )
+    title: str = Field("", description="The fork's title; the source's unsaid")
 
 
 async def _within_budget(source: Any, operation: str, caller: Caller) -> None:
-    """One more ``operation`` of ``caller``'s on ``source`` within the hour's
-    budget, or 429 in a sentence naming when it resets — said in
-    the source's record first.
+    """One more ``operation`` of ``caller``'s within the hour's budget, or
+    429 in a sentence naming when it resets — said in the source session's
+    record first when this runtime holds it.
     """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
@@ -2136,139 +2085,181 @@ async def _within_budget(source: Any, operation: str, caller: Caller) -> None:
     try:
         spend_budget(operation, caller)
     except SessionRefused as refused:
-        await refused_by_budget(source, operation, caller, refused)
+        if source is not None:
+            await refused_by_budget(source, operation, caller, refused)
         raise _refused(refused) from None
 
 
-class CloneRequest(BaseModel):
-    """Where to cut a clone, and what it runs on."""
-
-    up_to_turn: Optional[int] = Field(
-        None, description="The turn to cut at; the last one unsaid"
-    )
-    agent: Optional[str] = Field(
-        None, description="Another agentspec for the clone; the same unsaid"
-    )
-    title: str = Field("", description="The clone's title; the source's unsaid")
-
-
-@router.post("/sessions/{uid}/clone", status_code=201)
-async def clone_session_route(
-    uid: str, body: CloneRequest, request: Request
+@router.post("/{agent_uid}/sessions/{session_uid}/fork", status_code=201)
+async def fork_session(
+    agent_uid: str, session_uid: str, body: ForkRequest, request: Request
 ) -> Dict[str, Any]:
-    """Clone a session from a turn: a new session, `paused`, on no
-    runtime; the entries up to the turn copied under the new uid; `cloned`
-    on both; the same agent unless another is named, the clone then told
-    as a swap is; a turn the source lacks is 422.
+    """Fork a session: a new session of the same agent, open, sharing the
+    history up to ``at`` messages (all of them unsaid) rather than copying
+    it; the source goes on as it was.
     """
-    from agent_runtimes.agents.sessions import SessionRefused, clone_session
-
-    source, caller = await _source(uid, request)
-    await _within_budget(source, "clone", caller)
-    try:
-        return await clone_session(
-            source,
-            up_to_turn=body.up_to_turn,
-            agent=str(body.agent or ""),
-            title=body.title.strip(),
-            caller=caller,
-        )
-    except SessionRefused as refused:
-        raise _refused(refused) from None
-
-
-@router.get("/sessions/{uid}/export")
-async def export_session_route(uid: str, request: Request, format: str = "") -> Any:
-    """Export a session as a `datalayer-session/1` file: the session
-    line first, every entry after it, redacted and counted; the files as
-    entries, never bytes; refused 409 when the agent keeps no
-    conversations; `exported` in the record with the digest.
-    """
-    from fastapi.responses import Response
-
-    from agent_runtimes.agents.sessions import SessionRefused, export_session
-
-    source, caller = await _source(uid, request)
-    await _within_budget(source, "export", caller)
-    try:
-        exported, digest = await export_session(source, format_id=format, caller=caller)
-    except SessionRefused as refused:
-        raise _refused(refused) from None
-    return Response(
-        content="\n".join(exported.lines) + "\n",
-        media_type="application/x-ndjson",
-        headers={
-            "Content-Disposition": f'attachment; filename="{uid}.session.jsonl"',
-            "X-Session-Digest": digest,
-            "X-Session-Turns": str(exported.turns),
-            "X-Session-Redactions": str(exported.redactions),
-        },
-    )
-
-
-async def _read_at_most(request: Request, cap: int) -> bytes:
-    """The request's body, read up to ``cap`` bytes and one more: what is
-    over the cap is never held, and the one byte over is what refuses it.
-    """
-    kept = bytearray()
-    async for chunk in request.stream():
-        need = cap + 1 - len(kept)
-        if need <= 0:
-            break
-        kept.extend(chunk[:need])
-        if len(kept) > cap:
-            break
-    return bytes(kept)
-
-
-@router.post("/sessions/import", status_code=201)
-async def import_session_route(
-    request: Request, agent: str = "", format: str = ""
-) -> Dict[str, Any]:
-    """Import a session file: the file as the body; always a new
-    uid, the importer its author, `paused`, lineage `imported_from`; the
-    caps, the format's refusals, an agent the runtime lacks (422), an
-    agent it lacks (422 unless `?agent=` names one), a different agent
-    version said.
-    """
-    from agentspecs.sessions import MAX_BYTES, within_caps
-
     from agent_runtimes.agents.sessions import (
         SessionRefused,
-        import_session,
-        spend_budget,
+        run_hooks,
+        scope_for,
+        session_of,
     )
+    from agent_runtimes.sessions import SessionsRefused
 
-    authorized = await _authorize(request, False)
-    # The hour's budget of imports first: a refused import reads
-    # no byte of the file; with no session yet, the refusal is logged by caller.
+    agent_id, sessions = _agent_of(agent_uid)
+    live = session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        live, _ = await _held(agent_uid, session_uid, request)
+        caller, scope = live.opened_by, live.scope
+        await _within_budget(live, "fork", caller)
+        try:
+            await live._sync()
+        except SessionRefused as refused:
+            raise _refused(refused) from None
+    else:
+        authorized = await _caller_of(agent_id, request)
+        caller, scope = authorized.caller, scope_for(authorized.caller)
+        try:
+            await sessions.get(session_uid, scope=scope)
+        except SessionsRefused as refused:
+            raise _sessions_refused(refused) from None
+        await _within_budget(None, "fork", caller)
     try:
-        spend_budget("import", authorized.caller)
-    except SessionRefused as refused:
-        logger.warning(
-            "An import by %s:%s was refused: %s",
-            authorized.caller.kind,
-            authorized.caller.uid,
-            refused.reason,
+        forked = await sessions.fork(
+            session_uid, at=body.at, title=body.title, scope=scope
         )
-        raise _refused(refused) from None
-    # The file is untrusted data: a body that says it is over the cap is
-    # refused before a byte is read, and one that does not say is read up to
-    # the cap and one byte more — never held whole past it.
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_BYTES:
-        raise HTTPException(status_code=413, detail=within_caps(int(declared), 0) or "")
-    body = await _read_at_most(request, MAX_BYTES)
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
+    if live is not None:
+        try:
+            await run_hooks("fork", live, {"to": forked.session_uid, "at": body.at})
+        except SessionRefused as refused:
+            raise _refused(refused) from None
+    return {**forked.as_dict(), "held": False, "turn": "idle"}
+
+
+@router.get("/{agent_uid}/sessions/{session_uid}/conversation")
+async def export_conversation(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+    """Export a session's conversation whole: its address, details,
+    revision, messages (`ModelMessagesTypeAdapter`'s JSON) and usage.
+    """
+    from agent_runtimes.agents.sessions import (
+        SessionRefused,
+        run_hooks,
+        scope_for,
+        session_of,
+    )
+    from agent_runtimes.sessions import SessionsRefused
+
+    agent_id, sessions = _agent_of(agent_uid)
+    live = session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        live, _ = await _held(agent_uid, session_uid, request)
+        caller, scope = live.opened_by, live.scope
+        await _within_budget(live, "export", caller)
+        try:
+            await live._sync()
+            await run_hooks(
+                "export", live, {"by": caller.uid, "messages": len(live.history.messages)}
+            )
+        except SessionRefused as refused:
+            raise _refused(refused) from None
+    else:
+        authorized = await _caller_of(agent_id, request)
+        caller, scope = authorized.caller, scope_for(authorized.caller)
+        await _within_budget(None, "export", caller)
     try:
-        return await import_session(
-            body,
-            format_id=format,
-            agent=agent,
-            caller=authorized.caller,
-            app_of=_app_of,
+        return await sessions.export(session_uid, scope=scope)
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
+
+
+@router.put("/{agent_uid}/sessions/{session_uid}/conversation", status_code=201)
+async def import_conversation(
+    agent_uid: str, session_uid: str, request: Request, replace: bool = False
+) -> Dict[str, Any]:
+    """Import a session's conversation, as an export says it, under the
+    address's session uid, as the caller's: a transfer landing, the Operator
+    resuming one session. One kept here already is refused (409) unless
+    ``?replace=true``; one this runtime holds open is refused (409).
+    """
+    from agent_runtimes.agents.sessions import scope_of, session_of
+    from agent_runtimes.sessions import SessionsRefused
+
+    agent_id, sessions = _agent_of(agent_uid)
+    authorized = await _caller_of(agent_id, request)
+    await _within_budget(None, "import", authorized.caller)
+    live = session_of(session_uid)
+    if live is not None and live.agent_id == agent_id:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Session {agent_uid}:{session_uid} is held here: end it first.",
         )
-    except SessionRefused as refused:
-        raise _refused(refused) from None
+    try:
+        exported = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="An export is JSON.") from None
+    if not isinstance(exported, dict):
+        raise HTTPException(status_code=422, detail="An export is a JSON object.")
+    said = str(exported.get("session_uid") or "").upper()
+    if said and said != session_uid.upper():
+        raise HTTPException(
+            status_code=422,
+            detail=f"The export is of session {said}, not {session_uid}: import it under its own uid.",
+        )
+    try:
+        imported = await sessions.import_(
+            {**exported, "session_uid": session_uid},
+            scope=scope_of(authorized.caller),
+            replace=replace,
+        )
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
+    return {**imported.as_dict(), "held": False, "turn": "idle"}
+
+
+@router.get("/{agent_uid}/conversations")
+async def export_conversations(agent_uid: str, request: Request) -> Dict[str, Any]:
+    """Every session of the agent, exported (the Operator pausing the
+    runtime): ``{agent_uid, agent_spec_id, conversations: [<export>]}``. The
+    platform's route, never a person's.
+    """
+    from agent_runtimes.agents import sessions as held_sessions
+    from agent_runtimes.sessions import SessionsRefused
+
+    await _platform_only(request)
+    agent_id, sessions = _agent_of(agent_uid)
+    for live in list(held_sessions._SESSIONS.values()):
+        if live.agent_id == agent_id:
+            await live._sync()
+    try:
+        return await sessions.export_all()
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
+
+
+@router.put("/{agent_uid}/conversations")
+async def import_conversations(
+    agent_uid: str, request: Request, replace: bool = False
+) -> Dict[str, Any]:
+    """Every session of an export imported (the Operator resuming the
+    runtime): ``{imported: [<session>]}``. The platform's route, never a person's.
+    """
+    from agent_runtimes.sessions import SessionsRefused
+
+    await _platform_only(request)
+    _, sessions = _agent_of(agent_uid)
+    try:
+        exported = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="An export is JSON.") from None
+    if not isinstance(exported, dict):
+        raise HTTPException(status_code=422, detail="An export is a JSON object.")
+    try:
+        imported = await sessions.import_all(exported, replace=replace)
+    except SessionsRefused as refused:
+        raise _sessions_refused(refused) from None
+    return {"imported": [one.as_dict() for one in imported]}
 
 
 class SwapRequest(BaseModel):
@@ -2280,8 +2271,10 @@ class SwapRequest(BaseModel):
     )
 
 
-@router.post("/sessions/{uid}/agent")
-async def swap_agent(uid: str, body: SwapRequest, request: Request) -> Dict[str, Any]:
+@router.post("/{agent_uid}/sessions/{session_uid}/agent")
+async def swap_agent(
+    agent_uid: str, session_uid: str, body: SwapRequest, request: Request
+) -> Dict[str, Any]:
     """Swap the session's agent in place: refused while a turn runs
     or the harness is still loading (409); the current harness's process
     ended, its row kept; the new agent bound through configure-from-spec —
@@ -2299,17 +2292,16 @@ async def swap_agent(uid: str, body: SwapRequest, request: Request) -> Dict[str,
         policies_in_force,
     )
 
-    live, bearer = await _held(uid, request)
+    live, bearer = await _held(agent_uid, session_uid, request)
     try:
         target = live.swap_target(body.agent)
         carried = carry_policy().swap(live, target)
-        at_turn = sum(1 for m in live.messages if m.get("role") == "user")
         facts = {
             "from_agent": live.agent_spec,
             "to_agent": target["agent"],
             "from_harness": live.harness,
             "to_harness": target["harness"],
-            "at_turn": at_turn,
+            "at_turn": live.turns,
             "said": carried.said,
             "carried": carried.carried,
             "dropped": carried.dropped,
@@ -2331,9 +2323,9 @@ async def swap_agent(uid: str, body: SwapRequest, request: Request) -> Dict[str,
         except HTTPException as refused:
             raise SessionRefused(
                 refused.status_code,
-                f"Session {uid} was not swapped to {target['agent']}: {refused.detail}",
+                f"Session {session_uid} was not swapped to {target['agent']}: {refused.detail}",
             ) from None
-        answer = live.swapped_to(target, carried)
+        answer = await live.swapped_to(target, carried)
         # The `swapped` row is on the record when the swap is answered.
         await live.recorder.settled(live.uid)
         return answer
@@ -2341,71 +2333,30 @@ async def swap_agent(uid: str, body: SwapRequest, request: Request) -> Dict[str,
         raise _refused(refused) from None
 
 
-@router.put("/sessions/{uid}/title")
-async def retitle_session(
-    uid: str, body: TitleRequest, request: Request
-) -> Dict[str, Any]:
-    """Rename a session: at most 200 characters, 422 over it; in the record."""
-    from agent_runtimes.agents.sessions import (
-        TITLE_LIMIT,
-        SessionRefused,
-        session_of,
-    )
-
-    title = body.title.strip()
-    if len(title) > TITLE_LIMIT:
-        raise _refused(
-            SessionRefused(
-                422,
-                f"A session's title is at most {TITLE_LIMIT} characters; this one has {len(title)}.",
-            )
-        )
-    if session_of(uid) is not None:
-        live, _ = await _held(uid, request)
-        try:
-            return dict(live.retitle(title))
-        except SessionRefused as refused:
-            raise _refused(refused) from None
-    return await _titled_in_record(uid, request, title=title, archived=None)
-
-
-@router.put("/sessions/{uid}/archived")
-async def archive_session(
-    uid: str, body: ArchivedRequest, request: Request
-) -> Dict[str, Any]:
-    """Archive a session — hidden from the list unless ``?archived=true`` — or bring it back."""
-    from agent_runtimes.agents.sessions import session_of
-
-    if session_of(uid) is not None:
-        live, _ = await _held(uid, request)
-        return dict(live.set_archived(body.archived))
-    return await _titled_in_record(uid, request, title=None, archived=body.archived)
-
-
-@router.get("/sessions/{uid}/messages")
-async def session_thread(uid: str, request: Request) -> Dict[str, Any]:
+@router.get("/{agent_uid}/sessions/{session_uid}/messages")
+async def session_thread(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
     """What a session's conversation holds, as AG-UI messages: what a page
     that reloaded draws again, for the caller that opened it — an embed's
     visit, with a token renewed for it. A session this runtime
     no longer holds, or somebody else's, is a 404.
     """
-    live, _ = await _held(uid, request)
-    return {"uid": live.uid, "messages": live.thread()}
+    live, _ = await _held(agent_uid, session_uid, request)
+    return {"uid": live.uid, "address": live.address, "messages": live.thread()}
 
 
-@router.post("/sessions/{uid}/messages")
+@router.post("/{agent_uid}/sessions/{session_uid}/messages")
 async def session_message(
-    uid: str, body: SessionMessageRequest, request: Request
+    agent_uid: str, session_uid: str, body: SessionMessageRequest, request: Request
 ) -> Any:
     """A message: the next turn, or the answer to what the agent asked."""
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, bearer = await _held(uid, request)
+    live, bearer = await _held(agent_uid, session_uid, request)
     # Whoever drives it is who opened it (`_held`): their turns, named.
     turn_key = _turn_key(live.opened_by, request, body.external_event_id)
     try:
         if turn_key:
-            asked = {"session": uid, **body.model_dump()}
+            asked = {"session": session_uid, **body.model_dump()}
             known = await _peek_turn(turn_key, asked)
             if known is not None:
                 return _replay(known)
@@ -2423,8 +2374,8 @@ async def session_message(
         raise _refused(refused) from None
 
 
-@router.post("/sessions/{uid}/press")
-async def session_press(uid: str, request: Request) -> Any:
+@router.post("/{agent_uid}/sessions/{session_uid}/press")
+async def session_press(agent_uid: str, session_uid: str, request: Request) -> Any:
     """A press of what the session offered, for a client of
     the session API: Reactor's ``UiAction`` — the action, the display that
     offered it (``app`` for what its code declares, `describe`'s
@@ -2438,7 +2389,7 @@ async def session_press(uid: str, request: Request) -> Any:
 
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
         press = UiAction.model_validate(await request.json())
     except (ValueError, ValidationError) as wrong:
@@ -2457,8 +2408,10 @@ async def session_press(uid: str, request: Request) -> Any:
         raise _refused(refused) from None
 
 
-@router.post("/sessions/{uid}/page")
-async def session_page(uid: str, body: SessionPageRequest, request: Request) -> Any:
+@router.post("/{agent_uid}/sessions/{session_uid}/page")
+async def session_page(
+    agent_uid: str, session_uid: str, body: SessionPageRequest, request: Request
+) -> Any:
     """A widget's page run on its inputs: checked against its form
     — refused with 422 and the sentence — then its code's ``@app.page``, its
     outputs a ``CUSTOM`` event named ``agent.page``. Not a turn of the
@@ -2466,69 +2419,71 @@ async def session_page(uid: str, body: SessionPageRequest, request: Request) -> 
     """
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
         return _stream(live.run_page(body.inputs, head=live.session_event()))
     except SessionRefused as refused:
         raise _refused(refused) from None
 
 
-@router.get("/sessions/{uid}/rules")
-async def session_rules_in_force(uid: str, request: Request) -> Dict[str, Any]:
+@router.get("/{agent_uid}/sessions/{session_uid}/rules")
+async def session_rules_in_force(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
     """What decides this session now: the policies in force,
     strictest first — the organization's from IAM, the agent's, the
     session's — and the rules the person added to it; ``unavailable`` the
     sentence when no policy can be read.
     """
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     return live.rules_in_force()
 
 
-@router.post("/sessions/{uid}/rules")
+@router.post("/{agent_uid}/sessions/{session_uid}/rules")
 async def add_session_rule(
-    uid: str, body: SessionRuleRequest, request: Request
+    agent_uid: str, session_uid: str, body: SessionRuleRequest, request: Request
 ) -> Dict[str, Any]:
     """Add or tighten a rule on the running session: in force at once,
-    gone with the session, never below the organization's — a rule that
+    kept with the session, never below the organization's — a rule that
     would permit more is a 422 in a sentence. Answers what is in force now.
     """
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
-        return live.add_rule(body.model_dump(exclude_none=True))
+        return await live.add_rule(body.model_dump(exclude_none=True))
     except SessionRefused as refused:
         raise _refused(refused) from None
 
 
-@router.delete("/sessions/{uid}/rules/{name}")
-async def remove_session_rule(uid: str, name: str, request: Request) -> Dict[str, Any]:
+@router.delete("/{agent_uid}/sessions/{session_uid}/rules/{name}")
+async def remove_session_rule(
+    agent_uid: str, session_uid: str, name: str, request: Request
+) -> Dict[str, Any]:
     """Take a session rule back. Answers what is in force now."""
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
-        return live.remove_rule(name)
+        return await live.remove_rule(name)
     except SessionRefused as refused:
         raise _refused(refused) from None
 
 
-@router.put("/sessions/{uid}/settings")
+@router.put("/{agent_uid}/sessions/{session_uid}/settings")
 async def session_settings(
-    uid: str, body: SessionSettingsRequest, request: Request
+    agent_uid: str, session_uid: str, body: SessionSettingsRequest, request: Request
 ) -> Any:
     """A settings change: checked against the agent's inputs, then kept."""
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
         return _stream(live.change_settings(body.values, head=live.session_event()))
     except SessionRefused as refused:
         raise _refused(refused) from None
 
 
-@router.get("/sessions/{uid}/switches")
-async def session_switches(uid: str, request: Request) -> Dict[str, Any]:
+@router.get("/{agent_uid}/sessions/{session_uid}/switches")
+async def session_switches(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
     """What the conversation switched of its agent's MCP tools and skills.
 
     Only what it switched: the rest is as the agent has it. Read by whoever
@@ -2536,7 +2491,7 @@ async def session_switches(uid: str, request: Request) -> Dict[str, Any]:
     Beside them, ``mcp_read_only``: the tools that run without asking unless
     the conversation says they ask (`_switches_answer`).
     """
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     return _switches_answer(live)
 
 
@@ -2559,9 +2514,9 @@ def _switches_answer(live: Any) -> Dict[str, Any]:
     return answer
 
 
-@router.put("/sessions/{uid}/switches")
+@router.put("/{agent_uid}/sessions/{session_uid}/switches")
 async def switch_in_session(
-    uid: str, body: Dict[str, Any], request: Request
+    agent_uid: str, session_uid: str, body: Dict[str, Any], request: Request
 ) -> Dict[str, Any]:
     """Switch, for this conversation alone, what its agent's runtime offers.
 
@@ -2577,7 +2532,7 @@ async def switch_in_session(
     """
     from agent_runtimes.agents import switches
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
         live.switches.switch(body, switches.offered_of(live.agent_id))
     except switches.SwitchRefused as refused:
@@ -2585,15 +2540,17 @@ async def switch_in_session(
     return _switches_answer(live)
 
 
-@router.post("/sessions/{uid}/window")
-async def session_window(uid: str, body: SessionWindowRequest, request: Request) -> Any:
+@router.post("/{agent_uid}/sessions/{session_uid}/window")
+async def session_window(
+    agent_uid: str, session_uid: str, body: SessionWindowRequest, request: Request
+) -> Any:
     """A message from the page the agent sits in: its code's
     ``@app.window`` runs on it, streamed — what the code sends back is a
     ``window`` op on the session's ui socket (RU-W).
     """
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
         return _stream(live.window_message(body.data, head=live.session_event()))
     except SessionRefused as refused:
@@ -2615,18 +2572,20 @@ AUDIO_TYPES = (
 )
 
 
-@router.post("/sessions/{uid}/audio")
-async def session_audio(uid: str, request: Request, language: str = "") -> Any:
+@router.post("/{agent_uid}/sessions/{session_uid}/audio")
+async def session_audio(
+    agent_uid: str, session_uid: str, request: Request, language: str = ""
+) -> Any:
     """The person spoke: the turn's sound as the body — WAV, FLAC,
     Ogg Opus or WebM, as its ``Content-Type`` says, at most a minute —
     read in the chunks it came in, heard, then the turn, streamed: its code's
     ``@app.audio`` with what was heard, or the words as the person's
     message, marked spoken. ``language`` is what it is said in (BCP 47),
-    the one heard when unsaid.
+    the one heard when unsaid. Nothing of the sound is kept.
     """
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, bearer = await _held(uid, request)
+    live, bearer = await _held(agent_uid, session_uid, request)
     kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if kind not in AUDIO_TYPES:
         raise HTTPException(
@@ -2663,8 +2622,8 @@ async def session_audio(uid: str, request: Request, language: str = "") -> Any:
         raise _refused(refused) from None
 
 
-@router.post("/sessions/{uid}/interrupt")
-async def interrupt_session(uid: str, request: Request) -> Dict[str, Any]:
+@router.post("/{agent_uid}/sessions/{session_uid}/interrupt")
+async def interrupt_session(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
     """The person spoke over the agent: what runs is
     cancelled, a client reading the turn told (``voice.interrupted``), its
     code's ``@app.interrupted`` run. Unlike Stop, it stays open for what is
@@ -2672,7 +2631,7 @@ async def interrupt_session(uid: str, request: Request) -> Dict[str, Any]:
     """
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
         await live.interrupt()
     except SessionRefused as refused:
@@ -2806,127 +2765,73 @@ async def session_ui(websocket: WebSocket) -> None:
     ).endpoint(websocket)
 
 
-@router.post("/sessions/{uid}/stop")
-async def stop_session(uid: str, request: Request) -> Dict[str, Any]:
+@router.post("/{agent_uid}/sessions/{session_uid}/stop")
+async def stop_session(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
     """Stop a session: what runs is cancelled; it is ``paused`` until resumed,
     and what its conversation holds is given to its agent's memory first,
     when it has one (``remembered``). A paused one answers 409.
     """
     from agent_runtimes.agents.sessions import SessionRefused
 
-    live, _ = await _held(uid, request)
+    live, _ = await _held(agent_uid, session_uid, request)
     try:
         await live.stop()
     except SessionRefused as refused:
         raise _refused(refused) from None
-    # On the record before it is answered: whoever paused it may stop the
-    # runtime at once, and a listing from the record says the truth.
-    await live.recorder.settled(live.uid)
     # What its agent's memory was given first, when it has one.
     return {**live.describe(), "remembered": dict(live.remembered)}
 
 
-@router.post("/sessions/{uid}/end")
-async def end_session(uid: str, request: Request) -> Dict[str, Any]:
-    """End a session: what runs is cancelled, a Python agent's ``end`` runs,
-    and the runtime no longer holds it. Its record stays, ``ended``.
-    """
-    from agent_runtimes.agents.sessions import SessionRefused
-
-    live, _ = await _held(uid, request)
-    try:
-        await live.end()
-    except SessionRefused as refused:
-        raise _refused(refused) from None
-    return dict(live.describe())
-
-
-@router.delete("/sessions/{uid}")
-async def delete_session(uid: str, request: Request) -> Dict[str, Any]:
-    """Delete a session for good, where the session store keeps it: its
-    folder on this machine, or its opener's record on Datalayer. Only its
-    opener's; anybody else's is a 404. One this runtime holds open is
-    refused (409): pause or end it first. A paused one it holds is let go.
-    """
-    from agent_runtimes.agents import sessions
-    from agent_runtimes.agents.session_store import active_store
-    from agent_runtimes.context.identities import set_request_user_jwt
-
-    held = sessions.session_of(uid) is not None
-    if held:
-        live, _ = await _held(uid, request)
-        if live.state == "open":
-            raise HTTPException(
-                status_code=409,
-                detail=f"Session {uid} is open: pause it or end it first, then delete it.",
-            )
-    else:
-        await _recorded(uid, request)
-    set_request_user_jwt(bearer_of(request.headers.get("authorization")) or None)
-    store = active_store()
-    if not hasattr(store, "remove"):
-        raise HTTPException(
-            status_code=501,
-            detail=f"The session store {getattr(store, 'name', '?')!r} does not delete a session.",
-        )
-    if not await _store_refused(store.remove(uid)) and not held:
-        raise HTTPException(status_code=404, detail=f"No session {uid} is kept.")
-    sessions._SESSIONS.pop(uid, None)
-    return {"uid": uid, "deleted": True}
-
-
-@router.post("/sessions/logout")
-async def logout_sessions(request: Request) -> Dict[str, Any]:
-    """The caller signed out: each of their sessions here runs its ``logout``,
-    then ends.
+@router.post("/{agent_uid}/sessions/logout")
+async def logout_sessions(agent_uid: str, request: Request) -> Dict[str, Any]:
+    """The caller signed out: each of their sessions of the agent here runs
+    its ``logout``, then ends — deleted, as an ended session is.
     """
     from agent_runtimes.agents import sessions
 
+    agent_id, _ = _agent_of(agent_uid)
     authorized = await _authorize(request, False)
     ended: List[str] = []
     for live in list(sessions._SESSIONS.values()):
-        if live.answers_to(authorized.caller):
+        if live.agent_id == agent_id and live.answers_to(authorized.caller):
             await live.logout()
             ended.append(live.uid)
     return {"ended": ended}
 
 
-@router.post("/sessions/{uid}/resume")
-async def resume_session(uid: str, body: ResumeSessionRequest, request: Request) -> Any:
-    """Resume a paused session — or, from its record, one this runtime no
-    longer holds. An ended session is not resumed: 409, naming clone.
+@router.post("/{agent_uid}/sessions/{session_uid}/resume")
+async def resume_session(
+    agent_uid: str, session_uid: str, body: ResumeSessionRequest, request: Request
+) -> Any:
+    """Resume a paused session: one this runtime holds, or one its store
+    keeps — paused here earlier, imported, transferred — held again first,
+    its conversation, settings, files and rules given back.
     """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
-        apply_rules,
-        new_session,
-        opener_may,
-        rebuilt_from_record,
+        held_from_store,
         session_app,
         session_of,
     )
     from agent_runtimes.context.identities import set_request_user_jwt
 
+    agent_id, _ = _agent_of(agent_uid)
     try:
-        if session_of(uid) is not None:
-            live, _ = await _held(uid, request)
+        live = session_of(session_uid)
+        if live is not None and live.agent_id == agent_id:
+            live, _ = await _held(agent_uid, session_uid, request)
             return _stream(live.resume(head=live.session_event()))
-        if not body.agent:
-            raise SessionRefused(
-                404,
-                f"No session {uid} is held here: say which agent runs its agent, "
-                "and it is resumed from its record.",
-            )
-        app, instance = session_app(body.agent)
+        app, instance = session_app(agent_id)
         authorized = await _authorize(
             request, False, app, str(instance.get("agentspec_uid") or "")
         )
+        _reaches(authorized.caller, agent_id)
         if authorized.caller.kind == "visitor":
             from agent_runtimes.agents.anonymous_shared import NOTHING_KEPT
 
             raise SessionRefused(404, NOTHING_KEPT)
         if authorized.caller.kind == "embed":
-            # Its record names nobody who opened it: nobody can say
+            # Its store names nobody who opened it: nobody can say
             # it is theirs to go on with.
             raise SessionRefused(
                 404,
@@ -2937,71 +2842,19 @@ async def resume_session(uid: str, body: ResumeSessionRequest, request: Request)
         acts_as = await _acts_as(instance, authorized.caller, bearer, app)
         # Opened again: its user signed again, when its agent takes only that.
         user = _signed_user(app, instance, body.user_token)
-        # The whole conversation: turns, tool rows and displays,
-        # files, the session's Rules, its title and lineage.
-        rebuilt = await rebuilt_from_record(uid, app, instance, bearer)
-        if not opener_may(rebuilt.opened_by, authorized.caller):
-            # The opener's alone, as a clone or an export is: a stranger — the
-            # agent's owner, who reads its record, included — is not
-            # told the session exists.
-            raise SessionRefused(404, f"No session {uid} is held here.")
         _prune()
-        live = new_session(
-            agent_id=body.agent,
+        live = await held_from_store(
+            agent_id=agent_id,
             app=app,
             instance=instance,
             opened_by=authorized.caller,
             acts_as=acts_as,
-            uid=uid,
-            messages=rebuilt.messages,
-            files=rebuilt.files,
-            resumed=True,
+            uid=session_uid,
             user=user,
-            title=rebuilt.title,
-            archived=rebuilt.archived,
-            lineage=rebuilt.lineage,
         )
-        apply_rules(live, rebuilt.rules)
-        live.remembered_turns = rebuilt.remembered
         return _stream(live.resume(head=live.session_event()))
     except SessionRefused as refused:
         raise _refused(refused) from None
-
-
-#: The most sound a turn sends to keep, as base64 (a minute).
-SAID_SOUND_BASE64 = AUDIO_TURN_BYTES * 4 // 3 + 4
-
-
-def _said_sound(forwarded: Any) -> Optional[Tuple[bytes, str, float, str]]:
-    """The sound a spoken message carries to be kept —
-    ``forwardedProps.voice.sound``: ``{data: <base64>, type, seconds}`` —
-    taken out of the run: ``(sound, content_type, seconds, language)``, or
-    ``None`` when there is none or it is not a sound a turn may keep.
-    """
-    import base64
-    import binascii
-
-    voice = forwarded.get("voice") if isinstance(forwarded, dict) else None
-    if not isinstance(voice, dict):
-        return None
-    sound = voice.pop("sound", None)
-    if not isinstance(sound, dict):
-        return None
-    data = sound.get("data")
-    kind = str(sound.get("type") or "").split(";")[0].strip().lower()
-    if not isinstance(data, str) or kind not in AUDIO_TYPES:
-        return None
-    if len(data) > SAID_SOUND_BASE64:
-        return None
-    try:
-        raw = base64.b64decode(data, validate=True)
-    except (binascii.Error, ValueError):
-        return None
-    try:
-        seconds = float(sound.get("seconds") or 0.0)
-    except (TypeError, ValueError):
-        seconds = 0.0
-    return raw, kind, seconds, str(voice.get("language") or "")
 
 
 @router.get("/agents/{agent}/equipment")
@@ -3040,9 +2893,10 @@ async def session_agui(agent: str, request: Request) -> Any:
     """An agent's agent over AG-UI, each thread a session of it.
 
     What the chat of an agent's page sends: an AG-UI run whose thread
-    is the session — opened at its first run — and whose
-    ``forwardedProps.agent`` carries what the page did besides the message
-    (its settings, the files given, a press checked on the ui socket).
+    is the session — opened at its first run, under the thread's id, a
+    ULID — and whose ``forwardedProps.agent`` carries what the page did
+    besides the message (its settings, the files given, a press checked on
+    the ui socket).
     """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
@@ -3079,9 +2933,6 @@ async def session_agui(agent: str, request: Request) -> Any:
     thread = str(body.get("threadId") or "")
     forwarded = body.get("forwardedProps")
     agent_props = forwarded.get("agent") if isinstance(forwarded, dict) else None
-    # What they said as sound, sent to be kept with their consent:
-    # taken out before anything else reads the run, never given to a model.
-    said = _said_sound(forwarded)
     # A message the person said: its transcript is the message, and the
     # record keeps it marked spoken.
     hear(spoken_of(forwarded.get("voice")) if isinstance(forwarded, dict) else None)
@@ -3099,7 +2950,7 @@ async def session_agui(agent: str, request: Request) -> Any:
                 else None,
             )
             _prune()
-            live = new_session(
+            live = await new_session(
                 agent_id=agent,
                 app=app,
                 instance=instance,
@@ -3112,10 +2963,7 @@ async def session_agui(agent: str, request: Request) -> Any:
             raise SessionRefused(404, f"No session {thread} of {agent} is held here.")
         else:
             live.acts_as = await _acts_as(instance, authorized.caller, bearer, app)
-        streamed = live.run_agui(body, agent_props=agent_props or {}, bearer=bearer)
-        if said is not None and authorized.caller.kind == "person":
-            live.keep_said_later(*said)
-        return _stream(streamed)
+        return _stream(live.run_agui(body, agent_props=agent_props or {}, bearer=bearer))
     except SessionRefused as refused:
         raise _refused(refused) from None
 

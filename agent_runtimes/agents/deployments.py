@@ -692,9 +692,9 @@ def start_session(
 ) -> dict[str, Any]:
     """Create the deployment's agent on a runtime that was just launched
     (`create_agent`), then open a session of it on the session API
-    (`/api/v1/agents/sessions`, the hosted page's route), said to be woken by
-    what the payload's instance names, with the trigger's prompt as its
-    opener.
+    (`/api/v1/agents/{agent_uid}/sessions`, the hosted page's route), said to
+    be woken by what the payload's instance names, with the trigger's prompt
+    as its opener.
 
     On the runtime, an agent written in Python whose code declared the
     schedule at that trigger runs that handler, with the session; any other
@@ -741,8 +741,22 @@ def start_session(
             wait_seconds=wait_seconds,
             client=http,
         )
+        from agent_runtimes.sessions.remote import (
+            AgentNotFound,
+            agent_uid_at,
+            sessions_url,
+        )
+
+        try:
+            agent_uid = agent_uid_at(
+                base,
+                agent_id,
+                headers={"Authorization": f"Bearer {token}"},
+                client=http,
+            )
+        except AgentNotFound as missing:
+            raise SessionNotStarted(str(missing)) from None
         body = {
-            "agent": agent_id,
             "agentspec_uid": str(instance.get("agentspec_uid") or ""),
             "version": int(instance.get("version") or 0),
             "deployment_uid": str(instance.get("deployment_uid") or ""),
@@ -753,7 +767,7 @@ def start_session(
 
         with http.stream(
             "POST",
-            f"{base}/api/v1/agents/sessions",
+            sessions_url(base, agent_uid),
             json=body,
             headers={
                 "Authorization": f"Bearer {token}",

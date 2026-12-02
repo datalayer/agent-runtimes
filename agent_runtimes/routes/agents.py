@@ -1464,6 +1464,16 @@ class CreateAgentRequest(BaseModel):
             "can be exercised on demand (never raised above the model limit)."
         ),
     )
+    agent_uid: str | None = Field(
+        default=None,
+        alias="agentUid",
+        description=(
+            "The agent's ULID, what its sessions are addressed under: the one "
+            "recorded for it (the Operator resuming a paused runtime passes it, "
+            "so addresses survive the pause); unsaid, a new one on a cloud "
+            "runtime, the one its agentspec keeps on this machine."
+        ),
+    )
 
 
 class CreateAgentResponse(BaseModel):
@@ -1474,6 +1484,8 @@ class CreateAgentResponse(BaseModel):
     description: str
     transport: str
     status: str = "running"
+    agent_uid: str = ""
+    """Its ULID: what its sessions are addressed under (`<agent_uid>:<session_uid>`)."""
 
 
 class AgentListResponse(BaseModel):
@@ -1692,6 +1704,9 @@ async def create_agent(
             status_code=409, detail=f"Agent with ID '{agent_id}' already exists"
         )
 
+    from agent_runtimes.sessions import forget_sessions
+
+    sessions_made = False
     try:
         library_spec: Agentspec | None = None
         selected_mcp_servers_explicit = (
@@ -3057,6 +3072,22 @@ async def create_agent(
                     LLMContextUsageCapability(agent_id=agent_id, enabled=True)
                 )
 
+            # Its sessions: a Pydantic AI capability of its own, under its
+            # ULID — the one the create names (a resume), else its agentspec's
+            # kept on this machine, else a new one (a cloud runtime).
+            from agent_runtimes.sessions import NotAnAddress, new_sessions
+
+            try:
+                sessions = new_sessions(
+                    agent_id,
+                    str(request.agent_spec_id or agent_id),
+                    agent_uid=str(request.agent_uid or ""),
+                )
+            except NotAnAddress as wrong:
+                raise HTTPException(status_code=422, detail=str(wrong)) from None
+            sessions_made = True
+            capabilities = [*(capabilities or []), sessions]
+
             # Raise the output-token ceiling to the selected model's capability
             # (also enforced across delegated subagent runs).
             usage_limits = apply_model_output_tokens_limit(usage_limits, request.model)
@@ -3390,6 +3421,9 @@ async def create_agent(
         # Strip jupyter_sandbox — the sandbox lifecycle is independent of
         # the agent spec and should not cause a spec-diff restart.
         stored = request.model_dump()
+        from agent_runtimes.sessions import agent_uid_of
+
+        stored["agent_uid"] = agent_uid_of(agent_id)
         stored.pop("jupyter_sandbox", None)
         if isinstance(resolved_pre_hooks, dict):
             stored["pre_hooks"] = resolved_pre_hooks
@@ -3526,11 +3560,16 @@ async def create_agent(
             description=request.description,
             transport=request.transport,
             status="running",
+            agent_uid=agent_uid_of(agent_id),
         )
 
     except HTTPException:
+        if sessions_made:
+            forget_sessions(agent_id)
         raise
     except Exception as e:
+        if sessions_made:
+            forget_sessions(agent_id)
         logger.error(f"Failed to create agent: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to create agent: {str(e)}")
 
@@ -3759,8 +3798,13 @@ def _get_agent_details(agent: Any, agent_id: str, info: Any) -> dict[str, Any]:
             if len(system_prompt) > 100:
                 system_prompt = system_prompt[:97] + "..."
 
+    from agent_runtimes.sessions import agent_uid_of
+
     return {
         "id": agent_id,
+        # Its ULID: what its sessions are addressed under.
+        "agent_uid": agent_uid_of(agent_id),
+        "agent_spec_id": str((_agentspecs.get(agent_id) or {}).get("agent_spec_id") or ""),
         "name": info.name,
         "description": info.description,
         "status": "running",
@@ -3776,9 +3820,10 @@ def _get_agent_details(agent: Any, agent_id: str, info: Any) -> dict[str, Any]:
 
 
 @router.get("", response_model=AgentListResponse)
-async def list_agents() -> AgentListResponse:
+async def list_agents(agent_spec_id: str = "") -> AgentListResponse:
     """
-    List all registered agents.
+    List all registered agents, each with its ULID (``agent_uid``); those of
+    one agentspec alone with ``?agent_spec_id=``.
 
     Returns:
         List of agent information including toolset details.
@@ -3787,6 +3832,8 @@ async def list_agents() -> AgentListResponse:
     for agent_id, (agent, info) in list(_agents.items()):
         # Get detailed agent information
         agent_details = _get_agent_details(agent, agent_id, info)
+        if agent_spec_id and agent_details["agent_spec_id"] != agent_spec_id:
+            continue
         agents.append(agent_details)
 
     return AgentListResponse(agents=agents)
@@ -4014,6 +4061,10 @@ async def delete_agent(
     keep_agent_recorder(agent_id, None)
     serve_agent_code(agent_id, None)
     keep_running(agent_id, None)
+    # Its sessions capability goes with it (a local agent's files stay).
+    from agent_runtimes.sessions import forget_sessions
+
+    forget_sessions(agent_id)
     # The browser of its computer, when it opened one.
     from agent_runtimes.agents.browser import close_browser
 

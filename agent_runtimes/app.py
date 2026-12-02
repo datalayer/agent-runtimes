@@ -1045,9 +1045,13 @@ async def _create_and_register_cli_agent(
     env_model = os.environ.get("AGENT_RUNTIMES_MODEL")
     startup_model = env_model or agent_spec.model or DEFAULT_MODEL.value
 
+    from .sessions import agent_uid_of
+
     startup_info: dict[str, Any] = {
         "agent": {
             "id": agent_id,
+            # Its ULID: what its sessions are addressed under.
+            "agent_uid": agent_uid_of(agent_id),
             "name": agent_spec.name,
             "transport": protocol,
             "model": startup_model,
@@ -1192,11 +1196,16 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         nonlocal _mcp_toolsets_task, _mcp_servers_task, _durable_lifecycle
         logger.info("Starting agent-runtimes server...")
 
-        # One session store, chosen by configuration: two named, or
-        # one nothing contributes, refuse the host before it serves a session.
-        from .agents.session_store import active_store
+        # Where this runtime keeps its agents' sessions: in files on a
+        # machine, in the process on Datalayer.
+        from .sessions import LOCAL, runtime_locality, sessions_root
 
-        logger.info("Sessions are kept in the %s store", active_store().name)
+        logger.info(
+            "Sessions are %s",
+            f"local, in {sessions_root()}"
+            if runtime_locality() == LOCAL
+            else "cloud, in this process until the Operator exports them",
+        )
 
         # pydantic-ai's GenAI spans for every agent, on AgentCore
         # Runtime also to AgentCore Observability's endpoint.
