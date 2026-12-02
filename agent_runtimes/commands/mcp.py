@@ -29,6 +29,7 @@ from typing import Annotated, Any, Optional
 
 import typer
 
+from agent_runtimes.commands.mcp_servers import app as servers_app
 from agent_runtimes.mcp.hosted_client import (
     DEFAULT_RETRIES,
     DEFAULT_RETRY_WAIT,
@@ -55,6 +56,9 @@ app = typer.Typer(
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
+
+# `mcp servers`: the catalogue's and your config's MCP servers, started and stopped (`commands.mcp_servers`).
+app.add_typer(servers_app)
 
 
 def configure_logging(verbose: bool) -> None:

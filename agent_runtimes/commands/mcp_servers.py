@@ -1,9 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The ``mcp-servers`` command group: the MCP servers of the catalogue and of
+"""The ``mcp servers`` command group (under ``mcp``): the MCP servers of the catalogue and of
 your config, and starting or stopping them for the agents of a running server
-(``agent mcp-servers start``, ``agent mcp-servers stop``).
+(``agent mcp servers start``, ``agent mcp servers stop``).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from agent_runtimes.commands.mcp_servers_config import (
 from agent_runtimes.commands.mcp_servers_config import list_mcp_servers_config
 
 app = typer.Typer(
-    name="mcp-servers",
+    name="servers",
     help="List the catalogue's and your config's MCP servers, and start or stop them.",
     no_args_is_help=True,
 )
@@ -51,10 +51,10 @@ def mcp_servers_catalog(
     Examples:
 
         # List catalog MCP servers
-        agent mcp-servers catalog
+        agent mcp servers catalog
 
         # Output as JSON
-        agent mcp-servers catalog --output json
+        agent mcp servers catalog --output json
     """
     list_mcp_servers_catalog(output=output)
 
@@ -74,10 +74,10 @@ def mcp_servers_config(
     Examples:
 
         # List config MCP servers
-        agent mcp-servers config
+        agent mcp servers config
 
         # Output as JSON
-        agent mcp-servers config --output json
+        agent mcp servers config --output json
     """
     list_mcp_servers_config(output=output)
 
@@ -124,21 +124,21 @@ def start_mcp_servers_cmd(
     Examples:
 
         # Start MCP servers for all agents
-        agent mcp-servers start
+        agent mcp servers start
 
         # Start MCP servers for a specific agent
-        agent mcp-servers start --agent-id my-agent
+        agent mcp servers start --agent-id my-agent
 
         # Start with environment variables
-        agent mcp-servers start --agent-id my-agent \\
+        agent mcp servers start --agent-id my-agent \\
             --env-vars "TAVILY_API_KEY:xxx;OTHER_KEY:yyy"
 
         # Start for all agents with environment variables
-        agent mcp-servers start \\
+        agent mcp servers start \\
             --env-vars "TAVILY_API_KEY:xxx"
 
         # Connect to a different server
-        agent mcp-servers start --agent-id my-agent \\
+        agent mcp servers start --agent-id my-agent \\
             --host 0.0.0.0 --port 8080
     """
     try:
@@ -186,13 +186,13 @@ def stop_mcp_servers_cmd(
     Examples:
 
         # Stop MCP servers for all agents
-        agent mcp-servers stop
+        agent mcp servers stop
 
         # Stop MCP servers for a specific agent
-        agent mcp-servers stop --agent-id my-agent
+        agent mcp servers stop --agent-id my-agent
 
         # Connect to a different server
-        agent mcp-servers stop --agent-id my-agent \\
+        agent mcp servers stop --agent-id my-agent \\
             --host 0.0.0.0 --port 8080
     """
     try:

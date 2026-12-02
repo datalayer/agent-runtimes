@@ -258,10 +258,10 @@ Datalayer needs your credentials in the job: set `DATALAYER_API_KEY`. On this ma
 When an agent's tool call needs your approval, its run waits until you decide. Decide from the terminal, from another shell while the run waits, or after it:
 
 ```bash
-agent tool-approvals ls                       # the calls waiting on you
-agent tool-approvals ls --status all --tool tavily_search
-agent tool-approvals approve 01M6Y0SQ --note "ok for this search"
-agent tool-approvals reject 01M6Y1AA --note "not this file"
+agent approvals ls                       # the calls waiting on you
+agent approvals ls --status all --tool tavily_search
+agent approvals approve 01M6Y0SQ --note "ok for this search"
+agent approvals reject 01M6Y1AA --note "not this file"
 ```
 
 | Command | What it does |
@@ -275,7 +275,7 @@ While a run waits on your approval, `agent` says so instead of giving up on a si
 ```text
   🔒 skill:datalayer-memory-add waits on your approval (01M6Y475W1Q8ATP6WHNN00ZX3D)
     (skill=datalayer-memory-add)
-    Approve: agent tool-approvals approve 01M6Y475W1Q8ATP6WHNN00ZX3D   Reject: agent tool-approvals reject 01M6Y475W1Q8ATP6WHNN00ZX3D
+    Approve: agent approvals approve 01M6Y475W1Q8ATP6WHNN00ZX3D   Reject: agent approvals reject 01M6Y475W1Q8ATP6WHNN00ZX3D
     Waiting for your decision…
     ✓ skill:datalayer-memory-add approved
 ```
@@ -1050,10 +1050,10 @@ The CLI includes server/control commands plus runtime-management command groups.
 | `serve` | Serve an agent: `local:<spec>` (or `local:`, no agent) on this machine, `cloud:<spec>` or a spec alone on Datalayer, nothing at all your default agentspec on Datalayer (see [`serve` Command](#serve-command)) |
 | `runtimes ls --local` | Query running agents from a server on this machine |
 | `specs ls` | List the agent specs of the catalogue |
-| `mcp-servers catalog` | Display MCP servers from the catalog |
-| `mcp-servers config` | Display MCP servers from the user's config |
-| `mcp-servers start` | Start MCP servers for a running agent |
-| `mcp-servers stop` | Stop MCP servers for a running agent |
+| `mcp servers catalog` | Display MCP servers from the catalog |
+| `mcp servers config` | Display MCP servers from the user's config |
+| `mcp servers start` | Start MCP servers for a running agent |
+| `mcp servers stop` | Stop MCP servers for a running agent |
 | `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run` (see below) |
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
@@ -1679,12 +1679,12 @@ list_agentspecs(output=OutputFormat.table)
 
 ---
 
-## `mcp-servers catalog` Command
+## `mcp servers catalog` Command
 
 List MCP servers from the catalog. These are predefined MCP server configurations that can be used with `--mcp-servers` when starting the server.
 
 ```bash
-agent-runtimes mcp-servers catalog [OPTIONS]
+agent-runtimes mcp servers catalog [OPTIONS]
 ```
 
 ### Options
@@ -1697,13 +1697,13 @@ agent-runtimes mcp-servers catalog [OPTIONS]
 
 ```bash
 # List catalog MCP servers
-agent-runtimes mcp-servers catalog
+agent-runtimes mcp servers catalog
 
 # Output as JSON
-agent-runtimes mcp-servers catalog --output json
+agent-runtimes mcp servers catalog --output json
 
 # Using short option
-agent-runtimes mcp-servers catalog -o json
+agent-runtimes mcp servers catalog -o json
 ```
 
 ### Output Formats
@@ -1777,12 +1777,12 @@ list_mcp_servers_catalog(output=OutputFormat.table)
 
 ---
 
-## `mcp-servers config` Command
+## `mcp servers config` Command
 
 List MCP servers from the user's config file. These are custom MCP server configurations defined in `~/.datalayer/mcp.json`.
 
 ```bash
-agent-runtimes mcp-servers config [OPTIONS]
+agent-runtimes mcp servers config [OPTIONS]
 ```
 
 ### Options
@@ -1795,13 +1795,13 @@ agent-runtimes mcp-servers config [OPTIONS]
 
 ```bash
 # List config MCP servers
-agent-runtimes mcp-servers config
+agent-runtimes mcp servers config
 
 # Output as JSON
-agent-runtimes mcp-servers config --output json
+agent-runtimes mcp servers config --output json
 
 # Using short option
-agent-runtimes mcp-servers config -o json
+agent-runtimes mcp servers config -o json
 ```
 
 ### Config File Format
@@ -1888,12 +1888,12 @@ list_mcp_servers_config(output=OutputFormat.table)
 
 ---
 
-## `mcp-servers start` Command
+## `mcp servers start` Command
 
 Start MCP servers for running agents. This command starts the catalog MCP servers configured for the specified agent, or for all running agents if no agent ID is provided.
 
 ```bash
-agent-runtimes mcp-servers start [OPTIONS]
+agent-runtimes mcp servers start [OPTIONS]
 ```
 
 ### Options
@@ -1909,25 +1909,25 @@ agent-runtimes mcp-servers start [OPTIONS]
 
 ```bash
 # Start MCP servers for all running agents
-agent-runtimes mcp-servers start
+agent-runtimes mcp servers start
 
 # Start MCP servers for a specific agent
-agent-runtimes mcp-servers start --agent-id my-agent
+agent-runtimes mcp servers start --agent-id my-agent
 
 # Start with environment variables (e.g., API keys)
-agent-runtimes mcp-servers start --agent-id my-agent \
+agent-runtimes mcp servers start --agent-id my-agent \
     --env-vars "TAVILY_API_KEY:xxx;GITHUB_TOKEN:yyy"
 
 # Start MCP servers for all agents with environment variables
-agent-runtimes mcp-servers start \
+agent-runtimes mcp servers start \
     --env-vars "TAVILY_API_KEY:xxx;GITHUB_TOKEN:yyy"
 
 # Connect to a different server
-agent-runtimes mcp-servers start --agent-id my-agent \
+agent-runtimes mcp servers start --agent-id my-agent \
     --host 0.0.0.0 --port 8080
 
 # Using short options
-agent-runtimes mcp-servers start -a my-agent -e "TAVILY_API_KEY:xxx"
+agent-runtimes mcp servers start -a my-agent -e "TAVILY_API_KEY:xxx"
 ```
 
 ### Output
@@ -2012,12 +2012,12 @@ except AgentMcpServersError as e:
 
 ---
 
-## `mcp-servers stop` Command
+## `mcp servers stop` Command
 
 Stop MCP servers for running agents. This command stops the catalog MCP servers configured for the specified agent, or for all running agents if no agent ID is provided.
 
 ```bash
-agent-runtimes mcp-servers stop [OPTIONS]
+agent-runtimes mcp servers stop [OPTIONS]
 ```
 
 ### Options
@@ -2032,17 +2032,17 @@ agent-runtimes mcp-servers stop [OPTIONS]
 
 ```bash
 # Stop MCP servers for all running agents
-agent-runtimes mcp-servers stop
+agent-runtimes mcp servers stop
 
 # Stop MCP servers for a specific agent
-agent-runtimes mcp-servers stop --agent-id my-agent
+agent-runtimes mcp servers stop --agent-id my-agent
 
 # Connect to a different server
-agent-runtimes mcp-servers stop --agent-id my-agent \
+agent-runtimes mcp servers stop --agent-id my-agent \
     --host 0.0.0.0 --port 8080
 
 # Using short options
-agent-runtimes mcp-servers stop -a my-agent -h 0.0.0.0 -p 8080
+agent-runtimes mcp servers stop -a my-agent -h 0.0.0.0 -p 8080
 ```
 
 ### Output

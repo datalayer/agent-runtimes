@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``agent tool-approvals``: list, approve and reject the tool calls waiting on you.
+"""``agent approvals``: list, approve and reject what waits on your approval (tool calls today).
 
 An agent whose tool call needs a person's approval asks ai-agents, and the run
 waits until that person decides. These commands read and decide those
@@ -26,8 +26,8 @@ from rich.console import Console
 from rich.table import Table
 
 app = typer.Typer(
-    name="tool-approvals",
-    help="List, approve and reject the tool calls waiting on your approval.",
+    name="approvals",
+    help="List, approve and reject what waits on your approval (tool calls today).",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )

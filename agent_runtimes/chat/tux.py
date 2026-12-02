@@ -901,7 +901,7 @@ class CliTux:
         person at the terminal is asked, and the decision goes to ai-agents,
         which tells the run; ``agent --prompt`` lines ask nothing: the approval
         is said with the commands that decide it, and waited for, and its
-        decision is said when it comes — from ``agent tool-approvals``, the
+        decision is said when it comes — from ``agent approvals``, the
         approvals page of datalayer.ai, or anyone the approval waits on.
         """
         from agent_runtimes.commands.tool_approvals import (
@@ -965,8 +965,8 @@ class CliTux:
                         self._say_approval_waiting(
                             approval,
                             decide_with=(
-                                f"Approve: agent tool-approvals approve {approval_id}   "
-                                f"Reject: agent tool-approvals reject {approval_id}"
+                                f"Approve: agent approvals approve {approval_id}   "
+                                f"Reject: agent approvals reject {approval_id}"
                             ),
                         )
                 for approval_id in [
