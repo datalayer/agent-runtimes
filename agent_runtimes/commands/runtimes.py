@@ -665,7 +665,7 @@ def get(
             )
     else:
         lines.append(
-            "agents       none recorded (the Operator records them at a pause)"
+            "agents       none recorded yet (an agent is recorded once a session opens on it)"
         )
     lines.append(f"sessions     {row['sessions']} on the runtime")
     for session in row["your_sessions"]:
