@@ -17,6 +17,7 @@
  */
 
 import { z } from 'zod';
+import { sessionsPathOf } from '../sessions';
 
 import { AgUiFrames, type AgUiEvent } from '../agui';
 import type { SemanticEvent } from '../semantic';
@@ -265,7 +266,12 @@ export class DevelopmentCredentials<P> implements HostCredentials<P> {
     }
     const body = (await response.json()) as {
       deployment?: {
-        always_on_record?: { agent_id?: string; url?: string; why?: string };
+        always_on_record?: {
+          agent_id?: string;
+          agent_uid?: string;
+          url?: string;
+          why?: string;
+        };
       };
     };
     const alwaysOn = body.deployment?.always_on_record;
@@ -280,12 +286,19 @@ export class DevelopmentCredentials<P> implements HostCredentials<P> {
         'The deployment',
       );
     }
+    if (!alwaysOn.agent_uid) {
+      throw new HostRefusedError(
+        409,
+        "The deployment's always-on record names no agent uid: its sessions cannot be addressed.",
+        'The deployment',
+      );
+    }
     return {
       accessToken: this.token,
       agent: alwaysOn.agent_id,
       bindable: false,
       deploymentUid: request.applicationId,
-      sessionApiUrl: `${alwaysOn.url.replace(/\/+$/, '')}/api/v1/agents/sessions`,
+      sessionApiUrl: `${alwaysOn.url.replace(/\/+$/, '')}${sessionsPathOf(alwaysOn.agent_uid)}`,
     };
   }
 }
@@ -339,13 +352,16 @@ export class HostStarters<K, P> implements StarterSource<K> {
     });
     const sessions = exchanged.session_api.url.replace(/\/+$/, '');
     assertTrustedStreamUrl(this.apiUrl, sessions);
-    if (!sessions.endsWith('/api/v1/agents/sessions')) {
+    // An agent's sessions, under its ULID: `…/api/v1/agents/<AGENT_ULID>/sessions`.
+    const agentSessions =
+      /\/api\/v1\/agents\/[0-9A-HJKMNP-TV-Z]{26}\/sessions$/i;
+    if (!agentSessions.test(sessions)) {
       throw new Error(
         "Datalayer answered a session API that is not an application runtime's.",
       );
     }
     const response = await this.fetchImplementation(
-      `${sessions.slice(0, -'/sessions'.length)}/current`,
+      sessions.replace(agentSessions, '/api/v1/agents/current'),
       { headers: { authorization: `Bearer ${exchanged.access_token}` } },
     );
     if (!response.ok) {

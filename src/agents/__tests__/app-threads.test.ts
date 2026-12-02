@@ -19,6 +19,8 @@ import {
 } from '../../portable/thread';
 import { askedOf } from '../../portable/records';
 
+const AGENT_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1AH';
+
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,
@@ -43,7 +45,7 @@ describe('a thread opened from the history', () => {
     );
     const messages = await openThread({
       agentBaseUrl: 'https://pod.example/',
-      agentId: 'desk',
+      agentUid: AGENT_UID,
       uid: 's-1',
       token: 't0k',
       fetcher,
@@ -56,11 +58,13 @@ describe('a thread opened from the history', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://pod.example/api/v1/agents/sessions/s-1/messages');
+    expect(url).toBe(
+      `https://pod.example/api/v1/agents/${AGENT_UID}/sessions/s-1/messages`,
+    );
     expect(init.headers).toEqual({ Authorization: 'Bearer t0k' });
   });
 
-  it('is resumed from its record when the runtime no longer holds it', async () => {
+  it('is held again from its store when the runtime no longer holds it', async () => {
     const fetcher = vi
       .fn()
       .mockResolvedValueOnce(
@@ -75,7 +79,7 @@ describe('a thread opened from the history', () => {
       );
     const messages = await openThread({
       agentBaseUrl: 'https://pod.example',
-      agentId: 'desk',
+      agentUid: AGENT_UID,
       uid: 's-1',
       fetcher,
     });
@@ -84,9 +88,11 @@ describe('a thread opened from the history', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://pod.example/api/v1/agents/sessions/s-1/resume');
+    expect(url).toBe(
+      `https://pod.example/api/v1/agents/${AGENT_UID}/sessions/s-1/resume`,
+    );
     expect(init.method).toBe('POST');
-    expect(JSON.parse(String(init.body))).toEqual({ agent: 'desk' });
+    expect(JSON.parse(String(init.body))).toEqual({});
   });
 
   it('says why it could not be opened', async () => {
@@ -99,7 +105,7 @@ describe('a thread opened from the history', () => {
     await expect(
       openThread({
         agentBaseUrl: 'https://pod.example',
-        agentId: 'desk',
+        agentUid: AGENT_UID,
         uid: 's-1',
         fetcher,
       }),
@@ -137,7 +143,7 @@ describe('a turn a personal agent asked', () => {
     );
     const messages = await openThread({
       agentBaseUrl: 'https://pod.example',
-      agentId: 'desk',
+      agentUid: AGENT_UID,
       uid: 's-1',
       fetcher,
     });

@@ -93,7 +93,7 @@ async function mount(extra: Partial<ProtocolConfig>) {
             configEndpoint: `${SERVER}/api/v1/configure`,
             enableConfigQuery: true,
             uiSocket: `${SERVER.replace(/^http/, 'ws')}/api/v1/agents/ui`,
-            agentSessions: `${SERVER}/api/v1/agents/sessions`,
+            agentSessions: `${SERVER}/api/v1/agents/01M8TC4K0Q6V0Z3S7F6YQ4W1AH/sessions`,
             ...extra,
           }}
           useStore={false}

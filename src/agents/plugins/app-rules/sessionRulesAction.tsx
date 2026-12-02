@@ -45,6 +45,7 @@ export const SESSION_RULES: SessionActionContribution = {
       render: () => (
         <SessionRules
           agentServerUrl={context.client.serverUrl}
+          agentUid={context.client.agentUid}
           token={token}
           sessionUid={session.uid}
         />

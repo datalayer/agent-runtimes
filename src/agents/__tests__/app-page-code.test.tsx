@@ -50,6 +50,8 @@ import {
 } from '../plugins/app-page';
 import { CANVAS_BLOCK_PLUGINS } from '../plugins/canvas-blocks';
 
+const AGENT_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1AH';
+
 // A Form block's form is fetched when first drawn: fetched once
 // here, so a test's draw finds it there and renders it in its act().
 beforeAll(async () => {
@@ -301,13 +303,15 @@ describe('over the session API', () => {
   it('opens a session, then sends its inputs to its page', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
-      if (url.endsWith('/api/v1/agents/sessions')) {
-        expect(body).toEqual({ agent: 'quote' });
+      if (url.endsWith(`/api/v1/agents/${AGENT_UID}/sessions`)) {
+        expect(body).toEqual({ opener: '' });
         return new Response(
           sse({ type: 'CUSTOM', name: 'agent.session', value: { uid: 's-1' } }),
         );
       }
-      expect(url).toBe('http://runtime/api/v1/agents/sessions/s-1/page');
+      expect(url).toBe(
+        `http://runtime/api/v1/agents/${AGENT_UID}/sessions/s-1/page`,
+      );
       if (body.inputs.seats === 0) {
         return new Response(
           JSON.stringify({
@@ -329,6 +333,7 @@ describe('over the session API', () => {
     const context = {
       serverUrl: 'http://runtime/',
       agentId: 'quote',
+      agentUid: AGENT_UID,
       token: 't',
       fetcher: fetcher as unknown as typeof fetch,
     };
@@ -366,7 +371,12 @@ describe('the page drawn', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (url.endsWith('/api/v1/agents/sessions')) {
+        if (url.endsWith('/api/v1/runtime-agents')) {
+          return new Response(
+            JSON.stringify({ agents: [{ id: 'quote', agent_uid: AGENT_UID }] }),
+          );
+        }
+        if (url.endsWith(`/api/v1/agents/${AGENT_UID}/sessions`)) {
           return new Response(
             sse({ type: 'CUSTOM', name: 'agent.session', value: { uid: 'p' } }),
           );

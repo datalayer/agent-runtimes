@@ -5,7 +5,7 @@
 
 /**
  * Stop, in an agent's chat, is its session's (the release
- * gates, round 19): `POST /api/v1/agents/sessions/{thread}/stop`, with the
+ * gates, round 19): `POST /api/v1/agents/{agent_uid}/sessions/{thread}/stop`, with the
  * person's token. A deployment's runtime answers only the agent's own
  * routes (OwnRoutesOnly, f111c5ec): the generic `/ag-ui/terminate` is a 404
  * there, and never knew a session's thread anyway. A page going away is not
@@ -19,7 +19,7 @@ import { AGUIAdapter } from '../AGUIAdapter';
 import { createProtocolAdapter } from '../../utils/utils';
 
 const SERVER = 'https://runtime.example/agent-runtimes/r1';
-const SESSIONS = `${SERVER}/api/v1/agents/sessions`;
+const SESSIONS = `${SERVER}/api/v1/agents/01M8TC4K0Q6V0Z3S7F6YQ4W1AH/sessions`;
 
 type Call = { url: string; init?: RequestInit };
 

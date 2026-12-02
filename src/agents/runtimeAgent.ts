@@ -4,27 +4,64 @@
  */
 
 /**
- * The agent that answers on a runtime, and the session it holds: what a host
- * asks a running agent-runtimes server before it draws an `Agent` in
- * runtime mode on it, so that nothing is guessed.
+ * The agent that answers on a runtime, its ULID, and the sessions it keeps:
+ * what a host asks a running agent-runtimes server before it draws an
+ * `Agent` in runtime mode on it, so that nothing is guessed.
  *
- * - **Which agent** (`GET …/api/v1/runtime-agents`): the one the host's record names,
- *   else `default`, else the first listed (`runtimeAgentAnswering`).
- * - **What it keeps** (`GET …/api/v1/runtime/status`, then
- *   `…/api/v1/agents/sessions?held=true`): a runtime that says
- *   `agent_sessions` keeps an agent's conversation as a session, and says
- *   the one it holds now, newest first — the one to go on with after a
- *   reload (`readRuntimeSessions`).
+ * - **Which agent** (`GET …/api/v1/runtime-agents`): the one the host's
+ *   record names, else `default`, else the first listed
+ *   (`runtimeAgentAnswering`), each with its ULID (`agent_uid`), under which
+ *   its sessions are addressed (`<AGENT_ULID>:<SESSION_ULID>`). An agent
+ *   listed without a ULID keeps no sessions.
+ * - **What it keeps** (`GET …/api/v1/agents/{agent_uid}/sessions`): the
+ *   caller's sessions of the agent, most recently active first — the one to
+ *   go on with after a reload (`readRuntimeSessions`).
  *
  * `useRuntimeAgent` asks both, again while the runtime is still coming up,
- * and says the agent and the session to go on with — or, in one sentence,
- * why there is none.
+ * and says the agent, its ULID and the session to go on with — or, in one
+ * sentence, why there is none. `useAgentUid` asks the ULID alone, for a
+ * chat that knows its agent's name and needs its sessions' address.
  *
  * @module agents/runtimeAgent
  */
 
 import { useEffect, useRef, useState } from 'react';
 import type { ResumedThread } from '../types/chat';
+import {
+  agentSessionInfoOf,
+  sessionsPathOf,
+  type AgentSessionInfo,
+} from '../portable/sessions';
+
+/** One agent as the runtime lists it: its name there, its ULID, the agentspec it runs. */
+export type RuntimeAgentEntry = {
+  id: string;
+  /** Its ULID; `''` when it keeps no sessions. */
+  agentUid: string;
+  agentSpecId: string;
+};
+
+const said = (value: unknown): string =>
+  value === undefined || value === null ? '' : String(value).trim();
+
+/** The agents a runtime lists (`GET …/api/v1/runtime-agents`), as entries. */
+export function runtimeAgentsOf(body: unknown): RuntimeAgentEntry[] {
+  const agents =
+    body && typeof body === 'object' && Array.isArray((body as any).agents)
+      ? ((body as { agents: unknown[] }).agents as unknown[])
+      : [];
+  return agents
+    .filter(
+      (entry): entry is Record<string, unknown> =>
+        Boolean(entry) && typeof entry === 'object',
+    )
+    .map(entry => ({
+      id: said(entry.id) || said(entry.agent_id) || said(entry.name),
+      agentUid: said(entry.agent_uid).toUpperCase(),
+      agentSpecId: said(entry.agent_spec_id),
+    }))
+    .filter(entry => entry.id);
+}
 
 /**
  * The agent that answers on a runtime: the one the record names when the
@@ -44,82 +81,143 @@ export function runtimeAgentAnswering(
   return ids[0] || '';
 }
 
-/** What a runtime says of agent sessions: its version, whether it keeps them, and the one it holds now. */
-export type RuntimeSessions = {
-  version: string;
-  capable: boolean;
-  held: string;
+type Asked = {
+  baseUrl: string;
+  token?: string | null;
+  fetcher?: typeof fetch;
 };
 
+const headersOf = (token?: string | null): Record<string, string> =>
+  token ? { Authorization: `Bearer ${token}` } : {};
+
+/** The agents a runtime lists; throws when it does not answer. */
+export async function readRuntimeAgents({
+  baseUrl,
+  token,
+  fetcher = fetch,
+}: Asked): Promise<RuntimeAgentEntry[]> {
+  const base = baseUrl.replace(/\/+$/, '');
+  const listed = await fetcher(`${base}/api/v1/runtime-agents`, {
+    headers: headersOf(token),
+  });
+  if (!listed.ok) {
+    throw new Error(`The runtime did not list its agents (${listed.status}).`);
+  }
+  return runtimeAgentsOf(await listed.json().catch(() => ({})));
+}
+
+/** What a runtime that lists no agent of that name is said to be. */
+export const NO_SUCH_AGENT = (agentId: string): string =>
+  `The runtime lists no agent ${agentId}.`;
+
 /**
- * Ask a runtime what it can do (`GET …/api/v1/runtime/status`): one that
- * says `agent_sessions` keeps an agent's conversation as a session; one that
- * does not say it keeps none. Its version is only said,
- * never compared: a checkout says a stale one. A runtime that keeps sessions
- * also says the agent session it holds now (`…/agents/sessions?held=true`),
- * newest first.
+ * The ULID of the agent named `agentId` on the runtime, under which its
+ * sessions are addressed. Throws when the runtime lists no such agent, or
+ * lists it without a ULID (it keeps no sessions).
+ */
+export async function readAgentUid({
+  baseUrl,
+  agentId,
+  token,
+  fetcher,
+}: Asked & { agentId: string }): Promise<string> {
+  const entries = await readRuntimeAgents({ baseUrl, token, fetcher });
+  const entry = entries.find(each => each.id === agentId);
+  if (!entry) {
+    throw new Error(NO_SUCH_AGENT(agentId));
+  }
+  if (!entry.agentUid) {
+    throw new Error(OLDER_RUNTIME(''));
+  }
+  return entry.agentUid;
+}
+
+/** What a runtime says of an agent's sessions: the agent, its ULID, whether it keeps sessions, and the one to go on with. */
+export type RuntimeSessions = {
+  agentId: string;
+  /** `''` when the agent keeps no sessions. */
+  agentUid: string;
+  /** Whether the agent keeps its conversations as sessions. */
+  capable: boolean;
+  /** The most recently active session, to go on with; `''` when there is none yet. */
+  held: string;
+  /** The caller's sessions of the agent, most recently active first. */
+  sessions: AgentSessionInfo[];
+};
+
+/** The caller's sessions of an agent, most recently active first (`GET …/api/v1/agents/{agent_uid}/sessions`). */
+export async function readAgentSessions({
+  baseUrl,
+  agentUid,
+  token,
+  fetcher = fetch,
+}: Asked & { agentUid: string }): Promise<AgentSessionInfo[]> {
+  const base = baseUrl.replace(/\/+$/, '');
+  const listed = await fetcher(`${base}${sessionsPathOf(agentUid)}`, {
+    headers: headersOf(token),
+  });
+  if (!listed.ok) {
+    throw new Error(
+      `The runtime did not say which sessions it keeps (${listed.status}).`,
+    );
+  }
+  const body = (await listed.json()) as { sessions?: unknown };
+  const sessions = Array.isArray(body.sessions)
+    ? body.sessions.map(agentSessionInfoOf)
+    : [];
+  return [...sessions].sort((a, b) =>
+    b.lastActivityAt.localeCompare(a.lastActivityAt),
+  );
+}
+
+/**
+ * Ask a runtime which agent answers and what it keeps: the agent the
+ * record names (`runtimeAgentAnswering`), its ULID, and its sessions, most
+ * recently active first. An agent listed without a ULID keeps no sessions:
+ * `capable` is false and nothing more is asked.
  *
- * Throws when the runtime does not answer: the host says so, and guesses nothing.
+ * Throws when the runtime does not answer, or lists no agent: the host says
+ * so, and guesses nothing.
  */
 export async function readRuntimeSessions({
   baseUrl,
   token,
-  fetcher = fetch,
-}: {
-  baseUrl: string;
-  token?: string | null;
-  fetcher?: typeof fetch;
-}): Promise<RuntimeSessions> {
-  const headers: Record<string, string> = token
-    ? { Authorization: `Bearer ${token}` }
-    : {};
-  const base = baseUrl.replace(/\/+$/, '');
-  const status = await fetcher(`${base}/api/v1/runtime/status`, { headers });
-  if (!status.ok) {
-    throw new Error(`The runtime did not say what it runs (${status.status}).`);
+  recordAgentId = '',
+  fetcher,
+}: Asked & { recordAgentId?: string }): Promise<RuntimeSessions> {
+  const entries = await readRuntimeAgents({ baseUrl, token, fetcher });
+  const agentId = runtimeAgentAnswering(
+    entries.map(entry => entry.id),
+    recordAgentId,
+  );
+  if (!agentId) {
+    throw new Error('No agent answers on the runtime yet.');
   }
-  const said = (await status.json()) as {
-    version?: unknown;
-    agent_sessions?: unknown;
-  };
-  const version = String(said.version || '');
-  if (said.agent_sessions !== true) {
-    return { version, capable: false, held: '' };
+  const agentUid = entries.find(entry => entry.id === agentId)?.agentUid ?? '';
+  if (!agentUid) {
+    return { agentId, agentUid: '', capable: false, held: '', sessions: [] };
   }
-  const held = await fetcher(`${base}/api/v1/agents/sessions?held=true`, {
-    headers,
+  const sessions = await readAgentSessions({
+    baseUrl,
+    agentUid,
+    token,
+    fetcher,
   });
-  if (!held.ok) {
-    throw new Error(
-      `The runtime did not say which sessions it holds (${held.status}).`,
-    );
-  }
-  const body = (await held.json()) as {
-    sessions?: Array<{
-      uid?: string;
-      kind?: string;
-      state?: string;
-      started_at?: string;
-    }>;
+  return {
+    agentId,
+    agentUid,
+    capable: true,
+    held: sessions[0]?.sessionUid ?? '',
+    sessions,
   };
-  const own = (body.sessions ?? [])
-    .filter(
-      session =>
-        session.kind === 'runtime-agent' &&
-        session.uid &&
-        session.state !== 'ended',
-    )
-    .sort((a, b) =>
-      String(b.started_at || '').localeCompare(String(a.started_at || '')),
-    );
-  return { version, capable: true, held: String(own[0]?.uid || '') };
 }
 
-/** The agent found on a runtime and the session to go on with, or why there is none. */
+/** The agent found on a runtime, its ULID, and the session to go on with, or why there is none. */
 export type RuntimeAgentFound =
-  { agentId: string; thread?: ResumedThread } | { error: string };
+  | { agentId: string; agentUid: string; thread?: ResumedThread }
+  | { error: string };
 
-/** What a runtime that keeps no agent session is said to be, unless the host says it. */
+/** What a runtime whose agent keeps no session is said to be, unless the host says it. */
 export const OLDER_RUNTIME = (version: string): string =>
   `Its runtime (agent-runtimes ${version || 'of an earlier release'}) keeps no session of an agent: its conversation would be neither listed nor paused.`;
 
@@ -135,11 +233,11 @@ export type UseRuntimeAgentOptions = {
   /** Bumped to ask again. */
   round?: number;
   /**
-   * A session to go on with in place of the one the runtime holds (one the
-   * host kept for *Resume*): read once the runtime has answered.
+   * A session to go on with in place of the most recent one (one the host
+   * kept for *Resume*, one its address names): read once the runtime has answered.
    */
   resumed?: () => string;
-  /** What a runtime that keeps no agent session is said to be. */
+  /** What a runtime whose agent keeps no session is said to be. */
   olderRuntime?: (version: string) => string;
   /** How often a runtime still coming up is asked again, and how many times before it is said. */
   askEveryMs?: number;
@@ -148,8 +246,9 @@ export type UseRuntimeAgentOptions = {
 };
 
 /**
- * Which agent answers on the runtime, and the session to go on with; asked
- * again while the runtime comes up. Undefined while it is asked.
+ * Which agent answers on the runtime, its ULID, and the session to go on
+ * with (the one the host kept, else the most recently active); asked again
+ * while the runtime comes up. Undefined while it is asked.
  */
 export function useRuntimeAgent({
   url,
@@ -175,46 +274,25 @@ export function useRuntimeAgent({
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const fetchFn = said.current.fetcher ?? fetch;
-    const headers: Record<string, string> = token
-      ? { Authorization: `Bearer ${token}` }
-      : {};
     const ask = async (attempt: number): Promise<void> => {
       try {
-        const listed = await fetchFn(`${url}/api/v1/runtime-agents`, {
-          headers,
-        });
-        if (!listed.ok) {
-          throw new Error(
-            `The runtime did not list its agents (${listed.status}).`,
-          );
-        }
-        const body = (await listed.json().catch(() => ({}))) as {
-          agents?: Array<Record<string, unknown>>;
-        };
-        const ids = (body.agents ?? [])
-          .map(entry =>
-            String(entry.id || entry.agent_id || entry.name || '').trim(),
-          )
-          .filter(Boolean);
-        const agentId = runtimeAgentAnswering(ids, recordAgentId);
-        if (!agentId) {
-          throw new Error('No agent answers on the runtime yet.');
-        }
         const sessions = await readRuntimeSessions({
           baseUrl: url,
           token,
+          recordAgentId,
           fetcher: fetchFn,
         });
         if (!current) {
           return;
         }
         if (!sessions.capable) {
-          setFound({ error: said.current.olderRuntime(sessions.version) });
+          setFound({ error: said.current.olderRuntime('') });
           return;
         }
         const uid = said.current.resumed?.() || sessions.held;
         setFound({
-          agentId,
+          agentId: sessions.agentId,
+          agentUid: sessions.agentUid,
           ...(uid
             ? { thread: { id: uid, messages: [], fromRuntime: true } }
             : {}),
@@ -241,5 +319,68 @@ export function useRuntimeAgent({
       }
     };
   }, [url, specId, recordAgentId, token, round, askEveryMs, askAtMost]);
+  return found;
+}
+
+/** An agent's ULID as asked of its runtime: the ULID, or why there is none. */
+export type AgentUidFound = { agentUid: string } | { error: string };
+
+/**
+ * The ULID of the agent named `agentId` on the runtime at `url`, under which
+ * its sessions are addressed; asked once per runtime, agent and token.
+ * Undefined while it is asked, and when there is no runtime or no agent to ask for.
+ */
+export function useAgentUid({
+  url,
+  agentId,
+  token,
+  fetcher,
+}: {
+  url?: string;
+  agentId?: string;
+  token?: string | null;
+  fetcher?: typeof fetch;
+}): AgentUidFound | undefined {
+  const [found, setFound] = useState<AgentUidFound>();
+  const fetchRef = useRef(fetcher);
+  fetchRef.current = fetcher;
+  // The ULID is the agent's, not the token's: a token renewed for the same
+  // agent keeps the answer until the new one arrives; another runtime or
+  // agent forgets it at once.
+  const askedOf = useRef('');
+  useEffect(() => {
+    const asking = `${url ?? ''}\n${agentId ?? ''}`;
+    if (askedOf.current !== asking) {
+      askedOf.current = asking;
+      setFound(undefined);
+    }
+    if (!url || !agentId) {
+      setFound(undefined);
+      return undefined;
+    }
+    let current = true;
+    readAgentUid({
+      baseUrl: url,
+      agentId,
+      token,
+      fetcher: fetchRef.current ?? fetch,
+    }).then(
+      agentUid => {
+        if (current) {
+          setFound({ agentUid });
+        }
+      },
+      error => {
+        if (current) {
+          setFound({
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [url, agentId, token]);
   return found;
 }

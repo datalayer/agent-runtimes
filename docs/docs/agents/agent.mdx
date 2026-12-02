@@ -135,10 +135,11 @@ The chat sends each turn through the runtime's session API
 that can be listed, paused and resumed. It authenticates with the signed-in
 person's token from core's IAM store.
 
-Before it draws one, a host asks the runtime which agent answers there and
-which session it holds, and guesses nothing. `useRuntimeAgent` asks both, again
-while the runtime is still coming up, and says the agent and the session to go
-on with, or in one sentence why there is none:
+Before it draws one, a host asks the runtime which agent answers there, its
+ULID, and which sessions it keeps, and guesses nothing. `useRuntimeAgent` asks
+both, again while the runtime is still coming up, and says the agent, its ULID
+and the session to go on with (the one the host kept, else the most recently
+active), or in one sentence why there is none:
 
 ```tsx
 import { useRuntimeAgent } from '@datalayer/agent-runtimes/lib/agents/runtimeAgent';
@@ -151,14 +152,17 @@ const found = useRuntimeAgent({
 });
 if (found && 'error' in found) return <Flash variant="danger">{found.error}</Flash>;
 const runsOn = found && { kind: 'runtime', url, agentId: found.agentId, thread: found.thread };
+// found.agentUid: the agent's ULID, under which its sessions are addressed.
 ```
 
 It reads `GET …/api/v1/runtime-agents` (the agent named, else `default`, else the
-first: `runtimeAgentAnswering`, each with its `agent_uid`), then
-`GET …/api/v1/runtime/status` and, on a runtime that says `agent_sessions`,
-`GET …/api/v1/agents/{agent_uid}/sessions` (`readRuntimeSessions`). A runtime
-that keeps no agent session is said, in your words (`olderRuntime`) or its
-own, not talked to.
+first: `runtimeAgentAnswering`, each with its `agent_uid`), then the agent's
+sessions under its ULID, `GET …/api/v1/agents/{agent_uid}/sessions`
+(`readRuntimeSessions`, most recently active first). An agent listed without a
+ULID keeps no sessions: it is said, in your words (`olderRuntime`) or its own,
+not talked to. `useAgentUid({ url, agentId, token })` asks the ULID alone, for a
+chat that knows its agent's name; `useAgentSessions` and `SessionsPane` draw
+the agent's sessions beside the chat (see [Session API](./session-api.mdx)).
 
 `specOfAgent(spec)` turns an agentspec into the Agentspec of a chat: the agent's
 name, emoji, welcome, suggestions as starters, and the UI of the agent and its
@@ -238,8 +242,10 @@ The *Agent Agent* example (`src/examples/AgentUiExample.tsx`, see
 
 - The agent demos on datalayer.ai's home page: visitor mode, with the
   presentation plugin (its documentation links open in the site's docs panel).
-- An agent's page in the Agents shell: runtime mode, on the person's own
-  runtime, the agent and its session found with `useRuntimeAgent`.
+- An agent's page in the Agents shell and `/runtime-agents/<runtime>`: runtime
+  mode, on the person's own runtime, the agent and its session found with
+  `useRuntimeAgent`, its sessions in a pane beside the chat (`SessionsPane`),
+  the address completed with the session's ULID (`?session=`).
 - An agent at its address, `/agents/<slug>`, and its run page in the
   Studio: visitor mode signed out, runtime mode when it is always on,
   `datalayer` otherwise; `mode: 'assistant'` when it is shipped as its avatar

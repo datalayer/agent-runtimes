@@ -202,7 +202,11 @@ import {
   threadOfVisit,
 } from '../../agents/threads';
 import { openThread, THREAD_WORDS } from '../../../portable/thread';
-import { agentSessionsClient } from '../../../portable/sessions';
+import {
+  agentSessionsClient,
+  sessionsPathOf,
+} from '../../../portable/sessions';
+import { useAgentUid } from '../../runtimeAgent';
 import {
   SessionActionsMenu,
   SessionStateLine,
@@ -1342,15 +1346,9 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
    * sending to the host's server — on a hosted page, the page's own origin.
    */
   const agentServerUrl = agentServerOf(workspace.sandbox, workspace.serverUrl);
-  const sessionsClient = useMemo(
-    () =>
-      agentSessionsClient({
-        baseUrl: agentServerUrl ?? '',
-        getAccessToken: () => iamTokenRef.current,
-        fetch: (input, init) => fetch(input, init),
-      }),
-    [agentServerUrl],
-  );
+  // The agent's ULID, under which its sessions are addressed: asked of the
+  // runtime once (`useAgentUid`, below, once the agent is known); `''` until then.
+  const agentUidRef = useRef('');
 
   /*
    * Who a single request may be addressed to.
@@ -1713,6 +1711,33 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
   const iamToken = visitors ? visitor.token : embedToken || memberToken;
   iamTokenRef.current = iamToken || undefined;
   /*
+   * The agent's ULID (`GET …/api/v1/runtime-agents`), under which its
+   * sessions are addressed (`/api/v1/agents/{agent_uid}/sessions…`): asked
+   * once per runtime and agent, with the token the runtime takes. Until it
+   * is known, nothing of the agent's sessions is asked and the agent's
+   * protocol is not made: the chat does not connect on a guess.
+   */
+  const agentUidFound = useAgentUid({
+    url: runsAgent ? agentServerUrl : undefined,
+    agentId,
+    token: iamToken,
+  });
+  const agentUid =
+    agentUidFound && 'agentUid' in agentUidFound ? agentUidFound.agentUid : '';
+  agentUidRef.current = agentUid;
+  const agentUidRefused =
+    agentUidFound && 'error' in agentUidFound ? agentUidFound.error : '';
+  const sessionsClient = useMemo(
+    () =>
+      agentSessionsClient({
+        baseUrl: agentServerUrl ?? '',
+        agentUid,
+        getAccessToken: () => iamTokenRef.current,
+        fetch: (input, init) => fetch(input, init),
+      }),
+    [agentServerUrl, agentUid],
+  );
+  /*
    * The token the agent's server takes for what is asked of it: the person's
    * on a Datalayer runtime and for an agent, the host's for its own
    * server (`AgentsConfig.serverToken`), none for a server on this machine.
@@ -1825,7 +1850,12 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     givenThread?.fromRuntime && openedThread?.given !== givenThread.id,
   );
   useEffect(() => {
-    if (!givenThread?.fromRuntime || !runsAgent || !agentServerUrl) {
+    if (
+      !givenThread?.fromRuntime ||
+      !runsAgent ||
+      !agentServerUrl ||
+      !agentUid
+    ) {
       return;
     }
     let current = true;
@@ -1835,7 +1865,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
         try {
           const messages = await openThread({
             agentBaseUrl: agentServerUrl,
-            agentId,
+            agentUid,
             uid: givenThread.id,
             token: iamToken,
           });
@@ -1871,6 +1901,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     givenThread?.id,
+    agentUid,
     givenThread?.fromRuntime,
     runsAgent,
     agentServerUrl,
@@ -1931,6 +1962,13 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
      it — shown above the conversation until dismissed; and the picker and
      the file an action asks with (`choose`, `pickFile`). */
   const [actionSaid, setActionSaid] = useState(deepLinkRefused);
+  // The runtime's refusal of the agent's ULID: said above the conversation,
+  // which does not connect without it.
+  useEffect(() => {
+    if (agentUidRefused) {
+      setActionSaid(agentUidRefused);
+    }
+  }, [agentUidRefused]);
   const [choice, setChoice] = useState<SessionChoice | null>(null);
   const chooseResolver = useRef<((id: string | undefined) => void) | null>(
     null,
@@ -2016,7 +2054,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
             // its session API does on a runtime.
             modeEffect: blueprintTurn?.modeEffect,
           })
-        : agentServerUrl !== undefined
+        : agentServerUrl !== undefined && (!runsAgent || agentUid)
           ? {
               type: 'ag-ui',
               // An agent's base agent is spoken to through its session API:
@@ -2039,8 +2077,8 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
                     uiSocket: `${agentServerUrl.replace(/^http/, 'ws')}/api/v1/agents/ui`,
                     // Its files, uploaded before what names them.
                     uiFiles: `${agentServerUrl}/api/v1/agents/agents/${encodeURIComponent(agentId)}/files`,
-                    // Each thread a session: Stop is its session's.
-                    agentSessions: `${agentServerUrl}/api/v1/agents/sessions`,
+                    // Each thread a session of the agent, under its ULID: Stop is its session's.
+                    agentSessions: `${agentServerUrl}${sessionsPathOf(agentUid)}`,
                     ...(ownRoutesOnly ? { ownRoutesOnly: true } : {}),
                   }
                 : {}),
@@ -2054,6 +2092,7 @@ export default function ChatView({ workspace }: AgentViewProps): JSX.Element {
           : undefined,
     [
       agentId,
+      agentUid,
       inPage,
       inference,
       member,

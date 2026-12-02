@@ -195,6 +195,18 @@ export {
   type AgentLifecycleReturn,
 } from './useCheckpoints';
 
+// One agent's sessions beside its chat: the live ones, the ended ones, the current one kept per agent.
+export {
+  AGENT_SESSIONS_WORDS,
+  CURRENT_SESSION_KEY_PREFIX,
+  currentSessionKey,
+  useAgentSessions,
+  type AgentSessions,
+  type CurrentSessionStore,
+  type SessionTranscript,
+  type UseAgentSessionsOptions,
+} from './useAgentSessions';
+
 export {
   useToolApprovals,
   useToolApprovalsQuery,

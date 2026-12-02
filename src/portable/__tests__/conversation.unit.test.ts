@@ -48,6 +48,9 @@ import {
 } from '../sessions';
 import { messagesOfThread, snapshotOfStream } from '../thread';
 
+/** The agent's ULID, under which its sessions are addressed. */
+const AGENT_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1AH';
+
 const FIXTURE = JSON.parse(
   readFileSync(
     join(
@@ -529,6 +532,7 @@ describe('the runtime clients', () => {
       streamed([sse({ type: 'RUN_STARTED' }, { type: 'RUN_FINISHED' })]),
     );
     const client = agentSessionsClient({
+      agentUid: AGENT_UID,
       baseUrl: 'https://r/agent-runtimes/rt/',
       getAccessToken: () => 'tok',
       fetch: fetcher as never,
@@ -536,7 +540,6 @@ describe('the runtime clients', () => {
     const seen: string[] = [];
     await client.start(
       {
-        agent: 'desk',
         deploymentUid: 'd1',
         agentspecUid: 'a1',
         version: 3,
@@ -549,9 +552,10 @@ describe('the runtime clients', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://r/agent-runtimes/rt/api/v1/agents/sessions');
+    expect(url).toBe(
+      `https://r/agent-runtimes/rt/api/v1/agents/${AGENT_UID}/sessions`,
+    );
     expect(JSON.parse(String(init.body))).toEqual({
-      agent: 'desk',
       deployment_uid: 'd1',
       agentspec_uid: 'a1',
       version: 3,
@@ -571,6 +575,7 @@ describe('the runtime clients', () => {
         ),
     );
     const client = agentSessionsClient({
+      agentUid: AGENT_UID,
       baseUrl: 'https://r',
       getAccessToken: () => undefined,
       fetch: fetcher as never,
@@ -587,7 +592,9 @@ describe('the runtime clients', () => {
       string,
       RequestInit,
     ];
-    expect(url).toBe('https://r/api/v1/agents/sessions/s%2F1/settings');
+    expect(url).toBe(
+      `https://r/api/v1/agents/${AGENT_UID}/sessions/s%2F1/settings`,
+    );
     expect(init.method).toBe('PUT');
   });
 

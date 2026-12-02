@@ -72,6 +72,7 @@ function runtime() {
     return new Response(JSON.stringify(state), { status: 200 });
   };
   const client = agentSessionsClient({
+    agentUid: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH',
     baseUrl: 'https://r/',
     getAccessToken: () => 'visitor-token',
     fetch: fetcher,
@@ -107,7 +108,7 @@ describe('useConversationSwitches', () => {
     expect(asked).toEqual([
       {
         method: 'GET',
-        url: 'https://r/api/v1/agents/sessions/thread-1/switches',
+        url: 'https://r/api/v1/agents/01M8TC4K0Q6V0Z3S7F6YQ4W1AH/sessions/thread-1/switches',
         body: undefined,
         auth: 'Bearer visitor-token',
       },

@@ -202,12 +202,37 @@ nothing.
 ## From a native app
 
 `@datalayer/agent-runtimes/lib/portable` is what a client with no DOM —
-Datalayer Mobile — drives these routes with: `appSessionsClient` (start,
-message, settings change, resume, stop, delete, `describe`, `messages`),
-`agentRunClient`, `readRunStream`, `reduceConversation`, `openThread` and
-`messagesOfThread`. A native client answers a text or choice question with
-a message and a form with a settings change, as any client of these routes
-does. See [Portable code for phones and chat hosts](./portable.mdx).
+Datalayer Mobile — drives these routes with: `agentSessionsClient({ baseUrl,
+agentUid, getAccessToken, fetch })` (start, message, settings change,
+resume, stop, list, `info`, rename, fork, `exportConversation`,
+`importConversation`, `remove` — the delete that answers the export —,
+`describe`, `messages`), `endedSessionsClient` (the ended sessions the
+platform keeps, and a kept conversation by its address), `agentRunClient`,
+`readRunStream`, `reduceConversation`, `openThread`, `messagesOfThread` and
+`messagesOfExport` (an export drawn as a transcript); the addresses with
+`addressOf`, `parseAddress` and `sessionsPathOf`. A native client answers
+a text or choice question with a message and a form with a settings
+change, as any client of these routes does. See
+[Portable code for phones and chat hosts](./portable.mdx).
+
+## In a page
+
+The agent's ULID comes from the runtime's agents list
+(`useAgentUid`, `readRuntimeSessions` in `agents/runtimeAgent`); the chat
+makes its session client once it is known, and connects to nothing before.
+A sessions pane beside the chat is `useAgentSessions(…)` feeding
+`SessionsPane`: the agent's live sessions most recently active first, the
+current one kept per agent in the tab's storage (a reload lands on it, the
+address's session first when it names one), *New* opening one silent under
+a new ULID, Rename, Fork, Export and Delete on each row, and the ended
+sessions the platform keeps under their own heading, read as a transcript
+and forked into a new live session by an import. The `AgentSessionsExample`
+(`src/examples/AgentSessionsExample.tsx`) shows one agent on a local server
+with the pane beside its chat. The `SessionsMixin` of `lib/client` offers
+the same verbs on a DatalayerClient (`agentSessions(runtimeUrl, agentUid)`,
+`listAgentSessions`, `openAgentSession`, `renameAgentSession`,
+`forkAgentSession`, `deleteAgentSession`, `exportAgentConversation`,
+`importAgentConversation`, `listEndedAgentSessions`, `readKeptConversation`).
 
 ## What is verified
 

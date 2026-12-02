@@ -164,9 +164,12 @@ describe('the places', () => {
     expect(placeLabel(LOCAL)).toBe('On this machine — project');
   });
 
-  it('lists on Datalayer by opener, and on the control plane by account', () => {
-    expect(datalayerSessionsUrl('https://run1.datalayer.run/', '01jq')).toBe(
-      'https://run1.datalayer.run/api/ai-agents/v1/agents/sessions?opened_by=01jq',
+  it('lists on Datalayer the caller’s own, by state, and on the control plane by account', () => {
+    expect(datalayerSessionsUrl('https://run1.datalayer.run/')).toBe(
+      'https://run1.datalayer.run/api/ai-agents/v1/agents/sessions',
+    );
+    expect(datalayerSessionsUrl('https://run1.datalayer.run/', 'ended')).toBe(
+      'https://run1.datalayer.run/api/ai-agents/v1/agents/sessions?state=ended',
     );
     expect(executionsUrl('https://run1.datalayer.run')).toBe(
       'https://run1.datalayer.run/api/ai-agents/v1/orchestration/executions',

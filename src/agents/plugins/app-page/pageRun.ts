@@ -7,7 +7,7 @@
  * A widget's page written in its code, run on its inputs.
  *
  * The page opens a session of the agent's base agent on its runtime
- * (`POST /api/v1/agents/sessions`), then, each time an input changes, sends
+ * (`POST /api/v1/agents/{agent_uid}/sessions`), then, each time an input changes, sends
  * them all to its page (`POST …/sessions/{uid}/page`, `{inputs}`) — not an
  * action of its code. The runtime checks them against the
  * page's form — refused with 422 and a sentence — runs its code's
@@ -18,6 +18,8 @@
  * @module agents/plugins/app-page/pageRun
  */
 
+import { sessionsPathOf } from '../../../portable/sessions';
+
 /** The `CUSTOM` event that says what a page shows. */
 export const AGENT_PAGE = 'agent.page';
 
@@ -27,6 +29,8 @@ export type PageRunContext = {
   serverUrl: string;
   /** The agent's base agent there. */
   agentId: string;
+  /** Its ULID, under which its sessions are addressed. */
+  agentUid: string;
   /** The person's token; none on the machine itself. */
   token?: string;
   fetcher?: typeof fetch;
@@ -79,7 +83,7 @@ export function pageTurnOf(stream: string): PageTurn {
 }
 
 const base = (context: PageRunContext): string =>
-  `${context.serverUrl.replace(/\/+$/, '')}/api/v1/agents/sessions`;
+  `${context.serverUrl.replace(/\/+$/, '')}${sessionsPathOf(context.agentUid)}`;
 
 async function posted(
   context: PageRunContext,
@@ -111,9 +115,8 @@ async function posted(
 export async function openPageSession(
   context: PageRunContext,
 ): Promise<string> {
-  const stream = await posted(context, base(context), {
-    agent: context.agentId,
-  });
+  // The agent is the route's: a session opened silent, its uid in the `agent.session` event.
+  const stream = await posted(context, base(context), { opener: '' });
   for (const event of streamEvents(stream)) {
     if (event.type === 'CUSTOM' && event.name === 'agent.session') {
       const uid = (event.value as { uid?: unknown } | undefined)?.uid;

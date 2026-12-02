@@ -42,6 +42,8 @@ Element.prototype.scrollTo = () => {};
 
 const BASE = 'http://127.0.0.1:1';
 const AGENT = 'desk';
+/** The agent's ULID, under which its sessions are addressed. */
+const AGENT_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1AH';
 
 function sse(events: object[]): string {
   return events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('');
@@ -123,10 +125,13 @@ function runtime(run: string, asked: string[]): typeof fetch {
         headers: { 'content-type': 'text/event-stream' },
       });
     }
-    if (path === '/api/v1/agents/sessions/s1/messages') {
+    if (path === '/api/v1/runtime-agents') {
+      return Response.json({ agents: [{ id: AGENT, agent_uid: AGENT_UID }] });
+    }
+    if (path === `/api/v1/agents/${AGENT_UID}/sessions/s1/messages`) {
       return Response.json(HELD_MESSAGES);
     }
-    if (path === '/api/v1/agents/sessions/s1') {
+    if (path === `/api/v1/agents/${AGENT_UID}/sessions/s1`) {
       return Response.json(SESSION_ROW);
     }
     return new Response('{}', { status: 404 });
@@ -221,7 +226,9 @@ describe('the standalone Chat on a session', () => {
     const chat = await mountChat({
       thread: { id: 's1', messages: [], fromRuntime: true },
     });
-    expect(chat.asked).toContain('GET /api/v1/agents/sessions/s1/messages');
+    expect(chat.asked).toContain(
+      `GET /api/v1/agents/${AGENT_UID}/sessions/s1/messages`,
+    );
     expect(chat.container.textContent).toContain('On the second chapter.');
     await chat.unmount();
   });
@@ -250,7 +257,7 @@ describe('the standalone Chat on a session', () => {
       menu!.click();
     });
     await settle();
-    expect(chat.asked).toContain('GET /api/v1/agents/sessions/s1');
+    expect(chat.asked).toContain(`GET /api/v1/agents/${AGENT_UID}/sessions/s1`);
     const entry = document.querySelector(
       '[data-session-action="test-entry"]',
     ) as HTMLElement | null;

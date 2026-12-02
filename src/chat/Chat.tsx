@@ -58,6 +58,7 @@ import { SessionActionsMenu } from '../agents/plugins/chat/SessionActionsMenu';
 import { BrowserSessionButton } from '../agents/plugins/browser-session/BrowserSessionButton';
 import type { SessionActionContext } from '../agents/core';
 import { agentSessionsClient } from '../portable/sessions';
+import { useAgentUid } from '../agents/runtimeAgent';
 import { openThread, THREAD_WORDS } from '../portable/thread';
 import { generateMessageId } from '../types/messages';
 
@@ -622,6 +623,16 @@ export function Chat({
     (typeof transport === 'object' && transport !== null
       ? transport.authToken
       : undefined);
+  // The agent's ULID on the runtime, under which its sessions are addressed
+  // (`/api/v1/agents/{agent_uid}/sessions…`): asked once; nothing of its
+  // sessions is asked before it is known.
+  const agentUidFound = useAgentUid({
+    url: baseUrl,
+    agentId: resolvedAgentId,
+    token: runtimeToken,
+  });
+  const agentUid =
+    agentUidFound && 'agentUid' in agentUidFound ? agentUidFound.agentUid : '';
 
   // Set initialized once protocol config is built
   useEffect(() => {
@@ -686,7 +697,7 @@ export function Chat({
     wantedThread?.fromRuntime && openedThread?.given !== wantedThread.id,
   );
   useEffect(() => {
-    if (!wantedThread?.fromRuntime) {
+    if (!wantedThread?.fromRuntime || !agentUid) {
       return undefined;
     }
     let current = true;
@@ -696,7 +707,7 @@ export function Chat({
         try {
           const messages = await openThread({
             agentBaseUrl: baseUrl,
-            agentId: resolvedAgentId,
+            agentUid,
             uid: wantedThread.id,
             token: runtimeToken,
           });
@@ -737,6 +748,7 @@ export function Chat({
     baseUrl,
     resolvedAgentId,
     runtimeToken,
+    agentUid,
   ]);
   const chatThread = wantedThread?.fromRuntime
     ? openedThread?.given === wantedThread.id
@@ -784,10 +796,11 @@ export function Chat({
     () =>
       agentSessionsClient({
         baseUrl,
+        agentUid,
         getAccessToken: () => runtimeToken,
         fetch: (input, init) => fetch(input, init),
       }),
-    [baseUrl, runtimeToken],
+    [baseUrl, agentUid, runtimeToken],
   );
   const sessionActionsRef = useRef(sessionActions);
   sessionActionsRef.current = sessionActions;

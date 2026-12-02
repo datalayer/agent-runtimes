@@ -380,9 +380,18 @@ export {
 } from './plugins/agent-presentation';
 // The agent that answers on a runtime, and the session it holds.
 export {
+  NO_SUCH_AGENT,
+  OLDER_RUNTIME,
+  readAgentSessions,
+  readAgentUid,
+  readRuntimeAgents,
   readRuntimeSessions,
   runtimeAgentAnswering,
+  runtimeAgentsOf,
+  useAgentUid,
   useRuntimeAgent,
+  type AgentUidFound,
+  type RuntimeAgentEntry,
   type RuntimeAgentFound,
   type RuntimeSessions,
 } from './runtimeAgent';

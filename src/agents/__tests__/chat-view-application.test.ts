@@ -65,7 +65,7 @@ describe('an agent in the chat', () => {
       /if \(ownRoutesOnly && !runsAgent\) \{\s+throw new Error\(/,
     );
     expect(chat).toContain(
-      'agentSessions: `${agentServerUrl}/api/v1/agents/sessions`,',
+      'agentSessions: `${agentServerUrl}${sessionsPathOf(agentUid)}`,',
     );
     expect(chat).toContain(
       '...(ownRoutesOnly ? { ownRoutesOnly: true } : {}),',
@@ -95,7 +95,10 @@ describe('an agent in the chat', () => {
     expect(chat).toContain('noRuntimeSaid(workspace.sandbox, chatText)');
     // No protocol, so no connection and no send.
     expect(chat).toContain('useMemo<ProtocolConfig | undefined>(');
-    expect(chat).toMatch(/: agentServerUrl !== undefined\s+\? \{/);
+    // …nor before the runtime has said the agent's ULID, under which its sessions are addressed.
+    expect(chat).toMatch(
+      /: agentServerUrl !== undefined && \(!runsAgent \|\| agentUid\)\s+\? \{/,
+    );
     expect(chat).toMatch(/presence && !noRuntime \? \(\s+<PresenceLine/);
   });
 

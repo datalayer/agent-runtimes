@@ -50,6 +50,15 @@ import {
 } from '../embed/embedSession';
 import { messagesOfThread } from '../../portable/thread';
 
+/** The agent's ULID on the server, under which the visit's session is addressed. */
+const AGENT_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1AH';
+/** What the server lists of its agents: the one the embed speaks to, with its ULID. */
+const AGENTS_LISTED = JSON.stringify({
+  agents: [{ id: 'default', agent_uid: AGENT_UID }],
+});
+const listsAgents = (url: unknown): boolean =>
+  String(url).endsWith('/api/v1/runtime-agents');
+
 /** An embed token as Spacer issues one: its claims readable, its signature not checked here. */
 function tokenFor(claims: Record<string, unknown>): string {
   const part = (value: object) =>
@@ -115,7 +124,8 @@ describe('the visit an embed token names', () => {
   it('starts a fresh conversation when the agent version changes', async () => {
     const oldKey = embedSessionKey(app.id, '0.0.0', 'visit-a');
     window.localStorage.setItem(oldKey, 'msg_old_version');
-    globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    const fetcher = vi.fn(async () => new Response(AGENTS_LISTED));
+    globalThis.fetch = fetcher as unknown as typeof fetch;
 
     const mounted = await mountSession({
       app,
@@ -125,7 +135,12 @@ describe('the visit an embed token names', () => {
 
     expect(mounted.last().thread?.id).not.toBe('msg_old_version');
     expect(mounted.last().thread?.messages).toEqual([]);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    // The server was asked its agents, nothing of the old version's session.
+    expect(
+      fetcher.mock.calls
+        .map(call => String(call[0]))
+        .filter(url => !listsAgents(url)),
+    ).toEqual([]);
     await mounted.unmount();
   });
 
@@ -199,12 +214,13 @@ describe('a session’s conversation', () => {
     );
     const found = await reattachSession({
       serverUrl: `${SERVER}/`,
+      agentUid: AGENT_UID,
       uid: 's 1',
       token: TOKEN,
       fetcher: fetcher as unknown as typeof fetch,
     });
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/agents/sessions/s%201/messages`,
+      `${SERVER}/api/v1/agents/${AGENT_UID}/sessions/s%201/messages`,
       { headers: { Authorization: `Bearer ${TOKEN}` } },
     );
     expect(found.kind).toBe('resumed');
@@ -222,6 +238,7 @@ describe('a session’s conversation', () => {
       expect(
         await reattachSession({
           serverUrl: SERVER,
+          agentUid: AGENT_UID,
           uid: 's-1',
           token: TOKEN,
           fetcher: fetcher as unknown as typeof fetch,
@@ -289,7 +306,9 @@ describe('useEmbedSession', () => {
   });
 
   it('starts a new thread, kept once a message is sent on it', async () => {
-    globalThis.fetch = vi.fn() as unknown as typeof fetch;
+    globalThis.fetch = vi.fn(
+      async () => new Response(AGENTS_LISTED),
+    ) as unknown as typeof fetch;
     const mounted = await mountSession({
       app,
       serverUrl: SERVER,
@@ -301,15 +320,23 @@ describe('useEmbedSession', () => {
     expect(window.localStorage.getItem(KEY)).toBeNull();
     await act(async () => thread?.onStarted?.(thread.id));
     expect(window.localStorage.getItem(KEY)).toBe(thread?.id);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    // The server was asked its agents (the ULID the session is addressed under), nothing of a session.
+    expect(
+      (
+        globalThis.fetch as unknown as { mock: { calls: unknown[][] } }
+      ).mock.calls
+        .map(call => String(call[0]))
+        .filter(url => !listsAgents(url)),
+    ).toEqual([]);
     await mounted.unmount();
   });
 
   it('picks the kept session up again after a reload, its conversation drawn again', async () => {
     window.localStorage.setItem(KEY, 'msg_kept');
-    const fetcher = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ uid: 'msg_kept', messages: THREAD })),
+    const fetcher = vi.fn(async (url: unknown) =>
+      listsAgents(url)
+        ? new Response(AGENTS_LISTED)
+        : new Response(JSON.stringify({ uid: 'msg_kept', messages: THREAD })),
     );
     globalThis.fetch = fetcher as unknown as typeof fetch;
     const mounted = await mountSession({
@@ -327,7 +354,7 @@ describe('useEmbedSession', () => {
     ]);
     expect(said).toBeUndefined();
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/agents/sessions/msg_kept/messages`,
+      `${SERVER}/api/v1/agents/${AGENT_UID}/sessions/msg_kept/messages`,
       { headers: { Authorization: `Bearer ${TOKEN}` } },
     );
     await mounted.unmount();
@@ -335,15 +362,21 @@ describe('useEmbedSession', () => {
 
   it('asks again with a token renewed for the visit, and goes on with the session', async () => {
     window.localStorage.setItem(KEY, 'msg_kept');
-    const fetcher = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ uid: 'msg_kept', messages: THREAD })),
+    const fetcher = vi.fn(async (url: unknown) =>
+      listsAgents(url)
+        ? new Response(AGENTS_LISTED)
+        : new Response(JSON.stringify({ uid: 'msg_kept', messages: THREAD })),
     );
     globalThis.fetch = fetcher as unknown as typeof fetch;
     const props = { app, serverUrl: SERVER, embedToken: TOKEN };
     const mounted = await mountSession(props);
     await mounted.rerender({ ...props, embedToken: RENEWED });
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    // The session asked for twice, once per token; the agents listed for each token too.
+    expect(
+      fetcher.mock.calls
+        .map(call => String(call[0]))
+        .filter(url => !listsAgents(url)),
+    ).toHaveLength(2);
     expect(mounted.last().thread?.id).toBe('msg_kept');
     await mounted.unmount();
   });
@@ -390,8 +423,10 @@ describe('EmbeddedAgent', () => {
   it('draws nothing before the kept session is asked for, then hands its thread to the conversation', async () => {
     window.localStorage.setItem(KEY, 'msg_kept');
     let answer: (response: Response) => void = () => {};
-    globalThis.fetch = vi.fn(
-      () => new Promise<Response>(resolve => (answer = resolve)),
+    globalThis.fetch = vi.fn((url: unknown) =>
+      listsAgents(url)
+        ? Promise.resolve(new Response(AGENTS_LISTED))
+        : new Promise<Response>(resolve => (answer = resolve)),
     ) as unknown as typeof fetch;
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -460,11 +495,12 @@ describe('window messages, between the page and the agent', () => {
         post = given;
       },
     };
-    const fetcher = vi.fn(
-      async () =>
-        new Response(
-          `data: ${JSON.stringify({ type: 'RUN_STARTED' })}\n\ndata: ${JSON.stringify({ type: 'RUN_FINISHED' })}\n\n`,
-        ),
+    const fetcher = vi.fn(async (url: unknown) =>
+      listsAgents(url)
+        ? new Response(AGENTS_LISTED)
+        : new Response(
+            `data: ${JSON.stringify({ type: 'RUN_STARTED' })}\n\ndata: ${JSON.stringify({ type: 'RUN_FINISHED' })}\n\n`,
+          ),
     );
     globalThis.fetch = fetcher as unknown as typeof fetch;
     const container = document.createElement('div');
@@ -484,12 +520,16 @@ describe('window messages, between the page and the agent', () => {
     expect(post).not.toBeNull();
     // Before its conversation has started there is no session to post to.
     await expect(post!({ page: '/cart' })).rejects.toThrow(WINDOW_NOT_YET);
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(
+      fetcher.mock.calls
+        .map(call => String(call[0]))
+        .filter(url => !listsAgents(url)),
+    ).toEqual([]);
     const { thread } = seen.renderer[seen.renderer.length - 1];
     await act(async () => thread.onStarted(thread.id));
     await act(async () => post!({ page: '/cart' }));
     expect(fetcher).toHaveBeenCalledWith(
-      `${SERVER}/api/v1/agents/sessions/${encodeURIComponent(thread.id)}/window`,
+      `${SERVER}/api/v1/agents/${AGENT_UID}/sessions/${encodeURIComponent(thread.id)}/window`,
       expect.objectContaining({ method: 'POST' }),
     );
     // What its code answers comes on the conversation's ui socket, which

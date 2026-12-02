@@ -39,7 +39,8 @@ import {
   agentChoices,
   CHAT_SESSION_ACTIONS,
   IMPORT,
-  redactionsOf,
+  FORK,
+  turnsOfExport,
   SESSION_ACTION_WORDS,
   swapSentence,
 } from '../plugins/chat/sessionActions';
@@ -90,7 +91,7 @@ describe('the agent.session.action point', () => {
       reactor.getContributions(AgentSessionAction).map(entry => entry.value.id),
     ).toEqual([
       'switch-agent',
-      'clone-from-here',
+      'fork',
       'session-rules',
       'export',
       'import',
@@ -98,7 +99,7 @@ describe('the agent.session.action point', () => {
     ]);
     expect(CHAT_SESSION_ACTIONS.map(entry => entry.label)).toEqual([
       'Switch agent…',
-      'Clone from here',
+      'Fork',
       'Rules for this session…',
       'Export',
       'Import…',
@@ -156,20 +157,20 @@ describe('the agent.session.action point', () => {
       sessionActionsFor(entries, session).map(entry => entry.id);
     expect(ids(SESSION)).toEqual([
       'switch-agent',
-      'clone-from-here',
+      'fork',
       'session-rules',
       'export',
       'import',
     ]);
     // A rule is added while a turn runs too: that is when it matters.
     expect(ids({ ...SESSION, turn: 'running' })).toEqual([
-      'clone-from-here',
+      'fork',
       'session-rules',
       'export',
       'import',
     ]);
     expect(ids({ ...SESSION, state: 'paused', held: false })).toEqual([
-      'clone-from-here',
+      'fork',
       'export',
       'import',
       'resume',
@@ -180,15 +181,15 @@ describe('the agent.session.action point', () => {
       'import',
     ]);
     expect(ids({ ...SESSION, state: 'ended' })).toEqual([
-      'clone-from-here',
+      'fork',
       'export',
       'import',
     ]);
     expect(ids(undefined)).toEqual([]);
-    // On a turn's row, Clone from here alone.
+    // Nothing on a turn's row: a fork is of the whole conversation.
     expect(
       sessionActionsFor(entries, SESSION, 'turn').map(entry => entry.id),
-    ).toEqual(['clone-from-here']);
+    ).toEqual([]);
     expect(
       sessionActionsFor(entries, { ...SESSION, turns: 0 }, 'turn'),
     ).toEqual([]);
@@ -211,46 +212,90 @@ describe('the agent.session.action point', () => {
     ).toMatch(/^This conversation was with desk until turn 1;/);
   });
 
-  it('counts a file’s redactions from its session line, and names the deep link’s session', () => {
+  it('counts an export’s turns from its requests with a prompt, and names the deep link’s session', () => {
     expect(
-      redactionsOf(
-        '{"record_type":"session","format":"datalayer-session/1","redactions":2}\n{"record_type":"entry"}',
-      ),
+      turnsOfExport({
+        messages: [
+          {
+            kind: 'request',
+            parts: [
+              { part_kind: 'system-prompt', content: 'Be brief.' },
+              { part_kind: 'user-prompt', content: 'Hi' },
+            ],
+          },
+          {
+            kind: 'response',
+            parts: [{ part_kind: 'text', content: 'Hello.' }],
+          },
+          {
+            kind: 'request',
+            parts: [{ part_kind: 'tool-return', content: '…' }],
+          },
+          {
+            kind: 'request',
+            parts: [{ part_kind: 'user-prompt', content: 'Again' }],
+          },
+        ],
+      }),
     ).toBe(2);
-    expect(redactionsOf('not json')).toBe(0);
+    expect(turnsOfExport({ messages: [] })).toBe(0);
     expect(sessionOfSearch('?session=e67a52b2&x=1')).toBe('e67a52b2');
     expect(sessionOfSearch('?x=1')).toBe('');
     expect(() => sessionOfSearch('?session=no')).toThrow(/names no session/);
   });
 
-  it('imports a file through the page’s picker and opens the new session, or says the page has none', async () => {
+  it('imports an export through the page’s picker under a new uid and opens it, or says the page has none', async () => {
     const said: string[] = [];
     const opened: string[] = [];
-    const client = {
-      importFile: vi.fn(async () => ({
-        uid: '7d2c4b10',
-        turns: 4,
-        redactions: 2,
-      })),
-    } as unknown as React.ComponentProps<
+    const exported = {
+      address: 'A:B',
+      agent_uid: 'A',
+      session_uid: 'B',
+      details: {},
+      revision: 'r1',
+      messages: [
+        {
+          kind: 'request',
+          parts: [{ part_kind: 'user-prompt', content: 'Hi' }],
+        },
+      ],
+      usage: {},
+    };
+    const importConversation = vi.fn(async (uid: string) => ({
+      address: `01M8TC4K0Q6V0Z3S7F6YQ4W1AH:${uid}`,
+      sessionUid: uid,
+    }));
+    const client = { importConversation } as unknown as React.ComponentProps<
       typeof SessionActionsMenu
     >['context']['client'];
     await IMPORT.run(SESSION, {
       client,
       say: sentence => said.push(sentence),
       openThread: uid => opened.push(uid),
-      pickFile: async () => '{"record_type":"session"}\n',
+      pickFile: async () => JSON.stringify(exported),
     });
-    expect(client.importFile).toHaveBeenCalledWith(
-      '{"record_type":"session"}\n',
-    );
-    expect(said).toEqual([SESSION_ACTION_WORDS.imported('7d2c4b10', 4, 2)]);
-    expect(opened).toEqual(['7d2c4b10']);
+    const [uid, body] = importConversation.mock.calls[0] as unknown as [
+      string,
+      unknown,
+    ];
+    expect(uid).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(body).toEqual(exported);
+    expect(said).toEqual([
+      SESSION_ACTION_WORDS.imported(`01M8TC4K0Q6V0Z3S7F6YQ4W1AH:${uid}`, 1),
+    ]);
+    expect(opened).toEqual([uid]);
+    // A file that is no export is said, nothing imported.
+    await IMPORT.run(SESSION, {
+      client,
+      say: sentence => said.push(sentence),
+      pickFile: async () => '{"record_type":"session"}',
+    });
+    expect(said[1]).toMatch(/^The file is not a conversation export: /);
     await IMPORT.run(SESSION, { client, say: sentence => said.push(sentence) });
-    expect(said[1]).toBe(SESSION_ACTION_WORDS.noFilePicker);
+    expect(said[2]).toBe(SESSION_ACTION_WORDS.noFilePicker);
   });
 
-  it('says the state words and where the session comes from, and clones from a turn’s row', async () => {
+  it('says the state words and where the session comes from, and forks the whole from the menu', async () => {
     const reactor = buildReactorFromPlugins([ChatPlugin]);
     await reactor.start();
     const cloned = sessionRowOf({
@@ -270,9 +315,10 @@ describe('the agent.session.action point', () => {
     const said: string[] = [];
     const opened: string[] = [];
     const client = {
-      clone: vi.fn(async () => ({
-        uid: 'c1a9f0e3',
-        state: 'paused',
+      fork: vi.fn(async () => ({
+        address: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH:C1A9F0E3',
+        sessionUid: 'C1A9F0E3',
+        state: 'open',
         turns: 2,
       })),
     } as unknown as React.ComponentProps<
@@ -313,17 +359,18 @@ describe('the agent.session.action point', () => {
       'PausedCloned from e67a52b2 at turn 2',
       'Open · answering',
     ]);
-    // One row of actions: the turn's; none for a row that is no turn.
-    const rows = container.querySelectorAll('[data-turn-actions]');
-    expect(rows).toHaveLength(1);
-    const clone = container.querySelector<HTMLElement>(
-      '[data-turn-action="clone-from-here"]',
-    );
-    await act(async () => clone!.click());
-    await act(async () => undefined);
-    expect(client.clone).toHaveBeenCalledWith(SESSION.uid, { upToTurn: 2 });
-    expect(said).toEqual([SESSION_ACTION_WORDS.cloned(2, 'c1a9f0e3')]);
-    expect(opened).toEqual(['c1a9f0e3']);
+    // No entry sits on a turn's row: a fork is of the whole conversation, from the menu.
+    expect(container.querySelectorAll('[data-turn-actions]')).toHaveLength(0);
+    await FORK.run(SESSION, {
+      client,
+      say: sentence => said.push(sentence),
+      openThread: uid => opened.push(uid),
+    });
+    expect(client.fork).toHaveBeenCalledWith(SESSION.uid);
+    expect(said).toEqual([
+      SESSION_ACTION_WORDS.forked('01M8TC4K0Q6V0Z3S7F6YQ4W1AH:C1A9F0E3'),
+    ]);
+    expect(opened).toEqual(['C1A9F0E3']);
   });
 
   it('draws the picker with the sentence of the pick, and answers the pick or the decline', async () => {
@@ -493,7 +540,7 @@ describe('the agent.session.action point', () => {
     ).map(item => item.dataset.sessionAction);
     // A paused session: no Switch agent; Import, Resume, and the host's entry.
     expect(drawn).toEqual([
-      'clone-from-here',
+      'fork',
       'export',
       'import',
       'resume',
@@ -504,11 +551,7 @@ describe('the agent.session.action point', () => {
     );
     await act(async () => resume!.click());
     await act(async () => undefined);
-    expect(client.resume).toHaveBeenCalledWith(
-      SESSION.uid,
-      SESSION.agent,
-      expect.anything(),
-    );
+    expect(client.resume).toHaveBeenCalledWith(SESSION.uid, expect.anything());
     expect(said).toEqual(['Resumed e67a52b2.']);
     // Drawn again from the runtime, which holds it now.
     expect(client.resume).toHaveBeenCalledTimes(1);

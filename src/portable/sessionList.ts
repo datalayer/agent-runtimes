@@ -5,9 +5,9 @@
 
 /**
  * The person's sessions in one list:
- * on Datalayer (the record, through ai-agents) and on this machine
- * (a local runtime's `GET /api/v1/agents/sessions`, which lists every local
- * session since the file store is one) — grouped by place then application,
+ * on Datalayer (the platform's, through ai-agents) and on this machine
+ * (a local runtime's `GET /api/v1/agents/{agent_uid}/sessions`, one agent's
+ * sessions under its ULID) — grouped by place then application,
  * each row as `agent sessions list` prints it (title, state with the turn
  * phase, agent and harness, turns, lineage, *not held*), filtered by
  * application, state and title, the archived hidden; the person's team runs
@@ -23,6 +23,7 @@
  * @module portable/sessionList
  */
 
+import { AI_AGENTS_SESSIONS_PATH, sessionsPathOf } from './sessions';
 import {
   sessionAgentSaid,
   sessionLineageSaid,
@@ -62,22 +63,25 @@ export function placeLabel(place: SessionPlace): string {
 }
 
 /**
- * Where a session is listed on Datalayer: the record, through ai-agents, for its opener.
+ * Where the caller's sessions are listed on Datalayer, through ai-agents:
+ * the open and paused ones the Operator holds, or the ended ones it keeps
+ * (`?state=ended`), each with its address.
  *
  * @param aiAgentsUrl - ai-agents' base URL.
- * @param openedBy - The person's uid.
+ * @param state - `open`, `paused`, `ended`, or `''` for the open and paused ones.
  *
  * @returns The URL.
  */
 export function datalayerSessionsUrl(
   aiAgentsUrl: string,
-  openedBy: string,
+  state: 'open' | 'paused' | 'ended' | '' = '',
 ): string {
-  return `${aiAgentsUrl.replace(/\/$/, '')}/api/ai-agents/v1/agents/sessions?opened_by=${encodeURIComponent(openedBy)}`;
+  return `${aiAgentsUrl.replace(/\/$/, '')}${AI_AGENTS_SESSIONS_PATH}${state ? `?state=${state}` : ''}`;
 }
 
-/** The session API's list route on a runtime. */
-export const LOCAL_SESSIONS_PATH = '/api/v1/agents/sessions';
+/** The session API's list route of one agent on a runtime: `/api/v1/agents/{agent_uid}/sessions`. */
+export const localSessionsPath = (agentUid: string): string =>
+  sessionsPathOf(agentUid);
 
 /** The application a session belongs to, as the list groups it. */
 export interface SessionApplication {

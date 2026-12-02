@@ -26,6 +26,7 @@
  */
 
 import type { JSX } from 'react';
+import { useAgentUid } from '../../runtimeAgent';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIAMStore } from '@datalayer/core/lib/state/substates/IAMState';
 import { Box } from '@datalayer/primer-addons';
@@ -161,13 +162,21 @@ export function AgentInterfacePage({
    * reaching for the host's server (on a hosted page, the page's own origin).
    */
   const pageServer = agentServerOf(workspace.sandbox, workspace.serverUrl);
+  // The agent's ULID, under which its page's session is addressed; nothing runs until it is known.
+  const pageAgentId = workspace.agentId || app.id;
+  const pageAgentUid = useAgentUid({
+    url: pageServer,
+    agentId: pageAgentId,
+    token: token || undefined,
+  });
   const pageContext = useRef<PageRunContext | null>(null);
   pageContext.current =
-    pageServer === undefined
+    pageServer === undefined || !pageAgentUid || !('agentUid' in pageAgentUid)
       ? null
       : {
           serverUrl: pageServer,
-          agentId: workspace.agentId || app.id,
+          agentId: pageAgentId,
+          agentUid: pageAgentUid.agentUid,
           token: token || undefined,
         };
   const noRuntime = useRef('');

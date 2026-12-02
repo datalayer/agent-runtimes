@@ -91,6 +91,7 @@ describe('window messages', () => {
       };
     const said = await postWindowMessage({
       serverUrl: 'https://shop.example/assistant/',
+      agentUid: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH',
       uid: 'session 1',
       token: 'visit-token',
       data: { page: '/checkout' },
@@ -101,7 +102,7 @@ describe('window messages', () => {
     // What its code answers comes on the ui socket, not in the response.
     expect(said).toBeUndefined();
     expect(asked[0].url).toBe(
-      'https://shop.example/assistant/api/v1/agents/sessions/session%201/window',
+      'https://shop.example/assistant/api/v1/agents/01M8TC4K0Q6V0Z3S7F6YQ4W1AH/sessions/session%201/window',
     );
     expect(asked[0].init.method).toBe('POST');
     expect(asked[0].init.headers).toEqual({
@@ -114,6 +115,7 @@ describe('window messages', () => {
     await expect(
       postWindowMessage({
         serverUrl: 'https://shop.example/assistant',
+        agentUid: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH',
         uid: 's',
         data: 1,
         fetcher: answer(
@@ -132,6 +134,7 @@ describe('window messages', () => {
     await expect(
       postWindowMessage({
         serverUrl: 'https://shop.example/assistant',
+        agentUid: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH',
         uid: 's',
         data: 1,
         fetcher: answer(

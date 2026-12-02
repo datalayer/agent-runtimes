@@ -16,6 +16,7 @@
  */
 
 import type { JSX } from 'react';
+import { useAgentUid } from '../../runtimeAgent';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Heading, Label, Select, Text, TextInput } from '@primer/react';
 import { Box } from '@datalayer/primer-addons';
@@ -209,10 +210,13 @@ function Approvals({ app }: { app: AgentSpec }): JSX.Element {
  */
 export function SessionRules({
   agentServerUrl,
+  agentUid,
   sessionUid,
   token,
 }: {
   agentServerUrl: string;
+  /** The agent's ULID, under which the session is addressed. */
+  agentUid: string;
   sessionUid: string;
   token: string;
 }): JSX.Element {
@@ -224,7 +228,7 @@ export function SessionRules({
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(() => {
     let cancelled = false;
-    readSessionRules(agentServerUrl, token, sessionUid).then(
+    readSessionRules(agentServerUrl, agentUid, token, sessionUid).then(
       value => !cancelled && setInForce(value),
       (error: unknown) =>
         !cancelled &&
@@ -233,7 +237,7 @@ export function SessionRules({
     return () => {
       cancelled = true;
     };
-  }, [agentServerUrl, token, sessionUid]);
+  }, [agentServerUrl, agentUid, token, sessionUid]);
   useEffect(refresh, [refresh]);
   const act = async (work: () => Promise<RulesInForce>) => {
     setBusy(true);
@@ -253,7 +257,7 @@ export function SessionRules({
       return;
     }
     void act(() =>
-      addSessionRule(agentServerUrl, token, sessionUid, rule),
+      addSessionRule(agentServerUrl, agentUid, token, sessionUid, rule),
     ).then(() => setName(''));
   };
   return (
@@ -294,6 +298,7 @@ export function SessionRules({
                   void act(() =>
                     removeSessionRule(
                       agentServerUrl,
+                      agentUid,
                       token,
                       sessionUid,
                       rule.name,
@@ -359,7 +364,13 @@ export function SessionRules({
             title={sessionRuleInWords(rule)}
             onClick={() =>
               void act(() =>
-                addSessionRule(agentServerUrl, token, sessionUid, rule),
+                addSessionRule(
+                  agentServerUrl,
+                  agentUid,
+                  token,
+                  sessionUid,
+                  rule,
+                ),
               )
             }
           >
@@ -404,6 +415,14 @@ export function AgentRulesCard({
     ? agentServerOf(workspace.sandbox, workspace.serverUrl)
     : undefined;
   const sessionUid = sessionUidOf(workspace);
+  // The agent's ULID, under which its session is addressed.
+  const agentUidFound = useAgentUid({
+    url: agentServerUrl,
+    agentId: workspace?.agentId,
+    token,
+  });
+  const agentUid =
+    agentUidFound && 'agentUid' in agentUidFound ? agentUidFound.agentUid : '';
   return (
     <Box data-testid="app-rules" mb={4}>
       <Heading as="h3" sx={{ fontSize: 2, mb: 2 }}>
@@ -437,9 +456,10 @@ export function AgentRulesCard({
         </Text>
       )}
       {signedIn && agentServerUrl ? (
-        sessionUid ? (
+        sessionUid && agentUid ? (
           <SessionRules
             agentServerUrl={agentServerUrl}
+            agentUid={agentUid}
             sessionUid={sessionUid}
             token={token}
           />

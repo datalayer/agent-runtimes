@@ -4,7 +4,7 @@
  */
 
 /**
- * The agent that answers on a runtime, and the session it holds
+ * The agent that answers on a runtime, its ULID, and the sessions it keeps
  * (`agents/runtimeAgent`): what a host asks before it draws an `Agent`
  * in runtime mode, nothing guessed.
  */
@@ -12,13 +12,20 @@
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  NO_SUCH_AGENT,
   OLDER_RUNTIME,
+  readAgentUid,
   readRuntimeSessions,
   runtimeAgentAnswering,
+  runtimeAgentsOf,
+  useAgentUid,
   useRuntimeAgent,
 } from '../runtimeAgent';
 
 afterEach(() => cleanup());
+
+const AGENT_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1AH';
+const OTHER_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1BK';
 
 type Answer = { ok: boolean; status: number; json: () => Promise<unknown> };
 const answer = (status: number, body: unknown = {}): Answer => ({
@@ -27,26 +34,49 @@ const answer = (status: number, body: unknown = {}): Answer => ({
   json: async () => body,
 });
 
+const session = (uid: string, lastActivityAt: string, state = 'open') => ({
+  address: `${AGENT_UID}:${uid}`,
+  agent_uid: AGENT_UID,
+  session_uid: uid,
+  locality: 'cloud',
+  scope: 'ada',
+  title: '',
+  state,
+  turns: 1,
+  usage: {},
+  opened_at: lastActivityAt,
+  last_activity_at: lastActivityAt,
+});
+
+/** A runtime listing `agents`, answering `sessions` under the agent's ULID (or `sessionsStatus`). */
 const runtime = (
-  said: Record<string, unknown> | undefined,
+  agents: unknown[] | undefined,
   sessions: unknown[] = [],
-  heldStatus = 200,
-  agents: unknown[] = [{ id: 'default' }],
+  sessionsStatus = 200,
 ) => {
   const calls: string[] = [];
   const fetcher = (async (url: string) => {
     calls.push(url);
     if (url.endsWith('/api/v1/runtime-agents')) {
-      return answer(200, { agents });
+      return agents === undefined ? answer(503) : answer(200, { agents });
     }
-    if (url.endsWith('/api/v1/runtime/status')) {
-      return said === undefined
-        ? answer(503)
-        : answer(200, { status: 'ok', ...said });
+    if (url.includes(`/api/v1/agents/${AGENT_UID}/sessions`)) {
+      return answer(sessionsStatus, { sessions });
     }
-    return answer(heldStatus, { sessions });
+    return answer(404);
   }) as unknown as typeof fetch;
   return { calls, fetcher };
+};
+
+const DEFAULT = {
+  id: 'default',
+  agent_uid: AGENT_UID,
+  agent_spec_id: 'chat-agent',
+};
+const MARKETER = {
+  id: 'marketer',
+  agent_uid: OTHER_UID,
+  agent_spec_id: 'marketer',
 };
 
 describe('the agent that answers on a runtime', () => {
@@ -58,66 +88,98 @@ describe('the agent that answers on a runtime', () => {
     expect(runtimeAgentAnswering(['a', 'b'], '')).toBe('a');
     expect(runtimeAgentAnswering([], 'crawler')).toBe('');
   });
+
+  it('is listed with its ULID, uppercased, and its agentspec', () => {
+    expect(
+      runtimeAgentsOf({
+        agents: [
+          {
+            id: 'default',
+            agent_uid: AGENT_UID.toLowerCase(),
+            agent_spec_id: 'chat-agent',
+          },
+          { agent_id: 'old' },
+          'not an agent',
+        ],
+      }),
+    ).toEqual([
+      { id: 'default', agentUid: AGENT_UID, agentSpecId: 'chat-agent' },
+      { id: 'old', agentUid: '', agentSpecId: '' },
+    ]);
+    expect(runtimeAgentsOf(null)).toEqual([]);
+  });
+
+  it('says its ULID, or why there is none', async () => {
+    expect(
+      await readAgentUid({
+        baseUrl: 'https://x/rt/',
+        agentId: 'marketer',
+        fetcher: runtime([DEFAULT, MARKETER]).fetcher,
+      }),
+    ).toBe(OTHER_UID);
+    await expect(
+      readAgentUid({
+        baseUrl: 'https://x/rt',
+        agentId: 'crawler',
+        fetcher: runtime([DEFAULT]).fetcher,
+      }),
+    ).rejects.toThrow(NO_SUCH_AGENT('crawler'));
+    await expect(
+      readAgentUid({
+        baseUrl: 'https://x/rt',
+        agentId: 'old',
+        fetcher: runtime([{ id: 'old' }]).fetcher,
+      }),
+    ).rejects.toThrow(OLDER_RUNTIME(''));
+  });
 });
 
-describe('what a runtime says it can do', () => {
-  it('asks nothing else of a runtime that does not say it keeps agent sessions', async () => {
-    const { calls, fetcher } = runtime({ version: '1.5.128' });
+describe('what a runtime keeps of an agent', () => {
+  it('asks nothing more of an agent listed without a ULID: it keeps no sessions', async () => {
+    const { calls, fetcher } = runtime([{ id: 'default' }]);
     expect(
       await readRuntimeSessions({
         baseUrl: 'https://x/rt/',
         token: 'ada',
         fetcher,
       }),
-    ).toEqual({ version: '1.5.128', capable: false, held: '' });
-    expect(calls).toEqual(['https://x/rt/api/v1/runtime/status']);
-    // Its version proves nothing.
-    expect(
-      (
-        await readRuntimeSessions({
-          baseUrl: 'https://x',
-          fetcher: runtime({ version: '9.9.9' }).fetcher,
-        })
-      ).capable,
-    ).toBe(false);
+    ).toEqual({
+      agentId: 'default',
+      agentUid: '',
+      capable: false,
+      held: '',
+      sessions: [],
+    });
+    expect(calls).toEqual(['https://x/rt/api/v1/runtime-agents']);
   });
 
-  it('says the agent session it holds, newest first', async () => {
+  it('says the agent’s sessions under its ULID, the most recently active first', async () => {
     const { calls, fetcher } = runtime(
-      { version: '1.5.120', agent_sessions: true },
+      [DEFAULT, MARKETER],
       [
-        {
-          uid: 's-old',
-          kind: 'runtime-agent',
-          state: 'paused',
-          started_at: '2026-11-10T00:00:00Z',
-        },
-        {
-          uid: 's-new',
-          kind: 'runtime-agent',
-          state: 'open',
-          started_at: '2026-11-11T00:00:00Z',
-        },
-        {
-          uid: 's-app',
-          kind: 'agent',
-          state: 'open',
-          started_at: '2026-11-12T00:00:00Z',
-        },
-        {
-          uid: 's-ended',
-          kind: 'runtime-agent',
-          state: 'ended',
-          started_at: '2026-11-13T00:00:00Z',
-        },
+        session('S-OLD', '2026-11-10T00:00:00Z', 'paused'),
+        session('S-NEW', '2026-11-11T00:00:00Z'),
       ],
     );
-    expect(
-      await readRuntimeSessions({ baseUrl: 'https://x/rt', fetcher }),
-    ).toEqual({ version: '1.5.120', capable: true, held: 's-new' });
+    const said = await readRuntimeSessions({
+      baseUrl: 'https://x/rt',
+      fetcher,
+      token: 'ada',
+    });
+    expect(said).toMatchObject({
+      agentId: 'default',
+      agentUid: AGENT_UID,
+      capable: true,
+      held: 'S-NEW',
+    });
+    expect(said.sessions.map(each => each.sessionUid)).toEqual([
+      'S-NEW',
+      'S-OLD',
+    ]);
+    expect(said.sessions[0].address).toBe(`${AGENT_UID}:S-NEW`);
     expect(calls).toEqual([
-      'https://x/rt/api/v1/runtime/status',
-      'https://x/rt/api/v1/agents/sessions?held=true',
+      'https://x/rt/api/v1/runtime-agents',
+      `https://x/rt/api/v1/agents/${AGENT_UID}/sessions`,
     ]);
   });
 
@@ -127,30 +189,27 @@ describe('what a runtime says it can do', () => {
         baseUrl: 'https://x',
         fetcher: runtime(undefined).fetcher,
       }),
-    ).rejects.toThrow('The runtime did not say what it runs (503).');
+    ).rejects.toThrow('The runtime did not list its agents (503).');
     await expect(
       readRuntimeSessions({
         baseUrl: 'https://x',
-        fetcher: runtime({ agent_sessions: true }, [], 500).fetcher,
+        fetcher: runtime([]).fetcher,
       }),
-    ).rejects.toThrow('did not say which sessions it holds (500)');
+    ).rejects.toThrow('No agent answers on the runtime yet.');
+    await expect(
+      readRuntimeSessions({
+        baseUrl: 'https://x',
+        fetcher: runtime([DEFAULT], [], 500).fetcher,
+      }),
+    ).rejects.toThrow('did not say which sessions it keeps (500)');
   });
 });
 
 describe('useRuntimeAgent', () => {
-  it('says the agent and the session it holds', async () => {
+  it('says the agent, its ULID and the session it keeps', async () => {
     const { fetcher } = runtime(
-      { version: '1.7.3', agent_sessions: true },
-      [
-        {
-          uid: 's-1',
-          kind: 'runtime-agent',
-          state: 'open',
-          started_at: '2026-11-22T00:00:00Z',
-        },
-      ],
-      200,
-      [{ id: 'default' }, { id: 'marketer' }],
+      [DEFAULT, { ...MARKETER, agent_uid: AGENT_UID }],
+      [session('S-1', '2026-11-22T00:00:00Z')],
     );
     const { result } = renderHook(() =>
       useRuntimeAgent({
@@ -162,49 +221,52 @@ describe('useRuntimeAgent', () => {
     await waitFor(() => expect(result.current).toBeDefined());
     expect(result.current).toEqual({
       agentId: 'marketer',
-      thread: { id: 's-1', messages: [], fromRuntime: true },
+      agentUid: AGENT_UID,
+      thread: { id: 'S-1', messages: [], fromRuntime: true },
     });
   });
 
-  it('goes on with the session the host kept, in place of the one held', async () => {
-    const { fetcher } = runtime({ version: '1.7.3', agent_sessions: true }, [
-      { uid: 's-1', kind: 'runtime-agent', state: 'open' },
-    ]);
+  it('goes on with the session the host kept, in place of the most recent', async () => {
+    const { fetcher } = runtime(
+      [DEFAULT],
+      [session('S-1', '2026-11-22T00:00:00Z')],
+    );
     const { result } = renderHook(() =>
       useRuntimeAgent({
         url: 'https://x/rt',
-        resumed: () => 's-kept',
+        resumed: () => 'S-KEPT',
         fetcher,
       }),
     );
     await waitFor(() => expect(result.current).toBeDefined());
     expect(result.current).toMatchObject({
       agentId: 'default',
-      thread: { id: 's-kept' },
+      agentUid: AGENT_UID,
+      thread: { id: 'S-KEPT' },
     });
   });
 
-  it('says a runtime that keeps no agent session, in the host’s words or its own', async () => {
-    const { fetcher } = runtime({ version: '1.5.0' });
+  it('says an agent that keeps no session, in the host’s words or its own', async () => {
+    const { fetcher } = runtime([{ id: 'default' }]);
     const { result } = renderHook(() =>
       useRuntimeAgent({ url: 'https://x/rt', fetcher }),
     );
     await waitFor(() => expect(result.current).toBeDefined());
-    expect(result.current).toEqual({ error: OLDER_RUNTIME('1.5.0') });
+    expect(result.current).toEqual({ error: OLDER_RUNTIME('') });
     const own = renderHook(() =>
       useRuntimeAgent({
         url: 'https://x/rt',
         fetcher,
-        olderRuntime: version => `old ${version}`,
+        olderRuntime: version => `old ${version || 'runtime'}`,
       }),
     );
     await waitFor(() =>
-      expect(own.result.current).toEqual({ error: 'old 1.5.0' }),
+      expect(own.result.current).toEqual({ error: 'old runtime' }),
     );
   });
 
   it('asks again while the runtime comes up, then says why', async () => {
-    const { fetcher, calls } = runtime(undefined, [], 200, []);
+    const { fetcher, calls } = runtime([]);
     const { result } = renderHook(() =>
       useRuntimeAgent({
         url: 'https://x/rt',
@@ -223,9 +285,34 @@ describe('useRuntimeAgent', () => {
   });
 
   it('asks nothing while the runtime has no address', () => {
-    const { fetcher, calls } = runtime({});
+    const { fetcher, calls } = runtime([DEFAULT]);
     const { result } = renderHook(() => useRuntimeAgent({ url: '', fetcher }));
     expect(result.current).toBeUndefined();
     expect(calls).toEqual([]);
+  });
+});
+
+describe('useAgentUid', () => {
+  it('says the agent’s ULID once, or why there is none; nothing without a runtime or an agent', async () => {
+    const { fetcher, calls } = runtime([DEFAULT, MARKETER]);
+    const { result } = renderHook(() =>
+      useAgentUid({ url: 'https://x/rt', agentId: 'marketer', fetcher }),
+    );
+    await waitFor(() =>
+      expect(result.current).toEqual({ agentUid: OTHER_UID }),
+    );
+    expect(calls).toEqual(['https://x/rt/api/v1/runtime-agents']);
+    const refused = renderHook(() =>
+      useAgentUid({ url: 'https://x/rt', agentId: 'crawler', fetcher }),
+    );
+    await waitFor(() =>
+      expect(refused.result.current).toEqual({
+        error: NO_SUCH_AGENT('crawler'),
+      }),
+    );
+    const none = renderHook(() =>
+      useAgentUid({ url: undefined, agentId: 'default', fetcher }),
+    );
+    expect(none.result.current).toBeUndefined();
   });
 });

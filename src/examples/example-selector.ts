@@ -237,6 +237,12 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     'Checkpoint and resume lifecycle for agents.',
   ),
   makeEntry(
+    'AgentSessionsExample',
+    () => import('./AgentSessionsExample'),
+    'Several sessions on one agent: the pane beside its chat — new, switch, rename, fork, export, delete — each addressed <AGENT_ULID>:<SESSION_ULID>.',
+    ['example', 'agent', 'sessions', 'conversation', 'fork'],
+  ),
+  makeEntry(
     'AgentCompactionExample',
     () => import('./AgentCompactionExample'),
     'Set a context token budget and watch history compaction summarize older messages, with live from/to token and timing details.',

@@ -11,7 +11,9 @@
  * storage, under the agent version and the visit its embed token names —
  * the host's server issues the reloaded page a token for the same visit.
  * After the reload, the session is asked for its conversation on the
- * agent-runtimes server that holds it, with that token, and the chat draws
+ * agent-runtimes server that holds it, under its agent's ULID
+ * (`/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages`), with that
+ * token, and the chat draws
  * it again and goes on with it. A session that is gone, or refused, is
  * forgotten and said once; a new one starts.
  *
@@ -28,6 +30,7 @@
 import type { ChatMessage } from '../../types/messages';
 import { windowTurnErrorOf } from '../../chat/base/agentWindow';
 import { messagesOfThread } from '../../portable/thread';
+import { sessionsPathOf } from '../../portable/sessions';
 
 /** Where a visit's session is kept in the host's storage: `<prefix>:<agent>:<version>:<visit>`. */
 export const EMBED_SESSION_KEY_PREFIX = 'datalayer-agent:session';
@@ -155,18 +158,21 @@ export type Reattached =
  */
 export async function reattachSession({
   serverUrl,
+  agentUid,
   uid,
   token,
   fetcher = fetch,
 }: {
   serverUrl: string;
+  /** The agent's ULID, under which the session is addressed. */
+  agentUid: string;
   uid: string;
   token: string;
   fetcher?: typeof fetch;
 }): Promise<Reattached> {
   try {
     const response = await fetcher(
-      `${serverUrl.replace(/\/+$/, '')}/api/v1/agents/sessions/${encodeURIComponent(uid)}/messages`,
+      `${serverUrl.replace(/\/+$/, '')}${sessionsPathOf(agentUid)}/${encodeURIComponent(uid)}/messages`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
     if (!response.ok) {
@@ -178,6 +184,10 @@ export async function reattachSession({
     return { kind: 'gone', uid };
   }
 }
+
+/** Said when a window message is posted before the server has said the agent's ULID, under which its session is addressed. */
+export const AGENT_UID_NOT_YET =
+  "The agent takes a window message once its server has said the agent's uid, under which its session is addressed.";
 
 /** Said when a window message is posted before the conversation has started. */
 export const WINDOW_NOT_YET =
@@ -192,19 +202,22 @@ export const WINDOW_NOT_YET =
  */
 export async function postWindowMessage({
   serverUrl,
+  agentUid,
   uid,
   token,
   data,
   fetcher = fetch,
 }: {
   serverUrl: string;
+  /** The agent's ULID, under which the session is addressed. */
+  agentUid: string;
   uid: string;
   token?: string;
   data: unknown;
   fetcher?: typeof fetch;
 }): Promise<void> {
   const response = await fetcher(
-    `${serverUrl.replace(/\/+$/, '')}/api/v1/agents/sessions/${encodeURIComponent(uid)}/window`,
+    `${serverUrl.replace(/\/+$/, '')}${sessionsPathOf(agentUid)}/${encodeURIComponent(uid)}/window`,
     {
       method: 'POST',
       headers: {

@@ -49,6 +49,7 @@ import {
   useState,
 } from 'react';
 import type { CSSProperties, JSX, ReactNode } from 'react';
+import { readAgentUid, useAgentUid } from '../runtimeAgent';
 import { contribution, definePlugin, type PluginRef } from '@datalayer/reactor';
 import { Text, registerPortalRoot } from '@primer/react';
 import { useIAMStore } from '@datalayer/core/lib/state/substates/IAMState';
@@ -94,6 +95,7 @@ import {
 import { AgentRunProps } from '../core';
 import { embedThemeOverrides, embedThemeStyles } from './embedTheme';
 import {
+  AGENT_UID_NOT_YET,
   WINDOW_NOT_YET,
   embedSessionKey,
   postWindowMessage,
@@ -263,6 +265,8 @@ export type EmbedSession = {
   ready: boolean;
   /** The thread the chat goes on with; none where no session is kept. */
   thread?: ResumedThread;
+  /** The agent's ULID on the server, under which the thread's session is addressed; `''` until the server said it. */
+  agentUid?: string;
   /** Said once, when the session kept is gone: a new one started. */
   said?: string;
 };
@@ -281,15 +285,28 @@ export function useEmbedSession({
   app,
   serverUrl,
   embedToken,
+  agentId,
   resume = true,
 }: {
   app: Pick<AgentSpec, 'id' | 'name' | 'version'>;
   serverUrl?: string;
   embedToken?: string;
+  /** The agent by its name on the server; `default` unsaid, as the chat speaks to it. */
+  agentId?: string;
   resume?: boolean;
 }): EmbedSession {
   const visit = serverUrl && embedToken ? visitOfToken(embedToken) : undefined;
   const key = visit ? embedSessionKey(app.id, app.version, visit) : undefined;
+  // The agent's ULID on the server, under which the kept session is addressed.
+  const agentUidFound = useAgentUid({
+    url: key ? serverUrl : undefined,
+    agentId: agentId?.trim() || 'default',
+    token: embedToken,
+  });
+  const agentUid =
+    agentUidFound && 'agentUid' in agentUidFound ? agentUidFound.agentUid : '';
+  const agentUidRefused =
+    agentUidFound && 'error' in agentUidFound ? agentUidFound.error : '';
   const keeper = useMemo(() => sessionKeeper({ persist: resume }), [resume]);
   // What was found, for the token it was found with: a renewed token asks again.
   const [found, setFound] = useState<{
@@ -299,6 +316,10 @@ export function useEmbedSession({
   }>();
   useEffect(() => {
     if (!key || !serverUrl || !embedToken) {
+      return undefined;
+    }
+    if (!agentUid && !agentUidRefused) {
+      // The agent's ULID is still being asked: nothing to reattach to yet.
       return undefined;
     }
     let cancelled = false;
@@ -319,28 +340,37 @@ export function useEmbedSession({
       fresh();
       return undefined;
     }
-    void reattachSession({ serverUrl, uid: kept, token: embedToken }).then(
-      reattached => {
-        if (cancelled) {
-          return;
-        }
-        if (reattached.kind === 'resumed') {
-          setFound({
-            token: embedToken,
-            thread: { id: kept, messages: reattached.messages, onStarted },
-          });
-          return;
-        }
-        keeper.forget(key);
-        fresh(sessionGoneSentence(app.name));
-      },
-    );
+    if (!agentUid) {
+      // The server did not say the agent's ULID: the kept session cannot be addressed, a new one starts.
+      keeper.forget(key);
+      fresh(sessionGoneSentence(app.name));
+      return undefined;
+    }
+    void reattachSession({
+      serverUrl,
+      agentUid,
+      uid: kept,
+      token: embedToken,
+    }).then(reattached => {
+      if (cancelled) {
+        return;
+      }
+      if (reattached.kind === 'resumed') {
+        setFound({
+          token: embedToken,
+          thread: { id: kept, messages: reattached.messages, onStarted },
+        });
+        return;
+      }
+      keeper.forget(key);
+      fresh(sessionGoneSentence(app.name));
+    });
     return () => {
       cancelled = true;
     };
     // The application's name is only said.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, serverUrl, embedToken, keeper]);
+  }, [key, serverUrl, embedToken, keeper, agentUid, agentUidRefused]);
   if (!key) {
     return { ready: true };
   }
@@ -350,6 +380,7 @@ export function useEmbedSession({
   return {
     ready: true,
     thread: found.thread,
+    agentUid,
     ...(found.said ? { said: found.said } : {}),
   };
 }
@@ -365,16 +396,22 @@ export function useEmbedSession({
 export function useWindowPort({
   serverUrl,
   embedToken,
+  agentId,
   session,
   host,
 }: {
   serverUrl?: string;
   embedToken?: string;
+  /** The agent by its name on the server; `default` unsaid. */
+  agentId?: string;
+  /** The session's agent's ULID is the session's (`agentUid`), read of the server when it is not known yet. */
   session: EmbedSession;
   host?: AgentEmbedHost;
 }): EmbedSession {
   const hostRef = useRef(host);
   hostRef.current = host;
+  // The agent's ULID read for a window message, kept for the next ones.
+  const agentUidRef = useRef('');
   const given = session.thread;
   const uid = useRef<string | undefined>(
     given?.messages.length ? given.id : undefined,
@@ -401,21 +438,41 @@ export function useWindowPort({
     if (!serverUrl || !port) {
       return undefined;
     }
+    const known = session.agentUid;
     port(async data => {
       if (!uid.current) {
         throw new Error(WINDOW_NOT_YET);
+      }
+      // The agent's ULID, under which the session is addressed: the one the
+      // kept session was read under, else asked of the server now.
+      let agentUid = known || agentUidRef.current;
+      if (!agentUid) {
+        try {
+          agentUid = await readAgentUid({
+            baseUrl: serverUrl,
+            agentId: agentId?.trim() || 'default',
+            token: embedToken,
+          });
+        } catch (error) {
+          throw new Error(
+            `${AGENT_UID_NOT_YET} ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error },
+          );
+        }
+        agentUidRef.current = agentUid;
       }
       // What its code answers comes on the ui socket, raised as any
       // window message is (RU-W).
       await postWindowMessage({
         serverUrl,
+        agentUid,
         uid: uid.current,
         ...(embedToken ? { token: embedToken } : {}),
         data,
       });
     });
     return () => port(null);
-  }, [serverUrl, embedToken, host]);
+  }, [serverUrl, embedToken, agentId, host, session.agentUid]);
   return thread ? { ...session, thread } : session;
 }
 
@@ -863,12 +920,14 @@ export function EmbeddedAgent({
     app,
     serverUrl,
     embedToken,
+    agentId,
     resume,
   });
   // Window messages from the page, on the host's own server.
   const session = useWindowPort({
     serverUrl,
     embedToken,
+    agentId,
     session: keptSession,
     host,
   });

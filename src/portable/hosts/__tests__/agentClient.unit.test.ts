@@ -90,7 +90,7 @@ const exchanged = {
     version: 5,
   },
   session_api: {
-    url: `${API}/rt-1/api/v1/agents/sessions`,
+    url: `${API}/rt-1/api/v1/agents/01M8TC4K0Q6V0Z3S7F6YQ4W1AH/sessions`,
     agent: 'agent-desk',
   },
 };
@@ -733,14 +733,19 @@ describe('DevelopmentCredentials', () => {
       't',
       answering(200, {
         deployment: {
-          always_on_record: { agent_id: 'a', url: 'https://rt.example/' },
+          always_on_record: {
+            agent_id: 'a',
+            agent_uid: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH',
+            url: 'https://rt.example/',
+          },
         },
       }),
     ).forTurn(request);
     expect(session).toMatchObject({
       agent: 'a',
       deploymentUid: 'dep-1',
-      sessionApiUrl: 'https://rt.example/api/v1/agents/sessions',
+      sessionApiUrl:
+        'https://rt.example/api/v1/agents/01M8TC4K0Q6V0Z3S7F6YQ4W1AH/sessions',
     });
   });
 });
@@ -751,7 +756,11 @@ describe('a refused turn', () => {
       new Response(
         JSON.stringify({
           deployment: {
-            always_on_record: { agent_id: 'a', url: 'https://run1.example/rt' },
+            always_on_record: {
+              agent_id: 'a',
+              agent_uid: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH',
+              url: 'https://run1.example/rt',
+            },
           },
         }),
         { status: 200 },

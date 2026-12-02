@@ -18,6 +18,8 @@
  * @module agents/agents/sessionRules
  */
 
+import { sessionsPathOf } from '../../portable/sessions';
+
 export const SESSION_RULE_DECISIONS = ['allow', 'ask', 'deny'] as const;
 export type SessionRuleDecision = (typeof SESSION_RULE_DECISIONS)[number];
 
@@ -193,12 +195,13 @@ export function sessionRuleOf(input: {
   };
 }
 
-/** Where the session API answers from, for one session. */
+/** Where the session API answers from, for one session of the agent (its ULID). */
 export const sessionRulesUrl = (
   agentServerUrl: string,
+  agentUid: string,
   sessionUid: string,
 ): string =>
-  `${agentServerUrl}/api/v1/agents/sessions/${encodeURIComponent(sessionUid)}/rules`;
+  `${agentServerUrl}${sessionsPathOf(agentUid)}/${encodeURIComponent(sessionUid)}/rules`;
 
 type Fetch = typeof fetch;
 
@@ -228,45 +231,54 @@ async function answered(
 /** What decides the session now. */
 export async function readSessionRules(
   agentServerUrl: string,
+  agentUid: string,
   token: string,
   sessionUid: string,
   fetcher: Fetch = fetch,
 ): Promise<RulesInForce> {
-  const response = await fetcher(sessionRulesUrl(agentServerUrl, sessionUid), {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const response = await fetcher(
+    sessionRulesUrl(agentServerUrl, agentUid, sessionUid),
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
   return answered(response, 'The rules of the session could not be read');
 }
 
 /** Add or tighten a rule on the session; the runtime answers what is in force now. */
 export async function addSessionRule(
   agentServerUrl: string,
+  agentUid: string,
   token: string,
   sessionUid: string,
   rule: SessionRule,
   fetcher: Fetch = fetch,
 ): Promise<RulesInForce> {
-  const response = await fetcher(sessionRulesUrl(agentServerUrl, sessionUid), {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
+  const response = await fetcher(
+    sessionRulesUrl(agentServerUrl, agentUid, sessionUid),
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(rule),
     },
-    body: JSON.stringify(rule),
-  });
+  );
   return answered(response, 'The rule could not be added');
 }
 
 /** Take a session rule back. */
 export async function removeSessionRule(
   agentServerUrl: string,
+  agentUid: string,
   token: string,
   sessionUid: string,
   name: string,
   fetcher: Fetch = fetch,
 ): Promise<RulesInForce> {
   const response = await fetcher(
-    `${sessionRulesUrl(agentServerUrl, sessionUid)}/${encodeURIComponent(name)}`,
+    `${sessionRulesUrl(agentServerUrl, agentUid, sessionUid)}/${encodeURIComponent(name)}`,
     { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } },
   );
   return answered(response, 'The rule could not be removed');

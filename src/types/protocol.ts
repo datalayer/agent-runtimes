@@ -89,7 +89,7 @@ export interface ProtocolConfig {
    */
   uiFiles?: string;
   /**
-   * The agent's sessions (`…/api/v1/agents/sessions`), each AG-UI thread
+   * The agent's sessions (`…/api/v1/agents/{agent_uid}/sessions`), each AG-UI thread
    * one of them: Stop is its session's (`{agentSessions}/{thread}/stop`). Set
    * for an agent's base agent. The runtime's generic `/ag-ui/terminate`
    * never knew a session's thread, and a deployment's runtime does not

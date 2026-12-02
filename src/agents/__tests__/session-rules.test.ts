@@ -20,6 +20,8 @@ import {
   sessionRulesUrl,
 } from '../agents/sessionRules';
 
+const AGENT_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1AH';
+
 const inForce = {
   uid: 'session-0001',
   harness: null,
@@ -75,14 +77,17 @@ describe('a rule on a running session', () => {
     const read = fakeFetch(200, inForce);
     const got = await readSessionRules(
       'http://rt',
+      AGENT_UID,
       'tok',
       'session 1',
       read.fetcher,
     );
     expect(got.session_rules[0].name).toBe('no sends');
-    expect(read.calls[0].url).toBe(sessionRulesUrl('http://rt', 'session 1'));
+    expect(read.calls[0].url).toBe(
+      sessionRulesUrl('http://rt', AGENT_UID, 'session 1'),
+    );
     expect(read.calls[0].url).toContain(
-      '/api/v1/agents/sessions/session%201/rules',
+      `/api/v1/agents/${AGENT_UID}/sessions/session%201/rules`,
     );
     expect(
       (read.calls[0].init?.headers as Record<string, string>).Authorization,
@@ -91,6 +96,7 @@ describe('a rule on a running session', () => {
     const add = fakeFetch(200, inForce);
     await addSessionRule(
       'http://rt',
+      AGENT_UID,
       'tok',
       's',
       { name: 'no sends', decision: 'deny', classes: ['send'] },
@@ -106,6 +112,7 @@ describe('a rule on a running session', () => {
     const remove = fakeFetch(200, { ...inForce, session_rules: [] });
     const after = await removeSessionRule(
       'http://rt',
+      AGENT_UID,
       'tok',
       's',
       'no sends',
@@ -124,6 +131,7 @@ describe('a rule on a running session', () => {
     await expect(
       addSessionRule(
         'http://rt',
+        AGENT_UID,
         'tok',
         's',
         { name: 'run freely', decision: 'allow', classes: ['execute'] },
