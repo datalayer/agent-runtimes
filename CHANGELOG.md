@@ -9,6 +9,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.12.6** (2 December 2026): a runtime held to its agent's routes (the Anonymous Shared Runtimes, a deployment's runtime) answers `GET /api/v1/runtime-agents`, so a page reads the agent's ULID its sessions are addressed under.
 - **1.12.5** (2 December 2026): a session opened with nothing to say (New in a sessions pane, `agent sessions new`) streams a whole run, started and finished, so a client no longer reads it as cut short.
 - **1.12.4** (2 December 2026): `portable/sessions` imports from `portable/addresses` only what it uses (1.12.3's build stopped on an unused import).
 - **1.12.2** (2 December 2026): the portable hosts entry reads a session's address from `portable/addresses` (which imports nothing) and no longer reaches the sessions client or ChatMessage's type chain; 1.12.1's build stopped there.
