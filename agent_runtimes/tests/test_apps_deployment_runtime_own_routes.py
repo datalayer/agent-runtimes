@@ -55,6 +55,9 @@ OWN = {
     # The chat's reads of its models (ChatView: useConfig, the model list).
     ("GET", "/api/v1/configure"),
     ("GET", "/api/v1/configure/models"),
+    # Its agents' ids and ULIDs, what a session is addressed under (a read;
+    # making an agent, POST, stays refused).
+    ("GET", "/api/v1/runtime-agents"),
     # Its page's plugins (AgentRuntimePlugins).
     ("GET", "/api/v1/agents/{app_id}/plugins/state"),
     ("GET", "/api/v1/agents/{app_id}/plugins/frontend-extensions"),
@@ -301,9 +304,10 @@ def test_the_pod_itself_reaches_every_route_of_a_deployments_runtime(
 ) -> None:
     """The companion (inference token, declared secrets) and the sandbox's MCP proxy calls."""
     assert (
-        TestClient(app, client=OUTSIDE).get("/api/v1/runtime-agents").status_code == 404
+        TestClient(app, client=OUTSIDE).get("/api/v1/runtime/status").status_code
+        == 404
     )
-    assert TestClient(app, client=POD).get("/api/v1/runtime-agents").status_code == 200
+    assert TestClient(app, client=POD).get("/api/v1/runtime/status").status_code == 200
     for method, path in (
         ("PUT", "/api/v1/configure/inference/token"),
         ("POST", "/api/v1/mcp/proxy/x/tools/y"),

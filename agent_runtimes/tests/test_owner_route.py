@@ -504,7 +504,7 @@ def test_the_sandbox_reaches_the_identity_and_the_events_only_while_code_runs(
     outside = TestClient(runtime_app, client=OUTSIDE)
     assert outside.get("/api/v1/owner").status_code == 404
     assert outside.get("/api/v1/owner/events?agent_id=a").status_code == 404
-    assert sandbox.get("/api/v1/runtime-agents").status_code == 404
+    assert sandbox.get("/api/v1/runtime/status").status_code == 404
     assert sandbox.delete("/api/v1/owner/events/evt-1").status_code == 404
     # The Anonymous Shared Runtime answers neither.
     monkeypatch.setenv(ANONYMOUS_SHARED_ENV, "example")

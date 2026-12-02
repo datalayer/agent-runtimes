@@ -147,7 +147,7 @@ def test_a_skill_publishes_through_the_middleware_while_its_code_runs(
     outside = TestClient(runtime_app, client=OUTSIDE).post(ROUTE, json=CONFIRMED)
     assert outside.status_code == 404
     # Only the publication: the Library's other routes stay closed.
-    assert sandbox.get("/api/v1/runtime-agents").status_code == 404
+    assert sandbox.get("/api/v1/runtime/status").status_code == 404
 
 
 def test_no_skill_publishes_the_owners_work_for_somebody_else(
