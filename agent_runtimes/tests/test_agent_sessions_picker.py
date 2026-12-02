@@ -2,20 +2,22 @@
 # Distributed under the terms of the Modified BSD License.
 
 """`agent sessions`: the picker's model, the two places a session lives, the
-files of this machine, a session transferred both ways under one uid, and a
-new session's uid.
+sessions folder of this machine, a session transferred both ways under one
+session uid, and a new session's uid.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_runtimes.agent import picker, transfer
 from agent_runtimes.agent.paused import (
@@ -28,165 +30,91 @@ from agent_runtimes.agent.paused import (
     paused_sessions,
 )
 from agent_runtimes.agent.picker import Picker, listing_json, listing_lines, why_not
-from agent_runtimes.agent.transfer import (
-    OnDatalayer,
-    ThisMachine,
-    TransferRefused,
-    places,
-)
-from agent_runtimes.agents.session_store import INDEX_FILE, FileSessionStore
+from agent_runtimes.agent.transfer import TransferRefused
+from agent_runtimes.sessions import LOCAL, SessionsCapability, local_store
+from agent_runtimes.sessions.agents import kept_agent_uid
+from agent_runtimes.sessions.places import LocalPlace
+from agent_runtimes.tests.test_app_sessions import UIDS, uid
 from agent_runtimes.utils.ulid import is_ulid, new_ulid
 
 NOW = datetime(2026, 11, 11, 12, 0, tzinfo=timezone.utc)
 
 
+def _answer(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
+    return ModelResponse(parts=[TextPart("Hello Ada.")])
+
+
 def _kept(
-    store: FileSessionStore,
-    uid: str,
+    root: Path,
+    name: str,
     state: str = "paused",
     agent: str = "chat-agent",
-) -> None:
-    entries: List[Dict[str, Any]] = [
-        {
-            "kind": "session",
-            "summary": "A session started",
-            "payload": {
-                "agentspec": agent,
-                "state": "open",
+    **details: Any,
+) -> str:
+    """A session of a local agent in its files, one turn said; its address."""
+    agent_uid = kept_agent_uid(agent, root)
+    sessions = SessionsCapability(
+        agent_uid, store=local_store(agent_uid, root), locality=LOCAL, agent_spec_id=agent
+    )
+    Agent(FunctionModel(_answer), capabilities=[sessions])
+    opened = asyncio.run(
+        sessions.open(scope="local", title=f"Title of {name}", session_uid=uid(name))
+    )
+    asyncio.run(sessions.run(opened.address, "My name is Ada."))
+    asyncio.run(
+        sessions.set_details(
+            uid(name),
+            **{
+                "state": state,
                 "agent": agent,
-                "title": f"Title of {uid}",
+                "kind": "runtime-agent",
+                "instance": {"agentspec_uid": f"agent:{agent}"},
                 "runs_on": {"kind": "runtime", "uid": "local"},
+                **details,
             },
-        },
-        {
-            "kind": "turn",
-            "summary": "My name is Ada.",
-            "payload": {
-                "asked": "My name is Ada.",
-                "answered": "Hello Ada.",
-                "api_key": "sk-secret",
-            },
-        },
-    ]
-    if state != "open":
-        entries.append({"kind": state, "summary": state, "payload": {"state": state}})
-    asyncio.run(store.append(uid, entries, agentspec_uid=f"agent:{agent}", opened_by=""))
+        )
+    )
+    return opened.address
 
 
-class Record:
-    """The account's record on Datalayer, standing in for ai-agents."""
-
-    def __init__(self) -> None:
-        self.entries: Dict[str, List[Dict[str, Any]]] = {}
-        self.writes: List[Dict[str, Any]] = []
-
-    async def read(self, uid: str, token: str) -> List[Dict[str, Any]]:
-        assert token == "the-token"
-        return [dict(entry) for entry in self.entries.get(uid, [])]
-
-    async def write(self, token: str, body: Dict[str, Any]) -> None:
-        assert token == "the-token"
-        self.writes.append(body)
-        for entry in body["entries"]:
-            self.entries.setdefault(body["session_uid"], []).append(
-                {
-                    **entry,
-                    "agentspec_uid": body["agentspec_uid"],
-                    "session_uid": body["session_uid"],
-                    "version": body["version"],
-                    "opened_by": "ada",
-                    "created_at": "2026-11-11T10:00:00Z",
-                }
-            )
+def named(rows: List[Paused]) -> Dict[str, Paused]:
+    """The rows by the names the test gave their uids."""
+    names = {value: key for key, value in UIDS.items()}
+    return {names.get(row.uid, row.uid): row for row in rows}
 
 
 @pytest.fixture()
-def files(tmp_path: Path) -> FileSessionStore:
-    return FileSessionStore(root=tmp_path / "sessions")
+def files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = tmp_path / "sessions"
+    monkeypatch.setenv("AGENT_RUNTIMES_SESSIONS_PATH", str(root))
+    return root
 
 
-def _move(
-    uid: str, to: str, files: FileSessionStore, record: Record, **more: Any
-) -> Any:
-    source, destination = places(
-        to, "the-token", store=files, reader=record.read, writer=record.write
-    )
-    return asyncio.run(
-        transfer.transfer(
-            uid,
-            source=source,
-            destination=destination,
-            by="ada",
-            catalogue_agent=lambda agent: agent == "chat-agent",
-            **more,
-        )
-    )
-
-
-# --- the files of this machine ------------------------------------------------------
-
-
-def test_a_local_session_is_a_folder_named_by_its_uid_with_an_index(
-    files: FileSessionStore,
-) -> None:
-    uid = new_ulid()
-    _kept(files, uid)
-    assert (files.root / uid / "entries.jsonl").is_file()
-    [described] = files.described()
-    assert (described["uid"], described["state"], described["turns"]) == (
-        uid,
-        "paused",
-        1,
-    )
-    # The index says what a listing says, and is what the next listing reads.
-    index = json.loads((files.root / INDEX_FILE).read_text())
-    assert index["sessions"][uid]["session"]["uid"] == uid
-    index["sessions"][uid]["session"]["title"] = "From the index"
-    (files.root / INDEX_FILE).write_text(json.dumps(index))
-    assert files.described()[0]["title"] == "From the index"
-    # A session whose file changed is read again, and the index written.
-    asyncio.run(
-        files.append(
-            uid, [{"kind": "ended", "summary": "", "payload": {"state": "ended"}}]
-        )
-    )
-    assert files.described()[0]["state"] == "ended"
-    assert files.described()[0]["title"] == f"Title of {uid}"
-    # Deleted for good: its folder, and its line of the index at the next listing.
-    assert files.delete(uid) is True and files.delete(uid) is False
-    assert files.described() == []
-    assert json.loads((files.root / INDEX_FILE).read_text())["sessions"] == {}
-    # Never anything outside the store.
-    assert files.delete("../elsewhere") is False
+# --- the sessions folder of this machine ---------------------------------------------
 
 
 def test_the_default_place_is_the_home_folder_and_a_variable_names_another(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from agent_runtimes.agents import session_store
+    from agent_runtimes.sessions import stores
 
     assert (
-        session_store.DEFAULT_SESSIONS_PATH == Path.home() / ".datalayer" / "sessions"
+        stores.DEFAULT_SESSIONS_PATH
+        == Path.home() / ".datalayer" / "agent-runtimes" / "sessions"
     )
-    monkeypatch.setenv(session_store.SESSIONS_PATH_VARIABLE, str(tmp_path / "other"))
-    assert FileSessionStore().root == tmp_path / "other"
-    monkeypatch.delenv(session_store.SESSIONS_PATH_VARIABLE)
-    assert FileSessionStore().root == session_store.DEFAULT_SESSIONS_PATH
-
-
-def test_a_runtime_on_this_machine_keeps_its_sessions_in_files() -> None:
-    from agent_runtimes.chat import cli
-
-    source = Path(cli.__file__).read_text()
-    assert '_os.environ.setdefault(STORE_VARIABLE, "file")' in source
+    monkeypatch.setenv(stores.SESSIONS_PATH_VARIABLE, str(tmp_path / "other"))
+    assert stores.sessions_root() == tmp_path / "other"
+    # A local agent's sessions: one folder, named by its ULID.
+    assert local_store(uid("an-agent")).folder == tmp_path / "other" / uid("an-agent")
+    monkeypatch.delenv(stores.SESSIONS_PATH_VARIABLE)
+    assert stores.sessions_root() == stores.DEFAULT_SESSIONS_PATH
 
 
 # --- the picker ------------------------------------------------------------------
 
 
-def _rows(files: FileSessionStore) -> List[Paused]:
+def _rows(files: Path) -> List[Paused]:
     _kept(files, "local-paused", "paused")
-    _kept(files, "local-ended", "ended")
     _kept(files, "local-open", "open", agent="marketer")
 
     def cloud(token: str) -> Dict[str, Any]:
@@ -202,7 +130,8 @@ def _rows(files: FileSessionStore) -> List[Paused]:
             ],
             "sessions": [
                 {
-                    "uid": "cloud-agent",
+                    "uid": uid("cloud-agent"),
+                    "agent_uid": uid("the-cloud-agent"),
                     "agentspec_uid": "agent:marketer",
                     "state": "paused",
                     "agent": "default",
@@ -211,7 +140,8 @@ def _rows(files: FileSessionStore) -> List[Paused]:
                     "started_at": "2026-11-11T09:00:00+00:00",
                 },
                 {
-                    "uid": "cloud-deployed",
+                    "uid": uid("cloud-deployed"),
+                    "agent_uid": uid("the-desk-agent"),
                     "agentspec_uid": "app-1",
                     "deployment_uid": "dep-1",
                     "state": "open",
@@ -224,7 +154,7 @@ def _rows(files: FileSessionStore) -> List[Paused]:
 
     return paused_sessions(
         token="the-token",
-        store=files,
+        root=files,
         asker=cloud,
         say=lambda line: None,
         names={},
@@ -232,24 +162,20 @@ def _rows(files: FileSessionStore) -> List[Paused]:
     )
 
 
-def test_two_groups_every_state_and_a_filter(files: FileSessionStore) -> None:
+def test_two_groups_every_state_and_a_filter(files: Path) -> None:
     rows = _rows(files)
     model = Picker(rows, now=NOW)
     groups = dict(model.groups())
-    assert {row.uid for row in groups["local"]} == {
-        "local-paused",
-        "local-ended",
-        "local-open",
-    }
-    assert [row.uid for row in groups["cloud"]] == ["cloud-agent", "cloud-deployed"]
+    assert set(named(groups["local"])) == {"local-paused", "local-open"}
+    assert list(named(groups["cloud"])) == ["cloud-agent", "cloud-deployed"]
     drawn = [line for _, line in model.lines()]
     # What is typed first, then each place with its count and, under its
     # title, how it keeps its sessions — the place not named again.
     assert drawn[0] == "Type to filter."
-    assert "On this machine (3)" in drawn and "On Datalayer (2)" in drawn
-    assert drawn.index("On this machine (3)") < drawn.index("On Datalayer (2)")
+    assert "On this machine (2)" in drawn and "On Datalayer (2)" in drawn
+    assert drawn.index("On this machine (2)") < drawn.index("On Datalayer (2)")
     for place, title in (
-        (ON_THIS_MACHINE, "On this machine (3)"),
+        (ON_THIS_MACHINE, "On this machine (2)"),
         (ON_DATALAYER, "On Datalayer (2)"),
     ):
         under = drawn[drawn.index(title) + 1 :]
@@ -276,19 +202,18 @@ def test_two_groups_every_state_and_a_filter(files: FileSessionStore) -> None:
         assert word in picker.LEGEND
     # A row says its uid, state, kind, name, turns, when and title.
     line = picker.row_line(groups["cloud"][0], NOW)
-    assert (
-        line
-        == "cloud-agent  paused  runtime  default  4 turns  3 hours ago  — The autumn campaign"
+    assert line == (
+        f"{uid('cloud-agent')}  paused  runtime  default  4 turns  3 hours ago  — The autumn campaign"
     )
     # Typing filters; a number chooses a row; arrows move.
     model.type("autumn")
-    assert [row.uid for row in model.visible()] == ["cloud-agent"]
+    assert list(named(model.visible())) == ["cloud-agent"]
     model.erase()
     for _ in "autum":
         model.erase()
-    assert len(model.visible()) == 5
-    model.type("4")
-    assert model.highlighted() is model.visible()[3]
+    assert len(model.visible()) == 4
+    model.type("3")
+    assert model.highlighted() is model.visible()[2]
     model.erase()
     model.move(1)
     assert model.highlighted() is model.visible()[1]
@@ -296,20 +221,12 @@ def test_two_groups_every_state_and_a_filter(files: FileSessionStore) -> None:
     assert model.highlighted() is model.visible()[-1]
 
 
-def test_an_action_applies_or_says_why_not(files: FileSessionStore) -> None:
-    by_uid = {row.uid: row for row in _rows(files)}
-    paused_here, ended, open_here = (
-        by_uid["local-paused"],
-        by_uid["local-ended"],
-        by_uid["local-open"],
-    )
+def test_an_action_applies_or_says_why_not(files: Path) -> None:
+    by_uid = named(_rows(files))
+    paused_here, open_here = by_uid["local-paused"], by_uid["local-open"]
     cloud, deployed = by_uid["cloud-agent"], by_uid["cloud-deployed"]
     for action in ("resume", "end", "transfer", "export", "delete", "start_over"):
         assert why_not(action, paused_here) == ""
-    assert why_not("resume", ended) == (
-        "Session local-ended ended; an ended session is not resumed — clone it to go on "
-        "from it (`agent sessions clone local-ended`), or start over."
-    )
     assert "nothing to pause" in why_not("pause", paused_here)
     assert "pause it there, with /pause" in why_not("pause", open_here)
     assert "not signed in" in why_not("transfer", paused_here, signed_in=False)
@@ -324,15 +241,15 @@ def test_an_action_applies_or_says_why_not(files: FileSessionStore) -> None:
     assert "opened at its address" in why_not("start_over", deployed)
     assert why_not("transfer", cloud) == "" and why_not("start_over", cloud) == ""
     # The model says why, and answers nothing to do.
-    model = Picker([ended])
-    assert model.act("resume") is None and "ended" in model.said
+    model = Picker([open_here])
+    assert model.act("pause") is None and "pause it there, with /pause" in model.said
     assert Picker([paused_here]).act("resume") == ("resume", paused_here)
 
 
-def test_without_a_terminal_the_two_groups_are_printed(files: FileSessionStore) -> None:
+def test_without_a_terminal_the_two_groups_are_printed(files: Path) -> None:
     rows = _rows(files)
     lines = listing_lines(rows, signed_in=True, now=NOW)
-    assert lines[0] == "On this machine (3)" and "On Datalayer (2)" in lines
+    assert lines[0] == "On this machine (2)" and "On Datalayer (2)" in lines
     # Each group is a markdown table: a header, its separator, one line a session.
     assert (
         lines[3].split()
@@ -343,7 +260,10 @@ def test_without_a_terminal_the_two_groups_are_printed(files: FileSessionStore) 
     assert lines[1] == MANAGED_BY_PLACE[ON_THIS_MACHINE]
     assert lines[lines.index("On Datalayer (2)") + 1] == MANAGED_BY_PLACE[ON_DATALAYER]
     said = listing_json(rows, signed_in=True)
-    assert [row["uid"] for row in said["cloud"]] == ["cloud-agent", "cloud-deployed"]
+    assert [row["uid"] for row in said["cloud"]] == [
+        uid("cloud-agent"),
+        uid("cloud-deployed"),
+    ]
     assert {
         "uid",
         "state",
@@ -363,15 +283,17 @@ def test_without_a_terminal_the_two_groups_are_printed(files: FileSessionStore) 
 
 
 def test_the_picker_in_a_terminal_answers_the_key_pressed(
-    files: FileSessionStore,
+    files: Path,
 ) -> None:
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    rows = [row for row in _rows(files) if row.uid in ("local-paused", "cloud-agent")]
+    rows = [
+        row for row in _rows(files) if row.uid in (uid("local-paused"), uid("cloud-agent"))
+    ]
     # As drawn: this machine's first.
     rows = Picker(rows).visible()
-    assert [row.uid for row in rows] == ["local-paused", "cloud-agent"]
+    assert list(named(rows)) == ["local-paused", "cloud-agent"]
     with create_pipe_input() as keys:
         # Down to the second row, then Enter: it is resumed.
         keys.send_text("\x1b[B\r")
@@ -393,10 +315,10 @@ def test_the_picker_in_a_terminal_answers_the_key_pressed(
 
 def _many(here: int, there: int) -> List[Paused]:
     return [
-        Paused(f"here-{n}", "runtime-agent", "chat-agent", "T", ON_THIS_MACHINE, "file", "")
+        Paused(f"here-{n}", "runtime-agent", "chat-agent", "T", ON_THIS_MACHINE, "")
         for n in range(here)
     ] + [
-        Paused(f"there-{n}", "runtime-agent", "chat-agent", "T", ON_DATALAYER, "record", "")
+        Paused(f"there-{n}", "runtime-agent", "chat-agent", "T", ON_DATALAYER, "")
         for n in range(there)
     ]
 
@@ -503,23 +425,25 @@ def test_what_resumes_and_what_starts_over() -> None:
     from agent_runtimes.commands.sessions import resume_command, start_over_command
 
     agent = Paused(
-        "01M7AGENT",
+        uid("a-session"),
         "runtime-agent",
         "default",
         "T",
         "cloud",
-        "record",
         "",
+        agent_uid=uid("an-agent"),
         agentspec_uid="agent:marketer",
     )
-    assert resume_command(agent) == ["--resume", "01M7AGENT"]
+    # Resumed by its address.
+    assert resume_command(agent) == [
+        "--resume",
+        f"{uid('an-agent')}:{uid('a-session')}",
+    ]
     assert start_over_command(
-        Paused("u", "runtime-agent", "chat-agent", "T", "local", "file", "")
+        Paused("u", "runtime-agent", "chat-agent", "T", "local", "")
     ) == ["-a", "chat-agent", "--local"]
     assert start_over_command(
-        Paused(
-            "u", "agent", "decide", "T", "cloud", "record", "", agentspec_uid="decide"
-        )
+        Paused("u", "agent", "decide", "T", "cloud", "", agentspec_uid="decide")
     ) == ["specs", "run", "decide", "--cloud"]
 
 
@@ -532,159 +456,102 @@ def test_resume_alone_opens_the_picker_and_a_uid_names_a_session() -> None:
     assert resume_alone(["-c"]) == ["-c"]
 
 
-# --- a session transferred, both ways, under one uid --------------------------------
+# --- a session transferred, both ways, under one session uid -------------------------
 
 
-def test_a_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
-    files: FileSessionStore,
+def _datalayer() -> LocalPlace:
+    """The agent of the same agentspec on Datalayer: a place of its own."""
+    return LocalPlace(uid("the-cloud-agent"), agent_spec_id="chat-agent", where="cloud")
+
+
+def _move(address: str, source: Any, destination: Any, **more: Any) -> Any:
+    return asyncio.run(
+        transfer.transfer(address, source=source, destination=destination, **more)
+    )
+
+
+def test_a_session_uid_stays_the_same_from_this_machine_to_datalayer_and_back(
+    files: Path,
 ) -> None:
-    record = Record()
-    uid = new_ulid()
-    _kept(files, uid)
+    address = _kept(files, "to-and-fro")
+    here = LocalPlace(kept_agent_uid("chat-agent", files), agent_spec_id="chat-agent")
+    there = _datalayer()
     asked: List[str] = []
 
     def yes(question: str) -> bool:
         asked.append(question)
         return True
 
-    done = _move(uid, "cloud", files, record, confirm=yes)
-    assert (done.uid, done.to, done.turns, done.returned) == (uid, "cloud", 1, False)
+    done = _move(address, here, there, confirm=yes)
+    to_address = f"{uid('the-cloud-agent')}:{uid('to-and-fro')}"
+    assert (done.uid, done.to, done.turns, done.messages) == (
+        uid("to-and-fro"),
+        "cloud",
+        1,
+        2,
+    )
+    assert (done.from_address, done.to_address) == (address, to_address)
     # Asked once, naming what is sent.
-    assert len(asked) == 1 and f"Transfer session {uid} to Datalayer?" in asked[0]
-    assert "its conversation and its record (1 turn" in asked[0]
-    # On Datalayer under the same uid, paused, its conversation there, credentials redacted.
-    there = asyncio.run(
-        OnDatalayer("the-token", record.read, record.write).entries(uid)
+    assert len(asked) == 1 and f"Transfer session {address} to Datalayer?" in asked[0]
+    assert "its conversation (1 turn, 2 messages)" in asked[0]
+    assert done.said == (
+        f"Transferred {address} to Datalayer as {to_address}: 1 turn, 2 messages. "
+        "It lives on Datalayer now, under the same session uid, and is gone from this machine."
     )
-    assert [entry["kind"] for entry in there] == ["session", "turn", "paused", "paused"]
-    assert there[1]["payload"]["asked"] == "My name is Ada."
-    assert "sk-secret" not in json.dumps(there) and done.redactions == 1
-    assert there[-1]["payload"]["transferred_from"] == "local"
-    assert record.writes[0]["agentspec_uid"] == "agent:chat-agent"
-    # Ended here, saying where it went: not resumed twice.
-    here = asyncio.run(ThisMachine(files).entries(uid))
-    assert here[-1]["kind"] == "ended"
-    assert here[-1]["payload"] == {"state": "ended", "transferred_to": "cloud"}
-    with pytest.raises(TransferRefused, match="was transferred to Datalayer already"):
-        _move(uid, "cloud", files, record)
-
-    # It goes on there: a turn, then paused again.
-    asyncio.run(
-        record.write(
-            "the-token",
-            {
-                "agentspec_uid": "agent:chat-agent",
-                "session_uid": uid,
-                "version": 0,
-                "entries": [
-                    {
-                        "kind": "session",
-                        "summary": "resumed",
-                        "payload": {"state": "open", "resumed": True},
-                    },
-                    {
-                        "kind": "turn",
-                        "summary": "And I sell tea.",
-                        "payload": {"asked": "And I sell tea.", "answered": "Noted."},
-                    },
-                    {
-                        "kind": "paused",
-                        "summary": "paused",
-                        "payload": {"state": "paused"},
-                    },
-                ],
-            },
-        )
+    # There under the same session uid, paused, its conversation with it; gone from here.
+    kept = asyncio.run(there.get(uid("to-and-fro")))
+    assert (kept["state"], kept["turns"], kept["title"]) == (
+        "paused",
+        1,
+        "Title of to-and-fro",
     )
-    back = _move(uid, "local", files, record)
-    assert (back.uid, back.to, back.returned) == (uid, "local", True)
-    # The same folder, the same uid: what was new is carried, and it is paused here again.
-    [described] = [session for session in files.described() if session["uid"] == uid]
-    assert (described["state"], described["turns"]) == ("paused", 2)
-    kinds = [entry["kind"] for entry in asyncio.run(ThisMachine(files).entries(uid))]
-    assert kinds.count("turn") == 2 and kinds[-1] == "paused"
-    # And ended on Datalayer, saying it came back.
-    assert record.entries[uid][-1]["payload"] == {
-        "state": "ended",
-        "transferred_to": "local",
-    }
-    # Once more to Datalayer: still the same uid, only the new entries sent.
-    again = _move(uid, "cloud", files, record)
-    assert again.uid == uid and again.returned is True and again.entries == 0
+    with pytest.raises(TransferRefused, match="is kept here"):
+        _move(address, here, there)
+    # And back: the same session uid, under this machine's agent again.
+    back = _move(to_address, there, here)
+    assert (back.uid, back.to, back.to_address) == (uid("to-and-fro"), "local", address)
+    assert asyncio.run(here.get(uid("to-and-fro")))["turns"] == 1
+    assert asyncio.run(there.list()) == []
 
 
-def test_a_transfer_is_refused_in_a_sentence(files: FileSessionStore) -> None:
-    record = Record()
-    with pytest.raises(TransferRefused, match="You are not signed in"):
-        places("cloud", "")
-    with pytest.raises(TransferRefused, match="to `cloud` or to `local`"):
-        places("elsewhere", "the-token")
-    with pytest.raises(TransferRefused, match="There is no session nowhere"):
-        _move("nowhere", "cloud", files, record)
-    _kept(files, "is-open-0001", "open")
+def test_a_transfer_is_refused_in_a_sentence(files: Path) -> None:
+    here = LocalPlace(kept_agent_uid("chat-agent", files), agent_spec_id="chat-agent")
+    there = _datalayer()
+    with pytest.raises(TransferRefused, match="is kept here"):
+        _move(f"{here.agent_uid}:{uid('nowhere')}", here, there)
+    with pytest.raises(TransferRefused, match="is not a session of agent"):
+        _move(f"{new_ulid()}:{uid('nowhere')}", here, there)
+    opened = _kept(files, "is-open", "open")
     with pytest.raises(TransferRefused, match="is open: pause it first"):
-        _move("is-open-0001", "cloud", files, record)
-    _kept(files, "is-ended-001", "ended")
-    with pytest.raises(TransferRefused, match="an ended session is not transferred"):
-        _move("is-ended-001", "cloud", files, record)
-    # An agent a runtime on Datalayer cannot start.
-    _kept(files, "own-agent-01", "paused", agent="my-own-agent")
-    with pytest.raises(TransferRefused, match="not an agentspec of the catalogue"):
-        _move("own-agent-01", "cloud", files, record)
-    # A uid the other place keeps as another session.
-    _kept(files, "taken-000001", "paused")
-    record.entries["taken-000001"] = [
-        {
-            "kind": "session",
-            "payload": {"state": "open"},
-            "agentspec_uid": "agent:chat-agent",
-        }
-    ]
-    with pytest.raises(
-        TransferRefused,
-        match="keeps a session taken-000001 already, and it is not this one",
-    ):
-        _move("taken-000001", "cloud", files, record)
+        _move(opened, here, there)
+    # A session the other place keeps already under its session uid.
+    taken = _kept(files, "taken")
+    asyncio.run(there.import_(uid("taken"), asyncio.run(here.export(uid("taken")))))
+    with pytest.raises(TransferRefused, match="was not transferred to Datalayer"):
+        _move(taken, here, there)
     # A deployment's session belongs to its deployment.
-    record.entries["deployed-0001"] = [
-        {
-            "kind": "session",
-            "payload": {"state": "open", "agent": "desk"},
-            "agentspec_uid": "app-1",
-            "deployment_uid": "dep-1",
-        },
-        {"kind": "paused", "payload": {"state": "paused"}},
-    ]
-    with pytest.raises(TransferRefused, match="belongs to its deployment"):
-        _move("deployed-0001", "local", files, record)
-    # Declined when asked: nothing is written.
-    _kept(files, "declined-001", "paused")
-    with pytest.raises(TransferRefused, match="nothing was sent"):
-        _move("declined-001", "cloud", files, record, confirm=lambda question: False)
-    assert "declined-001" not in record.entries
-    assert (
-        asyncio.run(ThisMachine(files).entries("declined-001"))[-1]["kind"] == "paused"
+    deployed = _kept(
+        files, "deployed", instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1"}
     )
-
-
-def test_agent_sessions_transfer_asks_unless_yes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from agent_runtimes.agent import launch
-    from agent_runtimes.commands import sessions as command
-
-    monkeypatch.setattr(launch, "interactive", lambda: False)
-    with pytest.raises(
-        command.SessionsRefused, match="say `--yes` where nobody can be asked"
-    ):
-        command.transfer_session("u", "cloud", "the-token", yes=False)
+    with pytest.raises(TransferRefused, match="belongs to its deployment"):
+        _move(deployed, here, there)
+    # A seat of a team run goes on with its run.
+    seat = _kept(files, "seat", runs_on={"kind": "team_run", "execution_id": "exec_1"})
+    with pytest.raises(TransferRefused, match="a seat of a team run"):
+        _move(seat, here, there)
+    # Declined when asked: nothing is written.
+    declined = _kept(files, "declined")
+    with pytest.raises(TransferRefused, match="nothing was sent"):
+        _move(declined, here, there, confirm=lambda question: False)
+    assert asyncio.run(there.list()) == [asyncio.run(there.get(uid("taken")))]
+    assert asyncio.run(here.get(uid("declined")))["state"] == "paused"
 
 
 # --- a new session's uid ---------------------------------------------------------------
 
 
 def test_a_new_sessions_uid_is_a_ulid_wherever_it_is_minted() -> None:
-    from agent_runtimes.agents.sessions import SESSION_UID, new_session_uid
+    from agent_runtimes.agents.sessions import new_session_uid
     from agent_runtimes.transports.clients.ag_ui_client import AGUIConversation
 
     first, second = new_session_uid(), new_session_uid()
@@ -696,123 +563,87 @@ def test_a_new_sessions_uid_is_a_ulid_wherever_it_is_minted() -> None:
     assert is_ulid(conversation.thread_id)
     conversation.clear()
     assert is_ulid(conversation.thread_id)
-    # An agent's session opened in this process (a terminal, a test),
-    # named by nobody.
-    from agent_runtimes.agents import AgentspecHost, Agent
-    from agent_runtimes.agents.session import MemoryChannel
-
-    host = AgentspecHost(Agent(id="desk", extends="chat-agent"), MemoryChannel())
-    try:
-        assert is_ulid(host._session().uid)
-    finally:
-        host.dispose()
-    # The shapes minted before are still session uids, and so is a ULID.
-    for uid in (
-        first,
-        "f857341d" * 4,
-        "79787ffc-4685-4915-b511-23b9b9c3525d",
-        "whatsapp-0a1b2c3d",
-    ):
-        assert SESSION_UID.match(uid)
-    assert not is_ulid("f857341d" * 4)
-    source = Path(__file__).parents[1].joinpath("agents", "sessions.py").read_text()
-    # A session opened, a clone and an import each mint one.
-    assert source.count("new_session_uid()") >= 4
+    # Nothing else is a session uid: the shapes minted before are refused.
+    for before in ("f857341d" * 4, "79787ffc-4685-4915-b511-23b9b9c3525d", "session-0001"):
+        assert not is_ulid(before)
 
 
 # --- delete, on this machine and on Datalayer ----------------------------------------
 
 
 def test_a_session_is_deleted_where_it_is_kept(
-    files: FileSessionStore, monkeypatch: pytest.MonkeyPatch
+    files: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import httpx
 
-    from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
-    from agent_runtimes.agents import session_store
+    from agent_runtimes.agent import cloud_sessions
     from agent_runtimes.commands import sessions as command
 
-    monkeypatch.setenv(session_store.SESSIONS_PATH_VARIABLE, str(files.root))
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "http://ai-agents.test")
-    _kept(files, "here-1")
+    monkeypatch.delenv("AGENT_RUNTIMES_URL", raising=False)
+    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "http://runtimes.test")
+    address = _kept(files, "here-1")
     asked: List[Any] = []
 
-    def ai_agents(request: httpx.Request) -> httpx.Response:
+    def runtimes(request: httpx.Request) -> httpx.Response:
         asked.append(
             (request.method, request.url.path, request.headers["authorization"])
         )
-        uid = request.url.path.rsplit("/", 1)[-1]
-        if uid == "cloud-open":
-            return httpx.Response(
-                409,
-                json={
-                    "detail": f"Session {uid} is open: a runtime holds it. Pause it or end it first, then delete it."
-                },
-            )
-        if uid == "somebody-elses":
-            return httpx.Response(404, json={"detail": f"You had no session {uid}."})
+        session_uid = request.url.path.rsplit("/", 1)[-1]
+        if session_uid == uid("somebody-elses"):
+            return httpx.Response(404, json={"detail": "No such session."})
         return httpx.Response(
             200,
             json={
-                "success": True,
-                "uid": uid,
-                "deleted": {"conversations": 1, "entries": 3},
+                "session": {
+                    "session_uid": session_uid,
+                    "agent_uid": uid("the-cloud-agent"),
+                    "state": "paused",
+                }
             },
         )
 
-    session_store.use_record_transport(httpx.MockTransport(ai_agents))
+    cloud_sessions.use_operator_transport(httpx.MockTransport(runtimes))
     try:
-        # This machine's: its folder, wherever the place is not named.
-        assert "from this machine" in command.delete_session("here-1", "the-token")
-        assert not (files.root / "here-1").exists() and asked == []
-        with pytest.raises(
-            command.SessionsRefused, match="no session here-1 on this machine"
-        ):
-            command.delete_session("here-1", "the-token", ON_THIS_MACHINE)
+        # This machine's: in its agent's files, nothing asked of Datalayer.
+        said = command.delete_session(address, "the-token")
+        assert said == f"Deleted {address}: nothing of it is kept."
+        assert not list(local_store(kept_agent_uid("chat-agent", files)).folder.glob(
+            f"*{uid('here-1')}*"
+        ))
+        assert asked == []
+        with pytest.raises(command.SessionsRefused, match="is kept here"):
+            command.delete_session(address, "the-token")
         # Signed out, nothing on Datalayer is asked.
+        elsewhere = f"{uid('the-cloud-agent')}:{uid('cloud-1')}"
         with pytest.raises(command.SessionsRefused, match="datalayer login"):
-            command.delete_session("cloud-1", "")
-        # On Datalayer: the record's route, as the person.
-        said = command.delete_session("cloud-1", "the-token", ON_DATALAYER)
-        assert said == "Deleted cloud-1 from your Datalayer account's record."
+            command.delete_session(elsewhere, "")
+        # On Datalayer: asked of the Operator, as the person; a paused one is
+        # acted on from its page, or resumed first.
+        with pytest.raises(command.SessionsRefused, match="is paused on Datalayer"):
+            command.delete_session(elsewhere, "the-token")
         assert asked == [
-            ("DELETE", "/api/ai-agents/v1/agents/sessions/cloud-1", "Bearer the-token")
+            ("GET", f"/api/runtimes/v1/sessions/{uid('cloud-1')}", "Bearer the-token")
         ]
-        # Its refusals, in ai-agents' sentence.
-        with pytest.raises(command.SessionsRefused, match="Pause it or end it first"):
-            command.delete_session("cloud-open", "the-token")
-        with pytest.raises(
-            command.SessionsRefused, match="You had no session somebody-elses"
-        ):
-            command.delete_session("somebody-elses", "the-token")
-        # The record store says it too, for a runtime's route.
-        removed = asyncio.run(
-            session_store.RecordSessionStore(
-                remover=lambda uid, bearer: _answer(uid)
-            ).remove("x")
-        )
-        assert removed is True
-        assert asyncio.run(files.remove("nothing-here")) is False
+        with pytest.raises(command.SessionsRefused, match="No session .* of yours"):
+            command.delete_session(
+                f"{uid('the-cloud-agent')}:{uid('somebody-elses')}", "the-token"
+            )
     finally:
-        session_store.use_record_transport(None)
+        cloud_sessions.use_operator_transport(None)
 
 
-async def _answer(uid: str) -> Dict[str, Any]:
-    return {"uid": uid}
+# --- delete with no address: every session, asked of in turn ------------------------
 
 
-# --- delete with no uid: every session, asked of in turn ---------------------------
-
-
-def test_delete_without_a_uid_goes_through_every_session_and_asks_each() -> None:
+def test_delete_without_an_address_goes_through_every_session_and_asks_each() -> None:
     from agent_runtimes.agent.paused import ON_DATALAYER, ON_THIS_MACHINE
     from agent_runtimes.commands import sessions as command
 
     rows = [
-        Paused("01-a", "runtime-agent", "chat-agent", "A", ON_THIS_MACHINE, "file", ""),
-        Paused("01-b", "runtime-agent", "chat-agent", "B", ON_DATALAYER, "record", ""),
-        Paused("01-c", "runtime-agent", "chat-agent", "C", ON_DATALAYER, "record", ""),
-        Paused("01-d", "runtime-agent", "chat-agent", "D", ON_THIS_MACHINE, "file", ""),
+        Paused("01-a", "runtime-agent", "chat-agent", "A", ON_THIS_MACHINE, "", "AG"),
+        Paused("01-b", "runtime-agent", "chat-agent", "B", ON_DATALAYER, "", "AG"),
+        Paused("01-c", "runtime-agent", "chat-agent", "C", ON_DATALAYER, "", "AG"),
+        Paused("01-d", "runtime-agent", "chat-agent", "D", ON_THIS_MACHINE, "", "AG"),
     ]
     answers = {
         "01-a": command.DELETE_YES,
@@ -828,23 +659,20 @@ def test_delete_without_a_uid_goes_through_every_session_and_asks_each() -> None
         asked.append(row.uid)
         return answers[row.uid]
 
-    def delete(uid: str, token: str, where: str) -> str:
-        if uid == "01-c":
+    def delete(address: str, token: str) -> str:
+        if address == "AG:01-c":
             raise command.SessionsRefused(
-                f"Session {uid} is open: pause it or end it first."
+                f"Session {address} is open: pause it first."
             )
-        deleted.append((uid, token, where))
-        return f"Deleted {uid}."
+        deleted.append((address, token))
+        return f"Deleted {address}."
 
     counts = command.delete_across(rows, "the-token", ask, said.append, delete)
-    # Every session is asked of; each is deleted where it is kept.
+    # Every session is asked of; each is deleted by its address.
     assert asked == ["01-a", "01-b", "01-c", "01-d"]
-    assert deleted == [
-        ("01-a", "the-token", ON_THIS_MACHINE),
-        ("01-d", "the-token", ON_THIS_MACHINE),
-    ]
+    assert deleted == [("AG:01-a", "the-token"), ("AG:01-d", "the-token")]
     # A refused delete is said, and the walk goes on.
-    assert any(line.startswith("Not deleted: Session 01-c is open") for line in said)
+    assert any(line.startswith("Not deleted: Session AG:01-c is open") for line in said)
     assert counts == (2, 2)
 
 
@@ -853,14 +681,14 @@ def test_stop_ends_the_walk_and_deletes_nothing_more() -> None:
     from agent_runtimes.commands import sessions as command
 
     rows = [
-        Paused(f"01-{n}", "runtime-agent", "chat-agent", "T", ON_THIS_MACHINE, "file", "")
+        Paused(f"01-{n}", "runtime-agent", "chat-agent", "T", ON_THIS_MACHINE, "")
         for n in range(3)
     ]
     replies = iter([command.DELETE_YES, command.DELETE_STOP, command.DELETE_YES])
     deleted: List[str] = []
 
-    def delete(uid: str, token: str, where: str) -> str:
-        deleted.append(uid)
+    def delete(address: str, token: str) -> str:
+        deleted.append(address)
         return "ok"
 
     counts = command.delete_across(
@@ -873,7 +701,7 @@ def test_stop_ends_the_walk_and_deletes_nothing_more() -> None:
     assert deleted == ["01-0"] and counts == (1, 0)
 
 
-def test_yes_without_a_uid_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_yes_without_an_address_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     from typer.testing import CliRunner
 
     from agent_runtimes.commands import sessions as command
