@@ -9,7 +9,7 @@
  * The unified Chat component, with whatever agent the selected runtime target
  * can give it.
  *
- * Against a runtime that means creating one from the `example-simple` spec
+ * Against a runtime that means creating one from the `chat-agent` spec
  * over the REST API and talking to its endpoint. In the browser it means the
  * in-page harness: the spec asks for `pydantic-ai`, but a page has no server
  * to turn that loop, so the location decides and the Vercel AI SDK runs it
@@ -20,7 +20,7 @@
  * `useExampleAgentProtocol` rather than in the notebook-shaped hook it started
  * out in.
  *
- * Backend: POST /api/v1/agents  →  /api/v1/ag-ui/{agentId}/
+ * Backend: POST /api/v1/runtime-agents  →  /api/v1/ag-ui/{agentId}/
  */
 
 import React, { useMemo } from 'react';
@@ -34,16 +34,16 @@ import {
   useExampleAgentProtocol,
 } from './hooks/useExampleAgentProtocol';
 import { runsInBrowser } from '../runtimes/variants';
-import { EXAMPLE_SIMPLE_AGENTSPEC_0_0_1 } from '../specs/agents/agents';
+import { AGENTSPECS } from '../specs/agents/agents';
 import { ErrorView } from './components';
 import { Chat } from '../chat';
 
 setupPrimerPortals();
 
-const AGENTSPEC_ID = 'example-simple';
+const AGENTSPEC_ID = 'chat-agent';
 const AGENT_NAME = 'simple';
 
-const SPEC = EXAMPLE_SIMPLE_AGENTSPEC_0_0_1;
+const SPEC = AGENTSPECS[AGENTSPEC_ID];
 
 const AgentRuntimeChatExample: React.FC = () => {
   const agentName = useMemo(() => uniqueAgentId(AGENT_NAME), []);
@@ -75,15 +75,13 @@ const AgentRuntimeChatExample: React.FC = () => {
     return (
       <ThemedProvider>
         <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            height: '100vh',
-            gap: 3,
-            bg: 'canvas.default',
-          }}
+          display="flex"
+          flexDirection="column"
+          alignItems="center"
+          justifyContent="center"
+          height="100%"
+          gap={3}
+          bg="canvas.default"
         >
           <Spinner size="large" />
           <Text sx={{ color: 'fg.muted' }}>
@@ -127,7 +125,7 @@ const AgentRuntimeChatExample: React.FC = () => {
       showTokenUsage={true}
       showInformation={true}
       autoFocus
-      height="100vh"
+      height="100%"
       runtimeId={agentName}
       historyEndpoint={inBrowser ? undefined : `${baseUrl}/api/v1/history`}
       suggestions={[

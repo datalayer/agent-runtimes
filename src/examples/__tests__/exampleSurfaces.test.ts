@@ -6,14 +6,8 @@
 /**
  * Which examples bring their own agent.
  *
- * The file this tests used to hold a second predicate deciding which examples
- * were *allowed* a cloud runtime, and it was wrong twice — once by excluding
- * every agent example (a deadlock: a runtime was offered only to an example
- * that already had one), and once by requiring a code surface (wrong premise:
- * an agent needs a runtime to run on, not a notebook to run against).
- *
- * There is no such gate now, so there is nothing here to test about it. What
- * remains is the one question a name can honestly answer.
+ * Any example may be given a cloud runtime; what is tested is the one
+ * question a name can honestly answer.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -35,8 +29,8 @@ describe('bringing your own agent', () => {
   it('says nothing about an example with no surface at all', () => {
     // `AgentToolApprovalsExample` renders no notebook and no cell, and is not
     // "sandbox only" — it is the opposite, an agent with no surface. The
-    // predicate answers only the question it is named for, which is why the
-    // cloud target no longer consults it.
+    // predicate answers only the question it is named for, and the cloud
+    // target does not consult it.
     expect(isSandboxOnlyExample('AgentToolApprovalsExample')).toBe(false);
     expect(isSandboxOnlyExample('ChatExample')).toBe(false);
   });

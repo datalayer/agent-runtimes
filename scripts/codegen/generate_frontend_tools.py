@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from marks import check_marks
 from versioning import ensure_spec_version, version_suffix
 
 
@@ -100,6 +101,11 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
                 f"    tags={_fmt_list(spec.get('tags', []))},",
                 f"    enabled={spec.get('enabled', True)},",
                 f"    toolset={_fmt_toolset(spec.get('toolset', 'all'))},",
+                *(
+                    [f"    streams={_fmt_list(spec['streams'])},"]
+                    if spec.get("streams")
+                    else []
+                ),
                 f"    icon={icon},",
                 f"    emoji={emoji},",
                 ")",
@@ -192,6 +198,11 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
                 f"  tags: {tags_json},",
                 f"  enabled: {str(spec.get('enabled', True)).lower()},",
                 f"  toolset: {_fmt_toolset_ts(spec.get('toolset', 'all'))},",
+                *(
+                    [f"  streams: {_fmt_toolset_ts(spec['streams'])},"]
+                    if spec.get("streams")
+                    else []
+                ),
                 f"  icon: {icon},",
                 f"  emoji: {emoji},",
                 "};",
@@ -274,6 +285,7 @@ def main() -> None:
 
     print(f"Loading frontend tool specs from {args.specs_dir}...")
     specs = load_frontend_tool_specs(args.specs_dir)
+    check_marks(specs, args.specs_dir)
     print(f"Loaded {len(specs)} frontend tool specifications")
 
     # Generate Python code

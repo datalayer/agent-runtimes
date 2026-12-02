@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from ..checkpoints import CheckpointsCapability, apply_rewind, get_checkpoints
 from ..checkpoints.store import ConversationCheckpoint
+from .history import refuse_every_visitors
 
 logger = logging.getLogger(__name__)
 
@@ -63,13 +64,14 @@ async def _checkpoint_or_404(
     return checkpoint
 
 
-@router.get("/agents/{agent_id}/checkpoints")
+@router.get("/runtime-agents/{agent_id}/checkpoints")
 async def list_conversation_checkpoints(agent_id: str) -> dict[str, Any]:
     """The agent's checkpoint configuration and its checkpoints, newest first.
 
     An agent without checkpoints answers too, with ``enabled`` false, so a
     sidebar can say so rather than fail.
     """
+    refuse_every_visitors(agent_id)
     capability = get_checkpoints(agent_id)
     if capability is None:
         return {"agent_id": agent_id, "enabled": False, "turn": 0, "checkpoints": []}
@@ -86,11 +88,14 @@ async def list_conversation_checkpoints(agent_id: str) -> dict[str, Any]:
     }
 
 
-@router.post("/agents/{agent_id}/checkpoints", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/runtime-agents/{agent_id}/checkpoints", status_code=status.HTTP_201_CREATED
+)
 async def save_conversation_checkpoint(
     agent_id: str, body: SaveCheckpointRequest
 ) -> dict[str, Any]:
     """Take a checkpoint of the conversation as the last turn left it."""
+    refuse_every_visitors(agent_id)
     capability = _capability_or_404(agent_id)
     messages = capability.middleware.last_messages
     if not messages:
@@ -104,21 +109,23 @@ async def save_conversation_checkpoint(
     return _summary(checkpoint)
 
 
-@router.get("/agents/{agent_id}/checkpoints/{checkpoint_id}")
+@router.get("/runtime-agents/{agent_id}/checkpoints/{checkpoint_id}")
 async def get_conversation_checkpoint(
     agent_id: str, checkpoint_id: str
 ) -> dict[str, Any]:
     """One checkpoint, messages included."""
+    refuse_every_visitors(agent_id)
     capability = _capability_or_404(agent_id)
     checkpoint = await _checkpoint_or_404(capability, checkpoint_id)
     return {**_summary(checkpoint), "messages": checkpoint.messages}
 
 
-@router.post("/agents/{agent_id}/checkpoints/{checkpoint_id}/rewind")
+@router.post("/runtime-agents/{agent_id}/checkpoints/{checkpoint_id}/rewind")
 async def rewind_conversation_to_checkpoint(
     agent_id: str, checkpoint_id: str
 ) -> dict[str, Any]:
     """Set the conversation back to a checkpoint."""
+    refuse_every_visitors(agent_id)
     capability = _capability_or_404(agent_id)
     checkpoint = await _checkpoint_or_404(capability, checkpoint_id)
     message_count = apply_rewind(agent_id, checkpoint)
@@ -130,11 +137,12 @@ async def rewind_conversation_to_checkpoint(
     }
 
 
-@router.delete("/agents/{agent_id}/checkpoints/{checkpoint_id}")
+@router.delete("/runtime-agents/{agent_id}/checkpoints/{checkpoint_id}")
 async def delete_conversation_checkpoint(
     agent_id: str, checkpoint_id: str
 ) -> dict[str, Any]:
     """Drop a checkpoint."""
+    refuse_every_visitors(agent_id)
     capability = _capability_or_404(agent_id)
     checkpoint = await _checkpoint_or_404(capability, checkpoint_id)
     await capability.middleware.delete_checkpoint(checkpoint.id)

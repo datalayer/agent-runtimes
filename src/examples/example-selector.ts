@@ -5,6 +5,8 @@
 
 /// <reference types="vite/client" />
 
+import type { ExampleRuntimeTarget } from './utils/runtimeTargetStore';
+
 export type ExampleLoader = () => Promise<{ default: React.ComponentType }>;
 
 export interface ExampleEntry {
@@ -13,12 +15,21 @@ export interface ExampleEntry {
   description: string;
   tags: string[];
   loader: ExampleLoader;
+  /**
+   * The header's runtime targets this example cannot run on, each with why:
+   * shown disabled in the header's selector, the reason in its tooltip. The
+   * selector is on every example's header; none listed, every target is
+   * offered.
+   */
+  unavailableTargets?: Partial<Record<ExampleRuntimeTarget, string>>;
 }
 
 const DISPLAY_NAME_EXCEPTIONS: [RegExp, string][] = [
   [/\bAg Ui\b/g, 'AG-UI'],
   [/\bA2 Ui\b/g, 'A2UI'],
   [/\bA2 A\b/g, 'A2A'],
+  [/\bPap\b/g, 'PAP'],
+  [/\bUcp\b/g, 'UCP'],
   [/\bCopilot Kit\b/g, 'CopilotKit'],
   [/\bGen Ui\b/g, 'Gen UI'],
   [/\bM C P\b/g, 'MCP'],
@@ -27,6 +38,8 @@ const DISPLAY_NAME_EXCEPTIONS: [RegExp, string][] = [
   // The document editor is Lexical underneath; the examples are about the
   // document.
   [/\bLexical\b/g, 'Document'],
+  // The scenes of the catalogue are agents at work together.
+  [/^Scenes$/, 'Agent Scenes'],
 ];
 
 function humanizeExampleName(name: string): string {
@@ -47,9 +60,11 @@ function inferTags(id: string): string[] {
   if (id.startsWith('AgUi')) tags.add('ag-ui');
   if (id.startsWith('A2Ui')) tags.add('a2ui');
   if (id.startsWith('AgentA2A')) tags.add('a2a');
+  if (id.startsWith('Poppy')) tags.add('poppy');
   if (id.includes('Notebook')) tags.add('notebook');
   if (id.includes('Lexical') || id.includes('Document')) tags.add('document');
   if (id.includes('Chat')) tags.add('chat');
+  if (id.startsWith('Avatar')) tags.add('avatar');
   if (id.includes('Sandbox')) tags.add('sandbox');
   if (id.includes('Monitoring') || id.includes('Otel'))
     tags.add('observability');
@@ -64,6 +79,7 @@ function makeEntry(
   loader: ExampleLoader,
   description: string,
   tags?: string[],
+  unavailableTargets?: ExampleEntry['unavailableTargets'],
 ): ExampleEntry {
   return {
     id,
@@ -71,8 +87,13 @@ function makeEntry(
     description,
     tags: tags ?? inferTags(id),
     loader,
+    ...(unavailableTargets ? { unavailableTargets } : {}),
   };
 }
+
+/** Why an `Agent` has no Browser or bare Jupyter target. */
+const AI_APPLICATION_RUNS_ON =
+  'An Agent runs on an agent-runtimes server (Local) or a Datalayer runtime.';
 
 /**
  * Central examples registry. Keep all example definitions in this list so
@@ -113,7 +134,7 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
   makeEntry(
     'A2UiAgentExample',
     () => import('./A2UiAgentExample'),
-    'A2UI Agent with built-in chat component and Python A2UI extension surface.',
+    'A2UI Agent with built-in chat component and Python A2UI UI plugin surface.',
   ),
   makeEntry(
     'AgUiAgenticExample',
@@ -161,14 +182,29 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     'A document as a page: floating prompt on top, an agent writing in it.',
   ),
   makeEntry(
-    'DecksAgent',
-    () => import('./DecksAgent'),
-    'A deck beside the chat: the decks plugin in a Loop, and an agent that writes presentations as data.',
+    'AgentDecksExample',
+    () => import('./AgentDecksExample'),
+    'A deck beside the chat: the decks plugin in the Agent workspace, and an agent that writes presentations as data.',
   ),
   makeEntry(
     'CellExample',
     () => import('./CellExample'),
     'Simple cell example.',
+  ),
+  makeEntry(
+    'AvatarExample',
+    () => import('./AvatarExample'),
+    'The floating assistant: the chat as a character on the page.',
+  ),
+  makeEntry(
+    'VoiceChatExample',
+    () => import('./VoiceChatExample'),
+    'A voice chat with the floating assistant: push-to-talk heard in the page, answers read aloud by the speech service, the mouth moving with the sound.',
+  ),
+  makeEntry(
+    'AvatarGalleryExample',
+    () => import('./AvatarGalleryExample'),
+    'Every representation of the floating assistant: each character in each state, its balloon, light and dark, still or moving, one at a time or as a grid.',
   ),
   makeEntry(
     'ChatCustomExample',
@@ -201,6 +237,12 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     'Checkpoint and resume lifecycle for agents.',
   ),
   makeEntry(
+    'AgentSessionsExample',
+    () => import('./AgentSessionsExample'),
+    'Several sessions on one agent: the pane beside its chat — new, switch, rename, fork, export, delete — each addressed <AGENT_ULID>:<SESSION_ULID>.',
+    ['example', 'agent', 'sessions', 'conversation', 'fork'],
+  ),
+  makeEntry(
     'AgentCompactionExample',
     () => import('./AgentCompactionExample'),
     'Set a context token budget and watch history compaction summarize older messages, with live from/to token and timing details.',
@@ -216,6 +258,12 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     () => import('./AgentCodeSandboxesExample'),
     'Launch sandbox-variant agent specs and compare code execution across backends.',
     ['example', 'agent', 'sandbox', 'codemode'],
+  ),
+  makeEntry(
+    'AgentDecideExample',
+    () => import('./AgentDecideExample'),
+    'Decide: typed decisions asked of Jev — yes or no, a choice, a score — from the chat, where the agent calls decide, and from the floating assistant’s Ask a decision.',
+    ['example', 'agent', 'app', 'decisions', 'jev', 'assistant'],
   ),
   makeEntry(
     'AgentEvalsExample',
@@ -239,27 +287,48 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     ['example', 'agent', 'inference', 'provider', 'runtime'],
   ),
   makeEntry(
-    'LoopWorkspaceExample',
-    () => import('./LoopWorkspaceExample'),
-    'The LOOP workspace: a blank shell, with the chat, the editors and the plugin list all contributed as plugins.',
-    // `owns-sandbox-control`: this example brings its own sandbox switch, so
-    // the shell hides the one in its header rather than showing two controls
-    // for one sandbox — and a second one that would not agree with the first.
-    ['example', 'loop', 'workspace', 'sandbox', 'owns-sandbox-control'],
+    'AgentUiExample',
+    () => import('./AgentUiExample'),
+    'An extensible AI agent: Agent with an Agentspec written in the page or named from the catalogue, run where the header says (Local or Datalayer), composed of the chat, the plugins manager (the plug button in its footer, which lists every plugin it runs), the presentation plugin and a plugin of its own in the title bar and the right panel.',
+    ['example', 'app', 'ai-application', 'plugins', 'extensible'],
+    { browser: AI_APPLICATION_RUNS_ON, jupyter: AI_APPLICATION_RUNS_ON },
   ),
   makeEntry(
-    'LoopShellExample',
-    () => import('./LoopShellExample'),
-    'The Loop shell at its most naked: a blank canvas, a floating draggable prompt, and an editor selector in the corner — none, notebook or document.',
-    // `owns-sandbox-control`: the shell is pinned to the browser sandbox, so
-    // the page's selector would offer three targets it cannot move to.
-    ['example', 'loop', 'shell', 'prompt', 'editors', 'owns-sandbox-control'],
+    'AgentWorkspaceExample',
+    () => import('./AgentWorkspaceExample'),
+    'The Agent workspace: a blank shell, with the chat, the editors and the plugin list all contributed as plugins.',
+    // Its sandbox follows the header's target: its own switch is left out.
+    ['example', 'agent', 'workspace', 'sandbox'],
   ),
   makeEntry(
-    'AgentLoopExample',
-    () => import('./AgentLoopExample'),
-    'Define and launch an agent execution loop (observe/think/act/evaluate) over a live notebook, driven by generic loop specs.',
-    ['example', 'agent', 'loop', 'notebook', 'agentspecs'],
+    'AgentComputerExample',
+    () => import('./AgentComputerExample'),
+    'An agent beside its computer: what its agent ran on its sandbox, its files, and Take over and Hand back (R-23).',
+    ['example', 'agent', 'app', 'computer', 'sandbox'],
+    {
+      browser:
+        'Its computer is a sandbox on a server: its browser, files and shell cannot run in this page.',
+      jupyter:
+        'An anonymous Jupyter server brings no agent, and an agent needs one.',
+    },
+  ),
+  makeEntry(
+    'ScenesExample',
+    () => import('./ScenesExample'),
+    'The scenes of the catalogue in tabs — Sales & Accounting, Month-end Close, Crop Monitoring, Disaster Assessment — each its graph and transcript, its cues as suggestions, played against the local servers (A-15).',
+    ['example', 'agent', 'scenes', 'a2a', 'agentspecs', 'team'],
+  ),
+  makeEntry(
+    'AgentShellExample',
+    () => import('./AgentShellExample'),
+    'The Agent shell at its most naked: a blank canvas, a floating draggable prompt, and an editor selector in the corner — none, notebook or document.',
+    ['example', 'agent', 'shell', 'prompt', 'editors'],
+  ),
+  makeEntry(
+    'AgentStrategyExample',
+    () => import('./AgentStrategyExample'),
+    'Define and launch an agent reasoning strategy (a control loop: observe/think/act/evaluate) over a live notebook, driven by generic strategy specs.',
+    ['example', 'agent', 'strategy', 'notebook', 'agentspecs'],
   ),
   makeEntry(
     'AgentToolApprovalsExample',
@@ -305,6 +374,104 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     'AgentA2AExample',
     () => import('./AgentA2AExample'),
     'Delegation to separate agents over the A2A protocol, launched locally or on Datalayer runtimes.',
+  ),
+  makeEntry(
+    'AgentA2ATeamExample',
+    () => import('./AgentA2ATeamExample'),
+    'Two agents as a team over A2A: Sales in the browser (@a2a-js/sdk) asks Accounting on a runtime (fasta2a, Odoo read only), each an Office Assistant character.',
+  ),
+  makeEntry(
+    'ProtocolSignedRequestsExample',
+    () => import('./ProtocolSignedRequestsExample'),
+    'Web Bot Auth in the browser: a key made in the page signs a request — its three headers and the signature base — verified, then a replay and a changed path refused.',
+  ),
+  makeEntry(
+    'ProtocolUcpCheckoutExample',
+    () => import('./ProtocolUcpCheckoutExample'),
+    'A UCP checkout at a test store in the page: the exact purchase proposed, approved on a card once, bought once.',
+  ),
+  // The Shield: a coding agent behind it, and its policy's types.
+  makeEntry(
+    'ShieldHarnessExample',
+    () => import('./ShieldHarnessExample'),
+    'A coding agent behind the Shield in the web chat: its changes as diffs, its commands as terminals, what a rule asks first in the approval banner. Needs `python examples/shield/harness_on_the_runtime.py --serve` (the fake agent, no key).',
+    ['example', 'shield', 'harness', 'acp', 'ag-ui', 'chat'],
+  ),
+  makeEntry(
+    'ShieldPolicyExample',
+    () => import('./ShieldPolicyExample'),
+    'The Shield’s policy from TypeScript: an organization’s document typed by @datalayer/agent-shield, what it decides by class, the tool kinds classed, the limits soft then hard, decisions in describeDecision’s words.',
+    ['example', 'shield', 'policy'],
+  ),
+  makeEntry(
+    'PoppyCompanyDiscoveryExample',
+    () => import('./PoppyCompanyDiscoveryExample'),
+    'Validate a PAP company document and reduce it to the public capabilities safe for an agent or UI.',
+  ),
+  makeEntry(
+    'PoppyAgentIdentityExample',
+    () => import('./PoppyAgentIdentityExample'),
+    'Verify personal-agent client metadata and signing policy without exposing JWK coordinates.',
+  ),
+  makeEntry(
+    'PoppyAuthorizationBoundaryExample',
+    () => import('./PoppyAuthorizationBoundaryExample'),
+    'Generate real Session and Direct Sign-In security material while showing only safe policy status.',
+  ),
+  makeEntry(
+    'PoppySessionJwtExample',
+    () => import('./PoppySessionJwtExample'),
+    'Create fresh request-bound Session JWTs while withholding the JWT, token, identifiers, and key material.',
+  ),
+  makeEntry(
+    'PoppySessionLifecycleExample',
+    () => import('./PoppySessionLifecycleExample'),
+    'Start, retry, and renew a signed-out PAP Session while credentials remain host-owned.',
+  ),
+  makeEntry(
+    'PoppyGuidedJourneyExample',
+    () => import('./PoppyGuidedJourneyExample'),
+    'Follow a visual PAP return journey across discovery, signed-out conversation, Direct Sign-In, and an exact user-authorized result.',
+  ),
+  makeEntry(
+    'PoppyUserWithACompanyExample',
+    () => import('./PoppyUserWithACompanyExample'),
+    'Replay, step by step, Ada, her personal agent and one company: question, Device Sign-In, the same conversation, and one exactly approved operation.',
+  ),
+  makeEntry(
+    'PoppyTwoCompaniesExample',
+    () => import('./PoppyTwoCompaniesExample'),
+    "Replay two companies working together: Ledgerly is a company to Ada's agent and her personal agent at Northwind Bank; every approval is an Operation.",
+  ),
+  makeEntry(
+    'PoppyAccountTokensExample',
+    () => import('./PoppyAccountTokensExample'),
+    'Replay refresh, rotation, narrowing, re-consent and revocation, with the token kept behind a host reference.',
+  ),
+  makeEntry(
+    'PoppyMediatedSignInExample',
+    () => import('./PoppyMediatedSignInExample'),
+    "Replay Mediated Sign-In: credentials and a one-time code on the host's protected input, sent once to the company's own endpoint.",
+  ),
+  makeEntry(
+    'PoppyConversationStreamingExample',
+    () => import('./PoppyConversationStreamingExample'),
+    'Replay a PAP conversation over SSE: display-only text deltas, complete events, and a Last-Event-ID resume.',
+  ),
+  makeEntry(
+    'PoppyConversationControlExample',
+    () => import('./PoppyConversationControlExample'),
+    'Replay conversation control: a Direct Conversation, a handoff to a person, and closing.',
+  ),
+  makeEntry(
+    'PoppyOperationsExample',
+    () => import('./PoppyOperationsExample'),
+    'Replay PAP Operations version 2: the person asked about every revision, new terms asked again, performed at most once.',
+  ),
+  makeEntry(
+    'PoppySignInDisplayExample',
+    () => import('./PoppySignInDisplayExample'),
+    'The sign-in card as a display: a PapSignIn tool result drawn with resolveToolResult and ReactorDisplay, its link and code never in the model view.',
   ),
   makeEntry(
     'AgentNotificationsExample',
@@ -355,6 +522,36 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     'NotebookCollaborationExample',
     () => import('./NotebookCollaborationExample'),
     'Notebook collaboration runtime integration example.',
+  ),
+  makeEntry(
+    'DatalayerNotebookExample',
+    () => import('./DatalayerNotebookExample'),
+    'A notebook on a Datalayer runtime: the Datalayer service manager, and real-time collaboration when it is switched on.',
+    ['example', 'notebook', 'datalayer', 'collaboration'],
+  ),
+  makeEntry(
+    'NotebookMutationsKernel',
+    () => import('./NotebookMutationsKernel'),
+    'One notebook moved between kernels: none, the browser (Lite), a Jupyter server, Datalayer CPU or GPU.',
+    ['example', 'notebook', 'kernel'],
+  ),
+  makeEntry(
+    'NotebookMutationsServiceManager',
+    () => import('./NotebookMutationsServiceManager'),
+    'One notebook moved between service managers, its content kept across each change.',
+    ['example', 'notebook', 'service-manager'],
+  ),
+  makeEntry(
+    'ReactRouterExample',
+    () => import('./ReactRouterExample'),
+    'Core’s navigation hooks (useNavigate, useLocation, useParams, useHistory) inside a React Router.',
+    ['example', 'navigation', 'react-router'],
+  ),
+  makeEntry(
+    'NativeNavigationExample',
+    () => import('./NativeNavigationExample'),
+    'Core’s navigation hooks without a router: they fall back to the browser’s own history.',
+    ['example', 'navigation'],
   ),
 ];
 

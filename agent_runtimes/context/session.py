@@ -559,11 +559,11 @@ class ContextSnapshot:
     current_user_tokens: int = 0  # Current user message
     current_assistant_tokens: int = 0  # Current assistant response
 
-    # Legacy/aggregate fields for backward compatibility
+    # Aggregates
     history_tokens: int = (
         0  # Total history: history_user_tokens + history_assistant_tokens
     )
-    current_message_tokens: int = 0  # Alias for current_user_tokens
+    current_message_tokens: int = 0  # The same as current_user_tokens
     assistant_message_tokens: int = (
         0  # Total assistant: history_assistant + current_assistant
     )
@@ -1591,11 +1591,11 @@ def extract_context_snapshot(
         except Exception as e:
             logger.debug("Could not extract message history: %s", e)
 
-    # Compute aggregate fields for backward compatibility
+    # Compute aggregate fields
     snapshot.history_tokens = (
         snapshot.history_user_tokens + snapshot.history_assistant_tokens
     )
-    snapshot.current_message_tokens = snapshot.current_user_tokens  # Alias
+    snapshot.current_message_tokens = snapshot.current_user_tokens
 
     # Calculate totals (including tool usage)
     snapshot.total_tokens = (
@@ -1609,7 +1609,7 @@ def extract_context_snapshot(
         + snapshot.current_assistant_tokens
     )
 
-    # Note: Duration calculation is now done in get_agent_context_snapshot
+    # Note: Duration calculation is done in get_agent_context_snapshot
     # after per_request_usage is merged from tracker data
 
     return snapshot
@@ -1873,13 +1873,8 @@ def extract_full_context_snapshot(
             "GITHUB_TOKEN",
         ):
             if key in os.environ:
-                # Mask the value for security
-                value = os.environ[key]
-                if len(value) > 8:
-                    masked = value[:4] + "..." + value[-4:]
-                else:
-                    masked = "***"
-                snapshot.tool_environment[key] = masked
+                # That it is set, and no part of its value.
+                snapshot.tool_environment[key] = "***"
     except Exception as e:
         logger.debug("Could not extract tool environment: %s", e)
 
@@ -2339,13 +2334,8 @@ def get_agent_context_snapshot(agent_id: str) -> ContextSnapshot | None:
                 snapshot.turn_usage.duration_seconds if snapshot.turn_usage else 0.0
             )
 
-            # The *last* request, not the sum of all of them.
-            #
-            # This used to be built from `sum_response_input_tokens` and the
-            # length of the whole history — which is the session, under the
-            # turn's name. The bar therefore printed the same two numbers
-            # twice, once labelled "session" and once "turn", and no reading
-            # of it could be right.
+            # The *last* request, not the sum of all of them: the sum and the
+            # whole history's length are the session's, not the turn's.
             last = (
                 snapshot.per_request_usage[-1] if snapshot.per_request_usage else None
             )

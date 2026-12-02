@@ -8,8 +8,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional
 
 import httpx
+from reactor.slash import CommandArgSpec
 
-from agent_runtimes.loop.commands import CommandArgSpec
+from ..runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
     from ..tux import CliTux
@@ -77,7 +78,7 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         return None
 
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.post(
                 f"{tux.server_url}/api/v1/sandbox/execute/a2ui",
                 json={"code": code},

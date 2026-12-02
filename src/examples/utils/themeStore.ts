@@ -13,7 +13,7 @@ import {
 export type { ThemeVariant, ColorMode, ThemeState };
 
 /**
- * Zustand store for theme preferences in the examples app.
+ * Zustand store for theme preferences in the examples agent.
  * Persisted to localStorage under 'agent-runtimes-theme' key.
  * Delegates to the shared `createThemeStore` factory from primer-addons.
  */

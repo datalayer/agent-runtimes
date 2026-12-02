@@ -10,6 +10,8 @@ docs/docs/typescript_api
 agentspecs/
 !docs/docs/agentspecs/
 !docs/docs/agentspecs/**
+!src/agents/plugins/agentspecs/
+!src/agents/plugins/agentspecs/**
 
 #
 yarn.lock
@@ -36,6 +38,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-embed
 dist-electron
 *.local
 
@@ -215,3 +218,8 @@ python-dist
 # Include
 !**/.*ignore
 !skills
+
+# Pictures as tests (pictures/): what a run leaves; the baselines are kept
+pictures/test-results/
+e2e/test-results/
+pictures/playwright-report/

@@ -10,38 +10,38 @@ Each command module exports:
     SHORTCUT: Optional[str] - keyboard shortcut (e.g., "escape x")
     GROUP: Optional[str] - grouping for /help (defaults to "General")
     ARGS: Optional[tuple[CommandArgSpec, ...]] - arguments, for completion
+    OFFERED: Optional[Callable[[CliTux], bool]] - whether the command is offered
+        now (listed in /help and the / menu); a command without it always is.
+        One that is not offered still answers when typed, to say why.
     execute(tux) -> Optional[str] - async handler, returns optional next prompt
 
 The modules are the built-in commands. They are no longer the *only* commands:
-they are registered into a :class:`~agent_runtimes.loop.SlashCommandRegistry`,
+they are registered into a :class:`~agent_runtimes.agent.SlashCommandRegistry`,
 alongside whatever plugins the reactor discovers, so a package outside this
 repository can ship a slash command without editing this file.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Optional, TypeAlias
+from functools import partial
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional
 
-from agent_runtimes.loop.commands import (
+from reactor.slash import (
     CommandArgSpec,
     CommandCollisionError,
     SlashCommandRegistry,
     SlashCommandSpec,
     spec_from_module,
 )
-from agent_runtimes.loop.discovery import discover_slash_commands
+
+from agent_runtimes.agent.discovery import discover_slash_commands
 
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-#: The registry's spec is the command type. The old name is kept because the
-#: terminal UI and its completer are written against it.
-SlashCommand: TypeAlias = SlashCommandSpec
-
 __all__ = [
     "CommandArgSpec",
     "CommandCollisionError",
-    "SlashCommand",
     "SlashCommandRegistry",
     "SlashCommandSpec",
     "build_commands",
@@ -52,9 +52,27 @@ __all__ = [
 #: lives here rather than in twenty modules so the shape of the help screen is
 #: visible in one place.
 _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Session", ("help", "status", "clear", "cls", "exit", "suggestions")),
+    (
+        "Session",
+        (
+            "help",
+            "status",
+            "clear",
+            "cls",
+            "exit",
+            "suggestions",
+        ),
+    ),
+    # List, pause, resume: the three verbs of a session, together.
+    (
+        "Sessions",
+        ("sessions", "pause", "resume", "transfer", "swap"),
+    ),
     ("Context", ("context", "context_export")),
-    ("Agents", ("agents", "models", "tools", "tools_last", "codemode_toggle")),
+    (
+        "Agents",
+        ("agents", "models", "decisions", "tools", "tools_last", "codemode_toggle"),
+    ),
     ("Capabilities", ("mcp_servers", "skills", "code_sandbox")),
     (
         "Open",
@@ -69,6 +87,31 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     ("Fun", ("rain", "about", "gif")),
 )
+
+
+class SessionCommands(SlashCommandRegistry):
+    """A session's commands: every one answers, only those offered now are listed.
+
+    A command module may say ``OFFERED(tux)`` — ``/decisions`` is offered only
+    for an agent whose spec names decisions. `/help` and the `/` menu read the
+    registry by iterating it, so what is not offered now is left out of both,
+    while its name still resolves: typed, it says why it is not offered.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._offered: dict[str, Callable[[], bool]] = {}
+
+    def offer_when(self, name: str, offered: Callable[[], bool]) -> None:
+        """List the command ``name`` only while ``offered()`` holds."""
+        self._offered[name] = offered
+
+    def __iter__(self) -> Iterator[SlashCommandSpec]:
+        return iter(
+            spec
+            for spec in super().__iter__()
+            if spec.name not in self._offered or self._offered[spec.name]()
+        )
 
 
 def _group_for(module_name: str) -> str:
@@ -109,16 +152,23 @@ def build_registry(
         context,
         context_export,
         datalayer,
+        decisions,
         exit,
         help,
         mcp_servers,
         models,
+        pause,
+        resume,
+        sessions,
         skills,
         status,
         suggestions,
         surface,
+        swap,
         tools,
         tools_last,
+        transfer,
+        voice,
     )
 
     # Core commands always registered
@@ -132,6 +182,7 @@ def build_registry(
         tools,
         mcp_servers,
         models,
+        decisions,
         skills,
         code_sandbox,
         codemode_toggle,
@@ -144,6 +195,13 @@ def build_registry(
         browser_notebook,
         browser_document,
         suggestions,
+        voice,
+        # The session's verbs: this conversation as a session.
+        sessions,
+        pause,
+        resume,
+        transfer,
+        swap,
     ]
 
     # Conditionally add egg commands
@@ -158,7 +216,7 @@ def build_registry(
 
         modules.append(jupyter)
 
-    registry = SlashCommandRegistry()
+    registry = SessionCommands()
 
     for mod in modules:
         module_name = mod.__name__.rsplit(".", 1)[-1]
@@ -168,6 +226,9 @@ def build_registry(
         # A built-in colliding with a built-in is a bug in this file, so it is
         # allowed to raise; a plugin colliding is handled below.
         registry.register(spec)
+        offered = getattr(mod, "OFFERED", None)
+        if offered is not None:
+            registry.offer_when(spec.name, partial(offered, tux))
 
     if discover:
         discover_slash_commands(registry)
@@ -179,7 +240,7 @@ def build_commands(
     tux: "CliTux",
     eggs: bool = False,
     jupyter_url: Optional[str] = None,
-) -> dict[str, SlashCommand]:
+) -> dict[str, SlashCommandSpec]:
     """Build all slash commands, binding handlers to the tux instance.
 
     Returns:

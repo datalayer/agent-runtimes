@@ -39,7 +39,7 @@ def test_urls_resolve_runtimes_url_from_environment(monkeypatch: Any) -> None:
 def test_urls_resolve_runtimes_url_from_default(monkeypatch: Any) -> None:
     monkeypatch.delenv("DATALAYER_RUNTIMES_URL", raising=False)
     urls = DatalayerURLs.from_environment()
-    assert urls.runtimes_url == "https://r1.datalayer.run"
+    assert urls.runtimes_url == "https://run1.datalayer.run"
 
 
 def test_ray_mixin_job_logs_and_events_paths() -> None:

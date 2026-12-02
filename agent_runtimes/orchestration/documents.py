@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an artifact becomes on the platform (PLAN_ORCHESTRATOR.md, O1-10).
+"""What an artifact becomes on the platform.
 
 A worker's artifact is registered with a summary and a content hash; its body
 is what the adapter saw — a turn's text, an A2A artifact's parts. Writing it
@@ -26,16 +26,23 @@ from typing import Any
 
 from datalayer_core.orchestration import Artifact, ArtifactType, ContextKind, Execution
 
+from agent_runtimes.output.formats import NOTEBOOK_MEDIA_TYPE
+from agent_runtimes.utils.lexical import BOLD as _BOLD
+from agent_runtimes.utils.lexical import CODE as _CODE
+from agent_runtimes.utils.lexical import ITALIC as _ITALIC
+from agent_runtimes.utils.lexical import STRIKETHROUGH as _STRIKETHROUGH
+from agent_runtimes.utils.lexical import block as _block
+from agent_runtimes.utils.lexical import document as _document
+from agent_runtimes.utils.lexical import text as _text
+
 __all__ = [
     "NOTEBOOK_MEDIA_TYPE",
     "PlatformObject",
     "artifact_document",
+    "markdown_document",
     "notebook_of",
     "platform_object",
 ]
-
-#: The media type a notebook arrives under.
-NOTEBOOK_MEDIA_TYPE = "application/x-ipynb+json"
 
 
 @dataclass(frozen=True)
@@ -77,34 +84,8 @@ def notebook_of(body: str) -> dict[str, Any] | None:
     return None
 
 
-# The node shapes the editor writes, as `agent_runtimes.evals.lexical` writes them.
-
-
-def _text(content: str, fmt: int = 0) -> dict[str, Any]:
-    return {
-        "detail": 0,
-        "format": fmt,
-        "mode": "normal",
-        "style": "",
-        "text": content,
-        "type": "text",
-        "version": 1,
-    }
-
-
-def _block(
-    kind: str, children: list[dict[str, Any]], mark: dict[str, Any], **extra: Any
-) -> dict[str, Any]:
-    return {
-        "children": children,
-        "direction": "ltr",
-        "format": "",
-        "indent": 0,
-        "type": kind,
-        "version": 1,
-        "$": {"evidence": mark},
-        **extra,
-    }
+# The node shapes the editor writes: `agent_runtimes.utils.lexical`. Unmarked
+# (``None``), a block is anybody's to edit: a page a person saved.
 
 
 def _lines(text: str) -> list[dict[str, Any]]:
@@ -123,14 +104,9 @@ def _lines(text: str) -> list[dict[str, Any]]:
 # `convert/markdown/MarkdownTransformers.ts` is the reference for both the
 # syntax and the priority a marker is tried in, so a heading or an emphasis a
 # worker wrote is a heading or an emphasis here too, not the literal `#` or
-# `**` characters a plain-text paragraph would have shown them as — found
-# live, 2026-09-13, on an execution's own committed answer.
+# `**` characters a plain-text paragraph would show them as.
 # ---------------------------------------------------------------------------
 
-_BOLD = 1
-_ITALIC = 2
-_STRIKETHROUGH = 4
-_CODE = 16
 
 #: Longest marker first: `**` must not be read as two `*`s, the same rule
 #: the js transformers' own comment states ("then longer tags match").
@@ -174,7 +150,7 @@ def _inline_nodes(text: str) -> list[dict[str, Any]]:
     return nodes or [_text("")]
 
 
-def _markdown_blocks(body: str, mark: dict[str, Any]) -> list[dict[str, Any]]:
+def _markdown_blocks(body: str, mark: dict[str, Any] | None) -> list[dict[str, Any]]:
     """A worker's whole answer, as headings, lists and paragraphs — a blank
     line still separates paragraphs and a single one is still a soft break
     within one, exactly as plain text was read before; a line is read as a
@@ -256,6 +232,29 @@ def _markdown_blocks(body: str, mark: dict[str, Any]) -> list[dict[str, Any]]:
     return blocks
 
 
+def markdown_document(title: str, body: str) -> dict[str, Any]:
+    """
+    A document of a title and a text in markdown, its blocks unmarked — an
+    editable page, anybody's to change: what an agent saves once a
+    person approved it.
+
+    Parameters
+    ----------
+    title : str
+        Its heading.
+    body : str
+        Its text: headings, lists and paragraphs, read as `artifact_document` reads them.
+
+    Returns
+    -------
+    dict[str, Any]
+        The serialized Lexical editor state.
+    """
+    children = [_block("heading", [_text(title)], None, tag="h1")]
+    children.extend(_markdown_blocks(body, None))
+    return _document(children)
+
+
 def artifact_document(
     execution: Execution, artifact: Artifact, body: str
 ) -> dict[str, Any]:
@@ -309,16 +308,7 @@ def artifact_document(
         children.append(_block("code", _lines(pretty), mark, language="json"))
     else:
         children.extend(_markdown_blocks(body, mark))
-    return {
-        "root": {
-            "children": children,
-            "direction": "ltr",
-            "format": "",
-            "indent": 0,
-            "type": "root",
-            "version": 1,
-        }
-    }
+    return _document(children)
 
 
 def platform_object(

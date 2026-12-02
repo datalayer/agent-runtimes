@@ -34,6 +34,7 @@ import type { ProtocolAdapterConfig, ACP } from '../types';
 import type { ChatMessage } from '../types/messages';
 import type { ToolDefinition, ToolExecutionResult } from '../types/tools';
 import { generateMessageId, createAssistantMessage } from '../types/messages';
+import { runtimeSocketUrl } from '../hooks/ownRoutes';
 import { BaseProtocolAdapter } from './BaseProtocolAdapter';
 
 /**
@@ -160,7 +161,11 @@ export class ACPAdapter extends BaseProtocolAdapter {
       try {
         const wsUrl = this.acpConfig.wsUrl || this.config.baseUrl;
         const agentId = this.config.agentId;
-        const fullUrl = agentId ? `${wsUrl}/${agentId}` : wsUrl;
+        // A websocket takes no header: the token travels in its query.
+        const fullUrl = runtimeSocketUrl(
+          agentId ? `${wsUrl}/${agentId}` : wsUrl,
+          this.config.authToken,
+        );
 
         this.ws = new WebSocket(fullUrl);
 
@@ -659,15 +664,24 @@ export class ACPAdapter extends BaseProtocolAdapter {
     }
 
     if (updateType === 'tool_call_update') {
-      const progress = update as { rawOutput?: unknown; status?: string };
-      this.emit({
-        type: 'tool-result',
-        toolResult: {
-          success: progress.status !== 'failed',
-          result: progress.rawOutput,
-        },
-        timestamp: new Date(),
-      });
+      // A call's result, once it says it ended; its progress before then is
+      // not a result. ACP names the call it updates.
+      const progress = update as {
+        toolCallId?: string;
+        rawOutput?: unknown;
+        status?: string;
+      };
+      if (progress.status === 'completed' || progress.status === 'failed') {
+        this.emit({
+          type: 'tool-result',
+          toolResult: {
+            toolCallId: progress.toolCallId ?? '',
+            success: progress.status === 'completed',
+            result: progress.rawOutput,
+          },
+          timestamp: new Date(),
+        });
+      }
     }
 
     if (updateType === 'agent_thought_chunk') {

@@ -60,12 +60,51 @@ export interface ProtocolConfig {
   endpoint: string;
   /** Authentication token */
   authToken?: string;
+  /**
+   * The token presented to the platform's approvals stream (ai-agents'
+   * `/ws`), when it is not `authToken`: a host's token for its own server is
+   * sent to that server and nowhere else. `null` presents none; unsaid, the
+   * stream takes `authToken`.
+   */
+  aiAgentsToken?: string | null;
   /** Agent ID */
   agentId?: string;
   /** Enable config query for models and tools */
   enableConfigQuery?: boolean;
   /** Config endpoint URL for non-Jupyter protocols (if not set, uses Jupyter requestAPI) */
   configEndpoint?: string;
+  /**
+   * The ui channel's WebSocket (`ws://` or `wss://`, RU-W): an
+   * agent's session says on it what its messages show, its steps, its
+   * elements, its authors and its window messages, and takes the presses of
+   * what they offered. Set for an agent's base agent; one connection per
+   * conversation, its thread the scope.
+   */
+  uiSocket?: string;
+  /**
+   * Where a file of a conversation is uploaded before the run or the press
+   * that names it: Reactor's upload, the bytes as the body,
+   * the conversation's thread its scope. A run carries the ref it answers,
+   * never the bytes. Set for an agent's base agent.
+   */
+  uiFiles?: string;
+  /**
+   * The agent's sessions (`…/api/v1/agents/{agent_uid}/sessions`), each AG-UI thread
+   * one of them: Stop is its session's (`{agentSessions}/{thread}/stop`). Set
+   * for an agent's base agent. The runtime's generic `/ag-ui/terminate`
+   * never knew a session's thread, and a deployment's runtime does not
+   * answer it (OwnRoutesOnly).
+   */
+  agentSessions?: string;
+  /**
+   * The runtime answers only the agent's own routes (OwnRoutesOnly,
+   * the release gates): it serves a deployment — always-on,
+   * launched by a hosted page for it — or is the Anonymous Shared Runtime. Nothing
+   * outside them is opened: not the monitoring stream (an agent's
+   * session asks its approvals in the conversation, over `uiSocket`), not
+   * the sandbox's socket, nor any runtime-wide setting. Needs `agentSessions`.
+   */
+  ownRoutesOnly?: boolean;
   /** Additional protocol options */
   options?: Record<string, unknown>;
 }
@@ -97,6 +136,9 @@ export interface ProtocolAdapterConfig {
 
   /** Request timeout in milliseconds */
   timeout?: number;
+
+  /** The fetch to use; a phone passes one whose response body streams (e.g. `expo/fetch`). Default: the global `fetch`. */
+  fetch?: typeof fetch;
 
   /** Additional protocol-specific options */
   options?: Record<string, unknown>;
@@ -194,6 +236,8 @@ export interface ProtocolAdapter {
         provider: string;
         accessToken: string;
       }>;
+      /** What goes with the run besides the conversation (AG-UI's `forwardedProps`). */
+      forwardedProps?: Record<string, unknown>;
     },
   ): Promise<void>;
 

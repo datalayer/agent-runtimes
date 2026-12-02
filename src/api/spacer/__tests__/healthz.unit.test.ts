@@ -24,7 +24,7 @@ describe('Spacer Healthz', () => {
 
     expect(result).toEqual(mockResponse);
     expect(requestDatalayerAPI).toHaveBeenCalledWith({
-      url: 'https://prod1.datalayer.run/api/spacer/v1/ping',
+      url: 'https://core1.datalayer.run/api/spacer/v1/ping',
       method: 'GET',
     });
   });

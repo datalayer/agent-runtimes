@@ -3,7 +3,7 @@
 
 """The ``executions`` command group, mirrored here so it is reachable through
 the standalone ``agent-runtimes`` / ``datalayer-agents`` CLI too, not only
-through ``datalayer`` (ORCHESTRATOR.md, O1-13).
+through ``datalayer``.
 
 The commands — ``run``, ``watch``, ``steer``, ``pause``, ``resume``,
 ``cancel``, ``artifacts`` — are core's own: ``datalayer_core.cli.commands.
@@ -18,12 +18,17 @@ group into whichever one it already has by that name (``_ExtensionHost`` in
 ``datalayer_core.cli.__main__``) — every command here is already
 ``datalayer``'s own, so nothing is added there, and this module earns its
 keep on the standalone entry points (``agent-runtimes``, ``datalayer-agents``,
-``loop``, ``l``), which have no ``executions`` group of their own to merge
+``agent``, ``a``), which have no ``executions`` group of their own to merge
 into.
 """
 
 from __future__ import annotations
 
 from datalayer_core.cli.commands.executions import app
+
+# A crash's traceback shows the error, never the frames' locals (a runtime's
+# token, the account's key): every Typer app reachable from this CLI says so,
+# core's own included.
+app.pretty_exceptions_show_locals = False
 
 __all__ = ["app"]

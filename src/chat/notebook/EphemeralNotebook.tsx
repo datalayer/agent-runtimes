@@ -25,24 +25,24 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { INotebookContent } from '@jupyterlab/nbformat';
 import { ServerConnection, ServiceManager } from '@jupyterlab/services';
 import {
+  Box,
   DatalayerThemeProvider,
   getThemeConfig,
   useSystemColorMode,
   useThemeStore,
   type ToolbarItem,
 } from '@datalayer/primer-addons';
-import { Box } from '@primer/react';
 import {
   Notebook,
   NotebookToolbar,
   CellSidebarExtension,
   CellSidebarButton,
   JupyterReactTheme,
-  notebookStore,
   disposeServiceManager,
   useJupyterLabCssLoaded,
 } from '@datalayer/jupyter-react';
 import type { ICollaborationProvider } from '@datalayer/jupyter-react';
+import { liveNotebookModel } from './liveNotebookModel';
 import { useAgentsRuntimes } from '../../hooks/useAgentRuntimes';
 import { useResumeServerExecutions } from '../../jupyter/useResumeServerExecutions';
 import { registerSandboxServiceManager } from '../../services/sandboxServiceManagers';
@@ -121,7 +121,7 @@ export interface EphemeralNotebookProps {
   /**
    * Whether to draw a toolbar at all. Defaults to true.
    *
-   * For a host where the toolbar is somebody's to provide — the LOOP
+   * For a host where the toolbar is somebody's to provide — the Agent
    * workspace, where a plugin owns it and can be switched off. `false` draws
    * no bar rather than an empty one: an empty bar still costs a row and a
    * border, and reads as broken rather than as absent.
@@ -170,7 +170,7 @@ export interface EphemeralNotebookProps {
   /**
    * Render without wrapping the content in a theme provider.
    *
-   * For a host that already owns one — the LOOP workspace, where the entry
+   * For a host that already owns one — the Agent workspace, where the entry
    * point provides the theme and the views inherit it. Nested providers fight
    * over `BaseStyles` and font tokens, and the inner one wins for the wrong
    * reasons.
@@ -269,7 +269,16 @@ export function EphemeralNotebook({
   // deliberately NO fallback to "first running" or `runtimes[0]`: the ephemeral
   // notebook must bind to exactly the runtime assigned to this agent, or to
   // none at all (straight path).
-  const { runtimes, refetchRuntimes } = useAgentsRuntimes();
+  //
+  // Asked only when there is a pod to look up: a host that hands its own
+  // manager (a browser sandbox) or an endpoint has nothing to find there,
+  // and a page that never needs the runtimes list does not poll it.
+  const { runtimes, refetchRuntimes } = useAgentsRuntimes(undefined, {
+    enabled:
+      Boolean(String(runtimeName || '').trim()) &&
+      !externalServiceManager &&
+      !String(runtimeOverride?.baseUrl || '').trim(),
+  });
   const resolvedRuntime = useMemo(() => {
     const preferredRuntime = String(runtimeName || '').trim();
     if (!preferredRuntime) {
@@ -549,19 +558,7 @@ export function EphemeralNotebook({
     // The `NotebookAdapter` exposes `notebook` (the widget, whose `.model` is
     // the `INotebookModel`) and `panel` (`panel.content.model`). There is NO
     // `notebookPanel` getter, so we read through those real accessors.
-    const readLiveModel = (): INotebookContent | null => {
-      const notebook = notebookStore.getState().selectNotebook(notebookId);
-      const adapter = notebook?.adapter as
-        | {
-            notebook?: { model?: { toJSON?: () => unknown } | null };
-            panel?: { content?: { model?: { toJSON?: () => unknown } | null } };
-          }
-        | undefined;
-      const model =
-        adapter?.notebook?.model ?? adapter?.panel?.content?.model ?? null;
-      const modelJson = model?.toJSON?.() as INotebookContent | undefined;
-      return modelJson ?? null;
-    };
+    const readLiveModel = () => liveNotebookModel(notebookId);
 
     // Persist the current model to the store, but only when it actually
     // changed. This never feeds back into the `nbformat` prop, so the live
@@ -632,14 +629,12 @@ export function EphemeralNotebook({
 
   return (
     <Box
-      sx={{
-        flex: 1,
-        minHeight: 0,
-        height: '100%',
-        position: 'relative',
-        overflow: 'hidden',
-        bg: 'canvas.default',
-      }}
+      flex={1}
+      minHeight={0}
+      height="100%"
+      position="relative"
+      overflow="hidden"
+      bg="canvas.default"
     >
       {activeServiceManager && notebookReady ? (
         <ThemeRoot

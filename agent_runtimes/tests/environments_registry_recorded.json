@@ -37,9 +37,9 @@
         "errorDetail": "",
         "etag": "\"106\"",
         "finishedAt": "2026-09-11T17:00:41Z",
-        "idempotencyKey": "build-1:datalayer:r1",
+        "idempotencyKey": "build-1:datalayer:run1",
         "ownerUid": "01J9ENVPERSON0000000000000",
-        "region": "r1",
+        "region": "run1",
         "requestedBy": "01J9ENVPERSON0000000000000",
         "startedAt": null,
         "status": "cancelled",
@@ -69,9 +69,9 @@
             "errorDetail": "",
             "etag": "\"101\"",
             "finishedAt": null,
-            "idempotencyKey": "build-1:datalayer:r1",
+            "idempotencyKey": "build-1:datalayer:run1",
             "ownerUid": "01J9ENVPERSON0000000000000",
-            "region": "r1",
+            "region": "run1",
             "requestedBy": "01J9ENVPERSON0000000000000",
             "startedAt": null,
             "status": "queued",
@@ -89,7 +89,7 @@
       "json": {
         "force": false,
         "regions": [
-          "r1"
+          "run1"
         ],
         "requiredVariants": [
           "datalayer"
@@ -151,7 +151,7 @@
             "finishedAt": null,
             "idempotencyKey": "",
             "ownerUid": "01J9ENVPERSON0000000000000",
-            "region": "r1",
+            "region": "run1",
             "requestedBy": "01J9ENVPERSON0000000000000",
             "startedAt": null,
             "status": "queued",
@@ -579,9 +579,9 @@
         "errorDetail": "",
         "etag": "\"101\"",
         "finishedAt": null,
-        "idempotencyKey": "build-1:datalayer:r1",
+        "idempotencyKey": "build-1:datalayer:run1",
         "ownerUid": "01J9ENVPERSON0000000000000",
-        "region": "r1",
+        "region": "run1",
         "requestedBy": "01J9ENVPERSON0000000000000",
         "startedAt": null,
         "status": "queued",
@@ -701,7 +701,7 @@
         "finishedAt": "2026-09-11T18:44:21Z",
         "idempotencyKey": "",
         "ownerUid": "01J9ENVPERSON0000000000000",
-        "region": "r1",
+        "region": "run1",
         "requestedBy": "01J9ENVPERSON0000000000000",
         "startedAt": "2026-09-11T18:44:21Z",
         "status": "succeeded",
@@ -863,14 +863,14 @@
                   "block": "critical-with-fix"
                 }
               },
-              "region": "r1",
+              "region": "run1",
               "variant": "datalayer"
             },
             {
               "artifactUid": "01M290VDRVGPRH0N0TXMKXY708",
               "immutableReference": "e2b-template-8b99ad83e3352824",
               "policyDecision": null,
-              "region": "r1",
+              "region": "run1",
               "variant": "e2b"
             }
           ],
@@ -1100,7 +1100,7 @@
             "providerNamespace": "",
             "providerVerifiedAt": null,
             "referenceCount": 0,
-            "region": "r1",
+            "region": "run1",
             "retentionState": "retained",
             "runtimeMetadata": {},
             "sbomRef": "",
@@ -1138,9 +1138,9 @@
             "errorDetail": "",
             "etag": "\"101\"",
             "finishedAt": null,
-            "idempotencyKey": "build-1:datalayer:r1",
+            "idempotencyKey": "build-1:datalayer:run1",
             "ownerUid": "01J9ENVPERSON0000000000000",
-            "region": "r1",
+            "region": "run1",
             "requestedBy": "01J9ENVPERSON0000000000000",
             "startedAt": null,
             "status": "queued",
@@ -1315,14 +1315,14 @@
                       "block": "critical-with-fix"
                     }
                   },
-                  "region": "r1",
+                  "region": "run1",
                   "variant": "datalayer"
                 },
                 {
                   "artifactUid": "01M290VDRVGPRH0N0TXMKXY708",
                   "immutableReference": "e2b-template-8b99ad83e3352824",
                   "policyDecision": null,
-                  "region": "r1",
+                  "region": "run1",
                   "variant": "e2b"
                 }
               ],
@@ -1902,7 +1902,7 @@
     },
     "resolve_version": {
       "body": {
-        "detail": "Resolving a version into a lock is PLAN_ENV.md E1-04, which is not built yet."
+        "detail": "Resolving a version into a lock is E1-04, which is not built yet."
       },
       "headers": null,
       "json": null,
@@ -1925,7 +1925,7 @@
         "finishedAt": null,
         "idempotencyKey": "retry:01M28PM399KTTNBFEMX6ZYVD32",
         "ownerUid": "01J9ENVPERSON0000000000000",
-        "region": "r1",
+        "region": "run1",
         "requestedBy": "01J9ENVPERSON0000000000000",
         "startedAt": null,
         "status": "queued",
@@ -1950,7 +1950,7 @@
               "contract_version": "sandbox-contract/v1",
               "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
               "immutable_reference": "123456789012.dkr.ecr.us-east-1.amazonaws.com/environments/u/01j9envperson0000000000000/geo@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-              "region": "r1",
+              "region": "run1",
               "size_class": "small",
               "uid": "01M290VDRNMWH0Q5W2YSC8VRW3",
               "variant": "datalayer"
@@ -2192,5 +2192,5 @@
       "status": 200
     }
   },
-  "source": "What each E1-01 route of Runtimes was sent and answered (PLAN_ENV.md, section 9), recorded from the in-memory app of services runtimes/datalayer_runtimes/tests/test_environments_registry.py at services b4181e3f. The build log calls (create_followed_build, follow_build_log, follow_build_log_missing, get_followed_build, read_followed_build_log) were recorded from the same app at services 07aff15c, with E1-16's routes: a build on the datalayer variant, six chunks appended through POST /internal/environment-builds/{uid}/logs with durable's key, one of them echoing credentials the route redacted, then the build marked succeeded. follow_build_log's body is the Server-Sent Events stream in environments_build_logs_recorded.sse, byte for byte. The trial, promotion and deletion calls (delete_environment_running, delete_environment_unavailable, get_environment_before_deletion, get_environment_before_promotion, get_partially_ready_version, get_promoted_version, list_promoted_versions, promote_partially_ready_version, promote_version_wrong_acknowledgement, trial_version) were recorded from the same app at services 98272ef2 with code-sandboxes f2002a65, with E1-14's and E1-15's routes, trial_version replacing the 501 recorded before them: the ready version tried before it was promoted, asking for 10 credits, launched from its Datalayer artifact on r1 through the app's stub Operator; a partially ready version whose modal variant had no artifact, promoted with the wrong acknowledgement and then the right one, and read back with its promotion record, the policy decision its datalayer artifact carried copied onto it; then, none promoted, the environment's deletion refused while the Operator listed the trial's runtime as running, and while the Operator could not be read."
+  "source": "What each E1-01 route of Runtimes was sent and answered, recorded from the in-memory app of services runtimes/datalayer_runtimes/tests/test_environments_registry.py at services b4181e3f. The build log calls (create_followed_build, follow_build_log, follow_build_log_missing, get_followed_build, read_followed_build_log) were recorded from the same app at services 07aff15c, with E1-16's routes: a build on the datalayer variant, six chunks appended through POST /internal/environment-builds/{uid}/logs with durable's key, one of them echoing credentials the route redacted, then the build marked succeeded. follow_build_log's body is the Server-Sent Events stream in environments_build_logs_recorded.sse, byte for byte. The trial, promotion and deletion calls (delete_environment_running, delete_environment_unavailable, get_environment_before_deletion, get_environment_before_promotion, get_partially_ready_version, get_promoted_version, list_promoted_versions, promote_partially_ready_version, promote_version_wrong_acknowledgement, trial_version) were recorded from the same app at services 98272ef2 with code-sandboxes f2002a65, with E1-14's and E1-15's routes, trial_version replacing the 501 recorded before them: the ready version tried before it was promoted, asking for 10 credits, launched from its Datalayer artifact on r1 through the app's stub Operator; a partially ready version whose modal variant had no artifact, promoted with the wrong acknowledgement and then the right one, and read back with its promotion record, the policy decision its datalayer artifact carried copied onto it; then, none promoted, the environment's deletion refused while the Operator listed the trial's runtime as running, and while the Operator could not be read."
 }

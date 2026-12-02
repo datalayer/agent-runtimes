@@ -18,6 +18,19 @@ import type { OutputSpec } from '../types';
 // Output Definitions
 // ============================================================================
 
+export const COMPONENTS_OUTPUT_SPEC_0_0_1: OutputSpec = {
+  id: 'components',
+  version: '0.0.1',
+  name: 'Components',
+  description:
+    "Deliver results as components of the catalog drawn under the answer: the sources as cards that open, a comparison as a table, a series as a chart, a choice as buttons that answer the application. Over A2A, one A2UI surface per artifact (`application/json+a2ui`, A2UI's media type).",
+  icon: 'browser',
+  enabled: false,
+  supports_template: false,
+  supports_storage: false,
+  mime_types: ['application/json+a2ui'],
+};
+
 export const CSV_OUTPUT_SPEC_0_0_1: OutputSpec = {
   id: 'csv',
   version: '0.0.1',
@@ -25,7 +38,7 @@ export const CSV_OUTPUT_SPEC_0_0_1: OutputSpec = {
   description:
     'Deliver results as a CSV file for easy import into spreadsheets, data pipelines, or other analysis tools.',
   icon: 'table',
-  enabled: false,
+  enabled: true,
   supports_template: false,
   supports_storage: true,
   mime_types: ['text/csv'],
@@ -94,7 +107,7 @@ export const JSON_OUTPUT_SPEC_0_0_1: OutputSpec = {
   description:
     'Deliver results as structured JSON data, suitable for programmatic consumption by APIs, pipelines, or dashboards.',
   icon: 'code',
-  enabled: false,
+  enabled: true,
   supports_template: false,
   supports_storage: true,
   mime_types: ['application/json'],
@@ -146,6 +159,7 @@ export const WEBHOOK_OUTPUT_SPEC_0_0_1: OutputSpec = {
 // ============================================================================
 
 export const OUTPUT_CATALOG: Record<string, OutputSpec> = {
+  components: COMPONENTS_OUTPUT_SPEC_0_0_1,
   csv: CSV_OUTPUT_SPEC_0_0_1,
   dashboard: DASHBOARD_OUTPUT_SPEC_0_0_1,
   database: DATABASE_OUTPUT_SPEC_0_0_1,

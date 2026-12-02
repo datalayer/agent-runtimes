@@ -59,7 +59,7 @@ const DEFAULT_AGENT_ID =
   import.meta.env.VITE_AGENT_ID || 'lexical-sidebar-agent-runtime-example';
 
 /** The agentspec this example's agent is built from. */
-const AGENTSPEC_ID = 'example-document-agent-sidebar';
+const AGENTSPEC_ID = 'document-writer';
 
 /**
  * The plugins that need a kernel, and the kernel they need.
@@ -151,23 +151,16 @@ function LexicalEditor({ serviceManager, endpoint }: LexicalEditorProps) {
           {/*
            * Natural height, and the scrollbar lives further out.
            *
-           * This used to be a `flex: 1` column with `overflow: hidden`, holding
-           * a `flex: 1` `ContentEditable` with `overflow: auto`. None of it
-           * could work: between this and the sizing container sit
+           * Between this and the sizing container sit
            * `DatalayerThemeProvider`'s BaseStyles, `JupyterReactTheme`'s div
-           * and the theme provider's own Box, none of which has a height — so
-           * `flex: 1` resolved against `auto`, the box grew to fit its content
-           * instead of bounding it, and `overflow: auto` never had an overflow
-           * to act on. The document simply ran off the bottom of the page with
-           * no way back up.
-           *
-           * `LexicalAgentExample` never had the bug because it does not try:
-           * the scrolling element is the wrapper *above* the theme providers,
-           * and the editor below them is content of natural height. Same shape
-           * here — see the editor's container in
+           * and the theme provider's own Box, none of which has a height, so a
+           * `flex: 1` column here would resolve against `auto` and never
+           * overflow. The scrolling element is the wrapper *above* the theme
+           * providers, and the editor below them is content of natural height,
+           * as in `LexicalAgentExample` — see the editor's container in
            * `ChatLexicalAgentExampleInner`.
            */}
-          <Box sx={{ position: 'relative', width: '100%' }}>
+          <Box position="relative" width="100%">
             <div ref={onRef}>
               <ContentEditable
                 placeholder={
@@ -272,31 +265,15 @@ export function ChatLexicalAgentExampleInner({
 
   return (
     <>
-      <Box
-        sx={{
-          height: 'calc(100vh - 70px)',
-          width: '100vw',
-          display: 'flex',
-          overflow: 'hidden',
-        }}
-      >
+      <Box height="100%" width="100%" display="flex" overflow="hidden">
         {/* Main content area */}
-        <Box
-          sx={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-          }}
-        >
+        <Box flex={1} display="flex" flexDirection="column" overflow="hidden">
           {/* Header */}
           <Box
-            sx={{
-              p: 3,
-              borderBottom: '1px solid',
-              borderColor: 'border.default',
-              bg: 'canvas.default',
-            }}
+            p={3}
+            borderBottom="1px solid"
+            borderColor="border.default"
+            bg="canvas.default"
           >
             <h1 style={{ margin: 0, fontSize: '1.5rem' }}>
               Lexical Agent Sidebar Example
@@ -309,14 +286,12 @@ export function ChatLexicalAgentExampleInner({
           {/* Editor. This is the element that scrolls — see the note on the
               editor's own Box for why it cannot be one further in. */}
           <Box
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'auto',
-              bg: 'canvas.default',
-            }}
+            flex={1}
+            minHeight={0}
+            display="flex"
+            flexDirection="column"
+            overflow="auto"
+            bg="canvas.default"
           >
             <LexicalEditor
               serviceManager={serviceManager}
@@ -371,16 +346,14 @@ export function ChatLexicalAgentExampleInner({
 
       {chatError && (
         <Box
-          sx={{
-            position: 'fixed',
-            bottom: 20,
-            right: 20,
-            padding: 3,
-            backgroundColor: 'danger.subtle',
-            color: 'danger.fg',
-            borderRadius: 2,
-            maxWidth: 300,
-          }}
+          position="fixed"
+          bottom={20}
+          right={20}
+          padding={3}
+          backgroundColor="danger.subtle"
+          color="danger.fg"
+          borderRadius={2}
+          maxWidth={300}
         >
           <strong>Error:</strong> {chatError}
         </Box>
@@ -393,15 +366,9 @@ export function ChatLexicalAgentExampleInner({
  * The example, in the app's theme, on the shell's runtime.
  *
  * The service manager comes from the shell, as it does in every other
- * example. Reading it from an ambient `useJupyter()` instead — which is what
- * this example used to do — did not merely risk showing a document on a
- * different runtime than the picker says: with no `<Jupyter>` provider above
- * it there was nothing ambient to read, so the hook fell back to
- * `DEFAULT_JUPYTER_SERVER_URL` (`prod1.datalayer.run/api/jupyter-server`).
- * That URL is what the example then handed the agent runtime as its sandbox,
- * and validating it is what came back as "Failed to connect to Jupyter
- * sandbox: Jupyter server returned HTTP 404" — a server that was running all
- * along, just not the one being asked.
+ * example, never from an ambient `useJupyter()`: with no `<Jupyter>`
+ * provider above it, that hook falls back to `DEFAULT_JUPYTER_SERVER_URL`, a
+ * server the picker did not name.
  */
 export function AgentRuntimeLexicalAgentSidebarExample({
   serviceManager,

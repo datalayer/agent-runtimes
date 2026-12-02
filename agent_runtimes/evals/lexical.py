@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The report as a Lexical document (BENCHMARK.md, B3-03).
+"""The report as a Lexical document.
 
 The report engine answers one structured report; this hydrates it into a
-serialized Lexical editor state a person can open, read in the order of
-section 13.0 and keep working in: overview and rankings, pairwise deltas,
+serialized Lexical editor state a person can open, read in the report's
+reading order and keep working in: overview and rankings, pairwise deltas,
 per-task outcomes, failure diagnostics, then methodology, benchmark and
 version, subject configurations, dataset and environment versions, cost and
 duration, limitations, and the reproduction command.
@@ -29,6 +29,11 @@ import logging
 from typing import Any
 
 from agent_runtimes.evals.common import as_dict
+from agent_runtimes.utils.lexical import BOLD, CODE, ITALIC
+from agent_runtimes.utils.lexical import bullets as _bullets
+from agent_runtimes.utils.lexical import heading as _heading
+from agent_runtimes.utils.lexical import paragraph as _paragraph
+from agent_runtimes.utils.lexical import table as _table
 
 __all__ = [
     "ANALYSIS_MIME",
@@ -44,7 +49,7 @@ logger = logging.getLogger(__name__)
 
 ANALYSIS_MIME = "application/vnd.datalayer.evals.analysis+json"
 
-#: The reading order of section 13.0, and the headings the document uses.
+#: The report's reading order, and the headings the document uses.
 REPORT_SECTIONS: tuple[tuple[str, str], ...] = (
     ("overview", "Overview and rankings"),
     ("pairwise", "Pairwise deltas"),
@@ -59,25 +64,15 @@ REPORT_SECTIONS: tuple[tuple[str, str], ...] = (
     ("reproduction", "Reproduction"),
 )
 
-IS_ITALIC = 2
-IS_CODE = 16
-
-
 # ---------------------------------------------------------------------------
-# Nodes, by hand: the same shapes the editor writes.
+# Nodes: the shapes the editor writes, shared with every document the runtime
+# writes (`agent_runtimes.utils.lexical`). Every block here is marked with its
+# provenance, which the report editor locks.
 # ---------------------------------------------------------------------------
 
-
-def _text(content: str, fmt: int = 0) -> dict[str, Any]:
-    return {
-        "detail": 0,
-        "format": fmt,
-        "mode": "normal",
-        "style": "",
-        "text": content,
-        "type": "text",
-        "version": 1,
-    }
+IS_BOLD = BOLD
+IS_ITALIC = ITALIC
+IS_CODE = CODE
 
 
 def _evidence(provenance: dict[str, Any]) -> dict[str, Any]:
@@ -85,73 +80,11 @@ def _evidence(provenance: dict[str, Any]) -> dict[str, Any]:
 
     Under `$`, which Lexical keeps through a load, a save and the
     collaboration binding even for a key it does not know, so the mark stays
-    on the block, and the report editor locks the blocks that have it
-    (B4-04). A field beside `type` would be dropped the first time the
+    on the block, and the report editor locks the blocks that have it.
+    A field beside `type` would be dropped the first time the
     document is opened.
     """
     return {"evidence": provenance}
-
-
-def _block(
-    kind: str, children: list[dict[str, Any]], provenance: dict[str, Any], **extra: Any
-) -> dict[str, Any]:
-    return {
-        "children": children,
-        "direction": "ltr",
-        "format": "",
-        "indent": 0,
-        "type": kind,
-        "version": 1,
-        "$": _evidence(provenance),
-        **extra,
-    }
-
-
-def _heading(words: str, tag: str, provenance: dict[str, Any]) -> dict[str, Any]:
-    return _block("heading", [_text(words)], provenance, tag=tag)
-
-
-def _paragraph(words: str, provenance: dict[str, Any], fmt: int = 0) -> dict[str, Any]:
-    return _block(
-        "paragraph", [_text(words, fmt)], provenance, textFormat=fmt, textStyle=""
-    )
-
-
-def _bullets(lines: list[str], provenance: dict[str, Any]) -> dict[str, Any]:
-    items = [
-        _block("listitem", [_text(line)], provenance, value=index)
-        for index, line in enumerate(lines, start=1)
-    ]
-    return _block("list", items, provenance, listType="bullet", start=1, tag="ul")
-
-
-def _cell(words: str, header: bool, provenance: dict[str, Any]) -> dict[str, Any]:
-    return _block(
-        "tablecell",
-        [_paragraph(words, provenance)],
-        provenance,
-        headerState=1 if header else 0,
-        colSpan=1,
-        rowSpan=1,
-        backgroundColor=None,
-    )
-
-
-def _table(
-    head: list[str], rows: list[list[str]], provenance: dict[str, Any]
-) -> dict[str, Any]:
-    body = [
-        _block(
-            "tablerow", [_cell(words, True, provenance) for words in head], provenance
-        )
-    ]
-    body += [
-        _block(
-            "tablerow", [_cell(words, False, provenance) for words in row], provenance
-        )
-        for row in rows
-    ]
-    return _block("table", body, provenance)
 
 
 def _analysis_output(
@@ -193,7 +126,7 @@ def _analysis_output(
 
 
 def _from_ci(launch: dict[str, Any]) -> str:
-    """Where a launch made by CI came from (B6-02), or nothing."""
+    """Where a launch made by CI came from, or nothing."""
     config = as_dict(launch.get("config"))
     git = as_dict(config.get("git"))
     if not git:
@@ -261,7 +194,7 @@ def _case_rows(experiment: dict[str, Any]) -> list[dict[str, Any]]:
     return [row for row in (metrics.get("case_results") or []) if isinstance(row, dict)]
 
 
-#: The analysis kinds that are drawn rather than written out (B3-10).
+#: The analysis kinds that are drawn rather than written out.
 #:
 #: A heatmap and a pairwise table are grids a reader compares across; flattened
 #: into prose or a plain table they stop being comparisons. They reach the
@@ -335,7 +268,7 @@ def build_eval_report_lexical(
     run: dict[str, Any] | None = None,
     cases: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """The report as a serialized editor state, in the section 13.0 order.
+    """The report as a serialized editor state, in the report's reading order.
 
     `report` is what `build_eval_report` answers. `evalset` adds what the
     report does not carry (version, category, dataset reference); `launch`
@@ -746,7 +679,7 @@ def build_eval_report_lexical(
 
     # A stable anchor on every block, kept in its node state with the rest of
     # its provenance: a link names the block (`?block=`) and opens the report
-    # on it wherever narrative has since been written around it (B4-07).
+    # on it wherever narrative has since been written around it.
     for index, child in enumerate(children, start=1):
         child["$"]["evidence"]["block"] = f"block-{index}"
     return {
@@ -762,10 +695,8 @@ def build_eval_report_lexical(
 
 
 # ---------------------------------------------------------------------------
-# The document back out (B4-08)
+# The document back out
 # ---------------------------------------------------------------------------
-
-IS_BOLD = 1
 
 
 def _cell_markdown(value: str) -> str:

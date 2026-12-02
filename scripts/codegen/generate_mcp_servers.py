@@ -13,12 +13,48 @@ Usage:
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
+from marks import check_marks
 from versioning import ensure_spec_version, version_suffix
+
+#: What an ``install`` says is installed (agentspecs: mcp-servers, skills).
+INSTALL_TYPES = ("npm", "python", "docker", "git", "remote", "built-in", "other")
+
+
+def install_of(spec: dict) -> dict | None:
+    """A spec's ``install``, checked: ``{type, command, note?}``; None when it has none.
+
+    Raises
+    ------
+    ValueError
+        When it is not of that shape, in a sentence naming the spec.
+    """
+    install = spec.get("install")
+    if install is None:
+        return None
+    where = f"{spec.get('id')}: install"
+    if not isinstance(install, dict) or set(install) - {"type", "command", "note"}:
+        raise ValueError(f"{where} is {{type, command, note}}, not {install!r}")
+    if install.get("type") not in INSTALL_TYPES:
+        raise ValueError(
+            f"{where}.type is one of {', '.join(INSTALL_TYPES)}, not {install.get('type')!r}"
+        )
+    command = install.get("command", "")
+    if not isinstance(command, str):
+        raise ValueError(f"{where}.command is a shell command, a string")
+    if not command.strip() and install["type"] not in ("remote", "built-in", "other"):
+        raise ValueError(
+            f"{where}.command says how a {install['type']} install is run: it is empty"
+        )
+    out = {"type": install["type"], "command": command.strip()}
+    if install.get("note"):
+        out["note"] = " ".join(str(install["note"]).split())
+    return out
 
 
 def load_mcp_specs(specs_dir: Path) -> list[dict[str, Any]]:
@@ -51,7 +87,10 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         "import tempfile",
         "from typing import Dict",
         "",
-        "from agent_runtimes.types import MCPServer",
+        "from agent_runtimes.types import "
+        + ("InstallSpec, " if any(spec.get("install") for spec in specs) else "")
+        + "MCPServer"
+        + (", MCPServerAuth" if any(spec.get("auth") for spec in specs) else ""),
         "",
         "# " + "=" * 76,
         "# MCP Server Definitions",
@@ -104,6 +143,11 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         icon = f'"{spec.get("icon")}"' if spec.get("icon") else "None"
         emoji = f'"{spec.get("emoji")}"' if spec.get("emoji") else "None"
 
+        # A remote server names no command: it is reached at its url with its
+        # headers (`transport: streamable-http`, the Datalayer gateway's
+        # toolsets). A local one names the command that runs it.
+        command = f'"{spec["command"]}"' if spec.get("command") else "None"
+
         lines.extend(
             [
                 f"{const_name} = MCPServer(",
@@ -113,25 +157,77 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
                 f'    description="{spec["description"]}",',
                 f"    icon={icon},",
                 f"    emoji={emoji},",
-                f'    command="{spec["command"]}",',
+                f"    command={command},",
                 f"    args={args_formatted},",
                 f'    transport="{spec.get("transport", "stdio")}",',
                 f"    enabled={spec.get('enabled', False)},",
                 "    tools=[],",
             ]
         )
+        # Where an HTTP server is reached: a remote one is connected to there
+        # (`odoo-accounting`), a local one's command listens there
+        # (`google-workspace`).
+        if spec.get("url"):
+            lines.append(f'    url="{spec["url"]}",')
+        # The headers a remote server is sent with every request, their
+        # `${VAR}` expanded as it starts (the bearer among them).
+        headers = spec.get("headers") or {}
+        if headers:
+            lines.append("    headers={")
+            for key, value in headers.items():
+                lines.append(f'        "{key}": "{value}",')
+            lines.append("    },")
+        # A bearer minted for the run: an AgentCore Gateway trusting
+        # the identity named, never a header written in the spec.
+        if spec.get("auth"):
+            auth = spec["auth"]
+            lines.append(
+                f'    auth=MCPServerAuth(kind="{auth["kind"]}", identity="{auth["identity"]}"),'
+            )
 
         # Add env field if present
         if env_formatted:
             lines.append(f"    env={env_formatted},")
 
-        lines.extend(
-            [
-                f"    required_env_vars={envvars_formatted},",
-                ")",
-                "",
-            ]
-        )
+        lines.append(f"    required_env_vars={envvars_formatted},")
+        # The UI plugins it brings to the chat.
+        if spec.get("ui"):
+            lines.append(f"    ui={json.dumps(list(spec['ui']), ensure_ascii=False)},")
+        # What the code its tools write reads in the code sandbox: given there
+        # when the account has them, never required.
+        sandbox_envvars = spec.get("sandbox_envvars", [])
+        if sandbox_envvars:
+            lines.append(
+                "    sandbox_env_vars=["
+                + ", ".join(f'"{v}"' for v in sandbox_envvars)
+                + "],"
+            )
+        # What the runtime is given when the account has it, never required
+        # (LinkedIn's LINKEDIN_LI_AT, the person's session).
+        optional_envvars = spec.get("optional_envvars", [])
+        if optional_envvars:
+            lines.append(
+                "    optional_env_vars=["
+                + ", ".join(f'"{v}"' for v in optional_envvars)
+                + "],"
+            )
+        # The rest of what the spec says: its tags,
+        # where to read about it and get its key, and what its tools do.
+        if spec.get("tags"):
+            lines.append(f"    tags={list(spec['tags'])!r},")
+        for key in ("documentation_url", "signup_url", "api_key_url", "setup"):
+            if spec.get(key):
+                lines.append(f"    {key}={str(spec[key])!r},")
+        install = install_of(spec)
+        if install:
+            lines.append(
+                "    install=InstallSpec("
+                + ", ".join(f"{k}={v!r}" for k, v in install.items())
+                + "),"
+            )
+        if spec.get("actions"):
+            lines.append(f"    actions={_actions_of(spec)!r},")
+        lines.extend([")", ""])
 
     # Generate catalog dictionary
     lines.extend(
@@ -215,6 +311,19 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def _actions_of(spec: dict[str, Any]) -> dict[str, Any]:
+    """What the spec says its tools do, as plain data: the classes by tool, the day checked, the note."""
+    actions = spec.get("actions") or {}
+    tidy: dict[str, Any] = {
+        "tools": {str(k): str(v) for k, v in (actions.get("tools") or {}).items()}
+    }
+    if actions.get("checked"):
+        tidy["checked"] = str(actions["checked"])
+    if actions.get("note"):
+        tidy["note"] = " ".join(str(actions["note"]).split())
+    return tidy
+
+
 def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
     """Generate TypeScript code from MCP server specifications."""
     lines = [
@@ -275,14 +384,78 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
                 f"  description: '{description}',",
                 f"  icon: {icon},",
                 f"  emoji: {emoji},",
-                "  url: '',",
-                f"  command: '{spec['command']}',",
+                f"  url: '{spec.get('url', '')}',",
+                *([f"  command: '{spec['command']}',"] if spec.get("command") else []),
                 f"  args: {args_formatted},",
+                *(
+                    [
+                        "  headers: {"
+                        + ", ".join(
+                            f"'{key}': '{value}'"
+                            for key, value in (spec.get("headers") or {}).items()
+                        )
+                        + "},"
+                    ]
+                    if spec.get("headers")
+                    else []
+                ),
+                *(
+                    [f"  auth: {json.dumps(spec['auth'], ensure_ascii=False)},"]
+                    if spec.get("auth")
+                    else []
+                ),
                 f"  transport: '{spec.get('transport', 'stdio')}',",
                 f"  enabled: {str(spec.get('enabled', False)).lower()},",
                 "  isAvailable: false,",
                 "  tools: [],",
                 f"  requiredEnvVars: {envvars_formatted},",
+                *(
+                    [f"  ui: {json.dumps(list(spec['ui']), ensure_ascii=False)},"]
+                    if spec.get("ui")
+                    else []
+                ),
+                *(
+                    [f"  tags: {json.dumps(list(spec['tags']), ensure_ascii=False)},"]
+                    if spec.get("tags")
+                    else []
+                ),
+                *(
+                    [f"  env: {json.dumps(spec['env'], ensure_ascii=False)},"]
+                    if spec.get("env")
+                    else []
+                ),
+                *(
+                    [f"  sandboxEnvVars: {json.dumps(list(spec['sandbox_envvars']))},"]
+                    if spec.get("sandbox_envvars")
+                    else []
+                ),
+                *(
+                    [
+                        f"  optionalEnvVars: {json.dumps(list(spec['optional_envvars']))},"
+                    ]
+                    if spec.get("optional_envvars")
+                    else []
+                ),
+                *[
+                    f"  {camel}: {json.dumps(str(spec[key]), ensure_ascii=False)},"
+                    for key, camel in (
+                        ("documentation_url", "documentationUrl"),
+                        ("signup_url", "signupUrl"),
+                        ("api_key_url", "apiKeyUrl"),
+                        ("setup", "setup"),
+                    )
+                    if spec.get(key)
+                ],
+                *(
+                    [f"  install: {json.dumps(install_of(spec), ensure_ascii=False)},"]
+                    if spec.get("install")
+                    else []
+                ),
+                *(
+                    [f"  actions: {json.dumps(_actions_of(spec), ensure_ascii=False)},"]
+                    if spec.get("actions")
+                    else []
+                ),
                 "};",
                 "",
             ]
@@ -321,18 +494,6 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
 
 def update_init_file(specs: list[dict[str, Any]], init_file: Path) -> None:
     """Update the __init__.py file with correct imports based on generated specs."""
-    # Generate list of MCP server constant names
-    server_constants = []
-    for spec in specs:
-        server_id = spec["id"]
-        version = spec.get("version", "0.0.1")
-        const_name = (
-            server_id.upper().replace("-", "_")
-            + "_MCP_SERVER"
-            + version_suffix(version)
-        )
-        server_constants.append(const_name)
-
     # Read the current __init__.py
     init_content = init_file.read_text()
 
@@ -351,9 +512,12 @@ def update_init_file(specs: list[dict[str, Any]], init_file: Path) -> None:
         return
 
     # Generate new import lines - all names sorted alphabetically (ruff/isort order)
+    # Only the catalogue and its readers are re-exported: entries are read by
+    # id, never by a version-named constant, so the
+    # *_MCP_SERVER_<version> constants stay in catalog_mcp_servers alone and a
+    # version bump touches no caller (test_catalogue_by_id.py holds it).
     all_names = sorted(
-        server_constants
-        + [
+        [
             "MCP_SERVER_CATALOG",
             "check_env_vars_available",
             "get_catalog_server",
@@ -388,8 +552,6 @@ def update_init_file(specs: list[dict[str, Any]], init_file: Path) -> None:
             '    "get_catalog_server",',
             '    "list_catalog_servers",',
         ]
-        for const in sorted(server_constants):
-            all_entries.append(f'    "{const}",')
         all_entries.append("]")
 
         # Replace the section
@@ -434,6 +596,7 @@ def main():
     # Load specifications
     print(f"Loading MCP server specs from {args.specs_dir}...")
     specs = load_mcp_specs(args.specs_dir)
+    check_marks(specs, args.specs_dir)
     print(f"Loaded {len(specs)} MCP server specifications")
 
     # Generate Python code

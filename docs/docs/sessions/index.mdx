@@ -1,0 +1,118 @@
+---
+sidebar_position: 12
+title: Sessions
+---
+
+# Sessions
+
+A **session** is one conversation of one person with one agent. It is a
+Pydantic AI `Conversation`, kept by the agent's **sessions capability**
+(`SessionsCapability`, one per `Agent`) in a `ConversationStore`: in files on
+the machine that runs the agent, or in the process of a runtime on Datalayer.
+It is addressed by its agent and itself, `<AGENT_ULID>:<SESSION_ULID>`, on
+every surface — the terminal, the web, the routes, the Operator.
+
+## What a session is
+
+| Field | Meaning |
+| --- | --- |
+| `address` | `<agent_uid>:<session_uid>`: the agent's ULID and the session's. ULIDs are 26 characters of Crockford's base32, minted uppercase and compared without regard to case. |
+| `agent_uid` | The agent's ULID. A local agent (`agent` on a machine) gets one the first time its agentspec is started on the machine and keeps it across restarts (`agents.json` in the sessions folder). A cloud agent gets one when its runtime creates it (`POST /api/v1/runtime-agents`), unless the body names `agent_uid` — the Operator passes the recorded one when it resumes a paused runtime, so addresses survive a pause. |
+| `session_uid` | The session's ULID: its AG-UI thread id. |
+| `locality` | `local` (kept in files on this machine) or `cloud` (kept by its runtime on Datalayer, exported whole when the runtime pauses). A local agent may hold a cloud session, transferred from Datalayer; a cloud agent holds cloud ones. |
+| `scope` | Whose it is: the person who opened it. On a runtime shared with other people, each sees and drives **their own sessions only**; another person's is not said to exist (404). |
+| `title` | The person's title, else the first turn's first line; `""` until one is. |
+| `state` | `open` (a turn may run) or `paused` (nothing runs until it is resumed). There is no `ended` state: an ended session is deleted, and nothing of it stays. |
+| `turn` | While held by a runtime: `idle`, `running` or `waiting` (a question asked). |
+| `turns` | The person's turns so far. |
+| `usage` | The tokens and requests the conversation has cost so far, Pydantic AI's `RunUsage`. |
+| `opened_at`, `last_activity_at` | When it opened; when it last changed. |
+| `forked_from` | The session uid this one was forked from, or `null`. |
+
+A session's conversation is its messages as Pydantic AI keeps them
+(`ModelRequest`, `ModelResponse`), with the usage so far and what a paused
+run waits on. An agent's turn runs with the store holding the history: the
+AG-UI adapter loads the session's conversation, takes the client's new turn,
+runs the agent and saves what the run added. A Python agent's code appends
+what it says and the conversation is saved as the turn ends. Nothing of a
+session is written anywhere else: the runtime emits
+[session events](../endpoints/index.mdx#session-events) to the platform,
+and the Operator exports a paused runtime's conversations whole.
+
+## The operations
+
+| Operation | How | What it does |
+| --- | --- | --- |
+| **open** | `POST /api/v1/agents/{agent_uid}/sessions`, `agent sessions new <agent>`, `/sessions new`, the first message of a chat | A new session of the agent, the caller's, with a new ULID unless the body names one. |
+| **turn** | the session's `messages`, `press`, `audio` routes, the agent's AG-UI endpoint | The conversation grows by what was asked and answered; the store saves it as the turn ends. |
+| **pause** | `POST …/stop`, `/pause` | What runs is cancelled; the conversation is given to the agent's memory when it has one; the session is `paused` until resumed. On Datalayer, a person's pause is reported to the platform. |
+| **resume** | `POST …/resume`, `/resume <address>`, `agent --resume <address>` | The conversation so far replayed as a `MESSAGES_SNAPSHOT`, a Python agent's `resume` run, the session open again — on this runtime, or on a new one that holds it again from its store. |
+| **rename** | `PUT …/sessions/{session_uid}`, `agent sessions rename`, `/sessions rename <title>` | Its title, at most 200 characters. |
+| **fork** | `POST …/fork`, `agent sessions fork`, `/sessions fork` | A new session of the same agent sharing the history so far (or its first `at` messages) — the entries are shared, not copied — open, going its own way. |
+| **export** | `GET …/conversation`, `agent sessions export`, `/sessions export` | The conversation whole as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`. |
+| **import** | `PUT …/conversation`, `agent sessions import` | The same JSON, read under the address's session uid as the caller's session; a transfer landing, the Operator resuming one session. |
+| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions delete`, `/sessions delete` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays here. On Datalayer, a person's delete goes through the platform, which keeps the conversation as an ended one, readable, and answers the person; the platform's own call is what deletes on the runtime. |
+| **swap** | `POST …/agent`, `/swap <agent>` | Another agentspec bound to the session's agent in place; the conversation carried, the new agent told in a sentence. |
+| **transfer** | `/transfer` | The conversation exported from where it is, imported into the other place under the same session uid, deleted where it was. |
+
+Every refusal is a sentence that says what to do instead:
+
+```text
+GET /api/v1/agents/01M8…/sessions/01M9…        (another person's)
+→ 404 {"detail": "No session 01M8…:01M9… is kept here."}
+
+POST /api/v1/agents/01M8…/sessions {"session_uid": "s-1"}
+→ 422 {"detail": "A session's uid is a ULID, 26 characters of Crockford's base32, not 's-1'."}
+
+PUT /api/v1/agents/01M8…/sessions/01M9…/conversation      (kept already)
+→ 409 {"detail": "Session 01M8…:01M9… is kept here already: delete it first, or import with replace."}
+
+GET /api/v1/agents/01M8…/conversations                     (a person)
+→ 403 {"detail": "An agent's conversations whole are the platform's to export and import, with the runtime's token; your own session is at /sessions/{session_uid}/conversation."}
+```
+
+## Where sessions are kept
+
+**On this machine.** `~/.datalayer/agent-runtimes/sessions/` (or
+`AGENT_RUNTIMES_SESSIONS_PATH`): `agents.json` names each agentspec's agent
+ULID, and one folder per agent ULID holds `records.json` (every session's
+record: its head, usage, scope, title, details, revision) and
+`entries.jsonl` (every message once, each pointing at the one before it, so
+a fork shares the history it was cut from). Two processes writing the same
+agent's folder take turns under a lock. A session is kept until you delete
+it.
+
+**On Datalayer.** A runtime keeps its agents' sessions in its process
+(`MemoryConversationStore`). The Operator's `AgentSession` objects say which
+sessions exist and where they run: the runtime opens one, as the person,
+through Runtimes' sessions API before a session's first run, and reports a
+person's pause and resume the same way (`agent_runtimes.sessions.platform`).
+When a runtime pauses, the Operator reads each agent's conversations whole
+(`GET /api/v1/agents/{agent_uid}/conversations`, with the runtime's own
+token) and keeps them; when it resumes the runtime, it creates the agents
+with their recorded ULIDs (`POST /api/v1/runtime-agents {name, agent_spec_id,
+agent_uid}`: an agent the runtime made already, holding no session, is
+answered under that ULID) and puts the conversations back
+(`PUT …/conversations`). A person's delete on Datalayer goes through
+Runtimes to the Operator, which ends the session, asks this runtime for the
+export (`DELETE …/sessions/{session_uid}`, the runtime's own token) and keeps
+it as an ended conversation; the person is answered what the Operator
+answered.
+
+A save that lost a race — the same session saved by somebody else meanwhile
+— is Pydantic AI's `ConversationConflict`, answered as a 409 in a sentence:
+nothing is lost, the session is loaded again before it is saved.
+
+## Who may
+
+The person who opened a session, for every operation; the machine itself on
+a local runtime; the platform, with the runtime's own token, for the
+whole-agent export and import, and for the deletion of a session on Datalayer
+(a person's delete there goes through the platform). An embed's visitor and a visitor not signed
+in drive their own session and nothing else: they fork, export and import
+nothing. A stranger's session — an organization's administrator included —
+is a 404.
+
+See also: [the capability in Python](./python.mdx), [`agent sessions`](./cli.mdx),
+[the routes](../endpoints/index.mdx#sessions), [the plugin points](./plugins.mdx),
+[harness capabilities](./harnesses.mdx).

@@ -316,8 +316,8 @@ WORKERS = {
     "job-hunter": (
         "personal-assistant",
         "Job Hunter",
-        "Searches for relevant jobs and prepares tailored application materials.",
-        "Find relevant roles and prepare tailored application materials for review.",
+        "Searches for relevant jobs and prepares tailored agent materials.",
+        "Find relevant roles and prepare tailored agent materials for review.",
     ),
     "coding-tutor": (
         "personal-assistant",
@@ -406,7 +406,7 @@ tags:
 {tags}
 
 enabled: true
-model: "bedrock:us.anthropic.claude-sonnet-4-6"
+model: "bedrock:us.anthropic.claude-sonnet-5-5"
 
 sandbox_variant: jupyter
 
@@ -441,9 +441,9 @@ color: "{color}"
 goal: >-
   {goal}
 
-# Protocols & UI Plugins
+# Protocols & UI
 protocol: vercel-ai
-ui_plugin: a2ui
+ui: a2ui
 
 # Model configuration
 model_config:

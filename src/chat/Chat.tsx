@@ -23,17 +23,44 @@ import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text, Button, Spinner, ThemeProvider } from '@primer/react';
 import { AlertIcon, SyncIcon } from '@primer/octicons-react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, type ToolbarItem } from '@datalayer/primer-addons';
 import type { OAuthProvider, OAuthProviderConfig, Identity } from '../identity';
 import { useConnectedIdentities } from '../identity';
+import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
+import { buildReactorFromPlugins } from '@datalayer/reactor';
+import { AgentUiPlatformContext } from '../agents/toolCards/kit';
+import {
+  AGENT_UI_PLUGINS,
+  agentUiChoicesOf,
+  agentUiChromeOf,
+  agentUiPluginsFor,
+  lockedUiOf,
+  placementOf,
+  type AgentUiChoice,
+} from '../agents/agentUiPlugins';
+import { uiChromeHeaderItems } from './header/uiChromeItems';
+import type { ChromePlacement } from '../agents/toolCards/chrome';
+import {
+  ToolResultsContext,
+  ToolResultsStore,
+} from '../agents/toolCards/toolResults';
 import type {
+  ChatBaseProps,
   ChatCommonProps,
   Extension,
   Protocol,
   ProtocolConfig,
+  ResumedThread,
 } from '../types';
 import { ChatBase } from './base/ChatBase';
 import { AgentDetails } from '../agents/AgentDetails';
+import { SessionActionsMenu } from '../agents/plugins/chat/SessionActionsMenu';
+import { BrowserSessionButton } from '../agents/plugins/browser-session/BrowserSessionButton';
+import type { SessionActionContext } from '../agents/core';
+import { agentSessionsClient } from '../portable/sessions';
+import { useAgentUid } from '../agents/runtimeAgent';
+import { openThread, THREAD_WORDS } from '../portable/thread';
+import { generateMessageId } from '../types/messages';
 
 // Try to get Jupyter settings if available
 let getJupyterSettings: (() => { baseUrl: string; token: string }) | undefined;
@@ -92,7 +119,7 @@ function getEndpointPath(protocol: Protocol, agentId?: string): string {
     case 'acp':
       return `/api/v1/acp/ws/${resolvedAgentId}`;
     default:
-      return `/api/v1/agents/${resolvedAgentId}/chat`;
+      return `/api/v1/runtime-agents/${resolvedAgentId}/chat`;
   }
 }
 
@@ -115,9 +142,84 @@ function getProtocolType(
 }
 
 /**
+ * What a host lends the thread's `⋯` menu: the ways an
+ * entry may use that only the page has — a file saved, a pick, a file
+ * picked — and what it is told. The menu itself is drawn from the
+ * `agent.session.action` registry of the Reactor registered on the page
+ * (`SessionActionsMenu`, the one the apps' chat view draws): nothing of it
+ * is copied here, and no Reactor registered means no menu.
+ */
+export interface ChatSessionActions {
+  /** Hand the person a file to save, when the host can. */
+  download?: SessionActionContext['download'];
+  /** Ask the person to pick one of several, when the host can. */
+  choose?: SessionActionContext['choose'];
+  /** Ask the person for a file, when the host can. */
+  pickFile?: SessionActionContext['pickFile'];
+  /** Told what an entry said: a swap's sentence, a refusal as the runtime said it. */
+  onSaid?: (sentence: string) => void;
+  /**
+   * Told the thread an entry opened (a clone's, an import's, a resumed
+   * one's) — which this chat opens in place too.
+   */
+  onOpenThread?: (uid: string) => void;
+}
+
+/**
  * Chat props — extends ChatCommonProps with transport-specific configuration.
  */
 export interface ChatProps extends ChatCommonProps {
+  /**
+   * The conversation to go on with: an agent's session,
+   * read from its runtime by uid when `fromRuntime` is set (`GET
+   * …/agents/sessions/{uid}/messages`, else resumed from its record), and
+   * drawn in place of the runtime's history. The chat is remounted on
+   * another thread's id; a thread that cannot be opened is said, and a
+   * new one starts.
+   */
+  thread?: ResumedThread;
+
+  /**
+   * The thread's `⋯` menu, drawn when a Reactor is registered on the page:
+   * what the host lends its entries. Absent, no menu is drawn.
+   */
+  sessionActions?: ChatSessionActions;
+
+  /** Hands the chat's send, stop, new-chat and thread to the host (`ChatBase`'s). */
+  onSendReady?: ChatBaseProps['onSendReady'];
+
+  /**
+   * *Sign in to LinkedIn* in the header, when the runtime at `baseUrl` (asked
+   * with `authToken`) has agents using the linkedin server and holds no live
+   * session: the browser-session plugin's button. A person's own chat sets it; never an anonymous visitor's.
+   */
+  browserSessions?: boolean;
+
+  /**
+   * The agent's own UI plugins, by the ids its spec names under `ui`
+   * (`agents/agentUiPlugins`): the Marketer's linked accounts, X budget and
+   * post previews, the Shopper's basket, the Accountant's reconciliation…
+   * Mounted on a platform of the chat's own, so the transcript draws their
+   * tools and the header their chips without an Agent workspace around it.
+   * With `uiPluginsAnonymous`, only those that need no connection.
+   */
+  uiPlugins?: readonly string[];
+
+  /**
+   * The chat is an anonymous visitor's: `uiPlugins` keeps only those that
+   * need no connection, and those that need one and go in the chrome are
+   * drawn locked in the header, each signing the visitor in.
+   */
+  uiPluginsAnonymous?: boolean;
+
+  /**
+   * The agent spec whose UI the chat injects when `uiPlugins` is unsaid:
+   * its own `ui`, then that of each MCP server running (`mcpStatusData`'s
+   * ready servers once initialized), each skill and each backend tool
+   * (`agentUiIdsOf`). A server that stops takes its UI with it.
+   */
+  uiAgentSpecId?: string;
+
   /**
    * Transport to use — REQUIRED.
    *
@@ -302,6 +404,7 @@ export function Chat({
   submitOnSuggestionClick = true,
   description,
   headerContent,
+  headerLeading,
   headerActions,
   autoFocus = false,
   identityProviders,
@@ -316,8 +419,6 @@ export function Chat({
   onChatViewModeChange,
   frontendTools,
   enableEphemeralNotebook,
-  initialEphemeralNotebookOpen,
-  onEphemeralNotebookOpenChange,
   enableEphemeralDocument,
   initialEphemeralSurfaceMode,
   onEphemeralSurfaceModeChange,
@@ -332,7 +433,6 @@ export function Chat({
   ephemeralRuntimeOverride,
   onToolCallStart,
   onToolCallComplete,
-  renderToolResult,
   hideMessagesAfterToolUI = false,
   contextSnapshot,
   mcpStatusData,
@@ -340,6 +440,7 @@ export function Chat({
   sandboxStatusData,
   kernel,
   kernelIndicatorPlacement,
+  kernelIndicatorPosition,
   kernelEnvironmentName,
   kernelCpu,
   kernelMemory,
@@ -351,6 +452,14 @@ export function Chat({
   onApproveApproval,
   onRejectApproval,
   disableInternalJupyterTheme = false,
+  thread: givenThread,
+  sessionActions,
+  onSendReady,
+  browserSessions = false,
+  uiPlugins: givenUiPlugins,
+  uiPluginsAnonymous = false,
+  uiAgentSpecId,
+  onToolCallUpdate,
 }: ChatProps) {
   const resolvedAgentId =
     typeof agentId === 'string' && agentId.trim().length > 0
@@ -506,6 +615,24 @@ export function Chat({
   ]);
 
   const protocolConfig = protocolConfigResult.config;
+  // The token the runtime's routes are sent: the one given, else the one a
+  // transport configuration given outright carries (returned unchanged
+  // above). The details panel, the thread's reads and the sessions take it.
+  const runtimeToken =
+    authTokenProp ??
+    (typeof transport === 'object' && transport !== null
+      ? transport.authToken
+      : undefined);
+  // The agent's ULID on the runtime, under which its sessions are addressed
+  // (`/api/v1/agents/{agent_uid}/sessions…`): asked once; nothing of its
+  // sessions is asked before it is known.
+  const agentUidFound = useAgentUid({
+    url: baseUrl,
+    agentId: resolvedAgentId,
+    token: runtimeToken,
+  });
+  const agentUid =
+    agentUidFound && 'agentUid' in agentUidFound ? agentUidFound.agentUid : '';
 
   // Set initialized once protocol config is built
   useEffect(() => {
@@ -550,6 +677,310 @@ export function Chat({
     setMessageCount(nextCount);
   }, []);
 
+  /*
+   * The thread: the host's, or the one a menu entry opened in its
+   * place (a clone's, an import's). One read from its runtime is opened
+   * here first — held there, else resumed from its record — and drawn in
+   * place of the runtime's history; one that cannot be opened is said, and
+   * a new one starts.
+   */
+  const [actionThread, setActionThread] = useState<ResumedThread | undefined>(
+    undefined,
+  );
+  const wantedThread = actionThread ?? givenThread;
+  const [openedThread, setOpenedThread] = useState<{
+    given: string;
+    thread: ResumedThread;
+    said: string;
+  } | null>(null);
+  const opening = Boolean(
+    wantedThread?.fromRuntime && openedThread?.given !== wantedThread.id,
+  );
+  useEffect(() => {
+    if (!wantedThread?.fromRuntime || !agentUid) {
+      return undefined;
+    }
+    let current = true;
+    void (async () => {
+      let failure = '';
+      for (let attempt = 0; attempt < 4 && current; attempt += 1) {
+        try {
+          const messages = await openThread({
+            agentBaseUrl: baseUrl,
+            agentUid,
+            uid: wantedThread.id,
+            token: runtimeToken,
+          });
+          if (current) {
+            setOpenedThread({
+              given: wantedThread.id,
+              thread: { ...wantedThread, fromRuntime: false, messages },
+              said: '',
+            });
+          }
+          return;
+        } catch (error) {
+          failure = error instanceof Error ? error.message : String(error);
+          // The runtime may still be making the agent's base agent.
+          await new Promise(resolve => setTimeout(resolve, 1500));
+        }
+      }
+      if (current) {
+        setOpenedThread({
+          given: wantedThread.id,
+          thread: {
+            id: generateMessageId(),
+            messages: [],
+            onStarted: wantedThread.onStarted,
+          },
+          said: THREAD_WORDS.notOpened(failure),
+        });
+      }
+    })();
+    return () => {
+      current = false;
+    };
+    // By the thread's id: its object is the host's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    wantedThread?.id,
+    wantedThread?.fromRuntime,
+    baseUrl,
+    resolvedAgentId,
+    runtimeToken,
+    agentUid,
+  ]);
+  const chatThread = wantedThread?.fromRuntime
+    ? openedThread?.given === wantedThread.id
+      ? openedThread.thread
+      : undefined
+    : wantedThread;
+  const threadSaid =
+    wantedThread?.fromRuntime && openedThread?.given === wantedThread.id
+      ? openedThread.said
+      : '';
+
+  /*
+   * The thread's menu: the `agent.session.action` entries of the
+   * Reactor registered on the page, for the session the thread is — the
+   * uid the next message goes to, as the chat says it (`onSendReady`'s
+   * `thread`), kept here so the menu follows the header's +.
+   */
+  const reactor = useOptionalReactorPlatform();
+  const [threadId, setThreadId] = useState<string>(chatThread?.id ?? '');
+  const hostSendReadyRef = useRef(onSendReady);
+  hostSendReadyRef.current = onSendReady;
+  const handleSendReady = useCallback<
+    NonNullable<ChatBaseProps['onSendReady']>
+  >(controls => {
+    if (controls) {
+      setThreadId(controls.thread());
+    }
+    hostSendReadyRef.current?.(controls);
+  }, []);
+  const threadForBase = useMemo<ResumedThread | undefined>(
+    () =>
+      chatThread
+        ? {
+            ...chatThread,
+            onStarted: started => {
+              setThreadId(started);
+              chatThread.onStarted?.(started);
+            },
+          }
+        : undefined,
+    [chatThread],
+  );
+  const [actionSaid, setActionSaid] = useState('');
+  const sessionsClient = useMemo(
+    () =>
+      agentSessionsClient({
+        baseUrl,
+        agentUid,
+        getAccessToken: () => runtimeToken,
+        fetch: (input, init) => fetch(input, init),
+      }),
+    [baseUrl, agentUid, runtimeToken],
+  );
+  const sessionActionsRef = useRef(sessionActions);
+  sessionActionsRef.current = sessionActions;
+  const sessionContext = useMemo<SessionActionContext>(
+    () => ({
+      client: sessionsClient,
+      say: sentence => {
+        setActionSaid(sentence);
+        sessionActionsRef.current?.onSaid?.(sentence);
+      },
+      openThread: uid => {
+        setActionThread({ id: uid, messages: [], fromRuntime: true });
+        sessionActionsRef.current?.onOpenThread?.(uid);
+      },
+      ...(sessionActionsRef.current?.download
+        ? { download: sessionActionsRef.current.download }
+        : {}),
+      ...(sessionActionsRef.current?.choose
+        ? { choose: sessionActionsRef.current.choose }
+        : {}),
+      ...(sessionActionsRef.current?.pickFile
+        ? { pickFile: sessionActionsRef.current.pickFile }
+        : {}),
+    }),
+    [sessionsClient],
+  );
+  const describeSession = useCallback(
+    (uid: string) => sessionsClient.described(uid),
+    [sessionsClient],
+  );
+  const menuDrawn = Boolean(sessionActions && reactor);
+  // The agent's own UI and its components' (`agentUiIdsOf`), by id.
+  // The servers the runtime runs for it (starting, started or failed to
+  // start: in use); one removed takes its UI with it.
+  const runningKey = mcpStatusData?.initialized
+    ? (mcpStatusData.servers ?? [])
+        .filter(server => server.status !== 'none')
+        .map(server => server.id)
+        .sort()
+        .join(',')
+    : undefined;
+  const uiChoices = useMemo<AgentUiChoice[]>(
+    () =>
+      givenUiPlugins
+        ? givenUiPlugins.map(plugin => ({
+            plugin,
+            placement: placementOf({ plugin }),
+          }))
+        : agentUiChoicesOf(uiAgentSpecId, {
+            running:
+              runningKey === undefined
+                ? undefined
+                : runningKey.split(',').filter(Boolean),
+          }),
+    [givenUiPlugins, uiAgentSpecId, runningKey],
+  );
+  const uiPluginsKey = uiChoices
+    .map(choice => `${choice.plugin}@${choice.placement}`)
+    .join(',');
+  // Where each chrome UI goes (`header`, `toolbar`, `footer`, `banner`).
+  const uiChrome = useMemo(
+    () => agentUiChromeOf(uiChoices, { anonymous: uiPluginsAnonymous }),
+    [uiChoices, uiPluginsAnonymous],
+  );
+  // This chat's answered calls, for its chrome to read.
+  const toolResults = useMemo(() => new ToolResultsStore(), []);
+  const chromeOf = (placement: ChromePlacement) => {
+    const ids = uiChrome[placement].filter(id => id !== 'browser-session');
+    return ids.length > 0 ? (
+      <Box
+        display="inline-flex"
+        alignItems="center"
+        gap={1}
+        flexWrap="wrap"
+        data-chat-ui-placement={placement}
+      >
+        {ids.map(id => {
+          const Chrome = AGENT_UI_PLUGINS[id]?.Chrome;
+          return Chrome ? (
+            <Chrome
+              key={id}
+              placement={placement}
+              agentSpecId={uiAgentSpecId}
+            />
+          ) : null;
+        })}
+      </Box>
+    ) : null;
+  };
+  const sessionPlace = useMemo(
+    () =>
+      (browserSessions || uiChrome.header.includes('browser-session')) &&
+      baseUrl
+        ? {
+            serverUrl: baseUrl,
+            ...(runtimeToken ? { token: runtimeToken } : {}),
+          }
+        : undefined,
+    [browserSessions, uiChrome, baseUrl, runtimeToken],
+  );
+  /*
+   * The agent's own UI plugins (`uiPlugins`), on a platform of this chat's:
+   * built once per list, started so their renderers and bindings register.
+   */
+  const agentUiPlatform = useMemo(() => {
+    // The message UIs: their cards drawn where their tools land.
+    const plugins = agentUiPluginsFor(
+      uiChoices.filter(choice => choice.placement === 'message'),
+      { anonymous: uiPluginsAnonymous },
+    );
+    return plugins.length > 0 ? buildReactorFromPlugins(plugins) : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uiPluginsKey, uiPluginsAnonymous]);
+  useEffect(() => {
+    void agentUiPlatform?.start();
+  }, [agentUiPlatform]);
+  // To a visitor, what needs their own connection, locked: *Sign in to
+  // LinkedIn*… — of every server and skill the spec names, whatever runs
+  // (a visitor's runtime never runs those).
+  const lockedUi = useMemo(
+    () =>
+      uiPluginsAnonymous
+        ? lockedUiOf(
+            givenUiPlugins ? uiChoices : agentUiChoicesOf(uiAgentSpecId),
+          )
+        : [],
+    [uiChoices, uiPluginsAnonymous, givenUiPlugins, uiAgentSpecId],
+  );
+  /*
+   * The header's toolbar items (a primer-addons `Toolbar`): each header
+   * chrome UI of the agent's, each locked UI a visitor could sign in for, the
+   * browser-session button, the host's actions and the session menu — one
+   * item each, so a narrow chat moves them into the "…" menu one by one. The
+   * plugins' chips leave first (`priority: -1`); the host's actions and the
+   * session menu stay (`pinned`).
+   */
+  const headerItems = useMemo<ToolbarItem[]>(() => {
+    const items = uiChromeHeaderItems(uiChrome.header, lockedUi);
+    if (sessionPlace) {
+      items.push({
+        key: 'browser-session',
+        type: 'custom',
+        render: () => <BrowserSessionButton place={sessionPlace} />,
+      });
+    }
+    if (headerActions) {
+      items.push({
+        key: 'host-actions',
+        type: 'custom',
+        pinned: true,
+        render: () => headerActions,
+      });
+    }
+    if (menuDrawn) {
+      items.push({
+        key: 'session-actions',
+        type: 'custom',
+        pinned: true,
+        render: () => (
+          <SessionActionsMenu
+            uid={threadId || chatThread?.id || undefined}
+            describe={describeSession}
+            context={sessionContext}
+          />
+        ),
+      });
+    }
+    return items;
+  }, [
+    menuDrawn,
+    sessionPlace,
+    uiChrome,
+    lockedUi,
+    headerActions,
+    threadId,
+    chatThread?.id,
+    describeSession,
+    sessionContext,
+  ]);
+
   const headerButtons = useMemo(
     () => ({
       showNewChat: showNewChatButton,
@@ -568,15 +999,13 @@ export function Chat({
         <QueryClientProvider client={queryClient}>
           <Box
             className={className}
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height,
-              p: 4,
-              bg: 'canvas.default',
-            }}
+            display="flex"
+            flexDirection="column"
+            alignItems="center"
+            justifyContent="center"
+            height={height}
+            p={4}
+            bg="canvas.default"
           >
             <AlertIcon size={48} />
             <Text sx={{ mt: 3, color: 'danger.fg', fontSize: 2 }}>
@@ -604,15 +1033,13 @@ export function Chat({
         <QueryClientProvider client={queryClient}>
           <Box
             className={className}
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height,
-              p: 4,
-              bg: 'canvas.default',
-            }}
+            display="flex"
+            flexDirection="column"
+            alignItems="center"
+            justifyContent="center"
+            height={height}
+            p={4}
+            bg="canvas.default"
           >
             <Spinner size="large" />
             <Text sx={{ mt: 3, color: 'fg.muted' }}>
@@ -626,186 +1053,236 @@ export function Chat({
   }
 
   return (
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <Box
-          className={className}
-          sx={{
-            position: 'relative',
-            height,
-            bg: 'canvas.default',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
-        >
-          {/* Agent details view - shown/hidden via CSS to preserve chat state */}
-          <Box
-            sx={{
-              display: showDetails ? 'flex' : 'none',
-              flexDirection: 'column',
-              height: '100%',
-            }}
-          >
-            <AgentDetails
-              name={title || 'AI Agent'}
-              icon={brandIcon}
-              protocol={transportName}
-              url={protocolConfig?.endpoint || baseUrl}
-              messageCount={messageCount}
-              agentId={agentId}
-              apiBase={baseUrl}
-              identityProviders={identityProviders}
-              onIdentityConnect={onIdentityConnect}
-              onIdentityDisconnect={onIdentityDisconnect}
-              onBack={handleBackFromDetails}
-              mcpStatusData={mcpStatusData}
-              codemodeStatusData={codemodeStatusData}
-            />
-          </Box>
-          {/* Chat view - shown/hidden via CSS to preserve message state */}
-          <Box
-            sx={{
-              display: showDetails ? 'none' : 'flex',
-              flexDirection: 'column',
-              height: '100%',
-            }}
-          >
-            {/* Error banner for sandbox/connection issues */}
-            {errorBanner && (
+    <ToolResultsContext.Provider value={toolResults}>
+      <AgentUiPlatformContext.Provider value={agentUiPlatform}>
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            <Box
+              className={className}
+              position="relative"
+              height={height}
+              bg="canvas.default"
+              display="flex"
+              flexDirection="column"
+            >
+              {/* Agent details view - shown/hidden via CSS to preserve chat state */}
               <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 2,
-                  px: 3,
-                  py: 2,
-                  bg:
-                    errorBanner.variant === 'warning'
-                      ? 'attention.subtle'
-                      : 'danger.subtle',
-                  borderBottom: '1px solid',
-                  borderColor:
-                    errorBanner.variant === 'warning'
-                      ? 'attention.muted'
-                      : 'danger.muted',
-                }}
+                display={showDetails ? 'flex' : 'none'}
+                flexDirection="column"
+                height="100%"
               >
-                <AlertIcon
-                  size={16}
-                  fill={
-                    errorBanner.variant === 'warning'
-                      ? 'attention.fg'
-                      : 'danger.fg'
-                  }
+                <AgentDetails
+                  name={title || 'AI Agent'}
+                  icon={brandIcon}
+                  protocol={transportName}
+                  url={protocolConfig?.endpoint || baseUrl}
+                  messageCount={messageCount}
+                  agentId={agentId}
+                  apiBase={baseUrl}
+                  authToken={runtimeToken}
+                  identityProviders={identityProviders}
+                  onIdentityConnect={onIdentityConnect}
+                  onIdentityDisconnect={onIdentityDisconnect}
+                  onBack={handleBackFromDetails}
+                  mcpStatusData={mcpStatusData}
+                  codemodeStatusData={codemodeStatusData}
                 />
-                <Text
-                  sx={{
-                    fontSize: 1,
-                    color:
-                      errorBanner.variant === 'warning'
-                        ? 'attention.fg'
-                        : 'danger.fg',
-                    flex: 1,
-                  }}
-                >
-                  {errorBanner.message}
-                </Text>
               </Box>
-            )}
-            <ChatBase
-              title={title}
-              subtitle={subtitle}
-              brandIcon={brandIcon}
-              showHeader={showHeader}
-              protocol={protocolConfig}
-              placeholder={placeholder}
-              description={description}
-              suggestions={suggestions}
-              submitOnSuggestionClick={submitOnSuggestionClick}
-              autoFocus={autoFocus}
-              runtimeId={runtimeId}
-              historyEndpoint={historyEndpoint}
-              pendingPrompt={pendingPrompt}
-              showInformation={showInformation}
-              onInformationClick={handleInformationClick}
-              headerContent={headerContent}
-              headerActions={headerActions}
-              showModelSelector={showModelSelector}
-              showToolsMenu={showToolsMenu}
-              showInput={showInput}
-              disableInputPrompt={disableInputPrompt}
-              disabled={disabled}
-              disableReason={disableReason}
-              overlay={overlay}
-              launching={launching}
-              launchingMessage={launchingMessage}
-              autoConnect={autoConnect}
-              showSkillsMenu={showSkillsMenu}
-              showTokenUsage={showTokenUsage}
-              codemodeEnabled={codemodeEnabled}
-              onToggleCodemode={onToggleCodemode}
-              initialModel={initialModel}
-              availableModels={availableModels}
-              mcpServers={mcpServers}
-              initialSkills={initialSkills}
-              connectedIdentities={identitiesForChat}
-              onNewChat={handleNewChat}
-              onMessagesChange={handleMessagesChange}
-              headerButtons={headerButtons}
-              avatarConfig={avatarConfig}
-              backgroundColor="canvas.default"
-              focusTrigger={focusTrigger}
-              chatViewMode={chatViewMode}
-              onChatViewModeChange={onChatViewModeChange}
-              frontendTools={frontendTools}
-              enableEphemeralNotebook={enableEphemeralNotebook}
-              initialEphemeralNotebookOpen={initialEphemeralNotebookOpen}
-              onEphemeralNotebookOpenChange={onEphemeralNotebookOpenChange}
-              enableEphemeralDocument={enableEphemeralDocument}
-              initialEphemeralSurfaceMode={initialEphemeralSurfaceMode}
-              onEphemeralSurfaceModeChange={onEphemeralSurfaceModeChange}
-              collapsed={collapsed}
-              onExpandFromCollapsed={onExpandFromCollapsed}
-              ephemeralNotebookToolbar={ephemeralNotebookToolbar}
-              ephemeralNotebookToolbarExtraItems={
-                ephemeralNotebookToolbarExtraItems
-              }
-              ephemeralDocumentToolbarExtraItems={
-                ephemeralDocumentToolbarExtraItems
-              }
-              ephemeralNotebookCollaborationProvider={
-                ephemeralNotebookCollaborationProvider
-              }
-              ephemeralNotebookCollaborationDocumentId={
-                ephemeralNotebookCollaborationDocumentId
-              }
-              ephemeralDocumentCollaboration={ephemeralDocumentCollaboration}
-              ephemeralRuntimeOverride={ephemeralRuntimeOverride}
-              onToolCallStart={onToolCallStart}
-              onToolCallComplete={onToolCallComplete}
-              renderToolResult={renderToolResult}
-              hideMessagesAfterToolUI={hideMessagesAfterToolUI}
-              contextSnapshot={contextSnapshot}
-              mcpStatusData={mcpStatusData}
-              sandboxStatusData={sandboxStatusData}
-              kernel={kernel}
-              kernelIndicatorPlacement={kernelIndicatorPlacement}
-              kernelEnvironmentName={kernelEnvironmentName}
-              kernelCpu={kernelCpu}
-              kernelMemory={kernelMemory}
-              kernelGpu={kernelGpu}
-              themeVariant={themeVariant}
-              colorMode={colorMode}
-              showToolApprovalBanner={showToolApprovalBanner}
-              pendingApprovals={pendingApprovals}
-              onApproveApproval={onApproveApproval}
-              onRejectApproval={onRejectApproval}
-              disableInternalJupyterTheme={disableInternalJupyterTheme}
-            />
-          </Box>
-        </Box>
-      </QueryClientProvider>
-    </ThemeProvider>
+              {/* Chat view - shown/hidden via CSS to preserve message state */}
+              <Box
+                display={showDetails ? 'none' : 'flex'}
+                flexDirection="column"
+                height="100%"
+              >
+                {/* Error banner for sandbox/connection issues */}
+                {errorBanner && (
+                  <Box
+                    display="flex"
+                    alignItems="center"
+                    gap={2}
+                    px={3}
+                    py={2}
+                    bg={
+                      errorBanner.variant === 'warning'
+                        ? 'attention.subtle'
+                        : 'danger.subtle'
+                    }
+                    borderBottom="1px solid"
+                    borderColor={
+                      errorBanner.variant === 'warning'
+                        ? 'attention.muted'
+                        : 'danger.muted'
+                    }
+                  >
+                    <AlertIcon
+                      size={16}
+                      fill={
+                        errorBanner.variant === 'warning'
+                          ? 'attention.fg'
+                          : 'danger.fg'
+                      }
+                    />
+                    <Text
+                      sx={{
+                        fontSize: 1,
+                        color:
+                          errorBanner.variant === 'warning'
+                            ? 'attention.fg'
+                            : 'danger.fg',
+                        flex: 1,
+                      }}
+                    >
+                      {errorBanner.message}
+                    </Text>
+                  </Box>
+                )}
+                {threadSaid || actionSaid ? (
+                  // What opening the thread, or a menu entry, said: a refusal
+                  // as the runtime said it, a swap's sentence — until dismissed.
+                  <Box
+                    display="flex"
+                    alignItems="center"
+                    gap={2}
+                    px={3}
+                    py={2}
+                    bg="attention.subtle"
+                    borderBottom="1px solid"
+                    borderColor="attention.muted"
+                    data-testid="chat-thread-said"
+                  >
+                    <Text sx={{ fontSize: 1, color: 'attention.fg', flex: 1 }}>
+                      {actionSaid || threadSaid}
+                    </Text>
+                    <Button
+                      size="small"
+                      variant="invisible"
+                      onClick={() => setActionSaid('')}
+                    >
+                      Dismiss
+                    </Button>
+                  </Box>
+                ) : null}
+                {opening ? (
+                  <Text
+                    as="p"
+                    role="status"
+                    sx={{ m: 0, p: 3, fontSize: 1, color: 'fg.muted' }}
+                  >
+                    {THREAD_WORDS.opening}
+                  </Text>
+                ) : (
+                  <ChatBase
+                    // Another thread is another conversation: remounted on its id.
+                    key={chatThread?.id ?? 'own'}
+                    thread={threadForBase}
+                    onSendReady={handleSendReady}
+                    onToolCallUpdate={onToolCallUpdate}
+                    title={title}
+                    subtitle={subtitle}
+                    brandIcon={brandIcon}
+                    showHeader={showHeader}
+                    protocol={protocolConfig}
+                    placeholder={placeholder}
+                    description={description}
+                    suggestions={suggestions}
+                    submitOnSuggestionClick={submitOnSuggestionClick}
+                    autoFocus={autoFocus}
+                    runtimeId={runtimeId}
+                    historyEndpoint={historyEndpoint}
+                    pendingPrompt={pendingPrompt}
+                    showInformation={showInformation}
+                    onInformationClick={handleInformationClick}
+                    headerContent={
+                      headerContent || uiChrome.banner.length > 0 ? (
+                        <>
+                          {headerContent}
+                          {chromeOf('banner')}
+                        </>
+                      ) : undefined
+                    }
+                    headerLeading={headerLeading}
+                    footerContent={chromeOf('footer') ?? undefined}
+                    toolbarExtras={chromeOf('toolbar') ?? undefined}
+                    headerItems={headerItems}
+                    showModelSelector={showModelSelector}
+                    showToolsMenu={showToolsMenu}
+                    showInput={showInput}
+                    disableInputPrompt={disableInputPrompt}
+                    disabled={disabled}
+                    disableReason={disableReason}
+                    overlay={overlay}
+                    launching={launching}
+                    launchingMessage={launchingMessage}
+                    autoConnect={autoConnect}
+                    showSkillsMenu={showSkillsMenu}
+                    showTokenUsage={showTokenUsage}
+                    codemodeEnabled={codemodeEnabled}
+                    onToggleCodemode={onToggleCodemode}
+                    initialModel={initialModel}
+                    availableModels={availableModels}
+                    mcpServers={mcpServers}
+                    initialSkills={initialSkills}
+                    connectedIdentities={identitiesForChat}
+                    onNewChat={handleNewChat}
+                    onMessagesChange={handleMessagesChange}
+                    headerButtons={headerButtons}
+                    avatarConfig={avatarConfig}
+                    backgroundColor="canvas.default"
+                    focusTrigger={focusTrigger}
+                    chatViewMode={chatViewMode}
+                    onChatViewModeChange={onChatViewModeChange}
+                    frontendTools={frontendTools}
+                    enableEphemeralNotebook={enableEphemeralNotebook}
+                    enableEphemeralDocument={enableEphemeralDocument}
+                    initialEphemeralSurfaceMode={initialEphemeralSurfaceMode}
+                    onEphemeralSurfaceModeChange={onEphemeralSurfaceModeChange}
+                    collapsed={collapsed}
+                    onExpandFromCollapsed={onExpandFromCollapsed}
+                    ephemeralNotebookToolbar={ephemeralNotebookToolbar}
+                    ephemeralNotebookToolbarExtraItems={
+                      ephemeralNotebookToolbarExtraItems
+                    }
+                    ephemeralDocumentToolbarExtraItems={
+                      ephemeralDocumentToolbarExtraItems
+                    }
+                    ephemeralNotebookCollaborationProvider={
+                      ephemeralNotebookCollaborationProvider
+                    }
+                    ephemeralNotebookCollaborationDocumentId={
+                      ephemeralNotebookCollaborationDocumentId
+                    }
+                    ephemeralDocumentCollaboration={
+                      ephemeralDocumentCollaboration
+                    }
+                    ephemeralRuntimeOverride={ephemeralRuntimeOverride}
+                    onToolCallStart={onToolCallStart}
+                    onToolCallComplete={onToolCallComplete}
+                    hideMessagesAfterToolUI={hideMessagesAfterToolUI}
+                    contextSnapshot={contextSnapshot}
+                    mcpStatusData={mcpStatusData}
+                    sandboxStatusData={sandboxStatusData}
+                    kernel={kernel}
+                    kernelIndicatorPlacement={kernelIndicatorPlacement}
+                    kernelIndicatorPosition={kernelIndicatorPosition}
+                    kernelEnvironmentName={kernelEnvironmentName}
+                    kernelCpu={kernelCpu}
+                    kernelMemory={kernelMemory}
+                    kernelGpu={kernelGpu}
+                    themeVariant={themeVariant}
+                    colorMode={colorMode}
+                    showToolApprovalBanner={showToolApprovalBanner}
+                    pendingApprovals={pendingApprovals}
+                    onApproveApproval={onApproveApproval}
+                    onRejectApproval={onRejectApproval}
+                    disableInternalJupyterTheme={disableInternalJupyterTheme}
+                  />
+                )}
+              </Box>
+            </Box>
+          </QueryClientProvider>
+        </ThemeProvider>
+      </AgentUiPlatformContext.Provider>
+    </ToolResultsContext.Provider>
   );
 }
 

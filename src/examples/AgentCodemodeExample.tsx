@@ -12,8 +12,8 @@
  *
  * Each side is its own agent on its own agent-runtimes server, and a gauge
  * on each side tracks the tokens it consumed in real time. The chat shows
- * one side at a time, with a switch in the header: the reactor a Loop runs
- * on is published to a page-global store, so a page hosts one Loop — a
+ * one side at a time, with a switch in the header: the reactor an Agent runs
+ * on is published to a page-global store, so a page hosts one Agent — a
  * second one would take the first one's place. Both gauges keep counting
  * whichever side is on screen.
  */
@@ -37,12 +37,12 @@ import { ThemedProvider } from './utils/themedProvider';
 import { AuthRequiredView } from './components';
 import { uniqueAgentId } from './utils/agentId';
 import { useAIAgentsWebSocket } from '../hooks';
-import { LoopEmbed } from '../loop';
+import { AgentEmbed } from '../agents';
 import {
   AgentCodemodePlugin,
   AgentNoCodemodePlugin,
-} from '../loop/plugins/agent-codemode';
-import { createChatExtrasPlugin } from '../loop/plugins/chat-extras';
+} from '../agents/plugins/agent-codemode';
+import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 import {
   ContextPanel,
   type ContextSnapshotResponse,
@@ -108,7 +108,7 @@ const DEMO_AGENT_CONFIGS: DemoAgentConfig[] = [
     key: 'no-codemode',
     title: 'MCP Tools (No Codemode)',
     subtitle: 'Raw MCP tools without codemode conversion',
-    specId: 'example-no-codemode',
+    specId: 'web-researcher',
     color: '#16A085',
     baseUrl: NO_CODEMODE_BASE_URL,
   },
@@ -116,7 +116,7 @@ const DEMO_AGENT_CONFIGS: DemoAgentConfig[] = [
     key: 'codemode',
     title: 'Codemode Tools',
     subtitle: 'MCP tools converted into programmatic tools',
-    specId: 'example-codemode',
+    specId: 'web-researcher-codemode',
     color: '#8250DF',
     baseUrl: CODEMODE_BASE_URL,
   },
@@ -153,7 +153,7 @@ const AgentRuntimePane: React.FC<AgentRuntimePaneProps> = ({
   onContextSnapshot,
 }) => {
   const runtimeName = useRef(uniqueAgentId(`codemode-${config.key}`)).current;
-  // The Loop creates the agent on this pane's server from the capacity
+  // The Agent workspace creates the agent on this pane's server from the capacity
   // plugin's blueprint, under this name; the pane only has to know it.
   const agentId = runtimeName;
   const [selectedServerIds, setSelectedServerIds] = useState<string[]>([]);
@@ -233,7 +233,7 @@ const AgentRuntimePane: React.FC<AgentRuntimePaneProps> = ({
   });
 
   // Fetch creation spec to get selected MCP server IDs (for the MCP indicator).
-  // The Loop is creating the agent meanwhile, so ask again until it is there.
+  // The Agent workspace is creating the agent meanwhile, so ask again until it is there.
   useEffect(() => {
     let cancelled = false;
     let attempts = 0;
@@ -419,7 +419,7 @@ const AgentRuntimePane: React.FC<AgentRuntimePaneProps> = ({
     [authFetch, agentId, config.baseUrl],
   );
 
-  // The pane's chat column is the shared loop on this pane's capacity plugin
+  // The pane's chat column is the shared Agent on this pane's capacity plugin
   // (codemode vs raw MCP). Its live codemode toggle and MCP/codemode status
   // reach the footer through the chat-extras channel.
   const { plugin: extrasPlugin, setExtras } = useMemo(
@@ -443,27 +443,25 @@ const AgentRuntimePane: React.FC<AgentRuntimePaneProps> = ({
   void codemodeStatusData;
 
   // Mounted for its websocket and gauge whichever side is on screen; only
-  // the side on screen mounts a Loop, there being one per page.
+  // the side on screen mounts an Agent workspace, there being one per page.
   if (!active) {
     return null;
   }
 
   return (
     <Box
-      sx={{
-        border: '1px solid',
-        borderColor: 'border.default',
-        borderRadius: 2,
-        overflow: 'hidden',
-        minHeight: 560,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
+      border="1px solid"
+      borderColor="border.default"
+      borderRadius={2}
+      overflow="hidden"
+      minHeight={560}
+      display="flex"
+      flexDirection="column"
     >
-      <Box sx={{ flex: 1, minHeight: 0 }}>
-        {/* The variants stay visible: hidden, the Loop pins the agent to the
+      <Box flex={1} minHeight={0}>
+        {/* The variants stay visible: hidden, the Agent pins the agent to the
             page, and this pane's whole point is the server it runs on. */}
-        <LoopEmbed
+        <AgentEmbed
           serverUrl={config.baseUrl}
           target="local"
           showAgentVariants
@@ -673,24 +671,16 @@ const AgentCodemodeInner: React.FC<{ onLogout: () => void }> = ({
   }
 
   return (
-    <Box
-      sx={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <Box height="100%" display="flex" flexDirection="column">
       <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2,
-          px: 3,
-          py: 2,
-          borderBottom: '1px solid',
-          borderColor: 'border.default',
-          flexShrink: 0,
-        }}
+        display="flex"
+        alignItems="center"
+        gap={2}
+        px={3}
+        py={2}
+        borderBottom="1px solid"
+        borderColor="border.default"
+        flexShrink={0}
       >
         <CodeIcon size={16} />
         <Heading as="h3" sx={{ fontSize: 2, flex: 1 }}>
@@ -715,24 +705,22 @@ const AgentCodemodeInner: React.FC<{ onLogout: () => void }> = ({
         </SegmentedControl>
       </Box>
 
-      <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      <Box flex={1} minHeight={0} display="flex">
         {DEMO_AGENT_CONFIGS.filter(c => c.key === 'no-codemode').map(config =>
           (() => {
             const outcome = outcomeFor(config.key);
             return (
               <Box
                 key={config.key}
-                sx={{
-                  width: 320,
-                  borderRight: '1px solid',
-                  borderColor: 'border.default',
-                  p: 3,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 3,
-                  flexShrink: 0,
-                  overflow: 'auto',
-                }}
+                width={320}
+                borderRight="1px solid"
+                borderColor="border.default"
+                p={3}
+                display="flex"
+                flexDirection="column"
+                gap={3}
+                flexShrink={0}
+                overflow="auto"
               >
                 <Box>
                   <Heading as="h4" sx={{ fontSize: 1, mb: 1 }}>
@@ -768,17 +756,15 @@ const AgentCodemodeInner: React.FC<{ onLogout: () => void }> = ({
                   </Text>
                 </Box>
                 <Box
-                  sx={{
-                    p: 2,
-                    borderRadius: 2,
-                    border: '1px solid',
-                    bg: outcome.bg,
-                    borderColor: outcome.borderColor,
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                  }}
+                  p={2}
+                  borderRadius={2}
+                  border="1px solid"
+                  bg={outcome.bg}
+                  borderColor={outcome.borderColor}
+                  textAlign="center"
+                  display="flex"
+                  flexDirection="column"
+                  alignItems="center"
                 >
                   <Text sx={{ fontSize: 4, lineHeight: 1, mb: 1 }}>
                     {outcome.emoji}
@@ -813,13 +799,7 @@ const AgentCodemodeInner: React.FC<{ onLogout: () => void }> = ({
                     flexShrink: 0,
                   }}
                 />
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                  }}
-                >
+                <Box display="flex" justifyContent="space-between" gap={2}>
                   <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Consumed</Text>
                   <Text sx={{ fontSize: 0, fontWeight: 'bold' }}>
                     {(consumedByAgent[config.key] ?? 0).toLocaleString()} tokens
@@ -839,14 +819,12 @@ const AgentCodemodeInner: React.FC<{ onLogout: () => void }> = ({
         )}
 
         <Box
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            p: 3,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'auto',
-          }}
+          flex={1}
+          minWidth={0}
+          p={3}
+          display="flex"
+          flexDirection="column"
+          overflow="auto"
         >
           {DEMO_AGENT_CONFIGS.map(config => (
             <AgentRuntimePane
@@ -867,17 +845,15 @@ const AgentCodemodeInner: React.FC<{ onLogout: () => void }> = ({
             return (
               <Box
                 key={config.key}
-                sx={{
-                  width: 320,
-                  borderLeft: '1px solid',
-                  borderColor: 'border.default',
-                  p: 3,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 3,
-                  flexShrink: 0,
-                  overflow: 'auto',
-                }}
+                width={320}
+                borderLeft="1px solid"
+                borderColor="border.default"
+                p={3}
+                display="flex"
+                flexDirection="column"
+                gap={3}
+                flexShrink={0}
+                overflow="auto"
               >
                 <Box>
                   <Heading as="h4" sx={{ fontSize: 1, mb: 1 }}>
@@ -913,17 +889,15 @@ const AgentCodemodeInner: React.FC<{ onLogout: () => void }> = ({
                   </Text>
                 </Box>
                 <Box
-                  sx={{
-                    p: 2,
-                    borderRadius: 2,
-                    border: '1px solid',
-                    bg: outcome.bg,
-                    borderColor: outcome.borderColor,
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                  }}
+                  p={2}
+                  borderRadius={2}
+                  border="1px solid"
+                  bg={outcome.bg}
+                  borderColor={outcome.borderColor}
+                  textAlign="center"
+                  display="flex"
+                  flexDirection="column"
+                  alignItems="center"
                 >
                   <Text sx={{ fontSize: 4, lineHeight: 1, mb: 1 }}>
                     {outcome.emoji}
@@ -958,13 +932,7 @@ const AgentCodemodeInner: React.FC<{ onLogout: () => void }> = ({
                     flexShrink: 0,
                   }}
                 />
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 2,
-                  }}
-                >
+                <Box display="flex" justifyContent="space-between" gap={2}>
                   <Text sx={{ fontSize: 0, color: 'fg.muted' }}>Consumed</Text>
                   <Text sx={{ fontSize: 0, fontWeight: 'bold' }}>
                     {(consumedByAgent[config.key] ?? 0).toLocaleString()} tokens

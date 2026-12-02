@@ -26,6 +26,7 @@ import {
   PauseIcon,
 } from '@primer/octicons-react';
 import { PromptStacks, type PromptStack } from '../stack';
+import { useChatWords } from '../../ChatLanguage';
 
 export interface InPromptFooterProps {
   /** Bands above the control band. */
@@ -44,6 +45,11 @@ export interface InPromptFooterProps {
   onSend: () => void;
   /** Callback when the stop button is clicked. */
   onStop?: () => void;
+  /**
+   * The conversation is a session, and stopping its turn pauses it (it
+   * waits to be resumed): the button says *Pause*, with the pause icon.
+   */
+  stopPausesSession?: boolean;
 }
 
 export function InPromptFooter({
@@ -55,37 +61,41 @@ export function InPromptFooter({
   isKernelBusy = false,
   onSend,
   onStop,
+  stopPausesSession = false,
 }: InPromptFooterProps) {
+  const chatText = useChatWords();
   return (
     <>
       {stacks && stacks.length > 0 ? <PromptStacks stacks={stacks} /> : null}
 
       <Box
         data-prompt-stack="controls"
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2,
-          px: 2,
-          pt: 1,
-          pb: 2,
-        }}
+        display="flex"
+        alignItems="center"
+        gap={2}
+        px={2}
+        pt={1}
+        pb={2}
       >
         {/* Left slot — dropdowns / indicators */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
+        <Box display="flex" alignItems="center" gap={2} flex={1}>
           {children}
         </Box>
 
         {/* Right — indicators + submit / stop */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box display="flex" alignItems="center" gap={1}>
           {rightContent}
           {isLoading ? (
             <IconButton
-              icon={SquareCircleIcon}
-              aria-label="Stop"
+              // A session's turn stopped is its session paused: said so.
+              icon={stopPausesSession ? PauseIcon : SquareCircleIcon}
+              aria-label={
+                stopPausesSession ? chatText.pauseSession : chatText.stop
+              }
               // A stable hook for tests and probes: the tooltip turns the
               // label above into `aria-labelledby`.
               data-prompt-action="stop"
+              data-prompt-pauses-session={stopPausesSession ? '' : undefined}
               onClick={onStop}
               size="small"
               variant="invisible"
@@ -93,7 +103,7 @@ export function InPromptFooter({
           ) : isKernelBusy ? (
             <IconButton
               icon={PauseIcon}
-              aria-label="Pause (kernel busy)"
+              aria-label={chatText.pauseKernelBusy}
               onClick={onStop}
               size="small"
               variant="invisible"
@@ -102,7 +112,7 @@ export function InPromptFooter({
           ) : (
             <IconButton
               icon={PaperAirplaneIcon}
-              aria-label="Send"
+              aria-label={chatText.send}
               onClick={onSend}
               disabled={sendDisabled}
               size="small"

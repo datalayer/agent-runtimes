@@ -22,6 +22,7 @@ from agent_runtimes.types import MemorySpec
 class Memories(str, Enum):
     """Enumeration of available memory backends."""
 
+    AGENTCORE = "agentcore"
     EPHEMERAL = "ephemeral"
     MEM0 = "mem0"
     MEMU = "memu"
@@ -32,6 +33,19 @@ class Memories(str, Enum):
 # Memory Definitions
 # ============================================================================
 
+AGENTCORE_MEMORY_0_0_1 = MemorySpec(
+    id="agentcore",
+    version="0.0.1",
+    name="AgentCore Memory",
+    description="Amazon Bedrock AgentCore Memory, in your own AWS account. The agent's turns are kept as short-term events of the person (the actor) in the agent's own session; the memory's strategies (semantic facts, user preferences, session summaries) extract long-term records from them, which the agent searches by meaning. Names an existing memory resource (memory_config.memory_id and region, or AGENT_RUNTIMES_AGENTCORE_MEMORY_ID and AWS_REGION); never creates one.",
+    persistence="permanent",
+    scope="user",
+    backend="agentcore",
+    enabled=True,
+    icon="database",
+    emoji="🧠",
+)
+
 EPHEMERAL_MEMORY_0_0_1 = MemorySpec(
     id="ephemeral",
     version="0.0.1",
@@ -40,6 +54,7 @@ EPHEMERAL_MEMORY_0_0_1 = MemorySpec(
     persistence="none",
     scope="agent",
     backend="in-memory",
+    enabled=False,
     icon="zap",
     emoji="⚡",
 )
@@ -52,6 +67,7 @@ MEM0_MEMORY_0_0_1 = MemorySpec(
     persistence="permanent",
     scope="user",
     backend="mem0",
+    enabled=True,
     icon="brain",
     emoji="🧠",
 )
@@ -64,6 +80,7 @@ MEMU_MEMORY_0_0_1 = MemorySpec(
     persistence="permanent",
     scope="user",
     backend="memu",
+    enabled=False,
     icon="eye",
     emoji="👁️",
 )
@@ -76,6 +93,7 @@ SIMPLEMEM_MEMORY_0_0_1 = MemorySpec(
     persistence="cross-session",
     scope="agent",
     backend="lancedb",
+    enabled=False,
     icon="archive",
     emoji="🗜️",
 )
@@ -86,6 +104,7 @@ SIMPLEMEM_MEMORY_0_0_1 = MemorySpec(
 # ============================================================================
 
 MEMORY_CATALOGUE: dict[str, MemorySpec] = {
+    "agentcore": AGENTCORE_MEMORY_0_0_1,
     "ephemeral": EPHEMERAL_MEMORY_0_0_1,
     "mem0": MEM0_MEMORY_0_0_1,
     "memu": MEMU_MEMORY_0_0_1,

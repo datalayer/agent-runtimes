@@ -5,16 +5,16 @@
 Environment commands for Datalayer CLI.
 
 ``datalayer envs ls`` lists the environments a caller may launch. The other
-commands drive the registry of user environments (PLAN_ENV.md, section 9,
-E1-20): create one from a spec file, read it and its versions, edit, validate,
+commands drive the registry of user environments:
+create one from a spec file, read it and its versions, edit, validate,
 resolve, compare two versions' locks, build and follow the log, try, promote,
 roll back, deprecate, archive and delete. Every command takes ``--output
 table|json|yaml``.
 
-An environment is named by its uid or by ``<account>/<name>`` (D-2); a version
+An environment is named by its uid or by ``<account>/<name>``; a version
 by its uid or by ``<environment>@<number>``. A conditional write sends as
 ``If-Match`` the ETag of the record the command has just read, so nobody types
-one. A refusal prints its section 10 code and message on stderr, and the
+one. A refusal prints its error code and message on stderr, and the
 command exits 1.
 """
 
@@ -71,7 +71,10 @@ _ClickException: type[Exception] = typer.BadParameter.__mro__[2]
 
 # Create a Typer app for environment commands
 app = typer.Typer(
-    name="envs", help="Environment management commands", invoke_without_command=True
+    name="envs",
+    help="Manage environments.",
+    invoke_without_command=True,
+    pretty_exceptions_show_locals=False,
 )
 
 console = Console()
@@ -128,7 +131,7 @@ def _make_client(
 
 
 def _refusals(function: _Command) -> _Command:
-    """Print what refused a command, with its section 10 code when it has one, and exit 1."""
+    """Print what refused a command, with its error code when it has one, and exit 1."""
 
     @wraps(function)
     def wrapped(*args: Any, **kwargs: Any) -> Any:
@@ -144,7 +147,7 @@ def _refusals(function: _Command) -> _Command:
 
 
 def _environment_uid(client: AgentClient, reference: str) -> str:
-    """The uid of the environment a reference names: its uid, or ``<account>/<name>`` (D-2)."""
+    """The uid of the environment a reference names: its uid, or ``<account>/<name>``."""
     reference = reference.strip()
     if not reference:
         raise EnvironmentsCommandError(
@@ -235,12 +238,12 @@ def _read_spec(path: Path) -> Environment:
 
 
 def _environment_key(name: str, organization: Optional[str]) -> str:
-    """Asking again for the same owner's environment of that name answers the first (E1-01)."""
+    """Asking again for the same owner's environment of that name answers the first."""
     return f"envs-create:{organization or 'self'}:{name}"
 
 
 def _version_key(environment_uid: str, spec: Environment, label: Optional[str]) -> str:
-    """Asking again for a version of the same spec and label answers the first (E1-01)."""
+    """Asking again for a version of the same spec and label answers the first."""
     return f"envs-version:{environment_uid}:{spec_digest(spec)}:{label or ''}"
 
 
@@ -485,7 +488,7 @@ def edit(
     """
     Edit a draft version, or an environment's title, description or visibility.
 
-    A version that has left draft never changes (section 2.1): a new spec for
+    A version that has left draft never changes: a new spec for
     it opens a new draft version of its environment instead.
     """
     version_edit = file is not None or label is not None
@@ -551,7 +554,10 @@ def validate(
     runtimes_url: RuntimesUrlOption = None,
     output: OutputOption = OutputFormat.TABLE,
 ) -> None:
-    """Validate a version: a dry run of whether each variant can build it. Exits 1 when one cannot."""
+    """Validate a version with a dry run of each variant's build.
+
+    Validate a version: a dry run of whether each variant can build it. Exits 1 when one cannot.
+    """
     client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
     report = client.validate_environment_version(
         _version_uid(client, version), variants=variant or None
@@ -623,7 +629,8 @@ def diff(
     runtimes_url: RuntimesUrlOption = None,
     output: OutputOption = OutputFormat.TABLE,
 ) -> None:
-    """
+    """Compare the locks of two versions.
+
     Compare two versions' locks: the top-level packages added, removed, upgraded and downgraded.
 
     A version with no lock yet is named, and nothing is compared.
@@ -879,7 +886,10 @@ def logs(
     runtimes_url: RuntimesUrlOption = None,
     output: OutputOption = OutputFormat.TABLE,
 ) -> None:
-    """Print a build's log: what is stored so far, or with --follow, the stream until the build ends."""
+    """Print a build's log.
+
+    Print a build's log: what is stored so far, or with --follow, the stream until the build ends.
+    """
     client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
     if follow:
         _exit_with_outcome(_follow(client, [build_uid], output))
@@ -1042,7 +1052,10 @@ def rollback(
     runtimes_url: RuntimesUrlOption = None,
     output: OutputOption = OutputFormat.TABLE,
 ) -> None:
-    """Promote the newest ready version older than the promoted one. Nothing is rebuilt."""
+    """Promote the newest ready version older than the promoted one.
+
+    Nothing is rebuilt.
+    """
     client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
     record = client.get_environment(_environment_uid(client, environment))
     if not record.promoted_version_uid:
@@ -1159,7 +1172,7 @@ def envs_list(
         help="Datalayer Runtimes server URL",
     ),
 ) -> None:
-    """List available environments (root command)."""
+    """List available environments."""
     list_environments(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
 
 
@@ -1180,5 +1193,5 @@ def envs_ls(
         help="Datalayer Runtimes server URL",
     ),
 ) -> None:
-    """List available environments (root command alias)."""
+    """List available environments."""
     list_environments(token=token, iam_url=iam_url, runtimes_url=runtimes_url)

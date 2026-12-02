@@ -15,6 +15,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { AiAgentIcon, AlienIcon } from '@datalayer/icons-react';
 import {
+  Box,
   DatalayerLogoText,
   DatalayerThemeProvider,
   getColorPalette,
@@ -26,7 +27,6 @@ import { AppearanceMenu } from '@datalayer/primer-addons/lib/components/appearan
 import {
   ActionList,
   ActionMenu,
-  Box,
   Button,
   Heading,
   Label,
@@ -60,6 +60,8 @@ import {
 import { ShareAccessComponent } from '@datalayer/core/lib/components/sharing';
 import { useAgentNodeThemeStore } from './agent-node/themeStore';
 import { AgentNodeGallery } from './agent-node/AgentNodeGallery';
+import { runtimeAuthHeaders } from './hooks/ownRoutes';
+import { useLatestRef } from './hooks/runtimeAuth';
 import { Chat } from './chat';
 import type { EphemeralRuntimeOverride } from './chat/notebook/EphemeralNotebook';
 import type { Suggestion } from './types/chat';
@@ -98,7 +100,7 @@ const LOCAL_JUPYTER_SANDBOX = (() => {
   }
 })();
 
-const DEFAULT_DATALAYER_SERVICE_URL = 'https://prod1.datalayer.run';
+const DEFAULT_DATALAYER_SERVICE_URL = 'https://core1.datalayer.run';
 
 /**
  * localStorage key recording that the user explicitly signed out. When set, the
@@ -251,19 +253,14 @@ const DEFAULT_CONFIGURATION: AgentNodeConfiguration = {
 
 type InferenceProvider = 'local' | 'datalayer';
 
-type InferenceModelSpec = {
-  id: string;
-  name?: string;
-  description?: string;
-  default?: boolean;
-};
-
+/** `/api/v1/configure/inference/models`: what the runtime's inference serves. */
 type InferenceModelResponse = {
   provider?: string;
-  default_model?: string;
+  /** Catalogue ids, as ai-inference answered the runtime at its start. */
   models?: string[];
-  bedrock_anthropic_models?: string[];
-  bedrock_anthropic_model_specs?: InferenceModelSpec[];
+  /** Who decided, and that in a sentence — why the list is empty when it is. */
+  source?: string;
+  note?: string;
 };
 
 /**
@@ -334,15 +331,13 @@ function AgentNodeProfileView({
 
   return (
     <Box
-      sx={{
-        border: '1px solid',
-        borderColor: 'border.default',
-        borderRadius: 2,
-        p: 4,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 3,
-      }}
+      border="1px solid"
+      borderColor="border.default"
+      borderRadius={2}
+      p={4}
+      display="flex"
+      flexDirection="column"
+      gap={3}
     >
       {!token ? (
         <Text sx={{ color: 'fg.muted' }}>Sign in to view your profile.</Text>
@@ -352,36 +347,32 @@ function AgentNodeProfileView({
         <>
           <Heading sx={{ fontSize: 2, mb: 2 }}>Profile</Heading>
           <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: [
-                '1fr',
-                null,
-                'minmax(280px, 1fr) minmax(320px, 2fr)',
-              ],
-              gap: 4,
-              alignItems: 'start',
-            }}
+            display="grid"
+            gridTemplateColumns={[
+              '1fr',
+              null,
+              'minmax(280px, 1fr) minmax(320px, 2fr)',
+            ]}
+            gap={4}
+            alignItems="start"
           >
             <Box
-              sx={{
-                border: '1px solid',
-                borderColor: 'border.default',
-                borderRadius: 2,
-                p: 3,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 3,
-              }}
+              border="1px solid"
+              borderColor="border.default"
+              borderRadius={2}
+              p={3}
+              display="flex"
+              flexDirection="column"
+              gap={3}
             >
-              <Box sx={{ textAlign: 'left' }}>
+              <Box textAlign="left">
                 <UserBadge
                   token={token}
                   variant="small"
                   onTokenExpired={onTokenExpired}
                 />
               </Box>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+              <Box display="flex" alignItems="center" gap={3}>
                 {hasRealAvatar(display.avatarUrl) ? (
                   <UserAvatar
                     avatarUrl={display.avatarUrl}
@@ -390,14 +381,14 @@ function AgentNodeProfileView({
                   />
                 ) : (
                   <Box
+                    width={72}
+                    height={72}
+                    borderRadius="50%"
+                    bg={avatarFallbackBackground || 'accent.subtle'}
+                    display="flex"
+                    alignItems="center"
+                    justifyContent="center"
                     sx={{
-                      width: 72,
-                      height: 72,
-                      borderRadius: '50%',
-                      bg: avatarFallbackBackground || 'accent.subtle',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
                       '--datalayer-icon-fg':
                         avatarFallbackForeground || 'accent.fg',
                     }}
@@ -405,7 +396,7 @@ function AgentNodeProfileView({
                     <AlienIcon size={34} themed colormode />
                   </Box>
                 )}
-                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                <Box display="flex" flexDirection="column">
                   <Heading sx={{ fontSize: 3, mb: 1 }}>
                     {display.headingDisplayName}
                   </Heading>
@@ -424,16 +415,14 @@ function AgentNodeProfileView({
             </Box>
 
             <Box
-              sx={{
-                border: '1px solid',
-                borderColor: 'border.default',
-                borderRadius: 2,
-                p: 3,
-                display: 'grid',
-                gridTemplateColumns: '1fr 2fr',
-                rowGap: 2,
-                columnGap: 3,
-              }}
+              border="1px solid"
+              borderColor="border.default"
+              borderRadius={2}
+              p={3}
+              display="grid"
+              gridTemplateColumns="1fr 2fr"
+              rowGap={2}
+              columnGap={3}
             >
               <Text sx={{ fontWeight: 'bold' }}>Username</Text>
               <Text>{display.username || '-'}</Text>
@@ -446,7 +435,7 @@ function AgentNodeProfileView({
               <Text sx={{ fontWeight: 'bold' }}>Origin</Text>
               <Text>{display.origin || '-'}</Text>
               <Text sx={{ fontWeight: 'bold' }}>Roles</Text>
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              <Box display="flex" gap={1} flexWrap="wrap">
                 {display.roles.length > 0 ? (
                   display.roles.map(role => (
                     <Label key={role} size="small" variant="secondary">
@@ -467,6 +456,14 @@ function AgentNodeProfileView({
 
 export function AgentNode() {
   const { token, setAuth, clearAuth } = useSimpleAuthStore();
+  // The signed-in person's token, as the node's routes read it: sent with
+  // what the page asks of the node, nothing before sign-in. Read through a
+  // ref so that a call made later carries the token of that moment.
+  const tokenRef = useLatestRef(token);
+  const nodeAuthHeaders = useCallback(
+    () => runtimeAuthHeaders(tokenRef.current),
+    [],
+  );
   const tokenForCore = token ?? undefined;
   const signInLoginUrl = `${resolveIamUrl()}/api/iam/v1/login`;
   const queryClient = useQueryClient();
@@ -578,9 +575,10 @@ export function AgentNode() {
   const [inferenceProvider, setInferenceProvider] =
     useState<InferenceProvider>('datalayer');
   const [inferenceModels, setInferenceModels] = useState<string[]>([]);
-  const [inferenceDefaultModel, setInferenceDefaultModel] = useState<
-    string | null
-  >(null);
+  // The runtime's sentence about its models, or why it gave none.
+  const [inferenceModelsNote, setInferenceModelsNote] = useState<string | null>(
+    null,
+  );
   const [configurationLoaded, setConfigurationLoaded] = useState(false);
   const [isActiveAgentRunning, setIsActiveAgentRunning] = useState(false);
   // The protocol the active agent actually speaks, as reported by the node.
@@ -657,7 +655,12 @@ export function AgentNode() {
 
     const poll = async () => {
       try {
-        const resp = await fetch(`${AGENT_RUNTIMES_BASE_URL}/health/startup`);
+        // The node names its sandbox's Jupyter token to a caller it knows,
+        // or to a page on its own machine: the surfaces bind without it
+        // when it is not named.
+        const resp = await fetch(`${AGENT_RUNTIMES_BASE_URL}/health/startup`, {
+          headers: nodeAuthHeaders(),
+        });
         if (!resp.ok) {
           return;
         }
@@ -713,7 +716,7 @@ export function AgentNode() {
   // display name and welcome message, and the empty state offers the spec's
   // suggested prompts. The node-local agent is launched from a library spec
   // whose id is used as the agent id (see AgentNodeGallery `launch`), so the
-  // spec is looked up by that same id via `GET /api/v1/agents/library/{id}`.
+  // spec is looked up by that same id via `GET /api/v1/runtime-agents/library/{id}`.
   const [agentSpecInfo, setAgentSpecInfo] = useState<{
     name?: string;
     description?: string;
@@ -730,7 +733,7 @@ export function AgentNode() {
     (async () => {
       try {
         const resp = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents/library/${encodeURIComponent(agentId)}`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents/library/${encodeURIComponent(agentId)}`,
           {
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           },
@@ -860,8 +863,7 @@ export function AgentNode() {
   // The billing entity selector reads the signed-in user from the core IAM
   // store, which this page fills by asking IAM `whoami` with the node's token.
   // When that call fails the core store logs its user out while the node's own
-  // token stays — and the page used to sit there "loading" a user that was
-  // never coming. A token past its `exp` is signed out at once; one that IAM
+  // token stays. A token past its `exp` is signed out at once; one that IAM
   // rejects is retried briefly (a plane still starting), then signed out too.
   const [identityAttempt, setIdentityAttempt] = useState(0);
   const expireSession = useCallback(
@@ -963,17 +965,27 @@ export function AgentNode() {
     // Inline mode has no close action, but the prop is required.
   }, []);
 
+  // The node's configuration, read again whenever the caller changes (a
+  // sign-in, a bootstrap, a sign-out). Loaded only once a read succeeded:
+  // a refused or failed read leaves the defaults on screen but not loaded,
+  // so nothing saves them over the configuration the node keeps. A read
+  // made for an earlier caller is dropped when it answers late.
   useEffect(() => {
+    const controller = new AbortController();
+    setConfigurationLoaded(false);
     const load = async () => {
       try {
         const response = await fetch(
           `${AGENT_RUNTIMES_BASE_URL}/api/v1/agent-node/configuration`,
+          { headers: nodeAuthHeaders(), signal: controller.signal },
         );
-        if (!response.ok) {
-          setConfigurationLoaded(true);
+        if (!response.ok || controller.signal.aborted) {
           return;
         }
         const payload = await response.json();
+        if (controller.signal.aborted) {
+          return;
+        }
         const loadedConfiguration = {
           ...DEFAULT_CONFIGURATION,
           ...(payload?.configuration || {}),
@@ -982,25 +994,30 @@ export function AgentNode() {
         if (loadedConfiguration.active_agent_id) {
           setSelectedAgentId(loadedConfiguration.active_agent_id);
         }
-      } catch {
-        // Ignore initial-load failures in local development.
-      } finally {
         setConfigurationLoaded(true);
+      } catch {
+        // Not loaded: a later caller reads again.
       }
     };
     load();
-  }, []);
+    return () => controller.abort();
+  }, [token, nodeAuthHeaders]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadInferenceProvider = async () => {
       try {
         const response = await fetch(
           `${AGENT_RUNTIMES_BASE_URL}/api/v1/configure/inference/provider`,
+          { headers: nodeAuthHeaders(), signal: controller.signal },
         );
-        if (!response.ok) {
+        if (!response.ok || controller.signal.aborted) {
           return;
         }
         const payload = await response.json();
+        if (controller.signal.aborted) {
+          return;
+        }
         const provider = payload?.provider;
         if (provider === 'local' || provider === 'datalayer') {
           setInferenceProvider(provider);
@@ -1010,61 +1027,55 @@ export function AgentNode() {
       }
     };
     loadInferenceProvider();
-  }, []);
+    return () => controller.abort();
+  }, [token, nodeAuthHeaders]);
 
   useEffect(() => {
     if (inferenceProvider !== 'datalayer') {
       setInferenceModels([]);
-      setInferenceDefaultModel(null);
+      setInferenceModelsNote(null);
       return;
     }
+    // The runtime's answer, as it had it from ai-inference: no list of its
+    // own when that answer is empty or did not come — the sentence says why.
+    const controller = new AbortController();
     const loadInferenceModels = async () => {
       try {
         const response = await fetch(
           `${AGENT_RUNTIMES_BASE_URL}/api/v1/configure/inference/models`,
+          { headers: nodeAuthHeaders(), signal: controller.signal },
         );
+        if (controller.signal.aborted) {
+          return;
+        }
         if (!response.ok) {
           setInferenceModels([]);
-          setInferenceDefaultModel(null);
+          setInferenceModelsNote(
+            `The runtime did not list its models (${response.status}).`,
+          );
           return;
         }
         const payload: InferenceModelResponse = await response.json();
-        const fromModels = Array.isArray(payload.models)
-          ? payload.models.filter(Boolean)
-          : [];
-        const fromBedrock = Array.isArray(payload.bedrock_anthropic_models)
-          ? payload.bedrock_anthropic_models.filter(Boolean)
-          : [];
-        const fallback = [
-          'bedrock/us.anthropic.claude-3-5-sonnet-20240620-v1:0',
-          'bedrock/us.anthropic.claude-3-7-sonnet-20250219-v1:0',
-          'bedrock/us.anthropic.claude-sonnet-4-20250514-v1:0',
-        ];
-        const models =
-          fromModels.length > 0
-            ? fromModels
-            : fromBedrock.length > 0
-              ? fromBedrock
-              : fallback;
-        setInferenceModels(models);
-        const specDefault = Array.isArray(payload.bedrock_anthropic_model_specs)
-          ? payload.bedrock_anthropic_model_specs.find(s => s?.default)?.id
-          : undefined;
-        const selected =
-          (specDefault && models.includes(specDefault) ? specDefault : null) ||
-          (payload.default_model && models.includes(payload.default_model)
-            ? payload.default_model
-            : null) ||
-          models[0] ||
-          null;
-        setInferenceDefaultModel(selected);
-      } catch {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setInferenceModels(
+          Array.isArray(payload.models) ? payload.models.filter(Boolean) : [],
+        );
+        setInferenceModelsNote(payload.note ?? null);
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return;
+        }
         setInferenceModels([]);
-        setInferenceDefaultModel(null);
+        setInferenceModelsNote(
+          `The runtime did not list its models (${String(error)}).`,
+        );
       }
     };
     loadInferenceModels();
-  }, [inferenceProvider]);
+    return () => controller.abort();
+  }, [inferenceProvider, token, nodeAuthHeaders]);
 
   // If the container was started with DATALAYER_API_KEY, the backend exchanges
   // it for a session token via /auth/bootstrap so the UI can skip sign-in.
@@ -1126,11 +1137,11 @@ export function AgentNode() {
       const aiInferenceUrl =
         getConfigUrlFromDocument('aiInferenceUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_AI_INFERENCE_URL ||
-        'https://r1.datalayer.run';
+        'https://run1.datalayer.run';
       const aiAgentsUrl =
         getConfigUrlFromDocument('aiAgentsUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_AI_AGENTS_URL ||
-        'https://r1.datalayer.run';
+        'https://run1.datalayer.run';
       const datalayerMcpServerUrl =
         getConfigUrlFromDocument('datalayerMcpServerUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_MCP_SERVER_URL ||
@@ -1199,7 +1210,7 @@ export function AgentNode() {
     (async () => {
       try {
         const response = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -1250,9 +1261,8 @@ export function AgentNode() {
   // The restore effect above decides that once, when the page loads, so that
   // it can send the reader to the chat once and not on every tick. But the
   // answer changes: an agent launched later from the gallery, by another tab,
-  // or through the API (the SaaS, say) used to leave the header's Chat
-  // disabled for as long as the page stayed open, while the gallery — which
-  // refetches — plainly showed the agent as active.
+  // or through the API (the SaaS, say) enables the header's Chat, as the
+  // gallery — which refetches — shows the agent as active.
   useEffect(() => {
     if (!token || !configurationLoaded) {
       return;
@@ -1266,7 +1276,7 @@ export function AgentNode() {
     const check = async () => {
       try {
         const response = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents`,
           { headers: { Authorization: `Bearer ${token}` } },
         );
         if (!response.ok || cancelled) {
@@ -1285,9 +1295,7 @@ export function AgentNode() {
         });
         setIsActiveAgentRunning(Boolean(active));
         if (active) {
-          setActiveAgentProtocol(
-            normalizeChatProtocol(active.protocol ?? active.transport),
-          );
+          setActiveAgentProtocol(normalizeChatProtocol(active.transport));
         }
       } catch {
         // Leave the last known answer; the next tick asks again.
@@ -1374,6 +1382,15 @@ export function AgentNode() {
   };
 
   const saveConfiguration = async () => {
+    // Nothing is saved before the node's own configuration was read: the
+    // defaults on screen would replace it.
+    if (!configurationLoaded) {
+      const message =
+        'The node configuration has not been read yet: sign in, then save.';
+      setError(message);
+      showBanner('error', message);
+      return;
+    }
     setIsSaving(true);
     setError(null);
     try {
@@ -1383,6 +1400,7 @@ export function AgentNode() {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
+            ...nodeAuthHeaders(),
           },
           body: JSON.stringify({ provider: inferenceProvider }),
         },
@@ -1400,6 +1418,7 @@ export function AgentNode() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            ...nodeAuthHeaders(),
           },
           body: JSON.stringify(nextConfiguration),
         },
@@ -1482,13 +1501,7 @@ export function AgentNode() {
       theme={cfg.primerTheme}
       themeStyles={cfg.themeStyles}
     >
-      <Box
-        sx={{
-          minHeight: '100vh',
-          bg: 'canvas.default',
-          color: 'fg.default',
-        }}
-      >
+      <Box minHeight="100vh" bg="canvas.default" color="fg.default">
         <PageLayout
           containerWidth="full"
           padding="normal"
@@ -1505,7 +1518,8 @@ export function AgentNode() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Open Datalayer website"
-                    sx={{ display: 'inline-flex', alignItems: 'center' }}
+                    display="inline-flex"
+                    alignItems="center"
                   >
                     <DatalayerLogoText
                       size={24}
@@ -1524,13 +1538,11 @@ export function AgentNode() {
               </PageHeader.TitleArea>
               <PageHeader.Actions>
                 <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 2,
-                    fontSize: 2,
-                    lineHeight: '22px',
-                  }}
+                  display="flex"
+                  alignItems="center"
+                  gap={2}
+                  fontSize={2}
+                  lineHeight="22px"
                 >
                   {token && (
                     <>
@@ -1584,51 +1596,51 @@ export function AgentNode() {
           <PageLayout.Content>
             <Box
               aria-live="polite"
-              sx={{
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                zIndex: 1000,
-                pointerEvents: 'none',
-                display: 'flex',
-                justifyContent: 'stretch',
-              }}
+              position="fixed"
+              top={0}
+              left={0}
+              right={0}
+              zIndex={1000}
+              pointerEvents="none"
+              display="flex"
+              justifyContent="stretch"
             >
               <Box
                 role={banner?.kind === 'error' ? 'alert' : 'status'}
-                sx={{
-                  pointerEvents: banner ? 'auto' : 'none',
-                  width: '100%',
-                  px: 4,
-                  py: 4,
-                  borderRadius: 0,
-                  borderBottom: '1px solid',
-                  borderColor:
-                    banner?.kind === 'error'
-                      ? 'danger.emphasis'
-                      : banner?.kind === 'warning'
-                        ? 'attention.emphasis'
-                        : banner?.kind === 'success'
-                          ? 'success.emphasis'
-                          : 'accent.emphasis',
-                  bg:
-                    banner?.kind === 'error'
-                      ? 'danger.subtle'
-                      : banner?.kind === 'warning'
-                        ? 'attention.subtle'
-                        : banner?.kind === 'success'
-                          ? 'success.subtle'
-                          : 'accent.subtle',
-                  color: 'fg.default',
-                  boxShadow: banner ? '0 4px 16px rgba(0, 0, 0, 0.12)' : 'none',
-                  opacity: banner ? 1 : 0,
-                  transform: banner ? 'translateY(0)' : 'translateY(-100%)',
-                  transition: banner
+                pointerEvents={banner ? 'auto' : 'none'}
+                width="100%"
+                px={4}
+                py={4}
+                borderRadius={0}
+                borderBottom="1px solid"
+                borderColor={
+                  banner?.kind === 'error'
+                    ? 'danger.emphasis'
+                    : banner?.kind === 'warning'
+                      ? 'attention.emphasis'
+                      : banner?.kind === 'success'
+                        ? 'success.emphasis'
+                        : 'accent.emphasis'
+                }
+                bg={
+                  banner?.kind === 'error'
+                    ? 'danger.subtle'
+                    : banner?.kind === 'warning'
+                      ? 'attention.subtle'
+                      : banner?.kind === 'success'
+                        ? 'success.subtle'
+                        : 'accent.subtle'
+                }
+                color="fg.default"
+                boxShadow={banner ? '0 4px 16px rgba(0, 0, 0, 0.12)' : 'none'}
+                opacity={banner ? 1 : 0}
+                transform={banner ? 'translateY(0)' : 'translateY(-100%)'}
+                transition={
+                  banner
                     ? 'opacity 600ms ease, transform 700ms cubic-bezier(0.16, 1, 0.3, 1)'
-                    : 'opacity 250ms ease, transform 350ms cubic-bezier(0.16, 1, 0.3, 1)',
-                  textAlign: 'center',
-                }}
+                    : 'opacity 250ms ease, transform 350ms cubic-bezier(0.16, 1, 0.3, 1)'
+                }
+                textAlign="center"
               >
                 <Text sx={{ fontSize: 3, fontWeight: 'bold' }}>
                   {banner?.message ?? ''}
@@ -1636,11 +1648,9 @@ export function AgentNode() {
               </Box>
             </Box>
             {!token && (
-              <Box sx={{ mb: 3 }}>
-                <Box
-                  sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}
-                >
-                  <Box sx={{ color: 'fg.muted', display: 'inline-flex' }}>
+              <Box mb={3}>
+                <Box display="flex" alignItems="center" gap={2} mb={1}>
+                  <Box color="fg.muted" display="inline-flex">
                     <KeyAsteriskIcon size={18} />
                   </Box>
                   <Heading sx={{ fontSize: 3, m: 0 }}>Agent Node</Heading>
@@ -1654,20 +1664,18 @@ export function AgentNode() {
 
             {step === 'auth' && (
               <Box
-                sx={{
-                  border: '1px solid',
-                  borderColor: 'border.default',
-                  borderTop: '3px solid',
-                  borderTopColor: cfg.brandColor,
-                  borderRadius: 2,
-                  p: 4,
-                  backgroundImage: `linear-gradient(135deg, ${authGradient.from}1A 0%, ${authGradient.to}1A 100%)`,
-                }}
+                border="1px solid"
+                borderColor="border.default"
+                borderTop="3px solid"
+                borderTopColor={cfg.brandColor}
+                borderRadius={2}
+                p={4}
+                backgroundImage={`linear-gradient(135deg, ${authGradient.from}1A 0%, ${authGradient.to}1A 100%)`}
               >
                 <Box
+                  maxWidth={640}
+                  mx="auto"
                   sx={{
-                    maxWidth: 640,
-                    mx: 'auto',
                     // SignInSimple renders a full-height shell; scope overrides
                     // here so the auth view inherits this page layout/theme.
                     '& > div': {
@@ -1698,9 +1706,7 @@ export function AgentNode() {
                     title="Agent Node"
                     description="Sign in to configure node settings and run authenticated chat sessions."
                     leadingIcon={
-                      <Box
-                        sx={{ color: cfg.brandColor, display: 'inline-flex' }}
-                      >
+                      <Box color={cfg.brandColor} display="inline-flex">
                         <HomeIcon size={24} />
                       </Box>
                     }
@@ -1711,46 +1717,32 @@ export function AgentNode() {
 
             {step === 'config' && (
               <Box
-                sx={{
-                  border: '1px solid',
-                  borderColor: 'border.default',
-                  borderRadius: 2,
-                  p: 3,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 3,
-                }}
+                border="1px solid"
+                borderColor="border.default"
+                borderRadius={2}
+                p={3}
+                display="flex"
+                flexDirection="column"
+                gap={3}
               >
                 <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: ['1fr', null, '1fr 1fr'],
-                    gap: 4,
-                    alignItems: 'start',
-                  }}
+                  display="grid"
+                  gridTemplateColumns={['1fr', null, '1fr 1fr']}
+                  gap={4}
+                  alignItems="start"
                 >
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 3,
-                    }}
-                  >
+                  <Box display="flex" flexDirection="column" gap={3}>
                     <Box
-                      sx={{
-                        border: '1px solid',
-                        borderColor: 'border.default',
-                        borderRadius: 2,
-                        p: 3,
-                      }}
+                      border="1px solid"
+                      borderColor="border.default"
+                      borderRadius={2}
+                      p={3}
                     >
                       <Heading sx={{ fontSize: 2, m: 0, mb: 2 }}>Mode</Heading>
                       <Box
-                        sx={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(3, 1fr)',
-                          gap: 3,
-                        }}
+                        display="grid"
+                        gridTemplateColumns="repeat(3, 1fr)"
+                        gap={3}
                       >
                         {MODE_CARDS.map(card => {
                           const isSelected = configuration.mode === card.mode;
@@ -1767,39 +1759,35 @@ export function AgentNode() {
                                 }))
                               }
                               aria-pressed={isSelected}
-                              sx={{
-                                textAlign: 'left',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 2,
-                                p: 3,
-                                borderRadius: 2,
-                                border: '1px solid',
-                                borderColor: isSelected
-                                  ? cfg.brandColor
-                                  : 'border.default',
-                                bg: isSelected
-                                  ? 'canvas.subtle'
-                                  : 'canvas.default',
-                                color: 'fg.default',
-                                boxShadow: isSelected
+                              textAlign="left"
+                              cursor="pointer"
+                              display="flex"
+                              flexDirection="column"
+                              gap={2}
+                              p={3}
+                              borderRadius={2}
+                              border="1px solid"
+                              borderColor={
+                                isSelected ? cfg.brandColor : 'border.default'
+                              }
+                              bg={
+                                isSelected ? 'canvas.subtle' : 'canvas.default'
+                              }
+                              color="fg.default"
+                              boxShadow={
+                                isSelected
                                   ? `0 0 0 1px ${cfg.brandColor}`
-                                  : 'none',
-                                '&:hover': {
-                                  borderColor: cfg.brandColor,
-                                },
-                              }}
+                                  : 'none'
+                              }
+                              hover={{ borderColor: cfg.brandColor }}
                             >
                               <Box
-                                sx={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: 2,
-                                  color: isSelected
-                                    ? cfg.brandColor
-                                    : 'fg.default',
-                                }}
+                                display="flex"
+                                alignItems="center"
+                                gap={2}
+                                color={
+                                  isSelected ? cfg.brandColor : 'fg.default'
+                                }
                               >
                                 <Icon size={20} />
                                 <Text sx={{ fontWeight: 'bold' }}>
@@ -1816,12 +1804,10 @@ export function AgentNode() {
                     </Box>
 
                     <Box
-                      sx={{
-                        border: '1px solid',
-                        borderColor: 'border.default',
-                        borderRadius: 2,
-                        p: 3,
-                      }}
+                      border="1px solid"
+                      borderColor="border.default"
+                      borderRadius={2}
+                      p={3}
                     >
                       <Heading sx={{ fontSize: 2, m: 0, mb: 2 }}>
                         Inference
@@ -1831,12 +1817,10 @@ export function AgentNode() {
                         sessions.
                       </Text>
                       <Box
-                        sx={{
-                          display: 'flex',
-                          gap: 2,
-                          flexWrap: 'wrap',
-                          mb: inferenceProvider === 'datalayer' ? 2 : 0,
-                        }}
+                        display="flex"
+                        gap={2}
+                        flexWrap="wrap"
+                        mb={inferenceProvider === 'datalayer' ? 2 : 0}
                       >
                         <Button
                           size="small"
@@ -1863,35 +1847,35 @@ export function AgentNode() {
                       </Box>
                       {inferenceProvider === 'datalayer' && (
                         <Box
-                          sx={{
-                            border: '1px solid',
-                            borderColor: 'border.default',
-                            borderRadius: 2,
-                            p: 2,
-                            bg: 'canvas.subtle',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 1,
-                          }}
+                          border="1px solid"
+                          borderColor="border.default"
+                          borderRadius={2}
+                          p={2}
+                          bg="canvas.subtle"
+                          display="flex"
+                          flexDirection="column"
+                          gap={1}
                         >
                           <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                            Bedrock Anthropic model
+                            Models ai-inference serves
                           </Text>
                           {inferenceModels.length === 0 ? (
                             <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
-                              No model list available.
+                              {inferenceModelsNote ??
+                                'The runtime has not said which models ai-inference serves.'}
                             </Text>
                           ) : (
                             <ActionMenu>
                               <ActionMenu.Button>
-                                {inferenceDefaultModel || inferenceModels[0]}
+                                {inferenceModels.length === 1
+                                  ? inferenceModels[0]
+                                  : `${inferenceModels.length} models`}
                               </ActionMenu.Button>
                               <ActionMenu.Overlay width="large">
-                                <ActionList selectionVariant="single">
+                                <ActionList>
                                   {inferenceModels.map(model => (
                                     <ActionList.Item
                                       key={model}
-                                      selected={inferenceDefaultModel === model}
                                       inactiveText="Selection is locked"
                                     >
                                       {model}
@@ -1907,12 +1891,10 @@ export function AgentNode() {
 
                     {iamUser ? (
                       <Box
-                        sx={{
-                          border: '1px solid',
-                          borderColor: 'border.default',
-                          borderRadius: 2,
-                          p: 3,
-                        }}
+                        border="1px solid"
+                        borderColor="border.default"
+                        borderRadius={2}
+                        p={3}
                       >
                         <Heading sx={{ fontSize: 2, m: 0, mb: 2 }}>
                           Billing Entity
@@ -1926,19 +1908,15 @@ export function AgentNode() {
                       </Box>
                     ) : (
                       <Box
-                        sx={{
-                          border: '1px solid',
-                          borderColor: 'border.default',
-                          borderRadius: 2,
-                          p: 3,
-                        }}
+                        border="1px solid"
+                        borderColor="border.default"
+                        borderRadius={2}
+                        p={3}
                       >
                         <Heading sx={{ fontSize: 2, m: 0, mb: 2 }}>
                           Billing Entity
                         </Heading>
-                        <Box
-                          sx={{ display: 'flex', alignItems: 'center', gap: 2 }}
-                        >
+                        <Box display="flex" alignItems="center" gap={2}>
                           <Spinner size="small" />
                           <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
                             Loading billing entities...
@@ -1948,20 +1926,12 @@ export function AgentNode() {
                     )}
                   </Box>
 
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 2,
-                    }}
-                  >
+                  <Box display="flex" flexDirection="column" gap={2}>
                     <Box
-                      sx={{
-                        border: '1px solid',
-                        borderColor: 'border.default',
-                        borderRadius: 2,
-                        p: 3,
-                      }}
+                      border="1px solid"
+                      borderColor="border.default"
+                      borderRadius={2}
+                      p={3}
                     >
                       <Heading sx={{ fontSize: 2, m: 0, mb: 2 }}>Share</Heading>
                       <ShareAccessComponent
@@ -1978,11 +1948,11 @@ export function AgentNode() {
 
                 {error && <Text sx={{ color: 'danger.fg' }}>{error}</Text>}
 
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Box display="flex" justifyContent="flex-end">
                   <Button
                     variant="primary"
                     onClick={saveConfiguration}
-                    disabled={isSaving}
+                    disabled={isSaving || !configurationLoaded}
                   >
                     {isSaving ? 'Saving...' : 'Save'}
                   </Button>
@@ -2018,19 +1988,23 @@ export function AgentNode() {
                   };
                   setConfiguration(nextConfiguration);
                   // Persist mode=private so Chat stays enabled and the node
-                  // advertises the active agent state to the sync loop.
-                  void fetch(
-                    `${AGENT_RUNTIMES_BASE_URL}/api/v1/agent-node/configuration`,
-                    {
-                      method: 'POST',
-                      headers: {
-                        'Content-Type': 'application/json',
+                  // advertises the active agent state to the sync loop: only
+                  // over a configuration read from the node, never defaults.
+                  if (configurationLoaded) {
+                    void fetch(
+                      `${AGENT_RUNTIMES_BASE_URL}/api/v1/agent-node/configuration`,
+                      {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          ...nodeAuthHeaders(),
+                        },
+                        body: JSON.stringify(nextConfiguration),
                       },
-                      body: JSON.stringify(nextConfiguration),
-                    },
-                  ).catch(() => {
-                    // Best-effort persistence; local state already switched.
-                  });
+                    ).catch(() => {
+                      // Best-effort persistence; local state already switched.
+                    });
+                  }
                   if (isSaasOnlyChat) {
                     showBanner(
                       'info',
@@ -2055,15 +2029,13 @@ export function AgentNode() {
 
             {step === 'chat' && (
               <Box
-                sx={{
-                  border: '1px solid',
-                  borderColor: 'border.default',
-                  borderRadius: 2,
-                  overflow: 'hidden',
-                }}
+                border="1px solid"
+                borderColor="border.default"
+                borderRadius={2}
+                overflow="hidden"
               >
                 {isSaasOnlyChat ? (
-                  <Box sx={{ p: 4 }}>
+                  <Box p={4}>
                     <Heading sx={{ fontSize: 2, mb: 2 }}>
                       Chat From SaaS
                     </Heading>

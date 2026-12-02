@@ -1,0 +1,1937 @@
+{
+  "slug": "two-companies",
+  "title": "Two companies working together",
+  "description": "Ledgerly, an accounting firm, is a PAP company to Ada's agent Atlas and a PAP personal agent at Northwind Bank for her. Every approval is Ada's. This is composition: draft 0.4 defines no company-to-company protocol.",
+  "generator": "examples/personal-agent-protocol/traces/generate.py",
+  "sdk": "personal-agent-protocol 0.36.0",
+  "parties": [
+    {
+      "id": "user",
+      "name": "Ada",
+      "role": "person",
+      "initial": "A"
+    },
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "role": "Ada's personal agent",
+      "domain": "atlas.example",
+      "initial": "At"
+    },
+    {
+      "id": "ledgerly",
+      "name": "Ledgerly",
+      "role": "company to Atlas · personal agent at Northwind",
+      "domain": "ledgerly.example",
+      "initial": "L"
+    },
+    {
+      "id": "northwind",
+      "name": "Northwind Bank",
+      "role": "company",
+      "domain": "northwind.example",
+      "initial": "N"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Atlas finds Ledgerly",
+      "channel": "Discovery + Session",
+      "summary": "To Atlas, Ledgerly is an ordinary PAP company: Atlas reads its protected resource metadata and poppy.json, and starts a signed-out, pairwise Session under a random sid, which sends no request.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "message",
+          "text": "Ledgerly keeps my books. Let it pay my Acme invoices from Northwind."
+        },
+        {
+          "speaker": "atlas",
+          "kind": "message",
+          "text": "I'll connect to Ledgerly first."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Ledgerly · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed out · a Session JWT on every request"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "Empty"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "ledgerly": [
+          {
+            "label": "Verified client",
+            "value": "None yet",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Sessions",
+            "value": "None",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Northwind",
+            "value": "Not connected",
+            "group": "As Ada's personal agent at Northwind"
+          }
+        ],
+        "northwind": [
+          {
+            "label": "Verified client",
+            "value": "None yet"
+          },
+          {
+            "label": "Sessions",
+            "value": "None"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "GET",
+          "url": "https://ledgerly.example/.well-known/poppy.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "protocol_version": "1.0",
+              "organization": {
+                "name": "Ledgerly",
+                "domain": "ledgerly.example"
+              },
+              "agent": {
+                "protocols": [
+                  {
+                    "type": "poppy",
+                    "endpoint": "https://ledgerly.example/poppy/conversations"
+                  }
+                ]
+              },
+              "auth": {
+                "issuer": "https://ledgerly.example",
+                "scopes": {
+                  "books:read": "See your books: invoices, bills and payments",
+                  "payments:write": "Pay your bills, once you approve each payment"
+                },
+                "scope_hints": {
+                  "books:read": {
+                    "changes": "none",
+                    "personal_data": true
+                  },
+                  "payments:write": {
+                    "changes": "irreversible",
+                    "personal_data": true
+                  }
+                }
+              },
+              "tasks": {
+                "endpoint": "https://ledgerly.example/poppy/tasks"
+              },
+              "extensions": {
+                "operations": [
+                  {
+                    "version": "3"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "GET",
+          "url": "https://ledgerly.example/.well-known/oauth-protected-resource",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "resource": "https://ledgerly.example",
+              "authorization_servers": ["https://ledgerly.example"],
+              "scopes_supported": ["books:read", "payments:write"],
+              "bearer_methods_supported": ["header"]
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "GET",
+          "url": "https://ledgerly.example/.well-known/oauth-authorization-server",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "issuer": "https://ledgerly.example",
+              "token_endpoint": "https://ledgerly.example/oauth/token",
+              "revocation_endpoint": "https://ledgerly.example/oauth/revoke",
+              "grant_types_supported": [
+                "refresh_token",
+                "authorization_code",
+                "urn:ietf:params:oauth:grant-type:device_code"
+              ],
+              "token_endpoint_auth_methods_supported": ["private_key_jwt"],
+              "scopes_supported": ["books:read", "payments:write"],
+              "protected_resources": ["https://ledgerly.example"],
+              "authorization_endpoint": "https://ledgerly.example/oauth/authorize",
+              "code_challenge_methods_supported": ["S256"],
+              "device_1": "https://ledgerly.example/oauth/device",
+              "client_id_metadata_document_supported": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Ada signs in to Ledgerly",
+      "channel": "Device Sign-In",
+      "summary": "Ada approves Atlas on Ledgerly's own page. Atlas's Session at Ledgerly now sends her access token.",
+      "chat": [
+        {
+          "speaker": "atlas",
+          "kind": "message",
+          "text": "Open ledgerly.example/device and enter ‹Ledgerly user code›."
+        },
+        {
+          "speaker": "ledgerly",
+          "kind": "page",
+          "title": "ledgerly.example/device",
+          "text": "Ada signs in to Ledgerly and approves Atlas."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Ledgerly · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "books:read payments:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "ledgerly": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Sessions",
+            "value": "None",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_ledgerly",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "books:read payments:write",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Northwind",
+            "value": "Not connected",
+            "group": "As Ada's personal agent at Northwind"
+          }
+        ],
+        "northwind": [
+          {
+            "label": "Verified client",
+            "value": "None yet"
+          },
+          {
+            "label": "Sessions",
+            "value": "None"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "POST",
+          "url": "https://ledgerly.example/oauth/device",
+          "status": 200,
+          "request": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "scope": "books:read payments:write",
+              "client_id": "https://atlas.example/agent.json",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "‹client assertion›"
+            },
+            "encoding": "form"
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json",
+              "cache-control": "no-store"
+            },
+            "body": {
+              "device_code": "‹device code›",
+              "user_code": "‹user code›",
+              "verification_uri": "https://ledgerly.example/device",
+              "verification_uri_complete": "https://ledgerly.example/device?user_code=‹Ledgerly user code›",
+              "expires_in": 600,
+              "interval": 5
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "atlas",
+          "method": "GET",
+          "url": "https://atlas.example/agent.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "client_id": "https://atlas.example/agent.json",
+              "client_name": "Atlas",
+              "jwks_uri": "https://atlas.example/jwks.json",
+              "redirect_uris": ["https://atlas.example/oauth/callback"],
+              "token_endpoint_auth_method": "private_key_jwt"
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "atlas",
+          "method": "GET",
+          "url": "https://atlas.example/jwks.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "keys": [
+                {
+                  "kty": "EC",
+                  "crv": "P-256",
+                  "x": "‹public key›",
+                  "y": "‹public key›",
+                  "kid": "key-1",
+                  "use": "sig",
+                  "alg": "ES256"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "from": "user",
+          "to": "ledgerly",
+          "label": "Signs in on ledgerly.example/device and approves Atlas"
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "POST",
+          "url": "https://ledgerly.example/oauth/token",
+          "status": 200,
+          "request": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+              "device_code": "‹device code›",
+              "client_id": "https://atlas.example/agent.json",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "‹client assertion›"
+            },
+            "encoding": "form"
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json",
+              "cache-control": "no-store"
+            },
+            "body": {
+              "access_token": "‹access token›",
+              "token_type": "Bearer",
+              "expires_in": 3600,
+              "refresh_token": "‹refresh token›"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Ledgerly becomes a personal agent",
+      "channel": "Ledgerly → Northwind",
+      "summary": "To pay, Ledgerly needs Ada's Northwind account. It acts as a PAP personal agent with its own client_id and keys: it discovers Northwind, starts its own pairwise Session, and starts Device Sign-In there. Northwind verifies Ledgerly, not Atlas.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "message",
+          "text": "Pay INV-0042."
+        },
+        {
+          "speaker": "ledgerly",
+          "kind": "message",
+          "text": "To pay from your Northwind account, let Ledgerly connect to it: open https://northwind.example/device and enter the code shown with this message. Tell me when done."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Ledgerly · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "books:read payments:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "ledgerly": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_ledgerly",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "books:read payments:write",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 2 events",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Northwind Session",
+            "value": "signed out · a Session JWT on every request",
+            "group": "As Ada's personal agent at Northwind"
+          },
+          {
+            "label": "Northwind refresh token",
+            "value": "Waiting for Ada on Northwind's page",
+            "group": "As Ada's personal agent at Northwind"
+          }
+        ],
+        "northwind": [
+          {
+            "label": "Verified client",
+            "value": "ledgerly.example/poppy/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "None"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "POST",
+          "url": "https://ledgerly.example/poppy/conversations?wait=0",
+          "status": 201,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_4lP3JrvHeh5kzpOYRK7iXg",
+              "message": {
+                "author": {
+                  "type": "human"
+                },
+                "text": "Pay INV-0042"
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_1",
+              "events": [
+                {
+                  "id": "evt_1",
+                  "created_at": "2026-10-11T09:00:05Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_4lP3JrvHeh5kzpOYRK7iXg",
+                    "author": {
+                      "type": "human"
+                    },
+                    "text": "Pay INV-0042",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_2",
+                  "created_at": "2026-10-11T09:00:05Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_1",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_4lP3JrvHeh5kzpOYRK7iXg",
+                    "text": "To pay from your Northwind account, let Ledgerly connect to it: open https://northwind.example/device and enter the code shown with this message. Tell me when done.",
+                    "data": {
+                      "connect": {
+                        "company": "Northwind Bank",
+                        "verification_uri": "https://northwind.example/device",
+                        "user_code": "‹user code›"
+                      }
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_2",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "northwind",
+          "method": "GET",
+          "url": "https://northwind.example/.well-known/poppy.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "protocol_version": "1.0",
+              "organization": {
+                "name": "Northwind Bank",
+                "domain": "northwind.example"
+              },
+              "agent": {
+                "protocols": [
+                  {
+                    "type": "poppy",
+                    "endpoint": "https://northwind.example/poppy/conversations"
+                  }
+                ]
+              },
+              "auth": {
+                "issuer": "https://northwind.example",
+                "scopes": {
+                  "accounts:read": "See your accounts, balances and transactions",
+                  "payments:write": "Make payments from your accounts"
+                },
+                "scope_hints": {
+                  "accounts:read": {
+                    "changes": "none",
+                    "personal_data": true
+                  },
+                  "payments:write": {
+                    "changes": "irreversible",
+                    "personal_data": true
+                  }
+                }
+              },
+              "tasks": {
+                "endpoint": "https://northwind.example/poppy/tasks"
+              },
+              "extensions": {
+                "operations": [
+                  {
+                    "version": "3"
+                  }
+                ],
+                "mediated-sign-in": [
+                  {
+                    "version": "1",
+                    "fields": [
+                      {
+                        "name": "account_number",
+                        "label": "Account number",
+                        "secret": false
+                      },
+                      {
+                        "name": "pin",
+                        "label": "PIN",
+                        "secret": true
+                      }
+                    ],
+                    "scopes": ["accounts:read"]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "northwind",
+          "method": "GET",
+          "url": "https://northwind.example/.well-known/oauth-protected-resource",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "resource": "https://northwind.example",
+              "authorization_servers": ["https://northwind.example"],
+              "scopes_supported": ["accounts:read", "payments:write"],
+              "bearer_methods_supported": ["header"]
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "northwind",
+          "method": "GET",
+          "url": "https://northwind.example/.well-known/oauth-authorization-server",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "issuer": "https://northwind.example",
+              "token_endpoint": "https://northwind.example/oauth/token",
+              "revocation_endpoint": "https://northwind.example/oauth/revoke",
+              "grant_types_supported": [
+                "refresh_token",
+                "authorization_code",
+                "urn:ietf:params:oauth:grant-type:device_code",
+                "https://personalagentprotocol.org/grant/mediated-sign-in"
+              ],
+              "token_endpoint_auth_methods_supported": ["private_key_jwt"],
+              "scopes_supported": ["accounts:read", "payments:write"],
+              "protected_resources": ["https://northwind.example"],
+              "authorization_endpoint": "https://northwind.example/oauth/authorize",
+              "code_challenge_methods_supported": ["S256"],
+              "device_1": "https://northwind.example/oauth/device",
+              "client_id_metadata_document_supported": true
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "northwind",
+          "method": "POST",
+          "url": "https://northwind.example/oauth/device",
+          "status": 200,
+          "request": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "scope": "accounts:read payments:write",
+              "client_id": "https://ledgerly.example/poppy/agent.json",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "‹client assertion›"
+            },
+            "encoding": "form"
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json",
+              "cache-control": "no-store"
+            },
+            "body": {
+              "device_code": "‹device code›",
+              "user_code": "‹user code›",
+              "verification_uri": "https://northwind.example/device",
+              "verification_uri_complete": "https://northwind.example/device?user_code=‹Northwind user code›",
+              "expires_in": 600,
+              "interval": 5
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "northwind",
+          "to": "ledgerly",
+          "method": "GET",
+          "url": "https://ledgerly.example/poppy/agent.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "client_id": "https://ledgerly.example/poppy/agent.json",
+              "client_name": "Ledgerly",
+              "jwks_uri": "https://ledgerly.example/jwks.json",
+              "redirect_uris": ["https://ledgerly.example/oauth/callback"],
+              "token_endpoint_auth_method": "private_key_jwt"
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "northwind",
+          "to": "ledgerly",
+          "method": "GET",
+          "url": "https://ledgerly.example/jwks.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "keys": [
+                {
+                  "kty": "EC",
+                  "crv": "P-256",
+                  "x": "‹public key›",
+                  "y": "‹public key›",
+                  "kid": "key-1",
+                  "use": "sig",
+                  "alg": "ES256"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Ada approves Ledgerly at Northwind",
+      "channel": "Northwind's page",
+      "summary": "Ada signs in on Northwind's own page and lets Ledgerly see balances and make payments. Northwind's credentials never reach Ledgerly or Atlas.",
+      "chat": [
+        {
+          "speaker": "northwind",
+          "kind": "page",
+          "title": "northwind.example/device",
+          "text": "Ada signs in to Northwind Bank and approves Ledgerly."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Ledgerly · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "books:read payments:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "ledgerly": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_ledgerly",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "books:read payments:write",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 2 events",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Northwind Session",
+            "value": "signed out · a Session JWT on every request",
+            "group": "As Ada's personal agent at Northwind"
+          },
+          {
+            "label": "Northwind refresh token",
+            "value": "Waiting for Ada on Northwind's page",
+            "group": "As Ada's personal agent at Northwind"
+          }
+        ],
+        "northwind": [
+          {
+            "label": "Verified client",
+            "value": "ledgerly.example/poppy/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "None"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "action",
+          "from": "user",
+          "to": "northwind",
+          "label": "Signs in on northwind.example/device and approves Ledgerly"
+        }
+      ]
+    },
+    {
+      "title": "Northwind returns the payment; Ledgerly relays it",
+      "channel": "Operation relayed",
+      "summary": "Ledgerly finishes signing in at Northwind and asks Northwind's agent to pay. Northwind returns payments.transfer as an operation. Ledgerly cannot approve it for Ada, so it relays it to her as its own operation, quoting Northwind's summary as written.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "message",
+          "text": "Done. Pay INV-0042."
+        },
+        {
+          "speaker": "ledgerly",
+          "kind": "message",
+          "text": "Northwind Bank asks approval for this payment."
+        },
+        {
+          "speaker": "ledgerly",
+          "kind": "approval",
+          "title": "Revision rev_1 · needs your approval",
+          "text": "At Northwind Bank: Pay EUR 1250.00 to Acme GmbH for INV-0042 from the current account DE89 3704 0044 0532 0130 00, today. Payments cannot be recalled once sent."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Ledgerly · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "books:read payments:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "ledgerly": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_ledgerly",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "books:read payments:write",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 4 events",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Operation northwind.payment",
+            "value": "revision rev_1 · open",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Northwind Session",
+            "value": "signed in · a Session JWT on every request",
+            "group": "As Ada's personal agent at Northwind"
+          },
+          {
+            "label": "Northwind refresh token",
+            "value": "in Ledgerly's vault, by reference",
+            "group": "As Ada's personal agent at Northwind"
+          }
+        ],
+        "northwind": [
+          {
+            "label": "Verified client",
+            "value": "ledgerly.example/poppy/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_northwind"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "accounts:read payments:write"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 2 events"
+          },
+          {
+            "label": "Operation payments.transfer",
+            "value": "revision rev_2 · open"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "POST",
+          "url": "https://ledgerly.example/poppy/conversations/cnv_1/messages?cursor=evt_2&wait=0",
+          "status": 202,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_gUgX9eADDI6WjvV1z2IBOw",
+              "message": {
+                "author": {
+                  "type": "human"
+                },
+                "text": "Done. Pay INV-0042"
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_1",
+              "events": [
+                {
+                  "id": "evt_3",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_gUgX9eADDI6WjvV1z2IBOw",
+                    "author": {
+                      "type": "human"
+                    },
+                    "text": "Done. Pay INV-0042",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_4",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_2",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_gUgX9eADDI6WjvV1z2IBOw",
+                    "text": "Northwind Bank asks approval for this payment.",
+                    "extensions": {
+                      "operations": {
+                        "operation": {
+                          "operation_id": "op_1",
+                          "revision": "rev_1",
+                          "summary": "At Northwind Bank: Pay EUR 1250.00 to Acme GmbH for INV-0042 from the current account DE89 3704 0044 0532 0130 00, today. Payments cannot be recalled once sent.",
+                          "terms": {
+                            "northwind_operation_id": "op_2",
+                            "northwind_revision": "rev_2",
+                            "amount": {
+                              "amount": "1250.00",
+                              "currency": "EUR"
+                            },
+                            "payee": "Acme GmbH",
+                            "reference": "INV-0042",
+                            "from_account": "DE89 3704 0044 0532 0130 00"
+                          },
+                          "expires_at": "2026-10-11T09:15:10Z"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_4",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "northwind",
+          "method": "POST",
+          "url": "https://northwind.example/oauth/token",
+          "status": 200,
+          "request": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+              "device_code": "‹device code›",
+              "client_id": "https://ledgerly.example/poppy/agent.json",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "‹client assertion›"
+            },
+            "encoding": "form"
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json",
+              "cache-control": "no-store"
+            },
+            "body": {
+              "access_token": "‹access token›",
+              "token_type": "Bearer",
+              "expires_in": 3600,
+              "refresh_token": "‹refresh token›"
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "northwind",
+          "method": "POST",
+          "url": "https://northwind.example/poppy/conversations?wait=0",
+          "status": 201,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_JpphQ7msQV7E-RT18I2nsQ",
+              "message": {
+                "author": {
+                  "type": "agent"
+                },
+                "text": "Pay INV-0042: EUR 1250.00 to Acme GmbH"
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_2",
+              "events": [
+                {
+                  "id": "evt_5",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_JpphQ7msQV7E-RT18I2nsQ",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "text": "Pay INV-0042: EUR 1250.00 to Acme GmbH",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_6",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_3",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_JpphQ7msQV7E-RT18I2nsQ",
+                    "text": "Ready to pay INV-0042.",
+                    "extensions": {
+                      "operations": {
+                        "operation": {
+                          "operation_id": "op_2",
+                          "revision": "rev_2",
+                          "summary": "Pay EUR 1250.00 to Acme GmbH for INV-0042 from the current account DE89 3704 0044 0532 0130 00, today. Payments cannot be recalled once sent.",
+                          "terms": {
+                            "amount": {
+                              "amount": "1250.00",
+                              "currency": "EUR"
+                            },
+                            "payee": "Acme GmbH",
+                            "reference": "INV-0042",
+                            "from_account": "DE89 3704 0044 0532 0130 00"
+                          },
+                          "expires_at": "2026-10-11T09:15:10Z"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_6",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Ada approves; Northwind pays",
+      "channel": "Each approval sent on",
+      "summary": "Atlas sends Ada's approval of Ledgerly's operation. Ledgerly checks Northwind's revision is unchanged and sends Northwind her approval of it. Northwind's answer becomes Ledgerly's, as written.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "approval",
+          "title": "Revision rev_1 · approved",
+          "text": "At Northwind Bank: Pay EUR 1250.00 to Acme GmbH for INV-0042 from the current account DE89 3704 0044 0532 0130 00, today. Payments cannot be recalled once sent."
+        },
+        {
+          "speaker": "ledgerly",
+          "kind": "result",
+          "title": "Result",
+          "text": "Northwind Bank: Sent EUR 1250.00 to Acme GmbH for INV-0042 from DE89 3704 0044 0532 0130 00. Bank reference NW-0001."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Ledgerly · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "books:read payments:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "ledgerly": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_ledgerly",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "books:read payments:write",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 6 events",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Operation northwind.payment",
+            "value": "revision rev_1 · performed",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Northwind Session",
+            "value": "signed in · a Session JWT on every request",
+            "group": "As Ada's personal agent at Northwind"
+          },
+          {
+            "label": "Northwind refresh token",
+            "value": "in Ledgerly's vault, by reference",
+            "group": "As Ada's personal agent at Northwind"
+          }
+        ],
+        "northwind": [
+          {
+            "label": "Verified client",
+            "value": "ledgerly.example/poppy/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_northwind"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "accounts:read payments:write"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 4 events"
+          },
+          {
+            "label": "Operation payments.transfer",
+            "value": "revision rev_2 · performed"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "action",
+          "from": "user",
+          "to": "atlas",
+          "label": "Approves Ledgerly's revision rev_1"
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "POST",
+          "url": "https://ledgerly.example/poppy/conversations/cnv_1/messages?cursor=evt_4&wait=0",
+          "status": 202,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_J3cn8APwGahZYoFi04h-xg",
+              "message": {
+                "author": {
+                  "type": "agent"
+                },
+                "extensions": {
+                  "operations": {
+                    "approval": {
+                      "operation_id": "op_1",
+                      "revision": "rev_1",
+                      "approver": "user",
+                      "approved_at": 1791709210
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_1",
+              "events": [
+                {
+                  "id": "evt_7",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_J3cn8APwGahZYoFi04h-xg",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "extensions": {
+                      "operations": {
+                        "approval": {
+                          "operation_id": "op_1",
+                          "revision": "rev_1",
+                          "approver": "user",
+                          "approved_at": 1791709210
+                        }
+                      }
+                    },
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_8",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_4",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_J3cn8APwGahZYoFi04h-xg",
+                    "text": "Northwind Bank: Sent EUR 1250.00 to Acme GmbH for INV-0042 from DE89 3704 0044 0532 0130 00. Bank reference NW-0001.",
+                    "data": {
+                      "bank_reference": "NW-0001"
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_8",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "northwind",
+          "method": "POST",
+          "url": "https://northwind.example/poppy/conversations/cnv_2/messages?wait=0",
+          "status": 202,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_XOrZe_qUTZcQpdCmtlAp1g",
+              "message": {
+                "author": {
+                  "type": "agent"
+                },
+                "extensions": {
+                  "operations": {
+                    "approval": {
+                      "operation_id": "op_2",
+                      "revision": "rev_2",
+                      "approver": "user"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_2",
+              "events": [
+                {
+                  "id": "evt_5",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_JpphQ7msQV7E-RT18I2nsQ",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "text": "Pay INV-0042: EUR 1250.00 to Acme GmbH",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_6",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_3",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_JpphQ7msQV7E-RT18I2nsQ",
+                    "text": "Ready to pay INV-0042.",
+                    "extensions": {
+                      "operations": {
+                        "operation": {
+                          "operation_id": "op_2",
+                          "revision": "rev_2",
+                          "summary": "Pay EUR 1250.00 to Acme GmbH for INV-0042 from the current account DE89 3704 0044 0532 0130 00, today. Payments cannot be recalled once sent.",
+                          "terms": {
+                            "amount": {
+                              "amount": "1250.00",
+                              "currency": "EUR"
+                            },
+                            "payee": "Acme GmbH",
+                            "reference": "INV-0042",
+                            "from_account": "DE89 3704 0044 0532 0130 00"
+                          },
+                          "expires_at": "2026-10-11T09:15:10Z"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "evt_9",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_XOrZe_qUTZcQpdCmtlAp1g",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "extensions": {
+                      "operations": {
+                        "approval": {
+                          "operation_id": "op_2",
+                          "revision": "rev_2",
+                          "approver": "user"
+                        }
+                      }
+                    },
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_10",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_5",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_XOrZe_qUTZcQpdCmtlAp1g",
+                    "text": "Sent EUR 1250.00 to Acme GmbH for INV-0042 from DE89 3704 0044 0532 0130 00. Bank reference NW-0001.",
+                    "data": {
+                      "bank_reference": "NW-0001"
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_10",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "The next payment is asked about too",
+      "channel": "No approval in advance",
+      "summary": "An approval says nothing of the next operation: Northwind returns INV-0043, Ledgerly relays it, and nothing is paid until Ada approves that one as well.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "message",
+          "text": "Pay INV-0043."
+        },
+        {
+          "speaker": "ledgerly",
+          "kind": "message",
+          "text": "Northwind Bank asks approval for this payment."
+        },
+        {
+          "speaker": "ledgerly",
+          "kind": "approval",
+          "title": "Revision rev_3 · needs your approval",
+          "text": "At Northwind Bank: Pay EUR 980.00 to Acme GmbH for INV-0043 from the current account DE89 3704 0044 0532 0130 00, today. Payments cannot be recalled once sent."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Ledgerly · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "books:read payments:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "ledgerly": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_ledgerly",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "books:read payments:write",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 8 events",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Operation northwind.payment",
+            "value": "revision rev_1 · performed",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Operation northwind.payment",
+            "value": "revision rev_3 · open",
+            "group": "As a company to Atlas"
+          },
+          {
+            "label": "Northwind Session",
+            "value": "signed in · a Session JWT on every request",
+            "group": "As Ada's personal agent at Northwind"
+          },
+          {
+            "label": "Northwind refresh token",
+            "value": "in Ledgerly's vault, by reference",
+            "group": "As Ada's personal agent at Northwind"
+          }
+        ],
+        "northwind": [
+          {
+            "label": "Verified client",
+            "value": "ledgerly.example/poppy/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada_northwind"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "accounts:read payments:write"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 4 events"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 2 events"
+          },
+          {
+            "label": "Operation payments.transfer",
+            "value": "revision rev_2 · performed"
+          },
+          {
+            "label": "Operation payments.transfer",
+            "value": "revision rev_4 · open"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "ledgerly",
+          "method": "POST",
+          "url": "https://ledgerly.example/poppy/conversations/cnv_1/messages?cursor=evt_8&wait=0",
+          "status": 202,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_5A_q7_IpmPmpx8JXPqEmsg",
+              "message": {
+                "author": {
+                  "type": "human"
+                },
+                "text": "Pay INV-0043"
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_1",
+              "events": [
+                {
+                  "id": "evt_11",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_5A_q7_IpmPmpx8JXPqEmsg",
+                    "author": {
+                      "type": "human"
+                    },
+                    "text": "Pay INV-0043",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_12",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_6",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_5A_q7_IpmPmpx8JXPqEmsg",
+                    "text": "Northwind Bank asks approval for this payment.",
+                    "extensions": {
+                      "operations": {
+                        "operation": {
+                          "operation_id": "op_3",
+                          "revision": "rev_3",
+                          "summary": "At Northwind Bank: Pay EUR 980.00 to Acme GmbH for INV-0043 from the current account DE89 3704 0044 0532 0130 00, today. Payments cannot be recalled once sent.",
+                          "terms": {
+                            "northwind_operation_id": "op_4",
+                            "northwind_revision": "rev_4",
+                            "amount": {
+                              "amount": "980.00",
+                              "currency": "EUR"
+                            },
+                            "payee": "Acme GmbH",
+                            "reference": "INV-0043",
+                            "from_account": "DE89 3704 0044 0532 0130 00"
+                          },
+                          "expires_at": "2026-10-11T09:15:10Z"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_12",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "ledgerly",
+          "to": "northwind",
+          "method": "POST",
+          "url": "https://northwind.example/poppy/conversations?wait=0",
+          "status": 201,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_g1WgOValVTCPBc5cHTEwaQ",
+              "message": {
+                "author": {
+                  "type": "agent"
+                },
+                "text": "Pay INV-0043: EUR 980.00 to Acme GmbH"
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_3",
+              "events": [
+                {
+                  "id": "evt_13",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_g1WgOValVTCPBc5cHTEwaQ",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "text": "Pay INV-0043: EUR 980.00 to Acme GmbH",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_14",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_7",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_g1WgOValVTCPBc5cHTEwaQ",
+                    "text": "Ready to pay INV-0043.",
+                    "extensions": {
+                      "operations": {
+                        "operation": {
+                          "operation_id": "op_4",
+                          "revision": "rev_4",
+                          "summary": "Pay EUR 980.00 to Acme GmbH for INV-0043 from the current account DE89 3704 0044 0532 0130 00, today. Payments cannot be recalled once sent.",
+                          "terms": {
+                            "amount": {
+                              "amount": "980.00",
+                              "currency": "EUR"
+                            },
+                            "payee": "Acme GmbH",
+                            "reference": "INV-0043",
+                            "from_account": "DE89 3704 0044 0532 0130 00"
+                          },
+                          "expires_at": "2026-10-11T09:15:10Z"
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_14",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

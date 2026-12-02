@@ -5,9 +5,7 @@
 
 import logging
 import os
-from typing import Any, Sequence
-
-from pydantic_ai.settings import ModelSettings
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from agent_runtimes.models.local import (
     LOCAL_PROVIDERS,
@@ -19,7 +17,25 @@ from agent_runtimes.specs.models import (
 )
 from agent_runtimes.types import AIModelRuntime
 
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from pydantic_ai.settings import ModelSettings
+
 logger = logging.getLogger(__name__)
+
+
+def _deterministic_settings() -> "ModelSettings":
+    """The settings every model made here runs with: one tool call at a time, temperature 0.
+
+    pydantic_ai is imported here, where a model is made, not when this module
+    is: importing `pydantic_ai.settings` loads the whole of pydantic_ai (its
+    agent, its MCP client, fastmcp), over a second, and this module is
+    imported by `agent_runtimes.client`, which every `datalayer` command
+    group loads at start — `datalayer sandboxes create` paid it before its
+    first request.
+    """
+    from pydantic_ai.settings import ModelSettings
+
+    return ModelSettings(parallel_tool_calls=False, temperature=0)
 
 
 #: What a provider needs **in this process** when the runtime calls it itself.
@@ -79,7 +95,9 @@ def cloudflare_direct_route(model_name: str) -> tuple[str, str, str]:
     """
     account = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or "").strip()
     token = (
-        os.environ.get("CLOUDFLARE_API_TOKEN") or os.environ.get("CLOUDFLARE_API_KEY") or ""
+        os.environ.get("CLOUDFLARE_API_TOKEN")
+        or os.environ.get("CLOUDFLARE_API_KEY")
+        or ""
     ).strip()
     gateway = os.environ.get("CLOUDFLARE_GATEWAY", "default").strip().strip("/")
     flavour, bare = cloudflare_flavour(model_name)
@@ -87,7 +105,11 @@ def cloudflare_direct_route(model_name: str) -> tuple[str, str, str]:
         gateway = gateway or "default"
     name = bare if bare.startswith("@cf/") else f"@cf/{bare}"
     if gateway:
-        return f"{CLOUDFLARE_GATEWAY_BASE}/{account}/{gateway}/compat", token, f"workers-ai/{name}"
+        return (
+            f"{CLOUDFLARE_GATEWAY_BASE}/{account}/{gateway}/compat",
+            token,
+            f"workers-ai/{name}",
+        )
     return f"{CLOUDFLARE_DIRECT_BASE}/{account}/ai/v1", token, name
 
 
@@ -109,6 +131,24 @@ def effective_inference_provider() -> str:
         return configured if configured in {"local", "datalayer"} else "local"
 
 
+def called_directly(model_id: str) -> bool:
+    """Whether a model's provider is called by the agent itself (the provider's
+    ``via: direct`` in the catalogue — OpenRouter, Anthropic, OpenAI, Ollama),
+    wherever this runtime routes its inference: ai-inference holds no account
+    with it, so the call goes from the agent to the provider with the
+    person's own key, the model's ``required_env_vars``. A provider that says ``ai-inference`` (Bedrock, Azure OpenAI,
+    Alibaba, Cloudflare) is reached through the service on Datalayer.
+    """
+    from agent_runtimes.specs.model_providers import get_model_provider
+    from agent_runtimes.specs.models import get_model
+
+    spec = get_model(model_id)
+    if spec is None:
+        return False
+    provider = get_model_provider(str(spec.provider))
+    return provider is not None and provider.via == "direct"
+
+
 def credentials_ready(spec_model: Any, inference_provider: str | None = None) -> bool:
     """Whether this model can be called right now, credentials-wise.
 
@@ -120,8 +160,10 @@ def credentials_ready(spec_model: Any, inference_provider: str | None = None) ->
     if not check_env_vars_available(list(getattr(spec_model, "required_env_vars", ()))):
         return False
     provider = inference_provider or effective_inference_provider()
-    if provider == "datalayer":
-        # The inference service holds the keys; this process needs none.
+    if provider == "datalayer" and not called_directly(getattr(spec_model, "id", "")):
+        # The inference service holds the keys; this process needs none. A
+        # direct provider's model is the exception: the agent calls it with
+        # the person's key, checked above as the spec's required_env_vars.
         return True
     if is_local_model(getattr(spec_model, "id", "")):
         return True
@@ -145,11 +187,101 @@ def _normalize_ai_inference_base_url(raw_url: str | None) -> str:
     return f"{base}/api/ai-inference/v1"
 
 
+#: The headers datalayer-ai-inference reads the agent and deployment
+#: of a call from, and stamps on its usage record. Spelled as
+#: ``datalayer_common.usage_dimensions`` spells them.
+AGENTSPEC_UID_HEADER = "X-Datalayer-Agentspec-Uid"
+DEPLOYMENT_UID_HEADER = "X-Datalayer-Deployment-Uid"
+
+#: The agent instance each agent of this runtime serves, by agent id:
+#: what a model resolved again for one request (the Vercel AI transport) is
+#: attributed with, as the agent's own model was at creation.
+_AGENTSPEC_INSTANCES: dict[str, dict[str, Any]] = {}
+
+
+def remember_agentspec_instance(
+    agent_id: str, agentspec_instance: Mapping[str, Any] | None
+) -> None:
+    """Keep the agent instance an agent serves; ``None`` forgets it."""
+    if agentspec_instance:
+        _AGENTSPEC_INSTANCES[agent_id] = dict(agentspec_instance)
+    else:
+        _AGENTSPEC_INSTANCES.pop(agent_id, None)
+
+
+def agentspec_instance_of(agent_id: str | None) -> dict[str, Any] | None:
+    """The agent instance an agent serves, or ``None``."""
+    return _AGENTSPEC_INSTANCES.get(agent_id or "")
+
+
+def agents_serving_apps() -> list[str]:
+    """The agents of this runtime that serve an agent, by id."""
+    return list(_AGENTSPEC_INSTANCES)
+
+
+def app_usage_headers(agentspec_instance: Mapping[str, Any] | None) -> dict[str, str]:
+    """The headers naming an agent's instance on a model call.
+
+    Its ``agentspec_uid`` and, when it is a deployment's, its ``deployment_uid``:
+    ai-inference meters the call on the caller's account with both, so the
+    owner reads what each agent and each deployment spent. A Preview
+    or a test has its agent and no deployment; an agent no
+    agent runs sends neither.
+    """
+    if not agentspec_instance:
+        return {}
+    agentspec_uid = str(agentspec_instance.get("agentspec_uid") or "").strip()
+    if not agentspec_uid:
+        return {}
+    headers = {AGENTSPEC_UID_HEADER: agentspec_uid}
+    deployment_uid = str(agentspec_instance.get("deployment_uid") or "").strip()
+    if deployment_uid:
+        headers[DEPLOYMENT_UID_HEADER] = deployment_uid
+    return headers
+
+
+#: The header datalayer-ai-inference reads the engine of a call from, and
+#: stamps on its usage record as ``runtime_engine``. Spelled as
+#: ``datalayer_common.usage_dimensions.RUNTIME_ENGINE_HEADER`` spells it.
+RUNTIME_ENGINE_HEADER = "X-Datalayer-Runtime-Engine"
+
+
+def runtime_engine_headers(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The header naming the engine this runtime runs on, for its model calls.
+
+    Sent by a runtime on AWS AgentCore (``serve --target agentcore``, which
+    writes ``AGENT_RUNTIMES_TARGET=agentcore``): no Datalayer reservation
+    carries it, so each call ai-inference records is the usage of its
+    engine, and the platform's usage reads it as ``runtime_engine:
+    agentcore``. A runtime of Datalayer's or Kagent's sends none: its
+    reservation, opened by the Operator, says its engine.
+    """
+    from agent_runtimes.agentcore.settings import TARGET, TARGET_VARIABLE
+
+    env = os.environ if environ is None else environ
+    if (env.get(TARGET_VARIABLE) or "").strip() == TARGET:
+        return {RUNTIME_ENGINE_HEADER: TARGET}
+    return {}
+
+
+def inference_usage_headers(
+    agentspec_instance: Mapping[str, Any] | None,
+    environ: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Every header a model call through ai-inference is metered with.
+
+    The agent and deployment it serves (:func:`app_usage_headers`) and
+    the engine it runs on (:func:`runtime_engine_headers`).
+    """
+    return {**app_usage_headers(agentspec_instance), **runtime_engine_headers(environ)}
+
+
 def _create_inference_http_client(
     timeout: Any,
     *,
     source: str,
     follow_redirects: bool = True,
+    headers: Mapping[str, str] | None = None,
 ) -> Any:
     """Create an httpx AsyncClient that logs outbound inference request URLs."""
     import httpx
@@ -165,6 +297,7 @@ def _create_inference_http_client(
     return httpx.AsyncClient(
         timeout=timeout,
         follow_redirects=follow_redirects,
+        headers=dict(headers or {}),
         event_hooks={"request": [_log_request]},
     )
 
@@ -287,7 +420,7 @@ def create_model_with_provider(
         return OpenAIChatModel(
             model_name,
             provider=azure_provider_with_timeout,
-            settings=ModelSettings(parallel_tool_calls=False, temperature=0),
+            settings=_deterministic_settings(),
         )
     elif model_provider.lower() == "anthropic":
         from anthropic import AsyncAnthropic
@@ -309,7 +442,7 @@ def create_model_with_provider(
         return AnthropicModel(
             model_name,
             provider=anthropic_provider,
-            settings=ModelSettings(parallel_tool_calls=False, temperature=0),
+            settings=_deterministic_settings(),
         )
     elif model_provider.lower() in ["openai", "github-copilot"]:
         from pydantic_ai.models.openai import OpenAIChatModel
@@ -331,7 +464,7 @@ def create_model_with_provider(
         return OpenAIChatModel(
             model_name,
             provider=openai_provider,
-            settings=ModelSettings(parallel_tool_calls=False, temperature=0),
+            settings=_deterministic_settings(),
         )
     elif model_provider.lower() == "cloudflare":
         # Workers AI speaks the OpenAI wire format: an OpenAI model over the
@@ -343,12 +476,39 @@ def create_model_with_provider(
         provider = OpenAIProvider(
             base_url=base_url,
             api_key=token or "cloudflare",
-            http_client=_create_inference_http_client(http_timeout, source="cloudflare"),
+            http_client=_create_inference_http_client(
+                http_timeout, source="cloudflare"
+            ),
         )
         return OpenAIChatModel(
             name,
             provider=provider,
-            settings=ModelSettings(parallel_tool_calls=False, temperature=0),
+            settings=_deterministic_settings(),
+        )
+    elif model_provider.lower() == "openrouter":
+        # OpenRouter speaks the OpenAI wire format at its own address, with the
+        # person's key: a direct call from the agent (the provider's `via:
+        # direct`), never through ai-inference. The key is read here so that a
+        # missing one is said in a sentence, not by the provider's 401.
+        from pydantic_ai.models.openai import OpenAIChatModel
+        from pydantic_ai.providers.openrouter import OpenRouterProvider
+
+        key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+        if not key:
+            raise RuntimeError(
+                f"{model_name} is called on OpenRouter directly, with your own key, "
+                "and this runtime has no OPENROUTER_API_KEY: nothing was asked."
+            )
+        provider = OpenRouterProvider(
+            api_key=key,
+            http_client=_create_inference_http_client(
+                http_timeout, source="openrouter"
+            ),
+        )
+        return OpenAIChatModel(
+            model_name,
+            provider=provider,
+            settings=_deterministic_settings(),
         )
     elif model_provider.lower() in LOCAL_PROVIDERS:
         # Ollama, LM Studio, vLLM and llama.cpp all speak OpenAI-compatible
@@ -368,12 +528,14 @@ def resolve_model_for_inference_provider(
     model: str,
     inference_provider: str | None = None,
     timeout: float = 60.0,
+    agentspec_instance: Mapping[str, Any] | None = None,
 ) -> Any:
     """Return a model object/string honoring the requested inference provider.
 
     - ``local`` (default): preserves existing direct model behavior.
     - ``datalayer``: routes OpenAI-compatible requests through the
-      datalayer-ai-inference service URL.
+      datalayer-ai-inference service URL, naming ``agentspec_instance``'s
+      agent and deployment on every call (``app_usage_headers``).
     """
     # A local model is routed to the machine it runs on, whatever inference
     # provider was requested: sending a prompt meant for Ollama to a hosted
@@ -383,7 +545,22 @@ def resolve_model_for_inference_provider(
         if local_model is not None:
             return local_model
 
-    provider = (inference_provider or "local").strip().lower()
+    # This process's setting wins over the agentspec: the specs say `local`, and
+    # on Datalayer every call goes through ai-inference, so a member played in a
+    # job or the CLI must not call the provider directly. Unsaid, the same.
+    from agent_runtimes.routes.configure import (  # noqa: PLC0415
+        configured_inference_provider_override,
+    )
+
+    provider = (
+        (
+            configured_inference_provider_override()
+            or inference_provider
+            or effective_inference_provider()
+        )
+        .strip()
+        .lower()
+    )
     if provider in {"", "local"}:
         logger.info(
             "Routing model '%s' with local inference provider (direct model backend; no datalayer-ai-inference endpoint).",
@@ -402,26 +579,77 @@ def resolve_model_for_inference_provider(
         )
         return model
 
+    # A direct provider's model (OpenRouter…) is called by the agent itself
+    # here too: ai-inference holds no account with it (`called_directly`).
+    if called_directly(model):
+        provider_id, _, name = model.partition(":")
+        logger.info(
+            "Routing model '%s' directly to %s: its provider is called by the agent, never through datalayer-ai-inference.",
+            model,
+            provider_id,
+        )
+        return create_model_with_provider(provider_id, name, timeout=timeout)
+
     import httpx
+    from openai import AsyncOpenAI
     from pydantic_ai.models.openai import OpenAIChatModel
     from pydantic_ai.providers.openai import OpenAIProvider
 
+    from agent_runtimes.models.offered import inference_api_key
+
     http_timeout = httpx.Timeout(timeout, connect=30.0)
     base_url = _normalize_ai_inference_base_url(os.getenv("DATALAYER_AI_INFERENCE_URL"))
-    api_key = (
-        os.getenv("DATALAYER_AI_INFERENCE_API_KEY")
-        or os.getenv("DATALAYER_API_KEY")
-        or os.getenv("OPENAI_API_KEY")
-        or "datalayer"
-    )
 
+    # The token is read as each call is made, not now: a pooled runtime builds
+    # its agent before it is assigned and given its token, and a call without
+    # one is refused in a sentence (``InferenceTokenMissing``), never made
+    # with another key. A deployment's agent calls with its agent's
+    # principal's token, and only with it.
+    from agent_runtimes.agents import egress_principal
+    from agent_runtimes.agents.anonymous_shared import (
+        anonymous_shared_runtime,
+        or_visitors_key,
+        principal_key_only,
+        turn_api_key,
+    )
+    from agent_runtimes.agents.principal import api_key_for, deployment_of
+
+    deployment = deployment_of(agentspec_instance)
+    principal_at_egress = bool(
+        deployment and not anonymous_shared_runtime() and egress_principal.at_egress()
+    )
+    if principal_at_egress:
+        # This runtime holds no credential: its deployment's model calls go to
+        # the address its principal's token is put in for, and only as its
+        # principal. A visitor's turn, which pays with the visitor's own
+        # token, is refused there rather than made in the agent's name.
+        base_url = _normalize_ai_inference_base_url(
+            egress_principal.inference_principal_url()
+        )
+    # On the Anonymous Shared Runtime, every call is a visitor's, with their token
+    # and nothing else; on a deployment's runtime, a visitor's
+    # turn calls with their token too, so that they are held to the limits
+    # they would be on the Anonymous Shared Runtime and nobody's account pays, and
+    # every other turn with its principal's.
+    api_key = (
+        turn_api_key
+        if anonymous_shared_runtime()
+        else principal_key_only(api_key_for(deployment))
+        if principal_at_egress
+        else or_visitors_key(api_key_for(deployment))
+        if deployment
+        else inference_api_key
+    )
     provider = OpenAIProvider(
-        base_url=base_url,
-        api_key=api_key,
-        http_client=_create_inference_http_client(
-            http_timeout,
-            source="datalayer-ai-inference",
-        ),
+        openai_client=AsyncOpenAI(
+            base_url=base_url,
+            api_key=api_key,
+            http_client=_create_inference_http_client(
+                http_timeout,
+                source="datalayer-ai-inference",
+                headers=inference_usage_headers(agentspec_instance),
+            ),
+        )
     )
     logger.info(
         "Routing model '%s' through datalayer-ai-inference at %s",
@@ -431,70 +659,78 @@ def resolve_model_for_inference_provider(
     return OpenAIChatModel(
         model,
         provider=provider,
-        settings=ModelSettings(parallel_tool_calls=False, temperature=0),
+        settings=_deterministic_settings(),
     )
+
+
+class RequestModelRefused(ValueError):
+    """A model a chat request names that cannot be called: said in a sentence."""
+
+
+def bedrock_region() -> str:
+    """The AWS region a direct Bedrock call would use, or ``""``.
+
+    ``AWS_REGION``, ``AWS_DEFAULT_REGION``, else the region boto3 reads from
+    its configuration (``~/.aws/config``).
+    """
+    for name in ("AWS_REGION", "AWS_DEFAULT_REGION"):
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    try:
+        import boto3
+    except ImportError:
+        return ""
+    return str(boto3.session.Session().region_name or "").strip()
+
+
+def model_of_request(agent_id: str | None, model: str) -> Any:
+    """A model a chat request names, called as the agent's own model is.
+
+    Through the provider the agent was made with (`agent_inference_provider`):
+    on a Datalayer runtime, ai-inference, naming the agent instance it
+    serves — never a direct call around it. A direct Bedrock call
+    with no region to call is refused here, in a sentence, rather than at the
+    model with boto3's.
+
+    Raises
+    ------
+    RequestModelRefused
+        When the model would be called directly on Bedrock with no region.
+    """
+    from agent_runtimes.models.offered import agent_inference_provider
+
+    provider = agent_inference_provider(agent_id)
+    resolved = resolve_model_for_inference_provider(
+        model, provider, agentspec_instance=agentspec_instance_of(agent_id)
+    )
+    if (
+        isinstance(resolved, str)
+        and resolved.strip().lower().startswith("bedrock:")
+        and not bedrock_region()
+    ):
+        raise RequestModelRefused(
+            f"{model} would be called on Bedrock directly, and this runtime has "
+            "no AWS region (AWS_REGION or AWS_DEFAULT_REGION) nor routes its "
+            "inference through Datalayer: nothing was asked."
+        )
+    return resolved
 
 
 def create_default_models(tool_ids: list[str]) -> list[AIModelRuntime]:
     """
     Create default AI model configurations from the generated model catalogue.
 
+    Each model with its availability, as ``agent_runtimes.models.offered``
+    decides it: ai-inference's own list when the runtime routes through it
+    and it answered, else entitlement and credentials here.
+
     Args:
         tool_ids: List of tool IDs to associate with models
 
     Returns:
-        List of AIModelRuntime configurations with availability based on environment variables
+        List of AIModelRuntime configurations.
     """
-    # Build AIModelRuntime instances from the generated catalogue
-    models = []
-    for spec_model in AI_MODEL_CATALOGUE_DICT.values():
-        """
-        Two questions, and only one of them used to be asked.
+    from agent_runtimes.models.offered import model_rows
 
-        `check_env_vars_available` answers readiness — are the credentials for
-        this provider set — and the registry's own `available` answers
-        entitlement, whether this deployment may call the model at all. Every
-        Bedrock model shares one set of AWS credentials, so readiness said yes
-        to all of them the moment those were present, and the menu offered
-        Fable 5 and the whole Opus family to an account entitled to none of
-        them. Picking one returned `AccessDeniedException` from Bedrock.
-
-        A model has to pass both to be selectable, and the reason it failed
-        travels with it: a missing API key is something the reader can go and
-        fix, and a model we are not entitled to is not, so telling them the
-        second is the first sends them off to do something pointless.
-        """
-        env_ready = credentials_ready(spec_model)
-        entitled = getattr(spec_model, "available", True)
-        is_available = env_ready and entitled
-
-        if entitled and not env_ready:
-            reason = "Missing API key"
-        elif not entitled:
-            reason = "Not enabled for this deployment"
-        else:
-            reason = None
-
-        model = AIModelRuntime(
-            id=spec_model.id,
-            name=spec_model.name,
-            builtin_tools=tool_ids,
-            required_env_vars=spec_model.required_env_vars,
-            is_available=is_available,
-            unavailable_reason=reason,
-        )
-        models.append(model)
-
-        # Log availability status
-        if is_available:
-            logger.info(f"Model {spec_model.name} is available")
-        else:
-            logger.debug(f"Model {spec_model.name} is unavailable ({reason})")
-
-    # Log summary
-    available_count = sum(1 for m in models if m.is_available)
-    logger.info(
-        f"Loaded {available_count}/{len(models)} available models based on environment variables"
-    )
-
-    return models
+    return model_rows(list(AI_MODEL_CATALOGUE_DICT), tool_ids)

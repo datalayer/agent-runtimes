@@ -1,0 +1,441 @@
+---
+sidebar_position: 11
+title: Harnesses
+---
+
+# Harnesses
+
+A **harness** is an agent program driven over the
+[Agent Client Protocol](https://agentclientprotocol.com) (ACP): a coding agent
+you already know. **Four are offered today**: **Claude
+Code**, **Codex**, **OpenCode** and **pi**. Four more are described in the
+catalogue and not offered — Gemini CLI, fast-agent, goose, OpenHands — each
+with the reason, said in a sentence wherever one is named; and the long tail
+of ACP agents is listed, not drilled (below). Agent Runtimes drives a harness as it
+drives its own agents: it launches the program in the runtime, speaks ACP to it over
+stdio, lends it tools through the MCP gateway, writes the agent's skills
+into its workspace in its own format, and serves it over every protocol the
+runtime serves — A2A, AG-UI, the session API, the embed. The harness has no
+face of its own and reaches nothing the runtime did not lend.
+
+This page says what is built today and what is not; the boxes named below
+(SH-…) are the Shield's work items. The Shield's engine
+is the `datalayer-agent-shield` package, documented on its own site,
+[agent-shield.datalayer.tech](https://agent-shield.datalayer.tech): the
+standalone proxy (`agent-shield run`), the server (`agent-shield serve`, the
+sidecar bridge), registration with Datalayer, the policy reference
+and the register.
+
+## The spec
+
+A harness is a spec kind of agentspecs, one YAML per harness under
+`agentspecs/harnesses/`. An agent spec names one with `harness:` where it says
+`pydantic-ai` or `vercel-ai` today:
+
+```yaml
+# agentspecs/harnesses/claude-code.yaml
+id: claude-code
+version: 0.0.1
+name: Claude Code
+description: Anthropic's coding agent, driven over ACP through the Agent Client Protocol project's adapter.
+docs: https://github.com/agentclientprotocol/claude-agent-acp
+acp:
+  command: npx
+  args: ["-y", "@agentclientprotocol/claude-agent-acp@0.91.0"]   # pinned
+  protocol_version: 1
+  load_session: true            # read from initialize, refused if it lies
+  mcp: lend                     # lend | own | none
+  modes: [default, plan, acceptEdits, bypassPermissions]
+requires:
+  secrets: [ANTHROPIC_API_KEY]  # ids of env-vars/, declared as skills declare theirs
+  binaries: [node, git]
+terms:
+  served_to_third_parties: api_key_only   # subscription credentials refused
+  licence: Apache-2.0 (adapter); Anthropic Commercial Terms of Service (the agent)
+skills:
+  format: skill-md              # SKILL.md folders, the agentskills.io specification
+  dir: .claude/skills
+honours:
+  model: true                   # takes the agent's `model:`
+  subagents: false              # has its own: `subagents:` is refused
+instructions_file: CLAUDE.md
+```
+
+```yaml
+# an agent on it
+id: coder
+name: Coder
+harness: claude-code
+model: bedrock:us.anthropic.claude-sonnet-5-5
+```
+
+`acp` says how it is launched and driven; `requires` what it needs in the pod
+(secrets as ids of the env-vars catalogue, executables on the path, one the
+image installs for it pinned as `name@version`); `honours` and `skills` what of
+an agent spec it can take; `instructions_file` where the agent's
+instructions are written for it (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+`.goosehints`); `terms` the terms it is served under. Nothing in the fields is
+specific to coding: a framework's agent over ACP is described the same way.
+
+The catalogue offers four — `claude-code`, `codex`, `opencode`, `pi` — and
+describes four it does not offer, `gemini-cli`, `fast-agent`, `goose` and
+`openhands`, each with `enabled: false` and an `unavailable_because` sentence
+(a harness that is not offered says why, and an offered one says nothing: the
+spec is refused at load otherwise). Naming one of the three is refused with
+that sentence by the runtime (`harness_agent`), by `agent --harness`, by
+`GET /api/v1/harnesses/{id}` and by the Studio's checks; `agent harnesses` and
+the reference page list them apart. **`custom`** is the one harness with no
+`acp` block, whose command an organization's own harness spec names; the
+shared catalogue refuses it to any agent. The reference page of every harness,
+generated from the specs, is
+[agentspecs.datalayer.tech/harnesses](https://agentspecs.datalayer.tech/harnesses).
+
+`make specs` generates the Python and TypeScript catalogues as for every kind:
+`agent_runtimes/specs/harnesses.py` (`HARNESS_CATALOGUE`, `get_harness`,
+`list_harnesses`) and `src/specs/harnesses.ts` (`getHarness`,
+`listHarnesses`), typed by `HarnessSpec` in `agent_runtimes.types` and
+`src/types/agentspecs.ts`.
+
+### Refused at load
+
+A spec that asks what its harness cannot do is refused at load, in a sentence,
+wherever `harness:` is read — the generated catalogue (`generate_agents.py`
+refuses it at generation), `Agentspec` (a `ValidationError` as the spec is
+built), the Studio's instant checks (`checkAgentspec`) and the variant vocabulary
+(`src/runtimes/variants.ts`):
+
+- `There is no harness named 'x': one of pydantic-ai, vercel-ai, claude-code, …`
+- `The harness 'custom' names no command: an organization's own harness spec names it, and is never typed into a form.`
+- `The harness 'claude-code' has its own subagents: drop `subagents:`.`
+- `The harness 'x' does not take a model: drop `model:`.` and `The harness 'x' reads no skills: drop `skills:`.` — for a harness whose `honours.model` is false or whose `skills.format` is `none`; none of the catalogue's is, an organization's own may be.
+- `The harness 'goose' (goose) is not offered: the catalogue offers four harnesses today — Claude Code, Codex, OpenCode and pi …` — at launch, for a harness the catalogue describes and does not offer (`offered_refusal`); the Studio says it on the agent (`unservedHarnessProblem`).
+
+`harness_problems(harness_id, model=, subagents=, skills=)` in
+`agent_runtimes.types` says them; `unservedHarnessProblem(spec)` in
+`src/runtimes/variants.ts` is the TypeScript side — it refuses `custom` and a
+harness that is none, and says nothing of a served one: a catalogue harness
+is **served by the Datalayer runtime** (`variantSupportsSpecHarness` is true
+for `local-pydanticai` and `cloud-pydanticai`, the runtimes that launch it,
+and false for `browser-vercelai`, which has no process to launch;
+`specHarnessOf` keeps the catalogue id; `isServedCatalogueHarness` says which),
+and `checkAgentspec` passes an agent on one (the Studio
+side). Nothing runs pydantic-ai in a refused harness's place.
+
+## The register
+
+`agentspecs/harnesses/register.yaml` is the register: every
+harness of the catalogue with its adapter, the version pinned, its licence,
+the agent's terms, the credential it takes, whether serving it to third
+parties is permitted, its tier restrictions and the binaries it needs — each
+with where it was read. A harness without an entry, or
+whose spec disagrees with its entry, does not load; a harness whose terms are
+unknown is not in the catalogue. The entries, in short:
+
+| Harness | Offered | Adapter, pinned | Credential | Third parties | Why |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code | yes | `@agentclientprotocol/claude-agent-acp` 0.91.0, Apache-2.0, Node 22 | `ANTHROPIC_API_KEY` | API key only | Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance): each end user authenticates with their own key; developers may not route requests through Free, Pro or Max plan credentials for their users |
+| Codex | yes | `@agentclientprotocol/codex-acp` 2.2.2, Apache-2.0 | `OPENAI_API_KEY` | API key only | OpenAI's [authentication page](https://learn.chatgpt.com/docs/auth) recommends API keys for automation; a ChatGPT login needs a browser |
+| OpenCode | yes | `opencode-ai` 1.19.0 `acp`, MIT | `ANTHROPIC_API_KEY` (the provider it is configured with) | permitted | Open source |
+| pi | yes | `pi-acp` 0.0.34, MIT, spawning `@earendil-works/pi-coding-agent` 1.4.0 (MIT) as published — chosen over `@automatalabs/pi-acp`, which embeds an older pi in process | `ANTHROPIC_API_KEY` (the provider pi is configured with) | permitted | Open source on both sides; pi speaks no ACP itself, the adapter does |
+| Gemini CLI | no | `@google/gemini-cli` 0.64.0 `--experimental-acp`, Apache-2.0, Node 20+ | `GEMINI_API_KEY`, or a Google login on Code Assist Standard or Enterprise | API key only | The individuals tier [stopped being served on 18 June 2026](https://developers.google.com/gemini-code-assist/resources/privacy-notice-gemini-code-assist-individuals). Not offered: its API host is outside a runtime pod's boundary, not routed through ai-inference, unfunded |
+| goose | no | `goose acp`, goose 1.54.0, Apache-2.0 | the provider's key (`GOOSE_PROVIDER`) | permitted | Open source, no vendor terms of its own. Not offered: a binary of its own release, not in the runtime image, not drilled |
+| OpenHands | no | `openhands` 1.16.0 `acp --override-with-envs`, MIT | `LLM_API_KEY` | permitted | Open source. Not offered: a Python tool the runtime image does not carry, not drilled |
+| fast-agent | no | `fast-agent-acp` 0.10.45 (uvx), Apache-2.0 | the provider's key | permitted | Open source; a framework, not a coding agent. Not offered: a Python tool the runtime image does not carry, not drilled |
+| custom | no | the organization's own | the organization's own | the organization's own | Not launchable from the shared catalogue |
+
+Claude Code's and Codex's *API key only* entries were written for a person's own
+key. On a Datalayer runtime each is offered through ai-inference instead, on no
+key of the person's; counsel has not
+reviewed those entries against this use.
+
+Reviewed by counsel: not yet. The register's engine side — the Shield reading
+it to refuse a credential kind — is `agent-shield`'s part.
+
+## What each harness honours
+
+What the runtime may ask of each harness, read from its spec in the
+catalogue (`agent_runtimes.specs.harnesses`, generated from agentspecs): how
+its connections are given, whether a session is reloaded after a restart,
+whether it takes the agent's model and helpers, where its skills and
+instructions are written, and the modes it advertises. A spec asking what its
+harness does not honour is refused at load, in a sentence (above).
+
+| Harness | Connections | Reloads a session | Takes the model | Takes helpers | Skills written to | Instructions file | Modes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | lent | yes | yes | no, its own | `.claude/skills` | `CLAUDE.md` | default, plan, acceptEdits, bypassPermissions |
+| Codex | lent | yes | yes | no, its own | `.agents/skills` | `AGENTS.md` | read-only, workspace-write, agent, agent-full-access |
+| OpenCode | lent | no | yes | no, its own | `.opencode/skills` | `AGENTS.md` | — |
+| pi | lent | yes (`session/load`, pi's own session files) | yes | no, its own | `.pi/skills` | `AGENTS.md` | — |
+| Gemini CLI (not offered) | lent | no | yes | no, its own | `.gemini/skills` | `GEMINI.md` | default, auto_edit, yolo, plan |
+| custom | — | — | — | — | — | — | refused in the shared catalogue |
+
+The three described and not offered (goose: `.goosehints`, no reload; OpenHands and fast-agent: `AGENTS.md`, reload) keep their rows in the catalogue and in the [capabilities table](../sessions/harnesses) for the day they are offered; nothing launches them until then.
+
+*Lent* is `acp.mcp: lend`: the gateway's toolsets the agent connects,
+with the run's credential, never a key of the harness's own
+([transports](./transports)). A harness that reloads no session is started
+over after a restart, and says so. A mode such as `bypassPermissions` changes
+what the harness asks, never what the Shield decides: the Shield decides
+every action whether or not the harness asked.
+
+## The adapter
+
+`agent_runtimes/adapters/acp_agent.py` is `ACPAgent(BaseAgent)`, the harness
+as a Datalayer agent, on the `agent-shield` package's engine
+(`datalayer-agent-shield` 0.1.1, `agent_shield.acp`, `policy`, `register`):
+the class **is** the package's `ShieldProxy` with the runtime as its outer face,
+so the proxy's own interception — tool calls classed and decided, `fs/*` and
+`terminal/*` answered against the workspace, the limits counted,
+`allow_always` a session rule — runs unchanged, and agent-runtimes adds only
+what needs the runtime.
+
+- **Launch and negotiate.** `initialize` resolves the harness's command from
+  its spec — an `npx` adapter is taken from `~/.agent-shield/harnesses/<id>@<version>`
+  (`agent-shield setup --harness <id>`) or from the PATH (the image's install),
+  **never fetched at first run** — gives the process its spec's plain
+  variables and its declared secrets by name (a missing one is refused in a
+  sentence), launches it over stdio in the workspace (`AGENT_RUNTIMES_WORKSPACE_ROOT`,
+  refused when unset), runs `initialize` (protocol version 1, `fs` and
+  `terminal` on) and refuses what the spec asked that the agent did not
+  advertise (`loadSession`).
+- **The events**: `agent_message_chunk` → `text`;
+  `agent_thought_chunk` → `thought`; `tool_call` → `tool_call` with `kind`,
+  `status`, `arguments`, `awaiting: approval` while pending, the policy's
+  sentence; `tool_call_update` → `tool_call` (in progress, with its displays)
+  or `tool_result` (completed or failed, the `diff` and `terminal` displays in
+  `display`); `plan` → `plan`; `available_commands_update` → `commands`;
+  `current_mode_update` → `mode`; the turn's end → `done` with the stop
+  reason. A malformed update, or an action a policy leaves to the person, ends
+  the turn with a sentence (`[Shield] …` as text, `done` with `stop_reason:
+  refusal` and the sentence).
+- **Permissions are Rules**. ACP's `kind` is classed by the
+  package's one table (`agent_shield.policy.class_of`: `other` → write, fail
+  closed; the table-driven test both ways is `test_acp_agent.py`). The policies
+  in force are the agent's Rules on classes read into a `team`-scope
+  document (`agent_runtimes/guardrails/shield_policy.py`; `if_asked` read as
+  *ask me first*) above the platform's default. *Do it* answers `allow_once`
+  without asking; *ask me first* raises the approval through the runtime's
+  tool approvals (Waiting for you, ai-agents `/ws`, `GET /tool-approvals/{id}`)
+  with the caller's token and answers what the person chose — a note saying
+  "always" picks `allow_always`, a session rule gone with the session; *leave
+  it to me* answers `reject_once` with the sentence; a turn cancelled while it
+  waits answers `cancelled`. A Rule of the agent is never loosened by a
+  session rule.
+- **Files and terminals**: `fs/read_text_file`,
+  `fs/write_text_file` and `terminal/*` are answered by the runtime against
+  the workspace, each a tool row (`Read README.md — do it`, kind `read`;
+  `Write hello.txt — do it`, kind `edit`, the diff as its display; `Run …`,
+  kind `execute`, the terminal as its display, its output and exit kept) and a
+  decision; a path outside the workspace is refused in a sentence before any
+  rule.
+- **The record**: the Shield's audit rows are the
+  agent's record in the runtime's process — a `decision` for what a policy
+  decided, a `tool_call` for what was done (the diff as its hash and size),
+  an `approval` for what the person answered, the `turn` and the run's end —
+  kept as `record.include` names them; the conversation itself is the
+  session's, in the agent's store ([Sessions](../sessions/index.mdx)). The
+  harness's own session is kept in the protocol state store; a restarted
+  runtime loads it when the harness advertises `loadSession` and says in a
+  sentence when the replay and the conversation differ; otherwise it
+  **says** it starts over, never pretends to continue. Deleting
+  the agent (a paused deployment stops its runtime) ends the process.
+- **Served over** `ag-ui` (`transports/agui_stream.py`: `BaseAgent.stream` as
+  AG-UI events — the thinking events, `TOOL_CALL_*`, `TOOL_CALL_RESULT` with
+  the displays, `datalayer.harness.<plan|commands|mode|tool_call>` custom
+  events), `acp` and `a2a`; `vercel-ai` is refused in a sentence (it reads a
+  pydantic-ai agent).
+- **`agent --harness <id>`** runs a harness on this machine over stdio, the
+  directory `agent` runs from as its workspace, the platform's default policy, the record
+  in the terminal; a missing adapter, secret or workspace is refused before
+  anything starts, each in a sentence — *OpenCode's adapter opencode-ai@1.19.0
+  is not installed: neither ~/.agent-shield/harnesses/opencode@1.19.0/node_modules/.bin/opencode
+  (`agent-shield setup --harness opencode`) nor 'opencode' on the PATH …* —
+  and so is a harness the catalogue does not offer (*The harness 'goose'
+  (goose) is not offered: …*). The adapter is installed into the Shield's
+  prefix by `agent-shield setup --harness <id>` (an `npm install --prefix`,
+  pinned), never fetched by `npx -y` at first run. **`agent harnesses`** lists
+  the offered harnesses with each one's adapter, credential, third-party
+  serving, licence and capabilities, then the ones not offered with why.
+- **The orchestrator's channel** (the agent-runtimes part):
+  `orchestration/adapters/acp.py` takes the package's channels as its
+  `ShieldChannel` — `stdio:<command line>` launches a local agent, `ws://`
+  connects.
+
+Tests: `test_acp_agent.py` (45: every update kind, the permissions, the
+kinds table both ways, sessions and the record, the resolution of a catalogue
+harness, Claude Code live as a marked test) and `test_acp_agent_transports.py`
+(9: AG-UI, the orchestrator's channel, the runtime started with a harness),
+all on the ACP SDK's fake agent (`tests/fixtures/acp_fake_agent.py`,
+agent-shield's): the only Anthropic key at hand has no credit, so Claude
+Code's first live turn through the adapter waits on a funded key.
+
+## What each harness needs, and how it gets it
+
+On a Datalayer runtime, every model call goes through ai-inference, which routes it to
+AWS Bedrock or Alibaba and meters it in credits: **no key of the account's is
+read, and the pod reaches no model provider**. Run locally, a harness takes the
+person's own key from the environment, as its spec declares (`requires.secrets`
+is what a local run needs; a runtime reads none of it). So a subscription login
+is never offered (a browser flow no pod has, and Claude Code's and Codex's
+terms), nor is a key of Datalayer's own lent to a harness.
+
+| Harness | On Datalayer (a runtime pod) | On your machine (`agent --harness`, Desktop, VS Code) |
+| --- | --- | --- |
+| Claude Code | ai-inference's Anthropic-shaped route, answered from Bedrock, through the runtime, which holds its token (below) | `ANTHROPIC_API_KEY` from the environment, or set once for the Shield |
+| OpenCode | ai-inference's chat completions: its configuration given inline (`OPENCODE_CONFIG_CONTENT`), one `datalayer` provider on `@ai-sdk/openai-compatible`, every other provider off | `ANTHROPIC_API_KEY` (the provider it is configured with) from the environment |
+| pi | ai-inference's Anthropic-shaped route: a configuration directory (`PI_CODING_AGENT_DIR`, under the workspace's `.datalayer/`) with one `datalayer` provider, which reads the relay's handle from the environment and holds none; `PI_OFFLINE=1`, so it fetches nothing from pi.dev. pi-acp spawns `pi` from the PATH: install `pi` beside it | `ANTHROPIC_API_KEY` (the provider pi is configured with) from the environment |
+| Codex | ai-inference's Responses route, answered from Bedrock: a configuration directory (`CODEX_HOME`, under the workspace's `.datalayer/`) with one `datalayer` provider, its model the catalogue's, the relay's handle read from the environment and never in the file. No call reaches OpenAI | `OPENAI_API_KEY` from the environment |
+
+Any other harness is refused on a runtime in a sentence, an organization's own
+included: a harness is served there only when its calls are known to go through
+ai-inference.
+
+## The key, off Datalayer
+
+A runtime that does not route its inference through ai-inference (one started by
+hand) declares the harness spec's `requires.secrets` (Claude Code's
+`ANTHROPIC_API_KEY`) as its own (`guardrails/declared_secrets.py`, *the harness
+claude-code* a consumer): the runtime's process holds them, and the harness's
+process is given them by name and nothing else of the runtime's
+(`harness_environment`); one without them is refused in a sentence before the
+agent is made — *… is not set up: the harness claude-code needs
+ANTHROPIC_API_KEY* — never fetched from anywhere else.
+
+## On Datalayer, Claude Code answers from Bedrock
+
+A runtime that routes its inference through ai-inference
+(`AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE=datalayer`, as every Datalayer
+runtime does) gives no harness a key. Claude Code is started with:
+
+| Variable | Value |
+|---|---|
+| `ANTHROPIC_BASE_URL` | the relay on the pod's loopback, `/api/v1/inference/relay/anthropic`, which goes to ai-inference's Anthropic Messages route |
+| `ANTHROPIC_AUTH_TOKEN` | an opaque handle, never the runtime's ai-inference token: the relay replaces it with the token, which stays in the runtime |
+| `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL`, `CLAUDE_CODE_SUBAGENT_MODEL` | the catalogue's Bedrock model, `us.anthropic.claude-sonnet-5-5`: Claude Code asks for a model by tier, and a name the catalogue does not offer is refused |
+| `ANTHROPIC_CUSTOM_HEADERS` | the agent and deployment the call is metered under, when it serves one |
+| `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | `1`: no beta Bedrock would refuse, and nothing else of Anthropic's, which the pod's boundary refuses |
+
+A harness's commands run as its user, and read its environment, its files and its memory, so it holds no token. Each routed harness's base URL is `/api/v1/inference/relay` on the pod's loopback, under ai-inference's route for it. There the handle is replaced with the runtime's token, read at each call, and the call goes to ai-inference and nowhere else.
+
+ai-inference answers `POST /v1/messages` (streamed or not) and
+`/v1/messages/count_tokens` from Bedrock's Anthropic `invoke` API, so tools,
+thinking and prompt caching keep their wire shape, on the platform's credentials.
+It takes Claude Code's names (`claude-sonnet-5-5`, with a date or `[1m]`) and
+Bedrock's, and refuses any other in a sentence, which Claude Code shows as the
+turn's error. Each call is metered in credits at the catalogue's price, with the
+prompt cache at Bedrock's rates, under the account, the agent and the
+deployment.
+
+## On Datalayer, Codex answers from Bedrock
+
+Codex speaks OpenAI's Responses API. ai-inference serves it at
+`/api/ai-inference/v1/openai/v1/responses`, translated to Bedrock's Anthropic
+`invoke` API: `function_call` and `function_call_output`, a namespace's tools, a
+freeform tool as one text field, and every event from `response.created` to
+`response.completed`. A hosted tool such as web search has nothing to run it on
+Bedrock and is turned off. Codex compacts its conversation with an ordinary
+turn. Each call is metered in credits as Claude Code's are, a stream cut short
+on what passed. A model the catalogue does not offer, a GPT name among them, is
+refused in a sentence.
+
+## Every step asks the Shield
+
+A tool call a harness only reports is seen as it runs: the Shield can record it
+and end the turn, not stop the step. What stops a step is ACP's
+`session/request_permission`, so each harness is made to ask before it acts:
+
+| Harness | How it is made to ask |
+|---|---|
+| Claude Code | it asks by itself |
+| OpenCode | its configuration sets every tool, and each of its agents, to `ask` |
+| Codex | its sessions are held in the `read-only` mode: its sandbox lets nothing change, so a write or a command that needs more is asked first. `session/set_mode` cannot take it out, and a session that will not take that mode is refused |
+| pi | on Datalayer, an extension in its configuration directory asks before every tool, and pi's `tool_call` hook blocks the step on any answer but yes. pi-acp reports that request as kind `other`, so the runtime reads it back into the tool it is about, and the Rules see its real kind, path and command |
+
+What Codex's sandbox runs unasked only reads: a command that reads is reported,
+and a Rule that denies it ends the turn after it ran. A file edit through Codex's
+`apply_patch` is refused by the sandbox without asking, and Codex then asks to do it
+another way. pi run locally has no such extension yet: its configuration
+directory is the person's own.
+
+A routed harness (Claude Code, Codex, OpenCode, pi) **waits for the runtime's
+ai-inference token** before it starts: an always-on deployment's first keep
+on a fresh runtime can start its harness while the platform is still giving
+the runtime its token. It waits up to 30 seconds
+(`AGENT_RUNTIMES_INFERENCE_TOKEN_WAIT`, in seconds); with still no token it is
+refused in a sentence that says how long it waited, and a token that has
+already expired is refused at once. Elsewhere — a runtime started by
+hand, `agent --harness` — Claude Code takes `ANTHROPIC_API_KEY` from the
+environment, as above. The route is `adapters/harness_inference.py`.
+
+## In the runtime image
+
+The runtime image (`plane/etc/dockerfiles/agent-runtimes`) carries the four
+offered harnesses' adapters at the versions the register pins, installed at
+build with `npm install --prefix` into the Shield's own prefix,
+`AGENT_SHIELD_HOME=/opt/datalayer/agent-shield` —
+`harnesses/claude-code@0.91.0/node_modules/.bin/claude-agent-acp`,
+`harnesses/codex@2.2.2/node_modules/.bin/codex-acp`,
+`harnesses/opencode@1.19.0/node_modules/.bin/opencode` (its musl build) and
+`harnesses/pi@0.0.34/node_modules/.bin/pi-acp` with `pi` beside it (image
+0.0.67; 0.0.66 carried Gemini CLI in its place) — owned by the runtime's
+user (`nobody`, whose `HOME` is `/tmp`, which is why the Shield's home is
+named rather than found under `~`), and never fetched by `npx -y` from the
+pod: **a pod reaches no package index** (the boundary refuses npm and PyPI),
+so an adapter that is not in the image cannot be installed at run time, and
+`launch_command` refuses it in a sentence. Images 0.0.44 to 0.0.65 carried
+Claude Code and Codex alone; OpenCode and Gemini CLI were refused there as
+*not installed*; 0.0.66 carried OpenCode and Gemini CLI, 0.0.67 OpenCode and pi. Node is Alpine 3.21's, 22.x (Zed's adapters need 22), so
+nothing was installed for it. Verified inside the image at build and by hand:
+`agent_shield` importable, `launch_command` resolving the four to the prefix
+and not the PATH, each adapter answering `--version`. The harness's workspace
+is `AGENT_RUNTIMES_WORKSPACE_ROOT=/mnt/shared-agent/workspace`, a directory of
+the volume the agent-runtimes container shares with the sandbox (where
+`generated` and `skills` live), made by the entrypoint — the contents the
+companion mounts land in the sandbox container's `/home/datalayer`, which the
+agent-runtimes container does not see (an open point). Operator 1.0.92
+pins the image (1.0.93 pins 0.0.45, the image on 1.5.34); the prepuller and the
+image pruner's keep-list know the tags.
+
+## Examples
+
+Runnable from the repository's [`examples/shield`](https://github.com/datalayer/agent-runtimes/tree/main/examples/shield),
+each on the ACP SDK's fake agent (no model, no key), each with its output as
+printed in the folder's README and run by `test_the_shield_examples.py`:
+
+| Script | What it shows |
+| --- | --- |
+| `harness_on_the_runtime.py` | what `agent --harness <id>` starts — the runtime, the harness made at startup, one AG-UI turn — with the Shield's decisions and the diff; `--harness claude-code` with the adapter and a funded key; `--serve` for the web chat |
+| `proxy_from_python.py` | `agent-shield run` driven from Python as an editor drives it: an edit done, a push asked and refused, a read outside refused, the audit read back |
+| `session_rule.py` | a rule added to a running session holding from the next action, one that would loosen the organization's refused, the rule taken back |
+| `audit_read_back.py` | the agent's record of a turn: the decisions, the approval, the diff and the terminal kept whole, a key redacted everywhere |
+| `delegate_to_a_harness.py` | an orchestrator delegating to the harness over A2A and reading the `text/x-diff` artifact, its hash checked |
+
+In the examples app, the *Shield* group: **Shield Harness** (the web chat on
+`harness_on_the_runtime.py --serve`: diffs, terminals, the approval banner)
+and **Shield Policy** (`@datalayer/agent-shield`'s types and
+`describeDecision`).
+
+## Not built yet
+
+- **OpenCode and pi drilled on Datalayer**: both are in the image (0.0.67)
+  and resolved by the runtime; a funded turn of each on a runtime pod has not
+  been run — Claude Code's and Codex's have. Gemini CLI stays unoffered: its API host is outside the pod's
+  boundary and is not routed.
+- `plane local` running a harness beside the local runtime (its second
+  half); the Studio's Toolbox offering the catalogue's harnesses — an
+  agent names `coding-agent-claude-code` by hand today.
+- **Served over every protocol** — see [that page](./transports): MCP lent
+  through the gateway and the A2A face are built; the `diff`
+  and `terminal` displays are drawn by the web chat and the embed, the
+  phone's contract and fixture given; ACP in, ACP out is proved with
+  the SDK's client, not yet with Zed on run1; skills and the
+  instructions file are written in the harness's format, Claude Code using one
+  end to end waits on the key. Still open: the web chat's own transport
+  (`vercel-ai`) for a harness; a harness's question (`elicitation/create`)
+  answered from the page — declined today, in a sentence.
+- **The Shield** around a harness is built — the organization's rules from
+  IAM, the limits soft then hard, the session's rules, the record and the
+  trace: see [The Shield](../shield/). Open there: the Shield report,
+  the bypass drills run with a funded harness (run with the fake
+  agent).
+- **The long tail** of ACP agents as a listed tier of the register.

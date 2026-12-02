@@ -37,20 +37,17 @@ class AIModels(str, Enum):
     AZURE_OPENAI_GPT_4_1 = "azure-openai:gpt-4.1"
     AZURE_OPENAI_GPT_4O_MINI = "azure-openai:gpt-4o-mini"
     AZURE_OPENAI_GPT_4O = "azure-openai:gpt-4o"
+    BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1 = "bedrock:amazon.titan-embed-text-v1"
+    BEDROCK_AMAZON_TITAN_EMBED_TEXT_V2_0 = "bedrock:amazon.titan-embed-text-v2:0"
     BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5 = "bedrock:us.anthropic.claude-fable-5"
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1 = "bedrock:us.anthropic.claude-opus-4-6-v1"
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8 = "bedrock:us.anthropic.claude-opus-4-8"
-    BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_20250514_V1_0 = (
-        "bedrock:us.anthropic.claude-opus-4-20250514-v1:0"
-    )
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5 = "bedrock:us.anthropic.claude-opus-5"
     BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0 = (
         "bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0"
     )
     BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6 = "bedrock:us.anthropic.claude-sonnet-4-6"
-    BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_20250514_V1_0 = (
-        "bedrock:us.anthropic.claude-sonnet-4-20250514-v1:0"
-    )
+    BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5 = "bedrock:us.anthropic.claude-sonnet-5-5"
     CLOUDFLARE_GTW_TYPESAFE_JEV = "cloudflare:gtw/typesafe/jev"
     CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT = (
         "cloudflare:wrk/google/gemma-4-26b-a4b-it"
@@ -72,20 +69,7 @@ class AIModels(str, Enum):
     OPENAI_GPT_4O_MINI = "openai:gpt-4o-mini"
     OPENAI_GPT_4O = "openai:gpt-4o"
     OPENAI_O3_MINI = "openai:o3-mini"
-    CLOUDFLARE_GOOGLE_GEMMA_4_26B_A4B_IT = (
-        "cloudflare:google/gemma-4-26b-a4b-it"  # before the id moved
-    )
-    CLOUDFLARE_ZAI_ORG_GLM_5_2 = "cloudflare:zai-org/glm-5.2"  # before the id moved
-    CLOUDFLARE_OPENAI_GPT_OSS_120B = (
-        "cloudflare:openai/gpt-oss-120b"  # before the id moved
-    )
-    CLOUDFLARE_MOONSHOTAI_KIMI_K2_6 = (
-        "cloudflare:moonshotai/kimi-k2.6"  # before the id moved
-    )
-    CLOUDFLARE_META_LLAMA_3_3_70B_INSTRUCT_FP8_FAST = (
-        "cloudflare:meta/llama-3.3-70b-instruct-fp8-fast"  # before the id moved
-    )
-    CLOUDFLARE_QWEN_QWEN3_8_27B = "cloudflare:qwen/qwen3.8-27b"  # before the id moved
+    OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5 = "openrouter:anthropic/claude-opus-5.5"
 
 
 # ============================================================================
@@ -104,6 +88,7 @@ ALIBABA_QWEN_MAX_0_0_1 = AIModel(
     required_env_vars=[],
     tokens_limit=32768,
     capabilities=["chat", "tools", "codemode"],
+    pricing=ModelPricing(input_usd_per_million=1.6, output_usd_per_million=6.4),
 )
 
 ALIBABA_QWEN3_32B_0_0_1 = AIModel(
@@ -173,6 +158,7 @@ ANTHROPIC_CLAUDE_3_5_HAIKU_20241022_0_0_1 = AIModel(
     available=False,
     required_env_vars=["ANTHROPIC_API_KEY"],
     tokens_limit=8192,
+    pricing=ModelPricing(input_usd_per_million=0.8, output_usd_per_million=4.0),
 )
 
 ANTHROPIC_CLAUDE_OPUS_4_20250514_0_0_1 = AIModel(
@@ -186,6 +172,7 @@ ANTHROPIC_CLAUDE_OPUS_4_20250514_0_0_1 = AIModel(
     available=False,
     required_env_vars=["ANTHROPIC_API_KEY"],
     tokens_limit=32000,
+    pricing=ModelPricing(input_usd_per_million=15.0, output_usd_per_million=75.0),
 )
 
 ANTHROPIC_CLAUDE_SONNET_4_5_20250514_0_0_1 = AIModel(
@@ -199,6 +186,7 @@ ANTHROPIC_CLAUDE_SONNET_4_5_20250514_0_0_1 = AIModel(
     available=False,
     required_env_vars=["ANTHROPIC_API_KEY"],
     tokens_limit=64000,
+    pricing=ModelPricing(input_usd_per_million=3.0, output_usd_per_million=15.0),
 )
 
 ANTHROPIC_CLAUDE_SONNET_4_20250514_0_0_1 = AIModel(
@@ -212,6 +200,7 @@ ANTHROPIC_CLAUDE_SONNET_4_20250514_0_0_1 = AIModel(
     available=False,
     required_env_vars=["ANTHROPIC_API_KEY"],
     tokens_limit=64000,
+    pricing=ModelPricing(input_usd_per_million=3.0, output_usd_per_million=15.0),
 )
 
 AZURE_OPENAI_GPT_4_1_MINI_0_0_1 = AIModel(
@@ -225,6 +214,7 @@ AZURE_OPENAI_GPT_4_1_MINI_0_0_1 = AIModel(
     available=False,
     required_env_vars=["AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT"],
     tokens_limit=32768,
+    pricing=ModelPricing(input_usd_per_million=0.4, output_usd_per_million=1.6),
 )
 
 AZURE_OPENAI_GPT_4_1_NANO_0_0_1 = AIModel(
@@ -238,6 +228,7 @@ AZURE_OPENAI_GPT_4_1_NANO_0_0_1 = AIModel(
     available=False,
     required_env_vars=["AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT"],
     tokens_limit=32768,
+    pricing=ModelPricing(input_usd_per_million=0.1, output_usd_per_million=0.4),
 )
 
 AZURE_OPENAI_GPT_4_1_0_0_1 = AIModel(
@@ -251,6 +242,7 @@ AZURE_OPENAI_GPT_4_1_0_0_1 = AIModel(
     available=False,
     required_env_vars=["AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT"],
     tokens_limit=32768,
+    pricing=ModelPricing(input_usd_per_million=2.0, output_usd_per_million=8.0),
 )
 
 AZURE_OPENAI_GPT_4O_MINI_0_0_1 = AIModel(
@@ -264,6 +256,7 @@ AZURE_OPENAI_GPT_4O_MINI_0_0_1 = AIModel(
     available=False,
     required_env_vars=["AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT"],
     tokens_limit=16384,
+    pricing=ModelPricing(input_usd_per_million=0.15, output_usd_per_million=0.6),
 )
 
 AZURE_OPENAI_GPT_4O_0_0_1 = AIModel(
@@ -277,6 +270,39 @@ AZURE_OPENAI_GPT_4O_0_0_1 = AIModel(
     available=False,
     required_env_vars=["AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT"],
     tokens_limit=16384,
+    pricing=ModelPricing(input_usd_per_million=2.5, output_usd_per_million=10.0),
+)
+
+BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1_0_0_1 = AIModel(
+    id="bedrock:amazon.titan-embed-text-v1",
+    version="0.0.1",
+    name="Bedrock Titan Text Embeddings",
+    description="Amazon Titan Embeddings G1 - Text via AWS Bedrock - 1536 dimensions, what an agent's memories are embedded with on a Datalayer runtime",
+    provider="bedrock",
+    provider_url="https://aws.amazon.com/bedrock/titan/",
+    default=False,
+    available=True,
+    required_env_vars=[],
+    tokens_limit=None,
+    capabilities=["embeddings"],
+    context_window=8192,
+    pricing=ModelPricing(input_usd_per_million=0.1, output_usd_per_million=0.0),
+)
+
+BEDROCK_AMAZON_TITAN_EMBED_TEXT_V2_0_0_0_1 = AIModel(
+    id="bedrock:amazon.titan-embed-text-v2:0",
+    version="0.0.1",
+    name="Bedrock Titan Text Embeddings V2",
+    description="Amazon Titan Text Embeddings V2 via AWS Bedrock - 1024, 512 or 256 dimensions",
+    provider="bedrock",
+    provider_url="https://aws.amazon.com/bedrock/titan/",
+    default=False,
+    available=True,
+    required_env_vars=[],
+    tokens_limit=None,
+    capabilities=["embeddings"],
+    context_window=8192,
+    pricing=ModelPricing(input_usd_per_million=0.02, output_usd_per_million=0.0),
 )
 
 BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5_0_0_1 = AIModel(
@@ -294,6 +320,7 @@ BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5_0_0_1 = AIModel(
         "AWS_DEFAULT_REGION",
     ],
     tokens_limit=64000,
+    pricing=ModelPricing(input_usd_per_million=11.0, output_usd_per_million=55.0),
 )
 
 BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1_0_0_1 = AIModel(
@@ -311,6 +338,7 @@ BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1_0_0_1 = AIModel(
         "AWS_DEFAULT_REGION",
     ],
     tokens_limit=32000,
+    pricing=ModelPricing(input_usd_per_million=5.5, output_usd_per_million=27.5),
 )
 
 BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8_0_0_1 = AIModel(
@@ -328,23 +356,7 @@ BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8_0_0_1 = AIModel(
         "AWS_DEFAULT_REGION",
     ],
     tokens_limit=32000,
-)
-
-BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_20250514_V1_0_0_0_1 = AIModel(
-    id="bedrock:us.anthropic.claude-opus-4-20250514-v1:0",
-    version="0.0.1",
-    name="Bedrock Claude Opus 4",
-    description="Claude Opus 4 via AWS Bedrock - highest capability",
-    provider="bedrock",
-    provider_url="https://aws.amazon.com/bedrock/anthropic/",
-    default=False,
-    available=False,
-    required_env_vars=[
-        "AWS_ACCESS_KEY_ID",
-        "AWS_SECRET_ACCESS_KEY",
-        "AWS_DEFAULT_REGION",
-    ],
-    tokens_limit=32000,
+    pricing=ModelPricing(input_usd_per_million=5.5, output_usd_per_million=27.5),
 )
 
 BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5_0_0_1 = AIModel(
@@ -362,6 +374,7 @@ BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5_0_0_1 = AIModel(
         "AWS_DEFAULT_REGION",
     ],
     tokens_limit=32000,
+    pricing=ModelPricing(input_usd_per_million=5.5, output_usd_per_million=27.5),
 )
 
 BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0_0_0_1 = AIModel(
@@ -379,6 +392,7 @@ BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0_0_0_1 = AIModel(
         "AWS_DEFAULT_REGION",
     ],
     tokens_limit=64000,
+    pricing=ModelPricing(input_usd_per_million=3.3, output_usd_per_million=16.5),
 )
 
 BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1 = AIModel(
@@ -386,6 +400,26 @@ BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1 = AIModel(
     version="0.0.1",
     name="Bedrock Claude Sonnet 4.6",
     description="Claude Sonnet 4.6 via AWS Bedrock - balanced performance",
+    provider="bedrock",
+    provider_url="https://aws.amazon.com/bedrock/anthropic/",
+    default=False,
+    available=True,
+    required_env_vars=[
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_DEFAULT_REGION",
+    ],
+    tokens_limit=64000,
+    capabilities=["chat", "tools", "decider"],
+    context_window=200000,
+    pricing=ModelPricing(input_usd_per_million=3.3, output_usd_per_million=16.5),
+)
+
+BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5_0_0_1 = AIModel(
+    id="bedrock:us.anthropic.claude-sonnet-5-5",
+    version="0.0.1",
+    name="Bedrock Claude Sonnet 5.5",
+    description="Claude Sonnet 5.5 via AWS Bedrock - balanced performance",
     provider="bedrock",
     provider_url="https://aws.amazon.com/bedrock/anthropic/",
     default=True,
@@ -396,39 +430,23 @@ BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1 = AIModel(
         "AWS_DEFAULT_REGION",
     ],
     tokens_limit=64000,
-    capabilities=["chat", "tools", "judge"],
+    capabilities=["chat", "tools"],
     context_window=200000,
-)
-
-BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_20250514_V1_0_0_0_1 = AIModel(
-    id="bedrock:us.anthropic.claude-sonnet-4-20250514-v1:0",
-    version="0.0.1",
-    name="Bedrock Claude Sonnet 4",
-    description="Claude Sonnet 4 via AWS Bedrock - strong reasoning",
-    provider="bedrock",
-    provider_url="https://aws.amazon.com/bedrock/anthropic/",
-    default=False,
-    available=False,
-    required_env_vars=[
-        "AWS_ACCESS_KEY_ID",
-        "AWS_SECRET_ACCESS_KEY",
-        "AWS_DEFAULT_REGION",
-    ],
-    tokens_limit=64000,
+    pricing=ModelPricing(input_usd_per_million=2.2, output_usd_per_million=11.0),
 )
 
 CLOUDFLARE_GTW_TYPESAFE_JEV_0_0_1 = AIModel(
     id="cloudflare:gtw/typesafe/jev",
     version="0.0.1",
     name="Jev (Cloudflare AI Gateway)",
-    description="Typesafe's typed-judgment model through the account's AI Gateway - noul, choice and score questions answered as calibrated probabilities; 32k context; zero data retention; the gateway keeps the logs and bills from its credits",
+    description="Typesafe's typed-decision model through the account's AI Gateway - noul, choice and score questions answered as calibrated probabilities; 32k context; zero data retention; the gateway keeps the logs and bills from its credits",
     provider="cloudflare",
     provider_url="https://docs.typesafe.ai/models",
     default=False,
     available=True,
     required_env_vars=[],
     tokens_limit=None,
-    capabilities=["judgments"],
+    capabilities=["decisions"],
     billing="credits",
     route="ai-gateway",
     context_window=32000,
@@ -445,14 +463,14 @@ CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT_0_0_1 = AIModel(
     provider="cloudflare",
     provider_url="https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/",
     default=False,
-    available=True,
+    available=False,
     required_env_vars=[],
     tokens_limit=16384,
     capabilities=["chat", "tools", "codemode"],
     billing="standard",
     route="workers-ai",
     context_window=256000,
-    aliases=["cloudflare:google/gemma-4-26b-a4b-it"],
+    pricing=ModelPricing(input_usd_per_million=0.1, output_usd_per_million=0.3),
 )
 
 CLOUDFLARE_WRK_ZAI_ORG_GLM_5_2_0_0_1 = AIModel(
@@ -463,14 +481,14 @@ CLOUDFLARE_WRK_ZAI_ORG_GLM_5_2_0_0_1 = AIModel(
     provider="cloudflare",
     provider_url="https://developers.cloudflare.com/workers-ai/models/glm-5.2/",
     default=False,
-    available=True,
+    available=False,
     required_env_vars=[],
     tokens_limit=32768,
     capabilities=["chat", "tools", "codemode"],
     billing="credits",
     route="workers-ai",
     context_window=262144,
-    aliases=["cloudflare:zai-org/glm-5.2"],
+    pricing=ModelPricing(input_usd_per_million=1.4, output_usd_per_million=4.4),
 )
 
 CLOUDFLARE_WRK_OPENAI_GPT_OSS_120B_0_0_1 = AIModel(
@@ -481,14 +499,14 @@ CLOUDFLARE_WRK_OPENAI_GPT_OSS_120B_0_0_1 = AIModel(
     provider="cloudflare",
     provider_url="https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/",
     default=False,
-    available=True,
+    available=False,
     required_env_vars=[],
     tokens_limit=32768,
-    capabilities=["chat", "tools", "codemode", "judge"],
+    capabilities=["chat", "tools", "codemode", "decider"],
     billing="standard",
     route="workers-ai",
     context_window=128000,
-    aliases=["cloudflare:openai/gpt-oss-120b"],
+    pricing=ModelPricing(input_usd_per_million=0.35, output_usd_per_million=0.75),
 )
 
 CLOUDFLARE_WRK_MOONSHOTAI_KIMI_K2_6_0_0_1 = AIModel(
@@ -499,14 +517,14 @@ CLOUDFLARE_WRK_MOONSHOTAI_KIMI_K2_6_0_0_1 = AIModel(
     provider="cloudflare",
     provider_url="https://developers.cloudflare.com/workers-ai/models/kimi-k2.6/",
     default=False,
-    available=True,
+    available=False,
     required_env_vars=[],
     tokens_limit=32768,
     capabilities=["chat", "tools", "codemode"],
     billing="credits",
     route="workers-ai",
     context_window=262144,
-    aliases=["cloudflare:moonshotai/kimi-k2.6"],
+    pricing=ModelPricing(input_usd_per_million=0.95, output_usd_per_million=4.0),
 )
 
 CLOUDFLARE_WRK_META_LLAMA_3_3_70B_INSTRUCT_FP8_FAST_0_0_1 = AIModel(
@@ -517,14 +535,14 @@ CLOUDFLARE_WRK_META_LLAMA_3_3_70B_INSTRUCT_FP8_FAST_0_0_1 = AIModel(
     provider="cloudflare",
     provider_url="https://developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/",
     default=False,
-    available=True,
+    available=False,
     required_env_vars=[],
     tokens_limit=8192,
     capabilities=["chat", "tools", "codemode"],
     billing="standard",
     route="workers-ai",
     context_window=24000,
-    aliases=["cloudflare:meta/llama-3.3-70b-instruct-fp8-fast"],
+    pricing=ModelPricing(input_usd_per_million=0.293, output_usd_per_million=2.253),
 )
 
 CLOUDFLARE_WRK_QWEN_QWEN3_8_27B_0_0_1 = AIModel(
@@ -535,28 +553,28 @@ CLOUDFLARE_WRK_QWEN_QWEN3_8_27B_0_0_1 = AIModel(
     provider="cloudflare",
     provider_url="https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/",
     default=False,
-    available=True,
+    available=False,
     required_env_vars=[],
     tokens_limit=16384,
     capabilities=["chat", "tools", "codemode"],
     billing="standard",
     route="workers-ai",
     context_window=262144,
-    aliases=["cloudflare:qwen/qwen3.8-27b"],
+    pricing=ModelPricing(input_usd_per_million=0.45, output_usd_per_million=3.2),
 )
 
 CLOUDFLARE_WRK_TYPESAFE_JEV_0_0_1 = AIModel(
     id="cloudflare:wrk/typesafe/jev",
     version="0.0.1",
     name="Jev (Cloudflare Workers AI)",
-    description="Typesafe's typed-judgment model at Workers AI's own endpoint - noul, choice and score questions answered as calibrated probabilities; 32k context; zero data retention; billed from the account's credits, no gateway in the way",
+    description="Typesafe's typed-decision model at Workers AI's own endpoint - noul, choice and score questions answered as calibrated probabilities; 32k context; zero data retention; billed from the account's credits, no gateway in the way",
     provider="cloudflare",
     provider_url="https://docs.typesafe.ai/models",
     default=False,
     available=True,
     required_env_vars=[],
     tokens_limit=None,
-    capabilities=["judgments"],
+    capabilities=["decisions"],
     billing="credits",
     route="workers-ai",
     context_window=32000,
@@ -621,6 +639,7 @@ OPENAI_GPT_4_1_MINI_0_0_1 = AIModel(
     available=False,
     required_env_vars=["OPENAI_API_KEY"],
     tokens_limit=32768,
+    pricing=ModelPricing(input_usd_per_million=0.4, output_usd_per_million=1.6),
 )
 
 OPENAI_GPT_4_1_NANO_0_0_1 = AIModel(
@@ -634,6 +653,7 @@ OPENAI_GPT_4_1_NANO_0_0_1 = AIModel(
     available=False,
     required_env_vars=["OPENAI_API_KEY"],
     tokens_limit=32768,
+    pricing=ModelPricing(input_usd_per_million=0.1, output_usd_per_million=0.4),
 )
 
 OPENAI_GPT_4_1_0_0_1 = AIModel(
@@ -647,6 +667,7 @@ OPENAI_GPT_4_1_0_0_1 = AIModel(
     available=False,
     required_env_vars=["OPENAI_API_KEY"],
     tokens_limit=32768,
+    pricing=ModelPricing(input_usd_per_million=2.0, output_usd_per_million=8.0),
 )
 
 OPENAI_GPT_4O_MINI_0_0_1 = AIModel(
@@ -660,6 +681,7 @@ OPENAI_GPT_4O_MINI_0_0_1 = AIModel(
     available=False,
     required_env_vars=["OPENAI_API_KEY"],
     tokens_limit=16384,
+    pricing=ModelPricing(input_usd_per_million=0.15, output_usd_per_million=0.6),
 )
 
 OPENAI_GPT_4O_0_0_1 = AIModel(
@@ -673,6 +695,7 @@ OPENAI_GPT_4O_0_0_1 = AIModel(
     available=False,
     required_env_vars=["OPENAI_API_KEY"],
     tokens_limit=16384,
+    pricing=ModelPricing(input_usd_per_million=2.5, output_usd_per_million=10.0),
 )
 
 OPENAI_O3_MINI_0_0_1 = AIModel(
@@ -686,6 +709,22 @@ OPENAI_O3_MINI_0_0_1 = AIModel(
     available=False,
     required_env_vars=["OPENAI_API_KEY"],
     tokens_limit=100000,
+    pricing=ModelPricing(input_usd_per_million=1.1, output_usd_per_million=4.4),
+)
+
+OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5_0_0_1 = AIModel(
+    id="openrouter:anthropic/claude-opus-5.5",
+    version="0.0.1",
+    name="OpenRouter Claude Opus 5.5",
+    description="Claude Opus 5.5 by Anthropic, through OpenRouter - the current frontier Opus, one key for every vendor",
+    provider="openrouter",
+    provider_url="https://openrouter.ai/anthropic/claude-opus-5.5",
+    default=False,
+    available=True,
+    required_env_vars=["OPENROUTER_API_KEY"],
+    tokens_limit=128000,
+    context_window=1000000,
+    pricing=ModelPricing(input_usd_per_million=4.0, output_usd_per_million=20.0),
 )
 
 # ============================================================================
@@ -707,14 +746,15 @@ AI_MODEL_CATALOGUE: Dict[str, AIModel] = {
     "azure-openai:gpt-4.1": AZURE_OPENAI_GPT_4_1_0_0_1,
     "azure-openai:gpt-4o-mini": AZURE_OPENAI_GPT_4O_MINI_0_0_1,
     "azure-openai:gpt-4o": AZURE_OPENAI_GPT_4O_0_0_1,
+    "bedrock:amazon.titan-embed-text-v1": BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1_0_0_1,
+    "bedrock:amazon.titan-embed-text-v2:0": BEDROCK_AMAZON_TITAN_EMBED_TEXT_V2_0_0_0_1,
     "bedrock:us.anthropic.claude-fable-5": BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5_0_0_1,
     "bedrock:us.anthropic.claude-opus-4-6-v1": BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1_0_0_1,
     "bedrock:us.anthropic.claude-opus-4-8": BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8_0_0_1,
-    "bedrock:us.anthropic.claude-opus-4-20250514-v1:0": BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_20250514_V1_0_0_0_1,
     "bedrock:us.anthropic.claude-opus-5": BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5_0_0_1,
     "bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0": BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0_0_0_1,
     "bedrock:us.anthropic.claude-sonnet-4-6": BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1,
-    "bedrock:us.anthropic.claude-sonnet-4-20250514-v1:0": BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_20250514_V1_0_0_0_1,
+    "bedrock:us.anthropic.claude-sonnet-5-5": BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5_0_0_1,
     "cloudflare:gtw/typesafe/jev": CLOUDFLARE_GTW_TYPESAFE_JEV_0_0_1,
     "cloudflare:wrk/google/gemma-4-26b-a4b-it": CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT_0_0_1,
     "cloudflare:wrk/zai-org/glm-5.2": CLOUDFLARE_WRK_ZAI_ORG_GLM_5_2_0_0_1,
@@ -732,21 +772,11 @@ AI_MODEL_CATALOGUE: Dict[str, AIModel] = {
     "openai:gpt-4o-mini": OPENAI_GPT_4O_MINI_0_0_1,
     "openai:gpt-4o": OPENAI_GPT_4O_0_0_1,
     "openai:o3-mini": OPENAI_O3_MINI_0_0_1,
-}
-
-# The ids a model answered to before its id moved, to the id it has now.
-# Kept apart from the catalogue, which lists each model once.
-AI_MODEL_ALIASES: Dict[str, str] = {
-    "cloudflare:google/gemma-4-26b-a4b-it": "cloudflare:wrk/google/gemma-4-26b-a4b-it",
-    "cloudflare:zai-org/glm-5.2": "cloudflare:wrk/zai-org/glm-5.2",
-    "cloudflare:openai/gpt-oss-120b": "cloudflare:wrk/openai/gpt-oss-120b",
-    "cloudflare:moonshotai/kimi-k2.6": "cloudflare:wrk/moonshotai/kimi-k2.6",
-    "cloudflare:meta/llama-3.3-70b-instruct-fp8-fast": "cloudflare:wrk/meta/llama-3.3-70b-instruct-fp8-fast",
-    "cloudflare:qwen/qwen3.8-27b": "cloudflare:wrk/qwen/qwen3.8-27b",
+    "openrouter:anthropic/claude-opus-5.5": OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5_0_0_1,
 }
 
 
-DEFAULT_MODEL: AIModels = AIModels.BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6
+DEFAULT_MODEL: AIModels = AIModels.BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5
 
 
 def check_env_vars_available(env_vars: list[str]) -> bool:
@@ -774,7 +804,7 @@ def get_model(model_id: str) -> Optional[AIModel]:
     Returns:
         The AIModel specification, or None if not found.
     """
-    model = AI_MODEL_CATALOGUE.get(AI_MODEL_ALIASES.get(model_id, model_id))
+    model = AI_MODEL_CATALOGUE.get(model_id)
     if model is not None:
         return model
     base, _, ver = model_id.rpartition(":")
@@ -807,11 +837,20 @@ def list_models() -> list[AIModel]:
     return list(AI_MODEL_CATALOGUE.values())
 
 
+def is_decision_model(model: AIModel) -> bool:
+    """A typed-decision model (Jev): answers typed questions about a state."""
+    return "decisions" in model.capabilities
+
+
 def is_chat_model(model: AIModel) -> bool:
-    """A model a chat can run on: not a typed-judgment model (Jev), which
-    answers typed questions about a state and nothing else. A spec that
-    states no capability is read as a chat model."""
-    return "judgments" not in model.capabilities
+    """A model a chat can run on: not a typed-decision model (Jev), which
+    answers typed questions about a state and nothing else, nor an
+    embedding model (Titan), which turns texts into vectors. A spec that
+    states no capability is read as a chat model.
+    """
+    return (
+        "decisions" not in model.capabilities and "embeddings" not in model.capabilities
+    )
 
 
 def list_chat_models() -> list[AIModel]:

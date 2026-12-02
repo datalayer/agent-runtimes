@@ -15,6 +15,7 @@ from fastapi import (
     HTTPException,
     Path,
     Query,
+    Request,
     WebSocket,
     WebSocketDisconnect,
 )
@@ -29,7 +30,15 @@ from agent_runtimes.mcp import (
     get_mcp_manager,
 )
 from agent_runtimes.node_mode import is_node_enabled, set_node_enabled
-from agent_runtimes.types import AgentSuggestion, FrontendConfig
+from agent_runtimes.tools import decisions as decisions_tool
+from agent_runtimes.tools.decisions import (
+    DecisionQuestion,
+    NoDecisions,
+    agent_decisions,
+    decisions_info,
+    no_decisions,
+)
+from agent_runtimes.types import AgentDecisions, AgentSuggestion, FrontendConfig
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +183,27 @@ def get_inference_provider_override() -> InferenceProvider | None:
     return _inference_provider_override["provider"]
 
 
+def configured_inference_provider_override() -> InferenceProvider | None:
+    """The provider this runtime routes every agent through, whatever its spec says.
+
+    Set at runtime (``PUT /configure/inference/provider``), else by
+    ``AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE`` — which the platform sets
+    to ``datalayer`` on a Datalayer runtime, so its agents call their models
+    through ai-inference although their agentspecs say ``local``.
+    """
+    override = get_inference_provider_override()
+    if override in {"local", "datalayer"}:
+        return override
+    configured = (
+        (os.environ.get("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE") or "")
+        .strip()
+        .lower()
+    )
+    if configured in {"local", "datalayer"}:
+        return cast(InferenceProvider, configured)
+    return None
+
+
 def get_effective_inference_provider() -> InferenceProvider:
     """Resolve effective inference provider from override/env/defaults."""
     override = get_inference_provider_override()
@@ -190,76 +220,6 @@ def _normalize_ai_inference_base_url(raw_url: str | None) -> str:
     if base.endswith("/api/ai-inference"):
         return f"{base}/v1"
     return f"{base}/api/ai-inference/v1"
-
-
-def _fallback_bedrock_models() -> list[str]:
-    """Resolve Bedrock model IDs from agentspecs, env overrides, and defaults."""
-    models = _bedrock_models_from_agentspecs()
-    if not models:
-        raw = (os.getenv("DATALAYER_BEDROCK_MODELS") or "").strip()
-        models = [m.strip() for m in raw.split(",") if m.strip()] if raw else []
-    default_model = (
-        os.getenv("DATALAYER_BEDROCK_MODEL")
-        or os.getenv("DATALAYER_BEDROCK_MODEL_ID")
-        or "bedrock/us.anthropic.claude-3-5-sonnet-20240620-v1:0"
-    )
-    if default_model and default_model not in models:
-        models.insert(0, default_model)
-    return models
-
-
-def _bedrock_models_from_agentspecs() -> list[str]:
-    """Load Bedrock model IDs from the agentspecs library (best-effort)."""
-
-    def _normalize(model_id: str) -> str:
-        """Convert legacy bedrock: model IDs to bedrock/ format."""
-        if model_id.startswith("bedrock:"):
-            return "bedrock/" + model_id.split(":", 1)[1]
-        return model_id
-
-    try:
-        from agentspecs.models import list_models
-
-        return [
-            _normalize(spec.id)
-            for spec in list_models()
-            if getattr(spec, "provider", None) == "bedrock"
-            and getattr(spec, "available", False)
-        ]
-    except Exception:  # noqa: BLE001
-        pass
-
-    try:
-        import importlib
-        import importlib.util
-        import pathlib
-
-        yaml_module = importlib.import_module("yaml")
-
-        spec = importlib.util.find_spec("agentspecs")
-        if spec is None or not spec.submodule_search_locations:
-            return []
-        models_dir = pathlib.Path(spec.submodule_search_locations[0]) / "models"
-        if not models_dir.is_dir():
-            return []
-        ids: list[str] = []
-        for yaml_file in sorted(models_dir.glob("*.yaml")):
-            data: dict[str, Any] = {}
-            try:
-                with open(yaml_file) as fh:
-                    data = yaml_module.safe_load(fh) or {}
-            except Exception:  # noqa: BLE001
-                data = {}
-            if (
-                data.get("provider") != "bedrock"
-                or not data.get("available", False)
-                or not isinstance(data.get("id"), str)
-            ):
-                continue
-            ids.append(_normalize(data["id"]))
-        return ids
-    except Exception:  # noqa: BLE001
-        return []
 
 
 class InferenceProviderRequest(BaseModel):
@@ -291,6 +251,27 @@ async def set_node_mode(body: NodeModeRequest) -> dict[str, Any]:
         "enabled": body.enabled,
         "restart_required": True,
     }
+
+
+@router.get("/mcp-toolsets-status")
+async def get_mcp_toolsets_status(
+    agent_id: str | None = Query(default=None),
+) -> dict[str, Any]:
+    """Whether the agent answers, and each MCP server starting, ready or failed.
+
+    The agent answers with its model as soon as it is registered; its MCP
+    servers start in the background, each said ``starting``, ``started`` (its
+    tools with it) or ``failed`` with ``reason``, a sentence a page shows.
+    The same as a snapshot's ``mcpStatus``.
+    """
+    from agent_runtimes.mcp import get_config_mcp_toolsets_status
+    from agent_runtimes.routes.acp import _agents
+
+    status = get_config_mcp_toolsets_status()
+    if agent_id is not None:
+        status["agent_id"] = agent_id
+        status["agent_ready"] = agent_id in _agents
+    return status
 
 
 @router.get("/inference/provider")
@@ -334,56 +315,308 @@ async def set_inference_provider(body: InferenceProviderRequest) -> dict[str, An
     }
 
 
-@router.get("/inference/models")
-async def list_inference_models() -> dict[str, Any]:
-    """List available models for the current inference provider."""
-    provider = get_effective_inference_provider()
-    if provider != "datalayer":
-        return {
-            "provider": provider,
-            "models": [],
-        }
+class InferenceTokenRequest(BaseModel):
+    """The token a runtime calls ai-inference with, as the companion gives it."""
 
-    try:
-        import httpx
+    token: str
 
-        base_url = _normalize_ai_inference_base_url(
-            os.getenv("DATALAYER_AI_INFERENCE_URL")
+
+@router.put("/inference/token")
+async def give_inference_token_endpoint(
+    request: Request, body: InferenceTokenRequest
+) -> dict[str, Any]:
+    """Give this runtime the token it calls ai-inference with, and ask ai-inference again.
+
+    The companion calls it as the runtime is assigned to its user, with that
+    user's token narrowed by IAM to ai-inference. Only the pod itself may: the
+    token decides whose account every model call is metered on. Which models
+    ai-inference serves is asked again with it, so the models offered are
+    those it serves rather than the sentence a pooled runtime started with.
+    """
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.models.offered import (
+        give_inference_token,
+        load_inference_models,
+        models_source,
+    )
+
+    if not is_the_pod(
+        request.client.host if request.client else None,
+        request.headers.get(POD_SECRET_HEADER),
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the runtime's own pod gives it its ai-inference token.",
         )
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(f"{base_url}/models")
-        if response.status_code == 200:
-            payload = response.json()
-            if isinstance(payload, dict):
-                fallback_models = _fallback_bedrock_models()
-                payload["provider"] = payload.get("provider") or "datalayer"
-                models = payload.get("models")
-                if not isinstance(models, list) or not any(models):
-                    payload["models"] = fallback_models
-                payload["default_model"] = payload.get("default_model") or (
-                    payload["models"][0] if payload.get("models") else None
-                )
-                return payload
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Failed to fetch ai-inference models: %s", exc)
-
+    if not body.token.strip():
+        raise HTTPException(status_code=422, detail="The token is empty.")
+    expires_at = give_inference_token(body.token)
+    provider = get_effective_inference_provider()
+    served = list((await load_inference_models(refresh=True)).served or [])
+    source, note = models_source(provider)
     return {
-        "provider": "datalayer",
-        "models": _fallback_bedrock_models(),
+        "provider": provider,
+        "expiresAt": expires_at,
+        "models": served,
+        "source": source,
+        "note": note,
     }
 
 
+class SocialTokenRequest(BaseModel):
+    """The runtime's social token, as the companion gives it."""
+
+    token: str
+
+
+@router.put("/social/token")
+async def give_social_token_endpoint(
+    request: Request, body: SocialTokenRequest
+) -> dict[str, Any]:
+    """Give this runtime its social token, and read which accounts the person linked.
+
+    The companion calls it as the runtime is assigned to its person, with
+    their token narrowed by IAM to its social routes and to this runtime
+    (``agent_runtimes.tools.social``). Only the pod itself may. The linked
+    accounts are read with it at once: an optional posting tool counts in its
+    group when its account is linked.
+    """
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.tools.social import (
+        give_social_token,
+        refresh_linked_accounts,
+    )
+
+    if not is_the_pod(
+        request.client.host if request.client else None,
+        request.headers.get(POD_SECRET_HEADER),
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the runtime's own pod gives it its social token.",
+        )
+    if not body.token.strip():
+        raise HTTPException(status_code=422, detail="The token is empty.")
+    expires_at = give_social_token(body.token)
+    accounts = await refresh_linked_accounts()
+    linked = sorted(
+        key for key, value in (accounts or {}).items() if value.get("linked")
+    )
+    return {
+        "expiresAt": expires_at,
+        "linked": linked,
+        "note": (
+            f"Linked: {', '.join(linked)}."
+            if linked
+            else "No X, Bluesky or LinkedIn account is linked."
+            if accounts is not None
+            else "The linked accounts could not be read."
+        ),
+    }
+
+
+class MailToMeRequest(BaseModel):
+    """A mail to the person this runtime runs for (the email skill)."""
+
+    subject: str
+    text: str
+
+
+@router.post("/mail")
+async def mail_me_endpoint(request: Request, body: MailToMeRequest) -> dict[str, Any]:
+    """Send one mail to the person this runtime runs for, through Datalayer's mailer.
+
+    The datalayer-skills `email` skill calls it from the sandbox: the runtime
+    sends it with its social token through IAM's ``/social/mail``, to the
+    person alone (never another address), a few a day; no mail credential is in
+    the runtime or the sandbox. A runtime given no social token (a visitor's, a
+    deployment's) sends none.
+    """
+    from agent_runtimes.agents.callers import refuse_a_browsers_page
+    from agent_runtimes.routes.owner import mail_place_refusal
+    from agent_runtimes.tools.social import send_mail
+
+    # A skill's script mails its person; a page they opened in a browser, which
+    # reaches the runtime's loopback on their own machine, does not.
+    refuse_a_browsers_page(request, "Only a skill of this runtime mails its person.")
+    # Where a mail may be sent from is one predicate, the skill's readiness
+    # reads it too: never from a runtime that serves an agent or
+    # visitors, whoever reaches this route there.
+    refusal = mail_place_refusal()
+    if refusal:
+        raise HTTPException(status_code=409, detail=refusal)
+    sent = await send_mail("me", body.subject, body.text)
+    if isinstance(sent, str):
+        raise HTTPException(status_code=409, detail=sent)
+    return sent
+
+
+class AgentCoreWorkloadRequest(BaseModel):
+    """The workload token a pod is given for AgentCore Identity, as the companion gives it."""
+
+    workload_access_token: str = ""
+    workload_name: str = ""
+    region: str = ""
+
+
+@router.put("/identity/agentcore")
+async def give_agentcore_workload_token_endpoint(
+    request: Request, body: AgentCoreWorkloadRequest
+) -> dict[str, Any]:
+    """Give this pod the workload token the ``agentcore`` identity provider uses.
+
+    The companion asks AgentCore Identity for it with the person's token
+    (``GetWorkloadAccessTokenForJWT``) and gives it here, as it gives the
+    inference token. Only the pod itself may. A later call replaces it.
+    """
+    from agent_runtimes.agentcore.identity import give_workload_token
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
+
+    if not is_the_pod(
+        request.client.host if request.client else None,
+        request.headers.get(POD_SECRET_HEADER),
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the runtime's own pod gives it its AgentCore workload token.",
+        )
+    try:
+        give_workload_token(body.workload_access_token, body.workload_name, body.region)
+    except ValueError as refused:
+        raise HTTPException(status_code=422, detail=str(refused)) from None
+    return {"workloadName": body.workload_name.strip(), "region": body.region.strip()}
+
+
+@router.post("/identity/authorizations/{authorization_id}/decline")
+async def decline_authorization_endpoint(authorization_id: str) -> dict[str, Any]:
+    """Decline the grant a tool waits for, as the chat's *Decline* asks.
+
+    The id is the one the ``identity.authorization_required`` event carried to
+    the person's own turn stream, never listed elsewhere. The tool call ends
+    with a sentence.
+    """
+    from agent_runtimes.identity import decline_authorization
+
+    if not decline_authorization(authorization_id):
+        raise HTTPException(
+            status_code=404,
+            detail=f"No authorization {authorization_id} waits: answered, timed out, or never asked.",
+        )
+    return {"id": authorization_id, "declined": True}
+
+
+@router.get("/inference/models")
+async def list_inference_models() -> dict[str, Any]:
+    """The models this runtime's inference serves, as the runtime knows them.
+
+    Through datalayer-ai-inference, its answer to the one request the runtime
+    makes at startup, in catalogue ids; ``note`` says it in a sentence, and
+    why the list is empty when it is (no ai-inference configured, or it did
+    not answer). Calling the providers directly, nothing is listed here: the
+    runtime's own keys decide (``/configure/models``).
+    """
+    from agent_runtimes.models.offered import load_inference_models, models_source
+
+    provider = get_effective_inference_provider()
+    served: list[str] = []
+    if provider == "datalayer":
+        served = list((await load_inference_models()).served or [])
+    source, note = models_source(provider)
+    return {"provider": provider, "models": served, "source": source, "note": note}
+
+
+class DecisionsRequest(BaseModel):
+    """Typed questions about a text, as ``/decisions`` asks them."""
+
+    state: str
+    questions: list[DecisionQuestion]
+    #: The agent asking: its spec says whether it decides, and with which model.
+    agent_id: str | None = None
+
+
+def _deciding_agent(agent_id: str | None) -> str | None:
+    """The agent a decision is asked for: the one named, or the runtime's only one."""
+    from .acp import _agents
+
+    if agent_id:
+        return agent_id if agent_id in _agents else None
+    running = list(_agents)
+    return running[0] if len(running) == 1 else None
+
+
+@router.post("/inference/decisions")
+async def ask_decisions(body: DecisionsRequest) -> dict[str, Any]:
+    """Ask an agent's decision model typed questions about a text, as its ``decide`` tool does.
+
+    The model is the one the agent's decisions spec names (its agentspec's
+    ``decisions``); an agent whose spec names none does not decide, and is
+    refused in a sentence. Through this runtime's ai-inference, with the
+    token its models are called with: on Datalayer the user's, narrowed to
+    ai-inference. ``agent``'s ``/decisions`` and the chat's *Ask a decision*
+    ask here.
+
+    Parameters
+    ----------
+    body : DecisionsRequest
+        The text (``state``), the questions, each named and typed, and the
+        agent asking (``agent_id``; the runtime's only agent when unsaid).
+
+    Returns
+    -------
+    dict[str, Any]
+        ``model`` and ``answers`` by question name; or ``refusal``, the
+        sentence saying why nothing was decided.
+    """
+    agent_id = _deciding_agent(body.agent_id)
+    if agent_id is None:
+        return {
+            "refusal": (
+                f"Nothing was decided: no agent '{body.agent_id}' runs on this runtime."
+                if body.agent_id
+                else "Nothing was decided: say which agent asks (agent_id), "
+                "this runtime runs several or none."
+            )
+        }
+    try:
+        spec = agent_decisions(agent_id)
+    except NoDecisions as refused:
+        return {"refusal": str(refused)}
+    if spec is None:
+        return {"refusal": no_decisions(agent_id)}
+    answer = await decisions_tool.ask_decisions(spec, body.state, body.questions)
+    if isinstance(answer, str):
+        return {"refusal": answer}
+    return answer
+
+
 @router.get("/models")
-async def list_catalog_models() -> dict[str, Any]:
+async def list_catalog_models(
+    agent_id: str | None = Query(
+        None,
+        description="An agent of this runtime: only its model and model_additionals",
+    ),
+) -> dict[str, Any]:
     """The model catalog, with readiness and — for local models — reachability.
 
     The list comes from agentspecs: that is what decides which models are
-    *offerable*. Discovery only reports what is **reachable right now**, because
+    *offerable* — for an agent, its ``model`` and ``model_additionals``.
+    Whether a hosted one can be used is ai-inference's answer when the
+    runtime routes through it and it answered (``source`` and ``note`` say
+    which). Discovery only reports what is **reachable right now**, because
     a local model is available when something is listening on a port, not when
     an API key happens to be set.
 
     A model installed locally with no spec is reported separately, as an
     invitation to add a spec — never as a silent option.
+
+    When ai-inference decides (``source`` ``ai-inference``), only the models
+    it serves are listed: no local model, runtime or uncatalogued install,
+    and none of the agent's models it does not serve (a switch to one is
+    refused in a sentence).
+
+    The typed-decision models ai-inference lists (Jev) come apart, in
+    ``decision_models`` with ``decisions_note``: a decision asks them through
+    ``/decisions``, and no agent may be switched to one.
     """
     from agent_runtimes.models.local import (
         LOCAL_PROVIDERS,
@@ -391,26 +624,62 @@ async def list_catalog_models() -> dict[str, Any]:
         discover_installed_models,
         split_model_id,
     )
-    from agent_runtimes.models.models import credentials_ready
-    from agent_runtimes.specs.models import list_chat_models
+    from agent_runtimes.models.offered import (
+        DECISIONS_NOTE,
+        agent_inference_provider,
+        availability,
+        decision_rows,
+        listed,
+        load_inference_models,
+        models_source,
+        offered_model_ids,
+    )
+    from agent_runtimes.specs.models import get_model, is_chat_model, list_chat_models
 
-    installed = discover_installed_models()
+    await load_inference_models()
+    provider = agent_inference_provider(agent_id)
+    source, note = models_source(provider)
+    agent_models = offered_model_ids(agent_id)
+    if agent_id and agent_models is None:
+        raise HTTPException(
+            status_code=404, detail=f"No agent '{agent_id}' runs on this runtime."
+        )
+
+    # Local runtimes are not this runtime's when ai-inference decides.
+    on_ai_inference = source == "ai-inference"
+    installed = {} if on_ai_inference else discover_installed_models()
 
     models: list[dict[str, Any]] = []
     catalogued_local: set[tuple[str, str]] = set()
 
-    # A chat picker's models: a typed-judgment model (Jev) is not one.
-    for model in list_chat_models():
-        missing = [
-            name
-            for name in model.required_env_vars
-            if not os.getenv(name.split(":")[0])
+    # A chat picker's models: a typed-decision model (Jev) is not one.
+    offered = (
+        [
+            spec
+            for spec in (get_model(m) for m in agent_models)
+            if spec is not None and is_chat_model(spec)
         ]
+        if agent_models is not None
+        else list_chat_models()
+    )
+    offered = [model for model in offered if listed(model.id, provider)]
+    for model in offered:
+        # Through ai-inference the provider's keys are ai-inference's: this
+        # process needs none of them.
+        missing = (
+            []
+            if provider == "datalayer"
+            else [
+                name
+                for name in model.required_env_vars
+                if not os.getenv(name.split(":")[0])
+            ]
+        )
         # The spec's variables are not the whole answer: a model whose
         # credentials live in datalayer-ai-inference lists none, and needs its
-        # provider's own key when this process calls the provider directly.
-        # `credentials_ready` knows which of the two we are doing.
-        ready = not missing and credentials_ready(model)
+        # provider's own key when this process calls the provider directly;
+        # and when ai-inference said what it serves, that decides.
+        usable, unusable_reason = availability(model.id, provider)
         entry: dict[str, Any] = {
             "id": model.id,
             "name": model.name,
@@ -443,16 +712,12 @@ async def list_catalog_models() -> dict[str, Any]:
         else:
             entry["reachable"] = None
             entry["warning"] = None
-            # Two questions wear the same word here. The registry's `available`
-            # is entitlement — may this deployment call the model at all — and
-            # this key is readiness, whether the credentials are in place. Only
-            # readiness was being computed, and every Bedrock model shares one
-            # set of AWS credentials, so the whole family read as available and
-            # Bedrock answered `AccessDeniedException` when one was picked.
-            entitled = getattr(model, "available", True)
-            entry["available"] = bool(ready and entitled)
-            if not entitled:
-                entry["reason"] = "Not enabled for this deployment"
+            # Entitlement (the registry's `available`), readiness (the
+            # credentials) and, through ai-inference, whether it serves the
+            # model: `availability` asks all three, and says which failed.
+            entry["available"] = usable
+            if not usable:
+                entry["reason"] = unusable_reason
 
         models.append(entry)
 
@@ -463,18 +728,26 @@ async def list_catalog_models() -> dict[str, Any]:
         if (provider_name, name) not in catalogued_local
     ]
 
-    runtimes = {
-        name: {
-            "label": spec.label,
-            "base_url": spec.base_url(),
-            "reachable": name in installed,
-            "installed": list(installed.get(name, ())),
+    runtimes = (
+        {}
+        if on_ai_inference
+        else {
+            name: {
+                "label": spec.label,
+                "base_url": spec.base_url(),
+                "reachable": name in installed,
+                "installed": list(installed.get(name, ())),
+            }
+            for name, spec in LOCAL_PROVIDERS.items()
         }
-        for name, spec in LOCAL_PROVIDERS.items()
-    }
+    )
 
     return {
         "models": models,
+        "source": source,
+        "note": note,
+        "decision_models": decision_rows(provider),
+        "decisions_note": DECISIONS_NOTE,
         "local_runtimes": runtimes,
         "uncatalogued_local": uncatalogued,
     }
@@ -489,6 +762,7 @@ async def list_catalog_skills(agent_id: str | None = None) -> dict[str, Any]:
     Whether a skill is installed and active is a second question, answerable
     only when something is running.
     """
+    from agent_runtimes.routes.owner import IDENTITY_SKILLS, identity_refusal
     from agent_runtimes.specs.skills import list_skill_specs
 
     skills: list[dict[str, Any]] = []
@@ -496,14 +770,21 @@ async def list_catalog_skills(agent_id: str | None = None) -> dict[str, Any]:
         # Env var refs are versioned (`TAVILY_API_KEY:0.0.1`); the variable is
         # the part before the colon.
         required = [ref.split(":")[0] for ref in (spec.envvars or [])]
-        # `optional_env_vars` and `enabled` are written in the YAML but are not
-        # fields on SkillSpec, so pydantic drops them: read them defensively
-        # rather than assuming either shape.
+        # Given when the account has them, never required; of `any_of`, one at
+        # least must be set for the skill to be activated.
         optional = [
             str(ref).split(":")[0]
             for ref in (getattr(spec, "optional_env_vars", None) or [])
         ]
+        any_of = [
+            str(ref).split(":")[0]
+            for ref in (getattr(spec, "any_of_env_vars", None) or [])
+        ]
         missing = [name for name in required if not os.getenv(name)]
+        one_is_set = not any_of or any(os.getenv(name) for name in any_of)
+        # A skill that acts with the runtime's identity names no variable: it
+        # is ready when the runtime holds that identity, and says why when not.
+        refusal = identity_refusal(spec.id, agent_id or "")
 
         skills.append(
             {
@@ -518,14 +799,20 @@ async def list_catalog_skills(agent_id: str | None = None) -> dict[str, Any]:
                 "dependencies": list(spec.dependencies or []),
                 "required_env_vars": required,
                 "optional_env_vars": optional,
+                "any_of_env_vars": any_of,
+                "set_env_vars": [name for name in optional if os.getenv(name)],
                 "missing_env_vars": missing,
-                "ready": not missing,
+                "needs_identity": spec.id in IDENTITY_SKILLS,
+                "not_ready_reason": refusal,
+                "ready": not missing and one_is_set and refusal is None,
             }
         )
 
     active: list[str] = []
     sandbox: dict[str, Any] = {}
     try:
+        # Its sandbox without the sandbox's own credentials: a catalogue is not
+        # where they are read.
         status = await get_codemode_status(agent_id=agent_id)
         if isinstance(status, dict):
             sandbox = status.get("sandbox") or {}
@@ -600,11 +887,23 @@ async def get_configuration(
             mcp_servers = mcp_manager.get_servers()
             logger.debug(f"Got {len(mcp_servers)} servers from mcp_manager (fallback)")
 
+        # The models on offer: an agent's own (its model and model_additionals),
+        # read against what ai-inference said it serves.
+        from agent_runtimes.models.offered import (
+            agent_inference_provider,
+            load_inference_models,
+            offered_model_ids,
+        )
+
+        await load_inference_models()
+
         # Build frontend config
         config = await get_frontend_config(
             tools=available_tools,
             mcp_servers=mcp_servers,
             disable_tool_approvals=get_tool_approvals_disabled(),
+            model_ids=offered_model_ids(agent_id),
+            inference_provider=agent_inference_provider(agent_id),
         )
 
         # If the caller provides an agent, prefer the model configured by that
@@ -613,6 +912,11 @@ async def get_configuration(
             from .agents import get_stored_agent_spec
 
             spec = get_stored_agent_spec(agent_id)
+            # Whether this agent decides, and with which model: its spec's decisions.
+            decisions = decisions_info(agent_decisions(agent_id))
+            config.agent_decisions = (
+                AgentDecisions.model_validate(decisions) if decisions else None
+            )
             spec_model = spec.get("model") if isinstance(spec, dict) else None
             if isinstance(spec_model, str) and spec_model.strip():
                 config.default_model = spec_model
@@ -622,21 +926,11 @@ async def get_configuration(
                 if isinstance(spec_welcome, str) and spec_welcome.strip():
                     config.welcome_message = spec_welcome.strip()
 
-                raw_suggestions = spec.get("suggestions")
-                if isinstance(raw_suggestions, list):
-                    # A spec's suggestion is a bare string or, since openers
-                    # carry marks, an `AgentSuggestion` record.
-                    config.suggestions = [
-                        AgentSuggestion(text=item.strip())
-                        if isinstance(item, str)
-                        else AgentSuggestion.model_validate(item)
-                        for item in raw_suggestions
-                        if (isinstance(item, str) and item.strip())
-                        or (
-                            isinstance(item, dict)
-                            and str(item.get("text") or "").strip()
-                        )
-                    ]
+                # The agentspec's suggestions, kept with its creation spec
+                # as `AgentSuggestion` records.
+                config.suggestions = [
+                    AgentSuggestion.model_validate(item) for item in spec["suggestions"]
+                ]
 
             # What has been sent to this agent so far, for the composer's arrow
             # keys: part of the initial state, so a reloaded page walks back
@@ -684,6 +978,9 @@ async def get_agent_context_details(
     Returns:
         Context usage details for the agent.
     """
+    from .history import refuse_every_visitors
+
+    refuse_every_visitors(agent_id)
     tracker = get_usage_tracker()
     return tracker.get_context_details(agent_id)
 
@@ -726,7 +1023,9 @@ async def get_agent_context_table_endpoint(
     from rich.console import Console
 
     from ..context.session import get_agent_context_snapshot
+    from .history import refuse_every_visitors
 
+    refuse_every_visitors(agent_id)
     snapshot = get_agent_context_snapshot(agent_id)
     if snapshot is None:
         return {
@@ -764,6 +1063,9 @@ async def reset_agent_context(
     Returns:
         Confirmation message.
     """
+    from .history import refuse_every_visitors
+
+    refuse_every_visitors(agent_id)
     tracker = get_usage_tracker()
     tracker.reset_agent(agent_id)
     return {"status": "ok", "message": f"Context reset for agent '{agent_id}'"}
@@ -775,7 +1077,6 @@ async def export_agent_context_csv(
         ...,
         description="Agent ID to export context for",
     ),
-    truncate_message_chars: int = 200,
 ) -> dict[str, Any]:
     """
     Export per-step usage data as CSV text.
@@ -785,7 +1086,6 @@ async def export_agent_context_csv(
 
     Args:
         agent_id: The unique identifier of the agent.
-        truncate_message_chars: Unused, kept for backward compatibility.
 
     Returns:
         Dict containing filename and CSV content.
@@ -795,7 +1095,9 @@ async def export_agent_context_csv(
     from io import StringIO
 
     from ..context.session import get_agent_context_snapshot
+    from .history import refuse_every_visitors
 
+    refuse_every_visitors(agent_id)
     snapshot = get_agent_context_snapshot(agent_id)
     if snapshot is None:
         return {
@@ -856,6 +1158,7 @@ async def export_agent_context_csv(
 
 @router.get("/agents/{agent_id:path}/spec")
 async def get_agent_spec_endpoint(
+    request: Request,
     agent_id: str = Path(
         ...,
         description="Agent ID to get the creation spec for",
@@ -879,7 +1182,7 @@ async def get_agent_spec_endpoint(
     Raises:
         HTTPException: If agent spec not found.
     """
-    from .agents import get_stored_agent_spec
+    from .agents import get_stored_agent_spec, set_up_refused
 
     spec = get_stored_agent_spec(agent_id)
     if spec is None:
@@ -891,9 +1194,18 @@ async def get_agent_spec_endpoint(
     # Enrich with current sandbox status
     sandbox_status = _get_sandbox_status()
 
+    refused = set_up_refused(agent_id)
+    from agent_runtimes.agents.callers import sandbox_answer
+
     return {
         **spec,
-        "sandbox": sandbox_status.model_dump() if sandbox_status else None,
+        # Its own credentials only to a caller that proved the runtime is theirs.
+        "sandbox": await sandbox_answer(request, sandbox_status.model_dump())
+        if sandbox_status
+        else None,
+        # Why its configure was refused — a secret its specs declare and it was
+        # not given — so a launch waiting for it says so, and stops.
+        **({"set_up_refused": refused} if refused else {}),
     }
 
 
@@ -1210,10 +1522,8 @@ def _sandbox_to_interrupt(agent_id: str | None) -> Any:
     """The sandbox a person's interrupt should reach.
 
     The agent's own sandbox first — the one its code runs in — then the one
-    its codemode toolset holds, then the global sandbox. It used to start at
-    the toolset, whose proxy may resolve to the global sandbox: an interrupt
-    pressed while the agent's sandbox ran a loop was answered with "nothing
-    is executing".
+    its codemode toolset holds, then the global sandbox: the toolset's proxy
+    may resolve to the global sandbox while the agent's own runs the code.
     """
     from agent_runtimes.services.code_sandbox_manager import get_code_sandbox_manager
 
@@ -1320,8 +1630,7 @@ def _build_sandbox_ws_status(agent_id: str | None = None) -> dict[str, Any]:
                         )
                 sandbox_cls = type(agent_sandbox).__name__.lower()
                 # The agent's own sandbox says which variant it runs — an
-                # eval sandbox beside a global Jupyter one used to be reported
-                # as Jupyter. Not asked of the managed proxy: its attributes
+                # eval sandbox beside a global Jupyter one is no Jupyter. Not asked of the managed proxy: its attributes
                 # reach through to the global sandbox, creating it if need be.
                 own_variant = (
                     getattr(agent_sandbox, "variant", None)
@@ -1400,8 +1709,19 @@ async def sandbox_status_ws(websocket: WebSocket, agent_id: str | None = None) -
 
     The token and kernel travel with the URL because the browser is a real
     client of this sandbox: the workspace's editors connect to that Jupyter
-    server directly, and a URL on its own is an address they cannot use.
+    server directly, and a URL on its own is an address they cannot use. The
+    token is in the frames of a caller that may read it
+    (`callers.reads_the_sandbox_token`: the ``token`` query parameter of the
+    owner or of the runtime); for anybody else the key is not there.
     """
+    from agent_runtimes.agents.callers import (
+        reads_the_sandbox_token,
+        without_sandbox_credentials,
+    )
+
+    # Decided once, at the handshake: the token and the address's own token
+    # travel only to a caller that may read them.
+    proven = await reads_the_sandbox_token(websocket.scope)
     await websocket.accept()
     logger.debug("Sandbox status WebSocket connected")
     status_queue = _subscribe_sandbox_status(agent_id)
@@ -1411,6 +1731,8 @@ async def sandbox_status_ws(websocket: WebSocket, agent_id: str | None = None) -
     async def send_status() -> None:
         nonlocal last_status
         status = _build_sandbox_ws_status(agent_id=agent_id)
+        if not proven:
+            status = without_sandbox_credentials(status)
         # Only send when status changed.
         if status != last_status:
             last_status = status
@@ -1590,8 +1912,24 @@ async def toggle_codemode(request: CodemodeToggleRequest) -> dict[str, Any]:
     }
 
 
+async def get_codemode_status(agent_id: str | None = None) -> dict[str, Any]:
+    """The codemode status of the running server, its sandbox without the sandbox's own credentials.
+
+    What this module's other routes read (the skills' catalogue); the route
+    below is what says the credentials, to a caller that proved the runtime
+    is theirs.
+    """
+    from agent_runtimes.streams.pubsub import build_codemode_status
+
+    status = build_codemode_status(agent_id=agent_id)
+    if status is None:
+        raise HTTPException(status_code=500, detail="Could not resolve codemode status")
+    return status
+
+
 @router.get("/codemode/status")
-async def get_codemode_status(
+async def get_codemode_status_endpoint(
+    request: Request,
     agent_id: str | None = Query(
         default=None,
         description="Optional agent id to resolve codemode status for a specific running agent",
@@ -1602,10 +1940,14 @@ async def get_codemode_status(
     This endpoint is intended for interactive clients (e.g. TUX slash
     commands) so they can query a single source of truth instead of relying on
     in-process state from a separate CLI process.
-    """
-    from agent_runtimes.streams.loop import build_codemode_status
 
-    status = build_codemode_status(agent_id=agent_id)
+    The sandbox's own credentials are said only to a caller that proved the
+    runtime is theirs (`callers.sandbox_answer`).
+    """
+    from agent_runtimes.agents.callers import sandbox_answer
+    from agent_runtimes.streams.pubsub import build_codemode_status
+
+    status = build_codemode_status(agent_id=agent_id, with_credentials=True)
     if status is None:
         raise HTTPException(status_code=500, detail="Could not resolve codemode status")
-    return status
+    return await sandbox_answer(request, status)

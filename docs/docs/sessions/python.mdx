@@ -1,0 +1,120 @@
+---
+sidebar_position: 1
+title: Sessions in Python
+---
+
+# Sessions in Python
+
+Sessions are a Pydantic AI **capability** on one `Agent`:
+`agent_runtimes.sessions.SessionsCapability`. It holds the agent's ULID and
+a `ConversationStore`, and every session of the agent is a Pydantic AI
+`Conversation` in that store, under the session's ULID.
+
+```python
+import asyncio
+from pathlib import Path
+
+from pydantic_ai import Agent
+from pydantic_ai.models.test import TestModel
+
+from agent_runtimes.sessions import (
+    FileConversationStore,
+    SessionsCapability,
+    kept_agent_uid,
+)
+
+
+async def main() -> None:
+    # The agent's ULID: the one this machine keeps for the agentspec, so the
+    # same local agent keeps its addresses across restarts.
+    agent_uid = kept_agent_uid("chat-agent")
+    sessions = SessionsCapability(
+        agent_uid,
+        store=FileConversationStore(Path.home() / ".datalayer" / "agent-runtimes" / "sessions" / agent_uid),
+        locality="local",
+        agent_spec_id="chat-agent",
+    )
+    agent = Agent(TestModel(custom_output_text="Tea it is."), capabilities=[sessions])
+
+    opened = await sessions.open(scope="ada", title="Tea")
+    print(opened.address)  # 01M8…:01M9…
+
+    # One call for a turn: the conversation loaded, the run, the save.
+    result = await sessions.run(opened.address, "My name is Ada and I sell tea.")
+    print(result.output)
+
+    # Or two: the conversation given to the run, saved as the run ends (after_run).
+    conversation = await sessions.conversation(opened.address)
+    await agent.run("What do I sell?", conversation=conversation)
+
+    info = await sessions.get(opened.address)
+    print(info.turns, info.usage["requests"], info.state)  # 2 2 open
+
+    fork = await sessions.fork(opened.address, title="A branch")
+    exported = await sessions.export(opened.address)
+    print(sorted(exported))  # address, agent_uid, details, messages, revision, session_uid, usage
+
+    for one in await sessions.list(scope="ada"):
+        print(one.address, one.locality, one.state, one.turns, one.title)
+
+
+asyncio.run(main())
+```
+
+## The capability
+
+| | |
+| --- | --- |
+| `SessionsCapability(agent_uid, *, store, locality="local", agent_spec_id="")` | One per agent. `store` is a Pydantic AI `ConversationStore`: `FileConversationStore(folder)` for a local agent (one folder per agent ULID), `MemoryConversationStore()` for a cloud agent. `locality` is what a session opened here is unless said otherwise. |
+| `await sessions.open(*, scope, title="", session_uid="", locality=None)` | A new session, `scope`'s (whose it is), with a new ULID unless one is given; 409 for a uid kept already. |
+| `await sessions.conversation(address_or_uid, *, scope=None)` | The session's `Conversation`, loaded to be run: `agent.run(prompt, conversation=…)`. |
+| `await sessions.run(address_or_uid, prompt, *, scope=None, agent=None, **kwargs)` | The conversation loaded, `agent.run(prompt, conversation=…, **kwargs)`, the result saved; the agent the capability is on unless one is given. |
+| `await sessions.save(conversation_or_result, *, scope=None)` | The messages the store lacks appended, the details' activity and turns brought up to date. A save that lost a race is a `SessionsRefused` (409): load the session again before saving. |
+| `after_run(ctx, result)` | The capability's hook: a run whose conversation was loaded from the store is saved as it ends, unless the caller saves it itself (`saving_elsewhere()`, which `run` and the AG-UI transport use). |
+| `await sessions.get(address_or_uid)`, `find`, `list(scope=, locality=, limit=)` | A `SessionInfo` (`address`, `agent_uid`, `session_uid`, `locality`, `scope`, `title`, `state`, `turns`, `usage`, `opened_at`, `last_activity_at`, `agent_spec_id`, `forked_from`; `as_dict()`), or the sessions kept, most recently active first. |
+| `await sessions.rename(address_or_uid, title)` | At most 200 characters; `""` takes it back. |
+| `await sessions.fork(address_or_uid, *, at=None, title="")` | A new session sharing the history (its first `at` messages, all unsaid). |
+| `await sessions.export(address_or_uid)` | `{address, agent_uid, session_uid, details, revision, messages, usage}` — `messages` as `ModelMessagesTypeAdapter` writes them. |
+| `await sessions.import_(exported, *, scope=None, locality=None, replace=False)` | The same JSON, under its own `session_uid`, as this agent's session; `replace` writes over one kept already. |
+| `await sessions.export_all()`, `import_all(exported, replace=False)` | Every session of the agent, `{agent_uid, agent_spec_id, conversations: [...]}`: what the Operator takes when it pauses a runtime and gives back when it resumes it. |
+| `await sessions.delete(address_or_uid)` | Deleted for good; the export answered. |
+| `await sessions.set_details(address_or_uid, **changes)` | What the session keeps besides its messages: `state` (`open` or `paused`), files, rules, settings — any key. |
+| `sessions.address_of(session_uid)`, `session_uid_of(address_or_uid)` | The address arithmetic; another agent's address is a 404 `SessionsRefused`. |
+
+`SessionsRefused` carries the HTTP status its sentence is answered with
+(404 not kept or not yours, 409 a conflict, 422 not a ULID or a title too
+long).
+
+## The stores
+
+Both stores keep what Pydantic AI's `ConversationStore` wants: each message
+once as a `ConversationEntry` pointing at the one before it, and a
+`ConversationRecord` per conversation with its head, usage, scope, title,
+metadata (the session's details) and revision; a fork shares the entries
+it was cut from, and `delete` drops the entries no conversation reaches.
+
+- `FileConversationStore(folder)`: `records.json` and `entries.jsonl` in the
+  folder, writers serialized by a lock file beside them. The machine's
+  sessions folder is `~/.datalayer/agent-runtimes/sessions` or
+  `AGENT_RUNTIMES_SESSIONS_PATH`; `agent_runtimes.sessions.local_store(agent_uid)`
+  opens an agent's folder in it, `kept_agent_uid(agent_spec_id)` mints or
+  reads the agent's ULID in its `agents.json`.
+- `MemoryConversationStore()`: the runtime process's, on Datalayer.
+
+## On a runtime
+
+`POST /api/v1/runtime-agents` gives every agent it creates a
+`SessionsCapability` under the agent's ULID (`new_sessions(agent_id,
+agent_spec_id, agent_uid=…)`; `sessions_of(agent_id)` finds it,
+`agent_uid_of(agent_id)` its ULID), and the session routes act on it
+(see [the routes](../endpoints/index.mdx#sessions)). A session's turn over
+AG-UI runs with the store holding the history: `run_conversation(store,
+scope)` around the run gives the adapter its `conversation_store` and
+`conversation_scope`, so the adapter loads the thread's conversation, takes
+the client's new turn, and saves what the run added.
+
+Acting on an agent's sessions from outside a runtime goes through a
+`Place` (`agent_runtimes.sessions.places`): `LocalPlace(agent_uid)` over a
+local agent's files, `RuntimePlace(base, agent_uid, headers)` over a
+runtime's routes — one shape with `list`, `get`, `open`, `rename`, `delete`,
+`fork`, `export`, `import_`, which the CLI, the REPL and a transfer use.

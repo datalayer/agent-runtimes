@@ -24,7 +24,7 @@ import asyncio
 import logging
 import uuid
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.capabilities import AbstractCapability
@@ -103,6 +103,32 @@ def _remote_definition(sa: Any, a2a: Any) -> "SubagentDefinition | None":
     )
 
 
+def _routed(model: str | Model, agent_id: str | None) -> str | Model:
+    """A subagent's model, routed as its parent's inference is.
+
+    A model named by its id goes where the parent agent's inference goes: on a
+    Datalayer runtime through ai-inference, with the runtime's token, rather
+    than to the provider with keys of the runtime's own. A model instance is
+    used as it is.
+    """
+    if not isinstance(model, str):
+        return model
+    from ..models.models import (
+        agentspec_instance_of,
+        resolve_model_for_inference_provider,
+    )
+    from ..models.offered import agent_inference_provider
+
+    return cast(
+        "str | Model",
+        resolve_model_for_inference_provider(
+            model,
+            agent_inference_provider(agent_id),
+            agentspec_instance=agentspec_instance_of(agent_id),
+        ),
+    )
+
+
 def _build_subagent_capabilities(
     model: str | Model,
     *,
@@ -151,7 +177,10 @@ def _build_subagent_capabilities(
                 )
             )
 
-    return capabilities
+    # Credentials are never shown to its model either.
+    from ..guardrails.credentials import credentials_withheld
+
+    return credentials_withheld(capabilities)
 
 
 @dataclass(frozen=True)
@@ -266,7 +295,7 @@ class SubagentsCapability(AbstractCapability[Any]):
                 )
                 continue
             self._agents[definition.name] = Agent(
-                model,
+                _routed(model, self.agent_id),
                 name=definition.name,
                 instructions=definition.instructions,
                 capabilities=_build_subagent_capabilities(
@@ -329,7 +358,7 @@ class SubagentsCapability(AbstractCapability[Any]):
             try:
                 if remote is not None and run_execution() is not None:
                     # A run the control plane dispatched asks it for the
-                    # child rather than taking it (O2-06).
+                    # child rather than taking it.
                     output = await self._run_as_requested_child(
                         remote, subagent_name, tool_call_id, task
                     )
@@ -396,7 +425,7 @@ class SubagentsCapability(AbstractCapability[Any]):
         tool_call_id: str | None,
         task: str,
     ) -> str:
-        """Ask the control plane for the subagent as a child of this run's execution (O2-06).
+        """Ask the control plane for the subagent as a child of this run's execution.
 
         The child's progress comes back on the parent's monitoring stream as
         the phases a relayed run produces, with ``transport: "a2a"``, so the

@@ -1,0 +1,1160 @@
+{
+  "slug": "user-with-a-company",
+  "title": "A user with a company",
+  "description": "Ada asks her personal agent, Atlas, to exchange a jacket at Manzanita Outfitters. Both sides are the PAP Python SDK's demo world: real keys and Session JWTs over in-process HTTP, recorded and redacted.",
+  "generator": "examples/personal-agent-protocol/traces/generate.py",
+  "sdk": "personal-agent-protocol 0.36.0",
+  "parties": [
+    {
+      "id": "user",
+      "name": "Ada",
+      "role": "person",
+      "initial": "A"
+    },
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "role": "Ada's personal agent",
+      "domain": "atlas.example",
+      "initial": "At"
+    },
+    {
+      "id": "manzanita",
+      "name": "Manzanita Outfitters",
+      "role": "company",
+      "domain": "manzanita.example",
+      "initial": "M"
+    }
+  ],
+  "steps": [
+    {
+      "title": "Atlas finds Manzanita",
+      "channel": "Discovery + Session",
+      "summary": "Atlas reads Manzanita's protected resource metadata, public poppy.json and OAuth metadata. A Session is local: Atlas chooses a random sid for Ada's pairwise User ID, and no request is sent. Manzanita verifies Atlas's delegation at its first request.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "message",
+          "text": "My Ridge Jacket from Manzanita isn't warm enough. Can you sort it out?"
+        },
+        {
+          "speaker": "atlas",
+          "kind": "message",
+          "text": "I'll ask Manzanita Outfitters."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Manzanita Outfitters · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed out · a Session JWT on every request"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "Empty"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "manzanita": [
+          {
+            "label": "Verified client",
+            "value": "None yet"
+          },
+          {
+            "label": "Sessions",
+            "value": "None"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "GET",
+          "url": "https://manzanita.example/.well-known/poppy.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "protocol_version": "1.0",
+              "organization": {
+                "name": "Manzanita Outfitters",
+                "domain": "manzanita.example"
+              },
+              "agent": {
+                "protocols": [
+                  {
+                    "type": "poppy",
+                    "endpoint": "https://manzanita.example/poppy/conversations"
+                  }
+                ]
+              },
+              "auth": {
+                "issuer": "https://manzanita.example",
+                "scopes": {
+                  "orders:read": "See your orders, returns and exchanges",
+                  "orders:write": "Exchange or return items in your orders",
+                  "poppy:browser-sign-in": "Use the website signed in, with the other access you approve"
+                },
+                "scope_hints": {
+                  "orders:read": {
+                    "changes": "none",
+                    "personal_data": true
+                  },
+                  "orders:write": {
+                    "changes": "reversible",
+                    "personal_data": true
+                  }
+                }
+              },
+              "apis": [
+                {
+                  "type": "openapi",
+                  "url": "https://manzanita.example/api/openapi.json",
+                  "description": "Orders and exchanges"
+                },
+                {
+                  "type": "mcp",
+                  "url": "https://manzanita.example/mcp",
+                  "description": "Orders and exchanges, as MCP tools"
+                }
+              ],
+              "web": {
+                "browser_session_endpoint": "https://manzanita.example/poppy/browser-session"
+              },
+              "tasks": {
+                "endpoint": "https://manzanita.example/poppy/tasks"
+              },
+              "extensions": {
+                "operations": [
+                  {
+                    "version": "3",
+                    "endpoint": "https://manzanita.example/poppy/operations"
+                  }
+                ],
+                "browser-control": [
+                  {
+                    "version": "1"
+                  }
+                ],
+                "links": [
+                  {
+                    "version": "1"
+                  }
+                ],
+                "disclosures": [
+                  {
+                    "version": "1"
+                  }
+                ],
+                "ucp": [
+                  {
+                    "version": "1"
+                  }
+                ],
+                "mediated-sign-in": [
+                  {
+                    "version": "1",
+                    "fields": [
+                      {
+                        "name": "email",
+                        "label": "Email",
+                        "secret": false
+                      },
+                      {
+                        "name": "password",
+                        "label": "Password",
+                        "secret": true
+                      }
+                    ],
+                    "scopes": ["orders:read", "orders:write"]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "GET",
+          "url": "https://manzanita.example/.well-known/oauth-protected-resource",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "resource": "https://manzanita.example",
+              "authorization_servers": ["https://manzanita.example"],
+              "scopes_supported": [
+                "orders:read",
+                "orders:write",
+                "poppy:browser-sign-in"
+              ],
+              "bearer_methods_supported": ["header"]
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "GET",
+          "url": "https://manzanita.example/.well-known/oauth-authorization-server",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "issuer": "https://manzanita.example",
+              "token_endpoint": "https://manzanita.example/oauth/token",
+              "revocation_endpoint": "https://manzanita.example/oauth/revoke",
+              "grant_types_supported": [
+                "refresh_token",
+                "authorization_code",
+                "urn:ietf:params:oauth:grant-type:device_code",
+                "https://personalagentprotocol.org/grant/mediated-sign-in"
+              ],
+              "token_endpoint_auth_methods_supported": ["private_key_jwt"],
+              "scopes_supported": [
+                "orders:read",
+                "orders:write",
+                "poppy:browser-sign-in"
+              ],
+              "protected_resources": [
+                "https://manzanita.example",
+                "https://manzanita.example/mcp"
+              ],
+              "authorization_endpoint": "https://manzanita.example/oauth/authorize",
+              "code_challenge_methods_supported": ["S256"],
+              "device_1": "https://manzanita.example/oauth/device",
+              "client_id_metadata_document_supported": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Asking, signed out",
+      "channel": "Conversation",
+      "summary": "Atlas starts a conversation before anyone knows who Ada is. Manzanita's agent answers, then sends an authorization event: insufficient_scope.",
+      "chat": [
+        {
+          "speaker": "manzanita",
+          "kind": "message",
+          "text": "I can look that up once you sign in to your Manzanita account."
+        },
+        {
+          "speaker": "atlas",
+          "kind": "message",
+          "text": "Manzanita needs you to sign in before it can look up the order."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Manzanita Outfitters · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed out · a Session JWT on every request"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "Empty"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "manzanita": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live"
+          },
+          {
+            "label": "Who is it?",
+            "value": "A pairwise identifier only"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 3 events"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "POST",
+          "url": "https://manzanita.example/poppy/conversations?wait=0",
+          "status": 201,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_XSlvxeqJ6UiZSHFObyGg-Q",
+              "message": {
+                "author": {
+                  "type": "human"
+                },
+                "text": "Where is my jacket order?"
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_1",
+              "events": [
+                {
+                  "id": "evt_1",
+                  "created_at": "2026-10-11T09:00:00Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_XSlvxeqJ6UiZSHFObyGg-Q",
+                    "author": {
+                      "type": "human"
+                    },
+                    "text": "Where is my jacket order?",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_2",
+                  "created_at": "2026-10-11T09:00:00Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_1",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_XSlvxeqJ6UiZSHFObyGg-Q",
+                    "text": "I can look that up once you sign in to your Manzanita account."
+                  }
+                },
+                {
+                  "id": "evt_3",
+                  "created_at": "2026-10-11T09:00:00Z",
+                  "type": "authorization",
+                  "error": "insufficient_scope",
+                  "scope": "orders:read orders:write"
+                }
+              ],
+              "cursor": "evt_3",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "manzanita",
+          "to": "atlas",
+          "method": "GET",
+          "url": "https://atlas.example/agent.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "client_id": "https://atlas.example/agent.json",
+              "client_name": "Atlas",
+              "jwks_uri": "https://atlas.example/jwks.json",
+              "redirect_uris": ["https://atlas.example/oauth/callback"],
+              "token_endpoint_auth_method": "private_key_jwt"
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "manzanita",
+          "to": "atlas",
+          "method": "GET",
+          "url": "https://atlas.example/jwks.json",
+          "status": 200,
+          "request": {
+            "headers": {
+              "accept": "application/json"
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "keys": [
+                {
+                  "kty": "EC",
+                  "crv": "P-256",
+                  "x": "‹public key›",
+                  "y": "‹public key›",
+                  "kid": "key-1",
+                  "use": "sig",
+                  "alg": "ES256"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Ada signs in on Manzanita's page",
+      "channel": "Device Sign-In",
+      "summary": "Atlas shows Manzanita's link and code. Ada signs in on manzanita.example and approves. Atlas polls at the company's pace; sign-in is plain OAuth and names no Session. The same Session sends the access token from now on, and the refresh token goes to the host's vault, by reference.",
+      "chat": [
+        {
+          "speaker": "atlas",
+          "kind": "message",
+          "text": "Open manzanita.example/device and enter ‹user code›."
+        },
+        {
+          "speaker": "manzanita",
+          "kind": "page",
+          "title": "manzanita.example/device",
+          "text": "Ada signs in to Manzanita and lets Atlas see her orders and exchange items."
+        },
+        {
+          "speaker": "atlas",
+          "kind": "message",
+          "text": "You're signed in: orders:read, orders:write."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Manzanita Outfitters · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "orders:read orders:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "manzanita": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "orders:read orders:write"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 3 events"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "POST",
+          "url": "https://manzanita.example/oauth/device",
+          "status": 200,
+          "request": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "scope": "orders:read orders:write",
+              "client_id": "https://atlas.example/agent.json",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "‹client assertion›"
+            },
+            "encoding": "form"
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json",
+              "cache-control": "no-store"
+            },
+            "body": {
+              "device_code": "‹device code›",
+              "user_code": "‹user code›",
+              "verification_uri": "https://manzanita.example/device",
+              "verification_uri_complete": "https://manzanita.example/device?user_code=‹user code›",
+              "expires_in": 600,
+              "interval": 5
+            }
+          }
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "POST",
+          "url": "https://manzanita.example/oauth/token",
+          "status": 400,
+          "request": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+              "device_code": "‹device code›",
+              "client_id": "https://atlas.example/agent.json",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "‹client assertion›"
+            },
+            "encoding": "form"
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json",
+              "cache-control": "no-store"
+            },
+            "body": {
+              "error": "authorization_pending"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "from": "user",
+          "to": "manzanita",
+          "label": "Signs in on manzanita.example/device, enters the code, approves Atlas"
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "POST",
+          "url": "https://manzanita.example/oauth/token",
+          "status": 200,
+          "request": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+              "device_code": "‹device code›",
+              "client_id": "https://atlas.example/agent.json",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "‹client assertion›"
+            },
+            "encoding": "form"
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json",
+              "cache-control": "no-store"
+            },
+            "body": {
+              "access_token": "‹access token›",
+              "token_type": "Bearer",
+              "expires_in": 3600,
+              "refresh_token": "‹refresh token›"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "The same conversation, signed in",
+      "channel": "Conversation + Operation",
+      "summary": "The conversation keeps its ID; now signed in, Manzanita returns the exchange as an operation: one summary, exact terms, an opaque revision. Nothing happens until Ada approves it.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "message",
+          "text": "Exchange it for something warmer."
+        },
+        {
+          "speaker": "manzanita",
+          "kind": "message",
+          "text": "The insulated Ridge Jacket is in stock. Here is the exchange."
+        },
+        {
+          "speaker": "manzanita",
+          "kind": "approval",
+          "title": "Revision rev_1 · needs your approval",
+          "text": "Exchange the Ridge Jacket (M) from order ord_7Hk2 for the insulated Ridge Jacket (M), USD 70.00 more."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Manzanita Outfitters · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "orders:read orders:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "manzanita": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "orders:read orders:write"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 5 events"
+          },
+          {
+            "label": "Operation orders.exchange",
+            "value": "revision rev_1 · open"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "POST",
+          "url": "https://manzanita.example/poppy/conversations/cnv_1/messages?cursor=evt_3&wait=0",
+          "status": 202,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_Z5MqFN_9bBQKl5OoxqBZYA",
+              "message": {
+                "author": {
+                  "type": "human"
+                },
+                "text": "Exchange it for something warmer"
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_1",
+              "events": [
+                {
+                  "id": "evt_4",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_Z5MqFN_9bBQKl5OoxqBZYA",
+                    "author": {
+                      "type": "human"
+                    },
+                    "text": "Exchange it for something warmer",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_5",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_2",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_Z5MqFN_9bBQKl5OoxqBZYA",
+                    "text": "The insulated Ridge Jacket is in stock. Here is the exchange.",
+                    "extensions": {
+                      "operations": {
+                        "operation": {
+                          "operation_id": "op_1",
+                          "revision": "rev_1",
+                          "summary": "Exchange the Ridge Jacket (M) from order ord_7Hk2 for the insulated Ridge Jacket (M), USD 70.00 more.",
+                          "terms": {
+                            "order_id": "ord_7Hk2",
+                            "price_difference": {
+                              "amount": "70.00",
+                              "currency": "USD"
+                            }
+                          },
+                          "expires_at": "2026-10-11T09:15:10Z"
+                        }
+                      },
+                      "disclosures": {
+                        "items": [
+                          {
+                            "text": "Exchanged items ship once the original jacket is received."
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_5",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Ada approves this exact revision",
+      "channel": "Operations version 3",
+      "summary": "Atlas asks Ada in its own interface, and sends her approval of that revision as a message in the conversation. Manzanita performs the exchange once and says how it went, which Atlas shows as written.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "approval",
+          "title": "Revision rev_1 · approved",
+          "text": "Exchange the Ridge Jacket (M) from order ord_7Hk2 for the insulated Ridge Jacket (M), USD 70.00 more."
+        },
+        {
+          "speaker": "manzanita",
+          "kind": "result",
+          "title": "Result",
+          "text": "Exchanged the Ridge Jacket (M) for the insulated Ridge Jacket (M). USD 70.00 charged to the card ending 4242; a return label was emailed."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Manzanita Outfitters · discovery verified"
+          },
+          {
+            "label": "Session",
+            "value": "signed in · a Session JWT on every request"
+          },
+          {
+            "label": "Scopes",
+            "value": "orders:read orders:write"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "1 refresh token by reference"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "manzanita": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live"
+          },
+          {
+            "label": "Account behind the access token",
+            "value": "acct_ada"
+          },
+          {
+            "label": "Granted scopes",
+            "value": "orders:read orders:write"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 1 not revoked"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 7 events"
+          },
+          {
+            "label": "Operation orders.exchange",
+            "value": "revision rev_1 · performed"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "action",
+          "from": "user",
+          "to": "atlas",
+          "label": "Approves revision rev_1 as shown"
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "POST",
+          "url": "https://manzanita.example/poppy/conversations/cnv_1/messages?wait=0",
+          "status": 202,
+          "request": {
+            "headers": {
+              "content-type": "application/json",
+              "accept": "*/*",
+              "authorization": "Bearer ‹access token›",
+              "poppy-session": "‹Session JWT›"
+            },
+            "body": {
+              "id": "req_5HC2r2Wvy2ucbBxSraHQXw",
+              "message": {
+                "author": {
+                  "type": "agent"
+                },
+                "extensions": {
+                  "operations": {
+                    "approval": {
+                      "operation_id": "op_1",
+                      "revision": "rev_1",
+                      "approver": "user",
+                      "approved_at": 1791709210
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "conversation_id": "cnv_1",
+              "events": [
+                {
+                  "id": "evt_1",
+                  "created_at": "2026-10-11T09:00:00Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_XSlvxeqJ6UiZSHFObyGg-Q",
+                    "author": {
+                      "type": "human"
+                    },
+                    "text": "Where is my jacket order?",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_2",
+                  "created_at": "2026-10-11T09:00:00Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_1",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_XSlvxeqJ6UiZSHFObyGg-Q",
+                    "text": "I can look that up once you sign in to your Manzanita account."
+                  }
+                },
+                {
+                  "id": "evt_3",
+                  "created_at": "2026-10-11T09:00:00Z",
+                  "type": "authorization",
+                  "error": "insufficient_scope",
+                  "scope": "orders:read orders:write"
+                },
+                {
+                  "id": "evt_4",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_Z5MqFN_9bBQKl5OoxqBZYA",
+                    "author": {
+                      "type": "human"
+                    },
+                    "text": "Exchange it for something warmer",
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_5",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_2",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_Z5MqFN_9bBQKl5OoxqBZYA",
+                    "text": "The insulated Ridge Jacket is in stock. Here is the exchange.",
+                    "extensions": {
+                      "operations": {
+                        "operation": {
+                          "operation_id": "op_1",
+                          "revision": "rev_1",
+                          "summary": "Exchange the Ridge Jacket (M) from order ord_7Hk2 for the insulated Ridge Jacket (M), USD 70.00 more.",
+                          "terms": {
+                            "order_id": "ord_7Hk2",
+                            "price_difference": {
+                              "amount": "70.00",
+                              "currency": "USD"
+                            }
+                          },
+                          "expires_at": "2026-10-11T09:15:10Z"
+                        }
+                      },
+                      "disclosures": {
+                        "items": [
+                          {
+                            "text": "Exchanged items ship once the original jacket is received."
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "evt_6",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "req_5HC2r2Wvy2ucbBxSraHQXw",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "extensions": {
+                      "operations": {
+                        "approval": {
+                          "operation_id": "op_1",
+                          "revision": "rev_1",
+                          "approver": "user",
+                          "approved_at": 1791709210
+                        }
+                      }
+                    },
+                    "role": "user"
+                  }
+                },
+                {
+                  "id": "evt_7",
+                  "created_at": "2026-10-11T09:00:10Z",
+                  "type": "message",
+                  "message": {
+                    "id": "msg_3",
+                    "author": {
+                      "type": "agent"
+                    },
+                    "role": "company",
+                    "as_of_request": "req_5HC2r2Wvy2ucbBxSraHQXw",
+                    "text": "Exchanged the Ridge Jacket (M) for the insulated Ridge Jacket (M). USD 70.00 charged to the card ending 4242; a return label was emailed.",
+                    "data": {
+                      "order_id": "ord_7Hk2",
+                      "charged": {
+                        "amount": "70.00",
+                        "currency": "USD"
+                      }
+                    }
+                  }
+                }
+              ],
+              "cursor": "evt_7",
+              "has_more": false,
+              "working": false,
+              "handoff": "none",
+              "responder": "agent",
+              "closed": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "title": "Ada disconnects Atlas",
+      "channel": "Refresh token revocation",
+      "summary": "Atlas revokes the refresh token at Manzanita, then forgets it. With no valid refresh token left, the account is signed out.",
+      "chat": [
+        {
+          "speaker": "user",
+          "kind": "message",
+          "text": "Disconnect Atlas from Manzanita."
+        },
+        {
+          "speaker": "atlas",
+          "kind": "message",
+          "text": "Done. I can no longer sign in to your Manzanita account."
+        }
+      ],
+      "views": {
+        "atlas": [
+          {
+            "label": "Company",
+            "value": "Manzanita Outfitters · discovery verified"
+          },
+          {
+            "label": "Vault (host only)",
+            "value": "Empty"
+          },
+          {
+            "label": "Model sees",
+            "value": "Summaries and statuses, never a credential"
+          }
+        ],
+        "manzanita": [
+          {
+            "label": "Verified client",
+            "value": "atlas.example/agent.json"
+          },
+          {
+            "label": "Sessions",
+            "value": "1 live"
+          },
+          {
+            "label": "Who is it?",
+            "value": "A pairwise identifier only"
+          },
+          {
+            "label": "Refresh tokens issued",
+            "value": "1 · 0 not revoked"
+          },
+          {
+            "label": "Conversation",
+            "value": "open · handoff none · agent · 7 events"
+          },
+          {
+            "label": "Operation orders.exchange",
+            "value": "revision rev_1 · performed"
+          }
+        ]
+      },
+      "sequence": [
+        {
+          "kind": "action",
+          "from": "user",
+          "to": "atlas",
+          "label": "Disconnects Atlas from Manzanita"
+        },
+        {
+          "kind": "http",
+          "from": "atlas",
+          "to": "manzanita",
+          "method": "POST",
+          "url": "https://manzanita.example/oauth/revoke",
+          "status": 200,
+          "request": {
+            "headers": {
+              "content-type": "application/x-www-form-urlencoded",
+              "accept": "application/json"
+            },
+            "body": {
+              "token": "‹refresh token›",
+              "token_type_hint": "refresh_token",
+              "client_id": "https://atlas.example/agent.json",
+              "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+              "client_assertion": "‹client assertion›"
+            },
+            "encoding": "form"
+          },
+          "response": {
+            "headers": {
+              "content-type": "application/json",
+              "cache-control": "no-store"
+            },
+            "body": {}
+          }
+        }
+      ]
+    }
+  ]
+}

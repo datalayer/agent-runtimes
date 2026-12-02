@@ -14,11 +14,8 @@
  *   `themeStyles`. Surfaces, text and borders take these, so the editor is
  *   the colour the picker says.
  * - JupyterLab's (`--jp-*`) carry JupyterLab's own palette and metrics. They
- *   follow the colormode but know nothing of the variant, so preferring them
- *   for a surface — which this file used to do, `var(--jp-layout-color1, …)`
- *   ahead of the Primer fallback that never got a chance to apply — pinned
- *   the editor to JupyterLab white on every theme. They are kept where they
- *   are the right source: fonts, sizes, line heights, and the CodeMirror
+ *   follow the colormode but know nothing of the variant, so a surface does
+ *   not prefer them. They are read where they are the right source: fonts, sizes, line heights, and the CodeMirror
  *   syntax token colours.
  *
  * The colormode those `--jp-*` variables resolve against is supplied by

@@ -206,7 +206,7 @@ async def enable_catalog_server(server_name: str) -> dict[str, Any]:
                 detail=f"Failed to start MCP server '{server_name}': {error}",
             )
 
-        # Also add to manager for backward compatibility
+        # The manager lists it too: codemode builds from it.
         mcp_manager = get_mcp_manager()
         mcp_manager.add_server(instance.config)
 
@@ -236,7 +236,7 @@ async def disable_catalog_server(server_name: str) -> None:
 
         # Check if server is running in catalog storage (is_config=False)
         if not lifecycle_manager.is_catalog_server_running(server_name):
-            # Also check manager for backward compatibility
+            # The manager may hold it alone.
             if not mcp_manager.get_server(server_name):
                 raise HTTPException(
                     status_code=404,
@@ -250,7 +250,7 @@ async def disable_catalog_server(server_name: str) -> None:
                 f"Server '{server_name}' was not running in lifecycle manager"
             )
 
-        # Also remove from manager for backward compatibility
+        # Out of the manager too.
         mcp_manager.remove_server(server_name)
 
         logger.info(f"Disabled and stopped catalog MCP server: {server_name}")
@@ -291,13 +291,13 @@ async def get_servers() -> list[dict[str, Any]]:
                 servers.append(server_dict)
             return servers
 
-        # Fallback to mcp_manager (old path, for backward compatibility).
+        # Otherwise the mcp_manager's servers.
         # Under codemode the lifecycle manager is empty (codemode owns the MCP
         # servers), so enrich each server with codemode-discovered tools.
         mcp_manager = get_mcp_manager()
         fallback_servers = mcp_manager.get_servers()
 
-        from agent_runtimes.streams.loop import get_codemode_mcp_tools_detailed
+        from agent_runtimes.streams.pubsub import get_codemode_mcp_tools_detailed
 
         codemode_tools_by_server = get_codemode_mcp_tools_detailed()
 

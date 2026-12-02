@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The links a report embeds and the CLI prints, pinned (BENCHMARK.md B0-04, B4-08).
+"""The links a report embeds and the CLI prints, pinned.
 
 A Markdown report lives in a pull request for months. Its links point at the
 pages people use — the benchmark and the run — on the deployment
@@ -49,8 +49,8 @@ def test_the_run_and_one_of_its_experiment_runs():
 
 def test_the_agentspec():
     assert (
-        links.agentspec_url("jupyter-data-analyst")
-        == "https://datalayer.example/settings/agentspecs/jupyter-data-analyst"
+        links.agentspec_url("data-analyst")
+        == "https://datalayer.example/settings/agentspecs/data-analyst"
     )
     assert links.agentspec_url("") == ""
 

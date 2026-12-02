@@ -365,16 +365,6 @@ export function useIdentity(
               new Error(event.data.error || 'OAuth authentication failed'),
             );
           }
-          // Legacy: handle 'oauth_callback' message type
-          else if (event.data?.type === 'oauth_callback') {
-            window.removeEventListener('message', handleMessage);
-            clearInterval(pollTimer);
-            popup.close();
-
-            completeAuthorizationAction(event.data.payload)
-              .then(resolve)
-              .catch(reject);
-          }
         };
 
         window.addEventListener('message', handleMessage);

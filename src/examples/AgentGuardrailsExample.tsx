@@ -59,15 +59,15 @@ import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 
 const queryClient = new QueryClient();
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { LoopEmbed } from '../loop';
+import { AgentEmbed } from '../agents';
 import { agentRuntimeStore } from '../stores';
-import { AgentGuardrailsPlugin } from '../loop/plugins/agent-guardrails';
-import { createChatExtrasPlugin } from '../loop/plugins/chat-extras';
+import { AgentGuardrailsPlugin } from '../agents/plugins/agent-guardrails';
+import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
 const AGENT_NAME = 'guardrails-example-agent';
-const AGENTSPEC_ID = 'example-guardrails';
+const AGENTSPEC_ID = 'budget-guard';
 const OTEL_BASE_URL_ENV = import.meta.env.VITE_OTEL_BASE_URL;
 // Consume-side OTEL override (DATALAYER_OTEL_IN_URL). When set, telemetry is
 // read from here instead of VITE_OTEL_BASE_URL (e.g. prod during local dev).
@@ -309,7 +309,7 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
   const [totalTokens, setTotalTokens] = useState(0);
   const [otelRunCostUsd, setOtelRunCostUsd] = useState<number | null>(null);
 
-  // The chat column is the shared loop; the example's live over-budget banner
+  // The chat column is the shared Agent; the example's live over-budget banner
   // reaches it through the chat-extras channel. Declared here — above the
   // early returns below — so these hooks run in the same order every render,
   // and the banner is recomputed from the cost state the effect depends on.
@@ -386,7 +386,7 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
       setIsReconnectedAgent(false);
 
       try {
-        // The Loop creates the agent from the capacity plugin's blueprint as
+        // The Agent workspace creates the agent from the capacity plugin's blueprint as
         // it mounts; the page only waits until the server has it, so its own
         // sockets and reads address an agent that exists.
         const found = await waitForAgent(agentBaseUrl, agentName, {
@@ -592,32 +592,24 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
         : 'success.fg';
 
   return (
-    <Box
-      sx={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <Box height="100%" display="flex" flexDirection="column">
       {/* Guardrails header bar */}
       <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 3,
-          px: 3,
-          py: 2,
-          borderBottom: '1px solid',
-          borderColor: 'border.default',
-          flexShrink: 0,
-        }}
+        display="flex"
+        alignItems="center"
+        gap={3}
+        px={3}
+        py={2}
+        borderBottom="1px solid"
+        borderColor="border.default"
+        flexShrink={0}
       >
         {isReconnectedAgent && (
           <Label variant="secondary" size="small">
             Reconnected
           </Label>
         )}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box display="flex" alignItems="center" gap={1}>
           <ShieldCheckIcon size={16} />
           <Heading as="h3" sx={{ fontSize: 2 }}>
             Guardrails Demo — {runtimeName}
@@ -628,14 +620,12 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
         </Label>
 
         {/* Cost tracker */}
-        <Box sx={{ flex: 1, maxWidth: 300 }}>
+        <Box flex={1} maxWidth={300}>
           <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: 0,
-              mb: 1,
-            }}
+            display="flex"
+            justifyContent="space-between"
+            fontSize={0}
+            mb={1}
           >
             <Text sx={{ color: costColor, fontWeight: 'semibold' }}>
               ${runCostUsd.toFixed(4)}
@@ -668,24 +658,22 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
             />
           </ProgressBar>
           <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2,
-              flexWrap: 'wrap',
-              mt: 1,
-            }}
+            display="flex"
+            alignItems="center"
+            gap={2}
+            flexWrap="wrap"
+            mt={1}
             role="presentation"
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box display="flex" alignItems="center" gap={1}>
               <DotFillIcon size={12} fill="var(--bgColor-success-emphasis)" />
               <Text sx={{ fontSize: 0, color: 'fg.muted' }}>0-50%</Text>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box display="flex" alignItems="center" gap={1}>
               <DotFillIcon size={12} fill="var(--bgColor-accent-emphasis)" />
               <Text sx={{ fontSize: 0, color: 'fg.muted' }}>50-80%</Text>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box display="flex" alignItems="center" gap={1}>
               <DotFillIcon size={12} fill="var(--bgColor-danger-emphasis)" />
               <Text sx={{ fontSize: 0, color: 'fg.muted' }}>80-100%</Text>
             </Box>
@@ -727,7 +715,7 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
       {/* Tool approval banners */}
       {approvals.map(req => (
         <Flash key={req.id} variant="warning" sx={{ mx: 3, mt: 2 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box display="flex" alignItems="center" gap={2}>
             <Text sx={{ flex: 1, fontSize: 1 }}>
               <strong>{req.tool_name}</strong> requests approval
               {req.tool_args
@@ -756,11 +744,11 @@ const AgentGuardrailsInner: React.FC<{ onLogout: () => void }> = ({
         </Flash>
       ))}
 
-      {/* Chat — the shared loop on the guardrails capacity plugin; the cost
+      {/* Chat — the shared Agent on the guardrails capacity plugin; the cost
           gauge and approval cards above are the example's own. The live
           over-budget banner rides the chat-extras channel. */}
-      <Box sx={{ flex: 1, minHeight: 0 }}>
-        <LoopEmbed
+      <Box flex={1} minHeight={0}>
+        <AgentEmbed
           serverUrl={agentBaseUrl}
           target="local"
           showAgentVariants

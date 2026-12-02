@@ -7,10 +7,10 @@ from agent_runtimes.specs.agents import get_agent_spec
 
 
 def test_a2ui_jupyter_output_chat_spec_drives_the_frontend_demo_tool() -> None:
-    spec = get_agent_spec("example-a2ui-jupyter-output")
+    spec = get_agent_spec("jupyter-output-presenter")
 
     assert spec is not None
-    assert spec.protocol == "vercel-ai"
+    assert spec.transport == "vercel-ai"
     assert spec.sandbox_variant == "jupyter-server"
     assert len(spec.suggestions) == 6
 
@@ -30,9 +30,7 @@ def test_a2ui_jupyter_output_chat_spec_drives_the_frontend_demo_tool() -> None:
         assert f"`{kind}`" in prompt, kind
 
     # And named in none of the suggestions, because reading them is the
-    # reader's. These used to say 'Call run_jupyter_output_demo with kind
-    # "ipywidgets"' — a person reciting a function signature to a machine that
-    # already knows it — and this asserts they cannot drift back.
+    # reader's: a suggestion is no function signature.
     for suggestion in spec.suggestions:
         assert "run_jupyter_output_demo" not in suggestion.text
         assert "kind" not in suggestion.text.lower()

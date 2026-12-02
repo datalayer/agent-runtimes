@@ -6,12 +6,13 @@
 from __future__ import annotations
 
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic_ai import UsageLimits
 
 from ..guardrails import (
     DEFAULT_TOOL_PERMISSION_MAP,
+    ApiBudgetCapability,
     AsyncGuardrailCapability,
     BlockedKeywordsCapability,
     ContentSafetyCapability,
@@ -36,6 +37,9 @@ from ..monitoring import (
     MonitoringCapability,
     OTelHooksCapability,
 )
+
+if TYPE_CHECKING:
+    from ..memory.capability import MemoryCapability
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
@@ -108,6 +112,33 @@ def build_usage_limits_from_agent_spec(agent_spec: Any) -> UsageLimits | None:
         request_limit=request_limit,
         tool_calls_limit=tool_calls_limit,
     )
+
+
+def model_settings_from(
+    model_configuration: dict[str, Any] | None, model_id: str | None
+) -> dict[str, Any] | None:
+    """The model settings an agent's spec asks for: its ``max_tokens`` and ``temperature``.
+
+    ``max_tokens`` is the most one answer may take, thinking included. Unsaid, a
+    provider applies its own default (Bedrock's is small), and an answer that thinks
+    long ends as *Model token limit (provider default) exceeded before any response
+    was generated*: the model's own output capacity (its spec's ``tokens_limit``) is then asked for instead.
+    """
+    settings: dict[str, Any] = {}
+    config = model_configuration or {}
+    asked = config.get("max_tokens") or config.get("maxTokens")
+    if asked:
+        settings["max_tokens"] = int(asked)
+    elif model_id:
+        from ..specs.models import get_model
+
+        spec = get_model(model_id)
+        tokens_limit = getattr(spec, "tokens_limit", None) if spec is not None else None
+        if tokens_limit:
+            settings["max_tokens"] = int(tokens_limit)
+    if config.get("temperature") is not None:
+        settings["temperature"] = float(config["temperature"])
+    return settings or None
 
 
 def apply_model_output_tokens_limit(
@@ -206,6 +237,37 @@ def build_capabilities_from_agent_spec(
                     cumulative_usd=_parse_money(cost_budget.get("cumulative_usd")),
                     on_budget_exceeded=cost_budget.get("on_budget_exceeded", "stop"),
                     model_name=getattr(agent_spec, "model", None),
+                )
+            )
+
+        # What a paid API costs Datalayer, held to budgets per person and for
+        # the platform: an agent guardrail, not an IAM cap.
+        api_budget = entry.get("api_budget") or {}
+        if isinstance(api_budget, dict) and api_budget:
+            budgets = api_budget.get("budgets") or {}
+            capabilities.append(
+                ApiBudgetCapability(
+                    budget_id=str(
+                        api_budget.get("id") or entry.get("name") or "api-budget"
+                    ),
+                    provider=str(api_budget.get("provider") or "the API"),
+                    currency=str(api_budget.get("currency") or "USD"),
+                    prices={
+                        str(unit): float(price)
+                        for unit, price in (api_budget.get("prices") or {}).items()
+                    },
+                    tools=dict(api_budget.get("tools") or {}),
+                    per_person_daily=_parse_money(budgets.get("per_person_daily")),
+                    per_person_monthly=_parse_money(budgets.get("per_person_monthly")),
+                    platform_monthly=_parse_money(budgets.get("platform_monthly")),
+                    results=dict(api_budget.get("results") or {}),
+                    counted_by=str(api_budget.get("counted_by") or "resources"),
+                    alert_at=tuple(
+                        float(share)
+                        for share in (
+                            (api_budget.get("alerts") or {}).get("at") or (0.8, 1.0)
+                        )
+                    ),
                 )
             )
 
@@ -384,18 +446,34 @@ def build_capabilities_from_agent_spec(
         from ..memory import build_memory_capability
         from ..memory.identity import resolve_memory_identity
 
-        # Memories are persisted under the composite (user_uid, agent_uid)
-        # key. The user is the trusted ownership boundary (never the agent id
-        # or any caller-provided value); the agent uid namespaces memories
-        # per agent within that user's personal account.
+        # Memories are persisted under the composite (user_uid, agent) key.
+        # The user is the trusted ownership boundary (never the agent id or
+        # any caller-provided value); the agent namespaces memories per agent
+        # within that user's personal account. The agent is its agentspec's
+        # id, never its name on this runtime (`default` on every cloud
+        # runtime): a paused agent resumed on a new runtime, for the same
+        # user, reads the same memories, and two agents never share theirs.
         identity = resolve_memory_identity()
         memory_config = getattr(agent_spec, "memory_config", None)
-        effective_memory_agent_id = agent_id
+        spec_id = str(getattr(agent_spec, "id", "") or "").strip()
+        if not spec_id:
+            raise ValueError(
+                "An agent's memories are kept under its agentspec's id: this spec has none."
+            )
+        effective_memory_agent_id = spec_id
+        app_memory_key = ""
         if isinstance(memory_config, dict):
             override: Any = None
             datalayer_overrides = memory_config.get("datalayer")
             if isinstance(datalayer_overrides, dict):
                 override = datalayer_overrides.get("memory_agent_id")
+                # An agent's memory: per person, shared as they allow.
+                if datalayer_overrides.get("app_memory"):
+                    app_memory_key = str(override or "").strip()
+                    if not app_memory_key:
+                        raise ValueError(
+                            "An agent's memory is kept under its key: none was given."
+                        )
             if override is None:
                 override = memory_config.get("memory_agent_id")
             if isinstance(override, str) and override.strip():
@@ -408,12 +486,19 @@ def build_capabilities_from_agent_spec(
                 filtered_config.pop("memory_agent_id", None)
                 memory_config = filtered_config
 
-        memory_capability = build_memory_capability(
-            memory_type,
-            user_id=identity.user_id,
-            agent_id=effective_memory_agent_id,
-            config=memory_config,
-        )
+        memory_capability: MemoryCapability | None
+        if app_memory_key:
+            from ..agents.memory import app_memory_capability
+
+            memory_capability = app_memory_capability(app_memory_key)
+        else:
+            memory_capability = build_memory_capability(
+                memory_type,
+                user_id=identity.user_id,
+                agent_id=effective_memory_agent_id,
+                config=memory_config,
+                register_as=agent_id,
+            )
         if memory_capability is not None:
             capabilities.append(memory_capability)
 
@@ -491,6 +576,12 @@ def build_capabilities_from_agent_spec(
 
         capabilities.append(PromptHistoryCapability(agent_id=agent_id))
 
+    # The skill a `load_skill` call loaded, on its tool span, as AgentCore's
+    # skill evaluators read it.
+    from ..otel.skill_spans import SkillSpanCapability
+
+    capabilities.append(SkillSpanCapability())
+
     # Monitoring snapshot broadcast (pushes to WebSocket after each run).
     if _env_bool("AGENT_RUNTIMES_ENABLE_CAPABILITY_MONITORING", True) and agent_id:
         capabilities.append(
@@ -500,8 +591,20 @@ def build_capabilities_from_agent_spec(
             )
         )
 
+    # Answers that may be heard are written for the ear too: an agent spec's
+    # own voice; an agent's is joined by
+    # app_capabilities.
+    from ..voice import agent_voice_capability
+
+    voicing = agent_voice_capability(agent_spec)
+    if voicing is not None:
+        capabilities.append(voicing)
+
     # Always enforce user-selected skills and MCP tool toggles.
-    capabilities.extend(build_default_choice_guardrails(agent_id=agent_id))
+    # The spec's approval patterns, already built above, ask in codemode too.
+    capabilities.extend(
+        build_default_choice_guardrails(agent_id=agent_id, capabilities=capabilities)
+    )
 
     # History compaction keeps the input under the model's declared
     # ``tokens_limit`` by summarizing older messages before each request.
@@ -517,12 +620,83 @@ def build_capabilities_from_agent_spec(
         if compaction_capability is not None:
             capabilities.append(compaction_capability)
 
-    return capabilities
+    return order_before_approvals(capabilities)
 
 
-def build_default_choice_guardrails(agent_id: str | None = None) -> list[Any]:
-    """Build default guardrails that honor runtime user tool/skill selections."""
+def order_before_approvals(capabilities: list[Any]) -> list[Any]:
+    """
+    The capabilities with each pre-call check ahead of the tool approvals.
+
+    A capability whose class says ``CHECKS_BEFORE_APPROVAL`` (the API budget
+    guardrail) refuses a call before the person is asked to approve it, so a
+    call is never approved and then refused. Its
+    ``before_tool_execute`` must then run before the approval guardrail's:
+    pydantic-ai runs them in the capabilities' order. Every other capability
+    keeps its place.
+
+    Parameters
+    ----------
+    capabilities : list
+        The capabilities, in the order built.
+
+    Returns
+    -------
+    list
+        The same capabilities, each pre-call check moved just before the first
+        tool approval guardrail when it came after it.
+    """
+    from agent_runtimes.guardrails.tool_approvals import (  # noqa: PLC0415
+        ToolsGuardrailCapability,
+    )
+
+    first = next(
+        (
+            index
+            for index, capability in enumerate(capabilities)
+            if isinstance(capability, ToolsGuardrailCapability)
+        ),
+        None,
+    )
+    if first is None:
+        return capabilities
+    early = [
+        capability
+        for capability in capabilities[first:]
+        if getattr(type(capability), "CHECKS_BEFORE_APPROVAL", False)
+    ]
+    if not early:
+        return capabilities
+    rest = [
+        capability
+        for capability in capabilities
+        if all(capability is not moved for moved in early)
+    ]
+    insert_at = next(
+        index
+        for index, capability in enumerate(rest)
+        if capability is capabilities[first]
+    )
+    return rest[:insert_at] + early + rest[insert_at:]
+
+
+def build_default_choice_guardrails(
+    agent_id: str | None = None,
+    capabilities: list[Any] | None = None,
+) -> list[Any]:
+    """Build default guardrails that honor runtime user tool/skill selections.
+
+    ``capabilities`` are the spec's, already built: the tools its approval
+    patterns name ask in codemode too, read only or not.
+    """
+    requiring_approval = [
+        pattern
+        for capability in capabilities or []
+        if isinstance(capability, ToolsGuardrailCapability)
+        for pattern in capability.config.tools_requiring_approval
+    ]
     return [
         SkillsGuardrailCapability(agent_id=agent_id),
-        MCPToolsGuardrailCapability(agent_id=agent_id),
+        MCPToolsGuardrailCapability(
+            agent_id=agent_id, requiring_approval=requiring_approval
+        ),
     ]

@@ -22,6 +22,7 @@ import {
   CreateRuntimeResponse,
   ListRuntimesResponse,
 } from '../../models/RuntimeDTO';
+import type { IRuntimeKind } from '../../models/Runtime';
 import {
   validateToken,
   validateRequiredString,
@@ -105,21 +106,25 @@ export const createRuntime = async (
 };
 
 /**
- * List all runtime instances.
+ * List the runtime instances, of one kind or of every kind.
  * @param token - Authentication token
  * @param baseUrl - Base URL for the API (defaults to production Runtimes URL)
+ * @param kind - Only the runtimes of this kind, as the Operator decided it
+ *   (`?kind=`); every runtime when absent, the rows announced by a remote
+ *   runtimes service included (they carry no kind)
  * @returns Promise resolving to list of runtime instances
  * @throws {Error} If authentication token is missing or invalid
  */
 export const listRuntimes = async (
   token: string,
   baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
+  kind?: IRuntimeKind,
 ): Promise<ListRuntimesResponse> => {
   validateToken(token);
 
   // The API returns { success: true, message: string, runtimes: Runtime[] }
   return await requestDatalayerAPI<ListRuntimesResponse>({
-    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/runtimes`,
+    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/runtimes${kind ? `?kind=${kind}` : ''}`,
     method: 'GET',
     token,
   });
@@ -273,6 +278,11 @@ export interface PauseResumeResponse {
   success: boolean;
   message: string;
   checkpoint_id: string | null;
+  /**
+   * The new runtime a resume launched, for the same agent and user: a light
+   * pause is resumed as a launch, under a uid of its own. Absent on a pause.
+   */
+  runtime_uid?: string;
 }
 
 /**
@@ -366,6 +376,10 @@ export interface RuntimeMemory {
   scope?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+  /** Who corrected it, when it was corrected in place. */
+  corrected_by?: string | null;
+  /** When it was corrected (ISO). */
+  corrected_at?: string | null;
   metadata?: Record<string, unknown>;
 }
 
@@ -475,6 +489,202 @@ export const getRuntimeMemory = async (
     message: response?.message,
     memory: response?.memory as RuntimeMemory,
   };
+};
+
+/**
+ * What forgetting answers: how many memories were forgotten.
+ */
+export interface ForgetRuntimeMemoriesResponse {
+  success: boolean;
+  forgotten: number;
+}
+
+/**
+ * Forget one of the caller's own persisted memories.
+ *
+ * Somebody else's is not found (404), whoever asks: forgetting is the
+ * person's own.
+ */
+export const forgetRuntimeMemory = async (
+  token: string,
+  memoryId: string,
+  baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
+): Promise<ForgetRuntimeMemoriesResponse> => {
+  validateToken(token);
+  validateRequiredString(memoryId, 'Memory id');
+
+  const response = await requestDatalayerAPI<
+    Partial<ForgetRuntimeMemoriesResponse>
+  >({
+    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/memories/${encodeURIComponent(memoryId)}`,
+    method: 'DELETE',
+    token,
+  });
+
+  return {
+    success: Boolean(response?.success),
+    forgotten: Number(response?.forgotten ?? 0),
+  };
+};
+
+/**
+ * What a correction answers: the memory as it is now kept.
+ */
+export interface CorrectRuntimeMemoryResponse {
+  success: boolean;
+  memory: RuntimeMemory;
+}
+
+/**
+ * Correct one of the caller's own persisted memories in place:
+ * its words become `text`, kept with who corrected it and when.
+ *
+ * Somebody else's is not found (404), whoever asks; empty words, more than
+ * the service keeps, or the words it already has are refused (422).
+ */
+export const correctRuntimeMemory = async (
+  token: string,
+  memoryId: string,
+  text: string,
+  baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
+): Promise<CorrectRuntimeMemoryResponse> => {
+  validateToken(token);
+  validateRequiredString(memoryId, 'Memory id');
+  validateRequiredString(text, 'What it should remember');
+
+  const response = await requestDatalayerAPI<
+    Partial<CorrectRuntimeMemoryResponse>
+  >({
+    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/memories/${encodeURIComponent(memoryId)}`,
+    method: 'PATCH',
+    body: { memory: text },
+    token,
+  });
+
+  return {
+    success: Boolean(response?.success),
+    memory: response?.memory as RuntimeMemory,
+  };
+};
+
+/**
+ * Forget everything one agent — an agent, by its key `app:<uid>` —
+ * remembers of the caller, no more than `count`: the number the person was
+ * shown and confirmed. When it remembers more now, nothing is forgotten and
+ * the service refuses (409) in a sentence.
+ */
+export const forgetRuntimeMemories = async (
+  token: string,
+  agentId: string,
+  count: number,
+  baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
+): Promise<ForgetRuntimeMemoriesResponse> => {
+  validateToken(token);
+  validateRequiredString(agentId, 'Agent id');
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`Forgetting needs the count confirmed, not ${count}.`);
+  }
+
+  const query = new URLSearchParams({
+    agent_id: agentId.trim(),
+    count: String(count),
+  });
+  const response = await requestDatalayerAPI<
+    Partial<ForgetRuntimeMemoriesResponse>
+  >({
+    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/memories?${query.toString()}`,
+    method: 'DELETE',
+    token,
+  });
+
+  return {
+    success: Boolean(response?.success),
+    forgotten: Number(response?.forgotten ?? 0),
+  };
+};
+
+/**
+ * One allowance of a person: `reader` uses what `source`
+ * remembers of them, both agents by their key `app:<uid>`.
+ */
+export interface RuntimeMemoryShare {
+  source: string;
+  reader: string;
+  /** When it was allowed (ISO). */
+  allowed_at: string | null;
+}
+
+/**
+ * The caller's allowances: who reads what one agent remembers of them
+ * (`source`), or what one agent reads besides its own (`reader`).
+ */
+export const listRuntimeMemoryShares = async (
+  token: string,
+  filter: { source?: string; reader?: string },
+  baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
+): Promise<RuntimeMemoryShare[]> => {
+  validateToken(token);
+  const query = new URLSearchParams();
+  if (filter.source) {
+    query.set('source', filter.source.trim());
+  }
+  if (filter.reader) {
+    query.set('reader', filter.reader.trim());
+  }
+  const response = await requestDatalayerAPI<{ shares?: RuntimeMemoryShare[] }>(
+    {
+      url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/memory-shares?${query.toString()}`,
+      method: 'GET',
+      token,
+    },
+  );
+  return Array.isArray(response?.shares) ? response.shares : [];
+};
+
+/**
+ * Allow `reader` to use what `source` remembers of the caller.
+ * Allowed again, it is kept as it was.
+ */
+export const allowRuntimeMemoryShare = async (
+  token: string,
+  source: string,
+  reader: string,
+  baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
+): Promise<RuntimeMemoryShare> => {
+  validateToken(token);
+  validateRequiredString(source, 'The agent remembering');
+  validateRequiredString(reader, 'The agent reading');
+  const response = await requestDatalayerAPI<{ share?: RuntimeMemoryShare }>({
+    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/memory-shares`,
+    method: 'PUT',
+    body: { source: source.trim(), reader: reader.trim() },
+    token,
+  });
+  return response?.share as RuntimeMemoryShare;
+};
+
+/**
+ * Stop sharing what `source` remembers of the caller with `reader`;
+ * the service refuses (404) what was never allowed.
+ */
+export const stopRuntimeMemoryShare = async (
+  token: string,
+  source: string,
+  reader: string,
+  baseUrl: string = DEFAULT_SERVICE_URLS.RUNTIMES,
+): Promise<void> => {
+  validateToken(token);
+  validateRequiredString(source, 'The agent remembering');
+  validateRequiredString(reader, 'The agent reading');
+  const query = new URLSearchParams({
+    source: source.trim(),
+    reader: reader.trim(),
+  });
+  await requestDatalayerAPI({
+    url: `${baseUrl}${API_BASE_PATHS.RUNTIMES}/memory-shares?${query.toString()}`,
+    method: 'DELETE',
+    token,
+  });
 };
 
 /**

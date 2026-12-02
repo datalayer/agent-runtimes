@@ -133,7 +133,7 @@ def test_routes_list_configure_test_and_mark_read(agent_id: str) -> None:
     app = FastAPI()
     app.include_router(notifications_router, prefix="/api/v1")
     client = TestClient(app)
-    base = f"/api/v1/agents/{agent_id}/notifications"
+    base = f"/api/v1/runtime-agents/{agent_id}/notifications"
 
     assert client.get(base).json() == []
     channels = client.get(f"{base}/channels").json()

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Banner and animation utilities for theLoop assistant."""
+"""Banner and animation utilities for the Agent assistant."""
 
 import io
 import random
@@ -39,7 +39,7 @@ RED = "\033[38;2;231;76;60m"  # 0xE74C3C - Error / missing
 GRAY = "\033[38;2;89;89;92m"  # 0x59595C - Secondary text
 WHITE = "\033[38;2;255;255;255m"  # 0xFFFFFF - Primary text (dark mode)
 
-# Legacy color codes for compatibility
+# Basic ANSI codes
 BLUE = "\033[0;34m"
 CYAN = "\033[0;36m"
 GREEN = "\033[0;32m"
@@ -54,22 +54,77 @@ RESET = "\033[0m"
 # via ``print_goodbye`` so the message stays consistent.
 GOODBYE_URL = "https://datalayer.ai"
 
-#: The Loop's wordmark, as the terminal writes it — the eyes are the two
-#: O's, which is the whole joke; it is one string so the banner, the panel
-#: title and the about screen cannot drift apart. The emoji is two columns
-#: wide in a terminal, so the banner's own padding counts it as two.
-LOOP_WORDMARK = "L\U0001f440P"
-#: The same mark as a verb, for a line that reads as a sentence.
-LOOP_WORDMARK_VERB = "L\U0001f440ping"
+#: The Agent's wordmark, as the terminal writes it — the name, then its eyes;
+#: it is one string so the banner, the panel title and the about screen cannot
+#: drift apart. The emoji is two columns wide in a terminal, so the banner's
+#: own padding counts it as two.
+AGENT_WORDMARK = "AGENT \U0001f440"
+#: What the goodbye line wishes, for a line that reads as a sentence.
+AGENT_WORDMARK_VERB = "GOING"
 #: The version the terminal shows: the library's own, so it cannot drift from
 #: what is installed. (`agent_runtimes.__init__` does not import this package,
 #: so reading it here is no cycle.)
-LOOP_VERSION = __import__("agent_runtimes").__version__
+AGENT_VERSION = __import__("agent_runtimes").__version__
+
+#: Datalayer's mark, before the wordmark in the prompt's header.
+DATALAYER_MARK = "\u2630"
+#: A glyph every terminal draws in one cell, standing for the mark while a
+#: line holding it is measured.
+DATALAYER_MARK_STAND_IN = "\u2261"
+
+_drawn_cells: dict[str, int] = {}
+
+
+def drawn_cells(glyph: str) -> int:
+    """How many cells this terminal draws a glyph in, asked of the terminal itself.
+
+    Terminals disagree with the Unicode tables on a few glyphs (the mark is
+    wide in the tables and drawn in one cell by most terminals), and a box's
+    corner is out of line by the difference. The glyph is written, the
+    cursor's column asked for and the line erased. Away from a terminal, or
+    when it does not answer in time, the answer is one cell.
+    """
+    if glyph in _drawn_cells:
+        return _drawn_cells[glyph]
+    cells = 1
+    try:
+        import os
+        import re
+        import select
+        import sys
+        import termios
+        import tty
+
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            fd = sys.stdin.fileno()
+            kept = termios.tcgetattr(fd)
+            try:
+                tty.setcbreak(fd)
+                sys.stdout.write(f"\r{glyph}\x1b[6n")
+                sys.stdout.flush()
+                answer = ""
+                while select.select([fd], [], [], 0.2)[0]:
+                    answer += os.read(fd, 32).decode(errors="replace")
+                    if answer.endswith("R"):
+                        break
+                found = re.search(r"\x1b\[\d+;(\d+)R", answer)
+                if found:
+                    cells = max(1, int(found.group(1)) - 1)
+            finally:
+                sys.stdout.write("\r\x1b[2K")
+                sys.stdout.flush()
+                termios.tcsetattr(fd, termios.TCSADRAIN, kept)
+    except Exception:  # noqa: BLE001 - no terminal to ask: one cell
+        cells = 1
+    _drawn_cells[glyph] = cells
+    return cells
+
+
 #: Which way the tokens went: up to the server, back down from it.
 TOKENS_UP = "\u25b2"
 TOKENS_DOWN = "\u25bc"
 GOODBYE_MESSAGE = (
-    f"Keep {LOOP_WORDMARK_VERB} Your agents stay warm. See you soon at ☰ Datalayer!"
+    f"Keep {AGENT_WORDMARK_VERB} — Your agents stay warm. See you at ☰ Datalayer"
 )
 
 
@@ -80,7 +135,7 @@ def _osc8_link(url: str, label: str | None = None) -> str:
 
 def format_goodbye() -> str:
     """Return the one-line, colorized goodbye for raw ANSI terminals."""
-    return f"{GREEN_LIGHT}{GOODBYE_MESSAGE}  {GRAY}· {_osc8_link(GOODBYE_URL)}{RESET}"
+    return f"{GREEN_LIGHT}{GOODBYE_MESSAGE} {GRAY}· {_osc8_link(GOODBYE_URL)}{RESET}"
 
 
 def print_goodbye(console: Any = None) -> None:
@@ -93,7 +148,7 @@ def print_goodbye(console: Any = None) -> None:
     if console is not None:
         console.print()
         console.print(
-            f"[#2ECC71]{GOODBYE_MESSAGE}[/#2ECC71]  "
+            f"[#2ECC71]{GOODBYE_MESSAGE}[/#2ECC71] "
             f"[#59595C]· [link={GOODBYE_URL}]{GOODBYE_URL}[/link][/#59595C]"
         )
         console.print()
@@ -105,7 +160,7 @@ def print_goodbye(console: Any = None) -> None:
 BANNER = f"""
 {GREEN_MEDIUM}{BOLD}╔═══════════════════════════════════════════════════════════════╗
 ║                                                               ║
-║   {GREEN_LIGHT}{BOLD}{LOOP_WORDMARK}{WHITE}                                                        {GREEN_MEDIUM}║
+║   {GREEN_LIGHT}{BOLD}{AGENT_WORDMARK}{WHITE}                                                    {GREEN_MEDIUM}║
 ║                                                               ║
 ║   {GREEN_MEDIUM}AI-Powered Data Assistant                                   {GREEN_MEDIUM}║
 ║                                                               ║
@@ -356,7 +411,7 @@ BANNER_HEIGHT = BANNER.count("\n") + 2  # +2 for the "Powered by" line and extra
 
 
 def show_banner(splash: bool = False, splash_all: bool = False) -> None:
-    """Display theLoop welcome banner with optional animations.
+    """Display the Agent welcome banner with optional animations.
 
     Args:
         splash: If True, show Matrix rain animation before banner.

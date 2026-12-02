@@ -105,13 +105,19 @@ export default defineConfig(({ mode, command }) => {
 
   const isShowcaseVercelAiElements = target === 'showcase-vercel-ai-elements';
   const isExamples = target === 'examples';
-  const isExamples2 = target === 'examples2';
-  const isExamplesTarget = isExamples || isExamples2;
 
   const plugins = [
     react(),
     wasm(),
-    treatAsCommonjs(),
+    // Real UMD files under node_modules only: Vite's own pre-bundled chunks
+    // (node_modules/.vite*) are ESM already, and the plugin's `var define = false;`
+    // beside a bundled `function define` (d3-color, under mermaid) is a
+    // SyntaxError that stopped every page loading them (Pictures, since 2 November 2026).
+    treatAsCommonjs({
+      // The plugin's own default, written out: its options take both.
+      include: /node_modules\/.*\.[jt]sx?(\?.*)?$/,
+      exclude: [/node_modules\/\.vite/],
+    }),
     // JupyterLite asks the page for `/lite-service-worker.js` — the worker that
     // keeps a Pyodide kernel's filesystem and the JupyterLite contents in step.
     // `@datalayer/jupyter-react` ships it as TypeScript (`dist/lite-service-worker.ts`),
@@ -271,7 +277,7 @@ export default defineConfig(({ mode, command }) => {
     },
   ];
 
-  if (isExamplesTarget) {
+  if (isExamples) {
     plugins.unshift({
       name: 'html-transform',
       transformIndexHtml: {
@@ -285,24 +291,24 @@ export default defineConfig(({ mode, command }) => {
               )
               .replaceAll(
                 '%VITE_DATALAYER_RUNTIMES_URL%',
-                env.VITE_DATALAYER_RUNTIMES_URL || 'https://r1.datalayer.run',
+                env.VITE_DATALAYER_RUNTIMES_URL || 'https://run1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_AGENT_RUNTIMES_URL%',
                 env.VITE_DATALAYER_AGENT_RUNTIMES_URL ||
-                  'https://r1.datalayer.run',
+                  'https://run1.datalayer.run',
               )
               // One URL per service. In production they sit behind one gateway, so
               // they share a default; local dev overrides each to its own port so
               // http + ws both target local servers.
               .replaceAll(
                 '%VITE_DATALAYER_AI_AGENTS_URL%',
-                env.VITE_DATALAYER_AI_AGENTS_URL || 'https://r1.datalayer.run',
+                env.VITE_DATALAYER_AI_AGENTS_URL || 'https://run1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_AI_INFERENCE_URL%',
                 env.VITE_DATALAYER_AI_INFERENCE_URL ||
-                  'https://r1.datalayer.run',
+                  'https://run1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_MCP_SERVER_URL%',
@@ -311,56 +317,56 @@ export default defineConfig(({ mode, command }) => {
               )
               .replaceAll(
                 '%VITE_DATALAYER_IAM_URL%',
-                env.VITE_DATALAYER_IAM_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_IAM_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_LIBRARY_URL%',
-                env.VITE_DATALAYER_LIBRARY_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_LIBRARY_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_SPACER_URL%',
-                env.VITE_DATALAYER_SPACER_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_SPACER_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_OTEL_URL%',
                 env.VITE_DATALAYER_OTEL_URL ||
                   env.VITE_OTEL_IN_BASE_URL ||
                   env.VITE_OTEL_BASE_URL ||
-                  'https://prod1.datalayer.run',
+                  'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_GROWTH_URL%',
-                env.VITE_DATALAYER_GROWTH_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_GROWTH_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_SUCCESS_URL%',
-                env.VITE_DATALAYER_SUCCESS_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_SUCCESS_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_INBOUNDS_URL%',
                 env.VITE_DATALAYER_INBOUNDS_URL ||
-                  'https://prod1.datalayer.run',
+                  'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_SUPPORT_URL%',
-                env.VITE_DATALAYER_SUPPORT_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_SUPPORT_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_RUNTIMES_URL_WS%',
                 (
-                  env.VITE_DATALAYER_RUNTIMES_URL || 'https://r1.datalayer.run'
+                  env.VITE_DATALAYER_RUNTIMES_URL || 'https://run1.datalayer.run'
                 ).replace('http', 'ws'),
               )
               .replaceAll(
                 '%VITE_JUPYTER_SERVER_URL%',
                 env.VITE_JUPYTER_SERVER_URL ||
-                  `${env.VITE_DATALAYER_RUNTIMES_URL || 'https://r1.datalayer.run'}/api/jupyter-server`,
+                  `${env.VITE_DATALAYER_RUNTIMES_URL || 'https://run1.datalayer.run'}/api/jupyter-server`,
               )
               .replaceAll(
                 '%VITE_JUPYTER_SERVER_URL_WS%',
                 (
                   env.VITE_JUPYTER_SERVER_URL ||
-                  `${env.VITE_DATALAYER_RUNTIMES_URL || 'https://r1.datalayer.run'}/api/jupyter-server`
+                  `${env.VITE_DATALAYER_RUNTIMES_URL || 'https://run1.datalayer.run'}/api/jupyter-server`
                 ).replace('http', 'ws'),
               )
           );
@@ -375,10 +381,10 @@ export default defineConfig(({ mode, command }) => {
         open: '/html/index-showcase-vercel-ai-elements.html',
         fs: { strict: false, allow: ['..', '../..', '../../..'] },
       }
-    : isExamplesTarget
+    : isExamples
       ? {
           port: 3000,
-          open: isExamples2 ? '/html/examples2.html' : '/html/examples.html',
+          open: '/html/examples.html',
           fs: { strict: false, allow: ['..', '../..', '../../..'] },
         }
       : {
@@ -432,11 +438,8 @@ export default defineConfig(({ mode, command }) => {
       __dirname,
       'html/index-showcase-vercel-ai-elements.html',
     );
-  } else if (isExamplesTarget) {
-    build.rollupOptions.input = path.resolve(
-      __dirname,
-      isExamples2 ? 'html/examples2.html' : 'html/examples.html',
-    );
+  } else if (isExamples) {
+    build.rollupOptions.input = path.resolve(__dirname, 'html/examples.html');
   } else {
     build.rollupOptions.input = {
       main: path.resolve(__dirname, 'html/index.html'),
@@ -444,8 +447,10 @@ export default defineConfig(({ mode, command }) => {
       'agent-node': path.resolve(__dirname, 'html/agent-node.html'),
       'agent-notebook': path.resolve(__dirname, 'html/agent-notebook.html'),
       'agent-document': path.resolve(__dirname, 'html/agent-document.html'),
-      loop: path.resolve(__dirname, 'html/loop.html'),
-      'loop-example': path.resolve(__dirname, 'html/loop-example.html'),
+      'agent-workspace': path.resolve(__dirname, 'html/agent-workspace.html'),
+      'agent-example': path.resolve(__dirname, 'html/agent-example.html'),
+      // An agent's page at its address ({name}.web.<domain>, port 8768).
+      'agent-web': path.resolve(__dirname, 'html/agent-web.html'),
     };
   }
 
@@ -460,12 +465,11 @@ export default defineConfig(({ mode, command }) => {
       'react-is',
       // Hoisted to the workspace root, so Vite sees these as *linked* deps
       // and serves them file by file over @fs — @primer/react alone was 72
-      // waterfall requests standing between the Loop shell and its first
+      // waterfall requests standing between the Agent shell and its first
       // paint. Naming them here forces pre-bundling: one request each.
       '@primer/react',
       '@primer/react/experimental',
       '@primer/octicons-react',
-      '@primer/react-brand',
       'styled-components',
       '@jupyterlab/coreutils',
       '@jupyterlab/services',
@@ -487,6 +491,12 @@ export default defineConfig(({ mode, command }) => {
       define: {
         __dirname: JSON.stringify('/'),
         __filename: JSON.stringify('/index.js'),
+        // The page loads require.js for widgets fetched from a CDN, so a
+        // global AMD `define` exists; a UMD dependency (backbone, under
+        // @jupyter-widgets/base) would take its AMD branch and export nothing
+        // to the bundle — "Class extends value undefined" in NativeView.
+        // Pre-bundled, every UMD takes its CommonJS branch.
+        define: 'undefined',
       },
       loader: {
         '.whl': 'text',
@@ -588,15 +598,13 @@ export default defineConfig(({ mode, command }) => {
   // In dev mode (vite serve), use '/' so pages are accessible without the prefix.
   const isServe = command === 'serve';
   const base =
-    isShowcaseVercelAiElements || isExamplesTarget || isServe
-      ? '/'
-      : '/static/';
+    isShowcaseVercelAiElements || isExamples || isServe ? '/' : '/static/';
 
   return {
     base,
     plugins,
     root: '.',
-    publicDir: isExamplesTarget ? false : 'public',
+    publicDir: isExamples ? false : 'public',
     define: {
       global: 'globalThis',
       __webpack_public_path__: '""',
@@ -628,7 +636,6 @@ export default defineConfig(({ mode, command }) => {
         'react',
         'react-dom',
         '@primer/react',
-        '@primer/react-brand',
         '@primer/octicons-react',
         'styled-components',
       ],
@@ -643,24 +650,6 @@ export default defineConfig(({ mode, command }) => {
           : []),
         { find: '@', replacement: path.resolve(__dirname, './src') },
         { find: /^~(.*)$/, replacement: '$1' },
-        // primer-addons Box (styled-components) forwards `sx` to DOM in the
-        // current linked setup. Route Box module to a shim backed by
-        // @primer/react Box so `sx` is consumed instead of rendered as an
-        // attribute (e.g. sx="[object Object]").
-        {
-          find: /@datalayer\/primer-addons\/lib\/components\/box\/Box(\.js)?$/,
-          replacement: path.resolve(
-            __dirname,
-            './src/shims/primerAddonsBox.tsx',
-          ),
-        },
-        {
-          find: /\/src\/tech\/primer\/addons\/lib\/components\/box\/Box\.js$/,
-          replacement: path.resolve(
-            __dirname,
-            './src/shims/primerAddonsBox.tsx',
-          ),
-        },
         // json5 v2 ESM default export may not expose named exports expected by
         // @datalayer/jupyter-react; route through a shim that re-exports
         // parse/stringify explicitly.

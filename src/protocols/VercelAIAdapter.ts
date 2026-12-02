@@ -52,11 +52,9 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
   /**
    * Every in-flight request's abort controller, not just the newest.
    *
-   * `abortController` is a single field that each request overwrites, and each
-   * request's `finally` used to clear it unconditionally — so a request that
-   * finished just after a newer one started would null the newer one's handle,
-   * and a subsequent stop had nothing left to abort. The stream carried on and
-   * the transcript went on typing itself after the reader had asked it not to.
+   * `abortController` is a single field that each request overwrites: a
+   * request that finishes just after a newer one started must not null the
+   * newer one's handle, or a stop has nothing left to abort.
    */
   private inFlight = new Set<AbortController>();
 
@@ -167,9 +165,7 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
 
       const response = await fetch(terminateUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.buildHeaders(),
         body: JSON.stringify({
           request_id: requestId || this.currentRequestId,
         }),
@@ -255,6 +251,7 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
         id: string;
         role: string;
         parts: Array<Record<string, unknown>>;
+        metadata?: Record<string, unknown>;
       }>;
 
       if (options?._vercelMessages) {
@@ -299,6 +296,11 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
             id: msg.id,
             role: msg.role,
             parts,
+            // How a message was heard, when it was said:
+            // the runtime keeps the turn marked spoken.
+            ...(msg.role === 'user' && msg.metadata?.input === 'voice'
+              ? { metadata: msg.metadata }
+              : {}),
           };
         });
 
@@ -815,6 +817,18 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
                     timestamp: new Date(),
                   });
                 }
+              } else if (
+                typeof event.type === 'string' &&
+                event.type.startsWith('data-')
+              ) {
+                // What the server says besides the conversation's text, as
+                // AG-UI's custom events say it: `data-voice.say`, a line the
+                // agent says aloud, and `data-voice.settings`.
+                this.emit({
+                  type: 'activity',
+                  activity: { type: event.type, data: event.data },
+                  timestamp: new Date(),
+                });
               }
             } catch (parseError) {
               console.error(

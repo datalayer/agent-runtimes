@@ -337,7 +337,7 @@ export async function deleteClientRegistration(
 export async function getOrCreateDynamicClient(
   issuerUrl: string,
   options: {
-    /** Application name */
+    /** Agent name */
     clientName?: string;
     /** Redirect URIs */
     redirectUris: string[];

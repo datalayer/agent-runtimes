@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Tests for the A2A binding (PLAN_ORCHESTRATOR.md, sections 7.1, O0-06).
+"""Tests for the A2A binding.
 
 A worker that has never heard of Datalayer runs an execution to completion,
 its artifacts are registered, the parent's ``agent.subagent`` events keep
@@ -230,8 +230,39 @@ class TestDelegation:
         assert provenance.attempt_id == attempt.attempt_id
 
     @pytest.mark.asyncio
+    async def test_a_completed_seat_task_leaves_its_session_on_the_attempt(
+        self, monkeypatch
+    ):
+        # The seat's agent session, on the completed status, is the
+        # attempt's — what the run swaps, clones and exports.
+        ended = (
+            "status",
+            {
+                "taskId": "task-1",
+                "state": "completed",
+                "metadata": {
+                    "datalayer": {
+                        "session": {
+                            "uid": "s-seat",
+                            "seat": "coder",
+                            "executionId": "exec_1",
+                        }
+                    }
+                },
+            },
+        )
+        _relay(monkeypatch, [*GOOD_RUN[:-1], ended])
+        _no_task_lookup(monkeypatch)
+        store = InMemoryExecutionStore()
+
+        execution, _, _ = await _dispatch(A2AWorkerAdapter(), store)
+
+        (attempt,) = await store.attempts(execution.execution_id)
+        assert attempt.session_id == "s-seat"
+
+    @pytest.mark.asyncio
     async def test_the_attempt_keeps_what_the_worker_says_it_spent(self, monkeypatch):
-        # O2-10: the status that ends the task says what the task spent.
+        # The status that ends the task says what the task spent.
         spent = {
             "inputTokens": 1200,
             "outputTokens": 340,
@@ -351,7 +382,7 @@ class TestDelegation:
 
     @pytest.mark.asyncio
     async def test_the_reduced_guarantees_land_on_the_execution(self, monkeypatch):
-        """19.8, decision 5: the reduction is reported, not hidden."""
+        """The reduction is reported, not hidden."""
         _relay(monkeypatch, GOOD_RUN)
         _no_task_lookup(monkeypatch)
         store = InMemoryExecutionStore()
@@ -459,7 +490,7 @@ class TestEndings:
 class TestRecoveryAndCancellation:
     @pytest.mark.asyncio
     async def test_re_attaching_reports_where_the_task_stands(self, monkeypatch):
-        """Conformance scenario 4, on the polling decision 5 allows.
+        """Conformance scenario 4, on the polling the design allows.
 
         The first look is progress, not a state change: an execution that
         was running before the disconnect is still running, and saying so
@@ -521,11 +552,9 @@ class TestRecoveryAndCancellation:
     async def test_a_dropped_stream_reattaches_instead_of_failing_outright(
         self, monkeypatch
     ):
-        """A live infra finding, 2026-09-14: a worker genuinely working had its
-        stream's connection closed by something between it and the control
-        plane, well before it finished — and the step reported a fabricated
-        `worker_unreachable` for what a `tasks/get` moments later would have
-        shown was still running. `dispatch` must not trust a broken stream
+        """A worker working for minutes may have its stream's connection closed
+        by something between it and the control plane, well before it
+        finishes. `dispatch` must not trust a broken stream
         over a fresh poll when it has not yet seen a real ending.
 
         The polling mock answers 'working' once, then 'completed' — a

@@ -37,7 +37,7 @@ import type { Protocol, Suggestion } from '../types';
  * Props for {@link AgentRuntimeChat}.
  */
 export interface AgentRuntimeChatProps {
-  /** Agentspec id to launch, e.g. `example-analyze-excel-spreadsheet`. */
+  /** Agentspec id to launch, e.g. `spreadsheet-analyst`. */
   agentSpecId: string;
   /** Human-friendly title shown in the chat header. */
   title?: string;
@@ -258,14 +258,12 @@ export function AgentRuntimeChat({
   if (launchingError) {
     return (
       <Box
-        sx={{
-          p: 3,
-          borderRadius: 2,
-          border: '1px solid',
-          borderColor: 'danger.emphasis',
-          bg: 'danger.subtle',
-          color: 'danger.fg',
-        }}
+        p={3}
+        borderRadius={2}
+        border="1px solid"
+        borderColor="danger.emphasis"
+        bg="danger.subtle"
+        color="danger.fg"
       >
         <Text sx={{ fontWeight: 600 }}>Failed to launch the agent</Text>
         <Text sx={{ display: 'block', mt: 1, fontSize: 1 }}>

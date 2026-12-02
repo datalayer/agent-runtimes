@@ -2,20 +2,20 @@
   "agentspecs": [
     {
       "experiment_names": [
-        "jupyter-data-analyst"
+        "data-analyst"
       ],
       "experiments": 1,
-      "id": "jupyter-data-analyst",
-      "name": "jupyter-data-analyst",
+      "id": "data-analyst",
+      "name": "data-analyst",
       "runs": 3
     },
     {
       "experiment_names": [
-        "example-evals"
+        "text-normalizer"
       ],
       "experiments": 1,
-      "id": "example-evals",
-      "name": "example-evals",
+      "id": "text-normalizer",
+      "name": "text-normalizer",
       "runs": 2
     }
   ],
@@ -151,8 +151,8 @@
   ],
   "experiments": [
     {
-      "agent_spec_id": "jupyter-data-analyst",
-      "agent_spec_name": "jupyter-data-analyst",
+      "agent_spec_id": "data-analyst",
+      "agent_spec_name": "data-analyst",
       "baseline_pass_rate": 0.5,
       "consecutive_comparisons": [
         {
@@ -313,7 +313,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "jupyter-data-analyst",
+            "agent_spec_id": "data-analyst",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -464,7 +464,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "jupyter-data-analyst",
+            "agent_spec_id": "data-analyst",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -492,7 +492,7 @@
         "run-1-2"
       ],
       "mean_pass_rate": 0.6666666666666666,
-      "name": "jupyter-data-analyst",
+      "name": "data-analyst",
       "report_analyses": [
         {
           "kind": "scalar",
@@ -737,7 +737,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "jupyter-data-analyst",
+            "agent_spec_id": "data-analyst",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -888,7 +888,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "jupyter-data-analyst",
+            "agent_spec_id": "data-analyst",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -1039,7 +1039,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "jupyter-data-analyst",
+            "agent_spec_id": "data-analyst",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -1062,8 +1062,8 @@
       "stddev_pass_rate": 0.13608276348795434
     },
     {
-      "agent_spec_id": "example-evals",
-      "agent_spec_name": "example-evals",
+      "agent_spec_id": "text-normalizer",
+      "agent_spec_name": "text-normalizer",
       "baseline_pass_rate": 0.5,
       "consecutive_comparisons": [
         {
@@ -1215,7 +1215,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "example-evals",
+            "agent_spec_id": "text-normalizer",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -1366,7 +1366,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "example-evals",
+            "agent_spec_id": "text-normalizer",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -1394,7 +1394,7 @@
         "run-2-1"
       ],
       "mean_pass_rate": 0.41666666666666663,
-      "name": "example-evals",
+      "name": "text-normalizer",
       "report_analyses": [
         {
           "kind": "scalar",
@@ -1624,7 +1624,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "example-evals",
+            "agent_spec_id": "text-normalizer",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -1775,7 +1775,7 @@
           },
           "status": "completed",
           "summary": {
-            "agent_spec_id": "example-evals",
+            "agent_spec_id": "text-normalizer",
             "execution_target": "cloud",
             "launch_source": "datalayer-core",
             "run_mode": "batch"
@@ -1823,13 +1823,13 @@
       "name": "Experiment Latest/Baseline",
       "rows": [
         [
-          "jupyter-data-analyst",
+          "data-analyst",
           0.8333333333333334,
           0.5,
           0.33333333333333337
         ],
         [
-          "example-evals",
+          "text-normalizer",
           0.3333333333333333,
           0.5,
           -0.16666666666666669
@@ -1840,8 +1840,8 @@
       "kind": "line",
       "name": "Latest Pass Rate By Experiment",
       "x": [
-        "jupyter-data-analyst",
-        "example-evals"
+        "data-analyst",
+        "text-normalizer"
       ],
       "y": [
         0.8333333333333334,
@@ -1860,8 +1860,8 @@
       "kind": "heatmap",
       "name": "Recent Runs",
       "rows": [
-        "jupyter-data-analyst",
-        "example-evals"
+        "data-analyst",
+        "text-normalizer"
       ],
       "values": [
         [
@@ -1888,16 +1888,16 @@
       "name": "Pairwise Deltas",
       "pairs": [
         {
-          "baseline": "example-evals",
+          "baseline": "text-normalizer",
           "baseline_pass_rate": 0.3333333333333333,
-          "candidate": "jupyter-data-analyst",
+          "candidate": "data-analyst",
           "candidate_pass_rate": 0.8333333333333334,
           "delta_pass_rate": 0.5
         },
         {
-          "baseline": "jupyter-data-analyst",
+          "baseline": "data-analyst",
           "baseline_pass_rate": 0.8333333333333334,
-          "candidate": "example-evals",
+          "candidate": "text-normalizer",
           "candidate_pass_rate": 0.3333333333333333,
           "delta_pass_rate": -0.5
         }

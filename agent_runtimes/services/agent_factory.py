@@ -13,6 +13,8 @@ import os
 from pathlib import Path
 from typing import Any, Callable, cast
 
+from agent_runtimes.mcp.env_expansion import expand_env_vars
+
 logger = logging.getLogger(__name__)
 
 
@@ -317,7 +319,8 @@ def create_codemode_toolset(
         enable_discovery_tools: Whether to enable discovery tools (default: True)
         sandbox_variant: Sandbox variant — 'eval', 'jupyter-server', or a
             provider: 'docker', 'datalayer', 'google-colab', 'kaggle',
-            'monty', 'modal', 'daytona', 'cloudflare', 'coreweave', 'e2b'.
+            'monty', 'modal', 'daytona', 'cloudflare', 'coreweave', 'e2b',
+            'agentcore'.
             If None, reads from the CodeSandboxManager's current config.
 
     Returns:
@@ -363,28 +366,62 @@ def create_codemode_toolset(
 
             # Add any custom env from mcp_server.env (with expansion)
             if mcp_server.env:
-                import re
-
                 for env_key, env_value in mcp_server.env.items():
                     # Expand ${VAR} syntax
                     if isinstance(env_value, str) and "${" in env_value:
-                        pattern = r"\$\{([^}]+)\}"
-
-                        def replace(match: re.Match[str]) -> str:
-                            var_name = match.group(1)
-                            return os.environ.get(var_name, "")
-
-                        expanded_value = re.sub(pattern, replace, env_value)
-                        server_env[env_key] = expanded_value
+                        server_env[env_key] = expand_env_vars(env_value)
                     else:
                         server_env[env_key] = env_value
 
+            # A server the pod's Jupyter container runs (linkedin on the Alpine
+            # image, agent_runtimes.mcp.jupyter_host) is reached where it
+            # listens: its command cannot run here.
+            from agent_runtimes.mcp.jupyter_host import hosted_url
+
+            hosted = hosted_url(mcp_server.id)
+            if hosted:
+                from agent_runtimes.guardrails.read_only_tools import (
+                    note_codemode_config,
+                )
+
+                note_codemode_config(normalized_name, hosted, "", [])
+                registry.add_server(
+                    MCPServerConfig(
+                        name=normalized_name,
+                        url=hosted,
+                        command="",
+                        args=[],
+                        env={},
+                        enabled=mcp_server.enabled,
+                    )
+                )
+                logger.info(
+                    f"Added MCP server to codemode registry: {normalized_name} "
+                    "(in the Jupyter container)"
+                )
+                continue
+
+            from agent_runtimes.guardrails.read_only_tools import note_codemode_config
+
+            codemode_url = mcp_server.url if mcp_server.transport == "http" else ""
+            codemode_args = [
+                expand_env_vars(a) if isinstance(a, str) else a
+                for a in (mcp_server.args or [])
+            ]
+            if codemode_url or mcp_server.command:
+                note_codemode_config(
+                    normalized_name,
+                    codemode_url,
+                    mcp_server.command or "",
+                    codemode_args,
+                )
             registry.add_server(
                 MCPServerConfig(
                     name=normalized_name,
-                    url=mcp_server.url if mcp_server.transport == "http" else "",
+                    url=codemode_url,
                     command=mcp_server.command or "",
-                    args=mcp_server.args or [],
+                    # ${VAR} and ${VAR:-default}, as the lifecycle manager expands them.
+                    args=codemode_args,
                     env=server_env,
                     enabled=mcp_server.enabled,
                 )
@@ -502,7 +539,7 @@ def create_shared_sandbox(
     all consumers automatically use the new sandbox.
 
     Args:
-        jupyter_sandbox_url: Optional Jupyter server URL (with token)
+        jupyter_sandbox_url: Optional Jupyter server URL (its token is JUPYTER_TOKEN's)
         variant: The variant the caller settled on. Without it this function
             configured ``eval`` and nothing else, so an agent that asked for
             Kaggle, Modal, Daytona, E2B, CoreWeave or Cloudflare had its
@@ -752,7 +789,14 @@ def wire_skills_into_codemode(
 
     # --- 1. Generate skill bindings -------------------------------------------
     codegen = getattr(executor, "_codegen", None)
-    discovered = getattr(skills_toolset, "_discovered_skills", {})
+    # The skills offered now: one without the environment it needs is kept out
+    # of the toolset (agent-skills 1.5.0), and gets no binding either.
+    active_skills = getattr(skills_toolset, "get_active_skills", None)
+    discovered = (
+        active_skills()
+        if callable(active_skills)
+        else getattr(skills_toolset, "_discovered_skills", {})
+    )
     skills_metadata: list[dict[str, Any]] = []
 
     if codegen is not None and discovered:

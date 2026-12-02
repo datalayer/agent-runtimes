@@ -122,7 +122,6 @@ export {
   useAgentRuntimes,
   type AgentRuntimeConnectionOptions,
   type AgentRuntimeVariant,
-  type RuntimeCreationTarget,
   type UseAgentOptions,
   type UseAgentReturn,
 } from './useAgentRuntimes';
@@ -196,6 +195,18 @@ export {
   type AgentLifecycleReturn,
 } from './useCheckpoints';
 
+// One agent's sessions beside its chat: the live ones, the ended ones, the current one kept per agent.
+export {
+  AGENT_SESSIONS_WORDS,
+  CURRENT_SESSION_KEY_PREFIX,
+  currentSessionKey,
+  useAgentSessions,
+  type AgentSessions,
+  type CurrentSessionStore,
+  type SessionTranscript,
+  type UseAgentSessionsOptions,
+} from './useAgentSessions';
+
 export {
   useToolApprovals,
   useToolApprovalsQuery,
@@ -238,13 +249,7 @@ export {
   type ProjectData,
 } from './useProjects';
 
-export {
-  useOtelTotalTokens,
-  fetchOtelTotalTokens,
-  fetchOtelMetricTotal,
-  fetchOtelMetricRows,
-  toMetricValue,
-} from './useMonitoring';
+export { fetchOtelMetricRows, toMetricValue } from './useMonitoring';
 
 // Global top progress bar: a single shared store + a convenience hook so any
 // view can drive the one app-wide progress bar.

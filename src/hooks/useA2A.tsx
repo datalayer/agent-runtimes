@@ -20,7 +20,36 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AgentCard, Task, TextPart } from '@a2a-js/sdk';
+import { runtimeAuthHeaders } from './ownRoutes';
+import { useLatestRef } from './runtimeAuth';
+
+/**
+ * The A2A objects this hook reads, as the JSON it receives (the 0.3 wire it
+ * was written against). Not the SDK's types: `@a2a-js/sdk` 1.x types are the
+ * 1.0 protobuf shapes, which `runtimes/browser/a2aPeer` uses with the SDK's
+ * own client.
+ */
+export interface A2AWireTextPart {
+  kind: 'text';
+  text: string;
+}
+export type A2AWirePart = A2AWireTextPart | { kind: string; text?: string };
+export interface A2AWireTask {
+  id: string;
+  contextId: string;
+  status: { state: string; message?: { parts?: A2AWirePart[] } };
+  artifacts?: { parts?: A2AWirePart[] }[];
+}
+export interface A2AWireAgentCard {
+  name: string;
+  description?: string;
+  capabilities?: { streaming?: boolean };
+  [key: string]: unknown;
+}
+
+type AgentCard = A2AWireAgentCard;
+type Task = A2AWireTask;
+type TextPart = A2AWireTextPart;
 
 export interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -39,6 +68,11 @@ export interface UseA2AOptions {
    * Agent ID to use (default: 'demo-agent')
    */
   agentId?: string;
+  /**
+   * The caller's token, sent as `Authorization: Bearer`. A page on the
+   * runtime's machine needs none.
+   */
+  authToken?: string;
   /**
    * Whether to use streaming (default: true)
    */
@@ -113,6 +147,7 @@ export function useA2A(options: UseA2AOptions = {}): UseA2AReturn {
     onMessageReceived,
     onTaskStatusChange,
     onError,
+    authToken,
   } = options;
 
   const [isConnected, setIsConnected] = useState(false);
@@ -139,24 +174,40 @@ export function useA2A(options: UseA2AOptions = {}): UseA2AReturn {
     return requestIdRef.current;
   }, []);
 
+  // The token as it stands when each request is sent: a send polls its task
+  // for up to a minute, and a token renewed meanwhile is the one that goes.
+  const authTokenRef = useLatestRef(authToken);
+  const cardAttemptRef = useRef(0);
+
   // Connect to agent (fetch agent card)
   const connect = useCallback(async () => {
+    // Only the latest card request says whether the agent is reached: one
+    // made before a token was given may answer after it, refused.
+    const attempt = ++cardAttemptRef.current;
     try {
       setError(null);
-      const response = await fetch(agentCardUrl);
+      const response = await fetch(agentCardUrl, {
+        headers: runtimeAuthHeaders(authTokenRef.current),
+      });
       if (!response.ok) {
         throw new Error(`Failed to fetch agent card: ${response.statusText}`);
       }
       const card = (await response.json()) as AgentCard;
+      if (attempt !== cardAttemptRef.current) {
+        return;
+      }
       setAgentCard(card);
       setIsConnected(true);
     } catch (e) {
+      if (attempt !== cardAttemptRef.current) {
+        return;
+      }
       const err = e instanceof Error ? e : new Error(String(e));
       setError(err);
       setIsConnected(false);
       onError?.(err);
     }
-  }, [agentCardUrl, onError]);
+  }, [agentCardUrl, authTokenRef, onError]);
 
   // Disconnect
   const disconnect = useCallback(() => {
@@ -216,6 +267,7 @@ export function useA2A(options: UseA2AOptions = {}): UseA2AReturn {
       isConnected,
       streaming,
       agentCard,
+      authToken,
       generateRequestId,
       onMessageSent,
       onError,
@@ -232,6 +284,7 @@ export function useA2A(options: UseA2AOptions = {}): UseA2AReturn {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...runtimeAuthHeaders(authTokenRef.current),
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
@@ -283,6 +336,7 @@ export function useA2A(options: UseA2AOptions = {}): UseA2AReturn {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...runtimeAuthHeaders(authTokenRef.current),
         },
         body: JSON.stringify({
           jsonrpc: '2.0',
@@ -373,6 +427,7 @@ export function useA2A(options: UseA2AOptions = {}): UseA2AReturn {
       headers: {
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
+        ...runtimeAuthHeaders(authTokenRef.current),
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
@@ -473,6 +528,21 @@ export function useA2A(options: UseA2AOptions = {}): UseA2AReturn {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoConnect]);
+
+  // A token given after the card was refused (before sign-in): ask again.
+  const connectRef = useLatestRef(connect);
+  const isConnectedRef = useLatestRef(isConnected);
+  const firstTokenRef = useRef(true);
+  useEffect(() => {
+    if (firstTokenRef.current) {
+      firstTokenRef.current = false;
+      return;
+    }
+    if (autoConnect && authToken && !isConnectedRef.current) {
+      void connectRef.current();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authToken]);
 
   return {
     isConnected,

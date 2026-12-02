@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-DEFAULT_AI_AGENTS_BASE_URL = "https://r1.datalayer.run"
+DEFAULT_AI_AGENTS_BASE_URL = "https://run1.datalayer.run"
 
 
 def _auth_headers(token: str) -> dict[str, str]:
@@ -27,7 +27,7 @@ def _auth_headers(token: str) -> dict[str, str]:
 
 
 def _agent_events_url(base_url: str, agent_id: str) -> str:
-    return f"{base_url.rstrip('/')}/api/ai-agents/v1/agents/{agent_id}/events"
+    return f"{base_url.rstrip('/')}/api/ai-agents/v1/runtime-agents/{agent_id}/events"
 
 
 def create_event(

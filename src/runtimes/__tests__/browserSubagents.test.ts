@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 
 import { STOPPED, subagentTools } from '../browser/subagents';
 
-const INFERENCE_URL = 'https://prod1.example';
+const INFERENCE_URL = 'https://core1.example';
 
 /** One non-streaming chat completion, as the inference service answers. */
 function completion(text: string): Response {

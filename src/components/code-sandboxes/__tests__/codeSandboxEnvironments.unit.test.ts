@@ -4,7 +4,7 @@
  */
 
 /**
- * What the environment dropdown offers, and what it refuses (PLAN_ENV.md, E1-19).
+ * What the environment dropdown offers, and what it refuses.
  *
  * The rules live in a module of their own so they can be read without a DOM,
  * and so the launcher and the picker cannot disagree about the same entry.
@@ -105,7 +105,7 @@ describe('which group an entry reads under', () => {
 
   it('lists a published environment reached through the Library on its own', () => {
     /* A published environment is offered where a reader who came from its
-       public page looks for it, whoever owns it (D-12, E2-16). */
+       public page looks for it, whoever owns it. */
     expect(codeSandboxEnvironmentGroupOf(library(), VIEWER)).toBe('library');
     expect(
       codeSandboxEnvironmentGroupOf(library({ owner: '01OTHER' }), {
@@ -141,6 +141,23 @@ describe('what can be launched from here', () => {
     expect(isCodeSandboxEnvironmentLaunchable(platform())).toBe(true);
   });
 
+  it('keeps a platform entry its definition disables behind the toggle', () => {
+    /* Kaggle and Daytona GPU: kept and listed, offered disabled, never the
+       entry a launcher opens on. */
+    const kaggle = platform({
+      name: 'kaggle-cpu',
+      owner: 'kaggle',
+      disabled: true,
+    });
+    expect(isCodeSandboxEnvironmentLaunchable(kaggle)).toBe(false);
+    expect(codeSandboxEnvironmentOption(kaggle, VIEWER).disabled).toBe(true);
+    expect(codeSandboxEnvironmentBuildHref(kaggle)).toBeUndefined();
+    const python = platform();
+    expect(firstLaunchableCodeSandboxEnvironment([kaggle, python])).toBe(
+      python,
+    );
+  });
+
   it('refuses a user environment with nothing promoted', () => {
     expect(
       isCodeSandboxEnvironmentLaunchable(mine({ promotedVersion: undefined })),
@@ -167,8 +184,8 @@ describe('what can be launched from here', () => {
   });
 
   it('believes a listing that says nothing about artifacts', () => {
-    /* An older Runtimes is not second-guessed: the entry stays offered and the
-       platform refuses it if it must, as it did before. */
+    /* A listing that says nothing about artifacts is not second-guessed: the
+       entry stays offered and the platform refuses it if it must. */
     const older = mine({ availableVariants: undefined });
     expect(isCodeSandboxEnvironmentLaunchable(older)).toBe(true);
   });
@@ -206,7 +223,7 @@ describe('the order the dropdown reads in', () => {
   });
 });
 
-describe('a publication offered to a stranger (E2-19)', () => {
+describe('a publication offered to a stranger', () => {
   const publication = (
     changes: Partial<IEnvironmentPublicationRecord> = {},
   ): IEnvironmentPublicationRecord =>

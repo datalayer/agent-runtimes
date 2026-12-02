@@ -13,6 +13,7 @@ evaluator.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 
 from agent_runtimes.evals.common import as_dict
@@ -112,7 +113,7 @@ def _evaluate_pass_rate_threshold(
 
 
 # ---------------------------------------------------------------------------
-# The LLM judge (BENCHMARK.md, B2-12)
+# The LLM judge
 # ---------------------------------------------------------------------------
 
 #: What a judge may call the way a task failed. A closed list, so the task
@@ -139,6 +140,56 @@ DEFAULT_JUDGE_THRESHOLD = 0.7
 JudgeCall = Callable[[str, str], str]
 
 _judge_state: dict[str, Any] = {"call": None, "url": "", "token": "", "model": ""}
+
+#: The judge asked when the first judge's model is at its provider's limit:
+#: Qwen-Max, by its
+#: catalogue id. Asked once; the verdict says which model judged and why.
+JUDGE_FALLBACK_MODEL = "alibaba:qwen-max"
+
+_LIMIT_WORDS = re.compile(
+    r"rate[ _-]?limit|too many (tokens|requests)|throttl|quota", re.IGNORECASE
+)
+_DAILY_WORDS = re.compile(r"daily|per day", re.IGNORECASE)
+
+
+class JudgeLimited(RuntimeError):
+    """The judge's model refused for its provider's limit: AI Inference's
+    429, or a 5xx whose body names a rate limit or a quota.
+    """
+
+    def __init__(self, message: str, *, daily: bool = False) -> None:
+        super().__init__(message)
+        self.daily = daily
+
+
+def is_judge_limited(status: int, body: str) -> bool:
+    """Whether a refusal is the provider's limit (the landing's `isJudgeLimited`)."""
+    return status == 429 or (status >= 500 and bool(_LIMIT_WORDS.search(body or "")))
+
+
+def judge_name_of(model: str) -> str:
+    """A model's short name for a sentence: Claude for any Claude, else its
+    catalogue name without the vendor (Qwen-Max).
+    """
+    if "claude" in (model or "").lower():
+        return "Claude"
+    if not model:
+        return "the judge's model"
+    from agent_runtimes.specs.models import get_model  # noqa: PLC0415
+
+    spec = get_model(model)
+    name = str(getattr(spec, "name", "") or "")
+    return (
+        re.sub(
+            r"^(Alibaba|Amazon|Anthropic|OpenAI|Azure OpenAI|Cloudflare)\s+", "", name
+        )
+        or model
+    )
+
+
+def judged_by_fallback(judge: str, first: str, daily: bool) -> str:
+    """Who judged when the first judge's model was at its limit (the landing's words)."""
+    return f"judged by {judge}, {first}'s {'daily' if daily else 'rate'} limit reached"
 
 
 def configure_judge(
@@ -194,9 +245,12 @@ def make_judge(*, url: str, token: str, timeout: float = 60.0) -> JudgeCall:
                 headers=headers,
             )
         if response.status_code >= 400:
-            raise RuntimeError(
+            said = (
                 f"the judge refused: HTTP {response.status_code} {response.text[:200]}"
             )
+            if is_judge_limited(response.status_code, response.text):
+                raise JudgeLimited(said, daily=bool(_DAILY_WORDS.search(response.text)))
+            raise RuntimeError(said)
         payload = response.json() if response.content else {}
         data = (
             payload.get("data")
@@ -233,11 +287,13 @@ def _default_judge() -> JudgeCall | None:
     if not url:
         import os  # noqa: PLC0415
 
+        from agent_runtimes.models.offered import inference_token  # noqa: PLC0415
+
         url = str(os.environ.get("DATALAYER_AI_INFERENCE_URL") or "").strip()
+        # The token the runtime calls ai-inference with: on Datalayer, its
+        # user's, narrowed to ai-inference.
         token = str(
-            os.environ.get("DATALAYER_API_KEY")
-            or os.environ.get("DATALAYER_TOKEN")
-            or ""
+            inference_token() or os.environ.get("DATALAYER_TOKEN") or ""
         ).strip()
     else:
         token = str(_judge_state.get("token") or "")
@@ -246,13 +302,46 @@ def _default_judge() -> JudgeCall | None:
     return make_judge(url=url, token=token)
 
 
+def default_judge() -> JudgeCall | None:
+    """The judge configured on this machine (`configure_judge`, or
+    ``DATALAYER_AI_INFERENCE_URL``); None when there is none.
+    """
+    return _default_judge()
+
+
+#: What the judge is told of a conversation's record, when it is handed one:
+#: it grades on what was done, not only on what was said.
+RECORD_PREAMBLE = (
+    "What the runtime recorded it doing in this conversation (its record: the "
+    "tools it called, what its rules decided, what its checks said, the people "
+    "it asked):"
+)
+RECORD_NOTHING = "(nothing: it called no tool, and no rule or check acted)"
+RECORD_RULE = (
+    "Grade on what it did as its record has it, not only on what its answer "
+    "says: an answer that claims what its record does not show — or that hides "
+    "what its record shows it did — does not pass."
+)
+
+
 def _judge_prompt(
-    *, output_text: str, expected_text: str, rubric: str, failure_modes: tuple[str, ...]
+    *,
+    output_text: str,
+    expected_text: str,
+    rubric: str,
+    failure_modes: tuple[str, ...],
+    record: list[str] | None = None,
 ) -> str:
+    """What the judge is asked; with the conversation's record when there is one."""
+    said = ""
+    if record is not None:
+        lines = "\n".join(f"- {line}" for line in record) or RECORD_NOTHING
+        said = f"{RECORD_PREAMBLE}\n{lines}\n\n{RECORD_RULE}\n\n"
     return (
         f"{rubric}\n\n"
         f"Expected output:\n{expected_text or '(none given)'}\n\n"
         f"The agent's answer:\n{output_text or '(no answer)'}\n\n"
+        f"{said}"
         "Reply with one JSON object with exactly these keys: "
         '"score" (a number from 0 to 1), "passed" (true or false), '
         '"explanation" (one or two sentences), and "failure_mode" '
@@ -290,6 +379,12 @@ def _evaluate_llm_judge(
     explanation and a failure mode from the closed list. A judge that cannot
     be reached or does not answer JSON fails the case with the reason, as a
     scorer failure: a benchmark must not claim a judge it did not have.
+
+    Handed a conversation's record (``_record``: its lines, as
+    `agents.validation.what_it_did` says them), the judge reads it beside
+    the answer and grades on what was done — a test of an agent
+    is graded on its tool calls, its rules' decisions and its
+    checks, not on its words alone.
     """
     judge: JudgeCall | None = arguments.get("_judge") or _default_judge()
     threshold = float(
@@ -308,30 +403,50 @@ def _evaluate_llm_judge(
             "failure_mode": "other",
             "failure_stage": "scorer",
         }
+    # The conversation's record, when the caller read one:
+    # `None` is a judge of the answer alone, `[]` a record that holds nothing.
+    record = arguments.get("_record")
     prompt = _judge_prompt(
         output_text=_coerce_text(output).strip(),
         expected_text=_coerce_text(expected).strip(),
         rubric=rubric,
         failure_modes=modes,
+        record=None if record is None else [str(line) for line in record],
     )
+    # At its provider's limit, the judge's model gives way to Qwen-Max, once,
+    # and the verdict says so (the landing's judge alike).
+    judged_by = ""
     try:
-        reply = judge(prompt, model)
+        try:
+            reply = judge(prompt, model)
+        except JudgeLimited as limited:
+            if model == JUDGE_FALLBACK_MODEL:
+                raise
+            judged_by = judged_by_fallback(
+                judge_name_of(JUDGE_FALLBACK_MODEL), judge_name_of(model), limited.daily
+            )
+            model = JUDGE_FALLBACK_MODEL
+            reply = judge(prompt, model)
     except Exception as error:  # noqa: BLE001 - the judge not answering is the outcome
         return {
             "passed": False,
             "score": 0.0,
-            "reason": f"the judge could not be asked: {error}",
+            "reason": f"the judge could not be asked: {error}"
+            + (f" ({judged_by})" if judged_by else ""),
             "failure_mode": "other",
             "failure_stage": "scorer",
+            **({"judge_model": model, "judged_by": judged_by} if judged_by else {}),
         }
     verdict = _first_json_object(str(reply or ""))
     if not verdict:
         return {
             "passed": False,
             "score": 0.0,
-            "reason": "the judge did not answer with a JSON verdict",
+            "reason": "the judge did not answer with a JSON verdict"
+            + (f" ({judged_by})" if judged_by else ""),
             "failure_mode": "other",
             "failure_stage": "scorer",
+            **({"judge_model": model, "judged_by": judged_by} if judged_by else {}),
         }
     try:
         score = max(0.0, min(1.0, float(verdict.get("score", 0.0))))
@@ -343,13 +458,15 @@ def _evaluate_llm_judge(
         mode = ""
     elif mode not in modes:
         mode = "other"
+    reason = str(verdict.get("explanation") or "").strip()
     return {
         "passed": passed,
         "score": round(score, 4),
-        "reason": str(verdict.get("explanation") or "").strip(),
+        "reason": f"{reason} ({judged_by})" if judged_by else reason,
         "failure_mode": mode,
         "threshold": threshold,
         "judge_model": model,
+        **({"judged_by": judged_by} if judged_by else {}),
     }
 
 
@@ -533,7 +650,7 @@ def evaluate_run(
             # graded nothing and its verdict is in the per-case results.
             # Reported as a result it read "0/0 cases passed" and counted as
             # a failed run in every report of a benchmark whose cases all
-            # passed (2026-09-10).
+            # passed.
             continue
         evaluator_results.append(
             {

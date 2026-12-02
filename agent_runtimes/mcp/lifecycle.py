@@ -12,20 +12,203 @@ import asyncio
 import json
 import logging
 import os
+import re
+import time
 import traceback
 from contextlib import AsyncExitStack
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
+from agent_runtimes.guardrails.credentials import (
+    SENDS_CREDENTIAL,
+    hold,
+    hold_env,
+    hold_expansion,
+    redact,
+)
+from agent_runtimes.guardrails.declared_secrets import env_for_server
+from agent_runtimes.mcp.agentcore_gateway import gateway_auth_of
 from agent_runtimes.mcp.catalog_mcp_servers import MCP_SERVER_CATALOG
+from agent_runtimes.mcp.remote import remote_toolset
+from agent_runtimes.plugins.points import IdentityRefused
 from agent_runtimes.types import MCPServer, MCPServerTool
 
 logger = logging.getLogger(__name__)
 
-# Startup timeout for each MCP server (in seconds)
-MCP_SERVER_STARTUP_TIMEOUT = 300  # 5 minutes
-MCP_SERVER_HANDSHAKE_TIMEOUT = 180
+# How long an MCP server is given to start, in seconds: the whole of its
+# start, which a configure request waits on. A server that has not answered by
+# then is failed, and not tried again: a server that hangs (one waiting on a
+# sign-in nobody will make) would hang as long on every attempt.
+MCP_SERVER_STARTUP_TIMEOUT = float(
+    os.environ.get("AGENT_RUNTIMES_MCP_STARTUP_TIMEOUT", "45")
+)
+MCP_SERVER_HANDSHAKE_TIMEOUT = MCP_SERVER_STARTUP_TIMEOUT
 MCP_SERVER_MAX_ATTEMPTS = 3
+#: The longest a start waits between two attempts, in seconds.
+MCP_SERVER_RETRY_BACKOFF = 5.0
+
+
+class _ToolsNotListed(Exception):
+    """A server answered the handshake and failed to list its tools."""
+
+
+#: How long a start ended at its deadline is given to close what it opened,
+#: in seconds, before it is left to end on its own.
+MCP_SERVER_START_GRACE = 5.0
+
+
+def start_deadline() -> float:
+    """
+    How long a server's whole start is given, in seconds.
+
+    A start that has not ended by then — its handshake hung past its own
+    timeout, the client not ending on the cancellation that timeout sends
+    it — is ended and failed (`MCPLifecycleManager.start_server`), so that
+    the server is never "starting" for good, and the next turn that needs it
+    starts it again. ``AGENT_RUNTIMES_MCP_START_DEADLINE`` when set; else
+    every attempt's handshake and tool listing at their timeout, the
+    backoff between attempts, and the grace.
+
+    Returns
+    -------
+    float
+        The deadline, in seconds.
+    """
+    given = os.environ.get("AGENT_RUNTIMES_MCP_START_DEADLINE", "").strip()
+    if given:
+        return float(given)
+    return (
+        MCP_SERVER_MAX_ATTEMPTS
+        * (2 * MCP_SERVER_STARTUP_TIMEOUT + MCP_SERVER_RETRY_BACKOFF)
+        + MCP_SERVER_START_GRACE
+    )
+
+
+#: How long a server started in the background — while the agent already
+#: answers with its model — is given to start, in
+#: seconds: ``AGENT_RUNTIMES_MCP_BACKGROUND_START_TIMEOUT``, else 30.
+def background_start_timeout() -> float:
+    """
+    The deadline of a server's start in the background, in seconds.
+
+    Returns
+    -------
+    float
+        ``AGENT_RUNTIMES_MCP_BACKGROUND_START_TIMEOUT`` when set, else 30.
+    """
+    given = os.environ.get("AGENT_RUNTIMES_MCP_BACKGROUND_START_TIMEOUT", "").strip()
+    return float(given) if given else 30.0
+
+
+_UNREACHABLE = re.compile(
+    r"ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|"
+    r"getaddrinfo|Name or service not known|Temporary failure in name resolution|"
+    r"Network is unreachable|Connection refused|Could not resolve host|"
+    r"Failed to establish a new connection",
+    re.IGNORECASE,
+)
+_HOST = re.compile(
+    r"(?:https?://)?((?:[a-z0-9-]+\.)+(?:org|com|io|net|dev|run|ai|cloud))\b",
+    re.IGNORECASE,
+)
+_NO_COMMAND = re.compile(
+    r"(?:spawn|exec)\s+(\S+)\s+ENOENT|No such file or directory: '([^']+)'|"
+    r"(\S+): (?:command )?not found",
+    re.IGNORECASE,
+)
+_REFUSED_KEY = re.compile(
+    r"\b401\b|Unauthorized|invalid api key|invalid_api_key|authentication failed",
+    re.IGNORECASE,
+)
+_WITHIN = re.compile(r"did not start within (\d+(?:\.\d+)?)s")
+
+
+def failure_sentence(server_id: str, error: str, stderr: str = "") -> str:
+    """
+    Why a server did not start, in a sentence a page can show.
+
+    Read off the error the start failed with and the last of what its
+    process wrote on its stderr (`stderr_tail`): "tavily could not start:
+    the runtime cannot reach registry.npmjs.org."
+
+    Parameters
+    ----------
+    server_id : str
+        The server.
+    error : str
+        What the start failed with.
+    stderr : str
+        The last of its process's stderr, when it had one.
+
+    Returns
+    -------
+    str
+        The sentence, credentials withheld.
+    """
+    text = f"{error}\n{stderr}"
+    if _UNREACHABLE.search(text):
+        hosts = [
+            h
+            for h in _HOST.findall(stderr) + _HOST.findall(error)
+            if not h.lower().startswith(("localhost", "127."))
+        ]
+        where = hosts[0] if hosts else "the network"
+        return redact(f"{server_id} could not start: the runtime cannot reach {where}.")
+    missing = _NO_COMMAND.search(text)
+    if missing:
+        command = next(g for g in missing.groups() if g)
+        return redact(f"{server_id} could not start: the runtime has no {command}.")
+    if _REFUSED_KEY.search(text):
+        return redact(f"{server_id} could not start: its key was refused.")
+    within = _WITHIN.search(error)
+    if within:
+        return f"{server_id} could not start within {within.group(1)} s."
+    first = next((line.strip() for line in error.splitlines() if line.strip()), "")
+    if first.startswith(f"MCP server '{server_id}' "):
+        first = first[len(f"MCP server '{server_id}' ") :]
+    first = first.rstrip(".") or "it ended without saying why"
+    return redact(f"{server_id} could not start: {first}.")
+
+
+#: How long a server that is not running waits before a turn that needs it
+#: starts it again (`MCPLifecycleManager.retry_in_background`).
+RETRY_SECONDS = 60.0
+
+#: An argument or a header that sends a bearer token: empty, a remote server
+#: answers 401 — and a shim such as ``mcp-remote`` falls back to an interactive
+#: OAuth sign-in, in a browser a runtime does not have, waiting for it forever.
+_BEARER_ARG = re.compile(r"^\s*Authorization:\s*Bearer\s*$", re.IGNORECASE)
+
+
+class _Failures(dict[str, str]):
+    """Why each server failed, a credential never kept in it.
+
+    What a start failed with is answered by the routes and said to whoever
+    configured the agent: an error that echoes a command line with its
+    expanded header is kept with the header withheld.
+    """
+
+    def __setitem__(self, server_id: str, error: str) -> None:
+        super().__setitem__(server_id, redact(str(error)))
+
+
+def empty_bearer_problem(server_id: str, raw_args: list[Any], args: list[Any]) -> str:
+    """Why a server is not started with an empty bearer token, or ''.
+
+    ``raw_args`` and ``args`` are a command's arguments before and after
+    their ``${VAR}`` expansion, or a remote server's headers as ``name:
+    value`` lines (`_expanded_headers`).
+    """
+    for raw, arg in zip(raw_args, args):
+        if isinstance(arg, str) and _BEARER_ARG.match(arg):
+            names = re.findall(r"\$\{([^}]+)\}", raw if isinstance(raw, str) else "")
+            what = " or ".join(names) if names else "its token"
+            return (
+                f"MCP server '{server_id}' is not started: {what} is not set, and "
+                "it would send an empty bearer token."
+            )
+    return ""
+
 
 try:  # Python 3.11+
     from builtins import BaseExceptionGroup
@@ -80,13 +263,44 @@ class MCPLifecycleManager:
         # Separate storage for config (mcp.json) vs catalog servers
         self._config_servers: dict[str, MCPServerInstance] = {}  # From mcp.json
         self._catalog_servers: dict[str, MCPServerInstance] = {}  # From catalog
-        self._failed_servers: dict[str, str] = {}  # server_id -> error message
+        self._failed_servers: dict[str, str] = _Failures()  # server_id -> error
         self._starting_servers: set[str] = set()  # server_ids currently starting
+        # Servers whose start in the background is asked for and not begun:
+        # said "starting" from the moment a configure answers, never
+        # "not started" while the page waits.
+        self._announced: set[str] = set()
+        # Why each failed server failed, in a sentence (`failure_sentence`).
+        self._failure_reasons: dict[str, str] = {}
+        # The stderr of each stdio server's process, its last lines kept.
+        self._stderr_tails: dict[str, Any] = {}
+        # What each server was first started with — its secrets and the
+        # configuration it was given, which a configure's may differ from the
+        # catalogue's — to start it the same way again, and when it was last
+        # tried again (`retry_in_background`).
+        self._extra_envs: dict[str, dict[str, str] | None] = {}
+        self._configs: dict[str, MCPServer] = {}
+        self._retried_at: dict[str, float] = {}
         self._expected_servers: set[str] = set()  # server_ids declared in mcp.json
         self._initialization_event: asyncio.Event | None = None
         self._initialization_started: bool = False
-        self._lock = asyncio.Lock()
+        # One lock per server: a server that is slow to start holds back
+        # another start of itself, and no other server's.
+        self._locks: dict[str, asyncio.Lock] = {}
+        # The starts under way, each a task of its own under `start_deadline`;
+        # those ended at their deadline, left to close what they opened; the
+        # starts asked for in the background (`retry_in_background`), held so
+        # that no task of theirs is collected before it ends.
+        self._starts: dict[str, asyncio.Task[Any]] = {}
+        self._abandoned: set[asyncio.Task[Any]] = set()
+        self._tasks: set[asyncio.Task[Any]] = set()
         logger.info("MCPLifecycleManager initialized (separate config/catalog storage)")
+
+    def _lock_for(self, server_id: str) -> asyncio.Lock:
+        """The lock a server's start and stop are made under."""
+        lock = self._locks.get(server_id)
+        if lock is None:
+            lock = self._locks[server_id] = asyncio.Lock()
+        return lock
 
     def get_mcp_config_path(self) -> Path:
         """Get the path to the MCP configuration file."""
@@ -98,42 +312,30 @@ class MCPLifecycleManager:
         """
         Expand environment variables in a string (${VAR_NAME} syntax).
 
+        ``${VAR_NAME:-default}`` is the default when the variable is unset or
+        empty, as in a shell: a server installed where the runtime image puts
+        it, or where a person's own machine has it (``install``).
+
         Args:
             value: The string containing ``${VAR_NAME}`` placeholders.
             lookup_env: Optional env dict to resolve variables from.
                 Falls back to ``os.environ`` if not provided.
         """
-        import re
+        from agent_runtimes.mcp.env_expansion import PATTERN, expand_env_vars
 
         env_source = lookup_env if lookup_env is not None else os.environ
-        pattern = r"\$\{([^}]+)\}"
-
-        def replace(match: re.Match[str]) -> str:
-            var_name = match.group(1)
-            env_value = env_source.get(var_name, "")
-            if not env_value:
+        for match in PATTERN.finditer(value):
+            name, has_default, _ = match.group(1).partition(":-")
+            if not has_default and not env_source.get(name, ""):
                 logger.warning(
-                    f"Environment variable '{var_name}' not found or empty during expansion"
+                    f"Environment variable '{name}' not found or empty during expansion"
                 )
-            return env_value
-
-        return re.sub(pattern, replace, value)
-
-    def _expand_config_env_vars(self, config: dict[str, Any]) -> dict[str, Any]:
-        """Recursively expand environment variables in a config dictionary."""
-        result: dict[str, Any] = {}
-        for key, value in config.items():
-            if isinstance(value, str):
-                result[key] = self._expand_env_vars(value)
-            elif isinstance(value, list):
-                result[key] = [
-                    self._expand_env_vars(v) if isinstance(v, str) else v for v in value
-                ]
-            elif isinstance(value, dict):
-                result[key] = self._expand_config_env_vars(value)
-            else:
-                result[key] = value
-        return result
+        # Used by the tool, never shown to the model.
+        return expand_env_vars(
+            value,
+            env_source,
+            on_value=lambda name, found: hold_expansion(value, name, found),
+        )
 
     def _load_mcp_config(self) -> dict[str, Any]:
         """Load MCP configuration from mcp.json file."""
@@ -197,11 +399,20 @@ class MCPLifecycleManager:
         Returns:
             MCPServer config or None if not found
         """
-        # If user provides a command, use their config entirely
+        # If user provides a command, or a url to reach a remote server at, use
+        # their config entirely. Its args, env and headers keep their `${VAR}`:
+        # they are expanded as the server starts, so a secret never sits in
+        # the config the routes answer.
         if user_config:
-            expanded = self._expand_config_env_vars(user_config)
-            if "command" in expanded:
-                logger.info(f"Using user-provided command for MCP server '{server_id}'")
+            expanded = dict(user_config)
+            if isinstance(expanded.get("command"), str):
+                expanded["command"] = self._expand_env_vars(expanded["command"])
+            if "command" in expanded or expanded.get("url"):
+                logger.info(
+                    f"Using user-provided "
+                    f"{'command' if 'command' in expanded else 'url'} "
+                    f"for MCP server '{server_id}'"
+                )
 
                 # Get any additional info from catalog (like name) if available
                 catalog_server = MCP_SERVER_CATALOG.get(server_id)
@@ -218,10 +429,15 @@ class MCPLifecycleManager:
                         "description",
                         catalog_server.description if catalog_server else "",
                     ),
-                    command=expanded["command"],
+                    command=expanded.get("command"),
                     args=expanded.get("args", []),
                     env=expanded.get("env", {}),
-                    transport=expanded.get("transport", "stdio"),
+                    url=expanded.get("url", ""),
+                    headers=expanded.get("headers"),
+                    transport=expanded.get(
+                        "transport",
+                        "stdio" if "command" in expanded else "streamable-http",
+                    ),
                     enabled=True,
                     tools=[],
                     is_config=from_config_file,  # Mark as config server if from mcp.json
@@ -239,10 +455,9 @@ class MCPLifecycleManager:
 
             # Apply user env overrides if provided
             if user_config:
-                expanded = self._expand_config_env_vars(user_config)
-                if "env" in expanded:
-                    # Merge env vars
-                    config.env = {**(config.env or {}), **expanded["env"]}
+                # Merged with their `${VAR}`, expanded as the server starts.
+                if "env" in user_config:
+                    config.env = {**(config.env or {}), **user_config["env"]}
 
             logger.info(f"Using catalog config for MCP server '{server_id}'")
             return config
@@ -276,6 +491,7 @@ class MCPLifecycleManager:
         server_id: str,
         config: MCPServer | None = None,
         extra_env: dict[str, str] | None = None,
+        deadline: float | None = None,
     ) -> MCPServerInstance | None:
         """
         Start an MCP server.
@@ -288,17 +504,178 @@ class MCPLifecycleManager:
                 subprocess. These are merged on top of ``os.environ`` and
                 ``config.env``, and are also available for ``${VAR}``
                 expansion in server args and config env values.
+            deadline: How long the whole start is given, in seconds;
+                `start_deadline` when ``None``.
 
         Returns:
             MCPServerInstance if started successfully, None otherwise
         """
         logger.info(f"🔄 start_server called for '{server_id}'")
 
+        if extra_env is not None or server_id not in self._extra_envs:
+            self._extra_envs[server_id] = extra_env
+        if config is not None:
+            self._configs[server_id] = config
+        # Starting again: what the last start failed with is no longer the
+        # word on it — this one's result is (a turn waiting on it waits for
+        # that, rather than giving up on the stale failure).
+        self._failed_servers.pop(server_id, None)
+        self._failure_reasons.pop(server_id, None)
         self._starting_servers.add(server_id)
+        self._announced.discard(server_id)
         try:
-            return await self._start_server_inner(server_id, config, extra_env)
+            async with self._lock_for(server_id):
+                logger.debug(f"Acquired lock for '{server_id}'")
+                instance = await self._start_within_deadline(
+                    server_id, config, extra_env, deadline
+                )
+            if instance is None:
+                self._note_failure(server_id)
+            return instance
+        except asyncio.CancelledError:
+            # Whoever asked for the start is gone (the request that spawned
+            # it ended, the runtime stops): said, so that a turn finds the
+            # server failed, not starting, and starts it again.
+            error = f"MCP server '{server_id}' start was cancelled before it ended"
+            logger.warning(f"✗ {error}")
+            self._failed_servers[server_id] = error
+            raise
+        except Exception as e:
+            error = (
+                f"MCP server '{server_id}' failed to start: {self._format_exception(e)}"
+            )
+            logger.error(redact(f"✗ {error}"))
+            self._failed_servers[server_id] = error
+            self._note_failure(server_id)
+            return None
         finally:
             self._starting_servers.discard(server_id)
+
+    def _note_failure(self, server_id: str) -> None:
+        """Say why the server failed, in a sentence, and log it once."""
+        tail = self._stderr_tails.pop(server_id, None)
+        stderr = ""
+        if tail is not None:
+            stderr = tail.text()
+            tail.close()
+        error = self._failed_servers.get(server_id, "it ended without saying why")
+        reason = failure_sentence(server_id, error, stderr)
+        self._failure_reasons[server_id] = reason
+        logger.warning(f"✗ {reason}")
+
+    def announce(self, server_ids: list[str]) -> None:
+        """Say these servers are starting before their start begins.
+
+        Their start runs in the background; until it begins they are said
+        "starting", not "not started" — a server running already is left as
+        it is.
+        """
+        for server_id in server_ids:
+            if not self.is_server_running(server_id):
+                self._announced.add(server_id)
+                self._failed_servers.pop(server_id, None)
+                self._failure_reasons.pop(server_id, None)
+
+    def withdraw(self, server_id: str) -> None:
+        """A server announced whose start was not asked for after all."""
+        self._announced.discard(server_id)
+
+    def is_start_under_way(self, server_id: str) -> bool:
+        """Whether a start of the server has begun and not ended."""
+        return server_id in self._starting_servers
+
+    def is_starting(self, server_id: str) -> bool:
+        """Whether a start of the server is under way, or announced."""
+        return server_id in self._starting_servers or server_id in self._announced
+
+    async def wait_while_starting(self, server_ids: list[str], timeout: float) -> None:
+        """Wait until none of these servers is starting, ``timeout`` at most."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while any(self.is_starting(s) for s in server_ids) and loop.time() < deadline:
+            await asyncio.sleep(0.1)
+
+    def failure_reason(self, server_id: str) -> str | None:
+        """Why the server failed, in a sentence, or None."""
+        if server_id not in self._failed_servers:
+            return None
+        return self._failure_reasons.get(server_id) or failure_sentence(
+            server_id, self._failed_servers[server_id]
+        )
+
+    async def _start_within_deadline(
+        self,
+        server_id: str,
+        config: MCPServer | None,
+        extra_env: dict[str, str] | None,
+        deadline: float | None = None,
+    ) -> MCPServerInstance | None:
+        """
+        Run the start as a task of its own, ended at `start_deadline`.
+
+        A hung handshake is not ended by its own timeout when the client
+        does not end on the cancellation the timeout sends it: the start is
+        then ended here, failed in `_failed_servers`, its task cancelled and
+        given `MCP_SERVER_START_GRACE` to close what it opened, then left to
+        end on its own — never holding the lock, never "starting" for good.
+        A start cancelled from outside cancels its task with it.
+
+        Parameters
+        ----------
+        server_id : str
+            The server.
+        config : MCPServer | None
+            Its configuration, or the catalogue's or mcp.json's when ``None``.
+        extra_env : dict[str, str] | None
+            The secrets the start was given.
+        deadline : float | None
+            How long it is given, in seconds; `start_deadline` when ``None``.
+
+        Returns
+        -------
+        MCPServerInstance | None
+            The running server, or ``None`` when it did not start.
+        """
+        if deadline is None:
+            deadline = start_deadline()
+        else:
+            logger.info(f"MCP server '{server_id}' is given {deadline:g}s to start")
+        task = asyncio.ensure_future(
+            self._start_server_inner(server_id, config, extra_env)
+        )
+        self._starts[server_id] = task
+        try:
+            done, _ = await asyncio.wait({task}, timeout=deadline)
+        except asyncio.CancelledError:
+            self._abandoned.add(task)
+            task.add_done_callback(self._abandoned.discard)
+            task.cancel()
+            raise
+        finally:
+            if self._starts.get(server_id) is task:
+                del self._starts[server_id]
+        if done:
+            return task.result()
+        error = (
+            f"MCP server '{server_id}' did not start within {deadline:g}s: "
+            "its start was ended"
+        )
+        logger.error(f"✗ {error}")
+        self._failed_servers[server_id] = error
+        self._abandoned.add(task)
+        task.add_done_callback(self._abandoned.discard)
+        task.cancel()
+        ended, _ = await asyncio.wait({task}, timeout=MCP_SERVER_START_GRACE)
+        if not ended:
+            logger.warning(
+                f"MCP server '{server_id}' start is still ending "
+                f"{MCP_SERVER_START_GRACE:g}s after its deadline: left to end on its own"
+            )
+        return None
+
+    def _abandoned_start(self) -> bool:
+        """Whether the start under way was ended at its deadline: what it opens is not kept."""
+        return asyncio.current_task() in self._abandoned
 
     async def _start_server_inner(
         self,
@@ -306,246 +683,643 @@ class MCPLifecycleManager:
         config: MCPServer | None = None,
         extra_env: dict[str, str] | None = None,
     ) -> MCPServerInstance | None:
-        """Inner implementation of start_server (called with _starting_servers tracking)."""
+        """Inner implementation of start_server (called with _starting_servers tracking, under the server's lock and `start_deadline`)."""
 
-        async with self._lock:
-            logger.debug(f"Acquired lock for '{server_id}'")
+        # Determine which storage to use based on config.is_config
+        # (we need config first to know this)
 
-            # Determine which storage to use based on config.is_config
-            # (we need config first to know this)
+        # Get config
+        if config is None:
+            config = self.get_merged_server_config(server_id)
 
-            # Get config
-            if config is None:
-                config = self.get_merged_server_config(server_id)
+        if config is None:
+            error = f"No configuration found for MCP server '{server_id}'"
+            logger.error(error)
+            self._failed_servers[server_id] = error
+            return None
 
-            if config is None:
-                error = f"No configuration found for MCP server '{server_id}'"
-                logger.error(error)
-                self._failed_servers[server_id] = error
+        # Select the appropriate storage based on whether it's a config or catalog server
+        storage = self._config_servers if config.is_config else self._catalog_servers
+        storage_name = "config" if config.is_config else "catalog"
+
+        # Check if already running in the appropriate storage
+        if server_id in storage:
+            instance = storage[server_id]
+            if instance.is_running:
+                logger.info(
+                    f"MCP server '{server_id}' is already running (in {storage_name})"
+                )
+                return instance
+
+        remote = (
+            config.transport == "streamable-http"
+            and bool(config.url)
+            and not config.command
+        )
+        logger.info(
+            redact(
+                f"🔧 Creating MCP server '{server_id}' ({storage_name}) "
+                + (
+                    f"at {config.url}"
+                    if remote
+                    else f"with command: {config.command} {config.args}"
+                )
+            )
+        )
+
+        # Import pydantic_ai MCP support
+        try:
+            from fastmcp.client.transports import StdioTransport
+
+            from agent_runtimes.mcp.displays import DisplayMCPToolset
+        except ImportError as e:
+            error = f"pydantic_ai.mcp not available: {e}"
+            logger.error(error)
+            self._failed_servers[server_id] = error
+            return None
+
+        in_jupyter = False
+        # Create the pydantic MCP server
+        try:
+            # Build env dict:
+            #  1. Start with the current process environment
+            #  2. Layer extra_env (from API request body, e.g. decoded secrets)
+            #  3. Layer config.env (from catalog/mcp.json, may contain ${VAR} refs)
+            # This ordering lets config.env reference extra_env values via ${VAR}.
+            # Without the secrets a configure gave for other servers.
+            env = env_for_server(os.environ, config)
+            # A deployment's agent acts as its principal (`agents/principal`):
+            # a server of the catalogue asking for `${DATALAYER_API_KEY}` on a
+            # runtime launched without one — a pool runtime a hosted page or
+            # the keeper gave an agent — sends the principal's token,
+            # which the gateway reads as a run with an identity of its own.
+            # On the Anonymous Shared Runtime, the gateway's Odoo servers start with
+            # the demo books' key, for a catalogue Battle's runs alone.
+            principal = self._principal_key(server_id, config, env)
+            if not principal and self._asks_for_datalayer_key(config):
+                from agent_runtimes.agents.battle_books import books_start_key
+
+                principal = books_start_key(server_id, env)
+            if principal:
+                env["DATALAYER_API_KEY"] = principal
+
+            if extra_env:
+                env.update(extra_env)
+                # Used by the server, never shown to the model.
+                hold_env(extra_env)
+                # Names only: never any part of a value.
+                logger.info(
+                    f"  [mcp/lifecycle] extra env vars for '{server_id}': "
+                    f"{sorted(extra_env.keys())}"
+                )
+                logger.debug(
+                    f"  Merged {len(extra_env)} extra env var(s): "
+                    f"{list(extra_env.keys())}"
+                )
+
+            if config.env:
+                # Expand environment variables in the env dict.
+                # Use the combined env for expansion so ${VAR} can
+                # resolve values from extra_env as well.
+                expanded_env = {
+                    key: self._expand_env_vars(value, lookup_env=env)
+                    if isinstance(value, str)
+                    else value
+                    for key, value in config.env.items()
+                }
+                logger.debug(f"  Expanded config.env: {list(expanded_env.keys())}")
+                # Used by the server, never shown to the model.
+                hold_env(expanded_env)
+                env.update(expanded_env)
+
+            # Expand environment variables in args (e.g., ${KAGGLE_API_TOKEN}).
+            # Use the combined env so args can reference extra_env values.
+            expanded_args = [
+                self._expand_env_vars(arg, lookup_env=env)
+                if isinstance(arg, str)
+                else arg
+                for arg in (config.args or [])
+            ]
+            problem = empty_bearer_problem(
+                server_id, list(config.args or []), expanded_args
+            )
+            if problem:
+                logger.error(f"✗ {problem}")
+                self._failed_servers[server_id] = problem
                 return None
 
-            # Select the appropriate storage based on whether it's a config or catalog server
-            storage = (
-                self._config_servers if config.is_config else self._catalog_servers
-            )
-            storage_name = "config" if config.is_config else "catalog"
-
-            # Check if already running in the appropriate storage
-            if server_id in storage:
-                instance = storage[server_id]
-                if instance.is_running:
-                    logger.info(
-                        f"MCP server '{server_id}' is already running (in {storage_name})"
-                    )
-                    return instance
-
-            logger.info(
-                f"🔧 Creating MCP server '{server_id}' ({storage_name}) with command: {config.command} {config.args}"
-            )
-
-            # Import pydantic_ai MCP support
-            try:
-                from fastmcp.client.transports import StdioTransport
-                from pydantic_ai.mcp import MCPToolset
-            except ImportError as e:
-                error = f"pydantic_ai.mcp not available: {e}"
-                logger.error(error)
-                self._failed_servers[server_id] = error
+            refused = await self._seed_browser_session(server_id)
+            if refused:
+                # LinkedIn refused the session pasted in Settings: not started,
+                # its tools left out with why; Sign in in the chat starts it again.
+                logger.warning(f"✗ {refused}")
+                self._failed_servers[server_id] = refused
                 return None
 
-            # Create the pydantic MCP server
-            try:
-                # Build env dict:
-                #  1. Start with the current process environment
-                #  2. Layer extra_env (from API request body, e.g. decoded secrets)
-                #  3. Layer config.env (from catalog/mcp.json, may contain ${VAR} refs)
-                # This ordering lets config.env reference extra_env values via ${VAR}.
-                env = {**os.environ}
+            if remote:
+                # Reached at its url, no process: its headers sent with
+                # every request, the bearer among them expanded here and
+                # held, never shown to the model.
+                headers = self._expanded_headers(config, env)
+                problem = empty_bearer_problem(
+                    server_id,
+                    [f"{n}: {v}" for n, v in (config.headers or {}).items()],
+                    [f"{n}: {v}" for n, v in headers.items()],
+                )
+                if problem:
+                    logger.error(f"✗ {problem}")
+                    self._failed_servers[server_id] = problem
+                    return None
+                # An AgentCore Gateway: its bearer minted for the run by
+                # the agentcore identity provider, never a header.
+                try:
+                    gateway_auth = gateway_auth_of(config)
+                except IdentityRefused as refused:
+                    logger.error(f"✗ {refused}")
+                    self._failed_servers[server_id] = str(refused)
+                    return None
+                pydantic_server = remote_toolset(
+                    server_id,
+                    config.url,
+                    headers,
+                    MCP_SERVER_HANDSHAKE_TIMEOUT,
+                    auth=gateway_auth,
+                )
+            elif self._in_jupyter(server_id):
+                # The Pod's Jupyter container runs it (the agent-runtimes
+                # image cannot: patchright has no musl build), reached on the
+                # Pod's 127.0.0.1 over Streamable HTTP; given its catalogue's
+                # environment alone, never this process's secrets.
+                from agent_runtimes.mcp import jupyter_host
 
-                if extra_env:
-                    env.update(extra_env)
-                    for k, v in extra_env.items():
-                        stripped = v[:5] + "..." if len(v) > 5 else v
-                        logger.info(
-                            f"  [mcp/lifecycle] extra env var for '{server_id}': {k} = {stripped}"
-                        )
-                    logger.debug(
-                        f"  Merged {len(extra_env)} extra env var(s): "
-                        f"{list(extra_env.keys())}"
+                hosted_env = {
+                    key: str(env[key]) for key in (config.env or {}) if key in env
+                }
+                try:
+                    hosted_url = await jupyter_host.start_server(server_id, hosted_env)
+                except Exception as error:  # noqa: BLE001 - said, as any start that fails
+                    detail = redact(
+                        f"Failed to start MCP server '{server_id}' in the "
+                        f"Jupyter container: {error}"
                     )
+                    logger.error(f"✗ {detail}")
+                    self._failed_servers[server_id] = detail
+                    return None
+                in_jupyter = True
+                pydantic_server = remote_toolset(
+                    server_id, hosted_url, {}, MCP_SERVER_HANDSHAKE_TIMEOUT
+                )
+            elif config.transport == "streamable-http" and config.url:
+                # Its command runs as a local HTTP process, reached at its
+                # url (Gmail, whose every request carries a
+                # token IAM minted for whom the run acts for).
+                return await self._start_http_process_server(
+                    server_id, config, env, expanded_args
+                )
+            elif not config.command:
+                raise ValueError(
+                    f"MCP server '{server_id}' names no command to run and "
+                    "no url to reach it at"
+                )
+            else:
+                from agent_runtimes.mcp.stderr_tail import StderrTail
 
-                if config.env:
-                    # Expand environment variables in the env dict.
-                    # Use the combined env for expansion so ${VAR} can
-                    # resolve values from extra_env as well.
-                    expanded_env = {
-                        key: self._expand_env_vars(value, lookup_env=env)
-                        if isinstance(value, str)
-                        else value
-                        for key, value in config.env.items()
-                    }
-                    logger.debug(f"  Expanded config.env: {list(expanded_env.keys())}")
-                    env.update(expanded_env)
-
-                # Expand environment variables in args (e.g., ${KAGGLE_API_TOKEN}).
-                # Use the combined env so args can reference extra_env values.
-                expanded_args = [
-                    self._expand_env_vars(arg, lookup_env=env)
-                    if isinstance(arg, str)
-                    else arg
-                    for arg in (config.args or [])
-                ]
-
-                pydantic_server = MCPToolset(
+                previous = self._stderr_tails.pop(server_id, None)
+                if previous is not None:
+                    previous.close()
+                tail = StderrTail(server_id)
+                self._stderr_tails[server_id] = tail
+                pydantic_server = DisplayMCPToolset(
                     StdioTransport(
                         command=config.command,
                         args=expanded_args,
                         env=env,
+                        log_file=tail.file,
                     ),
                     id=server_id,
                     init_timeout=MCP_SERVER_HANDSHAKE_TIMEOUT,
                 )
 
-                # Log the env vars that will be available in the subprocess.
-                # For npx-based servers (e.g., tavily, kaggle) this is the
-                # ONLY source of env vars — the stdio transport subprocess does not inherit
-                # from the parent process.
-                if extra_env:
-                    logger.info(
-                        f"  MCP server '{server_id}' ({config.command}) subprocess env "
-                        f"includes {len(extra_env)} injected var(s): "
-                        f"{sorted(extra_env.keys())}"
-                    )
+            # Log the env vars that will be available in the subprocess.
+            # For npx-based servers (e.g., tavily, kaggle) this is the
+            # ONLY source of env vars — the stdio transport subprocess does not inherit
+            # from the parent process.
+            if extra_env and not remote:
+                logger.info(
+                    f"  MCP server '{server_id}' ({config.command}) subprocess env "
+                    f"includes {len(extra_env)} injected var(s): "
+                    f"{sorted(extra_env.keys())}"
+                )
 
-            except Exception as e:
-                error = f"Failed to create MCP server: {e}"
-                logger.error(f"✗ MCP server '{server_id}' creation failed: {error}")
-                self._failed_servers[server_id] = error
-                return None
+        except Exception as e:
+            failure = f"Failed to create MCP server: {e}"
+            logger.error(
+                redact(f"✗ MCP server '{server_id}' creation failed: {failure}")
+            )
+            self._failed_servers[server_id] = failure
+            return None
 
-            # Start the server
-            exit_stack = AsyncExitStack()
-            await exit_stack.__aenter__()
+        # Start the server
+        exit_stack = AsyncExitStack()
+        await exit_stack.__aenter__()
+        if in_jupyter:
+            from agent_runtimes.mcp import jupyter_host
 
-            attempt = 1
-            while attempt <= MCP_SERVER_MAX_ATTEMPTS:
+            # Stopped there when it stops here, or when no attempt succeeds.
+            exit_stack.push_async_callback(jupyter_host.stop_server, server_id)
+
+        try:
+            return await self._attempts(server_id, config, pydantic_server, exit_stack)
+        except asyncio.CancelledError:
+            # Ended at its deadline, or by whoever asked for it: what the
+            # attempt opened is closed, nothing kept.
+            await self._close_quietly(exit_stack, server_id, "its cancellation")
+            raise
+
+    async def _attempts(
+        self,
+        server_id: str,
+        config: MCPServer,
+        pydantic_server: Any,
+        exit_stack: AsyncExitStack,
+    ) -> MCPServerInstance | None:
+        """
+        The attempts at the handshake, `MCP_SERVER_MAX_ATTEMPTS` at most.
+
+        Parameters
+        ----------
+        server_id : str
+            The server.
+        config : MCPServer
+            Its configuration, given its tools once it answered.
+        pydantic_server : Any
+            Its toolset, entered on the exit stack.
+        exit_stack : AsyncExitStack
+            Where the toolset is entered; closed when the start fails.
+
+        Returns
+        -------
+        MCPServerInstance | None
+            The running server, or ``None`` when no attempt succeeded.
+        """
+        attempt = 1
+        while attempt <= MCP_SERVER_MAX_ATTEMPTS:
+            try:
+                logger.info(
+                    f"⏳ Starting MCP server '{server_id}' (attempt {attempt}/{MCP_SERVER_MAX_ATTEMPTS})..."
+                )
+                await asyncio.wait_for(
+                    exit_stack.enter_async_context(pydantic_server),
+                    timeout=MCP_SERVER_STARTUP_TIMEOUT,
+                )
+                await asyncio.sleep(0)
+
+                # Get tools
+                tools: list[MCPServerTool] = []
                 try:
-                    logger.info(
-                        f"⏳ Starting MCP server '{server_id}' (attempt {attempt}/{MCP_SERVER_MAX_ATTEMPTS})..."
-                    )
-                    await asyncio.wait_for(
-                        exit_stack.enter_async_context(pydantic_server),
+                    running_tools = await asyncio.wait_for(
+                        pydantic_server.list_tools(),
                         timeout=MCP_SERVER_STARTUP_TIMEOUT,
                     )
-                    await asyncio.sleep(0)
-
-                    # Get tools
-                    tools: list[MCPServerTool] = []
-                    try:
-                        running_tools = await pydantic_server.list_tools()
-                        for tool in running_tools:
-                            input_schema = tool.input_schema
-                            tools.append(
-                                MCPServerTool(
-                                    name=tool.name,
-                                    description=getattr(tool, "description", "") or "",
-                                    enabled=True,
-                                    input_schema=input_schema,
-                                )
+                    for tool in running_tools:
+                        input_schema = tool.input_schema
+                        tools.append(
+                            MCPServerTool(
+                                name=tool.name,
+                                description=getattr(tool, "description", "") or "",
+                                enabled=True,
+                                input_schema=input_schema,
                             )
-                        tool_names = [t.name for t in tools]
-                        logger.info(
-                            f"✓ MCP server '{server_id}' started with tools: {tool_names}"
                         )
-                    except Exception as e:
-                        logger.warning(f"Failed to list tools for '{server_id}': {e}")
-                        logger.info(
-                            f"✓ MCP server '{server_id}' started (tools unavailable)"
-                        )
-
-                    # Update config with discovered tools
-                    config.tools = tools
-                    config.is_available = True
-                    config.is_running = True
-
-                    # Create instance
-                    instance = MCPServerInstance(
-                        server_id=server_id,
-                        config=config,
-                        pydantic_server=pydantic_server,
-                        exit_stack=exit_stack,
-                        tools=tools,
-                    )
-                    # Store in appropriate dict based on is_config
-                    storage = (
-                        self._config_servers
-                        if config.is_config
-                        else self._catalog_servers
-                    )
-                    storage[server_id] = instance
-                    self._failed_servers.pop(server_id, None)
+                    tool_names = [t.name for t in tools]
                     logger.info(
-                        f"✓ MCP server '{server_id}' stored in {'config' if config.is_config else 'catalog'} servers"
+                        f"✓ MCP server '{server_id}' started with tools: {tool_names}"
                     )
-                    return instance
-
                 except asyncio.TimeoutError:
-                    error_detail = f"Timeout after {MCP_SERVER_STARTUP_TIMEOUT}s"
-                    logger.error(
-                        f"✗ MCP server '{server_id}' startup timed out on attempt {attempt}: {error_detail}"
+                    raise
+                except Exception as e:
+                    # A server that answered the handshake and then did not
+                    # list its tools is not started: kept as running it would
+                    # show "Running, 0 tools" for the runtime's life. The
+                    # connection is closed and
+                    # the attempt made again; the last one fails the start,
+                    # so the next turn that needs the server starts it again.
+                    raise _ToolsNotListed(self._format_exception(e)) from e
+
+                # The handshake is over: a refusal from now on is a
+                # tool's to say, the way every tool error reaches the model.
+                refusals = getattr(pydantic_server, "refusals", None)
+                if refusals is not None:
+                    refusals.stand_down()
+
+                # Update config with discovered tools
+                config.tools = tools
+                config.is_available = True
+                config.is_running = True
+
+                if self._abandoned_start():
+                    # Failed at its deadline already, its lock released and
+                    # another start maybe under way: what this one opened
+                    # is closed, not kept.
+                    await self._close_quietly(exit_stack, server_id, "its deadline")
+                    return None
+
+                # Create instance
+                instance = MCPServerInstance(
+                    server_id=server_id,
+                    config=config,
+                    pydantic_server=pydantic_server,
+                    exit_stack=exit_stack,
+                    tools=tools,
+                )
+                # Store in appropriate dict based on is_config
+                storage = (
+                    self._config_servers if config.is_config else self._catalog_servers
+                )
+                storage[server_id] = instance
+                self._failed_servers.pop(server_id, None)
+                logger.info(
+                    f"✓ MCP server '{server_id}' stored in {'config' if config.is_config else 'catalog'} servers"
+                )
+                return instance
+
+            except asyncio.TimeoutError:
+                # Not tried again: a server that hangs hangs as long on
+                # every attempt, and the configure waiting on it with it.
+                error_detail = (
+                    f"MCP server '{server_id}' did not start within "
+                    f"{MCP_SERVER_STARTUP_TIMEOUT:g}s"
+                )
+                logger.error(f"✗ {error_detail}")
+                try:
+                    await exit_stack.__aexit__(None, None, None)
+                except BaseException as close_error:  # noqa: BLE001
+                    logger.debug(
+                        f"Closing '{server_id}' after its timeout: {close_error}"
                     )
-                    if attempt >= MCP_SERVER_MAX_ATTEMPTS:
-                        await exit_stack.__aexit__(None, None, None)
-                        self._failed_servers[server_id] = error_detail
-                        return None
-                    await asyncio.sleep(min(2 * attempt, 5))
+                self._failed_servers[server_id] = self._refused_or(
+                    pydantic_server, error_detail
+                )
+                return None
+
+            except _ToolsNotListed as unlisted:
+                error_detail = (
+                    f"MCP server '{server_id}' answered and did not list its "
+                    f"tools: {unlisted}"
+                )
+                await self._close_quietly(
+                    exit_stack, server_id, "its tools were not listed"
+                )
+                if attempt < MCP_SERVER_MAX_ATTEMPTS:
+                    logger.warning(redact(f"{error_detail}; retrying"))
+                    await asyncio.sleep(min(2 * attempt, MCP_SERVER_RETRY_BACKOFF))
+                    attempt += 1
+                    continue
+                logger.error(redact(f"✗ {error_detail}"))
+                self._failed_servers[server_id] = self._refused_or(
+                    pydantic_server, error_detail
+                )
+                return None
+
+            except (_ExceptionGroup, BaseExceptionGroup) as eg:
+                error_lines = self._format_exception_group(eg)
+                for line in error_lines:
+                    logger.error(
+                        redact(f"✗ MCP server '{server_id}' exception: {line}")
+                    )
+                error_detail = (
+                    error_lines[0] if error_lines else "Unknown error in TaskGroup"
+                )
+
+                if (
+                    "BrokenResourceError" in error_detail
+                    and attempt < MCP_SERVER_MAX_ATTEMPTS
+                ):
+                    logger.warning(
+                        f"MCP server '{server_id}' hit BrokenResourceError; retrying"
+                    )
+                    await asyncio.sleep(min(2 * attempt, MCP_SERVER_RETRY_BACKOFF))
                     attempt += 1
                     continue
 
-                except (_ExceptionGroup, BaseExceptionGroup) as eg:
-                    error_lines = self._format_exception_group(eg)
-                    for line in error_lines:
-                        logger.error(f"✗ MCP server '{server_id}' exception: {line}")
-                    error_detail = (
-                        error_lines[0] if error_lines else "Unknown error in TaskGroup"
+                await exit_stack.__aexit__(None, None, None)
+                self._failed_servers[server_id] = self._refused_or(
+                    pydantic_server, error_detail
+                )
+                return None
+
+            except Exception as e:
+                error_detail = self._format_exception(e)
+                if (
+                    "BrokenResourceError" in error_detail
+                    and attempt < MCP_SERVER_MAX_ATTEMPTS
+                ):
+                    logger.warning(
+                        f"MCP server '{server_id}' hit BrokenResourceError; retrying"
                     )
+                    await asyncio.sleep(min(2 * attempt, MCP_SERVER_RETRY_BACKOFF))
+                    attempt += 1
+                    continue
 
-                    if (
-                        "BrokenResourceError" in error_detail
-                        and attempt < MCP_SERVER_MAX_ATTEMPTS
-                    ):
-                        logger.warning(
-                            f"MCP server '{server_id}' hit BrokenResourceError; retrying"
-                        )
-                        await asyncio.sleep(min(2 * attempt, 5))
-                        attempt += 1
-                        continue
+                await exit_stack.__aexit__(None, None, None)
+                logger.error(
+                    redact(f"✗ MCP server '{server_id}' startup failed: {error_detail}")
+                )
+                self._failed_servers[server_id] = self._refused_or(
+                    pydantic_server, error_detail
+                )
+                return None
 
-                    await exit_stack.__aexit__(None, None, None)
-                    self._failed_servers[server_id] = error_detail
-                    return None
+        return None
 
-                except Exception as e:
-                    error_detail = self._format_exception(e)
-                    if (
-                        "BrokenResourceError" in error_detail
-                        and attempt < MCP_SERVER_MAX_ATTEMPTS
-                    ):
-                        logger.warning(
-                            f"MCP server '{server_id}' hit BrokenResourceError; retrying"
-                        )
-                        await asyncio.sleep(min(2 * attempt, 5))
-                        attempt += 1
-                        continue
+    @staticmethod
+    async def _close_quietly(
+        exit_stack: AsyncExitStack, server_id: str, after: str
+    ) -> None:
+        """Close what a start opened, whatever closing it raises."""
+        try:
+            await exit_stack.aclose()
+        except BaseException as close_error:  # noqa: BLE001
+            logger.debug(f"Closing '{server_id}' after {after}: {close_error}")
 
-                    await exit_stack.__aexit__(None, None, None)
-                    logger.error(
-                        f"✗ MCP server '{server_id}' startup failed: {error_detail}"
-                    )
-                    self._failed_servers[server_id] = error_detail
-                    return None
+    @staticmethod
+    def _asks_for_datalayer_key(config: MCPServer) -> bool:
+        """Whether a server's address, arguments or environment ask for ``${DATALAYER_API_KEY}``."""
+        wanted = "${DATALAYER_API_KEY}"
+        return (
+            any(wanted in str(value) for value in (config.headers or {}).values())
+            or any(wanted in str(arg) for arg in (config.args or []))
+            or any(wanted in str(value) for value in (config.env or {}).values())
+        )
 
+    @staticmethod
+    def _principal_key(
+        server_id: str, config: MCPServer, env: Mapping[str, str]
+    ) -> str:
+        """The deployment's principal token, when the server asks for
+        ``${DATALAYER_API_KEY}`` and this runtime has none: ``""`` otherwise.
+
+        One served deployment with a token: its principal is the key. None, or
+        several with different tokens: nothing is chosen, and the server
+        fails closed as before (`empty_bearer_problem`). Held, never shown
+        to the model; logged by name, never by value.
+        """
+        if env.get("DATALAYER_API_KEY"):
+            return ""
+        if not MCPLifecycleManager._asks_for_datalayer_key(config):
+            return ""
+        try:
+            from agent_runtimes.agents.principal import (  # noqa: PLC0415
+                deployments_served,
+                principal_token,
+            )
+
+            tokens = {
+                token
+                for token in (principal_token(uid) for uid in deployments_served())
+                if token
+            }
+        except Exception as error:  # noqa: BLE001 - no principal is no key
+            logger.debug(f"No principal to read a key from for '{server_id}': {error}")
+            return ""
+        if len(tokens) != 1:
+            if tokens:
+                logger.warning(
+                    f"'{server_id}' asks for DATALAYER_API_KEY and {len(tokens)} "
+                    "deployments served here hold a principal each: none chosen."
+                )
+            return ""
+        token = tokens.pop()
+        hold(token)
+        logger.info(
+            f"  [mcp/lifecycle] DATALAYER_API_KEY for '{server_id}' is the "
+            "deployment's principal token: the runtime was launched without one."
+        )
+        return token
+
+    def _expanded_headers(
+        self, config: MCPServer, env: dict[str, str]
+    ) -> dict[str, str]:
+        """A remote server's headers with their ``${VAR}`` expanded, the
+        credentials among them held, never shown to the model.
+        """
+        headers = {
+            name: self._expand_env_vars(value, lookup_env=env)
+            if isinstance(value, str)
+            else str(value)
+            for name, value in (config.headers or {}).items()
+        }
+        for name, value in headers.items():
+            if SENDS_CREDENTIAL.search(name):
+                hold(value)
+        return headers
+
+    @staticmethod
+    def _refused_or(pydantic_server: Any, error_detail: str) -> str:
+        """What a failed start is said to have failed with: the sentence a
+        remote server refused the handshake with, when it did, else
+        ``error_detail``.
+        """
+        refusals = getattr(pydantic_server, "refusals", None)
+        sentence = getattr(refusals, "sentence", None)
+        return sentence or error_detail
+
+    @staticmethod
+    async def _seed_browser_session(server_id: str) -> str:
+        """
+        Write the person's session pasted in Settings as the server's, before its first start.
+
+        A server read through a browser session (LinkedIn's): its session from
+        ``LINKEDIN_LI_AT`` when the runtime was given it. What fails is said by its name alone, and the server starts
+        anyway: the chat's Sign in stays.
+
+        Returns
+        -------
+        str
+            Why the server is not started — LinkedIn refused that session and
+            none was signed in from the chat since — or ``""``.
+        """
+        from agent_runtimes.mcp.browser_session import (
+            provider_of_server,
+            seed,
+            settings_refused,
+            settings_refused_reason,
+        )
+
+        provider = provider_of_server(server_id)
+        if provider is None:
+            return ""
+        try:
+            await seed(provider)
+        except Exception as error:  # noqa: BLE001 - never the value: its name alone
+            logger.warning(
+                f"The {provider.name} session in Settings was not written: "
+                f"{type(error).__name__}"
+            )
+        return settings_refused_reason(provider) if settings_refused(provider) else ""
+
+    @staticmethod
+    def _in_jupyter(server_id: str) -> bool:
+        """Whether the Pod's Jupyter container runs this server (a browser session's, on Alpine)."""
+        from agent_runtimes.mcp.browser_session import in_jupyter, provider_of_server
+
+        provider = provider_of_server(server_id)
+        return provider is not None and in_jupyter(provider)
+
+    async def _start_http_process_server(
+        self,
+        server_id: str,
+        config: MCPServer,
+        env: dict[str, str],
+        args: list[str],
+    ) -> MCPServerInstance | None:
+        """Start a server's command as a local HTTP process, reached at its url.
+
+        Nothing is asked of it here: a server that opens what each request's
+        token says (Gmail) answers nobody without one, so its
+        tools are listed by each run's own toolset
+        (`google_workspace.toolset_for_the_run`), never by the process's.
+        """
+        from agent_runtimes.mcp.displays import DisplayMCPToolset
+        from agent_runtimes.mcp.google_workspace import (
+            start_http_process,
+            stop_http_process,
+        )
+
+        storage = self._config_servers if config.is_config else self._catalog_servers
+        try:
+            process = await start_http_process(
+                server_id,
+                str(config.command or ""),
+                args,
+                env,
+                config.url,
+                MCP_SERVER_STARTUP_TIMEOUT,
+            )
+        except Exception as error:  # noqa: BLE001 - said, as any start that fails
+            detail = redact(f"Failed to start MCP server '{server_id}': {error}")
+            logger.error(f"✗ {detail}")
+            self._failed_servers[server_id] = detail
             return None
+        exit_stack = AsyncExitStack()
+        await exit_stack.__aenter__()
+        exit_stack.push_async_callback(stop_http_process, process)
+        config.tools = []
+        config.is_available = True
+        config.is_running = True
+        instance = MCPServerInstance(
+            server_id=server_id,
+            config=config,
+            # Never entered: each run is given a toolset of its own in its
+            # place, bound to whom it acts for.
+            pydantic_server=DisplayMCPToolset(config.url, id=server_id),
+            exit_stack=exit_stack,
+            tools=[],
+        )
+        storage[server_id] = instance
+        self._failed_servers.pop(server_id, None)
+        logger.info(f"✓ MCP server '{server_id}' listens at {config.url}")
+        return instance
 
     async def stop_server(self, server_id: str, is_config: bool = False) -> bool:
         """
@@ -558,7 +1332,7 @@ class MCPLifecycleManager:
         Returns:
             True if stopped successfully, False otherwise
         """
-        async with self._lock:
+        async with self._lock_for(server_id):
             # Select the appropriate storage
             storage = self._config_servers if is_config else self._catalog_servers
             storage_name = "config" if is_config else "catalog"
@@ -587,6 +1361,96 @@ class MCPLifecycleManager:
             except Exception as e:
                 logger.warning(f"Error stopping MCP server '{server_id}': {e}")
                 return True
+
+    def retry_in_background(self, server_id: str) -> bool:
+        """
+        Start a server that is not running again, in the background, at most
+        once every :data:`RETRY_SECONDS`, the way it was first started.
+
+        A server that failed at a runtime's start is otherwise skipped by
+        every turn after. The turn that finds it stopped goes on
+        without it; the next one finds it running.
+
+        Returns
+        -------
+        bool
+            Whether a start was asked for.
+        """
+        if server_id in self._starting_servers:
+            return False
+        now = time.monotonic()
+        if now - self._retried_at.get(server_id, float("-inf")) < RETRY_SECONDS:
+            return False
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return False
+        self._retried_at[server_id] = now
+        logger.info(f"MCP server '{server_id}' is not running: started again")
+        task = loop.create_task(
+            self.start_server(
+                server_id,
+                config=self._configs.get(server_id),
+                extra_env=self._extra_envs.get(server_id),
+            )
+        )
+        # Held until it ends: a task nothing holds may be collected before.
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return True
+
+    def knows(self, server_id: str) -> bool:
+        """
+        Whether this runtime was asked for a server: running, starting, failed
+        or started once and stopped.
+
+        Parameters
+        ----------
+        server_id : str
+            The server's id.
+
+        Returns
+        -------
+        bool
+            True when the runtime's agents use it.
+        """
+        return (
+            server_id in self._configs
+            or server_id in self._catalog_servers
+            or server_id in self._config_servers
+            or server_id in self._failed_servers
+            or server_id in self._starting_servers
+        )
+
+    async def restart(self, server_id: str) -> bool:
+        """
+        Stop a server and start it again the way it was first started, at once.
+
+        What a browser session signed in for its server asks
+        (``agent_runtimes.mcp.browser_session``): the server reads the session
+        as it starts, so it is started again without waiting for
+        :data:`RETRY_SECONDS`.
+
+        Parameters
+        ----------
+        server_id : str
+            The server's id.
+
+        Returns
+        -------
+        bool
+            Whether it runs again.
+        """
+        await self.stop_server(server_id)
+        self._failed_servers.pop(server_id, None)
+        self._failure_reasons.pop(server_id, None)
+        self._retried_at.pop(server_id, None)
+        instance = await self.start_server(
+            server_id,
+            config=self._configs.get(server_id),
+            extra_env=self._extra_envs.get(server_id),
+        )
+        return instance is not None
 
     def get_running_server(
         self, server_id: str, is_config: bool | None = None
@@ -739,11 +1603,17 @@ class MCPLifecycleManager:
                 "error": instance.error,
                 "is_config": instance.config.is_config,
             }
+        elif self.is_starting(server_id):
+            return {
+                "id": server_id,
+                "status": "starting",
+            }
         elif server_id in self._failed_servers:
             return {
                 "id": server_id,
                 "status": "failed",
                 "error": self._failed_servers[server_id],
+                "reason": self.failure_reason(server_id),
             }
         else:
             return {
@@ -759,6 +1629,7 @@ class MCPLifecycleManager:
         - id: server identifier
         - status: one of "none", "not_started", "starting", "failed", "started"
         - error: error message (only when status == "failed")
+        - reason: why, in a sentence (only when status == "failed")
         - tools_count: number of discovered tools (only when status == "started")
         """
         # Collect all known server IDs
@@ -768,6 +1639,7 @@ class MCPLifecycleManager:
         all_ids.update(self._catalog_servers.keys())
         all_ids.update(self._failed_servers.keys())
         all_ids.update(self._starting_servers)
+        all_ids.update(self._announced)
 
         results: list[dict[str, Any]] = []
         for sid in sorted(all_ids):
@@ -789,7 +1661,7 @@ class MCPLifecycleManager:
                         ],
                     }
                 )
-            elif sid in self._starting_servers:
+            elif self.is_starting(sid):
                 results.append(
                     {
                         "id": sid,
@@ -802,6 +1674,7 @@ class MCPLifecycleManager:
                         "id": sid,
                         "status": "failed",
                         "error": self._failed_servers[sid],
+                        "reason": self.failure_reason(sid),
                     }
                 )
             elif sid in self._expected_servers:
@@ -904,7 +1777,10 @@ class MCPLifecycleManager:
                     logger.warning(f"No config available for MCP server '{server_id}'")
             except Exception as e:
                 logger.error(
-                    f"Exception starting MCP server '{server_id}': {e}", exc_info=True
+                    redact(
+                        f"Exception starting MCP server '{server_id}': "
+                        + self._format_exception(e)
+                    )
                 )
                 self._failed_servers[server_id] = str(e)
 
@@ -927,6 +1803,11 @@ class MCPLifecycleManager:
 
         self._failed_servers.clear()
         self._starting_servers.clear()
+        self._announced.clear()
+        self._failure_reasons.clear()
+        for tail in self._stderr_tails.values():
+            tail.close()
+        self._stderr_tails.clear()
         self._expected_servers.clear()
         self._initialization_started = False
         self._initialization_event = None

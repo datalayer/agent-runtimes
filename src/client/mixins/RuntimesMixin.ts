@@ -12,9 +12,11 @@ import * as environments from '../../api/runtimes/environments';
 import * as runtimes from '../../api/runtimes/runtimes';
 import * as snapshots from '../../api/runtimes/snapshots';
 import type { CreateRuntimeRequest } from '../../models/RuntimeDTO';
+import type { IRuntimeKind } from '../../models/Runtime';
 import type { CreateCodeSandboxSnapshotRequest } from '../../models/CodeSandboxSnapshotDTO';
 import type {
   RuntimeMemory,
+  RuntimeMemoryShare,
   ListRuntimeMemoriesOptions,
 } from '../../api/runtimes/runtimes';
 import type { Constructor } from '@datalayer/core/lib/client/utils/mixins';
@@ -27,12 +29,12 @@ import { HealthCheck } from '@datalayer/core/lib/models/HealthCheck';
 export interface CreateRuntimeOptions {
   /**
    * A platform environment by its name, or an environment somebody built,
-   * named `<account-handle>/<name>` or by its uid (PLAN_ENV.md, D-2).
+   * named `<account-handle>/<name>` or by its uid.
    */
   environmentName: string;
   /**
    * Which version of a user environment to launch: its number, or a version
-   * uid. Absent means the version its owner promoted (E1-19).
+   * uid. Absent means the version its owner promoted.
    */
   environmentVersion?: number | string;
   /** Type of runtime */
@@ -108,7 +110,7 @@ export function RuntimesMixin<TBase extends Constructor>(Base: TBase) {
      * Create a new computational runtime.
      *
      * Asked either with an options object — which is the only way to pin a
-     * version of a user environment (E1-19) — or with the positional arguments
+     * version of a user environment — or with the positional arguments
      * every caller used before there were versions.
      *
      * @param environmentNameOrOptions - The environment's name, or the options
@@ -154,7 +156,7 @@ export function RuntimesMixin<TBase extends Constructor>(Base: TBase) {
           /*
            * What a second costs is READ FROM THE LISTING, never written here:
            * a platform entry carries its pool's rate, a user environment the
-           * rate of the size class its promoted version names (D-4, E1-19). A
+           * rate of the size class its promoted version names. A
            * class nothing prices is refused rather than reserved at zero,
            * which would ask for a runtime the platform will not start.
            */
@@ -174,7 +176,7 @@ export function RuntimesMixin<TBase extends Constructor>(Base: TBase) {
               name: environmentName,
               // Additive: without it this is the request runtimes have always
               // been created with, and the platform resolves the promoted
-              // version itself (§7.6, E1-11).
+              // version itself.
               ...(environmentVersion !== undefined && environmentVersion !== ''
                 ? { version: environmentVersion }
                 : {}),
@@ -198,13 +200,14 @@ export function RuntimesMixin<TBase extends Constructor>(Base: TBase) {
     }
 
     /**
-     * List all runtimes.
+     * List the runtimes, of one kind or of every kind.
+     * @param kind - Only the runtimes of this kind, as the Operator says it
      * @returns Array of runtimes
      */
-    async listRuntimes(): Promise<RuntimeDTO[]> {
+    async listRuntimes(kind?: IRuntimeKind): Promise<RuntimeDTO[]> {
       const token = (this as any).getToken();
       const runtimesUrl = (this as any).getRuntimesUrl();
-      const response = await runtimes.listRuntimes(token, runtimesUrl);
+      const response = await runtimes.listRuntimes(token, runtimesUrl, kind);
       return response.runtimes.map(r => new RuntimeDTO(r, this as any));
     }
 
@@ -265,6 +268,96 @@ export function RuntimesMixin<TBase extends Constructor>(Base: TBase) {
         runtimesUrl,
       );
       return response.memory;
+    }
+
+    /**
+     * Forget one of the caller's own memories; answers how many were forgotten.
+     */
+    async forgetRuntimeMemory(memoryId: string): Promise<number> {
+      const token = (this as any).getToken();
+      const runtimesUrl = (this as any).getRuntimesUrl();
+      const response = await runtimes.forgetRuntimeMemory(
+        token,
+        memoryId,
+        runtimesUrl,
+      );
+      return response.forgotten;
+    }
+
+    /**
+     * Correct one of the caller's own memories in place: its
+     * words become `text`, kept with who corrected it and when.
+     */
+    async correctRuntimeMemory(
+      memoryId: string,
+      text: string,
+    ): Promise<RuntimeMemory> {
+      const token = (this as any).getToken();
+      const runtimesUrl = (this as any).getRuntimesUrl();
+      const response = await runtimes.correctRuntimeMemory(
+        token,
+        memoryId,
+        text,
+        runtimesUrl,
+      );
+      return response.memory;
+    }
+
+    /**
+     * Forget everything an agent or agent (`app:<uid>`) remembers of
+     * the caller, no more than the `count` confirmed.
+     */
+    async forgetRuntimeMemories(
+      agentId: string,
+      count: number,
+    ): Promise<number> {
+      const token = (this as any).getToken();
+      const runtimesUrl = (this as any).getRuntimesUrl();
+      const response = await runtimes.forgetRuntimeMemories(
+        token,
+        agentId,
+        count,
+        runtimesUrl,
+      );
+      return response.forgotten;
+    }
+
+    /**
+     * The caller's allowances to share what an agent remembers of
+     * them with another, by `source` or by `reader`.
+     */
+    async listRuntimeMemoryShares(filter: {
+      source?: string;
+      reader?: string;
+    }): Promise<RuntimeMemoryShare[]> {
+      const token = (this as any).getToken();
+      const runtimesUrl = (this as any).getRuntimesUrl();
+      return runtimes.listRuntimeMemoryShares(token, filter, runtimesUrl);
+    }
+
+    /** Allow `reader` to use what `source` remembers of the caller. */
+    async allowRuntimeMemoryShare(
+      source: string,
+      reader: string,
+    ): Promise<RuntimeMemoryShare> {
+      const token = (this as any).getToken();
+      const runtimesUrl = (this as any).getRuntimesUrl();
+      return runtimes.allowRuntimeMemoryShare(
+        token,
+        source,
+        reader,
+        runtimesUrl,
+      );
+    }
+
+    /** Stop sharing what `source` remembers of the caller with `reader`. */
+    async stopRuntimeMemoryShare(
+      source: string,
+      reader: string,
+    ): Promise<void> {
+      const token = (this as any).getToken();
+      const runtimesUrl = (this as any).getRuntimesUrl();
+      await runtimes.stopRuntimeMemoryShare(token, source, reader, runtimesUrl);
     }
 
     /**

@@ -3,13 +3,9 @@
 
 """A runtime that was booked is given back, however the start went.
 
-Written after nine runtimes were found alive on the shared test account, all of
-them named by tests. `_start` books the runtime first and connects to it
-second; `_stop` used to terminate it only when there was a client to stop, and
-`__enter__` re-raised without cleaning up — and Python does not call `__exit__`
-when `__enter__` raises. So every failure to connect burned a slot in the
-environment for good, which made the next start likelier to fail and the one
-after that certain to. The suite exhausted its own capacity.
+`_start` books the runtime first and connects to it second, and Python does
+not call `__exit__` when `__enter__` raises: `_stop` terminates whatever was
+booked, client or not, and `__enter__` cleans up before it re-raises.
 
 These use a fake runtimes API rather than the cloud: what is under test is
 which calls are made, and that is exactly what a live account cannot show

@@ -76,6 +76,13 @@ class RuntimeModel(BaseModel):
     expired_at: Optional[str] = Field(
         default=None, description="Expiration time for the runtime"
     )
+    unmetered: bool = Field(
+        default=False,
+        description=(
+            "Whether the runtime was started on the platform's magic key: "
+            "it consumes no credits and never expires"
+        ),
+    )
 
     # Runtime state fields.
     runtime: Optional[Dict[str, Any]] = Field(
@@ -89,11 +96,6 @@ class RuntimeModel(BaseModel):
         default=False, description="Whether code is currently executing"
     )
 
-    # Legacy compatibility (keeping for backward compatibility)
-    url: str = Field(
-        default=DEFAULT_DATALAYER_RUNTIMES_URL,
-        description="Runtime service URL (alias for runtimes_url)",
-    )
     credits_per_second: CreditsPerSecond = Field(
         default=1, description="Credits consumed per second of runtime (default: 1)"
     )

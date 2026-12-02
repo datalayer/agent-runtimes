@@ -14,17 +14,17 @@ from pathlib import Path
 
 import agent_runtimes
 from agent_runtimes.chat.banner import (
+    AGENT_VERSION,
+    AGENT_WORDMARK,
+    AGENT_WORDMARK_VERB,
     BANNER,
     GOODBYE_MESSAGE,
-    LOOP_VERSION,
-    LOOP_WORDMARK,
-    LOOP_WORDMARK_VERB,
     TOKENS_DOWN,
     TOKENS_UP,
 )
 from agent_runtimes.chat.cli import _available_model_ids_by_env, _quiet_the_logs
 from agent_runtimes.chat.tux import CliTux
-from agent_runtimes.specs.models import list_models
+from agent_runtimes.specs.models import is_chat_model, list_models
 
 CHAT_DIR = Path(__file__).resolve().parent.parent / "chat"
 
@@ -32,20 +32,47 @@ CHAT_DIR = Path(__file__).resolve().parent.parent / "chat"
 class TestModelsOffered:
     def test_a_model_switched_off_in_the_catalogue_is_not_offered(self) -> None:
         offered_ids, lines, total = _available_model_ids_by_env()
-        enabled = {model.id for model in list_models() if model.available}
+        # The terminal is a chat: it offers the chat models the catalogue has
+        # available, and leaves the typed-decision models (Jev) out.
+        enabled = {
+            model.id
+            for model in list_models()
+            if model.available and is_chat_model(model)
+        }
         disabled = {model.id for model in list_models() if not model.available}
+        decision = {model.id for model in list_models() if not is_chat_model(model)}
 
         assert total == len(enabled)
         assert offered_ids <= enabled
         # The line the terminal prints names none of the switched-off ones.
         printed = " ".join(lines)
-        for model_id in disabled:
+        for model_id in disabled | decision:
             assert model_id not in offered_ids
             assert model_id not in printed
 
     def test_the_catalogue_has_something_switched_off_to_check_against(self) -> None:
         # Otherwise the test above passes by having nothing to exclude.
         assert any(not model.available for model in list_models())
+
+    def test_an_embedding_model_is_neither_a_chat_nor_a_decision_model(self) -> None:
+        # Titan turns texts into vectors (what memories are embedded with
+        # through ai-inference): no chat runs on it, and no decision asks it.
+        from agent_runtimes.models.offered import _catalogue_ids, decision_refusal
+        from agent_runtimes.specs.models import get_model, is_decision_model
+
+        for model_id in (
+            "bedrock:amazon.titan-embed-text-v1",
+            "bedrock:amazon.titan-embed-text-v2:0",
+        ):
+            spec = get_model(model_id)
+            assert spec is not None and spec.pricing is not None
+            assert not is_chat_model(spec)
+            assert not is_decision_model(spec)
+            assert decision_refusal(model_id, switch=False) is None
+            assert _catalogue_ids([model_id], decisions=False) == []
+            assert _catalogue_ids([model_id], decisions=True) == []
+            offered_ids, _, _ = _available_model_ids_by_env()
+            assert model_id not in offered_ids
 
 
 class TestTerminalConstruction:
@@ -76,13 +103,13 @@ class TestTerminalConstruction:
 
 
 class TestWordmark:
-    def test_the_terminal_writes_the_loop_with_eyes(self) -> None:
-        assert LOOP_WORDMARK == "L\U0001f440P"
-        assert LOOP_WORDMARK in BANNER
+    def test_the_terminal_writes_the_agent_with_eyes(self) -> None:
+        assert AGENT_WORDMARK == "AGENT \U0001f440"
+        assert AGENT_WORDMARK in BANNER
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:
         for path in CHAT_DIR.rglob("*.py"):
-            assert "LOOP ⟳" not in path.read_text(), path
+            assert "AGENT ⟳" not in path.read_text(), path
 
     def test_the_banner_box_stays_square(self) -> None:
         # The eyes take two terminal columns; the padding beside them counts
@@ -97,26 +124,24 @@ class TestWordmark:
 
 class TestVersionShown:
     def test_the_terminal_shows_the_version_of_the_library_it_is_part_of(self) -> None:
-        # It used to show the chat package's own number, frozen at 0.0.2,
-        # which said nothing about what was installed.
-        assert LOOP_VERSION == agent_runtimes.__version__
+        assert AGENT_VERSION == agent_runtimes.__version__
 
     def test_no_version_is_typed_into_a_panel_title(self) -> None:
         for path in CHAT_DIR.rglob("*.py"):
             source = path.read_text()
             assert "0.0.2" not in source, path
-            assert "{LOOP_WORDMARK} 0." not in source, path
+            assert "{AGENT_WORDMARK} 0." not in source, path
 
 
 class TestGoodbye:
-    def test_it_keeps_looping_with_the_eyes(self) -> None:
-        assert LOOP_WORDMARK_VERB == "L\U0001f440ping"
-        assert LOOP_WORDMARK_VERB in GOODBYE_MESSAGE
+    def test_it_keeps_going(self) -> None:
+        assert AGENT_WORDMARK_VERB == "GOING"
+        assert AGENT_WORDMARK_VERB in GOODBYE_MESSAGE
         assert "\u27f3" not in GOODBYE_MESSAGE
         assert "looping" not in GOODBYE_MESSAGE
         # The bars sit with the name at the end, not in front of the line.
         assert GOODBYE_MESSAGE.startswith("Keep ")
-        assert "\u2630 Datalayer!" in GOODBYE_MESSAGE
+        assert GOODBYE_MESSAGE.endswith("\u2630 Datalayer")
 
 
 class TestUsageDirection:

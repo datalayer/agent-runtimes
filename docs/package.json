@@ -14,29 +14,33 @@
     "write-heading-ids": "docusaurus write-heading-ids"
   },
   "dependencies": {
+    "@datalayer/decks": "^1.0.6",
+    "@datalayer/decks-docusaurus": "^1.0.6",
     "@datalayer/icons-react": "^1.0.0",
     "@datalayer/primer-addons": "^1.0.23",
-    "@docusaurus/core": "3.7.0",
-    "@docusaurus/preset-classic": "3.7.0",
-    "@docusaurus/theme-live-codeblock": "3.7.0",
-    "@docusaurus/theme-mermaid": "3.7.0",
+    "@docusaurus/core": "^3.10.2",
+    "@docusaurus/faster": "^3.10.2",
+    "@docusaurus/preset-classic": "^3.10.2",
+    "@docusaurus/theme-live-codeblock": "^3.10.2",
+    "@docusaurus/theme-mermaid": "^3.10.2",
     "@mdx-js/react": "^3.0.1",
-    "@primer/react-brand": "^0.58.0",
+    "@primer/octicons-react": "^19.42.0",
+    "@primer/primitives": "^10.7.0",
+    "@primer/react": "^37.31.0",
     "clsx": "^2.1.1",
     "docusaurus-lunr-search": "^3.5.0",
     "mermaid": "^11.3.0",
     "react": "18.3.1",
     "react-calendly": "^4.1.0",
     "react-dom": "18.3.1",
-    "react-modal-image": "^2.5.0"
+    "react-modal-image": "^2.5.0",
+    "styled-components": "^5.3.10",
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
-    "@docusaurus/module-type-aliases": "3.7.0",
+    "@docusaurus/module-type-aliases": "^3.10.2",
     "@tsconfig/docusaurus": "^2.0.3",
     "cross-env": "^7.0.3"
-  },
-  "overrides": {
-    "webpack": "~5.97.0"
   },
   "browserslist": {
     "production": [

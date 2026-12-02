@@ -4,11 +4,7 @@
  */
 
 import React from 'react';
-import { Box } from '@datalayer/primer-addons';
-import {
-  Sparklines,
-  SparklinesLine,
-} from '@datalayer/core/lib/components/sparklines';
+import { Box, Sparklines, SparklinesLine } from '@datalayer/primer-addons';
 
 export interface HeaderControlsProps {
   onToggleContextTree: () => void;
@@ -30,18 +26,14 @@ export const HeaderControls: React.FC<HeaderControlsProps> = ({
 
   return (
     <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 2,
-        cursor: 'pointer',
-        '&:hover': {
-          opacity: 0.8,
-        },
-      }}
+      display="flex"
+      alignItems="center"
+      gap={2}
+      cursor="pointer"
+      hover={{ opacity: 0.8 }}
       onClick={onToggleContextTree}
     >
-      <Box sx={{ width: '120px', height: '30px' }}>
+      <Box width="120px" height="30px">
         <Sparklines data={sparklineData} width={120} height={30}>
           <SparklinesLine
             color="var(--fgColor-accent, #16A085)"

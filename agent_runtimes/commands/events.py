@@ -21,12 +21,13 @@ from agent_runtimes.events import (
     mark_event_unread,
 )
 
-DEFAULT_BASE_URL = "https://r1.datalayer.run"
+DEFAULT_BASE_URL = "https://run1.datalayer.run"
 
 app = typer.Typer(
     name="events",
-    help="Agent event management commands",
+    help="Manage agent events.",
     invoke_without_command=True,
+    pretty_exceptions_show_locals=False,
 )
 
 
@@ -46,10 +47,7 @@ def _resolve_token(token: Optional[str]) -> str:
 
 def _resolve_base_url(base_url: Optional[str]) -> str:
     return (
-        base_url
-        or os.environ.get("DATALAYER_AI_AGENTS_URL")
-        or os.environ.get("AI_AGENTS_URL")
-        or DEFAULT_BASE_URL
+        base_url or os.environ.get("DATALAYER_AI_AGENTS_URL") or DEFAULT_BASE_URL
     ).rstrip("/")
 
 
@@ -139,7 +137,7 @@ def events_ls(
         None, "--base-url", help="Datalayer run base URL."
     ),
 ) -> None:
-    """List agent events (alias for list)."""
+    """List agent events."""
     events_list(agent_id=agent_id, kind=kind, token=token, base_url=base_url)
 
 

@@ -4,7 +4,7 @@
  */
 
 /**
- * A2UI Contact Card, as a reactor application.
+ * A2UI Contact Card, as a reactor agent.
  *
  * The scene lives in `./scenes/A2UiContactCardScene` and arrives as an A2UI scene
  * plugin — one workspace view, ordered ahead of the chat. The rest is the
@@ -17,8 +17,8 @@
 import React, { useMemo } from 'react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
-import { LoopEmbed } from '../loop';
-import { defineA2uiScenePlugin } from '../loop/plugins/a2ui-scene';
+import { AgentEmbed } from '../agents';
+import { defineA2uiScenePlugin } from '../agents/plugins/a2ui-scene';
 
 setupPrimerPortals();
 
@@ -34,10 +34,10 @@ const A2UiContactCardExample: React.FC = () => {
   const plugins = useMemo(() => [ScenePlugin], []);
   return (
     <ThemedProvider>
-      <Box sx={{ height: '100vh', minHeight: 0 }}>
-        <LoopEmbed
+      <Box height="100%" minHeight={0}>
+        <AgentEmbed
           target="browser"
-          agentId="loop-shell"
+          agentId="agent-shell"
           defaultEditor="none"
           showHeader
           plugins={plugins}

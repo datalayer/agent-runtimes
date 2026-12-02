@@ -11,15 +11,20 @@
 
 import type { ToolbarItem } from '@datalayer/primer-addons';
 import type { ComponentType, ReactNode } from 'react';
-import type { ICollaborationProvider } from '@datalayer/jupyter-react';
+import type {
+  ICollaborationProvider,
+  KernelIndicatorPosition,
+} from '@datalayer/jupyter-react';
 import type { ChatMessage, MessageHandler } from './messages';
 import type { Protocol, ProtocolConfig } from './protocol';
+import type { OtelLiveTracer } from '@datalayer/core/lib/otel/live';
 import type { McpServerSelection } from './inference';
 import type { MCPServerTool } from './mcp';
 import type { AgentRuntimeConfig } from './config';
 import type { ContextSnapshotData } from './context';
 import type { InputPromptVariant } from '../chat/prompt/InputPromptBase';
 import type { MentionableAgent } from '../chat/prompt/plugins/AgentMentionPlugin';
+import type { PromptCommand } from '../chat/prompt/plugins/CommandPlugin';
 import type { Icon } from '@primer/octicons-react';
 
 /** One agent a chat may address, as its controls need it. */
@@ -36,6 +41,7 @@ import type { FrontendToolDefinition } from './tools';
 import type { PoweredByTagProps } from '../chat/display/PoweredByTag';
 import type { EphemeralRuntimeOverride } from '../chat/notebook/EphemeralNotebook';
 import type { EphemeralDocumentCollaboration } from '../chat/document/EphemeralDocument';
+import type { ChatVoice } from '../voice';
 
 // ---------------------------------------------------------------------------
 // Tool invocation hooks
@@ -73,6 +79,23 @@ export interface ToolCallCompleteContext {
   error?: string;
 }
 
+/**
+ * A tool call said again while it runs: a coding agent's
+ * terminal output so far, a diff as it grows — the display its update
+ * carries (`datalayer.harness.tool_call`), handed to the host as
+ * the stream brings it, before `onToolCallComplete`.
+ */
+export interface ToolCallUpdateContext {
+  /** The tool name as declared by the agent */
+  toolName: string;
+  /** Unique identifier for this tool invocation */
+  toolCallId: string;
+  /** Arguments passed to the tool, as far as they are known */
+  args: Record<string, unknown>;
+  /** The display the update carries, read strictly (`portable/displays`) */
+  display: import('../portable/displays').ProtocolDisplay;
+}
+
 // ---------------------------------------------------------------------------
 // View mode
 // ---------------------------------------------------------------------------
@@ -85,7 +108,11 @@ export interface ToolCallCompleteContext {
  * - 'sidebar': Docked sidebar panel — offered only where the host has a mount point for it
  */
 export type ChatViewMode =
-  'floating' | 'floating-small' | 'floating-draggable' | 'sidebar';
+  | 'floating'
+  | 'floating-small'
+  | 'floating-draggable'
+  | 'assistant'
+  | 'sidebar';
 
 /**
  * Companion "ephemeral surface" shown next to the chat.
@@ -113,7 +140,8 @@ export type DisplayToolCallStatus =
 export type RespondCallback = (result: unknown) => void;
 
 /**
- * Tool call render context passed to renderToolResult
+ * A tool call, as the chat hands it to the renderer a Reactor plugin
+ * contributed for it (`ReactorDisplay`'s `context`).
  */
 export interface ToolCallRenderContext {
   /** Tool call ID */
@@ -133,18 +161,9 @@ export interface ToolCallRenderContext {
   /**
    * What the chat would have drawn for this tool call by itself.
    *
-   * Supplying `renderToolResult` replaces the default row outright, and
-   * returning nothing from it draws nothing at all — so a caller who only
-   * wanted to *add* something under one tool had to either reimplement the
-   * row or lose it, and lose every other tool's row along with it.
-   *
-   * Render it to compose:
-   *
-   * ```tsx
-   * renderToolResult={({ name, defaultUI }) =>
-   *   name === 'my_tool' ? <>{defaultUI}<MyPanel /></> : defaultUI
-   * }
-   * ```
+   * A renderer composes with it — `<>{defaultUI}<MyPanel /></>` — or falls
+   * back to it for a status it does not draw (a failed call, one still
+   * running).
    */
   defaultUI?: ReactNode;
   /**
@@ -154,11 +173,6 @@ export interface ToolCallRenderContext {
    */
   respond?: RespondCallback;
 }
-
-/**
- * Render function for tool results
- */
-export type RenderToolResult = (context: ToolCallRenderContext) => ReactNode;
 
 /**
  * Internal type for tracking tool calls in messages
@@ -182,6 +196,11 @@ export interface ToolCallMessage {
   };
   /** Exit code when code called sys.exit() */
   exitCode?: number | null;
+  /**
+   * What the tool does, in its runtime's own words (`Asking Accounting…`):
+   * shown in place of its arguments' summary.
+   */
+  summary?: string;
 }
 
 /**
@@ -302,10 +321,8 @@ export interface ModelConfig {
   /**
    * Why this model cannot be picked, when it cannot.
    *
-   * The menu used to say "Missing API key" under every unavailable row, which
-   * is right for a provider whose key is not set and wrong for a model this
-   * deployment is not entitled to — that one sends the reader off to find a
-   * key that would change nothing.
+   * "Missing API key" is right for a provider whose key is not set and wrong
+   * for a model this deployment is not entitled to.
    */
   unavailableReason?: string;
 }
@@ -327,6 +344,10 @@ export interface MCPServerConfig {
   transport?: string;
   isConfig?: boolean;
   isRunning?: boolean;
+  /** The icon, `<package>:<name>` (agentspecs.marks), as the runtime's catalogue says it. */
+  icon?: string;
+  /** Drawn where there is no icon. */
+  emoji?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -564,9 +585,10 @@ export interface ChatCommonProps {
   initialSkills?: string[];
 
   // ============ Tool Rendering & Hooks ============
-
-  /** Custom render function for tool results */
-  renderToolResult?: RenderToolResult;
+  //
+  // Tool results are drawn by Reactor plugins: a renderer per display type
+  // (`Renderers`) and the tools bound to it (`ToolBindings`), resolved for
+  // each call with `resolveToolResult` (`@datalayer/reactor/ui`).
 
   /** Frontend tool definitions to register with the chat */
   frontendTools?: FrontendToolDefinition[];
@@ -593,12 +615,6 @@ export interface ChatCommonProps {
 
   /** Controlled callback for companion surface mode changes. */
   onEphemeralSurfaceModeChange?: (mode: EphemeralSurfaceMode) => void;
-
-  /** Initial open state of the ephemeral notebook. @default true */
-  initialEphemeralNotebookOpen?: boolean;
-
-  /** Controlled callback for ephemeral notebook open-state changes. */
-  onEphemeralNotebookOpenChange?: (open: boolean) => void;
 
   /** Collapse chat panel while keeping the ephemeral notebook visible. */
   collapsed?: boolean;
@@ -663,6 +679,13 @@ export interface ChatCommonProps {
   /** Post-hook: fires when a tool result is received */
   onToolCallComplete?: (context: ToolCallCompleteContext) => void;
 
+  /**
+   * Fires each time a running tool call's display is updated by the
+   * stream (a terminal's output as it streams): a host drawing the
+   * display elsewhere — an editor's terminal — follows it as it comes.
+   */
+  onToolCallUpdate?: (context: ToolCallUpdateContext) => void;
+
   // ============ Suggestions ============
 
   /** Suggestions to show in empty state */
@@ -685,13 +708,13 @@ export interface ChatCommonProps {
   /** Runtime ID for conversation persistence */
   runtimeId?: string;
 
-  /** Optional legacy endpoint URL for fetching conversation history */
+  /** Optional endpoint URL for fetching conversation history */
   historyEndpoint?: string;
 
   /** Auth token for the agent runtime */
   authToken?: string;
 
-  /** Optional auth token for the legacy history endpoint */
+  /** Optional auth token for the history endpoint */
   historyAuthToken?: string;
 
   /**
@@ -740,6 +763,14 @@ export interface ChatCommonProps {
 
   /** Horizontal placement for the header kernel indicator. @default 'left' */
   kernelIndicatorPlacement?: 'left' | 'center' | 'right';
+
+  /**
+   * Where the header kernel indicator's details open: `s` below it, centred
+   * (the default); `se` below and to the right, for a chat whose indicator sits
+   * at the left edge of a narrow panel (a sidebar), where a centred overlay is
+   * cut by the panel's edge. @default 's'
+   */
+  kernelIndicatorPosition?: KernelIndicatorPosition;
 
   /**
    * Live kernel connection of the companion notebook/document sandbox.
@@ -806,8 +837,24 @@ export interface ChatCommonProps {
   /** Custom header content (rendered below title row) */
   headerContent?: ReactNode;
 
+  /**
+   * What leads the title row, before the agent's face and name: a control
+   * for what stands on the leading edge of the chat (the workspace's left
+   * panel's toggle).
+   */
+  headerLeading?: ReactNode;
+
   /** Custom header actions (rendered in title row, right side) */
   headerActions?: ReactNode;
+
+  /**
+   * Items of the header's toolbar (a primer-addons `Toolbar`), beside the
+   * chat's own controls: what the agent's UI plugins and the host add to the
+   * title bar, each its own item, so what does not fit moves into the "…"
+   * menu one item at a time. `pinned` keeps one on the bar; `priority`
+   * orders who leaves first (the plugins' chips: -1).
+   */
+  headerItems?: ToolbarItem[];
 
   // ============ Misc ============
 
@@ -831,6 +878,34 @@ export interface ChatCommonProps {
 /**
  * ChatBase props
  */
+/** Properties laid over a theme's own, by mode. */
+export type ThemeOverrides = {
+  light?: Record<string, string>;
+  dark?: Record<string, string>;
+};
+
+/**
+ * A conversation the chat goes on with: an embedded
+ * agent's session, reattached after its page reloaded.
+ */
+export type ResumedThread = {
+  /** Its id, AG-UI's `threadId`: the session's uid. */
+  id: string;
+  /** What it holds already; none for a new one. */
+  messages: ChatMessage[];
+  /**
+   * Opened from a person's history: its conversation is read
+   * from the runtime the agent's chat runs on as the chat mounts —
+   * held there, else resumed from its record — in place of `messages`.
+   */
+  fromRuntime?: boolean;
+  /**
+   * Told the thread a message is first sent on — this one, or a new one
+   * after the header's + — so that its host keeps it. A stable function.
+   */
+  onStarted?: (threadId: string) => void;
+};
+
 export interface ChatBaseProps {
   /**
    * Hands an imperative send function to the host, once the chat is able to
@@ -838,19 +913,54 @@ export interface ChatBaseProps {
    *
    * `pendingPrompt` deliberately sends a given text only once, which makes it
    * unusable as a live input channel: a user asking the same question twice
-   * would be ignored the second time. A host that owns the input box — the LOOP
+   * would be ignored the second time. A host that owns the input box — the Agent
    * workspace, whose prompt is the shell — needs a channel with no such memory.
    *
    * Called again with `null` when the chat can no longer send.
    */
   onSendReady?: (
     controls: {
-      send: (message: string) => void;
+      /** Send a message; `forwardedProps` go with its run (AG-UI's). */
+      send: (message: string, forwardedProps?: Record<string, unknown>) => void;
       stop: () => void;
       /** Start the conversation over — what the header's + does. */
       newChat: () => void;
+      /**
+       * The conversation the next message goes to, as the runtime knows it
+       * (AG-UI's thread): what an agent's record keeps it under.
+       */
+      thread: () => string;
+      /**
+       * Stops the agent's voice: the chat's own speaker,
+       * for a host whose composer holds the microphone and *Stop speaking*.
+       * Absent while its answers are not heard.
+       */
+      stopSpeaking?: () => void;
+      /**
+       * How loud the chat's speaker plays now, 0 to 1: a
+       * host's hands-free gates barge-in on it. Absent while its answers
+       * are not heard by a speaker that gives a level.
+       */
+      voiceLevel?: () => number;
+      /**
+       * Marks the answer the person spoke over *interrupted*,
+       * for a host whose composer holds the microphone.
+       */
+      markInterrupted: () => void;
+      /**
+       * The person spoke over the run: it ends as Stop ends
+       * it, but an agent's session is told it was spoken over and
+       * stays open for what is said next — Stop leaves it to be resumed.
+       */
+      interrupt?: () => void;
     } | null,
   ) => void;
+
+  /**
+   * Reports whether the agent's voice is speaking, for a host that draws the
+   * composer and so its *Stop speaking*.
+   */
+  onSpeakingChange?: (speaking: boolean) => void;
 
   /**
    * Reports whether the chat is streaming a reply, so a host that owns the
@@ -896,15 +1006,14 @@ export interface ChatBaseProps {
   /**
    * External context snapshot data for the token usage bar.
    * When provided, this overrides the built-in useContextSnapshot hook
-   * (which is a no-op since the REST endpoint was removed).
+   * (a no-op: there is no REST endpoint).
    * Pass live data received from the monitoring WebSocket.
    */
   contextSnapshot?: import('./context').ContextSnapshotData;
 
   /**
-   * External MCP toolsets status data for the MCP indicator.
-   * When provided, the data is forwarded to the McpStatusIndicator
-   * so it shows live status instead of "No MCP Server defined".
+   * External MCP toolsets status data for the MCP dot and menu.
+   * When provided, their rows show its live status.
    */
   mcpStatusData?: import('./mcp').McpToolsetsStatusResponse | null;
 
@@ -943,6 +1052,11 @@ export interface ChatBaseProps {
   promptVariant?: InputPromptVariant;
   /** Agents the prompt may address by typing `@`. Lexical only. */
   mentionableAgents?: MentionableAgent[];
+  /**
+   * Commands the prompt lists while `/` is typed, before its own: an
+   * agent's. Picking one writes `/<name> `. Lexical only.
+   */
+  promptCommands?: PromptCommand[];
   /**
    * Whether the prompt offers a chooser for who answers.
    *
@@ -1036,11 +1150,28 @@ export interface ChatBaseProps {
   /** Header actions */
   headerActions?: React.ReactNode;
 
+  /**
+   * Items of the header's toolbar (a primer-addons `Toolbar`), beside the
+   * chat's own controls: what the agent's UI plugins and the host add to the
+   * title bar, each its own item, so what does not fit moves into the "…"
+   * menu one item at a time. `pinned` keeps one on the bar; `priority`
+   * orders who leaves first (the plugins' chips: -1).
+   */
+  headerItems?: ToolbarItem[];
+
   /** Notebook kernel indicator state override for the chat header. */
   kernelIndicatorState?: import('@datalayer/jupyter-react').ExecutionState;
 
   /** Horizontal placement for the header kernel indicator. @default 'left' */
   kernelIndicatorPlacement?: 'left' | 'center' | 'right';
+
+  /**
+   * Where the header kernel indicator's details open: `s` below it, centred
+   * (the default); `se` below and to the right, for a chat whose indicator sits
+   * at the left edge of a narrow panel (a sidebar), where a centred overlay is
+   * cut by the panel's edge. @default 's'
+   */
+  kernelIndicatorPosition?: KernelIndicatorPosition;
 
   /**
    * Live notebook kernel connection. When provided, the chat header
@@ -1071,6 +1202,13 @@ export interface ChatBaseProps {
 
   /** Optional theme variant override for companion notebook/document surfaces. */
   themeVariant?: string;
+
+  /**
+   * Properties laid over the theme's own, by mode — an agent's accent
+   * over the theme it wears: without them the chat would wear the
+   * theme's default accent whatever the page around it set.
+   */
+  themeOverrides?: ThemeOverrides;
 
   /** Optional color mode override for companion notebook/document surfaces. */
   colorMode?: 'light' | 'dark' | 'auto';
@@ -1168,14 +1306,12 @@ export interface ChatBaseProps {
   /** Empty state configuration */
   emptyState?: EmptyStateConfig;
 
-  /** Tool result renderer for tool calls */
-  renderToolResult?: RenderToolResult;
   /**
    * Draw the chat's title bar from these fully assembled props.
    *
    * Called instead of the built-in `ChatBaseHeader` whenever `showHeader` is
    * true — with everything the built-in would have received: title, kernel
-   * indicator, runtime status, the actions row. The loop's chat-header
+   * indicator, runtime status, the actions row. The Agent's chat-header
    * plugin hangs off this: the bar then arrives as a plugin without this
    * component giving up any of what only it knows.
    */
@@ -1191,19 +1327,84 @@ export interface ChatBaseProps {
    */
   showTurnFooter?: boolean;
   /**
+   * The host's row under a message, beside the chat's own (*interrupted*,
+   * read aloud): nothing when it draws nothing. `at.turn` is the person's
+   * turn the message belongs to — the count of their messages up to and
+   * including it — so that an action on a turn's row names the turn
+   * (*Clone from here*).
+   */
+  renderMessageFooter?: (
+    message: ChatMessage,
+    at: { turn: number },
+  ) => ReactNode;
+  /**
    * Show notebook tool results as read-only surfaces in the transcript,
    * addressed to this notebook document id.
    *
    * For a chat whose agent works a notebook the reader cannot see. A cell
    * that was inserted, updated or run appears under its tool row — source
    * first, then its outputs streaming from the live model; `executeCodeInNotebook`
-   * shows only what came back. Ignored when `renderToolResult` is given:
-   * a host that writes its own renderer owns the whole surface.
+   * shows only what came back. A tool a Reactor plugin renders is drawn by
+   * that plugin instead.
    */
   notebookToolSurfacesId?: string;
 
   /** Custom footer content (rendered above input) */
   footerContent?: ReactNode;
+
+  /**
+   * Controls at the trailing edge of the input toolbar, beside the session's
+   * menus: the agent's `toolbar` UI (`agents/agentUiPlugins`).
+   */
+  toolbarExtras?: ReactNode;
+
+  /**
+   * The agent's welcome, said as the first message of the history: drawn as
+   * the chat draws the agent's messages, and never sent nor kept. The floating
+   * assistant's balloon opens on it.
+   */
+  welcome?: string;
+
+  /**
+   * What follows the last message, inside the history and scrolled with it:
+   * the floating assistant's balloon holds an approval there, as a message
+   * with *Approve* and *Deny*.
+   */
+  trailingContent?: ReactNode;
+
+  /**
+   * Its voice (V1): a microphone in the composer, push-to-talk,
+   * what is said heard on the device and put in the composer — or sent, with
+   * *Send what I say* — marked as spoken.
+   */
+  voice?: ChatVoice;
+
+  /** The agent is speaking: the composer offers *Stop speaking* (`Esc`). */
+  voiceSpeaking?: boolean;
+
+  /**
+   * The sentence the host's speaker is saying, marked in the conversation;
+   * a chat that speaks for itself marks its own.
+   */
+  voiceSentence?: string;
+
+  /** Stops the agent's voice: the composer's *Stop speaking*, and the microphone opening. */
+  onStopSpeaking?: () => void;
+
+  /**
+   * How loud the host's speaker plays now, between 0 and 1 (`useVoiceSpeaker`'s
+   * `level`): hands-free's barge-in counts speech only above what the answer's
+   * own sound can leave in the microphone. A chat that speaks
+   * for itself reads its own.
+   */
+  voiceLevel?: () => number;
+
+  /**
+   * Reads an answer aloud: given, each answer the agent has
+   * finished writing has a *Read aloud* under it, which calls it with the
+   * answer's text.
+   */
+  onReadAloud?: (answer: string) => void;
 
   /**
    * Show the information icon in the header.
@@ -1217,6 +1418,13 @@ export interface ChatBaseProps {
 
   /** Custom header content (rendered below title row) */
   headerContent?: ReactNode;
+
+  /**
+   * What leads the title row, before the agent's face and name: a control
+   * for what stands on the leading edge of the chat (the workspace's left
+   * panel's toggle).
+   */
+  headerLeading?: ReactNode;
 
   /** Children to render in the messages area (for custom content) */
   children?: ReactNode;
@@ -1336,15 +1544,6 @@ export interface ChatBaseProps {
   /** Controlled callback for companion surface mode changes. */
   onEphemeralSurfaceModeChange?: (mode: EphemeralSurfaceMode) => void;
 
-  /**
-   * Initial open state of the ephemeral notebook toggle. Only relevant when
-   * `enableEphemeralNotebook` is true. @default true
-   */
-  initialEphemeralNotebookOpen?: boolean;
-
-  /** Controlled callback for ephemeral notebook open-state changes. */
-  onEphemeralNotebookOpenChange?: (open: boolean) => void;
-
   /** Collapse chat panel while keeping the ephemeral notebook visible. */
   collapsed?: boolean;
 
@@ -1448,6 +1647,14 @@ export interface ChatBaseProps {
   }>;
 
   /**
+   * The conversation to go on with: its AG-UI thread — an
+   * agent's session — and what it holds, drawn in place of the
+   * runtime's history, which is its agent's and not one session's. Read
+   * when the chat mounts; a new thread (the header's +) is the chat's own.
+   */
+  thread?: ResumedThread;
+
+  /**
    * Runtime ID for conversation persistence.
    * When provided, messages are restored from websocket snapshot data on
    * reload and prevents message mixing between different agent runtimes.
@@ -1455,14 +1662,13 @@ export interface ChatBaseProps {
   runtimeId?: string;
 
   /**
-   * Optional legacy endpoint URL for history backfill.
-   * History loading is websocket-first; this field is kept for
-   * compatibility with custom integrations.
+   * Optional endpoint URL for history backfill. History loading is
+   * websocket-first.
    */
   historyEndpoint?: string;
 
   /**
-   * Optional auth token for the legacy history endpoint.
+   * Optional auth token for the history endpoint.
    */
   historyAuthToken?: string;
 
@@ -1509,6 +1715,21 @@ export interface ChatBaseProps {
    */
   onToolCallComplete?: (context: ToolCallCompleteContext) => void;
 
+  /**
+   * Fires each time a running tool call's display is updated by the
+   * stream (a terminal's output as it streams): a host drawing the
+   * display elsewhere — an editor's terminal — follows it as it comes.
+   */
+  onToolCallUpdate?: (context: ToolCallUpdateContext) => void;
+
+  /**
+   * The Agent Inspector's tracer: the agent's turns (`invoke_agent` spans:
+   * its model, its tokens) and its tool calls (`execute_tool` spans), from
+   * start to end, are recorded there. Without it, the tracer of the nearest
+   * `AgentInspectorProvider`, if any.
+   */
+  inspector?: OtelLiveTracer | null;
+
   // ============ Tool Approval Banner ============
 
   /**
@@ -1522,7 +1743,7 @@ export interface ChatBaseProps {
 
   /**
    * Pending tool approval requests to render in the built-in banner.
-   * Typically sourced from the approvals websocket in the hosting app.
+   * Typically sourced from the approvals websocket in the hosting agent.
    */
   pendingApprovals?: import('../chat/tools').PendingApproval[];
 

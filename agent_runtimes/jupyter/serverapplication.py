@@ -140,26 +140,26 @@ class AgentRuntimesExtensionApp(ExtensionAppJinjaMixin, ExtensionApp):
         category = Unicode(
             "Datalayer",
             config=True,
-            help=("Application launcher card category."),
+            help=("Agent launcher card category."),
         )
 
         name = Unicode(
             "Runtimes",
             config=True,
-            help=("Application launcher card name."),
+            help=("Agent launcher card name."),
         )
 
         icon_svg_url = Unicode(
             None,
             allow_none=True,
             config=True,
-            help=("Application launcher card icon."),
+            help=("Agent launcher card icon."),
         )
 
         rank = CInt(
             0,
             config=True,
-            help=("Application launcher card rank."),
+            help=("Agent launcher card rank."),
         )
 
     launcher = Instance(Launcher)

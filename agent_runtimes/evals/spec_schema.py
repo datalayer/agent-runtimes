@@ -4,8 +4,8 @@
 """The evalset spec, frozen.
 
 An ``*.evalset.json`` file is what the CLI, the SDK, the GitHub Action and
-the UI's import all turn into a ``POST /evalsets``. The four used to agree
-by habit; this is the agreement written down (BENCHMARK.md, B0-03): a spec
+the UI's import all turn into a ``POST /evalsets``. This is their
+agreement written down: a spec
 that validates here creates the same evalset from any of them, and a spec
 that does not is refused before a request is made, with the path that is
 wrong.
@@ -20,8 +20,6 @@ spec's author owns. Nothing here renames a field: the keys are the API's.
 from __future__ import annotations
 
 from typing import Any
-
-import jsonschema
 
 __all__ = [
     "EVALSET_SPEC_SCHEMA",
@@ -92,6 +90,11 @@ def validate_evalset_spec(spec: Any, *, source: str = "spec") -> dict[str, Any]:
     """
     if not isinstance(spec, dict):
         raise EvalsetSpecError(f"{source}: an evalset spec is a JSON object")
+    # Imported here, where a spec is validated: jsonschema loads its format
+    # grammars when imported (0.7 s), and this module is imported by the
+    # `evals` command group every `datalayer` command registers at start.
+    import jsonschema
+
     validator = jsonschema.Draft202012Validator(EVALSET_SPEC_SCHEMA)
     errors = sorted(
         validator.iter_errors(spec), key=lambda error: list(error.absolute_path)

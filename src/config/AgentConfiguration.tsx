@@ -15,6 +15,7 @@ import {
   Flash,
   Label,
   IconButton,
+  Textarea,
 } from '@primer/react';
 import {
   ToolsIcon,
@@ -24,9 +25,11 @@ import {
   XIcon,
   LinkExternalIcon,
 } from '@primer/octicons-react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Box } from '@datalayer/primer-addons';
-import type { ExampleAgent, MCPServerConfig } from '../types';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Box, Card } from '@datalayer/primer-addons';
+import type { MCPServerConfig } from '../types';
+import { runtimeAuthHeaders } from '../hooks/ownRoutes';
+import { useRuntimeQuery } from '../hooks/runtimeAuth';
 import { getSkillSpec, getSkillSpecs } from '../specs/skills';
 import type { OAuthProvider, OAuthProviderConfig, Identity } from '../identity';
 import { IdentityCard, IdentityConnect, useIdentity } from '../identity';
@@ -54,7 +57,8 @@ export interface LibraryAgentspec {
   icon?: string | null;
   color?: string | null;
   skills: string[];
-  tools?: string[];
+  /** Backend tools (agentspecs/backend-tools), as the runtime serves them. */
+  backendTools?: string[];
   systemPrompt?: string | null;
   systemPromptCodemodeAddons?: string | null;
   suggestions: string[];
@@ -63,7 +67,8 @@ export interface LibraryAgentspec {
   welcomeDocument?: string | null;
   sandboxVariant?: string | null;
   protocol?: string | null;
-  uiPlugin?: string | null;
+  /** Its UI plugins, each with the renderer it is exposed through (R8). */
+  ui?: Array<{ plugin: string; renderer?: string }> | null;
   trigger?: Record<string, unknown> | null;
   modelConfig?: Record<string, unknown> | null;
   mcpServerTools?: Array<Record<string, unknown>> | null;
@@ -233,10 +238,10 @@ function IdentityConnectWithStatus({
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box display="flex" flexDirection="column" gap={3}>
       {/* Show connected identities (both OAuth and token-based) */}
       {connectedIdentities.length > 0 && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box display="flex" flexDirection="column" gap={2}>
           {connectedIdentities.map(identity => (
             <IdentityCard
               key={identity.provider}
@@ -273,19 +278,15 @@ function IdentityConnectWithStatus({
 
       {/* Show token-based provider connect options */}
       {hasUnconnectedToken && !disabled && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box display="flex" flexDirection="column" gap={2}>
           {unconnectedTokenProviders.map(tp => (
-            <Box
+            <Card
               key={tp.provider}
-              sx={{
-                border: '1px solid',
-                borderColor:
-                  expandedTokenProvider === tp.provider
-                    ? tp.color
-                    : 'border.default',
-                borderRadius: 2,
-                overflow: 'hidden',
-              }}
+              border
+              shadow="none"
+              // The provider opened: the theme's chosen card, an accent hairline.
+              selected={expandedTokenProvider === tp.provider}
+              overflow="hidden"
             >
               {/* Provider header - clickable to expand */}
               <Box
@@ -296,19 +297,16 @@ function IdentityConnectWithStatus({
                   );
                   setTokenInput('');
                 }}
-                sx={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 2,
-                  padding: 2,
-                  backgroundColor: 'canvas.subtle',
-                  border: 'none',
-                  cursor: 'pointer',
-                  '&:hover': {
-                    backgroundColor: 'canvas.inset',
-                  },
-                }}
+                width="100%"
+                display="flex"
+                alignItems="center"
+                gap={2}
+                padding={2}
+                bg="transparent"
+                color="fg.default"
+                border="none"
+                cursor="pointer"
+                hover={{ backgroundColor: 'canvas.subtle' }}
               >
                 {tp.iconUrl ? (
                   <img
@@ -319,7 +317,7 @@ function IdentityConnectWithStatus({
                 ) : (
                   <KeyIcon size={20} />
                 )}
-                <Box sx={{ flex: 1, textAlign: 'left' }}>
+                <Box flex={1} textAlign="left">
                   <Text sx={{ fontWeight: 'semibold', display: 'block' }}>
                     Connect {tp.name}
                   </Text>
@@ -332,15 +330,12 @@ function IdentityConnectWithStatus({
 
               {/* Expanded token input */}
               {expandedTokenProvider === tp.provider && (
-                <Box sx={{ padding: 3, backgroundColor: 'canvas.default' }}>
-                  <Box
-                    sx={{
-                      mb: 2,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1,
-                    }}
-                  >
+                <Box
+                  padding={3}
+                  borderTop="1px solid"
+                  borderColor="border.default"
+                >
+                  <Box mb={2} display="flex" alignItems="center" gap={1}>
                     <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
                       {tp.helpText}
                     </Text>
@@ -357,7 +352,7 @@ function IdentityConnectWithStatus({
                       Get API Key
                     </Button>
                   </Box>
-                  <Box sx={{ display: 'flex', gap: 2 }}>
+                  <Box display="flex" gap={2}>
                     <TextInput
                       type="password"
                       placeholder={tp.placeholder}
@@ -393,7 +388,7 @@ function IdentityConnectWithStatus({
                   </Box>
                 </Box>
               )}
-            </Box>
+            </Card>
           ))}
         </Box>
       )}
@@ -469,12 +464,6 @@ const AGENT_LIBRARIES: {
     description: 'LangChain agent implementations and tools',
     disabled: true,
   },
-  {
-    value: 'google-adk',
-    label: 'Google ADK',
-    description: 'Google’s Agent Development Kit',
-    disabled: true,
-  },
 ];
 
 const TRANSPORTS: { value: Protocol; label: string; description: string }[] = [
@@ -509,7 +498,7 @@ const EXTENSIONS: { value: Extension; label: string; description: string }[] = [
   {
     value: 'a2ui',
     label: 'A2UI',
-    description: 'Agent-to-UI extension',
+    description: 'Agent-to-UI plugin',
   },
   {
     value: 'mcp-ui',
@@ -544,6 +533,8 @@ export interface AgentConfigurationProps {
   extensions: Extension[];
   wsUrl: string;
   baseUrl: string;
+  /** The caller's token for the runtime's routes; none on the runtime's machine. */
+  authToken?: string;
   agentName: string;
   description: string;
   goal: string;
@@ -552,7 +543,6 @@ export interface AgentConfigurationProps {
   systemPromptCodemodeAddons: string;
   tools: string[];
   sandboxVariant: string;
-  agents: readonly ExampleAgent[];
   selectedAgentId: string;
   isCreatingAgent?: boolean;
   createError?: string | null;
@@ -628,6 +618,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   extensions,
   wsUrl,
   baseUrl,
+  authToken,
   agentName,
   description,
   goal,
@@ -636,7 +627,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   systemPromptCodemodeAddons,
   tools,
   sandboxVariant,
-  agents,
   selectedAgentId,
   isCreatingAgent = false,
   createError = null,
@@ -679,10 +669,13 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   onSelectedMcpServersChange,
 }) => {
   // Fetch general configuration from the backend (models, etc.)
-  const configQuery = useQuery<ConfigResponse>({
-    queryKey: ['agent-config', baseUrl],
-    queryFn: async () => {
-      const response = await fetch(`${baseUrl}/api/v1/configure`);
+  const configQuery = useRuntimeQuery<ConfigResponse>({
+    key: ['agent-config', baseUrl],
+    authToken,
+    queryFn: async headers => {
+      const response = await fetch(`${baseUrl}/api/v1/configure`, {
+        headers,
+      });
       if (!response.ok) {
         throw new Error('Failed to fetch configuration');
       }
@@ -694,10 +687,13 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   });
 
   // Fetch MCP Config servers from mcp.json (user-defined servers)
-  const mcpServersQuery = useQuery<MCPServerConfig[]>({
-    queryKey: ['mcp-config', baseUrl],
-    queryFn: async () => {
-      const response = await fetch(`${baseUrl}/api/v1/mcp/servers/config`);
+  const mcpServersQuery = useRuntimeQuery<MCPServerConfig[]>({
+    key: ['mcp-config', baseUrl],
+    authToken,
+    queryFn: async headers => {
+      const response = await fetch(`${baseUrl}/api/v1/mcp/servers/config`, {
+        headers,
+      });
       if (!response.ok) {
         throw new Error('Failed to fetch MCP config servers');
       }
@@ -709,10 +705,13 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   });
 
   // Fetch agent specs from library
-  const libraryQuery = useQuery<LibraryAgentspec[]>({
-    queryKey: ['agent-library', baseUrl],
-    queryFn: async () => {
-      const response = await fetch(`${baseUrl}/api/v1/agents/library`);
+  const libraryQuery = useRuntimeQuery<LibraryAgentspec[]>({
+    key: ['agent-library', baseUrl],
+    authToken,
+    queryFn: async headers => {
+      const response = await fetch(`${baseUrl}/api/v1/runtime-agents/library`, {
+        headers,
+      });
       if (!response.ok) {
         throw new Error('Failed to fetch agent library');
       }
@@ -738,39 +737,41 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     return cloudLibrarySpecs.find(s => s.id === specId) || null;
   }, [selectedAgentId, cloudLibrarySpecs]);
 
-  // When a spec is selected, form behaves like new-agent but with pre-filled values
-  const isNewAgentMode =
-    selectedAgentId === 'new-agent' ||
-    isSpecSelection(selectedAgentId) ||
-    isCloudSpecSelection(selectedAgentId);
-
   // True when a library spec is selected (fields locked down except Name, URL, Library, Model, Transport, Extensions)
   const isSpecMode =
     isSpecSelection(selectedAgentId) || isCloudSpecSelection(selectedAgentId);
 
-  // Entire form is read-only for existing agents and library spec selections.
-  const isFormReadOnly = !isNewAgentMode || isSpecMode;
+  // Entire form is read-only for library spec selections.
+  const isFormReadOnly = isSpecMode;
 
   // Fetch skills from the backend (always available, independent of codemode)
-  const skillsQuery = useQuery<{ skills: SkillOption[]; total: number }>({
-    queryKey: ['agent-skills', baseUrl],
-    queryFn: async () => {
-      const response = await fetch(`${baseUrl}/api/v1/skills`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch skills');
-      }
-      return response.json();
+  const skillsQuery = useRuntimeQuery<{ skills: SkillOption[]; total: number }>(
+    {
+      key: ['agent-skills', baseUrl],
+      authToken,
+      queryFn: async headers => {
+        const response = await fetch(`${baseUrl}/api/v1/skills`, {
+          headers,
+        });
+        if (!response.ok) {
+          throw new Error('Failed to fetch skills');
+        }
+        return response.json();
+      },
+      enabled: !!baseUrl,
+      staleTime: 1000 * 60 * 5, // 5 minutes
+      retry: 1,
     },
-    enabled: !!baseUrl,
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    retry: 1,
-  });
+  );
 
   // Fetch MCP Catalog servers (predefined servers that can be enabled on-demand)
-  const catalogServersQuery = useQuery<MCPServerConfig[]>({
-    queryKey: ['mcp-catalog', baseUrl],
-    queryFn: async () => {
-      const response = await fetch(`${baseUrl}/api/v1/mcp/servers/catalog`);
+  const catalogServersQuery = useRuntimeQuery<MCPServerConfig[]>({
+    key: ['mcp-catalog', baseUrl],
+    authToken,
+    queryFn: async headers => {
+      const response = await fetch(`${baseUrl}/api/v1/mcp/servers/catalog`, {
+        headers,
+      });
       if (!response.ok) {
         throw new Error('Failed to fetch MCP catalog servers');
       }
@@ -789,7 +790,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     mutationFn: async (serverName: string) => {
       const response = await fetch(
         `${baseUrl}/api/v1/mcp/servers/catalog/${serverName}/enable`,
-        { method: 'POST' },
+        { method: 'POST', headers: runtimeAuthHeaders(authToken) },
       );
       if (!response.ok) {
         const error = await response
@@ -806,9 +807,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     },
   });
 
-  // Use MCP servers from dedicated query, fallback to configQuery for backwards compatibility
-  const configServers =
-    mcpServersQuery.data || configQuery.data?.mcpServers || [];
+  const configServers = mcpServersQuery.data || [];
   const catalogServers = catalogServersQuery.data || [];
   const models = configQuery.data?.models || [];
   const activeSpec = selectedSpec || selectedCloudSpec;
@@ -964,11 +963,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   }, [selectedMcpServers, catalogServerIdSet]);
 
   const resolvedSpecTools = useMemo(() => {
-    if (!activeSpec || !Array.isArray(activeSpec.tools)) {
+    if (!activeSpec || !Array.isArray(activeSpec.backendTools)) {
       return [] as string[];
     }
 
-    return activeSpec.tools
+    return activeSpec.backendTools
       .map(tool => normalizeToolLabel(tool))
       .filter((tool): tool is string => !!tool);
   }, [activeSpec]);
@@ -1103,12 +1102,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
     }
   };
 
-  // MCP servers are disabled for existing agents and when a spec is selected
-  const mcpServersDisabled = !isNewAgentMode || isSpecMode;
+  // MCP servers are disabled when a spec is selected
+  const mcpServersDisabled = isSpecMode;
 
   // Determine which extensions are enabled based on transport
   const isExtensionEnabled = (ext: Extension): boolean => {
-    if (!isNewAgentMode) return false;
     if (transport === 'ag-ui') return true; // Both mcp-ui and a2ui enabled
     if (transport === 'a2a') return ext === 'a2ui'; // Only a2ui enabled
     return false; // All others disabled
@@ -1124,15 +1122,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
   };
 
   return (
-    <Box
-      sx={{
-        padding: 3,
-        border: '1px solid',
-        borderColor: 'border.default',
-        borderRadius: 2,
-        backgroundColor: 'canvas.subtle',
-      }}
-    >
+    <Card border shadow="none" variant="subtle" padding={3}>
       <Text
         sx={{
           fontSize: 2,
@@ -1146,7 +1136,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
       <FormControl sx={{ marginBottom: 3 }}>
         <FormControl.Label>Available Agents</FormControl.Label>
-        <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
+        <Box display="flex" gap={2} mb={2}>
           <Label variant={launchTarget === 'cloud' ? 'accent' : 'secondary'}>
             Target: {launchTarget === 'cloud' ? 'Cloud' : 'Local'}
           </Label>
@@ -1155,16 +1145,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           </Label>
         </Box>
         {launchBaseUrl ? (
-          <Box
-            sx={{
-              mb: 2,
-              p: 2,
-              border: '1px solid',
-              borderColor: 'border.default',
-              borderRadius: 2,
-              bg: 'canvas.default',
-            }}
-          >
+          <Card border shadow="none" mb={2} p={2}>
             <Text sx={{ display: 'block', fontSize: 0, color: 'fg.muted' }}>
               Launch URL
             </Text>
@@ -1178,7 +1159,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             >
               {launchBaseUrl}
             </Text>
-          </Box>
+          </Card>
         ) : null}
         <Select
           value={selectedAgentId}
@@ -1207,12 +1188,6 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                 </Select.Option>
               );
             })}
-            {agents.map(agent => (
-              <Select.Option key={agent.id} value={agent.id} disabled>
-                [Persona] {agent.status === 'running' && '● '}
-                {agent.name}
-              </Select.Option>
-            ))}
           </optgroup>
           <optgroup label="Cloud Agents">
             {cloudLibraryLoading && (
@@ -1244,11 +1219,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           </optgroup>
         </Select>
         <FormControl.Caption>
-          {isNewAgentMode
-            ? selectedSpec || selectedCloudSpec
-              ? `Creating from spec: ${(selectedSpec || selectedCloudSpec)?.name} — capabilities are locked`
-              : 'Configure a new custom agent'
-            : 'Selected agent - form fields below are disabled'}
+          {selectedSpec || selectedCloudSpec
+            ? `Creating from spec: ${(selectedSpec || selectedCloudSpec)?.name} — capabilities are locked`
+            : 'Configure a new custom agent'}
           {cloudLibraryError ? ` Cloud fetch error: ${cloudLibraryError}` : ''}
         </FormControl.Caption>
       </FormControl>
@@ -1268,8 +1241,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
       <FormControl sx={{ marginBottom: 3 }} disabled={isFormReadOnly}>
         <FormControl.Label>Description</FormControl.Label>
-        <Box
-          as="textarea"
+        <Textarea
+          block
+          resize="vertical"
           value={description}
           onChange={e =>
             onDescriptionChange((e.target as HTMLTextAreaElement).value)
@@ -1278,49 +1252,22 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           disabled={isFormReadOnly}
           readOnly={isFormReadOnly}
           rows={3}
-          sx={{
-            width: '100%',
-            maxWidth: '100%',
-            minHeight: '88px',
-            resize: 'vertical',
-            border: '1px solid',
-            borderColor: 'border.default',
-            borderRadius: 2,
-            p: 2,
-            fontSize: 1,
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            bg: isFormReadOnly ? 'canvas.subtle' : 'canvas.default',
-            color: isFormReadOnly ? 'fg.muted' : 'fg.default',
-          }}
+          sx={{ minHeight: '88px', fontSize: 1 }}
         />
       </FormControl>
 
       <FormControl sx={{ marginBottom: 3 }} disabled={isFormReadOnly}>
         <FormControl.Label>Goal</FormControl.Label>
-        <Box
-          as="textarea"
+        <Textarea
+          block
+          resize="vertical"
           value={goal}
           onChange={e => onGoalChange((e.target as HTMLTextAreaElement).value)}
           placeholder="User-facing objective"
           disabled={isFormReadOnly}
           readOnly={isFormReadOnly}
           rows={3}
-          sx={{
-            width: '100%',
-            maxWidth: '100%',
-            minHeight: '88px',
-            resize: 'vertical',
-            border: '1px solid',
-            borderColor: 'border.default',
-            borderRadius: 2,
-            p: 2,
-            fontSize: 1,
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            bg: isFormReadOnly ? 'canvas.subtle' : 'canvas.default',
-            color: isFormReadOnly ? 'fg.muted' : 'fg.default',
-          }}
+          sx={{ minHeight: '88px', fontSize: 1 }}
         />
       </FormControl>
 
@@ -1349,7 +1296,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         </FormControl.Caption>
       </FormControl>
 
-      <Box sx={{ display: 'flex', gap: 3, marginBottom: 3 }}>
+      <Box display="flex" gap={3} marginBottom={3}>
         <FormControl sx={{ flex: 1 }} disabled={isFormReadOnly}>
           <FormControl.Label>Agent Library</FormControl.Label>
           <Select
@@ -1414,12 +1361,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
         <FormControl sx={{ flex: 1 }}>
           <FormControl.Label>Extensions</FormControl.Label>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box display="flex" flexDirection="column" gap={2}>
             {EXTENSIONS.map(ext => (
-              <Box
-                key={ext.value}
-                sx={{ display: 'flex', alignItems: 'center', gap: 2 }}
-              >
+              <Box key={ext.value} display="flex" alignItems="center" gap={2}>
                 <Checkbox
                   value={ext.value}
                   checked={extensions.includes(ext.value)}
@@ -1437,8 +1381,9 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
 
       <FormControl sx={{ marginBottom: 3 }} disabled={isFormReadOnly}>
         <FormControl.Label>System Prompt</FormControl.Label>
-        <Box
-          as="textarea"
+        <Textarea
+          block
+          resize="vertical"
           value={systemPrompt}
           onChange={e =>
             onSystemPromptChange((e.target as HTMLTextAreaElement).value)
@@ -1447,31 +1392,15 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           disabled={isFormReadOnly}
           readOnly={isFormReadOnly}
           rows={5}
-          sx={{
-            width: '100%',
-            maxWidth: '100%',
-            minHeight: '120px',
-            resize: 'vertical',
-            border: '1px solid',
-            borderColor: 'border.default',
-            borderRadius: 2,
-            p: 2,
-            fontFamily: 'mono',
-            fontSize: 1,
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            bg: isFormReadOnly ? 'canvas.subtle' : 'canvas.default',
-            color: isFormReadOnly ? 'fg.muted' : 'fg.default',
-            userSelect: isFormReadOnly ? 'none' : 'text',
-            cursor: isFormReadOnly ? 'not-allowed' : 'text',
-          }}
+          sx={{ minHeight: '120px', fontFamily: 'mono', fontSize: 1 }}
         />
       </FormControl>
 
       <FormControl sx={{ marginBottom: 3 }} disabled={isFormReadOnly}>
         <FormControl.Label>System Prompt Codemode Addons</FormControl.Label>
-        <Box
-          as="textarea"
+        <Textarea
+          block
+          resize="vertical"
           value={systemPromptCodemodeAddons}
           onChange={e =>
             onSystemPromptCodemodeAddonsChange(
@@ -1482,28 +1411,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           disabled={isFormReadOnly}
           readOnly={isFormReadOnly}
           rows={4}
-          sx={{
-            width: '100%',
-            maxWidth: '100%',
-            minHeight: '110px',
-            resize: 'vertical',
-            border: '1px solid',
-            borderColor: 'border.default',
-            borderRadius: 2,
-            p: 2,
-            fontFamily: 'mono',
-            fontSize: 1,
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            bg: isFormReadOnly ? 'canvas.subtle' : 'canvas.default',
-            color: isFormReadOnly ? 'fg.muted' : 'fg.default',
-            userSelect: isFormReadOnly ? 'none' : 'text',
-            cursor: isFormReadOnly ? 'not-allowed' : 'text',
-          }}
+          sx={{ minHeight: '110px', fontFamily: 'mono', fontSize: 1 }}
         />
       </FormControl>
 
-      <Box sx={{ display: 'flex', gap: 3, marginBottom: 3 }}>
+      <Box display="flex" gap={3} marginBottom={3}>
         <FormControl sx={{ flex: 1 }} disabled={isFormReadOnly}>
           <FormControl.Label>Tools (comma-separated)</FormControl.Label>
           <TextInput
@@ -1536,25 +1448,14 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       </Box>
 
       {/* Identity Providers Section - Always show since token-based providers (Kaggle) are always available */}
-      <Box
-        sx={{
-          marginBottom: 3,
-          padding: 3,
-          border: '1px solid',
-          borderColor: 'border.default',
-          borderRadius: 2,
-          backgroundColor: 'canvas.default',
-          opacity: isSpecMode ? 0.6 : 1,
-        }}
+      <Card
+        border
+        shadow="none"
+        marginBottom={3}
+        padding={3}
+        opacity={isSpecMode ? 0.6 : 1}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 2,
-            marginBottom: 2,
-          }}
-        >
+        <Box display="flex" alignItems="center" gap={2} marginBottom={2}>
           <KeyIcon size={16} />
           <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
             Connected Accounts
@@ -1568,23 +1469,19 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         {/* Show connected identities with token status and connect buttons for unconnected providers */}
         <IdentityConnectWithStatus
           identityProviders={identityProviders}
-          disabled={!isNewAgentMode || isSpecMode}
+          disabled={isSpecMode}
           onConnect={onIdentityConnect}
           onDisconnect={onIdentityDisconnect}
         />
-      </Box>
+      </Card>
 
       {/* Agent Capabilities Section */}
-      <Box
-        sx={{
-          marginBottom: 3,
-          padding: 3,
-          border: '1px solid',
-          borderColor: 'border.default',
-          borderRadius: 2,
-          backgroundColor: 'canvas.default',
-          opacity: isSpecMode ? 0.6 : 1,
-        }}
+      <Card
+        border
+        shadow="none"
+        marginBottom={3}
+        padding={3}
+        opacity={isSpecMode ? 0.6 : 1}
       >
         <Text sx={{ fontSize: 1, fontWeight: 'bold', display: 'block', mb: 2 }}>
           Agent Capabilities
@@ -1602,11 +1499,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             </Text>
           )}
         </Text>
-        <Box sx={{ display: 'flex', gap: 4, opacity: isSpecMode ? 0.6 : 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box display="flex" gap={4} opacity={isSpecMode ? 0.6 : 1}>
+          <Box display="flex" alignItems="center" gap={2}>
             <Checkbox
               checked={enableCodemode}
-              disabled={!isNewAgentMode || isSpecMode}
+              disabled={isSpecMode}
               onChange={e => onEnableCodemodeChange?.(e.target.checked)}
             />
             <Box>
@@ -1633,11 +1530,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
           </Flash>
         )}
         {enableCodemode && (
-          <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box mt={3} display="flex" flexDirection="column" gap={2}>
+            <Box display="flex" alignItems="center" gap={2}>
               <Checkbox
                 checked={allowDirectToolCalls}
-                disabled={!isNewAgentMode || isSpecMode}
+                disabled={isSpecMode}
                 onChange={e => onAllowDirectToolCallsChange?.(e.target.checked)}
               />
               <Box>
@@ -1647,10 +1544,10 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                 </Text>
               </Box>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box display="flex" alignItems="center" gap={2}>
               <Checkbox
                 checked={enableToolReranker}
-                disabled={!isNewAgentMode || isSpecMode}
+                disabled={isSpecMode}
                 onChange={e => onEnableToolRerankerChange?.(e.target.checked)}
               />
               <Box>
@@ -1660,10 +1557,10 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                 </Text>
               </Box>
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box display="flex" alignItems="center" gap={2}>
               <Checkbox
                 checked={useJupyterSandbox}
-                disabled={!isNewAgentMode || isSpecMode}
+                disabled={isSpecMode}
                 onChange={e => onUseJupyterSandboxChange?.(e.target.checked)}
               />
               <Box>
@@ -1675,27 +1572,16 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             </Box>
           </Box>
         )}
-      </Box>
+      </Card>
 
-      <Box
-        sx={{
-          marginBottom: 3,
-          padding: 3,
-          border: '1px solid',
-          borderColor: 'border.default',
-          borderRadius: 2,
-          backgroundColor: 'canvas.default',
-          opacity: isSpecMode ? 0.6 : 1,
-        }}
+      <Card
+        border
+        shadow="none"
+        marginBottom={3}
+        padding={3}
+        opacity={isSpecMode ? 0.6 : 1}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 2,
-            marginBottom: 2,
-          }}
-        >
+        <Box display="flex" alignItems="center" gap={2} marginBottom={2}>
           <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
             Skills
             {isSpecMode && (
@@ -1753,26 +1639,25 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             No skills available.
           </Text>
         ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box display="flex" flexDirection="column" gap={2}>
             {displaySkills.map(skill => (
-              <Box
+              <Card
+                shadow="none"
+                variant="subtle"
                 key={skill.id}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 2,
-                  padding: 2,
-                  borderRadius: 1,
-                  backgroundColor: 'canvas.subtle',
-                  opacity: !isNewAgentMode || isSpecMode ? 0.6 : 1,
-                }}
+                display="flex"
+                flexDirection="row"
+                alignItems="center"
+                gap={2}
+                padding={2}
+                opacity={isSpecMode ? 0.6 : 1}
               >
                 <Checkbox
                   checked={selectedSkills.includes(skill.id)}
-                  disabled={!isNewAgentMode || isSpecMode}
+                  disabled={isSpecMode}
                   onChange={e => handleSkillChange(skill.id, e.target.checked)}
                 />
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Box display="flex" flexDirection="column" gap={1}>
                   <Text sx={{ fontWeight: 'semibold' }}>{skill.name}</Text>
                   {skill.description && (
                     <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
@@ -1781,7 +1666,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                   )}
                   {skill.requiredEnvVars &&
                     skill.requiredEnvVars.length > 0 && (
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                      <Box display="flex" flexWrap="wrap" gap={1}>
                         {skill.requiredEnvVars.map(envVar => (
                           <Label
                             key={`${skill.id}-${envVar}`}
@@ -1800,32 +1685,21 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     </Label>
                   )}
                 </Box>
-              </Box>
+              </Card>
             ))}
           </Box>
         )}
-      </Box>
+      </Card>
 
       {/* MCP Config Servers Section */}
-      <Box
-        sx={{
-          marginBottom: 3,
-          padding: 3,
-          border: '1px solid',
-          borderColor: 'border.default',
-          borderRadius: 2,
-          backgroundColor: 'canvas.default',
-          opacity: isSpecMode ? 0.6 : 1,
-        }}
+      <Card
+        border
+        shadow="none"
+        marginBottom={3}
+        padding={3}
+        opacity={isSpecMode ? 0.6 : 1}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 2,
-            marginBottom: 2,
-          }}
-        >
+        <Box display="flex" alignItems="center" gap={2} marginBottom={2}>
           <ToolsIcon size={16} />
           <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
             MCP Config Servers
@@ -1899,15 +1773,12 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
         )}
 
         {enableCodemode && (
-          <Box
-            sx={{
-              marginBottom: 2,
-              padding: 2,
-              borderRadius: 1,
-              border: '1px solid',
-              borderColor: 'border.default',
-              backgroundColor: 'canvas.subtle',
-            }}
+          <Card
+            border
+            shadow="none"
+            variant="subtle"
+            marginBottom={2}
+            padding={2}
           >
             <Text
               sx={{ fontSize: 0, fontWeight: 'semibold', display: 'block' }}
@@ -1922,7 +1793,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             </Text>
             {previewConfigServers.length > 0 ||
             previewCatalogServers.length > 0 ? (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Box display="flex" flexDirection="column" gap={1}>
                 {previewConfigServers.map(server => (
                   <Text key={server.id} sx={{ fontSize: 0 }}>
                     {server.name} —
@@ -1949,24 +1820,23 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               Exposed meta-tools: list_tool_names, search_tools,
               get_tool_details, list_servers, execute_code, call_tool (optional)
             </Text>
-          </Box>
+          </Card>
         )}
 
         {/* Config Servers List */}
         {configServers.length > 0 && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box display="flex" flexDirection="column" gap={2}>
             {configServers.map(server => (
-              <Box
+              <Card
+                shadow="none"
+                variant="subtle"
                 key={server.id}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 2,
-                  padding: 2,
-                  borderRadius: 1,
-                  backgroundColor: 'canvas.subtle',
-                  opacity: mcpServersDisabled ? 0.6 : 1,
-                }}
+                display="flex"
+                flexDirection="row"
+                alignItems="flex-start"
+                gap={2}
+                padding={2}
+                opacity={mcpServersDisabled ? 0.6 : 1}
               >
                 <Checkbox
                   checked={selectedConfigServers.includes(server.id)}
@@ -1975,15 +1845,8 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     handleConfigServerChange(server.id, e.target.checked)
                   }
                 />
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 1,
-                    flex: 1,
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box display="flex" flexDirection="column" gap={1} flex={1}>
+                  <Box display="flex" alignItems="center" gap={2}>
                     <Text sx={{ fontWeight: 'semibold' }}>{server.name}</Text>
                     <Label variant="success" size="small">
                       Running
@@ -1995,33 +1858,22 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     </Text>
                   )}
                 </Box>
-              </Box>
+              </Card>
             ))}
           </Box>
         )}
-      </Box>
+      </Card>
 
       {/* MCP Catalog Servers Section */}
       {catalogServers.length > 0 && (
-        <Box
-          sx={{
-            marginBottom: 3,
-            padding: 3,
-            border: '1px solid',
-            borderColor: 'border.default',
-            borderRadius: 2,
-            backgroundColor: 'canvas.default',
-            opacity: isSpecMode ? 0.6 : 1,
-          }}
+        <Card
+          border
+          shadow="none"
+          marginBottom={3}
+          padding={3}
+          opacity={isSpecMode ? 0.6 : 1}
         >
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2,
-              marginBottom: 2,
-            }}
-          >
+          <Box display="flex" alignItems="center" gap={2} marginBottom={2}>
             <ToolsIcon size={16} />
             <Text sx={{ fontSize: 1, fontWeight: 'bold' }}>
               MCP Catalog Servers
@@ -2039,7 +1891,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
             and add to your agent.
           </Text>
 
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box display="flex" flexDirection="column" gap={2}>
             {catalogServers.map(server => {
               // If required env vars are not provided, treat as available
               const hasRequiredEnvVars =
@@ -2050,17 +1902,16 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
               const isRunning = server.isRunning === true;
               const canSelect = envVarsAvailable || isRunning;
               return (
-                <Box
+                <Card
+                  shadow="none"
+                  variant="subtle"
                   key={server.id}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 2,
-                    padding: 2,
-                    borderRadius: 1,
-                    backgroundColor: 'canvas.subtle',
-                    opacity: mcpServersDisabled || !canSelect ? 0.6 : 1,
-                  }}
+                  display="flex"
+                  flexDirection="row"
+                  alignItems="flex-start"
+                  gap={2}
+                  padding={2}
+                  opacity={mcpServersDisabled || !canSelect ? 0.6 : 1}
                 >
                   <Checkbox
                     checked={selectedCatalogServers.includes(server.id)}
@@ -2077,15 +1928,8 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                       )
                     }
                   />
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 1,
-                      flex: 1,
-                    }}
-                  >
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <Box display="flex" flexDirection="column" gap={1} flex={1}>
+                    <Box display="flex" alignItems="center" gap={2}>
                       <Text sx={{ fontWeight: 'semibold' }}>{server.name}</Text>
                       {enableCatalogServerMutation.isPending &&
                       enableCatalogServerMutation.variables === server.id ? (
@@ -2109,7 +1953,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                     </Box>
                     {/* Required environment variables */}
                     {hasRequiredEnvVars ? (
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                      <Box display="flex" flexWrap="wrap" gap={1}>
                         {server.requiredEnvVars?.map(envVar => (
                           <Label
                             key={envVar}
@@ -2121,7 +1965,7 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                         ))}
                       </Box>
                     ) : (
-                      <Box sx={{ display: 'flex' }}>
+                      <Box display="flex">
                         <Label variant="success" size="small">
                           No env vars required
                         </Label>
@@ -2133,11 +1977,11 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
                       </Text>
                     )}
                   </Box>
-                </Box>
+                </Card>
               );
             })}
           </Box>
-        </Box>
+        </Card>
       )}
 
       {createError && (
@@ -2158,29 +2002,21 @@ export const AgentConfiguration: React.FC<AgentConfigurationProps> = ({
       >
         {isCreatingAgent ? (
           <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 2,
-            }}
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            gap={2}
           >
             <Spinner size="small" />
             <span>Creating Agent...</span>
           </Box>
-        ) : isNewAgentMode ? (
-          selectedSpec ? (
-            `Create from "${selectedSpec.name}"`
-          ) : (
-            'Create the Agent'
-          )
-        ) : agents.find(a => a.id === selectedAgentId)?.status === 'running' ? (
-          'Connect to the Agent'
+        ) : selectedSpec ? (
+          `Create from "${selectedSpec.name}"`
         ) : (
-          'Start and Connect to the Agent'
+          'Create the Agent'
         )}
       </Button>
-    </Box>
+    </Card>
   );
 };
 

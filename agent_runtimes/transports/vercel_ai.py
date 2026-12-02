@@ -30,12 +30,6 @@ from starlette.responses import Response, StreamingResponse
 
 if TYPE_CHECKING:
     from pydantic_ai import Agent
-    from pydantic_ai.ui.vercel_ai import VercelAIAdapter
-else:
-    try:
-        from pydantic_ai.ui.vercel_ai import VercelAIAdapter
-    except (ImportError, ModuleNotFoundError):
-        VercelAIAdapter = None  # type: ignore[assignment,misc]
 
 from pydantic_ai import DeferredToolRequests
 from pydantic_ai.tools import ToolDefinition
@@ -50,8 +44,9 @@ from ..otel.prompt_turn_metrics import (
     extract_user_id_from_jwt,
     record_prompt_turn_completion,
 )
-from ..streams.loop import get_agent_enabled_mcp_tool_names, get_known_mcp_tool_names
+from ..streams.pubsub import get_agent_enabled_mcp_tool_names, get_known_mcp_tool_names
 from .base import BaseTransport
+from .vercel_displays import DisplayVercelAIAdapter as VercelAIAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +55,14 @@ def _resolve_effective_inference_provider(
     agent_id: str | None = None,
 ) -> tuple[str, str]:
     """Best-effort resolve of effective inference provider and its source."""
-    # Prefer the per-agent creation spec when available.
+    # The runtime's override first: a Datalayer runtime routes every agent
+    # through ai-inference, whatever its spec says.
+    from ..routes.configure import configured_inference_provider_override
+
+    configured = configured_inference_provider_override()
+    if configured is not None:
+        return configured, "runtime-override"
+    # Then the per-agent creation spec when available.
     if agent_id:
         try:
             from ..routes.agents import _agentspecs
@@ -117,7 +119,7 @@ def _extract_eval_identifiers(prompt: str) -> tuple[str | None, str | None]:
 def _extract_eval_binding(prompt: str) -> tuple[str | None, str | None, str | None]:
     """The experiment, evalset and case a prompt names on its own lines
     (`experiment_id=`, `evalset_id=`, `case_id=`): what binds the live event
-    to the experiment the platform evaluates it for (BENCHMARK.md, B2-13).
+    to the experiment the platform evaluates it for.
     """
     experiment_id: str | None = None
     evalset_id: str | None = None
@@ -192,9 +194,7 @@ async def _emit_interactive_live_eval_event(
         pass_rate = 1.0
 
     base_url = (
-        os.environ.get("DATALAYER_AI_AGENTS_URL")
-        or os.environ.get("AI_AGENTS_URL")
-        or "https://r1.datalayer.run"
+        os.environ.get("DATALAYER_AI_AGENTS_URL") or "https://run1.datalayer.run"
     ).rstrip("/")
     url = f"{base_url}/api/ai-agents/v1/evals/live/events"
     params: dict[str, Any] = {}
@@ -226,7 +226,7 @@ async def _emit_interactive_live_eval_event(
         "target_id": experiment_id,
         "target_type": "experiment",
         # The binding the platform grades the event for, with the
-        # experiment's own evaluators (B2-13); the emitter's own measure
+        # experiment's own evaluators; the emitter's own measure
         # stays beside it as `interactive-pass-rate`.
         "experiment_id": experiment_id,
         "evalset_id": evalset_id,
@@ -606,7 +606,7 @@ async def _wrap_streaming_body_with_approvals(
                         tool_name = (
                             event.get("toolName") or event.get("tool_name") or ""
                         )
-                        # For legacy tool-input-available events, keep approval tool filtering.
+                        # A tool-input-available event is kept for an approval tool alone.
                         if event_type == "tool-input-available":
                             variants = {
                                 tool_name,
@@ -1036,6 +1036,12 @@ class VercelAITransport(BaseTransport):
             # Extract SDK version when present (newer AI SDK clients).
             sdk_version = body.get("sdkVersion") or body.get("sdk_version")
 
+            # A message the person said: its transcript is the message, its
+            # UI message's metadata says how it was heard.
+            from ..voice import hear, spoken_of_vercel_body
+
+            hear(spoken_of_vercel_body(body))
+
             # Extract frontend tools from request body
             frontend_tools_from_request = body.get("tools")
             if frontend_tools_from_request:
@@ -1057,15 +1063,65 @@ class VercelAITransport(BaseTransport):
         effective_inference_provider, inference_provider_source = (
             _resolve_effective_inference_provider(self._agent_id)
         )
+        # A deployment's agent acts as its agent's principal: its token
+        # is asked for again, with this request's, when it runs out, and
+        # without one nothing runs.
+        from ..agents.principal import (
+            PrincipalTokenMissing,
+            deployment_of,
+            ensure_principal_token,
+        )
+        from ..models.models import agentspec_instance_of as _agentspec_instance_of
+
+        serving_deployment = deployment_of(_agentspec_instance_of(self._agent_id))
+        if serving_deployment:
+            asking = request.headers.get("authorization", "")
+            try:
+                await ensure_principal_token(
+                    serving_deployment,
+                    asking[7:].strip()
+                    if asking.lower().startswith("bearer ")
+                    else None,
+                )
+            except PrincipalTokenMissing as missing:
+                from starlette.responses import JSONResponse
+
+                return JSONResponse({"detail": str(missing)}, status_code=403)
+        # An empty model is none: the agent's own.
+        model = model or None
+        # A model the agent does not offer (`offered.run_model_refusal`), a
+        # typed-decision model, or one ai-inference does not serve, is
+        # refused before anything runs.
+        from ..models.offered import (
+            decision_refusal,
+            inference_refusal,
+            run_model_refusal,
+        )
+
+        refusal = run_model_refusal(self._agent_id, model)
+        if not refusal and isinstance(model, str):
+            refusal = decision_refusal(model, switch=False)
+            served = inference_refusal(model, effective_inference_provider)
+            refusal = refusal or (f"{served}: the run was refused." if served else None)
+        if refusal:
+            from starlette.responses import JSONResponse
+
+            return JSONResponse({"detail": refusal}, status_code=400)
         if effective_inference_provider == "datalayer" and isinstance(model, str):
             # Request body model strings must be wrapped so calls are proxied
             # through datalayer-ai-inference instead of direct/local routing.
             try:
-                from ..models.models import resolve_model_for_inference_provider
+                from ..models.models import (
+                    agentspec_instance_of,
+                    resolve_model_for_inference_provider,
+                )
 
                 model = resolve_model_for_inference_provider(
                     model,
                     "datalayer",
+                    # Attributed to the agent the agent serves, as
+                    # its own model is.
+                    agentspec_instance=agentspec_instance_of(self._agent_id),
                 )
             except Exception as exc:
                 logger.warning(
@@ -1109,7 +1165,7 @@ class VercelAITransport(BaseTransport):
 
         # Apply per-turn enablement to backend guardrail state.
         try:
-            from agent_runtimes.streams.loop import (
+            from agent_runtimes.streams.pubsub import (
                 set_agent_enabled_mcp_tool_names,
                 set_agent_turn_enabled_skills,
             )
@@ -1126,7 +1182,7 @@ class VercelAITransport(BaseTransport):
             )
 
         # Convert string tool IDs to pydantic-ai v2 native tool capabilities.
-        # The frontend still uses `builtinTools` naming for compatibility.
+        # The page names them `builtinTools`.
         request_native_capabilities = []
         if builtin_tools_input:
             try:
@@ -1270,9 +1326,7 @@ class VercelAITransport(BaseTransport):
                         if token_value:
                             events_base_url = (
                                 os.environ.get("DATALAYER_AI_AGENTS_URL")
-                                or os.environ.get("AI_AGENTS_URL")
-                                or os.environ.get("DATALAYER_AI_AGENTS_URL")
-                                or "https://r1.datalayer.run"
+                                or "https://run1.datalayer.run"
                             )
                             create_event(
                                 token=token_value,
@@ -1349,6 +1403,18 @@ class VercelAITransport(BaseTransport):
             async with IdentityContextManager(identities_from_request):
                 # Get runtime toolsets from the adapter (includes MCP servers)
                 runtime_toolsets = self._get_runtime_toolsets()
+                # The Datalayer MCP gateway is reached as the agent,
+                # never with the process's key: a deployment as its principal,
+                # its servers in each user's name with the token of
+                # the person talking to it, a Preview with its run's
+                # token, narrowed to its granted Spaces.
+                from ..agents.principal import gateway_toolsets_of_the_run
+
+                runtime_toolsets = await gateway_toolsets_of_the_run(
+                    self._agent_id,
+                    runtime_toolsets,
+                    extract_jwt_token(request.headers.get("authorization"), None),
+                )
 
                 # Filter MCP toolsets to only expose tools the user has enabled.
                 # We check if each tool's name is in the known MCP tool inventory;

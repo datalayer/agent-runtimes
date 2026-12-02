@@ -3,6 +3,31 @@
  * Distributed under the terms of the Modified BSD License.
  */
 
+const path = require('path');
+
+/**
+ * The module's own decks, from its source: the site shows them without a build
+ * of the package first.
+ */
+function agentProtocolDecks() {
+  return {
+    name: 'agent-protocol-decks',
+    configureWebpack() {
+      return {
+        resolve: {
+          alias: {
+            '@datalayer/agent-runtimes/lib/protocols/decks$': path.resolve(__dirname, '../src/protocols/decks/index.ts'),
+          },
+          // The source's `./x.js` imports name `./x.ts`.
+          extensionAlias: { '.js': ['.ts', '.js'] },
+          // `yaml`, for that source: it sits outside the site's node_modules.
+          modules: [path.resolve(__dirname, 'node_modules'), 'node_modules'],
+        },
+      };
+    },
+  };
+}
+
 /** @type {import('@docusaurus/types').DocusaurusConfig} */
 module.exports = {
   title: '☰ Agent Runtimes',
@@ -13,14 +38,28 @@ module.exports = {
   favicon: 'img/favicon.ico',
   organizationName: 'datalayer',
   projectName: 'datalayer',
+  // Rspack, SWC and Lightning CSS (@docusaurus/faster), as Reactor's docs do:
+  // the build is several times faster, and webpack stays the fallback —
+  // reverting is deleting these lines.
+  future: {
+    v4: {
+      removeLegacyPostBuildHeadAttribute: true,
+    },
+    faster: true,
+  },
   markdown: {
     format: 'detect',
     mermaid: true,
+    // A link to a page that does not exist fails the build.
+    hooks: {
+      onBrokenMarkdownLinks: 'throw',
+    },
   },
-  onBrokenMarkdownLinks: 'warn',
   plugins: [
     '@docusaurus/theme-live-codeblock',
     'docusaurus-lunr-search',
+    agentProtocolDecks,
+    ['@datalayer/decks-docusaurus', { decksDir: 'decks', maxSlides: 10 }],
   ],
   themes: [
     '@docusaurus/theme-mermaid',
@@ -122,14 +161,6 @@ module.exports = {
             {
               label: 'Datalayer AI',
               href: 'https://datalayer.ai',
-            },
-            {
-              label: 'Datalayer App',
-              href: 'https://datalayer.app',
-            },
-            {
-              label: 'Datalayer Docs',
-              href: 'https://docs.datalayer.app',
             },
             {
               label: 'Datalayer Blog',

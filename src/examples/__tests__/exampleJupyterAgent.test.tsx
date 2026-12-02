@@ -9,7 +9,7 @@
  * Written because five examples asked forever. Each ended its creation attempt
  * with `.catch(() => setCreateRequested(false))` while the effect making the
  * attempt depended on `createRequested`, so a failure re-armed the effect. With
- * an unreachable sandbox the examples app posted `/api/v1/agents` as fast as
+ * an unreachable sandbox the examples agent posted `/api/v1/runtime-agents` as fast as
  * the server could return 503, and the page looked like it was reloading
  * without end.
  */
@@ -73,7 +73,7 @@ describe('asking for an example agent', () => {
   });
 
   it('does not ask again when the attempt fails', async () => {
-    // The regression. A 503 used to reset the guard and re-arm the effect.
+    // A 503 does not reset the guard nor re-arm the effect.
     const createAgent = vi
       .fn()
       .mockRejectedValue(new Error('Jupyter server returned HTTP 404'));

@@ -4,8 +4,7 @@
 """Local tool approval endpoints served by agent-runtimes.
 
 These endpoints support the sync approval flow without requiring an external
-ai-agents approval backend. A legacy route prefix is also exposed for
-compatibility with existing callers.
+ai-agents approval backend.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Query, WebSocket
 from pydantic import BaseModel, Field
 
-from agent_runtimes.streams.loop import (
+from agent_runtimes.streams.pubsub import (
     publish_stream_event,
     stream_loop,
 )
@@ -28,10 +27,6 @@ from agent_runtimes.streams.loop import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/tool-approvals", tags=["tool-approvals"])
-legacy_router = APIRouter(
-    prefix="/api/ai-agents/v1/tool-approvals",
-    tags=["tool-approvals"],
-)
 ws_router = APIRouter(
     prefix="/api/ai-agents/v1",
     tags=["tool-approvals"],
@@ -45,6 +40,7 @@ async def _decide_approval_via_ws(
     tool_call_id: str | None = None,
 ) -> ToolApprovalRecord:
     resolved_approval_id = _resolve_local_approval_id(approval_id, tool_call_id)
+    await _refuse_every_visitors(resolved_approval_id)
     return await _update_approval(
         resolved_approval_id,
         status="approved" if approved else "rejected",
@@ -54,7 +50,23 @@ async def _decide_approval_via_ws(
 
 async def _delete_approval_via_ws(approval_id: str) -> ToolApprovalRecord:
     resolved_approval_id = _resolve_local_approval_id(approval_id)
+    await _refuse_every_visitors(resolved_approval_id)
     return await _delete_approval(resolved_approval_id)
+
+
+async def _refuse_every_visitors(approval_id: str) -> None:
+    """Refuse a decision on an approval of an agent that serves a deployment, over this stream.
+
+    Anybody reaches the runtime's monitoring stream; the person decides at
+    ai-agents, whose decision reaches the run (`serves_a_deployment`).
+    """
+    from agent_runtimes.agents.principal import EVERY_VISITORS, serves_a_deployment
+
+    record = await _get_approval(approval_id)
+    if serves_a_deployment(record.agent_id):
+        raise HTTPException(
+            status_code=403, detail=EVERY_VISITORS.format(agent=record.agent_id)
+        )
 
 
 class ToolApprovalCreateRequest(BaseModel):
@@ -290,6 +302,11 @@ async def _relay_decision_to_ai_agents_ws(
     """
     import json as _json
 
+    from agent_runtimes.routes.tool_approvals_listener import _no_websocket
+
+    if _no_websocket():
+        await _relay_decision_over_http(remote_id, approved, note, user_jwt_token)
+        return
     try:
         from datalayer_core.utils.urls import DatalayerURLs
         from websockets.asyncio.client import connect as ws_connect
@@ -410,6 +427,60 @@ async def _relay_decision_to_ai_agents_ws(
         )
 
 
+async def _relay_decision_over_http(
+    remote_id: str,
+    approved: bool,
+    note: str | None,
+    user_jwt_token: str,
+) -> None:
+    """The decision sent to ai-agents over plain HTTP (``POST /tool-approvals/{id}/approve|reject``).
+
+    What an Agent Substrate actor does instead of the WebSocket its egress
+    gateway refuses: the same decision, by the person it waits on (the token
+    that asked it), to ai-agents' usual name, where nothing is put in.
+    """
+    try:
+        import httpx
+        from datalayer_core.utils.urls import DatalayerURLs
+
+        from agent_runtimes.routes.tool_approvals_listener import _service_base
+
+        ai_agents_url = getattr(DatalayerURLs.from_environment(), "ai_agents_url", None)
+        if not ai_agents_url:
+            logger.warning(
+                "[tool-approval:relay] ai_agents_url not configured; cannot relay decision for remote_id=%s",
+                remote_id,
+            )
+            return
+        verb = "approve" if approved else "reject"
+        async with httpx.AsyncClient(
+            timeout=10.0, headers={"Authorization": f"Bearer {user_jwt_token}"}
+        ) as client:
+            response = await client.post(
+                f"{_service_base(str(ai_agents_url))}/api/ai-agents/v1/tool-approvals/{remote_id}/{verb}",
+                json={"note": note} if note else {},
+            )
+        if response.status_code >= 300 and response.status_code != 409:
+            logger.warning(
+                "[tool-approval:relay] ai-agents answered %s to the %s of remote_id=%s",
+                response.status_code,
+                verb,
+                remote_id,
+            )
+            return
+        logger.info(
+            "[tool-approval:relay] Sent the %s of remote_id=%s over HTTP",
+            verb,
+            remote_id,
+        )
+    except Exception as exc:
+        logger.warning(
+            "[tool-approval:relay] Failed to relay decision for remote_id=%s over HTTP: %s",
+            remote_id,
+            type(exc).__name__,
+        )
+
+
 # ─── Inline approval event registry (asyncio.Event-based) ────────────────────
 
 _PENDING_APPROVAL_EVENTS: dict[str, tuple[asyncio.Event, dict[str, Any]]] = {}
@@ -526,7 +597,7 @@ async def update_local_approval_status(
         signal_approval_event(approval_id, status == "approved", note)
         if status == "approved":
             try:
-                from agent_runtimes.streams.loop import (
+                from agent_runtimes.streams.pubsub import (
                     mark_agent_mcp_tool_approved,
                 )
 
@@ -556,13 +627,21 @@ async def update_local_approval_status(
 async def forward_approval_to_ai_agents(
     record: "ToolApprovalRecord",
     user_jwt_token: str | None,
+    *,
+    deployment_uid: str = "",
 ) -> str | None:
     """Best-effort forward a pending approval to the datalayer-ai-agents backend.
 
     Called from ``ToolApprovalManager.request_and_wait`` so that approvals
     created via the inline ``ToolsGuardrailCapability`` path are visible in
-    remote UI panels (e.g. the ToolApprovals view in datalayer/ui) that poll
+    remote UI panels (e.g. the landing's Tool Approvals view) that poll
     the ai-agents service rather than the local agent-runtimes endpoints.
+
+    ``deployment_uid`` is said only when the token is that deployment's
+    principal's (a deployment's recommendation, asked as its agent):
+    the approval then goes to the address that token is put in for, on a
+    runtime that does not hold it (`principal.principal_address`). A person's
+    own token never says it, and goes to the usual address.
     """
     if not user_jwt_token:
         return None
@@ -575,7 +654,16 @@ async def forward_approval_to_ai_agents(
         if not ai_agents_url:
             return None
         ai_agents_url = ai_agents_url.rstrip("/")
+        if deployment_uid:
+            from agent_runtimes.agents.principal import principal_address
+
+            ai_agents_url = principal_address(deployment_uid, ai_agents_url).rstrip("/")
         remote_approval_id: str | None = None
+        # The session whose turn asks it: a host mapping that session is
+        # delivered it.
+        from agent_runtimes.agents.record import current_session
+
+        session_uid = current_session()
         async with httpx.AsyncClient(
             timeout=10.0,
             headers={"Authorization": f"Bearer {user_jwt_token}"},
@@ -588,6 +676,7 @@ async def forward_approval_to_ai_agents(
                     "tool_name": record.tool_name,
                     "tool_args": record.tool_args or {},
                     "tool_call_id": record.tool_call_id,
+                    **({"session_uid": session_uid} if session_uid else {}),
                 },
             )
             resp.raise_for_status()
@@ -615,10 +704,11 @@ async def forward_approval_to_ai_agents(
         )
         return remote_approval_id
     except Exception as exc:
-        logger.debug(
+        # Said: an approval ai-agents was never told of is one nobody can decide.
+        logger.warning(
             "[tool-approval:forward] Could not sync approval %s to ai-agents: %s",
             getattr(record, "id", "?"),
-            exc,
+            type(exc).__name__,
         )
         return None
 
@@ -710,7 +800,7 @@ async def _update_approval(
 
     if status == "approved":
         try:
-            from agent_runtimes.streams.loop import mark_agent_mcp_tool_approved
+            from agent_runtimes.streams.pubsub import mark_agent_mcp_tool_approved
 
             mark_agent_mcp_tool_approved(updated.agent_id or None, updated.tool_name)
         except Exception:
@@ -974,20 +1064,6 @@ async def _delete_approval(approval_id: str) -> ToolApprovalRecord:
 
 @router.websocket("/ws")
 async def tool_approvals_ws(
-    websocket: WebSocket,
-    agent_id: str | None = Query(default=None),
-) -> None:
-    await stream_loop(
-        websocket,
-        agent_id,
-        list_approvals=_list_approvals,
-        decide_approval=_decide_approval_via_ws,
-        delete_approval=_delete_approval_via_ws,
-    )
-
-
-@legacy_router.websocket("/ws")
-async def legacy_tool_approvals_ws(
     websocket: WebSocket,
     agent_id: str | None = Query(default=None),
 ) -> None:

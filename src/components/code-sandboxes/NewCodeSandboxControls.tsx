@@ -6,10 +6,10 @@
 /**
  * What launching a NEW code sandbox asks of the user, in one place.
  *
- * The launcher dialog and the picker both offer to start a sandbox, and both
- * used to carry their own copy of the same questions — how long to reserve,
- * whether to mount the home folder — and of the same arithmetic over the
- * credits of the account. This module is the single copy: the hook computes
+ * The launcher dialog and the picker both offer to start a sandbox, and ask
+ * the same questions — how long to reserve, whether to mount the home folder
+ * — with the same arithmetic over the credits of the account. This module is
+ * the single copy: the hook computes
  * what the account allows, the component renders the two controls, and the
  * helper turns a time limit into the credits reservation.
  *

@@ -38,10 +38,31 @@ from code_sandboxes.lifecycle import (
 )
 from datalayer_core.utils.defaults import get_default_credits_limit
 
+from agent_runtimes.specs.runtime_engines import RUNTIME_ENGINES
+
 logger = logging.getLogger(__name__)
 
 #: Every verb except `execute`, which needs the kernel protocol rather than REST.
 SUPPORTED_OPERATIONS: frozenset[str] = frozenset(LIFECYCLE_OPERATIONS) - {"execute"}
+
+
+#: The environment variable holding the platform's magic key. Set, every
+#: runtime this client creates is sent it, and the platform starts the runtime
+#: unmetered: it consumes no credits and never expires.
+MAGIC_API_KEY_ENV = "DATALAYER_MAGIC_API_KEY"
+#: The ``POST /runtimes`` field the magic key travels in.
+MAGIC_API_KEY_FIELD = "magic_api_key"
+
+
+def magic_api_key() -> Optional[str]:
+    """The platform's magic key from the environment, or None when it is not set."""
+    value = os.environ.get(MAGIC_API_KEY_ENV, "").strip()
+    return value or None
+
+
+def unmetered_launch() -> bool:
+    """Whether the runtimes this process creates are unmetered: the magic key is set."""
+    return magic_api_key() is not None
 
 
 def _is_transient_runtime_create_error(message: str) -> bool:
@@ -147,6 +168,16 @@ class RuntimesClient:
         content_attachment_uids: Optional[list[str]] = None,
         parent_reservation_uid: Optional[str] = None,
         environment_version: Optional[Union[int, str]] = None,
+        agentspec_uid: Optional[str] = None,
+        deployment_uid: Optional[str] = None,
+        deployment_slug: Optional[str] = None,
+        deployment_preview_version: Optional[int] = None,
+        agentspec: Optional[dict[str, Any]] = None,
+        agent_setup: Optional[dict[str, Any]] = None,
+        client_id: Optional[str] = None,
+        agent_uid: Optional[str] = None,
+        runtime_engine: Optional[str] = None,
+        egress: Optional[list[str]] = None,
     ) -> dict[str, Any]:
         """Create a runtime — ``POST /runtimes``.
 
@@ -155,7 +186,7 @@ class RuntimesClient:
         environment_name : str
             Name of the environment to use. A platform environment by its
             name, a user environment as ``<account-handle>/<name>`` or by its
-            uid (PLAN_ENV.md, D-2).
+            uid.
         environment_version : Optional[Union[int, str]]
             The version of a user environment to launch: its number, or a
             version uid. Without one the promoted version launches, which is
@@ -175,19 +206,86 @@ class RuntimesClient:
             runtime: a Home Folder attachment mounts the caller's home
             folders, a Volume attachment mounts its Volume.
         parent_reservation_uid : Optional[str]
-            The execution tree the runtime is metered against
-            (ORCHESTRATOR.md, O1-07): IAM grants its reservation no more than
+            The execution tree the runtime is metered against:
+            IAM grants its reservation no more than
             the tree has left, and refuses it once the tree has nothing.
+        agentspec_uid : Optional[str]
+            The agent the runtime runs for.
+        deployment_uid : Optional[str]
+            The deployment of that agent it runs for — a scheduled
+            tick's or an event's session. The Operator writes both on the
+            runtime's reservation, so its running time is counted per
+            agent and per deployment; they never change who pays. A
+            deployment is always of an agent: one named without
+            ``agentspec_uid`` is refused (`ValueError`).
+        deployment_slug : Optional[str]
+            That deployment's public address, ``/agents/<slug>``: the Operator
+            puts it on the runtime and answers it, so anybody's agent page
+            sends the runtime's visitor there. Only with ``deployment_uid``
+            (`ValueError` otherwise).
+        deployment_preview_version : Optional[int]
+            For a preview deployment, the version previewed: its address is
+            ``/agents/<slug>/preview/<version>``. Only with ``deployment_slug``
+            (`ValueError` otherwise).
+        agentspec : Optional[dict[str, Any]]
+            The agent spec of the agent the runtime is launched for. The Operator passes it to the runtime's companion, which
+            gives the runtime the secrets its connections declare before its
+            agent is made. An agent's launch carries it: ``agentspec_uid``
+            without it is refused (`ValueError`).
+        agent_setup : Optional[dict[str, Any]]
+            How the runtime's companion configures its agent at launch:
+            ``without_mcp_servers`` (bool) and ``without_skills`` (ids) leave
+            the spec's MCP servers or those skills out, their secrets not
+            asked for.
+        client_id : Optional[str]
+            What asked for the runtime (``kagent`` for a Kagent Agent's
+            bridge). With ``agent_uid`` it reaches the runtime's reservation
+            as its agent dimensions; neither changes who pays.
+        agent_uid : Optional[str]
+            The agent the runtime runs for, in the client's own naming
+            (``<namespace>/<agent>`` for a Kagent Agent).
+        runtime_engine : Optional[str]
+            What runs and hosts the agent: ``datalayer``, ``kagent`` or
+            ``agentcore``. It overrides the spec's ``runtime_engine``; none
+            means the spec's. Another value is refused here (`ValueError`),
+            and Runtimes refuses an engine the agent's harness cannot run.
+        egress : Optional[list[str]]
+            Extra ``host:port`` a plain sandbox (no agent) may reach beyond the
+            web: a sandbox reaches any public host on ports 80 and 443 only,
+            plus these, applied by its firewall. The platform refuses, in a
+            sentence, an entry without a port, a wildcard, a private,
+            link-local or cluster address or name, and more than 20.
 
         Returns
         -------
         dict[str, Any]
             Response containing runtime creation details.
         """
+        if deployment_uid and not agentspec_uid:
+            raise ValueError(
+                f"Deployment {deployment_uid} is named without its agent: give agentspec_uid."
+            )
+        if runtime_engine is not None and runtime_engine not in RUNTIME_ENGINES:
+            raise ValueError(
+                f"A runtime runs on one of {', '.join(RUNTIME_ENGINES)} "
+                f"(runtime_engine); not on {runtime_engine!r}."
+            )
+        if deployment_slug and not deployment_uid:
+            raise ValueError(
+                f"The address {deployment_slug} is named without its deployment: give deployment_uid."
+            )
+        if deployment_preview_version and not deployment_slug:
+            raise ValueError(
+                "A preview version is named without its deployment's slug: give deployment_slug."
+            )
+        if agentspec_uid and not agentspec:
+            raise ValueError(
+                f"Agent {agentspec_uid} is launched without its agent spec: give agentspec, "
+                "so its runtime is given the secrets its connections declare."
+            )
         # The launch contract is `environment: {name, version}`, and the
         # version is additive: absent, this is byte for byte the request every
-        # platform environment has always been launched with (PLAN_ENV.md,
-        # §7.6, E1-11).
+        # platform environment has always been launched with.
         environment: dict[str, Any] = {"name": environment_name}
         if environment_version is not None and str(environment_version).strip() != "":
             environment["version"] = environment_version
@@ -256,6 +354,8 @@ class RuntimesClient:
                 body["agent_spec_id"] = agent_spec_id
             if agent_spec:
                 body["agent_spec"] = agent_spec
+            if runtime_engine:
+                body["runtime_engine"] = runtime_engine
 
             if resolved_billing_entity_uid:
                 body["billing_entity_uid"] = resolved_billing_entity_uid
@@ -263,6 +363,25 @@ class RuntimesClient:
                 body["billing_entity_type"] = billing_entity_type
             if resolved_billing_entity_handle:
                 body["billing_entity_handle"] = resolved_billing_entity_handle
+
+            if agentspec_uid:
+                body["agentspec_uid"] = agentspec_uid
+            if deployment_uid:
+                body["deployment_uid"] = deployment_uid
+            if deployment_slug:
+                body["deployment_slug"] = deployment_slug
+                if deployment_preview_version:
+                    body["deployment_preview_version"] = int(deployment_preview_version)
+            if agentspec:
+                body["agentspec"] = dict(agentspec)
+            if agent_setup:
+                body["agent_setup"] = dict(agent_setup)
+            if client_id:
+                body["client_id"] = client_id
+            if agent_uid:
+                body["agent_uid"] = agent_uid
+            if egress:
+                body["egress"] = list(egress)
 
             if runtime_name:
                 body["runtime_name"] = runtime_name
@@ -276,6 +395,11 @@ class RuntimesClient:
                 sorted(body.keys()),
             )
             logger.debug("Runtime create payload: %s", body)
+            # After the payload is logged, so the key never is.
+            magic = magic_api_key()
+            if magic is not None:
+                body[MAGIC_API_KEY_FIELD] = magic
+                logger.debug("Runtime create is unmetered: the magic key is sent.")
 
             response: _Response | None = None
             max_attempts = 4
@@ -301,7 +425,7 @@ class RuntimesClient:
                         # A create that timed out may have been made all the
                         # same: one launch that took longer than the read
                         # timeout became four sandboxes, each reserving
-                        # credits (found live, 2026-09-19). The runtime this
+                        # credits. The runtime this
                         # request named is looked for before another is asked.
                         made = self._made_as(body.get("given_name"))
                         if made is not None:

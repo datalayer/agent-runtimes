@@ -31,6 +31,7 @@ For programmatic usage, import from agent_runtimes.commands:
 import asyncio
 import logging
 import os
+import sys
 from typing import Annotated, Optional
 
 import typer
@@ -45,16 +46,17 @@ from agent_runtimes.commands.agent_mcp_servers import (
     stop_agent_mcp_servers,
 )
 from agent_runtimes.commands.agent_nodes import app as agent_nodes_app
-from agent_runtimes.commands.agents import app as agents_app
+from agent_runtimes.commands.agentcore import app as agentcore_app
 from agent_runtimes.commands.benchmarks import app as benchmarks_app
 from agent_runtimes.commands.checkpoints import app as checkpoints_app
 from agent_runtimes.commands.console import app as console_app
 from agent_runtimes.commands.envs import app as envs_app
 from agent_runtimes.commands.evals import app as evals_app
 from agent_runtimes.commands.events import app as events_app
-from agent_runtimes.commands.events import events_list, events_ls
+from agent_runtimes.commands.events import events_list
 from agent_runtimes.commands.exec import main as exec_main
 from agent_runtimes.commands.executions import app as executions_app
+from agent_runtimes.commands.kagent import app as kagent_app
 from agent_runtimes.commands.list_agents import (
     ListAgentsError,
     OutputFormat,
@@ -66,6 +68,7 @@ from agent_runtimes.commands.list_specs import (
 from agent_runtimes.commands.list_specs import (
     list_agentspecs,
 )
+from agent_runtimes.commands.mcp import app as mcp_app
 from agent_runtimes.commands.mcp_servers_catalog import (
     OutputFormat as CatalogOutputFormat,
 )
@@ -79,22 +82,48 @@ from agent_runtimes.commands.mcp_servers_config import (
     list_mcp_servers_config,
 )
 from agent_runtimes.commands.memory import app as memory_app
+from agent_runtimes.commands.plugins import app as plugins_app
 from agent_runtimes.commands.pools import app as pools_app
 from agent_runtimes.commands.ray import app as ray_app
+from agent_runtimes.commands.runtimes import app as runtimes_app
 from agent_runtimes.commands.sandbox_snapshots import app as snapshots_app
 from agent_runtimes.commands.sandboxes import app as sandboxes_app
+from agent_runtimes.commands.scenes import app as scenes_app
 from agent_runtimes.commands.schedules import app as schedules_app
 from agent_runtimes.commands.serve import (
     LogLevel,
     Protocol,
     ServeError,
+    Target,
     serve_server,
 )
+from agent_runtimes.commands.sessions import app as sessions_app
+from agent_runtimes.commands.specs import app as specs_app
+from agent_runtimes.commands.tool_approvals import app as tool_approvals_app
+from agent_runtimes.utils.logs import AWS_LOGGERS, asked_verbose, quiet_loggers
+
+
+def _log_level(argv: list[str]) -> int:
+    """INFO, but WARNING for `agent-runtimes mcp …` without `-v`.
+
+    `mcp` prints a result meant for `| jq`; the libraries imported below
+    (botocore at the chat import) log at INFO before any command runs.
+    """
+    words = [word for word in argv[1:] if not word.startswith("-")]
+    if words[:1] == ["mcp"] and not {"-v", "--verbose"} & set(argv[1:]):
+        return logging.WARNING
+    return logging.INFO
+
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=_log_level(sys.argv),
+    stream=sys.stderr,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
+# AWS's SDK says at INFO where it found its credentials, over whatever the
+# command prints (`agent sessions`): shown when asked for, its warnings always.
+if not asked_verbose(sys.argv[1:], os.environ):
+    quiet_loggers(AWS_LOGGERS)
 logger = logging.getLogger(__name__)
 
 app = typer.Typer(
@@ -106,6 +135,7 @@ app = typer.Typer(
         "allow_extra_args": True,
         "ignore_unknown_options": True,
     },
+    pretty_exceptions_show_locals=False,
 )
 
 
@@ -314,6 +344,107 @@ def main_callback(
         "-s",
         help="Extra suggestions (comma-separated) when defaulting to chat mode.",
     ),
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="Run the agent on this machine (chat mode); without it, on Datalayer.",
+    ),
+    cloud: bool = typer.Option(
+        False,
+        "--cloud",
+        help=(
+            "Run the agent on Datalayer, in a cloud runtime billed by the second "
+            "(chat mode), what `agent` does unless --local: the agent is your "
+            "default agentspec (`agent specs default`) unless -a names another. "
+            "Needs `datalayer login` or DATALAYER_API_KEY."
+        ),
+    ),
+    runtime: str | None = typer.Option(
+        None,
+        "--runtime",
+        "-r",
+        help=(
+            "Attach to an agent runtime already running on Datalayer, by its name "
+            "(implies --cloud; nothing is launched)."
+        ),
+    ),
+    continue_last: bool = typer.Option(
+        False,
+        "--continue",
+        "-c",
+        help="Go on with your most recent session that is not ended, without asking (chat mode).",
+    ),
+    resume: str | None = typer.Option(
+        None,
+        "--resume",
+        help=(
+            "Go on with the session of this uid, where it lives — on this machine "
+            "or on Datalayer; with no uid, pick one, as `agent sessions` does."
+        ),
+    ),
+    environment: str | None = typer.Option(
+        None,
+        "--environment",
+        "-e",
+        help=(
+            "The Datalayer environment of a new cloud runtime, without asking "
+            "(default: the first that can launch an agent, ai-agents-env)."
+        ),
+    ),
+    minutes: int | None = typer.Option(
+        None,
+        "--minutes",
+        "-m",
+        help="How long to reserve a new cloud runtime for, in minutes (default 30).",
+    ),
+    keep: bool = typer.Option(
+        False,
+        "--keep",
+        help="Leave the cloud runtime running when the session ends.",
+    ),
+    without_mcp_servers: bool = typer.Option(
+        False,
+        "--without-mcp-servers",
+        help="Configure the cloud runtime's agent with none of its MCP servers (with --cloud and --prompt).",
+    ),
+    without_skills: list[str] | None = typer.Option(
+        None,
+        "--without-skill",
+        help="Leave this skill of the agent out, by id; repeat for each (with --cloud and --prompt).",
+    ),
+    prompts: list[str] | None = typer.Option(
+        None,
+        "--prompt",
+        "-q",
+        help=(
+            "Run without interaction (chat mode): launch the agent, run this line "
+            "as if typed (a /slash command, else a message whose answer is "
+            "printed), then stop. Repeatable, run in order in one session."
+        ),
+    ),
+    harness: Optional[str] = typer.Option(
+        None,
+        "--harness",
+        help=(
+            "Run a harness of the catalogue (claude-code, codex, …) on this machine "
+            "over ACP, in the directory you run from; "
+            "`agent harnesses` lists them."
+        ),
+    ),
+    voice: bool = typer.Option(
+        False,
+        "--voice",
+        help=(
+            "Listen with this machine's microphone (chat mode): Ctrl+T or /voice "
+            "starts and stops, the words go on the prompt line (VO-15; "
+            "needs agent-runtimes[voice])."
+        ),
+    ),
+    speak: bool = typer.Option(
+        False,
+        "--speak",
+        help="Say the answers through this machine's speaker (chat mode, VO-15).",
+    ),
 ) -> None:
     """Main callback to handle global options."""
     overrides = {
@@ -384,13 +515,13 @@ def main_callback(
         os.environ["DATALAYER_ACCOUNT_HANDLE"] = resolved_handle
 
     # When no subcommand is given, default to the interactive `chat` command
-    # so that running `loop` behaves like running `loop chat`.
+    # so that running `agent` behaves like running `agent chat`.
     if ctx.invoked_subcommand is None:
-        # Four console scripts share this callback. `loop` and `l` open the
+        # Four console scripts share this callback. `agent` and `a` open the
         # interactive workspace; `agent-runtimes` and `datalayer-agents` print
         # help, so scripts and documentation calling them keep behaving as they
         # read. Anything with a subcommand routes normally either way.
-        from agent_runtimes.loop.entrypoint import opens_workspace
+        from agent_runtimes.agent.entrypoint import opens_workspace
 
         if not opens_workspace():
             typer.echo(ctx.get_help())
@@ -415,8 +546,39 @@ def main_callback(
             chat_args.append("--no-codemode")
         if suggestions:
             chat_args.extend(["--suggestions", suggestions])
-        # Forward any additional CLI args to chat so `loop --<chat-option>`
-        # behaves like `loop chat --<chat-option>`.
+        # Where the agent runs.
+        if local:
+            chat_args.append("--local")
+        if cloud:
+            chat_args.append("--cloud")
+        if runtime:
+            chat_args.extend(["--runtime", runtime])
+        if continue_last:
+            chat_args.append("--continue")
+        if resume is not None:
+            chat_args.extend(["--resume", resume])
+        if environment:
+            chat_args.extend(["--environment", environment])
+        if minutes is not None:
+            chat_args.extend(["--minutes", str(minutes)])
+        if keep:
+            chat_args.append("--keep")
+        # Declared here and handed on: an option the group does not know is
+        # read as the name of a command.
+        if without_mcp_servers:
+            chat_args.append("--without-mcp-servers")
+        for skill in without_skills or []:
+            chat_args.extend(["--without-skill", skill])
+        for prompt in prompts or []:
+            chat_args.extend(["--prompt", prompt])
+        if harness:
+            chat_args.extend(["--harness", harness])
+        if voice:
+            chat_args.append("--voice")
+        if speak:
+            chat_args.append("--speak")
+        # Forward any additional CLI args to chat so `agent --<chat-option>`
+        # behaves like `agent chat --<chat-option>`.
         chat_args.extend(ctx.args)
         chat_app(args=chat_args)
 
@@ -433,27 +595,66 @@ try:
         help="Interactive assistant CLI for agent runtimes",
     )
 except Exception as exc:  # noqa: BLE001
-    logger.warning("Chat CLI disabled at startup: %s", exc)
+    # Said where it matters — when the chat is asked for — not before every
+    # command: an install without the chat's dependencies (boto3 for the
+    # default Bedrock models) runs every other command quietly.
+    _chat_unavailable = str(exc)
 
-# Register events command group and root aliases.
+    @app.command(
+        "chat",
+        help="Interactive assistant CLI for agent runtimes.",
+        context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+    )
+    def chat_unavailable() -> None:
+        """Interactive assistant CLI for agent runtimes."""
+        typer.echo(
+            "The chat cannot start in this installation: "
+            f"{_chat_unavailable}. Install its dependencies with "
+            "`pip install 'agent-runtimes[chat,aws]'`.",
+            err=True,
+        )
+        raise typer.Exit(1)
+
+
+@app.command("harnesses")
+def harnesses_command() -> None:
+    """List the harnesses of the catalogue, each with its terms.
+
+    A harness — Claude Code, Codex, OpenCode, Gemini CLI, or any program
+    speaking the Agent Client Protocol — runs on this machine with
+    `agent --harness <id>`, in the directory you run from; one the catalogue
+    describes and does not offer is listed with why.
+    """
+    from agent_runtimes.chat.cli import harnesses
+
+    harnesses()
+
+
+# Register the command groups.
 app.add_typer(events_app)
 app.add_typer(executions_app)
-app.add_typer(agents_app)
+app.add_typer(runtimes_app)
 app.add_typer(agent_nodes_app)
 app.add_typer(benchmarks_app)
 app.add_typer(checkpoints_app)
 app.add_typer(sandboxes_app)
 app.add_typer(console_app)
 app.add_typer(memory_app)
+app.add_typer(tool_approvals_app)
+app.add_typer(mcp_app)
 app.add_typer(envs_app)
 app.add_typer(evals_app)
 app.add_typer(pools_app)
 app.add_typer(snapshots_app)
 app.add_typer(ray_app)
 app.add_typer(schedules_app)
-app.command("events-list")(events_list)
-app.command("event-ls")(events_ls)
-app.command("events-ls")(events_ls)
+app.add_typer(plugins_app)
+app.add_typer(agentcore_app)
+app.add_typer(kagent_app)
+app.add_typer(sessions_app)
+app.add_typer(scenes_app)
+app.add_typer(specs_app)
+app.command("list-events")(events_list)
 app.command("exec")(exec_main)
 
 
@@ -476,8 +677,83 @@ def about() -> None:
 # ============================================================================
 
 
+#: The options of `serve` that only a server on this machine reads: refused,
+#: when said on the command line, for a place on Datalayer.
+LOCAL_ONLY_SERVE_OPTIONS = (
+    "host",
+    "port",
+    "reload",
+    "debug",
+    "workers",
+    "log_level",
+    "agent_name",
+    "no_config_mcp_servers",
+    "no_catalog_mcp_servers",
+    "mcp_servers",
+    "codemode",
+    "skills",
+    "jupyter_sandbox",
+    "generated_code_folder",
+    "skills_folder",
+    "sandbox_variant",
+    "protocol",
+    "orchestrator_root",
+    "find_free_port",
+    "node",
+    "disable_tool_approvals",
+    "target",
+    "mode",
+    "app_reference",
+    "address_name",
+)
+
+#: The options of `serve` that only a place on Datalayer reads.
+CLOUD_ONLY_SERVE_OPTIONS = ("environment", "minutes")
+
+
+def _said_on_the_command_line(ctx: typer.Context, names: tuple[str, ...]) -> list[str]:
+    """The options among ``names`` given on the command line, as typed (``--port``).
+
+    The source is read by its name: Typer 0.29 and later carry their own copy of
+    Click (``typer._click``), whose ``ParameterSource`` is another enum than
+    ``click.core``'s, so comparing to Click's member never matched there.
+    """
+    said = []
+    for parameter in ctx.command.params:
+        source = ctx.get_parameter_source(parameter.name)
+        if parameter.name in names and getattr(source, "name", "") == "COMMANDLINE":
+            said.append(parameter.opts[0])
+    return said
+
+
 @app.command()
 def serve(
+    ctx: typer.Context,
+    place: Annotated[
+        Optional[str],
+        typer.Argument(
+            metavar="[local:|cloud:]SPEC",
+            help="Where, and which agentspec: local:<spec> on this machine, local: "
+            "with no agent, cloud:<spec> on Datalayer; a spec alone is cloud:<spec>, "
+            "nothing is cloud: with your default agentspec (`agent specs default`).",
+            show_default=False,
+        ),
+    ] = None,
+    environment: Annotated[
+        Optional[str],
+        typer.Option(
+            "--environment",
+            help="cloud: the Datalayer environment of the runtime "
+            "(default: the first that can launch an agent, ai-agents-env).",
+        ),
+    ] = None,
+    minutes: Annotated[
+        Optional[int],
+        typer.Option(
+            "--minutes",
+            help="cloud: how long to reserve the runtime for, in minutes (default 30).",
+        ),
+    ] = None,
     host: Annotated[
         str,
         typer.Option(
@@ -523,22 +799,13 @@ def serve(
             "--log-level", "-l", envvar="AGENT_RUNTIMES_LOG_LEVEL", help="Log level"
         ),
     ] = LogLevel.info,
-    agent_id: Annotated[
-        Optional[str],
-        typer.Option(
-            "--agent-id",
-            "-a",
-            envvar="AGENT_RUNTIMES_DEFAULT_AGENT",
-            help="Agent spec ID from the library to start (e.g., 'data-acquisition', 'crawler')",
-        ),
-    ] = None,
     agent_name: Annotated[
         Optional[str],
         typer.Option(
             "--agent-name",
             "-n",
             envvar="AGENT_RUNTIMES_AGENT_NAME",
-            help="Custom name for the agent (defaults to 'default' if --agent-id is specified)",
+            help="local: the name of the agent hosted (default 'default')",
         ),
     ] = None,
     no_config_mcp_servers: Annotated[
@@ -554,7 +821,7 @@ def serve(
         typer.Option(
             "--no-catalog-mcp-servers",
             envvar="AGENT_RUNTIMES_NO_CATALOG_MCP_SERVERS",
-            help="Skip starting catalog MCP servers defined in the agent spec (requires --agent-id)",
+            help="Skip starting catalog MCP servers defined in the agent spec (with local:<spec>)",
         ),
     ] = False,
     mcp_servers: Annotated[
@@ -572,7 +839,7 @@ def serve(
             "--codemode",
             "-c",
             envvar="AGENT_RUNTIMES_CODEMODE",
-            help="Enable Code Mode: MCP servers become programmatic tools via CodemodeToolset",
+            help="Enable Codemode: MCP servers become programmatic tools via CodemodeToolset",
         ),
     ] = False,
     skills: Annotated[
@@ -590,8 +857,8 @@ def serve(
             "--jupyter-sandbox",
             "-j",
             envvar="AGENT_RUNTIMES_JUPYTER_SANDBOX",
-            help="Jupyter sandbox URL with token (e.g., http://localhost:8888?token=xxx). "
-            "If provided, uses a Jupyter kernel for code execution instead of local eval.",
+            help="Jupyter sandbox URL (e.g., http://localhost:8888), its token in JUPYTER_TOKEN, "
+            "never in the URL. If provided, uses a Jupyter kernel for code execution instead of local eval.",
         ),
     ] = None,
     generated_code_folder: Annotated[
@@ -622,7 +889,7 @@ def serve(
             "requires --jupyter-sandbox), or a provider reached with the "
             "credentials this machine holds for it — 'docker', 'datalayer', "
             "'google-colab', 'kaggle', 'monty', 'modal', 'daytona', "
-            "'cloudflare', 'coreweave', 'e2b'.",
+            "'cloudflare', 'coreweave', 'e2b', 'agentcore'.",
         ),
     ] = None,
     protocol: Annotated[
@@ -668,67 +935,175 @@ def serve(
             help="Disable tool approval flows for all agents started by this server",
         ),
     ] = False,
+    target: Annotated[
+        Optional[Target],
+        typer.Option(
+            "--target",
+            envvar="AGENT_RUNTIMES_TARGET",
+            help="Answer a platform's runtime contract: 'agentcore' serves Amazon Bedrock "
+            "AgentCore Runtime's /invocations, /ping and /ws on 0.0.0.0:8080 "
+            "(AGENTCORE_PORT), the agentspec of AGENT_SPEC_ID configured at start; "
+            "'kagent' serves the agentspec of AGENT_SPEC_ID over A2A on loopback for "
+            "the kagent bridge, with the model and MCP servers kagent configured; "
+            "'ate' answers Agent Substrate's actor contract on 0.0.0.0:80 (ATE_PORT): "
+            "the wakeup probe and the actor's identity, read at each wake",
+        ),
+    ] = None,
+    mode: Annotated[
+        Optional[str],
+        typer.Option(
+            "--mode",
+            help="Serve one of an agent's addresses for the agent of --agent, in this "
+            "process: 'mcp' its MCP server at /mcp (port 8766), 'api' its REST API with "
+            "/openapi.json and /docs (8767), 'web' its page and /.well-known/poppy.json "
+            "(8768); each operation of its openapi (or 'ask') answered by its agent",
+        ),
+    ] = None,
+    agent_reference: Annotated[
+        Optional[str],
+        typer.Option(
+            "--agent",
+            help="With --mode: the agent, a path to its agent spec or a catalogue id",
+        ),
+    ] = None,
+    address_name: Annotated[
+        Optional[str],
+        typer.Option(
+            "--name",
+            help="With --mode: its name in its four addresses ({name}.agent.<domain>…), "
+            "which its poppy.json and its API's servers say",
+        ),
+    ] = None,
 ) -> None:
     """
-    Start the agent-runtimes server.
+    Serve an agent: on this machine (local:) or on Datalayer (cloud:).
+
+    local:<spec> starts the agent-runtimes server here hosting that
+    agentspec, local: alone hosts no agent; every option but --environment
+    and --minutes is for local:. cloud:<spec> launches a runtime on Datalayer
+    with that agentspec, keeps it and says its address; a spec with no
+    prefix is cloud:<spec>, and `agent serve` alone serves your default
+    agentspec (`agent specs default`) on Datalayer.
 
     Examples:
 
-        # Start with defaults (localhost:8000)
-        agent-runtimes serve
+        # Your default agentspec, on Datalayer
+        agent serve
 
-        # Start on all interfaces
-        agent-runtimes serve --host 0.0.0.0
+        # crawler on Datalayer, reserved for an hour
+        agent serve crawler --minutes 60
 
-        # Start on custom port
-        agent-runtimes serve --port 8080
+        # The server on this machine, no agent (localhost:8000)
+        agent-runtimes serve local:
 
-        # Start with auto-reload for development
-        agent-runtimes serve --reload
+        # On all interfaces, a custom port
+        agent-runtimes serve local: --host 0.0.0.0 --port 8080
 
-        # Start with debug logging
-        agent-runtimes serve --debug
+        # Auto-reload and debug logging, for development
+        agent-runtimes serve local: --reload --debug
 
-        # Start with a specific agent from the library
-        agent-runtimes serve --agent-id data-acquisition
+        # An agent from the library, on this machine
+        agent-runtimes serve local:data-acquisition
 
-        # Start with a custom agent name
-        agent-runtimes serve --agent-id crawler --agent-name my-crawler
+        # With a custom agent name
+        agent-runtimes serve local:crawler --agent-name my-crawler
 
-        # Start without config MCP servers (from ~/.datalayer/mcp.json)
-        agent-runtimes serve --no-config-mcp-servers
+        # Without the config MCP servers (from ~/.datalayer/mcp.json)
+        agent-runtimes serve local: --no-config-mcp-servers
 
-        # Start with an agent but without its catalog MCP servers
-        agent-runtimes serve --agent-id data-acquisition --no-catalog-mcp-servers
+        # An agent without its catalog MCP servers
+        agent-runtimes serve local:data-acquisition --no-catalog-mcp-servers
 
-        # Start with specific MCP servers from the catalog
-        agent-runtimes serve --mcp-servers tavily,github
+        # Specific MCP servers from the catalog
+        agent-runtimes serve local: --mcp-servers tavily,github
 
-        # Start with Code Mode (MCP servers become programmatic tools)
-        agent-runtimes serve --codemode --mcp-servers tavily,github
+        # Codemode (MCP servers become programmatic tools), with skills
+        agent-runtimes serve local: --codemode --mcp-servers tavily --skills web_search,github_lookup
 
-        # Start with Code Mode and skills
-        agent-runtimes serve --codemode --mcp-servers tavily --skills web_search,github_lookup
+        # A Jupyter sandbox for code execution (an existing Jupyter server)
+        JUPYTER_TOKEN=my-token agent-runtimes serve local: --codemode --jupyter-sandbox http://localhost:8888
 
-        # Start with a Jupyter sandbox for code execution (connects to existing Jupyter server)
-        agent-runtimes serve --codemode --jupyter-sandbox "http://localhost:8888?token=my-token"
+        # Another protocol
+        agent-runtimes serve local:crawler --protocol vercel-ai
 
-        # Start with a per-agent Jupyter sandbox (code_sandboxes starts its own server)
-        agent-runtimes serve --codemode --sandbox-variant jupyter
+        # The next free port if 8000 is taken
+        agent-runtimes serve local: --find-free-port
 
-        # Start with a specific protocol
-        agent-runtimes serve --agent-id crawler --protocol vercel-ai
+        # Environment variables instead of options
+        AGENT_RUNTIMES_PORT=8080 agent-runtimes serve local:
 
-        # Start with Vercel AI Jupyter protocol for notebook integration
-        agent-runtimes serve --agent-id data-acquisition --protocol vercel-ai-jupyter
+        # Answer Amazon Bedrock AgentCore Runtime's contract (0.0.0.0:8080)
+        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target agentcore
 
-        # Start with automatic port finding (if 8000 is taken, tries 8001, 8002, etc.)
-        agent-runtimes serve --find-free-port
+        # Serve a Kagent BYO actor's agent, for the bridge beside it
+        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target kagent
 
-        # Using environment variables instead of CLI options
-        AGENT_RUNTIMES_PORT=8080 agent-runtimes serve
-        AGENT_RUNTIMES_DEFAULT_AGENT=data-acquisition agent-runtimes serve
+        # Run as an Agent Substrate actor (port 80, the wakeup probe at /ate/wakeup)
+        AGENT_SPEC_ID=crawler agent-runtimes serve local: --target ate
+
+        # An agent's MCP server, REST API or web page (8766, 8767, 8768)
+        agent-runtimes serve local: --mode mcp --agent exchange-desk
+        agent-runtimes serve local: --mode api --agent ./shop.yaml --name shop
+        agent-runtimes serve local: --mode web --agent ./shop.yaml --name shop
     """
+    from agent_runtimes.agent.launch import default_agentspec
+    from agent_runtimes.commands.serve import parse_place, serve_cloud
+
+    try:
+        where = parse_place(place, default_agentspec)
+    except ServeError as e:
+        logger.error(str(e))
+        raise typer.Exit(2)
+    if not where.local:
+        local_only = _said_on_the_command_line(ctx, LOCAL_ONLY_SERVE_OPTIONS)
+        if local_only:
+            one = len(local_only) == 1
+            logger.error(
+                f"{', '.join(local_only)} {'is' if one else 'are'} for a server on this "
+                f"machine: `agent serve local:{where.spec}` with "
+                f"{'it' if one else 'them'}, or drop {'it' if one else 'them'} to serve "
+                "on Datalayer."
+            )
+            raise typer.Exit(2)
+        try:
+            serve_cloud(where.spec, environment=environment, minutes=minutes)
+        except ServeError as e:
+            logger.error(str(e))
+            raise typer.Exit(1)
+        return
+    cloud_only = _said_on_the_command_line(ctx, CLOUD_ONLY_SERVE_OPTIONS)
+    if cloud_only:
+        one = len(cloud_only) == 1
+        logger.error(
+            f"{', '.join(cloud_only)} {'is' if one else 'are'} for a runtime on "
+            f"Datalayer: `agent serve cloud:{where.spec}` with {'it' if one else 'them'}."
+        )
+        raise typer.Exit(2)
+    agent_id = where.spec or None
+    if mode is not None:
+        import asyncio
+
+        from agent_runtimes.addresses.addressed import local_addressed
+        from agent_runtimes.addresses.servers import PORTS, serve_mode
+
+        if mode not in PORTS:
+            logger.error(f"--mode is mcp, api or web, not {mode!r}.")
+            raise typer.Exit(1)
+        if not agent_reference:
+            logger.error("--mode serves an agent: name it with --agent <path|id>.")
+            raise typer.Exit(1)
+        try:
+            addressed = local_addressed(agent_reference, name=address_name)
+        except ValueError as error:
+            logger.error(str(error))
+            raise typer.Exit(1)
+        asyncio.run(
+            serve_mode(addressed, mode, host=host, port=None if port == 8000 else port)
+        )
+        return
+    if agent_reference or address_name:
+        logger.error("--agent and --name are for --mode mcp|api|web.")
+        raise typer.Exit(1)
     try:
         serve_server(
             host=host,
@@ -753,6 +1128,7 @@ def serve(
             node=node,
             disable_tool_approvals=disable_tool_approvals,
             orchestrator_root=orchestrator_root,
+            target=target,
         )
     except ServeError as e:
         logger.error(str(e))

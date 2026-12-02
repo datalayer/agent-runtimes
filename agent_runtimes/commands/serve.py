@@ -4,8 +4,19 @@
 """
 Serve command for the Agent Runtimes CLI.
 
-This module provides the serve command that starts the agent-runtimes server.
-It can be used directly by other libraries or through the CLI.
+``agent serve [local:|cloud:]<spec>`` says where the agent is served, and
+which:
+
+- ``local:<spec>`` starts the agent-runtimes server on this machine hosting
+  that agentspec; ``local:`` alone hosts no agent (the form every container
+  uses: ``agent-runtimes serve local: --target ate``);
+- ``cloud:<spec>`` launches a runtime on Datalayer with that agentspec, keeps
+  it, and says its address;
+- ``<spec>`` with no prefix is ``cloud:<spec>``; nothing at all is
+  ``cloud:`` with your default agentspec (``agent specs default``).
+
+`parse_place` reads the word, `serve_cloud` launches on Datalayer,
+`serve_server` runs the local server.
 
 Usage as library:
     from agent_runtimes.commands.serve import serve_server, LogLevel
@@ -23,8 +34,9 @@ Usage as library:
 import logging
 import os
 import socket
+from dataclasses import dataclass
 from enum import Enum
-from typing import Optional
+from typing import Callable, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +62,123 @@ class Protocol(str, Enum):
     vercel_ai = "vercel-ai"
     vercel_ai_jupyter = "vercel-ai-jupyter"
     a2a = "a2a"
+
+
+class Target(str, Enum):
+    """
+    Where the server runs, when it answers a platform's own contract.
+    """
+
+    agentcore = "agentcore"
+    kagent = "kagent"
+    ate = "ate"
+
+
+#: The prefix of a place on this machine.
+LOCAL_PREFIX = "local:"
+
+#: The prefix of a place on Datalayer.
+CLOUD_PREFIX = "cloud:"
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where ``agent serve`` serves, and which agentspec: ``spec`` is
+    ``""`` for a local server hosting no agent.
+    """
+
+    where: str  # "local" or "cloud"
+    spec: str
+
+    @property
+    def local(self) -> bool:
+        return self.where == "local"
+
+
+def parse_place(word: Optional[str], default_spec: Callable[[], str]) -> Place:
+    """The place of ``agent serve``'s one argument.
+
+    ``local:<spec>`` and ``local:`` (no agent) are this machine;
+    ``cloud:<spec>`` is Datalayer, ``cloud:`` alone and nothing at all
+    with the default agentspec (``default_spec()``, asked only then); a
+    word with no prefix is ``cloud:<word>``. Any other ``<prefix>:`` is
+    refused (`ServeError`): an agentspec id has no colon.
+    """
+    said = (word or "").strip()
+    if said.startswith(LOCAL_PREFIX):
+        return Place("local", said[len(LOCAL_PREFIX) :].strip())
+    if said.startswith(CLOUD_PREFIX):
+        spec = said[len(CLOUD_PREFIX) :].strip()
+        return Place("cloud", spec or default_spec())
+    if ":" in said:
+        raise ServeError(
+            f"{said!r} is no place to serve: local:<spec>, local: (no agent), "
+            "cloud:<spec>, or an agentspec id (on Datalayer)."
+        )
+    return Place("cloud", said or default_spec())
+
+
+def serve_cloud(
+    spec: str,
+    *,
+    environment: Optional[str] = None,
+    minutes: Optional[int] = None,
+    can_ask: Optional[bool] = None,
+    say: Callable[[str], None] = print,
+) -> object:
+    """Launch a runtime on Datalayer serving ``spec``, keep it, and say how
+    to reach it and stop it. The launch, as `CloudLaunch`.
+
+    The launch goes through the Datalayer runtimes API, as ``agent --cloud``
+    launches one (`launch_cloud`), never back to a running runtime. Once the
+    Operator records what a runtime runs (its kind, ``agent``, and its
+    agentspec), this is where the launch asks for a runtime of kind agent.
+
+    Raises
+    ------
+    ServeError
+        Signed out, or Datalayer refused the launch: the sentence to say.
+    """
+    from agent_runtimes.agent.launch import (
+        CloudRefused,
+        NotSignedIn,
+        build_url,
+        launch_cloud,
+    )
+
+    try:
+        launch = launch_cloud(
+            spec,
+            reconnect=False,
+            environment=environment,
+            minutes=minutes,
+            can_ask=can_ask,
+            status=say,
+            note=say,
+        )
+    except NotSignedIn:
+        raise ServeError(
+            "Not signed in to Datalayer: run `datalayer login`, or set "
+            "DATALAYER_API_KEY; `agent serve local:<spec>` serves on this machine."
+        ) from None
+    except (CloudRefused, RuntimeError, ValueError) as refused:
+        raise ServeError(str(refused)) from None
+    # The relay was this process's way in while the runtime came up: the
+    # runtime is kept, reached at its own address.
+    launch.relay.stop()
+    reserved = (
+        "not billed, it runs until stopped"
+        if launch.unmetered
+        else f"reserved {launch.minutes} min, at most {launch.credits:.2f} credits"
+    )
+    say(
+        f"{spec} is served on Datalayer by runtime {launch.runtime_name} "
+        f"({launch.environment}, {reserved})."
+    )
+    say(f"Its address: {build_url(launch)}")
+    say(f"Chat with it: `agent --runtime {launch.runtime_name}`.")
+    say(f"Stop it: `agent runtimes terminate {launch.runtime_name}`.")
+    return launch
 
 
 def is_port_free(host: str, port: int) -> bool:
@@ -308,6 +437,47 @@ def start_node_jupyter_server(host: str = "127.0.0.1") -> Optional["object"]:
     return proc
 
 
+def announce_runtime_token(host: str, port: int) -> Optional[str]:
+    """Draw the token of a runtime started on this machine, and say it.
+
+    The runtime's loopback is no proof of anybody (1.8.9): a client on this
+    machine sends the runtime's token, as one elsewhere does
+    (`agents.callers.runtime_token`). ``AGENT_RUNTIMES_TOKEN`` when it is set,
+    said by whoever started the server (the CLI, an editor), and then not
+    printed; else drawn here, set in the environment so that a reloader's or
+    a worker's process takes the same, and printed once on the terminal,
+    never to the log. A Datalayer runtime (``DATALAYER_RUNTIME_ID``) draws
+    none here: its owner holds its Jupyter token from the platform's record.
+
+    Returns
+    -------
+    str | None
+        The token drawn and printed, or ``None``.
+    """
+    import secrets
+    import sys
+
+    from agent_runtimes.agents.callers import RUNTIME_TOKEN_ENV
+
+    if (os.environ.get("DATALAYER_RUNTIME_ID") or "").strip():
+        return None
+    if (os.environ.get(RUNTIME_TOKEN_ENV) or "").strip():
+        return None
+    token = secrets.token_urlsafe(32)
+    os.environ[RUNTIME_TOKEN_ENV] = token
+    shown = "127.0.0.1" if host in ("0.0.0.0", "::", "[::]") else host  # nosec B104
+    print(
+        "\nThis runtime's token (send it as 'Authorization: Bearer <token>', or as\n"
+        "the 'token' query parameter of a websocket; set AGENT_RUNTIMES_TOKEN to\n"
+        f"choose it):\n\n    {token}\n\n"
+        f"    curl -H 'Authorization: Bearer {token}' "
+        f"http://{shown}:{port}/api/v1/runtime-agents\n",
+        file=sys.stderr,
+        flush=True,
+    )
+    return token
+
+
 def serve_server(
     host: str = "127.0.0.1",
     port: int = 0,
@@ -331,6 +501,7 @@ def serve_server(
     node: bool = False,
     disable_tool_approvals: bool = False,
     orchestrator_root: Optional[str] = None,
+    target: Optional[Target] = None,
 ) -> int:
     """
     Start the agent-runtimes server.
@@ -349,9 +520,9 @@ def serve_server(
         no_config_mcp_servers: Skip starting config MCP servers from ~/.datalayer/mcp.json
         no_catalog_mcp_servers: Skip starting catalog MCP servers defined in agent spec
         mcp_servers: Comma-separated list of MCP server IDs from the catalog to start
-        codemode: Enable Code Mode (MCP servers become programmatic tools)
+        codemode: Enable Codemode (MCP servers become programmatic tools)
         skills: Comma-separated list of skills to enable (requires codemode)
-        jupyter_sandbox: Jupyter server URL with token (e.g., http://localhost:8888?token=xxx)
+        jupyter_sandbox: Jupyter server URL (e.g., http://localhost:8888), its token in JUPYTER_TOKEN
                         for code execution instead of local eval
         generated_code_folder: Folder for generated code bindings. When using Jupyter sandbox
                               with a shared volume, set to a path accessible by both containers.
@@ -362,7 +533,8 @@ def serve_server(
                            Jupyter server per agent via code_sandboxes, and
                            the name of a provider — 'docker', 'datalayer',
                            'google-colab', 'kaggle', 'monty', 'modal',
-                           'daytona', 'cloudflare', 'coreweave', 'e2b' — runs
+                           'daytona', 'cloudflare', 'coreweave', 'e2b',
+                           'agentcore' — runs
                            it there, under the credentials this machine holds
                            for that provider.
         protocol: Transport protocol to use (ag-ui, vercel-ai, vercel-ai-jupyter, a2a)
@@ -372,6 +544,19 @@ def serve_server(
         orchestrator_root: Register the orchestrator as an ACP agent, delegating
                            each turn to this agent: an agentspec ID, or an A2A
                            (http) or ACP (ws) endpoint. Unset, none is registered.
+        target: ``agentcore`` answers Amazon Bedrock AgentCore Runtime's
+                contract: on ``0.0.0.0``, port 8080 (``AGENTCORE_PORT``
+                to change it), ``/invocations``, ``/ping`` and ``/ws`` at the
+                root, the agentspec named by ``AGENT_SPEC_ID`` configured at
+                start; it refuses to start without one. ``kagent`` serves
+                the agentspec of ``AGENT_SPEC_ID`` over A2A on loopback
+                (``AGENT_RUNTIMES_KAGENT_PORT``, 8765), for the Kagent bridge
+                beside it, with the model and MCP servers of Kagent's
+                configuration (``/config/config.json``).
+                ``ate`` answers Agent Substrate's actor contract: on
+                ``0.0.0.0``, port 80 (``ATE_PORT``), the wakeup probe at
+                ``/ate/wakeup`` and the actor's identity at ``/ate/identity``,
+                the agentspec of ``AGENT_SPEC_ID`` when set.
 
     Returns:
         The actual port the server is running on
@@ -379,6 +564,97 @@ def serve_server(
     Raises:
         ServeError: If validation fails or server cannot start
     """
+    if target == Target.agentcore:
+        from agent_runtimes.agentcore.settings import (
+            TARGET_VARIABLE,
+            agentcore_settings,
+        )
+
+        try:
+            settings = agentcore_settings()
+        except ValueError as refused:
+            raise ServeError(str(refused)) from None
+        if agent_id:
+            raise ServeError(
+                "--target agentcore serves the agentspec of AGENT_SPEC_ID, not --agent-id."
+            )
+        from agent_runtimes.specs.agents import get_agent_spec
+
+        if not get_agent_spec(settings.spec_id):
+            raise ServeError(
+                f"AGENT_SPEC_ID names {settings.spec_id!r}, which the library does not have."
+            )
+        host, port, find_free_port_flag = settings.host, settings.port, False
+        protocol = Protocol.ag_ui
+        os.environ[TARGET_VARIABLE] = target.value
+        logger.info(f"AgentCore target: agentspec {settings.spec_id} on {host}:{port}")
+
+    if target == Target.kagent:
+        from agent_runtimes.kagent.settings import TARGET_VARIABLE as KAGENT_TARGET
+        from agent_runtimes.kagent.settings import kagent_settings
+
+        try:
+            kagent = kagent_settings()
+        except ValueError as refused:
+            raise ServeError(str(refused)) from None
+        if agent_id:
+            raise ServeError(
+                "--target kagent serves the agentspec of AGENT_SPEC_ID, not --agent-id."
+            )
+        from agent_runtimes.specs.agents import get_agent_spec
+
+        if not get_agent_spec(kagent.spec_id):
+            raise ServeError(
+                f"AGENT_SPEC_ID names {kagent.spec_id!r}, which the library does not have."
+            )
+        if kagent.model is not None:
+            # The Agent's ModelConfig names the endpoint (Datalayer's
+            # ai-inference or the user's provider) and its key stays in
+            # Kagent's egress gateway: the call is made to that endpoint.
+            os.environ["AGENT_RUNTIMES_MODEL"] = kagent.model.model_id
+            os.environ["AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE"] = "local"
+            os.environ.update(kagent.model.env)
+        agent_id = kagent.spec_id
+        host, port, find_free_port_flag = kagent.host, kagent.port, False
+        protocol = Protocol.a2a
+        os.environ[KAGENT_TARGET] = target.value
+        logger.info(
+            f"kagent target: agentspec {kagent.spec_id} on {host}:{port}, "
+            f"model {kagent.model.model_id if kagent.model else 'of the agentspec'}, "
+            f"{len(kagent.mcp_servers)} kagent MCP server(s)"
+        )
+
+    if target == Target.ate:
+        from agent_runtimes.ate.settings import TARGET_VARIABLE as ATE_TARGET
+        from agent_runtimes.ate.settings import ate_settings
+
+        try:
+            ate = ate_settings()
+        except ValueError as refused:
+            raise ServeError(str(refused)) from None
+        if agent_id and ate.spec_id and agent_id != ate.spec_id:
+            raise ServeError(
+                f"--target ate serves the agentspec of AGENT_SPEC_ID ({ate.spec_id!r}), "
+                f"not --agent-id {agent_id!r}."
+            )
+        agent_id = agent_id or ate.spec_id or None
+        if agent_id:
+            from agent_runtimes.specs.agents import get_agent_spec
+
+            if not get_agent_spec(agent_id):
+                raise ServeError(
+                    f"AGENT_SPEC_ID names {agent_id!r}, which the library does not have."
+                )
+        # Agent Substrate routes an actor's traffic to port 80 of its private
+        # interface; identity and runtime id are bound at each wake, never here
+        # (the golden snapshot is every actor's start).
+        host, port, find_free_port_flag = ate.host, ate.port, False
+        os.environ[ATE_TARGET] = target.value
+        logger.info(
+            f"ate target: {f'agentspec {agent_id}' if agent_id else 'no agent at start'} "
+            f"on {host}:{port}, actor metadata in {ate.system_info_dir}"
+        )
+
     # Resolve the effective port:
     # - port == 0  → pick a random free port (default behaviour)
     # - port > 0 + find_free_port_flag → sequential search from port
@@ -429,7 +705,7 @@ def serve_server(
             f"(registered as '{effective_name}')"
         )
 
-    # Validate the agent the orchestrator delegates to, if one is named (O2-08)
+    # Validate the agent the orchestrator delegates to, if one is named
     if orchestrator_root:
         from agent_runtimes.orchestration.orchestrator import root_binding
 
@@ -456,7 +732,7 @@ def serve_server(
         os.environ["AGENT_RUNTIMES_MCP_SERVERS"] = ",".join(mcp_servers_list)
         if codemode:
             logger.info(
-                f"MCP servers (Code Mode): {mcp_servers_list} - will be converted to programmatic tools"
+                f"MCP servers (Codemode): {mcp_servers_list} - will be converted to programmatic tools"
             )
         else:
             logger.info(
@@ -466,7 +742,7 @@ def serve_server(
     if codemode:
         os.environ["AGENT_RUNTIMES_CODEMODE"] = "true"
         logger.info(
-            "Code Mode enabled: MCP servers will become programmatic tools via CodemodeToolset"
+            "Codemode enabled: MCP servers will become programmatic tools via CodemodeToolset"
         )
 
         if skills:
@@ -535,6 +811,8 @@ def serve_server(
         # relays runs to. Loopback whatever the bind address, which may be
         # ``0.0.0.0``.
         os.environ["AGENT_NODE_LOCAL_URL"] = f"http://127.0.0.1:{actual_port}"
+
+    announce_runtime_token(host, actual_port)
 
     logger.info(f"Starting agent-runtimes server on {host}:{actual_port}")
     logger.info(f"API docs available at http://{host}:{actual_port}/docs")

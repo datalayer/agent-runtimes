@@ -27,7 +27,7 @@ _DEFAULT_CHECKPOINTS_DIR = os.path.join(tempfile.gettempdir(), "agent-checkpoint
 class RewindRequested(Exception):
     """Raised when the agent requests a rewind to a checkpoint.
 
-    The controlling application code should catch this, restore
+    The controlling agent code should catch this, restore
     the message history from ``checkpoint``, and restart the agent loop.
     """
 
@@ -195,7 +195,7 @@ def create_checkpoint_store(
         )
     if store_type == "protocol_state":
         # An execution's checkpoints, where every process of this runtime
-        # reads them (O2-05). Imported here: that module builds on this one.
+        # reads them. Imported here: that module builds on this one.
         from .protocol_state import ProtocolStateCheckpointStore
 
         # No scope is refused by the store itself, naming what it needs.

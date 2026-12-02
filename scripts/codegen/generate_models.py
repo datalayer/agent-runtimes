@@ -39,7 +39,13 @@ def _make_const_name(model_id: str) -> str:
     E.g. 'anthropic:claude-sonnet-4-5-20250514' -> 'ANTHROPIC_CLAUDE_SONNET_4_5_20250514'
     """
     # A Cloudflare id carries a vendor segment: "cloudflare:openai/gpt-oss-120b".
-    return model_id.upper().replace(":", "_").replace("-", "_").replace(".", "_").replace("/", "_")
+    return (
+        model_id.upper()
+        .replace(":", "_")
+        .replace("-", "_")
+        .replace(".", "_")
+        .replace("/", "_")
+    )
 
 
 def _pick_default(specs: list[dict]) -> Optional[dict]:
@@ -103,18 +109,10 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         "",
     ]
 
-    # Generate enum members; an older id keeps its member, with its older value.
-    seen = set()
+    # Generate enum members.
     for spec in specs:
         enum_name = _make_enum_name(spec["id"])
         lines.append(f'    {enum_name} = "{spec["id"]}"')
-        seen.add(enum_name)
-    for spec in specs:
-        for alias in spec.get("aliases") or []:
-            alias_name = _make_enum_name(alias)
-            if alias_name not in seen:
-                lines.append(f'    {alias_name} = "{alias}"  # before the id moved')
-                seen.add(alias_name)
 
     lines.extend(
         [
@@ -150,7 +148,11 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             f'    name="{spec["name"]}",',
             f'    description="{spec.get("description", "")}",',
             f'    provider="{spec["provider"]}",',
-            *([f'    provider_url="{spec["provider_url"]}",'] if spec.get("provider_url") else []),
+            *(
+                [f'    provider_url="{spec["provider_url"]}",']
+                if spec.get("provider_url")
+                else []
+            ),
             f"    default={spec.get('default', False)},",
             # What is worth offering today, as distinct from what the platform
             # knows how to talk to.
@@ -177,12 +179,11 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         if spec.get("context_window") is not None:
             model_lines.append(f"    context_window={int(spec['context_window'])},")
         if spec.get("zero_data_retention") is not None:
-            model_lines.append(f"    zero_data_retention={bool(spec['zero_data_retention'])},")
+            model_lines.append(
+                f"    zero_data_retention={bool(spec['zero_data_retention'])},"
+            )
         if spec.get("request_logging"):
             model_lines.append(f'    request_logging="{spec["request_logging"]}",')
-        aliases = spec.get("aliases") or []
-        if aliases:
-            model_lines.append("    aliases=[" + ", ".join(f'"{a}"' for a in aliases) + "],")
         pricing = spec.get("pricing") or {}
         if pricing:
             model_lines.append(
@@ -210,18 +211,6 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
         const_name = _make_const_name(model_id) + version_suffix(spec["version"])
         lines.append(f'    "{model_id}": {const_name},')
 
-    lines.extend(
-        [
-            "}",
-            "",
-            "# The ids a model answered to before its id moved, to the id it has now.",
-            "# Kept apart from the catalogue, which lists each model once.",
-            "AI_MODEL_ALIASES: Dict[str, str] = {",
-        ]
-    )
-    for spec in specs:
-        for alias in spec.get("aliases") or []:
-            lines.append(f'    "{alias}": "{spec["id"]}",')
     lines.extend(
         [
             "}",
@@ -279,7 +268,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             "    Returns:",
             "        The AIModel specification, or None if not found.",
             '    """',
-            "    model = AI_MODEL_CATALOGUE.get(AI_MODEL_ALIASES.get(model_id, model_id))",
+            "    model = AI_MODEL_CATALOGUE.get(model_id)",
             "    if model is not None:",
             "        return model",
             "    base, _, ver = model_id.rpartition(':')",
@@ -312,11 +301,18 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
             "    return list(AI_MODEL_CATALOGUE.values())",
             "",
             "",
+            "def is_decision_model(model: AIModel) -> bool:",
+            '    """A typed-decision model (Jev): answers typed questions about a state."""',
+            '    return "decisions" in model.capabilities',
+            "",
+            "",
             "def is_chat_model(model: AIModel) -> bool:",
-            '    """A model a chat can run on: not a typed-judgment model (Jev), which',
-            "    answers typed questions about a state and nothing else. A spec that",
-            '    states no capability is read as a chat model."""',
-            '    return "judgments" not in model.capabilities',
+            '    """A model a chat can run on: not a typed-decision model (Jev), which',
+            "    answers typed questions about a state and nothing else, nor an",
+            "    embedding model (Titan), which turns texts into vectors. A spec that",
+            "    states no capability is read as a chat model.",
+            '    """',
+            '    return "decisions" not in model.capabilities and "embeddings" not in model.capabilities',
             "",
             "",
             "def list_chat_models() -> list[AIModel]:",
@@ -396,7 +392,11 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
             f"  name: '{spec['name']}',",
             f"  description: '{description}',",
             f"  provider: '{spec['provider']}',",
-            *([f"  providerUrl: '{spec['provider_url']}',"] if spec.get("provider_url") else []),
+            *(
+                [f"  providerUrl: '{spec['provider_url']}',"]
+                if spec.get("provider_url")
+                else []
+            ),
             f"  default: {str(spec.get('default', False)).lower()},",
             f"  available: {str(spec.get('available', False)).lower()},",
             f"  requiredEnvVars: {env_vars_formatted},",
@@ -420,12 +420,11 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
         if spec.get("context_window") is not None:
             model_lines.append(f"  contextWindow: {int(spec['context_window'])},")
         if spec.get("zero_data_retention") is not None:
-            model_lines.append(f"  zeroDataRetention: {'true' if spec['zero_data_retention'] else 'false'},")
+            model_lines.append(
+                f"  zeroDataRetention: {'true' if spec['zero_data_retention'] else 'false'},"
+            )
         if spec.get("request_logging"):
             model_lines.append(f"  requestLogging: '{spec['request_logging']}',")
-        aliases = spec.get("aliases") or []
-        if aliases:
-            model_lines.append("  aliases: [" + ", ".join(f"'{a}'" for a in aliases) + "],")
         pricing = spec.get("pricing") or {}
         if pricing:
             model_lines.append(
@@ -461,32 +460,25 @@ def generate_typescript_code(specs: list[dict[str, Any]]) -> str:
         [
             "};",
             "",
-            "/**",
-            " * The ids a model answered to before its id moved, to the id it has now.",
-            " * Kept apart from the catalogue, which lists each model once.",
-            " */",
-            "export const AI_MODEL_ALIASES: Record<string, string> = {",
-        ]
-    )
-    for spec in specs:
-        for alias in spec.get("aliases") or []:
-            lines.append(f"  '{alias}': '{spec['id']}',")
-    lines.extend(
-        [
-            "};",
-            "",
-            "/** A model by its id, or by an id it had before; undefined when the catalogue has neither. */",
+            "/** A model by its id; undefined when the catalogue has none. */",
             "export function getModel(modelId: string): AIModel | undefined {",
-            "  return AI_MODEL_CATALOGUE[AI_MODEL_ALIASES[modelId] ?? modelId];",
+            "  return AI_MODEL_CATALOGUE[modelId];",
+            "}",
+            "",
+            "/** A typed-decision model (Jev): answers typed questions about a state. */",
+            "export function isDecisionModel(model: AIModel): boolean {",
+            "  return (model.capabilities ?? []).includes('decisions');",
             "}",
             "",
             "/**",
-            " * A model a chat can run on: not a typed-judgment model (Jev), which",
-            " * answers typed questions about a state and nothing else. A spec that",
+            " * A model a chat can run on: not a typed-decision model (Jev), which",
+            " * answers typed questions about a state and nothing else, nor an",
+            " * embedding model (Titan), which turns texts into vectors. A spec that",
             " * states no capability is read as a chat model.",
             " */",
             "export function isChatModel(model: AIModel): boolean {",
-            "  return !(model.capabilities ?? []).includes('judgments');",
+            "  const capabilities = model.capabilities ?? [];",
+            "  return !capabilities.includes('decisions') && !capabilities.includes('embeddings');",
             "}",
             "",
             "/** The models a person choosing a chat model is offered from. */",

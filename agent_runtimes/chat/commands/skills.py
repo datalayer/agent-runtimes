@@ -8,8 +8,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional
 
 import httpx
+from reactor.slash import CommandArgSpec
 
-from agent_runtimes.loop.commands import CommandArgSpec
+from ..runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
     from ..tux import CliTux
@@ -46,7 +47,7 @@ ARGS = (
 async def _fetch(tux: "CliTux") -> Optional[dict[str, Any]]:
     """The skill catalog with readiness, from this session's server."""
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.get(
                 f"{tux.server_url}/api/v1/configure/skills",
                 params={"agent_id": getattr(tux, "agent_id", "") or ""},
@@ -69,7 +70,7 @@ async def _read_spec(tux: "CliTux") -> Optional[dict[str, Any]]:
     """The running agent's spec, which is where enablement lives."""
     agent_id = getattr(tux, "agent_id", "") or ""
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.get(
                 f"{tux.server_url}/api/v1/configure/agents/{agent_id}/spec",
                 timeout=10.0,
@@ -136,6 +137,11 @@ async def _show(tux: "CliTux") -> None:
         if skill.get("missing_env_vars"):
             tux.console.print(
                 f"      missing {', '.join(skill['missing_env_vars'])}",
+                style=STYLE_WARNING,
+            )
+        elif skill.get("any_of_env_vars") and not skill.get("ready", True):
+            tux.console.print(
+                f"      needs one of {', '.join(skill['any_of_env_vars'])}",
                 style=STYLE_WARNING,
             )
 
@@ -215,9 +221,9 @@ async def _toggle(tux: "CliTux", skill_id: str, *, on: bool) -> None:
 
     agent_id = getattr(tux, "agent_id", "") or ""
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.post(
-                f"{tux.server_url}/api/v1/agents/configure-from-spec",
+                f"{tux.server_url}/api/v1/runtime-agents/configure-from-spec",
                 json={
                     "agent_spec_id": spec.get("id") or agent_id,
                     "agent_spec": spec,
@@ -267,7 +273,7 @@ async def _add(tux: "CliTux", skill_id: str) -> None:
             f"*{skill.dependencies!r}], capture_output=True, text=True).stdout[-2000:])"
         )
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(headers=runtime_headers()) as client:
                 response = await client.post(
                     f"{tux.server_url}/api/v1/sandbox/execute",
                     json={"code": code},

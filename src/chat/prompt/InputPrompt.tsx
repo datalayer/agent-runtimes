@@ -15,7 +15,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Box } from '@datalayer/primer-addons';
 import { Text } from '@primer/react';
@@ -36,14 +36,19 @@ import {
   AgentsMenu,
   InlineAgentsMenu,
   ToolsMenu,
-  SkillsMenu,
   ModelSelector,
   SuggestionsMenu,
 } from './menus';
 import type { PromptSuggestion } from './menus/SuggestionsMenu';
-import { McpStatusIndicator } from '../indicators/McpStatusIndicator';
-import { SkillsStatusIndicator } from '../indicators/SkillsStatusIndicator';
+import {
+  EquipmentMenu,
+  EquipmentModelMenu,
+  type EquipmentSwitches,
+} from './menus/EquipmentMenus';
+import { equipmentLists } from './menus/equipmentRows';
+import type { Equipment } from '../../hooks/useEquipment';
 import type { MentionableAgent } from './plugins/AgentMentionPlugin';
+import type { PromptCommand } from './plugins/CommandPlugin';
 
 /*
  * The context-window pie, fetched when there is usage to draw.
@@ -66,6 +71,8 @@ const ContextPie = lazy(() =>
 
 /** One agent the footer may offer. */
 import type { FooterAgent } from '../../types/chat';
+import type { Decisions } from '../base/modelChoice';
+import { useChatWords } from '../ChatLanguage';
 
 /*
  * Re-exported, not defined here.
@@ -116,9 +123,21 @@ export interface InputPromptProps {
    */
   footerExtras?: ReactNode;
   /**
+   * What stays usable in the footer while the prompt is disabled, at its
+   * trailing end: never dimmed, never inert (`PromptStack.live`). A
+   * visitor's limited preview stands here, so that once their turns are
+   * spent its refusal and *Sign in* are still reached.
+   */
+  footerLive?: ReactNode;
+  /**
+   * The words in the box are still being heard by the microphone:
+   * shown greyed, in italics, until they are final.
+   */
+  interim?: boolean;
+  /**
    * Panels inside the prompt's card, above and below the composer itself.
    *
-   * Inside rather than beside, so a floating prompt carries them: the loop's
+   * Inside rather than beside, so a floating prompt carries them: the Agent's
    * page layout hangs the current turn under the composer this way, and it
    * travels with the card when the card is dragged.
    */
@@ -143,8 +162,6 @@ export interface InputPromptProps {
    * Ignored when docked.
    */
   floatingAnchor?: 'bottom' | 'top';
-  /** @deprecated Use `placement="floating"`; `true` maps to exactly that. */
-  draggable?: boolean;
   /**
    * Where to mount the prompt, docked or floating.
    *
@@ -165,6 +182,8 @@ export interface InputPromptProps {
    */
   onSend: (message: string) => void;
   onStop: () => void;
+  /** Stopping the turn pauses the conversation's session: the button says so. */
+  stopPausesSession?: boolean;
   disableInputPrompt?: boolean;
   /**
    * Which editor the prompt uses.
@@ -177,6 +196,8 @@ export interface InputPromptProps {
   promptVariant?: InputPromptVariant;
   /** Agents the prompt may address by typing `@`. Lexical only. */
   mentionableAgents?: MentionableAgent[];
+  /** Commands listed while `/` is typed, before the prompt's own. Lexical only. */
+  promptCommands?: PromptCommand[];
   /**
    * What was sent to this agent before this page loaded, oldest first.
    *
@@ -228,8 +249,28 @@ export interface InputPromptProps {
 
   // ---- Selectors visibility ----
   showModelSelector: boolean;
+  /** The runtime's and the page's tools, to read. */
   showToolsMenu: boolean;
+  /**
+   * The MCP servers' menu in the footer: the same overlay as the MCP dot
+   * beside the send button. As `showToolsMenu` unless said.
+   */
+  showMcpMenu?: boolean;
+  /** The skills' menu in the footer: the same overlay as the skills dot. */
   showSkillsMenu: boolean;
+  /**
+   * Whether the MCP and skills shortcuts are repeated inside the prompt.
+   *
+   * True by default. Anonymous agents keep the complete menus in the
+   * footer but turn these compact prompt indicators off, leaving the writing
+   * area visually quiet without hiding what the agent can use.
+   */
+  showInlineEquipmentMenus?: boolean;
+  /**
+   * Whether the footer's model control shows the model's name beside its
+   * icon; off unless said, the tooltip naming it either way.
+   */
+  showModelName?: boolean;
   /**
    * Whether the footer offers the agent's suggestions.
    *
@@ -243,8 +284,8 @@ export interface InputPromptProps {
   suggestions?: PromptSuggestion[];
   codemodeEnabled: boolean;
   /**
-   * Optional callback invoked when the user toggles codemode from the Tools
-   * menu. When omitted the toggle renders as read-only.
+   * Called when codemode is switched, in the MCP overlay. Without it the
+   * switch is drawn disabled, with why.
    */
   onToggleCodemode?: (enabled: boolean) => void | Promise<void>;
   isA2AProtocol: boolean;
@@ -270,15 +311,22 @@ export interface InputPromptProps {
   */
   // ---- Model ----
   models?: ModelConfig[];
+  /**
+   * The typed-decision models the runtime lists apart (Jev): shown read-only
+   * under the models, never one to pick. See `modelChoice`'s `Decisions`.
+   */
+  decisions?: Decisions;
   selectedModel?: string;
   onModelSelect?: (modelId: string) => void;
 
   // ---- Tools ----
+  /** The runtime's tools. */
   availableTools?: BuiltinTool[];
+  /** The frontend tools: the ones this page runs for the agent. */
+  availableFrontendTools?: BuiltinTool[];
   /** MCP servers to render (already filtered by selection) */
   mcpServers?: MCPServerConfig[];
   enabledMcpTools?: Map<string, Set<string>>;
-  enabledMcpToolCount?: number;
   onToggleMcpTool?: (serverId: string, toolName: string) => void;
   onToggleAllMcpServerTools?: (
     serverId: string,
@@ -299,13 +347,27 @@ export interface InputPromptProps {
   approvedSkills?: Set<string>;
   onToggleSkillApproval?: (skillId: string) => void;
 
-  // ---- Indicators ----
-  /** API base URL passed to MCP indicator */
-  apiBase?: string;
-  /** Auth token passed to MCP indicator */
-  authToken?: string;
-  /** Pre-fetched MCP status from WebSocket — bypasses REST polling */
+  // ---- Equipment: the MCP and skills dots and menus ----
+  /** The MCP servers' live status, from the runtime's monitoring stream. */
   mcpStatusData?: McpToolsetsStatusResponse | null;
+  /**
+   * An agent's equipment (`useEquipment`): its MCP servers and skills
+   * as its runtime says them, each with its state and why one is off, and
+   * its model, listed to read in the footer.
+   */
+  equipment?: Equipment;
+  /**
+   * Why the switches cannot be used here (no channel to the runtime takes
+   * them); none when they can. Every switch is then drawn disabled, with it.
+   */
+  switchesLocked?: string;
+  /**
+   * The skills the conversation switched, on or off, where its runtime keeps
+   * them for it (the session API's switches): over the agent's own word.
+   */
+  skillsSwitched?: Record<string, boolean>;
+  /** The runtime's sentence for the last switch it refused: said in the overlay. */
+  switchRefusal?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -325,16 +387,19 @@ export function InputPrompt({
   padding,
   placement,
   floatingAnchor = 'bottom',
-  draggable = false,
   container,
   footerExtras,
+  footerLive,
+  interim = false,
   leadingPanel,
   trailingPanel,
   onSend,
   onStop,
+  stopPausesSession = false,
   disableInputPrompt = false,
   promptVariant,
   mentionableAgents,
+  promptCommands,
   promptHistory,
   headerContent,
   showAgentsMenu = false,
@@ -347,7 +412,11 @@ export function InputPrompt({
   agentUsage,
   showModelSelector,
   showToolsMenu,
+  showMcpMenu = showToolsMenu,
   showSkillsMenu,
+  // Off unless asked: the footer carries MCP and skills.
+  showInlineEquipmentMenus = false,
+  showModelName = false,
   showSuggestionsMenu = true,
   suggestions,
   codemodeEnabled,
@@ -357,12 +426,13 @@ export function InputPrompt({
   hasSkillsData,
   configLoading = false,
   models = [],
+  decisions,
   selectedModel = '',
   onModelSelect = () => {},
   availableTools = [],
+  availableFrontendTools = [],
   mcpServers = [],
   enabledMcpTools = EMPTY_TOOL_MAP,
-  enabledMcpToolCount = 0,
   onToggleMcpTool = () => {},
   onToggleAllMcpServerTools = () => {},
   approvedMcpTools = EMPTY_TOOL_MAP,
@@ -374,19 +444,18 @@ export function InputPrompt({
   onToggleAllSkills = () => {},
   approvedSkills = EMPTY_ID_SET,
   onToggleSkillApproval = () => {},
-  apiBase,
-  authToken,
   mcpStatusData,
+  equipment,
+  switchesLocked,
+  skillsSwitched,
+  switchRefusal,
 }: InputPromptProps) {
+  const chatText = useChatWords();
   const isKernelBusy = kernelStatus === 'busy';
   /*
-   * Each menu is offered when it is switched on *and* has something behind it.
-   *
-   * The bar used to ask one question — has any request come back — and answer
-   * for all four menus at once. So a chat with a model list and no config
-   * endpoint showed "Loading controls..." over a model menu that was ready,
-   * and went on showing it, because the request it was waiting for was never
-   * going to arrive.
+   * Each menu is offered when it is switched on *and* has something behind
+   * it, each on its own: a model menu that is ready does not wait on a config
+   * request.
    */
   /*
    * Offered for one agent as much as for several.
@@ -399,13 +468,8 @@ export function InputPrompt({
   /*
    * Offered because the host asked for them, not because they have contents.
    *
-   * Each of these used to require something behind it — a model in the list, a
-   * config request answered, a skill loaded — so a chat that had asked for all
-   * four showed however many happened to be populated, and the row's shape
-   * changed as answers arrived. Worse, "no skills" and "skills not reported"
-   * looked identical: both were an absent menu.
-   *
-   * A menu that opens onto nothing says nothing is there, which is an answer.
+   * The row's shape does not change as answers arrive, and "no skills" is
+   * not "skills not reported". A menu that opens onto nothing says nothing is there, which is an answer.
    * An absent menu is not.
    */
   const agentsOffered = showAgentsMenu && agents.length > 0;
@@ -413,7 +477,58 @@ export function InputPrompt({
   const inlineAgents = agentsOffered && showInlineAgentsMenu;
   const modelsOffered = showModelSelector;
   const toolsOffered = showToolsMenu;
+  const mcpOffered = showMcpMenu;
   const skillsOffered = showSkillsMenu;
+  /*
+   * The MCP servers and the skills, as rows: one source for the two dots
+   * beside the send button and the two menus in the footer, which open the
+   * same overlay. The agent's equipment,
+   * the runtime's servers and their status, and what the conversation
+   * switched on.
+   */
+  const lists = useMemo(
+    () =>
+      equipmentLists({
+        equipment,
+        mcpServers,
+        mcpStatus: mcpStatusData,
+        enabledMcpTools,
+        approvedMcpTools,
+        skills,
+        enabledSkills,
+        skillsSwitched,
+        approvedSkills,
+        locked: switchesLocked,
+      }),
+    [
+      equipment,
+      mcpServers,
+      mcpStatusData,
+      enabledMcpTools,
+      approvedMcpTools,
+      skills,
+      enabledSkills,
+      skillsSwitched,
+      approvedSkills,
+      switchesLocked,
+    ],
+  );
+  const switches: EquipmentSwitches = {
+    onToggleMcpTool,
+    onToggleAllMcpServerTools,
+    onToggleMcpToolApproval,
+    onToggleSkill,
+    onToggleAllSkills,
+    onToggleSkillApproval,
+    ...(switchRefusal ? { refusal: switchRefusal } : {}),
+    // Where the chat offers codemode: an agent's chat, or a host that
+    // switches it.
+    ...(toolsOffered || onToggleCodemode
+      ? { codemode: { enabled: codemodeEnabled, onToggle: onToggleCodemode } }
+      : {}),
+  };
+  /* An agent's model, to read, where the model is not chosen. */
+  const equipmentModelShown = Boolean(equipment) && !showModelSelector;
   /*
    * The suggestions control: the openers as a menu, when there are any.
    *
@@ -428,7 +543,12 @@ export function InputPrompt({
   const suggestionsOffered = showSuggestionsMenu && suggestionItems.length > 0;
   const [pickedFocus, setPickedFocus] = useState(0);
   const anyOffered =
-    agentsOffered || modelsOffered || toolsOffered || skillsOffered;
+    agentsOffered ||
+    modelsOffered ||
+    toolsOffered ||
+    mcpOffered ||
+    skillsOffered ||
+    equipmentModelShown;
   const extrasOffered = Boolean(footerExtras);
 
   /* Still coming, as opposed to never coming. Only a menu that was asked for
@@ -439,7 +559,9 @@ export function InputPrompt({
 
   // No bar at all when there is nothing to put in it and nothing on its way:
   // an empty bordered strip is worse than no strip.
-  const showSelectorsBar = anyOffered || stillLoading || extrasOffered;
+  const liveOffered = Boolean(footerLive);
+  const showSelectorsBar =
+    anyOffered || stillLoading || extrasOffered || liveOffered;
   /*
    * The agents are in hand the moment the bar renders — they come from the
    * team the workspace was opened with, not from a query — so a bar that
@@ -461,12 +583,27 @@ export function InputPrompt({
   const hasContext = Boolean(agentUsage && !agentUsage.error);
 
   const body = (
-    <Box>
+    <Box
+      // Words still being heard, greyed until final; the same Box
+      // either way, so the editor is never mounted again.
+      data-voice-interim={interim ? '' : undefined}
+      sx={
+        interim
+          ? {
+              '& [contenteditable="true"], & textarea': {
+                color: 'fg.muted',
+                fontStyle: 'italic',
+              },
+            }
+          : undefined
+      }
+    >
       {leadingPanel}
       {/* Input Area — powered by the standalone InputPrompt component */}
       <InputPromptBase
         variant={promptVariant}
         mentionableAgents={mentionableAgents}
+        promptCommands={promptCommands}
         promptHistory={promptHistory}
         /*
           Whatever the host puts inside the prompt, and the agent chip beside
@@ -487,7 +624,7 @@ export function InputPrompt({
             </>
           ) : undefined
         }
-        placeholder={placeholder || 'Type a message...'}
+        placeholder={placeholder || chatText.typeMessage}
         typingSuggestions={typingSuggestions}
         isLoading={isLoading}
         isKernelBusy={isKernelBusy}
@@ -495,24 +632,33 @@ export function InputPrompt({
         readOnly={!connectionConfirmed}
         onSend={onSend}
         onStop={onStop}
+        stopPausesSession={stopPausesSession}
         autoFocus={autoFocus}
         focusTrigger={(focusTrigger ?? 0) + pickedFocus}
         padding={padding}
         value={input}
         onChange={setInput}
         footerRightContent={
-          <>
-            <McpStatusIndicator
-              apiBase={apiBase}
-              authToken={authToken}
-              data={mcpStatusData}
-            />
-            <SkillsStatusIndicator
-              skillsCount={skills.length}
-              enabledCount={enabledSkills.size}
-              loading={skillsLoading}
-            />
-          </>
+          showInlineEquipmentMenus && (mcpOffered || skillsOffered) ? (
+            <>
+              {mcpOffered ? (
+                <EquipmentMenu
+                  kind="servers"
+                  trigger="dot"
+                  lists={lists}
+                  switches={switches}
+                />
+              ) : null}
+              {skillsOffered ? (
+                <EquipmentMenu
+                  kind="skills"
+                  trigger="dot"
+                  lists={lists}
+                  switches={switches}
+                />
+              ) : null}
+            </>
+          ) : undefined
         }
       />
 
@@ -573,13 +719,20 @@ export function InputPrompt({
                 {
                   id: 'session-controls',
                   px: padding,
+                  // Its right end — the voice controls — is never under
+                  // the floating assistant in its corner.
+                  clearsAssistant: true,
                   py: 0.5,
                   minHeight: 36,
                   bordered: true,
                   subtle: true,
+                  live: footerLive,
                   content: (
                     <>
-                      {anyOffered || extrasOffered || suggestionsOffered ? (
+                      {anyOffered ||
+                      extrasOffered ||
+                      suggestionsOffered ||
+                      liveOffered ? (
                         <>
                           {/* Agents Menu */}
                           {agentsOffered && (
@@ -593,31 +746,35 @@ export function InputPrompt({
                           {/* Tools Menu */}
                           {toolsOffered && (
                             <ToolsMenu
-                              codemodeEnabled={codemodeEnabled}
-                              onToggleCodemode={onToggleCodemode}
-                              mcpServers={mcpServers}
-                              enabledMcpTools={enabledMcpTools}
-                              enabledMcpToolCount={enabledMcpToolCount}
-                              onToggleMcpTool={onToggleMcpTool}
-                              onToggleAllMcpServerTools={
-                                onToggleAllMcpServerTools
-                              }
-                              approvedMcpTools={approvedMcpTools}
-                              onToggleMcpToolApproval={onToggleMcpToolApproval}
                               availableTools={availableTools}
+                              availableFrontendTools={availableFrontendTools}
                             />
                           )}
 
-                          {/* Skills Menu */}
+                          {/* The MCP servers and the skills: the overlays
+                              the dots beside the send button open too. */}
+                          {mcpOffered && (
+                            <EquipmentMenu
+                              kind="servers"
+                              trigger="button"
+                              lists={lists}
+                              switches={switches}
+                            />
+                          )}
                           {skillsOffered && (
-                            <SkillsMenu
-                              skills={skills}
-                              skillsLoading={skillsLoading}
-                              enabledSkills={enabledSkills}
-                              onToggleSkill={onToggleSkill}
-                              onToggleAllSkills={onToggleAllSkills}
-                              approvedSkills={approvedSkills}
-                              onToggleSkillApproval={onToggleSkillApproval}
+                            <EquipmentMenu
+                              kind="skills"
+                              trigger="button"
+                              lists={lists}
+                              switches={switches}
+                            />
+                          )}
+
+                          {/* An agent's model, to read. */}
+                          {equipmentModelShown && equipment && (
+                            <EquipmentModelMenu
+                              equipment={equipment}
+                              showName={showModelName}
                             />
                           )}
 
@@ -625,9 +782,11 @@ export function InputPrompt({
                           {modelsOffered && (
                             <ModelSelector
                               models={models}
+                              decisions={decisions}
                               selectedModel={selectedModel}
                               onModelSelect={onModelSelect}
                               isA2AProtocol={isA2AProtocol}
+                              showName={showModelName}
                             />
                           )}
 
@@ -646,12 +805,10 @@ export function InputPrompt({
                           {/* Whatever the host brought; see `footerExtras`. */}
                           {extrasOffered && (
                             <Box
-                              sx={{
-                                marginLeft: 'auto',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 1,
-                              }}
+                              marginLeft="auto"
+                              display="inline-flex"
+                              alignItems="center"
+                              gap={1}
                             >
                               {footerExtras}
                             </Box>
@@ -673,11 +830,9 @@ export function InputPrompt({
     </Box>
   );
 
-  // The same prompt either way: the placement only decides where it stands
-  // (`draggable` is the old spelling of `'floating'`), and the container
-  // only decides which subtree it stands in.
-  const floating =
-    (placement ?? (draggable ? 'floating' : 'docked')) === 'floating';
+  // The same prompt either way: the placement only decides where it stands,
+  // and the container only decides which subtree it stands in.
+  const floating = placement === 'floating';
   const framed = floating ? (
     <FloatingCard anchor={floatingAnchor}>{body}</FloatingCard>
   ) : (

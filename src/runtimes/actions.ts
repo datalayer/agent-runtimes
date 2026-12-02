@@ -78,11 +78,29 @@ export async function createRuntime(
     );
   }
   /*
+   * An agent's launch carries its Agentspec, as
+   * `RuntimesClient.create` does in Python: the Operator hands it to the
+   * companion, which gives the runtime the secrets its connections declare
+   * before its agent is made. Refused here, before any request, as the
+   * Operator would refuse it (422).
+   */
+  if (options.deploymentUid && !options.agentspecUid) {
+    throw new Error(
+      `Deployment ${options.deploymentUid} is named without its agent: give agentspecUid.`,
+    );
+  }
+  if (options.agentspecUid && !options.agentspec) {
+    throw new Error(
+      `Agent ${options.agentspecUid} is launched without its Agentspec: give agentspec, ` +
+        'so its runtime is given the secrets its connections declare.',
+    );
+  }
+  /*
    * `environment: {name, version}` — and the version is ADDITIVE.
    *
    * Without one this is, byte for byte, the request every runtime has been
    * launched with since before user environments existed, and the platform
-   * resolves the promoted version itself (PLAN_ENV.md, §7.6, D-2, E1-11).
+   * resolves the promoted version itself.
    */
   const environment: Record<string, unknown> = {
     name: options.environmentName,
@@ -104,6 +122,21 @@ export async function createRuntime(
   }
   if (options.snapshot) {
     body['from'] = options.snapshot;
+  }
+  if (options.agentspecUid) {
+    body['agentspec_uid'] = options.agentspecUid;
+  }
+  if (options.deploymentUid) {
+    body['deployment_uid'] = options.deploymentUid;
+  }
+  if (options.runtimeEngine) {
+    // A deployment's engine, overriding its agent spec's: the Operator does
+    // not read the spec of a deployment's launch, so a Kagent deployment
+    // reaches Kagent only when its launch says so.
+    body['runtime_engine'] = options.runtimeEngine;
+  }
+  if (options.agentspec) {
+    body['agentspec'] = options.agentspec;
   }
   const data = await requestDatalayerAPI<{
     success: boolean;
@@ -152,7 +185,7 @@ export async function getRuntimes(): Promise<IRuntimeRecord[]> {
 
 /**
  * One runtime as the platform answers it now — why its pod waits included —
- * or `null` when there is none by that uid (E2-19).
+ * or `null` when there is none by that uid.
  */
 export async function getRuntimeRecord(
   id: string,

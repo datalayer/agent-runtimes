@@ -6,11 +6,13 @@
 from __future__ import annotations
 
 import webbrowser
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import httpx
+from reactor.slash import CommandArgSpec
 
-from agent_runtimes.loop.commands import CommandArgSpec
+from ..pages import split_jupyter_url
+from ..runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
     from ..tux import CliTux
@@ -35,12 +37,41 @@ ARGS = (
     ),
 )
 
-#: Pages that exist today, per view, until the LOOP workspace lands.
+#: Pages that exist today, per view, until the Agent workspace lands.
 _LEGACY_PAGES = {
     "chat": "agent.html",
     "notebook": "agent-notebook.html",
     "document": "agent-document.html",
 }
+
+
+def _handoff_runtime(tux: "CliTux") -> dict[str, Any]:
+    """Where this session's agent runs, for the page to take that place.
+
+    On Datalayer (``tux.where``) the page is served through the relay, which
+    looks like a local server, so it is told: the runtime's name, and its
+    Jupyter base URL and token — what ``/notebook`` opens the runtime's
+    Jupyter with. The token goes in the handoff, never in the page's URL.
+
+    Raises
+    ------
+    ValueError
+        On Datalayer with no Jupyter address for the runtime.
+    """
+    if not tux.where:
+        return {"where": "local"}
+    base, token = split_jupyter_url(tux.jupyter_url or "")
+    if not (base and token and tux.cloud_runtime):
+        raise ValueError(
+            f"This session runs on {tux.where}, and its runtime's Jupyter server "
+            "is not known here: the page would have no notebook to open."
+        )
+    return {
+        "where": "datalayer",
+        "name": tux.cloud_runtime,
+        "jupyter_url": base,
+        "jupyter_token": token,
+    }
 
 
 async def _mint_handoff(tux: "CliTux", view: str) -> Optional[str]:
@@ -49,7 +80,7 @@ async def _mint_handoff(tux: "CliTux", view: str) -> Optional[str]:
     Returns the code, or ``None`` when the server is too old to know about
     handoffs — in which case the browser still opens, just without continuity.
     """
-    session = getattr(tux, "loop_session", None)
+    session = getattr(tux, "agent_session", None)
     session_id = (
         getattr(session, "conversation_id", None)
         or getattr(tux, "conversation_id", None)
@@ -62,12 +93,13 @@ async def _mint_handoff(tux: "CliTux", view: str) -> Optional[str]:
         "model": getattr(session, "model", None),
         "view": view,
         "sandbox": dict(getattr(session, "sandbox", {}) or {}),
+        "runtime": _handoff_runtime(tux),
     }
 
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.post(
-                f"{tux.server_url}/api/v1/loop/sessions/{session_id}/handoff",
+                f"{tux.server_url}/api/v1/agent/sessions/{session_id}/handoff",
                 json=body,
                 timeout=10.0,
             )
@@ -92,10 +124,14 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         )
         return None
 
-    code = await _mint_handoff(tux, view)
+    try:
+        code = await _mint_handoff(tux, view)
+    except ValueError as refused:
+        tux.console.print(f"  {refused}", style=STYLE_MUTED)
+        return None
 
     if code:
-        url = f"{tux.server_url}/loop?handoff={code}"
+        url = f"{tux.server_url}/agent?handoff={code}"
         if view != "chat":
             url += f"&view={view}"
     else:

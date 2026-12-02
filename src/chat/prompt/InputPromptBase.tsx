@@ -30,6 +30,7 @@ import type { PromptStack } from './stack';
 import { InputPromptText } from './InputPromptText';
 import { InputPromptLexical } from './InputPromptLexical';
 import type { MentionableAgent } from './plugins/AgentMentionPlugin';
+import type { PromptCommand } from './plugins/CommandPlugin';
 import { usePromptHistory, type HistoryDirection } from './promptHistory';
 
 /** Input variant type. */
@@ -70,6 +71,8 @@ export interface InputPromptBaseProps {
   onSend: (message: string) => void;
   /** Callback when the stop button is clicked */
   onStop?: () => void;
+  /** Stopping the turn pauses the conversation's session: the button says so. */
+  stopPausesSession?: boolean;
   /** Auto-focus the input on mount */
   autoFocus?: boolean;
   /** Trigger value change to refocus input */
@@ -91,6 +94,8 @@ export interface InputPromptBaseProps {
    * suggestion a person cannot see is worse than none.
    */
   mentionableAgents?: MentionableAgent[];
+  /** Commands listed while `/` is typed, before the prompt's own. Lexical only. */
+  promptCommands?: PromptCommand[];
   /**
    * What was sent to this agent before this composer mounted, oldest first.
    *
@@ -133,6 +138,7 @@ export function InputPromptBase({
   isKernelBusy = false,
   onSend,
   onStop,
+  stopPausesSession = false,
   autoFocus = false,
   focusTrigger,
   showBorderTop = true,
@@ -141,6 +147,7 @@ export function InputPromptBase({
   disabled = false,
   readOnly = false,
   mentionableAgents,
+  promptCommands,
   promptHistory,
   sx,
   value: controlledValue,
@@ -269,17 +276,14 @@ export function InputPromptBase({
    * A turn finishing is an invitation to say the next thing, and having to
    * click into the box first is a small tax charged on every single exchange.
    *
-   * It used to be `variant === 'text'` only — and the default variant is
-   * `lexical`, so on every surface that ships the real prompt this did
-   * nothing at all. Both are handled now: the textarea takes focus directly,
-   * and the Lexical editor is asked through a signal, because focusing that
+   * Both variants: the textarea takes focus directly, and the Lexical editor
+   * (the default) is asked through a signal, because focusing that
    * one is a retry loop rather than a method call and it already lives in
    * `AutoFocusPlugin`.
    *
    * Not if the reader has gone somewhere else in the meantime. Waiting out a
    * turn is exactly when somebody edits a cell or scrolls the notebook, and
-   * snatching the caret out of that would be a far worse bug than the one
-   * being fixed. `document.body` means nobody is anywhere; anything inside
+   * snatching the caret out of that would be worse than leaving it. `document.body` means nobody is anywhere; anything inside
    * this prompt is already us.
    */
   const wasLoadingRef = useRef(false);
@@ -336,21 +340,17 @@ export function InputPromptBase({
   return (
     <Box sx={sx}>
       <Box
-        sx={{
-          p: padding,
-          ...(showBorderTop && {
-            borderTop: '1px solid',
-            borderColor: 'border.default',
-          }),
-          ...(showBackground && {
-            bg: 'canvas.subtle',
-          }),
-        }}
+        p={padding}
+        borderTop={showBorderTop ? '1px solid' : undefined}
+        borderColor={showBorderTop ? 'border.default' : undefined}
+        bg={showBackground ? 'canvas.subtle' : undefined}
       >
         <Box
           // Named so the turn-end refocus can ask whether the caret is already
           // somewhere inside this prompt before it reaches for it.
           ref={containerRef}
+          // What the floating assistant never sits over.
+          data-chat-composer=""
           onFocusCapture={() => {
             if (selfFocused.current) {
               selfFocused.current = false;
@@ -370,13 +370,14 @@ export function InputPromptBase({
               setFocused(false);
             }
           }}
+          border="1px solid"
+          // The theme's card: today's 6px elsewhere.
+          borderRadius="var(--theme-radius-card, 6px)"
+          bg="canvas.default"
+          overflow="hidden"
+          transition="border-color 0.2s ease"
           sx={{
-            border: '1px solid',
             borderColor: 'border.default',
-            borderRadius: 2,
-            bg: 'canvas.default',
-            overflow: 'hidden',
-            transition: 'border-color 0.2s ease',
             '&:focus-within': {
               borderColor: 'accent.fg',
               boxShadow: (t: Record<string, unknown>) =>
@@ -400,6 +401,7 @@ export function InputPromptBase({
               autoFocus={autoFocus}
               focusSignal={lexicalFocusSignal}
               mentionableAgents={mentionableAgents}
+              promptCommands={promptCommands}
             />
           ) : (
             <InputPromptText
@@ -422,6 +424,7 @@ export function InputPromptBase({
             sendDisabled={!input.trim() || disabled || readOnly}
             onSend={handleSend}
             onStop={handleStop}
+            stopPausesSession={stopPausesSession}
             rightContent={footerRightContent}
           >
             {footerContent}

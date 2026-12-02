@@ -24,7 +24,7 @@ export interface AgentSummary {
   /**
    * Base URL of the agent-runtimes API server. Hosts both the agent status
    * endpoint (`/api/v1/runtime/status`) and the code sandbox status endpoint
-   * (`/api/v1/agents/sandbox/status`).
+   * (`/api/v1/runtime-agents/sandbox/status`).
    */
   baseUrl: string;
   /**

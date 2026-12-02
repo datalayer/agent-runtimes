@@ -27,28 +27,56 @@ make specs
 ```
 
 This command:
-- Clones the agentspecs repository into ./agentspecs (or pulls updates)
-- Generates Python and TypeScript catalogs for agents, MCP servers, skills, and env vars
+- Clones the agentspecs repository into ./agentspecs, or fetches it and
+  fast-forwards it, on `AGENTSPECS_BRANCH` (`feat/apps-next` unless said)
+- Generates Python and TypeScript catalogs for agents, MCP servers, skills,
+  backend tools, frontend tools and env vars
+
+**Backend tools and frontend tools.** `agentspecs/backend-tools` holds the tools
+that run on the runtime, in Python (`agent_runtimes/specs/backend_tools.py`,
+`src/specs/backendTools.ts`: `BackendToolSpec`, `BACKEND_TOOL_CATALOG`);
+`agentspecs/frontend-tools` the sets of tools the page runs. An agent, an
+agent and a Frame name the first under `backend_tools` (`backendTools`),
+the second under `frontend_tools`, and so does a request creating an agent
+(`backend_tools` / `backendTools` on `POST /api/v1/runtime-agents`). The old `tools`
+field is refused wherever a spec or a request is read, never read as the new one.
+
+The MCP server, skill, backend tool and frontend tool generators check the marks of
+each entry first, by `agentspecs.marks` imported from the clone: an icon that
+does not say its package (`<package>:<name>`, the package
+`@datalayer/icons-react` or `@primer/octicons-react`) or a missing emoji stops
+the generator, naming the entry. See [Chat — Marks](../chat#marks-whose-a-tool-is).
 
 ## Using a Local Agentspecs Checkout
 
 If you already have agentspecs checked out elsewhere, copy or symlink it to
 ./agentspecs before running make specs.
 
+## One spec: agent/v1
+
+There is one spec for an agent, `schema: agent/v1` (`agentspecs.agents`). An
+agent says itself over the agent it `extends`: lists add, mappings merge,
+scalars override, an explicit `null` resets. A reader refuses a document of
+another schema.
+
 ## Where Specs Are Used
 
 The generated catalogs are written under `agent_runtimes/specs/` (Python) and
 `src/specs/` (TypeScript):
 
-- agent_runtimes/specs/agents/ · src/specs/agents/ (agents, subfoldered)
+- agent_runtimes/specs/agents/ · src/specs/agents/ (every agent's run view, `Agentspec`: what a runtime is made with, subfoldered)
+- agent_runtimes/specs/catalogue.py · src/specs/agentCatalogue.ts (every agent as its spec says it, flat — `AgentSpec`, `AGENT_CATALOGUE` — with its layout and its setup), agent_runtimes/specs/actions.py · src/specs/actions.ts (what each tool and MCP server does, and each agent's behaviours) and src/specs/agentspecSchema.ts (the spec's JSON Schema), written by the same `generate_agents.py` step
 - agent_runtimes/specs/teams · src/specs/teams
 - agent_runtimes/specs/skills.py · src/specs/skills.ts
 - agent_runtimes/specs/tools.py · src/specs/tools.ts
 - agent_runtimes/specs/frontend_tools.py · src/specs/frontendTools.ts
 - agent_runtimes/specs/envvars.py · src/specs/envvars.ts
+- agent_runtimes/specs/ui.py · src/specs/ui.ts (the UI plugins and the catalog of visual components) and agent_runtimes/specs/ui_renderers.py · src/specs/uiRenderers.ts (the UI renderers): see [UI plugins and Components](./ui.mdx)
 - agent_runtimes/mcp/catalog_mcp_servers.py · src/specs/mcpServers.ts
-- plus models, memory, guardrails, evals, events, notifications, outputs,
-  personas, loops, triggers, benchmarks — one catalog each, same pattern
+- agent_runtimes/specs/decisions.py · src/specs/decisions.ts (how an agent decides: the model asked typed decisions, the question types, the limits; an agent names one with `decider: jev:0.0.1`, which brings the `decide` tool)
+- plus models, memory, policies (which the Guards extend), evals, events,
+  notifications, outputs, strategies, triggers, benchmarks — one
+  catalog each, same pattern
 
 ## What You Can Define in an Agent Spec
 
@@ -67,7 +95,7 @@ The plugin contributes one `AgentTools` bundle to the reactor it is mounted in
 one entry per command an agent may call, with the name the model uses, the
 command id, a description and the argument's JSON Schema. A command answers
 with a value, and that value is the tool's result — so "list the decks" is a
-command that returns the list, in the same registry as "next slide". The Loop
+command that returns the list, in the same registry as "next slide". The Agent
 reads every mounted plugin's bundle (`useAgentCommandTools`) and hands the
 agent one client tool per command, executed with `reactor.executeCommand` on
 the page the person is looking at; the plugin saves to its server when it was
@@ -85,6 +113,58 @@ commands as much as `decks_open` and `decks_present`, and its Python half
 serves the same bundle from `GET /plugins/agent-tools` so a server can learn
 them too. A plugin with a richer in-page implementation of a tool contributes
 it under the same name, and the chat lets it win.
+
+### Harness and Runtime Engine
+
+Two fields, one after the other, say what runs an agent:
+
+- `harness`: which agent program turns its loop. `pydantic-ai` (the default)
+  and `vercel-ai` are built in; any other value is a coding agent of the
+  harness catalogue, driven over ACP behind the Shield (see
+  [Harnesses](../harnesses)).
+- `runtime_engine`: what runs and hosts that program. Every agentspec says it,
+  on the line after `harness`, and the generator refuses one that names none
+  or another:
+  - `datalayer`: a Datalayer agent runtime, from the platform's pools or
+    started on your own machine (`agent-runtimes serve local:`). Every agent of the
+    catalogue but two.
+  - `kagent`: [kagent](../integrations/kagent). The agent is a Kagent `Agent`
+    whose `Harness` runs `agent-runtimes serve local: --target kagent` behind the
+    Kagent bridge, reached through Kagent's A2A gateway at
+    `/agents/{namespace}/{name}`; each conversation is a session actor of
+    [Agent Substrate](../integrations/agent-substrate), suspended when idle
+    and resumed on the next message. It takes the `pydantic-ai` harness only.
+  - `agentcore`: [Amazon Bedrock AgentCore](../integrations/agentcore)
+    Runtime, in the AWS account of the organization that launches it. The
+    agent-runtimes image serves the agentspec (`agent-runtimes serve local: --target
+    agentcore`) as an AgentCore agent runtime, which AgentCore starts on each
+    invocation and bills to that account. It takes the `pydantic-ai` harness
+    only. The catalogue's AgentCore agent is `steward-aws`.
+
+The spec's engine is the default, not a rule: a launch may run the agent on
+another engine (`runtime_engine` on `POST /runtimes`, which Datalayer's
+"Where it runs" sends when an agent is launched or an agent deployed).
+The platform checks the launch's engine as it checks the spec's: one of the
+three, one that can run the agent's harness, and for `agentcore` an
+organization with its AWS connection. What a launch ran on is on the runtime's
+record and on the usage the platform records for it (`runtime_engine`), and
+the platform's usage lists Kagent's apart.
+
+```yaml
+# agentspecs/agents/kagent-chat.yaml
+id: kagent-chat
+model: "bedrock:us.anthropic.claude-sonnet-4-6"
+harness: pydantic-ai
+runtime_engine: kagent
+sandbox_variant: eval
+```
+
+The generated catalogues carry it: `Agentspec.runtime_engine` in Python
+(`datalayer` by default for an agent built in code), `runtimeEngine` in
+TypeScript, with `RUNTIME_ENGINES`, `RUNTIME_ENGINE_LABELS` and
+`RUNTIME_ENGINE_HARNESSES`. `RuntimesClient.create(runtime_engine=...)` in
+Python and `runtimeEngine` on a runtime's creation in TypeScript send a
+launch's own engine.
 
 ### UX Patterns and Protocol-Oriented Agents
 
@@ -110,9 +190,34 @@ runtime behavior, and monitoring-friendly metadata (used by snapshots/streams).
 
 ### Programmatic Tooling (Sandbox, Codemode, Skills)
 
-- `sandbox_variant`: Selects execution sandbox (`eval` or `jupyter`).
+- `sandbox_variant`: Selects execution sandbox (`eval` or `jupyter`). `browser`
+  is Pyodide in the page: an agent that names it runs in the page only, and
+  `POST /api/v1/runtime-agents` refuses it on a runtime (422, *… runs its code in the
+  browser: it is not started on a runtime.*).
 - `enable_codemode` and codemode config: Enables MCP-discovery + programmatic composition.
 - `skills` / `enable_skills`: Enables reusable skill execution.
+
+### Memory
+
+- `memory`: the agent's durable memory — `mem0` (on Datalayer, kept in
+  PostgreSQL under the person and the agent's id) or `agentcore` (Amazon
+  Bedrock AgentCore Memory in your own AWS account). `memory_config` gives the
+  backend what it needs; for `agentcore`, the memory resource to use:
+
+  ```yaml
+  memory: agentcore
+  memory_config:
+    memory_id: my_memory-AbCdEf1234   # or AGENT_RUNTIMES_AGENTCORE_MEMORY_ID
+    region: us-east-1                 # or AWS_REGION
+    namespaces: ["/facts/{actorId}"]  # optional: read from the memory's strategies
+  ```
+
+  The agent's turns are kept as events of the person (the actor, their account
+  id) in the agent's session (its spec's id); `search_memory` reads the
+  long-term records AgentCore's strategies extract, in namespaces with
+  `{actorId}` filled in. A memory that is not named is refused when the agent
+  is created, never replaced by another store; a namespace without `{actorId}`
+  is refused before anything is read from it.
 
 ### Outputs and Notifications
 
@@ -159,7 +264,7 @@ notifications:
 ```
 
 ```yaml
-id: example-tool-approvals
+id: approved-automation
 tool_hooks:
 	before_tool_execute:
 		- function: agent_runtimes.integrations.tool_policy:evaluate_tool_request

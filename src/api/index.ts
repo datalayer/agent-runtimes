@@ -47,7 +47,7 @@ import {
  * The runtimes URL of the PAGE's configuration, not the built-in default.
  *
  * Every function below takes an optional `baseUrl`, and the low-level API
- * layer defaults it to the production URL. Callers all over the application
+ * layer defaults it to the production URL. Callers all over the agent
  * pass nothing — so against a local plane they silently queried production,
  * and the picker offered the environments of the wrong deployment.
  */
@@ -91,19 +91,18 @@ export async function getSandboxSnapshots(
   );
 }
 
+/**
+ * Snapshot a cloud runtime by its pod name. A browser runtime is snapshotted
+ * client-side by `createSandboxSnapshot` of `lib/runtimes`.
+ */
 export async function createSandboxSnapshot(
-  data: CreateCodeSandboxSnapshotRequest | Record<string, any>,
+  data: CreateCodeSandboxSnapshotRequest,
   token?: string,
   baseUrl?: string,
-): Promise<CodeSandboxSnapshotData | Record<string, any>> {
-  // Legacy browser snapshots pass a rich object (connection, metadata, callbacks)
-  // that is handled client-side. Keep compatibility by returning early.
-  if (!('runtime_name' in data)) {
-    return data;
-  }
+): Promise<CodeSandboxSnapshotData> {
   const response = await createSnapshot(
     resolveToken(token),
-    data as CreateCodeSandboxSnapshotRequest,
+    data,
     resolveRuntimesUrl(baseUrl),
   );
   return response.snapshot;

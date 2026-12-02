@@ -33,19 +33,19 @@ export const AIModels = {
   AZURE_OPENAI_GPT_4_1: 'azure-openai:gpt-4.1',
   AZURE_OPENAI_GPT_4O_MINI: 'azure-openai:gpt-4o-mini',
   AZURE_OPENAI_GPT_4O: 'azure-openai:gpt-4o',
+  BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1: 'bedrock:amazon.titan-embed-text-v1',
+  BEDROCK_AMAZON_TITAN_EMBED_TEXT_V2_0: 'bedrock:amazon.titan-embed-text-v2:0',
   BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5: 'bedrock:us.anthropic.claude-fable-5',
   BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1:
     'bedrock:us.anthropic.claude-opus-4-6-v1',
   BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8: 'bedrock:us.anthropic.claude-opus-4-8',
-  BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_20250514_V1_0:
-    'bedrock:us.anthropic.claude-opus-4-20250514-v1:0',
   BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5: 'bedrock:us.anthropic.claude-opus-5',
   BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0:
     'bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0',
   BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6:
     'bedrock:us.anthropic.claude-sonnet-4-6',
-  BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_20250514_V1_0:
-    'bedrock:us.anthropic.claude-sonnet-4-20250514-v1:0',
+  BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5:
+    'bedrock:us.anthropic.claude-sonnet-5-5',
   CLOUDFLARE_GTW_TYPESAFE_JEV: 'cloudflare:gtw/typesafe/jev',
   CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT:
     'cloudflare:wrk/google/gemma-4-26b-a4b-it',
@@ -65,6 +65,7 @@ export const AIModels = {
   OPENAI_GPT_4O_MINI: 'openai:gpt-4o-mini',
   OPENAI_GPT_4O: 'openai:gpt-4o',
   OPENAI_O3_MINI: 'openai:o3-mini',
+  OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5: 'openrouter:anthropic/claude-opus-5.5',
 } as const;
 
 export type AIModelId = (typeof AIModels)[keyof typeof AIModels];
@@ -86,6 +87,7 @@ export const ALIBABA_QWEN_MAX_0_0_1: AIModel = {
   requiredEnvVars: [],
   tokensLimit: 32768,
   capabilities: ['chat', 'tools', 'codemode'],
+  pricing: { inputUsdPerMillion: 1.6, outputUsdPerMillion: 6.4 },
 };
 
 export const ALIBABA_QWEN3_32B_0_0_1: AIModel = {
@@ -159,6 +161,7 @@ export const ANTHROPIC_CLAUDE_3_5_HAIKU_20241022_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['ANTHROPIC_API_KEY'],
   tokensLimit: 8192,
+  pricing: { inputUsdPerMillion: 0.8, outputUsdPerMillion: 4.0 },
 };
 
 export const ANTHROPIC_CLAUDE_OPUS_4_20250514_0_0_1: AIModel = {
@@ -172,6 +175,7 @@ export const ANTHROPIC_CLAUDE_OPUS_4_20250514_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['ANTHROPIC_API_KEY'],
   tokensLimit: 32000,
+  pricing: { inputUsdPerMillion: 15.0, outputUsdPerMillion: 75.0 },
 };
 
 export const ANTHROPIC_CLAUDE_SONNET_4_5_20250514_0_0_1: AIModel = {
@@ -186,6 +190,7 @@ export const ANTHROPIC_CLAUDE_SONNET_4_5_20250514_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['ANTHROPIC_API_KEY'],
   tokensLimit: 64000,
+  pricing: { inputUsdPerMillion: 3.0, outputUsdPerMillion: 15.0 },
 };
 
 export const ANTHROPIC_CLAUDE_SONNET_4_20250514_0_0_1: AIModel = {
@@ -199,6 +204,7 @@ export const ANTHROPIC_CLAUDE_SONNET_4_20250514_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['ANTHROPIC_API_KEY'],
   tokensLimit: 64000,
+  pricing: { inputUsdPerMillion: 3.0, outputUsdPerMillion: 15.0 },
 };
 
 export const AZURE_OPENAI_GPT_4_1_MINI_0_0_1: AIModel = {
@@ -213,6 +219,7 @@ export const AZURE_OPENAI_GPT_4_1_MINI_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_ENDPOINT'],
   tokensLimit: 32768,
+  pricing: { inputUsdPerMillion: 0.4, outputUsdPerMillion: 1.6 },
 };
 
 export const AZURE_OPENAI_GPT_4_1_NANO_0_0_1: AIModel = {
@@ -227,6 +234,7 @@ export const AZURE_OPENAI_GPT_4_1_NANO_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_ENDPOINT'],
   tokensLimit: 32768,
+  pricing: { inputUsdPerMillion: 0.1, outputUsdPerMillion: 0.4 },
 };
 
 export const AZURE_OPENAI_GPT_4_1_0_0_1: AIModel = {
@@ -241,6 +249,7 @@ export const AZURE_OPENAI_GPT_4_1_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_ENDPOINT'],
   tokensLimit: 32768,
+  pricing: { inputUsdPerMillion: 2.0, outputUsdPerMillion: 8.0 },
 };
 
 export const AZURE_OPENAI_GPT_4O_MINI_0_0_1: AIModel = {
@@ -255,6 +264,7 @@ export const AZURE_OPENAI_GPT_4O_MINI_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_ENDPOINT'],
   tokensLimit: 16384,
+  pricing: { inputUsdPerMillion: 0.15, outputUsdPerMillion: 0.6 },
 };
 
 export const AZURE_OPENAI_GPT_4O_0_0_1: AIModel = {
@@ -269,6 +279,39 @@ export const AZURE_OPENAI_GPT_4O_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_ENDPOINT'],
   tokensLimit: 16384,
+  pricing: { inputUsdPerMillion: 2.5, outputUsdPerMillion: 10.0 },
+};
+
+export const BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1_0_0_1: AIModel = {
+  id: 'bedrock:amazon.titan-embed-text-v1',
+  version: '0.0.1',
+  name: 'Bedrock Titan Text Embeddings',
+  description:
+    "Amazon Titan Embeddings G1 - Text via AWS Bedrock - 1536 dimensions, what an agent's memories are embedded with on a Datalayer runtime",
+  provider: 'bedrock',
+  providerUrl: 'https://aws.amazon.com/bedrock/titan/',
+  default: false,
+  available: true,
+  requiredEnvVars: [],
+  capabilities: ['embeddings'],
+  contextWindow: 8192,
+  pricing: { inputUsdPerMillion: 0.1, outputUsdPerMillion: 0.0 },
+};
+
+export const BEDROCK_AMAZON_TITAN_EMBED_TEXT_V2_0_0_0_1: AIModel = {
+  id: 'bedrock:amazon.titan-embed-text-v2:0',
+  version: '0.0.1',
+  name: 'Bedrock Titan Text Embeddings V2',
+  description:
+    'Amazon Titan Text Embeddings V2 via AWS Bedrock - 1024, 512 or 256 dimensions',
+  provider: 'bedrock',
+  providerUrl: 'https://aws.amazon.com/bedrock/titan/',
+  default: false,
+  available: true,
+  requiredEnvVars: [],
+  capabilities: ['embeddings'],
+  contextWindow: 8192,
+  pricing: { inputUsdPerMillion: 0.02, outputUsdPerMillion: 0.0 },
 };
 
 export const BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5_0_0_1: AIModel = {
@@ -286,6 +329,7 @@ export const BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5_0_0_1: AIModel = {
     'AWS_DEFAULT_REGION',
   ],
   tokensLimit: 64000,
+  pricing: { inputUsdPerMillion: 11.0, outputUsdPerMillion: 55.0 },
 };
 
 export const BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1_0_0_1: AIModel = {
@@ -303,6 +347,7 @@ export const BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1_0_0_1: AIModel = {
     'AWS_DEFAULT_REGION',
   ],
   tokensLimit: 32000,
+  pricing: { inputUsdPerMillion: 5.5, outputUsdPerMillion: 27.5 },
 };
 
 export const BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8_0_0_1: AIModel = {
@@ -320,23 +365,7 @@ export const BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8_0_0_1: AIModel = {
     'AWS_DEFAULT_REGION',
   ],
   tokensLimit: 32000,
-};
-
-export const BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_20250514_V1_0_0_0_1: AIModel = {
-  id: 'bedrock:us.anthropic.claude-opus-4-20250514-v1:0',
-  version: '0.0.1',
-  name: 'Bedrock Claude Opus 4',
-  description: 'Claude Opus 4 via AWS Bedrock - highest capability',
-  provider: 'bedrock',
-  providerUrl: 'https://aws.amazon.com/bedrock/anthropic/',
-  default: false,
-  available: false,
-  requiredEnvVars: [
-    'AWS_ACCESS_KEY_ID',
-    'AWS_SECRET_ACCESS_KEY',
-    'AWS_DEFAULT_REGION',
-  ],
-  tokensLimit: 32000,
+  pricing: { inputUsdPerMillion: 5.5, outputUsdPerMillion: 27.5 },
 };
 
 export const BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5_0_0_1: AIModel = {
@@ -354,6 +383,7 @@ export const BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5_0_0_1: AIModel = {
     'AWS_DEFAULT_REGION',
   ],
   tokensLimit: 32000,
+  pricing: { inputUsdPerMillion: 5.5, outputUsdPerMillion: 27.5 },
 };
 
 export const BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0_0_0_1: AIModel =
@@ -372,6 +402,7 @@ export const BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0_0_0_1: AIModel
       'AWS_DEFAULT_REGION',
     ],
     tokensLimit: 64000,
+    pricing: { inputUsdPerMillion: 3.3, outputUsdPerMillion: 16.5 },
   };
 
 export const BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1: AIModel = {
@@ -379,6 +410,26 @@ export const BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1: AIModel = {
   version: '0.0.1',
   name: 'Bedrock Claude Sonnet 4.6',
   description: 'Claude Sonnet 4.6 via AWS Bedrock - balanced performance',
+  provider: 'bedrock',
+  providerUrl: 'https://aws.amazon.com/bedrock/anthropic/',
+  default: false,
+  available: true,
+  requiredEnvVars: [
+    'AWS_ACCESS_KEY_ID',
+    'AWS_SECRET_ACCESS_KEY',
+    'AWS_DEFAULT_REGION',
+  ],
+  tokensLimit: 64000,
+  capabilities: ['chat', 'tools', 'decider'],
+  contextWindow: 200000,
+  pricing: { inputUsdPerMillion: 3.3, outputUsdPerMillion: 16.5 },
+};
+
+export const BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5_0_0_1: AIModel = {
+  id: 'bedrock:us.anthropic.claude-sonnet-5-5',
+  version: '0.0.1',
+  name: 'Bedrock Claude Sonnet 5.5',
+  description: 'Claude Sonnet 5.5 via AWS Bedrock - balanced performance',
   provider: 'bedrock',
   providerUrl: 'https://aws.amazon.com/bedrock/anthropic/',
   default: true,
@@ -389,40 +440,23 @@ export const BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1: AIModel = {
     'AWS_DEFAULT_REGION',
   ],
   tokensLimit: 64000,
-  capabilities: ['chat', 'tools', 'judge'],
+  capabilities: ['chat', 'tools'],
   contextWindow: 200000,
+  pricing: { inputUsdPerMillion: 2.2, outputUsdPerMillion: 11.0 },
 };
-
-export const BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_20250514_V1_0_0_0_1: AIModel =
-  {
-    id: 'bedrock:us.anthropic.claude-sonnet-4-20250514-v1:0',
-    version: '0.0.1',
-    name: 'Bedrock Claude Sonnet 4',
-    description: 'Claude Sonnet 4 via AWS Bedrock - strong reasoning',
-    provider: 'bedrock',
-    providerUrl: 'https://aws.amazon.com/bedrock/anthropic/',
-    default: false,
-    available: false,
-    requiredEnvVars: [
-      'AWS_ACCESS_KEY_ID',
-      'AWS_SECRET_ACCESS_KEY',
-      'AWS_DEFAULT_REGION',
-    ],
-    tokensLimit: 64000,
-  };
 
 export const CLOUDFLARE_GTW_TYPESAFE_JEV_0_0_1: AIModel = {
   id: 'cloudflare:gtw/typesafe/jev',
   version: '0.0.1',
   name: 'Jev (Cloudflare AI Gateway)',
   description:
-    "Typesafe's typed-judgment model through the account's AI Gateway - noul, choice and score questions answered as calibrated probabilities; 32k context; zero data retention; the gateway keeps the logs and bills from its credits",
+    "Typesafe's typed-decision model through the account's AI Gateway - noul, choice and score questions answered as calibrated probabilities; 32k context; zero data retention; the gateway keeps the logs and bills from its credits",
   provider: 'cloudflare',
   providerUrl: 'https://docs.typesafe.ai/models',
   default: false,
   available: true,
   requiredEnvVars: [],
-  capabilities: ['judgments'],
+  capabilities: ['decisions'],
   billing: 'credits',
   route: 'ai-gateway',
   contextWindow: 32000,
@@ -441,14 +475,14 @@ export const CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT_0_0_1: AIModel = {
   providerUrl:
     'https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/',
   default: false,
-  available: true,
+  available: false,
   requiredEnvVars: [],
   tokensLimit: 16384,
   capabilities: ['chat', 'tools', 'codemode'],
   billing: 'standard',
   route: 'workers-ai',
   contextWindow: 256000,
-  aliases: ['cloudflare:google/gemma-4-26b-a4b-it'],
+  pricing: { inputUsdPerMillion: 0.1, outputUsdPerMillion: 0.3 },
 };
 
 export const CLOUDFLARE_WRK_ZAI_ORG_GLM_5_2_0_0_1: AIModel = {
@@ -460,14 +494,14 @@ export const CLOUDFLARE_WRK_ZAI_ORG_GLM_5_2_0_0_1: AIModel = {
   provider: 'cloudflare',
   providerUrl: 'https://developers.cloudflare.com/workers-ai/models/glm-5.2/',
   default: false,
-  available: true,
+  available: false,
   requiredEnvVars: [],
   tokensLimit: 32768,
   capabilities: ['chat', 'tools', 'codemode'],
   billing: 'credits',
   route: 'workers-ai',
   contextWindow: 262144,
-  aliases: ['cloudflare:zai-org/glm-5.2'],
+  pricing: { inputUsdPerMillion: 1.4, outputUsdPerMillion: 4.4 },
 };
 
 export const CLOUDFLARE_WRK_OPENAI_GPT_OSS_120B_0_0_1: AIModel = {
@@ -480,14 +514,14 @@ export const CLOUDFLARE_WRK_OPENAI_GPT_OSS_120B_0_0_1: AIModel = {
   providerUrl:
     'https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/',
   default: false,
-  available: true,
+  available: false,
   requiredEnvVars: [],
   tokensLimit: 32768,
-  capabilities: ['chat', 'tools', 'codemode', 'judge'],
+  capabilities: ['chat', 'tools', 'codemode', 'decider'],
   billing: 'standard',
   route: 'workers-ai',
   contextWindow: 128000,
-  aliases: ['cloudflare:openai/gpt-oss-120b'],
+  pricing: { inputUsdPerMillion: 0.35, outputUsdPerMillion: 0.75 },
 };
 
 export const CLOUDFLARE_WRK_MOONSHOTAI_KIMI_K2_6_0_0_1: AIModel = {
@@ -499,14 +533,14 @@ export const CLOUDFLARE_WRK_MOONSHOTAI_KIMI_K2_6_0_0_1: AIModel = {
   provider: 'cloudflare',
   providerUrl: 'https://developers.cloudflare.com/workers-ai/models/kimi-k2.6/',
   default: false,
-  available: true,
+  available: false,
   requiredEnvVars: [],
   tokensLimit: 32768,
   capabilities: ['chat', 'tools', 'codemode'],
   billing: 'credits',
   route: 'workers-ai',
   contextWindow: 262144,
-  aliases: ['cloudflare:moonshotai/kimi-k2.6'],
+  pricing: { inputUsdPerMillion: 0.95, outputUsdPerMillion: 4.0 },
 };
 
 export const CLOUDFLARE_WRK_META_LLAMA_3_3_70B_INSTRUCT_FP8_FAST_0_0_1: AIModel =
@@ -520,14 +554,14 @@ export const CLOUDFLARE_WRK_META_LLAMA_3_3_70B_INSTRUCT_FP8_FAST_0_0_1: AIModel 
     providerUrl:
       'https://developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/',
     default: false,
-    available: true,
+    available: false,
     requiredEnvVars: [],
     tokensLimit: 8192,
     capabilities: ['chat', 'tools', 'codemode'],
     billing: 'standard',
     route: 'workers-ai',
     contextWindow: 24000,
-    aliases: ['cloudflare:meta/llama-3.3-70b-instruct-fp8-fast'],
+    pricing: { inputUsdPerMillion: 0.293, outputUsdPerMillion: 2.253 },
   };
 
 export const CLOUDFLARE_WRK_QWEN_QWEN3_8_27B_0_0_1: AIModel = {
@@ -540,14 +574,14 @@ export const CLOUDFLARE_WRK_QWEN_QWEN3_8_27B_0_0_1: AIModel = {
   providerUrl:
     'https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/',
   default: false,
-  available: true,
+  available: false,
   requiredEnvVars: [],
   tokensLimit: 16384,
   capabilities: ['chat', 'tools', 'codemode'],
   billing: 'standard',
   route: 'workers-ai',
   contextWindow: 262144,
-  aliases: ['cloudflare:qwen/qwen3.8-27b'],
+  pricing: { inputUsdPerMillion: 0.45, outputUsdPerMillion: 3.2 },
 };
 
 export const CLOUDFLARE_WRK_TYPESAFE_JEV_0_0_1: AIModel = {
@@ -555,13 +589,13 @@ export const CLOUDFLARE_WRK_TYPESAFE_JEV_0_0_1: AIModel = {
   version: '0.0.1',
   name: 'Jev (Cloudflare Workers AI)',
   description:
-    "Typesafe's typed-judgment model at Workers AI's own endpoint - noul, choice and score questions answered as calibrated probabilities; 32k context; zero data retention; billed from the account's credits, no gateway in the way",
+    "Typesafe's typed-decision model at Workers AI's own endpoint - noul, choice and score questions answered as calibrated probabilities; 32k context; zero data retention; billed from the account's credits, no gateway in the way",
   provider: 'cloudflare',
   providerUrl: 'https://docs.typesafe.ai/models',
   default: false,
   available: true,
   requiredEnvVars: [],
-  capabilities: ['judgments'],
+  capabilities: ['decisions'],
   billing: 'credits',
   route: 'workers-ai',
   contextWindow: 32000,
@@ -629,6 +663,7 @@ export const OPENAI_GPT_4_1_MINI_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['OPENAI_API_KEY'],
   tokensLimit: 32768,
+  pricing: { inputUsdPerMillion: 0.4, outputUsdPerMillion: 1.6 },
 };
 
 export const OPENAI_GPT_4_1_NANO_0_0_1: AIModel = {
@@ -642,6 +677,7 @@ export const OPENAI_GPT_4_1_NANO_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['OPENAI_API_KEY'],
   tokensLimit: 32768,
+  pricing: { inputUsdPerMillion: 0.1, outputUsdPerMillion: 0.4 },
 };
 
 export const OPENAI_GPT_4_1_0_0_1: AIModel = {
@@ -655,6 +691,7 @@ export const OPENAI_GPT_4_1_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['OPENAI_API_KEY'],
   tokensLimit: 32768,
+  pricing: { inputUsdPerMillion: 2.0, outputUsdPerMillion: 8.0 },
 };
 
 export const OPENAI_GPT_4O_MINI_0_0_1: AIModel = {
@@ -668,6 +705,7 @@ export const OPENAI_GPT_4O_MINI_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['OPENAI_API_KEY'],
   tokensLimit: 16384,
+  pricing: { inputUsdPerMillion: 0.15, outputUsdPerMillion: 0.6 },
 };
 
 export const OPENAI_GPT_4O_0_0_1: AIModel = {
@@ -681,6 +719,7 @@ export const OPENAI_GPT_4O_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['OPENAI_API_KEY'],
   tokensLimit: 16384,
+  pricing: { inputUsdPerMillion: 2.5, outputUsdPerMillion: 10.0 },
 };
 
 export const OPENAI_O3_MINI_0_0_1: AIModel = {
@@ -694,6 +733,23 @@ export const OPENAI_O3_MINI_0_0_1: AIModel = {
   available: false,
   requiredEnvVars: ['OPENAI_API_KEY'],
   tokensLimit: 100000,
+  pricing: { inputUsdPerMillion: 1.1, outputUsdPerMillion: 4.4 },
+};
+
+export const OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5_0_0_1: AIModel = {
+  id: 'openrouter:anthropic/claude-opus-5.5',
+  version: '0.0.1',
+  name: 'OpenRouter Claude Opus 5.5',
+  description:
+    'Claude Opus 5.5 by Anthropic, through OpenRouter - the current frontier Opus, one key for every vendor',
+  provider: 'openrouter',
+  providerUrl: 'https://openrouter.ai/anthropic/claude-opus-5.5',
+  default: false,
+  available: true,
+  requiredEnvVars: ['OPENROUTER_API_KEY'],
+  tokensLimit: 128000,
+  contextWindow: 1000000,
+  pricing: { inputUsdPerMillion: 4.0, outputUsdPerMillion: 20.0 },
 };
 
 // ============================================================================
@@ -718,22 +774,24 @@ export const AI_MODEL_CATALOGUE: Record<string, AIModel> = {
   'azure-openai:gpt-4.1': AZURE_OPENAI_GPT_4_1_0_0_1,
   'azure-openai:gpt-4o-mini': AZURE_OPENAI_GPT_4O_MINI_0_0_1,
   'azure-openai:gpt-4o': AZURE_OPENAI_GPT_4O_0_0_1,
+  'bedrock:amazon.titan-embed-text-v1':
+    BEDROCK_AMAZON_TITAN_EMBED_TEXT_V1_0_0_1,
+  'bedrock:amazon.titan-embed-text-v2:0':
+    BEDROCK_AMAZON_TITAN_EMBED_TEXT_V2_0_0_0_1,
   'bedrock:us.anthropic.claude-fable-5':
     BEDROCK_US_ANTHROPIC_CLAUDE_FABLE_5_0_0_1,
   'bedrock:us.anthropic.claude-opus-4-6-v1':
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_6_V1_0_0_1,
   'bedrock:us.anthropic.claude-opus-4-8':
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_8_0_0_1,
-  'bedrock:us.anthropic.claude-opus-4-20250514-v1:0':
-    BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_4_20250514_V1_0_0_0_1,
   'bedrock:us.anthropic.claude-opus-5':
     BEDROCK_US_ANTHROPIC_CLAUDE_OPUS_5_0_0_1,
   'bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0':
     BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_5_20250929_V1_0_0_0_1,
   'bedrock:us.anthropic.claude-sonnet-4-6':
     BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1,
-  'bedrock:us.anthropic.claude-sonnet-4-20250514-v1:0':
-    BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_20250514_V1_0_0_0_1,
+  'bedrock:us.anthropic.claude-sonnet-5-5':
+    BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5_0_0_1,
   'cloudflare:gtw/typesafe/jev': CLOUDFLARE_GTW_TYPESAFE_JEV_0_0_1,
   'cloudflare:wrk/google/gemma-4-26b-a4b-it':
     CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT_0_0_1,
@@ -755,35 +813,31 @@ export const AI_MODEL_CATALOGUE: Record<string, AIModel> = {
   'openai:gpt-4o-mini': OPENAI_GPT_4O_MINI_0_0_1,
   'openai:gpt-4o': OPENAI_GPT_4O_0_0_1,
   'openai:o3-mini': OPENAI_O3_MINI_0_0_1,
+  'openrouter:anthropic/claude-opus-5.5':
+    OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5_0_0_1,
 };
 
-/**
- * The ids a model answered to before its id moved, to the id it has now.
- * Kept apart from the catalogue, which lists each model once.
- */
-export const AI_MODEL_ALIASES: Record<string, string> = {
-  'cloudflare:google/gemma-4-26b-a4b-it':
-    'cloudflare:wrk/google/gemma-4-26b-a4b-it',
-  'cloudflare:zai-org/glm-5.2': 'cloudflare:wrk/zai-org/glm-5.2',
-  'cloudflare:openai/gpt-oss-120b': 'cloudflare:wrk/openai/gpt-oss-120b',
-  'cloudflare:moonshotai/kimi-k2.6': 'cloudflare:wrk/moonshotai/kimi-k2.6',
-  'cloudflare:meta/llama-3.3-70b-instruct-fp8-fast':
-    'cloudflare:wrk/meta/llama-3.3-70b-instruct-fp8-fast',
-  'cloudflare:qwen/qwen3.8-27b': 'cloudflare:wrk/qwen/qwen3.8-27b',
-};
-
-/** A model by its id, or by an id it had before; undefined when the catalogue has neither. */
+/** A model by its id; undefined when the catalogue has none. */
 export function getModel(modelId: string): AIModel | undefined {
-  return AI_MODEL_CATALOGUE[AI_MODEL_ALIASES[modelId] ?? modelId];
+  return AI_MODEL_CATALOGUE[modelId];
+}
+
+/** A typed-decision model (Jev): answers typed questions about a state. */
+export function isDecisionModel(model: AIModel): boolean {
+  return (model.capabilities ?? []).includes('decisions');
 }
 
 /**
- * A model a chat can run on: not a typed-judgment model (Jev), which
- * answers typed questions about a state and nothing else. A spec that
+ * A model a chat can run on: not a typed-decision model (Jev), which
+ * answers typed questions about a state and nothing else, nor an
+ * embedding model (Titan), which turns texts into vectors. A spec that
  * states no capability is read as a chat model.
  */
 export function isChatModel(model: AIModel): boolean {
-  return !(model.capabilities ?? []).includes('judgments');
+  const capabilities = model.capabilities ?? [];
+  return (
+    !capabilities.includes('decisions') && !capabilities.includes('embeddings')
+  );
 }
 
 /** The models a person choosing a chat model is offered from. */
@@ -792,6 +846,6 @@ export function listChatModels(): AIModel[] {
 }
 
 export const DEFAULT_MODEL: AIModelId =
-  AIModels.BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6;
+  AIModels.BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5;
 export const DEFAULT_MODEL_SPEC: AIModel =
-  BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_4_6_0_0_1;
+  BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5_0_0_1;

@@ -28,7 +28,7 @@ from agent_runtimes.evals.common import as_dict
 
 console = Console()
 
-from agent_runtimes.evals.links import (  # noqa: E402 — the product's addresses (B4-08)
+from agent_runtimes.evals.links import (  # noqa: E402 — the product's addresses
     agentspec_url,
     benchmark_url,
     run_url,
@@ -140,11 +140,8 @@ def _compute_baseline_and_drift(
     if not pass_rates:
         return None, None, None
     # The runs arrive newest first, as the service sorts them and as
-    # `latest_two_run_ids` reads them a few lines below. This used to take the
-    # first slice as the baseline and the last rate as the latest, which is the
-    # opposite way round: every experiment with more than one run reported its
-    # oldest rate as its latest, and its drift with the sign reversed — and
-    # only an experiment with more than one run has a drift to be wrong about.
+    # `latest_two_run_ids` reads them a few lines below: the first rate is the
+    # latest, the last slice the baseline.
     baseline_size = min(3, max(1, len(pass_rates) // 2))
     baseline_slice = pass_rates[-baseline_size:]
     baseline = sum(baseline_slice) / baseline_size
@@ -189,7 +186,7 @@ def _analysis_heatmap(
 ) -> dict[str, Any]:
     """A grid of pass rates: one row per experiment, one column per run.
 
-    `BENCHMARK.md` section 12.2 asks for "recent-run heatmaps" beside the
+    The benchmark design asks for "recent-run heatmaps" beside the
     pairwise deltas, and a heatmap is the one shape that shows a regression
     that only some experiments had — a column that darkens across every row is
     the benchmark, a cell that darkens alone is that experiment.
@@ -210,7 +207,7 @@ def _analysis_heatmap(
 def _analysis_pairwise(name: str, pairs: list[dict[str, Any]]) -> dict[str, Any]:
     """Every experiment against every other, as candidate against baseline.
 
-    Section 12.2 fixes the direction and it is not a detail: **A is the
+    The benchmark design fixes the direction and it is not a detail: **A is the
     candidate, B is the baseline, and the delta is `A - B`**. A positive delta
     is the candidate ahead. Two readers who disagree about the sign of a delta
     are two readers who disagree about whether a change helped, so the
@@ -343,7 +340,7 @@ HEATMAP_RUNS = 6
 
 
 def _recent_run_heatmap(experiments: list[dict[str, Any]]) -> dict[str, Any]:
-    """The last few runs of every experiment, as one grid (B3-10).
+    """The last few runs of every experiment, as one grid.
 
     The columns are positions rather than run identifiers: two experiments'
     fourth runs are comparable as "the fourth", and no two experiments share a
@@ -373,7 +370,7 @@ def _recent_run_heatmap(experiments: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _pairwise_deltas(experiments: list[dict[str, Any]]) -> dict[str, Any]:
-    """Every experiment against every other, candidate minus baseline (B3-10).
+    """Every experiment against every other, candidate minus baseline.
 
     Both directions of a pair, because which one is the candidate is the
     reader's question and not the report's: somebody comparing a new agent
@@ -570,7 +567,7 @@ def _run_detail_record(run: dict[str, Any]) -> dict[str, Any]:
     usage = _extract_run_usage(run)
     return {
         "id": str(run.get("id", "")),
-        # The launch a run belongs to is where its page is (B4-08).
+        # The launch a run belongs to is where its page is.
         "launch_id": str(run.get("launch_id", "") or ""),
         "status": str(run.get("status", "")),
         "created_at": str(run.get("created_at", "")),
@@ -3874,13 +3871,13 @@ def build_eval_report_lexical(
     run: Optional[dict[str, Any]] = None,
     cases: Optional[list[dict[str, Any]]] = None,
 ) -> dict[str, Any]:
-    """The report as a serialized Lexical editor state (BENCHMARK.md, B3-03)."""
+    """The report as a serialized Lexical editor state."""
     from agent_runtimes.evals.lexical import build_eval_report_lexical as _build
 
     return _build(report, evalset=evalset, launch=launch, run=run, cases=cases)
 
 
-#: What a review decision is called in a report (BENCHMARK.md, B4-03).
+#: What a review decision is called in a report.
 DECISION_KIND_LABELS = {
     "accepted_regression": "Accepted regression",
     "expected_change": "Expected change",
@@ -3900,7 +3897,7 @@ def _decision_cell(value: Any) -> str:
 
 
 def render_decisions_markdown(decisions: list[dict[str, Any]]) -> str:
-    """The "Decisions" appendix of a report (B4-03).
+    """The "Decisions" appendix of a report.
 
     What was decided about which part of the result, by whom and when, in
     the order it was decided. Empty when nothing was, so a report nobody has
@@ -3955,7 +3952,7 @@ def write_eval_report_csv(report: dict[str, Any], output_path: str | Path) -> Pa
     return path
 
 
-#: The columns a report object's CSV adds after the CLI's own (B4-08).
+#: The columns a report object's CSV adds after the CLI's own.
 REPORT_OBJECT_COLUMNS = [
     "block_index",
     "block_type",
@@ -3978,7 +3975,7 @@ def write_report_object_csv(
     narrative: list[dict[str, Any]],
     decisions: list[dict[str, Any]],
 ) -> Path:
-    """The CSV of a report object (B4-08).
+    """The CSV of a report object.
 
     The rows of the report over its runs, exactly as the CLI writes them,
     then a `narrative` row per block of its document and a `decision` row per

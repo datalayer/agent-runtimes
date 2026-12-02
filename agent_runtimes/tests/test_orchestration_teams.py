@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A catalogued team, as the control plane runs it (ORCHESTRATOR.md, O2-09).
+"""A catalogued team, as the control plane runs it.
 
 Each seat in a team is an agent id the control plane can place and durable
 can bring a worker up for. The members run in the order their dependencies
@@ -26,6 +26,7 @@ from agent_runtimes.orchestration.teams import (
     supervisor_binding,
     team_seat,
 )
+from agent_runtimes.routes.agents import CreateAgentRequest
 from agent_runtimes.specs.teams import get_team_spec, list_team_specs
 from agent_runtimes.types import TeamAgentspec, TeamSpec, TeamSupervisorSpec
 
@@ -65,7 +66,7 @@ class TestASeatIsNamedByItsTeam:
 
     def test_an_id_naming_no_seat_names_none(self) -> None:
         team = list_team_specs()[0]
-        assert team_seat("example-a2a-researcher") is None
+        assert team_seat("researcher-a2a") is None
         assert team_seat(seat_agent_id("no-such-team", SUPERVISOR)) is None
         assert team_seat(seat_agent_id(team.id, "no-such-member")) is None
         assert team_seat(f"team:{team.id}") is None
@@ -151,8 +152,11 @@ class TestASeatIsRegisteredFromWhatItNames:
                 "agent_spec_id" not in fields and member.goal in fields["system_prompt"]
             )
             assert fields.get("model", "") == member.model and fields.get(
-                "tools", []
+                "backend_tools", []
             ) == list(member.tools)
+            # What the create route accepts: `tools` is refused there.
+            assert "tools" not in fields
+            CreateAgentRequest(name=f"seat-{member.id}", **fields)
             if member.mcp_server:
                 assert fields["selected_mcp_servers"] == [
                     {"id": member.mcp_server, "origin": "catalog"}
@@ -224,3 +228,48 @@ class TestASeatIsRegisteredFromWhatItNames:
             "### A (contributor)\n\nFound three facts." in said
             and "### B (contributor)\n\n(nothing)" in said
         )
+
+
+class TestASeatPlacedOnAgentCore:
+    """A member placed on AWS AgentCore for one run: its binding names the agent's endpoint."""
+
+    RELAY = "https://ai-agents.test/api/ai-agents/v1/agents/deployments/01K9D/agentcore/a2a/sessions/exec_1"
+
+    def test_its_binding_names_the_endpoint_and_no_worker_is_brought_up(self) -> None:
+        team = _team(research=(), write=("research",))
+        member = team.agents[0]
+        placed = member_binding(team, member, endpoint=self.RELAY)
+        assert placed.agent_id == seat_agent_id("t", "research")
+        assert placed.protocol is AgentProtocol.A2A
+        assert placed.endpoint == self.RELAY
+        assert member_binding(team, member).endpoint is None
+
+    def test_a_harness_or_a_server_is_not_placed(self) -> None:
+        team = _team(research=())
+        harness = team.agents[0].model_copy(update={"harness": "codex"})
+        with pytest.raises(ValueError, match="is a harness"):
+            member_binding(team, harness, endpoint=self.RELAY)
+        server = team.agents[0].model_copy(update={"server": "github"})
+        with pytest.raises(ValueError, match="is a server"):
+            member_binding(team, server, endpoint=self.RELAY)
+
+    def test_the_placement_is_read_from_the_roots_progress_events(self) -> None:
+        from types import SimpleNamespace
+
+        from datalayer_core.orchestration import ExecutionEventType
+
+        from agent_runtimes.orchestration.teams import (
+            AGENTCORE_SEATS,
+            agentcore_seats_of,
+        )
+
+        events = [
+            SimpleNamespace(type=ExecutionEventType.STATE_CHANGED, data={}),
+            SimpleNamespace(
+                type=ExecutionEventType.PROGRESS,
+                data={AGENTCORE_SEATS: {"research": "01K9D", "write": ""}},
+            ),
+            SimpleNamespace(type=ExecutionEventType.PROGRESS, data={"other": 1}),
+        ]
+        assert agentcore_seats_of(events) == {"research": "01K9D"}
+        assert agentcore_seats_of(events[:1]) == {}

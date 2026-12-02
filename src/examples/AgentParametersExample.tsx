@@ -13,14 +13,14 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { ErrorView } from './components';
-import { LoopEmbed } from '../loop';
-import { AgentParametersPlugin } from '../loop/plugins/agent-parameters';
+import { AgentEmbed } from '../agents';
+import { AgentParametersPlugin } from '../agents/plugins/agent-parameters';
 
-const LOOP_PLUGINS_AGENTPAR = [AgentParametersPlugin];
+const AGENT_PLUGINS_AGENTPAR = [AgentParametersPlugin];
 
 setupPrimerPortals();
 
-const AGENTSPEC_ID = 'example-parameters';
+const AGENTSPEC_ID = 'project-agent';
 const AGENT_NAME = 'parameters-demo';
 
 type LibrarySpecResponse = {
@@ -185,7 +185,7 @@ const AgentParametersExample: React.FC = () => {
 
     try {
       const response = await fetch(
-        `${baseUrl}/api/v1/agents/library/${AGENTSPEC_ID}`,
+        `${baseUrl}/api/v1/runtime-agents/library/${AGENTSPEC_ID}`,
       );
       if (!response.ok) {
         throw new Error(`Failed to load schema: ${response.status}`);
@@ -233,20 +233,18 @@ const AgentParametersExample: React.FC = () => {
     return (
       <ThemedProvider>
         <Box
-          sx={{
-            maxWidth: 760,
-            mx: 'auto',
-            mt: 6,
-            px: 3,
-            py: 2,
-            border: '1px solid',
-            borderColor: 'border.default',
-            borderRadius: 2,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 2,
-            bg: 'canvas.default',
-          }}
+          maxWidth={760}
+          mx="auto"
+          mt={6}
+          px={3}
+          py={2}
+          border="1px solid"
+          borderColor="border.default"
+          borderRadius={2}
+          display="flex"
+          flexDirection="column"
+          gap={2}
+          bg="canvas.default"
         >
           <Text sx={{ fontSize: 0, fontWeight: 'bold', color: 'fg.muted' }}>
             CONFIGURE AGENT
@@ -256,23 +254,16 @@ const AgentParametersExample: React.FC = () => {
             Launch Parameterized Agent
           </Heading>
           <Text sx={{ color: 'fg.muted', fontSize: 1, maxWidth: 620 }}>
-            Load the runtime schema directly from example-parameters, fill the
+            Load the runtime schema directly from project-agent, fill the
             generated form, then launch with validated parameters.
           </Text>
 
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2,
-              flexWrap: 'wrap',
-            }}
-          >
+          <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
             <Label variant="accent">Spec: {AGENTSPEC_ID}</Label>
             <Label variant="secondary">Transport: vercel-ai</Label>
           </Box>
 
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+          <Box display="flex" gap={2} flexWrap="wrap">
             <Button
               variant="primary"
               size="small"
@@ -304,18 +295,16 @@ const AgentParametersExample: React.FC = () => {
 
           {schema && (
             <Box
-              sx={{
-                display: 'flex',
-                gap: 2,
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                py: 2,
-                px: 3,
-                border: '1px solid',
-                borderColor: 'border.default',
-                borderRadius: 2,
-                bg: 'canvas.default',
-              }}
+              display="flex"
+              gap={2}
+              flexWrap="wrap"
+              alignItems="center"
+              py={2}
+              px={3}
+              border="1px solid"
+              borderColor="border.default"
+              borderRadius={2}
+              bg="canvas.default"
             >
               <Text sx={{ color: 'fg.muted', fontSize: 1 }}>
                 Required fields:{' '}
@@ -329,13 +318,11 @@ const AgentParametersExample: React.FC = () => {
 
           {showSchemaForm && schema && (
             <Box
-              sx={{
-                border: '1px solid',
-                borderColor: 'border.default',
-                borderRadius: 2,
-                p: 2,
-                bg: 'canvas.default',
-              }}
+              border="1px solid"
+              borderColor="border.default"
+              borderRadius={2}
+              p={2}
+              bg="canvas.default"
             >
               <Form
                 schema={schema}
@@ -388,14 +375,14 @@ const AgentParametersExample: React.FC = () => {
   }
 
   return (
-    <LoopEmbed
+    <AgentEmbed
       serverUrl={baseUrl}
       target="local"
       showAgentVariants
       agentId={agentId}
       editors={false}
       showHeader
-      plugins={LOOP_PLUGINS_AGENTPAR}
+      plugins={AGENT_PLUGINS_AGENTPAR}
     />
   );
 };

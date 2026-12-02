@@ -16,15 +16,47 @@ Model/provider and agent specification details now live in Agentspecs docs:
 
 ## Core feature areas
 
-### The Loop workspace
+### The meta-harness: coding agents behind the Shield
 
-Loop is the browser workspace: a conversation, the editors the agent works
+Coding agents run as **harnesses**, driven over the Agent Client Protocol
+(ACP): **Claude Code, Codex, OpenCode and pi** are offered today. The runtime
+launches the harness, lends it tools through the MCP gateway, writes the
+agent's skills into its workspace and serves it over every protocol it
+serves its own agents on. On Datalayer, the harness's model calls go through
+ai-inference on the runtime's token, and the account's key never reaches it.
+The **Shield** is the boundary around it: the pod's egress, the policies and
+the session's rules, the audit record and the trace.
+
+See [Harnesses](/harnesses/) and [The Shield](/shield/).
+
+### Protocol integrations
+
+- **To reach an agent**: AG-UI, the Vercel AI SDK, ACP and A2A (served, and
+  called as a client).
+- **Generative UI**: A2UI and MCP-UI.
+- **Tools**: MCP, local servers over stdio and remote servers over Streamable
+  HTTP.
+- **Agent protocols**, each a Reactor plugin: Web Bot Auth (with a draft TAP
+  profile), PAP, PACT, UCP and the Agentic Commerce Protocol.
+
+See [Protocols](/protocols/) and [Agent protocols as plugins](/protocols/agent-protocols).
+
+### Agents
+
+An agent spec, or a Python `app.py`, becomes a chat, a widget, a worker or a
+decision: `agent specs run` runs it, `agent specs deploy` puts it at its own
+address, and the `<datalayer-agent>` element embeds it in any page. See
+[Agent Web](/agents) and [Embedding](/agents/embedding).
+
+### The Agent workspace
+
+Agent is the browser workspace: a conversation, the editors the agent works
 in, and the sandbox the code runs on — assembled entirely from plugins on the
 Datalayer reactor. The shell is blank; the chat, the notebook, the document,
 the command palette and even the theme arrive as plugin contributions, each
 with first-class commands and keybindings.
 
-See [Loop](/loop) for the architecture, the plugin graph, and how to embed or
+See [Agent](/agents) for the architecture, the plugin graph, and how to embed or
 extend it.
 
 ### UX patterns (GenUI) with A2UI and AG-UI
@@ -52,8 +84,9 @@ Identity and control features provide safe operation in production:
 - Guardrails for policy enforcement and runtime checks.
 - Monitoring and observability snapshots for live state and health.
 - Tool approval workflows for high-risk tool calls and explicit reviewer decisions.
+- Budgets, hooks and OpenTelemetry traces.
 
-See [Identity](/identity) and [Programmatic Tools](/programmatic-tools).
+See [Identity](/identity), [Hooks](/hooks) and [Programmatic Tools](/programmatic-tools).
 
 ### Programmatic tooling with Sandbox and Codemode for MCP and Skills
 
@@ -83,6 +116,25 @@ Collaboration primitives support multi-party agent experiences:
 
 See [Subagents](/subagents).
 
+### Sessions, subagents and teams
+
+- Sessions you can resume, fork, export and import, several on one agent, each addressed `<agent>:<session>`, on your machine or on Datalayer.
+- Subagents, and teams of agents over A2A.
+
+See [Sessions](/sessions), [Subagents](/subagents) and [Teams over A2A](/agents/teams-over-a2a).
+
+### Chat UI
+
+React chat components, a floating assistant with its avatar, voice, presence, and the Agent workspace in the browser.
+
+See [Chat](/chat).
+
+### Agent Nodes
+
+Your own machine registers as a node and is reached from Datalayer.
+
+See [Agent Nodes](/agent-nodes).
+
 ### Custom agents built from Agentspecs
 
 Custom agents are defined and evolved through Agentspecs:
@@ -92,21 +144,6 @@ Custom agents are defined and evolved through Agentspecs:
 - Clear separation between agent definition and runtime execution.
 
 Start with [agentspecs.datalayer.tech](https://agentspecs.datalayer.tech).
-
-## Overview
-
-Agent Runtimes provides:
-
-- 🔌 **Multiple Runtime Protocols** — Connect via AG-UI, Vercel AI, ACP (WebSocket), or A2A for agent-to-agent communication
-- 🧠 **Protocol-Driven UX (GenUI)** — Build rich A2UI and AG-UI interaction patterns
-- 🛠️ **MCP Integration** — Connect to Model Context Protocol servers for extended capabilities
-- 🧩 **Programmatic Tools** — Use Sandbox + Codemode with MCP and Skills
-- 🛡️ **Identity & Controls** — Run with guardrails, monitoring, and tool approvals
-- 📡 **Streaming Responses** — Real-time streaming for responsive chat experiences
-- 🤝 **Real-Time Collaboration** — Coordinate users, subagents, and multi-agent teams
-- 🎨 **Ready-to-Use UI Components** — React components for building chat interfaces
-- 🔁 **Loop Workspace** — a plugin-assembled workspace: chat, editors, sandbox, command palette
-- 🧩 **Extensions** — A2UI, MCP-UI, and MCP Apps support for rich UI experiences
 
 ## Integration with Other Packages
 
@@ -134,18 +171,21 @@ result = await integration.execute_skill("data-analyzer", {"path": "/data.csv"})
 ## Quick Start
 
 ```bash
-# Install
+# Install (Python 3.11 or later)
 pip install agent-runtimes
 
-# Start the server
-python -m agent_runtimes
+# A local server and a chat in the terminal, on your own model keys
+agent --local -a chat-agent
+
+# Or the server alone, for the web components
+agent-runtimes serve local: --port 8765
 ```
 
-Run the Codemode + MCP example UI:
+Run the examples gallery (the local server on port 8765 and the gallery on port 3000):
 
 ```bash
-cd src/ai/agent-runtimes
-EXAMPLE=AgentCodemodeMcpExample npm run dev
+npm install && pip install -e .
+make examples
 ```
 
 ## Agentspecs
@@ -176,10 +216,12 @@ Agent Runtimes exposes a comprehensive REST API:
 
 | Endpoint | Description |
 |----------|-------------|
-| `POST /api/v1/agents/{id}/prompt` | Send prompts with streaming response |
-| `GET /api/v1/agents` | List all available agents |
-| `GET /api/v1/configure/mcp-toolsets-status` | Check MCP server status |
-| `GET /api/v1/configure/config` | Get system configuration |
+| `GET /api/v1/runtime-agents` | List the running agents |
+| `POST /api/v1/runtime-agents` | Create an agent from an agentspec |
+| `POST /api/v1/ag-ui/{agent_id}/` | Talk to an agent over AG-UI |
+| `POST /api/v1/vercel-ai/{agent_id}` | Talk to an agent over the Vercel AI SDK |
+| `GET /api/v1/harnesses` | The harnesses offered |
+| `GET /api/v1/configure/models` | The models offered |
 
 See the [Endpoints](/endpoints) documentation for the full API reference.
 
@@ -191,19 +233,27 @@ WebSocket-specific references:
 
 ### MCP Integration
 
-Connect to MCP servers for tools like web search, file access, and more:
+Connect to MCP servers for tools like web search, file access, and more, in `~/.datalayer/mcp.json`: a local server names its `command`, a remote server its `url` and `headers`:
 
-```yaml
-mcp_servers:
-  - name: tavily
-    command: uvx
-    args: ["mcp-server-tavily"]
-    env:
-      TAVILY_API_KEY: "${TAVILY_API_KEY}"
+```json
+{
+  "mcpServers": {
+    "tavily": {
+      "command": "uvx",
+      "args": ["mcp-server-tavily"],
+      "env": {"TAVILY_API_KEY": "${TAVILY_API_KEY}"}
+    },
+    "kaggle": {
+      "url": "https://www.kaggle.com/mcp",
+      "headers": {"Authorization": "Bearer ${KAGGLE_API_TOKEN}"}
+    }
+  }
+}
 ```
 
 MCP servers are managed with:
 - **Automatic retry** — 3 attempts with exponential backoff
+- **A start deadline** — a start that has not ended in 290 s (`AGENT_RUNTIMES_MCP_START_DEADLINE`) fails closed and is started again by the next turn that needs the server
 - **Health monitoring** — Status endpoint for checking server readiness
 - **Graceful shutdown** — Clean resource management on exit
 
@@ -214,8 +264,7 @@ See the [Programmatic Tools](/programmatic-tools) documentation for MCP server c
 | Extension | Purpose |
 |-----------|---------|
 | **A2UI** | Agent-to-UI bidirectional communication |
-| **MCP-UI** | Browse and execute MCP tools |
-| **MCP Apps** | Full application experiences via MCP |
+| **MCP-UI** | Interface resources in an agent's answers |
 
 See the [Protocols](/protocols) documentation for integration guides.
 
@@ -262,14 +311,17 @@ Agent Runtimes is currently built on top of [Pydantic AI](https://ai.pydantic.de
 - **Multi-model support** — Anthropic, OpenAI, Google, and more
 
 :::note Community-Driven Expansion
-We've chosen Pydantic AI as our initial foundation, but we're open to expanding support for other agent frameworks based on community feedback. If you'd like to see support for **Google ADK**, **LangChain**, **CrewAI**, or other frameworks, please [open a discussion](https://github.com/datalayer/agent-runtimes/discussions) or contribute!
+We've chosen Pydantic AI as our initial foundation, but we're open to expanding support for other agent frameworks based on community feedback. If you'd like to see support for **LangChain**, **CrewAI**, or other frameworks, please [open a discussion](https://github.com/datalayer/agent-runtimes/discussions) or contribute!
 :::
 
 ## Features at a Glance
 
 | Feature | Description |
 |---------|-------------|
+| **Harnesses** | Claude Code, Codex, OpenCode and pi over ACP, behind the Shield |
 | **Protocols** | AG-UI, Vercel AI, ACP (WebSocket), A2A |
+| **Agent protocols** | MCP, A2A, Web Bot Auth, PAP, PACT, UCP, Agentic Commerce |
+| **Agents** | agent specs, `app.py`, deployments, the `<datalayer-agent>` embed |
 | **UX Patterns (GenUI)** | A2UI and AG-UI patterns for agent-driven interfaces |
 | **Workflows** | Interactive and triggered execution paths |
 | **Identity & Controls** | Guardrails, monitoring, and tool approvals |
@@ -278,8 +330,8 @@ We've chosen Pydantic AI as our initial foundation, but we're open to expanding 
 | **Real-Time Collaboration** | Users, subagents, and multi-agent teams |
 | **Agentspecs** | Custom agents built from standardized specifications |
 | **Agent Framework** | Pydantic AI (more frameworks based on community feedback) |
-| **MCP Servers** | Tavily, Fetch, custom servers |
-| **Extensions** | A2UI, MCP-UI, MCP Apps |
+| **MCP Servers** | Local (stdio) and remote (Streamable HTTP) servers, from the catalogue or `mcp.json` |
+| **Extensions** | A2UI, MCP-UI |
 | **Streaming** | Real-time SSE and WebSocket streaming |
 | **UI** | React components with Primer design system |
 | **Observability** | OpenTelemetry integration |

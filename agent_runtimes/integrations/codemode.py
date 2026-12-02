@@ -10,7 +10,7 @@ This module provides integration between:
 - agent-skills: Reusable agent skill management
 
 It allows agents running on agent-runtimes to:
-- Use Code Mode for efficient tool composition
+- Use Codemode for efficient tool composition
 - Access and execute skills
 - Discover tools progressively
 """
@@ -155,18 +155,24 @@ class CodemodeIntegration:
         try:
             from agent_codemode import MCPServerConfig
 
+            from agent_runtimes.mcp.env_expansion import expand_env_vars
+
             return MCPServerConfig(
                 name=server.id,
                 url=server.url,
-                command=server.command,
-                args=server.args or [],
+                command=server.command or "",
+                # ${VAR} and ${VAR:-default}, as the lifecycle manager expands them.
+                args=[
+                    expand_env_vars(a) if isinstance(a, str) else a
+                    for a in (server.args or [])
+                ],
             )
         except Exception as e:
             logger.warning(f"Failed to convert server config: {e}")
             return None
 
     # =========================================================================
-    # Code Mode Operations
+    # Codemode Operations
     # =========================================================================
 
     async def execute_code(
@@ -217,7 +223,7 @@ class CodemodeIntegration:
             else None,
             "result": execution.results,
             "output": execution.logs.stdout_text if execution.logs else "",
-            "error": error_message,  # Keep for backwards compatibility
+            "error": error_message,
         }
 
     async def call_tool(
@@ -314,7 +320,7 @@ class CodemodeIntegration:
             if execution.code_error
             else None,
             "result": execution.results,
-            "error": error_message,  # Keep for backwards compatibility
+            "error": error_message,
         }
 
     async def search_skills(

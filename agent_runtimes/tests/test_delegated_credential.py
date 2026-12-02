@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The credential a delegation hands its worker, for the run (ORCHESTRATOR.md, O1-17).
+"""The credential a delegation hands its worker, for the run.
 
 The control plane puts the execution's token beside the model budget; the
 worker takes it out of the message before anything keeps the message, holds it
@@ -283,3 +283,74 @@ class TestTheAdapterBuildsTheRunsToolset:
         await self._adapter(monkeypatch, agent).run("go", AgentContext(session_id="s1"))
         [process] = agent.calls[0]["toolsets"]
         assert process.id == "datalayer" and not isinstance(process, MCPToolset)
+
+
+class TestAnApplicationsRunOverA2AReachesItsCompanies:
+    """A company's turn reaches its always-on deployment over A2A: the adapter,
+    which runs every A2A task, reaches the gateway with the agent's companies,
+    as the AG-UI and Vercel runs do.
+    """
+
+    @pytest.mark.asyncio
+    async def test_a_deployments_turn_gets_its_company_reached_as_its_principal(
+        self, monkeypatch: Any
+    ) -> None:
+        from agent_runtimes.adapters.base import AgentContext
+        from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
+        from agent_runtimes.agents import poppy_connections, principal
+        from agent_runtimes.models.models import remember_agentspec_instance
+        from agent_runtimes.tests.test_pydantic_ai_adapter_model_budget import _Agent
+
+        seen: list[dict[str, str]] = []
+
+        def client(headers: Any = None, **kwargs: Any) -> httpx.AsyncClient:
+            seen.append(dict(headers or {}))
+            return httpx.AsyncClient()
+
+        monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
+        agent = _Agent(raises=RuntimeError("stopped once its toolsets were seen"))
+        adapter = PydanticAIAdapter(agent, name="kept", agent_id="agent-kept")
+
+        async def process_toolsets() -> list[Any]:
+            return []
+
+        monkeypatch.setattr(adapter, "_get_runtime_toolsets_async", process_toolsets)
+        app = SimpleNamespace(
+            pap=SimpleNamespace(
+                connections=[
+                    {
+                        "id": "shop",
+                        "company": "manzanita.example",
+                        "access": "write",
+                        "as": "owner",
+                    }
+                ]
+            ),
+            pact=None,
+            commerce=None,
+        )
+        remember_agentspec_instance(
+            "agent-kept", {"agentspec_uid": "01APP", "deployment_uid": "dep-kept"}
+        )
+        poppy_connections.remember_agent("agent-kept", app)
+        principal.give_principal_token("dep-kept", "principal-token", expires_in=3600)
+        try:
+            [
+                event
+                async for event in adapter.stream(
+                    "Has my jacket arrived?",
+                    AgentContext(
+                        session_id="s1", metadata={"user_token": "company-turn-token"}
+                    ),
+                )
+            ]
+        finally:
+            remember_agentspec_instance("agent-kept", None)
+            poppy_connections.forget()
+            principal.forget_principal_token("dep-kept")
+        [company] = agent.calls[0]["toolsets"]
+        assert (
+            company.wrapped.id == "pap_manzanita_example"
+            and company.prefix == "pap_manzanita_example"
+        )
+        assert seen == [{"Authorization": "Bearer principal-token"}]

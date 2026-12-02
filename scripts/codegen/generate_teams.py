@@ -25,7 +25,7 @@ from versioning import ensure_spec_version, version_suffix
 def _suggestion_fields(item: Any) -> Dict[str, Any]:
     """A suggestion's fields, from either shape it may be written in.
 
-    A bare string is still read as a suggestion with no marks — see the same
+    A bare string is a suggestion with no marks — see the same
     helper in `generate_agents.py`.
     """
     if isinstance(item, str):
@@ -147,6 +147,23 @@ def _generate_team_agent_py(agent: Dict[str, Any]) -> str:
     # The reference into the agent catalogue. Emitted before the overrides
     # because it is what the member *is*; the rest says how it differs here.
     lines.append(f'            ref="{agent.get("ref", "")}",')
+    # A member that is an agent, where it runs and whom it asks:
+    # emitted only when said, as a team of agents says none of them.
+    if agent.get("agent"):
+        lines.append(f'            agent="{agent["agent"]}",')
+    if agent.get("server"):
+        lines.append(f'            server="{agent["server"]}",')
+    if agent.get("harness"):
+        lines.append(f'            harness="{agent["harness"]}",')
+    if agent.get("runs_in"):
+        lines.append(f'            runs_in="{agent["runs_in"]}",')
+    links = agent.get("talks_to") or []
+    if links:
+        rendered_links = ", ".join(
+            f'TeamLinkSpec(member="{link["member"]}", over="{link.get("over", "a2a")}")'
+            for link in links
+        )
+        lines.append(f"            talks_to=[{rendered_links}],")
     lines.append(f'            role="{agent.get("role", "contributor")}",')
     goal = agent.get("goal", "").replace('"', '\\"').replace("\n", " ").strip()
     lines.append(f'            goal="{goal}",')
@@ -204,10 +221,27 @@ def _generate_team_agent_ts(agent: Dict[str, Any]) -> str:
         if subagents
         else "[]"
     )
+    links = agent.get("talks_to") or []
+    application = (
+        (f"\n      agent: '{agent['agent']}'," if agent.get("agent") else "")
+        + (f"\n      server: '{agent['server']}'," if agent.get("server") else "")
+        + (f"\n      harness: '{agent['harness']}'," if agent.get("harness") else "")
+        + (f"\n      runsIn: '{agent['runs_in']}'," if agent.get("runs_in") else "")
+        + (
+            "\n      talksTo: ["
+            + ", ".join(
+                f"{{ member: '{link['member']}', over: '{link.get('over', 'a2a')}' }}"
+                for link in links
+            )
+            + "],"
+            if links
+            else ""
+        )
+    )
     return f"""    {{
       id: '{agent.get("id", "")}',
       name: '{agent.get("name", "")}',
-      ref: '{agent.get("ref", "")}',
+      ref: '{agent.get("ref", "")}',{application}
       role: '{agent.get("role", "contributor")}',
       goal: `{goal}`,
       dependsOn: {depends_on},
@@ -232,10 +266,11 @@ THIS FILE IS AUTO-GENERATED from YAML team specifications.
 DO NOT EDIT MANUALLY - run 'make specs' to regenerate.
 """
 
-from typing import Dict, Optional
+from typing import Dict
 
 from agent_runtimes.types import (
     TeamAgentspec,
+    TeamLinkSpec,
     TeamContextSpec,
     TeamDelegationSpec,
     TeamSubagentspec,
@@ -314,8 +349,13 @@ from agent_runtimes.types import (
                     .replace("\n", " ")
                     .strip()
                 )
+                sup_app = (
+                    f'agent="{supervisor["agent"]}", '
+                    if supervisor.get("agent")
+                    else ""
+                )
                 supervisor_code = (
-                    f'TeamSupervisorSpec(name="{sup_name}", ref="{sup_ref}", '
+                    f'TeamSupervisorSpec(name="{sup_name}", ref="{sup_ref}", {sup_app}'
                     f'model="{sup_model}", goal="{sup_goal}", '
                     f'instructions="{sup_instructions}", '
                     f'approval="{supervisor.get("approval", "auto")}", '
@@ -418,7 +458,7 @@ from agent_runtimes.types import (
             code += f"    enabled={spec.get('enabled', False)},\n"
             code += f'    icon="{spec.get("icon", "people")}",\n'
             code += f'    emoji="{spec.get("emoji", "👥")}",\n'
-            code += f'    color="{spec.get("color", "#8250df")}",\n'
+            code += f'    color="{spec.get("color", "purple")}",\n'
             code += f'    agent_spec_id="{spec.get("agent_spec_id", "")}",\n'
             code += f'    orchestration_protocol="{spec.get("orchestration_protocol", "datalayer")}",\n'
             code += (
@@ -426,6 +466,8 @@ from agent_runtimes.types import (
             )
             code += f"    supervisor={supervisor_code},\n"
             code += f'    routing_instructions="{routing}",\n'
+            if spec.get("entry"):
+                code += f'    entry="{spec["entry"]}",\n'
             suggestions = spec.get("suggestions") or []
             if suggestions:
                 rendered = ", ".join(
@@ -450,10 +492,14 @@ from agent_runtimes.types import (
             # `shared` by default: routing only makes sense if the member
             # receiving the work can see what was already said.
             context = spec.get("context") or {}
+            # The Frames of its shared context: written only when
+            # it names some, as the parser reads it.
+            frames = context.get("frames") or []
             code += (
                 "    context=TeamContextSpec("
                 f'sharing="{context.get("sharing", "shared")}"'
-                "),\n"
+                + (f", frames={_fmt_list(frames)}" if frames else "")
+                + "),\n"
             )
             code += f"    validation={validation_code},\n"
             code += f"    agents={agents_code},\n"
@@ -596,8 +642,13 @@ import type {{ TeamSpec }} from '{types_import_path}';
                     .replace("\n", " ")
                     .strip()
                 )
+                sup_app_ts = (
+                    f"agent: '{supervisor['agent']}', "
+                    if supervisor.get("agent")
+                    else ""
+                )
                 supervisor_ts = (
-                    f"{{ name: '{sup_name}', ref: '{sup_ref}', "
+                    f"{{ name: '{sup_name}', ref: '{sup_ref}', {sup_app_ts}"
                     f"model: '{sup_model}', goal: `{sup_goal}`, "
                     f"instructions: `{sup_instructions}`, "
                     f"approval: '{supervisor.get('approval', 'auto')}', "
@@ -708,12 +759,14 @@ import type {{ TeamSpec }} from '{types_import_path}';
             code += f"  enabled: {str(spec.get('enabled', False)).lower()},\n"
             code += f"  icon: '{spec.get('icon', 'people')}',\n"
             code += f"  emoji: '{spec.get('emoji', '👥')}',\n"
-            code += f"  color: '{spec.get('color', '#8250df')}',\n"
+            code += f"  color: '{spec.get('color', 'purple')}',\n"
             code += f"  agentSpecId: '{spec.get('agent_spec_id', '')}',\n"
             code += f"  orchestrationProtocol: '{spec.get('orchestration_protocol', 'datalayer')}',\n"
             code += f"  executionMode: '{spec.get('execution_mode', 'sequential')}',\n"
             code += f"  supervisor: {supervisor_ts},\n"
             code += f"  routingInstructions: `{routing}`,\n"
+            if spec.get("entry"):
+                code += f"  entry: '{spec['entry']}',\n"
             # What an empty chat offers. Emitted only when the team names
             # some: an empty array in every generated team would be four
             # hundred lines saying nothing.
@@ -739,7 +792,13 @@ import type {{ TeamSpec }} from '{types_import_path}';
                 " },\n"
             )
             context = spec.get("context") or {}
-            code += f"  context: {{ sharing: '{context.get('sharing', 'shared')}' }},\n"
+            frames = context.get("frames") or []
+            frames_ts = (
+                ", frames: [" + ", ".join(f"'{frame}'" for frame in frames) + "]"
+                if frames
+                else ""
+            )
+            code += f"  context: {{ sharing: '{context.get('sharing', 'shared')}'{frames_ts} }},\n"
             code += f"  validation: {validation_ts},\n"
             code += f"  agents: {agents_ts},\n"
             if rr_ts is not None:

@@ -23,14 +23,7 @@ const colorModeCycle: Record<ColorMode, ColorMode> = {
 };
 
 const normalizeThemeVariant = (value: unknown): ThemeVariant => {
-  // Backward compatibility: "ocean" maps to the Earth theme variant.
-  if (value === 'ocean') {
-    return 'earth';
-  }
-  // Every variant the registry knows, read from the registry: a list written
-  // out here had stopped at five, and picking any of the three added since
-  // (sand, ivory, sun) was silently turned into Earth — the selector changed
-  // and the page did not.
+  // Every variant the registry knows, read from the registry.
   if (
     typeof value === 'string' &&
     (themeVariants as readonly string[]).includes(value)

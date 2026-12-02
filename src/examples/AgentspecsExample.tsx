@@ -31,7 +31,6 @@ import { DEFAULT_MODEL } from '../specs';
 import type { LibraryAgentspec } from '../config/AgentConfiguration';
 import type { OAuthProvider, Identity } from '../identity';
 import { useIdentity } from '../identity';
-import { useAgentsStore } from './utils/examplesStore';
 import { ThemedProvider } from './utils/themedProvider';
 import {
   isSpecSelection,
@@ -39,7 +38,7 @@ import {
   isCloudSpecSelection,
   getCloudSpecId,
 } from '../config/AgentConfiguration';
-import { MockFileBrowser, MainContent, Header } from './components';
+import { MainContent, Header } from './components';
 import { useChatStore } from '../stores';
 import { useExampleAgentRuntimes as useAgentRuntimes } from './hooks/useExampleAgentRuntimes';
 import {
@@ -171,8 +170,45 @@ const RIGHT_PANE_WIDTH = {
   max: '520px',
 } as unknown as React.ComponentProps<typeof PageLayout.Pane>['width'];
 
+/**
+ * Primer's PageLayout is made for a scrolling page: its panes are sticky with
+ * `max-height: 100vh`, taller than the examples' frame by the header, so the
+ * chat's composer ended below the window. Here it fills the frame instead: the
+ * header at its height, the row of panes and content under it taking the
+ * rest, each scrolling inside.
+ */
+const FILL_FRAME_PAGE_LAYOUT_SX = {
+  height: '100%',
+  minHeight: 0,
+  '& > div': { height: '100%', minHeight: 0 },
+  // The header, the panes and the content share one wrapping flex row in
+  // Primer; a grid puts the header across the top and the rest under it.
+  '& > div > div': {
+    display: 'grid',
+    gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+    gridTemplateRows: 'auto minmax(0, 1fr)',
+    height: '100%',
+    minHeight: 0,
+  },
+  '& > div > div > header': { gridColumn: '1 / -1', gridRow: 1, mb: 0 },
+  '& > div > div > main': {
+    gridColumn: 2,
+    gridRow: 2,
+    minHeight: 0,
+    overflow: 'auto',
+  },
+  '& > div > div > [data-position]': {
+    gridRow: 2,
+    minHeight: 0,
+    position: 'static',
+    maxHeight: '100%',
+  },
+  '& > div > div > [data-position="start"]': { gridColumn: 1 },
+  '& > div > div > [data-position="end"]': { gridColumn: 3 },
+} as const;
+
 // GitHub OAuth client ID - set via environment variable for security
-// For development, you can create a GitHub OAuth App at:
+// For development, you can create a GitHub OAuth Agent at:
 // https://github.com/settings/developers
 const GITHUB_CLIENT_ID =
   import.meta.env.VITE_GITHUB_CLIENT_ID || 'example-client-id';
@@ -441,17 +477,13 @@ type AgentRuntimeFormExampleProps = {
    * ```
    */
   identityProviders?: IdentityProvidersInput;
-  /** @deprecated Use identityProviders instead */
-  githubClientId?: string;
-  /** @deprecated Use identityProviders instead */
-  kaggleToken?: string;
 };
 
 const MOCK_SKILLS: { id: string; name: string; description: string }[] = [];
 // Skills are now fetched dynamically from the backend API (/api/v1/skills)
 // when Codemode is enabled. The AgentConfiguration component handles this.
 
-// Build default identity providers from env vars (backward compatibility)
+// The default identity providers, from env vars
 const DEFAULT_IDENTITY_PROVIDERS: IdentityProvidersInput = {
   ...(GITHUB_CLIENT_ID
     ? {
@@ -487,9 +519,6 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   initialSelectedMcpServers = [],
   autoSelectMcpServers = false,
   identityProviders = DEFAULT_IDENTITY_PROVIDERS,
-  // Deprecated props - merged into identityProviders for backward compat
-  githubClientId,
-  kaggleToken,
 }) => {
   const [wsUrl, setWsUrl] = useState(initialWsUrl);
   const [baseUrl, setBaseUrl] = useState(initialBaseUrl);
@@ -645,39 +674,13 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     [selectedMcpServers, isConfigured],
   );
 
-  // Merge deprecated props into identityProviders for backward compatibility
-  const mergedIdentityProviders = React.useMemo((): IdentityProvidersInput => {
-    const merged = { ...identityProviders };
-
-    // Add deprecated githubClientId if provided and not already in config
-    if (githubClientId && !merged.github) {
-      merged.github = {
-        type: 'oauth',
-        clientId: githubClientId,
-        scopes: ['read:user', 'user:email', 'repo'],
-      };
-    }
-
-    // Add deprecated kaggleToken if provided and not already in config
-    if (kaggleToken && !merged.kaggle) {
-      merged.kaggle = {
-        type: 'token',
-        token: kaggleToken,
-        displayName: 'Kaggle',
-        iconUrl: 'https://www.kaggle.com/static/images/favicon.ico',
-      };
-    }
-
-    return merged;
-  }, [identityProviders, githubClientId, kaggleToken]);
-
   // Extract OAuth providers for useIdentity hook (token providers are handled separately)
   const oauthProvidersConfig = React.useMemo(() => {
     const providers: {
       [key: string]: { clientId: string; scopes?: string[] };
     } = {};
 
-    for (const [provider, config] of Object.entries(mergedIdentityProviders)) {
+    for (const [provider, config] of Object.entries(identityProviders)) {
       if (config.type === 'oauth') {
         providers[provider] = {
           clientId: config.clientId,
@@ -687,7 +690,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     }
 
     return Object.keys(providers).length > 0 ? providers : undefined;
-  }, [mergedIdentityProviders]);
+  }, [identityProviders]);
 
   // Extract token-based providers for auto-connection
   const tokenProviders = React.useMemo(() => {
@@ -698,7 +701,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       iconUrl?: string;
     }> = [];
 
-    for (const [provider, config] of Object.entries(mergedIdentityProviders)) {
+    for (const [provider, config] of Object.entries(identityProviders)) {
       if (config.type === 'token') {
         providers.push({
           provider,
@@ -710,7 +713,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     }
 
     return providers;
-  }, [mergedIdentityProviders]);
+  }, [identityProviders]);
 
   // Identity state - pass OAuth providers to configure them before callback is processed
   const { connectWithToken, isConnected: isIdentityConnected } = useIdentity({
@@ -780,27 +783,11 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
 
   // UI state
   const [activeSession, setActiveSession] = useState('session-1');
-  const [codemode, _] = useState(false);
   const [showContextTree, setShowContextTree] = useState(false);
   const [leftPaneVisible, setLeftPaneVisible] = useState(false);
   const [rightPaneVisible, setRightPaneVisible] = useState(true);
   const [isCreatingAgent, setIsCreatingAgent] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-
-  // Get agents and current agent from store
-  const agents = useAgentsStore(state => state.agents);
-  const currentAgent = useAgentsStore(state =>
-    state.getAgentById(selectedAgentId),
-  );
-  const toggleAgentStatus = useAgentsStore(state => state.toggleAgentStatus);
-
-  // Initialize transport from selected agent on mount
-  useEffect(() => {
-    if (currentAgent) {
-      setTransport(currentAgent.protocol);
-      setAgentName(currentAgent.id);
-    }
-  }, [currentAgent]);
 
   // Auto-select MCP servers for codemode when requested
   useEffect(() => {
@@ -850,7 +837,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   > => {
     if (librarySpecsRef.current) return librarySpecsRef.current;
     try {
-      const response = await fetch(`${baseUrl}/api/v1/agents/library`);
+      const response = await fetch(`${baseUrl}/api/v1/runtime-agents/library`);
       if (!response.ok) return [];
       const data = await response.json();
       librarySpecsRef.current = data;
@@ -873,7 +860,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       setCloudLibraryError(null);
       try {
         const response = await fetch(
-          `${cloudCatalogBaseUrl}/api/v1/agents/library`,
+          `${cloudCatalogBaseUrl}/api/v1/runtime-agents/library`,
           {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
           },
@@ -914,18 +901,18 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     setGoal(spec.goal || '');
     setSystemPrompt(spec.systemPrompt || spec.goal || DEFAULT_SYSTEM_PROMPT);
     setSystemPromptCodemodeAddons(spec.systemPromptCodemodeAddons || '');
-    setTools(spec.tools || []);
+    setTools(spec.backendTools || []);
     setSandboxVariant(spec.sandboxVariant || '');
     if (spec.model) {
       setModel(spec.model);
     }
     if (
-      spec.protocol === 'ag-ui' ||
-      spec.protocol === 'acp' ||
-      spec.protocol === 'vercel-ai' ||
-      spec.protocol === 'a2a'
+      spec.transport === 'ag-ui' ||
+      spec.transport === 'acp' ||
+      spec.transport === 'vercel-ai' ||
+      spec.transport === 'a2a'
     ) {
-      setTransport(spec.protocol);
+      setTransport(spec.transport);
     }
     setSelectedMcpServers(
       (spec.mcpServers || []).map(server => ({
@@ -983,7 +970,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       protocol: normalizedProtocol,
       systemPrompt: systemPrompt || undefined,
       systemPromptCodemodeAddons: systemPromptCodemodeAddons || undefined,
-      tools,
+      backendTools: tools,
       sandboxVariant: sandboxVariant || undefined,
       skills: selectedSkills,
       mcpServers: selectedMcpServers.map(server => ({
@@ -1041,7 +1028,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   } = useAgentRuntimes({
     agentSpecId: isCloudMode ? getCloudSpecId(selectedAgentId) : undefined,
     autoStart: false,
-    runtimeCreationTarget: 'backend-services',
+    variant: 'cloud-pydanticai',
     runtimeCreationBaseUrl: cloudRuntimeCreationBaseUrl,
     agentSpec: isCloudMode ? mergedSpecForLaunch : undefined,
     agentConfig: {
@@ -1094,14 +1081,6 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       } else {
         setSelectedCloudSpec(null);
       }
-    } else {
-      setSelectedLibrarySpec(null);
-      setSelectedCloudSpec(null);
-      const agent = agents.find(a => a.id === agentId);
-      if (agent) {
-        setAgentName(agent.id);
-        setTransport(agent.protocol);
-      }
     }
   };
 
@@ -1133,7 +1112,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
         model: model,
         system_prompt: systemPrompt || DEFAULT_SYSTEM_PROMPT,
         system_prompt_codemode_addons: systemPromptCodemodeAddons || undefined,
-        tools: tools,
+        backend_tools: tools,
         sandbox_variant: sandboxVariant || undefined,
         enable_skills: enableSkills,
         enable_codemode: enableCodemode,
@@ -1147,7 +1126,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
       };
 
       const tryCreate = async (): Promise<string> => {
-        const response = await fetch(`${baseUrl}/api/v1/agents`, {
+        const response = await fetch(`${baseUrl}/api/v1/runtime-agents`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1182,7 +1161,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
             `[AgentRuntimeExample] Agent '${agentName}' already exists, deleting and retrying create once.`,
           );
           const deleteResponse = await fetch(
-            `${baseUrl}/api/v1/agents/${encodeURIComponent(agentName)}`,
+            `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(agentName)}`,
             {
               method: 'DELETE',
             },
@@ -1242,9 +1221,12 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   const deleteAgentOnServer = useCallback(
     async (agentId: string): Promise<boolean> => {
       try {
-        const response = await fetch(`${baseUrl}/api/v1/agents/${agentId}`, {
-          method: 'DELETE',
-        });
+        const response = await fetch(
+          `${baseUrl}/api/v1/runtime-agents/${agentId}`,
+          {
+            method: 'DELETE',
+          },
+        );
 
         if (!response.ok) {
           console.warn(
@@ -1263,27 +1245,19 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
     [baseUrl],
   );
 
-  // Track MCP servers for reference (no longer triggers recreation)
-  // MCP server updates are now handled via PATCH endpoint by McpServerManager
+  // Track MCP servers for reference (does not trigger recreation): MCP
+  // server updates are handled via PATCH endpoint by McpServerManager
   useEffect(() => {
     prevMcpServersRef.current = selectedMcpServers;
   }, [selectedMcpServers]);
-
-  // True when creating a new agent (blank or from a library spec)
-  const isNewMode =
-    selectedAgentId === 'new-agent' ||
-    isSpecSelection(selectedAgentId) ||
-    isCloudSpecSelection(selectedAgentId);
 
   const effectiveBaseUrl =
     isCloudMode && cloudRuntime?.agentBaseUrl
       ? cloudRuntime.agentBaseUrl
       : baseUrl;
   const effectiveAgentId =
-    isCloudMode && cloudRuntime?.agentId
-      ? cloudRuntime.agentId
-      : currentAgent?.id || agentName;
-  const effectiveProtocol = currentAgent?.protocol || transport;
+    isCloudMode && cloudRuntime?.agentId ? cloudRuntime.agentId : agentName;
+  const effectiveProtocol = transport;
   const launchStatus = useMemo(() => {
     if (createError) {
       return 'error';
@@ -1304,17 +1278,6 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   ]);
 
   const handleConnect = async () => {
-    // For existing agents (not new-agent or spec), ensure transport and agentName are set
-    if (!isNewMode) {
-      const agent = agents.find(a => a.id === selectedAgentId);
-      if (agent) {
-        setTransport(agent.protocol);
-        setAgentName(agent.id);
-      }
-      setIsConfigured(true);
-      return;
-    }
-
     if (isCloudMode) {
       try {
         const connection = await launchCloudRuntime();
@@ -1381,36 +1344,26 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
   return (
     <QueryClientProvider client={queryClient}>
       <ThemedProvider>
-        <PageLayout containerWidth="full">
+        <PageLayout containerWidth="full" sx={FILL_FRAME_PAGE_LAYOUT_SX}>
           {/* Header - empty content for new agent */}
           <Header
             activeSession={activeSession}
-            agentName={isNewMode ? undefined : currentAgent?.name}
-            agentDescription={isNewMode ? undefined : currentAgent?.description}
-            agentStatus={currentAgent?.status}
             showContextTree={showContextTree}
-            isNewAgent={isNewMode}
+            isNewAgent
             isConfigured={isConfigured}
             onSessionChange={setActiveSession}
             onToggleContextTree={() => setShowContextTree(!showContextTree)}
-            onToggleStatus={
-              currentAgent
-                ? () => toggleAgentStatus(currentAgent.id)
-                : undefined
-            }
           />
 
           {/* Pane - Left Panel (File Browser or Blankslate) */}
           {leftPaneVisible ? (
             <>
               <Box
-                sx={{
-                  position: 'fixed',
-                  left: 0,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  zIndex: 100,
-                }}
+                position="fixed"
+                left={0}
+                top="50%"
+                transform="translateY(-50%)"
+                zIndex={100}
               >
                 <IconButton
                   icon={SidebarCollapseIcon}
@@ -1433,32 +1386,26 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                 sticky
                 width={{ min: '250px', default: '300px', max: '1200px' }}
               >
-                {isNewMode ? (
-                  <Blankslate border spacious narrow>
-                    <Blankslate.Visual>
-                      <AiAgentIcon colored size={48} />
-                    </Blankslate.Visual>
-                    <Blankslate.Heading>Agent Runtimes</Blankslate.Heading>
-                    <Box sx={{ textAlign: 'center' }}>
-                      <Blankslate.Description>
-                        Expose AI Agents through multiple protocols.
-                      </Blankslate.Description>
-                    </Box>
-                  </Blankslate>
-                ) : (
-                  <MockFileBrowser codemode={codemode} />
-                )}
+                <Blankslate border spacious narrow>
+                  <Blankslate.Visual>
+                    <AiAgentIcon colored size={48} />
+                  </Blankslate.Visual>
+                  <Blankslate.Heading>Agent Runtimes</Blankslate.Heading>
+                  <Box textAlign="center">
+                    <Blankslate.Description>
+                      Expose AI Agents through multiple protocols.
+                    </Blankslate.Description>
+                  </Box>
+                </Blankslate>
               </PageLayout.Pane>
             </>
           ) : (
             <Box
-              sx={{
-                position: 'fixed',
-                left: 0,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                zIndex: 100,
-              }}
+              position="fixed"
+              left={0}
+              top="50%"
+              transform="translateY(-50%)"
+              zIndex={100}
             >
               <IconButton
                 icon={SidebarExpandIcon}
@@ -1505,22 +1452,13 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                 width={RIGHT_PANE_WIDTH}
                 sticky
               >
-                <Box
-                  sx={{
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    p: 2,
-                  }}
-                >
+                <Box height="100%" display="flex" flexDirection="column" p={2}>
                   <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      mb: 2,
-                      gap: 2,
-                    }}
+                    display="flex"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    mb={2}
+                    gap={2}
                   >
                     <IconButton
                       icon={SidebarCollapseIcon}
@@ -1539,7 +1477,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                   {!isConfigured ? (
                     <AgentConfiguration
                       agentLibrary={agentLibrary}
-                      protocol={currentAgent?.protocol || transport}
+                      protocol={transport}
                       extensions={extensions}
                       wsUrl={wsUrl}
                       baseUrl={serviceBaseUrlForSelection}
@@ -1551,7 +1489,6 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                       systemPromptCodemodeAddons={systemPromptCodemodeAddons}
                       tools={tools}
                       sandboxVariant={sandboxVariant}
-                      agents={agents}
                       selectedAgentId={selectedAgentId}
                       isCreatingAgent={isCreatingAgent}
                       createError={createError}
@@ -1603,7 +1540,7 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                     />
                   ) : (
                     /* Chat Interface */
-                    <Box sx={{ flex: 1, minHeight: 0 }}>
+                    <Box flex={1} minHeight={0}>
                       <ChatWithJupyterStatus
                         baseUrl={effectiveBaseUrl}
                         isConfigured={isConfigured}
@@ -1615,14 +1552,13 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                           wsUrl: wsUrl,
                           baseUrl: effectiveBaseUrl,
                           agentId: effectiveAgentId,
-                          title:
-                            currentAgent?.name || agentName || 'AI Assistant',
+                          title: agentName || 'AI Assistant',
                           brandIcon: <AgentIcon size={16} />,
                           kernelIndicatorPlacement: 'right',
                           autoConnect: true,
                           autoFocus: true,
                           placeholder: 'Type your message to the agent...',
-                          height: 'calc(100vh - 150px)',
+                          height: '100%',
                           showModelSelector: true,
                           showToolsMenu: true,
                           showSkillsMenu: true,
@@ -1671,13 +1607,11 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
             </>
           ) : (
             <Box
-              sx={{
-                position: 'fixed',
-                right: 0,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                zIndex: 100,
-              }}
+              position="fixed"
+              right={0}
+              top="50%"
+              transform="translateY(-50%)"
+              zIndex={100}
             >
               <IconButton
                 icon={SidebarExpandIcon}
@@ -1698,29 +1632,25 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
 
         {showSpecOverlay && (
           <Box
-            sx={{
-              position: 'fixed',
-              inset: 24,
-              zIndex: 300,
-              bg: 'canvas.default',
-              border: '1px solid',
-              borderColor: 'border.default',
-              borderRadius: 1,
-              boxShadow: 'shadow.large',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
+            position="fixed"
+            inset={24}
+            zIndex={300}
+            bg="canvas.default"
+            border="1px solid"
+            borderColor="border.default"
+            borderRadius={1}
+            boxShadow="shadow.large"
+            display="flex"
+            flexDirection="column"
           >
             <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                px: 3,
-                py: 2,
-                borderBottom: '1px solid',
-                borderColor: 'border.default',
-              }}
+              display="flex"
+              alignItems="center"
+              justifyContent="space-between"
+              px={3}
+              py={2}
+              borderBottom="1px solid"
+              borderColor="border.default"
             >
               <Text sx={{ fontWeight: 'bold' }}>
                 Spec Payload Preview (YAML)
@@ -1733,16 +1663,14 @@ const AgentspecsExample: React.FC<AgentRuntimeFormExampleProps> = ({
                 onClick={() => setShowSpecOverlay(false)}
               />
             </Box>
-            <Box sx={{ p: 3, overflow: 'auto', flex: 1 }}>
+            <Box p={3} overflow="auto" flex={1}>
               <Box
                 as="pre"
-                sx={{
-                  m: 0,
-                  whiteSpace: 'pre',
-                  fontFamily: 'monospace',
-                  fontSize: 0,
-                  lineHeight: '20px',
-                }}
+                m={0}
+                whiteSpace="pre"
+                fontFamily="monospace"
+                fontSize={0}
+                lineHeight="20px"
               >
                 {specYamlPreview}
               </Box>

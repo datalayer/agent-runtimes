@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What a delegation hands its worker, and what the worker hands back (ORCHESTRATOR.md, O1-17, O2-05).
+"""What a delegation hands its worker, and what the worker hands back.
 
 **The credential.** The control plane sends an execution's own token with the
 delegation, under ``datalayer.credential`` in the A2A message's ``metadata``
@@ -22,7 +22,7 @@ paused at (``datalayer.paused``); a delegation naming that checkpoint
 works is added to its run before the next model request (``SteerCapability``).
 
 **What a turn spent.** A worker answers each turn with the tokens it used and
-the cost of its model, where it could price it (``datalayer.usage``, O2-10):
+the cost of its model, where it could price it (``datalayer.usage``):
 the control plane records it on the attempt the turn ended, and nothing else
 would know what one execution of a tree spent.
 """
@@ -38,6 +38,7 @@ from typing import Any
 from agent_teams.a2a.orchestration_extension import (
     CHECKPOINT_FIELD,
     CREDENTIAL_FIELD,
+    ENVELOPE_KEY,
     EXECUTION_FIELD,
     ORCHESTRATION_EXTENSION_URI,
     PAUSE_FIELD,
@@ -50,11 +51,12 @@ from pydantic import ValidationError
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ModelRequest, UserPromptPart
 
-from agent_runtimes.guardrails.model_budget import DELEGATION_META_KEY
+from agent_runtimes.guardrails.model_budget import ModelBudgetReached
 
 __all__ = [
     "CHECKPOINT_FIELD",
     "CREDENTIAL_FIELD",
+    "DELEGATION_META_KEY",
     "EXECUTION_FIELD",
     "EXTENSION_URI",
     "PAUSED_FIELD",
@@ -62,10 +64,17 @@ __all__ = [
     "SPENT_FIELD",
     "STEER_METHOD",
     "WITHHELD",
+    "DELEGATED_CREDENTIAL",
+    "SEAT_FIELD",
+    "SESSION_FIELD",
     "CredentialLost",
     "SteerCapability",
     "checkpoint_of",
     "close_steering",
+    "delegated_budget",
+    "seat_of",
+    "session_meta",
+    "session_of_meta",
     "deliver_steer",
     "enter_execution",
     "execution_of",
@@ -78,6 +87,7 @@ __all__ = [
     "pause_requested",
     "paused_at",
     "paused_meta",
+    "refusal_meta",
     "release",
     "request_pause",
     "run_execution",
@@ -90,21 +100,41 @@ __all__ = [
 
 # The Datalayer orchestration extension this runtime's workers speak: on the
 # A2A agent card, and in the ACP agent's capabilities. `EXTENSION_URI`,
-# `CREDENTIAL_FIELD`, `EXECUTION_FIELD`, `CHECKPOINT_FIELD`, `PAUSED_FIELD`,
-# `PAUSE_FIELD` and `STEER_METHOD` are imported above, from the standalone
-# package this runtime's own delegation metadata is checked against
-# (ORCHESTRATOR.md, O3-02), rather than declared here — a rename on either
-# side is now a real import error, not a silent drift between two
+# `DELEGATION_META_KEY`, `CREDENTIAL_FIELD`, `EXECUTION_FIELD`,
+# `CHECKPOINT_FIELD`, `PAUSED_FIELD`, `PAUSE_FIELD` and `STEER_METHOD` are
+# imported above, from the standalone package this runtime's own delegation
+# metadata is checked against, rather than declared here — a rename
+# on either side is a real import error, not a silent drift between two
 # hand-maintained copies of the same strings. What has no equivalent in that
 # package — held credentials, the current run's `ContextVar`,
 # `SteerCapability`'s pydantic-ai integration — stays here, since it is this
-# runtime's own state, not part of the wire protocol.
+# runtime's own state, not part of the wire protocol. This module is the one
+# place the runtime imports that package at module level: importing
+# `agent_teams` registers this runtime's reactor extension, whose built-in
+# plugin imports the agents and the adapters, so nothing they import
+# at module level may import this module (`guardrails.model_budget` is a
+# leaf for that reason; `tests/test_sessions_plugin_import_order.py` holds it).
 EXTENSION_URI = ORCHESTRATION_EXTENSION_URI
+#: Where a delegation carries Datalayer's own fields beside a protocol's, in
+#: the A2A message's ``metadata`` and the ACP prompt's ``_meta``.
+DELEGATION_META_KEY = ENVELOPE_KEY
 #: What a worker answers a turn with about what the turn spent: ``{inputTokens, outputTokens, cost, currency}``.
 SPENT_FIELD = USAGE_FIELD
 
 #: What the message keeps in the credential's place: that one was sent, and not what it was.
 WITHHELD = "withheld"
+
+#: Where a run's ``AgentContext.metadata`` holds the credential its delegation
+#: carried (ACP ``_meta`` or A2A ``metadata``), apart from ``user_token``, which
+#: any caller's token may be: the narrowest authority the run holds, so a
+#: harness's lent MCP is scoped by it before anything else.
+DELEGATED_CREDENTIAL = "delegated_credential"
+
+#: A team seat's facts on a delegation: which seat of which team the
+#: worker is, and the seat's agent session to go on with — ``{team, seat}``
+#: and ``{uid}`` under the ``datalayer`` entry.
+SEAT_FIELD = "seat"
+SESSION_FIELD = "session"
 
 #: Run id -> the credential delegated for it. Process memory only.
 _held: dict[str, str] = {}
@@ -114,7 +144,7 @@ _pauses: set[str] = set()
 #: is here only while it can be steered.
 _steers: dict[str, list[str]] = {}
 #: The execution the current run works on, as its delegation named it, when
-#: the control plane dispatched the run; a tool reads it here (O2-06).
+#: the control plane dispatched the run; a tool reads it here.
 _run_execution: ContextVar[dict[str, Any] | None] = ContextVar(
     "datalayer_run_execution", default=None
 )
@@ -233,7 +263,7 @@ def enter_execution(meta: Any) -> None:
     Put on the current run the execution its delegation names, or none.
 
     Called by a transport as a run starts, so a run nobody orchestrates is
-    never taken for the one before it (O2-06).
+    never taken for the one before it.
 
     Parameters
     ----------
@@ -283,6 +313,74 @@ def checkpoint_of(meta: Any) -> str | None:
     return checkpoint_id if isinstance(checkpoint_id, str) and checkpoint_id else None
 
 
+def seat_of(meta: Any) -> dict[str, str] | None:
+    """
+    The team seat a delegation is for, when the control plane named one.
+
+    Parameters
+    ----------
+    meta : Any
+        The A2A message's ``metadata`` or the ACP prompt's ``_meta``.
+
+    Returns
+    -------
+    dict[str, str] | None
+        ``{team, seat}``, or ``None`` for a run that is nobody's seat.
+    """
+    ours = _ours(meta)
+    seat = ours.get(SEAT_FIELD) if ours is not None else None
+    if not isinstance(seat, Mapping):
+        return None
+    team, place = str(seat.get("team") or ""), str(seat.get("seat") or "")
+    return {"team": team, "seat": place} if team and place else None
+
+
+def session_of_meta(meta: Any) -> str | None:
+    """
+    The seat's agent session the control plane hands a task (MH-P05):
+    the uid the seat's earlier task answered, which this one resumes.
+
+    Parameters
+    ----------
+    meta : Any
+        The A2A message's ``metadata`` or the ACP prompt's ``_meta``.
+
+    Returns
+    -------
+    str | None
+        The session uid, or ``None`` for a seat's first task.
+    """
+    ours = _ours(meta)
+    session = ours.get(SESSION_FIELD) if ours is not None else None
+    uid = session.get("uid") if isinstance(session, Mapping) else None
+    return uid if isinstance(uid, str) and uid else None
+
+
+def session_meta(uid: str, seat: str, execution_id: str) -> dict[str, Any]:
+    """
+    What a seat's worker answers a task with about the session it worked in.
+
+    Parameters
+    ----------
+    uid : str
+        The seat's agent session.
+    seat : str
+        The seat.
+    execution_id : str
+        The team run the session belongs to (its root execution).
+
+    Returns
+    -------
+    dict[str, Any]
+        The A2A status message's ``metadata``, merged with what the turn spent.
+    """
+    return {
+        DELEGATION_META_KEY: {
+            SESSION_FIELD: {"uid": uid, "seat": seat, "executionId": execution_id}
+        }
+    }
+
+
 def paused_meta(checkpoint_id: str) -> dict[str, Any]:
     """
     What a paused worker answers with: the checkpoint a resume names.
@@ -320,9 +418,55 @@ def paused_at(meta: Any) -> str | None:
     return checkpoint_id if isinstance(checkpoint_id, str) and checkpoint_id else None
 
 
+def delegated_budget(meta: Any) -> dict[str, Any] | None:
+    """
+    The model budget a delegation carries, when it carries one.
+
+    Parameters
+    ----------
+    meta : Any
+        The A2A message's ``metadata`` or the ACP prompt's ``_meta``.
+
+    Returns
+    -------
+    dict[str, Any] | None
+        The budget, camel case as the canonical record spells it;
+        `guardrails.model_budget.usage_limits_for` turns it into the run's limits.
+    """
+    ours = _ours(meta)
+    budget = ours.get("budget") if ours is not None else None
+    return dict(budget) if isinstance(budget, Mapping) and budget else None
+
+
+def refusal_meta(budget_reached: ModelBudgetReached) -> dict[str, Any]:
+    """
+    What a worker says back, in the delegation's own place, when its budget stopped it.
+
+    Parameters
+    ----------
+    budget_reached : ModelBudgetReached
+        The limit reached, as `guardrails.model_budget.reached` named it.
+
+    Returns
+    -------
+    dict[str, Any]
+        The A2A status message's ``metadata``, or the ACP response's ``_meta``;
+        the adapters read it into ``budget_exhausted`` with ``details.budget = model``.
+    """
+    return {
+        DELEGATION_META_KEY: {
+            "error": {
+                "code": "budget_exhausted",
+                "message": str(budget_reached),
+                "details": {"budget": "model", "limit": budget_reached.limit},
+            }
+        }
+    }
+
+
 def spent_meta(usage: Usage | None) -> dict[str, Any] | None:
     """
-    What a worker answers a turn with about what the turn spent (O2-10).
+    What a worker answers a turn with about what the turn spent.
 
     Parameters
     ----------
@@ -355,7 +499,7 @@ def spent_of(meta: Any) -> Usage | None:
     -------
     Usage | None
         The usage; ``None`` when the worker reported none, or something that is
-        not one — a worker's numbers are shown, and cannot break a move (section 9).
+        not one — a worker's numbers are shown, and cannot break a move.
     """
     ours = _ours(meta)
     spent = ours.get(SPENT_FIELD) if ours is not None else None
@@ -529,7 +673,7 @@ def take_steers(run_id: str) -> list[str]:
 @dataclass
 class SteerCapability(AbstractCapability[Any]):
     """
-    Add what was steered into a run to its next model request (O2-05).
+    Add what was steered into a run to its next model request.
 
     The instructions join the request about to be sent, as a user prompt part
     of it, so the model reads them with the tool results it is about to see —

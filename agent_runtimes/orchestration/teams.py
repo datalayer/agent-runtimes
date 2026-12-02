@@ -1,13 +1,13 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A catalogued team, as the control plane runs it (ORCHESTRATOR.md, O2-09).
+"""A catalogued team, as the control plane runs it.
 
 A team's run is a tree of executions. Its root is the supervisor's, and each
 member runs as a child of it. Every one of them is bound by an agent id naming
 its seat in the team, `team:<team>/supervisor` or `team:<team>/<member>`, over
-A2A with no endpoint, so its worker is brought up for it as for any agentspec
-(O2-06). The worker is registered from the agentspec the seat references, or
+A2A with no endpoint, so its worker is brought up for it as for any agentspec.
+The worker is registered from the agentspec the seat references, or
 from one built out of the seat's own fields when it references none, as most
 catalogued members do.
 
@@ -15,7 +15,25 @@ For a `sequential` or `parallel` team the control plane places the members in
 the order `depends_on` gives, and the supervisor answers after them, briefed
 with what they produced. A `supervisor` team's supervisor routes the work
 itself: it is registered with the members as its subagents, each a seat it
-asks the control plane for (O2-06), and told the team's routing instructions.
+asks the control plane for, and told the team's routing instructions.
+
+A member that is a **harness** (Claude Code, Codex, an
+organization's own) is registered by its harness id, so its worker is that
+agent program over ACP behind the Shield — no model, no tools of the team's:
+its own, its MCP lent. It is bound over ACP when a member of the team talks
+to it ``over: acp`` (the runtime's ACP route, its plan and diffs coming back
+on the session), else over A2A like any seat (its diffs as ``text/x-diff``
+artifacts); either way with the execution's budget, deadline and manifest.
+
+A member may be **placed on AWS AgentCore** for one run: an agent launched
+there as a team seat (a deployment of the platform's, its agent runtime
+speaking A2A) sits in the seat instead of a worker brought up for it. Where a
+seat runs is the run's, not the team's: the catalogue names no deployment.
+The run's root carries ``{seat: deployment uid}`` on a ``progress`` event
+(:data:`AGENTCORE_SEATS`, read by :func:`agentcore_seats_of`), and the
+member's binding then names the endpoint that reaches that agent runtime
+(:func:`member_binding`), so no worker is brought up for it. Its tasks are
+recorded as any seat's are: turns of the seat's session of the run.
 """
 
 from __future__ import annotations
@@ -23,7 +41,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from datalayer_core.orchestration import AgentBinding, AgentProtocol
+from datalayer_core.orchestration import AgentBinding, AgentProtocol, ExecutionEventType
 
 from ..types import TeamAgentspec, TeamSpec
 
@@ -41,6 +59,37 @@ SUPERVISOR_MODE = "supervisor"
 
 #: The modes a team runs in.
 RUNNABLE_MODES = SCHEDULED_MODES | {SUPERVISOR_MODE}
+
+#: The key under which a team run's root carries, on a ``progress`` event, the
+#: seats placed on AWS AgentCore for the run: ``{seat: deployment uid}``.
+AGENTCORE_SEATS = "datalayer.agentcore_seats"
+
+
+def agentcore_seats_of(events: list[Any]) -> dict[str, str]:
+    """
+    The seats a team run placed on AWS AgentCore, as its root's events carry them.
+
+    Parameters
+    ----------
+    events : list
+        The root execution's events (each with ``type`` and ``data``).
+
+    Returns
+    -------
+    dict[str, str]
+        ``{seat: deployment uid}``, the latest placement winning; empty when
+        the run placed none.
+    """
+    for event in reversed(events):
+        data = getattr(event, "data", None) or {}
+        placed = data.get(AGENTCORE_SEATS) if isinstance(data, dict) else None
+        if getattr(event, "type", None) is ExecutionEventType.PROGRESS and isinstance(
+            placed, dict
+        ):
+            return {
+                str(seat): str(uid) for seat, uid in placed.items() if str(uid or "")
+            }
+    return {}
 
 
 def seat_agent_id(team_id: str, seat: str) -> str:
@@ -123,12 +172,75 @@ def supervisor_binding(team: TeamSpec) -> AgentBinding:
     )
 
 
-def member_binding(team: TeamSpec, member: TeamAgentspec) -> AgentBinding:
-    """The binding of a member's execution, brought up for it."""
+def member_protocol(team: TeamSpec, member: TeamAgentspec) -> AgentProtocol:
+    """
+    The protocol a member is bound over: ACP for a harness the team asks over ``acp``, else A2A.
+
+    Parameters
+    ----------
+    team : TeamSpec
+        The team.
+    member : TeamAgentspec
+        The member.
+
+    Returns
+    -------
+    AgentProtocol
+        ``ACP`` when the member is a harness and a member links to it over
+        ``acp``; ``A2A`` otherwise.
+    """
+    if member.harness and any(
+        link.member == member.id and link.over == "acp"
+        for other in team.agents
+        for link in (other.talks_to or [])
+    ):
+        return AgentProtocol.ACP
+    return AgentProtocol.A2A
+
+
+def member_binding(
+    team: TeamSpec, member: TeamAgentspec, endpoint: str | None = None
+) -> AgentBinding:
+    """
+    The binding of a member's execution: brought up for it, or at ``endpoint``.
+
+    Parameters
+    ----------
+    team : TeamSpec
+        The team.
+    member : TeamAgentspec
+        The member.
+    endpoint : str, optional
+        Where the agent sitting in the seat answers over A2A, when it is not
+        brought up for it: an agent on AWS AgentCore, through its relay.
+
+    Returns
+    -------
+    AgentBinding
+        The seat, over A2A at ``endpoint`` when one is given.
+
+    Raises
+    ------
+    ValueError
+        When an endpoint is given for a harness or a server member, in a sentence.
+    """
+    if endpoint is None:
+        return AgentBinding(
+            agent_id=seat_agent_id(team.id, member.id),
+            capability=member.role or member.id,
+            protocol=member_protocol(team, member),
+        )
+    if member.harness or member.server:
+        raise ValueError(
+            f"Member '{member.id}' of team '{team.id}' is "
+            + ("a harness" if member.harness else "a server")
+            + ": it is not placed on another agent's endpoint."
+        )
     return AgentBinding(
         agent_id=seat_agent_id(team.id, member.id),
         capability=member.role or member.id,
         protocol=AgentProtocol.A2A,
+        endpoint=endpoint,
     )
 
 
@@ -202,6 +314,16 @@ def registration(seat: TeamSeat) -> dict[str, Any]:
         and transport.
     """
     team, member = seat.team, seat.member
+    if member is not None and member.harness:
+        # A harness: the agent program itself, over ACP behind the
+        # Shield; its goal in this team is what each delegation's objective
+        # says, never a system prompt it would not read.
+        return {
+            "agent_spec": {
+                "harness": member.harness,
+                "description": member.goal or member.role or member.id,
+            }
+        }
     if member is not None:
         ref, model = member.ref, member.model
         prompt = (
@@ -224,7 +346,7 @@ def registration(seat: TeamSeat) -> dict[str, Any]:
         fields["model"] = model
     if member is None and team.execution_mode == SUPERVISOR_MODE:
         # The supervisor routes the work: the members are its subagents, each
-        # a seat it asks the control plane for (O2-06), and how to route is
+        # a seat it asks the control plane for, and how to route is
         # part of what it is told.
         fields["subagents"] = {
             "subagents": [
@@ -249,12 +371,81 @@ def registration(seat: TeamSeat) -> dict[str, Any]:
                 ) or ""
             fields["system_prompt"] = f"{base}\n\n{team.routing_instructions}".strip()
     if member is not None and member.tools:
-        fields["tools"] = list(member.tools)
+        # The tools that run on the runtime: what the create route takes as
+        # `backend_tools`.
+        fields["backend_tools"] = list(member.tools)
     if member is not None and member.mcp_server:
         fields["selected_mcp_servers"] = [
             {"id": member.mcp_server, "origin": "catalog"}
         ]
     return fields
+
+
+#: What a team's agent records of its seats' sessions: the conversation,
+#: the harnesses' actions and decisions, their diffs and terminals.
+TEAM_RECORD_INCLUDE = (
+    "conversations",
+    "actions",
+    "decisions",
+    "approvals",
+    "diffs",
+    "terminals",
+)
+
+
+def team_app(team: TeamSpec) -> dict[str, Any]:
+    """
+    The agent a team's seats' sessions are of.
+
+    A seat's task is a turn of a session; a session is of an agent, and a
+    team's is the team itself: an ``agent/v1`` document named for the team,
+    whose record keeps what the seats say and do. Loaded by
+    ``agent_runtimes.agents.loading.load_agent``.
+
+    Parameters
+    ----------
+    team : TeamSpec
+        The team.
+
+    Returns
+    -------
+    dict[str, Any]
+        The agent's document.
+    """
+    return {
+        "schema": "agent/v1",
+        "id": f"team-{team.id}",
+        "name": team.name,
+        "kind": "chat",
+        "record": {"keep_for": "30_days", "include": list(TEAM_RECORD_INCLUDE)},
+    }
+
+
+def seat_instance(team: TeamSpec) -> dict[str, Any]:
+    """
+    The instance a seat's session serves: the team as the platform names it.
+
+    Parameters
+    ----------
+    team : TeamSpec
+        The team.
+
+    Returns
+    -------
+    dict[str, Any]
+        ``{agentspec_uid, deployment_uid, version}``: ``team:<id>``, no deployment, the spec's version.
+    """
+    version = str(team.version or "0").split(".")[-1]
+    return {
+        "agentspec_uid": f"team:{team.id}",
+        "deployment_uid": "",
+        "version": int(version) if version.isdigit() else 0,
+    }
+
+
+def seat_runs_on(execution_id: str, seat: str) -> dict[str, Any]:
+    """Where a seat's session runs: ``{kind: team_run, execution_id, seat}`` (§2 of the session model)."""
+    return {"kind": "team_run", "execution_id": execution_id, "seat": seat}
 
 
 def briefing(produced: list[tuple[TeamAgentspec, str]]) -> str:

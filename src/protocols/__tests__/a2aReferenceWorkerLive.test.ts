@@ -6,10 +6,10 @@
 /**
  * `A2AAdapter` against a real, separately-running
  * `agent_teams.a2a.reference_worker` process — a genuine cross-process,
- * cross-language drill, not a mock of either side (ORCHESTRATOR.md, O3-03,
- * closing the one gap its own note named: "not proven end to end against
+ * cross-language drill, not a mock of either side
+ * (closing the one gap its own note named: "not proven end to end against
  * a live, running reference worker, because no reference worker exists
- * yet" — O3-04 built one, this is that drill).
+ * yet" — one was built, this is that drill).
  *
  * Real HTTP, real sockets, a real Python process this file spawns and
  * tears down — `fetch` is not mocked anywhere in this file. Skips itself,
@@ -71,6 +71,8 @@ async function waitForReady(baseUrl: string, timeoutMs: number): Promise<void> {
 
 const available = await canRunReferenceWorker();
 
+// Skipped where agent-teams' reference worker is not importable by python3 (this
+// repository's CI installs no agent-teams): the test talks to that live worker.
 describe.skipIf(!available)(
   'A2AAdapter against a live reference-worker process',
   () => {

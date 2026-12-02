@@ -5,9 +5,8 @@
 
 `datalayer <command>` is the way into the platform, whichever distribution
 implements the command — nobody should have to know that the sandboxes live
-here. The Datalayer CLI used to reach them by SPAWNING this package's own
-executable when a command was not its own; now it discovers extensions
-through the reactor instead, and this module is the extension: the command
+here. The Datalayer CLI discovers extensions through the reactor, and this
+module is the extension: the command
 groups of agent-runtimes, registered in-process into the host application.
 
 The plugin is advertised by this distribution's entry point::
@@ -35,7 +34,7 @@ manifest = PluginManifest(
     name="agent-runtimes",
     version="1.0.0",
     description=(
-        "Agent runtimes for the Datalayer CLI: sandboxes, agents, "
+        "Agent runtimes for the Datalayer CLI: sandboxes, agent runtimes, "
         "environments, snapshots and the rest."
     ),
     author="Datalayer",
@@ -48,7 +47,6 @@ manifest = PluginManifest(
 #: that cannot load — a missing optional dependency, a broken provider — must
 #: cost a warning, not the whole command line.
 _COMMAND_GROUPS: tuple[str, ...] = (
-    "agent_runtimes.commands.agents",
     "agent_runtimes.commands.agent_nodes",
     "agent_runtimes.commands.benchmarks",
     "agent_runtimes.commands.checkpoints",
@@ -60,6 +58,7 @@ _COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.memory",
     "agent_runtimes.commands.pools",
     "agent_runtimes.commands.ray",
+    "agent_runtimes.commands.runtimes",
     "agent_runtimes.commands.sandboxes",
     "agent_runtimes.commands.sandbox_snapshots",
     "agent_runtimes.commands.schedules",

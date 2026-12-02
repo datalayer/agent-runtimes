@@ -9,6 +9,7 @@ import type { Protocol } from './protocol';
 import type { AgentValidationConfig } from './execution';
 import { BuiltinTool } from './models';
 import type { AgentSuggestion } from './agentspecs';
+import type { AgentDecisions } from './decisions';
 
 /**
  * Default agent configuration values.
@@ -50,8 +51,8 @@ export interface AgentConfig {
   protocol?: Protocol;
   /** Optional agent spec ID for server-side spec-based creation. */
   agentSpecId?: string;
-  /** Optional custom tools payload. */
-  tools?: unknown[];
+  /** Backend tool ids (agentspecs/backend-tools) to enable: they run on the runtime. */
+  backendTools?: unknown[];
   /** Enable skills for this agent. */
   enableSkills?: boolean;
   /** Optional inference provider override (e.g. local, datalayer). */
@@ -62,7 +63,7 @@ export interface AgentConfig {
   sandboxVariant?: string;
   /** Optional Jupyter sandbox URL for jupyter-backed sandbox mode. */
   jupyterSandbox?: string;
-  /** Additional raw request fields merged into POST /api/v1/agents payload. */
+  /** Additional raw request fields merged into POST /api/v1/runtime-agents payload. */
   createPayload?: Record<string, unknown>;
 }
 
@@ -70,7 +71,33 @@ export interface AgentConfig {
  * Remote configuration from server
  */
 export interface RemoteConfig {
+  /**
+   * The models on offer — for an agent, its `model` and `model_additionals` —
+   * each saying whether it can be used.
+   */
   models: ModelConfig[];
+  /**
+   * Who decided which models can be used: ai-inference's own list, or the
+   * runtime's configuration when it did not route through ai-inference or
+   * ai-inference did not answer.
+   */
+  modelsSource?: 'ai-inference' | 'local';
+  /** That decision in a sentence. */
+  modelsNote?: string;
+  /**
+   * The typed-decision models ai-inference serves (Jev), apart from `models`:
+   * a decision asks them, no agent runs on them, so they are never offered
+   * as the agent's model.
+   */
+  decisionModels: ModelConfig[];
+  /** What a typed-decision model is for, in a sentence. */
+  decisionsNote: string;
+  /**
+   * The decisions of the agent the configuration was asked for: the decisions
+   * spec its agentspec names and the model asked. Null or unsaid: its spec
+   * names none, it does not decide, and nothing about decisions is offered.
+   */
+  agentDecisions?: AgentDecisions | null;
   defaultModel?: string;
   builtinTools: BuiltinTool[];
   mcpServers?: MCPServerConfig[];

@@ -24,11 +24,10 @@ Usage:
     # Get the singleton manager
     manager = get_code_sandbox_manager()
 
-    # Configure for Jupyter sandbox
+    # Configure for Jupyter sandbox: its token from JUPYTER_TOKEN, or given
     manager.configure(
         variant="jupyter-server",
         jupyter_url="http://localhost:8888",
-        jupyter_token="my-token",
     )
 
     # Get a managed proxy — safe to hold long-term
@@ -37,18 +36,49 @@ Usage:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
-from threading import Lock
+from threading import Lock, RLock
 from typing import TYPE_CHECKING, Any, Literal, Optional
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 if TYPE_CHECKING:
     from code_sandboxes import ExecutionResult, Sandbox
 
 logger = logging.getLogger(__name__)
+
+#: Where a Jupyter sandbox's token is read when the caller gives none: on
+#: Datalayer the runtime's Secret sets it in this container (WHAT_RUNS 2.4),
+#: as it does in the Jupyter container beside it.
+JUPYTER_TOKEN_ENV = "JUPYTER_TOKEN"
+
+
+class JupyterTokenMissing(RuntimeError):
+    """A Jupyter server is named and no token is known for it: said in a sentence."""
+
+
+def jupyter_token_of_environment(jupyter_url: str) -> str:
+    """The token of the Jupyter server at ``jupyter_url``, from ``JUPYTER_TOKEN``.
+
+    A token is never read from a URL: the addresses handed to agent-runtimes
+    on the pod's loopback carry none, and one that still does is not believed.
+
+    Raises
+    ------
+    JupyterTokenMissing
+        ``JUPYTER_TOKEN`` is not set.
+    """
+    token = os.environ.get(JUPYTER_TOKEN_ENV, "").strip()
+    if not token:
+        raise JupyterTokenMissing(
+            f"The Jupyter server at {jupyter_url} is used and {JUPYTER_TOKEN_ENV} is not set: "
+            "a Jupyter sandbox's token is read from it (on Datalayer, from the runtime's Secret), "
+            "never from its URL."
+        )
+    return token
 
 
 # The full set of ``code_sandboxes.models.SandboxVariant``: what the factory
@@ -69,6 +99,7 @@ SandboxVariant = Literal[
     "cloudflare",
     "coreweave",
     "e2b",
+    "agentcore",
 ]
 
 
@@ -111,7 +142,10 @@ class ManagedSandbox:
     """
 
     def __init__(
-        self, manager: CodeSandboxManager, agent_id: str | None = None
+        self,
+        manager: CodeSandboxManager,
+        agent_id: str | None = None,
+        variant: SandboxVariant | None = None,
     ) -> None:
         # Use object.__setattr__ to avoid triggering our __setattr__ override
         # before _manager is available.
@@ -120,6 +154,9 @@ class ManagedSandbox:
         # then follows that agent's sandbox across a variant switch or a
         # restart, the way the global proxy follows a reconfiguration.
         object.__setattr__(self, "_agent_id", agent_id)
+        # The variant the agent asked for: its sandbox, when the proxy has
+        # to make it, is of this variant rather than the manager's.
+        object.__setattr__(self, "_agent_variant", variant)
 
     # -- Transparent attribute forwarding --------------------------------
 
@@ -144,7 +181,7 @@ class ManagedSandbox:
         Attributes that belong to the proxy itself (``_manager``) are stored
         on the proxy; everything else is forwarded.
         """
-        if name in ("_manager", "_agent_id"):
+        if name in ("_manager", "_agent_id", "_agent_variant"):
             object.__setattr__(self, name, value)
         else:
             setattr(self._sandbox(), name, value)
@@ -157,13 +194,32 @@ class ManagedSandbox:
         if agent_id:
             sandbox = self._manager.get_agent_sandbox(agent_id)
             if sandbox is None:
-                # Gone with a restart or a switch: made again on demand, of
-                # the variant the manager is configured for.
-                sandbox = self._manager.create_agent_sandbox(
-                    agent_id=agent_id, variant=self._manager.variant
+                # Not made yet, or gone with a restart or a switch: made on
+                # demand, once however many callers ask at the same moment,
+                # of the agent's variant (the manager's when it named none).
+                sandbox = self._manager.ensure_agent_sandbox(
+                    agent_id=agent_id,
+                    variant=self._agent_variant or self._manager.variant,
                 )
             return sandbox
         return self._manager.get_sandbox()
+
+    def _has_sandbox(self) -> bool:
+        """Whether the sandbox this proxy stands for exists already."""
+        if self._agent_id:
+            return self._manager.get_agent_sandbox(self._agent_id) is not None
+        return self._manager._sandbox is not None
+
+    async def _sandbox_async(self) -> Sandbox:
+        """The sandbox, started off the event loop when it has to be started.
+
+        Starting one (a Jupyter server, a remote machine) takes seconds; on
+        the loop, the runtime answered nothing meanwhile, its readiness
+        probe included.
+        """
+        if self._has_sandbox():
+            return self._sandbox()
+        return await asyncio.to_thread(self._sandbox)
 
     # -- Sandbox interface -----------------------------------------------
 
@@ -172,7 +228,7 @@ class ManagedSandbox:
         self._sandbox()
 
     async def start_async(self) -> None:
-        self._sandbox()
+        await self._sandbox_async()
 
     def stop(self) -> None:
         # Stopping is managed by the manager — not by individual consumers
@@ -237,7 +293,8 @@ class ManagedSandbox:
             kwargs["envs"] = envs
         if timeout is not None:
             kwargs["timeout"] = timeout
-        return await self._sandbox().run_code_async(code, **kwargs)
+        sandbox = await self._sandbox_async()
+        return await sandbox.run_code_async(code, **kwargs)
 
     def run_code_streaming(
         self,
@@ -259,7 +316,8 @@ class ManagedSandbox:
         envs: Optional[dict[str, str]] = None,
         timeout: Optional[float] = None,
     ) -> AsyncIterator[Any]:
-        async for item in self._sandbox().run_code_streaming_async(
+        sandbox = await self._sandbox_async()
+        async for item in sandbox.run_code_streaming_async(
             code, language=language, context=context, envs=envs, timeout=timeout
         ):
             yield item
@@ -374,7 +432,7 @@ class CodeSandboxManager:
     - jupyter: Delegates to code_sandboxes to start its own Jupyter server
       on a random free port (no external URL needed)
         - docker, datalayer, google-colab, kaggle, monty, modal, daytona,
-            cloudflare, coreweave, e2b: Delegated to the code_sandboxes
+            cloudflare, coreweave, e2b, agentcore: Delegated to the code_sandboxes
             variant factory, which reaches each provider with the credentials
             that provider needs.
     """
@@ -390,6 +448,10 @@ class CodeSandboxManager:
         # Per-agent sandboxes: each agent can have its own isolated sandbox
         self._agent_sandboxes: dict[str, Sandbox] = {}
         self._agent_sandbox_lock = Lock()
+        # One lock per agent, held while that agent's sandbox starts: two
+        # first runs at once start one sandbox, and an agent's start never
+        # holds up another agent's.
+        self._agent_start_locks: dict[str, RLock] = {}
 
     @classmethod
     def get_instance(cls) -> CodeSandboxManager:
@@ -436,7 +498,7 @@ class CodeSandboxManager:
     def _active_sandbox(self) -> "Sandbox | None":
         """Return the sandbox that reflects the live execution context.
 
-        In CLI / ``loop`` mode the sandbox is created per agent and stored in
+        In CLI / ``agent`` mode the sandbox is created per agent and stored in
         ``_agent_sandboxes`` rather than the global ``_sandbox``.  Prefer the
         global sandbox when present, otherwise fall back to the first per-agent
         sandbox so that status reporting (kernel id, running state) is accurate.
@@ -526,8 +588,11 @@ class CodeSandboxManager:
 
         Args:
             variant: The sandbox variant to use. If None, keeps current.
-            jupyter_url: The Jupyter server URL. Can include token as query param.
-            jupyter_token: The Jupyter server token. Overrides token in URL.
+            jupyter_url: The Jupyter server URL. A query string (a ``token``
+                included) is dropped: a token is never read from a URL.
+            jupyter_token: The Jupyter server token. Unsaid with a URL, it is
+                ``JUPYTER_TOKEN`` (`jupyter_token_of_environment`), and its
+                absence is refused (`JupyterTokenMissing`).
             mcp_proxy_url: The MCP tool proxy URL for two-container setups.
                 When set, remote sandboxes will call tools via HTTP to this URL.
             env_vars: Environment variables to inject into the sandbox.
@@ -550,26 +615,27 @@ class CodeSandboxManager:
                 self._config.jupyter_url = None
                 self._config.jupyter_token = None
 
-            # Parse jupyter_url if it contains a token query parameter
             if jupyter_url:
+                # The address alone: a query string, a token in it included,
+                # is dropped and never believed. The token is the one given,
+                # else JUPYTER_TOKEN's (the runtime's Secret on Datalayer).
                 parsed = urlparse(jupyter_url)
-                query_params = parse_qs(parsed.query)
-
-                # Extract token from URL if present
-                url_token = query_params.get("token", [None])[0]
-
-                # Use explicit token if provided, otherwise use URL token
-                final_token = jupyter_token if jupyter_token else url_token
-
-                # Reconstruct URL without token query param
                 clean_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
                 if clean_url.endswith("/"):
                     clean_url = clean_url[:-1]
+                final_token = jupyter_token or jupyter_token_of_environment(clean_url)
 
                 self._config.jupyter_url = clean_url
                 self._config.jupyter_token = final_token
             elif jupyter_token is not None:
                 self._config.jupyter_token = jupyter_token
+            # The sandbox's token is used by its tools, never shown to the
+            # model; nor are the secrets given to its kernel.
+            from agent_runtimes.guardrails.credentials import hold, hold_env
+
+            hold(self._config.jupyter_token)
+            if env_vars:
+                hold_env(env_vars)
 
             if variant is not None:
                 self._config.variant = variant
@@ -616,16 +682,14 @@ class CodeSandboxManager:
         env_vars: dict[str, str] | None = None,
     ) -> None:
         """
-        Configure for Jupyter sandbox from a URL with optional token.
-
-        This is a convenience method for CLI/API usage where the URL format
-        is: <URL>?token=<TOKEN>
+        Configure for a Jupyter sandbox from its URL, its token from
+        ``JUPYTER_TOKEN`` (never from the URL: a query string is dropped).
 
         For two-container setups (Kubernetes), the mcp_proxy_url should be
         set to the agent-runtimes container's MCP proxy endpoint.
 
         Args:
-            jupyter_sandbox_url: The Jupyter server URL, optionally with token.
+            jupyter_sandbox_url: The Jupyter server URL.
             mcp_proxy_url: The MCP tool proxy URL for two-container setups.
                 If not provided, will default to http://127.0.0.1:8765/api/v1/mcp/proxy
                 for jupyter variant (assumes colocated containers).
@@ -691,7 +755,7 @@ class CodeSandboxManager:
 
         Args:
             start: Whether to start the sandbox if creating new one.
-                   Default is True for backward compatibility.
+                   Default is True.
 
         Returns:
             The configured Sandbox instance.
@@ -729,7 +793,9 @@ class CodeSandboxManager:
         """
         return ManagedSandbox(self)
 
-    def get_agent_managed_sandbox(self, agent_id: str) -> ManagedSandbox:
+    def get_agent_managed_sandbox(
+        self, agent_id: str, variant: SandboxVariant | None = None
+    ) -> ManagedSandbox:
         """
         Return a :class:`ManagedSandbox` proxy bound to *agent_id*'s sandbox.
 
@@ -738,9 +804,9 @@ class CodeSandboxManager:
         went stale the moment the agent's sandbox was switched to another
         variant or restarted, and the toolset kept executing in the old one.
         The proxy resolves the agent's current sandbox on every call, and has
-        one made when there is none.
+        one made when there is none, of *variant* (the manager's when None).
         """
-        return ManagedSandbox(self, agent_id=agent_id)
+        return ManagedSandbox(self, agent_id=agent_id, variant=variant)
 
     def _inject_env_vars(self, sandbox: Sandbox) -> None:
         """
@@ -883,12 +949,13 @@ class CodeSandboxManager:
         Raises:
             ValueError: If the agent already has a sandbox.
         """
-        with self._agent_sandbox_lock:
-            if agent_id in self._agent_sandboxes:
-                raise ValueError(
-                    f"Agent '{agent_id}' already has a sandbox.  "
-                    f"Call stop_agent_sandbox() first."
-                )
+        with self._agent_start_lock(agent_id):
+            with self._agent_sandbox_lock:
+                if agent_id in self._agent_sandboxes:
+                    raise ValueError(
+                        f"Agent '{agent_id}' already has a sandbox.  "
+                        f"Call stop_agent_sandbox() first."
+                    )
 
             logger.info(f"Creating {variant} sandbox for agent '{agent_id}'")
             sandbox = self._create_sandbox(variant=variant)
@@ -900,8 +967,41 @@ class CodeSandboxManager:
             inject_vars = dict(env_vars or {})
             self._inject_env_vars_into(sandbox, variant, inject_vars)
 
-            self._agent_sandboxes[agent_id] = sandbox
+            with self._agent_sandbox_lock:
+                self._agent_sandboxes[agent_id] = sandbox
             return sandbox
+
+    def ensure_agent_sandbox(
+        self,
+        agent_id: str,
+        variant: SandboxVariant = "eval",
+        env_vars: dict[str, str] | None = None,
+    ) -> Sandbox:
+        """
+        Return the agent's sandbox, creating and starting it when it has none.
+
+        Callers racing for the same agent's first sandbox start one: the
+        others wait for it and get it. Blocking for as long as the start
+        takes; async callers run it in a thread (``asyncio.to_thread``).
+        """
+        sandbox = self._agent_sandboxes.get(agent_id)
+        if sandbox is not None:
+            return sandbox
+        with self._agent_start_lock(agent_id):
+            sandbox = self._agent_sandboxes.get(agent_id)
+            if sandbox is not None:
+                return sandbox
+            return self.create_agent_sandbox(
+                agent_id=agent_id, variant=variant, env_vars=env_vars
+            )
+
+    def _agent_start_lock(self, agent_id: str) -> RLock:
+        """The lock held while *agent_id*'s sandbox starts or stops."""
+        with self._agent_sandbox_lock:
+            lock = self._agent_start_locks.get(agent_id)
+            if lock is None:
+                lock = self._agent_start_locks[agent_id] = RLock()
+            return lock
 
     def get_agent_sandbox(self, agent_id: str) -> Sandbox | None:
         """
@@ -925,8 +1025,9 @@ class CodeSandboxManager:
         Args:
             agent_id: Unique agent identifier.
         """
-        with self._agent_sandbox_lock:
-            sandbox = self._agent_sandboxes.pop(agent_id, None)
+        with self._agent_start_lock(agent_id):
+            with self._agent_sandbox_lock:
+                sandbox = self._agent_sandboxes.pop(agent_id, None)
             if sandbox is not None:
                 try:
                     sandbox.stop()
@@ -960,6 +1061,41 @@ class CodeSandboxManager:
             logger.info(
                 f"Stopped {len(agent_ids)} per-agent sandbox(es) during shutdown"
             )
+
+    def withdraw_env_vars(self, names: list[str] | set[str]) -> list[str]:
+        """Take secrets back from the sandbox: a configure no longer gives them.
+
+        Forgotten from what is injected into a sandbox that starts later, and
+        unset in every live kernel — the shared sandbox's and each agent's —
+        by an ``os.environ.pop`` run there: a kernel keeps what it was given
+        until something unsets it. Names only, never a value. Answers the
+        names withdrawn from the configuration.
+        """
+        wanted = sorted({str(name) for name in names if name})
+        if not wanted:
+            return []
+        with self._sandbox_lock:
+            forgotten = [
+                name for name in wanted if name in (self._config.env_vars or {})
+            ]
+            for name in forgotten:
+                self._config.env_vars.pop(name, None)  # type: ignore[union-attr]
+            live = [self._sandbox] if self._sandbox is not None else []
+        with self._agent_sandbox_lock:
+            live += [s for s in self._agent_sandboxes.values() if s is not None]
+        code = f"import os\nfor _name in {wanted!r}:\n    os.environ.pop(_name, None)\n"
+        for sandbox in live:
+            try:
+                result = sandbox.run_code(code)
+                if result.execution_ok:
+                    logger.info(f"Unset {len(wanted)} env var(s) in a kernel: {wanted}")
+                else:
+                    logger.warning(
+                        f"Failed to unset env vars in a kernel: {result.execution_error}"
+                    )
+            except Exception as e:
+                logger.warning(f"Error unsetting env vars in a sandbox: {e}")
+        return forgotten
 
     def _inject_env_vars_into(
         self,
@@ -1061,7 +1197,7 @@ class CodeSandboxManager:
         else:
             python_path = str(Path(generated_path).resolve().parent)
 
-        # Resolve the live execution context.  In CLI / ``loop`` mode the
+        # Resolve the live execution context.  In CLI / ``agent`` mode the
         # sandbox lives in ``_agent_sandboxes`` (per-agent) rather than the
         # global ``_sandbox``, so inspect both to report an accurate kernel id
         # and running state.  Without this, ``/health/startup`` reports

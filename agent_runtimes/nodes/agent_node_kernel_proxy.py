@@ -77,10 +77,8 @@ class NodeKernelProxy:
         # Browser frames for a channel, in order, from the moment the channel
         # is asked for. ``ws.open`` and the ``ws.send`` frames that follow it
         # arrive as separate tasks, and opening the local socket takes a
-        # round trip; a send that ran before the open finished used to find
-        # no client and drop the frame — and a kernel session begins with a
-        # burst of exactly such frames, so every session lost its opening
-        # messages. Queued here, they wait for the socket and go out in order.
+        # round trip, and a kernel session begins with a burst of sends.
+        # Queued here, they wait for the socket and go out in order.
         self._ws_outbox: Dict[str, asyncio.Queue[Optional[Dict[str, Any]]]] = {}
         self._ws_writers: Dict[str, asyncio.Task[None]] = {}
 

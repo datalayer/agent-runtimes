@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A worker's children are requested, not taken (ORCHESTRATOR.md, O2-06).
+"""A worker's children are requested, not taken.
 
 A run the control plane dispatched carries its execution. Its ``delegate_task``
 asks the control plane for a subagent reached over A2A, as a child of that
@@ -62,14 +62,14 @@ PARENT = {
     "depth": 0,
     "accountUid": "org-1",
 }
-RESEARCHER = A2ARemoteTarget(spec_id="example-a2a-researcher")
+RESEARCHER = A2ARemoteTarget(spec_id="researcher-a2a")
 #: The binding ``delegate_task`` asks for that subagent with.
 RESEARCHER_BINDING = AgentBinding(
-    agent_id="example-a2a-researcher",
+    agent_id="researcher-a2a",
     capability="researcher",
     protocol=AgentProtocol.A2A,
 )
-#: The control plane's rule for a slot (O2-01).
+#: The control plane's rule for a slot.
 SLOT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")
 
 
@@ -273,7 +273,7 @@ class TestAnOrchestratedRunAsksForItsChildren:
             command.agent.protocol.value,
             command.objective.goal,
         ) == (
-            "example-a2a-researcher",
+            "researcher-a2a",
             "a2a",
             "Find the facts",
         )

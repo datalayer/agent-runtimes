@@ -15,10 +15,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelConfig } from '../../types/chat';
 import {
+  agentDecisionsGroup,
   initialModelId,
   isOffered,
+  offeredModels,
   readServerCatalogue,
+  readServerDecisions,
   usableModels,
+  visitorsModels,
 } from './modelChoice';
 
 const model = (id: string, isAvailable?: boolean): ModelConfig => ({
@@ -120,5 +124,177 @@ describe("the server's catalogue, read", () => {
   it('reads nothing from no catalogue', () => {
     expect(readServerCatalogue(null)).toEqual([]);
     expect(readServerCatalogue({})).toEqual([]);
+  });
+});
+
+describe("the runtime's answer", () => {
+  const catalogue = () => [sonnet46, unflagged];
+
+  it('is the list: the agent offers what its inference serves', () => {
+    // An agent on Sonnet 4.6 with Qwen as its additional model, which
+    // ai-inference does not serve: the menu has Sonnet alone.
+    const qwen = {
+      ...model('alibaba:qwen-max', false),
+      unavailableReason: 'Not served by ai-inference',
+    };
+    expect(offeredModels([sonnet46, qwen], catalogue)).toEqual([sonnet46]);
+  });
+
+  it('adds nothing from the catalogue, even when it is empty', () => {
+    expect(offeredModels([], catalogue)).toEqual([]);
+  });
+
+  it('is only replaced while there is no answer', () => {
+    expect(offeredModels(undefined, catalogue)).toEqual([sonnet46, unflagged]);
+  });
+
+  it('reads the agent rows of /configure/models with who decided', () => {
+    const offered = readServerCatalogue({
+      source: 'ai-inference',
+      note: 'ai-inference at https://run1/api/ai-inference/v1 serves bedrock:us.anthropic.claude-sonnet-4-6.',
+      models: [
+        { id: 'bedrock:us.anthropic.claude-sonnet-4-6', available: true },
+        {
+          id: 'alibaba:qwen-max',
+          available: false,
+          reason: 'Not served by ai-inference',
+        },
+      ],
+    });
+    expect(offeredModels(offered, catalogue).map(m => m.id)).toEqual([
+      'bedrock:us.anthropic.claude-sonnet-4-6',
+    ]);
+    expect(offered[1].unavailableReason).toBe('Not served by ai-inference');
+  });
+});
+
+describe('the typed-decision models, read apart', () => {
+  // `/configure/models` on a runtime through ai-inference.
+  const payload = {
+    source: 'ai-inference',
+    note: 'ai-inference serves Sonnet and Qwen.',
+    models: [
+      { id: 'bedrock:us.anthropic.claude-sonnet-4-6', available: true },
+      { id: 'alibaba:qwen-max', available: true },
+    ],
+    decision_models: [
+      {
+        id: 'cloudflare:wrk/typesafe/jev',
+        name: 'Jev (Cloudflare Workers AI)',
+        available: true,
+        reason: null,
+      },
+    ],
+    decisions_note:
+      "Answers a decision's typed questions (yes or no, a choice, a score); agents do not chat with it.",
+  };
+
+  it('are never among the models a chat picks from', () => {
+    const offered = readServerCatalogue(payload);
+    expect(offered.map(m => m.id)).not.toContain('cloudflare:wrk/typesafe/jev');
+    expect(isOffered(offered, 'cloudflare:wrk/typesafe/jev')).toBe(false);
+    expect(initialModelId(offered, 'cloudflare:wrk/typesafe/jev')).toBe(
+      'bedrock:us.anthropic.claude-sonnet-4-6',
+    );
+  });
+
+  it('come with their sentence, and their reason when not usable', () => {
+    expect(readServerDecisions(payload)).toEqual({
+      models: [
+        {
+          id: 'cloudflare:wrk/typesafe/jev',
+          name: 'Jev (Cloudflare Workers AI)',
+          isAvailable: true,
+        },
+      ],
+      note: payload.decisions_note,
+    });
+    const waiting = readServerDecisions({
+      ...payload,
+      decision_models: [
+        {
+          id: 'cloudflare:wrk/typesafe/jev',
+          name: 'Jev (Cloudflare Workers AI)',
+          available: false,
+          reason: 'No ai-inference token',
+        },
+      ],
+    });
+    expect(waiting.models[0].isAvailable).toBe(false);
+    expect(waiting.models[0].unavailableReason).toBe('No ai-inference token');
+  });
+});
+
+describe('the Decisions group of an agent’s model menu', () => {
+  const jev: ModelConfig = {
+    id: 'cloudflare:wrk/typesafe/jev',
+    name: 'Jev (Cloudflare Workers AI)',
+    isAvailable: true,
+  };
+  const other: ModelConfig = { id: 'other:decider', name: 'Other' };
+  const config = {
+    decisionModels: [other, jev],
+    decisionsNote: 'Answers a decision’s typed questions.',
+  };
+  const decides = {
+    spec: 'jev:0.0.1',
+    name: 'Jev',
+    model: 'cloudflare:wrk/typesafe/jev',
+    modelName: 'Jev (Cloudflare Workers AI)',
+    questions: ['noul' as const],
+    maxQuestions: 10,
+    maxTextLength: 20000,
+  };
+
+  it('is not there for an agent whose spec names no decisions', () => {
+    expect(agentDecisionsGroup(config)).toBeUndefined();
+    expect(
+      agentDecisionsGroup({ ...config, agentDecisions: null }),
+    ).toBeUndefined();
+  });
+
+  it('lists the model the agent decides with, and names its decisions spec', () => {
+    expect(agentDecisionsGroup({ ...config, agentDecisions: decides })).toEqual(
+      {
+        models: [jev],
+        note: 'This agent decides with Jev (jev:0.0.1). Answers a decision’s typed questions.',
+      },
+    );
+  });
+
+  it('names the model all the same when ai-inference did not list it', () => {
+    expect(
+      agentDecisionsGroup({
+        ...config,
+        decisionModels: [other],
+        agentDecisions: decides,
+      })?.models,
+    ).toEqual([
+      {
+        id: 'cloudflare:wrk/typesafe/jev',
+        name: 'Jev (Cloudflare Workers AI)',
+        builtinTools: [],
+        isAvailable: false,
+      },
+    ]);
+  });
+});
+
+describe('the models a visitor without an account is offered', () => {
+  const offered = [
+    model('bedrock:us.anthropic.claude-sonnet-4-6'),
+    model('alibaba:qwen-max'),
+    model('openrouter:anthropic/claude-opus-5.5'),
+  ];
+
+  it('leaves OpenRouter Opus out for somebody signed out', () => {
+    expect(visitorsModels(offered, false).map(m => m.id)).toEqual([
+      'bedrock:us.anthropic.claude-sonnet-4-6',
+      'alibaba:qwen-max',
+    ]);
+  });
+
+  it('keeps every model for somebody signed in', () => {
+    expect(visitorsModels(offered, true)).toEqual(offered);
   });
 });

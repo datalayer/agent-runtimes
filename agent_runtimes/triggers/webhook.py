@@ -23,7 +23,7 @@ from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
-webhook_router = APIRouter(prefix="/agents", tags=["triggers"])
+webhook_router = APIRouter(prefix="/runtime-agents", tags=["triggers"])
 
 
 # --- Config ---
@@ -243,7 +243,7 @@ async def webhook_info(agent_id: str) -> WebhookInfo:
     trigger = _webhook_triggers.get(agent_id)
 
     return WebhookInfo(
-        webhook_url=f"/api/v1/agents/{agent_id}/webhook",
+        webhook_url=f"/api/v1/runtime-agents/{agent_id}/webhook",
         agent_id=agent_id,
         event_source=trigger.config.event_source if trigger else None,
         description=trigger.config.description if trigger else None,

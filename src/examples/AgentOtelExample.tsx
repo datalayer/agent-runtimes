@@ -44,9 +44,9 @@ import {
 import { useCoreStore } from '@datalayer/core';
 import { ThemedProvider } from './utils/themedProvider';
 import { AuthRequiredView } from './components';
-import { LoopEmbed } from '../loop';
+import { AgentEmbed } from '../agents';
 import { uniqueAgentId } from './utils/agentId';
-import { AgentOtelPlugin } from '../loop/plugins/agent-otel';
+import { AgentOtelPlugin } from '../agents/plugins/agent-otel';
 import { Protocol } from '../types';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 
@@ -62,7 +62,7 @@ const OTEL_URL_ENV: string = import.meta.env.VITE_DATALAYER_OTEL_URL ?? '';
 const DEFAULT_AGENT_PROTOCOL: Protocol = 'vercel-ai';
 
 /** Spec id this example always launches. */
-const AGENTSPEC_ID = 'example-otel';
+const AGENTSPEC_ID = 'telemetry-explorer';
 
 // ─── AgentLaunchPanel ──────────────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ const AgentLaunchPanel: React.FC<AgentLaunchPanelProps> = ({
 
     try {
       const transport: Protocol = DEFAULT_AGENT_PROTOCOL;
-      // The Loop creates the agent from the otel capacity plugin's blueprint
+      // The Agent workspace creates the agent from the otel capacity plugin's blueprint
       // once it mounts on this id; the launcher only picks the id.
       onConnected(uniqueAgentId(AGENTSPEC_ID), transport);
     } catch (e) {
@@ -106,7 +106,7 @@ const AgentLaunchPanel: React.FC<AgentLaunchPanelProps> = ({
     }
   }, [baseUrl, onConnected]);
 
-  // Auto-launch the example-otel agent on mount.
+  // Auto-launch the telemetry-explorer agent on mount.
   useEffect(() => {
     if (launchedRef.current || isConnected) return;
     launchedRef.current = true;
@@ -116,17 +116,15 @@ const AgentLaunchPanel: React.FC<AgentLaunchPanelProps> = ({
   if (isConnected) {
     return (
       <Box
-        sx={{
-          px: 3,
-          py: 2,
-          borderBottom: '1px solid',
-          borderColor: 'border.default',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2,
-          flexShrink: 0,
-          bg: 'success.subtle',
-        }}
+        px={3}
+        py={2}
+        borderBottom="1px solid"
+        borderColor="border.default"
+        display="flex"
+        alignItems="center"
+        gap={2}
+        flexShrink={0}
+        bg="success.subtle"
       >
         <PlugIcon size={14} />
         <Text sx={{ fontSize: 1, flex: 1, color: 'success.fg' }}>
@@ -147,24 +145,22 @@ const AgentLaunchPanel: React.FC<AgentLaunchPanelProps> = ({
 
   return (
     <Box
-      sx={{
-        px: 3,
-        py: 2,
-        borderBottom: '1px solid',
-        borderColor: 'border.default',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-        flexShrink: 0,
-        bg: 'canvas.default',
-      }}
+      px={3}
+      py={2}
+      borderBottom="1px solid"
+      borderColor="border.default"
+      display="flex"
+      flexDirection="column"
+      gap={2}
+      flexShrink={0}
+      bg="canvas.default"
     >
       <Text sx={{ fontSize: 0, fontWeight: 'bold', color: 'fg.muted' }}>
         AGENT
       </Text>
 
       {loading ? (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box display="flex" alignItems="center" gap={2}>
           <Spinner size="small" />
           <Text sx={{ fontSize: 1, color: 'fg.muted' }}>
             Launching {AGENTSPEC_ID}…
@@ -245,11 +241,11 @@ const AgentOtelExampleInner: React.FC<{
 
   // ── Agent state ─────────────────────────────────────────────────
   //
-  // The launch panel creates the `example-otel` agent and reports its id; the
-  // LoopEmbed below runs on the Local target pointed at that same id, so its
+  // The launch panel creates the `telemetry-explorer` agent and reports its id; the
+  // AgentEmbed below runs on the Local target pointed at that same id, so its
   // `ensureLocalAgent` finds the created agent and reuses it rather than
   // making a second one. The bespoke launcher and its Disconnect control are
-  // kept — the chat column is the shared loop now, everything around it is the
+  // kept — the chat column is the shared Agent now, everything around it is the
   // example's own.
   const [connectedAgentId, setConnectedAgentId] = useState<string | null>(null);
 
@@ -260,9 +256,12 @@ const AgentOtelExampleInner: React.FC<{
   const handleAgentDisconnected = useCallback(async () => {
     if (connectedAgentId) {
       try {
-        await fetch(`${agentBaseUrl}/api/v1/agents/${connectedAgentId}`, {
-          method: 'DELETE',
-        });
+        await fetch(
+          `${agentBaseUrl}/api/v1/runtime-agents/${connectedAgentId}`,
+          {
+            method: 'DELETE',
+          },
+        );
       } catch (e) {
         console.warn('[AgentOtelExample] Failed to delete agent:', e);
       }
@@ -274,14 +273,12 @@ const AgentOtelExampleInner: React.FC<{
 
   return (
     <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        overflow: 'hidden',
-        bg: 'canvas.default',
-        color: 'fg.default',
-      }}
+      display="flex"
+      flexDirection="column"
+      height="100%"
+      overflow="hidden"
+      bg="canvas.default"
+      color="fg.default"
     >
       {/* ── Header ── */}
       <OtelHeader
@@ -291,7 +288,7 @@ const AgentOtelExampleInner: React.FC<{
         showGenerateButtons
         showAccountControls={false}
         trailing={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box display="flex" alignItems="center" gap={2}>
             <TelescopeIcon size={16} />
             <Text sx={{ fontSize: 1, color: 'fg.muted' }}>{otelBaseUrl}</Text>
           </Box>
@@ -299,35 +296,24 @@ const AgentOtelExampleInner: React.FC<{
       />
 
       {/* ── Content row ─────────────────────────────────────────────── */}
-      <Box
-        sx={{
-          display: 'flex',
-          flex: 1,
-          minHeight: 0,
-          overflow: 'hidden',
-        }}
-      >
+      <Box display="flex" flex={1} minHeight={0} overflow="hidden">
         {/* ── Main OTEL area ──────────────────────────────────────── */}
         <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            flex: 1,
-            minWidth: 0,
-            overflow: 'hidden',
-          }}
+          display="flex"
+          flexDirection="column"
+          flex={1}
+          minWidth={0}
+          overflow="hidden"
         >
           {/* Tab bar */}
           <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              px: 2,
-              bg: 'canvas.default',
-              borderBottom: '1px solid',
-              borderColor: 'border.default',
-              flexShrink: 0,
-            }}
+            display="flex"
+            alignItems="center"
+            px={2}
+            bg="canvas.default"
+            borderBottom="1px solid"
+            borderColor="border.default"
+            flexShrink={0}
           >
             {(['dashboard', 'sql', 'system'] as OtelView[]).map(v => (
               <Box key={v} sx={TAB_SX(view === v)} onClick={() => setView(v)}>
@@ -339,14 +325,7 @@ const AgentOtelExampleInner: React.FC<{
           </Box>
 
           {/* View */}
-          <Box
-            sx={{
-              display: 'flex',
-              flex: 1,
-              minHeight: 0,
-              overflow: 'hidden',
-            }}
-          >
+          <Box display="flex" flex={1} minHeight={0} overflow="hidden">
             {view === 'dashboard' ? (
               <DashboardView
                 baseUrl={otelBaseUrl}
@@ -365,18 +344,16 @@ const AgentOtelExampleInner: React.FC<{
           </Box>
         </Box>
 
-        {/* ── Agent sidebar: the example's launcher over the shared loop ── */}
+        {/* ── Agent sidebar: the example's launcher over the shared Agent ── */}
         <Box
-          sx={{
-            width: 380,
-            flexShrink: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            borderLeft: '1px solid',
-            borderColor: 'border.default',
-            bg: 'canvas.default',
-            minHeight: 0,
-          }}
+          width={380}
+          flexShrink={0}
+          display="flex"
+          flexDirection="column"
+          borderLeft="1px solid"
+          borderColor="border.default"
+          bg="canvas.default"
+          minHeight={0}
         >
           {/* Agent launcher — kept verbatim, above the chat. */}
           <AgentLaunchPanel
@@ -386,12 +363,12 @@ const AgentOtelExampleInner: React.FC<{
             isConnected={!!connectedAgentId}
             connectedAgentName={connectedAgentId ?? undefined}
           />
-          {/* The conversation, as the shared loop. Local target on the
+          {/* The conversation, as the shared Agent. Local target on the
               launched agent id; the otel capacity plugin carries its spec and
               its telemetry openers. */}
-          <Box sx={{ flex: 1, minHeight: 0 }}>
+          <Box flex={1} minHeight={0}>
             {connectedAgentId ? (
-              <LoopEmbed
+              <AgentEmbed
                 key={connectedAgentId}
                 serverUrl={agentBaseUrl}
                 target="local"
@@ -402,16 +379,14 @@ const AgentOtelExampleInner: React.FC<{
               />
             ) : (
               <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  height: '100%',
-                  px: 3,
-                  color: 'fg.muted',
-                  fontSize: 1,
-                  textAlign: 'center',
-                }}
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+                height="100%"
+                px={3}
+                color="fg.muted"
+                fontSize={1}
+                textAlign="center"
               >
                 Connect an agent to start chatting about your traces, logs, and
                 metrics.

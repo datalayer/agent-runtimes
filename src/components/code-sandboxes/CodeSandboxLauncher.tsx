@@ -16,7 +16,7 @@ import {
   ToggleSwitch,
 } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Timer } from '@datalayer/primer-addons';
 import { useJupyterReactStore } from '@datalayer/jupyter-react';
 import { useNavigate } from '@datalayer/core/lib/hooks';
 import { NO_RUNTIME_AVAILABLE_LABEL } from '@datalayer/core/lib/i18n';
@@ -24,6 +24,7 @@ import type { IRemoteServicesManager } from '../../runtimes';
 import type { RunResponseError } from '@datalayer/core/lib/api/DatalayerApi';
 import type { ICodeSandboxSnapshot, IRuntimeDesc } from '../../models';
 import { isCodeSandboxProviderAvailable } from './codeSandboxProviders';
+import { launchFailureReason } from './launchFailure';
 import {
   CodeSandboxVariant,
   codeSandboxVariantOf,
@@ -56,7 +57,6 @@ import {
 import { createRuntime as createRuntimeRecord } from '../../runtimes/actions';
 import { createNotebook, sleep } from '@datalayer/core/lib/utils';
 import { Markdown } from '@datalayer/core/lib/components/display';
-import { Timer } from '@datalayer/core/lib/components/progress';
 import { FlashClosable } from '@datalayer/core/lib/components/flashes';
 import {
   creditsLimitFor,
@@ -146,7 +146,7 @@ export interface ICodeSandboxLauncherProps {
    * ABSOLUTE, always: a relative route resolves against the CURRENT
    * location — opened from `/…/code-sandboxes`, `usage` landed on
    * `code-sandboxes/usage` and a `:sandboxId` route swallowed it as a
-   * sandbox called "usage". The default is the web application's `/plans`
+   * sandbox called "usage". The default is the web agent's `/plans`
    * (which redirects to the plan overview); a nested surface passes its
    * own (e.g. `/datalayer/jupyter-kernels/usage/plans`).
    */
@@ -162,7 +162,7 @@ export interface ICodeSandboxLauncherProps {
    * publication, as the Library page that sent the reader here names it.
    * Nobody's listing holds another account's environment, so it is read from
    * the publication, offered under *Library* and priced by the rate the
-   * publication carries (D-12, E2-19).
+   * publication carries.
    */
   libraryVersionUid?: string;
 }
@@ -206,8 +206,8 @@ export function CodeSandboxLauncher(
   );
   const listed = manager.environments.get();
   /*
-   * A publication somebody else owns, which no listing of the viewer's holds
-   * (D-12, E2-19): read by its version uid, offered under *Library* beside
+   * A publication somebody else owns, which no listing of the viewer's holds:
+   * read by its version uid, offered under *Library* beside
    * the rest, priced by the rate the publication carries, and selected below,
    * since it is what the reader came here to launch.
    */
@@ -268,7 +268,7 @@ export function CodeSandboxLauncher(
     /*
      * ...and only inside JupyterLab.
      *
-     * The rule cuts both ways: the web application talks to no Jupyter Server
+     * The rule cuts both ways: the web agent talks to no Jupyter Server
      * of its own, so a kernelspec of one is not something it can start — the
      * entries read as choices that lead nowhere.
      */
@@ -301,7 +301,7 @@ export function CodeSandboxLauncher(
    * The environments come through `codeSandboxEnvironments`, so they read
    * here exactly as they read in the picker: grouped as yours, your
    * organizations' and the platform's, with the version and size class each
-   * runs, and disabled where there is nothing built to launch (E1-19).
+   * runs, and disabled where there is nothing built to launch.
    */
   const environmentOptions = useMemo(
     (): ICodeSandboxEnvironmentOption[] => [
@@ -488,7 +488,7 @@ export function CodeSandboxLauncher(
        * A user environment's entry says "v3", and sending that pins it: a
        * promotion made while this dialog was open cannot change what the
        * person accepted. A platform environment has no version, and the
-       * request is then the one it has always been (PLAN_ENV.md, E1-19).
+       * request is then the one it has always been.
        */
       const environmentVersion = spec
         ? codeSandboxEnvironmentVersion(spec)
@@ -582,7 +582,18 @@ export function CodeSandboxLauncher(
             // Close the connection as we are not using it.
             connection.dispose();
           } catch (error) {
-            let msg = <Text>Failed to create the remote runtime…</Text>;
+            /*
+             * Saying what failed, not only that it did: the bare sentence
+             * stood over a launch the browser had cut while the platform
+             * created the runtime, and nothing told the two apart.
+             */
+            const reason = launchFailureReason(error);
+            let msg = (
+              <Text>
+                Failed to create the remote runtime
+                {reason ? `: ${reason}` : '…'}
+              </Text>
+            );
             let level: 'danger' | 'warning' = 'danger';
             let retry = false;
             if ((error as RunResponseError).response?.status === 503) {
@@ -617,7 +628,10 @@ export function CodeSandboxLauncher(
               );
             }
             setFlashLevel(level);
-            console.error(msg, error);
+            console.error(
+              `Failed to create the remote runtime of ${selection}.`,
+              error,
+            );
             setError(msg);
             if (retry) {
               await sleep(retryDelay);
@@ -744,7 +758,7 @@ export function CodeSandboxLauncher(
             can carry.
           */}
           {/*
-            The one environment control of the application, shared with the
+            The one environment control of the agent, shared with the
             picker: the trigger reads like the rows, name left and labels
             right, and neither place can drift from the other.
           */}
@@ -768,7 +782,7 @@ export function CodeSandboxLauncher(
                 </Box>
               ) : sanitizer ? (
                 // The description of an environment carries markup. With no
-                // parser to render it, the sanitizer of the application is
+                // parser to render it, the sanitizer of the agent is
                 // enough to show it as what it is rather than as its tags.
                 <Box
                   sx={{ img: { maxWidth: '100%' } }}

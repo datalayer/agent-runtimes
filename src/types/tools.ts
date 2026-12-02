@@ -6,7 +6,8 @@
 /**
  * Runtime binding metadata for a tool implementation.
  */
-export interface ToolRuntimeSpec {
+import type { UiChoice } from './agentspecs';
+export interface BackendToolRuntimeSpec {
   /** Implementation language */
   language: 'python' | 'typescript';
   /** Module/package containing the implementation */
@@ -18,7 +19,12 @@ export interface ToolRuntimeSpec {
 /**
  * Specification for a runtime tool.
  */
-export interface ToolSpec {
+export interface BackendToolSpec {
+  /**
+   * The UI plugins it brings to the chat that uses it (agentspecs 0.0.196):
+   * injected after the agent's own while it is in use (`agents/agentUiPlugins`).
+   */
+  ui?: UiChoice[];
   /** Unique tool identifier */
   id: string;
   /** Version */
@@ -38,10 +44,15 @@ export interface ToolSpec {
   /** Whether tool requires human approval before execution */
   requiresApproval?: boolean;
   /** Runtime binding metadata */
-  runtime: ToolRuntimeSpec;
-  /** Icon identifier */
+  runtime: BackendToolRuntimeSpec;
+  /**
+   * The accounts the person links in Settings that set it up, one of them
+   * enough (`x`, `bluesky`; agentspecs 0.0.189): no secret is pasted for it.
+   */
+  linkedAccounts?: string[];
+  /** The icon, `<package>:<name>` — `@datalayer/icons-react:odoo` (agentspecs.marks; see `SpecMark`) */
   icon?: string;
-  /** Emoji identifier */
+  /** Drawn where there is no icon */
   emoji?: string;
 }
 
@@ -86,9 +97,15 @@ export interface FrontendToolSpec {
    * read and edit a notebook but must never delete from it.
    */
   toolset: string | string[];
-  /** Icon identifier */
+  /**
+   * The tools of the set that stream: called once,
+   * each keeps pushing events the harness tells the model as turns it did
+   * not ask for — an arena's `arena_watch`.
+   */
+  streams?: string[];
+  /** The icon, `<package>:<name>` — `@datalayer/icons-react:odoo` (agentspecs.marks; see `SpecMark`) */
   icon?: string;
-  /** Emoji identifier */
+  /** Drawn where there is no icon */
   emoji?: string;
 }
 
@@ -159,6 +176,32 @@ export interface ToolRenderAndWaitProps<
 }
 
 /**
+ * One event a streaming frontend tool pushes: where it comes from, when, and
+ * the state in words a model acts on beside the data.
+ */
+export interface ToolStreamEvent {
+  /** What pushed it: the arena's id, `arena-pong`. */
+  source: string;
+  /** The source's own clock, when it has one: the arena's tick. */
+  tick?: number;
+  /** When it was pushed, as a time in milliseconds. */
+  at: number;
+  /** The state, in words a model acts on. */
+  says: string;
+  /** The state, as data. */
+  state?: unknown;
+}
+
+/**
+ * What the chat says of a frontend tool's call besides its arguments: the
+ * conversation it is part of, by a key unique to the chat's workspace and
+ * thread (`agents/pageTools/conversationScope`). Absent outside a workspace.
+ */
+export type FrontendToolCallContext = {
+  conversation?: string;
+};
+
+/**
  * Frontend tool definition (compatible with CopilotKit useFrontendTool)
  */
 export interface FrontendToolDefinition<
@@ -185,9 +228,39 @@ export interface FrontendToolDefinition<
 
   /**
    * Handler function for frontend execution
-   * Required when location is 'frontend' (default)
+   * Required when location is 'frontend' (default). The chat that runs it
+   * may say which conversation the call is part of (`context`), for a tool
+   * whose state is the conversation's (the page's document and notebook).
    */
-  handler?: (args: TArgs) => Promise<TResult>;
+  handler?: (
+    args: TArgs,
+    context?: FrontendToolCallContext,
+  ) => Promise<TResult>;
+
+  /**
+   * Whether the tool streams: its call returns at once, *subscribed*, and
+   * the page keeps pushing events through `subscribe` until the
+   * subscription ends. The harness tells the model each event as a turn it
+   * did not ask for (an arena says where the ball is rather than waiting to
+   * be asked).
+   */
+  streams?: boolean;
+
+  /**
+   * For a streaming tool: start pushing events for a call, and return how
+   * to stop. Required when `streams` is set.
+   */
+  subscribe?: (
+    args: TArgs,
+    push: (event: ToolStreamEvent) => void,
+  ) => Promise<() => void> | (() => void);
+
+  /**
+   * What its card says in place of its arguments' summary, from what it
+   * returned (`on analysis.ipynb`, the file a host's editor tool ran on);
+   * `undefined` keeps the arguments' summary. Asked only once it returned.
+   */
+  summaryOf?: (args: TArgs, result: TResult) => string | undefined;
 
   /**
    * Optional render function for custom UI during execution

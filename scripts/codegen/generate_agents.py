@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import yaml
-from compose import resolve_spec  # noqa: E402  (sibling module, same folder)
+from agentspecs_clone import import_from_clone  # noqa: E402
+from generate_decisions import apply_agent_decisions
 from versioning import (
     ensure_spec_version,
     split_spec_ref,
@@ -49,10 +50,7 @@ def _fmt_ts_literal(value: Any) -> str:
 def _suggestion_fields(item: Any) -> dict[str, Any]:
     """A suggestion's fields, from either shape it may be written in.
 
-    A bare string is still read as a suggestion with no marks. Specs were all
-    migrated to the mapping form, so nothing in the catalogue takes this path —
-    it is here so a hand-written spec, or one restored from an older branch,
-    generates rather than crashing the build with an attribute error.
+    A bare string is a suggestion with no marks.
     """
     if isinstance(item, str):
         return {"text": item}
@@ -234,6 +232,30 @@ def load_fragments(specs_dir: Path) -> List[Dict[str, Any]]:
     return fragments
 
 
+def refuse_tools_field(spec: Dict[str, Any], path: Path) -> None:
+    """Refuse an agent spec that still says `tools` (it is `backend_tools` now) or
+    `ui_plugin` (it is `ui` now).
+    """
+    if "ui_plugin" in spec:
+        raise SystemExit(
+            f"Error: {path} says `ui_plugin`: the field is `ui`, one of agentspecs/ui"
+        )
+    ui = spec.get("ui")
+    if ui is not None and (
+        not isinstance(ui, list)
+        or not all(isinstance(choice, dict) and "plugin" in choice for choice in ui)
+    ):
+        raise SystemExit(
+            f"Error: {path} says `ui: {ui!r}`: `ui` lists UI plugins, each "
+            "`{plugin, renderer}` (R8); a renderer is said as a plugin's `renderer`"
+        )
+    if "tools" in spec:
+        raise SystemExit(
+            f"Error: {path} says `tools`: the field is `backend_tools` — the tools "
+            "that run on the runtime, as `frontend_tools` are those that run on the page"
+        )
+
+
 def load_yaml_specs(specs_dir: Path) -> List[tuple[str, Dict[str, Any]]]:
     """
     Load all YAML agent specifications from directory and subdirectories.
@@ -254,6 +276,7 @@ def load_yaml_specs(specs_dir: Path) -> List[tuple[str, Dict[str, Any]]]:
             spec = yaml.safe_load(f)
             if spec:  # Skip empty files
                 ensure_spec_version(spec)
+                refuse_tools_field(spec, yaml_file)
                 specs.append(("", spec))
 
     # Then, load specs from subdirectories (one level deep)
@@ -264,19 +287,324 @@ def load_yaml_specs(specs_dir: Path) -> List[tuple[str, Dict[str, Any]]]:
                     spec = yaml.safe_load(f)
                     if spec:  # Skip empty files
                         ensure_spec_version(spec)
+                        refuse_tools_field(spec, yaml_file)
                         specs.append((subdir.name, spec))
 
     fragments = load_fragments(specs_dir)
     by_id = {str(spec.get("id")): spec for _, spec in specs if spec.get("id")}
     fragments_by_id = {str(f.get("id")): f for f in fragments if f.get("id")}
 
+    # agentspecs' own rules (`agentspecs.compose`), from the clone.
+    compose = import_from_clone(specs_dir, "compose")
     resolved: List[tuple[str, Dict[str, Any]]] = []
     for subfolder, spec in specs:
         if spec.get("extends") or spec.get("includes"):
-            spec = resolve_spec(spec, by_id, fragments_by_id)
-        resolved.append((subfolder, spec))
+            spec = without_inherited_optionals(
+                compose.resolve_spec(spec, by_id, fragments_by_id)
+            )
+        resolved.append((subfolder, run_view_of(spec)))
 
+    # Every agent as agentspecs reads it: its model, and what it names.
+    check_agents(specs_dir)
+    check_model_additionals(resolved, load_model_ids(specs_dir))
+    check_protocols(resolved, load_protocol_ids(specs_dir))
+    check_harnesses(resolved, load_harnesses(specs_dir))
+    check_runtime_engines(resolved, specs_dir)
+    check_identities(resolved, load_identity_ids(specs_dir))
+    # Decisions: an agent decides only when its spec names one; it brings `decide`.
+    apply_agent_decisions([spec for _, spec in resolved], specs_dir)
     return resolved
+
+
+def run_view_of(spec: Dict[str, Any]) -> Dict[str, Any]:
+    """An agent as its run view reads it: each MCP server it reaches by its ref.
+
+    An agent says an MCP server as a ref or as `{server, access, as, only}`
+    (how far, in whose name, which tools): the run view starts the server,
+    and the rules engine reads the rest from the catalogue
+    (`agent_runtimes.specs.catalogue`).
+    """
+    servers = [
+        str(entry["server"]) if isinstance(entry, dict) else str(entry)
+        for entry in spec.get("mcp_servers") or []
+        if not (isinstance(entry, str) and entry.startswith("!"))
+    ]
+    return {**spec, "mcp_servers": servers}
+
+
+def without_inherited_optionals(spec: Dict[str, Any]) -> Dict[str, Any]:
+    """An agent that extends another, without the optionals it no longer has.
+
+    An agent that replaces the MCP servers, skills or backend tools of the
+    agent it extends (`!replace`) inherits that agent's `optional` list as
+    well: what it no longer names is not optional for it, it is gone.
+    """
+    optional = spec.get("optional")
+    if not isinstance(optional, dict):
+        return spec
+    base = lambda ref: str(  # noqa: E731
+        ref["server"] if isinstance(ref, dict) else ref
+    ).split(":")[0]
+    kept: Dict[str, Any] = dict(optional)
+    for key in ("mcp_servers", "skills", "backend_tools"):
+        own = {base(ref) for ref in spec.get(key) or []}
+        if optional.get(key):
+            kept[key] = [ref for ref in optional[key] if base(ref) in own]
+    named = {
+        base(ref)
+        for key in ("mcp_servers", "skills", "backend_tools")
+        for ref in kept.get(key) or []
+    }
+    kept["at_least_one"] = [
+        group
+        for group in (
+            [ref for ref in group if base(ref) in named]
+            for group in optional.get("at_least_one") or []
+        )
+        if group
+    ]
+    return {**spec, "optional": kept}
+
+
+def check_agents(specs_dir: Path) -> None:
+    """Refuse the catalogue when agentspecs refuses an agent of it (`agent_problems`)."""
+    agents = import_from_clone(specs_dir, "agents")
+    try:
+        loaded = agents.load_agents(specs_dir)
+    except ValueError as refused:
+        raise SystemExit(f"Error: {refused}") from None
+    problems = [
+        f"{identity}: {problem}"
+        for identity in sorted(loaded)
+        for problem in agents.agent_problems(agents.resolve_agent(loaded[identity]))
+    ]
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+def voice_of(spec: Dict[str, Any]) -> Dict[str, Any] | None:
+    """An agent's voice with every field said; None when unsaid."""
+    if not spec.get("voice"):
+        return None
+    from agentspecs.agents import AgentVoice
+
+    return AgentVoice(**spec["voice"]).model_dump(mode="json")
+
+
+def load_protocol_ids(specs_dir: Path) -> set[str]:
+    """Every id of the protocols catalogue (`agentspecs/protocols`)."""
+    ids: set[str] = set()
+    for yaml_file in sorted((specs_dir.parent / "protocols").glob("*.yaml")):
+        protocol = yaml.safe_load(yaml_file.read_text()) or {}
+        if protocol.get("id"):
+            ids.add(str(protocol["id"]))
+    return ids
+
+
+def load_identity_ids(specs_dir: Path) -> set[str]:
+    """Every id of the identities catalogue (`agentspecs/identities`)."""
+    ids: set[str] = set()
+    for yaml_file in sorted((specs_dir.parent / "identities").glob("*.yaml")):
+        identity = yaml.safe_load(yaml_file.read_text()) or {}
+        if identity.get("id"):
+            ids.add(str(identity["id"]))
+    return ids
+
+
+def check_identities(
+    specs: List[tuple[str, Dict[str, Any]]], identity_ids: set[str]
+) -> None:
+    """Refuse an agent that names no identity, or one the identities catalogue does not hold."""
+    problems = []
+    for _, spec in specs:
+        said = spec.get("identity")
+        if not said:
+            if identity_ids:
+                problems.append(
+                    f"{spec.get('id')}: identity is required (who the agent acts as)"
+                )
+            continue
+        base, _, version = str(said).rpartition(":")
+        identity = base if base and "." in version else str(said)
+        if identity not in identity_ids:
+            problems.append(
+                f"{spec.get('id')}: identity names what the catalogue does not know: {said}"
+            )
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+def check_protocols(
+    specs: List[tuple[str, Dict[str, Any]]], protocol_ids: set[str]
+) -> None:
+    """Refuse an agent whose `protocols` is not a list of the catalogue's ids, each once."""
+    problems = []
+    for _, spec in specs:
+        said = spec.get("protocols")
+        if said is None:
+            continue
+        if not isinstance(said, list) or len(set(map(str, said))) != len(said):
+            problems.append(
+                f"{spec.get('id')}: protocols is a list of protocol ids, each once"
+            )
+            continue
+        unknown = [str(p) for p in said if str(p) not in protocol_ids]
+        if unknown:
+            problems.append(
+                f"{spec.get('id')}: protocols names what the catalogue does not know: {', '.join(unknown)}"
+            )
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+BUILTIN_HARNESSES = ("pydantic-ai", "vercel-ai")
+
+
+def load_harnesses(specs_dir: Path) -> dict[str, dict[str, Any]]:
+    """Every harness of the catalogue (`agentspecs/harnesses`), by id."""
+    harnesses: dict[str, dict[str, Any]] = {}
+    for yaml_file in sorted((specs_dir.parent / "harnesses").glob("*.yaml")):
+        if yaml_file.name == "register.yaml":
+            continue
+        harness = yaml.safe_load(yaml_file.read_text()) or {}
+        if harness.get("id"):
+            harnesses[str(harness["id"])] = harness
+    return harnesses
+
+
+def check_harnesses(
+    specs: List[tuple[str, Dict[str, Any]]], harnesses: dict[str, dict[str, Any]]
+) -> None:
+    """Refuse an agent naming a harness the catalogue does not know, or asking what it cannot honour."""
+    problems = []
+    for _, spec in specs:
+        harness_id = str(spec.get("harness") or BUILTIN_HARNESSES[0])
+        if harness_id in BUILTIN_HARNESSES:
+            continue
+        harness = harnesses.get(harness_id)
+        if harness is None:
+            problems.append(
+                f"{spec.get('id')}: there is no harness named {harness_id!r}: one of "
+                f"{', '.join([*BUILTIN_HARNESSES, *sorted(harnesses)])}"
+            )
+            continue
+        if harness_id == "custom":
+            problems.append(
+                f"{spec.get('id')}: the harness 'custom' names no command: an organization's "
+                "own harness spec names it"
+            )
+            continue
+        honours = harness.get("honours") or {}
+        if spec.get("model") and not honours.get("model"):
+            problems.append(
+                f"{spec.get('id')}: the harness {harness_id!r} does not take a model"
+            )
+        if spec.get("subagents") and not honours.get("subagents"):
+            problems.append(
+                f"{spec.get('id')}: the harness {harness_id!r} has its own subagents"
+            )
+        if spec.get("skills") and (harness.get("skills") or {}).get("format") == "none":
+            problems.append(
+                f"{spec.get('id')}: the harness {harness_id!r} reads no skills"
+            )
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+def check_runtime_engines(
+    specs: List[tuple[str, Dict[str, Any]]], specs_dir: Path
+) -> None:
+    """Refuse an agent that names no runtime engine, an unknown one, or one that cannot run its harness."""
+    engines = import_from_clone(specs_dir, "runtime_engines")
+    problems = [
+        problem
+        for _, spec in specs
+        for problem in engines.agent_runtime_engine_problems(spec)
+    ]
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+def runtime_engine_of(spec: Dict[str, Any]) -> str:
+    """The spec's `runtime_engine`: every spec states it (`check_runtime_engines`)."""
+    engine = spec.get("runtime_engine")
+    if not engine:
+        raise SystemExit(f"{spec.get('id')}: names no runtime_engine")
+    return str(engine)
+
+
+def load_model_ids(specs_dir: Path) -> set[str]:
+    """Every id of the models catalogue."""
+    ids: set[str] = set()
+    for yaml_file in sorted((specs_dir.parent / "models").glob("*.yaml")):
+        with open(yaml_file, "r") as f:
+            model = yaml.safe_load(f) or {}
+        if model.get("id"):
+            ids.add(str(model["id"]))
+    return ids
+
+
+def check_model_additionals(
+    specs: List[tuple[str, Dict[str, Any]]], model_ids: set[str]
+) -> None:
+    """Refuse an agent whose `model_additionals` names a model the catalogue does not know."""
+    problems = []
+    for _, spec in specs:
+        additionals = spec.get("model_additionals")
+        if additionals is None:
+            continue
+        if not isinstance(additionals, list):
+            problems.append(f"{spec.get('id')}: model_additionals is not a list")
+            continue
+        unknown = [str(m) for m in additionals if str(m) not in model_ids]
+        if unknown:
+            problems.append(
+                f"{spec.get('id')}: model_additionals names models the catalogue "
+                f"does not know: {', '.join(unknown)}"
+            )
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+def optional_of(spec: Dict[str, Any]) -> Dict[str, Any] | None:
+    """What an agent starts without, by id without version.
+
+    Refuses an entry that is not among the agent's own MCP servers, skills or
+    backend tools (a backend tool set up by a linked account, 0.0.189), and a
+    group naming what is not optional: the catalogue says it once. The backend
+    tools are said only when there are some, so the other agents read as before.
+    """
+    optional = spec.get("optional")
+    if optional is None:
+        return None
+    base = lambda ref: str(ref).split(":")[0]  # noqa: E731
+    servers = [base(ref) for ref in optional.get("mcp_servers") or []]
+    skills = [base(ref) for ref in optional.get("skills") or []]
+    tools = [base(ref) for ref in optional.get("backend_tools") or []]
+    own_servers = {base(ref) for ref in spec.get("mcp_servers") or []}
+    own_skills = {base(ref) for ref in spec.get("skills") or []}
+    own_tools = {base(ref) for ref in spec.get("backend_tools") or []}
+    agent = spec.get("id")
+    for kind, named, own in (
+        ("MCP server", servers, own_servers),
+        ("skill", skills, own_skills),
+        ("backend tool", tools, own_tools),
+    ):
+        for ref in named:
+            if ref not in own:
+                raise SystemExit(f"{agent}: optional {kind} {ref} is not its own")
+    groups = [
+        [base(ref) for ref in group] for group in optional.get("at_least_one") or []
+    ]
+    for group in groups:
+        for ref in group:
+            if ref not in servers and ref not in skills and ref not in tools:
+                raise SystemExit(f"{agent}: {ref} in at_least_one is not optional")
+    said: Dict[str, Any] = {"mcp_servers": servers, "skills": skills}
+    if tools:
+        said["backend_tools"] = tools
+    said["at_least_one"] = groups
+    return said
 
 
 def generate_python_code(specs: List[tuple[str, Dict[str, Any]]]) -> str:
@@ -364,7 +692,8 @@ from agent_runtimes.types import (
                 for skill in spec.get("skills", [])
             ]
             tool_refs = [
-                versioned_ref(*split_spec_ref(tool)) for tool in spec.get("tools", [])
+                versioned_ref(*split_spec_ref(tool))
+                for tool in spec.get("backend_tools", [])
             ]
             frontend_tool_refs = [
                 versioned_ref(*split_spec_ref(ft))
@@ -375,6 +704,14 @@ from agent_runtimes.types import (
                 f"    frontend_render_tools={_fmt_py_literal(frontend_render_tools)},\n"
                 if frontend_render_tools
                 else ""
+            )
+
+            # How it presents itself: its tagline and its Markdown document,
+            # written only for an agent that says them.
+            presentation_py_lines = "".join(
+                f"    {key}={_fmt_py_literal(str(spec[key]).strip())},\n"
+                for key in ("tagline", "presentation")
+                if spec.get(key)
             )
 
             # Format optional fields
@@ -423,6 +760,22 @@ from agent_runtimes.types import (
             # Model field
             model_id = spec.get("model")
             model_str = f'"{model_id}"' if model_id else "None"
+            model_additionals = spec.get("model_additionals") or []
+            model_additionals_py_line = (
+                f"    model_additionals={_fmt_list(model_additionals)},\n"
+                if model_additionals
+                else ""
+            )
+            optional = optional_of(spec)
+            optional_py_line = (
+                f"    optional={_fmt_py_literal(optional)},\n" if optional else ""
+            )
+            voice = voice_of(spec)
+            voice_py_line = (
+                f"    voice={_fmt_py_literal(voice)},\n" if voice is not None else ""
+            )
+            identity_val = spec.get("identity")
+            voice_py_line += f'    identity="{identity_val}",\n' if identity_val else ""
             inference_provider = spec.get("inference_provider")
             inference_provider_str = (
                 f'"{inference_provider}"' if inference_provider else "None"
@@ -443,6 +796,7 @@ from agent_runtimes.types import (
             # and a spec that says nothing is run by the server-side harness
             # that has always run it.
             harness = spec.get("harness") or "pydantic-ai"
+            runtime_engine = runtime_engine_of(spec)
 
             # New flow-level fields
             goal_raw = spec.get("goal")
@@ -452,12 +806,11 @@ from agent_runtimes.types import (
                 else None
             )
             goal_str = _fmt_py_literal(goal_clean)
-            protocol_val = spec.get("protocol")
-            protocol_str = f'"{protocol_val}"' if protocol_val else "None"
+            transport_val = spec.get("transport")
+            transport_str = f'"{transport_val}"' if transport_val else "None"
             delegable_str = _fmt_py_delegable(spec.get("delegable", []))
-            ui_ext = spec.get("ui_plugin") or spec.get("ui_extension")
-            ui_ext_str = f'"{ui_ext}"' if ui_ext else "None"
-            trigger_val = spec.get("trigger")
+            ui_str = _fmt_py_literal(list(spec.get("ui") or []))
+            triggers_val = list(spec.get("triggers") or [])
             model_cfg = spec.get("model_config")
             mcp_srv_tools = spec.get("mcp_server_tools")
             guardrails_val = spec.get("guardrails")
@@ -468,9 +821,11 @@ from agent_runtimes.types import (
             checkpoints_val = spec.get("checkpoints")
             auth_policy = spec.get("authorization_policy")
             auth_policy_str = f'"{auth_policy}"' if auth_policy is not None else "None"
-            notifs = spec.get("notifications")
+            notifs = spec.get("notification_addresses")
             memory_val = spec.get("memory")
             memory_str = f'"{memory_val}"' if memory_val else "None"
+            decider_val = spec.get("decider")
+            decider_str = f'"{decider_val}"' if decider_val else "None"
             pre_hooks_val = spec.get("pre_hooks")
             post_hooks_val = spec.get("post_hooks")
             tool_hooks_val = spec.get("tool_hooks")
@@ -513,10 +868,9 @@ from agent_runtimes.types import (
                     sa_items.append("SubAgentspecConfig(" + ", ".join(sa_fields) + ")")
                 sa_list_str = "[" + ", ".join(sa_items) + "]"
 
-                # The specs are written in camelCase (`includeGeneralPurpose`),
-                # matching the TypeScript aliases, but only snake_case was read
-                # here — so `maxNestingDepth: 2` in a YAML silently generated
-                # the default of 0. Accept both spellings.
+                # The specs write these options in camelCase
+                # (`includeGeneralPurpose`), as the TypeScript does, or in
+                # snake_case.
                 def _subagents_option(snake: str) -> Any:
                     camel = "".join(
                         part if index == 0 else part.capitalize()
@@ -542,33 +896,37 @@ from agent_runtimes.types import (
     id="{full_agent_id}",
     version="{version}",
                 name="{display_name}",
+    kind="{spec.get("kind") or "chat"}",
     description="{description}",
     tags={_fmt_list(spec.get("tags", []))},
     domain={f'"{domain_value}"' if domain_value else "None"},
     enabled={spec.get("enabled", True)},
-    model={model_str},
-    inference_provider={inference_provider_str},
+    listed={spec.get("listed", True)},
+{optional_py_line}    model={model_str},
+{model_additionals_py_line}    inference_provider={inference_provider_str},
     mcp_servers=[{mcp_servers_str}],
     skills={_fmt_list(skill_refs)},
-    tools={_fmt_list(tool_refs)},
+    backend_tools={_fmt_list(tool_refs)},
 {disable_tool_approvals_line}    frontend_tools={_fmt_list(frontend_tool_refs)},
 {frontend_render_tools_py_line}    environment_name="{spec.get("environment_name", "ai-agents-env")}",
     icon={icon},
     emoji={emoji},
     color={color},
-    suggestions={suggestions_str},
+{presentation_py_lines}    suggestions={suggestions_str},
     welcome_message="{welcome}",
     welcome_notebook={f'"{welcome_notebook}"' if welcome_notebook else "None"},
     welcome_document={f'"{welcome_document}"' if welcome_document else "None"},
     sandbox_variant={sandbox_variant_str},
     harness="{harness}",
+    runtime_engine="{runtime_engine}",
     system_prompt={system_prompt_str},
     system_prompt_codemode_addons={system_prompt_codemode_addons_str},
     goal={goal_str},
     delegable={delegable_str},
-    protocol={protocol_str},
-    ui_plugin={ui_ext_str},
-    trigger={_fmt_py_literal(trigger_val)},
+    transport={transport_str},
+    ui={ui_str},
+    protocols={_fmt_list([str(p) for p in spec.get("protocols") or []])},
+    triggers={_fmt_py_literal(triggers_val)},
     model_configuration={_fmt_py_literal(model_cfg)},
     mcp_server_tools={_fmt_py_literal(mcp_srv_tools)},
     guardrails={_fmt_py_literal(guardrails_val)},
@@ -578,14 +936,16 @@ from agent_runtimes.types import (
     advanced={_fmt_py_literal(advanced_val)},
     checkpoints={_fmt_py_literal(checkpoints_val)},
     authorization_policy={auth_policy_str},
-    notifications={_fmt_py_literal(notifs)},
+    policy={_fmt_py_literal(spec.get("policy"))},
+    notification_addresses={_fmt_py_literal(notifs)},
     memory={memory_str},
+    decider={decider_str},
     pre_hooks={_fmt_py_literal(pre_hooks_val)},
     post_hooks={_fmt_py_literal(post_hooks_val)},
     tool_hooks={_fmt_py_literal(tool_hooks_val)},
     parameters={_fmt_py_literal(parameters_val)},
     subagents={subagents_str},
-)
+{voice_py_line})
 
 '''
 
@@ -699,7 +1059,7 @@ def generate_typescript_code(
             used_mcp_servers.add(versioned_ref(*split_spec_ref(server)))
         for skill in spec.get("skills", []):
             used_skills.add(versioned_ref(*split_spec_ref(skill)))
-        for tool in spec.get("tools", []):
+        for tool in spec.get("backend_tools", []):
             used_tools.add(versioned_ref(*split_spec_ref(tool)))
         for ft in spec.get("frontend_tools", []):
             used_frontend_tools.add(versioned_ref(*split_spec_ref(ft)))
@@ -745,7 +1105,7 @@ def generate_typescript_code(
         if tref in used_tools:
             const_name = (
                 tid.upper().replace("-", "_")
-                + "_TOOL_SPEC"
+                + "_BACKEND_TOOL_SPEC"
                 + version_suffix(spec["version"])
             )
             tool_imports.append(const_name)
@@ -789,7 +1149,7 @@ def generate_typescript_code(
     types_import_path = "../../types" if is_root_layout else "../../../types"
     mcp_import_path = "../mcpServers" if is_root_layout else "../../mcpServers"
     skills_import_path = "../skills" if is_root_layout else "../../skills"
-    tools_import_path = "../tools" if is_root_layout else "../../tools"
+    tools_import_path = "../backendTools" if is_root_layout else "../../backendTools"
     frontend_tools_import_path = (
         "../frontendTools" if is_root_layout else "../../frontendTools"
     )
@@ -811,6 +1171,9 @@ def generate_typescript_code(
 import type { Agentspec } from '"""
     code += types_import_path
     code += """';
+import { isAgentspecComponentOptional } from '"""
+    code += types_import_path
+    code += """/agentspecs';
 """
 
     # Only add MCP server imports if needed
@@ -880,6 +1243,8 @@ function toAgentSkillSpec(skill: SkillSpec) {
         tags: skill.tags,
         enabled: skill.enabled,
         requiredEnvVars: skill.requiredEnvVars,
+        icon: skill.icon,
+        emoji: skill.emoji,
     };
 }
 """
@@ -888,7 +1253,7 @@ function toAgentSkillSpec(skill: SkillSpec) {
     if has_tools:
         code += """
 /**
- * Map tool IDs to ToolSpec objects.
+ * Map backend tool IDs to BackendToolSpec objects.
  */
 const TOOL_MAP: Record<string, any> = {
 """
@@ -978,9 +1343,10 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
             else:
                 skills_str = ""
 
-            # Get tools - resolve to ToolSpec via TOOL_MAP
+            # Get backend tools - resolve to BackendToolSpec via TOOL_MAP
             tool_ids_list = [
-                versioned_ref(*split_spec_ref(sid)) for sid in spec.get("tools", [])
+                versioned_ref(*split_spec_ref(sid))
+                for sid in spec.get("backend_tools", [])
             ]
             if has_tools and tool_ids_list:
                 tools_str = ", ".join(f"TOOL_MAP['{tid}']" for tid in tool_ids_list)
@@ -1017,6 +1383,13 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
             suggestions = spec.get("suggestions", [])
             suggestions_str = _fmt_ts_suggestions(suggestions)
 
+            # How it presents itself, written only for an agent that says it.
+            presentation_ts_lines = "".join(
+                f"    {key}: {_fmt_ts_literal(str(spec[key]).strip())},\n"
+                for key in ("tagline", "presentation")
+                if spec.get(key)
+            )
+
             # Format optional fields
             icon = f"'{spec.get('icon')}'" if spec.get("icon") else "undefined"
             emoji = f"'{spec.get('emoji')}'" if spec.get("emoji") else "undefined"
@@ -1045,6 +1418,39 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
             # Model field
             model_id = spec.get("model")
             model_ts = f"'{model_id}'" if model_id else "undefined"
+            model_additionals = spec.get("model_additionals") or []
+            model_additionals_ts_line = (
+                f"    modelAdditionals: {_fmt_ts_literal(model_additionals)},\n"
+                if model_additionals
+                else ""
+            )
+            optional = optional_of(spec)
+            optional_ts_line = (
+                "    optional: "
+                + _fmt_ts_literal(
+                    {
+                        "mcpServers": optional["mcp_servers"],
+                        "skills": optional["skills"],
+                        **(
+                            {"backendTools": optional["backend_tools"]}
+                            if optional.get("backend_tools")
+                            else {}
+                        ),
+                        "atLeastOne": optional["at_least_one"],
+                    }
+                )
+                + ",\n"
+                if optional
+                else ""
+            )
+            voice = voice_of(spec)
+            voice_ts_line = (
+                f"    voice: {_fmt_ts_literal(voice)},\n" if voice is not None else ""
+            )
+            identity_val = spec.get("identity")
+            voice_ts_line += (
+                f"    identity: '{identity_val}',\n" if identity_val else ""
+            )
             inference_provider = spec.get("inference_provider")
             inference_provider_ts = (
                 f"'{inference_provider}'" if inference_provider else "undefined"
@@ -1064,6 +1470,7 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
                 f"'{sandbox_variant}'" if sandbox_variant else "undefined"
             )
             harness = spec.get("harness") or "pydantic-ai"
+            runtime_engine = runtime_engine_of(spec)
 
             # New flow-level fields
             goal_raw = spec.get("goal")
@@ -1072,12 +1479,11 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
                 if goal_raw
                 else "undefined"
             )
-            protocol_val = spec.get("protocol")
-            protocol_ts = f"'{protocol_val}'" if protocol_val else "undefined"
+            transport_val = spec.get("transport")
+            transport_ts = f"'{transport_val}'" if transport_val else "undefined"
             delegable_ts = _fmt_ts_delegable(spec.get("delegable", []))
-            ui_ext = spec.get("ui_plugin") or spec.get("ui_extension")
-            ui_ext_ts = f"'{ui_ext}'" if ui_ext else "undefined"
-            trigger_val = spec.get("trigger")
+            ui_ts = _fmt_ts_literal(list(spec.get("ui") or []))
+            triggers_val = list(spec.get("triggers") or [])
             model_cfg = spec.get("model_config")
             mcp_srv_tools = spec.get("mcp_server_tools")
             guardrails_val = spec.get("guardrails")
@@ -1090,9 +1496,11 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
             auth_policy_ts = (
                 f"'{auth_policy}'" if auth_policy is not None else "undefined"
             )
-            notifs = spec.get("notifications")
+            notifs = spec.get("notification_addresses")
             memory_val = spec.get("memory")
             memory_ts = f"'{memory_val}'" if memory_val else "undefined"
+            decider_val = spec.get("decider")
+            decider_ts = f"'{decider_val}'" if decider_val else "undefined"
             pre_hooks_val = spec.get("pre_hooks")
             post_hooks_val = spec.get("post_hooks")
             tool_hooks_val = spec.get("tool_hooks")
@@ -1111,32 +1519,36 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
     id: '{full_agent_id}',
     version: '{version}',
                 name: '{display_name}',
+    kind: '{spec.get("kind") or "chat"}',
     description: `{description}`,
     tags: {tags_str},
     domain: {domain_ts},
     enabled: {str(spec.get("enabled", True)).lower()},
-    model: {model_ts},
-{inference_provider_line}    mcpServers: [{mcp_servers_str}],
+    listed: {str(spec.get("listed", True)).lower()},
+{optional_ts_line}    model: {model_ts},
+{model_additionals_ts_line}{inference_provider_line}    mcpServers: [{mcp_servers_str}],
     skills: [{skills_str}].filter(Boolean) as SkillSpec[],
-    tools: [{tools_str}],
+    backendTools: [{tools_str}],
 {disable_tool_approvals_line}    frontendTools: [{frontend_tools_str}],
 {frontend_render_tools_ts_line}    environmentName: '{spec.get("environment_name", "ai-agents-env")}',
     icon: {icon},
     emoji: {emoji},
     color: {color},
-    suggestions: {suggestions_str},
+{presentation_ts_lines}    suggestions: {suggestions_str},
     welcomeMessage: {_fmt_ts_literal(welcome_message)},
     welcomeNotebook: {_fmt_ts_literal(welcome_notebook)},
     welcomeDocument: {_fmt_ts_literal(welcome_document)},
     sandboxVariant: {sandbox_variant_ts},
     harness: '{harness}',
+    runtimeEngine: '{runtime_engine}',
     systemPrompt: {f"`{system_prompt}`" if system_prompt else "undefined"},
     systemPromptCodemodeAddons: {f"`{system_prompt_codemode_addons}`" if system_prompt_codemode_addons else "undefined"},
     goal: {goal_ts},
     delegable: {delegable_ts},
-    protocol: {protocol_ts},
-    uiPlugin: {ui_ext_ts},
-    trigger: {_fmt_ts_literal(trigger_val)},
+    transport: {transport_ts},
+    ui: {ui_ts},
+    protocols: {_fmt_ts_literal([str(p) for p in spec.get("protocols") or []])},
+    triggers: {_fmt_ts_literal(triggers_val)},
     modelConfig: {_fmt_ts_literal(model_cfg)},
     mcpServerTools: {_fmt_ts_literal(mcp_srv_tools)},
     guardrails: {_fmt_ts_literal(guardrails_val)},
@@ -1146,14 +1558,16 @@ const FRONTEND_TOOL_MAP: Record<string, any> = {
     advanced: {_fmt_ts_literal(advanced_val)},
     checkpoints: {_fmt_ts_literal(checkpoints_val)},
     authorizationPolicy: {auth_policy_ts},
-    notifications: {_fmt_ts_literal(notifs)},
+    policy: {_fmt_ts_literal(spec.get("policy"))},
+    notificationAddresses: {_fmt_ts_literal(notifs)},
     memory: {memory_ts},
+    decider: {decider_ts},
     preHooks: {_fmt_ts_literal(pre_hooks_val)},
     postHooks: {_fmt_ts_literal(post_hooks_val)},
     toolHooks: {_fmt_ts_literal(tool_hooks_val)},
     parameters: {_fmt_ts_literal(parameters_val)},
     subagents: {subagents_ts},
-}};
+{voice_ts_line}}};
 
 """
 
@@ -1208,17 +1622,20 @@ export function listAgentspecs(prefix?: string): Agentspec[] {
  * Collect all required environment variables for an agent spec.
  *
  * Iterates over the spec's MCP servers and skills and returns the
- * deduplicated union of their `requiredEnvVars` arrays.
+ * deduplicated union of their `requiredEnvVars` arrays, without those of
+ * the servers and skills it starts without (`optional`).
  */
 export function getAgentspecRequiredEnvVars(spec: Agentspec): string[] {
   const vars = new Set<string>();
     const baseEnvVar = (v: string): string => v.split(':')[0] ?? v;
   for (const server of spec.mcpServers) {
+    if (isAgentspecComponentOptional(spec, 'mcpServer', server.id)) continue;
     for (const v of server.requiredEnvVars ?? []) {
             vars.add(baseEnvVar(v));
     }
   }
   for (const skill of spec.skills) {
+    if (isAgentspecComponentOptional(spec, 'skill', skill.id)) continue;
     for (const v of skill.requiredEnvVars ?? []) {
             vars.add(baseEnvVar(v));
     }
@@ -1291,7 +1708,7 @@ def generate_subfolder_structure(specs: List[tuple[str, Dict[str, Any]]], args):
     # Get MCP and skills specs directories
     mcp_specs_dir = args.specs_dir.parent / "mcp-servers"
     skills_specs_dir = args.specs_dir.parent / "skills"
-    tools_specs_dir = args.specs_dir.parent / "tools"
+    tools_specs_dir = args.specs_dir.parent / "backend-tools"
 
     # Determine base directories
     python_base = args.python_output.parent / "agents"
@@ -1463,6 +1880,7 @@ __all__ = ["AGENTSPECS", "get_agent_spec", "list_agentspecs"]
  */
 
 import type { Agentspec } from '../../types';
+import { isAgentspecComponentOptional } from '../../types/agentspecs';
 
 """
 
@@ -1520,16 +1938,19 @@ export function listAgentspecs(prefix?: string): Agentspec[] {
 }
 
 /**
- * Collect all required environment variables for an agent spec.
+ * Collect all required environment variables for an agent spec, without
+ * those of the servers and skills it starts without (`optional`).
  */
 export function getAgentspecRequiredEnvVars(spec: Agentspec): string[] {
   const vars = new Set<string>();
   for (const server of spec.mcpServers) {
+    if (isAgentspecComponentOptional(spec, 'mcpServer', server.id)) continue;
     for (const v of server.requiredEnvVars ?? []) {
       vars.add(v);
     }
   }
   for (const skill of spec.skills) {
+    if (isAgentspecComponentOptional(spec, 'skill', skill.id)) continue;
     for (const v of skill.requiredEnvVars ?? []) {
       vars.add(v);
     }
@@ -1542,6 +1963,77 @@ export function getAgentspecRequiredEnvVars(spec: Agentspec): string[] {
         f.write(typescript_index_content)
 
     print(f"✓ Generated {len(specs_by_folder)} subfolder(s)")
+
+
+def generate_presentations_typescript_code(
+    specs: List[tuple[str, Dict[str, Any]]],
+) -> str:
+    """The agents that present themselves, without the catalogue.
+
+    A page that only names an agent (a tab, a card, a slide) reads its name,
+    its emoji, its tagline and its presentation here: a module of a few
+    kilobytes, where the catalogue of every agent is several hundred.
+    """
+    entries = []
+    for _folder, spec in sorted(specs, key=lambda item: item[1]["id"]):
+        if not spec.get("presentation") and not spec.get("tagline"):
+            continue
+        entry = {
+            "id": spec["id"],
+            "version": spec.get("version", "0.0.1"),
+            "name": spec.get("title", spec["name"]),
+            "emoji": spec.get("emoji") or "",
+            "description": " ".join(str(spec.get("description", "")).split()),
+            "tagline": str(spec.get("tagline") or "").strip(),
+            "presentation": str(spec.get("presentation") or "").strip(),
+        }
+        entries.append(
+            f"  {json.dumps(spec['id'])}: "
+            + json.dumps(entry, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+            + ","
+        )
+    body = "\n".join(entries)
+    return f"""/*
+ * Copyright (c) 2025-2026 Datalayer, Inc.
+ * Distributed under the terms of the Modified BSD License.
+ */
+
+/**
+ * The agents that present themselves: each one's name, emoji, description,
+ * one-line tagline and presentation (a Markdown document), by its id —
+ * without the catalogue of every agent, for a page that only names them.
+ *
+ * This file is AUTO-GENERATED from YAML specifications.
+ * DO NOT EDIT MANUALLY - run 'make specs' to regenerate.
+ *
+ * @module specs/agentPresentations
+ */
+
+/** How an agent presents itself. */
+export type AgentPresentation = {{
+  /** Its id in the catalogue. */
+  id: string;
+  version: string;
+  name: string;
+  emoji: string;
+  description: string;
+  /** What it does on its own, in one line. */
+  tagline: string;
+  /** What it is, as one Markdown document. */
+  presentation: string;
+}};
+
+export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {{
+{body}
+}};
+
+/** An agent's presentation, by `id` or `id:version`; none for one that says none. */
+export function getAgentPresentation(
+  agentId: string,
+): AgentPresentation | undefined {{
+  return AGENT_PRESENTATIONS[agentId.split(':')[0]];
+}}
+"""
 
 
 def ensure_specs_barrel(specs_dir: Path) -> None:
@@ -1568,18 +2060,35 @@ export * from './agents';
 export * from './teams';
 export * from './envvars';
 export * from './evals';
-export * from './guardrails';
-export * from './loops';
+export * from './strategies';
 export * from './mcpServers';
 export * from './memory';
+export * from './decisions';
 export * from './models';
 export * from './modelProviders';
 export * from './notifications';
+export * from './voices';
 export * from './outputs';
 export * from './skills';
-export * from './tools';
+export * from './backendTools';
 export * from './triggers';
-export * from './uiPlugins';
+export * from './ui';
+export * from './uiRenderers';
+export * from './runtimeEngines';
+export * from './protocols';
+export * from './frames';
+export * from './harnesses';
+export * from './sessionFiles';
+export * from './policies';
+export * from './guards';
+export * from './gates';
+export * from './tracks';
+export * from './ops';
+export * from './agentCatalogue';
+export * from './pluginManifests';
+export * from './scenes';
+export * from './actions';
+export * from './agentspecSchema';
 """
     )
 
@@ -1612,6 +2121,31 @@ def main():
         action="store_true",
         help="Generate separate files per subfolder instead of one combined file",
     )
+    parser.add_argument(
+        "--catalogue-python-output",
+        type=Path,
+        help="The agent catalogue, every agent as its spec says it, flat (Python)",
+    )
+    parser.add_argument(
+        "--catalogue-typescript-output",
+        type=Path,
+        help="The agent catalogue (TypeScript)",
+    )
+    parser.add_argument(
+        "--actions-python-output",
+        type=Path,
+        help="The action classes of every tool and MCP server, and each agent's behaviours (Python)",
+    )
+    parser.add_argument(
+        "--actions-typescript-output",
+        type=Path,
+        help="The action classes (TypeScript)",
+    )
+    parser.add_argument(
+        "--schema-typescript-output",
+        type=Path,
+        help="The agent spec's JSON Schema, for the page's editors (TypeScript)",
+    )
 
     args = parser.parse_args()
 
@@ -1629,6 +2163,11 @@ def main():
         # Generate separate files per subfolder
         generate_subfolder_structure(specs, args)
         ensure_specs_barrel(args.typescript_output.parent)
+        # The agents that present themselves, beside the catalogue and out of
+        # the barrel: read alone, by a page that does not load the catalogue.
+        presentations_path = args.typescript_output.parent / "agentPresentations.ts"
+        print(f"Generating agent presentations to {presentations_path}...")
+        presentations_path.write_text(generate_presentations_typescript_code(specs))
     else:
         # Generate Python code (single file)
         print(f"Generating Python code to {args.python_output}...")
@@ -1642,7 +2181,7 @@ def main():
         # Get MCP and skills specs directories (siblings to agents directory)
         mcp_specs_dir = args.specs_dir.parent / "mcp-servers"
         skills_specs_dir = args.specs_dir.parent / "skills"
-        tools_specs_dir = args.specs_dir.parent / "tools"
+        tools_specs_dir = args.specs_dir.parent / "backend-tools"
         typescript_code = generate_typescript_code(
             specs,
             str(mcp_specs_dir),
@@ -1660,6 +2199,24 @@ def main():
         if init_file_path.exists():
             print(f"Updating {init_file_path}...")
             update_init_file(specs, init_file_path)
+
+    catalogue_outputs = (
+        args.catalogue_python_output,
+        args.catalogue_typescript_output,
+        args.actions_python_output,
+        args.actions_typescript_output,
+        args.schema_typescript_output,
+    )
+    if any(catalogue_outputs):
+        if not all(catalogue_outputs):
+            raise SystemExit(
+                "Error: the agent catalogue is written whole: give --catalogue-python-output, "
+                "--catalogue-typescript-output, --actions-python-output, "
+                "--actions-typescript-output and --schema-typescript-output"
+            )
+        from agent_catalogue import write_catalogue
+
+        write_catalogue(args.specs_dir, *catalogue_outputs)
 
     print("✅ Code generation complete!")
 

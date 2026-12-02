@@ -14,13 +14,14 @@ import httpx
 from rich.text import Text
 
 from ..banner import TOKENS_DOWN, TOKENS_UP
+from ..runtime_auth import runtime_headers
 
 if TYPE_CHECKING:
     from ..tux import CliTux
 
 NAME = "status"
 ALIASES: list[str] = []
-DESCRIPTION = "Show loop status including model, tokens, and connectivity"
+DESCRIPTION = "Show agent status including model, tokens, and connectivity"
 SHORTCUT = "escape s"
 
 
@@ -30,7 +31,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
     from ..tux import STYLE_MUTED, STYLE_PRIMARY
 
     tux.console.print()
-    tux.console.print("● Loop Status", style=STYLE_PRIMARY)
+    tux.console.print("● Agent Status", style=STYLE_PRIMARY)
     tux.console.print()
 
     # Version
@@ -47,7 +48,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
 
     # Connection test + fetch startup/spec metadata
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.get(f"{tux.server_url}/health", timeout=5.0)
             if response.status_code == 200:
                 tux.console.print("  API: [green]Connected[/green]", style=STYLE_MUTED)
@@ -100,7 +101,9 @@ async def execute(tux: "CliTux") -> Optional[str]:
         tux.console.print("  API: [red]Disconnected[/red]", style=STYLE_MUTED)
 
     # Runtime startup block (matches startup display format)
-    startup_block = _format_startup_info(runtime_host, runtime_port, startup_info)
+    startup_block = _format_startup_info(
+        runtime_host, runtime_port, startup_info, where=getattr(tux, "where", None)
+    )
     if startup_block:
         tux.console.print(Text.from_ansi(startup_block))
         tux.console.print()
@@ -145,9 +148,9 @@ async def execute(tux: "CliTux") -> Optional[str]:
                 f"{skill_count} skill{'s' if skill_count != 1 else ''}"
             )
         if sandbox_variant == "jupyter-server":
-            summary_parts.append("Jupyter sandbox")
+            summary_parts.append("Jupyter Code Sandbox")
         if codemode_on:
-            summary_parts.append("Code Mode")
+            summary_parts.append("Codemode")
 
         summary_text = f" ({' • '.join(summary_parts)})" if summary_parts else ""
 

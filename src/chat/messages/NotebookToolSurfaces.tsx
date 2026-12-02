@@ -6,10 +6,9 @@
 /**
  * Notebook tool results, shown in the transcript as surfaces.
  *
- * A chat whose agent works a notebook the reader cannot see — the Loop Shell
+ * A chat whose agent works a notebook the reader cannot see — the Agent Shell
  * mounts one hidden; any headless-notebook host is in the same position —
- * used to leave the tool row as the only trace: "ran cell 3" with nothing to
- * look at. This renders the trace itself. A cell that was inserted, updated
+ * sees more than the tool row: this renders the trace itself. A cell that was inserted, updated
  * or run appears under its tool row in two parts, the change first (the
  * cell's source, read-only) and the outputs after, bound to the live model's
  * own output area so a run that prints as it goes streams into the
@@ -17,7 +16,7 @@
  * agent's means, the output is the result.
  *
  * Part of the chat rather than of any workspace: `ChatBase` turns it on for
- * a given notebook via `notebookToolSurfacesId`, and the LOOP chat sets that
+ * a given notebook via `notebookToolSurfacesId`, and the Agent chat sets that
  * only while no editor is on screen — with the notebook open beside the
  * chat, the change is already visible where it happened.
  *
@@ -26,7 +25,8 @@
 
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Box, Text } from '@primer/react';
+import { Box } from '@datalayer/primer-addons';
+import { Text } from '@primer/react';
 import {
   Cell,
   Output,
@@ -37,7 +37,7 @@ import type { ICellModel, ICodeCellModel } from '@jupyterlab/cells';
 import type { IOutputAreaModel } from '@jupyterlab/outputarea';
 import type { ICell, IOutput } from '@jupyterlab/nbformat';
 import { decode } from '@toon-format/toon';
-import type { RenderToolResult, ToolCallRenderContext } from '../../types/chat';
+import type { ToolCallRenderContext } from '../../types/chat';
 
 /**
  * The notebook tools whose result is a cell worth showing, by the reference
@@ -265,9 +265,7 @@ export function NotebookToolSurfaces({
   let index: number | undefined;
   /*
    * `error` included deliberately: an interrupted or failed run still *ran*,
-   * and whatever it printed before the stop is the state worth seeing. The
-   * surface used to vanish the moment a reader pressed stop — the one moment
-   * they were looking straight at it.
+   * and whatever it printed before the stop is the state worth seeing.
    */
   if (status === 'executing' || status === 'complete' || status === 'error') {
     if (CELL_TOOLS.has(name)) {
@@ -291,8 +289,8 @@ export function NotebookToolSurfaces({
         claimedModels.add(liveOutputs);
       }
       if (!liveOutputs && status === 'complete') {
-        // No live model to show — an older build of the adapter, or the row
-        // arrived after another call replaced it. The serialised outputs are
+        // No live model to show — the row arrived after another call
+        // replaced it. The serialised outputs are
         // still the truth, just not a stream.
         const produced = executionOutputs(context);
         outputs = produced.length > 0 ? produced : null;
@@ -312,26 +310,22 @@ export function NotebookToolSurfaces({
       {liveOutputs || outputs ? (
         /* An execution's outputs, and nothing else — see above. */
         <Box
-          sx={{
-            mt: 1,
-            // The full column, not the content's own width: a surface sized
-            // to its longest line reads as a fragment.
-            width: '100%',
-            border: '1px solid',
-            borderColor: 'border.default',
-            borderRadius: 2,
-            overflow: 'hidden',
-            bg: 'canvas.default',
-          }}
+          mt={1}
+          // The full column, not the content's own width: a surface sized
+          // to its longest line reads as a fragment.
+          width="100%"
+          border="1px solid"
+          borderColor="border.default"
+          borderRadius={2}
+          overflow="hidden"
+          bg="canvas.default"
         >
           <Box
-            sx={{
-              px: 2,
-              py: 1,
-              bg: 'canvas.subtle',
-              borderBottom: '1px solid',
-              borderColor: 'border.muted',
-            }}
+            px={2}
+            py={1}
+            bg="canvas.subtle"
+            borderBottom="1px solid"
+            borderColor="border.muted"
           >
             <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
               Output ·{' '}
@@ -342,7 +336,7 @@ export function NotebookToolSurfaces({
                   : 'executed'}
             </Text>
           </Box>
-          <Box sx={{ p: 2 }}>
+          <Box p={2}>
             {liveOutputs ? (
               /* The adapter's live mirror of the run: the area follows the
                  model, so each line lands here the moment the kernel prints
@@ -369,26 +363,22 @@ export function NotebookToolSurfaces({
           a captioned card, the change first, the outputs after.
         */
         <Box
-          sx={{
-            mt: 1,
-            // The full column, not the content's own width: a surface sized
-            // to its longest line reads as a fragment.
-            width: '100%',
-            border: '1px solid',
-            borderColor: 'border.default',
-            borderRadius: 2,
-            overflow: 'hidden',
-            bg: 'canvas.default',
-          }}
+          mt={1}
+          // The full column, not the content's own width: a surface sized
+          // to its longest line reads as a fragment.
+          width="100%"
+          border="1px solid"
+          borderColor="border.default"
+          borderRadius={2}
+          overflow="hidden"
+          bg="canvas.default"
         >
           <Box
-            sx={{
-              px: 2,
-              py: 1,
-              bg: 'canvas.subtle',
-              borderBottom: '1px solid',
-              borderColor: 'border.muted',
-            }}
+            px={2}
+            py={1}
+            bg="canvas.subtle"
+            borderBottom="1px solid"
+            borderColor="border.muted"
           >
             <Text sx={{ fontSize: 0, color: 'fg.muted' }}>
               {index !== undefined ? `Cell ${index}` : 'Cell'}
@@ -411,13 +401,7 @@ export function NotebookToolSurfaces({
               re-render on the model's account. */}
           {cellOutputsModel &&
           (status === 'executing' || cellOutputsModel.length > 0) ? (
-            <Box
-              sx={{
-                borderTop: '1px solid',
-                borderColor: 'border.muted',
-                p: 2,
-              }}
-            >
+            <Box borderTop="1px solid" borderColor="border.muted" p={2}>
               <Output
                 id={`${context.toolCallId}-outputs`}
                 model={cellOutputsModel}
@@ -430,18 +414,6 @@ export function NotebookToolSurfaces({
         </Box>
       ) : null}
     </>
-  );
-}
-
-/**
- * The renderer `ChatBase` mounts when a host names a notebook: the default
- * row composed with this module's surfaces.
- */
-export function notebookToolSurfacesRenderer(
-  documentId: string,
-): RenderToolResult {
-  return context => (
-    <NotebookToolSurfaces documentId={documentId} context={context} />
   );
 }
 

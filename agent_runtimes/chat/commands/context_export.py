@@ -9,11 +9,14 @@ from typing import TYPE_CHECKING, Optional
 
 import httpx
 
+from ..runtime_auth import runtime_headers
+
 if TYPE_CHECKING:
     from ..tux import CliTux
 
 NAME = "context-export"
-ALIASES = ["export"]
+# `/export` is the session's file; the context goes out as `/context-export`.
+ALIASES: list[str] = []
 DESCRIPTION = "Export the current context to a CSV file"
 SHORTCUT = "escape e"
 
@@ -23,7 +26,7 @@ async def execute(tux: "CliTux") -> Optional[str]:
     from ..tux import STYLE_ACCENT, STYLE_MUTED
 
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
             url = f"{tux.server_url}/api/v1/configure/agents/{tux.agent_id}/context-export"
             response = await client.get(url, timeout=10.0)
             response.raise_for_status()

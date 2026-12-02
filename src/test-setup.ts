@@ -81,20 +81,23 @@ class MockDataTransfer {
 (global as any).DragEvent = MockDragEvent;
 (global as any).DataTransfer = MockDataTransfer;
 
-// Mock window.matchMedia
-Object.defineProperty(window, 'matchMedia', {
-  writable: true,
-  value: (query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => {}, // deprecated
-    removeListener: () => {}, // deprecated
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => {},
-  }),
-});
+// Mock window.matchMedia. A test that runs in node (`@vitest-environment
+// node`, the portable host code) has no window.
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {}, // deprecated
+      removeListener: () => {}, // deprecated
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => {},
+    }),
+  });
+}
 
 // Mock Simple-related modules to prevent import errors
 import { vi } from 'vitest';
@@ -125,7 +128,7 @@ vi.mock('@datalayer/jupyter-react', () => ({
   CellSidebarButton: () => null,
   notebookStore: { getState: () => ({}) },
   DefaultExecutor: class DefaultExecutor {},
-  notebookToolDefinitions: {},
+  notebookToolDefinitions: [],
   notebookToolOperations: {},
   CollaborationProviderBase: class CollaborationProviderBase {},
   CollaborationStatus: {
@@ -138,6 +141,13 @@ vi.mock('@datalayer/jupyter-react', () => ({
   // `AgentDocument` call it at module scope, so the mock has to answer even
   // for a test that never renders either.
   loadJupyterConfig: () => ({}),
+  // The browser sandbox borrows the page's Jupyter configuration while its
+  // JupyterLite manager is built, then puts it back (browserService).
+  getJupyterServerUrl: () => 'http://localhost:8888',
+  getJupyterServerToken: () => '',
+  setJupyterServerUrl: () => {},
+  setJupyterServerToken: () => {},
+  resetJupyterConfig: () => {},
   /*
    * What turns a tool definition into something callable.
    *
@@ -159,7 +169,60 @@ vi.mock('@datalayer/jupyter-react', () => ({
   },
 }));
 
-vi.mock('@jupyter/web-components', () => ({}));
+/*
+ * The tools machinery lives in the reactor now (`@datalayer/reactor/tools`): the same runner stub as jupyter-react's above — the
+ * operation called, its result returned as it comes, a streaming one
+ * subscribed — over the real module's other exports.
+ */
+vi.mock('@datalayer/reactor/tools', async importOriginal => ({
+  ...(await importOriginal<typeof import('@datalayer/reactor/tools')>()),
+  OperationRunner: class OperationRunner {
+    async execute(
+      operation: { execute: (params: unknown, context: unknown) => unknown },
+      params: unknown,
+      context: unknown,
+    ) {
+      return operation.execute(params, context);
+    }
+    async subscribe(
+      operation: {
+        subscribe?: (
+          params: unknown,
+          context: unknown,
+          push: unknown,
+        ) => unknown;
+      },
+      params: unknown,
+      context: unknown,
+      push: unknown,
+    ) {
+      return operation.subscribe?.(params, context, push);
+    }
+  },
+}));
+
+// Its custom elements are never drawn in jsdom: every export a dependency
+// imports (provideJupyterDesignSystem, the jp* components…) is a stub that
+// registers nothing, so a newly imported one never fails a suite.
+vi.mock('@jupyter/web-components', () => {
+  const designSystem = { register: () => designSystem };
+  const stub = () => designSystem;
+  return new Proxy(
+    { provideJupyterDesignSystem: stub },
+    {
+      // Never a thenable (awaiting the module would wait on `then` for
+      // ever), and no symbol is a component.
+      has: (target, key) =>
+        key in target || (typeof key === 'string' && key !== 'then'),
+      get: (target, key) =>
+        key in target
+          ? target[key as keyof typeof target]
+          : typeof key === 'string' && key !== 'then'
+            ? stub
+            : undefined,
+    },
+  );
+});
 
 vi.mock('@jupyter/ydoc', () => ({
   YNotebook: class YNotebook {},

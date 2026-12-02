@@ -1,0 +1,66 @@
+---
+sidebar_position: 3
+title: Plugins and points
+---
+
+# The session's plugin points
+
+The session is extended through the [reactor](../plugins/index.mdx) and
+nothing else: each of the following is a contribution point of the
+`agent-runtimes` reactor extension (`agent_runtimes.plugins`), delivered
+under `datalayer.reactor.extensions` beside `agent-protocols`. The catalogue
+contributes itself, the platform its hooks, a third party a harness from a
+pip package by the same route.
+
+| Point | Value | Built in |
+| --- | --- | --- |
+| `harness` | A `HarnessContribution`: a harness spec (its capabilities table is the spec's) and the adapter that drives it, under the spec's id | The catalogue's harnesses; an organization's own, read from IAM, for that organization alone |
+| `session.carry` | A `SessionCarry`: `swap(session, target)` answering what carries, what is dropped and the sentence said | The default policy |
+| `session.hook` | `on_open`, `on_resume`, `on_swap`, `on_fork`, `on_export`, `on_import`, `on_end` — each may refuse in a sentence | The audit rows in the session's record (kept in the runtime's process); an OTEL span per operation |
+| `runtime.target` | A `RuntimeTarget`: where a session runs, with `deploy`, `invoke`, `status`, `stop`, `destroy` | AgentCore |
+| `identity.provider` | An `IdentityProvider`: the tokens a session acts with | Datalayer IAM; AgentCore Identity |
+
+Where sessions are kept is not a point: every agent's sessions are its
+`SessionsCapability`'s store — files on a machine, the runtime's process on
+Datalayer ([Sessions in Python](./python.mdx)). Nor is the export's shape:
+a session's conversation travels as one JSON, the export the routes and
+`agent sessions export` write and `import` read.
+
+**Fail fast at the seam.** A contribution whose value is not the point's
+shape, or whose id another plugin contributed first, is refused with the
+plugin's name and the reason — the host runs with the rest, and
+`agent plugins` says what was refused. A hook that raises stops the
+operation, naming the hook.
+
+## A new harness as a pip package
+
+`examples/plugins/aider-harness` is a package of its own. It declares
+
+```toml
+[project.entry-points."datalayer.reactor.extensions"]
+aider = "aider_harness:extension"
+```
+
+and its `extension()` returns a `ReactorExtension` with one plugin whose
+`provide_contributions` does
+
+```python
+from agent_runtimes.plugins.points import HARNESSES, HarnessContribution
+
+contributions.contribute(
+    HARNESSES,
+    HarnessContribution(spec=spec, adapter=acp_harness_agent),
+    contribution_id="aider",
+)
+```
+
+the yaml beside it in the same schema as the catalogue's
+(`acp.command`, `requires`, `terms`, `capabilities`). Installed beside
+agent-runtimes, `agent harnesses` lists *aider* with its terms and
+capabilities, an agent spec says `harness: aider` and the runtime resolves it
+through the registry; a session on it swaps, forks and exports like any
+other. A yaml missing `terms` is refused at start — *a harness whose terms
+are unknown is not served* — and a second package contributing `aider` is
+refused by name. Nothing in agent-runtimes is edited.
+
+Run it: [`examples/plugins/README.md`](https://github.com/datalayer/agent-runtimes/tree/main/examples/plugins).

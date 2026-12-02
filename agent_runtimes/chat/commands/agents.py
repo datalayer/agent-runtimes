@@ -9,10 +9,14 @@ from typing import TYPE_CHECKING, Optional
 
 import httpx
 
+from ..runtime_auth import runtime_headers
+
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-from agent_runtimes.loop.commands import CommandArgSpec
+from reactor.slash import CommandArgSpec
+
+from .decisions import header_value
 
 NAME = "agents"
 ALIASES: list[str] = ["agent"]
@@ -39,47 +43,25 @@ ARGS = (
 
 
 async def _use(tux: "CliTux", agent_id: str) -> None:
-    """Bind this session to another agent."""
+    """Swap this session's agent in place, through the session route."""
+    from agent_runtimes.agent.session import AgentRefused
+
     from ..tux import STYLE_MUTED, STYLE_PRIMARY
 
-    session = getattr(tux, "loop_session", None)
-    session_id = (
-        getattr(session, "conversation_id", None)
-        or getattr(tux, "agent_id", "")
-        or "session"
-    )
-
-    try:
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                f"{tux.server_url}/api/v1/loop/sessions/{session_id}/agent",
-                json={"agent_id": agent_id},
-                timeout=120.0,
-            )
-            if response.status_code == 404:
-                tux.console.print(f"[red]Unknown agent: {agent_id}[/red]")
-                tux.console.print(
-                    "  /agents to see what is available.", style=STYLE_MUTED
-                )
-                return
-            response.raise_for_status()
-            payload = response.json()
-    except Exception as error:  # noqa: BLE001
-        tux.console.print(f"[red]Could not switch agent: {error}[/red]")
+    session = getattr(tux, "agent_session", None) or getattr(tux, "session", None)
+    if session is None:
+        tux.console.print("[red]No session to swap.[/red]")
         return
-
-    if session is not None:
-        session.agent_id = payload.get("agent_id", agent_id)
-        session.model = payload.get("model") or session.model
-    tux.agent_id = payload.get("agent_id", agent_id)
-
+    try:
+        session.with_agent(agent_id)
+    except AgentRefused as refused:
+        tux.console.print(f"[red]{refused}[/red]")
+        return
+    tux.agent_id = session.agent_id
     tux.console.print()
-    tux.console.print(f"● {payload.get('name', agent_id)}", style=STYLE_PRIMARY)
-    tux.console.print(f"  {payload.get('agent_id')}", style=STYLE_MUTED)
-    if payload.get("model"):
-        tux.console.print(f"  model: {payload['model']}", style=STYLE_MUTED)
-    if payload.get("sandbox_variant"):
-        tux.console.print(f"  sandbox: {payload['sandbox_variant']}", style=STYLE_MUTED)
+    tux.console.print(f"● {session.agent_id}", style=STYLE_PRIMARY)
+    if session.said:
+        tux.console.print(f"  {session.said}", style=STYLE_MUTED)
     tux.console.print()
 
 
@@ -102,8 +84,8 @@ async def _list(tux: "CliTux") -> Optional[str]:
     from ..tux import STYLE_ACCENT, STYLE_MUTED, STYLE_PRIMARY
 
     try:
-        async with httpx.AsyncClient() as client:
-            url = f"{tux.server_url}/api/v1/agents"
+        async with httpx.AsyncClient(headers=runtime_headers()) as client:
+            url = f"{tux.server_url}/api/v1/runtime-agents"
             response = await client.get(url, timeout=10.0)
             response.raise_for_status()
             data = response.json()
@@ -140,6 +122,11 @@ async def _list(tux: "CliTux") -> Optional[str]:
 
         # Model
         tux.console.print(f"    Model: {model}", style=STYLE_MUTED)
+
+        # Decisions: only an agent whose spec names them decides.
+        decisions = header_value(agent.get("decisions"))
+        if decisions:
+            tux.console.print(f"    Decisions: {decisions}", style=STYLE_MUTED)
 
         # Codemode
         codemode = toolsets.get("codemode", False)

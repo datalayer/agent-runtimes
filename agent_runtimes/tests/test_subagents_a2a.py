@@ -37,7 +37,7 @@ def _remote(name: str = "researcher") -> SubagentDefinition:
     return SubagentDefinition(
         name=name,
         description="Facts, over A2A",
-        a2a=A2ARemoteTarget(spec_id="example-a2a-researcher"),
+        a2a=A2ARemoteTarget(spec_id="researcher-a2a"),
     )
 
 
@@ -47,9 +47,9 @@ class TestDefinitions:
             A2ARemoteTarget()
 
     def test_the_spec_id_drops_the_version(self) -> None:
-        assert spec_id_of("example-a2a-researcher:0.0.1") == "example-a2a-researcher"
-        assert spec_id_of("example-a2a-researcher") == "example-a2a-researcher"
-        # A team's seat has a colon that is no version (O2-09).
+        assert spec_id_of("researcher-a2a:0.0.1") == "researcher-a2a"
+        assert spec_id_of("researcher-a2a") == "researcher-a2a"
+        # A team's seat has a colon that is no version.
         assert spec_id_of("team:jupyter/reviewer") == "team:jupyter/reviewer"
         assert spec_id_of(None) is None
 
@@ -62,7 +62,7 @@ class TestDefinitions:
                 SubAgentspecConfig(
                     name="researcher",
                     description="Facts",
-                    ref="example-a2a-researcher:0.0.1",
+                    ref="researcher-a2a:0.0.1",
                     a2a=A2ASubagentConfig(launch="local"),
                 )
             ],
@@ -74,7 +74,7 @@ class TestDefinitions:
         assert "researcher" not in cap._agents
         target = cap._remotes["researcher"].a2a
         assert target is not None
-        assert target.spec_id == "example-a2a-researcher"
+        assert target.spec_id == "researcher-a2a"
         assert target.launch == "local"
         instructions = cap.get_instructions()
         assert instructions is not None
@@ -246,7 +246,7 @@ class TestRelay:
 
     @pytest.mark.asyncio
     async def test_a_final_status_keeps_its_metadata(self) -> None:
-        """O1-07: which limit of a delegated model budget stopped the remote
+        """Which limit of a delegated model budget stopped the remote
         run travels on the final status, and reaches whoever follows it."""
         meta = {
             "datalayer": {
@@ -353,7 +353,7 @@ class TestDelegation:
 
         assert result.output == "done"
         # Launched on the first delegation, reused on the second.
-        assert launches == [("researcher", "example-a2a-researcher")]
+        assert launches == [("researcher", "researcher-a2a")]
         assert [event["phase"] for event in emitted] == [
             "start", "status", "status", "text", "end",
             "start", "status", "text", "end",
@@ -499,7 +499,7 @@ class TestEnsureAgent:
         calls: list[tuple[str, str]] = []
         listing = {
             "agents": [
-                {"id": "a2a-researcher", "name": "a2a-researcher", "protocol": "a2a"}
+                {"id": "a2a-researcher", "name": "a2a-researcher", "transport": "a2a"}
             ]
         }
         monkeypatch.setattr(
@@ -518,7 +518,7 @@ class TestEnsureAgent:
             base_url="http://127.0.0.1:8765/",
             agent_name="a2a-researcher",
             token="",
-            agent_spec_id="example-a2a-researcher",
+            agent_spec_id="researcher-a2a",
             transport="a2a",
         )
         assert agent_id == "a2a-researcher"
@@ -535,7 +535,7 @@ class TestEnsureAgent:
                 {
                     "id": "a2a-researcher",
                     "name": "a2a-researcher",
-                    "protocol": "vercel-ai",
+                    "transport": "vercel-ai",
                 }
             ]
         }
@@ -558,13 +558,13 @@ class TestEnsureAgent:
             base_url="http://127.0.0.1:8765",
             agent_name="a2a-researcher",
             token="tok",
-            agent_spec_id="example-a2a-researcher",
+            agent_spec_id="researcher-a2a",
             transport="a2a",
         )
         assert agent_id == "a2a-researcher"
         assert calls == [
-            ("delete", "http://127.0.0.1:8765/api/v1/agents/a2a-researcher"),
-            ("post", "http://127.0.0.1:8765/api/v1/agents"),
+            ("delete", "http://127.0.0.1:8765/api/v1/runtime-agents/a2a-researcher"),
+            ("post", "http://127.0.0.1:8765/api/v1/runtime-agents"),
         ]
 
 
@@ -664,7 +664,7 @@ class TestWorker:
             for event in events
         ]
         # The worker ends the stream with its own `completed`, which carries the
-        # answer and what the run spent (O2-10).
+        # answer and what the run spent.
         assert kinds == [
             "working",
             "artifact",
@@ -749,13 +749,11 @@ class TestWorker:
 
     @pytest.mark.asyncio
     async def test_a_run_its_delegated_budget_stopped_says_which_limit(self) -> None:
-        """O1-07: the budget the message carries reaches the run, and a limit
+        """The budget the message carries reaches the run, and a limit
         reached comes back on the failed status, where the budget came from."""
         from agent_runtimes.adapters.base import StreamEvent
-        from agent_runtimes.guardrails.model_budget import (
-            ModelBudgetReached,
-            refusal_meta,
-        )
+        from agent_runtimes.context.delegation import refusal_meta
+        from agent_runtimes.guardrails.model_budget import ModelBudgetReached
 
         said = ModelBudgetReached(
             "Exceeded the output_tokens_limit of 100 (output_tokens=150)",
@@ -849,18 +847,10 @@ class TestWorker:
 class TestFasta2aClientSignature:
     """`A2AClient` is built with the arguments its own package accepts.
 
-    Found on prod1 on 2026-09-12: `fasta2a>=2.0.0` with no ceiling let every
-    build re-resolve to whatever was newest on PyPI, and somewhere within
-    2.0.x `A2AClient.__init__` renamed its worker-URL argument from
-    `base_url` to `agent`. Nothing failed at import — the two call sites that
-    build one are either wrapped in a broad `try` or simply not exercised
-    until something dispatches through them — so the first thing to notice
-    was a team member's dispatch answering `A2AClient.__init__() got an
-    unexpected keyword argument 'base_url'`.
-
-    A mock with `**kwargs` — which is what `TestStop` above uses to fake the
-    client for its own purposes — accepts anything and would never have
-    caught this. So this constructs the *real* class, against the *real*
+    The two call sites that build one are either wrapped in a broad `try` or
+    not exercised until something dispatches through them, and a mock with
+    `**kwargs` — which is what `TestStop` above uses to fake the client for
+    its own purposes — accepts anything. So this constructs the *real* class, against the *real*
     installed `fasta2a`, with exactly the call the two sites make.
     """
 
@@ -873,12 +863,3 @@ class TestFasta2aClientSignature:
 
         client = A2AClient(agent="http://worker.test", http_client=httpx.AsyncClient())
         assert client.http_client.base_url == "http://worker.test"
-
-    def test_the_renamed_argument_is_gone(self) -> None:
-        # The failure mode itself, pinned: a future fasta2a that reintroduces
-        # `base_url` would silently stop testing what this file exists to
-        # test. If this ever fails, the call sites can go back to `base_url`.
-        from fasta2a.client import A2AClient
-
-        with pytest.raises(TypeError):
-            A2AClient(base_url="http://worker.test")

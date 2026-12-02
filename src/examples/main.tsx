@@ -45,12 +45,14 @@ import {
   ActionList,
   ActionMenu,
   Button,
-  SegmentedControl,
   Spinner,
   Text,
   TextInput,
 } from '@primer/react';
-import { AppearanceControlsWithStore } from '@datalayer/primer-addons/lib/components/appearance';
+import {
+  AppearanceControls,
+  AppearanceMenuWithStore,
+} from '@datalayer/primer-addons/lib/components/appearance';
 import { coreStore, iamStore } from '@datalayer/core';
 import {
   DATALAYER_IAM_TOKEN_KEY,
@@ -66,8 +68,8 @@ import {
   getExampleEntries,
   type ExampleEntry,
 } from './example-selector';
+import { EXAMPLE_GROUP_ORDER, getExampleGroup } from './exampleGroups';
 import {
-  RUNTIME_TARGETS,
   runtimeTargetCapabilities,
   runtimeTargetStore,
   targetHasAgent,
@@ -82,6 +84,12 @@ import { useAgentSummaryStore } from './utils/agentSummaryStore';
 import { useExampleThemeStore } from './utils/themeStore';
 import HomeExample, { type HomeExampleCardEntry } from './HomeExample';
 import { ExampleWrapper } from './components/ExampleWrapper';
+import {
+  EXAMPLES_CONTENT_SX,
+  EXAMPLES_HEADER_SX,
+  EXAMPLES_SHELL_SX,
+} from './components/exampleFrame';
+import { ExampleRuntimeSelector } from './components/ExampleRuntimeSelector';
 import { ExampleErrorBoundary } from './components/ExampleErrorBoundary';
 import { createServiceManagerFromAgentSandbox } from '../hooks/useAgentRuntimes';
 import type { RuntimeEnvironmentDetails } from '../hooks/useAgentRuntimes';
@@ -98,25 +106,25 @@ declare global {
   }
 }
 
-const DEFAULT_RUNTIMES_URL = 'https://r1.datalayer.run';
+// The header's appearance controls: inline on a wide window, a menu button
+// on a narrower one (see the header).
+const APPEARANCE_WIDE = '@media (min-width: 1600px)';
+const APPEARANCE_INLINE_SX = {
+  display: 'none',
+  [APPEARANCE_WIDE]: { display: 'flex', alignItems: 'center' },
+};
+const APPEARANCE_MENU_SX = {
+  display: 'flex',
+  alignItems: 'center',
+  [APPEARANCE_WIDE]: { display: 'none' },
+};
+
+const DEFAULT_RUNTIMES_URL = 'https://run1.datalayer.run';
 const DEFAULT_LOCAL_JUPYTER_SERVER_URL =
   'http://localhost:8888/api/jupyter-server';
 const DEFAULT_LOCAL_JUPYTER_SERVER_TOKEN =
   '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6';
 const DEFAULT_CLOUD_RUNTIME_ENVIRONMENT = 'ai-agents-env';
-
-const EXAMPLE_GROUP_ORDER = [
-  'Loop',
-  'A2UI',
-  'A2A',
-  'AG-UI',
-  'Capabilities',
-  'Chat',
-  'Document',
-  'Notebook',
-  'Cell',
-  'CopilotKit',
-] as const;
 
 /**
  * The examples that open without an account.
@@ -126,44 +134,61 @@ const EXAMPLE_GROUP_ORDER = [
  * another is adding an id.
  */
 const ANONYMOUS_EXAMPLES = new Set([
-  'LoopWorkspaceExample',
+  'AgentWorkspaceExample',
+  // The Agent Agent, on the local agent-runtimes server: nothing
+  // allocated on Datalayer, whose target waits for a sign-in in the header.
+  'AgentUiExample',
+  // An agent beside its computer, on the local agent-runtimes server:
+  // nothing allocated on Datalayer, and the machine itself needs no token.
+  'AgentComputerExample',
+  // The Sales and Accounting team: Sales in the page on a visitor's trial
+  // key, Accounting on the local server, which answers the machine itself.
+  'AgentA2ATeamExample',
+  // The scenes of the catalogue: each entry in the page on a visitor's trial
+  // key, the members on a runtime on local servers that answer the machine.
+  'ScenesExample',
+  // Decide, on the local agent-runtimes server as above: Jev is asked
+  // through the server's ai-inference, with the server's own key.
+  'AgentDecideExample',
   // Runs on the browser sandbox: nothing to allocate, nothing to sign into.
-  'LoopShellExample',
+  'AgentShellExample',
   // Temporarily anonymous so the Jupyter output surface can be driven and
   // debugged without a session. Remove once that work is finished.
   'A2UiJupyterOutputExample',
   // The two page layouts, on the browser sandbox like the shell.
   'NotebookPageAgent',
   'DocumentPageAgent',
-  // The decks plugin in a Loop; the agent and the decks both live in the page.
-  'DecksAgent',
+  // The decks plugin in the Agent workspace; the agent and the decks both live in the page.
+  'AgentDecksExample',
+  // PAP protocol examples are deterministic browser views. They validate
+  // fixtures and generate local Web Crypto material without allocating a
+  // runtime or authenticating to Datalayer.
+  'PoppyCompanyDiscoveryExample',
+  'PoppyAgentIdentityExample',
+  'PoppyAuthorizationBoundaryExample',
+  'PoppySessionJwtExample',
+  'PoppySessionLifecycleExample',
+  'PoppyGuidedJourneyExample',
+  // Replays of redacted traces the PAP Python demo worlds generate: static
+  // JSON, no SDK call, no runtime.
+  'PoppyUserWithACompanyExample',
+  'PoppyTwoCompaniesExample',
+  'PoppyAccountTokensExample',
+  'PoppyMediatedSignInExample',
+  'PoppyConversationStreamingExample',
+  'PoppyConversationControlExample',
+  'PoppyOperationsExample',
+  // The sign-in card drawn from a tool result's display: fixtures, no runtime.
+  'PoppySignInDisplayExample',
+  // The floating assistant: the character, its balloon and its motions need
+  // no runtime; a conversation does, and says so when there is none.
+  'AvatarExample',
+  // Every character in every state, from static data: no agent at all.
+  'AvatarGalleryExample',
+  // Voice: heard in the page, the agent on the local server, the speech
+  // service named in the address.
+  'VoiceChatExample',
 ]);
-
-const getExampleGroup = (id: string): string => {
-  if (
-    id === 'AgentspecsExample' ||
-    id === 'AgentLoopExample' ||
-    id === 'LoopWorkspaceExample' ||
-    id === 'LoopShellExample' ||
-    id === 'DecksAgent'
-  ) {
-    return 'Loop';
-  }
-  if (id.startsWith('A2Ui')) return 'A2UI';
-  // Agents reached over the A2A protocol: their own category, after A2UI.
-  if (id.startsWith('AgentA2A')) return 'A2A';
-  if (id.startsWith('AgUi')) return 'AG-UI';
-  if (id.startsWith('CopilotKit')) return 'CopilotKit';
-  // Each remaining Agent* example demonstrates one capability of the
-  // runtime: checkpoints, hooks, memory, guardrails…
-  if (id.startsWith('Agent')) return 'Capabilities';
-  if (id.startsWith('Chat')) return 'Chat';
-  // The document examples: the ones on the Lexical editor, and the page
-  // with a document on it.
-  if (id.startsWith('Lexical') || id.startsWith('Document')) return 'Document';
-  if (id.startsWith('Notebook')) return 'Notebook';
-  return 'Cell';
-};
 
 const wait = (ms: number) =>
   new Promise<void>(resolve => {
@@ -236,7 +261,7 @@ const resolveRuntimesUrl = (configured?: string): string => {
   if (!candidate) {
     return DEFAULT_RUNTIMES_URL;
   }
-  if (candidate.includes('prod1.datalayer.run')) {
+  if (candidate.includes('core1.datalayer.run')) {
     return DEFAULT_RUNTIMES_URL;
   }
   return candidate.replace(/\/$/, '');
@@ -262,7 +287,7 @@ const toAgentRuntimesBaseUrl = (value?: string | null): string | undefined => {
  * there, which is why that target shows the chat switched off.
  */
 const ANONYMOUS_JUPYTER_SERVER_URL =
-  'https://prod1.datalayer.run/api/jupyter-server';
+  'https://core1.datalayer.run/api/jupyter-server';
 const ANONYMOUS_JUPYTER_SERVER_TOKEN =
   '60c1661cc408f978c309d04157af55c9588ff9557c9380e4fb50785750703da6';
 
@@ -316,7 +341,7 @@ let browserServiceManager: Promise<ServiceManager.IManager> | null = null;
 const createBrowserServiceManager =
   async (): Promise<ServiceManager.IManager> => {
     // The in-page server is this page. Whichever target ran before left the
-    // Jupyter base url pointing at its own server — `prod1`, or localhost —
+    // Jupyter base url pointing at its own server — `core1`, or localhost —
     // and JupyterLite builds its kernel WebSocket addresses from that, so
     // without this the browser sandbox dials a remote host for a kernel that
     // only exists here.
@@ -408,14 +433,11 @@ const loadConfigurations = () => {
           A configured token — `VITE_DATALAYER_API_KEY` — is for a browser
           nobody has signed in to. Somebody's own sign-in wins over it.
 
-          This used to sign the configured token in as a made-up user,
-          `example-id`, on every load. Core claims the browser's session for
-          whoever signs in and forgets it when a *different* person appears —
-          and a made-up user is a different person from whoever really signed
-          in, so every refresh wiped the real session: token, user and the
-          persisted sign-in of the shell. Now the token is only set, and core
-          asks IAM who it belongs to, which claims the session under the real
-          identity or logs the token out if IAM refuses it.
+          Core claims the browser's session for whoever signs in and forgets
+          it when a *different* person appears, so the token is only set, with
+          no made-up user, and core asks IAM who it belongs to, which claims
+          the session under the real identity or logs the token out if IAM
+          refuses it.
         */
         if (datalayerConfig.token && !hasPersistedSignIn()) {
           iamStore.setState({ token: datalayerConfig.token });
@@ -650,15 +672,13 @@ const AgentRuntimesIAMCallback: React.FC = () => {
   return (
     <JupyterReactTheme>
       <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: '100vh',
-          p: 3,
-        }}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        minHeight="100vh"
+        p={3}
       >
-        <Box sx={{ textAlign: 'center' }}>
+        <Box textAlign="center">
           {status === 'processing' ? <Spinner size="large" /> : null}
           <Text
             as="p"
@@ -714,7 +734,7 @@ const isExpiredJwt = (token: string): boolean => {
 };
 
 // Notebook-only component for iframe display - renders ONLY the notebook without any UI chrome
-const NotebookOnlyApp: React.FC = () => {
+const NotebookOnlyAgent: React.FC = () => {
   const [serviceManager, setServiceManager] =
     useState<ServiceManager.IManager | null>(null);
   const [loading, setLoading] = useState(true);
@@ -864,8 +884,8 @@ const NotebookOnlyApp: React.FC = () => {
   );
 };
 
-// Main App component that loads and renders the selected example
-export const ExampleApp: React.FC = () => {
+// Main Agent component that loads and renders the selected example
+export const ExampleAgent: React.FC = () => {
   const [ExampleComponent, setExampleComponent] = useState<React.ComponentType<
     Record<string, unknown>
   > | null>(null);
@@ -887,7 +907,7 @@ export const ExampleApp: React.FC = () => {
   const setRuntimeTarget = useRuntimeTargetStore(state => state.setTarget);
   const shellRuntime = useAgentRuntimes({
     autoCreateAgent: false,
-    runtimeCreationTarget: 'backend-services',
+    variant: 'cloud-pydanticai',
   });
 
   const showTopNotice = useCallback(
@@ -927,10 +947,19 @@ export const ExampleApp: React.FC = () => {
     });
   }, [searchQuery]);
 
+  /*
+   * The load asked last, the only one that may mount its example. An import
+   * is not instant (a cold one is seconds while Vite transforms its graph):
+   * an example picked while another was still loading must not be replaced
+   * by the earlier one when it lands — which mounted the Agent Agent (then named AI Agent)
+   * under the A2UI Agent's name.
+   */
+  const loadRequest = useRef(0);
   const loadExample = async (
     exampleName: string,
     _manager: ServiceManager.IManager,
   ) => {
+    const request = ++loadRequest.current;
     try {
       setIsChangingExample(true);
       setError(null);
@@ -941,9 +970,15 @@ export const ExampleApp: React.FC = () => {
       }
 
       const module = await exampleLoader();
+      if (request !== loadRequest.current) {
+        return;
+      }
       setExampleComponent(() => module.default);
       setIsChangingExample(false);
     } catch (e) {
+      if (request !== loadRequest.current) {
+        return;
+      }
       console.error('Failed to load example:', e);
       showTopNotice(
         `Failed to load example: ${e instanceof Error ? e.message : String(e)}`,
@@ -974,7 +1009,7 @@ export const ExampleApp: React.FC = () => {
       // with no dependencies, so anything this closure takes from render scope
       // is frozen at the first render. Switching example and then switching
       // target would otherwise bootstrap a sandbox for whichever example was
-      // on screen when the app started.
+      // on screen when the agent started.
       const exampleId = selectedExampleRef.current;
       const { configuration } = coreStore.getState();
       if (!configuration?.token) {
@@ -1151,7 +1186,7 @@ export const ExampleApp: React.FC = () => {
        * so it built one; and that page config defaults to
        * `<VITE_DATALAYER_RUNTIMES_URL>/api/jupyter-server`, which is the
        * cloud. The Document Agent Sidebar was therefore opening a second
-       * service manager against `r1.datalayer.run` while the shell's own
+       * service manager against `run1.datalayer.run` while the shell's own
        * pointed at localhost — twenty-odd cross-origin requests, all refused,
        * on the target whose whole meaning is "this machine".
        *
@@ -1288,13 +1323,9 @@ export const ExampleApp: React.FC = () => {
     /*
      * 3) Only now build the new target's sandbox.
      *
-     * The order matters and used to be the other way round. Creating the
-     * manager first meant that for the cloud target — where building one
-     * launches a runtime and registers an agent, writing them into the shared
-     * `agentRuntimeStore` — the teardown above then wiped the runtime that had
-     * just been created for the *new* target while cleaning up after the old
-     * one. The example mounted with no runtime connected, could not create its
-     * agent on one, and showed no chat at all.
+     * The order matters: for the cloud target, building the manager launches
+     * a runtime and registers an agent in the shared `agentRuntimeStore`,
+     * which the teardown above would wipe.
      */
     let nextManager: ServiceManager.IManager;
     try {
@@ -1372,7 +1403,7 @@ export const ExampleApp: React.FC = () => {
   };
 
   return (
-    <ExampleAppThemed
+    <ExampleAgentThemed
       selectedExample={selectedExample}
       isChangingExample={isChangingExample}
       error={error}
@@ -1393,7 +1424,7 @@ export const ExampleApp: React.FC = () => {
  * Inner shell that reads from the theme store and wires
  * DatalayerThemeProvider + the header bar with selectors.
  */
-const ExampleAppThemed: React.FC<{
+const ExampleAgentThemed: React.FC<{
   selectedExample: string;
   isChangingExample: boolean;
   error: string | null;
@@ -1424,17 +1455,9 @@ const ExampleAppThemed: React.FC<{
   const { colorMode, theme: themeVariant } = useExampleThemeStore();
   const runtimeTarget = useRuntimeTargetStore(state => state.target);
   const agentSummary = useAgentSummaryStore(state => state.active);
-  // Some examples bring their own sandbox switch — the LOOP workspace has one
-  // in its header. Two controls for one sandbox is one too many, and the
-  // second would not agree with the first.
-  const exampleOwnsSandboxControl = Boolean(
-    availableExamples
-      .find(entry => entry.id === selectedExample)
-      ?.tags?.includes('owns-sandbox-control'),
-  );
   const isHome = selectedExample === 'HomeExample';
   // The one example that describes its own agent — see the header below.
-  const isLoopWorkspace = selectedExample === 'LoopWorkspaceExample';
+  const isAgentWorkspace = selectedExample === 'AgentWorkspaceExample';
   const cfg = themeConfigs[themeVariant];
   const logoColors = getLogoColors(themeVariant, colorMode);
   const { token, setAuth, clearAuth } = useSimpleAuthStore();
@@ -1443,7 +1466,7 @@ const ExampleAppThemed: React.FC<{
   /*
    * The sign-in screen stands aside for an example that needs no account.
    *
-   * Without this the screen offered the Loop workspace as a card and then
+   * Without this the screen offered the Agent workspace as a card and then
    * stayed put when it was chosen: the example *was* selected, and nothing
    * rendered it, because `showSignIn` knows only that nobody is signed in.
    * Offering a way through and then not taking it is worse than not offering
@@ -1466,20 +1489,25 @@ const ExampleAppThemed: React.FC<{
     }
     for (const [groupName, examples] of groups) {
       examples.sort((left, right) => {
-        if (groupName === 'Loop') {
-          // The shells first, most naked first; then the loop that drives a
-          // notebook; then the library of specs behind them all.
-          const LOOP_ORDER = [
-            'LoopShellExample',
-            'LoopWorkspaceExample',
-            'AgentLoopExample',
+        if (groupName === 'Agent' || groupName === 'Agents') {
+          // The shells first, most naked first; then an agent beside its
+          // computer and the Agent Agent; then the strategy that drives a
+          // notebook; then the library of specs and the scenes behind them all.
+          const AGENT_ORDER = [
+            'AgentShellExample',
+            'AgentWorkspaceExample',
+            'AgentComputerExample',
+            'AgentUiExample',
+            'AgentStrategyExample',
             'AgentspecsExample',
+            'ScenesExample',
+            'AgentDecksExample',
           ];
-          const loopOrder = (id: string) => {
-            const index = LOOP_ORDER.indexOf(id);
-            return index === -1 ? LOOP_ORDER.length : index;
+          const agentOrder = (id: string) => {
+            const index = AGENT_ORDER.indexOf(id);
+            return index === -1 ? AGENT_ORDER.length : index;
           };
-          const order = loopOrder(left.id) - loopOrder(right.id);
+          const order = agentOrder(left.id) - agentOrder(right.id);
           if (order !== 0) return order;
         }
         return left.title.localeCompare(right.title);
@@ -1538,7 +1566,7 @@ const ExampleAppThemed: React.FC<{
   }, [selectedExample, runtimeTarget, isChangingExample, serviceManager]);
 
   useEffect(() => {
-    // Keep iamStore aligned with persisted auth token on app load/refresh.
+    // Keep iamStore aligned with persisted auth token on agent load/refresh.
     syncTokenToIamStore(token || undefined);
   }, [token, syncTokenToIamStore]);
 
@@ -1575,36 +1603,42 @@ const ExampleAppThemed: React.FC<{
       theme={cfg.primerTheme}
       themeStyles={cfg.themeStyles}
     >
+      {/*
+        The shell is the viewport, and the page never scrolls: pinned to the
+        window's four edges (not `100vw`/`100vh`, which count the scrollbars,
+        follow the large viewport on mobile and are scaled by a zoomed root),
+        a column of the header at its own height and the content area taking
+        what is left. See `components/ExampleWrapper` for the example's side
+        of the contract, and scripts/check-examples-viewport.py for the check.
+      */}
       <Box
-        sx={{
-          width: '100vw',
-          height: '100vh',
-          overflow: 'hidden',
-          bg: 'canvas.default',
-          color: 'fg.default',
-        }}
+        data-examples-shell=""
+        sx={EXAMPLES_SHELL_SX}
+        bg="canvas.default"
+        color="fg.default"
       >
         {/* ── Header bar ─────────────────────────────────── */}
         <Box
-          sx={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            zIndex: 100,
-            px: 3,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 3,
-            height: '60px',
-            bg: 'canvas.default',
-            borderBottom: '1px solid',
-            borderColor: 'border.default',
-          }}
+          data-examples-header=""
+          sx={EXAMPLES_HEADER_SX}
+          px={3}
+          display="flex"
+          alignItems="center"
+          justifyContent="space-between"
+          gap={3}
+          bg="canvas.default"
+          borderBottom="1px solid"
+          borderColor="border.default"
         >
-          {/* Left: home button + example selector */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {/* Left: home button + example selector. It gives way (clipped)
+              before the right side does, so a narrow window never pushes the
+              header past the viewport's right edge. */}
+          <Box
+            display="flex"
+            alignItems="center"
+            gap={2}
+            sx={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden' }}
+          >
             <Box
               as="button"
               onClick={() => {
@@ -1616,19 +1650,17 @@ const ExampleAppThemed: React.FC<{
               }}
               title="Home"
               aria-label="Go to examples home"
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '32px',
-                height: '32px',
-                border: '1px solid',
-                borderColor: 'border.default',
-                borderRadius: 2,
-                bg: 'canvas.default',
-                color: 'fg.default',
-                cursor: isChangingExample ? 'not-allowed' : 'pointer',
-              }}
+              display="inline-flex"
+              alignItems="center"
+              justifyContent="center"
+              width="32px"
+              height="32px"
+              border="1px solid"
+              borderColor="border.default"
+              borderRadius={2}
+              bg="canvas.default"
+              color="fg.default"
+              cursor={isChangingExample ? 'not-allowed' : 'pointer'}
               disabled={isChangingExample}
             >
               <HomeIcon size={16} />
@@ -1652,11 +1684,9 @@ const ExampleAppThemed: React.FC<{
                   }}
                 >
                   <Box
-                    sx={{
-                      p: 2,
-                      borderBottom: '1px solid',
-                      borderColor: 'border.default',
-                    }}
+                    p={2}
+                    borderBottom="1px solid"
+                    borderColor="border.default"
                   >
                     <TextInput
                       autoFocus
@@ -1708,51 +1738,23 @@ const ExampleAppThemed: React.FC<{
                 </ActionMenu.Overlay>
               </ActionMenu>
             )}
-            {!shouldShowAuthScreen && !exampleOwnsSandboxControl && (
-              <Box
-                aria-label="Where the example runs"
-                sx={{
-                  minWidth: '320px',
-                  opacity: isHome || isChangingExample ? 0.6 : 1,
+            {/* On every example: one control for the page, which every example reads. */}
+            {!shouldShowAuthScreen && (
+              <ExampleRuntimeSelector
+                target={runtimeTarget}
+                signedIn={Boolean(token)}
+                unavailable={selectedExampleEntry?.unavailableTargets}
+                disabled={isHome || isChangingExample}
+                dimmed={isHome || isChangingExample}
+                onChange={target => {
+                  if (!isChangingExample) {
+                    void onRuntimeTargetChange(target);
+                  }
                 }}
-              >
-                <SegmentedControl
-                  aria-label="Where the example runs"
-                  fullWidth
-                  size="small"
-                >
-                  {RUNTIME_TARGETS.map(target => {
-                    const capabilities = runtimeTargetCapabilities(target);
-                    // Signing in is what the Datalayer target needs; saying so on
-                    // the button beats letting the switch fail and explaining
-                    // afterwards.
-                    const needsSignIn = capabilities.requiresAuth && !token;
-                    const unavailable = isHome || needsSignIn;
-                    return (
-                      <SegmentedControl.Button
-                        key={target}
-                        selected={runtimeTarget === target}
-                        disabled={unavailable}
-                        title={
-                          needsSignIn
-                            ? `${capabilities.hint} Sign in to use it.`
-                            : capabilities.hint
-                        }
-                        onClick={() => {
-                          if (!unavailable && !isChangingExample) {
-                            void onRuntimeTargetChange(target);
-                          }
-                        }}
-                      >
-                        {capabilities.label}
-                      </SegmentedControl.Button>
-                    );
-                  })}
-                </SegmentedControl>
-              </Box>
+              />
             )}
             {/*
-              Not for the Loop workspace, which draws its own.
+              Not for the Agent workspace, which draws its own.
 
               This shell keeps one summary for the example on screen, which is
               right while an example *is* an agent. The workspace is not: the
@@ -1760,20 +1762,33 @@ const ExampleAppThemed: React.FC<{
               this page knowing, so the summary here described a session it
               could not see — beside a header that described the real one.
             */}
-            {!isHome && !shouldShowAuthScreen && !isLoopWorkspace && (
-              <AgentSummary summary={agentSummary} />
+            {!isHome && !shouldShowAuthScreen && !isAgentWorkspace && (
+              <Box sx={{ minWidth: 0, flexShrink: 1, overflow: 'hidden' }}>
+                <AgentSummary summary={agentSummary} />
+              </Box>
             )}
             {isChangingExample && (
-              <Box as="span" sx={{ color: 'fg.muted', fontSize: 0 }}>
+              <Box as="span" color="fg.muted" fontSize={0}>
                 Loading…
               </Box>
             )}
           </Box>
 
           {/* Right: theme picker + color mode + logo */}
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-            <AppearanceControlsWithStore useStore={useExampleThemeStore} />
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box display="flex" alignItems="center" gap={3} flexShrink={0}>
+            {/* The swatches in a row on a wide window; under 1600px, where
+                they would crowd out the runtime selector, the same choices
+                behind one button. */}
+            <Box sx={APPEARANCE_INLINE_SX}>
+              <AppearanceControls
+                layout="inline"
+                useStore={useExampleThemeStore}
+              />
+            </Box>
+            <Box sx={APPEARANCE_MENU_SX}>
+              <AppearanceMenuWithStore useStore={useExampleThemeStore} />
+            </Box>
+            <Box display="flex" alignItems="center" gap={2}>
               {token ? (
                 <>
                   <UserBadge
@@ -1812,7 +1827,8 @@ const ExampleAppThemed: React.FC<{
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Open Datalayer website"
-              sx={{ display: 'inline-flex', alignItems: 'center' }}
+              display="inline-flex"
+              alignItems="center"
             >
               <DatalayerLogoText
                 size={24}
@@ -1830,44 +1846,34 @@ const ExampleAppThemed: React.FC<{
         </Box>
 
         {/* ── Content area ───────────────────────────────── */}
-        <Box
-          sx={{
-            marginTop: '60px',
-            height: 'calc(100vh - 60px)',
-            overflow: 'hidden',
-          }}
-        >
+        <Box data-examples-content="" sx={EXAMPLES_CONTENT_SX}>
           {shouldShowAuthScreen ? (
             /*
               Signing in, beside what can be seen without it.
               
               A sign-in screen on its own says only "not yet". Most of these
               examples do need an account — they allocate runtimes somebody
-              pays for — but the Loop workspace runs entirely in the page, so
+              pays for — but the Agent workspace runs entirely in the page, so
               putting it here turns a closed door into a choice: sign in for
               the rest, or try this one now.
             */
             <Box
-              sx={{
-                width: '100%',
-                height: '100%',
-                bg: 'canvas.backdrop',
-                p: 3,
-                overflow: 'auto',
-              }}
+              width="100%"
+              height="100%"
+              bg="canvas.backdrop"
+              p={3}
+              overflow="auto"
             >
               <Box
-                sx={{
-                  display: 'grid',
-                  // Stacked on a narrow window, sign-in first: it is what the
-                  // reader came here for, and a column of cards above the form
-                  // would bury it.
-                  gridTemplateColumns: ['1fr', '1fr', '440px minmax(0, 1fr)'],
-                  gap: 4,
-                  maxWidth: 1400,
-                  mx: 'auto',
-                  alignItems: 'start',
-                }}
+                display="grid"
+                // Stacked on a narrow window, sign-in first: it is what the
+                // reader came here for, and a column of cards above the form
+                // would bury it.
+                gridTemplateColumns={['1fr', '1fr', '440px minmax(0, 1fr)']}
+                gap={4}
+                maxWidth={1400}
+                mx="auto"
+                alignItems="start"
               >
                 <SignInSimple
                   onSignIn={handleHeaderSignIn}
@@ -1886,13 +1892,11 @@ const ExampleAppThemed: React.FC<{
                     rather than reimplemented so an example added here looks
                     the same on both sides of the sign-in. */}
                 <Box
-                  sx={{
-                    border: '1px solid',
-                    borderColor: 'border.default',
-                    borderRadius: 2,
-                    overflow: 'hidden',
-                    bg: 'canvas.default',
-                  }}
+                  border="1px solid"
+                  borderColor="border.default"
+                  borderRadius={2}
+                  overflow="hidden"
+                  bg="canvas.default"
                 >
                   <HomeExample
                     examples={anonymousExampleEntries}
@@ -1903,7 +1907,7 @@ const ExampleAppThemed: React.FC<{
               </Box>
             </Box>
           ) : isChangingExample ? (
-            <Box sx={{ p: 5, textAlign: 'center', color: 'fg.muted' }}>
+            <Box p={5} textAlign="center" color="fg.muted">
               <h3>Loading {selectedExample}…</h3>
               <p>Please wait while the example loads.</p>
             </Box>
@@ -1935,7 +1939,7 @@ const ExampleAppThemed: React.FC<{
   );
 };
 
-// Mount the app - check route to determine which app to render
+// Mount the agent - check route to determine which agent to render
 const root = document.getElementById('root');
 if (root) {
   const appRoot =
@@ -1952,9 +1956,9 @@ if (root) {
       </JupyterReactTheme>,
     );
   } else if (isNotebookOnlyRoute()) {
-    appRoot.render(<NotebookOnlyApp />);
+    appRoot.render(<NotebookOnlyAgent />);
   } else {
-    appRoot.render(<ExampleApp />);
+    appRoot.render(<ExampleAgent />);
   }
 } else {
   console.error('Root element not found');

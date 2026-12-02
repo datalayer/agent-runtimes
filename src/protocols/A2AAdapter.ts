@@ -21,6 +21,7 @@ import type { ProtocolAdapterConfig, AgentCard } from '../types';
 import type { ToolDefinition, ToolExecutionResult } from '../types/tools';
 import { generateMessageId, createAssistantMessage } from '../types/messages';
 import { BaseProtocolAdapter } from './BaseProtocolAdapter';
+import { VOICE_SAY_EVENT, VOICE_SETTINGS_EVENT } from '../voice/sayAloud';
 
 /**
  * The header fasta2a-based workers (`agent-runtimes`'s own, and any other
@@ -96,7 +97,7 @@ export interface A2AAdapterConfig extends ProtocolAdapterConfig {
   /** Agent URL for .well-known/agent-card.json discovery */
   agentUrl?: string;
 
-  /** Enable A2UI extension */
+  /** Enable the A2UI UI plugin */
   enableA2UI?: boolean;
 }
 
@@ -114,11 +115,9 @@ export class A2AAdapter extends BaseProtocolAdapter {
   /**
    * Every in-flight request's abort controller, not just the newest.
    *
-   * `abortController` is a single field that each request overwrites, and each
-   * request's `finally` used to clear it unconditionally — so a request that
-   * finished just after a newer one started would null the newer one's handle,
-   * and a subsequent stop had nothing left to abort. The stream carried on and
-   * the transcript went on typing itself after the reader had asked it not to.
+   * `abortController` is a single field that each request overwrites: a
+   * request that finishes just after a newer one started must not null the
+   * newer one's handle, or a stop has nothing left to abort.
    */
   private inFlight = new Set<AbortController>();
 
@@ -127,7 +126,7 @@ export class A2AAdapter extends BaseProtocolAdapter {
 
   /**
    * Whether the connected agent's card advertised the Datalayer
-   * orchestration extension (ORCHESTRATOR.md, O3-03). Set once, from
+   * orchestration extension. Set once, from
    * `connect()`'s card fetch: neither side infers support from a
    * successful message (the extension's own negotiation rule), so this is
    * the one place that decides it, and every request either activates the
@@ -159,8 +158,8 @@ export class A2AAdapter extends BaseProtocolAdapter {
       // `agent.json` this fetched before was an earlier draft's path, and
       // fetching it here 404s against every real worker, silently, since
       // a missing card is caught below and connect() still "succeeds" —
-      // found live, against agent_teams.a2a.reference_worker
-      // (ORCHESTRATOR.md O3-04), not assumed: `supportsOrchestrationExtension`
+      // found live, against agent_teams.a2a.reference_worker,
+      // not assumed: `supportsOrchestrationExtension`
       // stayed false against a worker whose card plainly advertised it.
       const agentUrl = this.a2aConfig.agentUrl || this.a2aConfig.baseUrl;
       const wellKnownUrl = new URL(
@@ -218,9 +217,7 @@ export class A2AAdapter extends BaseProtocolAdapter {
 
       const response = await fetch(terminateUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: this.buildHeaders(),
         body: JSON.stringify({
           task_id: taskId || this.currentTaskId,
         }),
@@ -536,6 +533,25 @@ export class A2AAdapter extends BaseProtocolAdapter {
       const state = task.status?.state;
       console.log('[A2AAdapter] Status update:', state, 'final:', task.final);
 
+      // The agent's voice and the lines it says aloud, in a working status
+      // message's metadata: activities the chat says and
+      // captions, as AG-UI's `voice.settings` and `voice.say` custom events.
+      const voice = task.status?.message?.metadata?.voice;
+      if (voice?.settings) {
+        this.emit({
+          type: 'activity',
+          activity: { type: VOICE_SETTINGS_EVENT, data: voice.settings },
+          timestamp: new Date(),
+        });
+      }
+      if (voice?.say) {
+        this.emit({
+          type: 'activity',
+          activity: { type: VOICE_SAY_EVENT, data: voice.say },
+          timestamp: new Date(),
+        });
+      }
+
       if (
         task.final &&
         (state === 'completed' || state === 'failed' || state === 'canceled')
@@ -615,7 +631,7 @@ export class A2AAdapter extends BaseProtocolAdapter {
       return;
     }
 
-    // Fallback: Check for legacy format
+    // An event without a kind: its history or messages.
     const messages = task.history || task.messages || [];
 
     // Process messages, but skip user messages (we already have them)

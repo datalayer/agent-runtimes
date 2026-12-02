@@ -59,13 +59,13 @@ import { HistoryExtension } from '@lexical/history';
 import { ServerConnection, ServiceManager } from '@jupyterlab/services';
 import type { IKernelConnection } from '@jupyterlab/services/lib/kernel/kernel';
 import {
+  Box,
   DatalayerThemeProvider,
   getThemeConfig,
   useSystemColorMode,
   useThemeStore,
   type ToolbarItem,
 } from '@datalayer/primer-addons';
-import { Box } from '@primer/react';
 import {
   JupyterReactTheme,
   Kernel,
@@ -94,6 +94,7 @@ import {
   LoroCollaborationPlugin,
 } from '@datalayer/lexical-loro';
 import { useLexicalTools } from '../../tools/adapters/agent-runtimes/lexicalHooks';
+import { DocumentKernelPlugin } from './DocumentKernelPlugin';
 import { useAgentsRuntimes } from '../../hooks/useAgentRuntimes';
 import { registerSandboxServiceManager } from '../../services/sandboxServiceManagers';
 import { useProgressTask } from '../../hooks/useProgressTask';
@@ -131,6 +132,19 @@ export interface EphemeralDocumentCollaboration {
 }
 
 export interface EphemeralDocumentProps {
+  /**
+   * Draw the editor before, or without, a runtime: its text, headings and
+   * lists need no kernel, only its Jupyter cells do (they wait for one). Off,
+   * the editor appears once services are there; a document the agent writes
+   * in a side panel with no runtime stayed blank.
+   */
+  withoutRuntime?: boolean;
+  /**
+   * A kernel is on its way (Python starting in this browser, a runtime being
+   * assigned): a cell run before it arrives says it waits and runs once the
+   * kernel is ready, instead of "No runtime connected".
+   */
+  awaitingKernel?: boolean;
   /**
    * Document identifier. Must match the id passed to `useLexicalTools` so the
    * agent's lexical frontend tools operate on this document instance.
@@ -193,7 +207,7 @@ export interface EphemeralDocumentProps {
   /**
    * Render without wrapping the content in a theme provider.
    *
-   * For a host that already owns one — the LOOP workspace, where the entry
+   * For a host that already owns one — the Agent workspace, where the entry
    * point provides the theme and the views inherit it. Nested providers fight
    * over `BaseStyles` and font tokens, and the inner one wins for the wrong
    * reasons.
@@ -204,7 +218,7 @@ export interface EphemeralDocumentProps {
   /**
    * Whether to draw a toolbar at all. Defaults to true.
    *
-   * For a host where the toolbar is somebody's to provide — the LOOP
+   * For a host where the toolbar is somebody's to provide — the Agent
    * workspace, where a plugin owns it and can be switched off. `false` draws
    * no bar rather than an empty one: an empty bar still costs a row and a
    * border, and reads as broken rather than as absent.
@@ -367,6 +381,8 @@ export function EphemeralDocument({
   showToolbar = true,
   inheritTheme = false,
   autoFocus = true,
+  withoutRuntime = false,
+  awaitingKernel = false,
 }: EphemeralDocumentProps) {
   // Real-time collaboration is active only when both a WebSocket endpoint and a
   // room id are supplied. In that mode the shared Loro CRDT is the single source
@@ -589,9 +605,18 @@ export function EphemeralDocument({
   // Surface the document's live kernel connection to the parent so the chat
   // header's kernel indicator reflects the real connected kernel instead of
   // the "disconnected"/"no-kernel" placeholder while the document is active.
+  // The connection exists once the kernel's session is up, after `ready`:
+  // reported then as well, or the indicator saw `null` for a live kernel.
   useEffect(() => {
+    let current = true;
     onKernelChange?.(documentKernel?.connection ?? null);
+    void documentKernel?.ready.then(() => {
+      if (current) {
+        onKernelChange?.(documentKernel.connection ?? null);
+      }
+    });
     return () => {
+      current = false;
       onKernelChange?.(null);
     };
   }, [documentKernel, onKernelChange]);
@@ -686,16 +711,20 @@ export function EphemeralDocument({
 
   return (
     <Box
-      sx={{
-        flex: 1,
-        minHeight: 0,
-        height: '100%',
-        position: 'relative',
-        overflow: 'hidden',
-        bg: 'canvas.default',
-      }}
+      flex={1}
+      minHeight={0}
+      height="100%"
+      position="relative"
+      overflow="hidden"
+      bg="canvas.default"
     >
-      {activeServiceManager ? (
+      {/*
+       * Drawn without a runtime, the editor stays mounted while the kernel
+       * arrives: swapping it for the skeleton unmounted the editor the
+       * mirror and the person were writing in, and the one drawn after was
+       * a new, empty editor nobody mirrored.
+       */}
+      {activeServiceManager || withoutRuntime ? (
         <ThemeRoot
           inherit={inheritTheme}
           colorMode={effectiveColorMode}
@@ -728,10 +757,9 @@ export function EphemeralDocument({
                  * this subtree never inherited it.
                  *
                  * Defining it here fixes every one of those rules at once,
-                 * including the ones nobody has hit yet. Chasing them class by
-                 * class is what the block below used to do, and it lost: an
-                 * emotion rule and `.editor-shell .editor-container` have the
-                 * same specificity, so which one wins comes down to stylesheet
+                 * rather than class by class: an emotion rule and
+                 * `.editor-shell .editor-container` have the same
+                 * specificity, so which one wins comes down to stylesheet
                  * order.
                  */
                 '--bgColor-default': themeBackground,
@@ -801,7 +829,7 @@ export function EphemeralDocument({
             >
               <LexicalConfigProvider
                 lexicalId={documentId}
-                serviceManager={activeServiceManager}
+                serviceManager={activeServiceManager ?? undefined}
               >
                 <LexicalExtensionComposer
                   extension={extension}
@@ -858,6 +886,10 @@ export function EphemeralDocument({
                               kernel={documentKernel}
                             />
                             <JupyterInputOutputPlugin kernel={documentKernel} />
+                            <DocumentKernelPlugin
+                              kernel={documentKernel}
+                              awaiting={awaitingKernel || isRuntimeStarting}
+                            />
                             {floatingAnchorElem && (
                               <>
                                 <DraggableBlockPlugin
@@ -891,14 +923,12 @@ export function EphemeralDocument({
           themeConfig={themeConfig}
         >
           <Box
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              padding: 2,
-              backgroundColor: themeBackground,
-            }}
+            position="absolute"
+            inset={0}
+            display="flex"
+            flexDirection="column"
+            padding={2}
+            backgroundColor={themeBackground}
           >
             <DocumentSkeleton label="Starting the document" maxWidth="100%" />
           </Box>

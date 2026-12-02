@@ -180,24 +180,7 @@ class CostMonitoringCapability(AbstractCapability[Any]):
                     self._price_per_output = resolved_output
                     break
         except Exception:
-            # Backward compatibility with older genai-prices API.
-            try:
-                from genai_prices import get_model_prices
-
-                def _safe_get_model_prices(model_ref: str) -> Any | None:
-                    try:
-                        return get_model_prices(model_ref)
-                    except Exception:
-                        return None
-
-                for model_ref in _model_ref_candidates(model_name):
-                    prices = _safe_get_model_prices(model_ref)
-                    if prices:
-                        self._price_per_input = prices.get("input", 0.0)
-                        self._price_per_output = prices.get("output", 0.0)
-                        break
-            except Exception:
-                pass
+            pass
 
         self._prices_resolved = (
             self._price_per_input is not None and self._price_per_output is not None

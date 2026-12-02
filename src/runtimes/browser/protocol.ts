@@ -13,7 +13,7 @@
  * How a chat is told to talk to an in-page agent.
  *
  * The shape belongs with the harness rather than with whoever renders a chat.
- * It started in the examples, and then the LOOP workspace needed the identical
+ * It started in the examples, and then the Agent workspace needed the identical
  * thing — same fields, same reasons — which is the usual sign that a shape was
  * living in the wrong place.
  *
@@ -24,6 +24,7 @@ import type { ProtocolConfig } from '../../types/protocol';
 import type { AgentStreamSubagentPayload } from '../../types/stream';
 import type { FrontendToolDefinition } from '../../types/tools';
 import type { TeamContextSharing } from '../../types/teams';
+import type { AgentModeEffect } from '../../types/agentspecs';
 import type { BrowserModelOptions } from './model';
 import type { BrowserSubagent } from './subagents';
 
@@ -50,6 +51,11 @@ export type BrowserProtocolOptions = {
   sharing?: TeamContextSharing;
   /** Told what a delegated run does, as it does it — see `subagentTools`. */
   onSubagentEvent?: (event: AgentStreamSubagentPayload) => void;
+  /** What the modes a run is sent in tell it; none when unsaid. */
+  modeEffect?: (
+    chosen: Record<string, string>,
+    profile?: string,
+  ) => AgentModeEffect;
 };
 
 /**
@@ -77,6 +83,7 @@ export function browserProtocolConfig(
     subagents,
     sharing,
     onSubagentEvent,
+    modeEffect,
   } = options;
   return {
     type: 'browser-vercel-ai',
@@ -91,6 +98,7 @@ export function browserProtocolConfig(
       subagents,
       sharing,
       onSubagentEvent,
+      modeEffect,
     },
   };
 }

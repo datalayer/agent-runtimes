@@ -31,7 +31,7 @@ export type IRuntimeLocation = 'browser' | 'local' | string;
  *
  * Composition of the control-plane runtime pod ({@link IRuntimeRecord}) and the
  * JupyterLab kernel model ({@link Kernel.IModel}, e.g. `id`, `name`,
- * `execution_state`). This is the canonical shape used across the app once a
+ * `execution_state`). This is the canonical shape used across the agent once a
  * pod has an attached kernel: `IRuntimeRecord` supplies the pod/control-plane
  * fields (snake_case) and `Kernel.IModel` supplies the live kernel fields.
  *
@@ -114,7 +114,63 @@ export interface IRuntimeRecord {
    * cpu.`, or an image that cannot be pulled — or empty once it runs.
    */
   waiting?: string;
+  /**
+   * The deployment this runtime serves, `''` for none. A deployment's
+   * runtime answers only its agent's own routes (the session API),
+   * never an agent picked by name.
+   */
+  deployment_uid?: string;
+  /** The agent of the deployment this runtime serves, `''` for none. */
+  agentspec_uid?: string;
+  /**
+   * Its deployment's slug, `''` for none: an agent's runtime is
+   * opened at `/agents/<slug>` (or its preview's).
+   */
+  deployment_slug?: string;
+  /** For a preview deployment's runtime, the version previewed; `0` otherwise. */
+  deployment_preview_version?: number;
+  /**
+   * The agentspec it runs: an agent's, or an agent's base agent (from its
+   * Agentspec); `''` or absent for a sandbox.
+   */
+  agent_spec_id?: string;
+  /**
+   * What it runs, as the Operator decided it at launch and wrote it on the
+   * runtime: read it, never derive it from the other ids. Absent only on a
+   * row announced by a remote runtimes service (`location: 'remote'`),
+   * whose Operator this one cannot read.
+   */
+  kind?: IRuntimeKind;
+  /** What holds it: a Pod, an Agent Substrate actor, Kagent, a local runtime, or an external provider. */
+  backend?: IRuntimeBackend;
+  /** `datalayer`, or the external sandbox's provider (`e2b`, `daytona`, `modal`…). */
+  provider?: string;
+  /** The Kagent Agent it serves, `namespace--agent`; `''` for none. */
+  kagent_agent?: string;
+  /**
+   * Where it is in its life, as the Operator answers it on every record (its
+   * Runtime object): a paused or pending always-on agent with no pod
+   * is answered with backend `pod`, empty ingress and token (uid
+   * `deployment-<uid>` when it never ran). An ended runtime is never listed.
+   * Absent only on a remote runtimes service's row.
+   */
+  phase?: IRuntimePhase;
+  /** `remote` on a row announced by a remote runtimes service (federation): it carries no kind. */
+  location?: string;
 }
+
+/** What a runtime runs, as the Operator says it. */
+export type IRuntimeKind = 'agent' | 'sandbox';
+
+/** The kinds, in the order lists show them. */
+export const RUNTIME_KINDS: readonly IRuntimeKind[] = ['agent', 'sandbox'];
+
+/** What holds a runtime. */
+export type IRuntimeBackend = 'pod' | 'ate' | 'kagent' | 'local' | 'external';
+
+/** Where a runtime is in its life (`ended` is never listed). */
+export type IRuntimePhase =
+  'pending' | 'starting' | 'running' | 'paused' | 'stopping';
 
 /**
  * Runtime description (UI layer).

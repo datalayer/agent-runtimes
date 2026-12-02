@@ -10,3 +10,4 @@
  */
 
 export * from './AgentSummary';
+export * from './SessionsPane';

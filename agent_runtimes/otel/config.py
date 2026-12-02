@@ -121,7 +121,7 @@ def configure_observability(
     """
     Configure observability for agent-runtimes.
 
-    This should be called once at application startup.
+    This should be called once at agent startup.
 
     Args:
         config: Configuration to use. If None, loads from environment.

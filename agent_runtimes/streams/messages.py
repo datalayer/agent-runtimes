@@ -27,9 +27,6 @@ class AgentStreamMessage(BaseModel):
     agent_id: str | None = Field(default=None, alias="agentId")
     timestamp: str = Field(default_factory=_utc_now_iso)
     payload: dict[str, Any] = Field(default_factory=dict)
-    # Legacy compatibility with existing websocket consumers.
-    event: str | None = None
-    data: dict[str, Any] | None = None
 
     @classmethod
     def create(
@@ -43,18 +40,14 @@ class AgentStreamMessage(BaseModel):
             type=type,
             payload=payload,
             agentId=agent_id,
-            event=type,
-            data=payload,
         )
 
 
 class AgentMonitoringSnapshotPayload(BaseModel):
     """Snapshot payload sent over the unified agent stream.
 
-    This is the single source of truth for all client-facing state.
-    Previously, parts of this data were served by separate REST endpoints
-    that clients polled every few seconds.  Now everything is pushed
-    over the WebSocket so the REST endpoints can be removed.
+    This is the single source of truth for all client-facing state, pushed
+    over the WebSocket.
     """
 
     agent_id: str | None = Field(default=None, alias="agentId")

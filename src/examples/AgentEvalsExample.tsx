@@ -56,18 +56,28 @@ import {
 } from './utils/runtimeTargetStore';
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useCoreStore } from '@datalayer/core';
-import { LoopEmbed } from '../loop';
-import { AgentEvalsPlugin } from '../loop/plugins/agent-evals';
+import { AgentEmbed } from '../agents';
+import { AgentEvalsPlugin } from '../agents/plugins/agent-evals';
+import { getAgentspecs } from '../specs/agents';
 import { useExampleAgentRuntimes as useAgentRuntimes } from './hooks/useExampleAgentRuntimes';
 
-const LOOP_PLUGINS_AGENTEVA = [AgentEvalsPlugin];
+const AGENT_PLUGINS_AGENTEVA = [AgentEvalsPlugin];
 
 const queryClient = new QueryClient();
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
 const AGENT_NAME = 'eval-example-agent';
-const AGENTSPEC_ID = 'example-evals';
+const AGENTSPEC_ID = 'text-normalizer';
+
+/** The model the example's agentspec names; no spec or no model is an error. */
+const AGENTSPEC_MODEL = (() => {
+  const model = getAgentspecs(AGENTSPEC_ID)?.model;
+  if (!model) {
+    throw new Error(`Agentspec '${AGENTSPEC_ID}' names no model`);
+  }
+  return model;
+})();
 
 const normalizeHttpUrl = (value: unknown): string | null => {
   if (typeof value !== 'string') {
@@ -145,13 +155,13 @@ const AgentEvalsInner: React.FC<{
   } = useAgentRuntimes({
     agentSpecId: AGENTSPEC_ID,
     autoStart: executionTarget === 'datalayer',
-    runtimeCreationTarget:
-      executionTarget === 'local' ? 'local-agent-runtimes' : 'backend-services',
+    variant:
+      executionTarget === 'local' ? 'local-pydanticai' : 'cloud-pydanticai',
     runtimeCreationBaseUrl:
       executionTarget === 'local' ? localRuntimeBaseUrl : cloudRuntimeBaseUrl,
     agentConfig: {
       name: agentName,
-      model: 'bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0',
+      model: AGENTSPEC_MODEL,
       protocol: 'ag-ui',
       description: 'Agent with evaluation and quality scoring',
     },
@@ -261,7 +271,7 @@ const AgentEvalsInner: React.FC<{
       setLocalError(null);
 
       try {
-        // The Loop creates the agent from the capacity plugin's blueprint as
+        // The Agent workspace creates the agent from the capacity plugin's blueprint as
         // it mounts; the page waits until the server has it before it talks
         // to the eval API about it.
         const found = await waitForAgent(agentBaseUrl, agentName, {
@@ -461,18 +471,16 @@ const AgentEvalsInner: React.FC<{
 
   // ── Loading / Error ───────────────────────────────────────────────────
 
-  // Local: the Loop must mount to create the agent, so no waiting screen.
+  // Local: the Agent must mount to create the agent, so no waiting screen.
   if (executionTarget !== 'local' && !isAgentReady && agentStatus !== 'error') {
     return (
       <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-          gap: 3,
-        }}
+        display="flex"
+        flexDirection="column"
+        alignItems="center"
+        justifyContent="center"
+        height="100%"
+        gap={3}
       >
         <Spinner size="large" />
         <Text sx={{ color: 'fg.muted' }}>
@@ -491,14 +499,12 @@ const AgentEvalsInner: React.FC<{
   if (isBootstrapping) {
     return (
       <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-          gap: 3,
-        }}
+        display="flex"
+        flexDirection="column"
+        alignItems="center"
+        justifyContent="center"
+        height="100%"
+        gap={3}
       >
         <Spinner size="large" />
         <Text sx={{ color: 'fg.muted' }}>
@@ -512,29 +518,20 @@ const AgentEvalsInner: React.FC<{
   void latestScore;
 
   return (
-    <Box
-      sx={{
-        height: '100%',
-        minHeight: 0,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <Box height="100%" minHeight={0} display="flex" flexDirection="column">
       {/* Toolbar */}
       <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2,
-          px: 3,
-          py: 2,
-          borderBottom: '1px solid',
-          borderColor: 'border.default',
-          flexShrink: 0,
-        }}
+        display="flex"
+        alignItems="center"
+        gap={2}
+        px={3}
+        py={2}
+        borderBottom="1px solid"
+        borderColor="border.default"
+        flexShrink={0}
       >
         <BeakerIcon size={16} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box flex={1} minWidth={0}>
           <Heading as="h3" sx={{ fontSize: 2 }}>
             Evaluation — {runtimeName}
           </Heading>
@@ -556,40 +553,32 @@ const AgentEvalsInner: React.FC<{
         </Label>
       </Box>
 
-      <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      <Box flex={1} minHeight={0} display="flex">
         {/* Left: Chat */}
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <LoopEmbed
+        <Box flex={1} minWidth={0}>
+          <AgentEmbed
             serverUrl={agentBaseUrl}
             target="local"
             showAgentVariants
             agentId={agentId}
             editors={false}
             showHeader
-            plugins={LOOP_PLUGINS_AGENTEVA}
+            plugins={AGENT_PLUGINS_AGENTEVA}
           />
         </Box>
 
         {/* Right: Eval panel */}
         <Box
-          sx={{
-            width: 350,
-            borderLeft: '1px solid',
-            borderColor: 'border.default',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'auto',
-          }}
+          width={350}
+          borderLeft="1px solid"
+          borderColor="border.default"
+          display="flex"
+          flexDirection="column"
+          overflow="auto"
         >
           {/* Run eval */}
-          <Box
-            sx={{
-              p: 3,
-              borderBottom: '1px solid',
-              borderColor: 'border.default',
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+          <Box p={3} borderBottom="1px solid" borderColor="border.default">
+            <Box display="flex" alignItems="center" gap={1} mb={2}>
               <BeakerIcon size={16} />
               <Heading as="h3" sx={{ fontSize: 2 }}>
                 Run Evaluation
@@ -625,7 +614,7 @@ const AgentEvalsInner: React.FC<{
           </Box>
 
           {/* Eval history */}
-          <Box sx={{ p: 3, flex: 1, overflow: 'auto' }}>
+          <Box p={3} flex={1} overflow="auto">
             <Heading as="h4" sx={{ fontSize: 1, mb: 2 }}>
               Evaluation History
             </Heading>
@@ -638,21 +627,17 @@ const AgentEvalsInner: React.FC<{
               evalRuns.slice(0, 20).map(run => (
                 <Box
                   key={run.id}
-                  sx={{
-                    p: 2,
-                    mb: 2,
-                    border: '1px solid',
-                    borderColor: 'border.default',
-                    borderRadius: 2,
-                  }}
+                  p={2}
+                  mb={2}
+                  border="1px solid"
+                  borderColor="border.default"
+                  borderRadius={2}
                 >
                   <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      mb: 1,
-                    }}
+                    display="flex"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    mb={1}
                   >
                     <Text sx={{ fontSize: 0, fontWeight: 'bold' }}>
                       {run.suiteName}
@@ -672,12 +657,10 @@ const AgentEvalsInner: React.FC<{
                   </Box>
                   <ProgressBar progress={run.score * 100} sx={{ mb: 1 }} />
                   <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      fontSize: 0,
-                      color: 'fg.muted',
-                    }}
+                    display="flex"
+                    justifyContent="space-between"
+                    fontSize={0}
+                    color="fg.muted"
                   >
                     <Text>
                       <CheckCircleIcon size={12} /> {run.passed} passed

@@ -6,17 +6,17 @@ SHELL=/bin/bash
 .DEFAULT_GOAL := default
 
 .PHONY: \
-	help default clean build test test-js test-py kill warning \
-	publish-npm publish-pypi publish-conda pydoc typedoc docs \
+	help default clean build dist-embed test test-js test-py kill \
+	publish-npm publish-pypi pydoc typedoc docs \
 	examples examples\:prod examples-local agent agent-node agent-node-local agent-node-dist agent-notebook agent-document dev-notebook dev-document jupyter-server agent-serve \
 	docker-build docker-push docker-release agent-runtime-docker-build agent-runtime-docker-push agent-runtime-docker-release node-agent-artifact-build node-agent-docker-build agent-node-docker-build agent-node-docker-push agent-node-docker-start agent-node-docker-stop agent-node-docker-logs \
 	agents list-specs specs specs-clone specs-generate specs-format \
-	specs-sandbox-variants \
-	loop loop-simple loop-data-acquisition loop-financial loop-demo loop-example-nocodemode
+	specs-sandbox-variants specs-manifests specs-manifests-check specs-ui-frontend-tools \
+	agent-full agent-simple agent-data-acquisition agent-financial agent-demo agent-example-nocodemode
 
 AGENTSPECS_REPO ?= https://github.com/datalayer/agentspecs.git
 AGENTSPECS_DIR ?= agentspecs
-AGENTSPECS_BRANCH ?= "feat/new"
+AGENTSPECS_BRANCH ?= feat/apps-next
 
 AGENT_SERVE_ID ?= data-acquisition
 AGENT_SERVE_NAME ?= dla-1
@@ -43,16 +43,16 @@ DOCKER_PLATFORM ?=
 
 # Production defaults (see DEFAULT_DATALAYER_* in datalayer_core/utils/urls.py).
 # One URL per service; they share the same production host by default.
-DATALAYER_DEFAULT_URL      ?= https://prod1.datalayer.run
+DATALAYER_DEFAULT_URL      ?= https://core1.datalayer.run
 DATALAYER_IAM_URL          ?= $(DATALAYER_DEFAULT_URL)
-DATALAYER_RUNTIMES_URL     ?= https://r1.datalayer.run
+DATALAYER_RUNTIMES_URL     ?= https://run1.datalayer.run
 DATALAYER_AGENT_RUNTIMES_URL ?= $(DATALAYER_RUNTIMES_URL)
 DATALAYER_SPACER_URL       ?= $(DATALAYER_DEFAULT_URL)
 DATALAYER_LIBRARY_URL      ?= $(DATALAYER_DEFAULT_URL)
 DATALAYER_MANAGER_URL      ?= $(DATALAYER_DEFAULT_URL)
-DATALAYER_AI_AGENTS_URL    ?= https://r1.datalayer.run
-DATALAYER_AI_INFERENCE_URL ?= https://r1.datalayer.run
-DATALAYER_MCP_SERVER_URL ?= https://r1.datalayer.run/mcp
+DATALAYER_AI_AGENTS_URL    ?= https://run1.datalayer.run
+DATALAYER_AI_INFERENCE_URL ?= https://run1.datalayer.run
+DATALAYER_MCP_SERVER_URL ?= https://run1.datalayer.run/mcp
 # DATALAYER_OTEL_URL is the *export* endpoint (where runtimes/agents SEND
 # telemetry). DATALAYER_OTEL_IN_URL is the *consume* endpoint (where the UI
 # READS telemetry from). They usually match, but differ for local dev: when
@@ -86,7 +86,7 @@ PLANE_LOCAL_RUN_URL          ?= $(PLANE_LOCAL_IAM_URL)
 PLANE_LOCAL_OTEL_URL         ?= http://localhost:7800
 # Consume telemetry from PROD in local dev: cloud runtimes export to prod, so
 # the local UI must READ metrics/traces from prod (localhost:7800 has no data).
-PLANE_LOCAL_OTEL_IN_URL      ?= https://prod1.datalayer.run
+PLANE_LOCAL_OTEL_IN_URL      ?= https://core1.datalayer.run
 PLANE_LOCAL_JUPYTER_SERVER_URL ?= http://localhost:8686/api/jupyter-server
 
 # Env var block exported to both Python (agent-runtimes server) and Vite UI.
@@ -154,9 +154,9 @@ EXAMPLE_LOCAL_ENV = \
 # plane, runtimes and inference on the runtimes plane. Inference was pinned
 # to prod1 here after it moved to r1, and every in-page agent failed to reach it.
 EXAMPLES_LOCAL_ENV = \
-	VITE_DATALAYER_IAM_URL=https://prod1.datalayer.run \
-	VITE_DATALAYER_RUNTIMES_URL=https://r1.datalayer.run \
-	VITE_DATALAYER_AI_INFERENCE_URL=https://r1.datalayer.run \
+	VITE_DATALAYER_IAM_URL=https://core1.datalayer.run \
+	VITE_DATALAYER_RUNTIMES_URL=https://run1.datalayer.run \
+	VITE_DATALAYER_AI_INFERENCE_URL=https://run1.datalayer.run \
 	DATALAYER_AGENT_RUNTIMES_URL=http://localhost:8765 \
 	VITE_DATALAYER_AGENT_RUNTIMES_URL=http://localhost:8765 \
 	VITE_BASE_URL=http://localhost:8765 \
@@ -169,22 +169,42 @@ BEDROCK_ENV = \
 	AWS_DEFAULT_REGION=$${DATALAYER_BEDROCK_AWS_DEFAULT_REGION:-$${AWS_DEFAULT_REGION}}
 
 RUFF_TARGETS = \
+	agent_runtimes/specs/voices.py \
+	agent_runtimes/specs/scenes.py \
 	agent_runtimes/specs/agents/ \
 	agent_runtimes/specs/teams/ \
 	agent_runtimes/specs/skills.py \
-	agent_runtimes/specs/tools.py \
+	agent_runtimes/specs/backend_tools.py \
 	agent_runtimes/specs/frontend_tools.py \
 	agent_runtimes/specs/envvars.py \
-	agent_runtimes/specs/ui_plugins.py \
+	agent_runtimes/specs/ui.py \
+	agent_runtimes/specs/ui_renderers.py \
+	agent_runtimes/specs/runtime_engines.py \
+	agent_runtimes/specs/protocols.py \
+	agent_runtimes/specs/frames.py \
+	agent_runtimes/specs/harnesses.py \
+	agent_runtimes/specs/session_files.py \
+	agent_runtimes/specs/policies.py \
+	agent_runtimes/specs/standards.py \
+	agent_runtimes/specs/guards.py \
+	agent_runtimes/specs/gates.py \
+	agent_runtimes/specs/tracks.py \
+	agent_runtimes/specs/ops.py \
+	agent_runtimes/specs/catalogue.py \
+	agent_runtimes/specs/actions.py \
 	agent_runtimes/specs/models.py \
+	agent_runtimes/specs/model_providers.py \
 	agent_runtimes/specs/memory.py \
-	agent_runtimes/specs/loops.py \
-	agent_runtimes/specs/guardrails.py \
+	agent_runtimes/specs/decisions.py \
+	agent_runtimes/specs/strategies.py \
 	agent_runtimes/specs/benchmarks.py \
 	agent_runtimes/specs/evals.py \
 	agent_runtimes/specs/triggers.py \
 	agent_runtimes/specs/outputs.py \
 	agent_runtimes/specs/notifications.py \
+	agent_runtimes/specs/battles.py \
+	agent_runtimes/specs/stages.py \
+	agent_runtimes/specs/identities.py \
 	agent_runtimes/mcp/catalog_mcp_servers.py \
 	agent_runtimes/mcp/__init__.py
 
@@ -215,8 +235,13 @@ clean: ## clean
 build: ## build
 	npm run build
 
+build-embed: dist-embed ## build-embed
+
 build-lib: ## build-lib
 	npm run build:lib
+
+dist-embed: ## dist-embed – build the embed bundle (dist-embed/) from this tree, replacing any there; nothing is taken from npm
+	node scripts/dist-embed.mjs --force
 
 test: test-js test-py ## run tests
 
@@ -229,8 +254,6 @@ test-py: ## run python tests
 kill:
 	npm run kill
 
-warning:
-	echo "\x1b[34m\x1b[43mEnsure you have run \x1b[1;37m\x1b[41m conda deactivate \x1b[22m\x1b[34m\x1b[43m before invoking this.\x1b[0m"
 
 publish-npm: clean build-lib ## publish-npm
 	npm publish
@@ -238,18 +261,12 @@ publish-npm: clean build-lib ## publish-npm
 
 publish-pypi: clean build # publish the pypi package
 	git clean -fdx -e dist -e agent_runtimes/static/dist && \
-		python -m build --outdir python-dist
+		python -m build --sdist --wheel --outdir python-dist
 	@exec echo
-	@exec echo twine upload ./python-dist/*-py3-none-any.whl
+	@exec echo twine upload ./python-dist/*
 	@exec echo
 	@exec echo https://pypi.org/project/agent-runtimes/#history
 
-publish-conda: # publish the conda package
-	@exec echo
-	cd ./conda-recipe; ./publish-conda.sh
-	@exec echo
-	@exec echo https://anaconda.org/datalayer/agent-runtimes
-	@exec echo conda install datalayer::agent-runtimes
 
 pydoc: # pydoc
 	rm -fr docs/docs/python_api
@@ -273,12 +290,7 @@ examples: ## examples – local-first (local agent-runtimes + local jupyter-serv
 	$(EXAMPLES_LOCAL_ENV) \
 		npm run examples
 
-examples2: ## examples2
-	$(BEDROCK_ENV) \
-	$(EXAMPLES_LOCAL_ENV) \
-		npm run examples2
-
-examples\:prod: ## examples – dev server pointed at prod1.datalayer.run (and r1 for datalayer-runtimes)
+examples\:prod: ## examples – dev server pointed at core1.datalayer.run (and run1.datalayer.run for datalayer-runtimes)
 	$(BEDROCK_ENV) \
 	$(EXAMPLES_PROD_ENV) \
 		npm run examples
@@ -321,7 +333,7 @@ agent-node-dist: ## agent-node-dist – run a real Agent Node (Python server + b
 	$(EXAMPLE_LOCAL_ENV) \
 	AGENT_RUNTIMES_NODE=true \
 	AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE=$${AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE:-datalayer} \
-		python -m agent_runtimes serve --node --host 0.0.0.0 --port 8765 --log-level info
+		python -m agent_runtimes serve local: --node --host 0.0.0.0 --port 8765 --log-level info
 
 agent-notebook: # agent-notebook - open agent-notebook.html with vite dev server
 	$(BEDROCK_ENV) npm run start:agent-notebook
@@ -339,8 +351,7 @@ jupyter-server: # jupyter-server
 	npm run jupyter:start
 
 agent-serve: # agent-server
-	@$(BEDROCK_ENV) agent-runtimes serve \
-	  --agent-id $(AGENT_SERVE_ID) \
+	@$(BEDROCK_ENV) agent-runtimes serve local:$(AGENT_SERVE_ID) \
 	  --agent-name $(AGENT_SERVE_NAME) \
 	  --protocol $(AGENT_SERVE_PROTOCOL) \
 	  --mcp-servers tavily \
@@ -395,27 +406,27 @@ agents: # agents
 	  --host 0.0.0.0 \
 	  --port 8765
 
-loop: # loop
+agent-full: # agent-full
 	@$(BEDROCK_ENV) \
-		loop --eggs --agentspec-id example-full
+		agent --eggs --agentspec-id skills-agent
 
-loop-simple: # loop-simple
+agent-simple: # agent-simple
 	@$(BEDROCK_ENV) \
-		loop --eggs --agentspec-id example-simple
+		agent --eggs --agentspec-id chat-agent
 
-loop-demo-codemode: # loop-demo-codemode
+agent-demo-codemode: # agent-demo-codemode
 	@$(BEDROCK_ENV) \
 	GOOGLE_OAUTH_CLIENT_ID=${OPENTEAMS_DEMO_GOOGLE_CLIENT_ID} \
 	GOOGLE_OAUTH_CLIENT_SECRET=${OPENTEAMS_DEMO_GOOGLE_CLIENT_SECRET} \
-		loop \
+		agent \
 		  --suggestions "List files located in the sales-data folder of my Google Drive account (eric@datalayer.io),Aggregate all CSV files located in the sales-data folder of my Google Drive account (eric@datalayer.io) into a single file named sales_21-25.csv and save this aggregated file in the sales-data directory of the echarles/openteams-codemode-demo repository." \
 		  --agentspec-id gallery-information-routing
 
-loop-demo-nocodemode: # loop-demo-nocodemode
+agent-demo-nocodemode: # agent-demo-nocodemode
 	@$(BEDROCK_ENV) \
 	GOOGLE_OAUTH_CLIENT_ID=${OPENTEAMS_DEMO_GOOGLE_CLIENT_ID} \
 	GOOGLE_OAUTH_CLIENT_SECRET=${OPENTEAMS_DEMO_GOOGLE_CLIENT_SECRET} \
-		loop \
+		agent \
 		--agentspec-id gallery-information-routing \
 		--suggestions "List files located in the sales-data folder of my Google Drive account (eric@datalayer.io),Aggregate all CSV files located in the sales-data folder of my Google Drive account (eric@datalayer.io) into a single file named sales_21-25.csv and save this aggregated file in the sales-data directory of the echarles/openteams-codemode-demo repository." \
 		--no-codemode
@@ -423,10 +434,27 @@ loop-demo-nocodemode: # loop-demo-nocodemode
 list-specs: # list specs
 	agent-runtimes list-specs
 
-specs: specs-clone specs-sandbox-variants specs-generate specs-format ## generate Python and TypeScript code from YAML specifications (agents, teams, MCP servers, skills, envvars)
+specs: specs-clone specs-sandbox-variants specs-generate specs-format ## generate Python and TypeScript code from YAML specifications (agents, teams, scenes, frames, ops, guards, gates, tracks, battles, stages, identities, MCP servers, skills, envvars)
+	# After its prerequisites, not beside them: with make -j the export would read half-written specs.
+	$(MAKE) specs-manifests
 
-specs-sandbox-variants: ## scaffold sandbox example agent specs for all supported sandbox variants
-	$(call step,Generating sandbox variant example agents)
+PLUGIN_MANIFESTS_ARGS = \
+	--json-output src/specs/pluginManifests.generated.json \
+	--typescript-output src/specs/pluginManifests.generated.ts
+
+specs-manifests: ## export the protocol and harness plugins' Reactor manifests, filled from the generated specs, for the npm package
+	$(call step,Exporting the protocol and harness plugin manifests)
+	python scripts/codegen/export_plugin_manifests.py $(PLUGIN_MANIFESTS_ARGS)
+
+specs-ui-frontend-tools: ## export the frontend tools each UI plugin contributes (name, description), read from the plugins, into src/specs/uiFrontendTools.generated.ts
+	$(call step,Exporting the UI plugins' frontend tools)
+	WRITE_UI_FRONTEND_TOOLS=1 npx vitest run src/agents/__tests__/ui-frontend-tools.test.ts
+
+specs-manifests-check: ## fail when the exported plugin manifests are not what the specs give
+	python scripts/codegen/export_plugin_manifests.py --check $(PLUGIN_MANIFESTS_ARGS)
+
+specs-sandbox-variants: ## scaffold the Python Runner agent specs, one per supported sandbox variant
+	$(call step,Generating the Python Runner agents)
 	python scripts/codegen/generate_sandbox_agents.py \
 	  --agents-dir $(AGENTSPECS_DIR)/agentspecs/agents
 
@@ -437,15 +465,20 @@ specs-clone: ## clone/update agentspecs repository
 	else \
 		cd $(AGENTSPECS_DIR) && git fetch origin; \
 	fi
-	@cd $(AGENTSPECS_DIR) && git checkout $(AGENTSPECS_BRANCH)
+	@cd $(AGENTSPECS_DIR) && git checkout $(AGENTSPECS_BRANCH) && git merge --ff-only origin/$(AGENTSPECS_BRANCH)
 
 specs-generate: ## generate all Python and TypeScript specs from YAML
-	$(call step,Generating agent specifications)
+	$(call step,Generating agent specifications: the run views, the agent catalogue and the action classes)
 	python scripts/codegen/generate_agents.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/agents \
 	  --python-output agent_runtimes/specs/agents.py \
 	  --typescript-output src/specs/agents.ts \
-	  --subfolder-structure
+	  --subfolder-structure \
+	  --catalogue-python-output agent_runtimes/specs/catalogue.py \
+	  --catalogue-typescript-output src/specs/agentCatalogue.ts \
+	  --actions-python-output agent_runtimes/specs/actions.py \
+	  --actions-typescript-output src/specs/actions.ts \
+	  --schema-typescript-output src/specs/agentspecSchema.ts
 	$(call step,Generating team specifications)
 	python scripts/codegen/generate_teams.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/teams \
@@ -462,11 +495,11 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/skills \
 	  --python-output agent_runtimes/specs/skills.py \
 	  --typescript-output src/specs/skills.ts
-	$(call step,Generating tool specifications)
-	python scripts/codegen/generate_tools.py \
-	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/tools \
-	  --python-output agent_runtimes/specs/tools.py \
-	  --typescript-output src/specs/tools.ts
+	$(call step,Generating backend tool specifications)
+	python scripts/codegen/generate_backend_tools.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/backend-tools \
+	  --python-output agent_runtimes/specs/backend_tools.py \
+	  --typescript-output src/specs/backendTools.ts
 	$(call step,Generating frontend tool specifications)
 	python scripts/codegen/generate_frontend_tools.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/frontend-tools \
@@ -474,7 +507,7 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	  --typescript-output src/specs/frontendTools.ts
 	$(call step,Generating environment variable specifications)
 	python scripts/codegen/generate_envvars.py \
-	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/envvars \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/env-vars \
 	  --python-output agent_runtimes/specs/envvars.py \
 	  --typescript-output src/specs/envvars.ts
 	$(call step,Generating AI model specifications)
@@ -487,30 +520,146 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/model-providers \
 	  --python-output agent_runtimes/specs/model_providers.py \
 	  --typescript-output src/specs/modelProviders.ts
-	$(call step,Generating UI plugin specifications)
-	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/ui-plugins" ]; then \
-	  python scripts/codegen/generate_ui_plugins.py \
-	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/ui-plugins \
-	    --python-output agent_runtimes/specs/ui_plugins.py \
-	    --typescript-output src/specs/uiPlugins.ts; \
+	$(call step,Generating runtime engine specifications)
+	python scripts/codegen/generate_runtime_engines.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/runtime-engines \
+	  --python-output agent_runtimes/specs/runtime_engines.py \
+	  --typescript-output src/specs/runtimeEngines.ts
+	$(call step,Generating UI renderer specifications)
+	python scripts/codegen/generate_ui_renderers.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/ui-renderers \
+	  --python-output agent_runtimes/specs/ui_renderers.py \
+	  --typescript-output src/specs/uiRenderers.ts
+	$(call step,Generating UI specifications)
+	python scripts/codegen/generate_ui.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/ui \
+	  --python-output agent_runtimes/specs/ui.py \
+	  --typescript-output src/specs/ui.ts
+	$(call step,Generating protocol specifications)
+	python scripts/codegen/generate_protocols.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/protocols \
+	  --python-output agent_runtimes/specs/protocols.py \
+	  --typescript-output src/specs/protocols.ts
+	$(call step,Generating Frame specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/frames" ]; then \
+	  python scripts/codegen/generate_frames.py \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/frames \
+	    --python-output agent_runtimes/specs/frames.py \
+	    --typescript-output src/specs/frames.ts; \
 	else \
-	  echo "Skipping UI plugin specifications: $(AGENTSPECS_DIR)/agentspecs/ui-plugins not found (agentspecs < 0.0.11)"; \
+	  echo "Skipping Frame specifications: $(AGENTSPECS_DIR)/agentspecs/frames not found (agentspecs < 0.0.12)"; \
+	fi
+	$(call step,Generating harness specifications)
+	python scripts/codegen/generate_harnesses.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/harnesses \
+	  --python-output agent_runtimes/specs/harnesses.py \
+	  --typescript-output src/specs/harnesses.ts
+	$(call step,Generating session file specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/sessions" ]; then \
+	  python scripts/codegen/generate_session_files.py \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/sessions \
+	    --python-output agent_runtimes/specs/session_files.py \
+	    --typescript-output src/specs/sessionFiles.ts; \
+	else \
+	  echo "Skipping session file specifications: $(AGENTSPECS_DIR)/agentspecs/sessions not found (agentspecs < 0.0.119)"; \
+	fi
+	$(call step,Generating policy specifications)
+	python scripts/codegen/generate_policies.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/policies \
+	  --python-output agent_runtimes/specs/policies.py \
+	  --typescript-output src/specs/policies.ts
+	$(call step,Generating standard specifications)
+	python scripts/codegen/generate_standards.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/standards \
+	  --python-output agent_runtimes/specs/standards.py \
+	  --typescript-output src/specs/standards.ts
+	$(call step,Generating Guard specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/guards" ]; then \
+	  python scripts/codegen/generate_ops.py --kind guards \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/guards \
+	    --python-output agent_runtimes/specs/guards.py \
+	    --typescript-output src/specs/guards.ts; \
+	else \
+	  echo "Skipping Guard specifications: $(AGENTSPECS_DIR)/agentspecs/guards not found (agentspecs < 0.0.14)"; \
+	fi
+	$(call step,Generating Gate specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/gates" ]; then \
+	  python scripts/codegen/generate_ops.py --kind gates \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/gates \
+	    --python-output agent_runtimes/specs/gates.py \
+	    --typescript-output src/specs/gates.ts; \
+	else \
+	  echo "Skipping Gate specifications: $(AGENTSPECS_DIR)/agentspecs/gates not found (agentspecs < 0.0.14)"; \
+	fi
+	$(call step,Generating Track specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/tracks" ]; then \
+	  python scripts/codegen/generate_ops.py --kind tracks \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/tracks \
+	    --python-output agent_runtimes/specs/tracks.py \
+	    --typescript-output src/specs/tracks.ts; \
+	else \
+	  echo "Skipping Track specifications: $(AGENTSPECS_DIR)/agentspecs/tracks not found (agentspecs < 0.0.14)"; \
+	fi
+	$(call step,Generating Battle specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/battles" ]; then \
+	  python scripts/codegen/generate_ops.py --kind battles \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/battles \
+	    --python-output agent_runtimes/specs/battles.py \
+	    --typescript-output src/specs/battles.ts; \
+	else \
+	  echo "Skipping Battle specifications: $(AGENTSPECS_DIR)/agentspecs/battles not found (agentspecs < 0.0.145)"; \
+	fi
+	$(call step,Generating Stage specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/stages" ]; then \
+	  python scripts/codegen/generate_ops.py --kind stages \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/stages \
+	    --python-output agent_runtimes/specs/stages.py \
+	    --typescript-output src/specs/stages.ts; \
+	else \
+	  echo "Skipping Stage specifications: $(AGENTSPECS_DIR)/agentspecs/stages not found (agentspecs < 0.0.149)"; \
+	fi
+	$(call step,Generating Identity specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/identities" ]; then \
+	  python scripts/codegen/generate_ops.py --kind identities \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/identities \
+	    --python-output agent_runtimes/specs/identities.py \
+	    --typescript-output src/specs/identities.ts; \
+	else \
+	  echo "Skipping Identity specifications: $(AGENTSPECS_DIR)/agentspecs/identities not found (agentspecs < 0.0.168)"; \
+	fi
+	$(call step,Generating Op specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/ops" ]; then \
+	  python scripts/codegen/generate_ops.py --kind ops \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/ops \
+	    --python-output agent_runtimes/specs/ops.py \
+	    --typescript-output src/specs/ops.ts; \
+	else \
+	  echo "Skipping Op specifications: $(AGENTSPECS_DIR)/agentspecs/ops not found (agentspecs < 0.0.14)"; \
+	fi
+	$(call step,Generating scene specifications)
+	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/scenes" ]; then \
+	  python scripts/codegen/generate_scenes.py \
+	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/scenes \
+	    --python-output agent_runtimes/specs/scenes.py \
+	    --typescript-output src/specs/scenes.ts; \
+	else \
+	  echo "Skipping scene specifications: $(AGENTSPECS_DIR)/agentspecs/scenes not found (agentspecs < 0.0.61)"; \
 	fi
 	$(call step,Generating memory specifications)
 	python scripts/codegen/generate_memory.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/memory \
 	  --python-output agent_runtimes/specs/memory.py \
 	  --typescript-output src/specs/memory.ts
-	$(call step,Generating loop specifications)
-	python scripts/codegen/generate_loops.py \
-	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/loops \
-	  --python-output agent_runtimes/specs/loops.py \
-	  --typescript-output src/specs/loops.ts
-	$(call step,Generating guardrail specifications)
-	python scripts/codegen/generate_guardrails.py \
-	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/guardrails \
-	  --python-output agent_runtimes/specs/guardrails.py \
-	  --typescript-output src/specs/guardrails.ts
+	$(call step,Generating decisions specifications)
+	python scripts/codegen/generate_decisions.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/decisions \
+	  --python-output agent_runtimes/specs/decisions.py \
+	  --typescript-output src/specs/decisions.ts
+	$(call step,Generating strategy specifications)
+	python scripts/codegen/generate_strategies.py \
+	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/strategies \
+	  --python-output agent_runtimes/specs/strategies.py \
+	  --typescript-output src/specs/strategies.ts
 	$(call step,Generating eval specifications)
 	python scripts/codegen/generate_evals.py \
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/evals \
@@ -542,15 +691,10 @@ specs-generate: ## generate all Python and TypeScript specs from YAML
 	  --specs-dir $(AGENTSPECS_DIR)/agentspecs/notifications \
 	  --python-output agent_runtimes/specs/notifications.py \
 	  --typescript-output src/specs/notifications.ts
-	$(call step,Generating persona specifications)
-	@if [ -d "$(AGENTSPECS_DIR)/agentspecs/personas" ]; then \
-	  python scripts/codegen/generate_personas.py \
-	    --specs-dir $(AGENTSPECS_DIR)/agentspecs/personas \
-	    --python-output agent_runtimes/specs/personas.py \
-	    --typescript-output src/specs/personas.ts; \
-	else \
-	  echo "Skipping persona specifications: $(AGENTSPECS_DIR)/agentspecs/personas not found"; \
-	fi
+	$(call step,Generating the voice catalogue)
+	python scripts/codegen/generate_voices.py \
+	  --python-output agent_runtimes/specs/voices.py \
+	  --typescript-output src/specs/voices.ts
 	$(call step,Post-processing generated Python with ruff)
 	ruff check --select I --fix $(RUFF_TARGETS)
 	ruff format $(RUFF_TARGETS)

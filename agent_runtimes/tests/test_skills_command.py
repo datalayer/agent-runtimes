@@ -98,11 +98,11 @@ class TestToggle:
         posted: list[dict] = []
         console = _Console()
         tux = SimpleNamespace(
-            console=console, server_url="http://server", agent_id="loop-shell"
+            console=console, server_url="http://server", agent_id="agent-shell"
         )
 
         async def read_spec(_tux):
-            return {"id": "loop-shell", "skills": list(spec_skills)}
+            return {"id": "agent-shell", "skills": list(spec_skills)}
 
         class FakeResponse:
             def raise_for_status(self) -> None:
@@ -112,6 +112,10 @@ class TestToggle:
                 return {}
 
         class FakeClient:
+            def __init__(self, **kwargs) -> None:
+                # The headers the CLI signs its local runtime's calls with.
+                self.headers = kwargs.get("headers") or {}
+
             async def __aenter__(self):
                 return self
 

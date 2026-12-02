@@ -14,6 +14,7 @@ from urllib.parse import urljoin
 
 from pydantic_ai.mcp import MCPToolset
 
+from agent_runtimes.mcp.displays import DisplayMCPToolset
 from agent_runtimes.mcp.tracing import tracing_client
 from agent_runtimes.types import BuiltinTool
 
@@ -100,7 +101,7 @@ def create_mcp_server(
     # header set at construction would file every call in the session under
     # whichever trace happened to be current when the connection opened.
     headers = {"Authorization": f"token {token}"} if token else {}
-    server = MCPToolset(mcp_url, http_client=tracing_client(headers=headers))
+    server = DisplayMCPToolset(mcp_url, http_client=tracing_client(headers=headers))
     logger.info(
         "MCP server connection created successfully %s",
         "with authentication" if token else "without authentication",
@@ -180,20 +181,17 @@ async def get_tools_from_mcp(
 async def get_available_tools(
     base_url: str,
     token: str | None = None,
-    enabled_only: bool = True,
 ) -> list[dict[str, Any]]:
     """
-    Get available tools (backward compatible wrapper).
+    Get available tools.
 
     Args:
         base_url: Server base URL
         token: Authentication token
-        enabled_only: Ignored (kept for backward compatibility)
 
     Returns:
         List of tool dictionaries
     """
-    # Note: enabled_only is ignored as MCP server manages this internally
     return await get_tools_from_mcp(base_url, token)
 
 

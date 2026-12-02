@@ -5,7 +5,7 @@
 
 The CLI, the SDK, the GitHub Action and the UI's import all turn an
 ``*.evalset.json`` into ``POST /evalsets``. This pins the schema they share
-and the body they derive from it (BENCHMARK.md, B0-03), over the reference
+and the body they derive from it, over the reference
 fixture the package ships and the example specs beside it.
 """
 
@@ -70,7 +70,7 @@ def test_the_reference_fixture_is_what_the_plan_says():
     assert spec["name"] == "Data Analysis Agent Benchmark"
     assert spec["kind"] == "batch" and spec["run_environment"] == "sdk"
     assert spec["category"] == "data"
-    assert spec["metadata"]["agentspec_ids"] == ["jupyter-data-analyst"]
+    assert spec["metadata"]["agentspec_ids"] == ["data-analyst"]
     names = [case["name"] for case in spec["cases"]]
     assert "duplicate-customers" in names and "duplicate-rows" in names
     # Every case can be graded by an evaluator the platform runs.

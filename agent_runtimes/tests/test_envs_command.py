@@ -1,17 +1,17 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""``datalayer envs``, every command against a fake client (PLAN_ENV.md, E1-20).
+"""``datalayer envs``, every command against a fake client.
 
 The fake is ``AgentClient`` over a fake ``_fetch``. Each route answers what
-E1-01's routes answered in ``environments_registry_recorded.json``, so a
+the routes answered in ``environments_registry_recorded.json``, so a
 command is held to the requests its client calls really send, among them the
-``If-Match`` taken from the record it has just read. ``resolve``, which E1-04
-has not built, answers its recorded 501. ``try``, a promotion's record and its
+``If-Match`` taken from the record it has just read. ``resolve``, which is
+not built yet, answers its recorded 501. ``try``, a promotion's record and its
 refusal, and ``rm`` refused while a runtime runs the environment answer what
-E1-14's and E1-15's routes answered, on an environment of their own.
+their routes answered, on an environment of their own.
 
-A build's log is what E1-16's routes answered for a build of its own, recorded
+A build's log is what the build log routes answered for a build of its own, recorded
 from Runtimes' in-memory app (see the JSON's ``source``): the stream
 ``logs?follow=true`` sent is ``environments_build_logs_recorded.sse``, byte for
 byte, beside the polling answer and the build as it ended. ``build --follow``
@@ -58,7 +58,7 @@ READY = RECORDED["list_versions"]["body"]["versions"][0]
 QUEUED = RECORDED["create_builds"]["body"]["builds"][0]
 SPEC = RECORDED["create_version"]["json"]["spec"]
 
-#: E1-16's routes, recorded on a build of their own.
+#: The build log routes, recorded on a build of their own.
 FOLLOWED = RECORDED["follow_build_log"]
 #: The bytes ``logs?follow=true`` sent, ``event: end`` included.
 STREAM = (HERE / FOLLOWED["stream"]).read_bytes()
@@ -74,7 +74,7 @@ DRAFT_UID = DRAFT["uid"]
 READY_UID = READY["uid"]
 BUILD_UID = QUEUED["uid"]
 
-#: E1-14's and E1-15's routes, recorded on an environment of their own.
+#: The trial, promotion and deletion routes, recorded on an environment of their own.
 TRIAL = RECORDED["trial_version"]
 #: Its version 2, tried before it was ever promoted.
 TRIED_UID = TRIAL["path"].split("/")[-2]
@@ -180,7 +180,7 @@ def answered(name: str) -> tuple[int, Any]:
 
 
 def recorded_stream(size: int = 64) -> requests.Response:
-    """``logs?follow=true`` as E1-16's route answered it: its status, its headers and its bytes."""
+    """``logs?follow=true`` as its route answered it: its status, its headers and its bytes."""
     response = requests.Response()
     response.status_code = FOLLOWED["status"]
     response.headers.update(FOLLOWED["responseHeaders"])
@@ -505,8 +505,8 @@ def test_show_a_version_renders_its_promotion_record(registry: Registry) -> None
     assert lines_with(out, "Acknowledged", "modal")
     assert lines_with(out, "Policy decision ", " made ")
     datalayer, e2b = by_variant["datalayer"], by_variant["e2b"]
-    assert lines_with(out, "datalayer", "r1", datalayer["artifactUid"], "pass")
-    assert lines_with(out, "e2b", "r1", e2b["artifactUid"], "none made")
+    assert lines_with(out, "datalayer", "run1", datalayer["artifactUid"], "pass")
+    assert lines_with(out, "e2b", "run1", e2b["artifactUid"], "none made")
     assert datalayer["immutableReference"] in out
 
     as_json = json.loads(invoke("show", f"{GEO_UID}@3", "-o", "json").stdout)
@@ -654,7 +654,7 @@ def test_resolve_of_a_version_that_has_a_lock_answers_it_and_starts_nothing(
     registry: Registry,
 ) -> None:
     """The question behind `envs resolve` is "what does this lock to", and a
-    version that has an answer is given it rather than refused (E1-26)."""
+    version that has an answer is given it rather than refused."""
     registry.on(
         "GET", f"/environments/{ENV_UID}/versions", ok({"versions": [READY, DRAFT]})
     )
@@ -705,7 +705,7 @@ def test_resolve_follows_the_build_that_resolves(registry: Registry) -> None:
     """The solve runs on the platform, in the version's own base image, so it
     is queued as a build that stops once the lock is stored. `--follow` is on
     by default because a solve takes minutes, and its log is where it says why
-    it refused (PLAN_ENVS.md E1-26)."""
+    it refused."""
     follow_routes(registry)
     queued = {
         "resolved": False,
@@ -763,7 +763,7 @@ def test_try_sends_its_credits_limit_and_renders_the_runtime_launched(
     out = table.stdout
     assert lines_with(out, "Runtime", runtime["runtime_name"])
     assert lines_with(out, "Version", f"2 ({TRIED_UID})")
-    assert lines_with(out, "Variant", "datalayer on r1")
+    assert lines_with(out, "Variant", "datalayer on run1")
     assert lines_with(out, "Artifact", artifact["uid"])
     assert lines_with(out, "Reference", artifact["immutable_reference"])
     assert lines_with(out, "Contract", artifact["contract_version"])
@@ -875,9 +875,8 @@ def test_diff_names_the_versions_that_have_no_lock_yet(registry: Registry) -> No
 def test_diff_reads_each_lock_from_its_own_route(registry: Registry) -> None:
     """A version's answer names its lock by digest only — a lock is tens of
     kilobytes and every listing would carry it — so `diff` reads the document
-    itself. Before that route existed it could only say "whose content the
-    service does not answer yet", which is what it said on r1 on 2026-09-16
-    (PLAN_ENVS.md E1-20)."""
+    itself.
+    """
     before = locked(1, ["geopandas==1.1.1"], None)
     after = locked(2, ["geopandas==1.1.2"], None)
     registry.on("GET", f"/environment-versions/{before['uid']}", ok(before))
@@ -1032,7 +1031,7 @@ LOGS = f"/environment-builds/{LOGGED_UID}/logs"
 
 
 def follow_routes(registry: Registry, size: int = 64, **changes: Any) -> None:
-    """Answer as E1-16 recorded: the build queued, its log's stream, and the build as it ended, with ``changes``."""
+    """Answer as recorded: the build queued, its log's stream, and the build as it ended, with ``changes``."""
     registry.on(
         "POST",
         f"/environment-versions/{LOGGED_VERSION_UID}/builds",
@@ -1114,7 +1113,7 @@ def test_build_follow_exits_1_when_the_build_did_not_succeed(
     result = build_follow()
     assert result.exit_code == 1
     assert "".join(BUILD_LOG) in result.stdout
-    words = f"Build {LOGGED_UID} (datalayer, r1) ended {status}"
+    words = f"Build {LOGGED_UID} (datalayer, run1) ended {status}"
     assert result.stderr.strip() == (
         f"{words}: {error_code} {detail}" if error_code else words
     )
@@ -1472,7 +1471,7 @@ A_PUBLICATION = {
         "variants": {
             "datalayer": {
                 "immutableReference": "registry/environments/u/owner/geo@sha256:abc",
-                "region": "r1",
+                "region": "run1",
                 "sbomRef": "registry/environments/u/owner/geo@sha256:abc.sbom",
                 "signatureRef": "registry/environments/u/owner/geo@sha256:abc",
             }
@@ -1485,8 +1484,8 @@ A_PUBLICATION = {
 
 def test_publish_names_everything_that_becomes_public(registry: Registry) -> None:
     """A version is made public once and the snapshot is frozen at that moment,
-    so the command prints the list rather than a confirmation — section 14.5 of
-    PLAN_BENCHMARKS.md publishes nothing by implication (PLAN_ENVS.md E2-16)."""
+    so the command prints the list rather than a confirmation — the publication
+    rules publish nothing by implication."""
     registry.on("GET", f"/environment-versions/{READY_UID}", ok(READY))
     registry.on("POST", f"/environment-versions/{READY_UID}/publish", ok(A_PUBLICATION))
 
@@ -1546,7 +1545,7 @@ def test_publication_reads_what_a_version_made_public(registry: Registry) -> Non
 
 # -- builds, artifacts, cancel, retry, fork ----------------------------------------------------
 #
-# The five routes no `envs` command could reach until E4-07's parity test was
+# The five routes no `envs` command could reach until the parity test was
 # written: a version's builds and artifacts could not be listed, a running
 # build could not be stopped, a failed one could not be tried again, and a
 # published environment could not be forked.
@@ -1558,7 +1557,7 @@ AN_ARTIFACT = {
     "versionUid": READY_UID,
     "ownerUid": "01JV1VE1T5VG22Z05F6EFBMW8E",
     "variant": "datalayer",
-    "region": "r1",
+    "region": "run1",
     "status": "ready",
     "retentionState": "retained",
     "referenceCount": 2,

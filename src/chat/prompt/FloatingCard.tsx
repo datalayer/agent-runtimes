@@ -6,7 +6,7 @@
 /**
  * A card that floats over its host and can be dragged by its handle.
  *
- * The mechanics behind `InputPrompt`'s `draggable` prop, kept apart from the
+ * The mechanics behind `InputPrompt`'s floating placement, kept apart from the
  * prompt so the prompt module stays about composing messages. The card is
  * absolutely positioned against the nearest positioned ancestor — whoever
  * mounts a floating prompt owns giving it one — and sits bottom-centre until
@@ -125,19 +125,17 @@ export function FloatingCard({
       <Box
         onPointerDown={onHandlePointerDown}
         aria-label="Move the prompt"
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: 18,
-          cursor: 'grab',
-          color: 'fg.subtle',
-          bg: 'canvas.subtle',
-          borderBottom: '1px solid',
-          borderColor: 'border.muted',
-          touchAction: 'none',
-          '&:active': { cursor: 'grabbing' },
-        }}
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        height={18}
+        cursor="grab"
+        color="fg.subtle"
+        bg="canvas.subtle"
+        borderBottom="1px solid"
+        borderColor="border.muted"
+        active={{ cursor: 'grabbing' }}
+        touchAction="none"
       >
         <GrabberIcon size={16} />
       </Box>

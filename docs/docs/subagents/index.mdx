@@ -115,7 +115,7 @@ subagents:
   subagents:
     - name: researcher
       description: "A separate research agent, reached over A2A"
-      ref: example-a2a-researcher:0.0.1
+      ref: researcher-a2a:0.0.1
       a2a:
         launch: auto      # local | cloud | auto (default)
     - name: reviewer
@@ -135,7 +135,7 @@ kept for the next delegations; every delegation to it from one orchestrator
 shares one A2A context, so it keeps the thread.
 
 Serving side, every agent registered with the `a2a` transport is mounted at
-`/api/v1/a2a/agents/{agent_id}` by a FastA2A application whose worker runs the
+`/api/v1/a2a/agents/{agent_id}` by a FastA2A agent whose worker runs the
 agent *adapter* — MCP servers, skills, codemode, guardrails and approvals apply
 as over the other transports — and streams the run over `message/stream`:
 each text delta as an artifact chunk, each tool call and result as a `working`
@@ -146,7 +146,7 @@ On the orchestrator's stream the `agent.subagent` events carry
 `transport: "a2a"`, the agent's `url`, where it was launched, its card, its
 task id and the task's states (`status` phase), so a UI can tell a remote run
 from an in-process one. The `AgentA2AExample` shows it with the A2A sidebar
-plugin (`@datalayer/loop-plugin-a2a-sidebar`): the remote agents, their status
+plugin (`@datalayer/agent-plugin-a2a-sidebar`): the remote agents, their status
 and card, and the live run box.
 
 A run the orchestration control plane dispatched — one whose delegation names
@@ -167,7 +167,7 @@ children under one parent alike, in the parent's trace.
 The TypeScript types for subagents are available in the `@datalayer/agent-runtimes` package:
 
 ```typescript
-import type { SubAgentspecConfig, SubAgentsConfig } from '@datalayer/agent-runtimes';
+import type { SubAgentspecConfig, SubAgentsConfig } from '@datalayer/agent-runtimes/lib/types/agentspecs';
 
 const config: SubAgentsConfig = {
   subagents: [
@@ -195,7 +195,7 @@ The `AgentSubagentsExample` demonstrates the full workflow:
 EXAMPLE=AgentSubagentsExample npm run dev
 ```
 
-This creates an orchestrator agent from the `example-subagents` spec with a researcher
+This creates an orchestrator agent from the `research-writer` spec with a researcher
 and writer subagent. The sidebar shows available subagents and delegation tools.
 
 ### Suggestions to Try
@@ -206,7 +206,7 @@ and writer subagent. The sidebar shows available subagents and delegation tools.
 
 ## Demo Spec
 
-The built-in `example-subagents` spec is available in `agentspecs/agentspecs/agents/example-subagents.yaml` and demonstrates:
+The built-in `research-writer` spec is available in `agentspecs/agentspecs/agents/research-writer.yaml` and demonstrates:
 
 - Two subagents (researcher and writer) with distinct roles
 - A general-purpose subagent included as fallback

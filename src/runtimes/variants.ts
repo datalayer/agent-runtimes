@@ -12,13 +12,9 @@
 /**
  * Agent runtime variants: where an agent's loop runs, and what runs it.
  *
- * There have always been two ways to start an agent — a local agent-runtimes
- * server and a cloud one — and they were named after the service each talked
- * to (`local-agent-runtimes`, `backend-services`). That naming held while both
- * ran the same framework. A browser agent breaks it: it talks to no service at
- * all, and it runs a different framework.
- *
- * So a variant names the two things that actually vary, in that order:
+ * An agent runs in the browser, on a local agent-runtimes server or on a
+ * cloud runtime, and is turned by one framework or another. A variant names
+ * these two things, in that order:
  *
  *     <location>-<harness>        browser-vercelai
  *                                 local-pydanticai
@@ -38,6 +34,7 @@
  * @module runtimes/variants
  */
 
+import { getHarness } from '../specs/harnesses';
 import type { Agentspec } from '../types/agentspecs';
 
 /** Where the agent's loop runs. */
@@ -89,23 +86,55 @@ export const HARNESS_BY_SPEC_HARNESS: Record<string, AgentHarness> = {
   'vercel-ai': 'vercelai',
 };
 
-/**
- * The names the two original ways to start an agent went by.
- *
- * Kept working rather than removed: they are exported API and appear in
- * applications this package does not own. New code should pass a variant.
- *
- * @deprecated Use {@link AgentRuntimeVariant}.
- */
-export type RuntimeCreationTarget = 'backend-services' | 'local-agent-runtimes';
+/** The one catalogue harness whose command an organization's own spec supplies. */
+export const CUSTOM_HARNESS = 'custom';
 
-const VARIANT_BY_LEGACY_TARGET: Record<
-  RuntimeCreationTarget,
-  AgentRuntimeVariant
-> = {
-  'backend-services': 'cloud-pydanticai',
-  'local-agent-runtimes': 'local-pydanticai',
-};
+/**
+ * Why no variant runs an agent on this harness, in a sentence, or undefined
+ * when one does.
+ *
+ * A harness the catalogue offers (`agentspecs/harnesses`) — Claude
+ * Code, Codex, OpenCode, pi — is served by the Datalayer runtime
+ * through its ACP adapter (`ACPAgent`): the runtime launches the
+ * harness as its subprocess, so the runtime's locations run it and the
+ * browser, which has no process to launch, does not. Three are refused:
+ * `custom`, which names no command in the shared catalogue (an
+ * organization's own harness spec names it), a harness the catalogue
+ * describes and does not offer (its `unavailable_because` is the sentence),
+ * and a harness neither built in nor of the catalogue. Nothing runs such an
+ * agent in its place.
+ */
+export function unservedHarnessProblem(
+  spec: Pick<Agentspec, 'id' | 'harness'>,
+): string | undefined {
+  const harness = spec.harness ?? '';
+  if (!harness || harness in HARNESS_BY_SPEC_HARNESS) {
+    return undefined;
+  }
+  const catalogued = getHarness(harness);
+  if (!catalogued) {
+    return `The agent “${spec.id}” runs on “${harness}”, which is no harness.`;
+  }
+  if (harness === CUSTOM_HARNESS) {
+    return `The agent “${spec.id}” runs on the harness “custom”, which names no command: an organization's own harness spec names it, and is never typed into a form.`;
+  }
+  if (!catalogued.enabled) {
+    return `The agent “${spec.id}” runs on the harness “${harness}” (${catalogued.name}), which is not offered: ${catalogued.unavailable_because}`;
+  }
+  return undefined;
+}
+
+/**
+ * Whether a harness id names a harness the Datalayer runtime serves through
+ * its ACP adapter: one of the catalogue, launchable, so not `custom`.
+ */
+export function isServedCatalogueHarness(harness: string): boolean {
+  return (
+    harness !== CUSTOM_HARNESS &&
+    !(harness in HARNESS_BY_SPEC_HARNESS) &&
+    getHarness(harness)?.enabled === true
+  );
+}
 
 /** Whether a string is a variant this package knows how to start. */
 export function isAgentRuntimeVariant(
@@ -118,13 +147,11 @@ export function isAgentRuntimeVariant(
 }
 
 /**
- * The variant a caller meant, from a variant or one of the legacy target names.
- *
- * One funnel, so the rest of the package sees variants only and no branch has
- * to remember that two vocabularies exist.
+ * The variant a caller meant: the variant given, else the fallback. A value
+ * that is not a variant throws.
  */
 export function toAgentRuntimeVariant(
-  value: AgentRuntimeVariant | RuntimeCreationTarget | undefined | null,
+  value: AgentRuntimeVariant | undefined | null,
   fallback: AgentRuntimeVariant = DEFAULT_AGENT_RUNTIME_VARIANT,
 ): AgentRuntimeVariant {
   if (!value) {
@@ -133,7 +160,7 @@ export function toAgentRuntimeVariant(
   if (isAgentRuntimeVariant(value)) {
     return value;
   }
-  return VARIANT_BY_LEGACY_TARGET[value as RuntimeCreationTarget] ?? fallback;
+  throw new Error(`Unknown agent runtime variant: ${String(value)}`);
 }
 
 /** Where this variant's loop runs. */
@@ -193,7 +220,7 @@ export function variantForLocation(
  * An agentspec says which framework it *prefers* — `harness:` is where the
  * agent normally runs, not a demand — and a variant says which framework a
  * location can actually provide. Where they disagree the location wins, which
- * is why the browser accepts any spec:
+ * is why the browser accepts any spec built for a framework:
  *
  *     harness: pydantic-ai  +  browser  →  runs, with the Vercel AI SDK
  *
@@ -205,11 +232,24 @@ export function variantForLocation(
  * The remote locations are stricter: a spec built for the browser harness
  * assumes frontend tools and no server, so running it on a runtime would be
  * running something else.
+ *
+ * A harness of the catalogue (Claude Code, Codex, …) is a program, not a
+ * framework: the Datalayer runtime launches it as its subprocess and serves it
+ * through its ACP adapter, so the runtime's locations run it
+ * and the browser does not — the page has no process to launch, and nothing
+ * is run in the harness's place.
  */
 export function variantSupportsSpecHarness(
   variant: AgentRuntimeVariant,
   specHarness: string | undefined | null,
 ): boolean {
+  if (specHarness && !(specHarness in HARNESS_BY_SPEC_HARNESS)) {
+    // A catalogue harness runs where a runtime can launch it; `custom` and a
+    // harness that is none run nowhere.
+    return (
+      isServedCatalogueHarness(specHarness) && needsRuntimeService(variant)
+    );
+  }
   if (runsInBrowser(variant)) {
     return true;
   }
@@ -224,9 +264,10 @@ export function variantSupportsSpecHarness(
  * The variants that could run an agent with this declared harness.
  *
  * What a host offers a person choosing where to run something. The browser is
- * always among them — it can run anything, because it overrides the harness —
- * while an agent built for the browser is not offered a remote runtime that
- * would be running something else.
+ * among them for any framework — it can run those, because it overrides the
+ * harness — while an agent built for the browser is not offered a remote
+ * runtime that would be running something else, and an agent on a catalogue
+ * harness is offered the runtimes alone, which launch it.
  */
 export function variantsForSpecHarness(
   specHarness: string | undefined | null,
@@ -237,31 +278,24 @@ export function variantsForSpecHarness(
 }
 
 /**
- * The legacy target name closest to a variant.
- *
- * For consumers still reading `runtimeCreationTarget`: a browser agent has no
- * old name — there was no way to start one — so it reports as local, which is
- * the truthful half of the answer (nothing remote is being reached).
- *
- * @deprecated Read the variant.
- */
-export function legacyTargetOf(
-  variant: AgentRuntimeVariant,
-): RuntimeCreationTarget {
-  return locationOf(variant) === 'cloud'
-    ? 'backend-services'
-    : 'local-agent-runtimes';
-}
-
-/**
- * The harness a spec asks for, in the variant spelling.
+ * The harness a spec asks for: a framework in the variant spelling
+ * (`pydanticai`, `vercelai`), or a catalogue harness by its id (`claude-code`).
  *
  * Defaulted rather than optional: every agent is run by something, and a spec
  * that says nothing is run by the framework that has always run it. That
- * default is what lets every spec written before this field stay correct.
+ * default is what lets every spec written before this field stay correct. A
+ * catalogue harness keeps its own id, because no variant spells it: the
+ * variant that serves it is the Datalayer runtime's, whose own loop is
+ * pydantic-ai's and whose ACP adapter turns the harness's.
  */
-export function specHarnessOf(spec: Pick<Agentspec, 'harness'>): AgentHarness {
-  return HARNESS_BY_SPEC_HARNESS[spec.harness ?? ''] ?? 'pydanticai';
+export function specHarnessOf(spec: Pick<Agentspec, 'id' | 'harness'>): string {
+  const problem = unservedHarnessProblem(spec);
+  if (problem) {
+    // Never pydantic-ai in its place: said, and refused.
+    throw new Error(problem);
+  }
+  const harness = spec.harness ?? '';
+  return HARNESS_BY_SPEC_HARNESS[harness] ?? (harness || 'pydanticai');
 }
 
 /**
@@ -269,7 +303,8 @@ export function specHarnessOf(spec: Pick<Agentspec, 'harness'>): AgentHarness {
  *
  * What a host offers when someone picks where to run something: an agent built
  * for the browser harness should not be offered a cloud runtime that cannot
- * turn its loop, and a server-side agent should not be offered the page.
+ * turn its loop, a server-side agent should not be offered the page, and an
+ * agent on a catalogue harness is offered the runtimes that launch it.
  */
 export function variantsForSpec(
   spec: Pick<Agentspec, 'harness'>,
@@ -285,10 +320,17 @@ export function variantsForSpec(
  * the browser without every caller having to know that is where it belongs.
  */
 export function defaultVariantForSpec(
-  spec: Pick<Agentspec, 'harness'>,
+  spec: Pick<Agentspec, 'id' | 'harness'>,
 ): AgentRuntimeVariant {
   if (variantSupportsSpecHarness(DEFAULT_AGENT_RUNTIME_VARIANT, spec.harness)) {
     return DEFAULT_AGENT_RUNTIME_VARIANT;
   }
-  return variantsForSpec(spec)[0] ?? DEFAULT_AGENT_RUNTIME_VARIANT;
+  const [first] = variantsForSpec(spec);
+  if (!first) {
+    throw new Error(
+      unservedHarnessProblem(spec) ??
+        `No variant runs the agent “${spec.id}” on “${spec.harness}”.`,
+    );
+  }
+  return first;
 }

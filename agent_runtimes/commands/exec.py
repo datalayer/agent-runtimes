@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Execution application for running code in Datalayer code sandboxes."""
+"""Execution agent for running code in Datalayer code sandboxes."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ app = typer.Typer(
     name="exec",
     help="Execute files or notebooks on code sandboxes",
     invoke_without_command=True,
+    pretty_exceptions_show_locals=False,
 )
 
 console = Console()
