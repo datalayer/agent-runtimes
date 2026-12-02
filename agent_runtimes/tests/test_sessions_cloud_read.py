@@ -184,7 +184,7 @@ def test_show_cloud_reads_the_session_from_the_runtime_that_runs_it(
     assert json.loads(as_json.stdout)["address"] == address
 
 
-def test_show_of_a_paused_cloud_session_says_to_resume_its_runtime(
+def test_show_of_a_paused_cloud_session_reads_it_as_kept_and_says_how_to_resume(
     signed_in: List[str],
 ) -> None:
     agent_uid, session_uid = new_ulid(), new_ulid()
@@ -194,17 +194,37 @@ def test_show_of_a_paused_cloud_session_says_to_resume_its_runtime(
             200,
             json={
                 "session": _session(
-                    session_uid, agent_uid, "paused", runtime_uid=RUNTIME_UID
+                    session_uid,
+                    agent_uid,
+                    "paused",
+                    runtime_uid=RUNTIME_UID,
+                    title="Remember 4711",
+                    turns=2,
                 )
             },
         )
 
     cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
-    result = runner.invoke(
-        command.app, ["show", f"{agent_uid}:{session_uid}", "--cloud"]
+    address = f"{agent_uid}:{session_uid}"
+    # Reading it starts nothing and asks no runtime: the Operator's record of it, and how to resume it.
+    result = runner.invoke(command.app, ["show", address, "--cloud"])
+    assert result.exit_code == 0, result.output
+    assert f"address    {address}" in result.output
+    assert "state      paused" in result.output and "Remember 4711" in result.output
+    assert f"resume     agent runtimes resume {RUNTIME_UID} --wait" in result.output
+    shown = json.loads(
+        runner.invoke(command.app, ["show", address, "--cloud", "--json"]).output
     )
-    assert result.exit_code == 1
-    assert f"agent runtimes resume {RUNTIME_UID} --wait" in result.output
+    assert (shown["address"], shown["state"], shown["turns"], shown["locality"]) == (
+        address,
+        "paused",
+        2,
+        "cloud",
+    )
+    assert shown["resume"] == f"agent runtimes resume {RUNTIME_UID} --wait"
+    # Acting on it is still refused until its runtime is resumed.
+    with pytest.raises(command.SessionsRefused, match="is paused on Datalayer"):
+        command.place_of_address(address, token="the-token", cloud=True)
     nothing = runner.invoke(command.app, ["show"])
     assert nothing.exit_code == 1 and "Name the session" in nothing.output
 

@@ -246,6 +246,47 @@ def place_of_address(
     return runtime_place(_runtime_base_of(token, runtime_uid), parsed.agent_uid, token)
 
 
+def kept_cloud_session(
+    address: str, *, server: Optional[str] = None, token: str = "", cloud: bool = False
+) -> Optional[Dict[str, Any]]:
+    """A session on Datalayer that no runtime runs now (paused with its
+    runtime), as the Operator keeps it: its address, state, title, turns,
+    the runtime it is paused under, and how to resume it (``resume``). What
+    `agent sessions show` reads of it: nothing is acted on, so nothing has
+    to run. ``None`` when the address is read at a place instead (a runtime
+    named with ``--server``, this machine's files, an open cloud session, or
+    signed out), as `place_of_address` decides it.
+
+    Raises
+    ------
+    SessionsRefused
+        For an address that is none, or a session Datalayer has none of.
+    """
+    from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
+    from agent_runtimes.sessions.agents import local_agent_uids
+
+    try:
+        parsed = parse_address(address)
+    except NotAnAddress as wrong:
+        raise SessionsRefused(str(wrong)) from None
+    if _on_a_runtime(server) or not token:
+        return None
+    if not cloud and parsed.agent_uid in set(local_agent_uids().values()):
+        return None
+    runtime_uid, found = _runtime_of_cloud_session(token, parsed.session_uid)
+    if runtime_uid and found.get("state") == "open":
+        return None
+    return {
+        **found,
+        "opened_at": found.get("started_at"),
+        "resume": (
+            f"agent runtimes resume {runtime_uid} --wait"
+            if runtime_uid
+            else f"agent --resume {address}"
+        ),
+    }
+
+
 def _place_of_row(row: Any, token: str) -> Any:
     """The place a listed session is acted on."""
     return place_of_address(row.session_address, token=token)
@@ -746,12 +787,19 @@ def show(
     cloud: bool = typer.Option(
         False,
         "--cloud",
-        help="A session on Datalayer: read from the runtime that runs it, whatever this machine holds.",
+        help=(
+            "A session on Datalayer, whatever this machine holds: read from the runtime that runs it, "
+            "or, paused with its runtime, as Datalayer keeps it."
+        ),
     ),
     as_json: bool = typer.Option(False, "--json", help="Print the session as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
-    """Show a session: its address, where it is, title, state, agent, turns and usage."""
+    """Show a session: its address, where it is, title, state, agent, turns and usage.
+
+    A session paused on Datalayer is shown as it is kept, with the command
+    that resumes its runtime: reading it starts nothing.
+    """
     _quiet()
     if not address:
         _exit(
@@ -759,8 +807,14 @@ def show(
         )
         return
     try:
-        place = place_of_address(address, server=server, token=_token(), cloud=cloud)
-        session = _run(place.get(address.rpartition(":")[2]))
+        session = kept_cloud_session(
+            address, server=server, token=_token(), cloud=cloud
+        )
+        if session is None:
+            place = place_of_address(
+                address, server=server, token=_token(), cloud=cloud
+            )
+            session = _run(place.get(address.rpartition(":")[2]))
     except SessionsRefused as refused:
         _exit(refused)
         return
@@ -769,6 +823,8 @@ def show(
         return
     for line in show_lines(session):
         console.print(line, markup=False)
+    if session.get("resume"):
+        console.print(f"resume     {session['resume']}", markup=False)
 
 
 @app.command(name="new")
