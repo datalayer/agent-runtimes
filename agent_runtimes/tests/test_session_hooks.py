@@ -12,6 +12,7 @@ span per operation under the session's trace.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
@@ -178,10 +179,16 @@ def test_the_audit_hook_writes_the_rows_and_the_otel_hook_a_span_each(
         "carried": {"turns": 4},
         "dropped": {"allow_always": 1},
     }
-    audit.on_swap(session, swap)
-    audit.on_fork(session, {"to": uid("session-h004"), "at": 2})
-    audit.on_export(session, {"by": "ada", "messages": 9})
-    audit.on_import(session, {"by": "bob", "source": "elsewhere", "messages": 3})
+
+    def rows_written() -> None:
+        audit.on_swap(session, swap)
+        audit.on_fork(session, {"to": uid("session-h004"), "at": 2})
+        audit.on_export(session, {"by": "ada", "messages": 9})
+        audit.on_import(session, {"by": "bob", "source": "elsewhere", "messages": 3})
+
+    # In a context of their own: the session a row is written under is not
+    # left as the current one for what runs after.
+    contextvars.copy_context().run(rows_written)
     asyncio.run(recorder.flush(uid("session-h003")))
     entries = recorder.entries_of(uid("session-h003"))
     rows = {e["kind"]: e["payload"] for e in entries}
