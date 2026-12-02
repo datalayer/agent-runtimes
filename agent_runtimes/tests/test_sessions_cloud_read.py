@@ -207,3 +207,31 @@ def test_show_of_a_paused_cloud_session_says_to_resume_its_runtime(
     assert f"agent runtimes resume {RUNTIME_UID} --wait" in result.output
     nothing = runner.invoke(command.app, ["show"])
     assert nothing.exit_code == 1 and "Name the session" in nothing.output
+
+
+def test_say_goes_on_with_a_session_the_runtime_keeps_but_no_longer_holds(
+    runtime: Runtime,  # noqa: F811 - the fixture
+    remote: TestClient,  # noqa: F811 - the fixture
+) -> None:
+    """After the Operator resumes a runtime, its sessions are in the store, not
+    held: the next line resumes the session first, then is its next turn."""
+    import asyncio
+
+    from agent_runtimes.agents import sessions as held
+
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    place = RuntimePlace(
+        base="http://testserver",
+        agent_uid=agent_uid_of("notes-assistant"),
+        client=Signed(remote),
+    )
+    first = asyncio.run(place.say("Remember 4711."))
+    assert first["status"] == "completed", first
+    held.forget_sessions()
+    assert held.session_of(first["session_uid"]) is None
+
+    again = asyncio.run(place.say("And again.", session_uid=first["session_uid"]))
+
+    assert again["status"] == "completed", again
+    assert again["address"] == first["address"]
+    assert held.session_of(first["session_uid"]) is not None

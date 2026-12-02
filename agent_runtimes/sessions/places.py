@@ -237,7 +237,10 @@ class RuntimePlace(Place):
     ) -> Dict[str, Any]:
         """One turn of the agent: ``text`` as the next message of the session
         ``session_uid`` (``POST …/sessions/{session_uid}/messages``), or, with
-        no session named, as the opener of a new one (``POST …/sessions``).
+        no session named, as the opener of a new one (``POST …/sessions``). A
+        named session the runtime does not hold but its store keeps — a
+        runtime resumed by the Operator holds none until asked — is resumed
+        first (``POST …/sessions/{session_uid}/resume``).
 
         Answers ``{address, session_uid, status, answer, failure_cause}``:
         ``status`` is ``completed``, ``waiting`` (the agent asked something
@@ -247,9 +250,20 @@ class RuntimePlace(Place):
         from agent_runtimes.agents.deployments import session_result
 
         if session_uid:
-            streamed = await self._stream(
-                f"/{session_uid}/messages", {"text": text}, timeout
-            )
+            try:
+                streamed = await self._stream(
+                    f"/{session_uid}/messages", {"text": text}, timeout
+                )
+            except SessionsRefused as refused:
+                if refused.status != 404:
+                    raise
+                # Not held by this runtime: one its store keeps (imported on the
+                # runtime's resume, paused here, transferred) is held again by its
+                # resume, then takes the line; one it does not keep is refused there.
+                await self._stream(f"/{session_uid}/resume", {}, timeout)
+                streamed = await self._stream(
+                    f"/{session_uid}/messages", {"text": text}, timeout
+                )
         else:
             streamed = await self._stream(
                 "", {"opener": text, **({"title": title} if title else {})}, timeout
