@@ -342,7 +342,9 @@ def plugins_lines(description: Dict[str, Any], *, styled: bool = False) -> List[
                 lines.append(f"   {plain('did not load: ' + each['error'])}")
             else:
                 lines.append(
-                    f"   {plain('commands: ' + (', '.join(each['commands']) or 'none'))}"
+                    # The commands it adds to the Datalayer CLI (`datalayer decks`):
+                    # its name is the plugin's, not a program of its own.
+                    f"   {plain('datalayer commands: ' + (', '.join(each['commands']) or 'none'))}"
                 )
     if description["refused"] or description["failed"]:
         lines.append("Refused:")

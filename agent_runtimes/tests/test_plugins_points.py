@@ -254,13 +254,13 @@ def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
         "",
         "🛡️ agent-shield 0.2.26",
         "   Agent Shield for the Datalayer CLI.",
-        "   commands: agent-shield",
+        "   datalayer commands: agent-shield",
         "",
     ]
     # One that declares no emoji shows the command-line plugins' own.
     assert cli[6:8] == [
         f"{host.CLI_PLUGIN_EMOJI} decks-cli 1.0.7",
-        "   commands: decks",
+        "   datalayer commands: decks",
     ]
     # The command-line plugins by name, whatever order they are given in.
     monkeypatch.setattr(
