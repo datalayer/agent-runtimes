@@ -608,8 +608,12 @@ its protocol endpoints:
   `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/messages` is its
   next turn; both stream AG-UI events ([Sessions](#sessions)).
 - **AG-UI.** `POST /api/v1/ag-ui/{agent_id}/` takes a `RunAgentInput` and
-  streams the run ([AG-UI Protocol](#ag-ui-protocol)).
-- **Vercel AI, ACP and A2A**, each at its own endpoint
+  streams the run ([AG-UI Protocol](#ag-ui-protocol)): its thread is a
+  session of the agent.
+- **Vercel AI.** `POST /api/v1/vercel-ai/{agent_id}` takes a chat request
+  and streams the run: its chat id is a session of the agent
+  ([a chat is a session](../sessions/index.mdx#a-chat-is-a-session)).
+- **ACP and A2A**, each at its own endpoint
   ([Protocols](../protocols/index.mdx)).
 
 ## Configuration
@@ -1420,6 +1424,7 @@ one that is not is a 422.
 | `POST …/sessions/{session_uid}/agent` | Swap the session's agent in place (`{agent}`); the new agent is told in a sentence. |
 | `POST /api/v1/agents/{agent_uid}/sessions/logout` | The caller signed out: each of their sessions of the agent ends. |
 | `POST /api/v1/agents/agents/{agent}/ag-ui/` | The agent's AG-UI endpoint: each thread a session (the thread id a ULID). |
+| `POST /api/v1/ag-ui/{agent}/`, `POST /api/v1/vercel-ai/{agent}` | The agent's own AG-UI and Vercel AI addresses: each conversation a session too, named by its thread id or chat id — a ULID is the session's uid, any other id the ULID derived from it ([a chat is a session](../sessions/index.mdx#a-chat-is-a-session)). |
 | `POST /api/v1/agents/agents/{agent}/files`, `GET /api/v1/agents/files/{scope}/{ref}` | A file uploaded for a conversation, and fetched by its signed url. |
 | `WS /api/v1/agents/ui` | The ui socket: what a session shows besides its text, and the presses up. |
 

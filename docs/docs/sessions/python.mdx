@@ -113,6 +113,22 @@ scope)` around the run gives the adapter its `conversation_store` and
 `conversation_scope`, so the adapter loads the thread's conversation, takes
 the client's new turn, and saves what the run added.
 
+A chat sent to the agent's own protocol address is a session too
+([a chat is a session](./index.mdx#a-chat-is-a-session)): its id names the
+session (`session_uid_of_chat(agent_uid, chat_id)` — a ULID is the uid, any
+other id the ULID derived from it), `routes.agentspecs.chat_session` opens
+or holds it for the caller, and a Vercel AI run is a `LiveSession.chat_turn`
+whose `conversation` — the session's store, scope and uid — the Vercel AI
+adapter is given as its `conversation_store`, `conversation_scope` and
+`conversation_id`.
+
+```python
+from agent_runtimes.sessions import session_uid_of_chat
+
+session_uid_of_chat(agent_uid, "01M8V7D506PHDFRSDY379DJRGP")  # the same ULID
+session_uid_of_chat(agent_uid, "chat-7f3a")                   # a ULID, the same every time
+```
+
 Acting on an agent's sessions from outside a runtime goes through a
 `Place` (`agent_runtimes.sessions.places`): `LocalPlace(agent_uid)` over a
 local agent's files, `RuntimePlace(base, agent_uid, headers)` over a

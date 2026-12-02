@@ -18,7 +18,7 @@ every surface — the terminal, the web, the routes, the Operator.
 | --- | --- |
 | `address` | `<agent_uid>:<session_uid>`: the agent's ULID and the session's. ULIDs are 26 characters of Crockford's base32, minted uppercase and compared without regard to case. |
 | `agent_uid` | The agent's ULID. A local agent (`agent` on a machine) gets one the first time its agentspec is started on the machine and keeps it across restarts (`agents.json` in the sessions folder). A cloud agent gets one when its runtime creates it (`POST /api/v1/runtime-agents`), unless the body names `agent_uid` — the Operator passes the recorded one when it resumes a paused runtime, so addresses survive a pause. |
-| `session_uid` | The session's ULID: its AG-UI thread id. |
+| `session_uid` | The session's ULID: its AG-UI thread id, its Vercel AI chat id ([a chat is a session](#a-chat-is-a-session)). |
 | `locality` | `local` (kept in files on this machine) or `cloud` (kept by its runtime on Datalayer, exported whole when the runtime pauses). A local agent may hold a cloud session, transferred from Datalayer; a cloud agent holds cloud ones. |
 | `scope` | Whose it is: the person who opened it. On a runtime shared with other people, each sees and drives **their own sessions only**; another person's is not said to exist (404). |
 | `title` | The person's title, else the first turn's first line; `""` until one is. |
@@ -43,8 +43,8 @@ and the Operator exports a paused runtime's conversations whole.
 
 | Operation | How | What it does |
 | --- | --- | --- |
-| **open** | `POST /api/v1/agents/{agent_uid}/sessions`, `agent sessions new <agent>`, `/sessions new`, the first message of a chat | A new session of the agent, the caller's, with a new ULID unless the body names one. |
-| **turn** | the session's `messages`, `press`, `audio` routes, the agent's AG-UI endpoint | The conversation grows by what was asked and answered; the store saves it as the turn ends. |
+| **open** | `POST /api/v1/agents/{agent_uid}/sessions`, `agent sessions new <agent>`, `/sessions new`, the first message of a chat over Vercel AI or AG-UI | A new session of the agent, the caller's, with a new ULID unless the body names one; a chat's is named by the chat's id. |
+| **turn** | the session's `messages`, `press`, `audio` routes, the agent's AG-UI and Vercel AI endpoints | The conversation grows by what was asked and answered; the store saves it as the turn ends. |
 | **pause** | `POST …/stop`, `/pause` | What runs is cancelled; the conversation is given to the agent's memory when it has one; the session is `paused` until resumed. On Datalayer, a person's pause is reported to the platform. |
 | **resume** | `POST …/resume`, `/resume <address>`, `agent --resume <address>` | The conversation so far replayed as a `MESSAGES_SNAPSHOT`, a Python agent's `resume` run, the session open again — on this runtime, or on a new one that holds it again from its store. |
 | **rename** | `PUT …/sessions/{session_uid}`, `agent sessions rename`, `/sessions rename <title>` | Its title, at most 200 characters. |
@@ -70,6 +70,71 @@ PUT /api/v1/agents/01M8…/sessions/01M9…/conversation      (kept already)
 GET /api/v1/agents/01M8…/conversations                     (a person)
 → 403 {"detail": "An agent's conversations whole are the platform's to export and import, with the runtime's token; your own session is at /sessions/{session_uid}/conversation."}
 ```
+
+## A chat is a session
+
+A conversation sent to an agent over a protocol is a session of that agent,
+whichever address it is sent to. There is no chat beside the sessions: a
+chat is a view of one.
+
+| Protocol | Address | What names the conversation |
+| --- | --- | --- |
+| Vercel AI | `POST /api/v1/vercel-ai/{agent}` | the chat id: the request's top-level `id` |
+| AG-UI | `POST /api/v1/ag-ui/{agent}/` and `POST /api/v1/agents/agents/{agent}/ag-ui/` | the thread id: `threadId` |
+
+The session's uid is told from that id alone, with nothing stored
+(`agent_runtimes.sessions.session_uid_of_chat`):
+
+- an id that is a **ULID is the session's uid**. The chats of agent-runtimes
+  name their conversations with ULIDs (the React chat's thread, the CLI's
+  AG-UI client), so a chat knows its session's address,
+  `<AGENT_ULID>:<chat id>`, before its first message;
+- any other id (another client's `useChat` id, a UUID) names the ULID
+  **derived** from the agent's ULID and that id — the first 128 bits of
+  `SHA-256("<AGENT_ULID>:<chat id>")` in Crockford's base32. The same chat
+  of the same agent is the same session on every request, and after a pause
+  and a resume, since a resumed runtime keeps its agents' ULIDs. On the
+  address whose threads are sessions (`…/agents/agents/{agent}/ag-ui/`) a
+  thread id is a ULID or the run is refused (422).
+
+```text
+POST /api/v1/vercel-ai/default {"id": "01M8V7D5…", "messages": […]}      → session <AGENT_ULID>:01M8V7D5…
+POST /api/v1/vercel-ai/default {"id": "chat-7f3a", "messages": […]}      → session <AGENT_ULID>:3JNCCVB2…  (derived)
+POST /api/v1/ag-ui/default/    {"threadId": "01M8V7D5…", "messages": […]} → the same session as the first
+```
+
+The first message of a chat **opens** its session — the caller's, in the
+agent's store, told to the platform as any session is — and every message
+after it **goes on** with it: its title is the first turn's first line, its
+turns, usage and last activity are kept as the session API keeps them, and
+it is listed, renamed, forked, exported, paused, resumed and ended like any
+other. The adapter holds the history in the session's conversation: it
+takes the client's new turn and saves what the run added, so the store's
+conversation is the truth and a client's copy of it is not read. Two things
+follow:
+
+- a chat that goes on with a **paused** session resumes it;
+- a chat that comes **with a past** and names a session nobody holds yet (a
+  page reloaded under a new id) opens its session with the messages it
+  holds, once.
+
+Who is told (`agent_runtimes.sessions.platform`): a signed-in person's chat
+is the Operator's `AgentSession` object, opened with their bearer — the
+Vercel AI chat's `Authorization: token …` is read as a bearer is; a chat
+that came through a deployment, with the runtime's proof of it; a visitor's
+— not signed in, an embed's — is a session on the runtime and nobody's
+account's on the platform, so it is told to nobody. A call that names
+nobody is refused (401), as on the session API.
+
+An agent registered by hand, without the sessions capability
+(`register_vercel_agent`, `register_agui_agent` on an `Agent` of your own),
+has no ULID and keeps no session: its chats are run as the adapter runs
+them, the client holding the history. Give it the capability
+([Sessions in Python](./python.mdx)) and its chats are sessions.
+
+A2A's contexts and ACP's own sessions are not sessions of this model: an
+A2A context is kept by the A2A task store (a team's seat is a session,
+through its seat), and ACP opens its sessions with `session/new`.
 
 ## Where sessions are kept
 

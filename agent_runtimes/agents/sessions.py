@@ -797,6 +797,8 @@ class LiveSession:
     """The stored message behind each one `_stamped` with the agent that had its turn, by id."""
     _forwarded: bool = field(default=False, init=False, repr=False)
     """Whether an agent's run saved the conversation through the store: `history` is loaded again as the turn ends."""
+    _chat_turns: int = field(default=0, init=False, repr=False)
+    """How many turns a protocol's own adapter runs now (`chat_turn`)."""
 
     # --- what the session is -----------------------------------------------------
 
@@ -1227,6 +1229,9 @@ class LiveSession:
                 self._forwarded = False
                 await self._reload()
                 self._unsaved = False
+                if self.turns != self.info.turns:
+                    # A turn the adapter saved: the session was active now.
+                    self.info = await self.sessions.touch(self.uid, turns=self.turns)
             if self._unsaved:
                 self._unsaved = False
                 saved = self._unstamped()
@@ -2833,6 +2838,102 @@ class LiveSession:
                 self.recorder.turned(asked, answered)
                 self.recorder.keep(self.uid)
 
+    # --- a chat over a protocol route ----------------------------------------------
+
+    def chat_turn(self, asked: str, bearer: str) -> "ChatTurn":
+        """A turn of the session run by a protocol's own adapter — a chat
+        over Vercel AI, whose stream is not AG-UI's: the adapter is given the
+        session's conversation (`ChatTurn.conversation`) and saves the run to
+        it, and the session keeps the turn as it keeps any other — its
+        title from the first one, its turns, usage and last activity, the
+        record of an agent run as such, the events the platform is told.
+
+        Raises
+        ------
+        SessionRefused
+            409 for a session that is paused (the route resumes it first) or
+            waits for an answer.
+        """
+        if self.state != "open":
+            raise SessionRefused(
+                409, f"Session {self.uid} is paused: resume it before going on."
+            )
+        if self.turn == "waiting":
+            raise SessionRefused(409, self._waiting_for())
+        turn = ChatTurn(
+            live=self,
+            asked=asked,
+            bearer=bearer,
+            turns_before=self.turns,
+            run_id=_new_id(),
+        )
+        self._title_from_turn(asked)
+        self._chat_turns += 1
+        self.turn = "running"
+        self._run_id = turn.run_id
+        return turn
+
+    async def begin_with(self, earlier: Sequence[Any], first_asked: str) -> None:
+        """A chat that comes with a past — its page reloaded under a new id,
+        its runtime a new one — opens its session with it: the messages its
+        client holds before the new turn are the session's conversation from
+        the start, its title the first of them. Only a session with nothing
+        said yet takes one: after that the store's conversation is the truth,
+        and a client's copy of it is not read.
+        """
+        if self.turns or self.messages or not earlier:
+            return
+        self._title_from_turn(first_asked)
+        try:
+            conversation = await self.sessions.conversation(self.uid)
+            conversation.messages.extend(earlier)
+            self.info = await self.sessions.save(conversation)
+            await self._reload()
+        except SessionsRefused as refused:
+            raise SessionRefused(refused.status, refused.reason) from None
+
+    async def _chat_turn_ended(self, turn: "ChatTurn", failed: str) -> None:
+        """What `_start_turn` does as a turn ends, for one a protocol's
+        adapter ran: the conversation loaded again from the store, the title
+        and the details written, the turn kept in the record of an agent run
+        as such, the platform told.
+        """
+        self._chat_turns = max(0, self._chat_turns - 1)
+        if (
+            not self._chat_turns
+            and self.turn == "running"
+            and (self._task is None or self._task.done())
+        ):
+            self.turn = "idle"
+        # The adapter saved the run to the store: `history` is stale.
+        self._forwarded = True
+        try:
+            await self._sync()
+        except SessionRefused as refused:
+            logger.warning(
+                "Session %s was not brought up to date: %s", self.uid, refused.reason
+            )
+        if self.turns > turn.turns_before and self.kind == "runtime-agent":
+            # Its agent was made with no record of an agent: the session
+            # keeps the turn, as `_agent_turn` does.
+            answered = "\n\n".join(
+                text
+                for text in (
+                    _words_of(message)
+                    for message in self.history.messages[
+                        _last_asked_index(self.history.messages) + 1 :
+                    ]
+                    if isinstance(message, ModelResponse)
+                )
+                if text
+            )
+            self.recorder.start(self.uid, facts=self.facts())
+            self.recorder.turned(turn.asked, answered)
+            self.recorder.keep(self.uid)
+        await self.recorder.settled(self.uid)
+        self._run_id = turn.run_id
+        self._turn_events(failed, turn.turns_before, turn.bearer)
+
     def run_token(self, bearer: str) -> str:
         """The token a run of the session carries: the request's, but in a
         Preview a person opened theirs narrowed to the Spaces and
@@ -3187,6 +3288,121 @@ class LiveSession:
                 _text_of(last.get("content")), str(last.get("id") or "")
             )
         self._said_by_agent(message_id, sentence)
+
+
+#: The ends of chat turns whose client went before its stream ended, held
+#: so that none is collected before it is done.
+_CHAT_ENDINGS: "set[asyncio.Task[None]]" = set()
+
+
+def _last_asked_index(messages: Sequence[Any]) -> int:
+    """Where the person's last turn starts in a conversation, or ``-1``."""
+    for index in range(len(messages) - 1, -1, -1):
+        message = messages[index]
+        if isinstance(message, ModelRequest) and any(
+            isinstance(part, UserPromptPart) for part in message.parts
+        ):
+            return index
+    return -1
+
+
+def _stream_error(chunk: Any) -> str:
+    """The error a chunk of a Vercel AI stream says (``{"type": "error",
+    "errorText": …}``), or ``""``.
+    """
+    text = (
+        chunk.decode("utf-8", errors="replace")
+        if isinstance(chunk, (bytes, bytearray))
+        else str(chunk)
+    )
+    if '"error"' not in text:
+        return ""
+    for line in text.splitlines():
+        if not line.startswith("data:"):
+            continue
+        try:
+            said = json.loads(line[len("data:") :].strip())
+        except ValueError:
+            continue
+        if isinstance(said, dict) and said.get("type") == "error":
+            return redact(str(said.get("errorText") or "The run failed."))
+    return ""
+
+
+@dataclass
+class ChatTurn:
+    """A turn of a session that a protocol's own adapter runs
+    (`LiveSession.chat_turn`): what the adapter is given, and the stream the
+    turn ends with.
+    """
+
+    live: "LiveSession"
+    asked: str
+    bearer: str
+    turns_before: int
+    run_id: str
+    _ended: bool = field(default=False, init=False, repr=False)
+
+    @property
+    def conversation(self) -> Tuple[Any, str, str]:
+        """What the adapter holds the history with: the session's store, the
+        scope it is kept under and the conversation's id — the session's uid,
+        whatever the chat called it.
+        """
+        return self.live.sessions.store, self.live.scope, self.live.uid
+
+    async def ended(self, failed: str = "") -> None:
+        """The turn ended: once, whoever says so."""
+        if self._ended:
+            return
+        self._ended = True
+        await self.live._chat_turn_ended(self, failed)
+
+    def left(self, failed: str = "") -> None:
+        """The request went before the turn ended (its client gone, the
+        request cancelled): the turn ends in a task of its own, which what
+        cancels the request does not reach.
+        """
+        try:
+            ending = asyncio.get_running_loop().create_task(self.ended(failed))
+        except RuntimeError:
+            return
+        _CHAT_ENDINGS.add(ending)
+        ending.add_done_callback(_CHAT_ENDINGS.discard)
+
+    async def stream(self, body: AsyncIterator[Any]) -> AsyncIterator[Any]:
+        """The adapter's stream, passed on; as it ends the session is brought
+        up to date before the response does, so a client that has the whole
+        answer finds its turn in the session. A client gone before the end
+        leaves the turn to end on its own.
+        """
+        from agent_runtimes.sessions.capability import _SAVING_ELSEWHERE
+
+        failed = ""
+        left = False
+        # The adapter saves the run to the store: the capability's own hook
+        # leaves it to it.
+        saving = _SAVING_ELSEWHERE.set(True)
+        try:
+            async for chunk in body:
+                failed = failed or _stream_error(chunk)
+                yield chunk
+        except (asyncio.CancelledError, GeneratorExit):
+            left = True
+            raise
+        except Exception as error:  # noqa: BLE001 - said in the turn's event, raised as it was
+            failed = f"The turn failed: {redact(str(error))}"
+            raise
+        finally:
+            try:
+                _SAVING_ELSEWHERE.reset(saving)
+            except ValueError:
+                # Closed from another context than it was started in.
+                pass
+            if left:
+                self.left(failed)
+            else:
+                await self.ended(failed)
 
 
 def scope_of(caller: Caller) -> str:

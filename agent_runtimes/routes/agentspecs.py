@@ -3060,6 +3060,37 @@ async def session_agui(agent: str, request: Request) -> Any:
     besides the message (its settings, the files given, a press checked on
     the ui socket).
     """
+    body = await _agui_run_of(request)
+    return await _agui_session_run(
+        agent, request, body, bearer_of(request.headers.get("authorization"))
+    )
+
+
+async def _agui_run_of(request: Request) -> Dict[str, Any]:
+    """An AG-UI run, read as the body of a request: a JSON object, its
+    thread and itself named in either spelling AG-UI clients send
+    (`threadId` or `thread_id`), read as one — so a client's thread is its
+    session whichever it writes.
+    """
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="An AG-UI run is JSON.") from None
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=422, detail="An AG-UI run is a JSON object.")
+    for camel, snake in (("threadId", "thread_id"), ("runId", "run_id")):
+        if not body.get(camel) and body.get(snake):
+            body[camel] = body.pop(snake)
+    return body
+
+
+async def _agui_session_run(
+    agent: str, request: Request, body: Dict[str, Any], bearer: str
+) -> Any:
+    """An AG-UI run as a turn of the session its thread is, streamed: the
+    session opened at its first run, under the thread's id, by the caller
+    ``bearer`` is the credential of.
+    """
     from agent_runtimes.agents.sessions import (
         SessionRefused,
         new_session,
@@ -3068,18 +3099,6 @@ async def session_agui(agent: str, request: Request) -> Any:
     )
     from agent_runtimes.context.identities import set_request_user_jwt
 
-    try:
-        body = await request.json()
-    except ValueError:
-        raise HTTPException(status_code=422, detail="An AG-UI run is JSON.") from None
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=422, detail="An AG-UI run is a JSON object.")
-    # A run names its thread and itself in either spelling AG-UI clients
-    # send (`threadId` or `thread_id`): read as one, so a client's thread
-    # is its session whichever it writes.
-    for camel, snake in (("threadId", "thread_id"), ("runId", "run_id")):
-        if not body.get(camel) and body.get(snake):
-            body[camel] = body.pop(snake)
     if session_of(str(body.get("threadId") or "")) is None:
         await _visitors_agent(agent, request)
     try:
@@ -3087,10 +3106,9 @@ async def session_agui(agent: str, request: Request) -> Any:
     except SessionRefused as refused:
         raise _refused(refused) from None
     authorized = await _authorize(
-        request, False, app, str(instance.get("agentspec_uid") or "")
+        request, False, app, str(instance.get("agentspec_uid") or ""), token=bearer
     )
     _reaches(authorized.caller, agent)
-    bearer = bearer_of(request.headers.get("authorization"))
     set_request_user_jwt(bearer or None)
     thread = str(body.get("threadId") or "")
     forwarded = body.get("forwardedProps")
@@ -3130,6 +3148,130 @@ async def session_agui(agent: str, request: Request) -> Any:
         )
     except SessionRefused as refused:
         raise _refused(refused) from None
+
+
+# --- A chat over a protocol route is a session ---------------------------------------
+
+
+def _chat_credential(request: Request) -> str:
+    """The token a chat over a protocol route presents: ``Authorization:
+    Bearer …``, or Jupyter's ``Authorization: token …`` the Vercel AI chat
+    sends (`callers.credential_of`, as the runtime's lock reads it).
+    """
+    from agent_runtimes.agents.callers import credential_of
+
+    return credential_of(request.scope)
+
+
+def _session_of_chat(agent: str, chat_id: str) -> str:
+    """The uid of the session a chat of an agent is (`sessions.chats`); 404
+    for an agent that keeps no sessions, 422 for a chat that names none.
+    """
+    from agent_runtimes.sessions import NoChatId, agent_uid_of, session_uid_of_chat
+
+    agent_uid = agent_uid_of(agent)
+    if not agent_uid:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No agent {agent} keeps sessions on this runtime: a chat with it is a session.",
+        )
+    try:
+        return session_uid_of_chat(agent_uid, chat_id)
+    except NoChatId as none:
+        raise HTTPException(status_code=422, detail=str(none)) from None
+
+
+async def chat_session(agent: str, chat_id: str, request: Request) -> Tuple[Any, str]:
+    """The session a chat over a protocol route runs in, and the caller's
+    token: the conversation the protocol names (the Vercel AI chat id) is one
+    session of the agent (`sessions.chats.session_uid_of_chat`).
+
+    Opened by the chat's first message — as the caller's, in the agent's
+    store, the Operator told as for any session (`sessions.platform`: a
+    signed-in person's with their bearer, one through a deployment with the
+    runtime's proof, a visitor's not at all) — and gone on with after: held
+    here, it is the caller's or 404; kept in the store and not held (paused
+    here earlier, put back by the runtime's resume), it is held again; paused,
+    it is resumed, and the Operator told, since a chat that goes on has
+    resumed.
+    """
+    from agent_runtimes.agents.sessions import (
+        SessionRefused,
+        held_from_store,
+        new_session,
+        scope_for,
+        session_app,
+        session_of,
+    )
+    from agent_runtimes.context.identities import set_request_user_jwt
+    from agent_runtimes.sessions import SessionsRefused, sessions_of
+    from agent_runtimes.sessions.platform import report
+
+    try:
+        app, instance = session_app(agent)
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+    uid = _session_of_chat(agent, chat_id)
+    token = _chat_credential(request)
+    authorized = await _authorize(
+        request, False, app, str(instance.get("agentspec_uid") or ""), token=token
+    )
+    caller = authorized.caller
+    _reaches(caller, agent)
+    set_request_user_jwt(token or None)
+    try:
+        live = session_of(uid)
+        if live is None:
+            acts_as = await _acts_as(instance, caller, token, app)
+            kept = sessions_of(agent)
+            try:
+                found = (
+                    await kept.find(uid, scope=scope_for(caller))
+                    if kept is not None
+                    else None
+                )
+            except SessionsRefused as refused:
+                raise SessionRefused(refused.status, refused.reason) from None
+            _prune()
+            opening = dict(
+                agent_id=agent,
+                app=app,
+                instance=instance,
+                opened_by=caller,
+                acts_as=acts_as,
+                uid=uid,
+            )
+            live = (
+                await held_from_store(**opening)
+                if found is not None
+                else await new_session(**opening)
+            )
+        elif live.agent_id != agent or not live.answers_to(caller):
+            raise SessionRefused(404, f"No session {uid} of {agent} is held here.")
+        else:
+            live.acts_as = await _acts_as(instance, caller, token, app)
+        if live.state == "paused":
+            # The chat goes on: its session is resumed, what a resume says
+            # (the conversation so far) not read by a chat that holds it.
+            async for _ in live.resume():
+                pass
+            report(live, token, state="open")
+        return live, token
+    except SessionRefused as refused:
+        raise _refused(refused) from None
+
+
+async def agui_chat(agent: str, request: Request) -> Any:
+    """An AG-UI run sent to the agent's own AG-UI address
+    (``/api/v1/ag-ui/{agent}/``), as a turn of the session its thread is: the
+    same run as on the address whose threads are sessions (`session_agui`),
+    the thread's id read as a chat's (`sessions.chats`) — a ULID is the
+    session's uid, any other id names the one derived from it, and the run's
+    events name the session's uid as their thread.
+    """
+    body = await _agui_run_of(request)
+    body["threadId"] = _session_of_chat(agent, str(body.get("threadId") or ""))
+    return await _agui_session_run(agent, request, body, _chat_credential(request))
 
 
 # --- What an agent remembers --------------------------
