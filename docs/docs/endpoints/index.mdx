@@ -1508,8 +1508,9 @@ what happened, so the inbox's notices, the hosts' fan-out, the agent's
 incidents and the Operator's session objects follow from one event:
 
 ```http
-POST {DATALAYER_AI_AGENTS_URL}/api/ai-agents/v1/sessions/{address}/events
+POST {DATALAYER_AI_AGENTS_URL}/api/ai-agents/v1/agents/sessions/{address}/events
 Authorization: Bearer <the caller's token, else the runtime's>
+X-Datalayer-Runtime-Proof: <the runtime's proof, when no caller's token and it holds one>
 Content-Type: application/json
 
 {"kind": "turn.completed", "at": "2026-12-02T10:04:12Z", "turn": 2, "usage": {"input_tokens": 120, "…": "…"}, "title": "Tea"}
@@ -1522,12 +1523,20 @@ Content-Type: application/json
 | `question.answered` | The person answered it | `question`, `run` |
 | `run.failed` | A run ended in a refusal or an error | `error` (a sentence), `run` |
 | `run.finished` | A run ended | `run` |
-| `tool.called` | A tool of the agent ran | `tool` (`{name, outcome}`: `success` or `failed`), `run` |
+| `tool.called` | The agent called a tool | `tool` (its name), `outcome` (`ran`, `refused` by the person asked, `failed`, `against_rules` when a rule stopped it with nobody asked), `run`; when the agent's rules decided the call, `decision` (`do_it`, `ask_first`, `if_asked` or `leave_to_me`), `because` (which rule or reason decided) and `command` (what a code tool was to run) |
+
+A `tool.called` event is emitted where the call is decided: by the rules
+capability when a rule or the person stops it, by the record capability when
+it ran or failed.
 
 Each event is sent in a task of its own, with a five-second timeout and one
 warning log on a failure: a session never waits on an event. A runtime with
 no `DATALAYER_AI_AGENTS_URL` configured (a machine's local runtime) emits
-nothing. Module: `agent_runtimes.sessions.events`.
+nothing. The call carries the caller's bearer when the turn has one; without
+one, the token the runtime acts with and, on a runtime launched for a
+deployment, the proof of that launch in `X-Datalayer-Runtime-Proof` — the
+same header the runtime proves itself with on every other call to ai-agents.
+Module: `agent_runtimes.sessions.events`.
 
 ## Conversations
 

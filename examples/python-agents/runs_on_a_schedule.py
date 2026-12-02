@@ -19,7 +19,7 @@ runtime does when the scheduler wakes a session over the Session API.
 
 Runs in this process with no key and no network: a ``MemoryChannel`` reads
 what is sent, pydantic-ai's ``TestModel`` stands in for the model, and the
-record is kept in memory, the host's default (``host.recorder.sent``).
+record is kept in the process (``host.recorder.entries``).
 ``app.record(include=["outputs"])`` says the record keeps what the handler
 records: without it, nothing of a session's outputs is kept.
 
@@ -31,7 +31,7 @@ import asyncio
 from pydantic_ai import Agent as PydanticAgent
 from pydantic_ai.models.test import TestModel
 
-from agent_runtimes.agents import AgentspecHost, Agent, MemoryChannel, Session
+from agent_runtimes.agents import Agent, AgentspecHost, MemoryChannel, Session
 
 INBOX: list[str] = []
 SEEN = 0
@@ -82,7 +82,7 @@ async def main() -> None:
         INBOX.extend(arrived)
         session = await host.tick("digest")
         ids.append(session.uid)
-        woke = host.recorder.sent[-1]["woken_by"]
+        woke = host.recorder.entries[-1]["woken_by"]
         print(f"tick {tick}: {channel.messages[-1].text}")
         print(
             f"  woken by {woke['kind']} {woke['schedule']!r} ({woke['cron']}), kept: {session.state.get('kept', '-')}"

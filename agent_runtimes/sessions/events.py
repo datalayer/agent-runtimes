@@ -8,18 +8,26 @@ inbox's notices, the hosts' fan-out of a finished turn, the agent's incidents,
 the conformance evidence, the Operator's session objects staying current — is
 driven by events the runtime emits to ai-agents after each turn:
 
-``POST {DATALAYER_AI_AGENTS_URL}/api/ai-agents/v1/sessions/{address}/events``
-with ``{kind, at, turn?, usage?, title?, question?, error?, run?, tool?}`` and
-the kinds `KINDS`: ``turn.completed`` (the turn's number, the usage so far,
-the title once set), ``question.asked`` (the agent waits for the person: the
-question's words and type), ``question.answered``, ``run.failed`` (a
-sentence), ``run.finished``, ``tool.called`` (name, outcome).
+``POST {DATALAYER_AI_AGENTS_URL}/api/ai-agents/v1/agents/sessions/{address}/events``
+(`EVENTS_PATH`) with ``{kind, at, turn?, usage?, title?, question?, error?,
+run?, tool?, outcome?, decision?, because?, command?}`` and the kinds `KINDS`:
+``turn.completed`` (the turn's number, the usage so far, the title once
+set), ``question.asked`` (the agent waits for the person: the question's
+words and type), ``question.answered``, ``run.failed`` (a sentence),
+``run.finished``, ``tool.called`` (the tool's name, its ``outcome`` — one
+of `OUTCOMES`: ``ran``, ``refused`` by the person asked, ``failed``,
+``against_rules`` when a rule stopped it with nobody asked — and, when the
+agent's rules decided the call, the ``decision`` the rules took, ``do_it``,
+``ask_first``, ``if_asked`` or ``leave_to_me``, why in ``because``, and the
+``command`` a code tool was to run).
 
-Sent with the caller's bearer when the turn has one, else with the token
+Sent with the caller's bearer when the turn has one; else with the token
 the runtime acts on the platform with (`record.token_for`), else the
-runtime's own; fire-and-forget, a short timeout, one warning log on a
-failure — a session never waits on an event — and nothing at all on a
-runtime with no platform URL configured (a machine's local runtime).
+runtime's own, beside the proof that this runtime was launched for its
+deployment (`principal.runtime_proof_header`, the ``X-Datalayer-Runtime-Proof``
+header) when it holds one. Fire-and-forget, a short timeout, one warning
+log on a failure — a session never waits on an event — and nothing at all
+on a runtime with no platform URL configured (a machine's local runtime).
 """
 
 from __future__ import annotations
@@ -41,6 +49,13 @@ KINDS = (
     "run.finished",
     "tool.called",
 )
+
+#: What came of a tool call (``tool.called``): it ran, the person asked refused
+#: it, it failed, or a rule stopped it with nobody asked.
+OUTCOMES = ("ran", "refused", "failed", "against_rules")
+
+#: Where ai-agents takes a session's events, under its URL.
+EVENTS_PATH = "/api/ai-agents/v1/agents/sessions/{address}/events"
 
 #: How long a send may take before it is let go.
 TIMEOUT_SECONDS = 5.0
@@ -74,15 +89,17 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def _token(bearer: str) -> str:
+def _token(bearer: str, deployment_uid: str) -> str:
     """What an event is signed with: the caller's bearer, else what the
-    runtime acts on the platform with, else the runtime's own token.
+    runtime acts on the platform with for that deployment (its principal's
+    token; the person's or the runtime's for a session of no deployment),
+    else the runtime's own token.
     """
     if bearer:
         return bearer
     from agent_runtimes.agents.record import token_for
 
-    token, _ = token_for("")
+    token, _ = token_for(deployment_uid)
     if token:
         return token
     from agent_runtimes.agents.callers import runtime_token
@@ -90,12 +107,42 @@ def _token(bearer: str) -> str:
     return runtime_token()
 
 
+def _destination(
+    address: str, bearer: str, deployment_uid: str
+) -> tuple[str, Dict[str, str]]:
+    """Where an event goes and what it is sent with. With the caller's bearer,
+    ai-agents' usual address. Without one, the call is made as the
+    deployment's principal: to the address its token is put in for
+    (`principal.principal_address`), with the proof this runtime was launched
+    for its deployment when it holds one.
+    """
+    from agent_runtimes.agents.principal import (
+        principal_address,
+        runtime_proof_header,
+    )
+
+    url = ai_agents_url()
+    headers = {"Authorization": f"Bearer {_token(bearer, deployment_uid)}"}
+    if not bearer:
+        headers.update(runtime_proof_header(url))
+        if deployment_uid:
+            url = principal_address(deployment_uid, url).rstrip("/")
+    return url + EVENTS_PATH.format(address=address), headers
+
+
 async def send_event(
-    address: str, kind: str, *, bearer: str = "", **fields: Any
+    address: str,
+    kind: str,
+    *,
+    bearer: str = "",
+    deployment_uid: str = "",
+    **fields: Any,
 ) -> bool:
     """Send one event, now: whether ai-agents took it. A failure is one
     warning, never an exception. Nothing is sent, and ``False`` answered,
-    on a runtime with no platform URL.
+    on a runtime with no platform URL. ``deployment_uid`` names the
+    deployment the session runs for, when it runs for one: without a
+    bearer, the event is sent as its principal (`_destination`).
 
     Raises
     ------
@@ -104,21 +151,22 @@ async def send_event(
     """
     if kind not in KINDS:
         raise ValueError(f"There is no session event {kind!r}: one of {', '.join(KINDS)}.")
-    url = ai_agents_url()
-    if not url:
+    outcome = fields.get("outcome")
+    if outcome is not None and outcome not in OUTCOMES:
+        raise ValueError(
+            f"There is no outcome {outcome!r} of a tool call: one of {', '.join(OUTCOMES)}."
+        )
+    if not ai_agents_url():
         return False
     import httpx
 
     body: Dict[str, Any] = {"kind": kind, "at": _now(), **fields}
     try:
+        url, headers = _destination(address, bearer, deployment_uid)
         async with httpx.AsyncClient(
             timeout=TIMEOUT_SECONDS, transport=_TRANSPORT
         ) as client:
-            response = await client.post(
-                f"{url}/api/ai-agents/v1/sessions/{address}/events",
-                json=body,
-                headers={"Authorization": f"Bearer {_token(bearer)}"},
-            )
+            response = await client.post(url, json=body, headers=headers)
     except Exception as error:  # noqa: BLE001 - said once; a session never waits on an event
         logger.warning("Session %s: the event %s was not sent: %s", address, kind, error)
         return False
@@ -134,7 +182,14 @@ async def send_event(
     return True
 
 
-def emit(address: str, kind: str, *, bearer: str = "", **fields: Any) -> None:
+def emit(
+    address: str,
+    kind: str,
+    *,
+    bearer: str = "",
+    deployment_uid: str = "",
+    **fields: Any,
+) -> None:
     """Send one event in a task of its own, fire-and-forget: the session goes
     on at once. Outside a running loop, or with no platform URL, nothing is sent.
     """
@@ -144,20 +199,30 @@ def emit(address: str, kind: str, *, bearer: str = "", **fields: Any) -> None:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         return
-    task = loop.create_task(send_event(address, kind, bearer=bearer, **fields))
+    task = loop.create_task(
+        send_event(
+            address, kind, bearer=bearer, deployment_uid=deployment_uid, **fields
+        )
+    )
     _SENDING.add(task)
     task.add_done_callback(_SENDING.discard)
 
 
 async def settled() -> None:
-    """Wait for the events in flight (a test, a runtime stopping)."""
-    if _SENDING:
-        await asyncio.gather(*list(_SENDING), return_exceptions=True)
+    """Wait for the events in flight on this loop (a test, a runtime
+    stopping). A send left on a loop that is gone is forgotten."""
+    loop = asyncio.get_running_loop()
+    ours = [task for task in _SENDING if task.get_loop() is loop]
+    _SENDING.difference_update(task for task in _SENDING if task.get_loop() is not loop)
+    if ours:
+        await asyncio.gather(*ours, return_exceptions=True)
 
 
 __all__ = [
     "AI_AGENTS_URL_VARIABLE",
+    "EVENTS_PATH",
     "KINDS",
+    "OUTCOMES",
     "TIMEOUT_SECONDS",
     "ai_agents_url",
     "emit",

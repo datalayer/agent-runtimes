@@ -115,6 +115,7 @@ __all__ = [
     "give_pod_secret",
     "give_principal_token",
     "give_runtime_proof",
+    "runtime_proof_header",
     "holds_principal_token",
     "holds_a_pod_secret",
     "pod_secret_is",
@@ -425,15 +426,24 @@ NO_SANDBOX_IN_THIS_PROCESS = (
 )
 
 
+def runtime_proof_header(url: str) -> dict[str, str]:
+    """The header proving this runtime to ai-agents at that address, on a call
+    of the runtime's own (a session's event, `sessions.events`): nothing when
+    no proof is held — a machine's runtime, one launched for no deployment —
+    or the address is another's.
+    """
+    if not _PROOF.get("token") or _PROOF.get("ai_agents_url") != url.rstrip("/"):
+        return {}
+    return {RUNTIME_PROOF_HEADER: _PROOF["token"]}
+
+
 def _proved(deployment_uid: str, url: str) -> dict[str, str]:
     """The header proving this runtime to ai-agents, for that deployment and that
     address alone: no header at all for any other.
     """
-    if _PROOF.get("deployment_uid") != deployment_uid or _PROOF.get(
-        "ai_agents_url"
-    ) != url.rstrip("/"):
+    if _PROOF.get("deployment_uid") != deployment_uid:
         return {}
-    return {RUNTIME_PROOF_HEADER: _PROOF["token"]}
+    return runtime_proof_header(url)
 
 
 async def _asked_with_proof(

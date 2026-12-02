@@ -211,13 +211,13 @@ def test_a_session_of_ones_own_paused_deployment_is_listed_as_paused() -> None:
     mine = {"dep-1": {"uid": "dep-1", "agentspec_name": "mh49-pi", "state": "paused"}}
     row = _rows(mine)
     assert row.deployment_paused and is_listed(row) and why_not("resume", row) == ""
-    # Its State says the session's state alone: the deployment is asked
-    # about when the session is resumed.
-    assert row.state == "paused" and cells_of_row(row, 1)[2] == "paused"
+    # Its State says the session's state and where it is kept, nothing of the
+    # deployment: that is asked about when the session is resumed.
+    assert row.state == "paused" and cells_of_row(row, 1)[2] == "paused, cloud"
     live = _rows(
         {"dep-1": {"uid": "dep-1", "agentspec_name": "mh49-pi", "state": "live"}}
     )
-    assert not live.deployment_paused and cells_of_row(live, 1)[2] == "paused"
+    assert not live.deployment_paused and cells_of_row(live, 1)[2] == "paused, cloud"
     # Somebody else's, paused or not: not the caller's to resume, not listed.
     theirs = _rows({})
     assert not theirs.deployment_paused and not is_listed(theirs)

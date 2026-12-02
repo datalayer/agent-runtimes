@@ -465,14 +465,23 @@ def _sse_events(buffer: str) -> Tuple[List[Dict[str, Any]], str]:
 
 
 def _text_of(content: Any) -> str:
-    """A message's text, from AG-UI content: a string, or parts."""
+    """A message's text: a string; AG-UI parts, their ``text`` parts; a
+    prompt's pieces as the conversation keeps them, its strings (a file's
+    bytes beside them are not words)."""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
         return "\n".join(
-            str(part.get("text") or "")
-            for part in content
-            if isinstance(part, Mapping) and part.get("type") == "text"
+            piece
+            for piece in (
+                part
+                if isinstance(part, str)
+                else str(part.get("text") or "")
+                if isinstance(part, Mapping) and part.get("type") == "text"
+                else ""
+                for part in content
+            )
+            if piece
         )
     return ""
 
@@ -1558,17 +1567,27 @@ class LiveSession:
             return
         if failed:
             session_events.emit(
-                self.address, "run.failed", bearer=bearer, error=failed, run=self._run_id
+                self.address,
+                "run.failed",
+                bearer=bearer,
+                deployment_uid=self.deployment_uid,
+                error=failed,
+                run=self._run_id,
             )
             return
         session_events.emit(
-            self.address, "run.finished", bearer=bearer, run=self._run_id
+            self.address,
+            "run.finished",
+            bearer=bearer,
+            deployment_uid=self.deployment_uid,
+            run=self._run_id,
         )
         if self.turns > turns_before:
             session_events.emit(
                 self.address,
                 "turn.completed",
                 bearer=bearer,
+                deployment_uid=self.deployment_uid,
                 turn=self.turns,
                 usage=dict(self.info.usage),
                 **({"title": self.title} if self.title else {}),
@@ -1905,6 +1924,7 @@ class LiveSession:
             self.address,
             "question.asked",
             bearer=get_request_user_jwt() or "",
+            deployment_uid=self.deployment_uid,
             question=question_of(question),
             run=self._run_id,
         )
@@ -1948,6 +1968,7 @@ class LiveSession:
                 self.address,
                 "question.answered",
                 bearer=get_request_user_jwt() or "",
+                deployment_uid=self.deployment_uid,
                 question=question_of(question),
                 run=self._run_id,
             )

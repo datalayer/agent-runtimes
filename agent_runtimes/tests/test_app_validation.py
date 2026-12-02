@@ -20,7 +20,14 @@ from typing import Any, Dict, List
 import httpx
 import pytest
 from pydantic_ai import Agent as PydanticAgent
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    RETRY_FEEDBACK_TAG,
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    is_retry,
+)
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from typer.testing import CliRunner
 
@@ -51,12 +58,19 @@ AWS = "AKIAIOSFODNN7EXAMPLE"
 
 
 def _prompt_of(messages: List[ModelMessage]) -> str:
-    """The latest user prompt."""
+    """The latest prompt of the person's. A retry goes to the model as a
+    prompt of its own — a retry part (`is_retry`), the feedback framed in
+    `RETRY_FEEDBACK_TAG`, or the run's words in ``<system>`` framing asking
+    for text — and is nobody's question."""
     for message in reversed(messages):
         if message.kind == "request":
             for part in message.parts:
-                if part.part_kind == "user-prompt":
-                    return str(part.content)
+                if part.part_kind != "user-prompt" or is_retry(part):
+                    continue
+                content = str(part.content)
+                if content.startswith("<system>") or RETRY_FEEDBACK_TAG in content:
+                    continue
+                return content
     return ""
 
 

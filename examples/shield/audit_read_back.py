@@ -5,9 +5,8 @@
 """What the Shield wrote in the agent's record, read back.
 
 The runtime's harness agent (``ACPAgent``) on the fake agent, with the
-agent's recorder (``AppRecorder``) — the one a shipped agent's
-runtime sends to ai-agents. Here its ``send`` keeps what would be sent, so
-the record can be read back on this machine. One turn edits ``hello.txt``
+agent's recorder (``AgentRecorder``), which keeps the record in the process
+(``recorder.entries``), where this script reads it back. One turn edits ``hello.txt``
 (*do it*, shown as a diff) and runs a command naming a key (*ask me first*:
 the person approves); the record's ``include`` names ``diffs`` and
 ``terminals``, so the diff is kept whole and the command's output too — and
@@ -73,21 +72,14 @@ class Person:
 
 
 async def main() -> int:
-    """One turn, then the record as ai-agents would receive it.
+    """One turn, then the record as the recorder keeps it.
 
     Returns
     -------
     int
         0 when the record holds the decisions and no key, 1 otherwise.
     """
-    sent: list[dict[str, Any]] = []
-
-    async def keep(body: dict[str, Any]) -> None:
-        sent.append(body)
-
-    recorder = AgentRecorder(
-        app=load_agent(APP), agentspec_uid="app-example", send=keep
-    )
+    recorder = AgentRecorder(app=load_agent(APP), agentspec_uid="app-example")
     agent = ACPAgent(
         agent_id="fake",
         harness=fake_harness(),
@@ -110,10 +102,8 @@ async def main() -> int:
     finally:
         await agent.cleanup()
 
-    entries = [entry for body in sent for entry in body["entries"]]
-    print(
-        f"\nThe record of {sent[0]['agentspec_uid'] if sent else '?'}: {len(entries)} entries"
-    )
+    entries = recorder.entries_of(SESSION)
+    print(f"\nThe record of {recorder.agentspec_uid}: {len(entries)} entries")
     for entry in entries:
         payload = entry["payload"]
         extra = ""
@@ -123,7 +113,7 @@ async def main() -> int:
         elif "terminal_id" in shown:
             extra = f"  [kept: exit {shown['exit_code']}, output {shown['output']!r}]"
         print(f"  {entry['kind']:<9} {entry['summary'][:110]}{extra}")
-    leaked = KEY in str(sent)
+    leaked = KEY in str(entries)
     print(
         "\nThe key appears nowhere in the record."
         if not leaked

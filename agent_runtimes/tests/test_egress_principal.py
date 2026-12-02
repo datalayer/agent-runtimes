@@ -407,6 +407,7 @@ AS_THE_PRINCIPAL = {
     "routes/owner.py": "principal_address",
     "routes/tool_approvals.py": "principal_address",
     "tools/recommendations.py": "principal_address",
+    "sessions/events.py": "principal_address",
     "models/models.py": "inference_principal_url",
 }
 

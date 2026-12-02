@@ -33,6 +33,7 @@ from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     events_of,
     local,
     runtime,
+    uid,
     uploaded,
 )
 
@@ -128,12 +129,12 @@ def test_an_image_sent_without_being_asked_goes_to_the_model_whole(
         local.post(
             "/api/v1/agents/agents/notes-assistant/ag-ui/",
             json=composed(
-                "thread-0101",
+                uid("thread-0101"),
                 "What is in it?",
                 uploaded(
                     local,
                     "notes-assistant",
-                    "thread-0101",
+                    uid("thread-0101"),
                     [file("p.png", "image/png", png)],
                 ),
             ),
@@ -142,15 +143,21 @@ def test_an_image_sent_without_being_asked_goes_to_the_model_whole(
     assert "RUN_ERROR" not in [event["type"] for event in events]
     # Its words and its picture, in one message: the model saw the image.
     assert Seen.seen == ["image/png"]
-    live = sessions.session_of("thread-0101")
+    live = sessions.session_of(uid("thread-0101"))
     assert live is not None
-    [asked] = live.messages[:1]
-    assert asked["content"][0] == {
-        "type": "text",
-        "text": "What is in it?\n\nThe file p.png (image/png) is attached.",
-    }
-    assert asked["content"][1]["type"] == "image"
-    assert asked["content"][1]["source"]["mimeType"] == "image/png"
+    # The person's prompt, as the conversation keeps it: the words and the picture.
+    prompt = [
+        part
+        for message in live.messages
+        for part in getattr(message, "parts", [])
+        if isinstance(part, UserPromptPart) and isinstance(part.content, list)
+    ][-1]
+    assert [piece for piece in prompt.content if isinstance(piece, str) and piece] == [
+        "What is in it?\n\nThe file p.png (image/png) is attached."
+    ]
+    assert [
+        piece.media_type for piece in prompt.content if isinstance(piece, BinaryContent)
+    ] == ["image/png"]
     assert live.describe()["files"] == [
         {
             "name": "p.png",
@@ -198,9 +205,9 @@ def test_what_the_spec_does_not_take_is_refused_when_the_page_was_bypassed(
     refused = local.post(
         "/api/v1/agents/agents/notes-assistant/ag-ui/",
         json=composed(
-            "thread-0102",
+            uid("thread-0102"),
             "Look.",
-            uploaded(local, "notes-assistant", "thread-0102", files),
+            uploaded(local, "notes-assistant", uid("thread-0102"), files),
         ),
     )
     assert (refused.status_code, refused.json()["detail"]) == (422, sentence)
@@ -208,7 +215,7 @@ def test_what_the_spec_does_not_take_is_refused_when_the_page_was_bypassed(
 
 
 def test_an_application_that_names_no_uploads_takes_no_file_with_a_message(
-    runtime: Runtime,
+    runtime: Runtime,  # noqa: F811 - the fixture
     local: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     runtime.make(
@@ -217,10 +224,10 @@ def test_an_application_that_names_no_uploads_takes_no_file_with_a_message(
     refused = local.post(
         "/api/v1/agents/agents/notes-assistant/ag-ui/",
         json=composed(
-            "thread-0103",
+            uid("thread-0103"),
             "Look.",
             uploaded(
-                local, "notes-assistant", "thread-0103", [file("a.csv", "text/csv")]
+                local, "notes-assistant", uid("thread-0103"), [file("a.csv", "text/csv")]
             ),
         ),
     )
@@ -231,17 +238,17 @@ def test_an_application_that_names_no_uploads_takes_no_file_with_a_message(
 
 
 def test_a_file_given_on_its_page_is_held_to_what_its_page_asks_for(
-    runtime: Runtime,
+    runtime: Runtime,  # noqa: F811 - the fixture
     local: TestClient,  # noqa: F811 - the fixture
 ) -> None:
     """A page's block sends its files with a message: held to
     what its File upload asks for, said first."""
     runtime.make("report-from-a-file", REPORT, {"agentspec_uid": "app-3"})
     run = composed(
-        "thread-0104",
+        uid("thread-0104"),
         "Report: Full",
         uploaded(
-            local, "report-from-a-file", "thread-0104", [file("a.png", "image/png")]
+            local, "report-from-a-file", uid("thread-0104"), [file("a.png", "image/png")]
         ),
     )
     refused = local.post("/api/v1/agents/agents/report-from-a-file/ag-ui/", json=run)
@@ -287,10 +294,10 @@ def test_a_file_sent_without_being_asked_goes_to_app_file(
         local.post(
             "/api/v1/agents/agents/photo-desk/ag-ui/",
             json=composed(
-                "thread-0105",
+                uid("thread-0105"),
                 "Crop it",
                 uploaded(
-                    local, "photo-desk", "thread-0105", [file("a.png", "image/png")]
+                    local, "photo-desk", uid("thread-0105"), [file("a.png", "image/png")]
                 ),
             ),
         )
@@ -298,16 +305,17 @@ def test_a_file_sent_without_being_asked_goes_to_app_file(
     assert answer_of(events) == "Got 1 picture(s): Crop it"
     assert received == [(["a.png"], "Crop it")]
     assert model.prompts == []
-    live = sessions.session_of("thread-0105")
+    live = sessions.session_of(uid("thread-0105"))
     assert live is not None
-    assert live.messages[0]["content"] == "Crop it\n\n(Sent a.png.)"
+    [prompt] = [p for p in live.messages[0].parts if isinstance(p, UserPromptPart)]
+    assert prompt.content == "Crop it\n\n(Sent a.png.)"
     # What its agent spec does not take never reaches its code.
     refused = local.post(
         "/api/v1/agents/agents/photo-desk/ag-ui/",
         json=composed(
-            "thread-0106",
+            uid("thread-0106"),
             "And this",
-            uploaded(local, "photo-desk", "thread-0106", [file("a.csv", "text/csv")]),
+            uploaded(local, "photo-desk", uid("thread-0106"), [file("a.csv", "text/csv")]),
         ),
     )
     assert refused.status_code == 422
@@ -342,9 +350,9 @@ def test_without_app_file_the_words_go_to_message_and_the_file_answers_what_it_a
         local.post(
             "/api/v1/agents/agents/asker/ag-ui/",
             json=composed(
-                "thread-0107",
+                uid("thread-0107"),
                 "Look",
-                uploaded(local, "asker", "thread-0107", [file("a.png", "image/png")]),
+                uploaded(local, "asker", uid("thread-0107"), [file("a.png", "image/png")]),
             ),
         )
     )
@@ -363,11 +371,11 @@ def test_a_file_is_uploaded_once_named_by_its_ref_and_fetched_signed(
 
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     [ref] = uploaded(
-        local, "notes-assistant", "thread-0110", [file("a.csv", "text/csv", b"a,b\n")]
+        local, "notes-assistant", uid("thread-0110"), [file("a.csv", "text/csv", b"a,b\n")]
     )
     assert (ref["name"], ref["media_type"], ref["size"]) == ("a.csv", "text/csv", 4)
     assert ref["url"].startswith(
-        f"/api/v1/agents/files/thread-0110/{quote(ref['ref'], safe='')}?expires="
+        f"/api/v1/agents/files/{uid('thread-0110')}/{quote(ref['ref'], safe='')}?expires="
     )
     fetched = local.get(ref["url"])
     assert (fetched.status_code, fetched.content) == (200, b"a,b\n")
@@ -377,7 +385,7 @@ def test_a_file_is_uploaded_once_named_by_its_ref_and_fetched_signed(
     events = events_of(
         local.post(
             "/api/v1/agents/agents/notes-assistant/ag-ui/",
-            json=composed("thread-0110", "Sum it.", [ref]),
+            json=composed(uid("thread-0110"), "Sum it.", [ref]),
         )
     )
     assert "RUN_ERROR" not in [event["type"] for event in events]
@@ -389,13 +397,13 @@ def test_a_file_is_uploaded_once_named_by_its_ref_and_fetched_signed(
     )
     assert (
         local.post(
-            url, content=b"x", headers={"X-Reactor-Scope": "thread-0110"}
+            url, content=b"x", headers={"X-Reactor-Scope": uid("thread-0110")}
         ).status_code
         == 400
     )
     large = local.post(
         url,
         content=b"x" * (sessions.MAX_FILE_BYTES + 1),
-        headers={"X-Reactor-Scope": "thread-0110", "X-Reactor-File-Name": "big.bin"},
+        headers={"X-Reactor-Scope": uid("thread-0110"), "X-Reactor-File-Name": "big.bin"},
     )
     assert large.status_code == 413

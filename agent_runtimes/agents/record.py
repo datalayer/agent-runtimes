@@ -462,6 +462,9 @@ class AgentRecorder:
     _opener_names: Dict[str, str] = field(default_factory=dict, init=False)
     _signed: Dict[str, Dict[str, Any]] = field(default_factory=dict, init=False)
     _turns: Dict[str, int] = field(default_factory=dict, init=False)
+    #: What the rules last decided of each tool, by the name it was called by:
+    #: ``{decision, because, refused}``, read once by the call's event (`tool_called`).
+    _decided: Dict[str, Dict[str, str]] = field(default_factory=dict, init=False)
 
     @property
     def entries(self) -> List[Dict[str, Any]]:
@@ -1104,6 +1107,16 @@ class AgentRecorder:
         # to refuse it is not what was decided.
         refused = str(getattr(enforced, "refused", "") or "")
         behaviour = REFUSED if refused else getattr(decision, "behaviour", "")
+        # Kept for the call's event, whether or not the record keeps decisions.
+        from agent_runtimes.agents.rules import BEHAVIOURS
+
+        self._decided[
+            str(getattr(enforced, "tool_name", "") or getattr(decision, "tool", ""))
+        ] = {
+            "decision": behaviour if behaviour in BEHAVIOURS else "",
+            "because": str(getattr(decision, "because", "") or ""),
+            "refused": refused,
+        }
         detail = {
             "tool": getattr(decision, "tool", ""),
             "behaviour": behaviour,
@@ -1135,6 +1148,13 @@ class AgentRecorder:
             + (f" (approved in advance: {approved.words})" if approved else ""),
             detail,
         )
+
+    def decision_of(self, tool: str) -> Dict[str, str]:
+        """What the rules decided of the call of that tool about to be told of,
+        ``{decision, because, refused}``, taken: empty when none was decided
+        (a tool of no rules).
+        """
+        return self._decided.pop(tool, {})
 
     def answered(self, tool: str, under: str, outcome: str, note: str = "") -> None:
         """What a person answered when they were asked: an entry of its own.
@@ -1229,23 +1249,62 @@ class AgentRecorder:
         )
 
 
-def _tool_called(ctx: RunContext[Any], name: str, outcome: str) -> None:
-    """The platform told of a tool call of a session's turn (`sessions.events`):
-    nothing for a run of no session this runtime holds.
+#: How much of a command the platform is told.
+COMMAND_LIMIT = 500
+
+
+def command_of(tool: str, args: Any) -> str:
+    """The command a call was to run, for the platform (`tool_called`): a
+    ``command`` argument, or the code of a code tool; empty for any other call.
+    """
+    from agent_runtimes.agents.computer import SHELL_TOOLS
+
+    if not isinstance(args, dict):
+        return ""
+    command = args.get("command")
+    if not isinstance(command, str) and tool in SHELL_TOOLS:
+        command = args.get("code")
+    return command[:COMMAND_LIMIT] if isinstance(command, str) else ""
+
+
+def tool_called(
+    ctx: Optional[RunContext[Any]],
+    tool: str,
+    outcome: str,
+    *,
+    decision: str = "",
+    because: str = "",
+    command: str = "",
+) -> None:
+    """The platform told of a tool call of a session's turn (`sessions.events`,
+    ``tool.called``): the tool, its ``outcome`` (`events.OUTCOMES`) and, when
+    the rules decided it, their ``decision``, why (``because``) and the
+    ``command`` a code tool was to run. Nothing for a run of no session this
+    runtime holds.
     """
     from agent_runtimes.agents.sessions import session_of
     from agent_runtimes.context.identities import get_request_user_jwt
     from agent_runtimes.sessions import events
 
+    if ctx is None:
+        return
     live = session_of(str(ctx.conversation_id or ""))
     if live is None:
         return
+    told: Dict[str, Any] = {"tool": tool, "outcome": outcome}
+    if decision:
+        told["decision"] = decision
+    if because:
+        told["because"] = because
+    if command:
+        told["command"] = command
     events.emit(
         live.address,
         "tool.called",
         bearer=get_request_user_jwt() or "",
-        tool={"name": name, "outcome": outcome},
+        deployment_uid=live.deployment_uid,
         run=str(ctx.run_id or ""),
+        **told,
     )
 
 
@@ -1325,7 +1384,7 @@ class AgentRecordCapability(AbstractCapability[Any]):
                 "result": _short(result, 300),
             },
         )
-        _tool_called(ctx, call.tool_name, "success")
+        self._told(ctx, call, args, "ran")
         return result
 
     async def on_tool_execute_error(
@@ -1337,8 +1396,26 @@ class AgentRecordCapability(AbstractCapability[Any]):
         args: Any,
         error: Exception,
     ) -> Any:
-        _tool_called(ctx, call.tool_name, "failed")
+        self._told(ctx, call, args, "failed")
         raise error
+
+    def _told(
+        self, ctx: RunContext[Any], call: ToolCallPart, args: Any, outcome: str
+    ) -> None:
+        """The platform told of the call, with what the rules decided of it. A
+        call refused with nobody asked (a Space not granted) ran only to say
+        so: it went against the rules.
+        """
+        decided = self.recorder.decision_of(call.tool_name)
+        refused = decided.get("refused", "")
+        tool_called(
+            ctx,
+            call.tool_name,
+            "against_rules" if refused else outcome,
+            decision=decided.get("decision", ""),
+            because=refused or decided.get("because", ""),
+            command=command_of(call.tool_name, args),
+        )
 
     async def _close(
         self,
@@ -1462,6 +1539,9 @@ __all__ = [
     "invoked",
     "ANSWERS",
     "AgentRecordCapability",
+    "COMMAND_LIMIT",
+    "command_of",
+    "tool_called",
     "AgentRecorder",
     "COMMENT_LIMIT",
     "INCLUDED_BY",

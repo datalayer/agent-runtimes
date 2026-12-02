@@ -877,6 +877,41 @@ class AgentRulesCapability(AbstractCapability[Any]):
         tool_def: ToolDefinition,
         args: dict[str, Any],
     ) -> dict[str, Any]:
+        try:
+            return await self._let(ctx, call=call, tool_def=tool_def, args=args)
+        except GuardrailBlockedError as error:
+            # A call that never runs is told of here, where it was stopped:
+            # by a rule with nobody asked (`against_rules`), or by the person
+            # asked (`refused`; unanswered past its time counts as refused).
+            from agent_runtimes.agents.record import command_of, tool_called
+            from agent_runtimes.guardrails.tool_approvals import (
+                ToolApprovalTimeoutError,
+            )
+
+            decision = getattr(error, "decision", None)
+            behaviour = str(getattr(decision, "behaviour", "") or "")
+            tool_called(
+                ctx,
+                call.tool_name,
+                "against_rules" if behaviour == LEAVE_TO_ME else "refused",
+                decision=behaviour if behaviour in BEHAVIOURS else "",
+                because="unanswered"
+                if isinstance(error, ToolApprovalTimeoutError)
+                else str(getattr(decision, "because", "") or ""),
+                command=command_of(call.tool_name, args),
+            )
+            raise
+
+    async def _let(
+        self,
+        ctx: RunContext[Any],
+        *,
+        call: ToolCallPart,
+        tool_def: ToolDefinition,
+        args: dict[str, Any],
+    ) -> dict[str, Any]:
+        """The call decided and, when it is let run, its arguments; raised
+        when it is not."""
         enforced = self.decide(call.tool_name, args)
         decision = enforced.decision
         # Asked by a personal agent through the company service: a declared operation is proposed rather than made, and made
