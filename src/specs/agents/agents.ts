@@ -2545,7 +2545,7 @@ export const BLANK_AGENTSPEC_0_0_1: Agentspec = {
   tags: ['workflow'],
   domain: undefined,
   enabled: true,
-  listed: false,
+  listed: true,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
@@ -3530,7 +3530,7 @@ export const CLOUDER_AGENTSPEC_0_0_1: Agentspec = {
   tags: ['aws', 'cost', 'finops', 'agent-worker', 'steward', 'worker'],
   domain: 'cloud-operations',
   enabled: true,
-  listed: false,
+  listed: true,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',
@@ -21555,7 +21555,7 @@ export const STEWARD_AWS_AGENTSPEC_0_0_1: Agentspec = {
   tags: ['aws', 'cost', 'finops', 'agent-worker', 'steward'],
   domain: 'cloud-operations',
   enabled: true,
-  listed: true,
+  listed: false,
   model: 'bedrock:us.anthropic.claude-sonnet-5-5',
   modelAdditionals: [
     'bedrock:us.anthropic.claude-sonnet-4-6',

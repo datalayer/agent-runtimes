@@ -1037,11 +1037,12 @@ def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
     seed = [
         "accountant",
         "belgian-federal",
+        "blank",
+        "clouder",
         "data-analyst",
         "functional-analyst",
         "marketer",
         "shopper",
-        "steward-aws",
         "terra",
         "traveller",
     ]

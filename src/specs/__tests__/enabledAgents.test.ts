@@ -19,17 +19,18 @@ import { getAgentspecs, listAgentspecs } from '../agents';
 const SEED = [
   'accountant',
   'belgian-federal',
+  'blank',
+  'clouder',
   'data-analyst',
   'functional-analyst',
   'marketer',
   'shopper',
-  'steward-aws',
   'terra',
   'traveller',
 ];
 
 describe('the agents the catalogue offers', () => {
-  it('are the Marketer, the Shopper, the Accountant, the Traveller, Terra, Clouder, the Data Analyst, the Analyst and the Belgian Federal Assistant', () => {
+  it('are the Marketer, the Shopper, the Accountant, the Traveller, Terra, Clouder, the Data Analyst, the Analyst, the Belgian Federal Assistant and Blank', () => {
     const offered = listAgentspecs()
       .filter(isAgentspecOffered)
       .map(spec => spec.id)
@@ -38,7 +39,7 @@ describe('the agents the catalogue offers', () => {
   });
 
   it('leave out an enabled agent that is not listed', () => {
-    for (const id of ['chat-agent', 'blank']) {
+    for (const id of ['chat-agent', 'steward-aws', 'online-shop']) {
       const spec = getAgentspecs(id);
       expect(spec?.enabled).toBe(true);
       expect(spec?.listed).toBe(false);
