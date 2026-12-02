@@ -777,6 +777,114 @@ A session on this machine is kept in the files of its agent under `~/.datalayer/
 
 An agent is paused through its session. Runtime checkpoints are switched off on Datalayer: no checkpoint is taken by a pause, and none is needed to resume.
 
+### Agent runtimes on Datalayer: `agent runtimes`
+
+`agent runtimes` drives an agent's runtime on Datalayer from a script or CI, without a person at the keyboard: launch it, talk to its agent, pause it, resume it, read its sessions, stop it. Nothing is asked — every input is a flag or an argument, and a missing one is a one-sentence refusal, never a prompt. `--json` prints the answer as data. Progress goes to standard error, the answers to standard output; every refusal is a sentence and the command exits 1. Each command takes `--api-key`, `--iam-url` and `--runtimes-url` (`DATALAYER_API_KEY` and the Datalayer URLs of the environment otherwise). A runtime is named by its **uid**, the one `create` answers and `ls` lists, and keeps across a pause and a resume.
+
+| Command | What it does |
+| --- | --- |
+| `agent runtimes create [-a <agentspec>] [--name <n>] [-e <environment>] [-m <minutes>] [--wait] [--timeout <s>] [--json]` | A runtime for an agent — your default agentspec unsaid (`agent specs default`), `ai-agents-env`, 30 minutes — its uid and phase answered. `--wait` reads it until it is `running`, then asks the runtime for its agent's ULID and answers it too. |
+| `agent runtimes ls [--json]` | Your runtimes: uid, name, phase (`pending`, `starting`, `running`, `pausing`, `paused`, `resuming`, `stopping`), kind (`agent`, `sandbox`), agentspec, how many sessions are on it, environment, when it expires. A markdown table, nothing cut. |
+| `agent runtimes get <uid> [--json]` | One runtime: the above; the agents on it with their ULIDs as the Operator recorded them; how many sessions are on it; your own sessions on it, each by address with its state, turns and title; and the record of its pause (mode, by, at, why, failed) when it is in one. |
+| `agent runtimes say <uid> "<line>" [--session <ULID\|address>] [--agent <ULID\|id>] [--title <t>] [--timeout <s>] [--json]` | One turn with the agent of a running runtime. Without `--session`, a new session opens on the line and its address is said; with it, the line is the next turn of that session. The answer goes to standard output; `--json` gives `{runtime, agent_uid, address, session_uid, status, answer, failure_cause}`, `status` being `completed`, `waiting` (the agent asked something and nobody is there to answer) or `failed`. The agent is the runtime's one agent with sessions, or the one made from the runtime's agentspec; several left, `--agent` names one. A paused runtime is refused with the resume to run first. |
+| `agent runtimes pause <uid> [--criu] [--why <w>] [--wait] [--timeout <s>] [--json]` | Pause it: mode `light` (`--criu` a checkpoint of the pod, when the platform allows it). Accepted at once, the phase `pausing`; `--wait` says each phase change until `paused`. |
+| `agent runtimes resume <uid> [--wait] [--timeout <s>] [--json]` | Resume it on the same uid: accepted at once, `resuming`; `--wait` says each phase change (`resuming`, `starting`, `running`) until it runs. Its agents are made again under their ULIDs and their conversations given back: every session address is what it was. |
+| `agent runtimes terminate <uid> [--json]` (also `delete`) | Stop it, running or paused. |
+| `agent runtimes update <uid> --capability <c> [--json]` | Replace its capabilities. |
+| `agent runtimes inspect [-a <uid>]`, `agent runtimes health [-a <uid>]` | Its sandbox: the kernels it runs, a probe of it. |
+
+**What a pause and a resume do.** A pause is the Operator's: the runtime's agents' conversations are exported from the runtime and kept by the platform, its sessions are marked paused, its pod is removed, and the runtime is listed `paused` under the same uid, with nothing running or billed. A resume assigns a new pod to the same runtime, makes each agent again with the ULID it had, gives every conversation back and opens the sessions again: `agent runtimes say … --session <address>` goes on where it left. A pause or a resume that **did not go through** is put back by the Operator — `running` after a failed pause, `paused` after a failed resume — with the reason in the runtime's pause record; `--wait` says it in a sentence and exits 1, as it does when `--timeout` seconds pass (300 for a create or a pause, 600 for a resume) with the runtime still on its way: `agent runtimes get <uid>` reads it again. The whole mechanism is on the [Sessions](../sessions/index.mdx) pages.
+
+What each command calls:
+
+| Command | Route |
+| --- | --- |
+| `create` | `POST /api/runtimes/v1/runtimes` with `{environment: {name}, given_name, credits_limit, agent_spec_id}`; `--wait`: `GET /api/runtimes/v1/runtimes/{uid}` until `running`, then the runtime's `GET /api/v1/runtime-agents` |
+| `ls` | `GET /api/runtimes/v1/runtimes` |
+| `get` | `GET /api/runtimes/v1/runtimes/{uid}` and `GET /api/runtimes/v1/sessions` (yours on it) |
+| `say` | the runtime's `GET /api/v1/runtime-agents`, then `POST /api/v1/agents/{agent_uid}/sessions` `{opener, title?}` or `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/messages` `{text}`, the AG-UI stream read whole |
+| `pause` | `POST /api/runtimes/v1/runtimes/{uid}/pause` `{mode, why?}` → 202; `--wait`: `GET /api/runtimes/v1/runtimes/{uid}` |
+| `resume` | `POST /api/runtimes/v1/runtimes/{uid}/resume` → 202; `--wait`: the same read |
+| `terminate` | `DELETE /api/runtimes/v1/runtimes/{uid}` |
+
+#### A conversation across a pause
+
+Create a runtime and wait for its agent, say something, pause the runtime, resume it, go on with the same session, read it, stop the runtime:
+
+```text
+$ agent runtimes create -a chat-agent --wait
+Creating a runtime for chat-agent on ai-agents-env, reserved 30 min…
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is pending.
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is starting.
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is running.
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS (running) runs chat-agent on ai-agents-env, reserved 30 min.
+Agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH.
+Talk to it: agent runtimes say 01M8TQXC4MGN9QDBV5NWE6WCPS "…"  Pause: agent runtimes pause 01M8TQXC4MGN9QDBV5NWE6WCPS --wait  Stop: agent runtimes terminate 01M8TQXC4MGN9QDBV5NWE6WCPS
+
+$ agent runtimes say 01M8TQXC4MGN9QDBV5NWE6WCPS "My name is Ada and I sell tea."
+Session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ opened.
+Nice to meet you, Ada. What kind of tea do you sell?
+
+$ agent runtimes pause 01M8TQXC4MGN9QDBV5NWE6WCPS --wait
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is pausing.
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is paused.
+
+$ agent sessions ls --cloud --agent 01M8TC4K0Q6V0Z3S7F6YQ4W1AH
+|   # | Session                                               | State         | Kind  | Agent      | Turns | Age | Title                          |
+| --: | ----------------------------------------------------- | ------------- | ----- | ---------- | ----: | --- | ------------------------------ |
+|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ | paused, cloud | agent | chat-agent |     1 | 2m  | My name is Ada and I sell tea. |
+
+$ agent runtimes resume 01M8TQXC4MGN9QDBV5NWE6WCPS --wait
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is resuming.
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is starting.
+Runtime 01M8TQXC4MGN9QDBV5NWE6WCPS is running.
+
+$ agent runtimes say 01M8TQXC4MGN9QDBV5NWE6WCPS "What do I sell?" --session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ
+Session 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ.
+You sell tea, Ada.
+
+$ agent sessions show 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ --cloud
+address    01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ
+locality   cloud
+title      My name is Ada and I sell tea.
+state      open  turn idle  held yes
+agent      chat-agent
+scope      01k…
+turns      2
+usage      1 240 in, 38 out, 2 requests
+runs on    {"kind": "runtime", "uid": "01M8TQXC4MGN9QDBV5NWE6WCPS"}
+…
+
+$ agent runtimes get 01M8TQXC4MGN9QDBV5NWE6WCPS
+uid          01M8TQXC4MGN9QDBV5NWE6WCPS
+name         runtime-ai-agents-env-…
+phase        running
+kind         agent
+agentspec    chat-agent
+environment  ai-agents-env
+expires      2026-12-02 15:12
+agent        01M8TC4K0Q6V0Z3S7F6YQ4W1AH  chat-agent  as default
+sessions     1 on the runtime
+             01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TQY2V7N3K9P1R5S8T0W4XZ  open  2 turns  — My name is Ada and I sell tea.
+
+$ agent runtimes terminate 01M8TQXC4MGN9QDBV5NWE6WCPS
+Stopped runtime 01M8TQXC4MGN9QDBV5NWE6WCPS.
+```
+
+The same from a script, every answer read as data:
+
+```bash
+UID=$(agent runtimes create -a chat-agent --wait --json | jq -r .uid)
+ADDRESS=$(agent runtimes say "$UID" "My name is Ada and I sell tea." --json | jq -r .address)
+agent runtimes pause "$UID" --wait --json
+agent runtimes resume "$UID" --wait --json
+agent runtimes say "$UID" "What do I sell?" --session "$ADDRESS" --json | jq -r .answer
+agent sessions export "$ADDRESS" --to tea.session.json
+agent runtimes terminate "$UID" --json
+```
+
+Standard error has the sentences (`Runtime … is pausing.`, `Session … opened.`), standard output the data. A pause that did not go through ends `agent runtimes pause … --wait` with `✗ Runtime … is running: it did not go through. <why>` and exit code 1; a resume the same way with `paused`.
+
 ### `agents`: join a session, or start one
 
 `agents` is a program of its own, installed with `agent`: your sessions on this machine (the files of its agents) and on Datalayer (the Operator's) in one picker, and above them the launch rows, *Start a new session on Datalayer* with your default agentspec, highlighted, and *Start a new session on this machine*. Enter on a session goes on with it where it lives, as `agent --resume <address>` does; on a launch row, `agent` (or `agent --local`) starts. The other keys are `agent sessions`' own (fork, export, delete, start over).

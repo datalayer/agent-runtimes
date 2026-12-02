@@ -89,7 +89,7 @@ Two shortcuts, as you start `agent`:
 | | On this machine | On Datalayer |
 | --- | --- | --- |
 | What it is | A conversation in the files of its agent: `~/.datalayer/agent-runtimes/sessions/<agent_uid>/` (`records.json`, `entries.jsonl`), the agent's ULID kept in `agents.json` beside the folders | A conversation in the process of a runtime there; paused, kept by the platform |
-| Made by | A runtime on this machine: `agent --local`, `agent --local -a <agent>`, `agent specs run`; or `agent sessions new <agent>`, which opens one with no runtime | A runtime on Datalayer: `agent`, `agent -a <agent>`, an agent opened on the web |
+| Made by | A runtime on this machine: `agent --local`, `agent --local -a <agent>`, `agent specs run`; or `agent sessions new <agent>`, which opens one with no runtime | A runtime on Datalayer: `agent`, `agent -a <agent>`, `agent runtimes say <uid> "…"` from a script, an agent opened on the web |
 | Seen from | This machine only | The web (`/sessions`), the desktop app, any machine signed in |
 | Resumed by | A runtime on this machine | A runtime Datalayer launches |
 | Kept | Until you delete it (`agent sessions delete <address>`, Ctrl-D in the picker) | Until you delete it: the same command and key, or on its page |
@@ -129,17 +129,21 @@ place keeps already under its uid.
 
 Each verb takes an address. A local address (an agent of this machine's) is
 acted on in its files, with no runtime; a cloud address through the
-runtime that runs it on Datalayer, signed in (`datalayer login`); a paused
-cloud session with no runtime is acted on from its page, or resumed first.
-`--server <url>` (or `AGENT_RUNTIMES_URL`) names a runtime to act on
-directly instead — a local server, or one on Datalayer at its address.
-Progress goes to standard error, the answers to standard output; every
-refusal is a sentence and the command exits 1.
+runtime that runs it on Datalayer, signed in (`datalayer login`): the
+Operator says which runtime runs it (`GET /api/runtimes/v1/sessions/{uid}`),
+Runtimes says the runtime's address (`GET /api/runtimes/v1/runtimes/{uid}`),
+and the runtime's own routes are reached there with your token. A paused
+cloud session has no runtime: resume its runtime first (`agent runtimes
+resume <uid> --wait`), or act on it from its page. `--server <url>` (or
+`AGENT_RUNTIMES_URL`) names a runtime to act on directly instead — a local
+server, or one on Datalayer at its address. Progress goes to standard
+error, the answers to standard output; every refusal is a sentence and the
+command exits 1.
 
 | Verb | What it does |
 | --- | --- |
-| `agent sessions ls [--local\|--cloud] [--agent <ulid\|agentspec>] [--json]` | Your sessions, newest first, each by its address: this machine's from its files, Datalayer's as the Operator says them (signed in). With `--server`, a runtime's own, of the agent named. |
-| `agent sessions show <address>` | What a session is: its address, locality, title, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. |
+| `agent sessions ls [--local\|--cloud] [--agent <ulid\|agentspec>] [--json]` | Your sessions, newest first, each by its address: this machine's from its files, Datalayer's as the Operator says them (signed in). `--cloud --agent <ULID>` is one cloud agent's alone. With `--server`, a runtime's own, of the agent named. |
+| `agent sessions show <address> [--cloud] [--json]` | What a session is: its address, locality, title, state, agent, scope, turns, usage, where it runs, when it opened and was last active; its harness row when it has one. `--cloud` says the address is Datalayer's, whatever this machine holds under the same agent ULID. |
 | `agent sessions new <agent> [--title <t>]` | A new session of an agent — an agentspec id or an agent's ULID — in this machine's files (nothing runs until `agent --resume <address>`), or on the runtime `--server` names. |
 | `agent sessions rename <address> <title>` | Its title, at most 200 characters; `''` takes it back. |
 | `agent sessions delete <address> [--export <file>] [--yes]` | Delete it for good, where it is kept; nothing of it stays. `--export <file>` writes its conversation first. Without an address, every session is gone through, each asked of in turn. |
@@ -160,6 +164,28 @@ $ agent sessions delete 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --
 Deleted 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT: nothing of it is kept.
 $ agent sessions import chat-agent ~/tea.session.json
 Imported as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT (2 turns, local). Go on with it: agent --resume 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT
+```
+
+## From a script: a cloud agent's sessions across a pause
+
+`agent runtimes` ([Agent CLI](../cli/index.mdx#agent-runtimes-on-datalayer-agent-runtimes))
+drives a runtime without a prompt, and `agent sessions` reads what its agent
+kept. A session opened with `agent runtimes say` survives the runtime's
+pause: the platform keeps its conversation while the runtime has no pod,
+gives it back on resume, and its address never changes.
+
+```bash
+UID=$(agent runtimes create -a chat-agent --wait --json | jq -r .uid)
+AGENT=$(agent runtimes get "$UID" --json | jq -r '.agents[0].agent_uid')
+agent runtimes say "$UID" "My name is Ada and I sell tea." --json | tee turn.json
+ADDRESS=$(jq -r .address turn.json)
+agent runtimes pause "$UID" --wait
+agent sessions ls --cloud --agent "$AGENT"        # the session, paused
+agent runtimes resume "$UID" --wait
+agent runtimes say "$UID" "What do I sell?" --session "$ADDRESS"
+agent sessions show "$ADDRESS" --cloud            # 2 turns, open, on the same runtime uid
+agent sessions export "$ADDRESS" --to tea.session.json
+agent runtimes terminate "$UID"
 ```
 
 ## In the REPL
