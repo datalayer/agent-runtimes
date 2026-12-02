@@ -1,0 +1,323 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""Sessions as a capability on one Agent: addresses, the file and memory
+stores (a fork shares history, a lost race is a conflict, a delete leaves
+nothing), `sessions.run` and the save hook, export and import, the agents'
+ULIDs kept on the machine.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Any, List
+
+import pytest
+from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from agent_runtimes.sessions import (
+    CLOUD,
+    LOCAL,
+    FileConversationStore,
+    MemoryConversationStore,
+    NotAnAddress,
+    SessionsCapability,
+    SessionsRefused,
+    address_of,
+    agents,
+    is_address,
+    parse_address,
+)
+from agent_runtimes.sessions.stores import ENTRIES_FILE, RECORDS_FILE
+from agent_runtimes.utils.ulid import new_ulid
+
+AGENT = new_ulid()
+
+
+def _run(coro: Any) -> Any:
+    return asyncio.run(coro)
+
+
+class Echo:
+    """A model that says how many turns it has heard, and keeps the last prompt."""
+
+    def __init__(self) -> None:
+        self.heard: List[str] = []
+
+    def __call__(self, messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
+        prompts = [
+            part.content
+            for message in messages
+            for part in getattr(message, "parts", [])
+            if isinstance(part, UserPromptPart) and isinstance(part.content, str)
+        ]
+        self.heard.append(prompts[-1] if prompts else "")
+        return ModelResponse(parts=[TextPart(f"Turn {len(prompts)}: {prompts[-1]}")])
+
+
+def _agent(sessions: SessionsCapability) -> tuple[Agent, Echo]:
+    model = Echo()
+    return Agent(FunctionModel(model), capabilities=[sessions]), model
+
+
+# --- addresses -----------------------------------------------------------------
+
+
+def test_an_address_is_two_ulids_compared_case_insensitively() -> None:
+    session = new_ulid()
+    parsed = parse_address(f"{AGENT.lower()}:{session.lower()}")
+    assert (parsed.agent_uid, parsed.session_uid) == (AGENT, session)
+    assert str(parsed) == address_of(AGENT, session)
+    assert is_address(f"{AGENT}:{session}")
+    for wrong in ("", AGENT, f"{AGENT}:s-1", "a:b", f"{AGENT}:{session}:more"):
+        assert not is_address(wrong)
+        with pytest.raises(NotAnAddress):
+            parse_address(wrong)
+
+
+# --- the stores -----------------------------------------------------------------
+
+
+@pytest.fixture()
+def folder(tmp_path: Path) -> Path:
+    return tmp_path / "sessions" / AGENT
+
+
+def test_the_file_store_keeps_each_message_once_and_a_fork_shares_them(folder: Path) -> None:
+    sessions = SessionsCapability(AGENT, store=FileConversationStore(folder), locality=LOCAL)
+    agent, _ = _agent(sessions)
+    opened = _run(sessions.open(scope="ada", title="Billing"))
+    assert opened.locality == LOCAL and opened.state == "open" and opened.turns == 0
+    _run(sessions.run(opened.address, "One"))
+    _run(sessions.run(opened.address, "Two"))
+    forked = _run(sessions.fork(opened.address))
+    assert forked.session_uid != opened.session_uid
+    assert forked.forked_from == opened.session_uid
+    assert forked.turns == 2 and forked.title == "Billing"
+    # Four messages (two turns), stored once, read by the fork and the source alike.
+    lines = [line for line in (folder / ENTRIES_FILE).read_text().splitlines() if line.strip()]
+    assert len(lines) == 4
+    assert len(_run(sessions.conversation(forked.address)).messages) == 4
+    # The fork goes its own way: its turn is not the source's.
+    _run(sessions.run(forked.address, "Three"))
+    assert _run(sessions.get(forked.address)).turns == 3
+    assert _run(sessions.get(opened.address)).turns == 2
+    assert len(_run(sessions.conversation(opened.address)).messages) == 4
+    # Another store over the same folder reads the same.
+    again = SessionsCapability(AGENT, store=FileConversationStore(folder))
+    listed = _run(again.list(scope="ada"))
+    assert {one.session_uid for one in listed} == {opened.session_uid, forked.session_uid}
+    assert listed[0].session_uid == forked.session_uid  # the most recently active first
+
+
+def test_a_save_that_lost_a_race_is_a_conflict_in_a_sentence(folder: Path) -> None:
+    sessions = SessionsCapability(AGENT, store=FileConversationStore(folder))
+    agent, _ = _agent(sessions)
+    opened = _run(sessions.open(scope="ada"))
+    first = _run(sessions.conversation(opened.address))
+    second = _run(sessions.conversation(opened.address))
+    _run(sessions.save(_run(agent.run("One", conversation=first))))
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.save(_run(agent.run("Two", conversation=second))))
+    assert refused.value.status == 409
+    assert "was not saved" in refused.value.reason
+    # The session holds the first turn alone.
+    assert _run(sessions.get(opened.address)).turns == 1
+
+
+def test_a_delete_answers_the_export_and_leaves_nothing_of_the_session(folder: Path) -> None:
+    sessions = SessionsCapability(AGENT, store=FileConversationStore(folder))
+    _agent(sessions)
+    opened = _run(sessions.open(scope="ada", title="Gone"))
+    _run(sessions.run(opened.address, "One"))
+    other = _run(sessions.open(scope="ada"))
+    _run(sessions.run(other.address, "Kept"))
+    exported = _run(sessions.delete(opened.address))
+    assert exported["address"] == opened.address
+    assert exported["details"]["title"] == "Gone"
+    assert len(exported["messages"]) == 2
+    assert _run(sessions.find(opened.address)) is None
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.get(opened.address))
+    assert refused.value.status == 404
+    # Its entries are gone from the file; the other session's stay.
+    lines = [line for line in (folder / ENTRIES_FILE).read_text().splitlines() if line.strip()]
+    assert len(lines) == 2
+    assert "Gone" not in (folder / RECORDS_FILE).read_text()
+    assert _run(sessions.get(other.address)).turns == 1
+
+
+def test_the_memory_store_is_the_cloud_s_and_forks_and_deletes_the_same() -> None:
+    sessions = SessionsCapability(AGENT, store=MemoryConversationStore(), locality=CLOUD)
+    _agent(sessions)
+    opened = _run(sessions.open(scope="ada"))
+    assert opened.locality == CLOUD
+    _run(sessions.run(opened.address, "One"))
+    forked = _run(sessions.fork(opened.address, at=1, title="Half"))
+    assert forked.title == "Half"
+    assert len(_run(sessions.conversation(forked.address)).messages) == 1
+    _run(sessions.delete(opened.address))
+    # The fork keeps the entry it shares with what was deleted.
+    assert len(_run(sessions.conversation(forked.address)).messages) == 1
+
+
+# --- the capability on its agent ----------------------------------------------------
+
+
+def test_sessions_run_is_one_call_and_a_plain_run_is_saved_by_the_hook(folder: Path) -> None:
+    sessions = SessionsCapability(AGENT, store=FileConversationStore(folder))
+    agent, model = _agent(sessions)
+    opened = _run(sessions.open(scope="ada"))
+    result = _run(sessions.run(opened.address, "Hello"))
+    assert result.output == "Turn 1: Hello"
+    # Two: `agent.run` with the session's conversation, saved as the run ends.
+    conversation = _run(sessions.conversation(opened.address))
+    result = _run(agent.run("Again", conversation=conversation))
+    assert result.output == "Turn 2: Again"
+    info = _run(sessions.get(opened.address))
+    assert info.turns == 2
+    assert info.usage["requests"] == 2
+    assert info.last_activity_at >= info.opened_at
+    # The third turn is given both: the hook saved the second.
+    _run(sessions.run(opened.address, "Third"))
+    assert model.heard == ["Hello", "Again", "Third"]
+    assert _run(sessions.get(opened.address)).turns == 3
+
+
+def test_a_run_outside_any_session_saves_nothing(folder: Path) -> None:
+    sessions = SessionsCapability(AGENT, store=FileConversationStore(folder))
+    agent, _ = _agent(sessions)
+    result = _run(agent.run("Nobody's"))
+    assert result.output == "Turn 1: Nobody's"
+    assert _run(sessions.list()) == []
+    assert not (folder / RECORDS_FILE).exists()
+
+
+def test_rename_and_what_is_refused(folder: Path) -> None:
+    sessions = SessionsCapability(AGENT, store=FileConversationStore(folder))
+    opened = _run(sessions.open(scope="ada"))
+    assert _run(sessions.rename(opened.address, "Billing")).title == "Billing"
+    assert _run(sessions.rename(opened.address, "")).title == ""
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.rename(opened.address, "x" * 201))
+    assert refused.value.status == 422 and "at most 200" in refused.value.reason
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.get(f"{new_ulid()}:{opened.session_uid}"))
+    assert refused.value.status == 404 and "not a session of agent" in refused.value.reason
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.get("s-1"))
+    assert refused.value.status == 422
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.open(scope="ada", session_uid=opened.session_uid))
+    assert refused.value.status == 409 and "kept already" in refused.value.reason
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.open(scope="ada", locality="moon"))
+    assert refused.value.status == 422
+    # Somebody else's is not found.
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.get(opened.address, scope="bob"))
+    assert refused.value.status == 404
+    with pytest.raises(SessionsRefused) as refused:
+        _run(sessions.set_details(opened.address, state="stopped"))
+    assert refused.value.status == 422
+    assert _run(sessions.set_details(opened.address, state="paused", files=[{"name": "a"}])).state == "paused"
+    assert _run(sessions.get(opened.address)).metadata["files"] == [{"name": "a"}]
+
+
+def test_export_and_import_round_trip_through_json(folder: Path, tmp_path: Path) -> None:
+    sessions = SessionsCapability(AGENT, store=FileConversationStore(folder), agent_spec_id="notes")
+    _agent(sessions)
+    opened = _run(sessions.open(scope="ada", title="Trip"))
+    _run(sessions.run(opened.address, "One"))
+    exported = json.loads(json.dumps(_run(sessions.export(opened.address))))
+    assert set(exported) == {"address", "agent_uid", "session_uid", "details", "revision", "messages", "usage"}
+    assert exported["details"]["scope"] == "ada"
+    assert exported["details"]["agent_spec_id"] == "notes"
+    assert [m["kind"] for m in exported["messages"]] == ["request", "response"]
+    # Into another agent, in memory (the cloud): the same session uid, this agent's address.
+    cloud = SessionsCapability(new_ulid(), store=MemoryConversationStore(), locality=CLOUD)
+    cloud_agent, model = _agent(cloud)
+    imported = _run(cloud.import_(exported))
+    assert imported.session_uid == opened.session_uid
+    assert imported.agent_uid == cloud.agent_uid
+    assert imported.title == "Trip" and imported.turns == 1 and imported.scope == "ada"
+    assert imported.locality == LOCAL  # it says what it was; the importer may say otherwise
+    _run(cloud.run(imported.address, "Two"))
+    assert model.heard == ["Two"]
+    assert _run(cloud.get(imported.address)).turns == 2
+    with pytest.raises(SessionsRefused) as refused:
+        _run(cloud.import_(exported))
+    assert refused.value.status == 409
+    replaced = _run(cloud.import_(exported, replace=True, locality=CLOUD))
+    assert replaced.turns == 1 and replaced.locality == CLOUD
+    with pytest.raises(SessionsRefused) as refused:
+        _run(cloud.import_({"session_uid": "nope", "messages": []}))
+    assert refused.value.status == 422
+    with pytest.raises(SessionsRefused) as refused:
+        _run(cloud.import_({"session_uid": new_ulid(), "messages": [{"kind": "what"}]}))
+    assert refused.value.status == 422
+
+
+def test_every_session_of_an_agent_is_exported_and_imported_whole(folder: Path) -> None:
+    sessions = SessionsCapability(AGENT, store=MemoryConversationStore(), locality=CLOUD, agent_spec_id="notes")
+    _agent(sessions)
+    first = _run(sessions.open(scope="ada", title="A"))
+    second = _run(sessions.open(scope="bob", title="B"))
+    _run(sessions.run(first.address, "One"))
+    everything = _run(sessions.export_all())
+    assert everything["agent_uid"] == AGENT and everything["agent_spec_id"] == "notes"
+    assert {one["session_uid"] for one in everything["conversations"]} == {first.session_uid, second.session_uid}
+    # A new runtime, the same agent ULID: the sessions are back, their addresses the same.
+    resumed = SessionsCapability(AGENT, store=MemoryConversationStore(), locality=CLOUD)
+    back = _run(resumed.import_all(everything))
+    assert {one.address for one in back} == {first.address, second.address}
+    assert _run(resumed.get(first.address, scope="ada")).turns == 1
+    assert _run(resumed.get(second.address, scope="bob")).title == "B"
+    assert _run(resumed.list(scope="ada")) == [_run(resumed.get(first.address))]
+
+
+# --- the agents' ULIDs ----------------------------------------------------------------
+
+
+def test_a_local_agent_keeps_its_ulid_across_starts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_RUNTIMES_SESSIONS_PATH", str(tmp_path / "kept"))
+    monkeypatch.delenv("DATALAYER_RUNTIME_ID", raising=False)
+    assert agents.runtime_locality() == LOCAL
+    first = agents.kept_agent_uid("notes-assistant")
+    assert first == agents.kept_agent_uid("notes-assistant")
+    assert first != agents.kept_agent_uid("other-agent")
+    assert agents.local_agent_uids() == {"notes-assistant": first, "other-agent": agents.kept_agent_uid("other-agent")}
+    made = agents.new_sessions("notes", "notes-assistant")
+    try:
+        assert made.agent_uid == first and made.locality == LOCAL
+        assert isinstance(made.store, FileConversationStore)
+        assert made.store.folder == tmp_path / "kept" / first
+        assert agents.sessions_of("notes") is made
+        assert agents.agent_id_of(first.lower()) == "notes"
+        assert agents.agent_uid_of("notes") == first
+    finally:
+        agents.forget_sessions("notes")
+    assert agents.sessions_of("notes") is None
+
+
+def test_a_cloud_agent_is_minted_unless_the_create_names_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_RUNTIMES_SESSIONS_PATH", str(tmp_path / "kept"))
+    monkeypatch.setenv("DATALAYER_RUNTIME_ID", "01RUNTIME")
+    assert agents.runtime_locality() == CLOUD
+    recorded = new_ulid()
+    try:
+        minted = agents.new_sessions("a", "notes-assistant")
+        assert minted.locality == CLOUD and isinstance(minted.store, MemoryConversationStore)
+        assert minted.agent_uid != recorded
+        named = agents.new_sessions("b", "notes-assistant", agent_uid=recorded.lower())
+        assert named.agent_uid == recorded
+        with pytest.raises(NotAnAddress):
+            agents.new_sessions("c", "notes-assistant", agent_uid="not-a-ulid")
+    finally:
+        agents.forget_sessions("a")
+        agents.forget_sessions("b")
+    assert not (tmp_path / "kept").exists()
