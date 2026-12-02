@@ -657,9 +657,10 @@ def offer_lines(offer: CloudOffer) -> list[str]:
         lines.append(f"Credits: {offer.credits:,.2f} left.")
     silent = [env for env in offer.environments if not declares_capabilities(env)]
     if silent:
+        # Hidden: they declare no capabilities, so whether they run an agent is not known.
         lines.append(
-            f"{len(silent)} of your environments say nothing about agents and are not "
-            "listed: --environment <name> to try one."
+            f"{len(silent)} other environment{'' if len(silent) == 1 else 's'} hidden: "
+            "--environment <name> to use one."
         )
     running = offer.agent_runtimes
     if running:
