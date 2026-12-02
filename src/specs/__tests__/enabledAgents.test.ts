@@ -29,7 +29,7 @@ const SEED = [
 ];
 
 describe('the agents the catalogue offers', () => {
-  it('are the Marketer, the Shopper, the Accountant, the Traveller, Terra, the Cloud Steward, the Data Analyst, the Analyst and the Belgian Federal Assistant', () => {
+  it('are the Marketer, the Shopper, the Accountant, the Traveller, Terra, Clouder, the Data Analyst, the Analyst and the Belgian Federal Assistant', () => {
     const offered = listAgentspecs()
       .filter(isAgentspecOffered)
       .map(spec => spec.id)

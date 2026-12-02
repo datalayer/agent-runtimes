@@ -65,7 +65,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   'aws-steward-agent': {
     id: 'aws-steward-agent',
     version: '0.0.1',
-    name: 'Cloud Steward',
+    name: 'Clouder',
     emoji: '☁️',
     description:
       "Every morning, reads your AWS account's cost recommendations, right-sizing findings and spend with a read-only role, and recommends savings — each with the evidence it read, the estimated monthly saving and the fix for you to review. It changes nothing in the account.",
@@ -76,7 +76,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   'aws-steward-anonymous-shared': {
     id: 'aws-steward-anonymous-shared',
     version: '0.0.12',
-    name: 'Cloud Steward',
+    name: 'Clouder',
     emoji: '☁️',
     description:
       'Recommends savings on an AWS account, each with the evidence it read, the estimated monthly saving and the fix to review: a demo over findings recorded from an example account, reading no AWS.',
@@ -263,7 +263,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   'steward-aws': {
     id: 'steward-aws',
     version: '0.0.1',
-    name: 'Cloud Steward',
+    name: 'Clouder',
     emoji: '☁️',
     description:
       "Reads your AWS account's cost recommendations, right-sizing findings and spend with a read-only role, and recommends savings, each with the evidence it read, the estimated monthly saving and the fix to review.",

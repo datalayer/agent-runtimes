@@ -50,7 +50,7 @@ function components(): Record<string, Node> {
 }
 
 describe('a recommendation’s card', () => {
-  it('is drawn by the a2ui-surface renderer for Cloud Steward', () => {
+  it('is drawn by the a2ui-surface renderer for Clouder', () => {
     expect(AGENTSPECS['steward-aws'].frontendRenderTools).toContainEqual({
       tool: 'record_recommendation',
       renderer: 'a2ui-surface',

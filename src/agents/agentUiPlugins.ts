@@ -236,7 +236,7 @@ export const AGENT_UI_PLUGINS: Readonly<Record<string, AgentUiPlugin>> = {
     chrome: earthAreaPlugin,
     Chrome: EarthAreaChip,
   },
-  // The Cloud Steward.
+  // Clouder.
   'aws-savings': { needsConnection: false, message: AwsSavingsPlugin },
   'aws-savings-badge': {
     needsConnection: false,

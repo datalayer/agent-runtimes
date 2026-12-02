@@ -392,7 +392,7 @@ class _AppRecorder(_Recorder):
         self.app = AgentSpec.model_validate(
             {
                 "id": "aws-steward-agent",
-                "name": "Cloud Steward",
+                "name": "Clouder",
                 "kind": "worker",
                 "extends": "steward-aws:0.0.1",
                 "emoji": "☁️",
@@ -724,7 +724,7 @@ def test_the_report_document_is_the_editors_nodes_in_reading_order() -> None:
     assert closing["type"] == "paragraph" and last["format"] == 2
     assert last["text"] == (
         "Approving hands you the change to apply; nothing was changed in your "
-        "account. Written by ☁️ Cloud Steward, on its own."
+        "account. Written by ☁️ Clouder, on its own."
     )
     # Nobody's blocks are locked: the page is its readers' to edit.
     assert all("$" not in block for block in (title, summary, table, bullets, closing))
@@ -946,7 +946,7 @@ async def test_opened_by_a_person_the_report_is_signed_for_them(
         "user-1",
     )
     closing = written["state"]["root"]["children"][-1]
-    assert _words(closing).endswith("Written by ☁️ Cloud Steward, for Ana Lopez.")
+    assert _words(closing).endswith("Written by ☁️ Clouder, for Ana Lopez.")
 
 
 @pytest.mark.asyncio
