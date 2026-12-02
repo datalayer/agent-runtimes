@@ -2,10 +2,10 @@
 # Distributed under the terms of the Modified BSD License.
 
 """Your cloud sessions that are open or paused are the Operator's (WHAT_RUNS
-2.6, WR-23): `agent sessions list --cloud`, the picker's "On Datalayer" group
+2.6, WR-23): `agent sessions ls --cloud`, the picker's "On Datalayer" group
 and `agent --resume <uid>` read them from its sessions API through Runtimes,
-their titles joined from the record; the ended ones are the record's. An
-Operator that does not answer is a sentence, never a fallback to the record.
+their titles and turns as the Operator says them. An Operator that does not
+answer is a sentence.
 """
 
 from __future__ import annotations
@@ -19,26 +19,35 @@ from typer.testing import CliRunner
 
 from agent_runtimes.agent import cloud_sessions, launch
 from agent_runtimes.agent.paused import ON_DATALAYER, paused_sessions, session_named
-from agent_runtimes.agents import callers, session_store
-from agent_runtimes.agents.session_store import FileSessionStore
+from agent_runtimes.agents import callers
 from agent_runtimes.commands import sessions as command
+from agent_runtimes.utils.ulid import new_ulid
 
 RUNTIMES = "http://runtimes.test"
 AI_AGENTS = "http://ai-agents.test"
 
 OWNER = {"userUid": "u-1", "accountUid": "u-1", "principalUid": "u-1"}
 
+#: The agent the sessions are of, and the sessions.
+AGENT_UID = new_ulid()
+OPEN_UID = new_ulid()
+PAUSED_UID = new_ulid()
+
 OPEN_ON_RUNTIME = {
-    "session_uid": "01OPENONRUNTIME",
+    "session_uid": OPEN_UID,
+    "agent_uid": AGENT_UID,
     "owner": OWNER,
     "runs": {"kind": "agent", "agentspecUid": "desk"},
     "placement": {"engine": "datalayer", "runtimeUid": "01rt"},
     "state": "open",
     "runtime_uid": "01rt",
+    "title": "Quarterly numbers",
+    "turns": 4,
     "last_activity_at": 1_764_500_000,
 }
 PAUSED_IN_AGENTCORE = {
-    "session_uid": "01PAUSEDAGENTCORE",
+    "session_uid": PAUSED_UID,
+    "agent_uid": AGENT_UID,
     "owner": OWNER,
     "runs": {"kind": "agent", "agentSpecId": "chat-agent"},
     "placement": {
@@ -47,37 +56,14 @@ PAUSED_IN_AGENTCORE = {
     },
     "state": "paused",
     "runtime_uid": "",
+    "title": "A plan",
+    "turns": 2,
     "last_activity_at": 1_764_400_000,
 }
-ARCHIVED = {
-    **OPEN_ON_RUNTIME,
-    "session_uid": "01ARCHIVED",
-    "last_activity_at": 1_764_300_000,
-}
-
-CONTENT = [
-    {
-        "uid": "01OPENONRUNTIME",
-        "title": "Quarterly numbers",
-        "turns": 4,
-        "state": "ended",
-    },
-    {"uid": "01PAUSEDAGENTCORE", "title": "A plan", "turns": 2},
-    {"uid": "01ARCHIVED", "title": "Old", "archived": True},
-]
-ENDED = [
-    {
-        "uid": "01ENDED",
-        "state": "ended",
-        "agentspec_uid": "desk",
-        "title": "Done",
-        "started_at": "2026-11-01T09:00:00+00:00",
-    }
-]
 
 
 class Datalayer:
-    """Runtimes (the Operator's sessions API) and ai-agents, as a test sees them."""
+    """Runtimes (the Operator's sessions API), as a test sees it."""
 
     def __init__(self, operator_status: int = 200) -> None:
         self.operator_status = operator_status
@@ -88,40 +74,36 @@ class Datalayer:
             (request.url.host, request.url.path, dict(request.url.params))
         )
         assert request.headers["authorization"] == "Bearer the-token"
-        if request.url.host == "runtimes.test":
-            if self.operator_status != 200:
-                return httpx.Response(
-                    self.operator_status, json={"detail": "The Operator is away."}
-                )
-            path = request.url.path
-            if path == "/api/runtimes/v1/sessions":
-                state = request.url.params.get("state")
-                sessions = [
-                    s
-                    for s in (OPEN_ON_RUNTIME, PAUSED_IN_AGENTCORE, ARCHIVED)
-                    if not state or s["state"] == state
-                ]
-                return httpx.Response(200, json={"success": True, "sessions": sessions})
-            uid = path.rsplit("/", 1)[-1]
-            for one in (OPEN_ON_RUNTIME, PAUSED_IN_AGENTCORE, ARCHIVED):
-                if one["session_uid"] == uid:
-                    return httpx.Response(200, json={"success": True, "session": one})
-            return httpx.Response(404, json={"detail": f"No session {uid}."})
-        assert request.url.path == "/api/ai-agents/v1/agents/sessions"
-        if request.url.params.get("state") == "ended":
-            return httpx.Response(200, json={"sessions": ENDED, "has_more": False})
-        assert request.url.params.get("opened_by") == "u-1"
-        return httpx.Response(200, json={"sessions": CONTENT, "has_more": False})
+        assert request.url.host == "runtimes.test"
+        if self.operator_status != 200:
+            return httpx.Response(
+                self.operator_status, json={"detail": "The Operator is away."}
+            )
+        path = request.url.path
+        if path == "/api/runtimes/v1/sessions":
+            state = request.url.params.get("state")
+            sessions = [
+                s
+                for s in (OPEN_ON_RUNTIME, PAUSED_IN_AGENTCORE)
+                if not state or s["state"] == state
+            ]
+            return httpx.Response(200, json={"success": True, "sessions": sessions})
+        uid = path.rsplit("/", 1)[-1]
+        for one in (OPEN_ON_RUNTIME, PAUSED_IN_AGENTCORE):
+            if one["session_uid"] == uid:
+                return httpx.Response(200, json={"success": True, "session": one})
+        return httpx.Response(404, json={"detail": f"No session {uid}."})
 
     def of(self, host: str) -> List[tuple]:
         return [asked for asked in self.asked if asked[0] == host]
 
 
 @pytest.fixture()
-def datalayer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Datalayer]:
+def datalayer(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Datalayer]:
     world = Datalayer()
     monkeypatch.setenv("DATALAYER_RUNTIMES_URL", RUNTIMES)
     monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", AI_AGENTS)
+    monkeypatch.setenv("AGENT_RUNTIMES_SESSIONS_PATH", str(tmp_path / "sessions"))
     monkeypatch.delenv("AGENT_RUNTIMES_URL", raising=False)
     monkeypatch.setattr(launch, "make_client", lambda: (None, "the-token"))
 
@@ -132,58 +114,33 @@ def datalayer(monkeypatch: pytest.MonkeyPatch) -> Iterator[Datalayer]:
         return Person()
 
     monkeypatch.setattr(callers.VERIFIER, "verify", verify)
-    transport = httpx.MockTransport(world)
-    cloud_sessions.use_operator_transport(transport)
-    session_store.use_record_transport(transport)
+    cloud_sessions.use_operator_transport(httpx.MockTransport(world))
     try:
         yield world
     finally:
         cloud_sessions.use_operator_transport(None)
-        session_store.use_record_transport(None)
 
 
-def test_list_cloud_reads_the_operator_and_joins_the_titles(
+def test_ls_cloud_reads_the_operator_and_its_titles(
     datalayer: Datalayer,
 ) -> None:
-    result = CliRunner().invoke(command.app, ["list", "--cloud"])
+    result = CliRunner().invoke(command.app, ["ls", "--cloud"])
     assert result.exit_code == 0, result.output
-    # The Operator says which sessions exist; ai-agents only their content.
+    # The Operator says which sessions exist, and what each is.
     assert datalayer.of("runtimes.test") == [
         ("runtimes.test", "/api/runtimes/v1/sessions", {})
     ]
-    assert "01OPENONRUNTIME" in result.output and "Quarterly numbers" in result.output
-    assert "01PAUSEDAGENTCORE" in result.output and "A plan" in result.output
-    # The record's state never decides: the Operator says it open.
-    [line] = [one for one in result.output.splitlines() if "01OPENONRUNTIME" in one]
-    assert "| open" in line and "ended" not in line
-    # Archived only when asked.
-    assert "01ARCHIVED" not in result.output
-    archived = CliRunner().invoke(command.app, ["list", "--cloud", "--archived"])
-    assert "01ARCHIVED" in archived.output
+    assert OPEN_UID in result.output and "Quarterly numbers" in result.output
+    assert PAUSED_UID in result.output and "A plan" in result.output
+    [line] = [one for one in result.output.splitlines() if OPEN_UID in one]
+    assert "open" in line
 
 
-def test_list_cloud_of_a_state_asks_the_operator_for_it(datalayer: Datalayer) -> None:
-    result = CliRunner().invoke(command.app, ["list", "--cloud", "--state", "paused"])
-    assert result.exit_code == 0, result.output
-    assert datalayer.of("runtimes.test")[0][2] == {"state": "paused"}
-    assert (
-        "01PAUSEDAGENTCORE" in result.output and "01OPENONRUNTIME" not in result.output
-    )
-
-
-def test_ended_sessions_are_the_records(datalayer: Datalayer) -> None:
-    result = CliRunner().invoke(command.app, ["list", "--cloud", "--state", "ended"])
-    assert result.exit_code == 0, result.output
-    assert datalayer.of("runtimes.test") == []
-    assert "01ENDED" in result.output
-
-
-def test_an_operator_that_does_not_answer_is_a_sentence_never_the_record(
+def test_an_operator_that_does_not_answer_is_a_sentence(
     datalayer: Datalayer,
 ) -> None:
     datalayer.operator_status = 503
-    result = CliRunner().invoke(command.app, ["list", "--cloud"])
-    assert result.exit_code == 1
+    result = CliRunner().invoke(command.app, ["ls", "--cloud"])
     assert (
         "Datalayer refused to list your sessions (503): The Operator is away."
         in result.output
@@ -197,14 +154,14 @@ def test_the_pickers_cloud_group_is_the_operators(
 ) -> None:
     rows = paused_sessions(
         token="the-token",
-        store=FileSessionStore(root=tmp_path / "sessions"),
+        root=tmp_path / "sessions",
         names={"desk": "Desk"},
-        states=("open", "paused", "ended"),
+        states=("open", "paused"),
         say=lambda line: pytest.fail(line),
     )
     by_uid = {row.uid: row for row in rows}
-    assert set(by_uid) == {"01OPENONRUNTIME", "01PAUSEDAGENTCORE", "01ENDED"}
-    on_runtime = by_uid["01OPENONRUNTIME"]
+    assert set(by_uid) == {OPEN_UID, PAUSED_UID}
+    on_runtime = by_uid[OPEN_UID]
     assert (on_runtime.where, on_runtime.state, on_runtime.kind) == (
         ON_DATALAYER,
         "open",
@@ -212,13 +169,16 @@ def test_the_pickers_cloud_group_is_the_operators(
     )
     assert (on_runtime.runs_on, on_runtime.runs_on_id) == ("runtime", "01rt")
     assert on_runtime.title == "Quarterly numbers" and on_runtime.turns == 4
-    agentcore = by_uid["01PAUSEDAGENTCORE"]
-    assert agentcore.kind == "runtime-agent" and agentcore.agentspec_uid == "agent:chat-agent"
+    assert on_runtime.session_address == f"{AGENT_UID}:{OPEN_UID}"
+    agentcore = by_uid[PAUSED_UID]
+    assert (
+        agentcore.kind == "runtime-agent"
+        and agentcore.agentspec_uid == "agent:chat-agent"
+    )
     assert (agentcore.runs_on, agentcore.runs_on_id) == (
         "agentcore",
         "arn:aws:bedrock:x",
     )
-    # The ended one is the record's, never asked of the Operator by state.
     assert {asked[2].get("state") for asked in datalayer.of("runtimes.test")} == {None}
 
 
@@ -229,7 +189,7 @@ def test_the_picker_says_an_operator_away_in_a_line(
     said: List[str] = []
     rows = paused_sessions(
         token="the-token",
-        store=FileSessionStore(root=tmp_path / "sessions"),
+        root=tmp_path / "sessions",
         names={},
         states=("open", "paused"),
         say=said.append,
@@ -239,25 +199,28 @@ def test_the_picker_says_an_operator_away_in_a_line(
     assert datalayer.of("ai-agents.test") == []
 
 
-def test_resume_reads_one_session_from_the_operator_else_the_record(
+def test_resume_reads_one_session_from_the_operator(
     datalayer: Datalayer, tmp_path: Path
 ) -> None:
-    files = FileSessionStore(root=tmp_path / "sessions")
-    [live] = session_named("the-token", "01PAUSEDAGENTCORE", store=files, names={})
+    files = tmp_path / "sessions"
+    [live] = session_named("the-token", PAUSED_UID, root=files, names={})
     assert live.state == "paused" and live.where == ON_DATALAYER
     assert (
         "runtimes.test",
-        "/api/runtimes/v1/sessions/01PAUSEDAGENTCORE",
+        f"/api/runtimes/v1/sessions/{PAUSED_UID}",
         {},
     ) in datalayer.asked
-    [ended] = session_named("the-token", "01ENDED", store=files, names={})
-    assert ended.state == "ended"
-    assert session_named("the-token", "01NOBODY", store=files, names={}) == []
+    # By its address too.
+    [same] = session_named(
+        "the-token", f"{AGENT_UID}:{PAUSED_UID}", root=files, names={}
+    )
+    assert same.uid == PAUSED_UID
+    assert session_named("the-token", new_ulid(), root=files, names={}) == []
     datalayer.operator_status = 500
     with pytest.raises(
         cloud_sessions.CloudSessionsRefused, match="The Operator is away"
     ):
-        session_named("the-token", "01PAUSEDAGENTCORE", store=files, names={})
+        session_named("the-token", PAUSED_UID, root=files, names={})
 
 
 def test_agent_resume_says_the_operator_away_in_a_sentence(
@@ -268,9 +231,7 @@ def test_agent_resume_says_the_operator_away_in_a_sentence(
     datalayer.operator_status = 503
     monkeypatch.setattr(command, "_token", lambda: "the-token")
     monkeypatch.setattr("agent_runtimes.agent.paused.catalogue_names", lambda: {})
-    result = CliRunner().invoke(
-        cli.app, ["--resume", "01PAUSEDAGENTCORE", "--prompt", "Hi"]
-    )
+    result = CliRunner().invoke(cli.app, ["--resume", PAUSED_UID, "--prompt", "Hi"])
     assert result.exit_code == 1
     assert "Datalayer refused to list your sessions (503)" in result.output
     assert "Traceback" not in result.output
@@ -299,11 +260,8 @@ def test_placements_in_the_records_words() -> None:
 def test_the_cli_opens_no_session_at_the_operator() -> None:
     source = Path(cloud_sessions.__file__).read_text()
     assert ".post(" not in source and ".patch(" not in source
-    assert "POST /agents/records" in source
 
 
 def test_signed_out_reads_nothing(tmp_path: Path) -> None:
-    rows = session_named(
-        "", "01X", store=FileSessionStore(root=tmp_path / "s"), names={}
-    )
+    rows = session_named("", new_ulid(), root=tmp_path / "s", names={})
     assert rows == []
