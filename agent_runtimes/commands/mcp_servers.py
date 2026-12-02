@@ -32,6 +32,7 @@ app = typer.Typer(
     name="servers",
     help="List the catalogue's and your config's MCP servers, and start or stop them.",
     no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
 )
 
 

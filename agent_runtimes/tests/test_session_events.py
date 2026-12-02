@@ -153,6 +153,34 @@ def test_emit_is_fire_and_forget_and_a_refusal_is_one_warning(
     assert any("was refused (503)" in record.message for record in caplog.records)
 
 
+def test_a_send_left_on_a_loop_that_is_gone_is_forgotten(
+    ai_agents: AiAgents,
+) -> None:
+    # A send another loop left unsettled (an earlier run, a test) is dropped
+    # when this loop settles its own, not iterated while it is removed.
+    async def left() -> None:
+        events.emit(ADDRESS, "run.finished", run="run-left")
+
+    other = asyncio.new_event_loop()
+    other.run_until_complete(left())  # its send is still pending there
+
+    async def turn() -> None:
+        events.emit(ADDRESS, "run.finished", run="run-ours")
+        await events.settled()
+
+    asyncio.run(turn())
+    assert "run-ours" in [p["body"].get("run") for p in ai_agents.posted]
+
+    async def again() -> None:
+        await events.settled()
+
+    asyncio.run(again())
+    for task in asyncio.all_tasks(other):
+        task.cancel()
+    other.run_until_complete(asyncio.sleep(0))
+    other.close()
+
+
 def test_without_the_runtime_s_own_token_the_runtime_s_is_sent(
     ai_agents: AiAgents, monkeypatch: pytest.MonkeyPatch
 ) -> None:
