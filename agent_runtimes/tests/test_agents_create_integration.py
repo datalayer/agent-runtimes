@@ -116,6 +116,15 @@ def creation_spy(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     monkeypatch.setattr(agents_route, "initialize_codemode_toolset", _noop_async)
     monkeypatch.setattr(agents_route, "initialize_config_mcp_servers", _noop_async)
     monkeypatch.setattr(agents_route, "get_mcp_manager", lambda: _DummyMcpManager())
+    # A spec's `jupyter-server` sandbox is not started: a real Jupyter Server
+    # took seconds, and timed out on a loaded machine.
+    from agent_runtimes.services.code_sandbox_manager import get_code_sandbox_manager
+
+    monkeypatch.setattr(
+        get_code_sandbox_manager(),
+        "ensure_agent_sandbox",
+        lambda **kwargs: captured.__setitem__("sandbox", kwargs),
+    )
 
     return captured
 

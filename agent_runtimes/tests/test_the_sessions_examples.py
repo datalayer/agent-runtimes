@@ -77,7 +77,9 @@ def test_the_two_packages_contribute_and_a_yaml_without_terms_is_refused() -> No
         in out
     )
     assert "carry      default" in out
-    assert "plugins      aider-harness: harness (aider)" in out
+    # Its extension with its emoji, name and version, then its plugin and what it contributes.
+    assert "plugins    🧩 aider-harness 0.0.1" in out
+    assert "plugins       🧩 aider-harness  harness (aider)" in out
     assert (
         "refused    aider-harness: harness 'aider' refused — aider-harness contributes harness 'aider' without terms: a harness whose terms are unknown is not served."
         in out

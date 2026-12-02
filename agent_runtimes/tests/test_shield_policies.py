@@ -78,8 +78,6 @@ from agent_runtimes.tests.test_app_sessions import (
     uid,
 )
 
-NOW = datetime.now(timezone.utc)
-
 ORGANIZATION = Policy(
     scope="organization",
     version=2,
@@ -90,7 +88,9 @@ ORGANIZATION = Policy(
 
 
 def served(*policies: Policy, minutes: float = 10) -> ServedPolicies:
-    expires = NOW + timedelta(minutes=minutes)
+    # From now, not from when the module was imported: a full suite collects
+    # it long before this runs, and a copy dated then has already expired.
+    expires = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     return ServedPolicies(
         policies=[p.model_copy(update={"expires": expires}) for p in policies],
         expires=expires,

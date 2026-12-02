@@ -1577,8 +1577,13 @@ class TestResolvingACatalogueHarness:
             "--experimental-acp",
         ]
 
-    def test_a_declared_secret_missing_is_a_sentence(self) -> None:
+    def test_a_declared_secret_missing_is_a_sentence(
+        self, monkeypatch, tmp_path: Path
+    ) -> None:
         from agent_runtimes.specs.harnesses import get_harness
+
+        # No adapter installed in this Shield home: nothing adds a PATH of its own.
+        monkeypatch.setenv("AGENT_SHIELD_HOME", str(tmp_path))
 
         claude = get_harness("claude-code")
         assert claude is not None

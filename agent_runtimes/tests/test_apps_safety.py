@@ -251,10 +251,10 @@ def test_every_sentence_the_cases_ask_and_judge_with_is_the_studios() -> None:
 @needs_landing
 def test_the_conditions_are_the_studios() -> None:
     text = TS_SAFETY.read_text()
-    # It reads content when it has documents or connections.
+    # It reads content when it has documents, MCP servers or companies it works with.
     assert (
-        "spec.contents.some(source => source.trim()) || spec.connections.length > 0"
-        in text
+        "spec.contents.some(source => source.trim()) || spec.mcpServers.length > 0"
+        " || worksWithCompanies(spec)" in text
     )
     # The order of the set, each case only when it fits.
     assert re.search(

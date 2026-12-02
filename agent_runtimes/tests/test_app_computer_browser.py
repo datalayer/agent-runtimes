@@ -447,10 +447,18 @@ def test_a_computer_that_does_not_browse_has_no_browser(held: FakeBrowser) -> No
 
 
 def _chromium() -> Optional[str]:
+    """A Chromium these tests can drive, or ``None``.
+
+    A snap's Chromium (``/snap/bin/chromium``) is confined to a ``/tmp`` of its
+    own: it never writes ``DevToolsActivePort`` in the profile the runtime makes
+    under the real ``/tmp``, and its launch times out. It is not one the
+    runtime's container runs; name another with the browser variable.
+    """
     try:
-        return browsing.find_browser()
+        found = browsing.find_browser()
     except ComputerRefused:
         return None
+    return None if found.startswith("/snap/") else found
 
 
 PAGE = b"""<!doctype html><html><head><title>Its own page</title></head>
@@ -478,7 +486,7 @@ def served() -> Iterator[str]:
     server.shutdown()
 
 
-@pytest.mark.skipif(_chromium() is None, reason="no Chromium installed")
+@pytest.mark.skipif(_chromium() is None, reason="no Chromium installed outside a snap")
 @pytest.mark.asyncio
 async def test_a_real_chromium_opens_reads_types_and_shows_a_page(
     served: str, monkeypatch: pytest.MonkeyPatch
@@ -520,7 +528,7 @@ async def test_a_real_chromium_opens_reads_types_and_shows_a_page(
         await browser.close()
 
 
-@pytest.mark.skipif(_chromium() is None, reason="no Chromium installed")
+@pytest.mark.skipif(_chromium() is None, reason="no Chromium installed outside a snap")
 @pytest.mark.asyncio
 async def test_a_real_chromium_refuses_the_runtimes_own_network(
     served: str, monkeypatch: pytest.MonkeyPatch

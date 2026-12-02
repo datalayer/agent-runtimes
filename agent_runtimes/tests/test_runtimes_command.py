@@ -227,6 +227,21 @@ class FakeRuntime:
         )
         return _sse(_turn(uid, request.path_params["agent_uid"], body["text"]))
 
+    async def resume(self, request: Request) -> Any:
+        # A session this runtime does not hold is resumed from its store, as
+        # the runtime's route does; the fake keeps nothing beyond what it holds.
+        refused = self._signed(request)
+        if refused:
+            return refused
+        agent_uid = request.path_params["agent_uid"]
+        uid = request.path_params["session_uid"]
+        if uid not in self.sessions:
+            return JSONResponse(
+                {"detail": f"No session {agent_uid}:{uid} is kept here."},
+                status_code=404,
+            )
+        return _sse(_turn(uid, agent_uid, ""))
+
     def app(self) -> Starlette:
         return Starlette(
             routes=[
@@ -239,6 +254,11 @@ class FakeRuntime:
                 Route(
                     "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages",
                     self.message,
+                    methods=["POST"],
+                ),
+                Route(
+                    "/api/v1/agents/{agent_uid}/sessions/{session_uid}/resume",
+                    self.resume,
                     methods=["POST"],
                 ),
             ]
