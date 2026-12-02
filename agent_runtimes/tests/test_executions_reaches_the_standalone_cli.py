@@ -27,14 +27,19 @@ def test_it_is_core_s_own_app_not_a_copy():
     assert executions_app is core_app
 
 
+#: The group's name as the installed datalayer-core says it (`works` from the
+#: release that renamed it): the mirror is core's own app, whatever its name.
+GROUP = executions_app.info.name
+
+
 def test_it_is_reachable_from_the_standalone_entry_point():
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    assert "works" in result.stdout
+    assert GROUP in result.stdout
 
 
 def test_its_commands_are_the_ones_the_datalayer_cli_serves():
-    result = runner.invoke(app, ["works", "--help"])
+    result = runner.invoke(app, [GROUP, "--help"])
     assert result.exit_code == 0
     for command in ("run", "watch", "steer", "cancel", "artifacts"):
         assert command in result.stdout

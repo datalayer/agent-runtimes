@@ -36,6 +36,10 @@ START_SECONDS = 0.6
 MAX_TICK_GAP = START_SECONDS / 3
 
 
+#: The manager's own, before any fixture stubs it.
+REAL_ENSURE = CodeSandboxManager.ensure_agent_sandbox
+
+
 class _SlowSandbox(EvalSandbox):
     """A real sandbox whose start takes as long as a Jupyter server's (scaled)."""
 
@@ -99,6 +103,10 @@ async def test_creating_a_jupyter_agent_keeps_the_loop_answering(
     creation_spy: dict[str, object],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # The real ensure_agent_sandbox, which `creation_spy` stubs for the tests
+    # that make an agent: here the sandbox's start is what is checked, with
+    # `_create_sandbox` the stand-in (the manager fixture).
+    monkeypatch.setattr(CodeSandboxManager, "ensure_agent_sandbox", REAL_ENSURE)
     handed: dict[str, Any] = {}
 
     def _capture_build(*_args: object, sandbox: Any = None, **_kwargs: object) -> Any:
