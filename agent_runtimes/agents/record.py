@@ -143,14 +143,6 @@ RUNTIME_AGENT_PREFIX = "agent:"
 SESSION_KINDS_OF = ("agent", "runtime-agent")
 
 #: How a listing's Kind column says each, short enough for a column.
-SESSION_KIND_LABELS = {"agent": "agent", "runtime-agent": "runtime"}
-
-
-def session_kind_label(kind: Any) -> str:
-    """A session's kind as a listing's Kind column says it."""
-    return SESSION_KIND_LABELS.get(str(kind or ""), str(kind or ""))
-
-
 def agentspec_uid_of_runtime_agent(agent_spec: str) -> str:
     """The agent uid the sessions of a runtime agent are recorded under."""
     return f"{RUNTIME_AGENT_PREFIX}{agent_spec}"
@@ -1532,8 +1524,6 @@ class AgentRecordCapability(AbstractCapability[Any]):
 __all__ = [
     "RUNTIME_AGENT_PREFIX",
     "SESSION_KINDS_OF",
-    "SESSION_KIND_LABELS",
-    "session_kind_label",
     "ALWAYS_KEPT",
     "invocation_of",
     "invoked",

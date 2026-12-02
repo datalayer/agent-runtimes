@@ -211,7 +211,7 @@ def test_piped_the_table_is_markdown_with_nothing_cut() -> None:
         set(cell.strip()) <= set("-:") for cell in lines[1].strip("|").split("|")
     )
     assert len({len(line) for line in lines}) == 1, "aligned"
-    assert f"| {UID} | paused | runtime | marketer |     4 | 3h  | {LONG} |" in lines[2]
+    assert f"| {UID} | paused | marketer |     4 | 3h  | {LONG} |" in lines[2]
     # A pipe in a title is escaped: the row keeps its eight cells.
     assert lines[3].rstrip().endswith("| a \\| b" + " " * (len(LONG) - 6) + " |")
 
@@ -248,8 +248,7 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
     lines = table_lines(_mixed(), width)
     assert {len(line) for line in lines} == {width}, "one line a row, the width taken"
     header = [cell.strip() for cell in lines[0].strip("|").split("|")]
-    # At 80 a runtime agent's row does not fit with its Kind: it is left out.
-    assert header == [n for n in COLUMNS if width > 80 or n != "Kind"]
+    assert header == list(COLUMNS)
     sessions, agents, titles = (
         _column(lines, "Session"),
         _column(lines, "Agent"),
@@ -290,22 +289,21 @@ def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
     assert lines[2].rstrip(" |").endswith("…") and LONG not in lines[2]
     # With room for it, nothing but the title is cut.
     wide = table_lines(_cells([LONG, "Short"]), 140)[2]
-    assert f"| {UID} | paused | runtime | marketer |     4 | 3h " in wide
+    assert f"| {UID} | paused | marketer |     4 | 3h " in wide
     assert table_lines(_cells(["Short"]), 140)[2].rstrip().endswith("| Short |")
 
 
-def test_under_80_columns_kind_is_left_out_then_turns() -> None:
+def test_under_80_columns_turns_is_left_out_when_a_row_does_not_fit() -> None:
     def header(width: int) -> List[str]:
         lines = table_lines(_mixed(), width)
         assert all(len(line) <= max(width, 64) for line in lines), width
         return [cell.strip() for cell in lines[0].strip("|").split("|")]
 
-    # Kind is kept at 80 and over as long as a row fits with it.
     assert header(82) == list(COLUMNS)
-    assert header(80) == [name for name in COLUMNS if name != "Kind"]
-    assert header(79) == [name for name in COLUMNS if name != "Kind"]
-    assert header(72) == [name for name in COLUMNS if name != "Kind"]
-    assert header(64) == [name for name in COLUMNS if name not in ("Kind", "Turns")]
+    assert header(80) == list(COLUMNS)
+    assert header(79) == list(COLUMNS)
+    assert header(72) == list(COLUMNS)
+    assert header(64) == [name for name in COLUMNS if name != "Turns"]
     # The numbers still set to the right, whichever columns are left.
     narrow = table_lines(_mixed(), 72)
     assert narrow[1].split("|")[1].strip().endswith(":")
@@ -403,7 +401,6 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
         "3",
         UID,
         "paused",
-        "runtime",
         "default",
         "1",
         "1h",

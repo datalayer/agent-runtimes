@@ -201,10 +201,10 @@ def test_two_groups_every_state_and_a_filter(files: Path) -> None:
         "Ctrl-N: start over (a new session of the same agent",
     ):
         assert word in picker.LEGEND
-    # A row says its uid, state, kind, name, turns, when and title.
+    # A row says its uid, state, name, turns, when and title.
     line = picker.row_line(groups["cloud"][0], NOW)
     assert line == (
-        f"{groups['cloud'][0].session_address}  paused  runtime  default  4 turns  3 hours ago  — The autumn campaign"
+        f"{groups['cloud'][0].session_address}  paused  default  4 turns  3 hours ago  — The autumn campaign"
     )
     # Typing filters; a number chooses a row; arrows move.
     model.type("autumn")
@@ -253,7 +253,7 @@ def test_without_a_terminal_the_two_groups_are_printed(files: Path) -> None:
     # Each group is a markdown table: a header, its separator, one line a session.
     assert (
         lines[3].split()
-        == "| # | Session | State | Kind | Agent | Turns | Age | Title |".split()
+        == "| # | Session | State | Agent | Turns | Age | Title |".split()
     )
     assert set(lines[4]) <= set("|-: ")
     # Under each title, how the place keeps its sessions, in one line.

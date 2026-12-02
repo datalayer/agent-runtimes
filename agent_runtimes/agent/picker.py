@@ -41,7 +41,6 @@ from agent_runtimes.agent.paused import (
     grouped,
 )
 from agent_runtimes.agent.session_table import cells_of_row, table_lines
-from agent_runtimes.agents.record import session_kind_label
 
 
 @dataclass(frozen=True)
@@ -157,7 +156,6 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
         for part in (
             row.session_address,
             f"{row.state:<6}",
-            f"{session_kind_label(row.kind):<7}",
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),

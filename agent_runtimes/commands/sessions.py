@@ -36,8 +36,6 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import typer
 from rich.console import Console
 
-from agent_runtimes.agents.record import session_kind_label
-
 app = typer.Typer(
     name="sessions",
     help=(
@@ -327,7 +325,6 @@ def session_line(session: Dict[str, Any]) -> str:
             str(session.get("address") or session.get("uid") or ""),
             f"{session.get('locality', ''):<5}",
             f"{session.get('state', ''):<6}",
-            f"{session_kind_label(session.get('kind')):<7}",
             str(session.get("agent") or session.get("agent_spec_id") or ""),
             f"{turns} turn{'s' if turns != 1 else ''}",
             where,

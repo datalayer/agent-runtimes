@@ -709,7 +709,7 @@ def paused_line(row: Paused, now: Optional[datetime] = None) -> str:
     return " · ".join(
         part
         for part in (
-            f"{'Runtime agent' if row.kind == 'runtime-agent' else 'Agent'} session",
+            "Agent session",
             row.agent
             if row.kind == "runtime-agent"
             else (row.agentspec_name or row.agentspec_uid),

@@ -265,7 +265,7 @@ def test_a_line_says_kind_agent_title_where_and_when() -> None:
         started_at="2026-11-11T09:00:00+00:00",
     )
     assert paused_line(row, NOW) == (
-        "Runtime agent session · marketer · “The autumn campaign” · u · started 3 hours ago"
+        "Agent session · marketer · “The autumn campaign” · u · started 3 hours ago"
     )
     here = Paused(
         "u",

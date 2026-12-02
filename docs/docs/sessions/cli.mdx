@@ -17,14 +17,14 @@ $ agent sessions
 Type to filter.
 On this machine (1)
    A session is kept in the files of its agent on this machine, under its address <agent>:<session>, until you delete it, seen only here and resumed by a runtime on this machine.
-  |   # | Session                                               | State         | Kind  | Agent      | Turns | Age | Title                          |
-  | --: | ----------------------------------------------------- | ------------- | ----- | ---------- | ----: | --- | ------------------------------ |
-❯ |   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT | paused, local | agent | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
+  |   # | Session                                               | State         | Agent      | Turns | Age | Title                          |
+  | --: | ----------------------------------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
+❯ |   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT | paused, local | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
 On Datalayer (1)
    A session is kept by its runtime on Datalayer (paused, by the platform), seen on the web, in the desktop app and from any machine signed in, and resumed on a runtime Datalayer launches. Signed out, only the sessions on this machine are listed.
-  |   # | Session                                               | State         | Kind  | Agent      | Turns | Age | Title                          |
-  | --: | ----------------------------------------------------- | ------------- | ----- | ---------- | ----: | --- | ------------------------------ |
-  |   2 | 01M8TC5D3J4K1R9PQ2A6S8E7C0:01M74THECPG6V21NCRD2TD1FQH | paused, cloud | agent | marketer   |     4 | 3h  | The autumn campaign            |
+  |   # | Session                                               | State         | Agent      | Turns | Age | Title                          |
+  | --: | ----------------------------------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
+  |   2 | 01M8TC5D3J4K1R9PQ2A6S8E7C0:01M74THECPG6V21NCRD2TD1FQH | paused, cloud | marketer   |     4 | 3h  | The autumn campaign            |
 ↑↓ or a number: choose · PgUp/PgDn: a page · Home/End: first, last · type: filter · Enter: resume · Ctrl-F: fork (a new session sharing this one's history) · Ctrl-X: export to a file · Ctrl-D: delete (nothing of it stays) · Ctrl-N: start over (a new session of the same agent, with nothing of this conversation; this one is left as it is) · Esc: leave
 ```
 
@@ -153,9 +153,9 @@ command exits 1.
 
 ```text
 $ agent sessions ls --local --agent chat-agent
-|   # | Session                                               | State         | Kind  | Agent      | Turns | Age | Title                          |
-| --: | ----------------------------------------------------- | ------------- | ----- | ---------- | ----: | --- | ------------------------------ |
-|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT | paused, local | agent | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
+|   # | Session                                               | State         | Agent      | Turns | Age | Title                          |
+| --: | ----------------------------------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
+|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT | paused, local | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
 $ agent sessions fork 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --title "Another way"
 Forked as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM (2 turns). Go on from it: agent --resume 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM
 $ agent sessions export 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --to ~/tea.session.json
