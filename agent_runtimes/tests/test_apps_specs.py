@@ -107,7 +107,7 @@ class TestTheCatalogue:
             "worker",
         }
         assert [found.id for found in list_catalogue_agents("worker")] == [
-            "aws-steward-agent",
+            "clouder",
             "inbox-triage",
             "pipeline-report",
         ]
