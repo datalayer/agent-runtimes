@@ -81,10 +81,7 @@ IN_TRANSITION = ("pending", "starting", "pausing", "resuming")
 
 app = typer.Typer(
     name="runtimes",
-    help=(
-        "Agent runtimes on Datalayer: create, ls, get, say, pause, resume, terminate, "
-        "update, inspect, health. Nothing is asked: every input is a flag or an argument."
-    ),
+    help="Agent runtimes on Datalayer: create, drive, pause, resume and terminate them.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -448,9 +445,10 @@ def ls(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Your runtimes on Datalayer, each with its phase (pending, starting,
-    running, pausing, paused, resuming, stopping), kind, agentspec and how
-    many sessions are on it.
+    """Your runtimes on Datalayer: phase, kind, agentspec, sessions.
+
+    The phase is the Operator's (pending, starting, running, pausing, paused,
+    resuming, stopping), the sessions how many are on the runtime.
     """
     try:
         client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
@@ -535,8 +533,9 @@ def create(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Create a runtime on Datalayer for an agent, asking nothing: its uid
-    and phase are answered, and with --wait its agent's ULID once it runs.
+    """Create a runtime on Datalayer for an agent, asking nothing.
+
+    Its uid and phase are answered, and with --wait its agent's ULID once it runs.
     """
     from agent_runtimes.agent.launch import default_agentspec
 
@@ -625,8 +624,9 @@ def get(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """One runtime: its phase, kind, agentspec, environment, the agents on
-    it (their ULIDs), how many sessions are on it, your sessions on it by
+    """One runtime: its phase, its agents' ULIDs, the sessions on it.
+
+    Also its kind, agentspec and environment, your own sessions on it by
     address, and the record of its pause when it is in one.
     """
     if not uid:
@@ -760,8 +760,10 @@ def pause(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Pause a runtime: its sessions' conversations are kept by the platform
-    and its pod removed; it is listed paused under the same uid, with Resume.
+    """Pause a runtime: its conversations kept, its pod removed, the uid kept.
+
+    The platform keeps its sessions' conversations while it has no pod; it
+    is listed paused under the same uid until it is resumed or stopped.
     """
     body: Dict[str, Any] = {"mode": "criu" if criu else "light"}
     if why:
@@ -797,9 +799,10 @@ def resume(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Resume a paused runtime on the same uid: a new pod, its agents made
-    again with their ULIDs and their conversations given back; every session
-    address is what it was.
+    """Resume a paused runtime on the same uid, every session address kept.
+
+    A new pod is assigned, its agents made again with their ULIDs and their
+    conversations given back.
     """
     _transition(
         "resume",
@@ -839,9 +842,10 @@ def say(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """One turn with the agent of a running runtime: a new session opened on
-    the line (its address said), or the next turn of --session. The answer
-    goes to standard output.
+    """One turn with the agent of a running runtime, the answer printed.
+
+    Without --session a new session opens on the line and its address is
+    said; with it, the line is that session's next turn.
     """
     from agent_runtimes.sessions.addresses import NotAnAddress, parse_address
     from agent_runtimes.sessions.capability import SessionsRefused
@@ -928,8 +932,9 @@ def terminate(
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
 ) -> None:
-    """Stop a runtime, running or paused: its sessions end, their
-    conversations kept by the platform 30 days.
+    """Stop a runtime, running or paused.
+
+    Its sessions end; the platform keeps their conversations 30 days.
     """
     if not uid:
         _refuse(
