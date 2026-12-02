@@ -27,6 +27,7 @@ from starlette.testclient import TestClient, WebSocketDenialResponse
 
 from agent_runtimes.agents import anonymous_shared, callers
 from agent_runtimes.agents.callers import Caller, CallerRefused
+from agent_runtimes.utils.ulid import new_ulid
 
 OUTSIDE = ("203.0.113.9", 40000)
 LOOPBACK = ("127.0.0.1", 40001)
@@ -82,8 +83,8 @@ AGENT_ROUTES = {
     ("DELETE", "/api/v1/agents/a2a"),
     ("DELETE", "/api/v1/agents/memories/{app}"),
     ("DELETE", "/api/v1/agents/memories/{app}/{memory_id}"),
-    ("DELETE", "/api/v1/agents/sessions/{uid}"),
-    ("DELETE", "/api/v1/agents/sessions/{uid}/rules/{name}"),
+    ("DELETE", "/api/v1/agents/{agent_uid}/sessions/{session_uid}"),
+    ("DELETE", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules/{name}"),
     ("GET", "/api/v1/agents"),
     ("GET", "/api/v1/agents/agents/{agent}/computer"),
     ("GET", "/api/v1/agents/agents/{agent}/computer/browser"),
@@ -96,12 +97,13 @@ AGENT_ROUTES = {
     ("GET", "/api/v1/agents/current"),
     ("GET", "/api/v1/agents/files/{scope}/{ref}"),
     ("GET", "/api/v1/agents/memories/{app}"),
-    ("GET", "/api/v1/agents/sessions"),
-    ("GET", "/api/v1/agents/sessions/{uid}"),
-    ("GET", "/api/v1/agents/sessions/{uid}/export"),
-    ("GET", "/api/v1/agents/sessions/{uid}/messages"),
-    ("GET", "/api/v1/agents/sessions/{uid}/rules"),
-    ("GET", "/api/v1/agents/sessions/{uid}/switches"),
+    ("GET", "/api/v1/agents/{agent_uid}/conversations"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/switches"),
     ("PATCH", "/api/v1/agents/memories/{app}/{memory_id}"),
     ("POST", "/api/v1/agents/agents/{agent}/ag-ui/"),
     ("POST", "/api/v1/agents/agents/{agent}/computer/browser/click"),
@@ -120,31 +122,33 @@ AGENT_ROUTES = {
     ("POST", "/api/v1/agents/feedback"),
     ("POST", "/api/v1/agents/owner-secrets"),
     ("POST", "/api/v1/agents/principal"),
-    ("POST", "/api/v1/agents/sessions"),
-    ("POST", "/api/v1/agents/sessions/import"),
-    ("POST", "/api/v1/agents/sessions/logout"),
-    ("POST", "/api/v1/agents/sessions/{uid}/agent"),
-    ("POST", "/api/v1/agents/sessions/{uid}/audio"),
-    ("POST", "/api/v1/agents/sessions/{uid}/clone"),
-    ("POST", "/api/v1/agents/sessions/{uid}/end"),
-    ("POST", "/api/v1/agents/sessions/{uid}/interrupt"),
-    ("POST", "/api/v1/agents/sessions/{uid}/messages"),
-    ("POST", "/api/v1/agents/sessions/{uid}/page"),
-    ("POST", "/api/v1/agents/sessions/{uid}/press"),
-    ("POST", "/api/v1/agents/sessions/{uid}/resume"),
-    ("POST", "/api/v1/agents/sessions/{uid}/rules"),
-    ("POST", "/api/v1/agents/sessions/{uid}/stop"),
-    ("POST", "/api/v1/agents/sessions/{uid}/window"),
     ("POST", "/api/v1/agents/visitors/agent"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/logout"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/agent"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/audio"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/fork"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/interrupt"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/page"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/press"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/resume"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/stop"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/window"),
     ("PUT", "/api/v1/agents/a2a"),
     ("PUT", "/api/v1/agents/pod-secret"),
     ("PUT", "/api/v1/agents/runtime-proof"),
-    ("PUT", "/api/v1/agents/sessions/{uid}/archived"),
-    ("PUT", "/api/v1/agents/sessions/{uid}/settings"),
-    ("PUT", "/api/v1/agents/sessions/{uid}/switches"),
-    ("PUT", "/api/v1/agents/sessions/{uid}/title"),
+    ("PUT", "/api/v1/agents/{agent_uid}/conversations"),
+    ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}"),
+    ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation"),
+    ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/settings"),
+    ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/switches"),
     ("WS", "/api/v1/agents/ui"),
 }
+
+#: An agent's sessions, as a caller names them: under the agent's ULID.
+SESSIONS = f"/api/v1/agents/{new_ulid()}/sessions"
 
 #: Routes of the owner that this file names, so that the class is not empty by mistake.
 SOME_OF_THE_OWNERS = {
@@ -443,12 +447,10 @@ def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselv
         "host-token",
         "principal-token",
     ):
-        answer = client.get(
-            "/api/v1/agents/sessions", headers=_bearer(token) if token else {}
-        )
+        answer = client.get(SESSIONS, headers=_bearer(token) if token else {})
         assert answer.json() != {"detail": anonymous_shared.NOT_PROVEN}, token
-    assert client.get("/api/v1/agents/sessions").json() == {
-        "detail": "Who is calling is not said: send a token."
+    assert client.get(SESSIONS).json() == {
+        "detail": f"No agent {SESSIONS.split('/')[4]} is on this runtime."
     }
     # A browser's preflight carries no credential, and is CORS's to answer.
     preflight = client.options(
@@ -950,7 +952,7 @@ def test_log_mode_is_quiet_for_a_call_that_proved_itself(
         == 200
     )
     assert client.get("/health").status_code == 200
-    client.get("/api/v1/agents/sessions")
+    client.get(SESSIONS)
     with client.websocket_connect(
         f"/api/v1/configure/sandbox/ws?token={SANDBOX_TOKEN}"
     ) as socket:

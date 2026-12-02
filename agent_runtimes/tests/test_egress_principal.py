@@ -32,7 +32,7 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.agents import callers, egress_principal, principal, record
+from agent_runtimes.agents import callers, egress_principal, principal
 from agent_runtimes.agents.egress_principal import PLACEHOLDER
 from agent_runtimes.agents.principal import (
     PrincipalTokenMissing,
@@ -271,51 +271,6 @@ def test_a_call_made_as_the_principal_goes_to_its_own_address_and_no_other(actor
     )
 
 
-def test_the_record_of_a_deployment_is_written_as_its_principal_and_a_persons_as_themselves(
-    actor, monkeypatch
-):
-    asyncio.run(ensure_principal_token("dep-1", None))
-    actor.left.clear()
-    asyncio.run(
-        record.send_to_ai_agents(
-            {
-                "agentspec_uid": "app-1",
-                "deployment_uid": "dep-1",
-                "session_uid": "s",
-                "entries": [],
-            }
-        )
-    )
-    assert actor.left == [
-        (
-            "ai-agents-principal-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/agents/records",
-            f"Bearer {SECRET}",
-        )
-    ]
-    # A person's own record (a Preview): their own token, to the usual address, as it was sent.
-    actor.left.clear()
-    monkeypatch.setenv("DATALAYER_USER_TOKEN", "a-person's-own-token")
-    with pytest.raises(record.RecordNotSent):
-        asyncio.run(
-            record.send_to_ai_agents(
-                {
-                    "agentspec_uid": "app-1",
-                    "deployment_uid": "",
-                    "session_uid": "s",
-                    "entries": [],
-                }
-            )
-        )
-    assert actor.left == [
-        (
-            "ai-agents-svc.api.svc.cluster.local",
-            "/api/ai-agents/v1/agents/records",
-            "Bearer a-person's-own-token",
-        )
-    ]
-
-
 def test_what_a_deployment_tells_its_owner_is_sent_as_its_principal(actor):
     from agent_runtimes.agents import notifications
 
@@ -447,7 +402,6 @@ def test_what_a_deployment_asks_its_owner_to_approve_is_asked_as_its_principal(a
 #: The modules that send a deployment's principal to ai-agents or ai-inference, and
 #: what each must name to send it where it is put in.
 AS_THE_PRINCIPAL = {
-    "agents/record.py": "principal_address",
     "agents/notifications.py": "principal_address",
     "agents/learning.py": "principal_address",
     "routes/owner.py": "principal_address",
@@ -475,6 +429,9 @@ READ_APART = {
     # Where the principal is kept, asked for and read at egress: what it sends
     # to ai-agents is a caller's token or this runtime's proof, to ask for it.
     "agents/principal.py",
+    # Where the token a deployment acts with is read for the modules that send
+    # (`token_for`): the record itself is kept in the process, sent nowhere.
+    "agents/record.py",
     # The policies' socket at ai-agents takes the principal only when it names
     # the account the documents are read for, which the placeholder never does
     # (`test_the_placeholder_names_no_account_for_the_policies_socket`).

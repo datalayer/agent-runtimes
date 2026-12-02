@@ -57,7 +57,7 @@ def test_the_package_is_agent_runtimes_apps_and_the_old_path_is_gone():
 
 
 @pytest.mark.asyncio
-async def test_the_record_is_kept_in_memory_unless_a_recorder_is_given():
+async def test_the_record_is_kept_in_memory_by_the_recorder_given_or_its_own():
     app = desk()
 
     @app.message
@@ -67,25 +67,23 @@ async def test_the_record_is_kept_in_memory_unless_a_recorder_is_given():
     host = AgentspecHost(
         app, MemoryChannel(), agent=lambda spec: PydanticAgent(scripted("Done."))
     )
-    assert isinstance(host.recorder, AgentRecorder) and host.recorder.sent == []
+    assert isinstance(host.recorder, AgentRecorder) and host.recorder.entries == []
     session = await host.open(opened_by="ada")
     await host.message(session, "hello")
     [output] = [e for e in host.recorder.entries if e["kind"] == "output"]
     assert output["session_uid"] == session.uid and output["opened_by"] == "ada"
-    # A recorder given sends; it keeps nothing in memory.
-    sent: list = []
-
-    async def send(body: dict) -> None:
-        sent.append(body)
-
+    # A recorder given is the one that keeps it.
+    recorder = AgentRecorder(app=app.spec)
     given = AgentspecHost(
         app,
         MemoryChannel(),
         agent=lambda spec: PydanticAgent(scripted("Done.")),
-        recorder=AgentRecorder(app=app.spec, send=send),
+        recorder=recorder,
     )
-    await given.message(await given.open(), "hello")
-    assert sent and given.recorder.entries == [] and given.recorder.sent is None
+    other = await given.open()
+    await given.message(other, "hello")
+    assert given.recorder is recorder
+    assert [e["kind"] for e in recorder.entries_of(other.uid)][-1] == "output"
 
 
 def test_record_is_a_plain_call_and_from_spec_validates_when_the_spec_is_read():
@@ -139,7 +137,7 @@ async def test_a_schedule_is_a_workers_refused_at_the_decorator_and_ticked_by_na
     )
     own = await host.tick("morning")
     assert ticks == [own.uid] and channel.messages[-1].text == "Digest sent."
-    assert host.recorder.sent[-1]["woken_by"]["schedule"] == "morning"
+    assert host.recorder.entries_of(own.uid)[-1]["woken_by"]["schedule"] == "morning"
     opened = await host.open()
     assert await host.tick("morning", session=opened) is opened
     assert ticks == [own.uid, opened.uid]

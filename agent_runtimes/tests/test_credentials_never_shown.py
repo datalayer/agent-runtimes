@@ -477,21 +477,23 @@ def test_a_turn_that_failed_is_said_without_the_credential(
     from agent_runtimes.agents import sessions
     from agent_runtimes.agents.callers import Caller
     from agent_runtimes.agents.loading import load_agent
-    from agent_runtimes.agents.record import AgentRecorder
-
-    async def nothing(_body: Any = None) -> None:
-        return None
+    from agent_runtimes.sessions import (
+        MemoryConversationStore,
+        forget_sessions,
+        new_sessions,
+    )
+    from agent_runtimes.utils.ulid import new_ulid
 
     async def turn() -> List[str]:
         app = load_agent(APP)
-        live = sessions.LiveSession(
-            uid="session-r19",
+        new_sessions("r19-probe", app.id, store=MemoryConversationStore())
+        live = await sessions.new_session(
             agent_id="r19-probe",
             app=app,
             instance={},
             opened_by=Caller(kind="person", uid="ada"),
             acts_as={"kind": "person", "uid": "ada"},
-            recorder=AgentRecorder(app=app, send=nothing),
+            uid=new_ulid(),
         )
 
         async def work() -> None:
@@ -499,8 +501,12 @@ def test_a_turn_that_failed_is_said_without_the_credential(
 
         return [chunk async for chunk in live._start_turn(work, wraps_run=True)]
 
-    with caplog.at_level(logging.ERROR):
-        streamed = "".join(asyncio.run(turn()))
+    try:
+        with caplog.at_level(logging.ERROR):
+            streamed = "".join(asyncio.run(turn()))
+    finally:
+        forget_sessions("r19-probe")
+        sessions.forget_sessions()
     assert "RUN_ERROR" in streamed and "The turn failed: Spacer said 401" in streamed
     _clean(streamed)
     _clean(caplog.text)

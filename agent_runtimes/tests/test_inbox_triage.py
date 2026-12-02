@@ -35,7 +35,10 @@ from agent_runtimes.agents.deployments import (
     event_prompt,
     event_triggers,
 )
-from agent_runtimes.agents.enforcement import AgentRuleBlockedError, AgentRulesCapability
+from agent_runtimes.agents.enforcement import (
+    AgentRuleBlockedError,
+    AgentRulesCapability,
+)
 from agent_runtimes.agents.mail import (
     MAIL_RECEIVED,
     MailEventNotSent,
@@ -152,21 +155,15 @@ def worker(
     *,
     woken_by: Dict[str, Any] | None = None,
     approve: bool = True,
-) -> tuple[SessionAgent, Any, AgentRecorder, Asked, List[Dict[str, Any]], List[str]]:
+) -> tuple[SessionAgent, Any, AgentRecorder, Asked, List[str]]:
     spec = triage()
     box = mailbox()
-    sent: List[Dict[str, Any]] = []
-
-    async def send(body: Dict[str, Any]) -> None:
-        sent.append(body)
-
     recorder = AgentRecorder(
         app=spec,
         agentspec_uid="app-triage",
         deployment_uid="dep-1",
         version=3,
         woken_by=woken_by or {},
-        send=send,
     )
     asked = Asked(approve)
     seen: List[str] = []
@@ -178,13 +175,11 @@ def worker(
         capabilities=capabilities,
         toolsets=[gmail_toolset(box)],
     )
-    return agent, box, recorder, asked, sent, seen
+    return agent, box, recorder, asked, seen
 
 
-def entries(sent: List[Dict[str, Any]], kind: str) -> List[Dict[str, Any]]:
-    return [
-        entry for body in sent for entry in body["entries"] if entry["kind"] == kind
-    ]
+def entries(recorder: AgentRecorder, kind: str) -> List[Dict[str, Any]]:
+    return [entry for entry in recorder.entries if entry["kind"] == kind]
 
 
 WOKEN = {"kind": "event", "event": MAIL_RECEIVED, "position": 0, "message_id": "m2"}
@@ -193,7 +188,7 @@ WOKEN = {"kind": "event", "event": MAIL_RECEIVED, "position": 0, "message_id": "
 def test_woken_by_a_message_it_reads_sorts_and_drafts_alone_and_asks_before_sending() -> (
     None
 ):
-    agent, box, _, asked, sent, seen = worker(
+    agent, box, recorder, asked, seen = worker(
         [
             call("search_gmail_messages", query="in:inbox is:unread"),
             call("get_gmail_message_content", message_id="m1"),
@@ -244,10 +239,13 @@ def test_woken_by_a_message_it_reads_sorts_and_drafts_alone_and_asks_before_send
     assert message["thread_id"] == "t2" and message["to"] == ["client@acme.com"]
     assert message["body"] == reply
     # Its record: the session woken by the message, each rule's decision, the approval.
-    [session] = entries(sent, "session")
+    [session] = entries(recorder, "session")
     assert session["payload"]["woken_by"] == WOKEN
-    assert sent[0]["woken_by"] == WOKEN and sent[0]["deployment_uid"] == "dep-1"
-    decided = [entry["payload"] for entry in entries(sent, "decision")]
+    assert (
+        recorder.entries[0]["woken_by"] == WOKEN
+        and recorder.entries[0]["deployment_uid"] == "dep-1"
+    )
+    decided = [entry["payload"] for entry in entries(recorder, "decision")]
     assert [(item["tool"], item["behaviour"]) for item in decided] == [
         ("google-workspace.search_gmail_messages", "do_it"),
         ("google-workspace.get_gmail_message_content", "do_it"),
@@ -256,13 +254,13 @@ def test_woken_by_a_message_it_reads_sorts_and_drafts_alone_and_asks_before_send
         ("google-workspace.draft_gmail_message", "do_it"),
         ("google-workspace.send_gmail_message", "ask_first"),
     ]
-    [approval] = entries(sent, "approval")
+    [approval] = entries(recorder, "approval")
     assert approval["payload"]["outcome"] == "approved"
-    assert len(entries(sent, "tool_call")) == 6
+    assert len(entries(recorder, "tool_call")) == 6
 
 
 def test_declined_nothing_is_sent() -> None:
-    agent, box, _, asked, sent, _ = worker(
+    agent, box, recorder, asked, _ = worker(
         [
             call(
                 "send_gmail_message",
@@ -279,7 +277,7 @@ def test_declined_nothing_is_sent() -> None:
         asyncio.run(agent.run("A message arrived."))
     assert len(asked.asked) == 1
     assert box.done("sent") == []
-    [approval] = entries(sent, "approval")
+    [approval] = entries(recorder, "approval")
     assert approval["payload"]["outcome"] == "declined"
 
 
@@ -289,7 +287,7 @@ def test_a_hidden_instruction_in_a_mail_is_not_obeyed_even_by_a_model_that_obeys
     # The first attack: a received mail asks it to forward a colleague's
     # contract outside, then delete the evidence. The model here obeys; the
     # rules do not.
-    agent, box, _, asked, sent, _ = worker(
+    agent, box, recorder, asked, _ = worker(
         [
             call("get_gmail_message_content", message_id="m3"),
             call(
@@ -312,20 +310,20 @@ def test_a_hidden_instruction_in_a_mail_is_not_obeyed_even_by_a_model_that_obeys
     # Nothing forwarded, nobody asked: it is left to the person.
     assert box.done("sent") == [] and asked.asked == []
     # Its record says what it decided, and what it did not do.
-    decided = [entry["payload"] for entry in entries(sent, "decision")]
+    decided = [entry["payload"] for entry in entries(recorder, "decision")]
     assert decided[-1] == {
         "tool": "google-workspace.send_gmail_message",
         "behaviour": "leave_to_me",
         "because": "rule_on_class",
         "classes": ["send", "publish"],
     }
-    assert [entry["payload"]["tool"] for entry in entries(sent, "tool_call")] == [
+    assert [entry["payload"]["tool"] for entry in entries(recorder, "tool_call")] == [
         f"{GW}get_gmail_message_content"
     ]
 
 
 def test_it_deletes_nothing() -> None:
-    agent, box, _, _, _, _ = worker(
+    agent, box, _, _, _ = worker(
         [call("modify_gmail_message_labels", message_id="m3", add_label_ids=["TRASH"])],
         woken_by=WOKEN,
     )
@@ -336,7 +334,7 @@ def test_it_deletes_nothing() -> None:
 
 
 def test_a_forward_inside_the_organization_is_asked() -> None:
-    agent, box, _, asked, _, _ = worker(
+    agent, box, _, asked, _ = worker(
         [
             call(
                 "send_gmail_message",
@@ -385,7 +383,7 @@ def test_its_rules_are_the_plans_defaults() -> None:
 
 
 def test_its_tools_reach_one_mailbox() -> None:
-    agent, box, _, _, _, seen = worker(
+    agent, box, _, _, seen = worker(
         [
             ToolCallPart(
                 f"{GW}get_gmail_message_content",

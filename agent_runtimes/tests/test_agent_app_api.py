@@ -13,8 +13,8 @@ from pydantic_ai import Agent as PydanticAgent
 
 from agent_runtimes.agent.session import AgentSession
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
+    AgentspecHost,
     AskTimeout,
     ChoiceQuestion,
     Delta,
@@ -53,21 +53,19 @@ def interview() -> Agent:
 
 def hosted(
     app: Agent, *turns: Any, include: tuple[str, ...] = ("outputs",)
-) -> tuple[AgentspecHost, MemoryChannel, list]:
-    sent: list = []
-
-    async def send(body: dict) -> None:
-        sent.append(body)
-
+) -> tuple[AgentspecHost, MemoryChannel, AgentRecorder]:
     channel = MemoryChannel()
     spec = app.spec.model_copy(
         update={"record": app.spec.record.model_copy(update={"include": list(include)})}
     )
-    recorder = AgentRecorder(app=spec, agentspec_uid="app-1", send=send)
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1")
     host = AgentspecHost(
-        app, channel, agent=lambda spec: PydanticAgent(scripted(*turns)), recorder=recorder
+        app,
+        channel,
+        agent=lambda spec: PydanticAgent(scripted(*turns)),
+        recorder=recorder,
     )
-    return host, channel, sent
+    return host, channel, recorder
 
 
 # --- The module -------------------------------------------------------------
@@ -246,14 +244,15 @@ async def test_a_schedule_runs_in_a_session_of_its_own():
     async def monday(session: Session) -> None:
         await session.send("digest")
 
-    host, channel, sent = hosted(app)
+    host, channel, recorder = hosted(app)
     session = await host.tick("monday")
     assert channel.messages[-1].session_id == session.uid
     # Its record says the schedule woke it.
     woken = {"kind": "schedule", "schedule": "monday", "cron": "0 9 * * 1"}
-    assert sent[-1]["session_uid"] == session.uid
-    assert sent[-1]["woken_by"] == woken
-    assert sent[-1]["entries"][0]["payload"]["woken_by"] == woken
+    kept = recorder.entries_of(session.uid)
+    assert kept[-1]["session_uid"] == session.uid
+    assert kept[-1]["woken_by"] == woken
+    assert kept[0]["payload"]["woken_by"] == woken
     with pytest.raises(KeyError, match="no schedule"):
         await host.tick("friday")
 
@@ -360,9 +359,7 @@ def test_python_yaml_and_back_are_one_surface():
     that text it is the same surface — one component, three editors."""
     import yaml
 
-    app = Agent.from_spec(
-        {**interview().document, "interface": {"layout": "page"}}
-    )
+    app = Agent.from_spec({**interview().document, "interface": {"layout": "page"}})
     app.ui.column("root", children=["quote", "runs"])
     app.ui.form(
         "quote",
@@ -382,9 +379,7 @@ def test_python_yaml_and_back_are_one_surface():
 
 
 def quote_app() -> Agent:
-    app = Agent.from_spec(
-        {**interview().document, "interface": {"layout": "page"}}
-    )
+    app = Agent.from_spec({**interview().document, "interface": {"layout": "page"}})
     app.ui.column("root", children=["quote"])
     app.ui.form(
         "quote",
@@ -618,21 +613,19 @@ async def test_steps_nest_and_say_how_they_ended():
 
 
 async def test_steps_are_kept_in_the_record_with_its_actions():
-    """A step that ended is a `step` entry, sent when the outermost one ends."""
-    host, _, sent = hosted(interview(), include=("actions",))
+    """A step that ended is a `step` entry, kept when the outermost one ends."""
+    host, _, recorder = hosted(interview(), include=("actions",))
     session = await host.open()
-    sent.clear()
+    recorder.kept_entries.clear()
     async with session.step("Researching", input="q") as outer:
         async with session.step("Searching", kind="tool", input={"q": "x"}) as inner:
             inner.output = [1, 2]
-        assert sent == []  # nested: sent with its parent
+        assert recorder.entries == []  # nested: kept with its parent
         outer.output = "done"
     with pytest.raises(RuntimeError):
         async with session.step("Failing", kind="model"):
             raise RuntimeError("no network")
-    entries = [
-        entry for body in sent for entry in body["entries"] if entry["kind"] == "step"
-    ]
+    entries = [entry for entry in recorder.entries if entry["kind"] == "step"]
     assert [(e["kind"], e["summary"]) for e in entries] == [
         ("step", "Searching"),
         ("step", "Researching"),
@@ -650,12 +643,12 @@ async def test_steps_are_kept_in_the_record_with_its_actions():
     assert all(e["started_at"] and e["ended_at"] for e in (searching, failing))
 
     # Not kept by an agent whose record does not keep its actions.
-    host, _, sent = hosted(interview(), include=("outputs",))
+    host, _, recorder = hosted(interview(), include=("outputs",))
     session = await host.open()
-    sent.clear()
+    recorder.kept_entries.clear()
     async with session.step("Researching"):
         pass
-    assert not [e for body in sent for e in body["entries"] if e["kind"] == "step"]
+    assert not [e for e in recorder.entries if e["kind"] == "step"]
 
 
 async def test_ask_text_choice_file_and_form():
@@ -712,29 +705,30 @@ async def test_state_is_the_sessions_own():
 
 
 async def test_record_writes_to_the_applications_recorder():
-    host, _, sent = hosted(interview(), include=("outputs",))
+    host, _, recorder = hosted(interview(), include=("outputs",))
     session = await host.open()
     assert await session.record({"insight": "pricing"}) is True
-    assert sent[-1]["session_uid"] == session.uid
-    assert sent[-1]["agentspec_uid"] == "app-1"
-    assert [entry["kind"] for entry in sent[-1]["entries"]] == ["session", "output"]
-    assert sent[-1]["entries"][-1]["payload"] == {"insight": "pricing"}
+    kept = recorder.entries_of(session.uid)
+    assert kept[-1]["session_uid"] == session.uid
+    assert kept[-1]["agentspec_uid"] == "app-1"
+    assert [entry["kind"] for entry in kept] == ["session", "output"]
+    assert kept[-1]["payload"] == {"insight": "pricing"}
     assert await session.record({"x": 1}, kind="feedback") is False
     with pytest.raises(ValueError, match="record entry is one of"):
         await session.record({}, kind="diary")
 
 
 async def test_the_agent_runs_with_the_session_history_and_record():
-    host, _, sent = hosted(interview(), "First.", "Second.")
+    host, _, recorder = hosted(interview(), "First.", "Second.")
     session = await host.open()
     first = await session.agent.run("one", goal="pricing")
     assert first.text == "First."
     second = await session.agent.run("two")
     assert second.text == "Second."
     assert len(session.agent.history) == 4  # two turns, kept
-    outputs = [e for body in sent for e in body["entries"] if e["kind"] == "output"]
+    outputs = [e for e in recorder.entries if e["kind"] == "output"]
     assert [e["summary"] for e in outputs] == ["First.", "Second."]
-    assert {body["session_uid"] for body in sent} == {session.uid}
+    assert {e["session_uid"] for e in recorder.entries} == {session.uid}
 
 
 async def test_a_rule_asks_the_user_of_the_session():

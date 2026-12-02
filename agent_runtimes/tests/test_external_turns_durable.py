@@ -41,7 +41,14 @@ from agent_runtimes.tests.test_app_host_sessions import (
     remote,
     runtime,
 )
-from agent_runtimes.tests.test_app_sessions import ASSISTANT, Runtime, as_, events_of
+from agent_runtimes.tests.test_app_sessions import (
+    ASSISTANT,
+    Runtime,
+    S,
+    as_,
+    events_of,
+    uid,
+)
 
 __all__ = ["hosted", "remote", "runtime"]
 
@@ -85,7 +92,7 @@ def test_a_start_and_a_message_retried_after_a_restart_answer_the_original_turns
         )
     )
     keyed = {**as_(HOST), "Idempotency-Key": "k-durable"}
-    messages = "/api/v1/agents/sessions/slack-thread-0101/messages"
+    messages = f"{S()}/{uid('slack-thread-0101')}/messages"
     message = {"text": "And the costs?", "external_event_id": "Ev-durable-2"}
     said = _turn(events_of(remote.post(messages, headers=keyed, json=message)))
     assert len(model.prompts) == 2

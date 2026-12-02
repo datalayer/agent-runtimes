@@ -39,11 +39,13 @@ from agent_runtimes.tests.test_app_anonymous_shared import (  # noqa: F401
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
+    S,
     answer_of,
     as_,
     events_of,
     remote,  # noqa: F401  (the fixture, registered under its own name)
     runtime,  # noqa: F401  (the fixture, registered under its own name)
+    uid,
 )
 
 #: crawler's model and its model_additionals, as the library has them.
@@ -265,11 +267,11 @@ def test_the_session_settings_take_no_model(
     url = "/api/v1/agents/agents/notes-assistant/ag-ui/"
     events_of(remote.post(url, headers=as_("ada"), json=agui("thread-settings-1")))
     changed = remote.put(
-        "/api/v1/agents/sessions/thread-settings-1/settings",
+        f"{S()}/{uid('thread-settings-1')}/settings",
         headers=as_("ada"),
         json={"values": {"model": OPUS}},
     )
-    assert changed.status_code == 422
+    assert changed.status_code == 422, changed.text
     assert changed.json()["detail"] == "There is no field model."
     run = remote.post(
         url,

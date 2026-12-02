@@ -209,20 +209,15 @@ def test_a_message_is_spoken_only_when_its_metadata_says_so():
 
 
 async def test_the_record_keeps_a_spoken_turn_as_its_transcript_marked_spoken():
-    from agent_runtimes.tests.test_apps_record import kept_by_session
-
-    sent: list = []
-    send = kept_by_session(sent)
-
     spec = app(include=["conversations"])
-    recorder = AgentRecorder(app=spec, agentspec_uid="app-1", send=send)
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1")
     agent: Agent = Agent(
         TestModel(custom_output_text="It is sunny."),
         capabilities=[AgentRecordCapability(recorder=recorder)],
     )
     hear(SpokenInput(language="en-US", engine="moonshine-tiny-en", where="device"))
     await agent.run("what is the weather")
-    turn = next(entry for entry in sent[0]["entries"] if entry["kind"] == "turn")
+    turn = next(entry for entry in recorder.entries if entry["kind"] == "turn")
     assert turn["payload"]["asked"] == "what is the weather"
     assert turn["payload"]["spoken"] == {
         "input": "voice",
@@ -233,10 +228,10 @@ async def test_the_record_keeps_a_spoken_turn_as_its_transcript_marked_spoken():
     # Nothing of the sound: only the words and how they were heard.
     assert set(turn["payload"]) == {"asked", "answered", "suggest_tests", "spoken"}
 
-    sent.clear()
+    recorder.kept_entries.clear()
     hear(None)
     await agent.run("and tomorrow")
-    turn = next(entry for entry in sent[0]["entries"] if entry["kind"] == "turn")
+    turn = next(entry for entry in recorder.entries if entry["kind"] == "turn")
     assert "spoken" not in turn["payload"]
 
 
@@ -334,7 +329,12 @@ def test_the_generator_refuses_a_voice_the_catalogue_does_not_have():
         return agent_problems(
             resolve_agent(
                 parse_agent(
-                    {"id": "desk", "name": "Desk", "extends": "crawler:0.0.1", "voice": voice}
+                    {
+                        "id": "desk",
+                        "name": "Desk",
+                        "extends": "crawler:0.0.1",
+                        "voice": voice,
+                    }
                 )
             )
         )
@@ -343,9 +343,12 @@ def test_the_generator_refuses_a_voice_the_catalogue_does_not_have():
     assert problems({"enabled": True, "voice": "lessac"}) == [
         "There is no voice named 'lessac' in the voice catalogue."
     ]
-    assert "does not speak en-US" in problems(
-        {"enabled": True, "voice": "kokoro-ff-siwis", "language": "en-US"}
-    )[0]
+    assert (
+        "does not speak en-US"
+        in problems({"enabled": True, "voice": "kokoro-ff-siwis", "language": "en-US"})[
+            0
+        ]
+    )
 
 
 # ---------------------------------------------------------------------------

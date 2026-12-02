@@ -31,11 +31,13 @@ from agent_runtimes.agents import (
     sessions,
 )
 from agent_runtimes.agents.session import ChoiceQuestion
+from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
     answer_of,
     events_of,
     runtime,
+    uid,
 )
 from agent_runtimes.tests.test_apps_guards import scripted
 
@@ -48,7 +50,9 @@ def hosted(name: str, *turns: Any) -> tuple:
     """An example, hosted in this process, its agent answering ``turns``."""
     application = load_agent_file(EXAMPLES / f"{name}.py")
     channel = MemoryChannel()
-    host = AgentspecHost(application, channel, agent=lambda spec: Agent(scripted(*turns)))
+    host = AgentspecHost(
+        application, channel, agent=lambda spec: Agent(scripted(*turns))
+    )
     return application, host, channel
 
 
@@ -295,27 +299,28 @@ def test_the_copilot_sits_in_the_host_page_and_talks_to_it(
     assert '<datalayer-agent server="http://testserver/copilot">' in page
     # A bubble in the corner of that page.
     assert '"mode": "bubble"' in page
+    sessions_of_copilot = f"/copilot/api/v1/agents/{agent_uid_of('copilot')}/sessions"
     started = events_of(
         copilot.post(
-            "/copilot/api/v1/agents/sessions",
-            json={"agent": "copilot", "session": "session-c-001", "opener": "Hi"},
+            sessions_of_copilot,
+            json={"session_uid": uid("session-c-001"), "opener": "Hi"},
         )
     )
     assert answer_of(started) == "Hello, world!"
     # Told on the session's ui socket (RU-W).
-    [told] = sessions.UI_HUB.ops("session-c-001")
+    [told] = sessions.UI_HUB.ops(uid("session-c-001"))
     assert told.op.body.model_dump() == {
         "name": "message",
         "args": {"data": "Server: Normal message received: Hi"},
     }
     answered = events_of(
         copilot.post(
-            "/copilot/api/v1/agents/sessions/session-c-001/window",
+            f"{sessions_of_copilot}/{uid('session-c-001')}/window",
             json={"data": "Client: hello from the page"},
         )
     )
     assert answer_of(answered) == "Window message received: Client: hello from the page"
-    told = sessions.UI_HUB.ops("session-c-001")[-1]
+    told = sessions.UI_HUB.ops(uid("session-c-001"))[-1]
     assert told.op.body.model_dump() == {
         "name": "message",
         "args": {
