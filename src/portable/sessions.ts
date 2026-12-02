@@ -59,14 +59,7 @@ export class RuntimeRefusal extends Error {
 // ─── Addresses ─────────────────────────────────────────────────────────────
 
 // The address and its ULIDs live in `./addresses`, which imports nothing: the hosts entry reads them there.
-import {
-  addressOf,
-  isUlid,
-  parseAddress,
-  sessionsPathOf,
-  ulidOf,
-  type SessionAddress,
-} from './addresses';
+import { addressOf, parseAddress, sessionsPathOf } from './addresses';
 
 export {
   addressOf,
