@@ -344,3 +344,17 @@ def test_an_address_names_the_agent_and_a_wrong_one_is_not_found(
         ).status_code
         == 404
     )
+
+
+def test_a_silent_open_streams_a_whole_run(
+    runtime: Runtime,
+    remote: TestClient,  # noqa: F811
+) -> None:
+    """New in a sessions pane opens a session with nothing to say: its stream is a run that
+    starts and finishes (no agent ran), so a client does not read it as cut short."""
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
+    events = _opened(remote, uid("route-silent"), opener="")
+    kinds = [e.get("type") for e in events]
+    assert "RUN_STARTED" in kinds and "RUN_FINISHED" in kinds, kinds
+    assert kinds.index("RUN_STARTED") < kinds.index("RUN_FINISHED")
+    assert "TEXT_MESSAGE_CONTENT" not in kinds

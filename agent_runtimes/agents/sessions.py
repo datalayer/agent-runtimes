@@ -2039,7 +2039,12 @@ class LiveSession:
             await self._run_agent(self._with_turn(said), bearer=bearer)
 
         return self._start_turn(
-            work, wraps_run=self.host is not None, head=head, counts=bool(opener)
+            # A silent open (nothing to say) runs no agent, so it frames its own empty run:
+            # a client reading the stream sees it end, not cut short.
+            work,
+            wraps_run=self.host is not None or not opener,
+            head=head,
+            counts=bool(opener),
         )
 
     async def _scheduled_code(self, name: str, opener: str) -> None:
