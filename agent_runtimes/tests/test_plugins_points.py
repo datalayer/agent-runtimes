@@ -188,9 +188,31 @@ def broken(tmp_path: Path) -> Iterator[Path]:
         importlib.invalidate_caches()
 
 
+#: The command-line plugins the listing is given, in place of what is installed here.
+CLI_PLUGINS = [
+    {
+        "name": "agent-shield",
+        "version": "0.2.26",
+        "description": "Agent Shield for the Datalayer CLI.",
+        "emoji": "🛡️",
+        "commands": ["agent-shield"],
+        "error": "",
+    },
+    {
+        "name": "decks-cli",
+        "version": "1.0.7",
+        "description": "",
+        "emoji": "",
+        "commands": ["decks"],
+        "error": "",
+    },
+]
+
+
 def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
-    platform: PluginPlatform, broken: Path
+    platform: PluginPlatform, broken: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(host, "describe_cli_plugins", lambda: CLI_PLUGINS)
     assert host.discover(platform, TEST_GROUP) == []
     described = host.describe_plugins(platform)
     assert [e["name"] for e in described["extensions"]] == [host.EXTENSION]
@@ -211,19 +233,39 @@ def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
         }
     ]
     lines = host.plugins_lines(described)
-    # The extension with its emoji, name and version; its description under it.
-    assert lines[0] == "🤖 agent-runtimes 1.0.0"
-    assert lines[1].startswith("   The session as the unit of agent-runtimes")
+    # Two sections; the extensions first, each with its emoji, name and
+    # version, its description under it.
+    assert lines[:3] == ["Extensions", "", "🤖 agent-runtimes 1.0.0"]
+    assert lines[3].startswith("   The session as the unit of agent-runtimes")
     # Each plugin with its emoji, its name padded, its contributions grouped by point.
-    assert lines[2].split()[:3] == ["💬", host.BUILTIN_PLUGIN, "session.carry"]
-    assert "session.hook (audit, otel)" in lines[2]
-    assert lines[3].split() == [
+    assert lines[4].split()[:3] == ["💬", host.BUILTIN_PLUGIN, "session.carry"]
+    assert "session.hook (audit, otel)" in lines[4]
+    assert lines[5].split() == [
         "🧰",
         "agent-runtimes.harnesses.claude-code",
         "harness",
         "(claude-code)",
     ]
-    assert lines[2].index("session.carry") == lines[3].index("harness (claude-code)")
+    assert lines[4].index("session.carry") == lines[5].index("harness (claude-code)")
+    # Then the plugins that add commands to the Datalayer CLI (agent-shield among them).
+    cli = lines[lines.index("Command-line plugins") :]
+    assert cli[:6] == [
+        "Command-line plugins",
+        "",
+        "🛡️ agent-shield 0.2.26",
+        "   Agent Shield for the Datalayer CLI.",
+        "   commands: agent-shield",
+        "",
+    ]
+    # One that declares no emoji shows the command-line plugins' own.
+    assert cli[6:8] == [
+        f"{host.CLI_PLUGIN_EMOJI} decks-cli 1.0.7",
+        "   commands: decks",
+    ]
+    # Styled for a terminal: the headings bold, the descriptions dim.
+    styled = host.plugins_lines(described, styled=True)
+    assert styled[0] == "[bold]Extensions[/bold]"
+    assert styled[3].startswith("   [dim]The session as the unit of agent-runtimes")
     assert lines[-2:] == [
         "Refused:",
         "  broken-one (entry point broken_one:extension): ImportError: aider is not installed",
@@ -235,7 +277,7 @@ def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
         "  broken-one (entry point broken_one:extension): ImportError: aider is not installed",
     ]
     assert host.plugins_lines(host.describe_plugins(platform, "nope")) == [
-        f"There is no extension named 'nope': one of {host.EXTENSION}."
+        f"There is no extension named 'nope': one of {host.EXTENSION}, agent-shield, decks-cli."
     ]
 
 

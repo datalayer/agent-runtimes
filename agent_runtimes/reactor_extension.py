@@ -35,6 +35,7 @@ manifest = PluginManifest(
         "specs, runtimes, sandboxes, environments and the rest."
     ),
     author="Datalayer",
+    emoji="🤖",
     tags=["cli", "agents", "sandboxes"],
 )
 

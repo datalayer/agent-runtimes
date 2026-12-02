@@ -190,13 +190,65 @@ def describe_plugins(platform: PluginPlatform, name: str = "") -> Dict[str, Any]
         for entry_name, (entry_point, error) in _state(platform).failed.items()
         if not name or entry_name == name
     ]
+    cli = [each for each in describe_cli_plugins() if not name or each["name"] == name]
     return {
         "extensions": extensions,
+        "cli": cli,
         "refused": refused,
         "failed": failed,
         "name": name,
-        "known": [entry["name"] for entry in platform.list_extensions()],
+        "known": [entry["name"] for entry in platform.list_extensions()]
+        + [each["name"] for each in describe_cli_plugins()],
     }
+
+
+#: The entry-point group of the plugins that add commands to the Datalayer CLI.
+CLI_PLUGINS_GROUP = "datalayer.cli"
+
+
+def describe_cli_plugins() -> List[Dict[str, Any]]:
+    """The plugins installed under ``datalayer.cli``: each with its manifest's
+    name, version, description and emoji, and the commands it adds (read by
+    letting it register into a host of its own, as the Datalayer CLI does).
+    One that does not load is said with its error.
+    """
+    from importlib.metadata import entry_points
+
+    import typer
+    from typer.main import get_command
+
+    described: List[Dict[str, Any]] = []
+    for entry in sorted(
+        entry_points(group=CLI_PLUGINS_GROUP), key=lambda each: each.name
+    ):
+        try:
+            manifest, plugin = entry.load()()
+            host = typer.Typer(name="datalayer")
+            plugin.provide_cli(host)
+            commands = sorted(getattr(get_command(host), "commands", {}) or {})
+        except Exception as error:  # noqa: BLE001 - said in the listing
+            described.append(
+                {
+                    "name": entry.name,
+                    "version": "",
+                    "description": "",
+                    "emoji": "",
+                    "commands": [],
+                    "error": f"{type(error).__name__}: {error}",
+                }
+            )
+            continue
+        described.append(
+            {
+                "name": manifest.name,
+                "version": manifest.version,
+                "description": manifest.description,
+                "emoji": manifest.emoji,
+                "commands": commands,
+                "error": "",
+            }
+        )
+    return described
 
 
 #: The emoji of an extension that declares none.
@@ -216,22 +268,45 @@ def contributions_said(contributions: List[Dict[str, Any]]) -> str:
     )
 
 
-def plugins_lines(description: Dict[str, Any]) -> List[str]:
+#: The emoji of a command-line plugin that declares none.
+CLI_PLUGIN_EMOJI = "⌨️"
+
+
+def plugins_lines(description: Dict[str, Any], *, styled: bool = False) -> List[str]:
     """The description, as ``agent plugins`` and ``datalayer plugins`` print it.
 
-    Each extension with its emoji (as its manifest declares it, else
-    `EXTENSION_EMOJI`), name and version, its description under it, then its
-    plugins, each with its emoji (its extension's when it declares none) and
-    what it contributes, aligned; a blank line between extensions.
+    Two sections: the runtime's extensions, each with its emoji (as its
+    manifest declares it, else `EXTENSION_EMOJI`), name and version, its
+    description under it, then its plugins, each with its emoji (its
+    extension's when it declares none) and what it contributes, aligned; then
+    the command-line plugins (``datalayer.cli``), each with the commands it
+    adds. ``styled``: Rich markup, the headings bold and the descriptions dim,
+    for a terminal; plain otherwise.
     """
+    from rich.markup import escape
+
+    def plain(text: str) -> str:
+        return escape(text) if styled else text
+
+    def bold(text: str) -> str:
+        return f"[bold]{escape(text)}[/bold]" if styled else text
+
+    def dim(text: str) -> str:
+        return f"[dim]{escape(text)}[/dim]" if styled else text
+
     lines: List[str] = []
-    for extension in description["extensions"]:
-        if lines:
+    extensions = description["extensions"]
+    cli = description.get("cli") or []
+    if extensions and cli:
+        lines.append(bold("Extensions"))
+        lines.append("")
+    for index, extension in enumerate(extensions):
+        if index:
             lines.append("")
         emoji = extension.get("emoji") or EXTENSION_EMOJI
-        lines.append(f"{emoji} {extension['name']} {extension['version']}")
+        lines.append(f"{emoji} {bold(extension['name'])} {plain(extension['version'])}")
         if extension["description"]:
-            lines.append(f"   {extension['description']}")
+            lines.append(f"   {dim(extension['description'])}")
         named = [
             f"{plugin['name']}{'' if plugin['enabled'] else ' (disabled)'}"
             for plugin in extension["plugins"]
@@ -239,9 +314,30 @@ def plugins_lines(description: Dict[str, Any]) -> List[str]:
         width = max((len(name) for name in named), default=0)
         for plugin, name in zip(extension["plugins"], named):
             lines.append(
-                f"   {plugin.get('emoji') or emoji} {name.ljust(width)}  "
-                f"{contributions_said(plugin['contributions'])}"
+                f"   {plugin.get('emoji') or emoji} {plain(name.ljust(width))}  "
+                f"{plain(contributions_said(plugin['contributions']))}"
             )
+    if cli:
+        if lines:
+            lines.append("")
+        if extensions:
+            lines.append(bold("Command-line plugins"))
+            lines.append("")
+        for index, each in enumerate(cli):
+            if index:
+                lines.append("")
+            emoji = each.get("emoji") or CLI_PLUGIN_EMOJI
+            lines.append(
+                f"{emoji} {bold(each['name'])} {plain(each['version'])}".rstrip()
+            )
+            if each["description"]:
+                lines.append(f"   {dim(each['description'])}")
+            if each["error"]:
+                lines.append(f"   {plain('did not load: ' + each['error'])}")
+            else:
+                lines.append(
+                    f"   {plain('commands: ' + (', '.join(each['commands']) or 'none'))}"
+                )
     if description["refused"] or description["failed"]:
         lines.append("Refused:")
         for failed in description["failed"]:
