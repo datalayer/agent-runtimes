@@ -94,7 +94,8 @@ def test_ls_and_show(fake: Runtime, remote: TestClient) -> None:  # noqa: F811 -
     ]
     assert rows[0] == [
         "#",
-        "Session",
+        "Agent UID",
+        "Session UID",
         "State",
         "Agent",
         "Turns",
@@ -102,12 +103,14 @@ def test_ls_and_show(fake: Runtime, remote: TestClient) -> None:  # noqa: F811 -
         "Title",
     ]
     assert set("".join(rows[1])) <= set("-:")
-    by_uid = {row[1].rpartition(":")[2]: row for row in rows[2:]}
-    assert by_uid[uid("session-k001")][2] == "paused, local"
-    assert by_uid[uid("session-k001")][4] == "1"
-    assert by_uid[uid("session-k001")][6] == "Refactor the billing module"
-    assert by_uid[uid("session-k002")][2] == "open, local"
-    assert by_uid[uid("session-k002")][6] == "Two"
+    # The agent's ULID and the session's, each whole in its column.
+    by_uid = {row[2]: row for row in rows[2:]}
+    assert {row[1] for row in rows[2:]} == {agent_uid_of("notes-assistant")}
+    assert by_uid[uid("session-k001")][3] == "paused, local"
+    assert by_uid[uid("session-k001")][5] == "1"
+    assert by_uid[uid("session-k001")][7] == "Refactor the billing module"
+    assert by_uid[uid("session-k002")][3] == "open, local"
+    assert by_uid[uid("session-k002")][7] == "Two"
     listed = runner.invoke(
         command.app, ["ls", "--agent", agent_uid_of("notes-assistant"), "--json"]
     )

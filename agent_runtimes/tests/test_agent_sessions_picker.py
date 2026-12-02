@@ -253,7 +253,7 @@ def test_without_a_terminal_the_two_groups_are_printed(files: Path) -> None:
     # Each group is a markdown table: a header, its separator, one line a session.
     assert (
         lines[3].split()
-        == "| # | Session | State | Agent | Turns | Age | Title |".split()
+        == "| # | Agent UID | Session UID | State | Agent | Turns | Age | Title |".split()
     )
     assert set(lines[4]) <= set("|-: ")
     # Under each title, how the place keeps its sessions, in one line.

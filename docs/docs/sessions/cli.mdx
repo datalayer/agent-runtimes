@@ -17,14 +17,14 @@ $ agent sessions
 Type to filter.
 On this machine (1)
    A session is kept in the files of its agent on this machine, under its address <agent>:<session>, until you delete it, seen only here and resumed by a runtime on this machine.
-  |   # | Session                                               | State         | Agent      | Turns | Age | Title                          |
-  | --: | ----------------------------------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
-❯ |   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT | paused, local | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
+  |   # | Agent UID                  | Session UID                | State         | Agent      | Turns | Age | Title                          |
+  | --: | -------------------------- | -------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
+❯ |   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M74VPWT51K7HF7VMJW0N8APT | paused, local | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
 On Datalayer (1)
    A session is kept by its runtime on Datalayer (paused, by the platform), seen on the web, in the desktop app and from any machine signed in, and resumed on a runtime Datalayer launches. Signed out, only the sessions on this machine are listed.
-  |   # | Session                                               | State         | Agent      | Turns | Age | Title                          |
-  | --: | ----------------------------------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
-  |   2 | 01M8TC5D3J4K1R9PQ2A6S8E7C0:01M74THECPG6V21NCRD2TD1FQH | paused, cloud | marketer   |     4 | 3h  | The autumn campaign            |
+  |   # | Agent UID                  | Session UID                | State         | Agent      | Turns | Age | Title                          |
+  | --: | -------------------------- | -------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
+  |   2 | 01M8TC5D3J4K1R9PQ2A6S8E7C0 | 01M74THECPG6V21NCRD2TD1FQH | paused, cloud | marketer   |     4 | 3h  | The autumn campaign            |
 ↑↓ or a number: choose · PgUp/PgDn: a page · Home/End: first, last · type: filter · Enter: resume · Ctrl-F: fork (a new session sharing this one's history) · Ctrl-X: export to a file · Ctrl-D: delete (nothing of it stays) · Ctrl-N: start over (a new session of the same agent, with nothing of this conversation; this one is left as it is) · Esc: leave
 ```
 
@@ -47,17 +47,18 @@ resuming it asks first whether to resume the deployment.
 
 ### The table
 
-Each group is a table — its number, the session's address, its state and
-locality, its kind (`agent`: an agentspec's; `runtime`: an agent run as
-such), its agent, its turns, its age (`5m`, `2h`, `14d`) and its title. In a
-terminal a row is one line, as wide as the terminal: the session's column
-takes a uid whole up to 32 characters, and an address too wide for it shows
-its session half behind `…:` — `agent sessions show`, the piped table and
-`--json` say the address whole, and the picker resumes the session whatever
-is drawn; the agent's name takes up to 28 characters; the title takes all
-that is left, cut with an ellipsis; in a narrow terminal the agent's name
-is cut first, then the session, then the title; under 80 columns the Kind
-column is left out, then Turns.
+Each group is a table — its number, the agent's ULID and the session's
+(each whole in a column of its own: together they are the address
+`<agent>:<session>`; the agent's is empty when it is not known), its state
+and locality, its agent, its turns, its age (`5m`, `2h`, `14d`) and its
+title. In a terminal a row is one line, as wide as the terminal: neither uid
+is ever cut (a uid longer than 32 characters, such as a scheduled run's, is
+cut in its middle, its start and its end kept); the agent's name takes up to
+28 characters; the title takes all that is left, cut with an ellipsis. In a
+narrower terminal the agent's name is cut first, then the title; two whole
+ULIDs make a row about 120 columns at least, so in a terminal narrower than
+that a row is longer than the width and wraps, rather than a uid being cut.
+Under 80 columns Turns is left out when a row does not fit with it.
 
 Piped or redirected, it is a markdown table with nothing cut.
 
@@ -158,9 +159,9 @@ command exits 1.
 
 ```text
 $ agent sessions ls --local --agent chat-agent
-|   # | Session                                               | State         | Agent      | Turns | Age | Title                          |
-| --: | ----------------------------------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
-|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT | paused, local | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
+|   # | Agent UID                  | Session UID                | State         | Agent      | Turns | Age | Title                          |
+| --: | -------------------------- | -------------------------- | ------------- | ---------- | ----: | --- | ------------------------------ |
+|   1 | 01M8TC4K0Q6V0Z3S7F6YQ4W1AH | 01M74VPWT51K7HF7VMJW0N8APT | paused, local | chat-agent |     2 | 2h  | My name is Ada and I sell tea. |
 $ agent sessions fork 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --title "Another way"
 Forked as 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM (2 turns). Go on from it: agent --resume 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM
 $ agent sessions export 01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M74VPWT51K7HF7VMJW0N8APT --to ~/tea.session.json

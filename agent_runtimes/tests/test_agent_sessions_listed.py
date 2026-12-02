@@ -8,8 +8,9 @@ A paused session that is listed is resumable, or opened at its address; one
 nothing resumes from here (somebody else's deployment, a seat whose run is
 not named) is not listed by the picker, and forking one says the command
 that forks its kind. The list is a table: in a terminal it fits the width,
-the title cut; piped, it is a markdown table; in the picker a row stays one
-line.
+the title cut, the agent's ULID and the session's whole in columns of their
+own (a row longer than a narrow terminal rather than a uid cut); piped, it is
+a markdown table; in the picker a row stays one line.
 """
 
 from __future__ import annotations
@@ -45,6 +46,8 @@ from agent_runtimes.commands import sessions as command
 
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=timezone.utc)
 UID = "01M780EXBBXNNH629KKJJ3PR62"
+#: The agent's ULID: the first half of a session's address.
+AGENT = "01M780EXBBXNNH629KKJJ3PR6A"
 LONG = (
     "Which coding agent are you? Answer in one short sentence, then stop — and say why."
 )
@@ -61,6 +64,7 @@ def _row(uid: str, state: str = "paused", **more: Any) -> Paused:
         turns=4,
         agentspec_uid="agent:marketer",
         state=state,
+        agent_uid=AGENT,
     )
     return Paused(**{**facts, **more})
 
@@ -175,15 +179,11 @@ def test_the_picker_lists_them_and_every_session_lists_the_rest_too(
 
 
 def test_forking_a_session_names_the_command_that_forks_its_kind() -> None:
-    agent_uid = "01M780EXBBXNNH629KKJJ3PR6A"
     # Any session by its address, wherever it lives.
+    assert fork_command(_row(UID)) == f"agent sessions fork {AGENT}:{UID}"
     assert (
-        fork_command(_row(UID, agent_uid=agent_uid))
-        == f"agent sessions fork {agent_uid}:{UID}"
-    )
-    assert (
-        fork_command(_row(UID, where=ON_THIS_MACHINE, agent_uid=agent_uid))
-        == f"agent sessions fork {agent_uid}:{UID}"
+        fork_command(_row(UID, where=ON_THIS_MACHINE))
+        == f"agent sessions fork {AGENT}:{UID}"
     )
     # A seat of a team run is forked with its run.
     seat = _row(UID, kind="agent", agentspec_uid="team:crew")
@@ -211,17 +211,24 @@ def test_piped_the_table_is_markdown_with_nothing_cut() -> None:
         set(cell.strip()) <= set("-:") for cell in lines[1].strip("|").split("|")
     )
     assert len({len(line) for line in lines}) == 1, "aligned"
-    assert f"| {UID} | paused | marketer |     4 | 3h  | {LONG} |" in lines[2]
-    # A pipe in a title is escaped: the row keeps its eight cells.
+    # The agent's ULID and the session's, each whole in its column.
+    assert (
+        f"|   1 | {AGENT} | {UID} | paused | marketer |     4 | 3h  | {LONG} |"
+        in lines[2]
+    )
+    # A pipe in a title is escaped: the row keeps its cells.
     assert lines[3].rstrip().endswith("| a \\| b" + " " * (len(LONG) - 6) + " |")
 
 
 HEX = "72a52412b51f401ab91555394f4ef82c"
 SCHEDULED = "scheduled-e63f8642-a01b-43ec-88ac-28c74f3a5879-20261111"
+#: A ULID with no agent known: its Agent UID cell is empty.
+ALONE = "01M75JVX5C26R21YXGM1Q0W204"
 
 
 def _mixed() -> List[List[str]]:
-    """ULIDs, a 32-character hexadecimal uid and one long scheduled uid."""
+    """ULIDs, a 32-character hexadecimal uid, one long scheduled uid, and a
+    session whose agent is not known."""
     rows = [
         _row(
             UID,
@@ -230,7 +237,7 @@ def _mixed() -> List[List[str]]:
         ),
         _row(HEX, title=""),
         _row(SCHEDULED, title=LONG),
-        _row("01M75JVX5C26R21YXGM1Q0W204", title="Short"),
+        _row(ALONE, title="Short", agent_uid=""),
     ]
     return [cells_of_row(row, number, NOW) for number, row in enumerate(rows, start=1)]
 
@@ -241,7 +248,26 @@ def _column(lines: List[str], name: str) -> List[str]:
     return [line.strip("|").split("|")[at].strip() for line in lines[2:]]
 
 
-@pytest.mark.parametrize("width", [80, 100, 120, 160])
+def _uids_are_whole(lines: List[str]) -> None:
+    """The agent's ULID and the session's are whole, wherever they are drawn;
+    a uid longer than 32 (a scheduled run's) is cut in its middle, its start
+    and its end kept."""
+    agents, sessions = _column(lines, "Agent UID"), _column(lines, "Session UID")
+    assert agents == [AGENT, AGENT, AGENT, ""]
+    assert sessions[0] == UID and sessions[1] == HEX and sessions[3] == ALONE
+    assert sessions[2].startswith("scheduled-e63f8642-") and sessions[2].endswith(
+        "-20261111"
+    )
+    assert "…" in sessions[2] and len(sessions[2]) == 32
+    assert SCHEDULED not in "".join(lines)
+
+
+#: Two whole ULIDs, a 32-character uid and every other column at its least:
+#: no line of :func:`_mixed` is shorter.
+LEAST = 120
+
+
+@pytest.mark.parametrize("width", [LEAST, 130, 140, 170, 200])
 def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
     width: int,
 ) -> None:
@@ -249,75 +275,90 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
     assert {len(line) for line in lines} == {width}, "one line a row, the width taken"
     header = [cell.strip() for cell in lines[0].strip("|").split("|")]
     assert header == list(COLUMNS)
-    sessions, agents, titles = (
-        _column(lines, "Session"),
-        _column(lines, "Agent"),
-        _column(lines, "Title"),
-    )
-    # A long uid never widens its column past 53 (an address whole): it is cut in its middle,
-    # its start and its end kept.
-    assert max(len(uid) for uid in sessions) <= 53
-    assert sessions[2].startswith("sched") and sessions[2].endswith("1111")
-    assert "…" in sessions[2] and SCHEDULED not in lines[4]
+    _uids_are_whole(lines)
+    agents, titles = _column(lines, "Agent"), _column(lines, "Title")
     # "(no title)" is never cut.
     assert titles[1] == "(no title)" and titles[3] == "Short"
-    if width >= 100:
-        # A ULID is whole.
-        assert sessions[0] == UID
-    if width >= 120:
-        # So is a hexadecimal uid; the agent's name has 19 characters and more
-        # and the title's column its 20 (a cut never ends on a space).
-        assert sessions[1] == HEX
-        # The long uid is cut in its middle, its start and its end kept.
-        assert sessions[2].startswith("scheduled-e63f8642-") and sessions[2].endswith(
-            "-20261111"
-        )
-        assert "…" in sessions[2] and len(sessions[2]) < len(SCHEDULED)
-        assert len(agents[0]) >= 19 and len(titles[2]) >= 19
-    if width >= 160:
-        # Nothing but the long uid and the long title is cut, and the title
-        # takes all that is left.
+    if width >= 130:
+        # The title's column its 20 before the agent's name has more than its
+        # least (a cut never ends on a space).
+        assert len(titles[0]) >= 19 and len(titles[2]) >= 19
+    if width >= 140:
+        assert len(agents[0]) >= 19
+    if width >= 170:
+        # Nothing but the long title is cut, and the title takes all that is
+        # left.
         assert agents[0] == "coding-agent-claude-code"
         assert titles[0] == "List my GitHub repositories, names only."
         assert titles[2].endswith("…") and len(titles[2]) > 40
 
 
+@pytest.mark.parametrize("width", [80, 100, 117])
+def test_in_a_narrower_terminal_a_row_wraps_and_no_uid_is_cut(width: int) -> None:
+    """Under the least a row of two whole ULIDs takes, a row is longer than the
+    width (the terminal wraps it) rather than a uid being cut."""
+    lines = table_lines(_mixed(), width)
+    assert {len(line) for line in lines} == {LEAST}, "aligned, longer than the width"
+    assert [cell.strip() for cell in lines[0].strip("|").split("|")] == list(COLUMNS)
+    _uids_are_whole(lines)
+    agents, titles = _column(lines, "Agent"), _column(lines, "Title")
+    # What gives is the agent's name and the title, to their least.
+    assert agents[0] == "coding-ag…" and agents[1] == "marketer"
+    assert titles[0] == "List my G…" and titles[1] == "(no title)"
+
+
 def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
-    lines = table_lines(_cells([LONG, "Short"]), 100)
-    assert all(len(line) <= 100 for line in lines)
-    assert UID in lines[2] and "| marketer |" in lines[2]
+    lines = table_lines(_cells([LONG, "Short"]), 120)
+    assert all(len(line) == 120 for line in lines)
+    assert f"| {AGENT} | {UID} |" in lines[2] and "| marketer |" in lines[2]
     assert lines[2].rstrip(" |").endswith("…") and LONG not in lines[2]
     # With room for it, nothing but the title is cut.
-    wide = table_lines(_cells([LONG, "Short"]), 140)[2]
-    assert f"| {UID} | paused | marketer |     4 | 3h " in wide
-    assert table_lines(_cells(["Short"]), 140)[2].rstrip().endswith("| Short |")
+    wide = table_lines(_cells([LONG, "Short"]), 160)[2]
+    assert f"| {AGENT} | {UID} | paused | marketer |     4 | 3h " in wide
+    assert table_lines(_cells(["Short"]), 160)[2].rstrip().endswith("| Short |")
+    # Narrower, the agent's name gives first, and no ULID is cut.
+    narrow = table_lines(_cells([LONG, "Short"]), 100)[2]
+    assert f"| {AGENT} | {UID} |" in narrow and "| marketer |" in narrow
 
 
 def test_under_80_columns_turns_is_left_out_when_a_row_does_not_fit() -> None:
-    def header(width: int) -> List[str]:
-        lines = table_lines(_mixed(), width)
-        assert all(len(line) <= max(width, 64) for line in lines), width
-        return [cell.strip() for cell in lines[0].strip("|").split("|")]
+    def header(rows: List[List[str]], width: int) -> List[str]:
+        return [
+            cell.strip() for cell in table_lines(rows, width)[0].strip("|").split("|")
+        ]
 
-    assert header(82) == list(COLUMNS)
-    assert header(80) == list(COLUMNS)
-    assert header(79) == list(COLUMNS)
-    assert header(72) == list(COLUMNS)
-    assert header(64) == [name for name in COLUMNS if name != "Turns"]
+    # Two whole ULIDs never fit under 80: Turns is left out there, kept from 80.
+    assert header(_mixed(), 82) == list(COLUMNS)
+    assert header(_mixed(), 80) == list(COLUMNS)
+    without = [name for name in COLUMNS if name != "Turns"]
+    for width in (79, 72, 64):
+        lines = table_lines(_mixed(), width)
+        assert header(_mixed(), width) == without
+        _uids_are_whole(lines)
+        assert {len(line) for line in lines} == {LEAST - len("Turns | ")}
+    # A row of short uids that fits keeps Turns, and loses it once it does not.
+    short = [cells_of_row(_row("local-one", agent_uid="", title=LONG), 1, NOW)]
+    assert header(short, 79) == list(COLUMNS)
+    assert all(len(line) == 79 for line in table_lines(short, 79))
+    assert header(short, 72) == without
+    assert all(len(line) == 72 for line in table_lines(short, 72))
     # The numbers still set to the right, whichever columns are left.
-    narrow = table_lines(_mixed(), 72)
-    assert narrow[1].split("|")[1].strip().endswith(":")
-    assert narrow[1].split("|")[5].strip().endswith(":")
+    fits = table_lines(short, 79)
+    assert fits[1].split("|")[1].strip().endswith(":")
+    assert fits[1].split("|")[6].strip().endswith(":")
+    assert table_lines(short, 72)[1].split("|")[1].strip().endswith(":")
 
 
 def test_piped_every_uid_is_whole() -> None:
     lines = table_lines(_mixed())
     assert SCHEDULED in lines[4] and HEX in lines[3] and LONG in lines[4]
+    assert _column(lines, "Agent UID") == [AGENT, AGENT, AGENT, ""]
+    assert _column(lines, "Session UID") == [UID, HEX, SCHEDULED, ALONE]
 
 
 def test_list_in_a_terminal_fits_its_width_and_piped_cuts_nothing() -> None:
     session = {
-        "uid": UID,
+        "address": f"{AGENT}:{UID}",
         "state": "paused",
         "kind": "runtime-agent",
         "agent": "default",
@@ -326,17 +367,18 @@ def test_list_in_a_terminal_fits_its_width_and_piped_cuts_nothing() -> None:
     }
     out = io.StringIO()
     command.print_sessions_table(
-        [session], Console(file=out, width=100, force_terminal=True, color_system=None)
+        [session], Console(file=out, width=120, force_terminal=True, color_system=None)
     )
     drawn = out.getvalue().splitlines()
-    assert len(drawn) == 3 and all(len(line) <= 100 for line in drawn)
-    assert UID in drawn[2] and drawn[2].rstrip(" |").endswith("…")
+    assert len(drawn) == 3 and all(len(line) <= 120 for line in drawn)
+    assert f"| {AGENT} | {UID} |" in drawn[2] and drawn[2].rstrip(" |").endswith("…")
     out = io.StringIO()
     command.print_sessions_table(
         [session], Console(file=out, width=80, force_terminal=False)
     )
     piped = out.getvalue().splitlines()
     assert len(piped) == 3 and LONG in piped[2] and piped[1].startswith("| --: | ---")
+    assert f"| {AGENT} | {UID} |" in piped[2]
 
 
 def test_the_two_groups_are_two_tables_and_an_empty_group_says_so() -> None:
@@ -355,8 +397,8 @@ def test_the_two_groups_are_two_tables_and_an_empty_group_says_so() -> None:
         and lines[first + 6] == ""
     )
     assert (
-        "|   1 | local-one" in lines[first + 5]
-        and "|   2 | cloud-one" in lines[second + 5]
+        f"|   1 | {AGENT} | local-one" in lines[first + 5]
+        and f"|   2 | {AGENT} | cloud-one" in lines[second + 5]
     )
     empty = listing_lines([there], signed_in=True, now=NOW)
     assert empty[:3] == [
@@ -364,7 +406,7 @@ def test_the_two_groups_are_two_tables_and_an_empty_group_says_so() -> None:
         MANAGED_BY_PLACE[ON_THIS_MACHINE],
         picker.NO_SESSION[ON_THIS_MACHINE],
     ]
-    drawn = [line for _, line in Picker([there], now=NOW, width=100).lines()]
+    drawn = [line for _, line in Picker([there], now=NOW, width=130).lines()]
     assert f"   {picker.NO_SESSION[ON_THIS_MACHINE]}" in drawn
 
 
@@ -373,15 +415,15 @@ def test_the_picker_draws_each_group_as_a_table_a_row_one_line() -> None:
         _row("local-one", where=ON_THIS_MACHINE, title=LONG),
         _row(UID, title=LONG),
     ]
-    model = Picker(rows, now=NOW, width=100)
+    model = Picker(rows, now=NOW, width=130)
     drawn = model.lines()
     table = [(style, line) for style, line in drawn if line[2:3] == "|"]
-    assert all(len(line) <= 100 for _, line in table)
+    assert all(len(line) <= 130 for _, line in table)
     # A header and its separator a group, then the rows: the highlighted one marked.
     assert [style for style, _ in table] == ["dim", "dim", "on", "dim", "dim", "row"]
-    assert table[2][1].startswith("❯ |   1 | local-one") and table[5][1].startswith(
-        f"  |   2 | {UID}"
-    )
+    assert table[2][1].startswith(f"❯ |   1 | {AGENT} | local-one") and table[5][
+        1
+    ].startswith(f"  |   2 | {AGENT} | {UID}")
     assert "…" in table[5][1]
     model.move(1)
     assert [style for style, line in model.lines() if line[2:3] == "|"][-1] == "on"
@@ -389,7 +431,7 @@ def test_the_picker_draws_each_group_as_a_table_a_row_one_line() -> None:
 
 def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
     session = {
-        "uid": UID,
+        "address": f"{AGENT}:{UID}",
         "state": "paused",
         "kind": "runtime-agent",
         "agent": "default",
@@ -397,8 +439,10 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
         "started_at": "2026-11-12T11:00:00+00:00",
         "title": "",
     }
+    # Its address is split: the agent's ULID, then the session's.
     assert cells_of_session(session, 3, NOW) == [
         "3",
+        AGENT,
         UID,
         "paused",
         "default",
@@ -406,3 +450,9 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
         "1h",
         "(no title)",
     ]
+    # Named by its uids, the same; with no agent known, its Agent UID is empty.
+    named = {**session, "agent_uid": AGENT, "session_uid": UID}
+    del named["address"]
+    assert cells_of_session(named, 3, NOW) == cells_of_session(session, 3, NOW)
+    alone = {**named, "agent_uid": "", "session_uid": "", "uid": UID}
+    assert cells_of_session(alone, 3, NOW)[1:3] == ["", UID]

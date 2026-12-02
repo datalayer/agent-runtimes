@@ -308,9 +308,9 @@ def test_a_paused_deployments_session_says_paused_and_gives_the_width_back() -> 
         deployment_uid="dep-1",
         deployment_paused=True,
     )
-    lines = table_lines([cells_of_row(row, 1, NOW)], 120)
+    lines = table_lines([cells_of_row(row, 1, NOW)], 130)
     assert "| paused |" in lines[2] and "deployment" not in lines[2]
-    # The uid whole, and the agent's name.
+    # The uid whole, and the agent's name, beside the Agent UID column.
     assert "| 72a52412b51f401ab91555394f4ef82c |" in lines[2]
     assert "| shield-mv-guardian |" in lines[2]
     # Piped too.
