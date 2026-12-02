@@ -354,6 +354,8 @@ describe('the agent chooser', () => {
     expect(view).toContain('@container (max-width: ${CHOOSER_SHORT - 1}px)');
     expect(view).toContain('@media (prefers-reduced-motion: reduce)');
     expect(view).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
-    expect(view).toContain('createPortal(');
+    // primer-addons' dialog, on its frosted backdrop, drawn from a portal.
+    expect(view).toContain('<Dialog');
+    expect(view).toContain('backdrop="frosted"');
   });
 });
