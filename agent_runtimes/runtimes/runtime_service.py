@@ -75,6 +75,8 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
         deployment_uid: str = "",
         egress: Optional[list[str]] = None,
         kind: str = "",
+        agents: Optional[list[dict[str, Any]]] = None,
+        sessions: int = 0,
     ):
         """
         Initialize a runtime service.
@@ -119,6 +121,11 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
             What it runs, as the Operator decided it at launch:
             ``agent`` or ``sandbox``; ``''`` for a runtime
             not read from a listing (one this client launches).
+        agents : Optional[list[dict[str, Any]]]
+            The agents on it, as the Operator records them once a session
+            opens on one (``agent_uid``, ``agent_spec_id``).
+        sessions : int
+            How many sessions it holds, as the Operator counts them.
         """
         # Initialize the runtime model with all the data fields
         self._model = RuntimeModel(
@@ -151,6 +158,9 @@ class RuntimeService(AuthnMixin, RuntimesMixin, SandboxSnapshotsMixin):
         #: The extra ``host:port`` its launch allowed the sandbox beyond the
         #: web (any public host on ports 80 and 443); empty for none.
         self.egress: list[str] = list(egress or [])
+        #: The agents on it and how many sessions it holds, as the Operator says.
+        self.agents: list[dict[str, Any]] = list(agents or [])
+        self.sessions = int(sessions or 0)
 
     @property
     def model(self) -> RuntimeModel:

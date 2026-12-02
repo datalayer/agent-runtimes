@@ -30,7 +30,7 @@ from rich.table import Table
 
 app = typer.Typer(
     name="sandboxes",
-    help="Manage code sandboxes, their providers and environments.",
+    help="Manage sandboxes, their providers and environments.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,
 )
@@ -404,7 +404,7 @@ def delete_sandbox(
         _report(f"delete the sandbox {sandbox_id}", error)
         return
     if deleted:
-        console.print(f"[green]Code sandbox {sandbox_id} deleted.[/green]")
+        console.print(f"[green]Sandbox {sandbox_id} deleted.[/green]")
         return
     console.print(f"[yellow]No sandbox was deleted: {sandbox_id}[/yellow]")
     raise typer.Exit(code=1)

@@ -625,6 +625,29 @@ def read_offer(client: Any) -> CloudOffer:
     return CloudOffer(environments, running, read_credits(client))
 
 
+def runtime_line(runtime: Any) -> str:
+    """A running runtime as the workspace names it: its name and uid, the
+    agents on it and its sessions (as the Operator records them), its
+    environment and the minutes it has left.
+    """
+    uid = str(getattr(runtime, "runtime_name", "") or "")
+    name = str(getattr(runtime, "name", "") or "")
+    named = f"{name} ({uid})" if name and name != uid else uid
+    specs = sorted(
+        {
+            str(agent.get("agent_spec_id") or "")
+            for agent in getattr(runtime, "agents", None) or []
+            if agent.get("agent_spec_id")
+        }
+    )
+    agents = ", ".join(specs) if specs else "no agent yet"
+    count = int(getattr(runtime, "sessions", 0) or 0)
+    sessions = f"{count} session" + ("" if count == 1 else "s")
+    left = minutes_left(getattr(runtime, "expired_at", None))
+    remaining = f", {left} min left" if left is not None else ""
+    return f"{named} — {agents}, {sessions}, {runtime.environment}{remaining}"
+
+
 def offer_lines(offer: CloudOffer) -> list[str]:
     """What Datalayer offers, as the lines shown before anything is chosen."""
     lines: list[str] = []
@@ -641,12 +664,7 @@ def offer_lines(offer: CloudOffer) -> list[str]:
     running = offer.agent_runtimes
     if running:
         lines.append("Running agent runtimes:")
-        for runtime in running:
-            left = minutes_left(getattr(runtime, "expired_at", None))
-            remaining = f", {left} min left" if left is not None else ""
-            lines.append(
-                f"  ● {runtime.runtime_name} — {runtime.environment}{remaining}"
-            )
+        lines.extend(f"  ● {runtime_line(runtime)}" for runtime in running)
     else:
         lines.append("Running agent runtimes: none.")
     lines.append("Models: /models lists them once connected.")
@@ -884,14 +902,7 @@ def choose_running(
     new = "__new__"
     choices = []
     for runtime in agents:
-        left = minutes_left(getattr(runtime, "expired_at", None))
-        remaining = f", {left} min left" if left is not None else ""
-        choices.append(
-            (
-                f"Reconnect to {runtime.runtime_name} — {runtime.environment}{remaining}",
-                runtime.runtime_name,
-            )
-        )
+        choices.append((f"Reconnect to {runtime_line(runtime)}", runtime.runtime_name))
     choices.append(("Launch a new runtime", new))
     answer = (ask or _select)(
         "You have agent runtimes running on Datalayer.", choices, choices[0][1]

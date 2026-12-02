@@ -74,6 +74,9 @@ class Running:
     kind: str = ""
     #: The agent spec a deployment's runtime names.
     agentspec_uid: str = ""
+    #: The agents on it and its sessions, as the Operator records them.
+    agents: list = field(default_factory=list)
+    sessions: int = 0
 
 
 ENVIRONMENTS = [
@@ -177,7 +180,10 @@ def test_only_environments_that_hold_an_agent_are_offered(
     )
     # The environments are offered in the picker, not here.
     assert not any("ai-agents-env —" in line for line in lines)
-    assert any(line.startswith("  ● runtime-9 — ai-agents-env, 1") for line in lines)
+    assert any(
+        line.startswith("  ● runtime-9 — no agent yet, 0 sessions, ai-agents-env, 1")
+        for line in lines
+    )
     # The cloud's models are listed once connected.
     assert lines[-1] == "Models: /models lists them once connected."
 
@@ -1047,3 +1053,19 @@ def test_agent_offers_the_seed_agents_the_catalogue_enables() -> None:
     assert simple is not None and simple.enabled and not simple.listed
     assert launch.SHIPPED_AGENTSPEC == "chat-agent"
     assert "chat-agent" in {spec.id for spec in list_agentspecs()}
+
+
+def test_a_running_runtime_is_named_with_its_agents_and_sessions() -> None:
+    named = Running(
+        "01m8v7d506phdfrsdy379djrgp",
+        "ai-agents-env",
+        name="open-check",
+        agents=[
+            {"agent_uid": "01A", "agent_spec_id": "data-analyst"},
+            {"agent_uid": "01B", "agent_spec_id": "data-analyst"},
+        ],
+        sessions=1,
+    )
+    assert launch.runtime_line(named) == (
+        "open-check (01m8v7d506phdfrsdy379djrgp) — data-analyst, 1 session, ai-agents-env"
+    )

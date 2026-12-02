@@ -1386,6 +1386,8 @@ class AgentClient(
                     deployment_uid=str(runtime.get("deployment_uid") or ""),
                     egress=list(runtime.get("egress") or []),
                     kind=str(runtime.get("kind") or ""),
+                    agents=list(runtime.get("agents") or []),
+                    sessions=int(runtime.get("sessions") or 0),
                 )
             )
         return runtime_services

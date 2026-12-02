@@ -862,7 +862,7 @@ def _select_code_sandbox(token: Optional[str] = None) -> str:
         runtimes = client.list_runtimes()
 
         if not runtimes:
-            console.print("[yellow]No code sandbox is running.[/yellow]")
+            console.print("[yellow]No sandbox is running.[/yellow]")
 
             should_create = typer.confirm(
                 "No code sandbox is available. Create one now?",
