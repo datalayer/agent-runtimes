@@ -56,10 +56,9 @@ from typing import (
 from pydantic_ai import ModelRetry
 
 from agent_runtimes.agents.composer import ModeEffect
-from agent_runtimes.agents.loading import AgentNotRunnable
+from agent_runtimes.agents.loading import AgentNotRunnable, agent_id_of
 from agent_runtimes.guardrails.common import GuardrailBlockedError
-from agent_runtimes.agents.loading import agent_id_of
-from agent_runtimes.types import AgentSpec, AgentCodeToolSpec
+from agent_runtimes.types import AgentCodeToolSpec, AgentSpec
 
 #: Each kind of agent, in words.
 FRAMEWORKS: Dict[str, str] = {

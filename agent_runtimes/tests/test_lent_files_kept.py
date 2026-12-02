@@ -73,7 +73,9 @@ class TestTheFoldersOwnInstructionsFileIsKept:
         assert first.instructions == tmp_path / "CLAUDE.md"
         assert first.preface() == ""
         assert kept_said(first, harness, tmp_path) == ""
-        again = write_lent_files(tmp_path, harness, an_app(system_prompt_append="Terse."))
+        again = write_lent_files(
+            tmp_path, harness, an_app(system_prompt_append="Terse.")
+        )
         assert again.kept is None and again.instructions == tmp_path / "CLAUDE.md"
         assert "Terse." in (tmp_path / "CLAUDE.md").read_text(encoding="utf-8")
         assert not (tmp_path / LENT_DIR).exists()

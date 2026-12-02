@@ -108,7 +108,7 @@ class Paused:
 
     @property
     def session_address(self) -> str:
-        """Its address, ``<agent_uid>:<uid>``; the uid alone when the agent is not known."""
+        """The session's address, ``<agent_uid>:<uid>``; the uid alone when the agent is not known."""
         return f"{self.agent_uid}:{self.uid}" if self.agent_uid else self.uid
 
     @property
@@ -566,7 +566,11 @@ def session_named(
     live = asyncio.run(live_session(token, uid))
     found = [live] if live is not None else []
     if agent_uid:
-        found = [one for one in found if str(one.get("agent_uid") or "").upper() in ("", agent_uid)]
+        found = [
+            one
+            for one in found
+            if str(one.get("agent_uid") or "").upper() in ("", agent_uid)
+        ]
     deployments = {
         str(deployment.get("uid") or ""): deployment
         for deployment in asyncio.run(_deployments_of(token, found))

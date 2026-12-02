@@ -464,7 +464,9 @@ def test_a_policy_lending_servers_by_name_lends_those_alone(monkeypatch):
     )
     monkeypatch.setitem(catalogue.POLICY_CATALOGUE, "default", lent)
     spec = app_with(mcp_servers=[{"server": "tavily:0.0.1"}, {"server": "slack:0.0.1"}])
-    failed = {v.guard: v for v in AgentChecks.of(spec).preflight({}) if v.passed is False}
+    failed = {
+        v.guard: v for v in AgentChecks.of(spec).preflight({}) if v.passed is False
+    }
     verdict = failed["data-source-authorization-guard"]
     assert (
         "`tavily` is not among the servers default:0.0.1 lends (slack)"

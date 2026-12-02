@@ -86,7 +86,8 @@ def catalogue() -> Path:
 
 def examples() -> List[str]:
     """The ids of the catalogue's examples, sorted: every agent whose spec says
-    its id once, so that it can start an agent under another."""
+    its id once, so that it can start an agent under another.
+    """
     return sorted(
         path.stem
         for path in catalogue().glob("*.yaml")
@@ -102,7 +103,9 @@ def spec_problems(path: Path) -> List[str]:
     try:
         return list(
             module.agent_problems(
-                module.resolve_agent(module.parse_agent(yaml.safe_load(path.read_text())))
+                module.resolve_agent(
+                    module.parse_agent(yaml.safe_load(path.read_text()))
+                )
             )
         )
     except module.AgentError as error:

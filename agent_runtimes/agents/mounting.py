@@ -59,9 +59,9 @@ from reactor import PluginPlatform, include_plugin_routes
 from agent_runtimes.agents.plugins import register_application
 
 if TYPE_CHECKING:
-    from agent_runtimes.app import ServerConfig
     from agent_runtimes.agents.application import Agent
     from agent_runtimes.agents.serving import HotReload
+    from agent_runtimes.app import ServerConfig
 
 #: Where Datalayer serves the embed's script, by default.
 EMBED_ORIGIN = "https://datalayer.ai"
@@ -259,8 +259,8 @@ def mount(
     ValueError
         For a path that is not one of its own, or an agent run by a team.
     """
-    from agent_runtimes.app import ServerConfig, create_app
     from agent_runtimes.agents.sessions import serve_code
+    from agent_runtimes.app import ServerConfig, create_app
 
     path = _checked_path(path)
     payload = create_payload(application, agentspec_uid)

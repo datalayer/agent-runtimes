@@ -205,7 +205,9 @@ def test_the_entry_point_advertises_the_applications_own_extension(
 
 def test_an_application_with_no_package_installed_has_no_page_side() -> None:
     client = _client()
-    assert client.get("/api/v1/agents/dial-desk/plugins/frontend-extensions").json() == []
+    assert (
+        client.get("/api/v1/agents/dial-desk/plugins/frontend-extensions").json() == []
+    )
     assert (
         client.get(
             "/api/v1/agents/dial-desk/reactor-extensions/agent-app-dial-desk/index.js"

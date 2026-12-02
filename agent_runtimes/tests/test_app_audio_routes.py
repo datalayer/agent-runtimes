@@ -27,8 +27,8 @@ from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
+    AgentspecHost,
     HeardSpeech,
     Session,
     mounting,
@@ -97,7 +97,9 @@ def mounted(
 ) -> Iterator[TestClient]:
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:
         runtime.make(
-            payload["name"], payload["agentspec"], payload.get("agentspec_instance") or {}
+            payload["name"],
+            payload["agentspec"],
+            payload.get("agentspec_instance") or {},
         )
 
     monkeypatch.setattr(mounting, "create_agent", create)

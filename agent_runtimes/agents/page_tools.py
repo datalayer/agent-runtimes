@@ -114,18 +114,19 @@ def page_tools_of(app: Any) -> Set[str]:
     by the same id (``notices``, ``page-deck``, ``side-panels``…). A set
     that grants ``all`` names none.
     """
+    from agent_runtimes.agents.loading import agent_id_of
     from agent_runtimes.specs.agents import get_agent_spec
     from agent_runtimes.specs.toolsets import resolve_toolset
     from agent_runtimes.specs.ui import get_ui
-
-    from agent_runtimes.agents.loading import agent_id_of
 
     # Its own frontend tool sets (flat), and those of the run view it runs on.
     sets: List[str] = [str(each) for each in getattr(app, "frontend_tools", None) or []]
     run_view = agent_id_of(app) if hasattr(app, "extends") else ""
     agent = get_agent_spec(run_view) if run_view else None
     if agent is not None:
-        sets.extend(str(each) for each in agent.frontend_tools or [] if str(each) not in sets)
+        sets.extend(
+            str(each) for each in agent.frontend_tools or [] if str(each) not in sets
+        )
     names: Set[str] = set()
     for choice in getattr(app, "ui", None) or []:
         plugin = str(getattr(choice, "plugin", "") or "")

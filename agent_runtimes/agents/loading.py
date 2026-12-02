@@ -87,9 +87,9 @@ def load_agent(
 
 def runtime_data(agent: Any) -> Dict[str, Any]:
     """An agentspecs `AgentSpec`, flat, as the runtime's `AgentSpec` reads it."""
-    keys = {
-        field.alias or name for name, field in AgentSpec.model_fields.items()
-    } - {"resets"}
+    keys = {field.alias or name for name, field in AgentSpec.model_fields.items()} - {
+        "resets"
+    }
     from agentspecs.agents import dump_agent
 
     # What it says, nothing at its default: the runtime's type fills its own.
@@ -131,7 +131,8 @@ def connections_of(document: Optional[Mapping[str, Any]]) -> List[Dict[str, Any]
 
 def optional_servers_of(document: Optional[Mapping[str, Any]]) -> List[str]:
     """The MCP servers an agent's document starts without when they are not set up
-    (``optional.mcp_servers``), by id, resolved over the agent it extends."""
+    (``optional.mcp_servers``), by id, resolved over the agent it extends.
+    """
     if not document:
         return []
     from agentspecs import agents as spec
@@ -140,7 +141,10 @@ def optional_servers_of(document: Optional[Mapping[str, Any]]) -> List[str]:
         agent = spec.resolve_agent(spec.parse_agent(dict(document)))
     except (spec.AgentError, ValueError):
         return []
-    return [frame_id_of(ref) for ref in (agent.optional.mcp_servers if agent.optional else [])]
+    return [
+        frame_id_of(ref)
+        for ref in (agent.optional.mcp_servers if agent.optional else [])
+    ]
 
 
 def frame_id_of(ref: str) -> str:

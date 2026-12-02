@@ -21,7 +21,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional, Tuple
 
-from agent_runtimes.types import AgentCommandSpec, AgentModeSpec, AgentProfileSpec, AgentSpec
+from agent_runtimes.types import (
+    AgentCommandSpec,
+    AgentModeSpec,
+    AgentProfileSpec,
+    AgentSpec,
+)
 
 #: Where a command's prompt takes the words typed after it.
 COMMAND_INPUT = "{input}"
@@ -108,7 +113,9 @@ class ModeEffect:
     """The model an option chosen names; the agent's when None."""
 
 
-def mode_effect(app: AgentSpec, chosen: Optional[Mapping[str, Any]] = None) -> ModeEffect:
+def mode_effect(
+    app: AgentSpec, chosen: Optional[Mapping[str, Any]] = None
+) -> ModeEffect:
     """What a run in the modes chosen is told, and the model it runs on.
 
     Raises

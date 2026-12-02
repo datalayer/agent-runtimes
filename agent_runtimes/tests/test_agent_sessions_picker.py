@@ -232,7 +232,11 @@ def test_an_action_applies_or_says_why_not(files: Path) -> None:
     assert "forked where it runs" in why_not("fork", deployed)
     # A session on Datalayer is deleted signed in, and acted on while a runtime
     # runs it; one of a deployment starts over at its address.
-    assert why_not("delete", cloud) == "" if cloud.state == "open" else "no runtime running it" in why_not("delete", cloud)
+    assert (
+        why_not("delete", cloud) == ""
+        if cloud.state == "open"
+        else "no runtime running it" in why_not("delete", cloud)
+    )
     assert "deleted signed in" in why_not("delete", cloud, signed_in=False)
     assert "opened at its address" in why_not("start_over", deployed)
     assert why_not("start_over", cloud) == ""

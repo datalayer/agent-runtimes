@@ -66,7 +66,7 @@ def _go_on_at_exit(arguments: List[str]) -> None:
 
 
 def _source(tux: "CliTux") -> Any:
-    """This prompt's agent's sessions on its runtime."""
+    """The sessions of this prompt's agent on its runtime."""
     from agent_runtimes.sessions.places import RuntimePlace
 
     from .sessions_shared import signing_headers
@@ -213,7 +213,8 @@ async def execute(
         return None
     tux.console.print(done.said, markup=False)
     tux.console.print(
-        f"Going on with it on {SAID[to]}: `agent --resume {done.to_address}`.", markup=False
+        f"Going on with it on {SAID[to]}: `agent --resume {done.to_address}`.",
+        markup=False,
     )
     runtime = getattr(tux, "cloud_runtime", None)
     if runtime:

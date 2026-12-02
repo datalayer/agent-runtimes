@@ -47,7 +47,9 @@ def main() -> None:
             if time.monotonic() >= deadline:
                 raise SystemExit(f"No runtime answers at {url}.")
             time.sleep(1.0)
-    configured = configure_on(url, dump_agent(AGENT_CATALOGUE["accounting"]), a2a_url=url)
+    configured = configure_on(
+        url, dump_agent(AGENT_CATALOGUE["accounting"]), a2a_url=url
+    )
     for note in configured.get("setup") or []:
         print(f"• {note}")
     served = configured["a2a"]

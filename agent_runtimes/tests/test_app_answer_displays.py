@@ -24,7 +24,7 @@ import pytest
 from pydantic import BaseModel
 from reactor.ui import UiAction, UiActionError
 
-from agent_runtimes.agents import AgentspecHost, Agent, sessions
+from agent_runtimes.agents import Agent, AgentspecHost, sessions
 from agent_runtimes.agents.callers import Caller
 from agent_runtimes.agents.components import ANSWER_DISPLAY_TYPE, AnswerShows
 from agent_runtimes.agents.session import Session

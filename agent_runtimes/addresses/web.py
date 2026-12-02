@@ -65,7 +65,6 @@ def _dist() -> Optional[Path]:
 def _agent_of(addressed: AddressedAgent) -> Dict[str, Any]:
     """What its agent is made of: its model, MCP servers, skills and tools."""
     from agent_runtimes.agents.agent import _agent_spec
-
     from agent_runtimes.agents.loading import agent_id_of
 
     app = addressed.app
@@ -95,7 +94,8 @@ def _agent_of(addressed: AddressedAgent) -> Dict[str, Any]:
             }
         ),
         "tools": [
-            {"name": tool.name, "description": tool.description} for tool in app.code_tools
+            {"name": tool.name, "description": tool.description}
+            for tool in app.code_tools
         ]
         + [{"name": name, "description": ""} for name in app.backend_tools],
     }

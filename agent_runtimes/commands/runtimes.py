@@ -198,7 +198,7 @@ def record_of(client: Any, uid: str) -> Dict[str, Any]:
 
 
 def phase_of(record: Mapping[str, Any]) -> str:
-    """Its phase, lowercase (`PHASES`); ``unknown`` when it says none."""
+    """The runtime's phase, lowercase (`PHASES`); ``unknown`` when it says none."""
     return str(record.get("phase") or "").strip().lower() or "unknown"
 
 
@@ -240,7 +240,8 @@ def sessions_count_of(record: Mapping[str, Any]) -> int:
 
 def pause_of(record: Mapping[str, Any]) -> Dict[str, Any]:
     """The record of its pause, while pausing, paused or resuming: ``mode``,
-    ``at``, ``by``, ``why``, ``failed`` (why a pause or a resume did not go through)."""
+    ``at``, ``by``, ``why``, ``failed`` (why a pause or a resume did not go through).
+    """
     pause = record.get("pause")
     return dict(pause) if isinstance(pause, Mapping) else {}
 
@@ -899,7 +900,9 @@ def say(
         )
         try:
             said = asyncio.run(
-                place.say(line, session_uid=session_uid, title=title, timeout=timeout)
+                place.say(
+                    line or "", session_uid=session_uid, title=title, timeout=timeout
+                )
             )
         except SessionsRefused as refused:
             raise RuntimesRefused(refused.reason) from None

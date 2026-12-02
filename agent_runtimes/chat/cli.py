@@ -956,9 +956,9 @@ def _session_named(
             )
             raise typer.Exit(1)
         chosen = candidates[0]
-    refused = why_not("resume", chosen, signed_in=bool(token))
-    if refused:
-        print(f"{GREEN_DARK}[ERROR]{RESET} {refused}", file=sys.stderr)
+    why = why_not("resume", chosen, signed_in=bool(token))
+    if why:
+        print(f"{GREEN_DARK}[ERROR]{RESET} {why}", file=sys.stderr)
         raise typer.Exit(1)
     return chosen
 

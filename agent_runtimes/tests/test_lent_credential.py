@@ -32,8 +32,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from agent_runtimes.agents import principal
-from agent_runtimes.agents.principal import OWN_ROUTES_ONLY
 from agent_runtimes.agents.anonymous_shared import OwnRoutesOnly
+from agent_runtimes.agents.principal import OWN_ROUTES_ONLY
 from agent_runtimes.guardrails.shield_policy import policies_of
 from agent_runtimes.mcp import lent_stdio
 from agent_runtimes.routes import mcp_lent

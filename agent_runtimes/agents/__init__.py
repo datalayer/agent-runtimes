@@ -21,8 +21,8 @@ from agent_runtimes.agents.agent import (
     local_agent,
 )
 from agent_runtimes.agents.application import (
-    AgentspecHost,
     Agent,
+    AgentspecHost,
     load_agent_file,
 )
 from agent_runtimes.agents.enforcement import (

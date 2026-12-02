@@ -656,7 +656,7 @@ def test_a_langgraph_run_is_steps_and_its_tokens_the_answer(
     assert declared["search"]["does"] == ["read"]
     assert declared["search"]["description"].startswith("Search the web.")
 
-    async def scenario() -> Tuple[MemoryChannel, List[Dict[str, Any]]]:
+    async def scenario() -> Tuple[MemoryChannel, AgentRecorder]:
         host, channel, sent = hosted(app)
         session = await host.open()
         await host.message(session, "find x")
@@ -698,7 +698,7 @@ def test_a_langgraph_tool_its_rules_ask_of_runs_only_once_allowed(
     app = Agent(id="mailer", kind="chat", extends=AGENT)
     app.agent(graph, name="mailer", tools={"search": "read", "send_email": "send"})
 
-    async def scenario() -> Tuple[MemoryChannel, List[Dict[str, Any]], Any]:
+    async def scenario() -> Tuple[MemoryChannel, AgentRecorder, Any]:
         host, channel, sent = hosted(app)
         session = await host.open()
         channel.reply(answer)
@@ -967,7 +967,7 @@ def test_a_llamaindex_agent_run_is_steps_and_its_answer_given_whole(
     app.agent(agent, name="research", tools={"search": "read", "send_email": "send"})
     assert framework_of(agent) == "llamaindex-agent"
 
-    async def scenario() -> Tuple[MemoryChannel, List[Dict[str, Any]]]:
+    async def scenario() -> Tuple[MemoryChannel, AgentRecorder]:
         host, channel, sent = hosted(app)
         session = await host.open()
         await host.message(session, "find x")

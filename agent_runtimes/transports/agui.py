@@ -877,7 +877,10 @@ class AGUITransport(BaseTransport):
                         on_complete=on_complete,
                         **({"instructions": told} if told else {}),
                         **(
-                            {"conversation_store": held[0], "conversation_scope": held[1]}
+                            {
+                                "conversation_store": held[0],
+                                "conversation_scope": held[1],
+                            }
                             if held is not None
                             else {}
                         ),

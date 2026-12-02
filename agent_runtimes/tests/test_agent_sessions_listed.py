@@ -270,7 +270,9 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
         # and the title's column its 20 (a cut never ends on a space).
         assert sessions[1] == HEX
         # The long uid is cut in its middle, its start and its end kept.
-        assert sessions[2].startswith("scheduled-e63f8642-") and sessions[2].endswith("-20261111")
+        assert sessions[2].startswith("scheduled-e63f8642-") and sessions[2].endswith(
+            "-20261111"
+        )
         assert "…" in sessions[2] and len(sessions[2]) < len(SCHEDULED)
         assert len(agents[0]) >= 19 and len(titles[2]) >= 19
     if width >= 160:

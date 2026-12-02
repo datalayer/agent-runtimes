@@ -42,7 +42,11 @@ def test_a_blank_chat_is_a_spec_that_passes_the_instant_checks(tmp_path: Path) -
     assert written.files == ["app.yaml", "tests/test_app.py"]
     assert written.folder == tmp_path / "my-app"
     spec = _spec(written.folder)
-    assert (spec["id"], spec["kind"], spec["extends"]) == ("my-app", "chat", BLANK_AGENT)
+    assert (spec["id"], spec["kind"], spec["extends"]) == (
+        "my-app",
+        "chat",
+        BLANK_AGENT,
+    )
     assert validate_file(written.folder / "app.yaml").verdict == PASSES
 
 
@@ -108,8 +112,10 @@ def test_every_example_starts_an_application_under_the_new_id(
     tmp_path: Path, example: str, python: bool
 ) -> None:
     text = (catalogue() / f"{example}.yaml").read_text()
-    if python and not (catalogue() / example / "app.py").is_file() and (
-        '"""' in text or "\\" in text
+    if (
+        python
+        and not (catalogue() / example / "app.py").is_file()
+        and ('"""' in text or "\\" in text)
     ):
         # A spec whose words an app.py cannot hold as they are written.
         with pytest.raises(InitRefused, match="cannot be held in an app.py"):

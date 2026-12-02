@@ -60,11 +60,11 @@ from agent_runtimes.agents.composer import mode_choice, profile_choice, run_effe
 from agent_runtimes.agents.enforcement import AgentRuleBlockedError, sentence_of
 from agent_runtimes.agents.forms import form_defaults, form_fields, refused_by
 from agent_runtimes.agents.guards import AgentCheckBlockedError, AgentChecksCapability
+from agent_runtimes.agents.loading import agent_id_of
 from agent_runtimes.agents.record import INCLUDED_BY, AgentRecorder
 from agent_runtimes.agents.rules import Decision
 from agent_runtimes.agents.uploads import accepts
 from agent_runtimes.specs.ui import SurfaceComponents
-from agent_runtimes.agents.loading import agent_id_of
 from agent_runtimes.types import AgentSpec
 from agent_runtimes.utils.ulid import new_ulid
 
@@ -1641,7 +1641,9 @@ class Session:
         """
         call = rule_call(tool, arguments)
         if not await self._allowed(f"{call} — {sentence_of(decision)}"):
-            raise AgentRuleBlockedError(decision, f"You refused {call}: it was not run.")
+            raise AgentRuleBlockedError(
+                decision, f"You refused {call}: it was not run."
+            )
 
     async def _ask_check(
         self, tool: str, arguments: Dict[str, Any], sentence: str

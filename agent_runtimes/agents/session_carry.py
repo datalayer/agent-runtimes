@@ -108,6 +108,7 @@ class DefaultCarry:
             dropped["model"] = str(model)
         return Carried(carried=carried, dropped=dropped, said=said)
 
+
 #: The default policy.
 DEFAULT_CARRY = DefaultCarry()
 

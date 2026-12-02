@@ -94,7 +94,7 @@ def runtimes_url() -> str:
 
 
 def runtime_uid() -> str:
-    """This runtime's uid as the platform names it; ``""`` on a machine."""
+    """The uid of this runtime as the platform names it; ``""`` on a machine."""
     return (os.environ.get(RUNTIME_ID_VARIABLE) or "").strip()
 
 
@@ -117,7 +117,11 @@ def through_runtimes(caller: Any, bearer: str) -> bool:
 
 
 def _headers(bearer: str) -> Dict[str, str]:
-    return {"Authorization": bearer if bearer.lower().startswith("bearer ") else f"Bearer {bearer}"}
+    return {
+        "Authorization": bearer
+        if bearer.lower().startswith("bearer ")
+        else f"Bearer {bearer}"
+    }
 
 
 def opening_of(live: Any) -> Dict[str, Any]:
@@ -161,10 +165,16 @@ async def open_on_platform(live: Any, bearer: str) -> bool:
 
     body = opening_of(live)
     try:
-        async with httpx.AsyncClient(timeout=OPEN_TIMEOUT_SECONDS, transport=_TRANSPORT) as client:
-            answered = await client.post(runtimes_url() + SESSIONS_PATH, json=body, headers=_headers(bearer))
+        async with httpx.AsyncClient(
+            timeout=OPEN_TIMEOUT_SECONDS, transport=_TRANSPORT
+        ) as client:
+            answered = await client.post(
+                runtimes_url() + SESSIONS_PATH, json=body, headers=_headers(bearer)
+            )
     except Exception as error:  # noqa: BLE001 - said once; the session runs anyway
-        logger.warning("Session %s: the platform was not told it opened: %s", live.address, error)
+        logger.warning(
+            "Session %s: the platform was not told it opened: %s", live.address, error
+        )
         return False
     if answered.status_code >= 300:
         logger.warning(
@@ -185,12 +195,18 @@ async def send_report(session_uid: str, bearer: str, **changes: Any) -> bool:
     import httpx
 
     try:
-        async with httpx.AsyncClient(timeout=REPORT_TIMEOUT_SECONDS, transport=_TRANSPORT) as client:
+        async with httpx.AsyncClient(
+            timeout=REPORT_TIMEOUT_SECONDS, transport=_TRANSPORT
+        ) as client:
             answered = await client.patch(
-                f"{runtimes_url()}{SESSIONS_PATH}/{session_uid}", json=dict(changes), headers=_headers(bearer)
+                f"{runtimes_url()}{SESSIONS_PATH}/{session_uid}",
+                json=dict(changes),
+                headers=_headers(bearer),
             )
     except Exception as error:  # noqa: BLE001 - said once; a session never waits on a report
-        logger.warning("Session %s: the platform was not told %s: %s", session_uid, changes, error)
+        logger.warning(
+            "Session %s: the platform was not told %s: %s", session_uid, changes, error
+        )
         return False
     if answered.status_code >= 300:
         logger.warning(
@@ -234,14 +250,18 @@ async def end_on_platform(session_uid: str, bearer: str, why: str) -> Tuple[int,
     import httpx
 
     try:
-        async with httpx.AsyncClient(timeout=END_TIMEOUT_SECONDS, transport=_TRANSPORT) as client:
+        async with httpx.AsyncClient(
+            timeout=END_TIMEOUT_SECONDS, transport=_TRANSPORT
+        ) as client:
             answered = await client.patch(
                 f"{runtimes_url()}{SESSIONS_PATH}/{session_uid}",
                 json={"state": "ended", "why": why},
                 headers=_headers(bearer),
             )
     except Exception as error:  # noqa: BLE001 - one sentence to the person
-        raise PlatformUnreachable(f"The platform did not answer the end of session {session_uid}: {error}") from None
+        raise PlatformUnreachable(
+            f"The platform did not answer the end of session {session_uid}: {error}"
+        ) from None
     try:
         body: Any = answered.json() if answered.content else {}
     except ValueError:
@@ -253,7 +273,9 @@ async def settled() -> None:
     """Wait for the reports in flight on this loop (a test, a runtime stopping)."""
     loop = asyncio.get_running_loop()
     ours = [task for task in _REPORTING if task.get_loop() is loop]
-    _REPORTING.difference_update(task for task in _REPORTING if task.get_loop() is not loop)
+    _REPORTING.difference_update(
+        task for task in _REPORTING if task.get_loop() is not loop
+    )
     if ours:
         await asyncio.gather(*ours, return_exceptions=True)
 

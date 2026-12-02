@@ -180,9 +180,7 @@ def test_on_a_persons_machine_with_a_key_mem0_remembers_on_datalayer(monkeypatch
 def test_on_a_datalayer_pod_or_without_a_key_mem0_stays(monkeypatch):
     monkeypatch.setenv("DATALAYER_API_KEY", "ada-key")
     monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
-    pod = registry.create_memory_backend(
-        "mem0", user_id="ada", agent_id="marketer"
-    )
+    pod = registry.create_memory_backend("mem0", user_id="ada", agent_id="marketer")
     assert not isinstance(pod, DatalayerMemory)
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST")
     monkeypatch.delenv("DATALAYER_API_KEY")

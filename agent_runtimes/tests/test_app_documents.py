@@ -181,7 +181,9 @@ async def test_its_agent_calls_the_search_without_asking_and_cites_from_it() -> 
         FunctionModel(model),
         capabilities=[
             rules,
-            AgentDocumentsCapability(app=desk(), agentspec_uid="app-1", search=searched),
+            AgentDocumentsCapability(
+                app=desk(), agentspec_uid="app-1", search=searched
+            ),
         ],
     )
     result = await agent.run("How long do I have to return it?")
@@ -195,7 +197,9 @@ def test_a_local_agent_is_given_it_too_and_nothing_was_read_for_it() -> None:
     assert any(isinstance(capability, AgentDocumentsCapability) for capability in given)
     assert not any(
         isinstance(capability, AgentDocumentsCapability)
-        for capability in app_capabilities(desk([]), recorder=AgentRecorder(app=desk([])))
+        for capability in app_capabilities(
+            desk([]), recorder=AgentRecorder(app=desk([]))
+        )
     )
 
 
@@ -238,7 +242,8 @@ async def test_on_a_deployment_it_searches_as_its_principal(
     request = contents[0]
     assert request.headers["Authorization"] == "Bearer principal-token"
     assert (
-        request.url.raw_path.split(b"?")[0] == b"/api/contents/v1/agents/app%201/passages"
+        request.url.raw_path.split(b"?")[0]
+        == b"/api/contents/v1/agents/app%201/passages"
     )
     assert request.url.params.get_list("path") == [RETURNS, PLANS]
     assert request.url.params["q"] == "How long?" and request.url.params["rows"] == "6"

@@ -1284,7 +1284,9 @@ class StartSessionRequest(BaseModel):
     profile: str = Field(
         "", description="The profile it is with (P-20); the first when unsaid"
     )
-    session_uid: str = Field("", description="Its uid (a ULID), when the caller names it")
+    session_uid: str = Field(
+        "", description="Its uid (a ULID), when the caller names it"
+    )
     title: str = Field("", description="Its title, when the caller gives one")
     woken_by: Dict[str, Any] = Field(
         default_factory=dict, description="What woke it, when nobody opened it (R-14)"
@@ -1729,7 +1731,9 @@ async def _caller_of(agent_id: str, request: Request) -> Authorized:
     return authorized
 
 
-async def _held_by(agent_uid: str, uid: str, request: Request) -> Tuple[Any, str, Caller]:
+async def _held_by(
+    agent_uid: str, uid: str, request: Request
+) -> Tuple[Any, str, Caller]:
     """A session of this runtime its caller may drive, under the agent the
     address names, the caller's token and who they are; anybody else's is
     not said to exist.
@@ -2062,7 +2066,9 @@ async def list_sessions(
 
 
 @router.get("/{agent_uid}/sessions/{session_uid}")
-async def get_session(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+async def get_session(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
     """One session's details: as this runtime holds it, or as its store keeps it."""
     from agent_runtimes.agents.sessions import scope_for, session_of
     from agent_runtimes.sessions import SessionsRefused
@@ -2119,7 +2125,9 @@ async def rename_session(
 
 
 @router.delete("/{agent_uid}/sessions/{session_uid}")
-async def delete_session(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+async def delete_session(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
     """End a session and delete it for good, answering its conversation
     exported (the same JSON as ``GET …/conversation``): whoever ends a
     session gets its conversation in one call, and nothing of it stays here.
@@ -2166,7 +2174,9 @@ class ForkRequest(BaseModel):
     """Where to cut a fork, and what to call it."""
 
     at: Optional[int] = Field(
-        None, ge=0, description="How many of its messages the fork keeps; all of them unsaid"
+        None,
+        ge=0,
+        description="How many of its messages the fork keeps; all of them unsaid",
     )
     title: str = Field("", description="The fork's title; the source's unsaid")
 
@@ -2241,7 +2251,9 @@ async def fork_session(
 
 
 @router.get("/{agent_uid}/sessions/{session_uid}/conversation")
-async def export_conversation(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+async def export_conversation(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
     """Export a session's conversation whole: its address, details,
     revision, messages (`ModelMessagesTypeAdapter`'s JSON) and usage.
     """
@@ -2263,7 +2275,9 @@ async def export_conversation(agent_uid: str, session_uid: str, request: Request
         try:
             await live._sync()
             await run_hooks(
-                "export", live, {"by": caller.uid, "messages": len(live.history.messages)}
+                "export",
+                live,
+                {"by": caller.uid, "messages": len(live.history.messages)},
             )
         except SessionRefused as refused:
             raise _refused(refused) from None
@@ -2433,7 +2447,9 @@ async def swap_agent(
 
 
 @router.get("/{agent_uid}/sessions/{session_uid}/messages")
-async def session_thread(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+async def session_thread(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
     """What a session's conversation holds, as AG-UI messages: what a page
     that reloaded draws again, for the caller that opened it — an embed's
     visit, with a token renewed for it. A session this runtime
@@ -2526,7 +2542,9 @@ async def session_page(
 
 
 @router.get("/{agent_uid}/sessions/{session_uid}/rules")
-async def session_rules_in_force(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+async def session_rules_in_force(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
     """What decides this session now: the policies in force,
     strictest first — the organization's from IAM, the agent's, the
     session's — and the rules the person added to it; ``unavailable`` the
@@ -2582,7 +2600,9 @@ async def session_settings(
 
 
 @router.get("/{agent_uid}/sessions/{session_uid}/switches")
-async def session_switches(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+async def session_switches(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
     """What the conversation switched of its agent's MCP tools and skills.
 
     Only what it switched: the rest is as the agent has it. Read by whoever
@@ -2722,7 +2742,9 @@ async def session_audio(
 
 
 @router.post("/{agent_uid}/sessions/{session_uid}/interrupt")
-async def interrupt_session(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+async def interrupt_session(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
     """The person spoke over the agent: what runs is
     cancelled, a client reading the turn told (``voice.interrupted``), its
     code's ``@app.interrupted`` run. Unlike Stop, it stays open for what is
@@ -2865,7 +2887,9 @@ async def session_ui(websocket: WebSocket) -> None:
 
 
 @router.post("/{agent_uid}/sessions/{session_uid}/stop")
-async def stop_session(agent_uid: str, session_uid: str, request: Request) -> Dict[str, Any]:
+async def stop_session(
+    agent_uid: str, session_uid: str, request: Request
+) -> Dict[str, Any]:
     """Stop a session: what runs is cancelled; it is ``paused`` until resumed,
     and what its conversation holds is given to its agent's memory first,
     when it has one (``remembered``). A paused one answers 409. On a cloud
@@ -3073,7 +3097,9 @@ async def session_agui(agent: str, request: Request) -> Any:
             raise SessionRefused(404, f"No session {thread} of {agent} is held here.")
         else:
             live.acts_as = await _acts_as(instance, authorized.caller, bearer, app)
-        return _stream(live.run_agui(body, agent_props=agent_props or {}, bearer=bearer))
+        return _stream(
+            live.run_agui(body, agent_props=agent_props or {}, bearer=bearer)
+        )
     except SessionRefused as refused:
         raise _refused(refused) from None
 

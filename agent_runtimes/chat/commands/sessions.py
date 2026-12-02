@@ -66,7 +66,11 @@ async def _switch(tux: "CliTux", named: str) -> None:
         _said(
             tux,
             f"This prompt is on session {now} now"
-            + (f"; {was} is left as it is: `/sessions {was}` comes back to it." if was else "."),
+            + (
+                f"; {was} is left as it is: `/sessions {was}` comes back to it."
+                if was
+                else "."
+            ),
         )
 
 
@@ -85,7 +89,9 @@ async def _list(tux: "CliTux") -> None:
     _said(tux, " ".join(MANAGED), style="dim")
     listed = session_of(tux)
     if listed is not None:
-        listed.extras["listed_sessions"] = [str(s.get("address") or "") for s in sessions]
+        listed.extras["listed_sessions"] = [
+            str(s.get("address") or "") for s in sessions
+        ]
     now = current_uid(tux)
     for number, session in enumerate(sessions, 1):
         sid = session.get("uid") or session.get("session_uid")
@@ -141,7 +147,9 @@ async def _rename(tux: "CliTux", uid: str, title: str) -> None:
     except (RuntimeError, OSError) as refused:
         tux.console.print(f"[red]{refused}[/red]")
         return
-    _said(tux, f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}")
+    _said(
+        tux, f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}"
+    )
 
 
 async def _export(tux: "CliTux", uid: str, file: str = "") -> Optional[Path]:

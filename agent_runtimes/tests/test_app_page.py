@@ -15,8 +15,8 @@ import pytest
 from rich.console import Console
 
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
+    AgentspecHost,
     MemoryChannel,
     PageShown,
     Session,

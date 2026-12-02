@@ -145,7 +145,10 @@ def test_heard_on_the_machine_when_the_model_is_here_else_on_the_servers(
         return Answer(200, {"text": " Open the notebook. ", "language": "en"})
 
     hearing = voice.Hearing(
-        models_dir=tmp_path, token="t0k", ai_agents_url="https://run1.example/", post=post
+        models_dir=tmp_path,
+        token="t0k",
+        ai_agents_url="https://run1.example/",
+        post=post,
     )
     heard = hearing.hear(b"\x10\x00" * voice.RATE, "en-US")
     assert heard == voice.Heard(

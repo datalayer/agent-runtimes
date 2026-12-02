@@ -27,9 +27,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from agent_runtimes.app import create_app
 from agent_runtimes.agents import callers, principal
 from agent_runtimes.agents.callers import POD_SECRET_HEADER, proves_the_runtime
+from agent_runtimes.app import create_app
 
 OUTSIDE = ("203.0.113.9", 50000)
 POD = ("127.0.0.1", 50000)

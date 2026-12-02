@@ -30,9 +30,9 @@ from pydantic_ai import Agent as PydanticAgent
 from pydantic_ai.models.test import TestModel
 
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
     AgentRuleBlockedError,
+    AgentspecHost,
     ChoiceQuestion,
     MemoryChannel,
     Session,

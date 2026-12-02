@@ -44,7 +44,7 @@ EXAMPLE_FOLDERS = (
     ROOT / "examples" / "shield",
     ROOT / "examples" / "sessions",
     ROOT / "examples" / "plugins",
-    ROOT / "examples" / "python-applications",
+    ROOT / "examples" / "python-agents",
 )
 README_RUNS = re.compile(r"python (?P<script>[\w-]+\.py)")
 

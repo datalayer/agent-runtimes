@@ -911,7 +911,8 @@ class AgentRulesCapability(AbstractCapability[Any]):
         args: dict[str, Any],
     ) -> dict[str, Any]:
         """The call decided and, when it is let run, its arguments; raised
-        when it is not."""
+        when it is not.
+        """
         enforced = self.decide(call.tool_name, args)
         decision = enforced.decision
         # Asked by a personal agent through the company service: a declared operation is proposed rather than made, and made

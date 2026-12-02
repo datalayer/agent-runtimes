@@ -27,7 +27,7 @@ from reactor import (
     hookimpl,
 )
 
-from agent_runtimes.agents import AgentspecHost, Agent, MemoryChannel, Session
+from agent_runtimes.agents import Agent, AgentspecHost, MemoryChannel, Session
 from agent_runtimes.agents.own import CommandTool
 from agent_runtimes.agents.plugins import AgentPlugin, find_app
 from agent_runtimes.agents.record import AgentRecorder

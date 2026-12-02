@@ -46,7 +46,7 @@ from agent_runtimes.agents.loading import AgentNotRunnable
 from agent_runtimes.agents.plugins import rules_for
 from agent_runtimes.agents.record import AgentRecordCapability, AgentRecorder
 from agent_runtimes.agents.today import today_instruction
-from agent_runtimes.types import Agentspec, AgentSpec
+from agent_runtimes.types import AgentSpec, Agentspec
 
 #: How a host builds the agent an agent runs, from its spec.
 AgentFactory = Callable[[AgentSpec], Agent]
@@ -360,9 +360,8 @@ def browser_agent(
 def _agent_from_spec(
     app: AgentSpec, organization: Optional[OrganizationFrames], *, as_browser: bool
 ) -> Agent:
-    from agent_runtimes.models.models import resolve_model_for_inference_provider
-
     from agent_runtimes.agents.loading import agent_id_of
+    from agent_runtimes.models.models import resolve_model_for_inference_provider
 
     run_view = agent_id_of(app)
     spec = _agent_spec(run_view) if run_view else None
@@ -391,7 +390,10 @@ def _agent_from_spec(
         # contexts, then what it says over that prompt.
         parts = [spec.system_prompt or "", frames, app.system_prompt_append]
     else:
-        parts = [app.system_prompt or (spec.system_prompt if spec else "") or "", frames]
+        parts = [
+            app.system_prompt or (spec.system_prompt if spec else "") or "",
+            frames,
+        ]
     instructions = "\n\n".join(part for part in parts if part)
     provider = spec.inference_provider if spec is not None else None
     return Agent(

@@ -229,13 +229,18 @@ class TestSubagentRefs:
 class TestAParentIsAppliedOverAChildsFragments:
     """Fragments first, the parent second: its markers reach what they brought."""
 
-    FRAGMENTS = {"f": {"id": "f", "backend_tools": ["fragment-tool:0.0.1", "shared:0.0.1"]}}
+    FRAGMENTS = {
+        "f": {"id": "f", "backend_tools": ["fragment-tool:0.0.1", "shared:0.0.1"]}
+    }
 
     def test_a_parent_that_replaces_a_list_replaces_what_a_fragment_brought(
         self,
     ) -> None:
         specs = {
-            "parent": {"id": "parent", "backend_tools": ["!replace", "parent-tool:0.0.1"]},
+            "parent": {
+                "id": "parent",
+                "backend_tools": ["!replace", "parent-tool:0.0.1"],
+            },
             "child": {"id": "child", "extends": "parent", "includes": ["f"]},
         }
         resolved = resolve_spec(specs["child"], specs, self.FRAGMENTS)
@@ -271,4 +276,8 @@ class TestAParentIsAppliedOverAChildsFragments:
             "child": {"id": "child", "extends": "parent", "includes": ["f"]},
         }
         resolved = resolve_spec(specs["child"], specs, self.FRAGMENTS)
-        assert resolved["backend_tools"] == ["fragment-tool:0.0.1", "shared:0.0.1", "p:0.0.1"]
+        assert resolved["backend_tools"] == [
+            "fragment-tool:0.0.1",
+            "shared:0.0.1",
+            "p:0.0.1",
+        ]

@@ -266,7 +266,9 @@ class SessionsCapability(AbstractCapability[Any]):
 
     # --- what is kept -------------------------------------------------------------
 
-    async def _record(self, session_uid: str, scope: Optional[str]) -> ConversationRecord:
+    async def _record(
+        self, session_uid: str, scope: Optional[str]
+    ) -> ConversationRecord:
         record = await self.store.read_record(session_uid)
         if record is None or (scope is not None and record.scope != scope):
             raise SessionsRefused(
@@ -274,7 +276,9 @@ class SessionsCapability(AbstractCapability[Any]):
             )
         return record
 
-    async def get(self, address_or_uid: str, *, scope: Optional[str] = None) -> SessionInfo:
+    async def get(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> SessionInfo:
         """One session's details.
 
         Raises
@@ -285,7 +289,9 @@ class SessionsCapability(AbstractCapability[Any]):
         uid = self.session_uid_of(address_or_uid)
         return SessionInfo.of(self.agent_uid, await self._record(uid, scope))
 
-    async def find(self, address_or_uid: str, *, scope: Optional[str] = None) -> Optional[SessionInfo]:
+    async def find(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> Optional[SessionInfo]:
         """One session's details, or ``None`` when it is not kept here."""
         try:
             return await self.get(address_or_uid, scope=scope)
@@ -352,7 +358,8 @@ class SessionsCapability(AbstractCapability[Any]):
             await self.store.save(Conversation(conversation_id=uid), scope=scope)
         except ConversationConflict:
             raise SessionsRefused(
-                409, f"Session {self.address_of(uid)} is kept already: a new session is a new uid."
+                409,
+                f"Session {self.address_of(uid)} is kept already: a new session is a new uid.",
             ) from None
         record = await self.store.update(uid, title=title or None, metadata=metadata)
         return SessionInfo.of(self.agent_uid, record)
@@ -371,7 +378,9 @@ class SessionsCapability(AbstractCapability[Any]):
         await self._record(uid, scope)
         loaded = await self.store.load(uid, scope=scope)
         if loaded is None:
-            raise SessionsRefused(404, f"No session {self.address_of(uid)} is kept here.")
+            raise SessionsRefused(
+                404, f"No session {self.address_of(uid)} is kept here."
+            )
         return loaded
 
     async def save(
@@ -386,12 +395,18 @@ class SessionsCapability(AbstractCapability[Any]):
             409 when the session was saved by somebody else meanwhile, so this
             save would lose their turn: load it again before saving.
         """
-        whole = conversation.conversation if hasattr(conversation, "all_messages") else conversation
+        whole = (
+            conversation.conversation
+            if hasattr(conversation, "all_messages")
+            else conversation
+        )
         uid = whole.conversation_id
         try:
             await self.store.save(conversation, scope=scope)
         except ConversationConflict as conflict:
-            raise _conflict(conflict, f"Session {self.address_of(uid)} was not saved") from None
+            raise _conflict(
+                conflict, f"Session {self.address_of(uid)} was not saved"
+            ) from None
         return await self.touch(uid, turns=turns_of(whole.messages))
 
     async def touch(self, session_uid: str, **changes: Any) -> SessionInfo:
@@ -464,7 +479,9 @@ class SessionsCapability(AbstractCapability[Any]):
             raise SessionsRefused(404, str(refused)) from None
         return SessionInfo.of(self.agent_uid, record)
 
-    async def delete(self, address_or_uid: str, *, scope: Optional[str] = None) -> Dict[str, Any]:
+    async def delete(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> Dict[str, Any]:
         """Delete a session for good, answering its export: whoever ends a
         session gets its conversation in the same call.
         """
@@ -495,7 +512,9 @@ class SessionsCapability(AbstractCapability[Any]):
                 uid, at=at, new_conversation_id=forked_uid, source_scope=scope
             )
         except ConversationConflict as conflict:
-            raise _conflict(conflict, f"Session {self.address_of(uid)} was not forked") from None
+            raise _conflict(
+                conflict, f"Session {self.address_of(uid)} was not forked"
+            ) from None
         except UserError as wrong:
             raise SessionsRefused(422, str(wrong)) from None
         now = now_iso()
@@ -515,7 +534,9 @@ class SessionsCapability(AbstractCapability[Any]):
         )
         return SessionInfo.of(self.agent_uid, record)
 
-    async def export(self, address_or_uid: str, *, scope: Optional[str] = None) -> Dict[str, Any]:
+    async def export(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> Dict[str, Any]:
         """A session whole, as JSON: its address, details, revision, messages
         (`ModelMessagesTypeAdapter`'s shape) and usage. What a pause writes
         down, a transfer carries and an import reads.
@@ -570,7 +591,9 @@ class SessionsCapability(AbstractCapability[Any]):
         except SessionsRefused:
             raise
         except Exception as wrong:  # noqa: BLE001 - said: the file is untrusted data
-            raise SessionsRefused(422, f"The export is not a session's: {wrong}") from None
+            raise SessionsRefused(
+                422, f"The export is not a session's: {wrong}"
+            ) from None
         details = dict(exported.get("details") or {})
         owner = scope if scope is not None else str(details.pop("scope", "") or "")
         title = check_title(str(details.pop("title", "") or ""))
@@ -591,7 +614,9 @@ class SessionsCapability(AbstractCapability[Any]):
         try:
             await self.store.save(conversation, scope=owner)
         except ConversationConflict as conflict:
-            raise _conflict(conflict, f"Session {self.address_of(uid)} was not imported") from None
+            raise _conflict(
+                conflict, f"Session {self.address_of(uid)} was not imported"
+            ) from None
         now = now_iso()
         metadata = {
             **details,

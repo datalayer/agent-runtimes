@@ -13,8 +13,8 @@ from pydantic_ai import Agent as PydanticAgent
 from typer.testing import CliRunner
 
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
+    AgentspecHost,
     Conversation,
     MemoryChannel,
     Session,
@@ -313,7 +313,9 @@ async def test_an_answer_its_check_refuses_is_asked_again_and_recorded() -> None
 async def test_a_tool_call_its_check_refuses_is_stopped() -> None:
     app = desk()
     app.rule("Refund an order", applies_to="refund", behaviour="do_it")
-    host, _, recorder = hosted(app, ("refund", {"number": "42", "amount": 500}), "Done.")
+    host, _, recorder = hosted(
+        app, ("refund", {"number": "42", "amount": 500}), "Done."
+    )
     session = await host.open()
     with pytest.raises(
         AgentCheckBlockedError, match="The check small_refunds refused it."

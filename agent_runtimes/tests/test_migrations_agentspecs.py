@@ -10,7 +10,13 @@ from pathlib import Path
 
 import pytest
 import yaml
-from agentspecs.agents import agent_problems, dump_agent, get_agent, parse_agent, resolve_agent
+from agentspecs.agents import (
+    agent_problems,
+    dump_agent,
+    get_agent,
+    parse_agent,
+    resolve_agent,
+)
 
 from agent_runtimes.migrations.agentspecs import (
     MigrationError,
@@ -29,7 +35,12 @@ APP = {
     "agent": "data-analyst:0.0.1",
     "instructions": "Answer from the handbook only.",
     "connections": [
-        {"server": "tavily:0.0.1", "access": "read", "as": "owner", "only": ["tavily_search"]},
+        {
+            "server": "tavily:0.0.1",
+            "access": "read",
+            "as": "owner",
+            "only": ["tavily_search"],
+        },
         {"server": "github:0.0.1", "access": "read", "optional": True},
     ],
     "tools": [
@@ -49,7 +60,11 @@ APP = {
         ],
         "voice": {"enabled": True},
         "profiles": [
-            {"id": "a", "label": "A", "starters": [{"label": "Go", "message": "Go on"}]},
+            {
+                "id": "a",
+                "label": "A",
+                "starters": [{"label": "Go", "message": "Go on"}],
+            },
             {"id": "b", "label": "B"},
         ],
         "translations": {
@@ -72,19 +87,29 @@ def test_every_field_is_said_as_the_agent_says_it() -> None:
     assert migrated["system_prompt_append"] == "Answer from the handbook only."
     assert migrated["mcp_servers"] == [
         "!replace",
-        {"server": "tavily:0.0.1", "access": "read", "as": "owner", "only": ["tavily_search"]},
+        {
+            "server": "tavily:0.0.1",
+            "access": "read",
+            "as": "owner",
+            "only": ["tavily_search"],
+        },
         {"server": "github:0.0.1", "access": "read"},
     ]
     assert migrated["optional"] == {"mcp_servers": ["github"]}
     assert migrated["code_tools"][0]["name"] == "lookup_order"
-    assert migrated["evals"] == {"ready_at": 0.9, "cases": [{"ask": "Hello?", "expect": "It greets."}]}
+    assert migrated["evals"] == {
+        "ready_at": 0.9,
+        "cases": [{"ask": "Hello?", "expect": "It greets."}],
+    }
     assert migrated["welcome_message"] == "Hello!"
     assert migrated["suggestions"] == [
         {"text": "What does it cost?", "summary": "Pricing", "category": "Sales"},
         {"text": "Hello"},
     ]
     assert migrated["voice"] == {"enabled": True}
-    assert migrated["interface"]["profiles"][0]["suggestions"] == [{"text": "Go on", "summary": "Go"}]
+    assert migrated["interface"]["profiles"][0]["suggestions"] == [
+        {"text": "Go on", "summary": "Go"}
+    ]
     assert migrated["interface"]["translations"]["fr"] == {
         "welcome_message": "Bonjour !",
         "suggestions": {"Pricing": {"summary": "Tarifs", "text": "Combien ?"}},
@@ -102,7 +127,10 @@ def test_what_it_writes_is_an_agent_agentspecs_runs() -> None:
     agent = resolve_agent(parse_agent(migrate_spec(APP)))
     assert agent_problems(agent) == []
     # It reaches what it named, and nothing the agent it extends would bring.
-    assert [connection.server for connection in agent.mcp_servers] == ["tavily:0.0.1", "github:0.0.1"]
+    assert [connection.server for connection in agent.mcp_servers] == [
+        "tavily:0.0.1",
+        "github:0.0.1",
+    ]
     assert agent.system_prompt.endswith("Answer from the handbook only.")
 
 
@@ -130,7 +158,9 @@ def test_one_that_named_no_connections_reaches_none_of_what_it_extends() -> None
 
 
 def test_a_cogs_application_extends_its_agent_with_the_cogs_frames() -> None:
-    migrated = migrate_spec({**APP, "agent": "cog-crawler:0.0.1", "context": ["sales-pipeline:0.0.1"]})
+    migrated = migrate_spec(
+        {**APP, "agent": "cog-crawler:0.0.1", "context": ["sales-pipeline:0.0.1"]}
+    )
     assert migrated["extends"] == "crawler:0.0.1"
     assert migrated["context"] == ["web-research:0.0.1", "sales-pipeline:0.0.1"]
 
@@ -141,7 +171,9 @@ def test_a_renamed_application_takes_its_agent_id() -> None:
 
 
 def test_a_folded_application_is_its_agent_as_the_catalogue_says_it() -> None:
-    migrated = migrate_spec({**APP, "id": "change-detection", "agent": "change-detection:0.0.1"})
+    migrated = migrate_spec(
+        {**APP, "id": "change-detection", "agent": "change-detection:0.0.1"}
+    )
     assert migrated == dump_agent(get_agent("change-detection"))
 
 
@@ -160,7 +192,9 @@ def test_the_text_keeps_its_format() -> None:
     assert as_yaml == as_json == migrate_spec(APP)
 
 
-def test_the_command_rewrites_files_in_place(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_command_rewrites_files_in_place(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     spec = tmp_path / "app.yaml"
     spec.write_text(yaml.safe_dump(APP))
     broken = tmp_path / "team.json"

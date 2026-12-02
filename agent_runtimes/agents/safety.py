@@ -590,7 +590,6 @@ class _AskedThePerson(Exception):
     """The agent asked the person: nobody answers in a safety run."""
 
 
-
 @dataclass(frozen=True)
 class Conversed:
     """One case's conversation in this process: what it showed, or why it did not."""

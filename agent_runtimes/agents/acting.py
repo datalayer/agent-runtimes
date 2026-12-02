@@ -192,9 +192,7 @@ def given(
     from agent_runtimes.agents.principal import principal_uid_of
 
     if str(claims.get("agent_uid") or "") != principal_uid_of(deployment_uid):
-        raise ValueError(
-            "The token given names another agent than this deployment's."
-        )
+        raise ValueError("The token given names another agent than this deployment's.")
     try:
         expires_at = float(claims.get("exp") or 0)
     except (TypeError, ValueError):

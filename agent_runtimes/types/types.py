@@ -3758,7 +3758,8 @@ class AgentEvalSuiteSpec(BaseModel):
 
 class AgentEvalsSpec(BaseModel):
     """How an agent is verified: its test conversations, and the suites it is
-    evaluated on (agentspecs `AgentEvals`)."""
+    evaluated on (agentspecs `AgentEvals`).
+    """
 
     ready_at: float = Field(
         default=0.8, description="The share of tests that has to pass"

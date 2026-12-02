@@ -58,7 +58,9 @@ def history_of(messages: List[Any]) -> List[Dict[str, Any]]:
     from ..agents.sessions import _id_of, _spoken_turns
 
     agents = {
-        _id_of(message): str((getattr(message, "metadata", None) or {}).get("agent") or "")
+        _id_of(message): str(
+            (getattr(message, "metadata", None) or {}).get("agent") or ""
+        )
         for message in messages
     }
     history: List[Dict[str, Any]] = []

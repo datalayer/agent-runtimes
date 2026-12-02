@@ -12,7 +12,7 @@ whenever the key is there, left out without it, never refused.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, List
 
 import pytest
 
@@ -227,11 +227,16 @@ def test_an_agent_that_extends_the_crawler_leaves_tavily_out_without_the_key(
 
     from agent_runtimes.specs.agents import get_agent_spec
 
+    def servers_of(agent_id: str) -> List[str]:
+        found = get_agent_spec(agent_id)
+        assert found is not None
+        return [server.id for server in found.mcp_servers]
+
     dependent = next(
         agent_id
         for agent_id, raw in sorted(load_raw_agents().items())
         if str(raw.get("extends") or "").startswith("crawler:")
-        and "tavily" in [server.id for server in get_agent_spec(agent_id).mcp_servers]
+        and "tavily" in servers_of(agent_id)
     )
     spec = get_agent_spec(dependent)
     assert spec is not None

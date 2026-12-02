@@ -326,7 +326,8 @@ def load_specs(specs_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 def _const_name(spec: dict[str, Any]) -> str:
     """`web-research` 0.0.1 → `WEB_RESEARCH_AGENT_0_0_1`: apart from the run views'
-    `*_AGENTSPEC_*` and every other catalogue's names in the specs barrel."""
+    `*_AGENTSPEC_*` and every other catalogue's names in the specs barrel.
+    """
     base = spec["id"].upper().replace("-", "_").replace(".", "_")
     return f"{base}_AGENT" + version_suffix(spec["version"])
 
@@ -391,7 +392,12 @@ def generate_python_code(specs: list[dict[str, Any]], built: dict[str, str]) -> 
     ]
     for spec in specs:
         lines.extend(
-            [f"{_const_name(spec)} = AgentSpec.model_validate(", f"    {spec!r}", ")", ""]
+            [
+                f"{_const_name(spec)} = AgentSpec.model_validate(",
+                f"    {spec!r}",
+                ")",
+                "",
+            ]
         )
     lines.extend(
         [

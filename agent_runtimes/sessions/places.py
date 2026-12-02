@@ -181,7 +181,9 @@ class RuntimePlace(Place):
                 response = self.client.request("POST", f"{self.url}{path}", **request)
             else:
                 async with httpx.AsyncClient(timeout=timeout) as http:
-                    response = await http.request("POST", f"{self.url}{path}", **request)
+                    response = await http.request(
+                        "POST", f"{self.url}{path}", **request
+                    )
         except httpx.HTTPError as error:
             raise SessionsRefused(
                 503, f"The runtime at {self.base} did not answer: {error}"
@@ -191,7 +193,9 @@ class RuntimePlace(Place):
                 detail = response.json().get("detail")
             except ValueError:
                 detail = None
-            raise SessionsRefused(response.status_code, str(detail or response.text[:300]))
+            raise SessionsRefused(
+                response.status_code, str(detail or response.text[:300])
+            )
         return response.text
 
     @staticmethod
@@ -207,7 +211,10 @@ class RuntimePlace(Place):
             )
             if data:
                 event = json.loads(data)
-                if event.get("type") == "CUSTOM" and event.get("name") == "agent.session":
+                if (
+                    event.get("type") == "CUSTOM"
+                    and event.get("name") == "agent.session"
+                ):
                     return dict(event.get("value") or {})
         return None
 
@@ -215,7 +222,9 @@ class RuntimePlace(Place):
         # The opening streams: its first event says what the session is.
         said = self._session_said(await self._stream("", {"title": title}, 120.0))
         if said is None:
-            raise SessionsRefused(502, "The runtime opened the session but did not say it.")
+            raise SessionsRefused(
+                502, "The runtime opened the session but did not say it."
+            )
         return said
 
     async def say(
@@ -248,7 +257,9 @@ class RuntimePlace(Place):
         said_uid, result = session_result(streamed.splitlines())
         uid = session_uid or said_uid
         if not uid:
-            raise SessionsRefused(502, "The runtime answered the turn but named no session.")
+            raise SessionsRefused(
+                502, "The runtime answered the turn but named no session."
+            )
         return {
             "address": self.address_of(uid),
             "session_uid": uid,
@@ -305,7 +316,8 @@ def session_uid_of(address_or_uid: str, place: Place) -> str:
             address = parse_address(given)
             if address.agent_uid != place.agent_uid.upper():
                 raise SessionsRefused(
-                    404, f"Session {address} is not a session of agent {place.agent_uid}."
+                    404,
+                    f"Session {address} is not a session of agent {place.agent_uid}.",
                 )
             return address.session_uid
         return ulid_of(given, "A session's uid")

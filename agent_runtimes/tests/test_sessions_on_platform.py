@@ -58,11 +58,18 @@ class Runtimes:
         )
         if self.status:
             return httpx.Response(self.status, json={"detail": self.detail})
-        session_uid = request.url.path.rsplit("/", 1)[-1] if request.method == "PATCH" else body.get("session_uid")
+        session_uid = (
+            request.url.path.rsplit("/", 1)[-1]
+            if request.method == "PATCH"
+            else body.get("session_uid")
+        )
         answer = {"session_uid": session_uid, "state": body.get("state") or "open"}
         if body.get("state") == "ended":
             answer["conversation_kept"] = True
-        return httpx.Response(201 if request.method == "POST" else 200, json={"success": True, "session": answer})
+        return httpx.Response(
+            201 if request.method == "POST" else 200,
+            json={"success": True, "session": answer},
+        )
 
     def of(self, method: str) -> List[Dict[str, Any]]:
         return [c for c in self.calls if c["method"] == method]
@@ -81,9 +88,13 @@ def cloud(monkeypatch: pytest.MonkeyPatch, remote: TestClient) -> Iterator[Runti
         platform.use_platform_transport(None)
 
 
-def _opened(client: TestClient, session: str, person: str = "ada") -> List[Dict[str, Any]]:
+def _opened(
+    client: TestClient, session: str, person: str = "ada"
+) -> List[Dict[str, Any]]:
     return events_of(
-        client.post(S(), headers=as_(person), json={"session_uid": session, "opener": "Hello"})
+        client.post(
+            S(), headers=as_(person), json={"session_uid": session, "opener": "Hello"}
+        )
     )
 
 
@@ -96,9 +107,13 @@ def _soon(condition: Any, seconds: float = 2.0) -> None:
 
 
 def test_a_persons_opening_is_posted_to_runtimes_with_what_the_operator_wants(
-    runtime: Runtime, remote: TestClient, cloud: Runtimes  # noqa: F811
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "purpose": "test"})
+    runtime.make(
+        "notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "purpose": "test"}
+    )
     said = _opened(remote, uid("cloud-0001"))
     assert "RUN_FINISHED" in {e.get("type") for e in said}
     [opened] = cloud.of("POST")
@@ -120,10 +135,16 @@ def test_a_persons_opening_is_posted_to_runtimes_with_what_the_operator_wants(
 
 
 def test_the_operator_refusing_the_opening_is_one_warning_and_the_session_runs(
-    runtime: Runtime, remote: TestClient, cloud: Runtimes, caplog: pytest.LogCaptureFixture  # noqa: F811
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,
+    caplog: pytest.LogCaptureFixture,  # noqa: F811
 ) -> None:
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
-    cloud.status, cloud.detail = 422, "A session is opened for a person (owner.userUid)."
+    cloud.status, cloud.detail = (
+        422,
+        "A session is opened for a person (owner.userUid).",
+    )
     with caplog.at_level(logging.WARNING, logger="agent_runtimes.sessions.platform"):
         said = _opened(remote, uid("cloud-0002"))
     assert "RUN_FINISHED" in {e.get("type") for e in said}
@@ -133,7 +154,9 @@ def test_the_operator_refusing_the_opening_is_one_warning_and_the_session_runs(
 
 
 def test_a_persons_end_goes_through_runtimes_and_the_platforms_token_deletes_here(
-    runtime: Runtime, remote: TestClient, cloud: Runtimes  # noqa: F811
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
 ) -> None:
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     _opened(remote, uid("cloud-0003"))
@@ -144,7 +167,11 @@ def test_a_persons_end_goes_through_runtimes_and_the_platforms_token_deletes_her
     assert ended.status_code == 200, ended.text
     assert ended.json() == {
         "success": True,
-        "session": {"session_uid": uid("cloud-0003"), "state": "ended", "conversation_kept": True},
+        "session": {
+            "session_uid": uid("cloud-0003"),
+            "state": "ended",
+            "conversation_kept": True,
+        },
     }
     [patched] = cloud.calls
     assert patched["method"] == "PATCH"
@@ -154,7 +181,8 @@ def test_a_persons_end_goes_through_runtimes_and_the_platforms_token_deletes_her
     assert sessions.session_of(uid("cloud-0003")) is not None
     # The Operator, with the runtime's own token: deleted here, the export answered.
     exported = remote.delete(
-        f"{S()}/{uid('cloud-0003')}", headers={"Authorization": f"Bearer {runtime_token()}"}
+        f"{S()}/{uid('cloud-0003')}",
+        headers={"Authorization": f"Bearer {runtime_token()}"},
     )
     assert exported.status_code == 200, exported.text
     assert exported.json()["session_uid"] == uid("cloud-0003")
@@ -167,14 +195,22 @@ def test_a_persons_end_goes_through_runtimes_and_the_platforms_token_deletes_her
     remote.post(f"{S()}/{uid('cloud-0004')}/stop", headers=as_("ada"))
     sessions._SESSIONS.pop(uid("cloud-0004"))
     cloud.calls.clear()
-    assert remote.delete(f"{S()}/{uid('cloud-0004')}", headers=as_("bob")).status_code == 404
+    assert (
+        remote.delete(f"{S()}/{uid('cloud-0004')}", headers=as_("bob")).status_code
+        == 404
+    )
     assert cloud.calls == []
-    assert remote.delete(f"{S()}/{uid('cloud-0004')}", headers=as_("ada")).status_code == 200
+    assert (
+        remote.delete(f"{S()}/{uid('cloud-0004')}", headers=as_("ada")).status_code
+        == 200
+    )
     assert [c["body"]["state"] for c in cloud.calls] == ["ended"]
 
 
 def test_the_operators_refusal_of_an_end_is_answered_as_it_is(
-    runtime: Runtime, remote: TestClient, cloud: Runtimes  # noqa: F811
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
 ) -> None:
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     _opened(remote, uid("cloud-0005"))
@@ -184,38 +220,54 @@ def test_the_operators_refusal_of_an_end_is_answered_as_it_is(
     assert refused.json() == {"detail": cloud.detail}
     assert sessions.session_of(uid("cloud-0005")) is not None
     # Runtimes not answering at all: 502 in a sentence.
-    platform.use_platform_transport(httpx.MockTransport(lambda request: (_ for _ in ()).throw(httpx.ConnectError("down"))))
+    platform.use_platform_transport(
+        httpx.MockTransport(
+            lambda request: (_ for _ in ()).throw(httpx.ConnectError("down"))
+        )
+    )
     unreachable = remote.delete(f"{S()}/{uid('cloud-0005')}", headers=as_("ada"))
     assert unreachable.status_code == 502
     assert "did not answer the end of session" in unreachable.json()["detail"]
 
 
 def test_a_persons_pause_and_resume_are_reported_fire_and_forget(
-    runtime: Runtime, remote: TestClient, cloud: Runtimes  # noqa: F811
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,  # noqa: F811
 ) -> None:
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     _opened(remote, uid("cloud-0006"))
     cloud.calls.clear()
-    assert remote.post(f"{S()}/{uid('cloud-0006')}/stop", headers=as_("ada")).status_code == 200
+    assert (
+        remote.post(f"{S()}/{uid('cloud-0006')}/stop", headers=as_("ada")).status_code
+        == 200
+    )
     _soon(lambda: cloud.of("PATCH"))
     [paused] = cloud.of("PATCH")
     assert paused["path"] == f"{platform.SESSIONS_PATH}/{uid('cloud-0006')}"
     assert paused["authorization"] == "Bearer ada"
     assert paused["body"] == {"state": "paused", "why": "paused by its person"}
-    events_of(remote.post(f"{S()}/{uid('cloud-0006')}/resume", headers=as_("ada"), json={}))
+    events_of(
+        remote.post(f"{S()}/{uid('cloud-0006')}/resume", headers=as_("ada"), json={})
+    )
     _soon(lambda: len(cloud.of("PATCH")) == 2)
     assert cloud.of("PATCH")[1]["body"] == {"state": "open"}
     # Held again from the store: reported too.
     remote.post(f"{S()}/{uid('cloud-0006')}/stop", headers=as_("ada"))
     _soon(lambda: len(cloud.of("PATCH")) == 3)
     sessions._SESSIONS.pop(uid("cloud-0006"))
-    events_of(remote.post(f"{S()}/{uid('cloud-0006')}/resume", headers=as_("ada"), json={}))
+    events_of(
+        remote.post(f"{S()}/{uid('cloud-0006')}/resume", headers=as_("ada"), json={})
+    )
     _soon(lambda: len(cloud.of("PATCH")) == 4)
     assert cloud.of("PATCH")[3]["body"] == {"state": "open"}
 
 
 def test_a_local_runtime_tells_the_platform_nothing(
-    runtime: Runtime, remote: TestClient, cloud: Runtimes, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    runtime: Runtime,
+    remote: TestClient,
+    cloud: Runtimes,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: F811
 ) -> None:
     monkeypatch.delenv(platform.RUNTIME_ID_VARIABLE)
     assert not platform.on_platform()
@@ -223,5 +275,7 @@ def test_a_local_runtime_tells_the_platform_nothing(
     _opened(remote, uid("cloud-0007"))
     remote.post(f"{S()}/{uid('cloud-0007')}/stop", headers=as_("ada"))
     deleted = remote.delete(f"{S()}/{uid('cloud-0007')}", headers=as_("ada"))
-    assert deleted.status_code == 200 and deleted.json()["session_uid"] == uid("cloud-0007")
+    assert deleted.status_code == 200 and deleted.json()["session_uid"] == uid(
+        "cloud-0007"
+    )
     assert cloud.calls == []

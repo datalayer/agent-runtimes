@@ -3851,7 +3851,9 @@ def _get_agent_details(agent: Any, agent_id: str, info: Any) -> dict[str, Any]:
         "id": agent_id,
         # Its ULID: what its sessions are addressed under.
         "agent_uid": agent_uid_of(agent_id),
-        "agent_spec_id": str((_agentspecs.get(agent_id) or {}).get("agent_spec_id") or ""),
+        "agent_spec_id": str(
+            (_agentspecs.get(agent_id) or {}).get("agent_spec_id") or ""
+        ),
         "name": info.name,
         "description": info.description,
         "status": "running",

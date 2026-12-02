@@ -142,7 +142,9 @@ def as_listed(answer: Mapping[str, Any]) -> Dict[str, Any]:
     # Every session runs an agent (`runs.kind` agent): one naming its saved
     # agent spec (`agentspecUid`) is that spec's, the others the agent's own.
     spec = str(runs.get("agentSpecId") or "")
-    agentspec_uid = str(runs.get("agentspecUid") or "") or agentspec_uid_of_runtime_agent(spec)
+    agentspec_uid = str(
+        runs.get("agentspecUid") or ""
+    ) or agentspec_uid_of_runtime_agent(spec)
     kind = session_kind(agentspec_uid)
     last_activity = _moment(answer.get("last_activity_at"))
     agent_uid = str(answer.get("agent_uid") or answer.get("agentUid") or "")

@@ -36,14 +36,17 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent_runtimes.agents import principal
-from agent_runtimes.agents.enforcement import AgentRuleBlockedError, AgentRulesCapability
-from agent_runtimes.agents.principal import forget_runtime_proof, give_runtime_proof
-from agent_runtimes.agents.rules import Decision
 from agent_runtimes.agents.anonymous_shared import (
     OwnRoutesOnly,
     enter_visitor_run,
     leave_visitor_run,
 )
+from agent_runtimes.agents.enforcement import (
+    AgentRuleBlockedError,
+    AgentRulesCapability,
+)
+from agent_runtimes.agents.principal import forget_runtime_proof, give_runtime_proof
+from agent_runtimes.agents.rules import Decision
 from agent_runtimes.routes import mcp_proxy
 from agent_runtimes.types import AgentSpec
 

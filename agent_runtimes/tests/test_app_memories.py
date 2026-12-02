@@ -241,7 +241,9 @@ def test_it_remembers_each_person_apart_and_never_a_visitor_as_its_owner(
         NOT_SIGNED_IN,
     )
     assert _in_a_turn_opened_by(Caller(kind="person", uid="")) == ("", NOT_SIGNED_IN)
-    assert _in_a_turn_opened_by(Caller(kind="embed", uid="ada", agentspec_uid="app-1")) == (
+    assert _in_a_turn_opened_by(
+        Caller(kind="embed", uid="ada", agentspec_uid="app-1")
+    ) == (
         "",
         EMBEDDED,
     )
@@ -601,7 +603,9 @@ def test_a_visitor_nobody_knows_has_nothing_remembered_nor_read(
         NOT_SIGNED_IN,
         NOT_SIGNED_IN,
     )
-    assert asyncio.run(turn(Caller(kind="embed", uid="ada", agentspec_uid="app-1"))) == (
+    assert asyncio.run(
+        turn(Caller(kind="embed", uid="ada", agentspec_uid="app-1"))
+    ) == (
         EMBEDDED,
         EMBEDDED,
     )

@@ -107,7 +107,12 @@ def cells_of_session(
     locality = str(session.get("locality") or "")
     return [
         str(number),
-        str(session.get("address") or session.get("uid") or session.get("session_uid") or ""),
+        str(
+            session.get("address")
+            or session.get("uid")
+            or session.get("session_uid")
+            or ""
+        ),
         f"{state}, {locality}" if locality else state,
         session_kind_label(session.get("kind") or "agent"),
         _one_line(str(session.get("agent") or session.get("agent_spec_id") or "")),
@@ -205,6 +210,7 @@ def table_lines(
         titles = [row[COLUMNS.index("Title")] for row in rows]
         floor = max(TITLE_MIN, len(NO_TITLE) if NO_TITLE in titles else 0)
         floor = min(floor, widths[-1])
+
         def overflows() -> bool:
             return sum(widths) + 3 * (len(names) - 1) + 4 > width
 

@@ -101,12 +101,19 @@ def test_the_create_needs_a_name_and_an_agent_made_already_takes_the_recorded_ui
         ]
         assert agent["agent_uid"] == recorded
         # Asked again with the same ULID: answered as it is.
-        assert _create(local, "contract-rekey", agent_uid=recorded).json()["agent_uid"] == recorded
+        assert (
+            _create(local, "contract-rekey", agent_uid=recorded).json()["agent_uid"]
+            == recorded
+        )
         # Not a ULID: 422; no ULID named: the conflict it always was.
-        assert _create(local, "contract-rekey", agent_uid="not-a-ulid").status_code == 422
+        assert (
+            _create(local, "contract-rekey", agent_uid="not-a-ulid").status_code == 422
+        )
         assert _create(local, "contract-rekey").status_code == 409
         # Holding a session, its addresses are in use: 409.
-        asyncio.run(sessions_of("contract-rekey").open(scope="ada"))
+        rekeyed = sessions_of("contract-rekey")
+        assert rekeyed is not None
+        asyncio.run(rekeyed.open(scope="ada"))
         assert _create(local, "contract-rekey", agent_uid=new_ulid()).status_code == 409
         assert agent_uid_of("contract-rekey") == recorded
     finally:
@@ -121,7 +128,9 @@ def test_the_whole_agents_conversations_take_the_runtimes_own_token(
     assert created.status_code == 200, created.text
     agent_uid = created.json()["agent_uid"]
     try:
-        asyncio.run(sessions_of("contract-platform").open(scope="ada"))
+        held = sessions_of("contract-platform")
+        assert held is not None
+        asyncio.run(held.open(scope="ada"))
         route = CONVERSATIONS.format(agent_uid=agent_uid)
         assert remote.get(route, headers=as_("ada")).status_code == 403
         platform = {"Authorization": f"Bearer {runtime_token()}"}
@@ -130,10 +139,24 @@ def test_the_whole_agents_conversations_take_the_runtimes_own_token(
         assert set(exported.json()) == {"agent_uid", "agent_spec_id", "conversations"}
         assert exported.json()["agent_uid"] == agent_uid
         [conversation] = exported.json()["conversations"]
-        assert set(conversation) >= {"address", "agent_uid", "session_uid", "details", "messages", "usage"}
-        assert remote.put(route, headers=as_("ada"), json=exported.json()).status_code == 403
-        given_back = remote.put(f"{route}?replace=true", headers=platform, json=exported.json())
+        assert set(conversation) >= {
+            "address",
+            "agent_uid",
+            "session_uid",
+            "details",
+            "messages",
+            "usage",
+        }
+        assert (
+            remote.put(route, headers=as_("ada"), json=exported.json()).status_code
+            == 403
+        )
+        given_back = remote.put(
+            f"{route}?replace=true", headers=platform, json=exported.json()
+        )
         assert given_back.status_code == 200, given_back.text
-        assert [s["session_uid"] for s in given_back.json()["imported"]] == [conversation["session_uid"]]
+        assert [s["session_uid"] for s in given_back.json()["imported"]] == [
+            conversation["session_uid"]
+        ]
     finally:
         remote.delete(f"{AGENTS}/contract-platform")

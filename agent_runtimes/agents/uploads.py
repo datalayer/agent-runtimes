@@ -58,7 +58,9 @@ def _megabytes(size: int) -> str:
     return f"{size / (1024 * 1024):.1f} MB"
 
 
-def kind_of(app: AgentSpec, name: str, media_type: str) -> Optional[AgentUploadKindSpec]:
+def kind_of(
+    app: AgentSpec, name: str, media_type: str
+) -> Optional[AgentUploadKindSpec]:
     """The first kind of ``interface.uploads`` that takes a file, or None."""
     uploads = app.interface.uploads
     if uploads is None:

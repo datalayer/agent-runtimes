@@ -467,7 +467,8 @@ def _sse_events(buffer: str) -> Tuple[List[Dict[str, Any]], str]:
 def _text_of(content: Any) -> str:
     """A message's text: a string; AG-UI parts, their ``text`` parts; a
     prompt's pieces as the conversation keeps them, its strings (a file's
-    bytes beside them are not words)."""
+    bytes beside them are not words).
+    """
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -801,12 +802,12 @@ class LiveSession:
 
     @property
     def agent_uid(self) -> str:
-        """Its agent's ULID."""
+        """The ULID of the session's agent."""
         return self.sessions.agent_uid
 
     @property
     def address(self) -> str:
-        """Its address: ``<AGENT_ULID>:<SESSION_ULID>``."""
+        """The session's address: ``<AGENT_ULID>:<SESSION_ULID>``."""
         return self.sessions.address_of(self.uid)
 
     @property
@@ -816,7 +817,7 @@ class LiveSession:
 
     @property
     def messages(self) -> List[Any]:
-        """Its conversation's messages, Pydantic AI's."""
+        """The messages of the session's conversation, Pydantic AI's."""
         return self.history.messages
 
     @property
@@ -934,7 +935,9 @@ class LiveSession:
             "model": str(getattr(spec, "model", "") or ""),
         }
 
-    async def swapped_to(self, target: Mapping[str, Any], carried: Any) -> Dict[str, Any]:
+    async def swapped_to(
+        self, target: Mapping[str, Any], carried: Any
+    ) -> Dict[str, Any]:
         """After the rebind: the new agent is the session's, the
         sentence is appended to the conversation — the new agent reads it
         with its first turn — and the swap is answered.
@@ -1244,7 +1247,8 @@ class LiveSession:
 
     def describe(self) -> Dict[str, Any]:
         """The session as the API says it: what the store says of it
-        (`SessionInfo`), and what the runtime holding it adds."""
+        (`SessionInfo`), and what the runtime holding it adds.
+        """
         return {
             **self.info.as_dict(),
             "title": self.title,
@@ -2632,9 +2636,7 @@ class LiveSession:
         if why:
             return {"saved": 0, "turns": self.remembered_turns, "refused": why}
         turns = [
-            turn
-            for turn in _spoken_turns(self.history.messages)
-            if turn["content"]
+            turn for turn in _spoken_turns(self.history.messages) if turn["content"]
         ]
         asked = [i for i, turn in enumerate(turns) if turn["role"] == "user"]
         fresh = (
@@ -2960,7 +2962,9 @@ class LiveSession:
         def answered() -> str:
             """What it answered, in words."""
             return "\n\n".join(
-                text for text in ("".join(pieces) for pieces in answers.values()) if text
+                text
+                for text in ("".join(pieces) for pieces in answers.values())
+                if text
             )
 
         # The adapter saves the run to the session's conversation: once it
@@ -3179,7 +3183,9 @@ class LiveSession:
         self.emit(TextMessageEndEvent(message_id=message_id))
         last = messages[-1] if messages else {}
         if last.get("role") == "user":
-            self._said_by_person(_text_of(last.get("content")), str(last.get("id") or ""))
+            self._said_by_person(
+                _text_of(last.get("content")), str(last.get("id") or "")
+            )
         self._said_by_agent(message_id, sentence)
 
 

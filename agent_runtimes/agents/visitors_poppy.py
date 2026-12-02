@@ -122,12 +122,12 @@ async def ensure(deployment_uid: str) -> bool:
     or runs out. ``False`` — and nothing beyond reading — for a deployment ai-agents does not let
     further, on another runtime, or with no key.
     """
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.agents.principal import (
         PrincipalTokenMissing,
         _ensure_held,
         principal_token_refusal,
     )
-    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
 
     if not deployment_uid or not anonymous_shared_runtime():
         return False

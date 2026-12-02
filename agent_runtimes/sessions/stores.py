@@ -256,13 +256,17 @@ class FileConversationStore(ConversationStore):
                 raise ConversationConflict(conversation_id)
             changed = dataclasses.replace(
                 stored,
-                **{key: details[key] for key in ("title", "metadata") if key in details},  # type: ignore[arg-type]
+                **{
+                    key: details[key] for key in ("title", "metadata") if key in details
+                },
             )
             records[conversation_id] = changed
             self._save_records(records)
             return changed
 
-    async def delete_record(self, conversation_id: str, *, expected_revision: str) -> None:
+    async def delete_record(
+        self, conversation_id: str, *, expected_revision: str
+    ) -> None:
         with self._lock():
             records = self._load_records()
             stored = records.get(conversation_id)
@@ -288,7 +292,9 @@ class FileConversationStore(ConversationStore):
         try:
             return entries[entry_id]
         except KeyError:
-            raise LookupError(f"No entry {entry_id!r} is kept in {self.folder}.") from None
+            raise LookupError(
+                f"No entry {entry_id!r} is kept in {self.folder}."
+            ) from None
 
     async def read_history(
         self, head_id: str | None, *, limit: int | None = None

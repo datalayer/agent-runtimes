@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from starlette.websockets import WebSocketDisconnect
 
-from agent_runtimes.agents import AgentspecHost, Agent, sessions
+from agent_runtimes.agents import Agent, AgentspecHost, sessions
 from agent_runtimes.agents.callers import Caller
 from agent_runtimes.sessions import MemoryConversationStore, new_sessions
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures

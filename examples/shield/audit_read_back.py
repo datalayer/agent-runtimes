@@ -93,9 +93,7 @@ async def main() -> int:
     prompt = f"edit and run echo {KEY}"
     print(f"> {prompt}")
     try:
-        async for event in agent.stream(
-            prompt, AgentContext(session_id=SESSION)
-        ):
+        async for event in agent.stream(prompt, AgentContext(session_id=SESSION)):
             if event.type == "text":
                 print(f"  agent      {event.data}")
         await recorder.settled(SESSION)

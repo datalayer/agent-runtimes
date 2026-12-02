@@ -1155,7 +1155,9 @@ def test_a_session_this_runtime_no_longer_holds_resumes_from_its_store(
     # agent's agent is made again.
     from agent_runtimes.sessions import sessions_of
 
-    store = sessions_of("notes-assistant").store
+    held = sessions_of("notes-assistant")
+    assert held is not None
+    store = held.store
     sessions.forget_sessions()
     forget_sessions("notes-assistant")
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"}, store=store)

@@ -46,7 +46,9 @@ def app(**changes: Any) -> AgentSpec:
 class Harness:
     """A capability with a person who answers, and a record of what happened."""
 
-    def __init__(self, spec: AgentSpec, *, approve: bool = True, **options: Any) -> None:
+    def __init__(
+        self, spec: AgentSpec, *, approve: bool = True, **options: Any
+    ) -> None:
         self.asked: list[tuple[str, Decision]] = []
         self.recorded: list[Enforced] = []
         self.approve = approve

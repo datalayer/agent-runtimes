@@ -101,7 +101,7 @@ def _headers(token: str) -> Dict[str, str]:
     return runtime_headers()
 
 
-def runtime_place(server: str, agent_uid: str, token: str = "") -> Any:
+def runtime_place(server: str, agent_uid: str, token: str) -> Any:
     """An agent's sessions on a runtime, through its routes."""
     from agent_runtimes.sessions.places import RuntimePlace
 
@@ -154,7 +154,9 @@ def local_place(agent: str) -> Any:
     return LocalPlace(agent_uid, agent_spec_id=spec_id)
 
 
-def _runtime_of_cloud_session(token: str, session_uid: str) -> Tuple[str, Dict[str, Any]]:
+def _runtime_of_cloud_session(
+    token: str, session_uid: str
+) -> Tuple[str, Dict[str, Any]]:
     """The runtime a cloud session runs on, as the Operator says it, and the session."""
     from agent_runtimes.agent.cloud_sessions import CloudSessionsRefused, live_session
 
@@ -179,12 +181,17 @@ def _runtime_base_of(token: str, runtime_uid: str) -> str:
     SessionsRefused
         When Runtimes does not answer it, or it has no address (not running).
     """
-    from agent_runtimes.client.agent_client import AgentClient, build_agent_runtimes_base_url
+    from agent_runtimes.client.agent_client import (
+        AgentClient,
+        build_agent_runtimes_base_url,
+    )
 
     try:
         answer = AgentClient(api_key=token).runtimes.get(runtime_uid)
     except Exception as error:  # noqa: BLE001 - said in a sentence
-        raise SessionsRefused(f"Runtime {runtime_uid} could not be read: {error}") from None
+        raise SessionsRefused(
+            f"Runtime {runtime_uid} could not be read: {error}"
+        ) from None
     if not answer.get("success", True) or not isinstance(answer.get("runtime"), dict):
         raise SessionsRefused(
             f"Runtime {runtime_uid} could not be read: {answer.get('message') or 'no answer'}."
@@ -247,10 +254,12 @@ def _place_of_row(row: Any, token: str) -> Any:
 
 def _on_a_runtime(server: Optional[str]) -> bool:
     """Whether the verbs act on a runtime (named, in the environment, or a test's client)."""
-    return bool(server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None)
+    return bool(
+        server or os.environ.get("AGENT_RUNTIMES_URL") or _clients["make"] is not None
+    )
 
 
-def runtime_agent_uid(server: Optional[str], agent: str, token: str = "") -> str:
+def runtime_agent_uid(server: Optional[str], agent: str, token: str) -> str:
     """The ULID of an agent on a runtime, given its ULID or its agentspec id
     (asked of the runtime's ``GET /api/v1/runtime-agents``).
 
@@ -273,10 +282,14 @@ def runtime_agent_uid(server: Optional[str], agent: str, token: str = "") -> str
     base = (server or os.environ.get("AGENT_RUNTIMES_URL") or "").rstrip("/")
     try:
         if _clients["make"] is not None:
-            listing = _clients["make"](base).request("GET", "/api/v1/runtime-agents").json()
+            listing = (
+                _clients["make"](base).request("GET", "/api/v1/runtime-agents").json()
+            )
             found = agent_uid_of_listing(listing.get("agents"), agent)
             if not found:
-                raise AgentNotFound(f"The runtime serves no agent {agent!r} with sessions.")
+                raise AgentNotFound(
+                    f"The runtime serves no agent {agent!r} with sessions."
+                )
             return found
         return agent_uid_at(base, agent, headers=_headers(token))
     except AgentNotFound as missing:
@@ -466,18 +479,20 @@ def _run_loop(arguments: List[str]) -> None:
 def export_to_file(row: Any, token: str, folder: Optional[Path] = None) -> str:
     """A session's conversation written as JSON in the folder, from where it is kept."""
     exported = _run(_place_of_row(row, token).export(row.uid))
-    out = (folder or Path.cwd()) / f"{row.session_address.replace(':', '-')}.session.json"
+    out = (
+        folder or Path.cwd()
+    ) / f"{row.session_address.replace(':', '-')}.session.json"
     out.write_text(json.dumps(exported, indent=1), encoding="utf-8")
-    return (
-        f"Exported {row.session_address}: {len(exported.get('messages') or [])} messages → {out}."
-    )
+    return f"Exported {row.session_address}: {len(exported.get('messages') or [])} messages → {out}."
 
 
 def delete_session(address: str, token: str, export_to: Optional[Path] = None) -> str:
     """A session deleted for good where it is kept; its conversation written
     to ``export_to`` first when a file is named.
     """
-    exported = _run(place_of_address(address, token=token).delete(address.rpartition(":")[2]))
+    exported = _run(
+        place_of_address(address, token=token).delete(address.rpartition(":")[2])
+    )
     said = f"Deleted {address}: nothing of it is kept."
     if export_to is not None:
         export_to.write_text(json.dumps(exported, indent=1), encoding="utf-8")
@@ -643,12 +658,16 @@ def sessions(
 # --- the verbs ---------------------------------------------------------------------
 
 
-def _listed_rows(local: bool, cloud: bool, agent: str, server: Optional[str]) -> List[Dict[str, Any]]:
+def _listed_rows(
+    local: bool, cloud: bool, agent: str, server: Optional[str]
+) -> List[Dict[str, Any]]:
     """What `ls` lists, as sessions are described."""
     if _on_a_runtime(server):
         # A runtime's own sessions, of the agent named (an agentspec id or a ULID).
         if not agent:
-            raise SessionsRefused("With --server, name the agent: --agent <ulid|agentspec>.")
+            raise SessionsRefused(
+                "With --server, name the agent: --agent <ulid|agentspec>."
+            )
         agent_uid = runtime_agent_uid(server, agent, _token())
         return _run(runtime_place(server or "", agent_uid, _token()).list())
     token = "" if local else _token()
@@ -663,7 +682,8 @@ def _listed_rows(local: bool, cloud: bool, agent: str, server: Optional[str]) ->
             row
             for row in rows
             if row.agent_uid == wanted
-            or agent in (row.agent, row.agentspec_uid, row.agentspec_uid[len("agent:") :])
+            or agent
+            in (row.agent, row.agentspec_uid, row.agentspec_uid[len("agent:") :])
         ]
     return [
         {
@@ -678,7 +698,9 @@ def _listed_rows(local: bool, cloud: bool, agent: str, server: Optional[str]) ->
             "title": row.title,
             "started_at": row.started_at,
             "opened_at": row.started_at,
-            "runs_on": {"kind": row.runs_on, "uid": row.runs_on_id} if row.runs_on else {},
+            "runs_on": {"kind": row.runs_on, "uid": row.runs_on_id}
+            if row.runs_on
+            else {},
             "where": row.where,
         }
         for row in rows
@@ -688,8 +710,12 @@ def _listed_rows(local: bool, cloud: bool, agent: str, server: Optional[str]) ->
 @app.command(name="ls")
 def ls(
     local: bool = typer.Option(False, "--local", help="This machine's sessions alone."),
-    cloud: bool = typer.Option(False, "--cloud", help="Your sessions on Datalayer alone."),
-    agent: str = typer.Option("", "--agent", help="One agent's, by its ULID or its agentspec id."),
+    cloud: bool = typer.Option(
+        False, "--cloud", help="Your sessions on Datalayer alone."
+    ),
+    agent: str = typer.Option(
+        "", "--agent", help="One agent's, by its ULID or its agentspec id."
+    ),
     as_json: bool = typer.Option(False, "--json", help="Print them as JSON."),
     server: Optional[str] = _server_option(),
 ) -> None:
@@ -707,7 +733,8 @@ def ls(
         return
     if not listed:
         console.print(
-            "No session" + (f" of {agent}" if agent else "") + " to go on with.", markup=False
+            "No session" + (f" of {agent}" if agent else "") + " to go on with.",
+            markup=False,
         )
         return
     print_sessions_table(listed)
@@ -727,7 +754,9 @@ def show(
     """What a session is: its address, locality, title, state, agent, turns, usage, where it runs."""
     _quiet()
     if not address:
-        _exit(SessionsRefused("Name the session: agent sessions show <agent>:<session>."))
+        _exit(
+            SessionsRefused("Name the session: agent sessions show <agent>:<session>.")
+        )
         return
     try:
         place = place_of_address(address, server=server, token=_token(), cloud=cloud)
@@ -744,7 +773,9 @@ def show(
 
 @app.command(name="new")
 def new(
-    agent: str = typer.Argument(..., help="The agent: an agentspec id, or an agent's ULID."),
+    agent: str = typer.Argument(
+        ..., help="The agent: an agentspec id, or an agent's ULID."
+    ),
     title: str = typer.Option("", "--title", help="Its title."),
     server: Optional[str] = _server_option(),
 ) -> None:
@@ -756,7 +787,9 @@ def new(
     try:
         if _on_a_runtime(server):
             agent_uid = runtime_agent_uid(server, agent, _token())
-            opened = _run(runtime_place(server or "", agent_uid, _token()).open(title=title))
+            opened = _run(
+                runtime_place(server or "", agent_uid, _token()).open(title=title)
+            )
         else:
             opened = _run(local_place(agent).open(title=title))
     except SessionsRefused as refused:
@@ -783,18 +816,24 @@ def rename(
     except SessionsRefused as refused:
         _exit(refused)
         return
-    console.print(f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}", markup=False)
+    console.print(
+        f"Renamed {renamed.get('address')}: {renamed.get('title') or '(no title)'}",
+        markup=False,
+    )
 
 
 @app.command(name="delete")
 def delete(
     address: str = typer.Argument(
-        "", help="The session's address. Without one, every session is gone through, each asked of in turn."
+        "",
+        help="The session's address. Without one, every session is gone through, each asked of in turn.",
     ),
     export_to: Optional[Path] = typer.Option(
         None, "--export", help="Write its conversation to this file first."
     ),
-    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask (one named session only)."),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Do not ask (one named session only)."
+    ),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Delete a session for good, where it is kept; nothing of it stays.
@@ -803,16 +842,26 @@ def delete(
     _quiet()
     if not address:
         if yes:
-            _exit(SessionsRefused("Name the session to delete without asking: `--yes` deletes one session, never all."))
+            _exit(
+                SessionsRefused(
+                    "Name the session to delete without asking: `--yes` deletes one session, never all."
+                )
+            )
             return
         _delete_each()
         return
     try:
-        if not yes and not _confirm(f"Delete session {address} for good? Nothing of it stays."):
+        if not yes and not _confirm(
+            f"Delete session {address} for good? Nothing of it stays."
+        ):
             console.print("Not deleted.")
             return
         if server:
-            exported = _run(place_of_address(address, server=server, token=_token()).delete(address.rpartition(":")[2]))
+            exported = _run(
+                place_of_address(address, server=server, token=_token()).delete(
+                    address.rpartition(":")[2]
+                )
+            )
             said = f"Deleted {address}: nothing of it is kept."
             if export_to is not None:
                 export_to.write_text(json.dumps(exported, indent=1), encoding="utf-8")
@@ -862,7 +911,9 @@ def _delete_each() -> None:
 @app.command(name="fork")
 def fork(
     address: str = typer.Argument(..., help="The session's address."),
-    at: Optional[int] = typer.Option(None, "--at", help="How many of its messages the fork keeps; all unsaid."),
+    at: Optional[int] = typer.Option(
+        None, "--at", help="How many of its messages the fork keeps; all unsaid."
+    ),
     title: str = typer.Option("", "--title", help="The fork's title."),
     server: Optional[str] = _server_option(),
 ) -> None:
@@ -884,7 +935,9 @@ def fork(
 @app.command(name="export")
 def export(
     address: str = typer.Argument(..., help="The session's address."),
-    to: Optional[Path] = typer.Option(None, "--to", help="The file; <agent>-<session>.session.json beside you unsaid."),
+    to: Optional[Path] = typer.Option(
+        None, "--to", help="The file; <agent>-<session>.session.json beside you unsaid."
+    ),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Export a session's conversation as JSON: its address, details, messages and usage."""
@@ -905,9 +958,15 @@ def export(
 
 @app.command(name="import")
 def import_(
-    agent: str = typer.Argument(..., help="The agent to import onto: an agentspec id, or an agent's ULID."),
-    file: Path = typer.Argument(..., help="A .session.json file, as `export` writes it."),
-    replace: bool = typer.Option(False, "--replace", help="Write over a session kept under the same uid."),
+    agent: str = typer.Argument(
+        ..., help="The agent to import onto: an agentspec id, or an agent's ULID."
+    ),
+    file: Path = typer.Argument(
+        ..., help="A .session.json file, as `export` writes it."
+    ),
+    replace: bool = typer.Option(
+        False, "--replace", help="Write over a session kept under the same uid."
+    ),
     server: Optional[str] = _server_option(),
 ) -> None:
     """Import a session's conversation onto an agent, under its own session
@@ -923,12 +982,18 @@ def import_(
         _exit(SessionsRefused(f"{file} is not JSON: {wrong}"))
         return
     if not isinstance(exported, dict) or not exported.get("session_uid"):
-        _exit(SessionsRefused(f"{file} is not a session's export: it names no session_uid."))
+        _exit(
+            SessionsRefused(
+                f"{file} is not a session's export: it names no session_uid."
+            )
+        )
         return
     session_uid = str(exported["session_uid"])
     try:
         if _on_a_runtime(server):
-            place = runtime_place(server or "", runtime_agent_uid(server, agent, _token()), _token())
+            place = runtime_place(
+                server or "", runtime_agent_uid(server, agent, _token()), _token()
+            )
         else:
             place = local_place(agent)
         imported = _run(place.import_(session_uid, exported, replace=replace))

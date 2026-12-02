@@ -28,7 +28,9 @@ from agent_runtimes.routes import acp
 from agent_runtimes.routes import agentspecs as apps_routes
 from agent_runtimes.tests.test_apps_a2a import Accounting
 
-STABLE = "https://run1.example/api/ai-agents/v1/agents/deployments/at/accounting-stage/a2a"
+STABLE = (
+    "https://run1.example/api/ai-agents/v1/agents/deployments/at/accounting-stage/a2a"
+)
 AUTHORIZED = apps_routes.Authorized(LOCAL, None)
 #: The pod's own request: no token (the keeper's routes read the caller's bearer).
 REQUEST = Request({"type": "http", "headers": []})
@@ -148,7 +150,9 @@ def test_agent_apps_deploy_changes_the_deployment_as_the_ship_tab_would() -> Non
     )
     assert changed["a2a"] is True
     patch = asked[0]
-    assert str(patch.url) == "https://run1.example/api/ai-agents/v1/agents/deployments/d-1"
+    assert (
+        str(patch.url) == "https://run1.example/api/ai-agents/v1/agents/deployments/d-1"
+    )
     assert json.loads(patch.content) == {
         "visibility": "public",
         "always_on": True,

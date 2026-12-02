@@ -66,9 +66,7 @@ READ_ONLY = 0o444
 #: The first line of every instructions file Datalayer writes: what tells a
 #: file of Datalayer's from a folder's own. A file without
 #: it is the person's and is never written over.
-LENT_MARK = (
-    "<!-- Written by Datalayer from the agent: read-only to the agent. -->"
-)
+LENT_MARK = "<!-- Written by Datalayer from the agent: read-only to the agent. -->"
 
 #: Where the agent's instructions go when the folder has its own
 #: instructions file: beside it, under this directory, never over it.
@@ -323,7 +321,9 @@ def instructions_markdown(
     description = str(getattr(app, "description", "") or "")
     # What it says over the agent it extends, else its whole prompt.
     instructions = str(
-        getattr(app, "system_prompt_append", "") or getattr(app, "system_prompt", "") or ""
+        getattr(app, "system_prompt_append", "")
+        or getattr(app, "system_prompt", "")
+        or ""
     ).strip()
     skills = [
         str(item).partition(":")[0] for item in getattr(app, "skills", None) or []

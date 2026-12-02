@@ -23,8 +23,8 @@ from typing import Any, List
 import pytest
 
 from agent_runtimes.agents import (
-    AgentspecHost,
     Agent,
+    AgentspecHost,
     HeardSpeech,
     Interrupted,
     MemoryChannel,

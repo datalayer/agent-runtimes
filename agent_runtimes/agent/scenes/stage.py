@@ -597,7 +597,7 @@ class Stage:
         self, recording: Recording, member: StageMember, request: str, parent: str
     ) -> Tuple[str, Tuple[str, ...]]:
         """A turn of a member in this process: a session of its own, its agent with its ask tools."""
-        from agent_runtimes.agents.application import AgentspecHost, Agent
+        from agent_runtimes.agents.application import Agent, AgentspecHost
         from agent_runtimes.agents.loading import AgentNotRunnable
         from agent_runtimes.agents.safety import _AskedThePerson, _SafetyChannel
         from agent_runtimes.agents.session import Message

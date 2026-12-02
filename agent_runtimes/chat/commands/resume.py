@@ -113,7 +113,11 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
         session.agent_uid = str(described.get("agent_uid") or session.agent_uid)
         if described.get("agent"):
             session.agent_id = str(described["agent"])
-    agent = described.get("agent") or described.get("agent_spec_id") or getattr(tux, "agent_id", "")
+    agent = (
+        described.get("agent")
+        or described.get("agent_spec_id")
+        or getattr(tux, "agent_id", "")
+    )
     # The prompt goes on with it: its next message is the session's next
     # turn, sent with the conversation so far.
     await load_conversation(tux, uid, thread.get("messages") or [])

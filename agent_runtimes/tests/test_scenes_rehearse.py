@@ -1093,7 +1093,7 @@ class _Beat:
 
 
 def test_a_tool_line_takes_only_the_moves_class(scene: Any) -> None:
-    """`does: read` under *Accounting → Odoo: odoo_accounting_\**: a write the
+    r"""`does: read` under *Accounting → Odoo: odoo_accounting_\**: a write the
     pattern also names fails the line (agentspecs' tool_line_fits)."""
     from dataclasses import replace
 

@@ -227,7 +227,10 @@ def test_an_application_that_names_no_uploads_takes_no_file_with_a_message(
             uid("thread-0103"),
             "Look.",
             uploaded(
-                local, "notes-assistant", uid("thread-0103"), [file("a.csv", "text/csv")]
+                local,
+                "notes-assistant",
+                uid("thread-0103"),
+                [file("a.csv", "text/csv")],
             ),
         ),
     )
@@ -248,7 +251,10 @@ def test_a_file_given_on_its_page_is_held_to_what_its_page_asks_for(
         uid("thread-0104"),
         "Report: Full",
         uploaded(
-            local, "report-from-a-file", uid("thread-0104"), [file("a.png", "image/png")]
+            local,
+            "report-from-a-file",
+            uid("thread-0104"),
+            [file("a.png", "image/png")],
         ),
     )
     refused = local.post("/api/v1/agents/agents/report-from-a-file/ag-ui/", json=run)
@@ -297,7 +303,10 @@ def test_a_file_sent_without_being_asked_goes_to_app_file(
                 uid("thread-0105"),
                 "Crop it",
                 uploaded(
-                    local, "photo-desk", uid("thread-0105"), [file("a.png", "image/png")]
+                    local,
+                    "photo-desk",
+                    uid("thread-0105"),
+                    [file("a.png", "image/png")],
                 ),
             ),
         )
@@ -315,7 +324,9 @@ def test_a_file_sent_without_being_asked_goes_to_app_file(
         json=composed(
             uid("thread-0106"),
             "And this",
-            uploaded(local, "photo-desk", uid("thread-0106"), [file("a.csv", "text/csv")]),
+            uploaded(
+                local, "photo-desk", uid("thread-0106"), [file("a.csv", "text/csv")]
+            ),
         ),
     )
     assert refused.status_code == 422
@@ -352,7 +363,9 @@ def test_without_app_file_the_words_go_to_message_and_the_file_answers_what_it_a
             json=composed(
                 uid("thread-0107"),
                 "Look",
-                uploaded(local, "asker", uid("thread-0107"), [file("a.png", "image/png")]),
+                uploaded(
+                    local, "asker", uid("thread-0107"), [file("a.png", "image/png")]
+                ),
             ),
         )
     )
@@ -371,7 +384,10 @@ def test_a_file_is_uploaded_once_named_by_its_ref_and_fetched_signed(
 
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     [ref] = uploaded(
-        local, "notes-assistant", uid("thread-0110"), [file("a.csv", "text/csv", b"a,b\n")]
+        local,
+        "notes-assistant",
+        uid("thread-0110"),
+        [file("a.csv", "text/csv", b"a,b\n")],
     )
     assert (ref["name"], ref["media_type"], ref["size"]) == ("a.csv", "text/csv", 4)
     assert ref["url"].startswith(
@@ -404,6 +420,9 @@ def test_a_file_is_uploaded_once_named_by_its_ref_and_fetched_signed(
     large = local.post(
         url,
         content=b"x" * (sessions.MAX_FILE_BYTES + 1),
-        headers={"X-Reactor-Scope": uid("thread-0110"), "X-Reactor-File-Name": "big.bin"},
+        headers={
+            "X-Reactor-Scope": uid("thread-0110"),
+            "X-Reactor-File-Name": "big.bin",
+        },
     )
     assert large.status_code == 413

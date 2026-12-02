@@ -304,8 +304,7 @@ def test_the_pod_itself_reaches_every_route_of_a_deployments_runtime(
 ) -> None:
     """The companion (inference token, declared secrets) and the sandbox's MCP proxy calls."""
     assert (
-        TestClient(app, client=OUTSIDE).get("/api/v1/runtime/status").status_code
-        == 404
+        TestClient(app, client=OUTSIDE).get("/api/v1/runtime/status").status_code == 404
     )
     assert TestClient(app, client=POD).get("/api/v1/runtime/status").status_code == 200
     for method, path in (

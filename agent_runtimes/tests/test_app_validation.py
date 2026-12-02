@@ -61,7 +61,8 @@ def _prompt_of(messages: List[ModelMessage]) -> str:
     """The latest prompt of the person's. A retry goes to the model as a
     prompt of its own — a retry part (`is_retry`), the feedback framed in
     `RETRY_FEEDBACK_TAG`, or the run's words in ``<system>`` framing asking
-    for text — and is nobody's question."""
+    for text — and is nobody's question.
+    """
     for message in reversed(messages):
         if message.kind == "request":
             for part in message.parts:
@@ -558,7 +559,9 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
         apps_command,
         "_agent_here",
         lambda: (
-            lambda spec: PydanticAgent(by_prompt({"Ana": "Hello, Ana!", "Bo": "Hello, Bo!"}))
+            lambda spec: PydanticAgent(
+                by_prompt({"Ana": "Hello, Ana!", "Bo": "Hello, Bo!"})
+            )
         ),
     )
     unjudged = runner.invoke(

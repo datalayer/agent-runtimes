@@ -2,7 +2,7 @@
 
 Three small agents written with `agent_runtimes.agents` — an
 `Agent`, its handlers, an `AgentspecHost` that drives it — each doing one
-thing the reference ([Agents in Python](../../docs/docs/apps/python-agents.mdx))
+thing the reference ([Agents in Python](../../docs/docs/agents/python-agents.mdx))
 describes: answering from a document, asking before acting, running on a
 schedule.
 

@@ -64,8 +64,9 @@ class MigrationError(ValueError):
 
 
 def renamed_ids() -> Dict[str, Dict[str, Dict[str, Any]]]:
-    """agentspecs' ids: `apps` (each former application id, its agent id and
-    version) and `cogs` (each former Cog id, the agent it extended, its Frames)."""
+    """The ids agentspecs renamed: `apps` (each former application id, its agent id and
+    version) and `cogs` (each former Cog id, the agent it extended, its Frames).
+    """
     from agentspecs.agents import renamed_ids as of_agentspecs
 
     return of_agentspecs()
@@ -87,7 +88,9 @@ def _suggestion(starter: Mapping[str, Any]) -> Dict[str, Any]:
     """A starter (`label`, `message`) as a suggestion (`summary`, `text`)."""
     if "text" in starter:
         return dict(starter)
-    said: Dict[str, Any] = {"text": starter.get("message") or starter.get("label") or ""}
+    said: Dict[str, Any] = {
+        "text": starter.get("message") or starter.get("label") or ""
+    }
     label = starter.get("label") or ""
     if label and label != said["text"]:
         said["summary"] = label
@@ -119,7 +122,9 @@ def _folded(agent_id: str) -> Dict[str, Any]:
 
     agent = get_agent(agent_id)
     if agent is None:
-        raise MigrationError(f"agentspecs has no agent {agent_id!r} to fold the application into")
+        raise MigrationError(
+            f"agentspecs has no agent {agent_id!r} to fold the application into"
+        )
     return dump_agent(agent)
 
 
@@ -165,7 +170,11 @@ def migrate_spec(doc: Mapping[str, Any]) -> Dict[str, Any]:
     agent_ref = str(old.pop("agent", "") or "")
     old.pop("team", None)
     renamed = ids["apps"].get(identity)
-    if renamed is not None and renamed.get("folded") and _base(agent_ref) == renamed["id"]:
+    if (
+        renamed is not None
+        and renamed.get("folded")
+        and _base(agent_ref) == renamed["id"]
+    ):
         # Folded into the agent of its id: that agent, as the catalogue says it now.
         return _folded(renamed["id"])
     new: Dict[str, Any] = {"schema": AGENT_SCHEMA}
@@ -182,7 +191,10 @@ def migrate_spec(doc: Mapping[str, Any]) -> Dict[str, Any]:
         cog = ids["cogs"].get(_base(agent_ref))
         if cog is not None:
             extends = f"{cog['id']}:{cog['version']}"
-            context = [*cog.get("frames", []), *[ref for ref in context if ref not in cog.get("frames", [])]]
+            context = [
+                *cog.get("frames", []),
+                *[ref for ref in context if ref not in cog.get("frames", [])],
+            ]
         else:
             extends = agent_ref
     if extends:
@@ -217,7 +229,9 @@ def migrate_spec(doc: Mapping[str, Any]) -> Dict[str, Any]:
     if isinstance(interface, dict):
         interface = dict(interface)
         if "starters" in interface:
-            new["suggestions"] = [_suggestion(item) for item in interface.pop("starters") or []]
+            new["suggestions"] = [
+                _suggestion(item) for item in interface.pop("starters") or []
+            ]
         if "welcome" in interface:
             new["welcome_message"] = interface.pop("welcome")
         if "voice" in interface:
@@ -226,13 +240,16 @@ def migrate_spec(doc: Mapping[str, Any]) -> Dict[str, Any]:
         for profile in interface.get("profiles") or []:
             profile = dict(profile)
             if "starters" in profile:
-                profile["suggestions"] = [_suggestion(item) for item in profile.pop("starters") or []]
+                profile["suggestions"] = [
+                    _suggestion(item) for item in profile.pop("starters") or []
+                ]
             profiles.append(profile)
         if profiles:
             interface["profiles"] = profiles
         if interface.get("translations"):
             interface["translations"] = {
-                language: _translation(words) for language, words in interface["translations"].items()
+                language: _translation(words)
+                for language, words in interface["translations"].items()
             }
         if interface:
             new["interface"] = interface
@@ -247,7 +264,9 @@ def migrate_text(text: str, *, as_json: bool = False) -> str:
     migrated = migrate_spec(loaded)
     if as_json:
         return json.dumps(migrated, indent=2, ensure_ascii=False) + "\n"
-    return yaml.safe_dump(migrated, sort_keys=False, allow_unicode=True, default_flow_style=False)
+    return yaml.safe_dump(
+        migrated, sort_keys=False, allow_unicode=True, default_flow_style=False
+    )
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -257,7 +276,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         description=f"Rewrite stored {APP_SCHEMA} specs as {AGENT_SCHEMA}.",
     )
     parser.add_argument("files", nargs="+", type=Path, help="YAML or JSON spec files")
-    parser.add_argument("--in-place", action="store_true", help="rewrite each file in place")
+    parser.add_argument(
+        "--in-place", action="store_true", help="rewrite each file in place"
+    )
     args = parser.parse_args(argv)
     failed = False
     for path in args.files:

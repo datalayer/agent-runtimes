@@ -296,7 +296,7 @@ def test_an_agent_created_on_a_sandbox_s_runtime_relabels_it_through_the_operato
         return _Answer(200)
 
     monkeypatch.setattr(httpx, "post", post)
-    datalayer._urls = _Urls()  # type: ignore[attr-defined]
+    datalayer._urls = _Urls()
     sandbox = Running("runtime-9", "ai-agents-env", uid="01sbx", kind="sandbox")
     datalayer.running = [sandbox]
     monkeypatch.setattr(
@@ -336,7 +336,7 @@ def test_a_refused_relabel_is_said_and_the_relay_stopped(
         "post",
         lambda url, json, headers, timeout: _Answer(409, "an agent's runtime"),
     )
-    datalayer._urls = _Urls()  # type: ignore[attr-defined]
+    datalayer._urls = _Urls()
     datalayer.running = [
         Running("runtime-9", "ai-agents-env", uid="01sbx", kind="sandbox")
     ]

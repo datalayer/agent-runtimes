@@ -148,9 +148,7 @@ def _tool_use_policy(
     signals.set(
         "tool_violation",
         unclassed,
-        f"`{seen.get('tool')}` is not a tool the agent declares"
-        if unclassed
-        else "",
+        f"`{seen.get('tool')}` is not a tool the agent declares" if unclassed else "",
     )
 
 
@@ -753,7 +751,9 @@ class AgentChecksCapability(AbstractCapability[Any]):
                     self.record(PREFLIGHT, verdict)
         failed = [verdict for verdict in verdicts if verdict.action != "proceed"]
         if failed:
-            raise AgentCheckBlockedError(" ".join(verdict.sentence for verdict in failed))
+            raise AgentCheckBlockedError(
+                " ".join(verdict.sentence for verdict in failed)
+            )
         self._preflighted.add(session)
 
     async def before_model_request(

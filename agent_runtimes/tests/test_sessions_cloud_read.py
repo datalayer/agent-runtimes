@@ -50,7 +50,9 @@ class Signed:
         return self.client.request(method, url, headers=headers, **kwargs)
 
 
-def _session(session_uid: str, agent_uid: str, state: str, **more: Any) -> Dict[str, Any]:
+def _session(
+    session_uid: str, agent_uid: str, state: str, **more: Any
+) -> Dict[str, Any]:
     return {
         "session_uid": session_uid,
         "agent_uid": agent_uid,
@@ -88,18 +90,27 @@ def test_ls_cloud_lists_one_agents_sessions_by_its_ulid(signed_in: List[str]) ->
             200,
             json={
                 "sessions": [
-                    _session(first, agent_a, "open", runtime_uid=RUNTIME_UID, title="Tea"),
+                    _session(
+                        first, agent_a, "open", runtime_uid=RUNTIME_UID, title="Tea"
+                    ),
                     _session(second, agent_b, "paused", title="Coffee"),
                 ]
             },
         )
 
     cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
-    result = runner.invoke(command.app, ["ls", "--cloud", "--agent", agent_a.lower(), "--json"])
+    result = runner.invoke(
+        command.app, ["ls", "--cloud", "--agent", agent_a.lower(), "--json"]
+    )
     assert result.exit_code == 0, result.output
     assert signed_in == ["/api/runtimes/v1/sessions"]
     [listed] = json.loads(result.stdout)["sessions"]
-    assert (listed["address"], listed["agent_uid"], listed["state"], listed["title"]) == (
+    assert (
+        listed["address"],
+        listed["agent_uid"],
+        listed["state"],
+        listed["title"],
+    ) == (
         f"{agent_a}:{first}",
         agent_a,
         "open",
@@ -125,7 +136,12 @@ def test_show_cloud_reads_the_session_from_the_runtime_that_runs_it(
         remote.post(
             S(),
             headers=as_("ada"),
-            json={"agentspec_uid": "app-1", "version": 3, "opener": "Hello", "session_uid": session_uid},
+            json={
+                "agentspec_uid": "app-1",
+                "version": 3,
+                "opener": "Hello",
+                "session_uid": session_uid,
+            },
         )
     )
     agent_uid = agent_uid_of("notes-assistant")
@@ -136,7 +152,11 @@ def test_show_cloud_reads_the_session_from_the_runtime_that_runs_it(
         assert request.url.path == f"/api/runtimes/v1/sessions/{session_uid}"
         return httpx.Response(
             200,
-            json={"session": _session(session_uid, agent_uid, "open", runtime_uid=RUNTIME_UID)},
+            json={
+                "session": _session(
+                    session_uid, agent_uid, "open", runtime_uid=RUNTIME_UID
+                )
+            },
         )
 
     cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
@@ -148,7 +168,9 @@ def test_show_cloud_reads_the_session_from_the_runtime_that_runs_it(
 
     def runtime_place(server: str, agent: str, token: str = "") -> Any:
         assert (server, agent, token) == ("http://runtime.test", agent_uid, "the-token")
-        return RuntimePlace(base="", agent_uid=agent, client=Signed(remote), where="cloud")
+        return RuntimePlace(
+            base="", agent_uid=agent, client=Signed(remote), where="cloud"
+        )
 
     monkeypatch.setattr(command, "_runtime_base_of", runtime_base_of)
     monkeypatch.setattr(command, "runtime_place", runtime_place)
@@ -162,17 +184,25 @@ def test_show_cloud_reads_the_session_from_the_runtime_that_runs_it(
     assert json.loads(as_json.stdout)["address"] == address
 
 
-def test_show_of_a_paused_cloud_session_says_to_resume_its_runtime(signed_in: List[str]) -> None:
+def test_show_of_a_paused_cloud_session_says_to_resume_its_runtime(
+    signed_in: List[str],
+) -> None:
     agent_uid, session_uid = new_ulid(), new_ulid()
 
     def operator(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
-            json={"session": _session(session_uid, agent_uid, "paused", runtime_uid=RUNTIME_UID)},
+            json={
+                "session": _session(
+                    session_uid, agent_uid, "paused", runtime_uid=RUNTIME_UID
+                )
+            },
         )
 
     cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
-    result = runner.invoke(command.app, ["show", f"{agent_uid}:{session_uid}", "--cloud"])
+    result = runner.invoke(
+        command.app, ["show", f"{agent_uid}:{session_uid}", "--cloud"]
+    )
     assert result.exit_code == 1
     assert f"agent runtimes resume {RUNTIME_UID} --wait" in result.output
     nothing = runner.invoke(command.app, ["show"])

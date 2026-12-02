@@ -150,7 +150,9 @@ async def send_event(
         For a kind that is none of `KINDS`.
     """
     if kind not in KINDS:
-        raise ValueError(f"There is no session event {kind!r}: one of {', '.join(KINDS)}.")
+        raise ValueError(
+            f"There is no session event {kind!r}: one of {', '.join(KINDS)}."
+        )
     outcome = fields.get("outcome")
     if outcome is not None and outcome not in OUTCOMES:
         raise ValueError(
@@ -168,7 +170,9 @@ async def send_event(
         ) as client:
             response = await client.post(url, json=body, headers=headers)
     except Exception as error:  # noqa: BLE001 - said once; a session never waits on an event
-        logger.warning("Session %s: the event %s was not sent: %s", address, kind, error)
+        logger.warning(
+            "Session %s: the event %s was not sent: %s", address, kind, error
+        )
         return False
     if response.status_code >= 300:
         logger.warning(
@@ -210,7 +214,8 @@ def emit(
 
 async def settled() -> None:
     """Wait for the events in flight on this loop (a test, a runtime
-    stopping). A send left on a loop that is gone is forgotten."""
+    stopping). A send left on a loop that is gone is forgotten.
+    """
     loop = asyncio.get_running_loop()
     ours = [task for task in _SENDING if task.get_loop() is loop]
     _SENDING.difference_update(task for task in _SENDING if task.get_loop() is not loop)

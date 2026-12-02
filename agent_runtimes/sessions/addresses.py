@@ -55,7 +55,12 @@ class Address:
 
 def address_of(agent_uid: str, session_uid: str) -> str:
     """The address of a session, as a string."""
-    return str(Address(ulid_of(agent_uid, "An agent's uid"), ulid_of(session_uid, "A session's uid")))
+    return str(
+        Address(
+            ulid_of(agent_uid, "An agent's uid"),
+            ulid_of(session_uid, "A session's uid"),
+        )
+    )
 
 
 def parse_address(text: str) -> Address:

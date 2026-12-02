@@ -22,7 +22,7 @@ ADDRESS = f"{new_ulid()}:{new_ulid()}"
 
 
 class AiAgents:
-    """ai-agents, as a transport: every event posted, kept."""
+    """The ai-agents service, as a transport: every event posted, kept."""
 
     def __init__(self, status: int = 200) -> None:
         self.posted: List[Dict[str, Any]] = []
@@ -127,7 +127,9 @@ def test_without_a_bearer_the_runtime_s_proof_goes_beside_its_token(
         },
     )
     asyncio.run(events.send_event(ADDRESS, "run.finished", run="run-6"))
-    assert ai_agents.posted[0]["headers"]["x-datalayer-runtime-proof"] == "proof-of-launch"
+    assert (
+        ai_agents.posted[0]["headers"]["x-datalayer-runtime-proof"] == "proof-of-launch"
+    )
     # A proof given for another ai-agents proves nothing here.
     ai_agents.posted.clear()
     principal._PROOF["ai_agents_url"] = "https://other.test"
