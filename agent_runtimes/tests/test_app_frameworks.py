@@ -60,22 +60,18 @@ KEPT = ["actions", "decisions", "outputs", "conversations", "approvals"]
 
 def hosted(
     app: Agent, include: List[str] = KEPT
-) -> Tuple[AgentspecHost, MemoryChannel, List[Dict[str, Any]]]:
-    sent: List[Dict[str, Any]] = []
-
-    async def send(body: Dict[str, Any]) -> None:
-        sent.append(body)
-
+) -> Tuple[AgentspecHost, MemoryChannel, AgentRecorder]:
     channel = MemoryChannel()
     spec = app.spec.model_copy(
         update={"record": app.spec.record.model_copy(update={"include": list(include)})}
     )
-    host = AgentspecHost(app, channel, recorder=AgentRecorder(app=spec, send=send))
-    return host, channel, sent
+    recorder = AgentRecorder(app=spec)
+    host = AgentspecHost(app, channel, recorder=recorder)
+    return host, channel, recorder
 
 
-def entries(sent: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [entry for body in sent for entry in body["entries"]]
+def entries(recorder: AgentRecorder) -> List[Dict[str, Any]]:
+    return recorder.entries
 
 
 def steps(channel: MemoryChannel) -> List[Step]:

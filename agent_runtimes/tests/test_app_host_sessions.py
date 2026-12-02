@@ -26,7 +26,14 @@ from agent_runtimes.agents import callers, external_turns, opening, principal
 from agent_runtimes.agents.callers import Caller, CallerRefused, CallerVerifier
 from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests import test_app_sessions as base
-from agent_runtimes.tests.test_app_sessions import ASSISTANT, Runtime, as_, events_of
+from agent_runtimes.tests.test_app_sessions import (
+    ASSISTANT,
+    Runtime,
+    S,
+    as_,
+    events_of,
+    uid,
+)
 from agent_runtimes.utils.ulid import is_ulid
 
 runtime = base.runtime
@@ -94,12 +101,11 @@ def _start(
     **body: Any,
 ) -> Any:
     return remote.post(
-        "/api/v1/agents/sessions",
+        S(),
         headers={**as_(who), **(headers or {})},
         json={
-            "agent": "notes-assistant",
             "deployment_uid": "dep-1",
-            "session": session,
+            "session_uid": uid(session) if session else "",
             "opener": "Hello",
             **body,
         },
@@ -133,7 +139,7 @@ def test_a_host_runs_its_deployment_as_its_principal_recorded_as_its_person(
     # Its person opens it on the web, signed in as themselves (Open in
     # Datalayer), its messages read; nobody else does.
     held = remote.get(
-        "/api/v1/agents/sessions/slack-thread-0001/messages", headers=as_("alice")
+        f"{S()}/{uid('slack-thread-0001')}/messages", headers=as_("alice")
     )
     assert held.status_code == 200
     assert any(
@@ -142,21 +148,21 @@ def test_a_host_runs_its_deployment_as_its_principal_recorded_as_its_person(
     )
     assert (
         remote.get(
-            "/api/v1/agents/sessions/slack-thread-0001", headers=as_("alice")
+            f"{S()}/{uid('slack-thread-0001')}", headers=as_("alice")
         ).status_code
         == 200
     )
     for other in ("bob", "host:bob:dep-1"):
         assert (
             remote.get(
-                "/api/v1/agents/sessions/slack-thread-0001/messages",
+                f"{S()}/{uid('slack-thread-0001')}/messages",
                 headers=as_(other),
             ).status_code
             == 404
         )
     assert (
         remote.get(
-            "/api/v1/agents/sessions/slack-thread-0001", headers=as_("host:alice:dep-1")
+            f"{S()}/{uid('slack-thread-0001')}", headers=as_("host:alice:dep-1")
         ).status_code
         == 200
     )
@@ -168,15 +174,18 @@ def test_a_host_token_runs_no_other_deployment_and_no_preview(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     refused = _start(remote, "host:alice:dep-2", "slack-thread-0002")
     assert refused.status_code == 403 and "issued for" in refused.json()["detail"]
+    # Another agent spec's: on this machine an agent spec's agents share its uid.
     runtime.make(
-        "preview-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2}
+        "preview-assistant",
+        {**ASSISTANT, "id": "preview-assistant"},
+        {"agentspec_uid": "app-1", "version": 2},
     )
     refused = remote.post(
-        "/api/v1/agents/sessions",
+        S("preview-assistant"),
         headers=as_("host:alice:dep-1"),
-        json={"agent": "preview-assistant", "opener": "Hello"},
+        json={"opener": "Hello"},
     )
-    assert refused.status_code == 403
+    assert refused.status_code == 403, refused.text
 
 
 def test_the_same_external_event_runs_once_and_answers_the_original_turn(
@@ -190,7 +199,7 @@ def test_the_same_external_event_runs_once_and_answers_the_original_turn(
     )
     turn = _turn(first)
     assert turn["replayed"] is False and turn["external_event_id"] == "Ev01"
-    assert turn["session"] == "slack-thread-0003"
+    assert turn["session"] == uid("slack-thread-0003")
     again = events_of(
         _start(
             remote, "host:alice:dep-1", "slack-thread-0003", external_event_id="Ev01"
@@ -226,7 +235,7 @@ def test_a_message_retried_under_its_idempotency_key_runs_once(
     model = runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     events_of(_start(remote, "host:alice:dep-1", "slack-thread-0005"))
     send = lambda text, key: remote.post(  # noqa: E731
-        "/api/v1/agents/sessions/slack-thread-0005/messages",
+        f"{S()}/{uid('slack-thread-0005')}/messages",
         headers={**as_("host:alice:dep-1"), "Idempotency-Key": key},
         json={"text": text, "external_event_id": "Ev02"},
     )
@@ -244,7 +253,7 @@ def test_a_turn_refused_before_it_ran_is_not_remembered(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     events_of(_start(remote, "host:alice:dep-1", "slack-thread-0006"))
     send = lambda text: remote.post(  # noqa: E731
-        "/api/v1/agents/sessions/slack-thread-0006/messages",
+        f"{S()}/{uid('slack-thread-0006')}/messages",
         headers=as_("host:alice:dep-1"),
         json={"text": text, "external_event_id": "Ev03"},
     )
@@ -409,7 +418,7 @@ def test_a_turn_carries_its_provenance_as_the_contract_says(
     )
     # A message carries it too.
     sent = remote.post(
-        f"/api/v1/agents/sessions/{session}/messages",
+        f"{S()}/{session}/messages",
         headers=as_("host:alice:dep-1"),
         json={
             "text": "And then?",
@@ -515,7 +524,10 @@ def test_an_external_turn_holds_to_the_shared_contract(
     contract = CONTRACTS["external_turn"]
     start, message = contract["start_request"], contract["message_request"]
     optional = set(contract["optional_request"])
-    assert set(start) | optional <= set(routes.StartSessionRequest.model_fields)
+    # The agent it names is the route's: its sessions are under its uid.
+    assert set(start) - {"agent"} | optional <= set(
+        routes.StartSessionRequest.model_fields
+    )
     assert set(message) | optional <= set(routes.SessionMessageRequest.model_fields)
     event = contract["turn_event"]
     assert (event["type"], event["name"]) == ("CUSTOM", external_turns.TURN_EVENT)
@@ -534,7 +546,7 @@ def test_an_external_turn_holds_to_the_shared_contract(
 
     model = runtime.make(start["agent"], ASSISTANT, DEPLOYED)
     who = as_("host:alice:dep-1")
-    sessions = "/api/v1/agents/sessions"
+    sessions = S(start["agent"])
     first = _turn(events_of(remote.post(sessions, headers=who, json=start)))
     assert sorted(first) == sorted(event["value_keys"])
     # It names no session: the turn event names the one the runtime minted.
@@ -650,7 +662,7 @@ def test_a_host_s_visitor_runs_its_deployment_as_its_principal_reading_only_and_
     # people do not.
     assert (
         remote.get(
-            "/api/v1/agents/sessions/whatsapp-visitor-0001",
+            f"{S()}/{uid('whatsapp-visitor-0001')}",
             headers=as_("visitor:0a1b2c:dep-1"),
         ).status_code
         == 200
@@ -658,7 +670,7 @@ def test_a_host_s_visitor_runs_its_deployment_as_its_principal_reading_only_and_
     for other in ("visitor:ffff:dep-1", "alice", "host:alice:dep-1"):
         assert (
             remote.get(
-                "/api/v1/agents/sessions/whatsapp-visitor-0001/messages",
+                f"{S()}/{uid('whatsapp-visitor-0001')}/messages",
                 headers=as_(other),
             ).status_code
             == 404
@@ -671,12 +683,15 @@ def test_a_host_s_visitor_runs_no_other_deployment_and_no_preview(
     runtime.make("notes-assistant", ASSISTANT, DEPLOYED)
     refused = _start(remote, "visitor:0a1b2c:dep-2", "whatsapp-visitor-0002")
     assert refused.status_code == 403 and "issued for" in refused.json()["detail"]
+    # Another agent spec's: on this machine an agent spec's agents share its uid.
     runtime.make(
-        "preview-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 2}
+        "preview-assistant",
+        {**ASSISTANT, "id": "preview-assistant"},
+        {"agentspec_uid": "app-1", "version": 2},
     )
     refused = remote.post(
-        "/api/v1/agents/sessions",
+        S("preview-assistant"),
         headers=as_("visitor:0a1b2c:dep-1"),
-        json={"agent": "preview-assistant", "opener": "Hello"},
+        json={"opener": "Hello"},
     )
-    assert refused.status_code == 403
+    assert refused.status_code == 403, refused.text

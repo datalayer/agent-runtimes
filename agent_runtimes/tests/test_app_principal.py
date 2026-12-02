@@ -5,8 +5,7 @@
 
 Its token is asked of ai-agents with the token of whoever opens the session,
 kept by deployment and asked for again before it runs out; the agent calls
-ai-inference and writes its record with it and with nothing else, and without
-it calls nothing.
+ai-inference with it and with nothing else, and without it calls nothing.
 """
 
 from __future__ import annotations
@@ -128,35 +127,6 @@ def test_a_preview_calls_with_the_runtimes_token(monkeypatch):
             )
         )
     assert seen[0].headers["authorization"] == "Bearer the-runtime-token"
-
-
-def test_its_record_is_written_as_the_principal(monkeypatch):
-    from agent_runtimes.agents import record
-
-    sent: list[httpx.Request] = []
-    real = httpx.AsyncClient
-
-    def client(**kwargs):
-        def answer(request: httpx.Request) -> httpx.Response:
-            sent.append(request)
-            return httpx.Response(200, json={"success": True})
-
-        return real(transport=httpx.MockTransport(answer), **kwargs)
-
-    monkeypatch.setattr(httpx, "AsyncClient", client)
-    monkeypatch.setenv("DATALAYER_USER_TOKEN", "the-launchers-token")
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://ai-agents.example")
-    body = {
-        "agentspec_uid": "app-1",
-        "deployment_uid": "dep-1",
-        "session_uid": "s",
-        "entries": [],
-    }
-    with pytest.raises(record.RecordNotSent, match="nobody's name"):
-        asyncio.run(record.send_to_ai_agents(body))
-    give_principal_token("dep-1", "narrowed", expires_in=3600)
-    asyncio.run(record.send_to_ai_agents(body))
-    assert sent[0].headers["authorization"] == "Bearer narrowed"
 
 
 def test_a_deployments_agent_is_not_made_without_its_principals_token():

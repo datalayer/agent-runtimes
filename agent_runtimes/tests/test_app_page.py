@@ -33,12 +33,10 @@ from agent_runtimes.agents.pages import (
 from agent_runtimes.agents.plugins import reaction_of
 from agent_runtimes.agents.record import AgentRecorder
 from agent_runtimes.agents.terminal import TerminalChannel
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
+from agent_runtimes.utils.ulid import new_ulid
 
 pytest.importorskip("agentspecs.agents")
-
-
-async def _nothing(_body: Any = None) -> None:
-    return None
 
 
 class Term(enum.Enum):
@@ -80,7 +78,7 @@ def host_of(application: Agent, channel: Any = None) -> AgentspecHost:
     return AgentspecHost(
         application,
         channel or MemoryChannel(),
-        recorder=AgentRecorder(app=application.spec, send=_nothing),
+        recorder=AgentRecorder(app=application.spec),
     )
 
 
@@ -366,16 +364,16 @@ def _events(chunks: List[str]) -> List[Dict[str, Any]]:
     ]
 
 
-def live_of(application: Optional[Agent], spec: Any = None) -> Any:
+async def live_of(application: Optional[Agent], spec: Any = None) -> Any:
     app = spec if spec is not None else application.spec  # type: ignore[union-attr]
-    live = sessions.LiveSession(
-        uid="session-p05",
+    new_sessions("quote", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="quote",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AgentRecorder(app=app, send=_nothing),
+        uid=new_ulid(),
     )
     if application is not None:
         live.host = AgentspecHost(application, live, recorder=live.recorder)
@@ -383,7 +381,7 @@ def live_of(application: Optional[Agent], spec: Any = None) -> Any:
 
 
 async def test_over_the_session_api_its_page_run_answers_a_agent_page_event() -> None:
-    live = live_of(quote_app())
+    live = await live_of(quote_app())
     chunks = [chunk async for chunk in live.run_page({"seats": 2})]
     events = _events(chunks)
     assert [event["type"] for event in events] == [
@@ -409,7 +407,7 @@ async def test_over_the_session_api_its_page_run_answers_a_agent_page_event() ->
 
 async def test_a_page_without_its_code_is_refused() -> None:
     spec = quote_app().spec
-    live = live_of(None, spec)
+    live = await live_of(None, spec)
     with pytest.raises(sessions.SessionRefused) as refused:
         live.run_page({})
     assert refused.value.status == 422
