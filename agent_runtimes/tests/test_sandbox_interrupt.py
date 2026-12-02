@@ -387,7 +387,10 @@ class TestEnsureAgentSandbox:
             for route in router.routes
             if hasattr(route, "methods")
         }
-        assert ("/agents/{agent_id}/sandbox/ensure", frozenset({"POST"})) in routes
+        assert (
+            "/runtime-agents/{agent_id}/sandbox/ensure",
+            frozenset({"POST"}),
+        ) in routes
 
     def test_creates_a_sandbox_when_the_agent_has_none(self, monkeypatch):
         import asyncio

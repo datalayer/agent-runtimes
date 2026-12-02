@@ -46,9 +46,9 @@ import { Output, OutputIPyWidgets } from '@datalayer/jupyter-react';
 import type { A2uiClientAction, A2uiMessage } from '@a2ui/web_core/v0_9';
 import type { FrontendToolDefinition } from '../types/tools';
 import type { ToolCallRenderContext } from '../types/chat';
-import { AgentEmbed } from '../apps';
-import { AgentA2uiJupyterOutputPlugin } from '../apps/plugins/agent-a2ui-jupyter-output';
-import { createChatExtrasPlugin } from '../apps/plugins/chat-extras';
+import { AgentEmbed } from '../agents';
+import { AgentA2uiJupyterOutputPlugin } from '../agents/plugins/agent-a2ui-jupyter-output';
+import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 import { A2UI_RENDER_SCOPE_SX, A2uiSurfaceComposed } from '../components/a2ui';
 import { ThemedJupyterProvider, ThemedProvider } from './utils/themedProvider';
 import { A2uiMarkdownProvider } from './utils/a2uiMarkdownProvider';
@@ -236,11 +236,9 @@ else:
 /*
  * What to ask for, in the words somebody would actually use.
  *
- * These used to read 'Call run_jupyter_output_demo with kind "figure"' — a
- * person reciting a function signature to a machine that already knows it,
- * and a demonstration of the plumbing rather than of the product. Which tool
- * answers a request is the agent's problem, and the agentspec's system prompt
- * now tells it how to read each of these; a suggestion is for the reader.
+ * Which tool answers a request is the agent's problem, and the agentspec's
+ * system prompt tells it how to read each of these; a suggestion is for the
+ * reader.
  *
  * They name the code sandbox, because that is the thing being demonstrated
  * and the reader can see it running.
@@ -262,7 +260,7 @@ interface ExecutionPayload {
 
 /**
  * What the sandbox kernel returned, rendered through the same jupyter-react
- * Output component applications use for notebook output.
+ * Output component agents use for notebook output.
  */
 function JupyterOutputs({
   execution,

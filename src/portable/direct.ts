@@ -24,7 +24,7 @@
 
 /** Where the person writes: the application, the company by its domain, and the conversation there. */
 export type DirectTarget = {
-  appUid: string;
+  agentspecUid: string;
   company: string;
   conversationId: string;
 };
@@ -173,7 +173,7 @@ export function directClient({
       method: 'POST',
       headers: { ...bearer(), 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        app_uid: target.appUid,
+        agentspec_uid: target.agentspecUid,
         company: target.company,
         conversation_id: target.conversationId,
       }),
@@ -191,7 +191,7 @@ export function directClient({
   return {
     ticket,
     /**
-     * The person's own words, sent as theirs: a ticket, then the words with
+     * The user's own words, sent as theirs: a ticket, then the words with
      * it. Refused in the gateway's sentence, and never retried.
      */
     send: async (target: DirectTarget, text: string): Promise<DirectAnswer> => {
@@ -221,7 +221,7 @@ export function directClient({
     read: async (target: DirectTarget, cursor = ''): Promise<DirectAnswer> => {
       configured(gatewayUrl);
       const query = new URLSearchParams({
-        app_uid: target.appUid,
+        agentspec_uid: target.agentspecUid,
         company: target.company,
         conversation_id: target.conversationId,
       });

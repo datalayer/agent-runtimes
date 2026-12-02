@@ -31,22 +31,22 @@ export const EXAMPLE_GROUP_ORDER = [
   'Navigation',
 ] as const;
 
-/** The Agent group: the shells, the workspace, an application beside its computer, the Agent Application, the strategy. */
+/** The Agent group: the shells, the workspace, an agent beside its computer, the Agent Agent, the strategy. */
 const AGENT_EXAMPLES = new Set([
   'AgentShellExample',
   'AgentWorkspaceExample',
   'AgentComputerExample',
-  'AgentApplicationExample',
+  'AgentUiExample',
   'AgentStrategyExample',
 ]);
 
 export const getExampleGroup = (id: string): string => {
-  // The Agent examples together, first (the user, 22 November 2026): the
-  // shells, the workspace, an application beside its computer, the Agent
-  // Application, the strategy.
+  // The Agent examples together, first: the
+  // shells, the workspace, an agent beside its computer, the Agent
+  // Agent, the strategy.
   if (AGENT_EXAMPLES.has(id)) return 'Agent';
   // The library of specs, the scenes of the catalogue and the decks: the
-  // Agents group (the user, 22 November 2026, renamed from Applications).
+  // Agents group.
   if (
     id === 'AgentspecsExample' ||
     id === 'ScenesExample' ||
@@ -57,9 +57,8 @@ export const getExampleGroup = (id: string): string => {
   if (id.startsWith('A2Ui')) return 'A2UI';
   // Agents reached over the A2A protocol: their own category, after A2UI.
   if (id.startsWith('AgentA2A')) return 'A2A';
-  if (id.startsWith('Pap')) return 'Personal Agent Protocol';
-  // The other agent protocols' examples, a group per protocol (the user,
-  // 22 November 2026): signed requests, a UCP checkout.
+  if (id.startsWith('Poppy')) return 'Personal Agent Protocol';
+  // The other agent protocols' examples, a group per protocol: signed requests, a UCP checkout.
   if (id === 'ProtocolSignedRequestsExample') return 'Web Bot Auth';
   if (id === 'ProtocolUcpCheckoutExample') return 'UCP';
   // The Shield: a coding agent behind it, and its policy.

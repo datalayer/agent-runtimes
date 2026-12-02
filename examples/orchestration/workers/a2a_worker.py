@@ -231,7 +231,7 @@ def _answer(report: Report, asked: str) -> str:
 
 def build_app(notebook: Path, url: str) -> FastA2A:
     """
-    The A2A application serving this one worker.
+    The A2A agent serving this one worker.
 
     Parameters
     ----------
@@ -243,7 +243,7 @@ def build_app(notebook: Path, url: str) -> FastA2A:
     Returns
     -------
     FastA2A
-        The application, ready for uvicorn.
+        The agent, ready for uvicorn.
     """
     broker = InMemoryBroker()
     storage = InMemoryStorage()

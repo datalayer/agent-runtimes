@@ -23,7 +23,7 @@
  * The same concept lives in `code_sandboxes.providers` on the Python side,
  * where availability is decided by secrets rather than by services. Both
  * answer the same question — which providers can be used from here — so the
- * CLI, the web application and JupyterLab offer the same thing.
+ * CLI, the web agent and JupyterLab offer the same thing.
  *
  * The clouds of that registry — Kaggle, Modal, Cloudflare, CoreWeave,
  * Daytona, E2B — are deliberately absent from the list below. Nothing on this

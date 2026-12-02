@@ -20,22 +20,22 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.tools import DeferredToolRequests, ToolDefinition
 from pydantic_ai.toolsets import ExternalToolset
 
-from agent_runtimes.apps.enforcement import AppRulesCapability
-from agent_runtimes.apps.host_user import host_tools
-from agent_runtimes.types import AppSpec
+from agent_runtimes.agents.enforcement import AgentRulesCapability
+from agent_runtimes.agents.host_user import host_tools
+from agent_runtimes.types import AgentSpec
 
 TICKET = "host_open_ticket"
 
 
 def app(
     behaviour: Optional[str] = None, context: Optional[List[str]] = None
-) -> AppSpec:
-    return AppSpec.model_validate(
+) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "support-agent",
+            "extends": "support-agent",
             "deployment": {
                 "embedded": {
                     "mode": "bubble",
@@ -85,10 +85,10 @@ def page_tools(*names: str) -> ExternalToolset:
 class Run:
     """A run whose model calls the ticket tool when it is shown it."""
 
-    def __init__(self, spec: AppSpec) -> None:
+    def __init__(self, spec: AgentSpec) -> None:
         self.shown: List[List[str]] = []
         self.executed: List[str] = []
-        capability = AppRulesCapability(app=spec, known_mcp_tools=lambda: set())
+        capability = AgentRulesCapability(app=spec, known_mcp_tools=lambda: set())
         original = capability.before_tool_execute
 
         async def before(ctx: Any, **kwargs: Any) -> Any:
@@ -143,20 +143,20 @@ async def test_a_function_left_to_the_person_is_never_shown(
 
 def test_the_rule_naming_a_function_decides_it() -> None:
     for behaviour in ("do_it", "if_asked", "ask_first", "leave_to_me"):
-        capability = AppRulesCapability(app=app(behaviour), known_mcp_tools=set)
+        capability = AgentRulesCapability(app=app(behaviour), known_mcp_tools=set)
         decided = capability.decide(TICKET, {"title": "Help"}).decision
         assert decided.behaviour == behaviour
         assert decided.rule == "Open a ticket"
-    unruled = AppRulesCapability(app=app(), known_mcp_tools=set)
+    unruled = AgentRulesCapability(app=app(), known_mcp_tools=set)
     assert unruled.decide(TICKET, {}).decision.behaviour == "leave_to_me"
 
 
 @pytest.mark.asyncio
 async def test_what_the_page_passes_is_read_only_when_its_appspec_lists_it() -> None:
-    listed = AppRulesCapability(app=app("do_it", ["user"]), known_mcp_tools=set)
+    listed = AgentRulesCapability(app=app("do_it", ["user"]), known_mcp_tools=set)
     assert listed.given("host_context")
     assert listed.decide("host_context", {}).decision.behaviour == "do_it"
-    unlisted = AppRulesCapability(app=app("do_it"), known_mcp_tools=set)
+    unlisted = AgentRulesCapability(app=app("do_it"), known_mcp_tools=set)
     assert not unlisted.given("host_context")
 
 

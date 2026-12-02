@@ -8,8 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Optional
 
 import httpx
-
-from agent_runtimes.agent.commands import CommandArgSpec
+from reactor.slash import CommandArgSpec
 
 from ..runtime_auth import runtime_headers
 
@@ -299,7 +298,7 @@ async def _switch(tux: "CliTux", model_id: str) -> None:
     try:
         async with httpx.AsyncClient(headers=runtime_headers()) as client:
             response = await client.post(
-                f"{tux.server_url}/api/v1/agents/configure-from-spec",
+                f"{tux.server_url}/api/v1/runtime-agents/configure-from-spec",
                 json={
                     "agent_spec_id": agent_spec_id,
                     "agent_spec": spec,

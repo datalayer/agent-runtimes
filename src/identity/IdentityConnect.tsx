@@ -197,7 +197,7 @@ export const IdentityButton: React.FC<IdentityButtonProps> = ({
         await disconnect(provider);
         onDisconnect?.(provider);
       } else {
-        // Use popup flow to avoid losing application state
+        // Use popup flow to avoid losing agent state
         const identity = await connectWithPopup(
           provider,
           scopes || DEFAULT_SCOPES[provider],

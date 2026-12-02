@@ -190,10 +190,10 @@ def test_without_content_no_prompt_answer_argument_or_result_is_written(
 
 
 def test_a_visitor_s_turn_writes_no_content(exported, monkeypatch) -> None:
-    from agent_runtimes.apps import visitors
+    from agent_runtimes.agents import anonymous_shared
 
     provider, memory = exported
-    monkeypatch.setattr(visitors, "in_visitor_turn", lambda: True)
+    monkeypatch.setattr(anonymous_shared, "in_visitor_turn", lambda: True)
     spans = HarnessTurnSpans(
         agent_id="coder",
         agent_name="Coder",

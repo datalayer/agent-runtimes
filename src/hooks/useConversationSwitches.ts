@@ -5,11 +5,9 @@
 
 /**
  * A conversation's switches over the session API, for a chat whose runtime
- * opens no monitoring stream (the user, 19 November 2026: the switches of an
- * application's page work on its runtime, for visitors and people signed in
- * alike).
+ * opens no monitoring stream.
  *
- * `GET /api/v1/apps/sessions/{uid}/switches` says what the conversation
+ * `GET /api/v1/agents/sessions/{uid}/switches` says what the conversation
  * switched — read once its session is held, and again after each turn —
  * and each switch is a `PUT` of it, answered with the conversation's
  * switches. A refused switch is said (`refusal`, the runtime's sentence),
@@ -21,7 +19,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
-  AppSessionsClient,
+  AgentSessionsClient,
   ConversationSwitch,
   ConversationSwitchesState,
 } from '../portable/sessions';
@@ -37,7 +35,7 @@ export function useConversationSwitches({
   skillOn,
 }: {
   /** The session API, or none where switches do not go through it. */
-  client: Pick<AppSessionsClient, 'switches' | 'switchIn'> | undefined;
+  client: Pick<AgentSessionsClient, 'switches' | 'switchIn'> | undefined;
   /** The conversation's session. */
   uid: string;
   /** Whether the runtime holds that session yet. */

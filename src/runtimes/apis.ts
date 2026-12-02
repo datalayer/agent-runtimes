@@ -67,20 +67,20 @@ export interface IRuntimeOptions {
    */
   snapshot?: string;
   /**
-   * The Appspec of the application the runtime is launched for, as its file holds it. The Operator hands it to the runtime's
+   * The Agentspec of the agent the runtime is launched for, as its file holds it. The Operator hands it to the runtime's
    * companion, which gives the runtime the secrets its connections declare
-   * before its agent is made. An application's launch carries it:
-   * `appUid` without it is refused.
+   * before its agent is made. An agent's launch carries it:
+   * `agentspecUid` without it is refused.
    */
-  appSpec?: Record<string, unknown>;
+  agentspec?: Record<string, unknown>;
   /**
-   * The saved application the runtime runs for: written on its
-   * reservation, so its running time is counted per application.
+   * The saved agent the runtime runs for: written on its
+   * reservation, so its running time is counted per agent.
    */
-  appUid?: string;
+  agentspecUid?: string;
   /**
-   * The deployment of that application it runs for. A deployment is always
-   * of an application: one named without `appUid` is refused.
+   * The deployment of that agent it runs for. A deployment is always
+   * of an agent: one named without `agentspecUid` is refused.
    */
   deploymentUid?: string;
   /**
@@ -242,11 +242,6 @@ export interface IRemoteRuntimesManager extends IDisposable {
    * @returns A promise that resolves when all of the kernels are shut down.
    */
   shutdownAll(): Promise<void>;
-
-  /**
-   * @deprecated Use {@link refresh} instead.
-   */
-  refreshKernels(): Promise<void>;
 
   /**
    * Snapshot a runtime

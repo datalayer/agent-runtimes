@@ -3,7 +3,7 @@
 
 """Read an AWS account's cost recommendations and spend, with a read-only role.
 
-Cloud Steward reads three of AWS's own cost sources:
+Clouder reads three of AWS's own cost sources:
 
 - **Cost Optimization Hub** — AWS's consolidated cost recommendations, each
   with AWS's estimated monthly saving;
@@ -108,7 +108,7 @@ def egress_hosts(regions: Sequence[str] = ACCOUNT_REGIONS) -> List[str]:
 
     Cost Explorer and Cost Optimization Hub in us-east-1; STS and Compute
     Optimizer in each region of ``regions``. The agentspec
-    ``worker-steward-aws`` lists exactly these (and the platform's own hosts);
+    ``steward-aws`` lists exactly these (and the platform's own hosts);
     a test holds the two together.
     """
     hosts = [

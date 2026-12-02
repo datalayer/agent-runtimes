@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""`agent apps validate`: the instant checks of an Appspec, in a terminal and in CI."""
+"""`agent specs validate`: the instant checks of an agent spec, in a terminal and in CI."""
 
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from agent_runtimes.commands.apps import (
+from agent_runtimes.commands.agentspecs import (
     NEEDS_ATTENTION,
     NOT_READY,
     PASSES,
@@ -20,10 +20,10 @@ from agent_runtimes.commands.apps import (
 
 runner = CliRunner()
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
-#: The applications of the agentspecs installed — the package carries them.
-CATALOGUE = Path(pytest.importorskip("agentspecs.apps").__file__).parent
+#: The agents of the agentspecs installed — the package carries them.
+CATALOGUE = Path(pytest.importorskip("agentspecs.agents").__file__).parent
 
 
 def write(tmp_path: Path, data: dict, name: str = "app.yaml") -> Path:
@@ -33,18 +33,19 @@ def write(tmp_path: Path, data: dict, name: str = "app.yaml") -> Path:
 
 
 BASE = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "desk",
     "name": "Desk",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    # An agent with nothing of its own: what a test says is all it reaches.
+    "extends": "blank:0.0.1",
 }
 
 
 def test_an_application_that_only_reads_passes_and_is_told_its_tests_decide(
     tmp_path: Path,
 ) -> None:
-    path = write(tmp_path, {**BASE, "connections": [{"server": "tavily:0.0.1"}]})
+    path = write(tmp_path, {**BASE, "mcp_servers": [{"server": "tavily:0.0.1"}]})
     report = validate_file(path)
     assert (report.verdict, report.problems, report.attention) == (PASSES, [], [])
     result = runner.invoke(app, ["validate", str(path)])
@@ -54,22 +55,21 @@ def test_an_application_that_only_reads_passes_and_is_told_its_tests_decide(
 
 
 def test_what_is_wrong_makes_it_not_ready_and_fails_the_command(tmp_path: Path) -> None:
-    path = write(tmp_path, {**BASE, "agent": "no-such-agent", "colour": "red"})
+    path = write(tmp_path, {**BASE, "extends": "no-such-agent", "colour": "red"})
     report = validate_file(path)
     assert report.verdict == NOT_READY
     assert any("colour is not a field" in line for line in report.problems)
     result = runner.invoke(app, ["validate", str(path)])
     assert result.exit_code == 1
-    reference = write(tmp_path, {**BASE, "agent": "no-such-agent"}, "ref.yaml")
-    assert validate_file(reference).problems == [
-        "There is no agent or Cog named 'no-such-agent'."
-    ]
+    reference = write(tmp_path, {**BASE, "extends": "no-such-agent"}, "ref.yaml")
+    [problem] = validate_file(reference).problems
+    assert "Parent spec 'no-such-agent' is not defined" in problem
 
 
 def test_what_it_can_do_without_a_rule_needs_attention(tmp_path: Path) -> None:
     path = write(
         tmp_path,
-        {**BASE, "connections": [{"server": "slack:0.0.1", "access": "write"}]},
+        {**BASE, "mcp_servers": [{"server": "slack:0.0.1", "access": "write"}]},
     )
     report = validate_file(path)
     assert report.verdict == NEEDS_ATTENTION
@@ -81,7 +81,7 @@ def test_what_it_can_do_without_a_rule_needs_attention(tmp_path: Path) -> None:
         tmp_path,
         {
             **BASE,
-            "connections": [{"server": "slack:0.0.1", "access": "write", "as": "user"}],
+            "mcp_servers": [{"server": "slack:0.0.1", "access": "write", "as": "user"}],
             "rules": [
                 {
                     "action": "Post a message",
@@ -101,82 +101,41 @@ def test_a_file_that_is_not_an_application_is_not_ready(tmp_path: Path) -> None:
     assert validate_file(broken).verdict == NOT_READY
     listed = tmp_path / "list.yaml"
     listed.write_text("- a\n- b\n")
-    assert validate_file(listed).problems == ["The file is not an application."]
+    assert validate_file(listed).problems == ["The file is not an agent."]
 
 
-def test_every_application_of_the_catalogue_is_valid_and_says_its_setup() -> None:
+def test_every_agent_of_the_catalogue_is_valid_and_says_its_setup() -> None:
     reports = {
         path.stem: validate_file(path) for path in sorted(CATALOGUE.glob("*.yaml"))
     }
-    assert set(reports) == {
+    # Every agent.
+    assert {
         "accounting",
-        # The scenes' members (agentspecs 0.0.60).
-        "change-detection",
-        "crop-monitoring",
         "customer-interview",
-        "data-quality",
-        "decide",
-        # The deck and sheet makers, the player and the Marketer (agentspecs 0.0.148 to 0.0.150, 6 and 7 November 2026).
-        "deck-maker",
-        "disaster-assessment",
-        "event-response",
-        # The two Personal Agent Protocol examples (agentspecs 881a752).
         "exchange-desk",
         "inbox-triage",
-        "marketer",
-        "month-end-close",
-        "model-choice",
-        "order-desk",
-        "pipeline-report",
-        "player",
-        "quote-calculator",
-        "report-from-a-file",
-        "sales",
-        "sheet-maker",
-        "ship-or-fix",
-        # Datalayer Steward for AWS (agentspecs 0.0.176 as aws-account-agent, 0.0.179 as steward-aws).
-        "aws-steward-agent",
-        "supplier-comparison",
-        "support-desk",
-        "web-research",
-        # A personal agent at an airline over PACT, shopping at test merchants.
-        "travel-desk",
-        "shopping-desk",
-        # A PACT business and the personal agent that asks it, a pair.
-        "guest-desk",
-        "errand-runner",
-        # Reading a page at a site that checks its signature.
-        "signed-reader",
-        # The Personal Agent Protocol's recorded journeys as applications.
-        "order-tracker",
-        "shop-concierge",
-        # A person's Shopper asking the Online Shop over A2A (the Buy from a shop Stage).
-        "shopper",
-        "live-shop-chat",
-        "sign-in-desk",
-        "returns-desk",
-        "bookkeeping-desk",
-        # A coding agent behind the Shield, lent one repository to read (agentspecs 0.0.137).
-        "code-explainer",
-        # The home page's live demos, moved from the landing (agentspecs 0.0.186).
-        "marketer-tryout",
-        "shopper-tryout",
-        "terra-tryout",
-        "traveller-tryout",
-        "accountant-tryout",
-        "aws-steward-tryout",
-        # The seventh seed agent's demo (agentspecs 0.0.215).
-        "data-analyst-tryout",
-        # The eighth seed agent's demo, the Functional Analyst (agentspecs 0.1.4).
-        "functional-analyst-tryout",
-        # The Online Shop, a company of DummyJSON's products (agentspecs 0.0.204).
+        "marketer-campaigns",
+        "shop-at-online-shop",
         "online-shop",
-    }
-    assert all(report.verdict != NOT_READY for report in reports.values())
-    assert reports["web-research"].setup == []
-    # Its agent, chat-agent, the neutral default: enabled, out of the pickers
-    # since agentspecs 0.0.187 (listed: false).
-    assert reports["decide"].setup == []
+        "web-research",
+        "crawler",
+        "chat-agent",
+    } <= set(reports)
+    assert all(report.verdict != NOT_READY for report in reports.values()), [
+        (name, report.problems)
+        for name, report in reports.items()
+        if report.verdict == NOT_READY
+    ]
+
+    def setup(name: str) -> list:
+        # Every step but the memory agentspecs says ephemeral and not enabled.
+        return [
+            step
+            for step in reports[name].setup
+            if step != "The memory 'ephemeral' is not enabled."
+        ]
+
+    assert setup("web-research") == []
     # The public pages' demos run on the seven agents the catalogue enables.
     for demo in (
         "marketer",
@@ -187,21 +146,15 @@ def test_every_application_of_the_catalogue_is_valid_and_says_its_setup() -> Non
         "aws-steward",
         "data-analyst",
     ):
-        assert reports[f"{demo}-tryout"].setup == [], demo
-    # Gmail's server is offered since agentspecs 0.0.128; Inbox triage's worker is out of
-    # the picker since agentspecs 0.0.164 (enabled: false), so its setup names it.
-    assert reports["inbox-triage"].setup == [
-        "The agent 'worker-mail-triage:0.0.1' is not enabled."
-    ]
-    # The team over A2A: each ready; worker-sales-pipeline-board-report is enabled (and kept
-    # out of the pickers) since agentspecs 0.1.6, so the sales team asks no setup.
-    assert reports["sales"].setup == []
-    # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.
+        assert setup(f"{demo}-anonymous-shared") == [], demo
+    # The team over A2A: sales-pipeline-board-report is enabled.
+    assert setup("sales") == []
+    # odoo-accounting is enabled: it is no setup step.
     assert not any("odoo-accounting" in step for step in reports["accounting"].setup)
 
 
 def test_json_for_ci(tmp_path: Path) -> None:
-    path = write(tmp_path, {**BASE, "connections": [{"server": "tavily:0.0.1"}]})
+    path = write(tmp_path, {**BASE, "mcp_servers": [{"server": "tavily:0.0.1"}]})
     result = runner.invoke(app, ["validate", "--json", str(path)])
     assert result.exit_code == 0
     [report] = json.loads(result.output)

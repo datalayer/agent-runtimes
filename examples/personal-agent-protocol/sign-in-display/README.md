@@ -8,7 +8,7 @@ that starts the sign-in answers with a **display**: a
 way.
 
 The page to open and the code to enter are for the person, not the model: a
-device's verification URL may even carry the code. This `Application` runs one
+device's verification URL may even carry the code. This `Agent` runs one
 real device sign-in at Manzanita Outfitters (the SDK's demo company), serves
 the answer from an in-process MCP server shaped like the gateway's, and runs
 it through the same plumbing a deployed agent uses:
@@ -22,14 +22,14 @@ it through the same plumbing a deployed agent uses:
   the same result with the whole display in `_meta`, the shape
   `resolveToolResult` (`@datalayer/reactor/ui`) reads; the chat then draws it
   with `ReactorDisplay` and the _Sign in at a company_ card of the
-  `pap-sign-in` plugin (see the **PAP Sign-In Display** gallery example).
+  `poppy-sign-in` plugin (see the **PAP Sign-In Display** gallery example).
 
 The tool returns which fields each side received and whether the model read the
 link or the code (it did not); it returns neither itself. A scripted model
 stands in for an LLM: no network, no key.
 
 ```bash
-agent apps run examples/personal-agent-protocol/sign-in-display/app.py
+agent specs run examples/personal-agent-protocol/sign-in-display/app.py
 ```
 
 See the PAP [Sign-in guides](https://personal-agent-protocol.datalayer.tech/guides/device-sign-in/).

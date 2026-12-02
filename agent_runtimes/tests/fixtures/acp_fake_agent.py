@@ -3,7 +3,7 @@
 
 # The ACP SDK agent of agent-shield's tests (tests/fixtures/fake_agent.py at
 # 75e60f2), carried here because the published package ships no tests: the
-# harness every drill of ACPAgent runs against while a funded key is missing.
+# harness ACPAgent's tests run against without a funded key.
 """A small ACP agent on the official SDK, for the tests and for a keyless spike.
 
 On a prompt it streams a thought and an answer; when the prompt says
@@ -185,6 +185,9 @@ class FakeAgent(Agent):
             )
         if text.startswith("tool:"):
             await self._tool(session_id, json.loads(text.split(":", 1)[1]))
+            return PromptResponse(stop_reason="end_turn")
+        if text.startswith("shell:"):
+            await self._shell(session_id, text.split(":", 1)[1].strip())
             return PromptResponse(stop_reason="end_turn")
         if text.startswith("subagent:"):
             for line in await self._subagent(
@@ -409,6 +412,55 @@ class FakeAgent(Agent):
                 await asyncio.sleep(0.05)
         await say(session_id=session_id, update=update_agent_message_text("done"))
         return PromptResponse(stop_reason="end_turn")
+
+    async def _shell(self, session_id: str, command: str) -> None:
+        """A shell tool as OpenCode 1.19 says it: pending with no command, then asked with it."""
+        say = self.client.session_update
+        cwd = self._sessions[session_id]
+        await say(
+            session_id=session_id,
+            update=start_tool_call(
+                "c6",
+                "bash",
+                kind="execute",
+                status="pending",
+                locations=[ToolCallLocation(path=cwd)],
+                raw_input={"cwd": cwd},
+            ),
+        )
+        answer = await self.client.request_permission(
+            session_id=session_id,
+            tool_call=ToolCallUpdate(
+                tool_call_id="c6",
+                title=command,
+                kind="execute",
+                status="pending",
+                locations=[ToolCallLocation(path=cwd)],
+                raw_input={"command": command, "cwd": cwd},
+            ),
+            options=[
+                PermissionOption(
+                    option_id="once", name="Allow once", kind="allow_once"
+                ),
+                PermissionOption(option_id="reject", name="Reject", kind="reject_once"),
+            ],
+        )
+        chosen = getattr(answer.outcome, "option_id", None)
+        if chosen == "once":
+            await say(
+                session_id=session_id,
+                update=update_tool_call("c6", status="completed"),
+            )
+            await say(
+                session_id=session_id,
+                update=update_agent_message_text("shell: allowed"),
+            )
+            return
+        await say(session_id=session_id, update=update_tool_call("c6", status="failed"))
+        await say(
+            session_id=session_id,
+            update=update_agent_message_text(f"shell: refused {answer.outcome}"),
+        )
 
     async def _tool(self, session_id: str, asked: dict[str, Any]) -> None:
         """A lent tool called by the agent itself, asked first; or a fetch said."""

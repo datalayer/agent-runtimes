@@ -11,8 +11,8 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent_runtimes.apps import today
-from agent_runtimes.apps.today import today_instruction
+from agent_runtimes.agents import today
+from agent_runtimes.agents.today import today_instruction
 
 
 class _Clock(datetime):

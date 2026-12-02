@@ -281,7 +281,7 @@ def test_a_launch_names_its_budget_application_and_deployment(client):
         "e1",
         "--budget",
         "5",
-        "--app-uid",
+        "--agent-uid",
         "a1",
         "--deployment-uid",
         "d1",
@@ -289,4 +289,4 @@ def test_a_launch_names_its_budget_application_and_deployment(client):
     assert _invoke(*arguments).exit_code == 0
     config = client.calls[-1][1]["config"]
     assert config["budget"] == 5
-    assert config["application"] == {"app_uid": "a1", "deployment_uid": "d1"}
+    assert config["application"] == {"agentspec_uid": "a1", "deployment_uid": "d1"}

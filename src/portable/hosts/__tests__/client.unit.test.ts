@@ -31,7 +31,7 @@ const contracts = JSON.parse(
   routes: Record<string, string>;
 };
 
-const API = 'https://r1.datalayer.run';
+const API = 'https://run1.datalayer.run';
 
 describe('DatalayerHostClient.bind', () => {
   it("asserts the provider the contract's requests name", async () => {
@@ -145,7 +145,9 @@ describe('DatalayerHostClient.self', () => {
           uid: 'bd7e7160',
           account_uid: 'owner',
           default_deployment: 'dep-1',
-          deployments: [{ uid: 'dep-1', app_name: 'Chat', always_on: true }],
+          deployments: [
+            { uid: 'dep-1', agentspec_name: 'Chat', always_on: true },
+          ],
           channels: [],
           direct_only: [],
           paused: false,
@@ -156,13 +158,13 @@ describe('DatalayerHostClient.self', () => {
       accountUid: 'owner',
       channels: [],
       defaultDeployment: 'dep-1',
-      deployments: [{ alwaysOn: true, appName: 'Chat', uid: 'dep-1' }],
+      deployments: [{ alwaysOn: true, agentspecName: 'Chat', uid: 'dep-1' }],
       directOnly: [],
       paused: false,
       uid: 'bd7e7160',
     });
     expect(new URL(calls[0]!.url).pathname).toBe(
-      '/api/ai-agents/v1/apps/hosts/self',
+      '/api/ai-agents/v1/agents/hosts/self',
     );
     expect(
       (calls[0]?.init?.headers as Record<string, string>)[

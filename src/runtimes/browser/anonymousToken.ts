@@ -100,7 +100,7 @@ export type AnonymousSession = {
 type AnonymousSessionStore = {
   /**
    * The keys this page holds, one per thing it runs (`visitorFor`): a team,
-   * a scene, an application, a Battle. Each is minted, counted down and
+   * a scene, an agent, a Battle. Each is minted, counted down and
    * spent apart, since ai-inference serves a key the models of what it names.
    */
   sessions: Record<string, KeyedSession>;
@@ -229,18 +229,18 @@ export function tokenLifetimeMs(
 }
 
 /**
- * What a key is asked for with (18 November 2026): what it is for. A team, a
- * scene, an application — an example's id, `at:<slug>`, `library:<uid>` —
- * is the service's `app`; `battle:<id>` is the catalogue Battle it is played
+ * What a key is asked for with: what it is for. A team, a
+ * scene, an agent — an example's id, `at:<slug>`, `library:<uid>` —
+ * is the service's `agent`; `battle:<id>` is the catalogue Battle it is played
  * for, its `battle`.
  */
 export function anonymousTokenRequest(visitorFor: string): {
-  app?: string;
+  agent?: string;
   battle?: string;
 } {
   return visitorFor.startsWith(BATTLE_PREFIX)
     ? { battle: visitorFor.slice(BATTLE_PREFIX.length) }
-    : { app: visitorFor };
+    : { agent: visitorFor };
 }
 
 /** What `visitorFor` says to name a Battle. */
@@ -450,8 +450,8 @@ export function useAnonymousSession(visitorFor: string): AnonymousSession {
  *   not expire. Also false where no in-page agent will ask for inference at
  *   all, so a workspace on a server-backed agent does not burn a trial nobody
  *   is using.
- * @param visitorFor What the key is for (18 November 2026): `team:<id>`,
- *   `scene:<id>`, an application (an example's id, `at:<slug>`,
+ * @param visitorFor What the key is for: `team:<id>`,
+ *   `scene:<id>`, an agent (an example's id, `at:<slug>`,
  *   `library:<uid>`) or `battle:<id>`. ai-inference serves a key the models of
  *   what it names, and mints none for nothing: empty, no key is asked for.
  */

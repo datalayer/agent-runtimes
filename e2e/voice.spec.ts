@@ -6,7 +6,7 @@
 /**
  * Voice, in the browser, driven: Chrome plays a fixture into
  * its microphone (`--use-file-for-fake-audio-capture`), and the composer of
- * an application's Preview on the landing hears it — the browser's models
+ * an agent's Preview on the landing hears it — the browser's models
  * read from Datalayer's CDN with its own CORS header, the words
  * written in the box as they are heard and greyed until final, the
  * microphone stopping by itself after the silence, nothing sent; the
@@ -16,7 +16,7 @@
  * language found there. Hands-free and barge-in are
  * `voice-hands-free.spec.ts`, on a fixture of their own.
  *
- *   E2E_STATE=<signed-in storage state> E2E_VOICE_APP=<app id> \
+ *   E2E_STATE=<signed-in storage state> E2E_VOICE_APP=<agent id> \
  *     E2E_VOICE_ADDRESS=<a hosted address open to visitors> \
  *     npx playwright test -c e2e/playwright.config.ts voice.spec.ts
  *
@@ -29,7 +29,7 @@
  * 2.0), a second of silence before and six after. Writes are refused in the
  * browser: the Preview's voice is turned on for the page only.
  *
- * Without a signed-in state or an application, or without the landing, the
+ * Without a signed-in state or an agent, or without the landing, the
  * cases skip with a sentence.
  */
 
@@ -54,14 +54,14 @@ const unreachable =
   (!process.env.E2E_STATE
     ? 'E2E_STATE names no signed-in storage state: the Preview needs a person.'
     : !process.env.E2E_VOICE_APP
-      ? 'E2E_VOICE_APP names no application to preview.'
+      ? 'E2E_VOICE_APP names no agent to preview.'
       : '');
 
 /**
  * The device case runs at a hosted address when one is named
  * (`E2E_VOICE_ADDRESS`, a visitor, the voice turned on for the page alone):
  * in the Studio's Preview the browser's own model and the Studio together
- * go past the memory a test is given (OOM-killed at 2.5 GB, 16 October 2026).
+ * go past the memory a test is given (OOM-killed at 2.5 GB).
  */
 const deviceUnreachable =
   process.env[PROBES.landing] || (voiceAddress() ? '' : unreachable);
@@ -117,7 +117,7 @@ test.describe('voice in the composer, heard in the browser', () => {
     });
     // The moments the latency budgets are measured between.
     await timeVoice(context);
-    // Nothing of the application is changed: its voice is turned on here
+    // Nothing of the agent is changed: its voice is turned on here
     // only, heard by the browser's own model.
     await openVoice(page, context, {
       input: 'push_to_talk',
@@ -233,7 +233,7 @@ test.describe('voice in the composer, heard on the servers', () => {
       });
     });
     await page.goto(
-      `${landingUrl()}/studio/apps/${process.env.E2E_VOICE_APP}?section=face&try=1`,
+      `${landingUrl()}/studio/agents/${process.env.E2E_VOICE_APP}?section=face&try=1`,
     );
     const card = page.locator('#app-voice');
     await expect(card).toBeVisible({ timeout: 180_000 });

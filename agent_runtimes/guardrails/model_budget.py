@@ -17,7 +17,7 @@ travels in (`context.delegation` reads the one and writes the other): this is
 the worker's half, and it runs in any agent-runtimes process whatever asked
 it. A leaf — it imports nothing of this package and nothing of ``agent_teams``,
 whose import registers this runtime's reactor extension and, through it,
-imports the applications and the adapters that import this module.
+imports the agents and the adapters that import this module.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
  */
 
 /**
- * An anonymous visitor's conversation (the user, 15 November 2026): its
+ * An anonymous visitor's conversation: its
  * turns as the browser counts them, why none is left, where Sign in goes,
  * and which tool results say an account is needed.
  */

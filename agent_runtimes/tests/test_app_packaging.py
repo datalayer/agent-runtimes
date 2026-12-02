@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's page side packaged as a Reactor extension.
+"""An agent's page side packaged as a Reactor extension.
 
-`agent apps package` writes the distribution of an app.py whose component is a
+`agent specs package` writes the distribution of an app.py whose component is a
 file of its folder and builds its wheel; installed, the wheel is found by the
-application's name and its page side is served beside the application's
+agent's name and its page side is served beside the agent's
 plugin state, as Reactor's routes serve an extension's.
 """
 
@@ -21,7 +21,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps.packaging import (
+from agent_runtimes.agents.packaging import (
     NotPackageable,
     folder_files,
     is_folder_file,
@@ -31,14 +31,14 @@ from agent_runtimes.apps.packaging import (
     page_side_plugin_name,
     write_project,
 )
-from agent_runtimes.routes.app_plugins import router
+from agent_runtimes.routes.agentspec_plugins import router
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 APP_PY = """
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
-app = Application(id="dial-desk", name="Dial desk", kind="chat", agent="chat-agent")
+app = Agent(id="dial-desk", name="Dial desk", kind="chat", extends="chat-agent")
 app.custom_component(
     "Dial",
     description="A dial, from nothing to its most.",
@@ -88,7 +88,7 @@ def test_its_project_carries_the_application_and_the_files_it_names(
     share = project / "share/datalayer/reactor/extensions/agent-app-dial-desk"
     assert (share / "components/dial.js").read_text() == DIAL_JS
     assert (share / "index.js").is_file()
-    # Its application is its module: nothing said of it beside.
+    # Its agent is its module: nothing said of it beside.
     assert sorted(p.name for p in (project / "agent_app_dial_desk").iterdir()) == [
         "__init__.py",
         "app.py",
@@ -148,7 +148,7 @@ def test_the_installed_page_side_is_served_beside_its_plugin_state(
     installed: Path,
 ) -> None:
     client = _client()
-    records = client.get("/api/v1/apps/dial-desk/plugins/frontend-extensions").json()
+    records = client.get("/api/v1/agents/dial-desk/plugins/frontend-extensions").json()
     assert [record["name"] for record in records] == ["agent-app-dial-desk"]
     record = records[0]
     # Reactor's address for it, its version in the query.
@@ -159,18 +159,18 @@ def test_the_installed_page_side_is_served_beside_its_plugin_state(
     (plugin,) = record["plugins"]
     assert plugin["name"] == "agent-app-dial-desk/page"
     assert plugin["requiredBackendPlugins"] == ["agent-app-dial-desk"]
-    base = "/api/v1/apps/dial-desk/reactor-extensions/agent-app-dial-desk"
+    base = "/api/v1/agents/dial-desk/reactor-extensions/agent-app-dial-desk"
     dial = client.get(f"{base}/components/dial.js")
     assert dial.status_code == 200 and dial.text == DIAL_JS
     assert dial.headers["content-type"].startswith("text/javascript")
     assert "agent.app.files" in client.get(f"{base}/index.js").text
-    # Nothing outside its directory, and nothing of another application.
+    # Nothing outside its directory, and nothing of another agent.
     assert (
         client.get(f"{base}/../../../site/agent_app_dial_desk/app.py").status_code
         == 404
     )
     assert client.get(f"{base}/missing.js").status_code == 404
-    other = "/api/v1/apps/other/reactor-extensions/agent-app-dial-desk/index.js"
+    other = "/api/v1/agents/other/reactor-extensions/agent-app-dial-desk/index.js"
     assert client.get(other).status_code == 404
 
 
@@ -178,12 +178,12 @@ def test_the_entry_point_advertises_the_applications_own_extension(
     installed: Path,
 ) -> None:
     """What the wheel's entry point resolves to is
-    ``Application.extension()`` — its plugin, its page side."""
+    ``Agent.extension()`` — its plugin, its page side."""
     from importlib.metadata import entry_points
 
     from reactor import EXTENSION_ENTRY_POINT_GROUP, PluginPlatform
 
-    from agent_runtimes.apps.plugins import AppPlugin
+    from agent_runtimes.agents.plugins import AgentPlugin
 
     (entry,) = entry_points(
         group=EXTENSION_ENTRY_POINT_GROUP, name="agent-app-dial-desk"
@@ -191,7 +191,7 @@ def test_the_entry_point_advertises_the_applications_own_extension(
     extension = entry.load()()
     assert extension.name == "agent-app-dial-desk"
     ((manifest, plugin),) = extension.plugins
-    assert manifest.name == "agent-app-dial-desk" and isinstance(plugin, AppPlugin)
+    assert manifest.name == "agent-app-dial-desk" and isinstance(plugin, AgentPlugin)
     assert plugin.application.spec.id == "dial-desk"
     assert extension.frontend is not None
     assert extension.frontend.resolve("components/dial.js") is not None
@@ -205,17 +205,19 @@ def test_the_entry_point_advertises_the_applications_own_extension(
 
 def test_an_application_with_no_package_installed_has_no_page_side() -> None:
     client = _client()
-    assert client.get("/api/v1/apps/dial-desk/plugins/frontend-extensions").json() == []
+    assert (
+        client.get("/api/v1/agents/dial-desk/plugins/frontend-extensions").json() == []
+    )
     assert (
         client.get(
-            "/api/v1/apps/dial-desk/reactor-extensions/agent-app-dial-desk/index.js"
+            "/api/v1/agents/dial-desk/reactor-extensions/agent-app-dial-desk/index.js"
         ).status_code
         == 404
     )
 
 
 def test_folder_files_are_read_from_the_spec(folder: Path) -> None:
-    from agent_runtimes.apps.build import build
+    from agent_runtimes.agents.build import build
 
     assert folder_files(build(folder / "app.py").application.spec) == [
         "components/dial.js"

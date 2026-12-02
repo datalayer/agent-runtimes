@@ -22,10 +22,10 @@ Lifecycle:
   once an approval is decided. When the refcount reaches zero the WS
   task is cancelled.
 
-A narrowed token (a Preview's, held to its application; a run's; one acting
+A narrowed token (a Preview's, held to its agent; a run's; one acting
 in a person's name — any carrying ``authorization_details`` or a task grant)
 is refused by ai-agents' ``/ws``, which takes no narrowed token (fail closed,
-the release gates, decided 2026-10-14). Its approvals are read one
+the release gates). Its approvals are read one
 by one instead — ``GET /tool-approvals/{id}`` takes a narrowed token for the
 approvals it asked — every ``NARROWED_POLL_SECONDS`` until each is decided:
 it learns of nothing else of the person's.
@@ -34,7 +34,7 @@ On an Agent Substrate actor (``--target ate``: Kagent) every approval is read
 that way, whatever the token: the egress gateway refuses a WebSocket upgrade
 ("egress denied: WebSocket upgrades are not supported", Substrate 1.0), so a
 listener there never connects, and an approval waited on there could never be
-decided (the drill of 26 November 2026). Polling is plain HTTP, which the
+decided. Polling is plain HTTP, which the
 gateway carries to ai-agents' usual name with the token the turn carries,
 nothing put in.
 """

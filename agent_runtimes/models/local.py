@@ -139,7 +139,7 @@ def build_local_model(model_id: str, timeout: float = 60.0) -> Any:
 
     # httpx, as every hosted branch of `models.py` uses: pydantic-ai hands the
     # client to the openai package, which takes an httpx client and refuses an
-    # httpx2 one (`Invalid http_client argument`, openai 2.44, 7 November 2026).
+    # httpx2 one (`Invalid http_client argument`).
     import httpx
     from pydantic_ai.models.openai import OpenAIChatModel
     from pydantic_ai.providers.openai import OpenAIProvider

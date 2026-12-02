@@ -76,8 +76,8 @@ export interface CreateCodeSandboxSnapshotRequest {
   name: string;
   /** Description of the snapshot */
   description: string;
-  /** Whether to stop the runtime after creating snapshot */
-  stop: boolean;
+  /** Whether to stop the runtime after creating snapshot (default false) */
+  stop?: boolean;
 }
 
 /**

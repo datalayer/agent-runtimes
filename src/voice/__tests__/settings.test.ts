@@ -30,7 +30,7 @@ const APPLICATION: ChatVoice = {
   voice: 'kokoro-ff-siwis',
   modelsUrl: 'https://cdn.datalayer.run/voice',
   engines: {} as ChatVoice['engines'],
-  speechUrl: 'https://r1.datalayer.run',
+  speechUrl: 'https://run1.datalayer.run',
   token: 'a-token',
 };
 
@@ -76,7 +76,7 @@ describe('What a person chose', () => {
 });
 
 describe('The voice a person hears', () => {
-  it('is the application’s when they have chosen nothing', () => {
+  it('is the agent’s when they have chosen nothing', () => {
     const voice = voiceForPerson(APPLICATION, {}, 'de-DE');
     expect(voice.language).toBe('fr-FR');
     expect(voice.voice).toBe('kokoro-ff-siwis');
@@ -109,8 +109,8 @@ describe('The voice a person hears', () => {
     expect(voice.language).toBe('en-US');
   });
 
-  it('stays silent when the application is silent', () => {
-    /* A menu may not turn on what the application did not offer. */
+  it('stays silent when the agent is silent', () => {
+    /* A menu may not turn on what the agent did not offer. */
     const voice = voiceForPerson(
       { ...APPLICATION, output: 'off' },
       { output: 'always' },
@@ -141,7 +141,7 @@ describe('The voice a person hears', () => {
     expect(voice.sendWhatISay).toBe(true);
   });
 
-  it('leaves “send what I say” to the application when they said nothing', () => {
+  it('leaves “send what I say” to the agent when they said nothing', () => {
     const voice = voiceForPerson({ ...APPLICATION, sendWhatISay: true }, {});
     expect(voice.sendWhatISay).toBe(true);
   });
@@ -172,7 +172,7 @@ describe('A person who pauses longer before they are done', () => {
       SILENCE_MS * 2,
       TURN_SILENCE_MS * 2,
     ]);
-    // An application's own silence is made longer too, never shorter.
+    // An agent's own silence is made longer too, never shorter.
     const own = settledVoice(
       { ...chat, silenceMs: 1000, turnSilenceMs: 900 },
       {

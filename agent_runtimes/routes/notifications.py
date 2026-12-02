@@ -41,7 +41,7 @@ class TestNotificationRequest(BaseModel):
     level: Literal["info", "warning", "critical"] = "info"
 
 
-@router.get("/agents/{agent_id}/notifications")
+@router.get("/runtime-agents/{agent_id}/notifications")
 async def list_notifications(
     agent_id: str,
     unread_only: bool = Query(default=False),
@@ -52,13 +52,13 @@ async def list_notifications(
     return [n.to_dict() for n in store.list(unread_only=unread_only)[:limit]]
 
 
-@router.get("/agents/{agent_id}/notifications/channels")
+@router.get("/runtime-agents/{agent_id}/notifications/channels")
 async def list_channels(agent_id: str) -> list[dict[str, Any]]:
     """The agent's channels: on or off, and their targets."""
     return [c.to_dict() for c in ensure_notification_store(agent_id).channels()]
 
 
-@router.put("/agents/{agent_id}/notifications/channels")
+@router.put("/runtime-agents/{agent_id}/notifications/channels")
 async def update_channel(agent_id: str, body: ChannelUpdate) -> list[dict[str, Any]]:
     """Configure one channel; answers with all of them."""
     store = ensure_notification_store(agent_id)
@@ -70,7 +70,7 @@ async def update_channel(agent_id: str, body: ChannelUpdate) -> list[dict[str, A
 
 
 @router.post(
-    "/agents/{agent_id}/notifications/test", status_code=status.HTTP_201_CREATED
+    "/runtime-agents/{agent_id}/notifications/test", status_code=status.HTTP_201_CREATED
 )
 async def send_test_notification(
     agent_id: str, body: TestNotificationRequest | None = None
@@ -88,14 +88,14 @@ async def send_test_notification(
     }
 
 
-@router.post("/agents/{agent_id}/notifications/read-all")
+@router.post("/runtime-agents/{agent_id}/notifications/read-all")
 async def mark_all_notifications_read(agent_id: str) -> dict[str, Any]:
     """Mark every notification read."""
     count = ensure_notification_store(agent_id).mark_all_read()
     return {"agent_id": agent_id, "marked": count}
 
 
-@router.post("/agents/{agent_id}/notifications/{notification_id}/read")
+@router.post("/runtime-agents/{agent_id}/notifications/{notification_id}/read")
 async def mark_notification_read(agent_id: str, notification_id: str) -> dict[str, Any]:
     """Mark one notification read."""
     record = ensure_notification_store(agent_id).mark_read(notification_id)

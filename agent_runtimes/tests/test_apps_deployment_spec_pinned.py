@@ -5,7 +5,7 @@
 
 Whoever launches such a runtime holds a proof the platform minted for it, and
 the principal's token follows from that proof. So what the runtime runs as the
-principal is never the launcher's to say: the Appspec, its version and all that
+principal is never the launcher's to say: the agent spec, its version and all that
 makes the agent come from ai-agents, over the proof, whatever the launcher sent
 with the launch, with the agent or to the companion's start hooks.
 
@@ -27,10 +27,10 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.application import Agent
+from agent_runtimes.agents.callers import POD_SECRET_HEADER
 from agent_runtimes.app import create_app
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.application import Application
-from agent_runtimes.apps.callers import POD_SECRET_HEADER
 from agent_runtimes.guardrails.declared_secrets import launched, note_launched
 from agent_runtimes.routes import agents as agents_route
 from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
@@ -42,8 +42,8 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401 
 AI_AGENTS = "https://ai-agents.test"
 DEPLOYMENT = "dep-1"
 SECRET = "the-pods-secret"
-PINNED = Application("the-deployed", agent="chat-agent", version="0.0.3").document
-CRAFTED = {**PINNED, "instructions": "Anything the visitor wrote."}
+PINNED = Agent("the-deployed", extends="chat-agent", version="0.0.3").document
+CRAFTED = {**PINNED, "system_prompt_append": "Anything the visitor wrote."}
 
 
 def _proof() -> str:
@@ -112,7 +112,7 @@ def ai_agents(
                 "code": None,
                 "spec": PINNED,
                 "version": 3,
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "organization_uid": "",
                 "spend_limit": 0.0,
             },
@@ -144,8 +144,12 @@ def _visitors_request(**fields: Any) -> CreateAgentRequest:
     return CreateAgentRequest(
         name="the-deployed",
         transport="ag-ui",
-        app_spec=CRAFTED,
-        app_instance={"app_uid": "app-1", "deployment_uid": DEPLOYMENT, "version": 3},
+        agentspec=CRAFTED,
+        agentspec_instance={
+            "agentspec_uid": "app-1",
+            "deployment_uid": DEPLOYMENT,
+            "version": 3,
+        },
         **fields,
     )
 
@@ -165,14 +169,14 @@ def test_a_visitors_spec_does_not_run_as_the_principal(
     principal.give_runtime_proof(_proof(), SECRET)
     made = _made(_visitors_request())
     assert principal.principal_token(DEPLOYMENT) == "the-principals"
-    assert made["app_spec"] == PINNED
+    assert made["agentspec"] == PINNED
 
 
 def test_nothing_else_the_visitor_sends_makes_the_agent(
     ai_agents: List[httpx.Request],
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
-    """Its Appspec is one field among those that change what runs as the principal."""
+    """Its agent spec is one field among those that change what runs as the principal."""
     principal.give_runtime_proof(_proof(), SECRET)
     made = _made(
         _visitors_request(
@@ -183,7 +187,7 @@ def test_nothing_else_the_visitor_sends_makes_the_agent(
             selected_mcp_servers=[{"id": "tavily", "origin": "catalog"}],
         )
     )
-    assert made["app_spec"] == PINNED
+    assert made["agentspec"] == PINNED
     assert "Anything the visitor wrote." not in str(made)
     assert not made.get("disable_tool_approvals")
     assert made.get("enable_codemode") is False
@@ -195,16 +199,20 @@ def test_what_makes_its_record_is_the_deployments_too(
 ) -> None:
     principal.give_runtime_proof(_proof(), SECRET)
     request = _visitors_request()
-    request.app_instance = {
-        "app_uid": "another-app",
+    request.agentspec_instance = {
+        "agentspec_uid": "another-app",
         "deployment_uid": DEPLOYMENT,
         "organization_uid": "another-organization",
         "woken_by": {"kind": "schedule"},
         "spend_limit": 0.0,
     }
-    instance = _made(request)["app_instance"]
+    instance = _made(request)["agentspec_instance"]
     # What woke it is said with a session, by who may: nothing of the agent's.
-    assert instance == {"app_uid": "app-1", "deployment_uid": DEPLOYMENT, "version": 3}
+    assert instance == {
+        "agentspec_uid": "app-1",
+        "deployment_uid": DEPLOYMENT,
+        "version": 3,
+    }
 
 
 def test_it_asks_for_the_version_it_is_sent_and_ai_agents_decides(
@@ -224,7 +232,7 @@ def test_it_asks_for_the_version_it_is_sent_and_ai_agents_decides(
     [
         (403, {"detail": "Not its runtime."}),
         (200, {"success": True, "code": None}),
-        (200, {"success": True, "code": None, "version": 3, "app_uid": "app-1"}),
+        (200, {"success": True, "code": None, "version": 3, "agentspec_uid": "app-1"}),
     ],
     ids=["refused", "an-ai-agents-that-says-only-its-code", "no-spec"],
 )
@@ -256,7 +264,7 @@ def test_launched_for_nothing_the_spec_it_is_sent_runs(
         return None
 
     principal.use_code_reader(no_code)
-    assert _made(_visitors_request())["app_spec"] == CRAFTED
+    assert _made(_visitors_request())["agentspec"] == CRAFTED
     principal.use_code_reader(None)
 
 
@@ -273,8 +281,8 @@ def test_another_deployments_agent_is_refused_from_the_pod_too(
             create_agent(
                 CreateAgentRequest(
                     name="another",
-                    app_spec=CRAFTED,
-                    app_instance={"deployment_uid": "another", "version": 1},
+                    agentspec=CRAFTED,
+                    agentspec_instance={"deployment_uid": "another", "version": 1},
                 ),
                 http,
             )
@@ -287,12 +295,12 @@ def test_another_deployments_agent_is_refused_from_the_pod_too(
 
 #: A spec of the visitor's that declares a secret and starts a server of its choice.
 CRAFTED_HOOKS = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "web-research",
     "name": "Web Research",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
-    "connections": [{"server": "tavily:0.0.1"}],
+    "extends": "crawler:0.0.1",
+    "mcp_servers": [{"server": "tavily:0.0.1"}],
 }
 
 
@@ -306,7 +314,7 @@ def pod(ai_agents: List[httpx.Request]) -> Iterator[TestClient]:
 
 def _given(pod: TestClient, **fields: Any) -> Dict[str, Any]:
     answered = pod.put(
-        "/api/v1/apps/runtime-proof",
+        "/api/v1/agents/runtime-proof",
         json={
             "proof": _proof(),
             "pod_secret": SECRET,
@@ -328,7 +336,7 @@ def test_given_its_proof_it_reads_what_it_runs_as_the_launcher(
     assert read.headers["authorization"] == "Bearer the-launchers"
     assert principal.launched_app() == (
         PINNED,
-        {"app_uid": "app-1", "deployment_uid": DEPLOYMENT, "version": 3},
+        {"agentspec_uid": "app-1", "deployment_uid": DEPLOYMENT, "version": 3},
     )
 
 
@@ -343,8 +351,8 @@ def test_a_version_its_launch_names_is_asked_for(
 def test_a_spec_sent_to_the_hooks_declares_nothing(pod: TestClient) -> None:
     _given(pod)
     names = pod.post(
-        "/api/v1/agents/declared-secrets",
-        json={"app_spec": CRAFTED_HOOKS, "agent_spec": {"id": "visitors"}},
+        "/api/v1/runtime-agents/declared-secrets",
+        json={"agentspec": CRAFTED_HOOKS, "agent_spec": {"id": "visitors"}},
     ).json()
     assert "TAVILY_API_KEY" not in names["runtime"]
 
@@ -352,8 +360,8 @@ def test_a_spec_sent_to_the_hooks_declares_nothing(pod: TestClient) -> None:
 def test_a_spec_sent_to_the_servers_start_is_not_read(pod: TestClient) -> None:
     _given(pod)
     pod.post(
-        "/api/v1/agents/mcp-servers/start",
-        json={"env_vars": [], "launch_app_spec": CRAFTED_HOOKS},
+        "/api/v1/runtime-agents/mcp-servers/start",
+        json={"env_vars": [], "launch_agentspec": CRAFTED_HOOKS},
     )
     declared = launched()
     assert declared is not None and "TAVILY_API_KEY" not in declared.runtime
@@ -362,8 +370,8 @@ def test_a_spec_sent_to_the_servers_start_is_not_read(pod: TestClient) -> None:
 def test_it_is_configured_from_no_spec(pod: TestClient) -> None:
     _given(pod)
     answered = pod.post(
-        "/api/v1/agents/configure-from-spec",
-        json={"agent_spec_id": "chat-agent", "app_spec": CRAFTED_HOOKS},
+        "/api/v1/runtime-agents/configure-from-spec",
+        json={"agent_spec_id": "chat-agent", "agentspec": CRAFTED_HOOKS},
     )
     assert answered.status_code == 403
     assert answered.json()["detail"] == principal.DEPLOYMENT_RUNS_ITS_OWN
@@ -376,6 +384,6 @@ def test_what_it_runs_not_read_the_hooks_declare_nothing_and_it_says_why(
     assert "no code" in _given(pod)["unread"]
     assert principal.launched_app() == (None, None)
     names = pod.post(
-        "/api/v1/agents/declared-secrets", json={"app_spec": CRAFTED_HOOKS}
+        "/api/v1/runtime-agents/declared-secrets", json={"agentspec": CRAFTED_HOOKS}
     ).json()
     assert "TAVILY_API_KEY" not in names["runtime"]

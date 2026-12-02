@@ -38,7 +38,7 @@ button of the floating popup stands in its place.
 ## The character and its motions
 
 The character acts out the state of what answers — the same state an
-application's [presence](./presence.mdx) says in its line of status — plus
+agent's [presence](./presence.mdx) says in its line of status — plus
 three moments of its own. One set of motions serves every character
 (`chat/assistant/state.ts`, `AssistantStage.tsx`):
 
@@ -56,7 +56,7 @@ three moments of its own. One set of motions serves every character
 The state is read from the chat itself — whether a turn is running and the
 newest tool call — never from the model's words (`assistantStateOf`); paused
 is the deployment's, said by its host. Going wins, being short; then
-*paused* — a paused application neither greets nor speaks; then arriving;
+*paused* — a paused agent neither greets nor speaks; then arriving;
 then *waiting*, which must never be missed; then *speaking* over *thinking*.
 
 Nothing moves for a reader whose system asks for reduced motion
@@ -86,11 +86,11 @@ conversation, where it is.
   *Waiting for you*, what it asks to do, the rule it was asked under,
   **Approve** and **Deny**, and how many more wait (*2 more*). It has no ×:
   it stays until it is answered, there or in the conversation. The answer goes
-  where every approval of the application is answered (the Tool Approvals
+  where every approval of the agent is answered (the Tool Approvals
   page, its rules card, its page, the channels): over the ai-agents `/ws`,
   where each decision is broadcast, so an approval answered in the balloon
   leaves every list. In an Agent workspace the assistant reads them as the
-  rules card does, by the application's id (`appId` in its config) and only
+  rules card does, by the agent's id (`appId` in its config) and only
   signed in; the chat's own floating assistant answers with the chat's own
   `pendingApprovals`, `onApproveApproval` and `onRejectApproval`. Without
   them, the balloon says *Waiting for you — open the conversation to
@@ -131,8 +131,8 @@ That is the `history` display. The other one is `current`.
 
 **How the balloon shows the conversation is a setting of its own**,
 `balloonDisplay` on `ChatFloating` and `AssistantStage`, `balloon` in the
-Agent assistant plugin's config, and `interface.balloon` in an application's
-Appspec (`history` or `current`; the page's own when unsaid):
+Agent assistant plugin's config, and `interface.balloon` in an agent's
+agent spec (`history` or `current`; the page's own when unsaid):
 
 | | `history` | `current` |
 | --- | --- | --- |
@@ -164,7 +164,7 @@ interface:
 In `current` the balloon replaces its content as the turn goes on —
 *Thinking…*, then the tool, then the words — and the words are read out
 once they have all arrived (`aria-busy` while they stream), not at every
-token. An application embedded as an assistant takes `interface.balloon`;
+token. An agent embedded as an assistant takes `interface.balloon`;
 its conversation, drawn by the page that hosts it, opens as it is drawn
 there.
 
@@ -341,7 +341,7 @@ Given a runtime to ask, and an agent that decides, **the balloon offers *Ask
 a decision***: a typed decision asked of the agent's decision model (Jev,
 `cloudflare:wrk/typesafe/jev`, for `jev`), without going through the agent.
 The assistant asks the runtime first whether the agent decides (`decisions`
-of `GET /api/v1/agents/{agent_id}`); for an agent whose spec names no
+of `GET /api/v1/runtime-agents/{agent_id}`); for an agent whose spec names no
 decisions, nothing is offered. The form says which model decides (*Decided by
 Jev (cloudflare:wrk/typesafe/jev)*) and offers only the question types its
 decisions spec answers. It is beside the
@@ -401,7 +401,7 @@ the agent … does not decide, its spec names no decisions. …`). See [The deci
 ### The Decide example
 
 `AgentDecideExample` (`src/examples/AgentDecideExample.tsx`) draws the
-*Decide* application of the catalogue (agentspecs `apps/decide.yaml`: the
+*Decide* agent of the catalogue (agentspecs `apps/decide.yaml`: the
 agent `chat-agent`, which names `decisions: jev:0.0.1` and so has the
 `decide` tool, instructions to answer by
 asking a typed decision, decision questions as its starters, and one rule —
@@ -415,9 +415,9 @@ with the key of your Datalayer account, never printed nor committed:
 
 ```bash
 AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE=datalayer \
-DATALAYER_AI_INFERENCE_URL=https://r1.datalayer.run \
+DATALAYER_AI_INFERENCE_URL=https://run1.datalayer.run \
 DATALAYER_AI_INFERENCE_API_KEY="$DATALAYER_API_KEY" \
-  python -m agent_runtimes serve --port 8765
+  python -m agent_runtimes serve local: --port 8765
 ```
 
 then the examples (`npm run examples:vite`, on port 3000), and pick
@@ -590,7 +590,7 @@ drawing, as Datalayer's are, or a character read from a file — under an id:
 
 ```tsx
 import { contribution, definePlugin } from '@datalayer/reactor';
-import { AgentAssistantCharacter } from '@datalayer/agent-runtimes/lib/apps/core';
+import { AgentAssistantCharacter } from '@datalayer/agent-runtimes/lib/agents/core';
 import type { AssistantCharacter } from '@datalayer/agent-runtimes/lib/chat/assistant/characters';
 
 const OWL: AssistantCharacter = {
@@ -624,15 +624,14 @@ The *Avatar* example does just this: its picker lists what the
 enabled plugins contribute, the owl of `src/examples/utils/owlCharacterPlugin.tsx`
 among them, and draws the one chosen.
 
-### Named by an application, chosen by a person
+### Named by an agent, chosen by a person
 
-An application names its character in its Appspec, by the id a plugin
-contributes it under: `interface.avatar: owl` (the key was `assistant` until
-agentspecs 0.0.116, and the old key is now refused). The spec checks only the id's shape — lowercase letters and digits, words
+An agent names its character in its agent spec, by the id a plugin
+contributes it under: `interface.avatar: owl`. The spec checks only the id's shape — lowercase letters and digits, words
 joined by a hyphen, at most 64 characters — since which characters exist is
 known where the plugins are, not in the spec. A person may choose a character
 of their own, and whether the assistant shows at all, in their settings; on
-an application's page, **the application's own character wins** over the
+an agent's page, **the agent's own character wins** over the
 person's.
 
 `assistantCharacterFor(contributed, { app, person })` decides, in that order,
@@ -641,29 +640,29 @@ who said it (`app`, `person` or `default`), or — when nothing enabled
 contributes that id — a sentence saying so, with the ids there are. An unknown
 id is never replaced by another character.
 
-### In an embedded application
+### In an embedded agent
 
-The embed's assistant mode (`<datalayer-app mode="assistant">`, `AppEmbed`)
+The embed's assistant mode (`<datalayer-agent mode="assistant">`, `EmbeddedAgent`)
 decides the same way, with no person's choice — a visitor to another
-product has none there: the application's own character, else the paper clip,
+product has none there: the agent's own character, else the paper clip,
 looked up with `assistantCharacterFor` in what Datalayer's characters and the
-host's plugins contribute (`AppEmbed`'s `plugins`; the element takes none, so
+host's plugins contribute (`EmbeddedAgent`'s `plugins`; the element takes none, so
 it draws one of the four). An id nothing contributes is said in the element's
-place. See [Embedding](../apps/embedding).
+place. See [Embedding](../agents/embedding).
 
 ### In the Agent workspace
 
 `AgentAssistantPlugin` (`apps/plugins/assistant`) draws the assistant over a
-Agent workspace — the `agent` page, an application's page, its Preview —
+Agent workspace — the `agent` page, an agent's page, its Preview —
 through the workspace's `root` slot, from what the enabled plugins contribute.
-It is configured with the application's character and the person's:
+It is configured with the agent's character and the person's:
 
 ```tsx
 import { configurePlugin } from '@datalayer/reactor';
-import { AssistantCharactersPlugin } from '@datalayer/agent-runtimes/lib/apps/plugins/assistant-characters';
-import { AgentAssistantPlugin } from '@datalayer/agent-runtimes/lib/apps/plugins/assistant';
+import { AssistantCharactersPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/assistant-characters';
+import { AgentAssistantPlugin } from '@datalayer/agent-runtimes/lib/agents/plugins/assistant';
 
-<AppRenderer
+<AgentRenderer
   app={app}
   plugins={[
     AssistantCharactersPlugin,
@@ -677,12 +676,12 @@ import { AgentAssistantPlugin } from '@datalayer/agent-runtimes/lib/apps/plugins
 />
 ```
 
-It acts out what the application is doing as its chat says it
+It acts out what the agent is doing as its chat says it
 (`AgentChatTurn`'s `presence`: thinking, working while a tool runs, waiting
 for the person, paused when its deployment is, idle) and speaks while the
 answer is written; it says the agent's newest words in its balloon while the
-conversation is out of sight, holds there the approvals the application
-waits on when it is given the application's id (`appId`), answered with
+conversation is out of sight, holds there the approvals the agent
+waits on when it is given the agent's id (`appId`), answered with
 *Approve* or *Deny*,
 and is dragged and sent away as the chat's own assistant is. Clicked, it opens
 and closes the conversation panel on a page layout, and takes the person to
@@ -739,7 +738,7 @@ character joins the others as a plugin of its own,
 `defineAssistantCharacterPlugin(id, character)`, contributed to
 `agent.assistant.character` under the id it is chosen by — that is how
 Datalayer's *Settings → Appearance* offers a person their own character on
-the pages of their applications, kept in their browser and never sent.
+the pages of their agents, kept in their browser and never sent.
 
 A file that cannot be read is refused with a sentence that says why
 (`AssistantCharacterFormatError`).
@@ -774,7 +773,7 @@ The chat's `description` is what the character says on a hover before
 anything else has been said.
 
 A host that draws the conversation itself — the Agent workspace, as an
-embedded application does — passes it as `conversation`:
+embedded agent does — passes it as `conversation`:
 `{ body, presence, saying, answering }`. The window holds `body` under its own
 header, and the character acts `presence` and says `saying` as it would its
 own chat's.
@@ -854,7 +853,7 @@ the pointer at work, and not for its own conversation
 the mouths composited, the Agent image compression and the mapping of states
 (`assistant-formats.test.ts`, on hand-built files); the player's frames and
 branches (`sprite-character.test.ts`); its mouths while it speaks, its sounds
-off until asked and muted from its menu (`sprite-character-voice.test.tsx`). Seen in Chrome on 2026-10-04, in the examples
+off until asked and muted from its menu (`sprite-character-voice.test.tsx`). In Chrome, in the examples
 app signed out: the paper clip arrives greeting and settles to idle, a hover
 shows the welcome in its balloon, a drag moves it and the conversation opens
 above it where it was put down, and the wizard, the cat and the eyes draw.
@@ -862,12 +861,12 @@ Each character's dark drawing and its contrast, light and dark, are tested
 (`assistant-characters-contrast.test.tsx`), and so is the stage drawing the
 chat's mode; a character contributed by a plugin is drawn in the
 *Avatar* example and pictured (`character-owl-*.png`). The choice of a
-character — the application's over the person's over the paper clip, an
+character — the agent's over the person's over the paper clip, an
 unknown id said and not replaced — and the assistant in an Agent workspace,
 drawn from a plugin's character and acting out the chat's turn, dozing while
-paused and holding an approval of its application in its balloon — answered
-there, never another application's — are tested (`agent-assistant.test.tsx`;
-the chat's own assistant in `chat-floating-conversation.test.tsx`); an Appspec naming a plugin's character is read,
+paused and holding an approval of its agent in its balloon — answered
+there, never another agent's — are tested (`agent-assistant.test.tsx`;
+the chat's own assistant in `chat-floating-conversation.test.tsx`); an agent spec naming a plugin's character is read,
 and a wrongly shaped id refused (`app-checks.test.ts`).
 
 **Not verified yet.** A real `.acs`, or `.acf` with its `.aca` files, someone
@@ -902,4 +901,4 @@ voice's level, as the other avatars' mouths do, and its head nods with it. A
 reader who asks for reduced motion sees it still. three.js is loaded only when
 a 3D avatar is shown (`Avatar3D`, a dynamic import). A browser that cannot draw
 WebGL shows a sentence in its place, and so does a model that cannot be loaded.
-In Python: `Application("desk", "chat", avatar={"kind": "model3d"})`.
+In Python: `Agent("desk", "chat", avatar={"kind": "model3d"})`.

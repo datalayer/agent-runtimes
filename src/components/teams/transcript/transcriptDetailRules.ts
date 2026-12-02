@@ -32,9 +32,9 @@ export type TranscriptShieldStep = {
   decision: string;
   /** The decision in a person's words: *do it*, *ask me first*, *leave it to me*. */
   said: string;
-  /** The rule it decided by: an application's Rule names it (*Change a file*). */
+  /** The rule it decided by: an agent's Rule names it (*Change a file*). */
   rule?: string;
-  /** The policy the rule is of: `team` (the application's Rules), `session` (the platform's default)… */
+  /** The policy the rule is of: `team` (the agent's Rules), `session` (the platform's default)… */
   scope?: string;
   /** Who decided: the policy, a person asked, the Shield. */
   decidedBy?: string;

@@ -193,7 +193,7 @@ The interactive CLI is built on Pydantic AI and Agent Runtimes.
 ### Runtime Flow
 
 1. `agent-runtimes chat` resolves an agent spec (provided or interactive picker).
-2. It starts an embedded `agent-runtimes serve` process.
+2. It starts an embedded `agent-runtimes serve local:` process.
 3. It waits for `/health` then fetches `/health/startup`.
 4. Interactive mode launches TUX and streams responses over AG-UI.
 5. On exit or signal, child processes are terminated cleanly.

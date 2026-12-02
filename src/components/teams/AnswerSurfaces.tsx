@@ -10,7 +10,7 @@
  * A member that gives `application/json+a2ui` shows an A2UI surface beside
  * its words — the sources as cards that open (`Evidence`), a comparison as a
  * table, a series as a chart, a choice as buttons that answer the
- * application — one per artifact ({@link A2ATeamSurface}). Each is drawn
+ * agent — one per artifact ({@link A2ATeamSurface}). Each is drawn
  * with the A2UI surface plugin's `InlineSurface`, Datalayer's catalog, in
  * the page's theme. A button pressed is the reader's answer to the member
  * that showed it: its words as the next request and its action beside them

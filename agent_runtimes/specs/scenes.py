@@ -34,7 +34,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "shopper",
-                "app": "shopper:0.0.2",
+                "agent": "shop-at-online-shop:0.0.2",
                 "ref": "",
                 "server": "",
                 "role": "initiator",
@@ -50,7 +50,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
             },
             {
                 "member": "online-shop",
-                "app": "online-shop:0.0.1",
+                "agent": "online-shop:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -234,7 +234,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
                     "The shop's tools are tested in process against its bundled catalogue: the tennis products, a quote of 63.97 USD summed by the tool, a test order charging nothing."
                 ],
                 "unverified": [
-                    "Not played yet: the Online Shop must be kept always on under the demo account (online-shop) for the Shopper to reach it."
+                    "Not played yet: the Online Shop must be always-on under the platform account (online-shop) for the Shopper to reach it."
                 ],
             },
         },
@@ -248,7 +248,7 @@ BUY_FROM_A_SHOP_SCENE_0_0_1 = SceneSpec.model_validate(
         "actors": [],
         "lines": [],
         "live": "",
-        "setup": [],
+        "setup": ["The memory 'ephemeral' is not enabled."],
     }
 )
 
@@ -268,7 +268,7 @@ CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "code-explainer",
-                "app": "code-explainer:0.0.1",
+                "agent": "code-explainer:0.0.1",
                 "ref": "",
                 "server": "",
                 "role": "initiator",
@@ -287,7 +287,7 @@ CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1 = SceneSpec.model_validate(
             "contents": ["The repository it is lent, read only"],
             "period": "",
             "language": "en",
-            "assumes": "One coding agent, OpenCode, on Datalayer, lent one repository to read; the Shield in front of it decides every file it opens and every edit it tries, by the application's Rules.",
+            "assumes": "One coding agent, OpenCode, on Datalayer, lent one repository to read; the Shield in front of it decides every file it opens and every edit it tries, by the agent's Rules.",
         },
         "script": [
             {
@@ -376,7 +376,7 @@ CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1 = SceneSpec.model_validate(
             "recording": {
                 "path": "coding-agent-behind-the-shield/recording.json",
                 "taken": "2026-10-30",
-                "note": "Rehearsed on Datalayer on 30 October 2026: OpenCode read README.md and explained the repository; asked to edit it, the Shield refused the edit under the rule Change a file, and README.md was unchanged.",
+                "note": "Rehearsed on Datalayer: OpenCode read README.md and explained the repository; asked to edit it, the Shield refused the edit under the rule Change a file, and README.md was unchanged.",
             },
             "verified": {
                 "live": [],
@@ -396,7 +396,7 @@ CODING_AGENT_BEHIND_THE_SHIELD_SCENE_0_0_1 = SceneSpec.model_validate(
         "actors": [],
         "lines": [],
         "live": "",
-        "setup": ["The agent 'coding-agent-opencode:0.0.1' is not enabled."],
+        "setup": ["The memory 'ephemeral' is not enabled."],
         "played": {
             "at": "2026-10-30T06:00:14+00:00",
             "where": "on Datalayer",
@@ -437,7 +437,7 @@ CROP_MONITORING_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "crop-monitoring",
-                "app": "crop-monitoring:0.0.2",
+                "agent": "crop-monitoring:0.0.3",
                 "ref": "",
                 "server": "",
                 "role": "initiator",
@@ -683,13 +683,13 @@ CROP_MONITORING_SCENE_0_0_1 = SceneSpec.model_validate(
             "recording": {
                 "path": "crop-monitoring/recording.json",
                 "taken": "2026-10-29",
-                "note": "Rehearsed on Datalayer, under the demo account.",
+                "note": "Rehearsed on Datalayer, under the platform account.",
             },
             "verified": {
                 "live": [],
                 "recorded": [],
                 "unverified": [
-                    "Its runtime is not deployed under the demo account yet, and the rehearsal has not been played."
+                    "Its runtime is not deployed under the platform account yet, and the rehearsal has not been played."
                 ],
             },
         },
@@ -703,7 +703,7 @@ CROP_MONITORING_SCENE_0_0_1 = SceneSpec.model_validate(
         "actors": [],
         "lines": [],
         "live": "",
-        "setup": ["The agent 'worker-crop-monitoring:0.0.1' is not enabled."],
+        "setup": [],
         "played": {
             "at": "2026-10-29T14:24:34+00:00",
             "where": "on Datalayer",
@@ -756,7 +756,7 @@ DISASTER_ASSESSMENT_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "event-response",
-                "app": "event-response:0.0.3",
+                "agent": "event-response:0.0.4",
                 "ref": "",
                 "server": "",
                 "role": "initiator",
@@ -775,7 +775,7 @@ DISASTER_ASSESSMENT_SCENE_0_0_1 = SceneSpec.model_validate(
             },
             {
                 "member": "disaster-assessment",
-                "app": "disaster-assessment:0.0.2",
+                "agent": "disaster-assessment:0.0.3",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -790,7 +790,7 @@ DISASTER_ASSESSMENT_SCENE_0_0_1 = SceneSpec.model_validate(
             },
             {
                 "member": "change-detection",
-                "app": "change-detection:0.0.2",
+                "agent": "change-detection:0.0.3",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -1097,13 +1097,13 @@ DISASTER_ASSESSMENT_SCENE_0_0_1 = SceneSpec.model_validate(
             "recording": {
                 "path": "disaster-assessment/recording.json",
                 "taken": "2026-10-29",
-                "note": "Rehearsed on Datalayer, under the demo account.",
+                "note": "Rehearsed on Datalayer, under the platform account.",
             },
             "verified": {
                 "live": [],
                 "recorded": [],
                 "unverified": [
-                    "Rehearsed on Datalayer on 2026-10-09: three beats of four pass — wildfire 121 s, storm 58 s, alert 98 s — and flood took 256 s against the 240 s it allows, a bound measured when Event response still asked both specialists at once."
+                    "Rehearsed on Datalayer: three beats of four pass — wildfire 121 s, storm 58 s, alert 98 s — and flood took 256 s against the 240 s it allows, a bound measured when Event response still asked both specialists at once."
                 ],
             },
         },
@@ -1118,11 +1118,7 @@ DISASTER_ASSESSMENT_SCENE_0_0_1 = SceneSpec.model_validate(
         "actors": [],
         "lines": [],
         "live": "",
-        "setup": [
-            "The agent 'worker-event-response:0.0.1' is not enabled.",
-            "The agent 'worker-disaster-assessment:0.0.1' is not enabled.",
-            "The agent 'worker-change-detection:0.0.1' is not enabled.",
-        ],
+        "setup": [],
         "played": {
             "at": "2026-10-29T14:31:19+00:00",
             "where": "on Datalayer",
@@ -1175,7 +1171,7 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "month-end-close",
-                "app": "month-end-close:0.0.2",
+                "agent": "month-end-close:0.0.3",
                 "ref": "",
                 "server": "",
                 "role": "initiator",
@@ -1409,13 +1405,13 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
             "recording": {
                 "path": "month-end-close/recording.json",
                 "taken": "2026-10-29",
-                "note": "Rehearsed on Datalayer, under the demo account.",
+                "note": "Rehearsed on Datalayer, under the platform account.",
             },
             "verified": {
                 "live": [],
                 "recorded": [],
                 "unverified": [
-                    "Its runtime is not deployed under the demo account yet, and the rehearsal has not been played."
+                    "Its runtime is not deployed under the platform account yet, and the rehearsal has not been played."
                 ],
             },
         },
@@ -1429,7 +1425,7 @@ MONTH_END_CLOSE_SCENE_0_0_1 = SceneSpec.model_validate(
         "actors": [],
         "lines": [],
         "live": "",
-        "setup": ["The agent 'worker-month-end-close:0.0.1' is not enabled."],
+        "setup": [],
         "played": {
             "at": "2026-10-29T14:17:04+00:00",
             "where": "on Datalayer",
@@ -1504,7 +1500,7 @@ PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_SCENE_0_0_1 = SceneSpec.model_validate(
                 "id": "agent",
                 "name": "Travel Desk",
                 "face": "🤖",
-                "is": "an application on Datalayer, working for Ada",
+                "is": "an agent on Datalayer, working for Ada",
             },
             {
                 "id": "air",
@@ -1533,13 +1529,13 @@ PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_SCENE_0_0_1 = SceneSpec.model_validate(
                     ],
                     "lines": [],
                 },
-                "how": "The application reads the card the business publishes for agents, at its own domain.",
+                "how": "The agent reads the card the business publishes for agents, at its own domain.",
             },
             {
                 "from": "agent",
                 "to": "air",
                 "says": "Asks the airline’s agent about Ada’s bookings, as Travel Desk.",
-                "how": "Each request says which application asks, signed by Datalayer; nobody is signed in yet.",
+                "how": "Each request says which agent asks, signed by Datalayer; nobody is signed in yet.",
             },
             {
                 "from": "air",
@@ -1572,7 +1568,7 @@ PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_SCENE_0_0_1 = SceneSpec.model_validate(
                 "from": "ada",
                 "to": "air",
                 "says": "Signs in on the airline’s page and allows “See your bookings and their status” only.",
-                "how": "The airline gives Travel Desk a permission of its own, for Ada and for this application only; Datalayer keeps it, out of the agent’s reach.",
+                "how": "The airline gives Travel Desk a permission of its own, for Ada and for this agent only; Datalayer keeps it, out of the agent’s reach.",
             },
             {
                 "from": "air",
@@ -1608,14 +1604,14 @@ PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_SCENE_0_0_1 = SceneSpec.model_validate(
     }
 )
 
-PAP_A_PERSON_AND_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
+POPPY_A_PERSON_AND_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
     {
         "schema": "agent.scene/v1",
-        "id": "pap-a-person-and-a-company",
+        "id": "poppy-a-person-and-a-company",
         "version": "0.0.1",
         "name": "A Person and a Company",
         "description": "Ada’s agent asks a shop about her order, and she signs in at the shop itself.",
-        "tags": ["stage", "pap", "slice-1"],
+        "tags": ["stage", "poppy", "slice-1"],
         "icon": "people",
         "emoji": "🧥",
         "kind": "scripted",
@@ -1646,7 +1642,7 @@ PAP_A_PERSON_AND_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
                 "id": "agent",
                 "name": "Her agent",
                 "face": "🤖",
-                "is": "an application on Datalayer, working for Ada",
+                "is": "an agent on Datalayer, working for Ada",
             },
             {
                 "id": "manzanita",
@@ -1746,19 +1742,19 @@ PAP_A_PERSON_AND_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
                 "how": "Ada sees it under In your name, and ends it there with Disconnect.",
             },
         ],
-        "live": "Connecting an application to a company is built in the Studio (its Connections card); signing in at a company through Datalayer waits for the services to be shipped.",
+        "live": "Connecting an agent to a company is built in the Studio (its Connections card); signing in at a company through Datalayer waits for the services to be shipped.",
         "setup": [],
     }
 )
 
-PAP_APPROVE_ONCE_SCENE_0_0_1 = SceneSpec.model_validate(
+POPPY_APPROVE_ONCE_SCENE_0_0_1 = SceneSpec.model_validate(
     {
         "schema": "agent.scene/v1",
-        "id": "pap-approve-once",
+        "id": "poppy-approve-once",
         "version": "0.0.1",
         "name": "A Change, Approved Once",
         "description": "The shop proposes an exchange; Ada approves its exact terms, and it is done once.",
-        "tags": ["stage", "pap", "slice-2"],
+        "tags": ["stage", "poppy", "slice-2"],
         "icon": "people",
         "emoji": "🔁",
         "kind": "scripted",
@@ -1789,7 +1785,7 @@ PAP_APPROVE_ONCE_SCENE_0_0_1 = SceneSpec.model_validate(
                 "id": "agent",
                 "name": "Her agent",
                 "face": "🤖",
-                "is": "an application on Datalayer, working for Ada",
+                "is": "an agent on Datalayer, working for Ada",
             },
             {
                 "id": "manzanita",
@@ -1872,14 +1868,14 @@ PAP_APPROVE_ONCE_SCENE_0_0_1 = SceneSpec.model_validate(
     }
 )
 
-PAP_TWO_COMPANIES_SCENE_0_0_1 = SceneSpec.model_validate(
+POPPY_TWO_COMPANIES_SCENE_0_0_1 = SceneSpec.model_validate(
     {
         "schema": "agent.scene/v1",
-        "id": "pap-two-companies",
+        "id": "poppy-two-companies",
         "version": "0.0.1",
         "name": "Two Companies Together",
         "description": "An accounting firm pays a bill at Ada’s bank, and every payment is Ada’s approval.",
-        "tags": ["stage", "pap", "slice-4"],
+        "tags": ["stage", "poppy", "slice-4"],
         "icon": "people",
         "emoji": "🏦",
         "kind": "scripted",
@@ -2022,14 +2018,14 @@ PAP_TWO_COMPANIES_SCENE_0_0_1 = SceneSpec.model_validate(
     }
 )
 
-PAP_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
+POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
     {
         "schema": "agent.scene/v1",
-        "id": "pap-your-application-a-company",
+        "id": "poppy-your-application-a-company",
         "version": "0.0.1",
-        "name": "Your Application, a Company",
-        "description": "An application built in the Studio answers people’s own agents as a company does.",
-        "tags": ["stage", "pap", "slice-3"],
+        "name": "Your Agent, a Company",
+        "description": "An agent built in the Studio answers people’s own agents as a company does.",
+        "tags": ["stage", "poppy", "slice-3"],
         "icon": "people",
         "emoji": "🏪",
         "kind": "scripted",
@@ -2055,17 +2051,12 @@ PAP_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
         },
         "deployment": {"account": "", "page": "", "addresses": {}},
         "actors": [
-            {
-                "id": "maker",
-                "name": "Maker",
-                "face": "🛠️",
-                "is": "who builds the application",
-            },
+            {"id": "maker", "name": "Maker", "face": "🛠️", "is": "who builds the agent"},
             {
                 "id": "app",
                 "name": "Exchange desk",
                 "face": "🏪",
-                "is": "an application on Datalayer",
+                "is": "an agent on Datalayer",
             },
             {
                 "id": "visitor-agent",
@@ -2096,7 +2087,7 @@ PAP_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
                 "from": "visitor-agent",
                 "to": "app",
                 "says": "Finds Exchange desk by its domain and asks, before Sam signed in: “Do you exchange jackets?”",
-                "how": "The application answers what anybody may ask, as its Maker allowed.",
+                "how": "The agent answers what anybody may ask, as its Maker allowed.",
             },
             {
                 "from": "app",
@@ -2154,7 +2145,7 @@ PAP_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1 = SceneSpec.model_validate(
                 "how": "",
             },
         ],
-        "live": "The Studio’s card to make an application a company is built; its own domain and the company answering on Datalayer wait for the services to be shipped.",
+        "live": "The Studio’s card to make an agent a company is built; its own domain and the company answering on Datalayer wait for the services to be shipped.",
         "setup": [],
     }
 )
@@ -2175,7 +2166,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
         "cast": [
             {
                 "member": "sales",
-                "app": "sales:0.0.3",
+                "agent": "sales:0.0.3",
                 "ref": "",
                 "server": "",
                 "role": "initiator",
@@ -2191,7 +2182,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
             },
             {
                 "member": "accounting",
-                "app": "accounting:0.0.2",
+                "agent": "accounting:0.0.2",
                 "ref": "",
                 "server": "",
                 "role": "contributor",
@@ -2201,7 +2192,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
                     "face": "🧾",
                     "line": "I read the books and answer; I change nothing.",
                 },
-                "brief": "Answer from the Odoo books, read only, and say so when the books do not hold the answer. Show it the way the cue asked to see it, with `show_components` and never drawn in words: figures that compare as a `table`; a balance by age or by customer as a `chart`; and, when the cue says to see each one, the records themselves as `sources` — a card per invoice, its number the title and its date and what is due the passage — rather than another table. Anything that would change the books is a `choice` to approve.",
+                "brief": "Answer from the Odoo books, read only, and say so when the books do not hold the answer. Show it the way the cue asked to see it, with `show_components` and never drawn in words: figures that compare as a `table`; a balance by age or by customer as a `chart`; and, when the cue says to see each one, the records themselves as `sources` — a card per invoice, its number the title and its date and what is due the passage — rather than another table. Anything that would change the books or reach a customer — a posting, a payment reminder — is a `choice` to approve, its action doing what it does (`send`, `write`), and is not done.",
                 "overrides": {},
             },
         ],
@@ -2467,11 +2458,11 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
             "recording": {
                 "path": "sales-and-accounting/recording.json",
                 "taken": "2026-10-29",
-                "note": "Rehearsed on Datalayer, under the demo account.",
+                "note": "Rehearsed on Datalayer, under the platform account.",
             },
             "verified": {
                 "live": [
-                    "Sales asked Accounting live over A2A on a developer's machine (2026-10-06) for the open customer invoices: Accounting read the aged receivables and said the list of invoices had failed; one column total was wrong."
+                    "Sales asked Accounting live over A2A on a developer's machine for the open customer invoices: Accounting read the aged receivables and said the list of invoices had failed; one column total was wrong."
                 ],
                 "recorded": [],
                 "unverified": [
@@ -2487,7 +2478,7 @@ SALES_AND_ACCOUNTING_SCENE_0_0_1 = SceneSpec.model_validate(
         "actors": [],
         "lines": [],
         "live": "",
-        "setup": [],
+        "setup": ["The memory 'ephemeral' is not enabled."],
         "played": {
             "at": "2026-11-20T14:20:26+00:00",
             "where": "on Datalayer",
@@ -2562,7 +2553,7 @@ UCP_A_PURCHASE_APPROVED_SCENE_0_0_1 = SceneSpec.model_validate(
                 "id": "agent",
                 "name": "Shopping Desk",
                 "face": "🤖",
-                "is": "an application on Datalayer, shopping for Ada",
+                "is": "an agent on Datalayer, shopping for Ada",
             },
             {
                 "id": "store",
@@ -2582,7 +2573,7 @@ UCP_A_PURCHASE_APPROVED_SCENE_0_0_1 = SceneSpec.model_validate(
                 "from": "agent",
                 "to": "store",
                 "says": "Searches the shop for a mug.",
-                "how": "The application reads the page every shop publishes for agents, then its catalogue; reading changes nothing, so its rule lets it do it.",
+                "how": "The agent reads the page every shop publishes for agents, then its catalogue; reading changes nothing, so its rule lets it do it.",
             },
             {
                 "from": "store",
@@ -2663,7 +2654,7 @@ UCP_A_PURCHASE_APPROVED_SCENE_0_0_1 = SceneSpec.model_validate(
                     ],
                     "lines": [],
                 },
-                "how": "The purchase shows in the application’s Activity with its amount.",
+                "how": "The purchase shows in the agent’s Activity with its amount.",
             },
         ],
         "live": "Buying at a test shop is built in the Studio and its services, always asked first, under a limit, with no real payment; the test shops answering on Datalayer wait for them to be shipped.",
@@ -2683,10 +2674,10 @@ SCENE_CATALOGUE: Dict[str, SceneSpec] = {
     "disaster-assessment": DISASTER_ASSESSMENT_SCENE_0_0_1,
     "month-end-close": MONTH_END_CLOSE_SCENE_0_0_1,
     "pact-a-personal-agent-at-a-business": PACT_A_PERSONAL_AGENT_AT_A_BUSINESS_SCENE_0_0_1,
-    "pap-a-person-and-a-company": PAP_A_PERSON_AND_A_COMPANY_SCENE_0_0_1,
-    "pap-approve-once": PAP_APPROVE_ONCE_SCENE_0_0_1,
-    "pap-two-companies": PAP_TWO_COMPANIES_SCENE_0_0_1,
-    "pap-your-application-a-company": PAP_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1,
+    "poppy-a-person-and-a-company": POPPY_A_PERSON_AND_A_COMPANY_SCENE_0_0_1,
+    "poppy-approve-once": POPPY_APPROVE_ONCE_SCENE_0_0_1,
+    "poppy-two-companies": POPPY_TWO_COMPANIES_SCENE_0_0_1,
+    "poppy-your-application-a-company": POPPY_YOUR_APPLICATION_A_COMPANY_SCENE_0_0_1,
     "sales-and-accounting": SALES_AND_ACCOUNTING_SCENE_0_0_1,
     "ucp-a-purchase-approved": UCP_A_PURCHASE_APPROVED_SCENE_0_0_1,
 }

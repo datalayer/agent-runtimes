@@ -79,19 +79,19 @@ its totals and its link. `order_summary` (`orderSummary`) is what an agent
 may see of it. The test merchant, Example Store, answers each order it placed,
 every line `processing`.
 
-## In an application
+## In an agent
 
-An application lists `ucp` in `protocols` and names each merchant in its
+An agent lists `ucp` in `protocols` and names each merchant in its
 `commerce` block (`commerce.merchants[]`: `protocol: ucp`, the merchant's
 domain, a level and, to buy, the most one purchase may cost, `limit`). For
 now Datalayer shops at **test merchants only**, with no real payment
-(decided 2026-10-13). On Datalayer the runtime holds nothing of it: each
+. On Datalayer the runtime holds nothing of it: each
 merchant is one server, `ucp_<domain>` (`ucp_store_example`), which is the
 MCP gateway's `ucp` toolset (`/mcp?only=ucp&ucp-merchant=<domain>`)
 reached in the person's name; its tools are named with it
 (`ucp_store_example_ucp_complete`).
 
-The application's Rules decide those tools by what agentspecs says each does
+The agent's Rules decide those tools by what agentspecs says each does
 (`protocol-tools/ucp.yaml`): reading reads, filling a checkout writes,
 `ucp_complete` buys. A purchase is always asked of the person, by the
 gateway, with the exact checkout — whatever the rule on buying says, the

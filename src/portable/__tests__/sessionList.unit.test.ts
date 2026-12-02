@@ -62,7 +62,7 @@ const RECORDED = {
   sessions: [
     {
       uid: 'e67a52b2',
-      app_uid: 'app-1',
+      agentspec_uid: 'app-1',
       title: 'The refactor',
       agent: 'shield-mvp-codex',
       harness: 'codex',
@@ -77,7 +77,7 @@ const RECORDED = {
     },
     {
       uid: 'c1a9f0e3',
-      app_uid: 'app-1',
+      agentspec_uid: 'app-1',
       title: 'Before the refactor',
       agent: 'shield-mvp-claude-code',
       harness: 'claude-code',
@@ -95,7 +95,7 @@ const RECORDED = {
     },
     {
       uid: '0ld0ne00',
-      app_uid: 'app-2',
+      agentspec_uid: 'app-2',
       title: 'Archived',
       agent: 'notes',
       state: 'ended',
@@ -111,12 +111,12 @@ const HELD = {
   sessions: [
     {
       uid: '7d2c4b10',
-      app: {
+      agentspec: {
         id: 'shield-mvp-claude-code',
         name: 'Shield MVP (Claude Code)',
         version: 3,
       },
-      instance: { app_uid: '', version: 3 },
+      instance: { agentspec_uid: '', version: 3 },
       agent: 'shield-mvp-claude-code',
       harness: 'claude-code',
       state: 'open',
@@ -140,7 +140,7 @@ const HELD = {
     {
       // Started in VS Code or a terminal: open, held by another runtime.
       uid: 'e15ewh3r',
-      app: { id: 'shield-mvp-codex', name: 'Shield MVP (Codex)' },
+      agentspec: { id: 'shield-mvp-codex', name: 'Shield MVP (Codex)' },
       agent: 'shield-mvp-codex',
       harness: 'codex',
       state: 'open',
@@ -164,12 +164,15 @@ describe('the places', () => {
     expect(placeLabel(LOCAL)).toBe('On this machine — project');
   });
 
-  it('lists on Datalayer by opener, and on the control plane by account', () => {
-    expect(datalayerSessionsUrl('https://r1.datalayer.run/', '01jq')).toBe(
-      'https://r1.datalayer.run/api/ai-agents/v1/apps/sessions?opened_by=01jq',
+  it('lists on Datalayer the caller’s own, by state, and on the control plane by account', () => {
+    expect(datalayerSessionsUrl('https://run1.datalayer.run/')).toBe(
+      'https://run1.datalayer.run/api/ai-agents/v1/agents/sessions',
     );
-    expect(executionsUrl('https://r1.datalayer.run')).toBe(
-      'https://r1.datalayer.run/api/ai-agents/v1/orchestration/executions',
+    expect(datalayerSessionsUrl('https://run1.datalayer.run/', 'ended')).toBe(
+      'https://run1.datalayer.run/api/ai-agents/v1/agents/sessions?state=ended',
+    );
+    expect(executionsUrl('https://run1.datalayer.run')).toBe(
+      'https://run1.datalayer.run/api/ai-agents/v1/orchestration/executions',
     );
   });
 
@@ -219,7 +222,7 @@ describe('the rows of two places', () => {
       workspaceOf({ workspace: '/w', harness_session: { workspace: '/h' } }),
     ).toBe('/w');
     expect(workspaceOf({ harness_session: { acp_session_id: 'x' } })).toBe('');
-    expect(applicationOf({ app_uid: 'app-9' })).toEqual({
+    expect(applicationOf({ agentspec_uid: 'app-9' })).toEqual({
       key: 'app-9',
       name: 'app-9',
     });

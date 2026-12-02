@@ -3,7 +3,7 @@
 
 """The sign-in browser's pointer and keys, as a hand makes them.
 
-On r1 (15 November 2026) reCAPTCHA Enterprise looped its image challenge on
+On r1 reCAPTCHA Enterprise looped its image challenge on
 LinkedIn's sign-in: the browser clicked in one instant at one point and typed
 with no key. The user chose "Human-like browser first".
 """
@@ -17,10 +17,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pytest
 
-from agent_runtimes.apps import browser as browsers
-from agent_runtimes.apps import human_input
-from agent_runtimes.apps.browser import HEIGHT, WIDTH, ChromiumBrowser
-from agent_runtimes.apps.human_input import (
+from agent_runtimes.agents import browser as browsers
+from agent_runtimes.agents import human_input
+from agent_runtimes.agents.browser import HEIGHT, WIDTH, ChromiumBrowser
+from agent_runtimes.agents.human_input import (
     KEY_GAP,
     KEY_HOLD,
     MOVE_GAP,

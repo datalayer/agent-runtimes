@@ -3,8 +3,7 @@
 
 """An operation a person approves (``x-pap``) needs their approval at every address.
 
-Decided 18 November 2026, after a company's API placed a proposed order at once: at
-its API, its MCP server and its web page such an operation is refused
+At its API, its MCP server and its web page such an operation is refused
 ``403 approval_required`` to anybody, a key of its owner's included, and nothing is
 done. A personal agent calling the API in its Session gets the operation to approve
 from the company's own service (the PAP SDK), sends the same request again with the
@@ -46,12 +45,12 @@ from agent_runtimes.addresses.operations import (
     NEEDS_APPROVAL,
     OperationError,
 )
-from agent_runtimes.pap import (
+from agent_runtimes.poppy import (
     A2AApplication,
-    PapCompanyCapability,
-    PapPersonalAgentCapability,
+    PoppyCompanyCapability,
+    PoppyPersonalAgentCapability,
 )
-from agent_runtimes.pap.company import ApprovedOperationsApi
+from agent_runtimes.poppy.company import ApprovedOperationsApi
 from agent_runtimes.tests.test_addresses import (
     COMPANY,
     OPENAPI,
@@ -113,7 +112,7 @@ def _agent(policy: AddressPolicy | None = None) -> Any:
 
 
 def _calls(agent: Any) -> int:
-    """How many times the application's agent was asked."""
+    """How many times the agent it extends was asked."""
     return len(agent.model.prompts)
 
 
@@ -254,8 +253,7 @@ async def test_a_private_companys_contribution_admits_only_whom_its_owner_allows
 
 def test_the_url_handed_to_the_company_is_the_one_the_agent_called() -> None:
     """Behind the ingress the server sees plain http and its own side of the connection;
-    a Session JWT is signed for the public URL (found on r1, 18 November 2026: every
-    such call was `invalid_session`)."""
+    a Session JWT is signed for the public URL."""
     from types import SimpleNamespace
 
     from agent_runtimes.addresses.api import called_url
@@ -325,7 +323,7 @@ async def test_a_personal_agent_gets_the_operation_approves_it_and_it_is_done_on
     a2a = httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: httpx.Response(500))
     )
-    company = PapCompanyCapability(
+    company = PoppyCompanyCapability(
         name="Shop",
         domain=DOMAIN,
         company=agent.app.pap.company,
@@ -353,7 +351,7 @@ async def test_a_personal_agent_gets_the_operation_approves_it_and_it_is_done_on
         http_client=http,
         plugins=[(PluginManifest(name="host", version="1"), _Host(tmp_path))],
     )
-    pap = PapPersonalAgentCapability(
+    pap = PoppyPersonalAgentCapability(
         reactor=reactor, http_client=http, client_id=atlas.client_id
     )
     try:

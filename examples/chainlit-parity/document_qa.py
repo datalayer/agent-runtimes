@@ -10,7 +10,7 @@ the passages a retriever finds, naming them as ``source_<n>`` and showing them.
 
 Here: ``session.ask(FileQuestion(...))``, ``session.send`` then
 ``message.update``, ``run_sync`` for the blocking split (Chainlit's
-``make_async``), a ``retrieval`` step, the application's agent, and the
+``make_async``), a ``retrieval`` step, the agent it extends, and the
 passages shown as the catalog's Evidence. The retriever is words in common,
 not Pinecone's embeddings — a store of vectors is the developer's, as it is in
 Chainlit's example; on Datalayer, *What it knows* reads documents into a
@@ -21,8 +21,8 @@ import io
 import re
 from typing import List
 
-from agent_runtimes.apps import (
-    Application,
+from agent_runtimes.agents import (
+    Agent,
     FileQuestion,
     Session,
     UploadedFile,
@@ -31,12 +31,12 @@ from agent_runtimes.apps import (
 
 AGENT = "blank:0.0.1"
 
-app = Application(
+app = Agent(
     id="document-qa",
     name="Document QA",
-    agent=AGENT,
+    extends=AGENT,
     description="Answers questions about a PDF or a text file, citing its passages.",
-    instructions=(
+    system_prompt_append=(
         "Answer only from the passages you are given, and name the ones you used as "
         "source_<n>. When they do not hold the answer, say so; never guess."
     ),

@@ -37,7 +37,7 @@ class _Upstream:
                         "path": self.path,
                         "body": body,
                         "auth": self.headers.get("Authorization"),
-                        "app": self.headers.get("X-Datalayer-App-Uid"),
+                        "app": self.headers.get("X-Datalayer-Agentspec-Uid"),
                         "version": self.headers.get("anthropic-version"),
                     }
                 )
@@ -218,7 +218,9 @@ class TestTheAnthropicRoute:
             InferenceRelay(
                 tmp_path / "r",
                 route=_route(
-                    upstream, anthropic=True, headers={"X-Datalayer-App-Uid": "a1"}
+                    upstream,
+                    anthropic=True,
+                    headers={"X-Datalayer-Agentspec-Uid": "a1"},
                 ),
             ) as relay,
         ):

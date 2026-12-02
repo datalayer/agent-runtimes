@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application demonstrating a real PAP Device Sign-In state machine."""
+"""An agent demonstrating a real PAP Device Sign-In state machine."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from personal_agent_protocol.models import Organization
 from pydantic import SecretStr
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 
 class MutableClock:
@@ -88,15 +88,15 @@ class DeviceSecurityPlugin:
         contribute(SIGNERS, self.signer, contribution_id="protected-signer")
 
 
-app = Application(
+app = Agent(
     id="pap-device-sign-in",
     name="PAP Device Sign-In",
     description="Hand sign-in to the user and poll safely without exposing credentials.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_device_sign_in to explain PAP Device Sign-In. Never ask "
         "for or expose a device code, assertion, access token, or refresh token."
     ),

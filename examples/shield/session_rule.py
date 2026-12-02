@@ -7,19 +7,19 @@
 A person adds a rule to a session while it runs; it holds from the next
 action, for that session only, and only ever tightens. This script runs the
 runtime's harness agent (``ACPAgent``) on the fake agent and does what the
-session rules route does — ``POST /api/v1/apps/sessions/{uid}/rules`` calls
-``session_rules().add(uid, rule_from(body), application=rules_policy(app))``
-— between two turns (this example's application has no Rules of its own):
+session rules route does — ``POST /api/v1/agents/sessions/{uid}/rules`` calls
+``session_rules().add(uid, rule_from(body), agent=rules_policy(app))``
+— between two turns (this example's agent has no Rules of its own):
 
 1. ``read README.md`` — reading inside the workspace: *do it*.
 2. The rule ``no reads`` (*leave it to me* on reading) added to the session.
 3. ``read README.md`` again — refused in the session rule's sentence.
 4. A rule that would allow commands freely, refused because the
    organization's rules ask first (the ``above`` the runtime reads from IAM;
-   given here as a document) — the application's own Rules let commands run.
-5. A rule that would allow sending freely, refused because the application's
+   given here as a document) — the agent's own Rules let commands run.
+5. A rule that would allow sending freely, refused because the agent's
    Rules say nothing of sending and its implicit default — reading is done,
-   anything else asks first — is part of the ceiling (decided 21 October 2026).
+   anything else asks first — is part of the ceiling.
 6. The rule taken back (``DELETE …/rules/no reads``): reading is done again.
 
 Run it from this folder::
@@ -99,7 +99,7 @@ async def main() -> int:
 
         await turn(agent, "read README.md")
 
-        # The application's own Rules let commands run; the organization's
+        # The agent's own Rules let commands run; the organization's
         # document above them asks: a session rule saying *do it* is refused
         # in the organization's sentence.
         permissive = Policy(
@@ -119,7 +119,7 @@ async def main() -> int:
             refused_loosening = str(refused)
             print(f"\nRefused    {refused_loosening}")
 
-        # The application's implicit default is a ceiling too: on a class its
+        # The agent's implicit default is a ceiling too: on a class its
         # Rules do not name, anything but reading asks first, so *do it* on
         # sending is refused in a sentence naming that default.
         try:

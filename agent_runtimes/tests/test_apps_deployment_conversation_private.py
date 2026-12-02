@@ -3,16 +3,10 @@
 
 """What an agent that serves a deployment holds is nobody's to read or decide on its runtime.
 
-the release gates, found on r1 (14 October 2026): a shipped
-application kept always on serves every visitor from one agent, whose message
-history in memory is the last run's — whoever ran it. A second account, and a
-caller with no token at all, read the first person's turns from the runtime's
-history route and its monitoring stream, were shown their pending approval
-with its arguments, and approved it there: the first person's tool call ran.
-
-Each person's conversation is their session's (`/apps/sessions`), their
+A shipped always-on agent serves every visitor from one agent, whose message
+history in memory is the last run's — whoever ran it. Each person's conversation is their session's (`/agents/sessions`), their
 approvals ai-agents'; the runtime's agent-wide reads hand a deployment's agent
-to nobody. A Preview's agent (an application, no deployment) is unchanged.
+to nobody. A Preview's agent (an agent, no deployment) is unchanged.
 
 Launch the tests:
 
@@ -38,7 +32,7 @@ from pydantic_ai.messages import (
 )
 
 from agent_runtimes.context.usage import get_usage_tracker
-from agent_runtimes.models.models import remember_app_instance
+from agent_runtimes.models.models import remember_agentspec_instance
 from agent_runtimes.routes.history import router as history_router
 from agent_runtimes.routes.tool_approvals import (
     _APPROVALS,
@@ -68,11 +62,11 @@ TURN = ModelMessagesTypeAdapter.dump_python(
 
 @pytest.fixture
 def agents() -> Iterator[None]:
-    remember_app_instance(
-        SHIPPED, {"app_uid": "01APP", "deployment_uid": "dep-7", "version": 1}
+    remember_agentspec_instance(
+        SHIPPED, {"agentspec_uid": "01APP", "deployment_uid": "dep-7", "version": 1}
     )
-    remember_app_instance(
-        PREVIEW, {"app_uid": "01APP", "deployment_uid": "", "version": 1}
+    remember_agentspec_instance(
+        PREVIEW, {"agentspec_uid": "01APP", "deployment_uid": "", "version": 1}
     )
     tracker = get_usage_tracker()
     for agent in (SHIPPED, PREVIEW):
@@ -81,7 +75,7 @@ def agents() -> Iterator[None]:
         yield
     finally:
         for agent in (SHIPPED, PREVIEW):
-            remember_app_instance(agent, None)
+            remember_agentspec_instance(agent, None)
             tracker.unregister_agent(agent)
 
 

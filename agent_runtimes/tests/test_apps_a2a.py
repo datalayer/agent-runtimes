@@ -1,13 +1,13 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application served over A2A with fasta2a, to the members of its team.
+"""An agent served over A2A with fasta2a, to the members of its team.
 
-The Accounting application of agentspecs' team `sales-and-accounting`, served
+The Accounting agent of agentspecs' team `sales-and-accounting`, served
 in process: its route as the runtime mounts it (fasta2a, the A2A 1.0 wire, the
 gate), a scripted agent in place of a model, and the protocol state store in a
 SQLite file of the test's own. What is checked is what the browser's Sales
-application relies on: the card it reads, the 1.0 requests and answers of
+agent relies on: the card it reads, the 1.0 requests and answers of
 `@a2a-js/sdk`, who is answered, and as whom the run acts.
 """
 
@@ -25,11 +25,11 @@ from typing import Any
 import httpx
 import jwt
 import pytest
-from agentspecs.apps import APP_CATALOGUE
+from agentspecs.agents import AGENT_CATALOGUE
 
 from agent_runtimes.adapters.base import BaseAgent, StreamEvent
-from agent_runtimes.apps import a2a as apps_a2a
-from agent_runtimes.apps.callers import VERIFIER, Caller, CallerRefused
+from agent_runtimes.agents import a2a as apps_a2a
+from agent_runtimes.agents.callers import VERIFIER, Caller, CallerRefused
 from agent_runtimes.protocol_state import store as state_store
 from agent_runtimes.protocol_state.store import SqliteProtocolStateStore
 from agent_runtimes.routes import a2a as a2a_routes
@@ -73,7 +73,7 @@ def platform(monkeypatch: Any) -> list[str]:
     """IAM, as the verifier asks it: every well-formed token is somebody's."""
     asked: list[str] = []
 
-    async def verify(token: str, app_uid: str = "") -> Caller:
+    async def verify(token: str, agentspec_uid: str = "") -> Caller:
         asked.append(token)
         if token == "refused":
             raise CallerRefused(401, "The platform does not accept this token.")
@@ -95,7 +95,7 @@ class Accounting(BaseAgent):
         raise NotImplementedError
 
     async def stream(self, prompt: str, context: Any) -> AsyncIterator[StreamEvent]:
-        from agent_runtimes.apps.visitors import in_visitor_turn
+        from agent_runtimes.agents.anonymous_shared import in_visitor_turn
 
         self.contexts.append(context)
         self.visiting.append(in_visitor_turn())
@@ -125,7 +125,7 @@ async def served(
     visitors_key: str | None = None,
     spec: Any = None,
 ) -> AsyncIterator[tuple[Any, Accounting]]:
-    """The application's route, mounted and running, as the runtime serves it.
+    """The agent's route, mounted and running, as the runtime serves it.
 
     Its lifespan is entered here, and only here: an app an earlier test made
     (``set_a2a_app``) would otherwise be given the route too, and start a
@@ -137,7 +137,7 @@ async def served(
     a2a_routes.set_a2a_app(None)
     try:
         said = apps_a2a.serve_app_over_a2a(
-            spec or APP_CATALOGUE["accounting"],
+            spec or AGENT_CATALOGUE["accounting"],
             agent,
             URL,
             visitors=visitors,
@@ -203,7 +203,7 @@ class TestTheCard:
     ) -> None:
         async with served(state) as (app, _), _client(app, REMOTE) as client:
             card = (await client.get("/.well-known/agent-card.json")).json()
-        accounting = APP_CATALOGUE["accounting"]
+        accounting = AGENT_CATALOGUE["accounting"]
         assert card["name"] == "Accounting"
         assert card["version"] == accounting.version
         assert card["supportedInterfaces"] == [
@@ -211,7 +211,7 @@ class TestTheCard:
         ]
         [skill] = card["skills"]
         assert skill["id"] == "accounting"
-        assert skill["examples"] == [s.message for s in accounting.interface.starters]
+        assert skill["examples"] == [s.text for s in accounting.suggestions]
         assert skill["inputModes"] == card["defaultInputModes"] == ["text/plain"]
         # Its answers in Markdown, and a notebook or components to a caller that accepts them.
         assert (
@@ -237,9 +237,9 @@ class TestTheCard:
     async def test_the_extensions_its_appspec_declares_are_on_its_card(
         self, state: Any
     ) -> None:
-        """`a2a.extensions` of the Appspec, published after
+        """`a2a.extensions` of the agent spec, published after
         the runtime's own and read back by the A2A plugin's reader."""
-        from agent_runtimes.apps.loading import load_app
+        from agent_runtimes.agents.loading import load_agent
         from agent_runtimes.protocols.a2a import find_extension
 
         gift: dict[str, Any] = {
@@ -247,9 +247,9 @@ class TestTheCard:
             "description": "Wraps an order as a gift.",
             "params": {"papers": ["red", "gold"]},
         }
-        accounting = APP_CATALOGUE["accounting"]
-        # As a runtime loads it (`load_app`): the spec the application's route serves.
-        spec = load_app(
+        accounting = AGENT_CATALOGUE["accounting"]
+        # As a runtime loads it (`load_app`): the spec the agent's route serves.
+        spec = load_agent(
             {
                 **accounting.model_dump(by_alias=True, exclude_defaults=True),
                 "protocols": ["a2a"],
@@ -443,21 +443,21 @@ class TestWhoIsAnswered:
     async def test_its_own_deployments_principal_is_answered_and_no_other(
         self, state: Any, monkeypatch: Any
     ) -> None:
-        """Found on r1: ai-agents sends a company application's
-        agent each turn with the deployment's principal token, and the gate refused it
-        (IAM's whoami answered 500 for a principal, then no task grant for this route).
-        The principal this runtime acts as, for the same deployment grant, is answered,
+        """ai-agents sends a company agent's agent each turn with the
+        deployment's principal token. The principal this runtime acts as, for the same deployment grant, is answered,
         its run acting with that token; another principal, or another grant, is not."""
-        from agent_runtimes.apps import principal as principals
+        from agent_runtimes.agents import principal as principals
 
         def principal_token(agent: str, grant: str) -> str:
             return _token(
-                sub=agent, agent_uid=agent, app_uid="01APP", task_grant_uid=grant
+                sub=agent, agent_uid=agent, agentspec_uid="01APP", task_grant_uid=grant
             )
 
-        async def verify(token: str, app_uid: str = "") -> Caller:
+        async def verify(token: str, agentspec_uid: str = "") -> Caller:
             claims = jwt.decode(token, options={"verify_signature": False})
-            return Caller(kind="principal", uid=claims["agent_uid"], app_uid="01APP")
+            return Caller(
+                kind="principal", uid=claims["agent_uid"], agentspec_uid="01APP"
+            )
 
         monkeypatch.setattr(VERIFIER, "verify", verify)
         monkeypatch.setattr(principals, "_HELD", {})
@@ -545,10 +545,10 @@ class TestAgentServesIt:
     def test_agent_apps_run_a2a_asks_the_runtime_to_serve_it_at_its_ingress(
         self, monkeypatch: Any
     ) -> None:
-        """`agent apps run accounting.yaml --cloud --a2a`: the card names the ingress."""
+        """`agent specs run accounting.yaml --cloud --a2a`: the card names the ingress."""
         import httpx as real_httpx
 
-        from agent_runtimes.commands.apps import configure_on
+        from agent_runtimes.commands.agentspecs import configure_on
 
         sent: dict[str, Any] = {}
 
@@ -559,14 +559,14 @@ class TestAgentServesIt:
         monkeypatch.setattr(real_httpx, "post", post)
         document = {"id": "accounting"}
         configure_on("http://127.0.0.1:9999", document, a2a_url="https://ingress/x")
-        assert sent["url"] == "http://127.0.0.1:9999/api/v1/apps/configure"
+        assert sent["url"] == "http://127.0.0.1:9999/api/v1/agents/configure"
         assert sent["body"] == {
-            "app": document,
+            "agentspec": document,
             "a2a": True,
             "public_url": "https://ingress/x",
         }
         configure_on("http://127.0.0.1:9999", document)
-        assert sent["body"] == {"app": document}
+        assert sent["body"] == {"agentspec": document}
         configure_on(
             "http://127.0.0.1:9999",
             document,
@@ -574,7 +574,7 @@ class TestAgentServesIt:
             visitors=True,
         )
         assert sent["body"] == {
-            "app": document,
+            "agentspec": document,
             "a2a": True,
             "public_url": "https://ingress/x",
             "visitors": True,
@@ -597,7 +597,7 @@ class TestAgentServesIt:
         from typer.testing import CliRunner
 
         from agent_runtimes.agent import launch
-        from agent_runtimes.commands import apps as apps_commands
+        from agent_runtimes.commands import agentspecs as apps_commands
 
         def refuse(*args: Any, **kwargs: Any) -> Any:
             raise AssertionError("nothing is launched or configured")
@@ -617,7 +617,7 @@ class TestAgentServesIt:
             ["run", str(spec), "--cloud", "--a2a", "--visitors-key", "k"],
         )
         assert said.exit_code == 1
-        assert "--visitors-key is for an application open to visitors" in said.output
+        assert "--visitors-key is for an agent open to visitors" in said.output
         with pytest.raises(typer.BadParameter, match="add --a2a"):
             apps_commands.configure_on("http://x", {"id": "a"}, visitors=True)
 
@@ -635,7 +635,7 @@ def _visitor_token(
             "aud": "datalayer:ai-inference:anonymous",
             "sub": visitor,
             "visitor": visitor,
-            "app": app,
+            "agent": app,
             "exp": int(time.time()) + 300,
             **({"turns_unlimited": True} if unlimited else {}),
         },
@@ -657,7 +657,7 @@ def inference(monkeypatch: Any) -> list[str]:
         return Caller(
             kind="visitor",
             uid=claims["visitor"],
-            app_uid=claims["app"],
+            agentspec_uid=claims["agent"],
             turns_unlimited=claims.get("turns_unlimited") is True,
         )
 
@@ -752,8 +752,8 @@ class TestVisitors:
     @pytest.mark.parametrize(
         ("token", "status", "says"),
         [
-            (_visitor_token(app="sales"), 403, "another application"),
-            (_visitor_token(app="at:accounting"), 403, "another application"),
+            (_visitor_token(app="sales"), 403, "another agent"),
+            (_visitor_token(app="at:accounting"), 403, "another agent"),
             (_visitor_token("spent-tab-0003"), 401, "run out"),
         ],
     )
@@ -871,7 +871,7 @@ class TestVisitors:
         assert says in apps_a2a.visitors_key_problem(key, "accounting")
         with pytest.raises(ValueError, match=says):
             apps_a2a.serve_app_over_a2a(
-                APP_CATALOGUE["accounting"],
+                AGENT_CATALOGUE["accounting"],
                 Accounting(),
                 URL,
                 visitors=True,
@@ -880,7 +880,7 @@ class TestVisitors:
         assert apps_a2a.visitors_key_problem(VISITORS_KEY, "accounting") == ""
         with pytest.raises(ValueError, match="open to visitors"):
             apps_a2a.serve_app_over_a2a(
-                APP_CATALOGUE["accounting"],
+                AGENT_CATALOGUE["accounting"],
                 Accounting(),
                 URL,
                 visitors_key=VISITORS_KEY,
@@ -888,9 +888,9 @@ class TestVisitors:
 
     def test_configure_names_the_flag_and_the_key(self) -> None:
         """The contract with `agent-teams` 1.1.0 (`VISITORS_FIELD = "visitors"`)."""
-        from agent_runtimes.routes.apps import ConfigureAppRequest
+        from agent_runtimes.routes.agentspecs import ConfigureAppRequest
 
-        sent = {"app": {"id": "accounting"}, "a2a": True, "public_url": "u"}
+        sent = {"agentspec": {"id": "accounting"}, "a2a": True, "public_url": "u"}
         request = ConfigureAppRequest(**sent, visitors=True)
         assert request.visitors is True and request.visitors_key is None
         assert ConfigureAppRequest(**sent).visitors is False

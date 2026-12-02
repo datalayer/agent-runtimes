@@ -194,9 +194,7 @@ async def _emit_interactive_live_eval_event(
         pass_rate = 1.0
 
     base_url = (
-        os.environ.get("DATALAYER_AI_AGENTS_URL")
-        or os.environ.get("AI_AGENTS_URL")
-        or "https://r1.datalayer.run"
+        os.environ.get("DATALAYER_AI_AGENTS_URL") or "https://run1.datalayer.run"
     ).rstrip("/")
     url = f"{base_url}/api/ai-agents/v1/evals/live/events"
     params: dict[str, Any] = {}
@@ -608,7 +606,7 @@ async def _wrap_streaming_body_with_approvals(
                         tool_name = (
                             event.get("toolName") or event.get("tool_name") or ""
                         )
-                        # For legacy tool-input-available events, keep approval tool filtering.
+                        # A tool-input-available event is kept for an approval tool alone.
                         if event_type == "tool-input-available":
                             variants = {
                                 tool_name,
@@ -1065,17 +1063,17 @@ class VercelAITransport(BaseTransport):
         effective_inference_provider, inference_provider_source = (
             _resolve_effective_inference_provider(self._agent_id)
         )
-        # A deployment's agent acts as its application's principal: its token
+        # A deployment's agent acts as its agent's principal: its token
         # is asked for again, with this request's, when it runs out, and
         # without one nothing runs.
-        from ..apps.principal import (
+        from ..agents.principal import (
             PrincipalTokenMissing,
             deployment_of,
             ensure_principal_token,
         )
-        from ..models.models import app_instance_of as _app_instance_of
+        from ..models.models import agentspec_instance_of as _agentspec_instance_of
 
-        serving_deployment = deployment_of(_app_instance_of(self._agent_id))
+        serving_deployment = deployment_of(_agentspec_instance_of(self._agent_id))
         if serving_deployment:
             asking = request.headers.get("authorization", "")
             try:
@@ -1114,16 +1112,16 @@ class VercelAITransport(BaseTransport):
             # through datalayer-ai-inference instead of direct/local routing.
             try:
                 from ..models.models import (
-                    app_instance_of,
+                    agentspec_instance_of,
                     resolve_model_for_inference_provider,
                 )
 
                 model = resolve_model_for_inference_provider(
                     model,
                     "datalayer",
-                    # Attributed to the application the agent serves, as
+                    # Attributed to the agent the agent serves, as
                     # its own model is.
-                    app_instance=app_instance_of(self._agent_id),
+                    agentspec_instance=agentspec_instance_of(self._agent_id),
                 )
             except Exception as exc:
                 logger.warning(
@@ -1184,7 +1182,7 @@ class VercelAITransport(BaseTransport):
             )
 
         # Convert string tool IDs to pydantic-ai v2 native tool capabilities.
-        # The frontend still uses `builtinTools` naming for compatibility.
+        # The page names them `builtinTools`.
         request_native_capabilities = []
         if builtin_tools_input:
             try:
@@ -1328,9 +1326,7 @@ class VercelAITransport(BaseTransport):
                         if token_value:
                             events_base_url = (
                                 os.environ.get("DATALAYER_AI_AGENTS_URL")
-                                or os.environ.get("AI_AGENTS_URL")
-                                or os.environ.get("DATALAYER_AI_AGENTS_URL")
-                                or "https://r1.datalayer.run"
+                                or "https://run1.datalayer.run"
                             )
                             create_event(
                                 token=token_value,
@@ -1407,12 +1403,12 @@ class VercelAITransport(BaseTransport):
             async with IdentityContextManager(identities_from_request):
                 # Get runtime toolsets from the adapter (includes MCP servers)
                 runtime_toolsets = self._get_runtime_toolsets()
-                # The Datalayer MCP gateway is reached as the application,
+                # The Datalayer MCP gateway is reached as the agent,
                 # never with the process's key: a deployment as its principal,
                 # its servers in each user's name with the token of
                 # the person talking to it, a Preview with its run's
                 # token, narrowed to its granted Spaces.
-                from ..apps.principal import gateway_toolsets_of_the_run
+                from ..agents.principal import gateway_toolsets_of_the_run
 
                 runtime_toolsets = await gateway_toolsets_of_the_run(
                     self._agent_id,

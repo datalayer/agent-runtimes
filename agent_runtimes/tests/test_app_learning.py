@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an application learns (decided 2026-10-06).
+"""What an agent learns.
 
 A conversation proposes a skill, which queues for its owner; the agent reads
 and follows only the skills its owner approved, read from ai-agents each
@@ -14,22 +14,22 @@ from typing import Any, Dict, List, Tuple
 
 import pytest
 
-from agent_runtimes.apps import record
-from agent_runtimes.apps.learning import (
+from agent_runtimes.agents import record
+from agent_runtimes.agents.learning import (
     LEARNING_CLASSES,
     PROPOSE_TOOL,
     USE_TOOL,
-    AppLearningCapability,
+    AgentLearningCapability,
 )
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.plugins import rules_for
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.plugins import rules_for
 
 SPEC = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "desk",
     "name": "Desk",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
 }
 
 
@@ -58,12 +58,17 @@ class AiAgents:
 
 
 @pytest.fixture()
-def learning(monkeypatch: pytest.MonkeyPatch) -> Tuple[AppLearningCapability, AiAgents]:
+def learning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Tuple[AgentLearningCapability, AiAgents]:
     monkeypatch.setattr(record, "token_for", lambda deployment: ("the-token", ""))
     service = AiAgents()
     return (
-        AppLearningCapability(
-            app=load_app(SPEC), app_uid="app-1", deployment_uid="dep-1", ask=service
+        AgentLearningCapability(
+            app=load_agent(SPEC),
+            agentspec_uid="app-1",
+            deployment_uid="dep-1",
+            ask=service,
         ),
         service,
     )
@@ -78,7 +83,7 @@ def test_a_proposal_queues_for_its_owner_and_is_not_used(learning) -> None:
     )
     assert "not used until they approve it" in said
     path, body, token = service.asked[0]
-    assert (path, body["app_uid"], body["deployment_uid"], token) == (
+    assert (path, body["agentspec_uid"], body["deployment_uid"], token) == (
         "/skills/proposals",
         "app-1",
         "dep-1",
@@ -126,23 +131,23 @@ def test_only_approved_skills_are_listed_and_followed(learning) -> None:
 def test_a_visitor_without_an_account_proposes_nothing(
     learning, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps import visitors
+    from agent_runtimes.agents import anonymous_shared
 
     capability, service = learning
-    monkeypatch.setattr(visitors, "visitors_runtime", lambda: True)
+    monkeypatch.setattr(anonymous_shared, "anonymous_shared_runtime", lambda: True)
     said = asyncio.run(capability.propose_skill("x", "y", "z"))
     assert said.startswith("Nothing is kept of a conversation without an account")
     assert service.asked == []
 
 
 def test_an_application_run_from_its_file_learns_nothing() -> None:
-    capability = AppLearningCapability(app=load_app(SPEC))
+    capability = AgentLearningCapability(app=load_agent(SPEC))
     assert "run from its file" in asyncio.run(capability.propose_skill("x", "y", "z"))
     assert "run from its file" in asyncio.run(capability.use_learned_skill())
 
 
 def test_both_tools_are_reading_to_its_rules() -> None:
-    rules = rules_for(load_app(SPEC))
+    rules = rules_for(load_agent(SPEC))
     assert set(LEARNING_CLASSES) == {PROPOSE_TOOL, USE_TOOL}
     for tool in (PROPOSE_TOOL, USE_TOOL):
         assert rules.decide(tool, {}).decision.behaviour == "do_it"

@@ -10,6 +10,7 @@
  */
 
 export { AgentsMixin } from './AgentsMixin';
+export { SessionsMixin } from './SessionsMixin';
 export type { IAgentRuntimesClient } from './IAgentRuntimesClient';
 export {
   SdkAgentRuntimesClient,

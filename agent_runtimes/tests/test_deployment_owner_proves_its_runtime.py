@@ -7,7 +7,7 @@ On a runtime launched for a deployment (by the proof its companion gave it), a
 verified person is its owner when the deployment is theirs, as the platform
 says it: the key IAM mints for the deployment's owner to run its runtime names
 that deployment, or ai-agents, asked with the person's own token, answers the
-deployment to them. An application's token, a visitor's and anybody else's
+deployment to them. An agent's token, a visitor's and anybody else's
 prove nothing.
 """
 
@@ -20,8 +20,8 @@ import httpx
 import jwt
 import pytest
 
-from agent_runtimes.apps import callers, principal
-from agent_runtimes.apps.callers import Caller, CallerRefused
+from agent_runtimes.agents import callers, principal
+from agent_runtimes.agents.callers import Caller, CallerRefused
 
 DEPLOYMENT = "01DEPLOYMENT"
 OWNER = "01OWNER"
@@ -59,13 +59,13 @@ TOKENS: dict[str, Caller] = {
     "owner-token": Caller(kind="person", uid=OWNER),
     "another-token": Caller(kind="person", uid="01SOMEBODYELSE"),
     "launcher-token": Caller(kind="person", uid=LAUNCHER),
-    "principal-token": Caller(kind="principal", uid="01AGENT", app_uid="app"),
+    "principal-token": Caller(kind="principal", uid="01AGENT", agentspec_uid="app"),
     "visitor-token": Caller(kind="visitor", uid="v-1"),
 }
 
 
 class _Verifier:
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         said = TOKENS.get(token)
         if said is None:
             raise CallerRefused(401, "The platform does not accept this token.")
@@ -73,7 +73,7 @@ class _Verifier:
 
 
 class _AiAgents:
-    """The answer of ai-agents to `GET /apps/deployments/{uid}`, as these tests have it answer."""
+    """The answer of ai-agents to `GET /agents/deployments/{uid}`, as these tests have it answer."""
 
     def __init__(self, theirs: dict[str, str]) -> None:
         self.theirs = theirs
@@ -194,7 +194,7 @@ def test_the_owner_s_own_token_proves_it_when_ai_agents_answers_the_deployment_t
     assert _proof("owner-token")[0] == callers.Proof(True, kind="owner")
     # Asked with the person's own token, at the ai-agents the runtime knew with its proof.
     assert ai_agents.asked == [
-        (f"{AI_AGENTS}/api/ai-agents/v1/apps/deployments/{DEPLOYMENT}", "owner-token")
+        (f"{AI_AGENTS}/api/ai-agents/v1/agents/deployments/{DEPLOYMENT}", "owner-token")
     ]
     # Remembered: asked once, and the owner's key proves it too.
     assert _proof(OWNER_KEY)[0].sufficient is True
@@ -281,7 +281,7 @@ def test_ai_agents_answer_is_read_by_the_deployment_s_account(
         return real(*args, transport=transport, **kwargs)
 
     monkeypatch.setattr(callers.httpx, "AsyncClient", client)
-    url = f"{AI_AGENTS}/api/ai-agents/v1/apps/deployments/{DEPLOYMENT}"
+    url = f"{AI_AGENTS}/api/ai-agents/v1/agents/deployments/{DEPLOYMENT}"
     assert asyncio.run(callers._fetch_deployment_owner(url, "owner-token")) == (
         200,
         OWNER,
@@ -299,7 +299,7 @@ def test_an_answer_in_another_shape_names_nobody(
         return real(*args, transport=transport, **kwargs)
 
     monkeypatch.setattr(callers.httpx, "AsyncClient", client)
-    url = f"{AI_AGENTS}/api/ai-agents/v1/apps/deployments/{DEPLOYMENT}"
+    url = f"{AI_AGENTS}/api/ai-agents/v1/agents/deployments/{DEPLOYMENT}"
     assert asyncio.run(callers._fetch_deployment_owner(url, "owner-token")) == (
         callers.UNEXPECTED_ANSWER,
         "",

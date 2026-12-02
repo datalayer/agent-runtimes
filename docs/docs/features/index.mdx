@@ -21,7 +21,7 @@ Model/provider and agent specification details now live in Agentspecs docs:
 Coding agents run as **harnesses**, driven over the Agent Client Protocol
 (ACP): **Claude Code, Codex, OpenCode and pi** are offered today. The runtime
 launches the harness, lends it tools through the MCP gateway, writes the
-application's skills into its workspace and serves it over every protocol it
+agent's skills into its workspace and serves it over every protocol it
 serves its own agents on. On Datalayer, the harness's model calls go through
 ai-inference on the runtime's token, and the account's key never reaches it.
 The **Shield** is the boundary around it: the pod's egress, the policies and
@@ -41,12 +41,12 @@ See [Harnesses](/harnesses/) and [The Shield](/shield/).
 
 See [Protocols](/protocols/) and [Agent protocols as plugins](/protocols/agent-protocols).
 
-### Applications
+### Agents
 
-An Appspec, or a Python `app.py`, becomes a chat, a widget, a worker or a
-decision: `agent apps run` runs it, `agent apps deploy` puts it at its own
-address, and the `<datalayer-app>` element embeds it in any page. See
-[Agent Web](/apps) and [Embedding](/apps/embedding).
+An agent spec, or a Python `app.py`, becomes a chat, a widget, a worker or a
+decision: `agent specs run` runs it, `agent specs deploy` puts it at its own
+address, and the `<datalayer-agent>` element embeds it in any page. See
+[Agent Web](/agents) and [Embedding](/agents/embedding).
 
 ### The Agent workspace
 
@@ -56,7 +56,7 @@ Datalayer reactor. The shell is blank; the chat, the notebook, the document,
 the command palette and even the theme arrive as plugin contributions, each
 with first-class commands and keybindings.
 
-See [Agent](/apps) for the architecture, the plugin graph, and how to embed or
+See [Agent](/agents) for the architecture, the plugin graph, and how to embed or
 extend it.
 
 ### UX patterns (GenUI) with A2UI and AG-UI
@@ -84,8 +84,9 @@ Identity and control features provide safe operation in production:
 - Guardrails for policy enforcement and runtime checks.
 - Monitoring and observability snapshots for live state and health.
 - Tool approval workflows for high-risk tool calls and explicit reviewer decisions.
+- Budgets, hooks and OpenTelemetry traces.
 
-See [Identity](/identity) and [Programmatic Tools](/programmatic-tools).
+See [Identity](/identity), [Hooks](/hooks) and [Programmatic Tools](/programmatic-tools).
 
 ### Programmatic tooling with Sandbox and Codemode for MCP and Skills
 
@@ -114,6 +115,25 @@ Collaboration primitives support multi-party agent experiences:
 - Multi-agent team patterns for complex task execution.
 
 See [Subagents](/subagents).
+
+### Sessions, subagents and teams
+
+- Sessions you can resume, fork, export and import, several on one agent, each addressed `<agent>:<session>`, on your machine or on Datalayer.
+- Subagents, and teams of agents over A2A.
+
+See [Sessions](/sessions), [Subagents](/subagents) and [Teams over A2A](/agents/teams-over-a2a).
+
+### Chat UI
+
+React chat components, a floating assistant with its avatar, voice, presence, and the Agent workspace in the browser.
+
+See [Chat](/chat).
+
+### Agent Nodes
+
+Your own machine registers as a node and is reached from Datalayer.
+
+See [Agent Nodes](/agent-nodes).
 
 ### Custom agents built from Agentspecs
 
@@ -158,7 +178,7 @@ pip install agent-runtimes
 agent --local -a chat-agent
 
 # Or the server alone, for the web components
-agent-runtimes serve --port 8765
+agent-runtimes serve local: --port 8765
 ```
 
 Run the examples gallery (the local server on port 8765 and the gallery on port 3000):
@@ -196,8 +216,8 @@ Agent Runtimes exposes a comprehensive REST API:
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /api/v1/agents` | List the running agents |
-| `POST /api/v1/agents` | Create an agent from an agentspec |
+| `GET /api/v1/runtime-agents` | List the running agents |
+| `POST /api/v1/runtime-agents` | Create an agent from an agentspec |
 | `POST /api/v1/ag-ui/{agent_id}/` | Talk to an agent over AG-UI |
 | `POST /api/v1/vercel-ai/{agent_id}` | Talk to an agent over the Vercel AI SDK |
 | `GET /api/v1/harnesses` | The harnesses offered |
@@ -301,7 +321,7 @@ We've chosen Pydantic AI as our initial foundation, but we're open to expanding 
 | **Harnesses** | Claude Code, Codex, OpenCode and pi over ACP, behind the Shield |
 | **Protocols** | AG-UI, Vercel AI, ACP (WebSocket), A2A |
 | **Agent protocols** | MCP, A2A, Web Bot Auth, PAP, PACT, UCP, Agentic Commerce |
-| **Applications** | Appspecs, `app.py`, deployments, the `<datalayer-app>` embed |
+| **Agents** | agent specs, `app.py`, deployments, the `<datalayer-agent>` embed |
 | **UX Patterns (GenUI)** | A2UI and AG-UI patterns for agent-driven interfaces |
 | **Workflows** | Interactive and triggered execution paths |
 | **Identity & Controls** | Guardrails, monitoring, and tool approvals |

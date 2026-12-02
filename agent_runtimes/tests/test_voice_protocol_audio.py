@@ -67,11 +67,11 @@ async def test_a_user_message_s_audio_is_heard_and_becomes_its_transcript_marked
     heard_body, spoken = await hear_agui_messages(
         body,
         token="person-token",
-        ai_agents_url="https://r1.example/",
+        ai_agents_url="https://run1.example/",
         client=service(asked),
     )
     (request,) = asked
-    assert str(request.url) == f"https://r1.example{TRANSCRIPTIONS_PATH}"
+    assert str(request.url) == f"https://run1.example{TRANSCRIPTIONS_PATH}"
     assert request.headers["authorization"] == "Bearer person-token"
     assert request.headers["content-type"] == "audio/wav"
     assert request.content == SOUND
@@ -133,7 +133,7 @@ async def test_audio_that_cannot_be_heard_is_refused_in_a_sentence(
         await hear_agui_messages(
             run([part]),
             token=token,
-            ai_agents_url="https://r1.example",
+            ai_agents_url="https://run1.example",
             client=service(asked),
         )
     assert asked == []
@@ -146,7 +146,7 @@ async def test_the_speech_service_s_refusal_is_its_sentence():
         await hear_agui_messages(
             run([audio()]),
             token="t",
-            ai_agents_url="https://r1.example",
+            ai_agents_url="https://run1.example",
             client=service(
                 asked,
                 429,
@@ -157,7 +157,7 @@ async def test_the_speech_service_s_refusal_is_its_sentence():
 
 @pytest.mark.asyncio
 async def test_the_transport_refuses_unheard_audio_before_the_run(monkeypatch):
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.example")
     refused = await hear_client_audio(run([audio(source="url")]), "Bearer t")
     assert refused is not None and not isinstance(refused, tuple)
     assert refused.status_code == 422

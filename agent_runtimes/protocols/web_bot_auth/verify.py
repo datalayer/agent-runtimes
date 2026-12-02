@@ -426,7 +426,7 @@ class WebBotAuthMiddleware:
     body calls :func:`verify_request` with it. The outcome is put in
     ``scope["state"]["web_bot_auth"]``; an ``invalid``
     request is refused with 401 when ``refuse_invalid`` (the default), and an
-    unsigned one passes as ``unverified``, so the application decides what
+    unsigned one passes as ``unverified``, so the agent decides what
     an unknown agent may do.
     """
 

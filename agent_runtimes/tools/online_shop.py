@@ -3,9 +3,9 @@
 
 """The online shop's tools: its catalogue, a quote and a test order.
 
-Datalayer's online shop (the ``online-shop`` application of agentspecs) sells
-nothing: its catalogue is a snapshot bundled with the application
-(``agentspecs/apps/online-shop/catalog.json``) — 24 products, their texts from
+Datalayer's online shop (the ``online-shop`` agent of agentspecs) sells
+nothing: its catalogue is a snapshot bundled with the agent
+(``agentspecs/agents/online-shop/catalog.json``) — 24 products, their texts from
 DummyJSON and their photos from Shopify's Burst, served from
 ``images.datalayer.io`` — read here and never from the network. Every answer
 comes from that file:
@@ -67,9 +67,9 @@ CARD_FIELDS = (
 
 @lru_cache(maxsize=1)
 def catalogue() -> Dict[str, Any]:
-    """The snapshot, as the application bundles it."""
+    """The snapshot, as the agent bundles it."""
     text = (
-        files("agentspecs.apps")
+        files("agentspecs.agents")
         .joinpath("online-shop/catalog.json")
         .read_text(encoding="utf-8")
     )

@@ -3,29 +3,24 @@
 
 """The contribution points of the session: what a plugin may offer.
 
-The session — one conversation of one person with one application's agent,
-kept in the record — is extended through the reactor and nothing else: the
-harnesses, where sessions are kept, the file formats they travel as, what a
-swap carries, and what runs before each operation are each a named, typed
-contribution point of the ``agent-runtimes`` reactor extension
+The session — one conversation of one person with one agent's agent,
+a `Conversation` kept by the agent's sessions capability — is extended
+through the reactor and nothing else: the harnesses, what a swap carries,
+and what runs before each operation are each a named, typed contribution
+point of the ``agent-runtimes`` reactor extension
 (:mod:`agent_runtimes.plugins.extension`). The catalogue contributes itself,
-the platform its stores and hooks, a third party a harness or a format from a
-pip package by the same route (``datalayer.reactor.extensions``).
+the platform its hooks, a third party a harness from a pip package by the
+same route (``datalayer.reactor.extensions``).
 
 Points:
 
 - ``harness`` — a :class:`HarnessContribution`: a harness spec (its
   capabilities table is the spec's, never the contribution's) and the
   adapter that drives it, known by the spec's id.
-- ``session.store`` — a :class:`SessionStore`: the entries half of where
-  sessions are kept (the harness rows stay the protocol state store's).
-  One is active, chosen by configuration; two refuse the host.
-- ``session.format`` — a :class:`SessionFormat`: an exporter and importer
-  pair under a format id (``datalayer-session/1``).
-- ``session.carry`` — a :class:`SessionCarry`: what a swap or a clone carries
-  and drops, with the sentence said.
+- ``session.carry`` — a :class:`SessionCarry`: what a swap carries and
+  drops, with the sentence said.
 - ``session.hook`` — a :class:`SessionHook`: ``on_open``, ``on_resume``,
-  ``on_swap``, ``on_clone``, ``on_export``, ``on_import``, ``on_end``, each
+  ``on_swap``, ``on_fork``, ``on_export``, ``on_import``, ``on_end``, each
   given the session and the operation's facts, each free to refuse in a
   sentence before the operation runs.
 - ``runtime.target`` — a :class:`RuntimeTarget`: where a session runs (the
@@ -68,15 +63,7 @@ from agent_runtimes.types import HarnessSpec
 HARNESSES: ContributionPoint["HarnessContribution"] = define_contribution_point(
     "harness"
 )
-#: Where sessions are kept (the entries half).
-SESSION_STORES: ContributionPoint["SessionStore"] = define_contribution_point(
-    "session.store"
-)
-#: The file formats a session travels as.
-SESSION_FORMATS: ContributionPoint["SessionFormat"] = define_contribution_point(
-    "session.format"
-)
-#: What a swap or a clone carries.
+#: What a swap carries.
 SESSION_CARRY: ContributionPoint["SessionCarry"] = define_contribution_point(
     "session.carry"
 )
@@ -97,8 +84,6 @@ IDENTITY_PROVIDERS: ContributionPoint["IdentityProvider"] = define_contribution_
 #: The points, in the order ``agent plugins`` lists them.
 POINTS: tuple[ContributionPoint[Any], ...] = (
     HARNESSES,
-    SESSION_STORES,
-    SESSION_FORMATS,
     SESSION_CARRY,
     SESSION_HOOKS,
     RUNTIME_TARGETS,
@@ -117,7 +102,7 @@ IDENTITY_PROVIDER_METHODS = (
 )
 
 #: The operations a hook may run before.
-HOOK_EVENTS = ("open", "resume", "swap", "clone", "export", "import", "end")
+HOOK_EVENTS = ("open", "resume", "swap", "fork", "export", "import", "end")
 
 
 class ContributionRefused(ValueError):
@@ -148,133 +133,28 @@ class HarnessContribution:
         )
 
 
-@runtime_checkable
-class SessionStore(Protocol):
-    """Where a session's entries are kept: the record (ai-agents), or a file.
-
-    The harness rows — ``harness_session`` per (session, agent) — are the
-    protocol state store's, not this half's.
-    """
-
-    #: Its name, as the configuration chooses it: ``record``, ``file``.
-    name: str
-
-    async def list(
-        self,
-        owner: Mapping[str, str],
-        *,
-        app: str = "",
-        after: str = "",
-        limit: int = 50,
-        agent: str = "",
-        state: str = "",
-        query: str = "",
-        archived: bool = False,
-    ) -> "SessionPage":
-        """The owner's sessions, newest first, paged."""
-        ...
-
-    async def get(self, uid: str) -> Optional[Dict[str, Any]]:
-        """One session as the record says it, or ``None``."""
-        ...
-
-    async def entries(
-        self, uid: str, *, up_to_turn: Optional[int] = None
-    ) -> List[Dict[str, Any]]:
-        """The session's entries in order, up to a turn when one is named."""
-        ...
-
-    async def append(self, uid: str, entries: Sequence[Mapping[str, Any]]) -> None:
-        """Add entries to a session's record."""
-        ...
-
-    async def copy(
-        self, uid: str, to_uid: str, *, up_to_turn: Optional[int] = None
-    ) -> int:
-        """Copy a session's entries under a new uid; how many went."""
-        ...
-
-    async def lineage(self, uid: str) -> Dict[str, Any]:
-        """``{forked_from, imported_from}`` of a session."""
-        ...
-
-
-@dataclass
-class SessionPage:
-    """A page of sessions, and whether more follow."""
-
-    sessions: List[Dict[str, Any]]
-    has_more: bool = False
-
-
-@runtime_checkable
-class SessionFormat(Protocol):
-    """An exporter and importer pair under a format id."""
-
-    #: ``datalayer-session/1``.
-    id: str
-
-    def export(
-        self,
-        session: Mapping[str, Any],
-        entries: Sequence[Mapping[str, Any]],
-        **facts: Any,
-    ) -> "Exported":
-        """The file's lines, redacted, and the count of redactions."""
-        ...
-
-    def import_(self, lines: Sequence[str], **facts: Any) -> "Imported":
-        """The session and its entries read from the file, validated line by line."""
-        ...
-
-
-@dataclass
-class Exported:
-    """What an exporter answers: the lines of the file, and what it redacted."""
-
-    lines: List[str]
-    redactions: int
-    turns: int
-    entries: int
-
-
-@dataclass
-class Imported:
-    """What an importer answers: the session line as a dict, and the entries."""
-
-    session: Dict[str, Any]
-    entries: List[Dict[str, Any]]
-    redactions: int
-
-
 @dataclass
 class Carried:
-    """What a swap or a clone carries, what it drops, and the sentence said."""
+    """What a swap carries, what it drops, and the sentence said."""
 
     carried: Dict[str, Any]
     dropped: Dict[str, Any]
     said: str
-    #: The mode the clone starts in (the application's default), or ``""``.
-    mode: str = ""
 
 
 @runtime_checkable
 class SessionCarry(Protocol):
-    """The swap and clone policy."""
+    """The swap policy."""
 
     def swap(self, session: Any, target: Mapping[str, Any]) -> Carried:
         """What carries onto the target agent, and the sentence the new agent is told."""
-        ...
-
-    def clone(self, session: Any, target: Mapping[str, Any]) -> Carried:
-        """What a clone carries (its mode reset), and the sentence when its agent differs."""
         ...
 
 
 class SessionHook(Protocol):
     """Runs before an operation; refuses it by raising :class:`HookRefused`.
 
-    Any of ``on_open``, ``on_resume``, ``on_swap``, ``on_clone``,
+    Any of ``on_open``, ``on_resume``, ``on_swap``, ``on_fork``,
     ``on_export``, ``on_import``, ``on_end`` — ``(session, facts)``, sync or
     async; a hook implements the ones it cares for.
     """
@@ -514,63 +394,10 @@ def _check_one(point: ContributionPoint[Any], contribution: Contribution[Any]) -
                 _sentence(contribution, point, "without an adapter to drive it.")
             )
         return
-    if point is SESSION_STORES:
-        missing = [
-            name
-            for name in ("list", "get", "entries", "append", "copy", "lineage")
-            if not callable(getattr(value, name, None))
-        ]
-        if (
-            missing
-            or not isinstance(getattr(value, "name", None), str)
-            or not value.name
-        ):
-            raise ContributionRefused(
-                _sentence(
-                    contribution,
-                    point,
-                    f"that is not a SessionStore: it lacks {', '.join(missing) or 'a name'}.",
-                )
-            )
-        if value.name != contribution.id:
-            raise ContributionRefused(
-                _sentence(
-                    contribution,
-                    point,
-                    f"whose store is named {value.name!r}: a store is contributed under its name.",
-                )
-            )
-        return
-    if point is SESSION_FORMATS:
-        if (
-            not isinstance(getattr(value, "id", None), str)
-            or not callable(getattr(value, "export", None))
-            or not callable(getattr(value, "import_", None))
-        ):
-            raise ContributionRefused(
-                _sentence(
-                    contribution,
-                    point,
-                    "that is not a SessionFormat (an id, export and import_).",
-                )
-            )
-        if value.id != contribution.id:
-            raise ContributionRefused(
-                _sentence(
-                    contribution,
-                    point,
-                    f"whose format says {value.id!r}: a format is contributed under its id.",
-                )
-            )
-        return
     if point is SESSION_CARRY:
-        if not callable(getattr(value, "swap", None)) or not callable(
-            getattr(value, "clone", None)
-        ):
+        if not callable(getattr(value, "swap", None)):
             raise ContributionRefused(
-                _sentence(
-                    contribution, point, "that is not a SessionCarry (swap and clone)."
-                )
+                _sentence(contribution, point, "that is not a SessionCarry (swap).")
             )
         return
     if point is SESSION_HOOKS:
@@ -696,28 +523,21 @@ __all__ = [
     "RUNTIME_TARGETS",
     "RUNTIME_TARGET_METHODS",
     "SESSION_CARRY",
-    "SESSION_FORMATS",
     "SESSION_HOOKS",
-    "SESSION_STORES",
     "AuthorizationDeclined",
     "AuthorizationRequired",
     "AuthorizationTimedOut",
     "Carried",
     "ContributionRefused",
     "Deployment",
-    "Exported",
     "HarnessContribution",
     "HookRefused",
     "IdentityProvider",
     "IdentityRefused",
-    "Imported",
     "Refusal",
     "RuntimeTarget",
     "SessionCarry",
-    "SessionFormat",
     "SessionHook",
-    "SessionPage",
-    "SessionStore",
     "TargetCapabilities",
     "check",
     "run_hook",

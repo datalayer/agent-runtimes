@@ -151,7 +151,7 @@ describe("the runtime's answer", () => {
   it('reads the agent rows of /configure/models with who decided', () => {
     const offered = readServerCatalogue({
       source: 'ai-inference',
-      note: 'ai-inference at https://r1/api/ai-inference/v1 serves bedrock:us.anthropic.claude-sonnet-4-6.',
+      note: 'ai-inference at https://run1/api/ai-inference/v1 serves bedrock:us.anthropic.claude-sonnet-4-6.',
       models: [
         { id: 'bedrock:us.anthropic.claude-sonnet-4-6', available: true },
         {
@@ -169,7 +169,7 @@ describe("the runtime's answer", () => {
 });
 
 describe('the typed-decision models, read apart', () => {
-  // `/configure/models` on a runtime through ai-inference on r1, 2026-10-04.
+  // `/configure/models` on a runtime through ai-inference.
   const payload = {
     source: 'ai-inference',
     note: 'ai-inference serves Sonnet and Qwen.',

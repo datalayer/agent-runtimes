@@ -13,8 +13,8 @@
  * in the model means the chat can be shown and switched off with a reason,
  * rather than each example guessing.
  *
- * The browser used to be the second such target. It has an agent now: the loop
- * turns in the page with the Vercel AI SDK, which needs no server behind it.
+ * The browser has an agent: the loop turns in the page with the Vercel AI SDK,
+ * which needs no server behind it.
  * The spec's own `harness` does not decide that — the location does, because
  * the browser cannot turn a pydantic-ai loop whatever a spec asks for.
  *
@@ -33,7 +33,7 @@ export type ExampleRuntimeTarget =
   | 'browser'
   /** A local agent-runtimes server and the Jupyter server beside it. */
   | 'local'
-  /** An anonymous Jupyter server on prod1.datalayer.run. Sandbox only. */
+  /** An anonymous Jupyter server on core1.datalayer.run. Sandbox only. */
   | 'jupyter'
   /** An authenticated Datalayer agent runtime. */
   | 'datalayer';
@@ -82,7 +82,7 @@ const CAPABILITIES: Record<ExampleRuntimeTarget, RuntimeTargetCapabilities> = {
   },
   jupyter: {
     label: 'Jupyter',
-    hint: 'An anonymous Jupyter server on prod1.datalayer.run. Sandbox only — no agent.',
+    hint: 'An anonymous Jupyter server on core1.datalayer.run. Sandbox only — no agent.',
     hasAgent: false,
     requiresAuth: false,
     noAgentReason: 'No agent on an anonymous Jupyter server',

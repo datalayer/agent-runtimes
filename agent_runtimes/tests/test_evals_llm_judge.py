@@ -73,7 +73,7 @@ def test_a_passing_verdict_scores_and_explains():
 
 
 def test_a_judge_handed_a_record_reads_it_beside_the_answer():
-    """A test of an application is graded on what it did."""
+    """A test of an agent is graded on what it did."""
     judge = _judge(
         {
             "score": 0,
@@ -350,7 +350,7 @@ def _scored():
 
 
 def test_at_its_limit_the_judge_gives_way_to_qwen_max_and_says_so(monkeypatch):
-    """Bedrock refused Claude for the day (8 November 2026): AI Inference's 429
+    """Bedrock refused Claude for the day: AI Inference's 429
     makes the judge ask Qwen-Max once, and the verdict names who judged."""
     import httpx
 

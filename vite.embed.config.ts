@@ -4,27 +4,27 @@
  */
 
 /**
- * The embed: `<datalayer-app>` for a host that writes one script
+ * The embed: `<datalayer-agent>` for a host that writes one script
  * tag and one element.
  *
  *   npm run build:embed  →  dist-embed/
- *     datalayer-app.js        the script a host writes: a classic script of a
+ *     datalayer-agent.js        the script a host writes: a classic script of a
  *                             few hundred bytes that imports the module beside it
- *     datalayer-app-main.js   the element's module: React, the element,
+ *     datalayer-agent-main.js   the element's module: React, the element,
  *                             AppRenderer and the conversation
  *     chunks/*.js             what is drawn only when shown — the notebook and
  *                             the document, the agent's details and their
  *                             charts, diagrams, maths, each highlighted
  *                             language — fetched from beside the module
  *     assets/*                fonts, images, wasm and workers, fetched by URL
- *     datalayer-app.css       the stylesheet the element links into its shadow root
+ *     datalayer-agent.css       the stylesheet the element links into its shadow root
  *
  * Everything is found relative to where it was loaded from (`base: './'`,
  * `import.meta.url`), so `/embed/` can sit on any Datalayer origin. Being
  * modules, the files are fetched with CORS when the host is another origin:
  * the origin serving `/embed/` answers `Access-Control-Allow-Origin`.
  *
- * The build fails when what a page fetches before it can draw an application
+ * The build fails when what a page fetches before it can draw an agent
  * — the module and the chunks it imports statically — is larger, gzipped,
  * than `INITIAL_GZIP_BUDGET`, and prints the size of every file it wrote.
  * It fails, too, when a file it wrote holds a secret (`embedSecrets`), and
@@ -46,17 +46,17 @@ import {
   type UserConfig,
 } from 'vite';
 import base from './vite.config';
-import { secretsIn } from './src/apps/embed/embeddedSecrets';
+import { secretsIn } from './src/agents/embed/embeddedSecrets';
 
 /** The script a host writes. */
-const EMBED_SCRIPT_FILE = 'datalayer-app.js';
-/** The module it imports: `MODULE_FILE` in `src/apps/embed/loader.ts`. */
-const EMBED_MODULE_FILE = 'datalayer-app-main.js';
+const EMBED_SCRIPT_FILE = 'datalayer-agent.js';
+/** The module it imports: `MODULE_FILE` in `src/agents/embed/loader.ts`. */
+const EMBED_MODULE_FILE = 'datalayer-agent-main.js';
 /** The stylesheet beside the script: `EMBED_STYLESHEET_PATH` in `embedConfig.ts`. */
-const EMBED_STYLESHEET_FILE = 'datalayer-app.css';
+const EMBED_STYLESHEET_FILE = 'datalayer-agent.css';
 
 /**
- * What a page fetches before it can draw an application, gzipped: the module
+ * What a page fetches before it can draw an agent, gzipped: the module
  * and every chunk it imports statically.
  *
  * 2.5 MB: the initial load measured 2.36 MB on 2026-10-08 (from 15.7 MB in
@@ -65,13 +65,18 @@ const EMBED_STYLESHEET_FILE = 'datalayer-app.css';
  * streamdown, the browser agent's AI SDK, the agentspecs catalogue — which
  * an import() cannot move without changing the chat. A little above that, so
  * a change that adds a library to the first load fails here instead of
- * shipping. See `docs/docs/apps/embedding.mdx` (What loads when).
+ * shipping. See `docs/docs/agents/embedding.mdx` (What loads when).
  *
  * 2.6 MB since 24 November 2026: the catalogue's growth (the specs' own
  * data, no new library) took the first load to 2,500.3 kB; the room is for
  * that growth, and a library added to the first load still fails here.
+ *
+ * 2.7 MB since 1 December 2026: an application is an agent, and the
+ * catalogue carries all 219 agents' specs and run views (the specs' own data,
+ * no new library): 2,615.8 kB once each agent's YAML and Python moved out to
+ * `specs/agentSources` (fetched with the Composer).
  */
-const INITIAL_GZIP_BUDGET = 2_600_000;
+const INITIAL_GZIP_BUDGET = 2_700_000;
 
 /** The app build's plugins an embed has no use for. */
 const NOT_FOR_THE_EMBED = new Set([
@@ -82,15 +87,15 @@ const NOT_FOR_THE_EMBED = new Set([
   'flatten-html-output',
 ]);
 
-/** `datalayer-app.js`: the loader, transpiled on its own, imported by nothing. */
+/** `datalayer-agent.js`: the loader, transpiled on its own, imported by nothing. */
 function embedLoader(): Plugin {
   return {
-    name: 'datalayer-app-loader',
+    name: 'datalayer-agent-loader',
     apply: 'build',
     async generateBundle() {
       const esbuild = await import('esbuild');
       const source = fs.readFileSync(
-        path.resolve(__dirname, 'src/apps/embed/loader.ts'),
+        path.resolve(__dirname, 'src/agents/embed/loader.ts'),
         'utf8',
       );
       const { code } = await esbuild.transform(source, {
@@ -115,7 +120,7 @@ function embedLoader(): Plugin {
  */
 function embedSecrets(): Plugin {
   return {
-    name: 'datalayer-app-secrets',
+    name: 'datalayer-agent-secrets',
     apply: 'build',
     generateBundle(_options, bundle) {
       const found = Object.values(bundle).flatMap(file => {
@@ -168,7 +173,7 @@ function packageOf(id: string): string {
  */
 function embedSizes(): Plugin {
   return {
-    name: 'datalayer-app-sizes',
+    name: 'datalayer-agent-sizes',
     apply: 'build',
     writeBundle(_options, bundle) {
       const gzip = (source: string | Uint8Array) =>
@@ -356,10 +361,10 @@ export default defineConfig(async env => {
     embedSizes(),
   ];
   const rollupOptions = (config.build!.rollupOptions ??= {});
-  const entry = path.resolve(__dirname, 'src/apps/embed/datalayer-app.ts');
+  const entry = path.resolve(__dirname, 'src/agents/embed/datalayer-agent.ts');
   // The app's pages are its inputs; the embed's is its module.
   rollupOptions.input = {
-    'datalayer-app-main': entry,
+    'datalayer-agent-main': entry,
   };
   rollupOptions.output = {
     format: 'es',

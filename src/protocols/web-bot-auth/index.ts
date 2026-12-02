@@ -6,7 +6,7 @@
 /**
  * Web Bot Auth: an agent's requests signed, and verified.
  *
- * Implements `draft-ietf-webbotauth-httpsig-protocol-00` (2026-09-01) by
+ * Implements `draft-ietf-webbotauth-httpsig-protocol-00` by
  * wrapping Cloudflare's `web-bot-auth` 0.2.0, which reproduces the draft's
  * Ed25519 vector E.2.1 byte for byte. What is added here is what an agent
  * runtime needs around it:

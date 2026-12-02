@@ -53,7 +53,7 @@ export interface ExecutionResult {
   /** Standard output text */
   output?: string;
 
-  /** Backwards-compatible error message (derived from execution_error or code_error) */
+  /** The error message, derived from execution_error or code_error */
   error?: string | null;
 
   /** Execution timing in seconds */

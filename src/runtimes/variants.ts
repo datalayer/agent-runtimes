@@ -12,13 +12,9 @@
 /**
  * Agent runtime variants: where an agent's loop runs, and what runs it.
  *
- * There have always been two ways to start an agent — a local agent-runtimes
- * server and a cloud one — and they were named after the service each talked
- * to (`local-agent-runtimes`, `backend-services`). That naming held while both
- * ran the same framework. A browser agent breaks it: it talks to no service at
- * all, and it runs a different framework.
- *
- * So a variant names the two things that actually vary, in that order:
+ * An agent runs in the browser, on a local agent-runtimes server or on a
+ * cloud runtime, and is turned by one framework or another. A variant names
+ * these two things, in that order:
  *
  *     <location>-<harness>        browser-vercelai
  *                                 local-pydanticai
@@ -140,24 +136,6 @@ export function isServedCatalogueHarness(harness: string): boolean {
   );
 }
 
-/**
- * The names the two original ways to start an agent went by.
- *
- * Kept working rather than removed: they are exported API and appear in
- * applications this package does not own. New code should pass a variant.
- *
- * @deprecated Use {@link AgentRuntimeVariant}.
- */
-export type RuntimeCreationTarget = 'backend-services' | 'local-agent-runtimes';
-
-const VARIANT_BY_LEGACY_TARGET: Record<
-  RuntimeCreationTarget,
-  AgentRuntimeVariant
-> = {
-  'backend-services': 'cloud-pydanticai',
-  'local-agent-runtimes': 'local-pydanticai',
-};
-
 /** Whether a string is a variant this package knows how to start. */
 export function isAgentRuntimeVariant(
   value: unknown,
@@ -169,13 +147,11 @@ export function isAgentRuntimeVariant(
 }
 
 /**
- * The variant a caller meant, from a variant or one of the legacy target names.
- *
- * One funnel, so the rest of the package sees variants only and no branch has
- * to remember that two vocabularies exist.
+ * The variant a caller meant: the variant given, else the fallback. A value
+ * that is not a variant throws.
  */
 export function toAgentRuntimeVariant(
-  value: AgentRuntimeVariant | RuntimeCreationTarget | undefined | null,
+  value: AgentRuntimeVariant | undefined | null,
   fallback: AgentRuntimeVariant = DEFAULT_AGENT_RUNTIME_VARIANT,
 ): AgentRuntimeVariant {
   if (!value) {
@@ -184,7 +160,7 @@ export function toAgentRuntimeVariant(
   if (isAgentRuntimeVariant(value)) {
     return value;
   }
-  return VARIANT_BY_LEGACY_TARGET[value as RuntimeCreationTarget] ?? fallback;
+  throw new Error(`Unknown agent runtime variant: ${String(value)}`);
 }
 
 /** Where this variant's loop runs. */
@@ -299,23 +275,6 @@ export function variantsForSpecHarness(
   return AGENT_RUNTIME_VARIANTS.filter(variant =>
     variantSupportsSpecHarness(variant, specHarness),
   );
-}
-
-/**
- * The legacy target name closest to a variant.
- *
- * For consumers still reading `runtimeCreationTarget`: a browser agent has no
- * old name — there was no way to start one — so it reports as local, which is
- * the truthful half of the answer (nothing remote is being reached).
- *
- * @deprecated Read the variant.
- */
-export function legacyTargetOf(
-  variant: AgentRuntimeVariant,
-): RuntimeCreationTarget {
-  return locationOf(variant) === 'cloud'
-    ? 'backend-services'
-    : 'local-agent-runtimes';
 }
 
 /**

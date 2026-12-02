@@ -44,7 +44,7 @@ from agent_runtimes.transports.vercel_ai import _resolve_effective_inference_pro
 
 SONNET = "bedrock:us.anthropic.claude-sonnet-5-5"
 QWEN = "alibaba:qwen-max"
-URL = "https://r1.example"
+URL = "https://run1.example"
 
 #: ai-inference's ``/models``: Sonnet on Bedrock and Qwen on Model Studio.
 SERVED: dict[str, Any] = {

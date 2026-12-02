@@ -3,8 +3,8 @@
 
 """Code reads a catalogue entry by its id, never by a version-named constant.
 
-Decided 14 October 2026. ``make specs`` still generates ``SALES_APP_0_0_3``
-and the like for anyone outside, but code here reads ``APP_CATALOGUE["sales"]``,
+``make specs`` generates ``SALES_APP_0_0_3`` and the like for anyone
+outside, but code here reads ``APP_CATALOGUE["sales"]``,
 ``TEAM_SPECS[...]``, ``SCENE_CATALOGUE[...]`` or ``AGENTSPECS[...]``, so a
 version bump touches no caller.
 
@@ -77,9 +77,9 @@ def test_no_hand_written_source_names_a_version_named_constant() -> None:
 
 
 def test_the_check_catches_a_constant_and_not_a_string() -> None:
-    assert _version_named("from agent_runtimes.specs.apps import SALES_APP_0_0_3") == [
-        (1, "SALES_APP_0_0_3")
-    ]
+    assert _version_named(
+        "from agent_runtimes.specs.catalogue import SALES_APP_0_0_3"
+    ) == [(1, "SALES_APP_0_0_3")]
     assert _version_named(
         "import x\nteam = x.SALES_AND_ACCOUNTING_TEAM_SPEC_0_0_1"
     ) == [(2, "SALES_AND_ACCOUNTING_TEAM_SPEC_0_0_1")]

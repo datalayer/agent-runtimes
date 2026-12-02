@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The record of an application, written for every session."""
+"""The record of an agent, written for every session."""
 
 import time
 from typing import Any
@@ -9,37 +9,36 @@ from typing import Any
 import pytest
 from pydantic_ai import Agent
 
-from agent_runtimes.apps.guards import (
-    AppCheckBlockedError,
-    AppChecks,
-    AppChecksCapability,
+from agent_runtimes.agents.guards import (
+    AgentCheckBlockedError,
+    AgentChecks,
+    AgentChecksCapability,
 )
-from agent_runtimes.apps.record import (
-    AppRecordCapability,
-    AppRecorder,
-    RecordNotSent,
+from agent_runtimes.agents.record import (
+    AgentRecordCapability,
+    AgentRecorder,
     invoked,
     recorder_of,
 )
 from agent_runtimes.tests.test_apps_guards import AWS, scripted
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 
-def app(include: list[str]) -> AppSpec:
-    return AppSpec.model_validate(
+def app(include: list[str]) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
             "record": {"keep_for": "90_days", "include": include},
         }
     )
 
 
-def app_suggesting(include: list[str]) -> AppSpec:
-    """An application that lets its conversations suggest tests."""
-    return AppSpec.model_validate(
+def app_suggesting(include: list[str]) -> AgentSpec:
+    """An agent that lets its conversations suggest tests."""
+    return AgentSpec.model_validate(
         {
             **app(include).model_dump(),
             "record": {
@@ -51,34 +50,49 @@ def app_suggesting(include: list[str]) -> AppSpec:
     )
 
 
-def kept_by_session(sent: list) -> Any:
-    """A send that keeps what ai-agents keeps: each session's entries in one
-    body, in the order sent — a run's start is sent at once, the
-    rest as it ends.
+class Kept:
+    """What a recorder kept, by session: each session's facts and its
+    entries in one body, in the order kept — a run's start kept at once,
+    the rest as it ends.
     """
 
-    async def send(body: dict) -> None:
-        for held in sent:
-            if held["session_uid"] == body["session_uid"]:
-                held["entries"] = [*held["entries"], *body["entries"]]
-                return
-        sent.append({**body, "entries": list(body["entries"])})
+    def __init__(self, recorder: AgentRecorder) -> None:
+        self.recorder = recorder
 
-    return send
+    def bodies(self) -> list:
+        said = ("kind", "summary", "payload")
+        bodies = []
+        for entries in self.recorder.kept_entries.values():
+            if not entries:
+                continue
+            facts = {
+                key: value
+                for key, value in entries[0].items()
+                if key not in (*said, "at")
+            }
+            bodies.append(
+                {**facts, "entries": [{key: e[key] for key in said} for e in entries]}
+            )
+        return bodies
+
+    def __getitem__(self, index: int) -> dict:
+        return self.bodies()[index]
+
+    def __len__(self) -> int:
+        return len(self.bodies())
+
+    def __eq__(self, other: object) -> bool:
+        return self.bodies() == other
 
 
-def recorded(spec: AppSpec, *turns: Any, **instance: Any) -> tuple[Agent, list]:
-    sent: list = []
-
-    send = kept_by_session(sent)
-
+def recorded(spec: AgentSpec, *turns: Any, **instance: Any) -> tuple[Agent, Kept]:
     instance = {"deployment_uid": "dep-1", **instance}
-    recorder = AppRecorder(app=spec, app_uid="app-1", version=3, send=send, **instance)
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1", version=3, **instance)
     agent: Agent = Agent(
         scripted(*turns),
         capabilities=[
-            AppChecksCapability(checks=AppChecks.of(spec), record=recorder.checked),
-            AppRecordCapability(recorder=recorder),
+            AgentChecksCapability(checks=AgentChecks.of(spec), record=recorder.checked),
+            AgentRecordCapability(recorder=recorder),
         ],
     )
 
@@ -86,25 +100,19 @@ def recorded(spec: AppSpec, *turns: Any, **instance: Any) -> tuple[Agent, list]:
     def search(q: str) -> str:
         return f"results for {q}"
 
-    return agent, sent
+    return agent, Kept(recorder)
 
 
-async def test_a_session_is_sent_with_what_it_did():
+async def test_a_session_is_kept_with_what_it_did():
     spec = app(["actions", "outputs", "checks"])
     agent, sent = recorded(spec, ("search", {"q": "news"}), "Here is the news.")
     await agent.run("news?")
     assert len(sent) == 1
     body = sent[0]
-    assert (
-        body["app_uid"],
-        body["deployment_uid"],
-        body["version"],
-        body["keep_days"],
-    ) == (
+    assert (body["agentspec_uid"], body["deployment_uid"], body["version"]) == (
         "app-1",
         "dep-1",
         3,
-        90,
     )
     assert [entry["kind"] for entry in body["entries"]] == [
         "session",
@@ -118,6 +126,18 @@ async def test_a_session_is_sent_with_what_it_did():
     assert (body["purpose"], body["launch_uid"]) == ("", "")
     assert body["woken_by"] == {}
     assert "woken_by" not in body["entries"][0]["payload"]
+
+
+async def test_a_session_a_run_opens_names_its_applications_agent():
+    """A hosted page's chat runs before its session is opened: the record's
+    ``session`` entry still names the agent, without its version, or the
+    record lists the session nowhere."""
+    agent, sent = recorded(app(["conversations"]), "Hello.")
+    await agent.run("hi")
+    opened = sent[0]["entries"][0]
+    assert opened["kind"] == "session"
+    assert opened["payload"]["agent"] == "crawler"
+    assert opened["payload"]["state"] == "open"
 
 
 async def test_a_test_session_says_it_is_a_test_and_of_which_launch():
@@ -157,7 +177,7 @@ async def test_only_what_the_application_keeps_is_kept():
 
 
 async def test_a_runs_end_is_kept_without_its_words_when_outputs_are_not():
-    """Decided 2026-10-13: a session whose run has no end
+    """A session whose run has no end
     reads *In progress* and never *Completed*; its end is kept whatever
     `include` says — how and when it ended, never what it answered."""
     agent, sent = recorded(app([]), "Here is the news.")
@@ -172,7 +192,7 @@ async def test_a_runs_end_is_kept_without_its_words_when_outputs_are_not():
 
 async def test_a_stopped_runs_end_is_kept_without_its_error_when_outputs_are_not():
     agent, sent = recorded(app([]), ("search", {"q": AWS}), "done")
-    with pytest.raises(AppCheckBlockedError):
+    with pytest.raises(AgentCheckBlockedError):
         await agent.run("search my key")
     end = sent[0]["entries"][-1]
     assert (end["kind"], end["summary"]) == ("output", "")
@@ -232,7 +252,7 @@ async def test_a_runs_end_carries_its_trace_id(monkeypatch):
 async def test_a_stopped_run_is_recorded_with_its_check():
     spec = app(["actions", "outputs", "checks"])
     agent, sent = recorded(spec, ("search", {"q": AWS}), "done")
-    with pytest.raises(AppCheckBlockedError):
+    with pytest.raises(AgentCheckBlockedError):
         await agent.run("search my key")
     kinds = [entry["kind"] for entry in sent[0]["entries"]]
     assert kinds == ["session", "run", "check", "output"]
@@ -240,18 +260,6 @@ async def test_a_stopped_run_is_recorded_with_its_check():
     assert sent[0]["entries"][3]["summary"].startswith("Stopped:")
     # What is recorded withholds what it records.
     assert AWS not in str(sent[0])
-
-
-async def test_a_record_that_cannot_be_sent_never_fails_the_run():
-    async def fail(body: dict) -> None:
-        raise ConnectionError("ai-agents is away")
-
-    spec = app(["outputs"])
-    recorder = AppRecorder(app=spec, send=fail)
-    agent: Agent = Agent(
-        scripted("hello"), capabilities=[AppRecordCapability(recorder=recorder)]
-    )
-    assert (await agent.run("hi")).output == "hello"
 
 
 async def test_a_client_that_goes_once_it_has_its_answer_leaves_a_record():
@@ -325,20 +333,16 @@ async def test_an_ag_ui_client_that_stops_at_run_finished_leaves_a_record():
     assert sent[0]["entries"][2]["summary"] == "Python is a language."
 
 
-async def test_a_stream_whose_closing_raises_still_sends_the_record():
+async def test_a_stream_whose_closing_raises_still_keeps_the_record():
     """Closing an MCP server's stream from another task raises (anyio)."""
     import asyncio
     from types import SimpleNamespace
 
     from pydantic_ai.messages import FinalResultEvent, PartStartEvent, TextPart
 
-    sent: list = []
-
-    send = kept_by_session(sent)
-
-    capability = AppRecordCapability(
-        recorder=AppRecorder(app=app(["outputs"]), send=send)
-    )
+    recorder = AgentRecorder(app=app(["outputs"]))
+    sent = Kept(recorder)
+    capability = AgentRecordCapability(recorder=recorder)
     ctx: Any = SimpleNamespace(
         run_id="r-1", conversation_id="t-1", prompt=None, messages=[]
     )
@@ -378,13 +382,9 @@ async def test_a_stream_whose_closing_raises_still_sends_the_record():
 # --- feedback ---------------------------------------------------------
 
 
-def feedback_recorder(include: list[str]) -> tuple[AppRecorder, list]:
-    sent: list = []
-
-    send = kept_by_session(sent)
-
-    recorder = AppRecorder(app=app(include), app_uid="app-1", version=3, send=send)
-    return recorder, sent
+def feedback_recorder(include: list[str]) -> tuple[AgentRecorder, Kept]:
+    recorder = AgentRecorder(app=app(include), agentspec_uid="app-1", version=3)
+    return recorder, Kept(recorder)
 
 
 async def test_a_thumb_and_a_comment_are_kept_in_the_sessions_record():
@@ -403,14 +403,16 @@ async def test_a_thumb_and_a_comment_are_kept_in_the_sessions_record():
             "by": "u-9",
         },
     }
-    # Sent at once, alone, under the session and the version it was about.
+    # Kept at once, after the session's start, under the session and the
+    # version it was about.
     assert len(sent) == 1
-    assert (sent[0]["session_uid"], sent[0]["app_uid"], sent[0]["version"]) == (
+    assert (sent[0]["session_uid"], sent[0]["agentspec_uid"], sent[0]["version"]) == (
         "thread-1",
         "app-1",
         3,
     )
-    assert sent[0]["entries"] == [entry]
+    assert [e["kind"] for e in sent[0]["entries"]] == ["session", "feedback"]
+    assert sent[0]["entries"][-1] == entry
     up = await recorder.feedback("thread-1", liked=True)
     assert up["summary"] == "Liked it"
 
@@ -426,16 +428,6 @@ async def test_feedback_is_refused_where_it_cannot_be_kept():
     assert sent == []
 
 
-async def test_feedback_that_cannot_be_sent_is_said():
-    async def refuse(body: dict) -> None:
-        raise RecordNotSent("The record of app-1 was refused (403): no.")
-
-    recorder = AppRecorder(app=app(["feedback"]), app_uid="app-1", send=refuse)
-    recorder.start("thread-3")
-    with pytest.raises(RecordNotSent, match="refused"):
-        await recorder.feedback("thread-3", liked=True)
-
-
 # --- each turn of a conversation ----------------------------------------
 
 
@@ -446,7 +438,7 @@ async def test_a_turn_keeps_what_was_asked_and_answered_under_conversations():
     assert kinds == ["session", "run", "turn", "output"]
     turn = sent[0]["entries"][2]
     assert turn["summary"] == "news?"
-    # Not used to suggest tests unless the application said so when it was had.
+    # Not used to suggest tests unless the agent said so when it was had.
     assert turn["payload"] == {
         "asked": "news?",
         "answered": "Here is the news.",
@@ -475,7 +467,7 @@ async def test_a_stopped_run_keeps_its_turn_said_stopped():
     """A refused turn is a turn: a session whose only turn was refused lists and resumes."""
     spec = app(["conversations", "outputs", "checks"])
     agent, sent = recorded(spec, ("search", {"q": AWS}), "done")
-    with pytest.raises(AppCheckBlockedError):
+    with pytest.raises(AgentCheckBlockedError):
         await agent.run("go")
     [turn] = [entry for entry in sent[0]["entries"] if entry["kind"] == "turn"]
     assert turn["payload"]["asked"] == "go"
@@ -526,14 +518,14 @@ async def test_an_ag_ui_turn_keeps_the_question_from_its_messages():
 # --- the checks of a session's start, and a credential stopped ----
 
 
-def app_checked(**fields: Any) -> AppSpec:
-    """An application keeping its checks, naming the preflight Guards, with more fields."""
+def app_checked(**fields: Any) -> AgentSpec:
+    """An agent keeping its checks, naming the preflight Guards, with more fields."""
     from agent_runtimes.tests.test_apps_guards import (
         CONFIGURATION_CHECK,
         PREFLIGHT_GUARDS,
     )
 
-    return AppSpec.model_validate(
+    return AgentSpec.model_validate(
         {
             **app(["actions", "outputs", "checks"]).model_dump(
                 by_alias=True, exclude_defaults=True
@@ -547,9 +539,9 @@ def app_checked(**fields: Any) -> AppSpec:
 async def test_a_session_whose_instructions_hold_a_token_fails_preflight_with_its_checks():
     from agent_runtimes.tests.test_apps_guards import GITHUB
 
-    spec = app_checked(instructions=f"Call GitHub with {GITHUB}.")
+    spec = app_checked(system_prompt_append=f"Call GitHub with {GITHUB}.")
     agent, sent = recorded(spec, "done")
-    with pytest.raises(AppCheckBlockedError, match="GitHub token"):
+    with pytest.raises(AgentCheckBlockedError, match="GitHub token"):
         await agent.run("hello")
     entries = sent[0]["entries"]
     assert [entry["kind"] for entry in entries] == [
@@ -609,7 +601,7 @@ async def test_a_call_carrying_a_github_token_is_stopped_and_recorded():
 
     spec = app(["actions", "outputs", "checks"])
     agent, sent = recorded(spec, ("search", {"q": f"with {GITHUB}"}), "done")
-    with pytest.raises(AppCheckBlockedError, match="GitHub token"):
+    with pytest.raises(AgentCheckBlockedError, match="GitHub token"):
         await agent.run("search with my token")
     entries = sent[0]["entries"]
     assert [entry["kind"] for entry in entries] == ["session", "run", "check", "output"]
@@ -628,7 +620,7 @@ async def test_a_call_after_its_first_words_is_kept_in_the_record():
     """Words and a call in one response ("let me check…", then the search) do
     not end the turn: the run goes on, and the search and the answer after it
     are on the record — closed at the first words, the call was lost and the
-    judge read the answer as not from its sources (2026-10-10)."""
+    judge read the answer as not from its sources."""
     import asyncio
     import json
 
@@ -652,17 +644,16 @@ async def test_a_call_after_its_first_words_is_kept_in_the_record():
     ) -> Any:  # pragma: no cover - streamed only
         raise AssertionError("streamed")
 
-    sent: list = []
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=app(["actions", "outputs"]),
-        app_uid="app-1",
+        agentspec_uid="app-1",
         version=3,
-        send=kept_by_session(sent),
         deployment_uid="dep-1",
     )
+    sent = Kept(recorder)
     agent: Agent = Agent(
         FunctionModel(whole, stream_function=stream),
-        capabilities=[AppRecordCapability(recorder=recorder)],
+        capabilities=[AgentRecordCapability(recorder=recorder)],
     )
 
     @agent.tool_plain

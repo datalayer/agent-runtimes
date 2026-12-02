@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCENE_SCHEMA } from '../sceneSchema';
 import { SCENE_CATALOGUE } from '../scenes';
-import { APPSPEC_SCHEMA } from '../appspecSchema';
+import { AGENTSPEC_SCHEMA } from '../agentspecSchema';
 
 const defs = SCENE_SCHEMA.$defs ?? {};
 const properties = SCENE_SCHEMA.properties ?? {};
@@ -54,7 +54,7 @@ describe('the scene spec’s JSON Schema', () => {
     expect(Object.keys(named('SceneCastMember'))).toEqual(
       expect.arrayContaining([
         'member',
-        'app',
+        'agent',
         'server',
         'role',
         'runs_in',
@@ -86,9 +86,9 @@ describe('the scene spec’s JSON Schema', () => {
     }
   });
 
-  it('accepts the shapes the catalogue’s scenes are written in, and shares the Appspec schema’s type', () => {
-    // The same `JsonSchema` shape as the Appspec's: one reader for both.
-    expect(typeof APPSPEC_SCHEMA.$defs).toBe('object');
+  it('accepts the shapes the catalogue’s scenes are written in, and shares the agent spec schema’s type', () => {
+    // The same `JsonSchema` shape as the agent spec's: one reader for both.
+    expect(typeof AGENTSPEC_SCHEMA.$defs).toBe('object');
     const over = defs.SceneMove?.properties?.over;
     expect(over).toBeDefined();
     for (const scene of Object.values(SCENE_CATALOGUE)) {

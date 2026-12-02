@@ -36,14 +36,13 @@ export function useExampleAgentRuntimes(
   // the chat can name what is actually running rather than infer it.
   const variant = toAgentRuntimeVariant(
     options.variant ??
-      options.runtimeCreationTarget ??
       (runtimeTarget === 'browser'
         ? // The browser turns its own loop, whatever a spec's `harness` says:
           // there is no server here to run anything else.
           variantForLocation('browser')
         : runtimeTarget === 'datalayer'
-          ? 'backend-services'
-          : 'local-agent-runtimes'),
+          ? 'cloud-pydanticai'
+          : 'local-pydanticai'),
   );
   const isLocal = locationOf(variant) === 'local';
 

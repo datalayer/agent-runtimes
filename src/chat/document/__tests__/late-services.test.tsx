@@ -5,10 +5,8 @@
 
 /**
  * A document drawn before its kernel binds to the services that arrive
- * later (the user, 24 November 2026: "I insert a jupyter cell, run it and
- * see 'No runtime connected'"). The page's Python starts in the browser
- * after the editor is on screen; the editor stays (it used to be swapped for
- * a skeleton, and the one drawn after was a new, empty editor), its adapter
+ * later. The page's Python starts in the browser
+ * after the editor is on screen; the editor stays, its adapter
  * gets the services, and its kernel reaches the host once ready.
  */
 

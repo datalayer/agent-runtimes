@@ -2,12 +2,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What the Shield wrote in the application's record, read back.
+"""What the Shield wrote in the agent's record, read back.
 
 The runtime's harness agent (``ACPAgent``) on the fake agent, with the
-application's recorder (``AppRecorder``) — the one a shipped application's
-runtime sends to ai-agents. Here its ``send`` keeps what would be sent, so
-the record can be read back on this machine. One turn edits ``hello.txt``
+agent's recorder (``AgentRecorder``), which keeps the record in the process
+(``recorder.entries``), where this script reads it back. One turn edits ``hello.txt``
 (*do it*, shown as a diff) and runs a command naming a key (*ask me first*:
 the person approves); the record's ``include`` names ``diffs`` and
 ``terminals``, so the diff is kept whole and the command's output too — and
@@ -34,19 +33,21 @@ from fake_harness import FAKE_COMMAND, a_workspace, fake_harness  # noqa: E402
 
 from agent_runtimes.adapters.acp_agent import ACPAgent  # noqa: E402
 from agent_runtimes.adapters.base import AgentContext  # noqa: E402
-from agent_runtimes.apps.loading import load_app  # noqa: E402
-from agent_runtimes.apps.record import AppRecorder  # noqa: E402
+from agent_runtimes.agents.loading import load_agent  # noqa: E402
+from agent_runtimes.agents.record import AgentRecorder  # noqa: E402
 from agent_runtimes.guardrails.shield_policy import policies_of  # noqa: E402
 
 #: A key-shaped value in a command: what the record must never keep.
 KEY = "sk-ant-api03-" + "x" * 24
+#: The session, a ULID as the session API opens one: a turn is recorded under it.
+SESSION = "01M780EXBBXNNH629KKJJ3PR62"
 
 APP = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "shield-example",
     "name": "Shield example",
     "kind": "chat",
-    "agent": "coding-agent-claude-code",
+    "extends": "coding-agent-claude-code",
     "record": {
         "include": [
             "conversations",
@@ -71,19 +72,14 @@ class Person:
 
 
 async def main() -> int:
-    """One turn, then the record as ai-agents would receive it.
+    """One turn, then the record as the recorder keeps it.
 
     Returns
     -------
     int
         0 when the record holds the decisions and no key, 1 otherwise.
     """
-    sent: list[dict[str, Any]] = []
-
-    async def keep(body: dict[str, Any]) -> None:
-        sent.append(body)
-
-    recorder = AppRecorder(app=load_app(APP), app_uid="app-example", send=keep)
+    recorder = AgentRecorder(app=load_agent(APP), agentspec_uid="app-example")
     agent = ACPAgent(
         agent_id="fake",
         harness=fake_harness(),
@@ -97,19 +93,15 @@ async def main() -> int:
     prompt = f"edit and run echo {KEY}"
     print(f"> {prompt}")
     try:
-        async for event in agent.stream(
-            prompt, AgentContext(session_id="session-0001")
-        ):
+        async for event in agent.stream(prompt, AgentContext(session_id=SESSION)):
             if event.type == "text":
                 print(f"  agent      {event.data}")
-        await recorder.settled("session-0001")
+        await recorder.settled(SESSION)
     finally:
         await agent.cleanup()
 
-    entries = [entry for body in sent for entry in body["entries"]]
-    print(
-        f"\nThe record of {sent[0]['app_uid'] if sent else '?'}: {len(entries)} entries"
-    )
+    entries = recorder.entries_of(SESSION)
+    print(f"\nThe record of {recorder.agentspec_uid}: {len(entries)} entries")
     for entry in entries:
         payload = entry["payload"]
         extra = ""
@@ -119,7 +111,7 @@ async def main() -> int:
         elif "terminal_id" in shown:
             extra = f"  [kept: exit {shown['exit_code']}, output {shown['output']!r}]"
         print(f"  {entry['kind']:<9} {entry['summary'][:110]}{extra}")
-    leaked = KEY in str(sent)
+    leaked = KEY in str(entries)
     print(
         "\nThe key appears nowhere in the record."
         if not leaked

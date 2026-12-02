@@ -4,7 +4,7 @@
  */
 
 /**
- * A team of two applications over A2A (agentspecs `sales-and-accounting`).
+ * A team of two agents over A2A (agentspecs `sales-and-accounting`).
  *
  * Sales runs here, in the browser: its instructions and model turn in the
  * page (the Vercel AI SDK's loop, the in-browser harness), and its one tool
@@ -13,12 +13,12 @@
  * `odoo-accounting` toolset, and only reads them.
  *
  * Both are on screen as Office Assistant characters, Sales the paper clip and
- * Accounting the wizard, as their Appspecs say, in a graph (`A2ATeamGraph`)
+ * Accounting the wizard, as their Agentspecs say, in a graph (`A2ATeamGraph`)
  * whose one edge is the A2A link. The exchange is shown as it happens: Sales
  * asks — the edge flows toward Accounting — Accounting works and then answers
  * — the edge flows back — each in its own state and balloon. Under
  * Accounting hangs Odoo, its connection (the odoo-accounting MCP server, from
- * its Appspec): the edge to it flows while Accounting calls one of its tools,
+ * its Agentspec): the edge to it flows while Accounting calls one of its tools,
  * the tool's name on it. Each balloon shows only what its member says or
  * does now (`current`): "Asking Accounting…" for Sales' one tool, "Using
  * list_invoices…" while Accounting calls Odoo. Then the report appears. The
@@ -35,7 +35,7 @@
  * shows in both. Right-click a member for its menu: *Inspect the agent…*
  * opens its inspector over the page.
  *
- * Sales' suggestions — its Appspec's starters — are chips in its balloon
+ * Sales' suggestions — its Agentspec's starters — are chips in its balloon
  * while it waits for a question: one clicked is asked, as if typed.
  *
  * Sales accepts a Jupyter notebook from Accounting besides its words
@@ -73,7 +73,7 @@ import {
 import { connectA2APeer, type A2APeer } from '../runtimes/browser/a2aPeer';
 import {
   A2ATeamGraph,
-  appColorOf,
+  agentColorOf,
   SceneView,
   NOTEBOOK_AND_WORDS,
   teamConnectionsOf,
@@ -81,7 +81,7 @@ import {
   useA2ATeam,
   usePeerSandbox,
 } from '../components/teams';
-import { APP_CATALOGUE } from '../specs/apps';
+import { AGENT_CATALOGUE } from '../specs/agentCatalogue';
 import {
   AgentInspector,
   classifyToolCall,
@@ -92,9 +92,9 @@ import { TEAM_SPECS } from '../specs/teams/teams';
 
 // By id, never by the version-named constants: a version bump touches no caller.
 const TEAM = TEAM_SPECS['sales-and-accounting'];
-const SALES = APP_CATALOGUE['sales'];
-const ACCOUNTING = APP_CATALOGUE['accounting'];
-/** What Accounting reaches, from its Appspec: Odoo, through the odoo-accounting MCP server. */
+const SALES = AGENT_CATALOGUE['sales'];
+const ACCOUNTING = AGENT_CATALOGUE['accounting'];
+/** What Accounting reaches, from its Agentspec: Odoo, through the odoo-accounting MCP server. */
 const ACCOUNTING_CONNECTIONS = teamConnectionsOf(ACCOUNTING);
 
 /** The members of the team, as the team spec says them. */
@@ -192,7 +192,7 @@ function AgentA2ATeam(): JSX.Element {
   // exchange, the report and the way the link carries a message.
   const team = useA2ATeam({
     entry: SALES,
-    peerApp: ACCOUNTING,
+    peerAgent: ACCOUNTING,
     peer,
     inference,
     askTool: 'ask_accounting',
@@ -207,9 +207,9 @@ function AgentA2ATeam(): JSX.Element {
   // Sales' starters, in its balloon while it waits for a question.
   const suggestions = useMemo(
     () =>
-      (SALES.interface.starters ?? []).map(starter => ({
-        label: starter.label,
-        prompt: starter.message,
+      (SALES.suggestions ?? []).map(starter => ({
+        label: starter.summary || starter.text,
+        prompt: starter.text,
       })),
     [],
   );
@@ -283,7 +283,7 @@ function AgentA2ATeam(): JSX.Element {
           with{' '}
           <code>python examples/sales-accounting-a2a/serve_accounting.py</code>{' '}
           on the local server, or{' '}
-          <code>agent apps run accounting.yaml --cloud --a2a</code> and set{' '}
+          <code>agent specs run accounting.yaml --cloud --a2a</code> and set{' '}
           <code>VITE_A2A_ACCOUNTING_URL</code>.
         </Flash>
       )}
@@ -310,7 +310,7 @@ function AgentA2ATeam(): JSX.Element {
               name: SALES.name,
               emoji: SALES.emoji,
               character: avatarShown(SALES.interface.avatar, 'paperclip'),
-              color: appColorOf(SALES),
+              color: agentColorOf(SALES),
               where:
                 salesMember.runsIn === 'browser'
                   ? 'in your browser'
@@ -340,7 +340,7 @@ function AgentA2ATeam(): JSX.Element {
               // Its face as its card says it, once it is reached.
               emoji: peer?.face?.emoji ?? ACCOUNTING.emoji,
               character: avatarShown(ACCOUNTING.interface.avatar, 'wizard'),
-              color: appColorOf(ACCOUNTING),
+              color: agentColorOf(ACCOUNTING),
               where: accountingWhere,
               persona: team.peerPersona,
               onAway: team.setPeerAway,

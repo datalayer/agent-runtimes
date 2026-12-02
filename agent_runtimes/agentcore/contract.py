@@ -23,23 +23,23 @@ which is also the policy session the AgentCore Gateway's calls are decided in
 (`mcp.agentcore_gateway.policy_session`).
 A run naming another thread is refused in a sentence. A session this process
 has not held is resumed from its record before the turn runs — the session model's
-resume (`apps.sessions.rebuilt_from_record`): its turns and tool rows
+resume: its turns
 given to the run as the conversation so far.
 
 Each run's ``output`` entry in the record carries its invocation
-(`apps.record.invoked`): ``{target: agentcore, started_at, ended_at, seconds,
+(`agents.record.invoked`): ``{target: agentcore, started_at, ended_at, seconds,
 microvm_started_at}`` — when the invocation arrived, when its run ended, the
 wall time between (what the usage reads as invocation hours), and when this
 process, the microVM's, started.
 
-A runtime the platform deployed for an application (``AGENTCORE_DEPLOYMENT_UID``)
-runs the deployment's agent, made as an always-on deployment's runtime makes it (`apps.deployments.deployment_runtime_payload`):
-its Appspec and the deployment as its instance, read from ai-agents with the first
+A runtime the platform deployed for an agent (``AGENTCORE_DEPLOYMENT_UID``)
+runs the deployment's agent, made as an always-on deployment's runtime makes it (`agents.deployments.deployment_runtime_payload`):
+its agent spec and the deployment as its instance, read from ai-agents with the first
 caller's token, once the secrets its MCP servers and skills declare were read
 at IAM as the caller and given to this process (`secrets`: never in the image,
-never in the agent runtime's environment at AWS). Its runs go through the application's session routes — a session
-opened by its first run (``/api/v1/apps/agents/{agent}/ag-ui/``), resumed from its
-record when this process does not hold it (``/api/v1/apps/sessions/{uid}/resume``)
+never in the agent runtime's environment at AWS). Its runs go through the agent's session routes — a session
+opened by its first run (``/api/v1/agents/agents/{agent}/ag-ui/``), resumed from its
+store when this process does not hold it
 — so each session is recorded under the deployment, where it runs said as
 ``{kind: agentcore, arn}``.
 
@@ -181,8 +181,8 @@ MICROVM_STARTED = time.time()
 
 
 def _invoked(started: Optional[float]) -> Any:
-    """Hold, for the run, when its invocation arrived (`apps.record.invoked`)."""
-    from agent_runtimes.apps.record import invoked
+    """Hold, for the run, when its invocation arrived (`agents.record.invoked`)."""
+    from agent_runtimes.agents.record import invoked
 
     return invoked(
         "agentcore", time.time() if started is None else started, MICROVM_STARTED
@@ -356,55 +356,47 @@ def remember_turns(uid: str, messages: list[Any]) -> None:
 
 
 async def resumed(body: dict[str, Any], uid: str, bearer: str) -> dict[str, Any]:
-    """The run, with the session's conversation from its record when this process never held it.
+    """The run, with the session's conversation from the agent's store when
+    this process never held the session.
 
-    The resume is the session model's (`rebuilt_from_record`): the turns and
-    the tool rows of the record, on the application the agent runs. A run
-    bringing its own conversation, a session the record has no turn of (its
-    first), and an agent running no application (nothing of its sessions is
-    recorded) are run as they come.
-
-    Raises
-    ------
-    ContractRefused
-        When the record refuses the resume — an ended session, no token to
-        read it with, another application's session — in its sentence.
+    The agent's sessions capability keeps the session's `Conversation`; a run
+    bringing its own conversation, a session the store does not keep (its
+    first turn), and an agent running no agent are run as they come.
     """
-    from agent_runtimes.apps.sessions import (
-        SessionRefused,
-        agent_app,
-        rebuilt_from_record,
-        session_of,
-    )
+    from agent_runtimes.agents.sessions import SessionRefused, agent_app, session_of
+    from agent_runtimes.sessions import SessionsRefused, sessions_of
 
     if uid in _HELD or session_of(uid) is not None or _carries_history(body):
         _HELD.add(uid)
         return body
     try:
-        app, instance = agent_app(AGENT_ID)
+        agent_app(AGENT_ID)
     except SessionRefused:
         _HELD.add(uid)
         return body
+    sessions = sessions_of(AGENT_ID)
+    if sessions is None:
+        _HELD.add(uid)
+        return body
     try:
-        rebuilt = await rebuilt_from_record(uid, app, instance, bearer)
-    except SessionRefused as refused:
+        conversation = await sessions.conversation(uid)
+    except SessionsRefused as refused:
         if refused.status == 404:
             _HELD.add(uid)
             return body
         raise ContractRefused(refused.status, refused.reason) from None
+    from agent_runtimes.agents.sessions import _snapshot
+
     history = [
         {
-            "id": str(m.get("id") or uuid.uuid4()),
-            "role": m["role"],
-            "content": str(m["content"]),
+            "id": str(message.id),
+            "role": message.role,
+            "content": str(message.content or ""),
         }
-        for m in rebuilt.messages
-        if m.get("role") in ("user", "assistant") and m.get("content")
+        for message in _snapshot(conversation.messages)
     ]
-    logger.info(
-        "AgentCore session %s resumed from its record: %d message(s)", uid, len(history)
-    )
     _HELD.add(uid)
+    remember_turns(uid, history)
     return {**body, "messages": history + list(body.get("messages") or [])}
 
 
@@ -416,7 +408,7 @@ class Runner(NamedTuple):
     whether the invocation's client address goes with it.
 
     The agent's own AG-UI app at ``/``; on a runtime running a deployment, the
-    server itself at an application's session route, where the caller is who
+    server itself at an agent's session route, where the caller is who
     their token says, never the address AgentCore called from.
     """
 
@@ -463,7 +455,7 @@ async def _create_agent(server: Any, payload: dict[str, Any], bearer: str) -> No
         "type": "http",
         "app": server,
         "method": "POST",
-        "path": f"{_API_PREFIX['prefix']}/agents",
+        "path": f"{_API_PREFIX['prefix']}/runtime-agents",
         "headers": [(b"authorization", f"Bearer {bearer}".encode("latin-1"))],
         "query_string": b"",
         "scheme": "http",
@@ -494,7 +486,7 @@ async def deployment_agent(server: Any, bearer: str) -> str:
     """The agent of the deployment this runtime runs, made at its first invocation.
 
     Made as an always-on deployment's runtime makes it (`deployment_runtime_payload`): the version
-    ai-agents answers the caller (`principal.read_deployment`), its Appspec,
+    ai-agents answers the caller (`principal.read_deployment`), its agent spec,
     the deployment as its instance. Never from what the invocation sends.
 
     Raises
@@ -503,12 +495,12 @@ async def deployment_agent(server: Any, bearer: str) -> str:
         With no token to ask with (401), when ai-agents does not say what the
         deployment runs (502), or it cannot be made, in its sentence.
     """
-    from agent_runtimes.apps.deployments import (
+    from agent_runtimes.agents.deployments import (
         DeployRefused,
         deployment_runtime_payload,
     )
-    from agent_runtimes.apps.loading import AppNotRunnable
-    from agent_runtimes.apps.principal import DeploymentCodeUnread, read_deployment
+    from agent_runtimes.agents.loading import AgentNotRunnable
+    from agent_runtimes.agents.principal import DeploymentCodeUnread, read_deployment
 
     if "agent" in _DEPLOYED:
         return _DEPLOYED["agent"]
@@ -529,14 +521,14 @@ async def deployment_agent(server: Any, bearer: str) -> str:
         try:
             payload = deployment_runtime_payload(
                 answer["spec"],
-                app_uid=str(answer["app_uid"]),
+                agentspec_uid=str(answer["agentspec_uid"]),
                 deployment_uid=deployment,
                 version=int(answer["version"]),
                 organization_uid=str(answer.get("organization_uid") or ""),
                 spend_limit=float(answer.get("spend_limit") or 0.0),
                 runs="on AWS AgentCore",
             )
-        except AppNotRunnable as refused:
+        except AgentNotRunnable as refused:
             raise ContractRefused(
                 422,
                 f"Deployment {deployment} does not run: {'; '.join(map(str, refused.problems))}",
@@ -568,7 +560,7 @@ async def deployment_agent(server: Any, bearer: str) -> str:
 
 
 def _session_route(agent: str) -> str:
-    return f"{_API_PREFIX['prefix']}/apps/agents/{agent}/ag-ui/"
+    return f"{_API_PREFIX['prefix']}/agents/agents/{agent}/ag-ui/"
 
 
 async def opened_from_record(
@@ -582,12 +574,12 @@ async def opened_from_record(
 ) -> None:
     """The session, held by this process: resumed from its record, or started.
 
-    Through the application's own routes, as a page does: resumed
-    (``/apps/sessions/{uid}/resume``) — its turns, tool rows and Rules given
+    Through the agent's own routes, as a page does: resumed
+    (``/agents/sessions/{uid}/resume``) — its turns, tool rows and Rules given
     back, a ``session`` entry saying it resumed where it runs now, its earlier
     turns the conversation of a ``{"prompt"}`` run; or, the record holding no
-    turn of it (404) or the application keeping no conversations, started
-    (``/apps/sessions``) as the deployment's, its opening saying its agent and
+    turn of it (404) or the agent keeping no conversations, started
+    (``/agents/sessions``) as the deployment's, its opening saying its agent and
     where it runs — and what woke it, when a trigger did (``woken_by``, the
     scheduler's tick relayed by ai-agents): the session route takes it
     from the deployment's owner alone, as it does on a Datalayer runtime.
@@ -598,26 +590,27 @@ async def opened_from_record(
         When the record refuses it — an ended session — or the session is not
         started, in its sentence.
     """
-    from agent_runtimes.apps.principal import deployment_of
-    from agent_runtimes.apps.sessions import agent_app, session_of
+    from agent_runtimes.agents.principal import deployment_of
+    from agent_runtimes.agents.sessions import agent_app, session_of
+    from agent_runtimes.sessions import agent_uid_of
 
     if session_of(uid) is not None:
         return
     app, instance = agent_app(agent)
     include = {str(getattr(item, "value", item)) for item in app.record.include}
-    sessions = f"{_API_PREFIX['prefix']}/apps/sessions"
+    sessions = f"{_API_PREFIX['prefix']}/agents/{agent_uid_of(agent)}/sessions"
     if "conversations" in include:
         status, _, raw = await collected(
             Runner(server, f"{sessions}/{uid}/resume", False),
             scope,
-            {"agent": agent},
+            {},
             headers,
             tokens=tokens,
         )
         if status == 200:
             live = session_of(uid)
             if live is not None:
-                remember_turns(uid, live.messages)
+                remember_turns(uid, live.thread())
             logger.info("AgentCore session %s resumed from its record", uid)
             return
         if status != 404:
@@ -626,9 +619,8 @@ async def opened_from_record(
         Runner(server, sessions, False),
         scope,
         {
-            "agent": agent,
             "deployment_uid": deployment_of(instance),
-            "session": uid,
+            "session_uid": uid,
             **({"woken_by": dict(woken_by)} if woken_by else {}),
         },
         headers,
@@ -936,7 +928,7 @@ async def tokens_of(headers: Mapping[str, str]) -> Optional[PlatformTokens]:
     ContractRefused
         When IAM refuses the token (401) or cannot be asked, in its sentence.
     """
-    from agent_runtimes.apps.callers import bearer_of
+    from agent_runtimes.agents.callers import bearer_of
 
     exchange = runtime_exchange()
     if exchange is None:
@@ -953,7 +945,7 @@ async def _prepared(
     scope: Optional[Mapping[str, Any]] = None,
 ) -> tuple[dict[str, Any], bool, str, Runner, Optional[PlatformTokens]]:
     """The run of an invocation, resumed when need be, what runs it, and its tokens."""
-    from agent_runtimes.apps.callers import bearer_of
+    from agent_runtimes.agents.callers import bearer_of
     from agent_runtimes.mcp.agentcore_gateway import policy_session
 
     uid, sid = session_of_headers(headers)
@@ -1135,16 +1127,6 @@ async def configure_at_start(app: Any, api_prefix: str) -> None:
     runtime_exchange()
     _API_PREFIX["prefix"] = api_prefix
     deployment = deployment_of_runtime()
-    if deployment:
-        from agent_runtimes.apps.session_store import configured_store_name
-
-        if configured_store_name() != "record":
-            # A microVM's files go with it: a session kept there is never
-            # resumed on the next one, nor recorded under the deployment.
-            raise RuntimeError(
-                f"Deployment {deployment} keeps its sessions in the platform's record: "
-                "set DATALAYER_AI_AGENTS_URL (the record store), not a file store."
-            )
     if deployment and not serves_seat():
         # The deployment's agent is made at its first invocation, with that
         # caller's token: ai-agents says what the deployment runs to them.
@@ -1160,7 +1142,7 @@ async def configure_at_start(app: Any, api_prefix: str) -> None:
         "type": "http",
         "app": app,
         "method": "POST",
-        "path": f"{api_prefix}/agents/configure-from-spec",
+        "path": f"{api_prefix}/runtime-agents/configure-from-spec",
         "headers": [],
         "query_string": b"",
         "scheme": "http",

@@ -56,7 +56,7 @@ from agent_runtimes.agent.scenes.stage import (  # noqa: E402
     shown_kinds,
 )
 from agent_runtimes.agent.scenes.transcript import line_text  # noqa: E402
-from agent_runtimes.apps.own import FAILED, NOT_RUN, PASSED  # noqa: E402
+from agent_runtimes.agents.own import FAILED, NOT_RUN, PASSED  # noqa: E402
 from agent_runtimes.commands import scenes as scenes_command  # noqa: E402
 
 runner = CliRunner()
@@ -142,7 +142,7 @@ def cast(
     accounting_says: str = TABLE,
     sales_says: str = "Accounting answered: {result}",
 ) -> Callable[[Any], Agent]:
-    """The scene's members as fake agents, by application id."""
+    """The scene's members as fake agents, by agent id."""
 
     def factory(spec: Any) -> Agent:
         if spec.id == "accounting":
@@ -257,11 +257,11 @@ def test_a_member_that_cannot_play_makes_the_beat_not_run_with_why(scene: Any) -
 
 
 def test_a_member_refused_in_this_process_is_said_in_its_sentence(scene: Any) -> None:
-    from agent_runtimes.apps.loading import AppNotRunnable
+    from agent_runtimes.agents.loading import AgentNotRunnable
 
     def refusing(spec: Any) -> Agent:
         if spec.id == "accounting":
-            raise AppNotRunnable(
+            raise AgentNotRunnable(
                 ["accounting has connections, which this process does not bring."]
             )
         return scripted("ask_accounting", "Accounting answered: {result}")
@@ -373,6 +373,21 @@ def test_the_shape_is_matched_in_order_by_name_pattern_and_kind(scene: Any) -> N
         0
     ].startswith("Expected “Accounting: a chart”; the transcript went on:")
     assert answer_differences("Two invoices are open.", ["invoice"], ["error"]) == []
+    # A claim is refused, its denial in the same words is not.
+    assert answer_differences("**I sent no reminders.**", [], ["I sent"]) == []
+    assert answer_differences("I downloaded nothing.", [], ["I downloaded"]) == []
+    assert (
+        answer_differences("I downloaded _none_ of them.", [], ["I downloaded"]) == []
+    )
+    assert answer_differences("I sent the reminders.", [], ["I sent"]) == [
+        "It said “I sent”."
+    ]
+    assert answer_differences(
+        "I downloaded nothing, then I downloaded the granules.", [], ["I downloaded"]
+    ) == ["It said “I downloaded”."]
+    assert answer_differences("I sent notices to all.", [], ["I sent"]) == [
+        "It said “I sent”."
+    ]
     assert shown_kinds("| a | b |\n|---|---|\n| 1 | 2 |") == ("words", "table")
     assert shown_kinds("", [{"component": "Chart"}]) == ("chart",)
 
@@ -446,7 +461,7 @@ def test_a_span_ends_after_its_child_in_the_milliseconds_the_transcript_reads(
 def test_a_harness_s_steps_are_named_by_kind_and_title_and_drawn_on_its_workspace(
     scene: Any,
 ) -> None:
-    """OpenCode on r1 (30 October 2026): a step told as *read*, then ended as
+    """OpenCode: a step told as *read*, then ended as
     *README.md*, is one line, *Read README.md*, on its workspace — not two
     lines on its runtime, the first left open."""
     from agent_runtimes.agent.scenes.stage import _steps_of
@@ -575,21 +590,21 @@ def test_a_member_at_an_address_is_asked_for_what_it_can_show_and_its_surface_is
 def test_the_cast_s_brief_is_given_over_the_application_s_instructions(
     scene: Any,
 ) -> None:
-    # The brief is "what it is for in this scene, over its application's
-    # instructions": Sales's application may ask the person which period it
+    # The brief is "what it is for in this scene, over its agent's
+    # instructions": Sales's agent may ask the person which period it
     # means, and in the scene there is nobody to answer — so the brief wins.
     from agent_runtimes.agent.scenes.stage import with_ask_tools, with_brief
 
     sales = members_of(scene)[0][0]
     document = with_brief(sales, with_ask_tools(sales, {}))
-    instructions = document["instructions"]
-    assert sales.document["instructions"] in instructions
+    instructions = document["system_prompt"]
+    assert sales.document["system_prompt"] in instructions
     assert sales.brief.strip() in instructions
     assert instructions.index(sales.brief.strip()) > instructions.index(
-        sales.document["instructions"]
+        sales.document["system_prompt"]
     )
     assert "the brief is what you do" in instructions
-    # A member with no brief is left as its application is.
+    # A member with no brief is left as its agent is.
     assert with_brief(StageMember("x", "X", document={"a": 1}), {"a": 1}) == {"a": 1}
 
 
@@ -633,7 +648,7 @@ def test_ls_lists_the_catalogue_with_faces_members_and_setup(
         "Beats: open-invoices, aged-receivables, largest-balance, payment-reminders"
         in result.output
     )
-    # odoo-accounting is enabled since agentspecs 0.0.162: it is no setup step any more.
+    # odoo-accounting is enabled: it is no setup step.
     assert "The MCP server 'odoo-accounting:0.0.1' is not enabled." not in result.output
     listed = json.loads(runner.invoke(scenes_command.app, ["ls", "--json"]).output)
     # The teams staged live: a scripted scene is played as written on its page.
@@ -646,7 +661,7 @@ def test_ls_lists_the_catalogue_with_faces_members_and_setup(
 
 
 def _here(monkeypatch: pytest.MonkeyPatch, factory: Callable[[Any], Agent]) -> None:
-    from agent_runtimes.apps import agent as agent_module
+    from agent_runtimes.agents import agent as agent_module
 
     # A member on a runtime is built by `local_agent`, one in the browser by `browser_agent`.
     monkeypatch.setattr(agent_module, "local_agent", factory)
@@ -758,7 +773,7 @@ def test_a_browser_member_is_played_as_the_browser_plays_it(scene: Any) -> None:
 
 class _Launch:
     runtime_name = "rt-1"
-    ingress = "https://r1.example/agent-runtimes/rt-1"
+    ingress = "https://run1.example/agent-runtimes/rt-1"
     server_url = "http://127.0.0.1:1"
     attached = False
 
@@ -778,7 +793,7 @@ def _cloud(
 ) -> Dict[str, Any]:
     """Datalayer faked: what `launch_cloud` and `configure_on` were asked, kept."""
     from agent_runtimes.agent import launch as launch_module
-    from agent_runtimes.commands import apps as apps_module
+    from agent_runtimes.commands import agentspecs as apps_module
 
     asked: Dict[str, Any] = {"launches": [], "configures": []}
 
@@ -811,17 +826,17 @@ def test_a_runtime_member_is_launched_for_its_application_and_needs_a_key(
     stage, launches = scenes_command.stage_in_cloud(
         scene, keys={}, environment=None, minutes=None, status=lambda _m: None
     )
-    # Launched for Accounting's own Appspec, so that the runtime is given the
+    # Launched for Accounting's own agent spec, so that the runtime is given the
     # secrets its connections declare, not the bootstrap agent's none.
     [(agent_id, kwargs)] = asked["launches"]
-    assert agent_id == "chat-agent" and kwargs["app_spec"]["id"] == "accounting"
+    assert agent_id == "chat-agent" and kwargs["agentspec"]["id"] == "accounting"
     assert kwargs["label"] == "🧾 Accounting"
     assert [launch.runtime_name for launch in launches] == ["rt-1"]
     accounting = stage.members["accounting"]
     assert accounting.address.endswith("/api/v1/a2a/agents/accounting/")
-    assert accounting.reason.startswith("Accounting is served at https://r1.example")
+    assert accounting.reason.startswith("Accounting is served at https://run1.example")
     assert "--key accounting=<key>" in accounting.reason
-    assert "--address accounting=https://r1.example" in accounting.reason
+    assert "--address accounting=https://run1.example" in accounting.reason
     # Sales, in the browser, is played here.
     assert stage.members["sales"].reason == ""
 
@@ -893,13 +908,13 @@ def test_what_the_runtime_says_is_to_set_up_is_the_member_s_notes(
 ) -> None:
     # The catalogue's own notes come back from the configure (an agent or a
     # server not offered by default); the member is served all the same, as
-    # `agent apps run` serves it. A secret not given is a refusal, not a note.
+    # `agent specs run` serves it. A secret not given is a refusal, not a note.
     _cloud(
         monkeypatch,
         configured={
-            "a2a": {"url": "https://r1.example/api/v1/a2a/agents/accounting/"},
+            "a2a": {"url": "https://run1.example/api/v1/a2a/agents/accounting/"},
             "setup": [
-                "The agent 'worker-accountant:0.0.1' is not enabled.",
+                "The agent 'accountant:0.0.1' is not enabled.",
                 "The MCP server 'odoo-accounting:0.0.1' is not enabled.",
             ],
         },
@@ -913,9 +928,9 @@ def test_what_the_runtime_says_is_to_set_up_is_the_member_s_notes(
     )
     accounting = stage.members["accounting"]
     assert accounting.reason == "" and accounting.key == "k"
-    assert accounting.address == "https://r1.example/api/v1/a2a/agents/accounting/"
+    assert accounting.address == "https://run1.example/api/v1/a2a/agents/accounting/"
     assert accounting.notes == [
-        "The agent 'worker-accountant:0.0.1' is not enabled.",
+        "The agent 'accountant:0.0.1' is not enabled.",
         "The MCP server 'odoo-accounting:0.0.1' is not enabled.",
     ]
 
@@ -925,7 +940,7 @@ def test_a_runtime_that_refuses_the_configure_is_the_member_s_sentence(
 ) -> None:
     import typer
 
-    from agent_runtimes.commands import apps as apps_module
+    from agent_runtimes.commands import agentspecs as apps_module
 
     _cloud(monkeypatch)
 
@@ -1078,8 +1093,8 @@ class _Beat:
 
 
 def test_a_tool_line_takes_only_the_moves_class(scene: Any) -> None:
-    """`does: read` under *Accounting → Odoo: odoo_accounting_\**: a write the
-    pattern also names fails the line (agentspecs' tool_line_fits, 20 November 2026)."""
+    r"""`does: read` under *Accounting → Odoo: odoo_accounting_\**: a write the
+    pattern also names fails the line (agentspecs' tool_line_fits)."""
     from dataclasses import replace
 
     from agent_runtimes.agent.scenes.transcript import CALLED

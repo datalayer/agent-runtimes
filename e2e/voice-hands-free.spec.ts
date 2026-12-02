@@ -15,8 +15,7 @@
  *   once a turn is sent: with a second before the question (as
  *   `eiffel-tower-history.wav` has), the question was heard again while the
  *   answer's first sentence was still being made into sound, so it was
- *   spoken over before a word of it played (16 October 2026, 4–6 s for a
- *   sentence).
+ *   spoken over before a word of it played.
  * - `quiet-then-hello.wav` — 8 seconds of quiet, then *Reply with just
  *   one word: hello.*, so that the answer ends by itself: listening again,
  *   then paused with Esc and resumed, with the person's longer pause
@@ -25,7 +24,7 @@
  * Every state the composer shows is recorded as it changes, so that a state
  * shown for a moment (*Thinking…*) is seen too.
  *
- *   E2E_STATE=<signed-in storage state> E2E_VOICE_APP=<app id> \
+ *   E2E_STATE=<signed-in storage state> E2E_VOICE_APP=<agent id> \
  *     npx playwright test -c e2e/playwright.config.ts voice-hands-free.spec.ts
  *
  * Pyodide and JupyterLite are refused, and the words are heard on
@@ -42,13 +41,13 @@ const unreachable =
   (!process.env.E2E_STATE
     ? 'E2E_STATE names no signed-in storage state: the Preview needs a person.'
     : !process.env.E2E_VOICE_APP
-      ? 'E2E_VOICE_APP names no application to preview.'
+      ? 'E2E_VOICE_APP names no agent to preview.'
       : '');
 
 /**
  * Always in the Studio's Preview, signed in, heard on the servers: its
- * question asks for a long answer, which the Preview's application gives
- * and a hosted address's (an application of its own) may not.
+ * question asks for a long answer, which the Preview's agent gives
+ * and a hosted address's (an agent of its own) may not.
  */
 const STUDIO = '';
 
@@ -71,8 +70,8 @@ test.describe('a conversation by voice, spoken over', () => {
     await expect(state).toHaveAttribute('data-hands-free-state', 'speaking', {
       timeout: 120_000,
     });
-    // *Speaking…* shows while the first sentence's voice is being made (it
-    // no longer shows *Listening…* then), so its answer is waited for.
+    // *Speaking…* shows while the first sentence's voice is being made (not
+    // *Listening…*), so its answer is waited for.
     await expect
       .poll(() => syntheses.length, { timeout: 30_000 })
       .toBeGreaterThan(0);

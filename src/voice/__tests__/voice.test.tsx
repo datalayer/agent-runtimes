@@ -112,8 +112,8 @@ describe('the models, from Datalayer’s origin and as pinned', () => {
   });
 
   it('answers transformers.js’s first-byte probe, and refuses any other part of a file', async () => {
-    // Seen on :3063, 14 October 2026: transformers.js 4 asks `bytes=0-0` of
-    // each file before reading it, and the 206 was refused as a bad pin.
+    // transformers.js 4 asks `bytes=0-0` of each file before reading it: the
+    // 206 is not a bad pin.
     const fetcher = vi.fn(
       async () =>
         new Response(new Uint8Array([123]), {
@@ -290,7 +290,7 @@ describe('the speaker', () => {
       );
     });
     const speaker = new ServerSpeaker({
-      speechUrl: 'https://r1.example/',
+      speechUrl: 'https://run1.example/',
       voice: 'kokoro-af-heart',
       language: 'en-US',
       token: 'tok',
@@ -303,7 +303,7 @@ describe('the speaker', () => {
     expect(states[0]).toEqual({ speaking: true });
     await vi.waitFor(() => expect(states.at(-1)?.refused).toBeTruthy());
     expect(fetcher.mock.calls[0][0]).toBe(
-      `https://r1.example${SYNTHESES_PATH}`,
+      `https://run1.example${SYNTHESES_PATH}`,
     );
     expect((fetcher.mock.calls[0][1] as RequestInit).headers).toMatchObject({
       Authorization: 'Bearer tok',
@@ -330,7 +330,7 @@ describe('a long answer, said', () => {
     );
     const states: Array<{ refused?: string }> = [];
     const speaker = new ServerSpeaker({
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       voice: 'kokoro-af-heart',
       language: 'en-US',
       fetcher: fetcher as unknown as typeof fetch,
@@ -373,7 +373,7 @@ describe('the first sound, sooner', () => {
     const asked = (firstClauseFirst: boolean) => {
       const fetcher = vi.fn(() => new Promise<Response>(() => undefined));
       const speaker = new ServerSpeaker({
-        speechUrl: 'https://r1.example',
+        speechUrl: 'https://run1.example',
         voice: 'kokoro-af-heart',
         language: 'en-US',
         fetcher: fetcher as unknown as typeof fetch,
@@ -462,7 +462,7 @@ describe('a sentence streamed, played as it comes', () => {
     });
     const first: number[] = [];
     const speaker = new ServerSpeaker({
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       voice: 'kokoro-af-heart',
       language: 'en-US',
       fetcher: fetcher as unknown as typeof fetch,

@@ -5,7 +5,7 @@
 
 /**
  * One end-to-end suite, two mounts: the hosted page of an
- * application on the landing (`/apps/<slug>`) and the `<datalayer-app>`
+ * agent on the landing (`/agents/<slug>`) and the `<datalayer-agent>`
  * element on a host page of another origin (`examples/embed-host`), each
  * running the same cases, in the system Chrome.
  *
@@ -15,8 +15,8 @@
  *
  *   E2E_LANDING_URL      http://localhost:3063        the landing's dev server, which serves /embed/
  *   E2E_EMBED_URL        <landing>/embed              the element's bundle, served with CORS
- *   E2E_DATALAYER_API    https://r1.datalayer.run     ai-agents and ai-inference
- *   E2E_EXAMPLE          web-research                 the element's application: a public example
+ *   E2E_DATALAYER_API    https://run1.datalayer.run     ai-agents and ai-inference
+ *   E2E_EXAMPLE          web-research                 the element's agent: a public example
  *   E2E_ADDRESS          (none)                       the hosted mount's address, one open to visitors
  *   E2E_REFUSED_ADDRESS  demo-accounting              an address a visitor may not talk to
  *   E2E_CHROME           /usr/bin/google-chrome       the browser

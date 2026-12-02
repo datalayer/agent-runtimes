@@ -7,8 +7,7 @@ The worked example as a test: ``examples/plugins/aider-harness`` installed
 with pip into a folder of its own (no dependencies: agent-runtimes is the
 one running), put on the path, discovered by its entry point under the
 reactor's group, listed by `agent harnesses`, resolved by `harness_agent`,
-and refused — naming the plugin — when its yaml lacks `terms`; the second
-package's format reached through `format_named`.
+and refused — naming the plugin — when its yaml lacks `terms`.
 """
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ import pytest
 from reactor import PluginPlatform
 
 from agent_runtimes.plugins import host
-from agent_runtimes.plugins.points import HARNESSES, SESSION_FORMATS
+from agent_runtimes.plugins.points import HARNESSES
 
 PACKAGES = Path(__file__).resolve().parents[2] / "examples" / "plugins"
 
@@ -65,18 +64,16 @@ def _install(package: Path, target: Path) -> None:
 
 @pytest.fixture(scope="module")
 def installed(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
-    """Both packages installed into a folder of their own, on the path."""
+    """The package installed into a folder of its own, on the path."""
     target = tmp_path_factory.mktemp("site")
-    for package in ("aider-harness", "omnigent-format"):
-        _install(PACKAGES / package, target)
+    _install(PACKAGES / "aider-harness", target)
     sys.path.insert(0, str(target))
     importlib.invalidate_caches()
     try:
         yield target
     finally:
         sys.path.remove(str(target))
-        for name in ("aider_harness", "omnigent_session_format"):
-            sys.modules.pop(name, None)
+        sys.modules.pop("aider_harness", None)
         importlib.invalidate_caches()
 
 
@@ -91,14 +88,13 @@ def test_the_package_is_discovered_listed_and_resolved(
     installed: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from agent_runtimes.adapters.acp_agent import harness_agent
-    from agent_runtimes.apps import plugins as runtime_plugins
+    from agent_runtimes.agents import plugins as runtime_plugins
     from agent_runtimes.chat.cli import harnesses
 
     monkeypatch.delenv("AIDER_HARNESS_YAML", raising=False)
     platform = _platform()
     assert {e["name"] for e in platform.list_extensions()} >= {
         "aider-harness",
-        "omnigent-session-format",
         host.EXTENSION,
     }
     [aider] = [c for c in host.accepted(platform, HARNESSES) if c.id == "aider"]
@@ -106,9 +102,6 @@ def test_the_package_is_discovered_listed_and_resolved(
         aider.plugin == "aider-harness"
         and aider.value.spec.capabilities.resume == "load"
     )
-    assert "omnigent-jsonl/1" in {
-        c.id for c in host.accepted(platform, SESSION_FORMATS)
-    }
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)
     harnesses()
     out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
@@ -127,9 +120,6 @@ def test_the_package_is_discovered_listed_and_resolved(
         agent.harness.id == "aider"
         and agent.harness.instructions_file == "CONVENTIONS.md"
     )
-    from agent_runtimes.apps.session_files import format_named
-
-    assert format_named("omnigent-jsonl/1", platform).id == "omnigent-jsonl/1"
 
 
 def test_a_yaml_without_terms_is_refused_naming_the_plugin(

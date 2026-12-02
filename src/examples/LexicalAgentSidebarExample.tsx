@@ -151,20 +151,13 @@ function LexicalEditor({ serviceManager, endpoint }: LexicalEditorProps) {
           {/*
            * Natural height, and the scrollbar lives further out.
            *
-           * This used to be a `flex: 1` column with `overflow: hidden`, holding
-           * a `flex: 1` `ContentEditable` with `overflow: auto`. None of it
-           * could work: between this and the sizing container sit
+           * Between this and the sizing container sit
            * `DatalayerThemeProvider`'s BaseStyles, `JupyterReactTheme`'s div
-           * and the theme provider's own Box, none of which has a height — so
-           * `flex: 1` resolved against `auto`, the box grew to fit its content
-           * instead of bounding it, and `overflow: auto` never had an overflow
-           * to act on. The document simply ran off the bottom of the page with
-           * no way back up.
-           *
-           * `LexicalAgentExample` never had the bug because it does not try:
-           * the scrolling element is the wrapper *above* the theme providers,
-           * and the editor below them is content of natural height. Same shape
-           * here — see the editor's container in
+           * and the theme provider's own Box, none of which has a height, so a
+           * `flex: 1` column here would resolve against `auto` and never
+           * overflow. The scrolling element is the wrapper *above* the theme
+           * providers, and the editor below them is content of natural height,
+           * as in `LexicalAgentExample` — see the editor's container in
            * `ChatLexicalAgentExampleInner`.
            */}
           <Box position="relative" width="100%">
@@ -373,15 +366,9 @@ export function ChatLexicalAgentExampleInner({
  * The example, in the app's theme, on the shell's runtime.
  *
  * The service manager comes from the shell, as it does in every other
- * example. Reading it from an ambient `useJupyter()` instead — which is what
- * this example used to do — did not merely risk showing a document on a
- * different runtime than the picker says: with no `<Jupyter>` provider above
- * it there was nothing ambient to read, so the hook fell back to
- * `DEFAULT_JUPYTER_SERVER_URL` (`prod1.datalayer.run/api/jupyter-server`).
- * That URL is what the example then handed the agent runtime as its sandbox,
- * and validating it is what came back as "Failed to connect to Jupyter
- * sandbox: Jupyter server returned HTTP 404" — a server that was running all
- * along, just not the one being asked.
+ * example, never from an ambient `useJupyter()`: with no `<Jupyter>`
+ * provider above it, that hook falls back to `DEFAULT_JUPYTER_SERVER_URL`, a
+ * server the picker did not name.
  */
 export function AgentRuntimeLexicalAgentSidebarExample({
   serviceManager,

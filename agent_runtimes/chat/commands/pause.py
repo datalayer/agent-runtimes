@@ -4,17 +4,18 @@
 """Slash command: /pause - Pause this conversation's session, and leave.
 
 The session is paused on its runtime: what its conversation holds is given
-to its agent's memory first, when the agent has one, and its record says
+to its agent's memory first, when the agent has one, and its store says
 ``paused``. The prompt ends: on Datalayer the runtime is given back; on this
 machine the server stops with the prompt. The session is resumed from its
-record with ``/resume <uid>`` in a new prompt of its agent.
+store with ``agent --resume <address>``, or ``/resume <address>`` in a new
+prompt of its agent.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from .sessions_shared import ask, current_uid
+from .sessions_shared import ask, current_address, current_uid
 
 if TYPE_CHECKING:
     from ..tux import CliTux
@@ -29,7 +30,7 @@ GROUP = "Sessions"
 
 NOTHING_TO_PAUSE = (
     "Nothing to pause: this conversation has no message yet. `/sessions` lists "
-    "your sessions, and `/resume <uid>` goes on with one."
+    "your sessions, and `/sessions <n or address>` goes on with one."
 )
 
 
@@ -45,29 +46,23 @@ def remembered_line(remembered: Dict[str, Any]) -> str:
     return f"Its memory was given {saved} message{'s' if saved != 1 else ''} of the conversation."
 
 
-def resume_line(tux: "CliTux", uid: str, agent: str) -> str:
+def resume_line(tux: "CliTux", address: str, agent: str) -> str:
     """How the session is gone on with, in a sentence."""
     on_datalayer = bool(getattr(tux, "cloud_runtime", None))
-    start = f"agent{' --cloud' if on_datalayer else ''} -a {agent}"
+    start = f"agent{'' if on_datalayer else ' --local'} -a {agent}"
     return (
-        f"Resume it: `agent` lists it as it starts; or `agent --resume {uid}`; "
-        f"or `{start}`, then `/resume {uid}`."
+        f"Resume it: `agents` lists it; or `agent --resume {address}`; "
+        f"or `{start}`, then `/resume {address}`."
     )
 
 
-#: Where a session kept in the platform's record is listed on the web.
+#: Where a session on Datalayer is listed on the web.
 WEB_SESSIONS = "https://datalayer.ai/sessions"
 
 
 def web_line(tux: "CliTux") -> str:
-    """Where it is on the web, when it is kept in the platform's record; '' in files."""
-    import os
-
-    # Kept on Datalayer by a runtime there, or by one here told to keep the
-    # platform's record; a runtime on this machine keeps files otherwise.
-    on_platform = bool(getattr(tux, "cloud_runtime", None)) or (
-        os.environ.get("AGENT_RUNTIMES_SESSION_STORE") == "record"
-    )
+    """Where it is on the web, when it is on Datalayer; '' on this machine."""
+    on_platform = bool(getattr(tux, "cloud_runtime", None))
     return f"On the web: {WEB_SESSIONS}, under Paused sessions." if on_platform else ""
 
 
@@ -82,16 +77,18 @@ async def execute(tux: "CliTux", argv: str = "") -> Optional[str]:
     except (RuntimeError, OSError) as refused:
         tux.console.print(f"[red]{refused}[/red]")
         return None
+    address = str(paused.get("address") or current_address(tux) or uid)
     agent = str(paused.get("agent") or getattr(tux, "agent_id", ""))
     turns = int(paused.get("turns") or 0)
     tux.console.print(
-        f"Paused {uid} ({agent}, {turns} turn{'s' if turns != 1 else ''}): it is kept in the record.",
+        f"Paused {address} ({agent}, {turns} turn{'s' if turns != 1 else ''}, {paused.get('locality', 'local')}): "
+        "its conversation is kept.",
         markup=False,
     )
     said = remembered_line(paused.get("remembered") or {})
     if said:
         tux.console.print(said, markup=False)
-    tux.console.print(resume_line(tux, uid, agent), markup=False)
+    tux.console.print(resume_line(tux, address, agent), markup=False)
     web = web_line(tux)
     if web:
         tux.console.print(web, markup=False)

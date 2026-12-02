@@ -9,7 +9,7 @@ import { launchFailureReason } from '../launchFailure';
 /**
  * The launcher names the error under its sentence: a bare "Failed to create
  * the remote runtime…" stood over a launch the browser had cut while the
- * platform created the runtime (the user, 21 November 2026).
+ * platform created the runtime.
  */
 describe('launchFailureReason', () => {
   it('says a request that got no answer as fetch says it', () => {

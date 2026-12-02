@@ -422,7 +422,7 @@ async function createAgentOnRuntime(
     Object.assign(payload, config.createPayload);
   }
 
-  const response = await fetch(`${agentBaseUrl}/api/v1/agents`, {
+  const response = await fetch(`${agentBaseUrl}/api/v1/runtime-agents`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -758,9 +758,9 @@ export const agentRuntimeStore = createStore<AgentRuntimeStore>()(
               givenName: runtimeOptions.givenName,
               capabilities: runtimeOptions.capabilities,
               snapshot: runtimeOptions.snapshot,
-              // The application it is launched for, with its Appspec.
-              appSpec: runtimeOptions.appSpec,
-              appUid: runtimeOptions.appUid,
+              // The agent it is launched for, with its Agentspec.
+              agentspec: runtimeOptions.agentspec,
+              agentspecUid: runtimeOptions.agentspecUid,
               deploymentUid: runtimeOptions.deploymentUid,
             });
             set({ status: 'connecting' });
@@ -1263,7 +1263,7 @@ export const agentRuntimeStore = createStore<AgentRuntimeStore>()(
             editorModeByRuntime: state.editorModeByRuntime,
             // And the delegations already streamed: they are part of the
             // transcript — the boxes under the tool cards — not of the socket
-            // session, and a reconnect used to blank every one of them.
+            // session, and a reconnect keeps them.
             subagentActivity: state.subagentActivity,
           }));
         },

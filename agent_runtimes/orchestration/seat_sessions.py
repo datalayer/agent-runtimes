@@ -1,21 +1,19 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A team seat's work happens inside an apps session.
+"""A team seat's work happens inside an agent session.
 
 On the platform a seat is a child execution worked by this runtime's A2A
 worker — an agent made from the seat's registration, a harness behind the
-Shield or a model with a prompt. Its task used to run as a bare adapter run
-and keep nothing a person could come back to. Now the task is **a turn of a
-session**: at the seat's first task the worker opens an apps session of the
-team's application (``agent_runtimes.orchestration.teams.team_app``) with
+Shield or a model with a prompt. Its task is **a turn of a
+session**: at the seat's first task the worker opens an agent session of the
+team's agent (``agent_runtimes.orchestration.teams.team_app``) with
 ``runs_on: {kind: team_run, execution_id, seat}`` and answers its uid to the
 control plane in the task result's metadata; the control plane carries the
-uid on the seat's next task (MH-P05), which the worker resumes — the
-session held here, or rebuilt from its record — and the run's end ends it.
-The seat's conversation — its turns, its tool rows, its decisions — is
-thereby in the record like any session's, and a swap, a clone, an export act
-on it unchanged.
+uid on the seat's next task, which the worker resumes — the session held
+here, or held again from the agent's store — and the run's end ends it. The
+seat's conversation is thereby a session's like any other, and a swap, a
+fork, an export act on it unchanged.
 
 What is refused, in a sentence: a session handed for another run than the
 one the task names; a seat of a team the catalogue does not have; a handed
@@ -53,17 +51,26 @@ def _text_of(content: Any) -> str:
     return str(content or "")
 
 
-def history_of(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """The session's messages as an adapter's conversation history: ``{role, content, agent?}``."""
+def history_of(messages: List[Any]) -> List[Dict[str, Any]]:
+    """The session's messages (Pydantic AI's) as an adapter's conversation
+    history: ``{role, content, agent?}``, its words only.
+    """
+    from ..agents.sessions import _id_of, _spoken_turns
+
+    agents = {
+        _id_of(message): str(
+            (getattr(message, "metadata", None) or {}).get("agent") or ""
+        )
+        for message in messages
+    }
     history: List[Dict[str, Any]] = []
-    for message in messages:
-        role = "user" if message.get("role") == "user" else "assistant"
-        item: Dict[str, Any] = {
-            "role": role,
-            "content": _text_of(message.get("content")),
-        }
-        if message.get("agent"):
-            item["agent"] = message["agent"]
+    for message, turn in zip(
+        [m for m in messages if _spoken_turns([m])], _spoken_turns(messages)
+    ):
+        item: Dict[str, Any] = dict(turn)
+        agent = agents.get(_id_of(message), "")
+        if agent:
+            item["agent"] = agent
         history.append(item)
     return history
 
@@ -78,12 +85,8 @@ async def _resumed(live: Any) -> None:
     ``LiveSession.resume`` — a ``session`` entry with ``state: open`` and ``runs_on``
     rewritten — without its replay on a socket a seat does not have.
     """
-    from ..apps.sessions import run_hooks
+    from ..agents.sessions import run_hooks
 
-    if live.state == "ended":
-        raise SeatRefused(
-            f"Session {live.uid} ended; an ended session is not resumed — clone it to go on from it."
-        )
     held = not live.resumed
     live.state = "open"
     live.turn = "idle"
@@ -91,6 +94,7 @@ async def _resumed(live: Any) -> None:
     live.recorder.forget_started(live.uid)
     live.recorder.start(live.uid, resumed=True, facts=live.facts())
     await live.recorder.flush(live.uid)
+    await live._sync()
 
 
 @dataclass
@@ -120,7 +124,7 @@ class SeatRun:
 
     def tool_answered(self, answered: Mapping[str, Any]) -> None:
         """A tool row in the record: the call and its result, as the audit keeps one."""
-        from ..apps.record import _short
+        from ..agents.record import _short
 
         called = self._calls.pop(str(answered.get("id") or ""), {})
         name = str(called.get("name") or answered.get("name") or "")
@@ -141,23 +145,22 @@ class SeatRun:
 
     async def answered(self, text: str) -> Dict[str, Any]:
         """The turn is over: its answer kept, the record sent. What the task result says of the session."""
-        from ..apps.record import _short
-        from ..apps.sessions import _new_id
+        from ..agents.record import _short
+        from ..agents.sessions import _new_id
 
         if text:
-            self.live.messages.append(
-                {"id": _new_id(), "role": "assistant", "content": text}
-            )
+            self.live._said_by_agent(_new_id(), text)
         recorder = self.live.recorder
         recorder.turned(self.asked, text)
         recorder.ended("answered", _short(text, 300), {"length": len(text)})
         await recorder.flush(self.uid)
         self.live.turn = "idle"
+        await self.live._sync()
         return self.meta()
 
     async def failed(self, reason: str) -> Dict[str, Any]:
         """The turn stopped: said on the record, sent."""
-        from ..apps.record import _short
+        from ..agents.record import _short
 
         recorder = self.live.recorder
         # The task's turn is kept though it stopped: a seat session whose
@@ -168,6 +171,7 @@ class SeatRun:
         )
         await recorder.flush(self.uid)
         self.live.turn = "idle"
+        await self.live._sync()
         return self.meta()
 
     def meta(self) -> Dict[str, Any]:
@@ -184,7 +188,7 @@ def _caller_of(credential: Optional[str]) -> Any:
     session is in; the platform is not asked a second time (a pool pod's
     worker has no IAM to ask in every setting).
     """
-    from ..apps.callers import LOCAL, Caller, _unverified_claims, person_name
+    from ..agents.callers import LOCAL, Caller, _unverified_claims, person_name
 
     if not credential:
         return LOCAL
@@ -197,7 +201,9 @@ def _caller_of(credential: Optional[str]) -> Any:
     agent = str(claims.get("agent_uid") or "")
     if agent and agent == subject:
         return Caller(
-            kind="principal", uid=agent, app_uid=str(claims.get("app_uid") or "")
+            kind="principal",
+            uid=agent,
+            agentspec_uid=str(claims.get("agentspec_uid") or ""),
         )
     return Caller(kind="person", uid=subject, name=person_name(claims))
 
@@ -243,12 +249,11 @@ async def seat_run(
     root = str(execution.get("rootExecutionId") or execution_of(meta) or "")
     if not root:
         return None
-    from ..apps.loading import load_app
-    from ..apps.sessions import (
+    from ..agents.loading import load_agent
+    from ..agents.sessions import (
         SessionRefused,
-        apply_rules,
+        held_from_store,
         new_session,
-        rebuilt_from_record,
         session_of,
     )
     from ..specs.teams import get_team_spec
@@ -263,7 +268,7 @@ async def seat_run(
         one.id != seat["seat"] for one in team.agents
     ):
         raise SeatRefused(f"Team {team.id} has no seat {seat['seat']!r}.")
-    app = load_app(team_app(team))
+    app = load_agent(team_app(team))
     instance = seat_instance(team)
     runs_on = seat_runs_on(root, seat["seat"])
     uid = session_of_meta(meta) or ""
@@ -283,37 +288,21 @@ async def seat_run(
                 )
             if live.state == "paused":
                 await _resumed(live)
-            elif live.state == "ended":
-                raise SeatRefused(
-                    f"Session {uid} ended; an ended session is not resumed — clone it to go on from it."
-                )
         elif uid:
-            rebuilt = await rebuilt_from_record(uid, app, instance, credential or "")
-            if rebuilt.state == "ended":
-                raise SeatRefused(
-                    f"Session {uid} ended; an ended session is not resumed — clone it to go on from it."
-                )
-            live = new_session(
+            live = await held_from_store(
                 agent_id=agent_id or bound or "seat",
                 app=app,
                 instance=instance,
                 opened_by=caller,
                 acts_as=acts_as,
                 uid=uid,
-                messages=rebuilt.messages,
-                files=rebuilt.files,
-                resumed=True,
-                title=rebuilt.title,
-                archived=rebuilt.archived,
-                lineage=rebuilt.lineage,
                 runs_on=runs_on,
             )
             if bound:
                 live.bound_agent = bound
-            apply_rules(live, rebuilt.rules)
             await _resumed(live)
         else:
-            live = new_session(
+            live = await new_session(
                 agent_id=agent_id or bound or "seat",
                 app=app,
                 instance=instance,
@@ -328,7 +317,7 @@ async def seat_run(
     except SessionRefused as refused:
         raise SeatRefused(refused.reason) from None
     live.turn = "running"
-    live._with_turn(prompt)
+    live._said_by_person(prompt)
     live.recorder.start(live.uid, facts=live.facts())
     live.recorder.ran(live.uid)
     return SeatRun(

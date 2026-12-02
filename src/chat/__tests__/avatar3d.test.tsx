@@ -16,7 +16,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assistantCharacterFor } from '../../apps/plugins/assistant-characters';
+import { assistantCharacterFor } from '../../agents/plugins/assistant-characters';
 import { ASSISTANT_CHARACTERS } from '../assistant/characters';
 import type { AssistantState } from '../assistant/state';
 import {
@@ -104,7 +104,7 @@ describe('a 3D avatar', () => {
     expect(DEFAULT_AVATAR_MODEL_URL).toMatch(/^https:\/\/.+\.glb$/);
   });
 
-  it('is what the application names, winning over the person’s choice', () => {
+  it('is what the agent names, winning over the person’s choice', () => {
     const chosen = assistantCharacterFor(contributed, {
       app: { kind: 'model3d' },
       person: 'wizard',

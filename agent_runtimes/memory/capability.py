@@ -69,7 +69,7 @@ class MemoryCapability(AbstractCapability[Any]):
     withheld : Callable[[], str] | None
         When given, asked at each run and each tool call why nothing may be
         read from memory or written to it, in a sentence the tools answer;
-        '' when it may — an application's memory in a conversation of a
+        '' when it may — an agent's memory in a conversation of a
         visitor who is not signed in.
     """
 

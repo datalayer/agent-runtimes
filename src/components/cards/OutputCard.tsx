@@ -4,8 +4,8 @@
  */
 
 import { useState } from 'react';
-import { Button, Label, Text, Truncate } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Button, Label, Text } from '@primer/react';
+import { Box, Truncate } from '@datalayer/primer-addons';
 import {
   ChevronDownIcon,
   DownloadIcon,

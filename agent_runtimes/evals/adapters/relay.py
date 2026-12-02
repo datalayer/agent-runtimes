@@ -12,7 +12,7 @@ the sandbox, on a unix socket the sandbox's loopback reaches:
   placeholder, so somebody's code never sees a credential;
 - it forwards chat completions for a catalogue model and, when the route says
   ai-inference answers it, Anthropic's Messages API; nothing else;
-- it stamps the application and deployment a call is metered under, so a
+- it stamps the agent and deployment a call is metered under, so a
   framework cannot leave them out or name another;
 - it counts what each call used and prices it from the catalogue, so a launch's
   budget sees a framework's calls, and refuses the next call once it is spent.

@@ -34,19 +34,19 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { Box } from '@datalayer/primer-addons';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useReactor, useSignalValue } from '@datalayer/reactor/react';
-import { buildAgentReactor, AgentWorkspace } from '../apps/shell';
-import { agentPlugins } from '../apps/presets';
-import { WindowFrame } from '../apps/plugins/window-frame';
-import { GraphViewPlugin } from '../apps/plugins/graph';
+import { buildAgentReactor, AgentWorkspace } from '../agents/shell';
+import { agentPlugins } from '../agents/presets';
+import { WindowFrame } from '../agents/plugins/window-frame';
+import { GraphViewPlugin } from '../agents/plugins/graph';
 import {
   IDLE_SANDBOX_SNAPSHOT_SIGNAL,
   IDLE_SANDBOX_TARGET_SIGNAL,
-} from '../apps/core';
+} from '../agents/core';
 import {
   AGENTS_PLUGIN_NAME,
   type AgentsOutput,
   type SandboxTarget,
-} from '../apps/plugins/agents';
+} from '../agents/plugins/agents';
 import { internalQueryClient } from '../utils';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { ThemedProvider } from './utils/themedProvider';
@@ -381,7 +381,7 @@ export function AgentWorkspaceExample({
 /**
  * The workspace in the examples' gallery: its sandbox on the header's target
  * (the page remounts it when the target changes), its own switch left out —
- * one control for the page (the user, 22 November 2026).
+ * one control for the page.
  */
 export function AgentWorkspaceGalleryExample(): JSX.Element {
   const target = useRuntimeTargetStore(state => state.target);

@@ -26,7 +26,7 @@
  *   DatalayerInferenceProvider,
  * } from './chat';
  *
- * // Setup inference provider (once at app init)
+ * // Setup inference provider (once at agent init)
  * const provider = new DatalayerInferenceProvider({
  *   apiKey: 'your-api-key',
  *   baseUrl: 'https://api.datalayer.io',

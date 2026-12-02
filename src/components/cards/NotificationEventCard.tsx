@@ -4,8 +4,8 @@
  */
 
 import { useState } from 'react';
-import { Button, Label, Text, Truncate } from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Button, Label, Text } from '@primer/react';
+import { Box, Card, Truncate } from '@datalayer/primer-addons';
 import {
   ChevronDownIcon,
   DownloadIcon,
@@ -113,15 +113,16 @@ export function NotificationEventCard({
   });
 
   return (
-    <Box
+    // The theme's card (its surface, hairline and corner in every theme); unread, its accent wash.
+    <Card
+      variant={event.read ? 'default' : 'accent'}
+      border
+      shadow="none"
+      display="block"
       minWidth={0}
       maxWidth="100%"
       overflow="hidden"
       p={3}
-      borderRadius={2}
-      border="1px solid"
-      borderColor={event.read ? 'border.default' : 'accent.muted'}
-      bg={event.read ? 'canvas.default' : 'accent.subtle'}
     >
       <Box
         display="flex"
@@ -234,13 +235,13 @@ export function NotificationEventCard({
             <Text as="p">Trigger: {String(event.payload.trigger_type)}</Text>
           )}
           {outputText && (
-            <Box
+            <Card
+              variant="inset"
+              border
+              shadow="none"
+              display="block"
               mt={2}
               p={2}
-              borderRadius={2}
-              border="1px solid"
-              borderColor="border.muted"
-              bg="canvas.subtle"
             >
               <Box display="flex" alignItems="flex-start" gap={1}>
                 <Box flex={1} minWidth={0}>
@@ -326,15 +327,15 @@ export function NotificationEventCard({
                   <DownloadIcon size={12} />
                 </Button>
               </Box>
-            </Box>
+            </Card>
           )}
-          <Box
+          <Card
+            variant="inset"
+            border
+            shadow="none"
+            display="block"
             mt={2}
             p={2}
-            borderRadius={2}
-            border="1px solid"
-            borderColor="border.muted"
-            bg="canvas.subtle"
           >
             <details open={isDetailsExpanded}>
               <summary
@@ -378,10 +379,10 @@ export function NotificationEventCard({
                 ))}
               </Box>
             </details>
-          </Box>
+          </Card>
         </Box>
       )}
-    </Box>
+    </Card>
   );
 }
 

@@ -4,18 +4,18 @@
 """`agent sessions`, with nothing else: the sessions to pick one from.
 
 Two groups, **On this machine** and **On Datalayer**; each row a session
-with its uid, its state, its kind, its agent or application, its title or
-first words, its turns and when it started. Arrow keys or a row's number
-choose (Page Up and Page Down move by a page, Home and End go to the first
-and the last row), typing filters, Enter resumes the session where it lives, and one
-key each does the rest to the highlighted row — pause, end, transfer,
-export, delete, start over — each said in a one-line legend.
+with its address, its state, its kind, its agent, its title or first
+words, its turns and when it started. Arrow keys or a row's number choose
+(Page Up and Page Down move by a page, Home and End go to the first and the
+last row), typing filters, Enter resumes the session where it lives, and one
+key each does the rest to the highlighted row — fork, export, delete, start
+over — each said in a one-line legend.
 
-`agent`, as it starts, draws the same screen (:func:`agent_runtimes.commands.
+`agents` draws the same screen (:func:`agent_runtimes.commands.
 sessions.run_picker` runs both): its launch rows first — *Start a new
-session*, on this machine or on Datalayer when where it runs is still to be
-asked — highlighted by default, and under them the sessions exactly as
-`agent sessions` lists them.
+session on Datalayer* with the default agentspec, highlighted, then *on this
+machine* — and under them the sessions exactly as `agent sessions` lists
+them.
 
 This module is the picker's model, which needs no terminal (what is
 listed, filtered, highlighted, and whether an action applies to a row, with
@@ -38,10 +38,10 @@ from agent_runtimes.agent.paused import (
     PLACE_TITLES,
     Paused,
     _ago,
-    clone_command,
     grouped,
 )
 from agent_runtimes.agent.session_table import cells_of_row, table_lines
+from agent_runtimes.agents.record import session_kind_label
 
 
 @dataclass(frozen=True)
@@ -59,16 +59,14 @@ class Action:
 #: What the picker does, in the legend's order.
 ACTIONS: Tuple[Action, ...] = (
     Action("resume", "enter", "Enter", "resume"),
-    Action("pause", "c-p", "Ctrl-P", "pause"),
-    Action("end", "c-e", "Ctrl-E", "end"),
-    Action("transfer", "c-t", "Ctrl-T", "transfer to the other place"),
+    Action("fork", "c-f", "Ctrl-F", "fork (a new session sharing this one's history)"),
     Action("export", "c-x", "Ctrl-X", "export to a file"),
-    Action("delete", "c-d", "Ctrl-D", "delete"),
+    Action("delete", "c-d", "Ctrl-D", "delete (nothing of it stays)"),
     Action(
         "start_over",
         "c-n",
         "Ctrl-N",
-        "start over (a new session of the same agent or application, with nothing "
+        "start over (a new session of the same agent, with nothing "
         "of this conversation; this one is left as it is)",
     ),
 )
@@ -83,17 +81,16 @@ LEGEND = (
 #: The rows a page moves by when the terminal's height is not known.
 PAGE = 10
 
-#: What an empty group says, by place. Ended sessions are not listed.
+#: What an empty group says, by place.
 NO_SESSION = {
-    ON_THIS_MACHINE: "No session to go on with: `agent` starts one.",
-    ON_DATALAYER: "No session to go on with: `agent --cloud` starts one.",
+    ON_THIS_MACHINE: "No session to go on with: `agent --local` starts one.",
+    ON_DATALAYER: "No session to go on with: `agent` starts one.",
 }
 
-#: Said under the listing: what is not in it, and how it is seen.
+#: Said under the listing: what is in it, and how one is acted on.
 NOT_LISTED = (
-    "Listed: the sessions that run (open) and those you can go on with (paused). "
-    "Ended ones are not: `agent sessions --all` lists them too; "
-    "`agent sessions show|clone|export <uid>` still act on one."
+    "Listed: the sessions that run (open) and those you can go on with (paused), "
+    "each by its address <agent>:<session>; `agent sessions show|fork|export|delete <address>` act on one."
 )
 
 NOT_SIGNED_IN = (
@@ -106,74 +103,47 @@ def why_not(action: str, row: Paused, *, signed_in: bool = True) -> str:
     """Why an action does not apply to a session, in a sentence; ``""`` when it does."""
     here = row.where == ON_THIS_MACHINE
     if action == "resume":
-        if row.state == "ended":
-            what = (
-                "was a seat of a team run that ended; an ended run is not resumed"
-                if row.team_run or row.app_uid.startswith("team:")
-                else "ended; an ended session is not resumed"
-            )
-            return (
-                f"Session {row.uid} {what} — clone it to go on from it "
-                f"(`{clone_command(row)}`), or start over."
-            )
         if not row.resumable:
             where = f": open {row.address}" if row.address else ""
-            return f"Session {row.uid} is {row.why_not or 'not resumed from a terminal'}{where}."
+            return f"Session {row.session_address} is {row.why_not or 'not resumed from a terminal'}{where}."
         return ""
-    if action == "pause":
-        if row.state != "open":
-            return f"Session {row.uid} is {row.state}, not open: there is nothing to pause."
-        if here:
-            return (
-                f"Session {row.uid} is open in a prompt on this machine: pause it there, with /pause. "
-                "If its prompt is gone, Enter resumes it."
-            )
-        return (
-            f"Session {row.uid} is open on a runtime on Datalayer: pause it in its conversation, "
-            f"on its row of https://datalayer.ai/sessions, or with `agent sessions pause {row.uid} --cloud --server <its runtime>`."
-        )
-    if action == "end":
-        if row.state == "ended":
-            return f"Session {row.uid} ended already."
-        if row.state == "open":
-            return f"Session {row.uid} is open: pause it first, then end it."
+    if action == "fork":
         if row.deployment_uid or row.team_run:
-            return f"Session {row.uid} is ended where it runs: at its application's address, or with its team run."
+            return f"Session {row.session_address} is forked where it runs: at its agent's address, or with its team run."
+        if not here and row.state != "open":
+            return (
+                f"Session {row.session_address} is paused on Datalayer, with no runtime running it: "
+                "resume it first, then fork it (`/sessions fork`), or on its page at https://datalayer.ai/sessions."
+            )
         return ""
-    if action == "transfer":
-        if not signed_in:
+    if action == "export":
+        if not here and row.state != "open":
             return (
-                "You are not signed in: a session is transferred to, and from, your "
-                "Datalayer account. Sign in with `datalayer login`."
-            )
-        if row.state != "paused":
-            return (
-                f"Session {row.uid} is {row.state}: a paused session is transferred."
-                + (" Pause it first." if row.state == "open" else "")
-            )
-        if row.deployment_uid:
-            return f"Session {row.uid} is a session of a deployment: it belongs to its deployment."
-        if row.team_run:
-            return (
-                f"Session {row.uid} is a seat of a team run: it goes on with its run."
+                f"Session {row.session_address} is paused on Datalayer, with no runtime running it: "
+                "its conversation is read on its page at https://datalayer.ai/sessions, or resume it first."
             )
         return ""
     if action == "delete":
         if not here and not signed_in:
             return (
-                f"Session {row.uid} is in your Datalayer account's record: it is deleted signed in. "
+                f"Session {row.session_address} is on Datalayer: it is deleted signed in. "
                 "Sign in with `datalayer login`."
             )
-        if row.state == "open":
-            return f"Session {row.uid} is open: pause or end it first."
+        if row.state == "open" and here:
+            return f"Session {row.session_address} is open in a prompt on this machine: pause it there first (/pause)."
+        if not here and row.state != "open":
+            return (
+                f"Session {row.session_address} is paused on Datalayer, with no runtime running it: "
+                "delete it on its page at https://datalayer.ai/sessions, or resume it first."
+            )
         return ""
     if action == "start_over":
         if row.deployment_uid:
             return f"A new session of a deployment is opened at its address{': ' + row.address.split('?')[0] if row.address else ''}."
         if row.team_run:
             return "A team run is started over with `agent-teams start`."
-        if not (row.agent if row.kind == "agent" else row.app_uid):
-            return f"Session {row.uid} names no agent to start again."
+        if not (row.agent if row.kind == "runtime-agent" else row.agentspec_uid):
+            return f"Session {row.session_address} names no agent to start again."
         return ""
     return ""
 
@@ -185,10 +155,12 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
     return "  ".join(
         part
         for part in (
-            row.uid,
+            row.session_address,
             f"{row.state:<6}",
-            f"{'agent' if row.kind == 'agent' else 'app':<5}",
-            row.agent if row.kind == "agent" else (row.app_name or row.app_uid),
+            f"{session_kind_label(row.kind):<7}",
+            row.agent
+            if row.kind == "runtime-agent"
+            else (row.agentspec_name or row.agentspec_uid),
             f"{row.turns} turn{'s' if row.turns != 1 else ''}",
             when,
             f"— {title}",
@@ -199,7 +171,7 @@ def row_line(row: Paused, now: Optional[datetime] = None) -> str:
 
 @dataclass(frozen=True)
 class Launch:
-    """A row above the sessions that starts a new one, as `agent` starts."""
+    """A row above the sessions that starts a new one, as `agents` draws it."""
 
     id: str
     label: str
@@ -213,7 +185,7 @@ ON_A_LAUNCH_ROW = "This row starts a new session: Enter starts it. The other key
 class Picker:
     """What is listed, filtered and highlighted.
 
-    ``launch`` rows, when `agent` starts, come first, above the sessions;
+    ``launch`` rows, of `agents`, come first, above the sessions;
     the sessions are numbered from 1 under them, as `agent sessions` numbers
     them. ``index`` counts the launch rows, then the sessions.
     """
@@ -333,7 +305,7 @@ class Picker:
         number = self.number
         if number is None:
             # Filtering highlights the first session that matches; nothing
-            # typed, the first row (a launch row when `agent` starts).
+            # typed, the first row (a launch row of `agents`).
             self.index = len(self.launch) if self.typed and self.visible() else 0
         elif 1 <= number <= len(self.visible()):
             self.index = len(self.launch) + number - 1
@@ -493,13 +465,18 @@ def listing_json(rows: List[Paused], *, signed_in: bool) -> Dict[str, Any]:
             "state": row.state,
             "kind": row.kind,
             "agent": row.agent,
-            "application": row.app_uid if row.kind == "application" else "",
-            "name": row.agent if row.kind == "agent" else (row.app_name or row.app_uid),
+            "agentspec_uid": row.agentspec_uid if row.kind == "agent" else "",
+            "name": row.agent
+            if row.kind == "runtime-agent"
+            else (row.agentspec_name or row.agentspec_uid),
             "title": row.title,
             "turns": row.turns,
             "started_at": row.started_at,
             "where": row.where,
-            "resumable": row.resumable and row.state != "ended",
+            "address": row.session_address,
+            "agent_uid": row.agent_uid,
+            "locality": row.locality or row.where,
+            "resumable": row.resumable,
         }
 
     by_place = dict(grouped(rows))

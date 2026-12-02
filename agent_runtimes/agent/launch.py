@@ -3,8 +3,7 @@
 
 """Where ``agent`` runs its agent: on this machine, or on Datalayer.
 
-Launching ``agent`` asks one question more than it used to — *where?* — and,
-for Datalayer, the few a cloud runtime needs: the environment, how long to
+Launching ``agent`` asks *where?* and, for Datalayer, the few a cloud runtime needs: the environment, how long to
 reserve it for and what that costs at most. When the conversation ends it
 asks whether to stop the runtime, which is billed until its reservation ends.
 
@@ -48,13 +47,15 @@ MAX_MINUTES = 480
 #: The environment an agent runs in on Datalayer unless another is chosen.
 DEFAULT_ENVIRONMENT = "ai-agents-env"
 
-#: The agentspec a new cloud runtime is launched with unless ``-a`` names
-#: another: the launch path configures an agent only from an agentspec (the
-#: companion's ``run-start-hooks``), and this is the one ``agent`` starts with.
-DEFAULT_CLOUD_AGENTSPEC = "chat-agent"
+#: The agentspec Agent Runtimes ships as the default: what ``agent``,
+#: ``agent serve`` and ``agents`` start when no default agentspec was set.
+SHIPPED_AGENTSPEC = "chat-agent"
 
-#: Where the last answer to *where?* is kept, to offer it first next time.
+#: The person's preferences for ``agent``: ``{"default_agentspec": "<id>"}``.
 PREFERENCES = Path.home() / ".datalayer" / "agent.json"
+
+#: The key of the default agentspec in `PREFERENCES`.
+DEFAULT_AGENTSPEC_KEY = "default_agentspec"
 
 
 def interactive() -> bool:
@@ -65,7 +66,8 @@ def interactive() -> bool:
         return False
 
 
-def _read_preferences(path: Path = PREFERENCES) -> dict[str, Any]:
+def _read_preferences(path: Optional[Path] = None) -> dict[str, Any]:
+    path = path or PREFERENCES
     try:
         data = json.loads(path.read_text())
     except (OSError, ValueError):
@@ -73,13 +75,46 @@ def _read_preferences(path: Path = PREFERENCES) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _write_preferences(updates: dict[str, Any], path: Path = PREFERENCES) -> None:
-    try:
-        data = {**_read_preferences(path), **updates}
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=2))
-    except OSError:
-        pass  # A preference that cannot be kept is asked again next time.
+def _write_preferences(updates: dict[str, Any], path: Optional[Path] = None) -> None:
+    """Keep ``updates`` in the preferences file; an ``OSError`` is the caller's to say."""
+    path = path or PREFERENCES
+    data = {**_read_preferences(path), **updates}
+    # `where`, the last answer to a question no longer asked, is not kept.
+    data.pop("where", None)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2))
+
+
+def default_agentspec(preferences: Optional[Path] = None) -> str:
+    """The person's default agentspec: the one set with ``agent specs default
+    <id>``, else `SHIPPED_AGENTSPEC`.
+    """
+    said = str(_read_preferences(preferences).get(DEFAULT_AGENTSPEC_KEY) or "").strip()
+    return said or SHIPPED_AGENTSPEC
+
+
+def default_agentspec_is_set(preferences: Optional[Path] = None) -> bool:
+    """Whether the person set a default agentspec (`default_agentspec` is
+    otherwise the shipped one).
+    """
+    return bool(
+        str(_read_preferences(preferences).get(DEFAULT_AGENTSPEC_KEY) or "").strip()
+    )
+
+
+def set_default_agentspec(spec_id: str, preferences: Optional[Path] = None) -> None:
+    """Keep ``spec_id`` as the person's default agentspec."""
+    _write_preferences({DEFAULT_AGENTSPEC_KEY: spec_id}, preferences)
+
+
+def where_of_agent(*, local: bool = False, cloud: bool = False) -> str:
+    """Where ``agent`` runs its agent: on this machine with ``--local``, on
+    Datalayer otherwise. Nothing is asked: ``agent`` alone is the default
+    agentspec in the cloud.
+    """
+    if local and cloud:
+        raise ValueError("Use only one of --local or --cloud.")
+    return LOCAL if local else CLOUD
 
 
 def choose_where(
@@ -88,10 +123,10 @@ def choose_where(
     cloud: bool = False,
     ask: Optional[Callable[..., Optional[str]]] = None,
     can_ask: Optional[bool] = None,
-    preferences: Path = PREFERENCES,
     cloud_offered: bool = True,
 ) -> str:
-    """Where the agent runs: what the flags say, else what the person answers.
+    """Where an agent runs (`agent specs run`): what the flags say,
+    else what the person answers, this machine proposed.
 
     Without a person to ask, on this machine — a script never starts
     something billed by surprise. Nor is Datalayer offered to somebody who
@@ -110,15 +145,14 @@ def choose_where(
     answer = (ask or _select)(
         "Where should the agent run?",
         [(f"{PLACES[place]} — {WHERE_SAID[place]}", place) for place in (LOCAL, CLOUD)],
-        last_where(preferences),
+        LOCAL,
     )
     if answer is None:
         raise KeyboardInterrupt
-    remember_where(answer, preferences)
     return answer
 
 
-#: The two places, as the question and the start's launch rows name them.
+#: The two places, as the question and the launch rows of `agents` name them.
 PLACES = {LOCAL: "On this machine", CLOUD: "On Datalayer"}
 
 #: What each place is, in a few words.
@@ -127,47 +161,33 @@ WHERE_SAID = {
     CLOUD: "a cloud runtime with Datalayer's models, billed by the second",
 }
 
-#: The launch row that starts a new session with where it runs already said
-#: (by a flag) or not to be asked (signed out): the questions follow as ever.
-NEW_SESSION = "new"
-
-
-def last_where(preferences: Path = PREFERENCES) -> str:
-    """The last answer to *where?*, offered first: on this machine when none."""
-    last = _read_preferences(preferences).get("where")
-    return last if last in (LOCAL, CLOUD) else LOCAL
-
-
-def remember_where(where: str, preferences: Path = PREFERENCES) -> None:
-    """Keep the answer to *where?*, to offer it first next time."""
-    _write_preferences({"where": where}, preferences)
-
 
 def start_choices(
     *,
-    local: bool = False,
-    cloud: bool = False,
     cloud_offered: bool = True,
-    preferences: Path = PREFERENCES,
+    preferences: Optional[Path] = None,
 ) -> tuple[list[tuple[str, str]], str]:
-    """The launch rows `agent` draws above the sessions as it starts, as
-    ``(id, label)``, and the one highlighted.
+    """The launch rows `agents` draws above the sessions, as ``(id, label)``,
+    and the one highlighted.
 
-    Where it runs still to be asked — no flag says it, and Datalayer is
-    offered — the question is the rows: *Start a new session on this
-    machine* and *on Datalayer*, the last answer highlighted, and their ids
-    are `LOCAL` and `CLOUD`. Otherwise one row, *Start a new session*
-    (`NEW_SESSION`), and what the flags say, or this machine, follows.
+    *Start a new session on Datalayer* with the default agentspec (`CLOUD`),
+    highlighted, then *on this machine* (`LOCAL`). Signed out, Datalayer is
+    not offered: the one row is this machine's.
     """
-    if local or cloud or not cloud_offered:
-        return [(NEW_SESSION, "Start a new session")], NEW_SESSION
+    local_row = (
+        LOCAL,
+        f"Start a new session on this machine — {WHERE_SAID[LOCAL]}",
+    )
+    if not cloud_offered:
+        return [local_row], LOCAL
+    spec = default_agentspec(preferences)
     return [
         (
-            place,
-            f"Start a new session {PLACES[place][0].lower()}{PLACES[place][1:]} — {WHERE_SAID[place]}",
-        )
-        for place in (LOCAL, CLOUD)
-    ], last_where(preferences)
+            CLOUD,
+            f"Start a new session on Datalayer with {spec} — {WHERE_SAID[CLOUD]}",
+        ),
+        local_row,
+    ], CLOUD
 
 
 #: What cannot be picked — a group's title, a choice with a reason why not — is drawn grey.
@@ -179,7 +199,7 @@ def select_choices(choices: list[tuple]) -> list[Any]:
 
     A choice with a reason why not is drawn grey with that reason, and
     cannot be picked: a separator row, since questionary prefixes its
-    disabled choices with ``- `` (the user, 13 November 2026: grey, no ``-``).
+    disabled choices with ``- ``: grey, no ``-``.
     """
     import questionary
 
@@ -288,7 +308,7 @@ _HOP_HEADERS = frozenset(
 
 
 def relay_app(target: str, token: str) -> Any:
-    """An application that forwards every request to ``target``, as the person."""
+    """An agent that forwards every request to ``target``, as the person."""
     import httpx
     from starlette.applications import Starlette
     from starlette.background import BackgroundTask
@@ -439,8 +459,8 @@ class CloudLaunch:
     attached: bool = False
     #: The agentspec the runtime's agent was created from, when known.
     agent_spec_id: Optional[str] = None
-    #: Whether it runs an application (`agent apps run --cloud`, an
-    #: application's session resumed, a deployment's) rather than an agent.
+    #: Whether it runs an agent (`agent specs run --cloud`, an
+    #: agent's session resumed, a deployment's) rather than an agent.
     app: bool = False
     #: Whether it is not billed: an unmetered launch.
     unmetered: bool = False
@@ -567,14 +587,16 @@ class CloudOffer:
     def agent_runtimes(self) -> list[Any]:
         """The running agent runtimes the prompt can go back to.
 
-        One launched for a deployment is left out: it serves that
-        application's own routes only, so going back to it waited for an
-        answer that never came.
+        A deployment's runtime (one naming its agent spec or its
+        deployment) is left out: it serves that agent's own routes only,
+        so going back to it waited for an answer that never came.
         """
         return [
             r
             for r in self.running
-            if is_agent_runtime(r) and not getattr(r, "deployment_uid", "")
+            if is_agent_runtime(r)
+            and not getattr(r, "agentspec_uid", "")
+            and not getattr(r, "deployment_uid", "")
         ]
 
 
@@ -739,66 +761,6 @@ def choose_environment(
     return by_name[answer]
 
 
-#: The question of the agent a new runtime is configured from.
-AGENTSPEC_QUESTION = (
-    "Which agent? (its agentspec configures the runtime; -a <agentspec> to name one)"
-)
-
-
-def _offered(spec: Any) -> bool:
-    """Whether the pickers offer an agentspec: enabled, and not kept out (``listed``)."""
-    return (
-        bool(getattr(spec, "enabled", False))
-        and getattr(spec, "listed", True) is not False
-    )
-
-
-def agentspec_choices(specs: list[Any]) -> list[tuple[str, str]]:
-    """The agentspecs offered on Datalayer, by id, each with its description.
-
-    Those the catalogue enables and lists: an enabled agent kept out of the
-    pickers (``listed: false``, agentspecs 0.0.187), as ``chat-agent``,
-    runs by id without being offered. The runtime reaches the models through
-    Datalayer: none is held back for this machine's keys, as the local picker
-    does.
-    """
-    choices = []
-    for spec in sorted((s for s in specs if _offered(s)), key=lambda s: s.id):
-        about = " ".join(str(getattr(spec, "description", "") or "").split())
-        about = about if len(about) <= 50 else about[:47].rstrip() + "..."
-        engine = str(getattr(spec, "runtime_engine", "") or "datalayer")
-        on = "" if engine == "datalayer" else f" (runs on {engine})"
-        choices.append(
-            (f"{spec.id} — {about}{on}" if about else f"{spec.id}{on}", spec.id)
-        )
-    return choices
-
-
-def choose_agentspec(
-    specs: list[Any],
-    *,
-    can_ask: bool,
-    ask: Optional[Callable[..., Optional[str]]] = None,
-) -> str:
-    """The agentspec of a new cloud runtime: the person's pick among the offered ones.
-
-    The catalogue's enabled and listed agents are offered (the home page's
-    five), ``chat-agent`` proposed when it is one of them, the first
-    otherwise. Without somebody to ask, or with no agentspec to offer, it is
-    ``chat-agent``, the neutral default: enabled, not listed (agentspecs
-    0.0.187), so it runs though it is not offered.
-    """
-    choices = agentspec_choices(specs)
-    if not can_ask or not choices:
-        return DEFAULT_CLOUD_AGENTSPEC
-    ids = [value for _, value in choices]
-    default = DEFAULT_CLOUD_AGENTSPEC if DEFAULT_CLOUD_AGENTSPEC in ids else ids[0]
-    answer = (ask or _select)(AGENTSPEC_QUESTION, choices, default)
-    if answer is None:
-        raise KeyboardInterrupt
-    return answer
-
-
 def credits_for(environment: Any, minutes: int) -> float:
     """The most a reservation can cost, in credits."""
     return float(getattr(environment, "burning_rate", 0.0) or 0.0) * 60.0 * minutes
@@ -865,7 +827,7 @@ def wait_until_set_up(relay_url: str, timeout: float = 180.0) -> bool:
     """Whether Datalayer has set the runtime up before the timeout.
 
     Its agent answers from the moment the pod starts, before the runtime is
-    set up for the account: an application configured on it then finds none
+    set up for the account: an agent configured on it then finds none
     of the account's secrets (an owner's connection does not start), and is
     replaced by the platform's own configuration when it comes.
     """
@@ -951,7 +913,9 @@ def speak_ag_ui(relay_url: str, timeout: float = 120.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
-            listed = httpx.get(f"{relay_url}/api/v1/agents", timeout=10.0).json()
+            listed = httpx.get(
+                f"{relay_url}/api/v1/runtime-agents", timeout=10.0
+            ).json()
             agents = listed.get("agents") or []
         except (httpx.HTTPError, ValueError):
             agents = []
@@ -961,7 +925,7 @@ def speak_ag_ui(relay_url: str, timeout: float = 120.0) -> bool:
                 return True
             try:
                 response = httpx.patch(
-                    f"{relay_url}/api/v1/agents/{CLOUD_AGENT_NAME}/transport",
+                    f"{relay_url}/api/v1/runtime-agents/{CLOUD_AGENT_NAME}/transport",
                     json={"transport": "ag-ui"},
                     timeout=20.0,
                 )
@@ -979,7 +943,7 @@ def library_has(relay_url: str, agent_spec_id: str) -> Optional[bool]:
 
     try:
         response = httpx.get(
-            f"{relay_url}/api/v1/agents/library/{agent_spec_id}", timeout=15.0
+            f"{relay_url}/api/v1/runtime-agents/library/{agent_spec_id}", timeout=15.0
         )
     except httpx.HTTPError:
         return None
@@ -1036,7 +1000,7 @@ def ensure_agentspec(
         raise unavailable(agent_spec_id, runtime_name)
     try:
         response = httpx.post(
-            f"{relay_url}/api/v1/agents/configure-from-spec",
+            f"{relay_url}/api/v1/runtime-agents/configure-from-spec",
             json={
                 "agent_spec_id": agent_spec_id,
                 "transport": "ag-ui",
@@ -1056,6 +1020,42 @@ def ensure_agentspec(
             f"{runtime_name} did not take the agentspec {agent_spec_id} "
             f"({response.status_code}): {response.text[:200]}"
         )
+    return True
+
+
+def label_agent(client: Any, token: str, runtime: Any, agent_spec_id: str) -> bool:
+    """Tell the Operator a sandbox's runtime now runs an agent. Whether it was told.
+
+    The Operator alone writes what a runtime runs (its ``kind`` label,
+    WHAT_RUNS 2.2): an agent created on a sandbox's runtime turns it into
+    an agent's, through ``POST /api/runtimes/v1/runtimes/{uid}/agent``, so
+    every list reads it as an agent from then on. Only a sandbox's runtime
+    is relabelled: an agent's or an agent's keeps its kind (the
+    Operator refuses them), so nothing is asked for one.
+    """
+    import httpx
+
+    if getattr(runtime, "kind", "") != "sandbox":
+        return False
+    uid = str(getattr(runtime, "uid", "") or getattr(runtime, "runtime_name", ""))
+    runtimes_url = str(client._urls.runtimes_url).rstrip("/")
+    try:
+        response = httpx.post(
+            f"{runtimes_url}/api/runtimes/v1/runtimes/{uid}/agent",
+            json={"agent_spec_id": agent_spec_id},
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=30.0,
+        )
+    except httpx.HTTPError as error:
+        raise CloudRefused(
+            f"Datalayer was not told that {uid} now runs {agent_spec_id}: {error}"
+        ) from None
+    if response.status_code >= 300:
+        raise CloudRefused(
+            f"Datalayer refused to note that {uid} now runs {agent_spec_id} "
+            f"({response.status_code}): {response.text[:200]}"
+        )
+    runtime.kind = "agent"
     return True
 
 
@@ -1123,20 +1123,26 @@ def _attach(
         relay.stop()
         return None
     back.agent_spec_id = agent_spec_id or runtime_agentspec(relay.url)
+    if back.agent_spec_id:
+        try:
+            label_agent(client, token, runtime, back.agent_spec_id)
+        except CloudRefused:
+            relay.stop()
+            raise
     return back
 
 
-def attached_refusal(runtime_name: str, app_name: str) -> str:
-    """Why an application refused on a runtime it was attached to cannot be
+def attached_refusal(runtime_name: str, agentspec_name: str) -> str:
+    """Why an agent refused on a runtime it was attached to cannot be
     set up there, and what to do.
 
     Secrets reach a runtime once, from its companion, when it is launched:
     a runtime launched for something else was given that one's, and nothing
-    can give it the application's afterwards.
+    can give it the agent's afterwards.
     """
     return (
-        f"{runtime_name} was not launched for {app_name}: a runtime is given "
-        "an application's secrets when it is launched for it. Run it without "
+        f"{runtime_name} was not launched for {agentspec_name}: a runtime is given "
+        "an agent's secrets when it is launched for it. Run it without "
         "--runtime to launch one for it."
     )
 
@@ -1153,7 +1159,7 @@ def launch_cloud(
     can_ask: Optional[bool] = None,
     status: Callable[[str], None] = lambda message: None,
     note: Callable[[str], None] = lambda message: None,
-    app_spec: Optional[dict[str, Any]] = None,
+    agentspec: Optional[dict[str, Any]] = None,
     agent_setup: Optional[dict[str, Any]] = None,
 ) -> CloudLaunch:
     """Launch a cloud runtime for an agent, or go back to one, and the relay that reaches it.
@@ -1162,16 +1168,16 @@ def launch_cloud(
     Otherwise a running agent runtime is offered first, then a new one
     is reserved in an environment that can launch an agent, chosen from the
     SDK's list and priced against the credits left. No agentspec is asked
-    for: the runtime's agent is ``agent_id``, else `DEFAULT_CLOUD_AGENTSPEC`,
-    said through ``note``.
+    for: the runtime's agent is ``agent_id``, else the person's default
+    agentspec (`default_agentspec`), said through ``note``.
 
-    ``app_spec`` is the Appspec of the application the runtime is launched
-    for (`agent apps run --cloud`): sent with the launch, so the runtime is
+    ``agentspec`` is the agent spec of the agent the runtime is launched
+    for (`agent specs run --cloud`): sent with the launch, so the runtime is
     given the secrets its connections declare and a missing one is said
-    before the application is configured. A running runtime is
-    not offered for it: one not launched for the application was not given
+    before the agent is configured. A running runtime is
+    not offered for it: one not launched for the agent was not given
     its secrets. ``runtime`` still attaches to the one the person names; its
-    configure then declares the application's secrets and refuses, in a
+    configure then declares the agent's secrets and refuses, in a
     sentence, one the runtime was not given (`attached_refusal`).
 
     ``agent_setup`` is how the runtime's agent is configured, at its launch
@@ -1197,7 +1203,7 @@ def launch_cloud(
         if back is None:
             raise CloudRefused(f"{named.runtime_name} is running but does not answer.")
         return back
-    if reconnect and not app_spec:
+    if reconnect and not agentspec:
         again = choose_running(offer.running, can_ask=asking)
         if again is not None:
             back = _attach(
@@ -1215,18 +1221,11 @@ def launch_cloud(
         offer.environments, environment=environment, can_ask=asking
     )
     if not agent_id:
-        if asking:
-            # The person picks the agent its runtime is configured from (the
-            # user, 13 November 2026), among the agents the catalogue enables.
-            from agent_runtimes.specs.agents import list_agentspecs
-
-            agent_id = choose_agentspec(list_agentspecs(), can_ask=True)
-        else:
-            agent_id = DEFAULT_CLOUD_AGENTSPEC
-            note(
-                f"The runtime's agent is {agent_id}, the agent loop starts with: "
-                "a runtime is configured from an agentspec. -a <agentspec> for another."
-            )
+        agent_id = default_agentspec()
+        note(
+            f"The runtime's agent is {agent_id}, your default agentspec "
+            "(`agent specs default <id>` sets another); -a <agentspec> for this launch."
+        )
     unmetered = unmetered_launch()
     if unmetered:
         # DATALAYER_MAGIC_API_KEY is set: the runtime is sent it, consumes no
@@ -1250,7 +1249,7 @@ def launch_cloud(
             environment=chosen.name,
             time_reservation=reserved,
             agent_spec_id=agent_id,
-            **({"app_spec": dict(app_spec)} if app_spec else {}),
+            **({"agentspec": dict(agentspec)} if agentspec else {}),
             **({"agent_setup": dict(agent_setup)} if agent_setup else {}),
         )
     except (RuntimeError, ValueError) as error:
@@ -1268,7 +1267,7 @@ def launch_cloud(
         jupyter_token=str(created.jupyter_token),
         credits=0.0 if unmetered else credits_for(chosen, reserved),
         agent_spec_id=agent_id,
-        app=bool(app_spec),
+        app=bool(agentspec),
         unmetered=bool(unmetered),
     )
     status(f"Waiting for runtime {launch.runtime_name}…")
@@ -1342,7 +1341,7 @@ def finish_cloud(
             )
         else:
             say(
-                f"Could not stop {launch.said} {launch.runtime_name}: stop it with `agent agents terminate {launch.runtime_name}`."
+                f"Could not stop {launch.said} {launch.runtime_name}: stop it with `agent runtimes terminate {launch.runtime_name}`."
             )
         return
     asking = interactive() if can_ask is None else can_ask
@@ -1351,7 +1350,7 @@ def finish_cloud(
     if keep or (launch.attached and not asking):
         launch.relay.stop()
         say(
-            f"The {launch.said} {launch.runtime_name} keeps running until its reservation ends. Stop it with `agent agents terminate {launch.runtime_name}`."
+            f"The {launch.said} {launch.runtime_name} keeps running until its reservation ends. Stop it with `agent runtimes terminate {launch.runtime_name}`."
         )
         return
     stop = True
@@ -1369,14 +1368,14 @@ def finish_cloud(
     if not stop:
         launch.relay.stop()
         say(
-            f"Kept: reach it again with `agent connect {build_url(launch)}`; stop it with `agent agents terminate {launch.runtime_name}`."
+            f"Kept: reach it again with `agent connect {build_url(launch)}`; stop it with `agent runtimes terminate {launch.runtime_name}`."
         )
         return
     if launch.stop():
         say(stopped_said(cloud=True, app=launch.app, name=launch.runtime_name))
     else:
         say(
-            f"Could not stop {launch.said} {launch.runtime_name}: stop it with `agent agents terminate {launch.runtime_name}`."
+            f"Could not stop {launch.said} {launch.runtime_name}: stop it with `agent runtimes terminate {launch.runtime_name}`."
         )
 
 

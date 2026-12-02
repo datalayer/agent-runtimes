@@ -10,28 +10,28 @@
     "idempotency_key": "Idempotency-Key"
   },
   "routes": {
-    "bind": "POST /api/ai-agents/v1/apps/hosts/bind",
-    "self": "GET /api/ai-agents/v1/apps/hosts/self",
-    "uninstalled": "DELETE /api/ai-agents/v1/apps/hosts/self",
-    "link_code": "POST /api/ai-agents/v1/apps/hosts/self/link-codes",
-    "link_state": "GET /api/ai-agents/v1/apps/hosts/self/links/{external_user_id}",
-    "unlink": "DELETE /api/ai-agents/v1/apps/hosts/self/links/{external_user_id}",
-    "exchange": "POST /api/ai-agents/v1/apps/hosts/self/token",
-    "webhook": "PUT /api/ai-agents/v1/apps/hosts/self/delivery",
-    "outbox": "GET /api/ai-agents/v1/apps/hosts/self/deliveries",
-    "ack": "POST /api/ai-agents/v1/apps/hosts/self/deliveries/{delivery_uid}/ack",
-    "bind_session": "PUT /api/ai-agents/v1/apps/hosts/sessions/{session_uid}",
-    "whoami": "GET /api/ai-agents/v1/apps/hosts/whoami",
+    "bind": "POST /api/ai-agents/v1/agents/hosts/bind",
+    "self": "GET /api/ai-agents/v1/agents/hosts/self",
+    "uninstalled": "DELETE /api/ai-agents/v1/agents/hosts/self",
+    "link_code": "POST /api/ai-agents/v1/agents/hosts/self/link-codes",
+    "link_state": "GET /api/ai-agents/v1/agents/hosts/self/links/{external_user_id}",
+    "unlink": "DELETE /api/ai-agents/v1/agents/hosts/self/links/{external_user_id}",
+    "exchange": "POST /api/ai-agents/v1/agents/hosts/self/token",
+    "webhook": "PUT /api/ai-agents/v1/agents/hosts/self/delivery",
+    "outbox": "GET /api/ai-agents/v1/agents/hosts/self/deliveries",
+    "ack": "POST /api/ai-agents/v1/agents/hosts/self/deliveries/{delivery_uid}/ack",
+    "bind_session": "PUT /api/ai-agents/v1/agents/hosts/sessions/{session_uid}",
+    "whoami": "GET /api/ai-agents/v1/agents/hosts/whoami",
     "presentation": "GET /api/ai-agents/v1/tool-approvals/{approval_id}/presentation",
-    "decision": "POST /api/ai-agents/v1/apps/hosts/approvals/{approval_id}/decision",
+    "decision": "POST /api/ai-agents/v1/agents/hosts/approvals/{approval_id}/decision",
     "start_session": "POST {session_api.url}",
     "send_message": "POST {session_api.url}/{session_uid}/messages",
-    "confirm_link": "POST /api/ai-agents/v1/apps/hosts/links",
-    "preview_link": "GET /api/ai-agents/v1/apps/hosts/links/preview?code={code}",
-    "change_host": "PATCH /api/ai-agents/v1/apps/hosts/{uid}",
-    "handoff": "POST /api/ai-agents/v1/apps/hosts/handoffs",
-    "redeem_handoff": "POST /api/ai-agents/v1/apps/hosts/handoffs/redeem",
-    "admin": "POST /api/ai-agents/v1/apps/hosts/self/admin"
+    "confirm_link": "POST /api/ai-agents/v1/agents/hosts/links",
+    "preview_link": "GET /api/ai-agents/v1/agents/hosts/links/preview?code={code}",
+    "change_host": "PATCH /api/ai-agents/v1/agents/hosts/{uid}",
+    "handoff": "POST /api/ai-agents/v1/agents/hosts/handoffs",
+    "redeem_handoff": "POST /api/ai-agents/v1/agents/hosts/handoffs/redeem",
+    "admin": "POST /api/ai-agents/v1/agents/hosts/self/admin"
   },
   "bind": {
     "request": {
@@ -77,8 +77,8 @@
     ],
     "deployment_keys": [
       "uid",
-      "app_uid",
-      "app_name",
+      "agentspec_uid",
+      "agentspec_name",
       "version"
     ],
     "session_api_keys": [
@@ -99,10 +99,10 @@
       "host_kind",
       "link",
       "deployment_uid",
-      "app_uid",
+      "agentspec_uid",
       "scope"
     ],
-    "audience": "datalayer:app:host",
+    "audience": "datalayer:agent:host",
     "max_ttl_seconds": 900,
     "optional_request": {
       "place": {
@@ -116,7 +116,7 @@
     ]
   },
   "visitor_exchange": {
-    "about": "Decided 28 October 2026: a host's user who never linked, answered as a visitor when the installation's owner turned its visitors switch on and the deployment opens to somebody signed out. sub is visitor:<hash of the host's id with the installation's salt>; no link; a daily cap per visitor at the exchange (429).",
+    "about": "A host's user who never linked, answered as a visitor when the installation's owner turned its visitors switch on and the deployment opens to somebody signed out. sub is visitor:<hash of the host's id with the installation's salt>; no link; a daily cap per visitor at the exchange (429).",
     "request": {
       "external_user_id": "US.13491208655302741918",
       "deployment_uid": "dep-1",
@@ -144,7 +144,7 @@
       "azp",
       "host_kind",
       "deployment_uid",
-      "app_uid",
+      "agentspec_uid",
       "visitor",
       "scope"
     ],
@@ -161,7 +161,7 @@
       "azp",
       "host_kind",
       "deployment_uid",
-      "app_uid",
+      "agentspec_uid",
       "link",
       "scope",
       "expires_in",
@@ -387,7 +387,7 @@
       "retry",
       "was"
     ],
-    "pap_confirm_about": "Decided 28 October 2026: a company's pap_confirm (any gateway prefix) is decided in a host, on its exact revision; every other non-mail action stays in Datalayer."
+    "pap_confirm_about": "A company's pap_confirm (any gateway prefix) is decided in a host, on its exact revision; every other non-mail action stays in Datalayer."
   },
   "decision": {
     "request": {
@@ -412,8 +412,8 @@
     ],
     "deployment_keys": [
       "uid",
-      "app_uid",
-      "app_name",
+      "agentspec_uid",
+      "agentspec_name",
       "state",
       "always_on"
     ]
@@ -429,7 +429,7 @@
     ],
     "deployment_keys": [
       "uid",
-      "app_name",
+      "agentspec_name",
       "default"
     ]
   },

@@ -8,7 +8,7 @@
  *
  * The agent takes its own checkpoints as it runs; these calls let a page see
  * them, take one between turns, rewind to one and drop one. They speak to
- * `/api/v1/agents/{id}/checkpoints` on the server the workspace is backed by,
+ * `/api/v1/runtime-agents/{id}/checkpoints` on the server the workspace is backed by,
  * as the Agent's other local calls do. A server on this machine needs no
  * token; one that asks for its caller's is given it (`token`).
  *
@@ -44,7 +44,7 @@ type StateWire = {
 const trimSlash = (url: string): string => url.replace(/\/+$/, '');
 
 const base = (serverUrl: string, agentId: string): string =>
-  `${trimSlash(serverUrl)}/api/v1/agents/${encodeURIComponent(agentId)}/checkpoints`;
+  `${trimSlash(serverUrl)}/api/v1/runtime-agents/${encodeURIComponent(agentId)}/checkpoints`;
 
 async function call<T>(
   url: string,

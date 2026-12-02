@@ -1,23 +1,22 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Threads: what an application's code names its conversation —
+"""Threads: what an agent's code names its conversation —
 ``session.title``, ``session.tags``, ``session.metadata`` — kept as a
 ``thread`` entry of its record; ``@app.feedback`` hearing a person's word on
 an answer; and a person's threads and a thread's feedback read from
-ai-agents, as `agent apps threads` and `agent apps feedback` print them.
+ai-agents, as `agent specs threads` and `agent specs feedback` print them.
 """
 
 from typing import Any, Dict, List
 
 import httpx
 import pytest
-from typer.testing import CliRunner
 
-from agent_runtimes.apps import AppHost, Application, Feedback, Session
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.session import MemoryChannel
-from agent_runtimes.apps.threads import (
+from agent_runtimes.agents import Agent, AgentspecHost, Feedback, Session
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.session import MemoryChannel
+from agent_runtimes.agents.threads import (
     RECORDS_PATH,
     THREADS_PATH,
     ThreadsRefused,
@@ -28,24 +27,17 @@ from agent_runtimes.apps.threads import (
 )
 
 
-def _host(application: Application) -> tuple[AppHost, List[Dict[str, Any]]]:
-    sent: List[Dict[str, Any]] = []
-
-    async def send(body: Dict[str, Any]) -> None:
-        sent.append(body)
-
-    recorder = AppRecorder(app=application.spec, app_uid="app-1", send=send)
-    return AppHost(application, MemoryChannel(), recorder=recorder), sent
+def _host(application: Agent) -> tuple[AgentspecHost, AgentRecorder]:
+    recorder = AgentRecorder(app=application.spec, agentspec_uid="app-1")
+    return AgentspecHost(application, MemoryChannel(), recorder=recorder), recorder
 
 
-def _threads(sent: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [
-        entry for body in sent for entry in body["entries"] if entry["kind"] == "thread"
-    ]
+def _threads(recorder: AgentRecorder) -> List[Dict[str, Any]]:
+    return [entry for entry in recorder.entries if entry["kind"] == "thread"]
 
 
 async def test_its_code_names_tags_and_describes_its_conversation() -> None:
-    application = Application(id="desk", agent="chat-agent")
+    application = Agent(id="desk", extends="chat-agent")
 
     @application.start
     async def opened(session: Session) -> None:
@@ -54,7 +46,7 @@ async def test_its_code_names_tags_and_describes_its_conversation() -> None:
         session.metadata["plan"] = "pro"
         session.metadata.update(seats=12)
 
-    host, sent = _host(application)
+    host, recorder = _host(application)
     session = await host.open(uid="s-1")
     await host.recorder.settled("s-1")
     assert (session.title, session.tags, dict(session.metadata)) == (
@@ -62,10 +54,10 @@ async def test_its_code_names_tags_and_describes_its_conversation() -> None:
         ("billing", "eu"),
         {"plan": "pro", "seats": 12},
     )
-    named = _threads(sent)
+    named = _threads(recorder)
     # One entry per change; the latest stands.
     assert len(named) == 4
-    assert named[-1] == {
+    assert {key: named[-1][key] for key in ("kind", "summary", "payload")} == {
         "kind": "thread",
         "summary": "Billing question",
         "payload": {
@@ -74,12 +66,12 @@ async def test_its_code_names_tags_and_describes_its_conversation() -> None:
             "metadata": {"plan": "pro", "seats": 12},
         },
     }
-    assert all(body["session_uid"] == "s-1" for body in sent)
+    assert all(entry["session_uid"] == "s-1" for entry in recorder.entries)
 
 
 async def test_what_a_conversation_is_called_is_refused_beyond_its_limits() -> None:
-    application = Application(id="desk", agent="chat-agent")
-    host, sent = _host(application)
+    application = Agent(id="desk", extends="chat-agent")
+    host, recorder = _host(application)
     session = await host.open(uid="s-2")
     with pytest.raises(ValueError, match="at most 200 characters"):
         session.title = "x" * 201
@@ -95,14 +87,14 @@ async def test_what_a_conversation_is_called_is_refused_beyond_its_limits() -> N
     session.metadata = {"ticket": 7}
     assert dict(session.metadata) == {"ticket": 7}
     await host.recorder.settled("s-2")
-    assert [entry["payload"]["metadata"] for entry in _threads(sent)] == [
+    assert [entry["payload"]["metadata"] for entry in _threads(recorder)] == [
         {"note": "kept"},
         {"ticket": 7},
     ]
 
 
 async def test_feedback_reaches_its_code() -> None:
-    application = Application(id="desk", agent="chat-agent")
+    application = Agent(id="desk", extends="chat-agent")
     heard: List[Feedback] = []
 
     @application.feedback
@@ -116,7 +108,7 @@ async def test_feedback_reaches_its_code() -> None:
     assert heard == [word]
     assert application.handler("feedback") is said
     # Without one, nothing runs.
-    plain, _ = _host(Application(id="plain", agent="chat-agent"))
+    plain, _ = _host(Agent(id="plain", extends="chat-agent"))
     assert await plain.feedback(await plain.open(uid="s-4"), word) is False
 
 
@@ -127,7 +119,7 @@ THREADS = {
     "threads": [
         {
             "session_uid": "s-2",
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "title": "",
             "first_asked": "Prices for north",
             "turns": 1,
@@ -136,7 +128,7 @@ THREADS = {
         },
         {
             "session_uid": "s-1",
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "title": "Export help",
             "first_asked": "How do I export?",
             "turns": 2,
@@ -186,10 +178,10 @@ def _ai_agents(asked: List[httpx.Request], status: int = 200) -> httpx.Client:
 def test_a_persons_threads_and_a_threads_feedback_are_read() -> None:
     asked: List[httpx.Request] = []
     client = _ai_agents(asked)
-    threads = list_threads(client, app_uid="app-1", search=" export ", tag="csv")
+    threads = list_threads(client, agentspec_uid="app-1", search=" export ", tag="csv")
     assert dict(asked[0].url.params) == {
         "limit": "50",
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "q": "export",
         "tag": "csv",
     }
@@ -210,17 +202,3 @@ def test_a_persons_threads_and_a_threads_feedback_are_read() -> None:
     ]
     with pytest.raises(ThreadsRefused, match=r"\(403\): Not yours."):
         thread_feedback(_ai_agents([], status=403), "s-1")
-
-
-def test_agent_apps_threads_and_feedback_are_retired_naming_the_session_verbs() -> None:
-    """`agent apps threads|feedback` are retired: each answers
-    a sentence naming `agent sessions …`, and forwards to nothing."""
-    from agent_runtimes.commands import apps as commands
-
-    runner = CliRunner()
-    listed = runner.invoke(commands.app, ["threads"])
-    assert listed.exit_code != 0
-    assert "agent sessions list" in listed.output
-    feedback = runner.invoke(commands.app, ["feedback"])
-    assert feedback.exit_code != 0
-    assert "agent sessions feedback" in feedback.output

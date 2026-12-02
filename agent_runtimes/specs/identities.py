@@ -3,7 +3,7 @@
 """
 Identity Catalog.
 
-Who is acting when an agent acts: a person, an agent, an application, an
+Who is acting when an agent acts: a person, an agent, an agent, an
 organization, a visitor or a service, issued by Datalayer IAM, the Personal Agent
 Protocol, Amazon Bedrock AgentCore Identity or an organization's OIDC provider;
 how each proves it, the token it holds, where its third-party credentials are kept.
@@ -31,8 +31,8 @@ AWS_AGENTCORE_GATEWAY_IDENTITY_0_0_1 = IdentitySpec.model_validate(
         "protocols": ["mcp"],
         "inbound": {
             "kind": "jwt",
-            "issuer": "https://prod1.datalayer.run/api/iam/v1/oauth",
-            "discovery_url": "https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
+            "issuer": "https://core1.datalayer.run/api/iam/v1/oauth",
+            "discovery_url": "https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
             "algorithms": ["RS256"],
             "audiences": [
                 "arn:aws:bedrock-agentcore:<region>:<account>:gateway/<gateway-id>"
@@ -76,8 +76,8 @@ AWS_AGENTCORE_RUNTIME_IDENTITY_0_0_1 = IdentitySpec.model_validate(
         "protocols": ["ag-ui", "a2a", "mcp"],
         "inbound": {
             "kind": "jwt",
-            "issuer": "https://prod1.datalayer.run/api/iam/v1/oauth",
-            "discovery_url": "https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
+            "issuer": "https://core1.datalayer.run/api/iam/v1/oauth",
+            "discovery_url": "https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
             "algorithms": ["RS256"],
             "audiences": [
                 "arn:aws:bedrock-agentcore:<region>:<account>:runtime/<runtime-id>"
@@ -134,8 +134,8 @@ AWS_AGENTCORE_VAULT_IDENTITY_0_0_1 = IdentitySpec.model_validate(
         "protocols": [],
         "inbound": {
             "kind": "jwt",
-            "issuer": "https://prod1.datalayer.run/api/iam/v1/oauth",
-            "discovery_url": "https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
+            "issuer": "https://core1.datalayer.run/api/iam/v1/oauth",
+            "discovery_url": "https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
             "algorithms": ["RS256"],
             "audiences": [],
             "clients": ["datalayer-platform"],
@@ -176,7 +176,7 @@ DATALAYER_ACTING_AGENT_IDENTITY_0_0_1 = IdentitySpec.model_validate(
         "protocols": [],
         "inbound": {
             "kind": "jwt",
-            "issuer": "https://prod1.datalayer.run/api/iam/v1/oauth",
+            "issuer": "https://core1.datalayer.run/api/iam/v1/oauth",
             "discovery_url": "",
             "algorithms": ["HS256"],
             "audiences": [],
@@ -208,7 +208,7 @@ DATALAYER_PERSON_IDENTITY_0_0_1 = IdentitySpec.model_validate(
         "protocols": [],
         "inbound": {
             "kind": "session",
-            "issuer": "https://prod1.datalayer.run/api/iam/v1/oauth",
+            "issuer": "https://core1.datalayer.run/api/iam/v1/oauth",
             "discovery_url": "",
             "algorithms": ["HS256"],
             "audiences": [],
@@ -256,7 +256,7 @@ DATALAYER_SERVICE_AGENT_IDENTITY_0_0_1 = IdentitySpec.model_validate(
         "protocols": [],
         "inbound": {
             "kind": "jwt",
-            "issuer": "https://prod1.datalayer.run/api/iam/v1/oauth",
+            "issuer": "https://core1.datalayer.run/api/iam/v1/oauth",
             "discovery_url": "",
             "algorithms": ["HS256"],
             "audiences": [],
@@ -288,7 +288,7 @@ DATALAYER_VISITOR_IDENTITY_0_0_1 = IdentitySpec.model_validate(
         "protocols": [],
         "inbound": {
             "kind": "jwt",
-            "issuer": "https://prod1.datalayer.run/api/iam/v1/oauth",
+            "issuer": "https://core1.datalayer.run/api/iam/v1/oauth",
             "discovery_url": "",
             "algorithms": ["HS256"],
             "audiences": [],
@@ -341,15 +341,15 @@ ORGANIZATION_OIDC_IDENTITY_0_0_1 = IdentitySpec.model_validate(
     }
 )
 
-PAP_COMPANY_IDENTITY_0_0_1 = IdentitySpec.model_validate(
+POPPY_COMPANY_IDENTITY_0_0_1 = IdentitySpec.model_validate(
     {
-        "id": "pap-company",
+        "id": "poppy-company",
         "version": "0.0.1",
-        "name": "PAP company",
+        "name": "Poppy company",
         "description": "A business answering the personal agents its customers bring: it verifies their client assertions and DPoP proofs against the published keys, signs the person in by itself or mediated, and holds one Account Token per person and application.",
         "subject": "organization",
-        "provider": "pap",
-        "protocols": ["pap", "pact"],
+        "provider": "poppy",
+        "protocols": ["poppy", "pact"],
         "inbound": {
             "kind": "dpop",
             "issuer": "",
@@ -372,21 +372,21 @@ PAP_COMPANY_IDENTITY_0_0_1 = IdentitySpec.model_validate(
             "dpop": True,
         },
         "enabled": True,
-        "tags": ["pap", "company"],
+        "tags": ["poppy", "company"],
         "icon": "briefcase",
         "emoji": "🏪",
     }
 )
 
-PAP_PERSON_IDENTITY_0_0_1 = IdentitySpec.model_validate(
+POPPY_PERSON_IDENTITY_0_0_1 = IdentitySpec.model_validate(
     {
-        "id": "pap-person",
+        "id": "poppy-person",
         "version": "0.0.1",
-        "name": "PAP person, for themselves",
+        "name": "Poppy person, for themselves",
         "description": "A person who connects their own account at a company, with no application acting for them: the tenant is the person, pairwise and DPoP-bound as an application is.",
         "subject": "person",
-        "provider": "pap",
-        "protocols": ["pap"],
+        "provider": "poppy",
+        "protocols": ["poppy"],
         "inbound": {
             "kind": "dpop",
             "issuer": "",
@@ -409,21 +409,21 @@ PAP_PERSON_IDENTITY_0_0_1 = IdentitySpec.model_validate(
             "dpop": True,
         },
         "enabled": True,
-        "tags": ["pap", "person"],
+        "tags": ["poppy", "person"],
         "icon": "person",
         "emoji": "🧑\u200d💼",
     }
 )
 
-PAP_PERSONAL_AGENT_IDENTITY_0_0_1 = IdentitySpec.model_validate(
+POPPY_PERSONAL_AGENT_IDENTITY_0_0_1 = IdentitySpec.model_validate(
     {
-        "id": "pap-personal-agent",
+        "id": "poppy-personal-agent",
         "version": "0.0.1",
-        "name": "PAP personal agent",
-        "description": "An application acting for a person at a company, under the Personal Agent Protocol: one client id per application published with its keys, a pairwise user id per company that companies cannot link, DPoP-bound tokens, keys signed in Vault transit and never handed to a runtime.",
-        "subject": "application",
-        "provider": "pap",
-        "protocols": ["pap", "web-bot-auth"],
+        "name": "Poppy personal agent",
+        "description": "An agent acting for a person at a company, under the Personal Agent Protocol: one client id per agent published with its keys, a pairwise user id per company that companies cannot link, DPoP-bound tokens, keys signed in Vault transit and never handed to a runtime.",
+        "subject": "agent",
+        "provider": "poppy",
+        "protocols": ["poppy", "web-bot-auth"],
         "inbound": {
             "kind": "dpop",
             "issuer": "",
@@ -446,7 +446,7 @@ PAP_PERSONAL_AGENT_IDENTITY_0_0_1 = IdentitySpec.model_validate(
             "dpop": True,
         },
         "enabled": True,
-        "tags": ["pap", "personal-agent"],
+        "tags": ["poppy", "personal-agent"],
         "icon": "person",
         "emoji": "🙋",
     }
@@ -498,9 +498,9 @@ IDENTITY_CATALOGUE: Dict[str, IdentitySpec] = {
     "datalayer-service-agent": DATALAYER_SERVICE_AGENT_IDENTITY_0_0_1,
     "datalayer-visitor": DATALAYER_VISITOR_IDENTITY_0_0_1,
     "organization-oidc": ORGANIZATION_OIDC_IDENTITY_0_0_1,
-    "pap-company": PAP_COMPANY_IDENTITY_0_0_1,
-    "pap-person": PAP_PERSON_IDENTITY_0_0_1,
-    "pap-personal-agent": PAP_PERSONAL_AGENT_IDENTITY_0_0_1,
+    "poppy-company": POPPY_COMPANY_IDENTITY_0_0_1,
+    "poppy-person": POPPY_PERSON_IDENTITY_0_0_1,
+    "poppy-personal-agent": POPPY_PERSONAL_AGENT_IDENTITY_0_0_1,
     "web-bot-auth-agent": WEB_BOT_AUTH_AGENT_IDENTITY_0_0_1,
 }
 

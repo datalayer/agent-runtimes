@@ -36,7 +36,7 @@ def test_credentials_rejects_missing_authorization() -> None:
 
     response = client.post(
         "/api/v1/agent-node/credentials",
-        json={"token": "abc", "runtimes_url": "https://r1.datalayer.run"},
+        json={"token": "abc", "runtimes_url": "https://run1.datalayer.run"},
     )
 
     assert response.status_code == 401
@@ -49,7 +49,7 @@ def test_credentials_rejects_mismatched_payload_token() -> None:
     response = client.post(
         "/api/v1/agent-node/credentials",
         headers={"Authorization": "Bearer user-token"},
-        json={"token": "other-token", "runtimes_url": "https://r1.datalayer.run"},
+        json={"token": "other-token", "runtimes_url": "https://run1.datalayer.run"},
     )
 
     assert response.status_code == 403
@@ -63,14 +63,14 @@ def test_credentials_accepts_authenticated_set_and_clear() -> None:
     set_response = client.post(
         "/api/v1/agent-node/credentials",
         headers={"Authorization": "Bearer user-token"},
-        json={"token": "user-token", "runtimes_url": "https://r1.datalayer.run"},
+        json={"token": "user-token", "runtimes_url": "https://run1.datalayer.run"},
     )
     assert set_response.status_code == 200
     assert set_response.json()["has_token"] is True
 
     creds = agent_node_route.get_runtime_credentials()
     assert creds["token"] == "user-token"
-    assert creds["runtimes_url"] == "https://r1.datalayer.run"
+    assert creds["runtimes_url"] == "https://run1.datalayer.run"
 
     # Clear credentials while authenticated with previous token.
     clear_response = client.post(

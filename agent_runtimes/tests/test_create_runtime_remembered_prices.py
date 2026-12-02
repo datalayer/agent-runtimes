@@ -1,11 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A create naming an environment priced in the last hour does not list again (21 November 2026).
+"""A create naming an environment priced in the last hour does not list again.
 
-`datalayer sandboxes create` listed every environment for its burning rate
-before asking for its runtime: a request of 0.7 to 1 s on r1, on every create.
-The listing's prices are now remembered for an hour (`environment_prices`);
+The listing's prices are remembered for an hour (`environment_prices`);
 the platform's answer to the create says whether the environment launches,
 and a refused launch forgets the prices.
 """
@@ -21,7 +19,7 @@ import pytest
 from agent_runtimes.client import environment_prices
 from agent_runtimes.client.agent_client import AgentClient
 
-RUNTIMES_URL = "https://r1.example.test"
+RUNTIMES_URL = "https://run1.example.test"
 
 LISTING = {
     "success": True,
@@ -48,7 +46,7 @@ LISTING = {
 RUNTIME = {
     "given_name": "speed",
     "environment_name": "ai-agents-env",
-    "ingress": "https://r1.example.test/jupyter/server/pool/01x",
+    "ingress": "https://run1.example.test/jupyter/server/pool/01x",
     "token": "jupyter-token",
     "runtime_name": "01x",
     "uid": "01x",
@@ -154,7 +152,7 @@ def test_prices_are_kept_per_runtimes_address() -> None:
     first, _, _ = a_client()
     first.create_runtime(name="speed", environment="ai-agents-env", time_reservation=10)
     assert (
-        environment_prices.recall("https://prod1.example.test", "ai-agents-env") is None
+        environment_prices.recall("https://core1.example.test", "ai-agents-env") is None
     )
 
 

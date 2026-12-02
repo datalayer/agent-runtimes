@@ -4,10 +4,10 @@
  */
 
 /**
- * A chat whose runtime answers only the application's own routes
+ * A chat whose runtime answers only the agent's own routes
  * (OwnRoutesOnly, the release gates, round 19) — a deployment's,
- * kept always on or launched by its hosted page, or the visitors' — opens
- * neither the monitoring stream (`/tool-approvals/ws`: an application's
+ * always-on or launched by its hosted page, or an anonymous shared one — opens
+ * neither the monitoring stream (`/tool-approvals/ws`: an agent's
  * session asks its approvals in the conversation, over its ui socket) nor
  * the sandbox's socket (`/configure/sandbox/ws`, the header's indicator).
  * Both are 404s there. Any other chat opens them as before.
@@ -87,13 +87,13 @@ async function mount(extra: Partial<ProtocolConfig>) {
         <ChatBase
           protocol={{
             type: 'ag-ui',
-            endpoint: `${SERVER}/api/v1/apps/agents/my-app/ag-ui/`,
+            endpoint: `${SERVER}/api/v1/agents/agents/my-app/ag-ui/`,
             agentId: 'my-app',
             authToken: 'tok',
             configEndpoint: `${SERVER}/api/v1/configure`,
             enableConfigQuery: true,
-            uiSocket: `${SERVER.replace(/^http/, 'ws')}/api/v1/apps/ui`,
-            appSessions: `${SERVER}/api/v1/apps/sessions`,
+            uiSocket: `${SERVER.replace(/^http/, 'ws')}/api/v1/agents/ui`,
+            agentSessions: `${SERVER}/api/v1/agents/01M8TC4K0Q6V0Z3S7F6YQ4W1AH/sessions`,
             ...extra,
           }}
           useStore={false}
@@ -109,17 +109,17 @@ async function mount(extra: Partial<ProtocolConfig>) {
 
 const paths = () => opened.map(url => new URL(url).pathname);
 
-describe('a chat held to the application’s own routes', () => {
+describe('a chat held to the agent’s own routes', () => {
   it('opens neither the monitoring stream nor the sandbox socket', async () => {
     const unmount = await mount({ ownRoutesOnly: true });
     expect(paths()).not.toContain('/api/v1/tool-approvals/ws');
     expect(paths()).not.toContain('/api/v1/configure/sandbox/ws');
     // Nor the platform's approvals at ai-agents: its token is not one
-    // ai-agents takes (a 403 for a visitor's, 14 November 2026).
+    // ai-agents takes (a 403 for a visitor's).
     expect(paths()).not.toContain('/api/ai-agents/v1/ws');
     // Before a run it opens nothing on the runtime: the ui socket waits for
     // the run's session — opened as the adapter connected, the runtime
-    // refused it ("No session … is held here", 14 November 2026).
+    // refused it ("No session … is held here").
     const onRuntime = opened
       .map(url => new URL(url))
       .filter(url => url.host === new URL(SERVER).host)

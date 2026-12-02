@@ -1,10 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's computer, shown where the person is.
+"""An agent's computer, shown where the person is.
 
-Under ``/api/v1/apps/agents/{agent}/computer``, for the agent the platform
-made for an application:
+Under ``/api/v1/agents/agents/{agent}/computer``, for the agent the platform
+made for an agent:
 
 - ``GET``: its parts — browse, files, shell, each on or off — whether it has
   started, who has taken it over, and the origin its files are served from
@@ -29,7 +29,7 @@ made for an application:
 A Preview's computer is shown to whoever talks to it — the person who
 opened a session on the agent — or the machine itself. A deployment's,
 shared by everyone who opens it, is shown to its owner and the editors of
-its application only, never to the people it acts for (decided 2026-10-06):
+its agent only, never to the people it acts for:
 ai-agents decides, asked with the caller's own token
 (`opening.ensure_may_see_computer`).
 """
@@ -45,15 +45,15 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from agent_runtimes.apps.browser import (
+from agent_runtimes.agents.browser import (
     KEYS,
     Browser,
     browser_of,
     browser_running,
     find_browser,
 )
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.computer import (
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.computer import (
     ComputerRefused,
     ensure_holder,
     hand_back,
@@ -67,9 +67,9 @@ from agent_runtimes.apps.computer import (
     started,
     take_over,
 )
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
-router = APIRouter(prefix="/apps/agents/{agent}/computer", tags=["apps"])
+router = APIRouter(prefix="/agents/agents/{agent}/computer", tags=["agentspecs"])
 
 
 class RunRequest(BaseModel):
@@ -136,10 +136,10 @@ def download_headers(path: str) -> Dict[str, str]:
 def served_from() -> str:
     """Where a file of this computer is served from.
 
-    A hosted application hands a person files — a download it wrote, an
+    A hosted agent hands a person files — a download it wrote, an
     upload read back — and the runtime serves them. The runtimes' host is
     *every* runtime's, so a file served there is same-origin with all of
-    them. `DATALAYER_USER_APPS_URL` names a host kept for what applications
+    them. `DATALAYER_USER_APPS_URL` names a host kept for what agents
     serve, in front of the same route on the same runtime: the operator puts
     it on the runtime's ingress and in its environment, and this says it, so
     the page builds its file links on that origin instead.
@@ -155,11 +155,11 @@ def _refused(refused: ComputerRefused) -> HTTPException:
     return HTTPException(status_code=refused.status, detail=refused.reason)
 
 
-async def _computer(agent: str, request: Request) -> Tuple[AppSpec, Caller]:
-    """The application an agent runs, and a caller who may see its computer."""
-    from agent_runtimes.apps import sessions
-    from agent_runtimes.apps.principal import deployment_of
-    from agent_runtimes.routes.apps import _authorize
+async def _computer(agent: str, request: Request) -> Tuple[AgentSpec, Caller]:
+    """The agent an agent runs, and a caller who may see its computer."""
+    from agent_runtimes.agents import sessions
+    from agent_runtimes.agents.principal import deployment_of
+    from agent_runtimes.routes.agentspecs import _authorize
 
     try:
         app, instance = sessions.agent_app(agent)
@@ -168,8 +168,8 @@ async def _computer(agent: str, request: Request) -> Tuple[AppSpec, Caller]:
     caller = (await _authorize(request, False, app)).caller
     deployment = deployment_of(instance)
     if deployment:
-        from agent_runtimes.apps.callers import bearer_of
-        from agent_runtimes.apps.opening import NotLetIn, ensure_may_see_computer
+        from agent_runtimes.agents.callers import bearer_of
+        from agent_runtimes.agents.opening import NotLetIn, ensure_may_see_computer
 
         try:
             await ensure_may_see_computer(
@@ -198,8 +198,8 @@ async def _computer(agent: str, request: Request) -> Tuple[AppSpec, Caller]:
     return app, caller
 
 
-def _with_computer(app: AppSpec) -> None:
-    """Refuse an application none of whose parts is on."""
+def _with_computer(app: AgentSpec) -> None:
+    """Refuse an agent none of whose parts is on."""
     if not has_computer(app):
         raise HTTPException(
             status_code=409,
@@ -214,7 +214,7 @@ async def describe(agent: str, request: Request) -> Dict[str, Any]:
     holder = holder_of(agent)
     return {
         "agent": agent,
-        "app": app.id,
+        "agentspec": app.id,
         "parts": parts_on(app),
         # Whether a browser is installed where its agent runs, and the page
         # it has open: its browser starts on its first page.
@@ -326,8 +326,8 @@ async def give_back(agent: str, request: Request) -> Dict[str, Any]:
 # --- its browser ----------------------------------------------------------------------
 
 
-def _with_browser(app: AppSpec) -> None:
-    """Refuse an application whose computer does not browse."""
+def _with_browser(app: AgentSpec) -> None:
+    """Refuse an agent whose computer does not browse."""
     if not parts_on(app)["browse"]:
         raise HTTPException(
             status_code=409, detail=f"{app.name} does not browse: browse is off."

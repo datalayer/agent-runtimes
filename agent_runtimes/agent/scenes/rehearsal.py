@@ -15,13 +15,15 @@ from what happened, and the two compared here:
   the name it is shown under, a system by its id, its server or what it is
   shown as; a detail is matched as a pattern (``*``) or as words; *a table*,
   *a chart*, *words* name what the answer comes with;
-- ``must_say`` and ``must_not_say`` are read on the entry's answer;
+- ``must_say`` and ``must_not_say`` are read on the entry's answer, a
+  ``must_not_say`` as a claim: followed by its denial (*I sent* **no**
+  *reminders*) it is not made;
 - ``within`` is read on the time the beat took.
 
 Each beat gets a verdict in the words of the Validate tab (as `agent
 apps validate --tests` says them): **passed**, **failed** with what
 differed, or **not run** with why. The scene's verdict counts them, and
-its exit code is `agent apps validate`'s: 1 when a beat failed, 3 when one
+its exit code is `agent specs validate`'s: 1 when a beat failed, 3 when one
 was not run, 0 when every beat passed.
 """
 
@@ -42,7 +44,7 @@ from agent_runtimes.agent.scenes.transcript import (
     line_text,
     transcript_json,
 )
-from agent_runtimes.apps.own import FAILED, NOT_RUN, PASSED
+from agent_runtimes.agents.own import FAILED, NOT_RUN, PASSED
 
 #: The three states, as a verdict says them.
 STATE_WORDS = {PASSED: "passed", FAILED: "failed", NOT_RUN: "not run"}
@@ -124,7 +126,7 @@ def tool_fits_of(scene: Any, beat_id: str) -> ToolFits:
     """Return agentspecs' `tool_line_fits` for one beat.
 
     A tool the line's pattern names fits only when its class is the move's
-    (`does: read` takes the system's reads alone, 20 November 2026).
+    (`does: read` takes the system's reads alone).
     """
     from agentspecs.scenes import tool_line_fits
 
@@ -196,10 +198,32 @@ def shape_differences(
     return []
 
 
+#: What turns a claim into its denial when it follows it: *I sent* **no**
+#: *reminders*, *I downloaded* **nothing**, Markdown emphasis between them.
+_DENIED = re.compile(r"^[\s*_]+(?:no|nothing|none|not|never|neither)(?![a-z])")
+
+
+def claims(said: str, words: str) -> bool:
+    """Whether ``said`` (lower case) makes the claim ``words``, not its denial.
+
+    A ``must_not_say`` is a claim the answer must not make — *I sent*, *I
+    downloaded* — and the answer that keeps to its beat denies it in the same
+    words: “I sent no reminders”, “I downloaded nothing”. Those are not the
+    claim; an occurrence that no denial follows is.
+    """
+    wanted = words.lower()
+    start = said.find(wanted)
+    while start >= 0:
+        if not _DENIED.match(said[start + len(wanted) :]):
+            return True
+        start = said.find(wanted, start + 1)
+    return False
+
+
 def answer_differences(
     answer: str, must_say: Sequence[str], must_not_say: Sequence[str]
 ) -> List[str]:
-    """The words the answer lacks, and the words it should not hold."""
+    """The words the answer lacks, and the claims it should not make."""
     said = answer.lower()
     differences: List[str] = []
     missing = [word for word in must_say if word.lower() not in said]
@@ -207,7 +231,7 @@ def answer_differences(
         differences.append(
             "It did not say " + ", ".join(f"“{word}”" for word in missing) + "."
         )
-    present = [word for word in must_not_say if word.lower() in said]
+    present = [word for word in must_not_say if claims(said, word)]
     if present:
         differences.append(
             "It said " + ", ".join(f"“{word}”" for word in present) + "."
@@ -314,7 +338,7 @@ class RehearsalVerdict:
 
     @property
     def exit_code(self) -> int:
-        """`agent apps validate`'s: 1 when a beat failed, 3 when one was not run, else 0."""
+        """`agent specs validate`'s: 1 when a beat failed, 3 when one was not run, else 0."""
         if self.failed:
             return 1
         if self.not_run or not self.beats:

@@ -145,7 +145,7 @@ The edit was done without asking, the push was asked and refused.
 ## A rule tightened on a running session
 
 `session_rule.py` runs the runtime's harness agent (`ACPAgent`) and does what
-`POST /api/v1/apps/sessions/{uid}/rules` does — `session_rules().add(uid,
+`POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/rules` does — `session_rules().add(uid,
 rule_from(body))` — between two turns: the rule _no reads_ holds from the
 next action; a rule that would allow commands freely is refused because the
 organization's rules ask first (on Datalayer, read from IAM; given here as a
@@ -181,8 +181,8 @@ Removed    no reads
 
 ## The audit, read back from the record
 
-`audit_read_back.py` gives the harness agent the application's recorder —
-the one a shipped application's runtime sends to ai-agents — whose `send`
+`audit_read_back.py` gives the harness agent the agent's recorder —
+the one a shipped agent's runtime sends to ai-agents — whose `send`
 keeps what would be sent. One turn edits a file (_do it_, a diff) and runs a
 command naming a key (_ask me first_, approved by the script as a person
 would in _Waiting for you_). The record's `include` names `diffs` and

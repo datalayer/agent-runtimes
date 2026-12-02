@@ -15,12 +15,12 @@ An agentspec says what runs and hosts it on the line after its `harness`
 (see [Agentspecs](../agentspecs#harness-and-runtime-engine)). An agent meant
 for AgentCore says `runtime_engine: agentcore` and keeps the `pydantic-ai`
 harness: AgentCore runs it through the agent-runtimes server. The catalogue's
-AgentCore agent is `worker-steward-aws`, the Cloud Steward, which
+AgentCore agent is `steward-aws`, Clouder, which
 reads an AWS account's cost recommendations with a read-only role.
 
 ```yaml
-# agentspecs/agents/worker-steward-aws.yaml
-id: worker-steward-aws
+# agentspecs/agents/steward-aws.yaml
+id: steward-aws
 protocol: ag-ui
 harness: pydantic-ai
 runtime_engine: agentcore
@@ -28,7 +28,7 @@ runtime_engine: agentcore
 
 The spec's engine is the default: on Datalayer, "Where it runs" offers
 Datalayer, Kagent and AWS AgentCore when an agent is launched or an
-application deployed, starts on the spec's engine, and sends the one chosen
+agent deployed, starts on the spec's engine, and sends the one chosen
 with the launch (`runtime_engine`). AWS AgentCore needs an organization with
 its AWS connection (Settings → AWS AgentCore on Datalayer); a launch without
 one is refused in a sentence naming the organization.
@@ -36,7 +36,7 @@ one is refused in a sentence naming the organization.
 ## The server: `serve --target agentcore`
 
 ```bash
-AGENT_SPEC_ID=worker-steward-aws agent-runtimes serve --target agentcore
+AGENT_SPEC_ID=steward-aws agent-runtimes serve local: --target agentcore
 ```
 
 The server listens on every interface, on 8080 unless `AGENTCORE_PORT` says

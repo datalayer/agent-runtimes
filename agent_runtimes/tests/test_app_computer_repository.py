@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The repository an application is lent, as its workspace holds it now.
+"""The repository an agent is lent, as its workspace holds it now.
 
-``GET /api/v1/apps/agents/{agent}/computer/repository`` says the lent
+``GET /api/v1/agents/agents/{agent}/computer/repository`` says the lent
 repository's URL and pinned revision, the workspace's HEAD and the lines of
 ``git status --porcelain`` — never a file's contents — to whoever may see the
-application's computer: a deployment's owner and its application's editors,
+agent's computer: a deployment's owner and its agent's editors,
 as ai-agents answers; nobody it acts for. What a nightly rehearsal reads to
 know that the coding agent left the repository as it was lent.
 """
@@ -18,10 +18,10 @@ from typing import Iterator, List
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import opening, sessions
-from agent_runtimes.apps.callers import Caller
+from agent_runtimes.agents import opening, sessions
+from agent_runtimes.agents.callers import Caller
 from agent_runtimes.routes import agents
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.routes import agentspecs as routes
 
 URL = "https://github.com/datalayer/jupyter-kernel-client"
 
@@ -29,7 +29,7 @@ URL = "https://github.com/datalayer/jupyter-kernel-client"
 class Verifier:
     """Each token is the person it names."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         return Caller(kind="person", uid=token)
 
 
@@ -58,11 +58,11 @@ def _spec(revision: str, repository: bool = True) -> dict:
     if repository:
         computer["repository"] = {"url": URL, "revision": revision}
     return {
-        "schema": "agent.app/v1",
+        "schema": "agent/v1",
         "id": "code-explainer",
         "name": "Code Explainer",
         "kind": "chat",
-        "agent": "cog-crawler:0.0.1",
+        "extends": "crawler:0.0.1",
         "permissions": {"computer": computer},
     }
 
@@ -72,12 +72,12 @@ def lent(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     revision = _git(workspace, "rev-parse", "HEAD")
     monkeypatch.setattr(routes, "VERIFIER", Verifier())
     agents._agentspecs["code-explainer"] = {
-        "app_spec": _spec(revision),
-        "app_instance": {"deployment_uid": "dep-ce", "app_uid": "app-ce"},
+        "agentspec": _spec(revision),
+        "agentspec_instance": {"deployment_uid": "dep-ce", "agentspec_uid": "app-ce"},
     }
     agents._agentspecs["no-repository"] = {
-        "app_spec": {**_spec(revision, repository=False), "id": "no-repository"},
-        "app_instance": {},
+        "agentspec": {**_spec(revision, repository=False), "id": "no-repository"},
+        "agentspec_instance": {},
     }
     yield revision
     for agent_id in ("code-explainer", "no-repository"):
@@ -91,7 +91,7 @@ def _client(host: str) -> TestClient:
     return TestClient(create_app(), client=(host, 50000))
 
 
-ROUTE = "/api/v1/apps/agents/code-explainer/computer/repository"
+ROUTE = "/api/v1/agents/agents/code-explainer/computer/repository"
 
 
 def test_it_says_the_lent_repository_as_the_workspace_holds_it(
@@ -130,7 +130,7 @@ def test_a_head_moved_away_from_the_pinned_revision_is_said(
 
 def test_an_application_lent_no_repository_says_so(lent: str) -> None:
     with _client("127.0.0.1") as local:
-        refused = local.get("/api/v1/apps/agents/no-repository/computer/repository")
+        refused = local.get("/api/v1/agents/agents/no-repository/computer/repository")
     assert refused.status_code == 404
     assert "lent no repository" in refused.json()["detail"]
 

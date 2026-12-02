@@ -4,16 +4,16 @@
  */
 
 /**
- * A deployment's page asks its runtime nothing but the application's own
- * routes (the release gates, decided 14 October 2026).
+ * A deployment's page asks its runtime nothing but the agent's own
+ * routes.
  *
- * Round 19 (94c9586c) told the chat (`ownRoutesOnly`): Stop is the
- * session's, no monitoring stream, no sandbox socket, no model switch. What
- * was left asked three routes such a runtime answers 404: the agent's status
- * (`GET /runtime/status`) and its deletion (`DELETE /agents/{id}`) in the
- * page's launch code, and the runtime's model catalogue (`GET
- * /configure/models`) in its chat. With the same flag, none is asked; a
- * Preview, on its Maker's runtime, still asks them.
+ * The chat is told (`ownRoutesOnly`): Stop is the session's, no monitoring
+ * stream, no sandbox socket, no model switch. With the same flag, the page
+ * asks none of the three routes such a runtime answers 404: the agent's
+ * status (`GET /runtime/status`) and its deletion (`DELETE /agents/{id}`) in
+ * the page's launch code, and the runtime's model catalogue (`GET
+ * /configure/models`) in its chat; a Preview, on its Maker's runtime, still
+ * asks them.
  */
 
 import { readFileSync } from 'node:fs';
@@ -64,9 +64,9 @@ import {
 } from '../ownRoutes';
 import { createServiceManagerFromAgentSandbox } from '../useAgentRuntimes';
 
-const RUNTIME = 'https://r1.example/agent-runtimes/pool/01rt';
+const RUNTIME = 'https://run1.example/agent-runtimes/pool/01rt';
 
-describe('the routes a page asks besides an application’s own', () => {
+describe('the routes a page asks besides an agent’s own', () => {
   it('are none on a deployment’s runtime', () => {
     expect(runtimeStatusUrl(RUNTIME, 'desk', true)).toBeUndefined();
     expect(agentDeletionUrl(RUNTIME, 'desk', true)).toBeUndefined();
@@ -78,7 +78,7 @@ describe('the routes a page asks besides an application’s own', () => {
       `${RUNTIME}/api/v1/runtime/status?agent_id=a%20b`,
     );
     expect(agentDeletionUrl(RUNTIME, 'a/b', false)).toBe(
-      `${RUNTIME}/api/v1/agents/a%2Fb`,
+      `${RUNTIME}/api/v1/runtime-agents/a%2Fb`,
     );
     expect(runtimeModelsUrl(RUNTIME, 'desk', false)).toBe(
       `${RUNTIME}/api/v1/configure/models?agent_id=desk`,
@@ -86,17 +86,24 @@ describe('the routes a page asks besides an application’s own', () => {
   });
 
   it('a launch for a deployment answers only its own; a Preview’s does not', () => {
-    const appSpec = { id: 'exchange-desk' };
+    const agentspec = { id: 'exchange-desk' };
     expect(
-      launchesOwnRoutesOnly({ appSpec, appUid: '01APP', deploymentUid: 'd-1' }),
+      launchesOwnRoutesOnly({
+        agentspec,
+        agentspecUid: '01APP',
+        deploymentUid: 'd-1',
+      }),
     ).toBe(true);
-    expect(launchesOwnRoutesOnly({ appSpec, appUid: '01APP' })).toBe(false);
+    expect(launchesOwnRoutesOnly({ agentspec, agentspecUid: '01APP' })).toBe(
+      false,
+    );
     expect(launchesOwnRoutesOnly(undefined)).toBe(false);
   });
 });
 
 describe('what a page says of itself to a runtime', () => {
-  const SOCKET = 'wss://r1.example/agent-runtimes/pool/01rt/api/v1/acp/ws/desk';
+  const SOCKET =
+    'wss://run1.example/agent-runtimes/pool/01rt/api/v1/acp/ws/desk';
 
   it('is the token it holds, as a bearer', () => {
     expect(runtimeAuthHeaders('a-token')).toEqual({
@@ -140,7 +147,7 @@ describe('the sandbox of an agent on its runtime', () => {
   });
 
   const info = {
-    baseUrl: 'https://r1.example/jupyter/01rt?token=ingress-token',
+    baseUrl: 'https://run1.example/jupyter/01rt?token=ingress-token',
     agentId: 'desk',
     agentBaseUrl: RUNTIME,
   };
@@ -154,7 +161,7 @@ describe('the sandbox of an agent on its runtime', () => {
     )) as unknown as { serverSettings: { baseUrl: string; token: string } };
     expect(fetched).not.toHaveBeenCalled();
     expect(manager.serverSettings.baseUrl).toBe(
-      'https://r1.example/jupyter/01rt',
+      'https://run1.example/jupyter/01rt',
     );
     expect(manager.serverSettings.token).toBe('ingress-token');
   });
@@ -181,18 +188,18 @@ describe('the page’s launch code and its chat', () => {
     'utf8',
   );
   const chat = readFileSync(
-    join(__dirname, '..', '..', 'apps/plugins/chat/ChatView.tsx'),
+    join(__dirname, '..', '..', 'agents/plugins/chat/ChatView.tsx'),
     'utf8',
   );
 
   it('say the flag once, from the launch, and delete no deployment’s agent', () => {
     expect(hook).toContain(
-      'const ownRoutesOnly = launchesOwnRoutesOnly(appLaunch);',
+      'const ownRoutesOnly = launchesOwnRoutesOnly(agentLaunch);',
     );
     expect(hook).toMatch(
       /const deletion =\s+agentId && agentBaseUrl\s+\? agentDeletionUrl\(agentBaseUrl, agentId, ownRoutesOnly\)\s+: undefined;\s+if \(deletion\) \{/,
     );
-    expect(hook).not.toContain('/api/v1/agents/${');
+    expect(hook).not.toContain('/api/v1/runtime-agents/${');
     expect(hook).not.toContain('/api/v1/runtime/status');
   });
 

@@ -23,7 +23,7 @@ const normalizeBaseUrl = (value?: string): string | undefined => {
 };
 
 const LOCAL_DEFAULT = 'http://localhost:8765';
-const CLOUD_DEFAULT = 'https://r1.datalayer.run';
+const CLOUD_DEFAULT = 'https://run1.datalayer.run';
 
 export function resolveExampleAgentRuntimesUrl(
   target: ExampleRuntimeTarget,
@@ -42,17 +42,10 @@ export function resolveExampleAgentRuntimesUrl(
    * names this machine can be it.
    *
    * `VITE_DATALAYER_AGENT_RUNTIMES_URL` serves both targets, and the
-   * `examples:vite` script sets it to the cloud host by default — so taking
-   * it here unconditionally, which is what this used to do, answered "where
-   * is the local agent-runtimes server?" with `https://r1.datalayer.run`.
-   * The summary then read `Location: local` beside `Agent base URL:
-   * https://r1.datalayer.run`, every agent call was cross-origin, and the
-   * chat failed with a bare "Failed to fetch".
-   *
-   * `main.tsx` already learned this for the Jupyter server URL — see
-   * `isLocalUrl`, whose comment describes the same bug — and the predicate is
-   * shared so the two cannot drift apart again. An override that really is
-   * local (a different port, say) is still honoured.
+   * `examples:vite` script sets it to the cloud host by default, so it is the
+   * local server's URL only when it names this machine. `main.tsx` reads the
+   * Jupyter server URL with the same `isLocalUrl` predicate. An override that
+   * is local (a different port, say) is honoured.
    */
   const localUrl =
     configured && isLocalUrl(configured) ? configured : LOCAL_DEFAULT;
@@ -68,7 +61,7 @@ export function resolveExampleAgentRuntimesUrl(
 
 /**
  * Resolve the base URL used by examples to call the agent-runtimes service.
- * Priority: explicit override -> dedicated env -> legacy base env -> localhost.
+ * Priority: explicit override -> `VITE_DATALAYER_AGENT_RUNTIMES_URL` -> `VITE_DATALAYER_RUNTIMES_URL` -> localhost.
  */
 export function useExampleAgentRuntimesUrl(override?: string): string {
   const target = useRuntimeTargetStore(state => state.target);

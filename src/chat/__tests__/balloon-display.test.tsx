@@ -290,7 +290,7 @@ describe('the words, to a screen reader', () => {
     });
     const drawn = container.querySelector('[data-balloon-current-text]');
     // The whole words as markdown, clipped by the balloon's height: the cut
-    // text flattened tables and lists (the user, 17 November 2026).
+    // text flattened tables and lists.
     expect(drawn?.querySelector('[aria-hidden="true"]')?.textContent).toBe(
       'Ask me for a report, such as revenue or a customer’s balance.',
     );
@@ -505,7 +505,7 @@ describe('the history balloon lists the conversation', () => {
 });
 
 describe('the balloon width', () => {
-  it('is capped by the window, never by the avatar it hangs from (18 November 2026)', () => {
+  it('is capped by the window, never by the avatar it hangs from', () => {
     // Absolute in an avatar's box a few dozen pixels wide: a percentage
     // there squeezed the balloon to a column two words wide.
     expect(balloonSource).not.toContain("maxWidth: '100%'");

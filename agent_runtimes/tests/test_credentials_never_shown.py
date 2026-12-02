@@ -106,7 +106,7 @@ def _clean(text: str) -> None:
         "AWS_SECRET_ACCESS_KEY",
         "ODOO_PASSWORD",
         "GOOGLE_OAUTH_CLIENT_SECRET",
-        "DATALAYER_APP_USER_SECRET_01KDEP",
+        "DATALAYER_AGENT_USER_SECRET_01KDEP",
         "JUPYTER_TOKEN",
         "OPENAI_APIKEY",
     ],
@@ -244,11 +244,11 @@ def test_a_tool_s_error_is_said_with_its_credential_withheld(held: str) -> None:
 def test_every_agent_the_runtime_makes_withholds_credentials_last(
     creation_spy: Dict[str, Any],  # noqa: F811 - the fixture
 ) -> None:
-    """The create route's agent, an application's (the terminal's builder),
+    """The create route's agent, an agent's (the terminal's builder),
     and a subagent: each has the capability once, last."""
-    from agent_runtimes.apps.agent import app_capabilities
-    from agent_runtimes.apps.loading import load_app
-    from agent_runtimes.apps.record import AppRecorder
+    from agent_runtimes.agents.agent import app_capabilities
+    from agent_runtimes.agents.loading import load_agent
+    from agent_runtimes.agents.record import AgentRecorder
     from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
     from agent_runtimes.subagents.capability import _build_subagent_capabilities
     from agent_runtimes.tests.test_agents_create_integration import _DummyRequest
@@ -262,8 +262,8 @@ def test_every_agent_the_runtime_makes_withholds_credentials_last(
     assert isinstance(created[-1], CredentialsWithheldCapability)
     assert sum(isinstance(c, CredentialsWithheldCapability) for c in created) == 1
 
-    app = load_app(APP)
-    built = app_capabilities(app, recorder=AppRecorder(app=app), agent_id="r19")
+    app = load_agent(APP)
+    built = app_capabilities(app, recorder=AgentRecorder(app=app), agent_id="r19")
     assert isinstance(built[-1], CredentialsWithheldCapability)
     assert isinstance(
         _build_subagent_capabilities("test")[-1], CredentialsWithheldCapability
@@ -273,11 +273,11 @@ def test_every_agent_the_runtime_makes_withholds_credentials_last(
 
 
 APP = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "r19-probe",
     "name": "R-19 probe",
     "kind": "chat",
-    "agent": "worker-data-analyst:0.0.1",
+    "extends": "data-analyst:0.0.1",
     "goal": "Answer questions.",
 }
 
@@ -384,7 +384,7 @@ def test_the_config_toolsets_info_withholds_an_argument_whole(
 
 
 def test_the_secrets_given_to_the_runtime_are_held() -> None:
-    from agent_runtimes.apps.host_user import use_user_secret
+    from agent_runtimes.agents.host_user import use_user_secret
     from agent_runtimes.routes.agent_node import set_runtime_credentials
     from agent_runtimes.services.code_sandbox_manager import CodeSandboxManager
 
@@ -394,7 +394,8 @@ def test_the_secrets_given_to_the_runtime_are_held() -> None:
         set_runtime_credentials(given[1], None)
         CodeSandboxManager().configure(
             variant="jupyter-server",
-            jupyter_url=f"http://127.0.0.1:1/?token={given[2]}",
+            jupyter_url="http://127.0.0.1:1/",
+            jupyter_token=given[2],
             env_vars={"R19_SANDBOX_TOKEN": SENTINEL},
         )
         _clean(redact(" ".join(given)))
@@ -411,11 +412,11 @@ def test_the_secrets_given_to_the_runtime_are_held() -> None:
 
 
 def test_the_record_keeps_no_credential_whoever_writes_the_entry(secret: str) -> None:
-    from agent_runtimes.apps.loading import load_app
-    from agent_runtimes.apps.record import AppRecorder
+    from agent_runtimes.agents.loading import load_agent
+    from agent_runtimes.agents.record import AgentRecorder
 
-    recorder = AppRecorder(
-        app=load_app({**APP, "record": {"include": ["actions", "conversations"]}})
+    recorder = AgentRecorder(
+        app=load_agent({**APP, "record": {"include": ["actions", "conversations"]}})
     )
     recorder.start("s-r19")
     recorder.add(
@@ -432,7 +433,7 @@ def test_the_record_keeps_no_credential_whoever_writes_the_entry(secret: str) ->
 def test_a_step_is_shown_with_its_credential_withheld(secret: str) -> None:
     from datetime import datetime, timezone
 
-    from agent_runtimes.apps.session import Step, shown_step
+    from agent_runtimes.agents.session import Step, shown_step
 
     step = Step(
         id="st",
@@ -452,11 +453,11 @@ def test_a_step_is_shown_with_its_credential_withheld(secret: str) -> None:
 
 def test_the_stage_s_span_of_a_tool_call_holds_no_credential(secret: str) -> None:
     from agent_runtimes.agent.scenes.stage import Recording, StageMember, _SpanRecorder
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
     recording = Recording()
     recorder = _SpanRecorder(
-        app=load_app(APP),
+        app=load_agent(APP),
         recording=recording,
         member=StageMember(id="m", name="M"),
         ask_tools=frozenset(),
@@ -473,24 +474,26 @@ def test_the_stage_s_span_of_a_tool_call_holds_no_credential(secret: str) -> Non
 def test_a_turn_that_failed_is_said_without_the_credential(
     secret: str, caplog: pytest.LogCaptureFixture
 ) -> None:
-    from agent_runtimes.apps import sessions
-    from agent_runtimes.apps.callers import Caller
-    from agent_runtimes.apps.loading import load_app
-    from agent_runtimes.apps.record import AppRecorder
-
-    async def nothing(_body: Any = None) -> None:
-        return None
+    from agent_runtimes.agents import sessions
+    from agent_runtimes.agents.callers import Caller
+    from agent_runtimes.agents.loading import load_agent
+    from agent_runtimes.sessions import (
+        MemoryConversationStore,
+        forget_sessions,
+        new_sessions,
+    )
+    from agent_runtimes.utils.ulid import new_ulid
 
     async def turn() -> List[str]:
-        app = load_app(APP)
-        live = sessions.LiveSession(
-            uid="session-r19",
+        app = load_agent(APP)
+        new_sessions("r19-probe", app.id, store=MemoryConversationStore())
+        live = await sessions.new_session(
             agent_id="r19-probe",
             app=app,
             instance={},
             opened_by=Caller(kind="person", uid="ada"),
             acts_as={"kind": "person", "uid": "ada"},
-            recorder=AppRecorder(app=app, send=nothing),
+            uid=new_ulid(),
         )
 
         async def work() -> None:
@@ -498,8 +501,12 @@ def test_a_turn_that_failed_is_said_without_the_credential(
 
         return [chunk async for chunk in live._start_turn(work, wraps_run=True)]
 
-    with caplog.at_level(logging.ERROR):
-        streamed = "".join(asyncio.run(turn()))
+    try:
+        with caplog.at_level(logging.ERROR):
+            streamed = "".join(asyncio.run(turn()))
+    finally:
+        forget_sessions("r19-probe")
+        sessions.forget_sessions()
     assert "RUN_ERROR" in streamed and "The turn failed: Spacer said 401" in streamed
     _clean(streamed)
     _clean(caplog.text)

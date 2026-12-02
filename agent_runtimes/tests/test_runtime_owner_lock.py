@@ -3,15 +3,15 @@
 
 """The lock on a runtime's own routes, and what it says of its sandbox to whom.
 
-Every route of the runtime that is not public, an application's own or
+Every route of the runtime that is not public, an agent's own or
 self-proving answers a caller that proved the runtime is theirs
 (`callers.proves_the_runtime`): the runtime's own token or its owner's
 Datalayer token, from the machine itself as from anywhere else, but for the
-few routes a skill's script calls from the sandbox. `apps.visitors.OwnersOnly` holds them to it,
+few routes a skill's script calls from the sandbox. `agents.anonymous_shared.OwnersOnly` holds them to it,
 served and logged in ``log`` mode, refused in ``enforce`` mode; and the
 sandbox's own credentials are said to such a caller alone.
 
-The first tests hold every route of the application to its class: a route
+The first tests hold every route of the agent to its class: a route
 added tomorrow is the owner's unless it is listed here as well as there, so
 none ships open by accident.
 """
@@ -25,8 +25,9 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient, WebSocketDenialResponse
 
-from agent_runtimes.apps import callers, visitors
-from agent_runtimes.apps.callers import Caller, CallerRefused
+from agent_runtimes.agents import anonymous_shared, callers
+from agent_runtimes.agents.callers import Caller, CallerRefused
+from agent_runtimes.utils.ulid import new_ulid
 
 OUTSIDE = ("203.0.113.9", 40000)
 LOOPBACK = ("127.0.0.1", 40001)
@@ -38,15 +39,15 @@ OWNER = "01OWNER"
 TOKENS: dict[str, Any] = {
     "owner-token": Caller(kind="person", uid=OWNER),
     "another-token": Caller(kind="person", uid="01SOMEBODYELSE"),
-    "principal-token": Caller(kind="principal", uid="01AGENT", app_uid="app"),
-    "embed-token": Caller(kind="embed", uid="01EMBED", app_uid="app"),
+    "principal-token": Caller(kind="principal", uid="01AGENT", agentspec_uid="app"),
+    "embed-token": Caller(kind="embed", uid="01EMBED", agentspec_uid="app"),
     "host-token": Caller(kind="host", uid="01LINKED", deployment_uid="dep"),
-    "visitor-token": Caller(kind="visitor", uid="visitor-1", app_uid="example"),
+    "visitor-token": Caller(kind="visitor", uid="visitor-1", agentspec_uid="example"),
     "expired-token": CallerRefused(401, "The token has expired."),
     "iam-is-down": CallerRefused(503, "The platform could not be reached."),
 }
 
-#: Answered with no credential: what `visitors.PUBLIC_ROUTES` lists, said again.
+#: Answered with no credential: what `anonymous_shared.PUBLIC_ROUTES` lists, said again.
 PUBLIC = {
     ("GET", "/health"),
     ("GET", "/health/live"),
@@ -55,20 +56,20 @@ PUBLIC = {
     ("GET", "/agent"),
     ("GET", "/static/{path:path}"),
     ("GET", "/html/{path:path}"),
-    ("GET", "/api/v1/apps/{app_id}/plugins/state"),
-    ("GET", "/api/v1/apps/{app_id}/plugins/frontend-extensions"),
-    ("GET", "/api/v1/apps/{app_id}/events/stream"),
-    ("GET", "/api/v1/apps/{app_id}/reactor-extensions/{extension}/{asset_path:path}"),
+    ("GET", "/api/v1/agents/{app_id}/plugins/state"),
+    ("GET", "/api/v1/agents/{app_id}/plugins/frontend-extensions"),
+    ("GET", "/api/v1/agents/{app_id}/events/stream"),
+    ("GET", "/api/v1/agents/{app_id}/reactor-extensions/{extension}/{asset_path:path}"),
 }
 
-#: Self-proving: what `visitors.OWN_PROOF_ROUTES` lists, said again.
+#: Self-proving: what `anonymous_shared.OWN_PROOF_ROUTES` lists, said again.
 OWN_PROOF = {
     ("POST", "/api/v1/agent/handoff/exchange"),
     ("GET", "/api/v1/mcp/auth/callback"),
     ("POST", "/api/v1/identity/oauth/token"),
     ("POST", "/api/v1/identity/oauth/userinfo"),
-    ("GET", "/api/v1/agents/{agent_id}/webhook"),
-    ("POST", "/api/v1/agents/{agent_id}/webhook"),
+    ("GET", "/api/v1/runtime-agents/{agent_id}/webhook"),
+    ("POST", "/api/v1/runtime-agents/{agent_id}/webhook"),
     ("GET", "/ate/wakeup"),
     ("GET", "/ate/identity"),
     ("GET", "/ping"),
@@ -76,82 +77,85 @@ OWN_PROOF = {
     ("WS", "/ws"),
 }
 
-#: The application routes, each of which verifies its caller itself
-#: (`routes.apps._authorize`). A route added to the application is added here.
-APPLICATION = {
-    ("DELETE", "/api/v1/apps/a2a"),
-    ("DELETE", "/api/v1/apps/memories/{app}"),
-    ("DELETE", "/api/v1/apps/memories/{app}/{memory_id}"),
-    ("DELETE", "/api/v1/apps/sessions/{uid}"),
-    ("DELETE", "/api/v1/apps/sessions/{uid}/rules/{name}"),
-    ("GET", "/api/v1/apps"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/browser"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/browser/screenshot"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/file"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/files"),
-    ("GET", "/api/v1/apps/agents/{agent}/computer/repository"),
-    ("GET", "/api/v1/apps/agents/{agent}/deployment"),
-    ("GET", "/api/v1/apps/agents/{agent}/equipment"),
-    ("GET", "/api/v1/apps/current"),
-    ("GET", "/api/v1/apps/files/{scope}/{ref}"),
-    ("GET", "/api/v1/apps/memories/{app}"),
-    ("GET", "/api/v1/apps/sessions"),
-    ("GET", "/api/v1/apps/sessions/{uid}"),
-    ("GET", "/api/v1/apps/sessions/{uid}/export"),
-    ("GET", "/api/v1/apps/sessions/{uid}/messages"),
-    ("GET", "/api/v1/apps/sessions/{uid}/rules"),
-    ("GET", "/api/v1/apps/sessions/{uid}/switches"),
-    ("PATCH", "/api/v1/apps/memories/{app}/{memory_id}"),
-    ("POST", "/api/v1/apps/agents/{agent}/ag-ui/"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/click"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/key"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/open"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/scroll"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/browser/type"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/hand-back"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/run"),
-    ("POST", "/api/v1/apps/agents/{agent}/computer/take-over"),
-    ("POST", "/api/v1/apps/agents/{agent}/files"),
-    ("POST", "/api/v1/apps/build"),
-    ("POST", "/api/v1/apps/configure"),
-    ("POST", "/api/v1/apps/decide"),
-    ("POST", "/api/v1/apps/eject"),
-    ("POST", "/api/v1/apps/feedback"),
-    ("POST", "/api/v1/apps/owner-secrets"),
-    ("POST", "/api/v1/apps/principal"),
-    ("POST", "/api/v1/apps/sessions"),
-    ("POST", "/api/v1/apps/sessions/import"),
-    ("POST", "/api/v1/apps/sessions/logout"),
-    ("POST", "/api/v1/apps/sessions/{uid}/agent"),
-    ("POST", "/api/v1/apps/sessions/{uid}/audio"),
-    ("POST", "/api/v1/apps/sessions/{uid}/clone"),
-    ("POST", "/api/v1/apps/sessions/{uid}/end"),
-    ("POST", "/api/v1/apps/sessions/{uid}/interrupt"),
-    ("POST", "/api/v1/apps/sessions/{uid}/messages"),
-    ("POST", "/api/v1/apps/sessions/{uid}/page"),
-    ("POST", "/api/v1/apps/sessions/{uid}/press"),
-    ("POST", "/api/v1/apps/sessions/{uid}/resume"),
-    ("POST", "/api/v1/apps/sessions/{uid}/rules"),
-    ("POST", "/api/v1/apps/sessions/{uid}/stop"),
-    ("POST", "/api/v1/apps/sessions/{uid}/window"),
-    ("POST", "/api/v1/apps/visitors/agent"),
-    ("PUT", "/api/v1/apps/a2a"),
-    ("PUT", "/api/v1/apps/pod-secret"),
-    ("PUT", "/api/v1/apps/runtime-proof"),
-    ("PUT", "/api/v1/apps/sessions/{uid}/archived"),
-    ("PUT", "/api/v1/apps/sessions/{uid}/settings"),
-    ("PUT", "/api/v1/apps/sessions/{uid}/switches"),
-    ("PUT", "/api/v1/apps/sessions/{uid}/title"),
-    ("WS", "/api/v1/apps/ui"),
+#: The agent routes, each of which verifies its caller itself
+#: (`routes.agentspecs._authorize`). A route added to the agent is added here.
+AGENT_ROUTES = {
+    ("DELETE", "/api/v1/agents/a2a"),
+    ("DELETE", "/api/v1/agents/memories/{app}"),
+    ("DELETE", "/api/v1/agents/memories/{app}/{memory_id}"),
+    ("DELETE", "/api/v1/agents/{agent_uid}/sessions/{session_uid}"),
+    ("DELETE", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules/{name}"),
+    ("GET", "/api/v1/agents"),
+    ("GET", "/api/v1/agents/agents/{agent}/computer"),
+    ("GET", "/api/v1/agents/agents/{agent}/computer/browser"),
+    ("GET", "/api/v1/agents/agents/{agent}/computer/browser/screenshot"),
+    ("GET", "/api/v1/agents/agents/{agent}/computer/file"),
+    ("GET", "/api/v1/agents/agents/{agent}/computer/files"),
+    ("GET", "/api/v1/agents/agents/{agent}/computer/repository"),
+    ("GET", "/api/v1/agents/agents/{agent}/deployment"),
+    ("GET", "/api/v1/agents/agents/{agent}/equipment"),
+    ("GET", "/api/v1/agents/current"),
+    ("GET", "/api/v1/agents/files/{scope}/{ref}"),
+    ("GET", "/api/v1/agents/memories/{app}"),
+    ("GET", "/api/v1/agents/{agent_uid}/conversations"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules"),
+    ("GET", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/switches"),
+    ("PATCH", "/api/v1/agents/memories/{app}/{memory_id}"),
+    ("POST", "/api/v1/agents/agents/{agent}/ag-ui/"),
+    ("POST", "/api/v1/agents/agents/{agent}/computer/browser/click"),
+    ("POST", "/api/v1/agents/agents/{agent}/computer/browser/key"),
+    ("POST", "/api/v1/agents/agents/{agent}/computer/browser/open"),
+    ("POST", "/api/v1/agents/agents/{agent}/computer/browser/scroll"),
+    ("POST", "/api/v1/agents/agents/{agent}/computer/browser/type"),
+    ("POST", "/api/v1/agents/agents/{agent}/computer/hand-back"),
+    ("POST", "/api/v1/agents/agents/{agent}/computer/run"),
+    ("POST", "/api/v1/agents/agents/{agent}/computer/take-over"),
+    ("POST", "/api/v1/agents/agents/{agent}/files"),
+    ("POST", "/api/v1/agents/build"),
+    ("POST", "/api/v1/agents/configure"),
+    ("POST", "/api/v1/agents/decide"),
+    ("POST", "/api/v1/agents/eject"),
+    ("POST", "/api/v1/agents/feedback"),
+    ("POST", "/api/v1/agents/owner-secrets"),
+    ("POST", "/api/v1/agents/principal"),
+    ("POST", "/api/v1/agents/visitors/agent"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/logout"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/agent"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/audio"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/fork"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/interrupt"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/page"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/press"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/resume"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/rules"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/stop"),
+    ("POST", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/window"),
+    ("PUT", "/api/v1/agents/a2a"),
+    ("PUT", "/api/v1/agents/pod-secret"),
+    ("PUT", "/api/v1/agents/runtime-proof"),
+    ("PUT", "/api/v1/agents/{agent_uid}/conversations"),
+    ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}"),
+    ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation"),
+    ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/settings"),
+    ("PUT", "/api/v1/agents/{agent_uid}/sessions/{session_uid}/switches"),
+    ("WS", "/api/v1/agents/ui"),
 }
+
+#: An agent's sessions, as a caller names them: under the agent's ULID.
+SESSIONS = f"/api/v1/agents/{new_ulid()}/sessions"
 
 #: Routes of the owner that this file names, so that the class is not empty by mistake.
 SOME_OF_THE_OWNERS = {
-    ("GET", "/api/v1/agents"),
-    ("POST", "/api/v1/agents"),
-    ("POST", "/api/v1/agents/configure-from-spec"),
-    ("DELETE", "/api/v1/agents/{agent_id:path}"),
+    ("GET", "/api/v1/runtime-agents"),
+    ("POST", "/api/v1/runtime-agents"),
+    ("POST", "/api/v1/runtime-agents/configure-from-spec"),
+    ("DELETE", "/api/v1/runtime-agents/{agent_id:path}"),
     ("GET", "/api/v1/configure"),
     ("GET", "/api/v1/configure/models"),
     ("PUT", "/api/v1/configure/inference/provider"),
@@ -160,8 +164,8 @@ SOME_OF_THE_OWNERS = {
     ("POST", "/api/v1/mcp/servers/catalog/{server_name}/enable"),
     ("GET", "/api/v1/history"),
     ("DELETE", "/api/v1/history"),
-    ("GET", "/api/v1/agents/{agent_id}/memory"),
-    ("POST", "/api/v1/agents/{agent_id}/checkpoints/{checkpoint_id}/rewind"),
+    ("GET", "/api/v1/runtime-agents/{agent_id}/memory"),
+    ("POST", "/api/v1/runtime-agents/{agent_id}/checkpoints/{checkpoint_id}/rewind"),
     ("POST", "/api/v1/vercel-ai/{agent_id:path}"),
     ("POST", "/api/v1/vercel-ai/terminate"),
     ("GET", "/api/v1/runtime/status"),
@@ -185,7 +189,7 @@ class _Verifier:
     def __init__(self) -> None:
         self.asked: list[str] = []
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         self.asked.append(token)
         said = TOKENS.get(
             token, CallerRefused(401, "The platform does not accept this token.")
@@ -221,15 +225,15 @@ def _app(monkeypatch: pytest.MonkeyPatch, mode: str | None) -> Any:
     from agent_runtimes.app import create_app
 
     if mode is None:
-        monkeypatch.delenv(visitors.ACCESS_MODE_ENV, raising=False)
+        monkeypatch.delenv(anonymous_shared.ACCESS_MODE_ENV, raising=False)
     else:
-        monkeypatch.setenv(visitors.ACCESS_MODE_ENV, mode)
+        monkeypatch.setenv(anonymous_shared.ACCESS_MODE_ENV, mode)
     return create_app()
 
 
 @pytest.fixture(scope="module")
 def apps() -> dict[str, Any]:
-    """The application in each mode, made once: the mode is read when it starts."""
+    """The agent in each mode, made once: the mode is read when it starts."""
     patch = pytest.MonkeyPatch()
     made = {"log": _app(patch, None), "enforce": _app(patch, "enforce")}
     patch.undo()
@@ -250,10 +254,10 @@ def a_runtime_of_the_owner(monkeypatch: pytest.MonkeyPatch) -> _Verifier:
     monkeypatch.setenv("DATALAYER_USER_UID", OWNER)
     monkeypatch.delenv("DATALAYER_USER_TOKEN", raising=False)
     monkeypatch.setitem(offered._given, "token", None)
-    monkeypatch.delenv(visitors.VISITORS_ENV, raising=False)
+    monkeypatch.delenv(anonymous_shared.ANONYMOUS_SHARED_ENV, raising=False)
     callers.forget_proofs()
     callers.forget_reservation_owner()
-    visitors._ACCESS_LOGGED.clear()
+    anonymous_shared._ACCESS_LOGGED.clear()
     return verifier
 
 
@@ -267,12 +271,12 @@ def _bearer(token: str) -> dict[str, str]:
 
 def _classes(app: Any) -> dict[str, set[tuple[str, str]]]:
     found: dict[str, set[tuple[str, str]]] = {}
-    for method, template in visitors.route_templates(app):
+    for method, template in anonymous_shared.route_templates(app):
         if method in ("HEAD", "OPTIONS"):
             continue
-        found.setdefault(visitors.route_class(method, _path_of(template)), set()).add(
-            (method, template)
-        )
+        found.setdefault(
+            anonymous_shared.route_class(method, _path_of(template)), set()
+        ).add((method, template))
     return found
 
 
@@ -280,15 +284,15 @@ def _classes(app: Any) -> dict[str, set[tuple[str, str]]]:
 
 
 def test_the_declared_lists_are_these_and_no_others() -> None:
-    assert set(visitors.PUBLIC_ROUTES) == PUBLIC
-    assert set(visitors.OWN_PROOF_ROUTES) == OWN_PROOF
+    assert set(anonymous_shared.PUBLIC_ROUTES) == PUBLIC
+    assert set(anonymous_shared.OWN_PROOF_ROUTES) == OWN_PROOF
 
 
 def test_every_route_of_the_application_is_the_owners_unless_it_is_listed(
     apps: dict[str, Any],
 ) -> None:
     classes = _classes(apps["log"])
-    assert set(classes) == {"public", "own-proof", "application", "owner"}
+    assert set(classes) == {"public", "own-proof", "agent", "owner"}
     # The pages are routes of their own under the static mounts, which say
     # them all; they are routes only where the frontend was built.
     built = {
@@ -308,7 +312,7 @@ def test_every_route_of_the_application_is_the_owners_unless_it_is_listed(
     assert classes["own-proof"] == {
         route for route in OWN_PROOF if route[1].startswith("/api/")
     }
-    assert classes["application"] == APPLICATION
+    assert classes["agent"] == AGENT_ROUTES
     assert SOME_OF_THE_OWNERS <= classes["owner"]
     assert len(classes["owner"]) > 150
 
@@ -316,7 +320,7 @@ def test_every_route_of_the_application_is_the_owners_unless_it_is_listed(
 def test_a_route_nobody_listed_is_the_owners() -> None:
     for method, path in (
         ("GET", "/api/v1/something/new"),
-        ("POST", "/api/v1/agents/a/b/c"),
+        ("POST", "/api/v1/runtime-agents/a/b/c"),
         ("GET", "/health/new"),
         ("POST", "/health"),
         ("GET", "/metrics"),
@@ -325,7 +329,7 @@ def test_a_route_nobody_listed_is_the_owners() -> None:
         ("POST", "/invocations"),
         ("WS", "/ws"),
     ):
-        assert visitors.route_class(method, path) == "owner", (method, path)
+        assert anonymous_shared.route_class(method, path) == "owner", (method, path)
 
 
 def test_the_platforms_contracts_are_self_proving_only_where_the_runtime_was_started_for_them(
@@ -335,12 +339,12 @@ def test_the_platforms_contracts_are_self_proving_only_where_the_runtime_was_sta
     from agent_runtimes.ate import settings as ate
 
     monkeypatch.setenv(ate.TARGET_VARIABLE, ate.TARGET)
-    assert visitors.route_class("GET", "/ate/wakeup") == "own-proof"
-    assert visitors.route_class("POST", "/invocations") == "owner"
+    assert anonymous_shared.route_class("GET", "/ate/wakeup") == "own-proof"
+    assert anonymous_shared.route_class("POST", "/invocations") == "owner"
     monkeypatch.setenv(agentcore.TARGET_VARIABLE, agentcore.TARGET)
-    assert visitors.route_class("POST", "/invocations") == "own-proof"
-    assert visitors.route_class("WS", "/ws") == "own-proof"
-    assert visitors.route_class("GET", "/ate/wakeup") == "owner"
+    assert anonymous_shared.route_class("POST", "/invocations") == "own-proof"
+    assert anonymous_shared.route_class("WS", "/ws") == "own-proof"
+    assert anonymous_shared.route_class("GET", "/ate/wakeup") == "owner"
 
 
 def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
@@ -349,21 +353,24 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
     from agent_runtimes.models import models
 
     card = "/api/v1/a2a/agents/{}/.well-known/agent-card.json"
-    assert visitors.route_class("GET", card.format("shop")) == "owner"
+    assert anonymous_shared.route_class("GET", card.format("shop")) == "owner"
     # The chat's reads of its models are the owner's on a runtime of their own.
-    assert visitors.route_class("GET", "/api/v1/configure/models") == "owner"
+    assert anonymous_shared.route_class("GET", "/api/v1/configure/models") == "owner"
     monkeypatch.setattr(
-        models, "_APP_INSTANCES", {"shop": {"app_uid": "a", "deployment_uid": "d"}}
+        models,
+        "_AGENTSPEC_INSTANCES",
+        {"shop": {"agentspec_uid": "a", "deployment_uid": "d"}},
     )
-    assert visitors.route_class("GET", card.format("shop")) == "application"
-    assert visitors.route_class("POST", "/api/v1/a2a/agents/shop/") == "application"
-    assert visitors.route_class("GET", card.format("default")) == "owner"
-    # On a runtime that serves an application they are its page's (`path_answered`).
-    assert visitors.held_to_own_routes()
-    assert visitors.route_class("GET", "/api/v1/configure/models") == "application"
-    assert visitors.route_class("GET", "/api/v1/configure") == "application"
+    assert anonymous_shared.route_class("GET", card.format("shop")) == "agent"
+    assert anonymous_shared.route_class("POST", "/api/v1/a2a/agents/shop/") == "agent"
+    assert anonymous_shared.route_class("GET", card.format("default")) == "owner"
+    # On a runtime that serves an agent they are its page's (`path_answered`).
+    assert anonymous_shared.held_to_own_routes()
+    assert anonymous_shared.route_class("GET", "/api/v1/configure/models") == "agent"
+    assert anonymous_shared.route_class("GET", "/api/v1/configure") == "agent"
     assert (
-        visitors.route_class("PUT", "/api/v1/configure/inference/provider") == "owner"
+        anonymous_shared.route_class("PUT", "/api/v1/configure/inference/provider")
+        == "owner"
     )
 
 
@@ -371,10 +378,16 @@ def test_an_agent_served_over_a2a_is_an_applications_and_any_other_the_owners(
 
 
 def test_the_mode_is_log_unless_it_says_enforce() -> None:
-    assert visitors.access_mode({}) == "log"
-    assert visitors.access_mode({visitors.ACCESS_MODE_ENV: ""}) == "log"
-    assert visitors.access_mode({visitors.ACCESS_MODE_ENV: " Log "}) == "log"
-    assert visitors.access_mode({visitors.ACCESS_MODE_ENV: "enforce"}) == "enforce"
+    assert anonymous_shared.access_mode({}) == "log"
+    assert anonymous_shared.access_mode({anonymous_shared.ACCESS_MODE_ENV: ""}) == "log"
+    assert (
+        anonymous_shared.access_mode({anonymous_shared.ACCESS_MODE_ENV: " Log "})
+        == "log"
+    )
+    assert (
+        anonymous_shared.access_mode({anonymous_shared.ACCESS_MODE_ENV: "enforce"})
+        == "enforce"
+    )
 
 
 @pytest.mark.parametrize("said", ["open", "off", "true", "enforced", "0", "none"])
@@ -382,11 +395,11 @@ def test_a_mode_it_cannot_read_stops_the_runtime_from_starting(
     said: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with pytest.raises(ValueError, match="'log'.*'enforce'"):
-        visitors.access_mode({visitors.ACCESS_MODE_ENV: said})
+        anonymous_shared.access_mode({anonymous_shared.ACCESS_MODE_ENV: said})
     with pytest.raises(ValueError):
         _app(monkeypatch, said)
     with pytest.raises(ValueError):
-        visitors.OwnersOnly(app=None, mode=said)
+        anonymous_shared.OwnersOnly(app=None, mode=said)
 
 
 # --- enforce: refused unless proven -----------------------------------------------------
@@ -402,7 +415,7 @@ def test_enforce_refuses_every_route_of_the_owner_to_a_call_with_no_credential(
     for method, template in http:
         answer = client.request(method, _path_of(template))
         assert answer.status_code == 401, (method, template, answer.status_code)
-        assert answer.json() == {"detail": visitors.NOT_PROVEN}
+        assert answer.json() == {"detail": anonymous_shared.NOT_PROVEN}
         assert answer.headers["www-authenticate"] == "Bearer"
 
 
@@ -417,7 +430,7 @@ def test_enforce_denies_every_websocket_of_the_owner_at_its_handshake(
             with client.websocket_connect(_path_of(template)):
                 pass
         assert denied.value.status_code == 401, template
-        assert denied.value.json() == {"detail": visitors.NOT_PROVEN}
+        assert denied.value.json() == {"detail": anonymous_shared.NOT_PROVEN}
 
 
 def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselves(
@@ -426,7 +439,7 @@ def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselv
     client = _client(apps["enforce"])
     for path in ("/health", "/health/live", "/health/ready", "/health/startup"):
         assert client.get(path).status_code == 200, path
-    # An application's route answers as it does: its own refusal, never the lock's.
+    # An agent's route answers as it does: its own refusal, never the lock's.
     for token in (
         None,
         "visitor-token",
@@ -434,16 +447,14 @@ def test_enforce_lets_the_public_and_the_applications_routes_answer_for_themselv
         "host-token",
         "principal-token",
     ):
-        answer = client.get(
-            "/api/v1/apps/sessions", headers=_bearer(token) if token else {}
-        )
-        assert answer.json() != {"detail": visitors.NOT_PROVEN}, token
-    assert client.get("/api/v1/apps/sessions").json() == {
-        "detail": "Who is calling is not said: send a token."
+        answer = client.get(SESSIONS, headers=_bearer(token) if token else {})
+        assert answer.json() != {"detail": anonymous_shared.NOT_PROVEN}, token
+    assert client.get(SESSIONS).json() == {
+        "detail": f"No agent {SESSIONS.split('/')[4]} is on this runtime."
     }
     # A browser's preflight carries no credential, and is CORS's to answer.
     preflight = client.options(
-        "/api/v1/agents",
+        "/api/v1/runtime-agents",
         headers={
             "Origin": "https://datalayer.ai",
             "Access-Control-Request-Method": "GET",
@@ -478,23 +489,23 @@ def test_each_kind_of_token_is_taken_where_it_should_be_and_nowhere_else(
 ) -> None:
     client = _client(apps["enforce"])
     for method, path in (
-        ("GET", "/api/v1/agents"),
+        ("GET", "/api/v1/runtime-agents"),
         ("GET", "/api/v1/mcp/servers"),
         ("GET", "/api/v1/runtime/status"),
     ):
         answer = client.request(method, path, headers=headers)
         assert (answer.status_code != 401) is let_through, (path, answer.status_code)
-        assert (answer.json() != {"detail": visitors.NOT_PROVEN}) is let_through
+        assert (answer.json() != {"detail": anonymous_shared.NOT_PROVEN}) is let_through
 
 
 def test_the_machine_itself_sends_a_token_as_anybody_does(
     apps: dict[str, Any],
 ) -> None:
-    # 1.8.9: on a person's machine a page in their browser reaches the
+    # On a person's machine a page in their browser reaches the
     # loopback too, so an address proves nothing.
     local = _client(apps["enforce"], LOOPBACK)
-    assert local.get("/api/v1/agents/default/history").status_code == 401
-    assert local.post("/api/v1/agents", json={}).status_code == 401
+    assert local.get("/api/v1/runtime-agents/default/history").status_code == 401
+    assert local.post("/api/v1/runtime-agents", json={}).status_code == 401
     for header in ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Forwarded"):
         assert (
             local.get(
@@ -509,7 +520,7 @@ def test_the_machine_itself_sends_a_token_as_anybody_does(
         ), token
     assert (
         local.get(
-            "/api/v1/agents",
+            "/api/v1/runtime-agents",
             headers={"X-Forwarded-For": "198.51.100.7", **_bearer("owner-token")},
         ).status_code
         == 200
@@ -530,9 +541,9 @@ def test_log_mode_serves_the_machine_itself_without_a_token_and_says_it(
 
 
 SKILLS_CALLS = (
-    ("GET", "/api/v1/agents"),
-    ("GET", "/api/v1/agents/default/memory"),
-    ("POST", "/api/v1/agents/default/memory/search"),
+    ("GET", "/api/v1/runtime-agents"),
+    ("GET", "/api/v1/runtime-agents/default/memory"),
+    ("POST", "/api/v1/runtime-agents/default/memory/search"),
     ("GET", "/api/v1/owner"),
     ("GET", "/api/v1/owner/events"),
     ("POST", "/api/v1/configure/mail"),
@@ -547,7 +558,7 @@ def test_a_skills_script_in_the_sandbox_reaches_its_routes_without_a_token(
     method: str, path: str, apps: dict[str, Any], counter: _Counter
 ) -> None:
     answer = _client(apps["enforce"], LOOPBACK).request(method, path, json={})
-    assert answer.json() != {"detail": visitors.NOT_PROVEN}, answer.text
+    assert answer.json() != {"detail": anonymous_shared.NOT_PROVEN}, answer.text
     assert counter.added == []
 
 
@@ -577,7 +588,10 @@ def test_a_harness_reaches_its_handles_routes_whatever_its_client_says(
         "/api/v1/inference/relay/a-handle/v1/messages",
     ):
         answer = local.post(path, headers=node, json={})
-        assert answer.json() != {"detail": visitors.NOT_PROVEN}, (path, answer.text)
+        assert answer.json() != {"detail": anonymous_shared.NOT_PROVEN}, (
+            path,
+            answer.text,
+        )
         assert (
             local.post(
                 path, headers={"X-Forwarded-For": "198.51.100.7"}, json={}
@@ -621,8 +635,8 @@ def test_another_sites_page_on_the_loopback_is_refused_whatever_it_says(
         {"Sec-Fetch-Site": "cross-site", "X-Forwarded-For": "198.51.100.7"},
     ):
         for method, path in (
-            ("POST", "/api/v1/agents"),
-            ("GET", "/api/v1/agents/default/memory"),
+            ("POST", "/api/v1/runtime-agents"),
+            ("GET", "/api/v1/runtime-agents/default/memory"),
             ("GET", "/api/v1/runtime/status"),
         ):
             answer = local.request(method, path, headers=headers, json={})
@@ -660,7 +674,7 @@ def test_a_call_a_proxy_really_passed_on_is_judged_by_its_token(
 def test_the_companion_proves_itself_by_the_pods_secret_where_one_is_held(
     apps: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     local = _client(apps["enforce"], LOOPBACK)
     said = {callers.POD_SECRET_HEADER: "the-pods-secret"}
@@ -692,11 +706,15 @@ def test_the_sandbox_the_pod_names_at_launch_gives_the_runtimes_token(
     monkeypatch.setattr(
         code_sandbox_manager, "get_code_sandbox_manager", lambda: _Unconfigured()
     )
+    # The token is the runtime's Secret's, in JUPYTER_TOKEN: never the URL's.
     monkeypatch.setenv(
         "AGENT_RUNTIMES_JUPYTER_SANDBOX",
-        "http://127.0.0.1:2300/jupyter/server/pool/x?token=from-the-pod",
+        "http://127.0.0.1:2300/jupyter/server/pool/x?token=from-the-url",
     )
-    assert callers.sandbox_token() == "from-the-pod"
+    monkeypatch.delenv("JUPYTER_TOKEN", raising=False)
+    assert callers.sandbox_token() == ""
+    monkeypatch.setenv("JUPYTER_TOKEN", "from-the-secret")
+    assert callers.sandbox_token() == "from-the-secret"
     monkeypatch.delenv("AGENT_RUNTIMES_JUPYTER_SANDBOX")
     assert callers.sandbox_token() == ""
 
@@ -726,11 +744,13 @@ def test_a_runtime_that_is_nobodys_yet_takes_no_persons_token(
     monkeypatch.delenv("DATALAYER_USER_UID")
     client = _client(apps["enforce"])
     assert (
-        client.get("/api/v1/agents", headers=_bearer("owner-token")).status_code == 401
+        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code
+        == 401
     )
     # Its own token is its owner's from the start: the platform gives it with the record.
     assert (
-        client.get("/api/v1/agents", headers=_bearer(SANDBOX_TOKEN)).status_code == 200
+        client.get("/api/v1/runtime-agents", headers=_bearer(SANDBOX_TOKEN)).status_code
+        == 200
     )
 
 
@@ -777,10 +797,13 @@ def test_a_runtime_assigned_with_no_agent_takes_its_owners_token(
     )
     client = _client(apps["enforce"])
     assert (
-        client.get("/api/v1/agents", headers=_bearer("owner-token")).status_code == 200
+        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code
+        == 200
     )
     assert (
-        client.get("/api/v1/agents", headers=_bearer("another-token")).status_code
+        client.get(
+            "/api/v1/runtime-agents", headers=_bearer("another-token")
+        ).status_code
         == 401
     )
 
@@ -806,16 +829,20 @@ def test_the_platform_is_asked_once_for_a_burst_of_calls_whatever_it_answers(
     client = _client(apps["enforce"])
     for _ in range(5):
         assert (
-            client.get("/api/v1/agents", headers=_bearer("owner-token")).status_code
+            client.get(
+                "/api/v1/runtime-agents", headers=_bearer("owner-token")
+            ).status_code
             == 200
         )
         assert (
-            client.get("/api/v1/agents", headers=_bearer("another-token")).status_code
+            client.get(
+                "/api/v1/runtime-agents", headers=_bearer("another-token")
+            ).status_code
             == 401
         )
     assert a_runtime_of_the_owner.asked == ["owner-token", "another-token"]
     # The runtime's own token is never sent to the platform.
-    client.get("/api/v1/agents", headers=_bearer(SANDBOX_TOKEN))
+    client.get("/api/v1/runtime-agents", headers=_bearer(SANDBOX_TOKEN))
     assert SANDBOX_TOKEN not in a_runtime_of_the_owner.asked
 
 
@@ -833,7 +860,7 @@ class _Counter:
 @pytest.fixture
 def counter(monkeypatch: pytest.MonkeyPatch) -> _Counter:
     counting = _Counter()
-    monkeypatch.setitem(visitors._ACCESS_COUNTER, "counter", counting)
+    monkeypatch.setitem(anonymous_shared._ACCESS_COUNTER, "counter", counting)
     return counting
 
 
@@ -854,11 +881,12 @@ def test_log_mode_serves_a_call_that_proves_nothing_and_says_it_once(
     }
     for _ in range(3):
         answer = client.get(
-            "/api/v1/agents/default/memory?token=&secret=in-the-query", headers=headers
+            "/api/v1/runtime-agents/default/memory?token=&secret=in-the-query",
+            headers=headers,
         )
         assert answer.status_code != 401
     assert _lines(caplog) == [
-        "ACCESS unproven mode=log action=served method=GET route=/api/v1/agents/{agent_id}/memory "
+        "ACCESS unproven mode=log action=served method=GET route=/api/v1/runtime-agents/{agent_id}/memory "
         "reason=no-credential agent=Mozilla/5.0 origin=datalayer.ai referer=datalayer.ai source=ingress"
     ]
     # Every call is counted, by what a few days of production are read by.
@@ -866,7 +894,7 @@ def test_log_mode_serves_a_call_that_proves_nothing_and_says_it_once(
     assert counter.added[0][1] == {
         "mode": "log",
         "method": "GET",
-        "route": "/api/v1/agents/{agent_id}/memory",
+        "route": "/api/v1/runtime-agents/{agent_id}/memory",
         "reason": "no-credential",
         "agent": "Mozilla/5.0",
         "origin": "datalayer.ai",
@@ -910,19 +938,21 @@ def test_log_mode_is_quiet_for_a_call_that_proved_itself(
     caplog.set_level(logging.WARNING, logger="agent_runtimes.access")
     client = _client(apps["log"])
     assert (
-        client.get("/api/v1/agents", headers=_bearer("owner-token")).status_code == 200
+        client.get("/api/v1/runtime-agents", headers=_bearer("owner-token")).status_code
+        == 200
     )
     assert (
-        client.get("/api/v1/agents", headers=_bearer(SANDBOX_TOKEN)).status_code == 200
+        client.get("/api/v1/runtime-agents", headers=_bearer(SANDBOX_TOKEN)).status_code
+        == 200
     )
     assert (
         _client(apps["log"], LOOPBACK)
-        .get("/api/v1/agents", headers=_bearer(callers.runtime_token()))
+        .get("/api/v1/runtime-agents", headers=_bearer(callers.runtime_token()))
         .status_code
         == 200
     )
     assert client.get("/health").status_code == 200
-    client.get("/api/v1/apps/sessions")
+    client.get(SESSIONS)
     with client.websocket_connect(
         f"/api/v1/configure/sandbox/ws?token={SANDBOX_TOKEN}"
     ) as socket:
@@ -960,12 +990,14 @@ def test_enforce_says_what_it_refused(
 def test_a_route_that_is_no_route_is_named_by_its_first_segments(
     apps: dict[str, Any],
 ) -> None:
-    lock = visitors.OwnersOnly(
-        app=None, mode="log", templates=lambda: visitors.route_templates(apps["log"])
+    lock = anonymous_shared.OwnersOnly(
+        app=None,
+        mode="log",
+        templates=lambda: anonymous_shared.route_templates(apps["log"]),
     )
     assert (
-        lock.template_of("GET", "/api/v1/agents/01m89/memory")
-        == "/api/v1/agents/{agent_id}/memory"
+        lock.template_of("GET", "/api/v1/runtime-agents/01m89/memory")
+        == "/api/v1/runtime-agents/{agent_id}/memory"
     )
     assert lock.template_of("HEAD", "/api/v1/history") == "/api/v1/history"
     assert lock.template_of("POST", "/api/v1/ag-ui/01m89secret/") == "/api/v1/ag-ui/…"

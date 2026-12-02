@@ -28,7 +28,7 @@ import type {
   A2APeerArtifact,
   A2APeerEvent,
 } from '../../../runtimes/browser/a2aPeer';
-import { APP_CATALOGUE } from '../../../specs/apps';
+import { AGENT_CATALOGUE } from '../../../specs/agentCatalogue';
 
 /** The tool the entry asks with, as the hook makes it: its events are what is checked. */
 const told = vi.hoisted(() => ({
@@ -141,8 +141,8 @@ describe('a surface a peer shows', () => {
     const peer = { card: { name: 'Accounting' } } as unknown as A2APeer;
     const { result } = renderHook(() =>
       useA2ATeam({
-        entry: APP_CATALOGUE['sales'],
-        peerApp: APP_CATALOGUE['accounting'],
+        entry: AGENT_CATALOGUE['sales'],
+        peerAgent: AGENT_CATALOGUE['accounting'],
         peer,
         inference: {} as never,
         accept: COMPONENTS_NOTEBOOK_AND_WORDS,
@@ -167,7 +167,7 @@ describe('a surface a peer shows', () => {
     expect(result.current.surfaces).toEqual([
       {
         id: SURFACE_ID,
-        giver: APP_CATALOGUE['accounting'].id,
+        giver: AGENT_CATALOGUE['accounting'].id,
         artifact: SURFACE,
       },
     ]);
@@ -194,7 +194,7 @@ describe('AnswerSurfaces', () => {
         'Accounting',
       ),
     ).toBe('You chose: Not now. Accounting: Nothing sent.');
-    // The reply in plain words: Orca was given its backticks (2026-10-11).
+    // The reply in plain words: Orca was given its backticks.
     expect(
       answerSaid(
         {

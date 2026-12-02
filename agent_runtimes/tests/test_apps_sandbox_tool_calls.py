@@ -4,7 +4,7 @@
 """What the model's code calls through the MCP proxy, on a deployment's runtime.
 
 The sandbox shares the pod's loopback and holds no secret, so nothing it sends
-says who it is, and the code in it is the model's. An application's rules decide
+says who it is, and the code in it is the model's. An agent's rules decide
 the tools the code *names*: code that names nothing is let run, and may then
 post to `/api/v1/mcp/proxy/<server>/tools/<tool>` itself. So on such a runtime
 that route answers only while code the agent was let run is running, and every
@@ -35,17 +35,20 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.enforcement import AppRuleBlockedError, AppRulesCapability
-from agent_runtimes.apps.principal import forget_runtime_proof, give_runtime_proof
-from agent_runtimes.apps.rules import Decision
-from agent_runtimes.apps.visitors import (
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.anonymous_shared import (
     OwnRoutesOnly,
     enter_visitor_run,
     leave_visitor_run,
 )
+from agent_runtimes.agents.enforcement import (
+    AgentRuleBlockedError,
+    AgentRulesCapability,
+)
+from agent_runtimes.agents.principal import forget_runtime_proof, give_runtime_proof
+from agent_runtimes.agents.rules import Decision
 from agent_runtimes.routes import mcp_proxy
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 SEND = "/api/v1/mcp/proxy/google-workspace/tools/send_gmail_message"
 READ = "/api/v1/mcp/proxy/google-workspace/tools/search_gmail_messages"
@@ -105,14 +108,14 @@ def _sandbox() -> httpx.AsyncClient:
     )
 
 
-def _app(**changes: Any) -> AppSpec:
-    return AppSpec.model_validate(
+def _app(**changes: Any) -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
-            "connections": [{"server": "google-workspace", "access": "write"}],
+            "extends": "crawler:0.0.1",
+            "mcp_servers": [{"server": "google-workspace", "access": "write"}],
             "permissions": {"computer": {"shell": True}},
             **changes,
         }
@@ -131,11 +134,11 @@ class Person:
     ) -> None:
         self.asked.append(tool)
         if not self.approves:
-            raise AppRuleBlockedError(decision)
+            raise AgentRuleBlockedError(decision)
 
 
-def _rules(person: Person, app: Optional[AppSpec] = None) -> AppRulesCapability:
-    return AppRulesCapability(
+def _rules(person: Person, app: Optional[AgentSpec] = None) -> AgentRulesCapability:
+    return AgentRulesCapability(
         app=app or _app(),
         ask=person,
         known_mcp_tools=lambda: {
@@ -146,7 +149,7 @@ def _rules(person: Person, app: Optional[AppSpec] = None) -> AppRulesCapability:
 
 
 async def _runs_code(
-    rules: AppRulesCapability,
+    rules: AgentRulesCapability,
     body: Callable[[httpx.AsyncClient], Any],
     code: str = "print('nothing it names')",
     others: Sequence[Any] = (),
@@ -208,7 +211,7 @@ async def test_a_tool_of_nothing_it_connects_to_is_not_reached(server: Server) -
     async def body(sandbox: httpx.AsyncClient) -> None:
         answers.append(await sandbox.post(SEND, json={"arguments": {}}))
 
-    await _runs_code(_rules(person, _app(connections=[])), body)
+    await _runs_code(_rules(person, _app(mcp_servers=[])), body)
     assert server.called == []
     assert person.asked == []
     assert answers[0].json()["success"] is False
@@ -313,7 +316,7 @@ class Stops(AbstractCapability[Any]):
         self, ctx: Any, *, call: Any, tool_def: Any, args: Any
     ) -> Any:
         if call.tool_name.endswith("search_gmail_messages"):
-            raise RuntimeError("A check of the application stopped it.")
+            raise RuntimeError("A check of the agent stopped it.")
         return args
 
 
@@ -337,7 +340,7 @@ async def test_every_capability_of_the_agent_decides_not_only_its_rules(
 
     await _runs_code(_rules(Person()), body, others=[Stops()])
     assert server.called == []
-    assert answers[0].json()["error"] == "A check of the application stopped it."
+    assert answers[0].json()["error"] == "A check of the agent stopped it."
 
 
 @pytest.mark.asyncio

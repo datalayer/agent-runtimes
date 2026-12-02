@@ -17,7 +17,7 @@ from agent_runtimes.types import SubAgentsConfig, SubAgentspecConfig
 
 def _spec(**overrides: object) -> SimpleNamespace:
     base: dict[str, object] = {
-        "id": "worker-marketer",
+        "id": "marketer",
         "model": "openai:gpt-4.1",
         "guardrails": None,
         "capabilities": None,
@@ -65,7 +65,7 @@ def test_factory_memory_isolates_by_trusted_user_not_agent(
     assert backend.user_id == "user-123"
     assert backend.user_id != "a1"
     # Kept under the agent's own id, its agentspec's, not its name here.
-    assert backend.agent_id == "worker-marketer"
+    assert backend.agent_id == "marketer"
 
 
 def test_factory_memory_is_the_agentspec_s_on_any_runtime(
@@ -88,7 +88,7 @@ def test_factory_memory_is_the_agentspec_s_on_any_runtime(
         assert get_memory_backend("default") is cap.backend
         return cap.backend
 
-    first, second = backend_of("worker-marketer"), backend_of("worker-marketer")
+    first, second = backend_of("marketer"), backend_of("marketer")
     assert (first.user_id, first.agent_id) == (second.user_id, second.agent_id)
     other = backend_of("worker-researcher")
     assert other.agent_id == "worker-researcher" != first.agent_id

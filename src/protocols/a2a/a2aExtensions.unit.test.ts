@@ -21,7 +21,7 @@ import {
   unsupportedRequired,
   type A2AExtension,
 } from './index';
-import type { AppA2ASpec } from '../../types/agentspecs';
+import type { AgentA2ASpec } from '../../types/agentspecs';
 
 const LOYALTY = 'https://example.com/ext/loyalty/v1';
 const CARD = {
@@ -96,9 +96,9 @@ describe('A2A card extensions', () => {
     ).toThrow('published twice');
   });
 
-  it("publishes the extensions an application's Appspec declares", () => {
+  it("publishes the extensions an agent's Agentspec declares", () => {
     // `a2a.extensions` as agentspecs writes it.
-    const a2a: AppA2ASpec = {
+    const a2a: AgentA2ASpec = {
       extensions: [
         {
           uri: 'https://shop.example/extensions/gift-wrap/v1',

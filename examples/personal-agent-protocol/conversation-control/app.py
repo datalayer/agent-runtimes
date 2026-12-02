@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application demonstrating PAP conversation control.
+"""An agent demonstrating PAP conversation control.
 
 Sign-in mid-conversation, Direct Conversations, handoff to a person, and closing.
 """
@@ -34,20 +34,20 @@ from personal_agent_protocol.demo.kit import (
 from personal_agent_protocol.demo.manzanita import CONFIG, DOMAIN, ManzanitaPlugin
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 TENANT = "atlas-example"
 PAIRWISE = "usr_ada_at_manzanita_000000"
 
-app = Application(
+app = Agent(
     id="pap-conversation-control",
     name="PAP Conversation Control",
     description="Direct Conversations, handoff to a person, and closing, through the real client.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_conversation_control to explain how a PAP conversation is signed "
         "in to, handed to the user directly or to a person at the company, and closed. "
         "Never expose tokens, codes, or Session JWTs."

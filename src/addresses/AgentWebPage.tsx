@@ -5,7 +5,7 @@
 
 /**
  * An agent's page at its address (`{name}.web.<domain>`): what it is and how it
- * is reached, in its application's own theme and accent (primer-addons).
+ * is reached, in its agent's own theme and accent (primer-addons).
  *
  * The runtime's web server writes what to show into the page
  * (`agent_runtimes.addresses.web.agent_view`, the script tag
@@ -13,7 +13,7 @@
  * skills, tools), its operations with their inputs and outputs, its protocols,
  * who may open it, and its four addresses.
  *
- * An application whose `openapi` names a gallery (the operation carrying
+ * An agent whose `openapi` names a gallery (the operation carrying
  * `x-datalayer-gallery`) shows its products first: the page reads them at its
  * own `/api/gallery` (the operation called with no input, behind the page's
  * access check) and draws them with the product cards its chat draws
@@ -26,13 +26,13 @@ import { useEffect, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { Box, Card, useSystemColorMode } from '@datalayer/primer-addons';
 import { Button, Heading, Label, Text } from '@primer/react';
-import { EmbedThemed } from '../apps/embed/AppEmbed';
-import { ProductGrid } from '../apps/plugins/product-cards';
+import { EmbedThemed } from '../agents/embed/EmbeddedAgent';
+import { ProductGrid } from '../agents/plugins/product-cards';
 import {
   readProductCards,
   type ProductCardItem,
-} from '../apps/plugins/product-cards/read';
-import type { AppAccent, AppThemeVariant } from '../types/agentspecs';
+} from '../agents/plugins/product-cards/read';
+import type { AgentAccent, AgentThemeVariant } from '../types/agentspecs';
 
 /** A JSON schema, as an operation's inputs or answer say it. */
 export type JsonSchema = {
@@ -112,7 +112,7 @@ export function roleOf(view: Pick<AgentView, 'role' | 'acts_for'>): string {
   if (view.role === 'personal') {
     return `${view.acts_for}’s own agent`;
   }
-  return 'An application';
+  return 'An agent';
 }
 
 /** Who may open it, as a person reads it. */
@@ -221,7 +221,7 @@ function GallerySkeleton(): JSX.Element {
   );
 }
 
-/** The application's products, as its chat draws them. */
+/** The agent's products, as its chat draws them. */
 export function Gallery({ fetcher }: { fetcher?: typeof fetch }): JSX.Element {
   const [state, setState] = useState<GalleryState>({ kind: 'loading' });
   useEffect(() => {
@@ -392,8 +392,10 @@ export function AgentWebPage({
   const system = useSystemColorMode();
   const mode = view.interface.theme?.mode;
   const colorMode = mode === 'light' || mode === 'dark' ? mode : system;
-  const variant = (view.interface.theme?.variant || 'agent') as AppThemeVariant;
-  const accent = (view.interface.accent || undefined) as AppAccent | undefined;
+  const variant = (view.interface.theme?.variant ||
+    'agent') as AgentThemeVariant;
+  const accent = (view.interface.accent || undefined) as
+    AgentAccent | undefined;
   const { agent } = view;
   return (
     <EmbedThemed accent={accent} colorMode={colorMode} variant={variant}>

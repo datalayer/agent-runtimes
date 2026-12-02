@@ -368,7 +368,7 @@ describe('the assistant’s conversation, as its balloon', () => {
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     vi.unstubAllGlobals();
-    expect(asked).toEqual(['http://localhost:8765/api/v1/agents/desk']);
+    expect(asked).toEqual(['http://localhost:8765/api/v1/runtime-agents/desk']);
     const props = seen.chatProps.at(-1)!;
     expect(props).toMatchObject({
       showHeader: false,

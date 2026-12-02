@@ -25,13 +25,12 @@ ws://localhost:8765/api/v1
 Most API endpoints should be called **without trailing slashes**. However, **mounted protocol endpoints require trailing slashes**:
 
 **Standard endpoints (no trailing slash):**
-- ✅ `/api/v1/agents`
+- ✅ `/api/v1/runtime-agents`
 - ✅ `/api/v1/mcp/servers`
 
 **Protocol endpoints (trailing slash required):**
 - ✅ `/api/v1/ag-ui/{agent_id}/` - AG-UI protocol (mounted Starlette apps)
 - ✅ `/api/v1/a2a/agents/{agent_id}/` - A2A protocol (FastA2A compatibility)
-- ✅ `/api/v1/examples/{example_name}/` - AG-UI example agents
 
 Without the trailing slash, mounted apps return a 307 redirect which may break streaming clients.
 :::
@@ -43,7 +42,7 @@ Manage AI agents and their configurations.
 ### List Agents
 
 ```http
-GET /api/v1/agents
+GET /api/v1/runtime-agents
 ```
 
 Returns a list of all registered agents.
@@ -66,7 +65,7 @@ Returns a list of all registered agents.
 ### Get Agent
 
 ```http
-GET /api/v1/agents/{agent_id}
+GET /api/v1/runtime-agents/{agent_id}
 ```
 
 Get details for a specific agent.
@@ -86,11 +85,16 @@ Get details for a specific agent.
 ### Create Agent
 
 ```http
-POST /api/v1/agents
+POST /api/v1/runtime-agents
 Content-Type: application/json
 ```
 
-Create a new agent.
+Create a new agent. Every agent gets a ULID, `agent_uid`, under which its
+sessions are addressed (`<agent_uid>:<session_uid>`); the body may name it
+(`agent_uid`, the Operator passes the recorded one when it resumes a paused
+runtime, so addresses survive the pause), else a cloud runtime mints one and
+a local runtime uses the one its agentspec keeps on the machine. A value
+that is not a ULID is refused (422).
 
 **Request Body:**
 
@@ -98,23 +102,24 @@ Create a new agent.
 {
   "name": "My Custom Agent",
   "model": "gpt-4o",
-  "system_prompt": "You are a helpful assistant."
+  "system_prompt": "You are a helpful assistant.",
+  "agent_uid": "01M8TC4K0Q6V0Z3S7F6YQ4W1AH"
 }
 ```
 
-### Update Agent
+**Response:**
 
-```http
-PUT /api/v1/agents/{agent_id}
-Content-Type: application/json
+```json
+{"id": "my-custom-agent", "name": "My Custom Agent", "description": "", "transport": "ag-ui", "status": "running", "agent_uid": "01M8TC4K0Q6V0Z3S7F6YQ4W1AH"}
 ```
 
-Update an existing agent configuration.
+`GET /api/v1/runtime-agents` lists each agent with its `agent_uid` and
+`agent_spec_id`; `?agent_spec_id=<id>` lists the agents of one agentspec.
 
 ### Update Agent MCP Servers (Runtime)
 
 ```http
-PATCH /api/v1/agents/{agent_id}/mcp-servers
+PATCH /api/v1/runtime-agents/{agent_id}/mcp-servers
 Content-Type: application/json
 ```
 
@@ -149,7 +154,7 @@ In a Kubernetes pod, agent-runtimes starts **before** the Jupyter container is r
 | Phase | Trigger | Sandbox Variant | Code Execution |
 |-------|---------|-----------------|----------------|
 | **1 — Startup** | Dockerfile CMD (`--codemode`, no `--jupyter-sandbox`) | `eval` | In-process `eval()` (fallback) |
-| **2 — Companion call** | `POST /api/v1/agents/mcp-servers/start` with `jupyter_sandbox` + `mcp_proxy_url` | `jupyter` | Jupyter kernel (`:2300`) |
+| **2 — Companion call** | `POST /api/v1/runtime-agents/mcp-servers/start` with `jupyter_sandbox` + `mcp_proxy_url` | `jupyter` | Jupyter kernel (`:2300`) |
 
 **Phase 1**: The agent-runtimes container starts with `--codemode` and `--no-catalog-mcp-servers`. Because no `--jupyter-sandbox` flag is provided, the `CodeSandboxManager` defaults to `variant="eval"`.
 
@@ -182,7 +187,7 @@ The endpoint calls `CodeSandboxManager.configure_from_url()`, which switches the
 #### Start MCP Servers for All Agents
 
 ```http
-POST /api/v1/agents/mcp-servers/start
+POST /api/v1/runtime-agents/mcp-servers/start
 Content-Type: application/json
 ```
 
@@ -212,7 +217,7 @@ Start catalog MCP servers for **all** running agents.
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/mcp-servers/start \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/mcp-servers/start \
   -H "Content-Type: application/json" \
   -d '{"env_vars": [{"name": "TAVILY_API_KEY", "value": "tvly-xxx"}]}'
 ```
@@ -237,7 +242,7 @@ curl -X POST http://localhost:8000/api/v1/agents/mcp-servers/start \
 #### Start MCP Servers for a Specific Agent
 
 ```http
-POST /api/v1/agents/{agent_id}/mcp-servers/start
+POST /api/v1/runtime-agents/{agent_id}/mcp-servers/start
 Content-Type: application/json
 ```
 
@@ -269,7 +274,7 @@ Start catalog MCP servers for a **specific** running agent.
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/my-agent/mcp-servers/start \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/my-agent/mcp-servers/start \
   -H "Content-Type: application/json" \
   -d '{"env_vars": [{"name": "TAVILY_API_KEY", "value": "tvly-xxx"}]}'
 ```
@@ -319,7 +324,7 @@ Stop catalog MCP servers for running agents.
 #### Stop MCP Servers for All Agents
 
 ```http
-POST /api/v1/agents/mcp-servers/stop
+POST /api/v1/runtime-agents/mcp-servers/stop
 ```
 
 Stop catalog MCP servers for **all** running agents.
@@ -327,7 +332,7 @@ Stop catalog MCP servers for **all** running agents.
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/mcp-servers/stop
+curl -X POST http://localhost:8000/api/v1/runtime-agents/mcp-servers/stop
 ```
 
 **Response:** `200 OK`
@@ -348,7 +353,7 @@ curl -X POST http://localhost:8000/api/v1/agents/mcp-servers/stop
 #### Stop MCP Servers for a Specific Agent
 
 ```http
-POST /api/v1/agents/{agent_id}/mcp-servers/stop
+POST /api/v1/runtime-agents/{agent_id}/mcp-servers/stop
 ```
 
 Stop catalog MCP servers for a **specific** running agent.
@@ -362,7 +367,7 @@ Stop catalog MCP servers for a **specific** running agent.
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/my-agent/mcp-servers/stop
+curl -X POST http://localhost:8000/api/v1/runtime-agents/my-agent/mcp-servers/stop
 ```
 
 **Response:** `200 OK`
@@ -408,7 +413,7 @@ The Code Sandbox Manager controls how code is executed when using Codemode or Sk
 #### Get Sandbox Status
 
 ```http
-GET /api/v1/agents/sandbox/status
+GET /api/v1/runtime-agents/sandbox/status
 ```
 
 Get the current status of the code sandbox manager.
@@ -416,7 +421,7 @@ Get the current status of the code sandbox manager.
 **Example Request:**
 
 ```bash
-curl http://localhost:8000/api/v1/agents/sandbox/status
+curl http://localhost:8000/api/v1/runtime-agents/sandbox/status
 ```
 
 **Response:** `200 OK`
@@ -493,7 +498,7 @@ On error:
 #### Configure Sandbox
 
 ```http
-POST /api/v1/agents/sandbox/configure
+POST /api/v1/runtime-agents/sandbox/configure
 Content-Type: application/json
 ```
 
@@ -522,17 +527,17 @@ When `variant` is `jupyter`:
 
 ```bash
 # Configure for managed local Jupyter sandbox
-curl -X POST http://localhost:8000/api/v1/agents/sandbox/configure \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/sandbox/configure \
   -H "Content-Type: application/json" \
   -d '{"variant": "jupyter"}'
 
 # Configure for external Jupyter server
-curl -X POST http://localhost:8000/api/v1/agents/sandbox/configure \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/sandbox/configure \
   -H "Content-Type: application/json" \
   -d '{"variant": "jupyter", "jupyter_url": "http://localhost:8888?token=my-token"}'
 
 # Reset to eval sandbox
-curl -X POST http://localhost:8000/api/v1/agents/sandbox/configure \
+curl -X POST http://localhost:8000/api/v1/runtime-agents/sandbox/configure \
   -H "Content-Type: application/json" \
   -d '{"variant": "eval"}'
 ```
@@ -557,7 +562,7 @@ curl -X POST http://localhost:8000/api/v1/agents/sandbox/configure \
 #### Restart Sandbox
 
 ```http
-POST /api/v1/agents/sandbox/restart
+POST /api/v1/runtime-agents/sandbox/restart
 ```
 
 Restart the code sandbox with current configuration. This stops any running sandbox and creates a new instance.
@@ -565,7 +570,7 @@ Restart the code sandbox with current configuration. This stops any running sand
 **Example Request:**
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/agents/sandbox/restart
+curl -X POST http://localhost:8000/api/v1/runtime-agents/sandbox/restart
 ```
 
 **Response:** `200 OK`
@@ -588,64 +593,24 @@ curl -X POST http://localhost:8000/api/v1/agents/sandbox/restart
 ### Delete Agent
 
 ```http
-DELETE /api/v1/agents/{agent_id}
+DELETE /api/v1/runtime-agents/{agent_id}
 ```
 
 Remove an agent from the system.
 
 ## Prompts
 
-Execute prompts against agents and manage conversations.
+A prompt reaches an agent as a turn of one of its sessions, or over one of
+its protocol endpoints:
 
-### Send Prompt (Streaming)
-
-```http
-POST /api/v1/agents/{agent_id}/prompt
-Content-Type: application/json
-```
-
-Send a prompt to an agent and receive a streaming response.
-
-**Request Body:**
-
-```json
-{
-  "message": "What is the weather in Paris?",
-  "conversation_id": "optional-conversation-id"
-}
-```
-
-**Response:** Server-Sent Events (SSE) stream
-
-```
-data: {"type": "text", "content": "Based on "}
-data: {"type": "text", "content": "the current weather..."}
-data: {"type": "tool_call", "name": "get_weather", "args": {...}}
-data: {"type": "tool_result", "result": {...}}
-data: {"type": "done"}
-```
-
-### Send Prompt (Non-Streaming)
-
-```http
-POST /api/v1/agents/{agent_id}/prompt/sync
-Content-Type: application/json
-```
-
-Send a prompt and wait for the complete response.
-
-**Response:**
-
-```json
-{
-  "response": "Based on the current weather data...",
-  "tool_calls": [...],
-  "usage": {
-    "prompt_tokens": 150,
-    "completion_tokens": 200
-  }
-}
-```
+- **A session's turn.** `POST /api/v1/agents/{agent_uid}/sessions` opens a
+  session on an opener, and
+  `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/messages` is its
+  next turn; both stream AG-UI events ([Sessions](#sessions)).
+- **AG-UI.** `POST /api/v1/ag-ui/{agent_id}/` takes a `RunAgentInput` and
+  streams the run ([AG-UI Protocol](#ag-ui-protocol)).
+- **Vercel AI, ACP and A2A**, each at its own endpoint
+  ([Protocols](../protocols/index.mdx)).
 
 ## Configuration
 
@@ -732,11 +697,6 @@ Get detailed information about running MCP toolsets.
 ```http
 GET /api/v1/tool-approvals/ws?agent_id={agent_id}
 ```
-
-Compatibility aliases are also available:
-
-- `/api/ai-agents/v1/tool-approvals/ws`
-- `/api/ai-agents/v1/ws`
 
 This stream sends a versioned envelope. The first message is always an
 `agent.snapshot`, followed by incremental events and refreshed snapshots.
@@ -1424,40 +1384,183 @@ The tunnel provides bidirectional routing for central chat:
 The websocket endpoint requires authenticated query parameters (`node_id` and
 `token`) and keeps a persistent node session.
 
-## Conversations
+## Sessions
 
-Manage conversation history and context.
+An agent's sessions, under the agent's ULID. A session is one conversation
+of one person with the agent, a Pydantic AI `Conversation` kept by the
+agent's sessions capability ([Sessions](../sessions/index.mdx)). A caller
+sees and drives **their own** sessions: another person's is a 404 ("No
+session `<agent_uid>:<session_uid>` is kept here."). Session uids are ULIDs;
+one that is not is a 422.
 
-### Get Conversation
+| Route | Does |
+| --- | --- |
+| `GET /api/v1/agents/{agent_uid}/sessions?state=&locality=&q=&limit=` | The caller's sessions of the agent, most recently active first: `{sessions: [{address, agent_uid, session_uid, locality, scope, title, state, turns, usage, opened_at, last_activity_at, agent_spec_id, forked_from, …}]}`; one the runtime holds says its `turn`, `asking`, `actions`, `files`, `settings` too. |
+| `POST /api/v1/agents/{agent_uid}/sessions` | Open one: `{session_uid?, title?, opener?, settings?, profile?, agentspec_uid?, version?, deployment_uid?, woken_by?, user_token?, external_event_id?, provenance?}`; streams AG-UI events, the first a `CUSTOM` `agent.session` saying what the session is, then the opener's turn when there is one. |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}` | One session's details (as the runtime holds it, or as its store keeps it). |
+| `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}` | Rename: `{title}` (at most 200 characters; `""` takes it back). |
+| `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}` | End and delete it for good; the answer is its export (the same JSON as `GET …/conversation`). On a cloud runtime a person's `DELETE` goes through the platform instead (below): the answer is the platform's, and the platform's own call deletes here. |
+| `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/fork` | `{at?, title?}` → 201, the new session: the same agent, sharing the history so far (its first `at` messages). |
+| `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation` | Export: `{address, agent_uid, session_uid, details, revision, messages, usage}`, `messages` as `ModelMessagesTypeAdapter` writes them. |
+| `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation?replace=` | Import the same body under the address's session uid, as the caller's session → 201; kept already, 409 unless `replace=true`; a body of another session, 422. |
+| `GET /api/v1/agents/{agent_uid}/conversations` | Every session of the agent exported, `{agent_uid, agent_spec_id, conversations: [<export>]}` — the platform's route (below). |
+| `PUT /api/v1/agents/{agent_uid}/conversations?replace=` | Every session of an export imported, `{imported: [<session>]}` — the platform's route. |
+| `POST …/sessions/{session_uid}/messages` | A message: the next turn, or the answer to what the agent asked (`{text, external_event_id?, provenance?}`); streams. |
+| `GET …/sessions/{session_uid}/messages` | The conversation as AG-UI messages, `{uid, address, messages}`. |
+| `POST …/sessions/{session_uid}/press` | A press of what the session offered (Reactor's `UiAction`); streams. |
+| `POST …/sessions/{session_uid}/page` | A widget's page run on its inputs; streams. |
+| `PUT …/sessions/{session_uid}/settings` | A settings change (`{values}`); streams. |
+| `GET`, `PUT …/sessions/{session_uid}/switches` | What the conversation switched of its agent's MCP tools and skills. |
+| `GET`, `POST`, `DELETE …/sessions/{session_uid}/rules[/{name}]` | The rules in force; a rule added; a rule taken back. |
+| `POST …/sessions/{session_uid}/window` | A message from the page the agent sits in; streams. |
+| `POST …/sessions/{session_uid}/audio?language=` | The turn's sound as the body (WAV, FLAC, Ogg Opus, WebM; a minute at most), heard first; streams. Nothing of the sound is kept. |
+| `POST …/sessions/{session_uid}/interrupt` | The person spoke over the agent: what runs is cancelled, the session stays open. |
+| `POST …/sessions/{session_uid}/stop` | Pause: what runs is cancelled; `{…, remembered}` says what the agent's memory was given. On a cloud runtime a person's pause is reported to the platform, fire-and-forget. |
+| `POST …/sessions/{session_uid}/resume` | Resume (`{user_token?}`): the conversation so far as a `MESSAGES_SNAPSHOT`, the session open again; one the runtime no longer holds is held again from its store. On a cloud runtime a person's resume is reported to the platform, fire-and-forget. |
+| `POST …/sessions/{session_uid}/agent` | Swap the session's agent in place (`{agent}`); the new agent is told in a sentence. |
+| `POST /api/v1/agents/{agent_uid}/sessions/logout` | The caller signed out: each of their sessions of the agent ends. |
+| `POST /api/v1/agents/agents/{agent}/ag-ui/` | The agent's AG-UI endpoint: each thread a session (the thread id a ULID). |
+| `POST /api/v1/agents/agents/{agent}/files`, `GET /api/v1/agents/files/{scope}/{ref}` | A file uploaded for a conversation, and fetched by its signed url. |
+| `WS /api/v1/agents/ui` | The ui socket: what a session shows besides its text, and the presses up. |
 
-```http
-GET /api/v1/conversations/{conversation_id}
+**Who is calling.** A person is told by their Datalayer token (or an embed's
+or a visitor's token, for one agent); the platform — the Operator pausing or
+resuming a runtime, the companion — by the runtime's own token: the token of
+the runtime process (`AGENT_RUNTIMES_TOKEN`, which a local runtime prints and
+its own calls send) or of its Jupyter sandbox (the one the platform keeps
+with the runtime's record), or the pod's secret header from the loopback.
+The platform is the machine itself: it reaches every session of the runtime
+and, importing one session, keeps whose the export says it is. The
+whole-agent `GET`/`PUT …/conversations` routes accept the platform alone; a
+person is refused (403) and pointed at their own session's `…/conversation`.
+
+**On a cloud runtime, the platform's sessions.** A runtime on Datalayer
+(`DATALAYER_RUNTIME_ID` names it, `DATALAYER_RUNTIMES_URL` names the
+platform's Runtimes service) tells the platform of a person's sessions
+through Runtimes' sessions API, as the person, with their bearer
+(`agent_runtimes.sessions.platform`): a session a person or a host opens is
+posted (`POST {DATALAYER_RUNTIMES_URL}/api/runtimes/v1/sessions` with
+`{session_uid, agent_uid, runs: {kind: agent, agentSpecId, agentspecUid?,
+deploymentUid?, harness?}, placement: {engine: datalayer, runtimeUid},
+opened_by, purpose, title?}`) before its first run, so the platform knows it
+before any event of it arrives — a refusal is one warning, the session runs
+anyway; a person's pause and resume are reported
+(`PATCH …/sessions/{session_uid} {state: paused | open}`), fire-and-forget; a
+person's `DELETE` is forwarded
+(`PATCH … {state: ended, why}`), awaited, and answered as the platform
+answered: the platform ends the session, exports its conversation from this
+runtime by calling the `DELETE` route with the runtime's own token, and keeps
+it. So a person's `DELETE` on a cloud runtime deletes nothing here itself,
+and the ended conversation has one writer. A visitor's, an embed's or a
+principal's session is the runtime's alone; a local runtime tells the
+platform nothing.
+
+An export:
+
+```json
+{
+  "address": "01M8TC4K0Q6V0Z3S7F6YQ4W1AH:01M8TD0Z8QW5R2N7K4P1V9B3HM",
+  "agent_uid": "01M8TC4K0Q6V0Z3S7F6YQ4W1AH",
+  "session_uid": "01M8TD0Z8QW5R2N7K4P1V9B3HM",
+  "details": {"scope": "01jq…", "title": "Tea", "forked_from": null, "locality": "local", "state": "paused",
+              "opened_at": "2026-12-02T10:00:00Z", "last_activity_at": "2026-12-02T10:04:12Z", "turns": 2,
+              "agent_spec_id": "chat-agent", "settings": {"tone": "Warm"}, "files": [], "rules": [], "…": "…"},
+  "revision": "0193…",
+  "messages": [{"kind": "request", "parts": [{"part_kind": "user-prompt", "content": "My name is Ada.", "…": "…"}]},
+               {"kind": "response", "parts": [{"part_kind": "text", "content": "Hello Ada."}], "…": "…"}],
+  "usage": {"input_tokens": 120, "output_tokens": 18, "requests": 2, "tool_calls": 0, "…": "…"}
+}
 ```
 
-Retrieve a conversation by ID.
+### Session events
 
-### List Conversations
-
-```http
-GET /api/v1/conversations
-```
-
-List all conversations, optionally filtered by agent.
-
-### Delete Conversation
+The runtime writes no session record. After each turn it tells ai-agents
+what happened, so the inbox's notices, the hosts' fan-out, the agent's
+incidents and the Operator's session objects follow from one event:
 
 ```http
-DELETE /api/v1/conversations/{conversation_id}
+POST {DATALAYER_AI_AGENTS_URL}/api/ai-agents/v1/agents/sessions/{address}/events
+Authorization: Bearer <the caller's token, else the runtime's>
+X-Datalayer-Runtime-Proof: <the runtime's proof, when no caller's token and it holds one>
+Content-Type: application/json
+
+{"kind": "turn.completed", "at": "2026-12-02T10:04:12Z", "turn": 2, "usage": {"input_tokens": 120, "…": "…"}, "title": "Tea"}
 ```
 
-Delete a conversation and its history.
+| Kind | When | Fields |
+| --- | --- | --- |
+| `turn.completed` | A turn of the person's ended | `turn` (its number), `usage` (so far), `title` (once set) |
+| `question.asked` | The agent waits for the person | `question` (`{kind, prompt, options?, accept?, …}`), `run` |
+| `question.answered` | The person answered it | `question`, `run` |
+| `run.failed` | A run ended in a refusal or an error | `error` (a sentence), `run` |
+| `run.finished` | A run ended | `run` |
+| `tool.called` | The agent called a tool | `tool` (its name), `outcome` (`ran`, `refused` by the person asked, `failed`, `against_rules` when a rule stopped it with nobody asked), `run`; when the agent's rules decided the call, `decision` (`do_it`, `ask_first`, `if_asked` or `leave_to_me`), `because` (which rule or reason decided) and `command` (what a code tool was to run) |
+
+A `tool.called` event is emitted where the call is decided: by the rules
+capability when a rule or the person stops it, by the record capability when
+it ran or failed.
+
+Each event is sent in a task of its own, with a five-second timeout and one
+warning log on a failure: a session never waits on an event. A runtime with
+no `DATALAYER_AI_AGENTS_URL` configured (a machine's local runtime) emits
+nothing. The call carries the caller's bearer when the turn has one; without
+one, the token the runtime acts with and, on a runtime launched for a
+deployment, the proof of that launch in `X-Datalayer-Runtime-Proof` — the
+same header the runtime proves itself with on every other call to ai-agents.
+Module: `agent_runtimes.sessions.events`.
+
+## History
+
+The message history of an agent as the chat components read it, by the
+agent's id (`?agent_id=`, `default` when unsaid: the runtime's first agent
+with a history). A session's own conversation is read from its session
+([Sessions](#sessions)).
+
+### Get History
+
+```http
+GET /api/v1/history?agent_id={agent_id}
+```
+
+**Response:** `{"messages": [...]}`, each message in the chat's shape
+(`role`, `content`, `createdAt`, `toolCalls`).
+
+### Restore History
+
+```http
+POST /api/v1/history?agent_id={agent_id}
+Content-Type: application/json
+```
+
+**Request Body:**
+
+```json
+{
+  "messages": [{"role": "user", "content": "My name is Ada."}],
+  "replace": true
+}
+```
+
+`replace: false` appends to the history instead. The answer is
+`{"success": true, "agent_id": "...", "messages": 1, "replace": true}`; a
+payload over the size limit is a `413`.
+
+### Clear History
+
+```http
+DELETE /api/v1/history?agent_id={agent_id}
+```
+
+Clears the agent's message history; its usage statistics are kept.
 
 ## Health & Status
+
+The health routes are served at the server's root, outside `/api/v1`.
 
 ### Health Check
 
 ```http
-GET /api/v1/health
+GET /health
 ```
 
 **Response:**
@@ -1465,17 +1568,36 @@ GET /api/v1/health
 ```json
 {
   "status": "healthy",
-  "version": "0.4.5"
+  "timestamp": "2026-01-01T00:00:00+00:00",
+  "service": "agent-runtimes"
 }
 ```
 
 ### Readiness Check
 
 ```http
-GET /api/v1/ready
+GET /health/ready
 ```
 
-Returns 200 when the service is ready to accept requests.
+Returns 200 with `{"status": "ready", "timestamp": "...", "components": {"api": "ready", "websocket": "ready"}}`
+when the service is ready to accept requests.
+
+### Liveness Check
+
+```http
+GET /health/live
+```
+
+Returns 200 with `{"status": "alive", "timestamp": "..."}`.
+
+### Startup Information
+
+```http
+GET /health/startup
+```
+
+The runtime's host and port, and the agent and sandbox created when the
+server started (`--agent-id`), the sandbox as it is now.
 
 ## Error Responses
 
@@ -1501,13 +1623,13 @@ All endpoints return standard error responses:
 
 ## Authentication
 
-A runtime's own routes answer its owner: a call that carries the owner's Datalayer token or the runtime's own token, from the machine itself as from anywhere else (since 1.8.9; see [Authenticating to a Runtime](./authentication)). A skill's script in the sandbox reaches the few routes skills call without one.
+A runtime's own routes answer its owner: a call that carries the owner's Datalayer token or the runtime's own token, from the machine itself as from anywhere else (see [Authenticating to a Runtime](./authentication)). A skill's script in the sandbox reaches the few routes skills call without one.
 
 ```http
 Authorization: Bearer <token>
 ```
 
-Which routes are public, which are an application's, how a websocket sends its token and how the `log` and `enforce` modes work are in [Authenticating to a Runtime](./authentication).
+Which routes are public, which are an agent's, how a websocket sends its token and how the `log` and `enforce` modes work are in [Authenticating to a Runtime](./authentication).
 
 ## Rate Limiting
 

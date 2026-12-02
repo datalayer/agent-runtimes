@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What ``agent-runtimes serve --target agentcore`` is started with.
+"""What ``agent-runtimes serve local: --target agentcore`` is started with.
 
 AgentCore Runtime starts the container with its environment: the agentspec
 the runtime serves in ``AGENT_SPEC_ID``, and, when the runtime's
@@ -28,8 +28,8 @@ SPEC_VARIABLE = "AGENT_SPEC_ID"
 #: The port, when the runtime's ``protocolConfiguration`` changes it.
 PORT_VARIABLE = "AGENTCORE_PORT"
 
-#: The deployment the runtime runs, when the platform deployed an application
-#: on AgentCore: its agent is the deployment's, made as a kept runtime's is.
+#: The deployment the runtime runs, when the platform deployed an agent
+#: on AgentCore: its agent is the deployment's, made as an always-on runtime's is.
 DEPLOYMENT_VARIABLE = "AGENTCORE_DEPLOYMENT_UID"
 
 #: The protocol AgentCore calls the runtime in, when it is not AG-UI: ``A2A``,

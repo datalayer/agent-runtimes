@@ -3,7 +3,7 @@
 
 """Every agent at its four addresses: agent, MCP, API and web.
 
-An agent — a company's application, a published one, a person's own — is
+An agent — a company's agent, a published one, a person's own — is
 reached at ``{name}.agent``, ``{name}.mcp``, ``{name}.api`` and ``{name}.web``
 under one domain (:mod:`.hosts`). What it answers there is its ``openapi``
 (agentspecs), each operation answered by its agent with structured output

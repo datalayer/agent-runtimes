@@ -7,7 +7,7 @@
  * The words of an application's record that every client shows the same:
  * how a run ended, and what a person asked without what the runtime told the
  * application before their words. Read by the web's record feed
- * (`apps/apps/records`), the chat and Datalayer Mobile.
+ * (`agents/agents/records`), the chat and Datalayer Mobile.
  *
  * @module portable/records
  */
@@ -26,13 +26,13 @@ export const RUN_END_WORDS: Record<string, string> = {
 /**
  * The mark around what the runtime tells an application of a turn a personal
  * agent asked over PAP or PACT, before the request (`asked_for_said`,
- * `ASKED_FOR_TAG` in agent_runtimes.apps.pap_company).
+ * `ASKED_FOR_TAG` in agent_runtimes.apps.poppy_company).
  */
 export const ASKED_FOR_TAG = 'asked-for';
 
 /**
  * What a person asked, as they are shown it: without what the runtime told
- * the application before their words (decided 2026-10-14).
+ * the application before their words.
  * The record keeps it for the application's builder; the person never wrote
  * it, so *Your conversations* and a thread opened again leave it out.
  */

@@ -3,10 +3,8 @@
 
 """What a slash command is allowed to know about the session it runs in.
 
-Commands used to reach into the terminal object for everything: ``tux.agent_id``,
-``tux.server_url``, and whatever else happened to be an attribute. That couples
-every command to one front-end, and there are three (a terminal, a browser
-workspace, a JupyterLab panel).
+There are three front-ends (a terminal, a browser workspace, a JupyterLab
+panel), and a command knows none of them.
 
 :class:`AgentSession` is the seam. A command receives the session, not the UI, so
 the same command can be driven from a prompt_toolkit prompt or from a React
@@ -40,10 +38,14 @@ class AgentSession:
     sandbox: dict[str, Any] = field(default_factory=dict)
     #: Free-form extras a front-end wants to carry without subclassing.
     extras: dict[str, Any] = field(default_factory=dict)
-    #: The session this conversation is — an application's, or the session of
-    #: an agent run as such, from its first message: what `/pause`, `/swap`,
-    #: `/clone` and `/export` act on; none before the first message.
+    #: The session this conversation is — an agent's, or the session of
+    #: an agent run as such, from its first message: what `/pause`, `/swap`
+    #: and the `/sessions` family act on; none before the first message.
     session_uid: Optional[str] = None
+    #: The ULID of the agent on the runtime, under which its sessions are
+    #: addressed (``<agent_uid>:<session_uid>``); learnt from the runtime
+    #: when first needed (`agent_uid_known`).
+    agent_uid: str = ""
     #: What the last swap said to the new agent.
     said: str = ""
     #: The token the session route is called with, when one is needed.
@@ -53,6 +55,39 @@ class AgentSession:
     def api_base(self) -> str:
         """Versioned API root for this session's server."""
         return f"{self.server_url.rstrip('/')}/api/v1"
+
+    @property
+    def address(self) -> str:
+        """The session's address, ``<agent_uid>:<session_uid>``, or ``""`` before its first message."""
+        if not self.session_uid or not self.agent_uid:
+            return ""
+        return f"{self.agent_uid}:{self.session_uid}"
+
+    def agent_uid_known(self) -> str:
+        """The agent's ULID, asked of the runtime once (``GET /api/v1/runtime-agents``).
+
+        Raises
+        ------
+        AgentRefused
+            When the runtime serves no such agent.
+        """
+        if self.agent_uid:
+            return self.agent_uid
+        from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_at
+
+        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
+        try:
+            self.agent_uid = agent_uid_at(
+                self.server_url, self.agent_id, headers=headers
+            )
+        except AgentNotFound as missing:
+            raise AgentRefused(str(missing)) from None
+        return self.agent_uid
+
+    @property
+    def sessions_base(self) -> str:
+        """Where the agent's sessions are on the runtime: ``…/api/v1/agents/<agent_uid>/sessions``."""
+        return f"{self.api_base}/agents/{self.agent_uid_known()}/sessions"
 
     @property
     def session_agui_url(self) -> str:
@@ -82,7 +117,7 @@ class AgentSession:
 
     def with_agent(self, agent_id: str) -> "AgentSession":
         """The same session, its agent swapped in place through the session
-        route: ``POST /api/v1/apps/sessions/{uid}/agent``, the
+        route: ``POST /api/v1/agents/{agent_uid}/sessions/{uid}/agent``, the
         sentence the new agent was told kept in ``said``.
 
         Raises
@@ -96,12 +131,12 @@ class AgentSession:
 
         if not self.session_uid:
             raise AgentRefused(
-                "This conversation is not an application session: resume one with "
+                "This conversation is not an agent session: resume one with "
                 "`/resume <uid>` or `agent sessions resume <uid>`, then swap."
             )
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
         response = httpx.post(
-            f"{self.api_base}/apps/sessions/{self.session_uid}/agent",
+            f"{self.sessions_base}/{self.session_uid}/agent",
             json={"agent": agent_id},
             headers=headers,
             timeout=120.0,
@@ -122,21 +157,12 @@ class AgentSession:
 
 
 #: The path of an agent's AG-UI endpoint whose threads are sessions.
-SESSION_AGUI_PATH = "/api/v1/apps/agents/"
+SESSION_AGUI_PATH = "/api/v1/agents/agents/"
 
 
 def session_agui_url(server_url: str, agent: str) -> str:
     """An agent's AG-UI endpoint on a runtime, each thread a session of it."""
     return f"{server_url.rstrip('/')}{SESSION_AGUI_PATH}{agent}/ag-ui/"
-
-
-def older_runtime_said(version: str) -> str:
-    """What is said of a runtime that keeps no session of an agent."""
-    return (
-        f"This runtime (agent-runtimes {version or 'of an earlier release'}) keeps no "
-        "session of an agent: the conversation goes on as before, and is not listed, "
-        "paused or resumed."
-    )
 
 
 def conversation_url(
@@ -145,21 +171,19 @@ def conversation_url(
     *,
     get: Any = None,
     headers: Optional[Dict[str, str]] = None,
-) -> tuple[str, str]:
-    """Where the prompt sends its turns, and what to say of it, if anything.
+) -> str:
+    """Where the prompt sends its turns: the agent's endpoint whose threads are
+    sessions.
 
     The runtime says what it can do (``GET /api/v1/runtime/status``,
-    ``agent_sessions``): one that keeps an agent's conversations as sessions
-    is talked to on its agent's endpoint whose threads are sessions; one
-    that does not say so — an older one, a pool not updated yet — on its
-    plain AG-UI endpoint, as before, with a sentence saying so. ``headers``
-    sign the question (the local runtime's token: its loopback is no proof
-    of anybody).
+    ``agent_sessions``). ``headers`` sign the question (the local runtime's
+    token: its loopback is no proof of anybody).
 
     Raises
     ------
     AgentRefused
-        When the runtime does not answer what it is: nothing is guessed.
+        When the runtime does not answer what it is, or does not keep an
+        agent's conversations as sessions: nothing is guessed.
     """
     import httpx
 
@@ -176,11 +200,12 @@ def conversation_url(
             f"The runtime did not say what it runs ({answered.status_code})."
         )
     said = answered.json() or {}
-    if said.get("agent_sessions") is True:
-        return session_agui_url(base, agent), ""
-    return f"{base}/api/v1/ag-ui/{agent}/", older_runtime_said(
-        str(said.get("version") or "")
-    )
+    if said.get("agent_sessions") is not True:
+        raise AgentRefused(
+            f"The runtime (agent-runtimes {said.get('version') or 'unknown'}) keeps "
+            "no session of an agent."
+        )
+    return session_agui_url(base, agent)
 
 
 def is_session_agui_url(url: str) -> bool:

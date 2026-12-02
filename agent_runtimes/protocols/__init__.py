@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The agent protocols, each a Reactor Plugin (decided 2026-10-12).
+"""The agent protocols, each a Reactor Plugin.
 
 In Reactor's terms: every protocol an agent runtime speaks — MCP, A2A, Web
 Bot Auth, and the ones to come (UCP, ACP as ``agentic_commerce``, PACT) — is
@@ -19,7 +19,7 @@ it installs and uninstalls them together, and decides nothing.
 
 Each plugin says what it is by contributing a :class:`ProtocolDescription`
 to ``protocols.description``, the one point the ``agent-runtimes.protocols``
-plugin declares; Studio and ``agent apps`` read it. Each protocol has its
+plugin declares; Studio and ``agent specs`` read it. Each protocol has its
 ``reactor-points.json``, which its Python and TypeScript tests hold it to.
 
 Importing this module imports no protocol.
@@ -117,7 +117,7 @@ def build_protocols_reactor(
 
 def protocols_platform() -> PluginPlatform:
     """The runtime's own platform (one per process), the protocols registered on it."""
-    from agent_runtimes.apps.plugins import PLATFORM
+    from agent_runtimes.agents.plugins import PLATFORM
 
     return build_protocols_reactor(platform=PLATFORM)
 

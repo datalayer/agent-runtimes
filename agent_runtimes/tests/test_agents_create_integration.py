@@ -134,7 +134,7 @@ async def test_create_agent_from_library_spec_applies_full_defaults(
         description="Spec description",
         model="openai:gpt-4.1",
         sandbox_variant="jupyter-server",
-        protocol="a2a",
+        transport="a2a",
         codemode={
             "enabled": True,
             "allowDirectToolCalls": True,
@@ -145,7 +145,7 @@ async def test_create_agent_from_library_spec_applies_full_defaults(
     )
     monkeypatch.setattr(agents_route, "get_library_agent_spec", lambda _id: spec)
     monkeypatch.setattr(
-        agents_route, "_test_jupyter_sandbox", lambda _url: (True, None)
+        agents_route, "_test_jupyter_sandbox", lambda _url, _token: (True, None)
     )
 
     class _DummySandbox:
@@ -153,6 +153,7 @@ async def test_create_agent_from_library_spec_applies_full_defaults(
 
     class _DummySandboxManager:
         variant = "jupyter-server"
+        config = type("Config", (), {"jupyter_token": "test"})()
 
         def configure_from_url(self, _url: str) -> None:
             pass
@@ -176,7 +177,7 @@ async def test_create_agent_from_library_spec_applies_full_defaults(
     request = CreateAgentRequest(
         name="Spec Agent",
         agent_spec_id="demo/spec",
-        jupyter_sandbox="http://localhost:8888?token=test",
+        jupyter_sandbox="http://localhost:8888",
     )
 
     response = await create_agent(request, _DummyRequest())
@@ -229,69 +230,6 @@ async def test_create_agent_from_forwarded_agent_spec_payload(
 
     # Ensure model actually changed from request default.
     assert creation_spy["pydantic_model"] != DEFAULT_MODEL.value
-
-
-@pytest.mark.asyncio
-async def test_create_agent_retries_without_usage_limits_when_unsupported(
-    monkeypatch: pytest.MonkeyPatch,
-    creation_spy: dict[str, object],
-) -> None:
-    calls: list[dict[str, object]] = []
-
-    class _StrictPydanticAgent:
-        def __init__(self, model: str, **kwargs: object) -> None:
-            calls.append(kwargs)
-            if "usage_limits" in kwargs:
-                raise RuntimeError("Unknown keyword arguments: `usage_limits`")
-            creation_spy["pydantic_model"] = model
-            creation_spy["pydantic_kwargs"] = kwargs
-            self.model = model
-            self._function_tools: dict[str, object] = {}
-
-    monkeypatch.setattr(agents_route, "PydanticAgent", _StrictPydanticAgent)
-    monkeypatch.setattr(
-        agents_route,
-        "build_usage_limits_from_agent_spec",
-        lambda _spec: object(),
-    )
-    monkeypatch.setattr(
-        agents_route,
-        "get_library_agent_spec",
-        lambda _spec_id: SimpleNamespace(
-            description="Strict usage limits compatibility",
-            goal=None,
-            model="bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0",
-            system_prompt="Strict prompt",
-            system_prompt_codemode_addons=None,
-            skills=[],
-            backend_tools=["fetch_webpage"],
-            sandbox_variant="eval",
-            protocol="vercel-ai",
-            codemode=None,
-            mcp_servers=[],
-            guardrails=[{"token_limits": {"per_run": "10K"}}],
-            frontend_tools=[],
-            trigger=None,
-            advanced=None,
-            suggestions=[],
-        ),
-    )
-
-    request = CreateAgentRequest(
-        name="Strict UsageLimits Agent",
-        agent_spec_id="demo/spec",
-        model="bedrock:us.anthropic.claude-sonnet-4-5-20250929-v1:0",
-        system_prompt="Strict prompt",
-        backend_tools=["fetch_webpage"],
-        transport="vercel-ai",
-    )
-
-    response = await create_agent(request, _DummyRequest())
-
-    assert response.id == "strict-usagelimits-agent"
-    assert len(calls) >= 2
-    assert "usage_limits" in calls[0]
-    assert "usage_limits" not in calls[-1]
 
 
 @pytest.mark.asyncio
@@ -352,7 +290,7 @@ async def test_an_agent_whose_sandbox_is_the_browser_is_refused_on_a_runtime(
 ) -> None:
     """The `browser` sandbox is Pyodide in the page: an agent that names it is
     refused in a sentence (422), not failed (500, *Unknown sandbox variant:
-    browser*, drilled 2026-10-08 with `jupyter-notebook-reviewer`)."""
+    browser*)."""
     from fastapi import HTTPException
 
     # The catalogue's own: its spec names the browser's sandbox.
@@ -416,7 +354,7 @@ async def test_create_agent_disable_tool_approvals_from_library_spec(
         description="Spec description",
         model=None,
         sandbox_variant=None,
-        protocol="vercel-ai",
+        transport="vercel-ai",
         codemode=None,
         mcp_servers=[],
         disable_tool_approvals=True,
@@ -567,9 +505,9 @@ async def test_create_agent_on_a_harness_refuses_vercel_ai_and_says_what_refused
 def test_an_applications_agent_never_defers_a_catalogue_tool_marked_for_approval() -> (
     None
 ):
-    """An application's Rules ask the person before a call runs: its
+    """An agent's Rules ask the person before a call runs: its
     catalogue tools are not deferred to the websocket flow, whose
-    `DeferredToolRequests` output an application's agent does not take."""
+    `DeferredToolRequests` output the agent an agent extends does not take."""
     deferred = agents_route._catalogue_tools_deferred
     application = SimpleNamespace(id="slack-mail-approvals")
     assert deferred(False, None) is True
@@ -594,7 +532,7 @@ def test_runtime_send_mail_is_registered_undeferred_when_approvals_are_the_rules
         assert names == ["runtime_send_mail"]
         return agent._function_toolset.tools["runtime_send_mail"]
 
-    # Marked `approval: manual` in the catalogue: deferred outside an application.
+    # Marked `approval: manual` in the catalogue: deferred outside an agent.
     assert getattr(tool_of(False), "requires_approval") is True
-    # An application's agent: run, its Rules having asked first.
+    # An agent's agent: run, its Rules having asked first.
     assert getattr(tool_of(True), "requires_approval") is False

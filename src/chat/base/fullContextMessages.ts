@@ -8,9 +8,9 @@
  * the `agent.snapshot` it sends), drawn as messages — kept out of `ChatBase`
  * so it can be read and tested without rendering a chat.
  *
- * A shipped application's page opens on this conversation, so a turn a
+ * A shipped agent's page opens on this conversation, so a turn a
  * personal agent asked over PAP or PACT is drawn through `askedOf`: the
- * preamble the runtime told the application (`<asked-for>…</asked-for>`) is
+ * preamble the runtime told the agent (`<asked-for>…</asked-for>`) is
  * kept in the record for the builder and never shown to the person.
  */
 
@@ -117,8 +117,8 @@ export function extractChatMessagesFromFullContext(
         return null;
       }
 
-      // A turn a personal agent asked: what the runtime told the application
-      // before the person's words is never shown to them (decided 2026-10-14).
+      // A turn a personal agent asked: what the runtime told the agent
+      // before the person's words is never shown to them.
       return {
         id: `history-${role}-${index}-${timestampValue}`,
         role,

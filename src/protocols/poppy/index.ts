@@ -1,0 +1,49 @@
+/*
+ * Copyright (c) 2025-2026 Datalayer, Inc.
+ * Distributed under the terms of the Modified BSD License.
+ */
+
+/**
+ * The Personal Agent Protocol as a Reactor Plugin of the `agent-protocols`
+ * Extension. PAP's own plugins and points (`pap.*`, `pap.company.*`) come
+ * with its SDK, registered on the PAP Reactor a personal agent or a company
+ * builds; this plugin says what a runtime implements of PAP on
+ * `protocols.description`. It declares no point here: the one the Python
+ * runtime adds, `pap.company.operationTickets`, is where a perform turn
+ * redeems its ticket, and a TypeScript runtime performs no company
+ * operation. The twin of `agent_runtimes.protocols.poppy`.
+ *
+ * @module protocols/poppy
+ */
+
+import { DEFAULT_PROTOCOL_VERSION } from '@datalayer/personal-agent-protocol';
+import { contribution, definePlugin } from '@datalayer/reactor';
+import { DEFAULT_ORDER, ProtocolDescriptions } from '../core';
+
+export const POPPY_PLUGIN = 'agent-runtimes.protocols.poppy';
+
+export const PoppyPlugin = definePlugin({
+  name: POPPY_PLUGIN,
+  version: '1.0.0',
+  description:
+    "Poppy: a person's agent at companies, and an agent as a company, over the Poppy SDK.",
+  contributionPoints: [],
+  contributes: [
+    contribution(
+      ProtocolDescriptions,
+      {
+        id: 'pap',
+        name: 'Poppy',
+        layer: 'consent',
+        version: DEFAULT_PROTOCOL_VERSION,
+        roles: ['personal-agent', 'company'],
+        status: 'implemented',
+        specification: 'https://personalagentprotocol.org/docs/spec',
+        plugin: POPPY_PLUGIN,
+        catalogue: 'poppy',
+        points: [],
+      },
+      { id: 'pap', order: DEFAULT_ORDER },
+    ),
+  ],
+});

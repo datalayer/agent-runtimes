@@ -355,10 +355,10 @@ export const AgentNotebook: React.FC = () => {
       try {
         // 1. Ensure agent exists — create if missing
         const getResp = await fetch(
-          `${BASE_URL}/api/v1/agents/${encodeURIComponent(agentId)}`,
+          `${BASE_URL}/api/v1/runtime-agents/${encodeURIComponent(agentId)}`,
         );
         if (!getResp.ok) {
-          const createResp = await fetch(`${BASE_URL}/api/v1/agents`, {
+          const createResp = await fetch(`${BASE_URL}/api/v1/runtime-agents`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

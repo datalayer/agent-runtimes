@@ -3,7 +3,7 @@
 
 """An agent at its four addresses: what its servers share.
 
-:class:`AddressedAgent` is one agent — a company's application, a published
+:class:`AddressedAgent` is one agent — a company's agent, a published
 one, or a person's own — with what its MCP, API and web servers and its agent
 host answer from: its spec, its ``openapi`` (or the one ``ask`` operation of
 an agent that declares none), its four hosts, who may call it, its PAP role,
@@ -33,7 +33,7 @@ from agent_runtimes.addresses.operations import (
     approval_required,
     call_operation,
 )
-from agent_runtimes.types import AppSpec
+from agent_runtimes.types import AgentSpec
 
 #: What an agent is to the people and agents that reach it (its `poppy.json` says).
 Role = Literal["company", "personal", "app"]
@@ -50,7 +50,7 @@ AgentSource = Callable[[], Awaitable[OperationAgent]]
 class AddressedAgent:
     """One agent, at its addresses."""
 
-    app: AppSpec
+    app: AgentSpec
     access: AddressAccess
     agent_source: AgentSource
     hosts: Optional[AddressHosts] = None
@@ -60,7 +60,7 @@ class AddressedAgent:
     #: Where its calls are recorded (a runtime launched for a deployment); none locally.
     calls: Optional[CallRecorder] = None
     #: For a company served at its agent host: its PAP company
-    #: (``PapCompanyCapability``), which its MCP server verifies tokens with.
+    #: (``PoppyCompanyCapability``), which its MCP server verifies tokens with.
     company: Any = None
     #: Whose a Datalayer token is, for its MCP server: the access check's token
     #: checker before the company's own tokens were added to it.
@@ -145,37 +145,37 @@ class AddressedAgent:
         return document
 
 
-def role_of(app: AppSpec) -> Role:
-    """A company when its ``pap.company`` is enabled; an application otherwise."""
+def role_of(app: AgentSpec) -> Role:
+    """A company when its ``pap.company`` is enabled; an agent otherwise."""
     return "company" if app.pap.company.enabled else "app"
 
 
-def app_from(reference: str) -> AppSpec:
-    """An application by path (a YAML Appspec, its ``openapi`` read beside it) or by
+def app_from(reference: str) -> AgentSpec:
+    """An agent by path (a YAML agent spec, its ``openapi`` read beside it) or by
     catalogue id.
     """
-    from agentspecs import apps as spec
+    from agentspecs import agents as spec
 
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
     path = Path(reference)
     if path.suffix in (".yaml", ".yml") or path.is_file():
         if not path.is_file():
             raise ValueError(f"{reference} is not a file.")
-        return load_app(spec.dump_app(spec.load_app(path)))
-    from agent_runtimes.specs.apps import get_app
+        return load_agent(spec.dump_agent(spec.load_agent(path)))
+    from agent_runtimes.specs.catalogue import get_catalogue_agent
 
-    found = get_app(reference)
+    found = get_catalogue_agent(reference)
     if found is None:
         raise ValueError(
-            f"No application {reference!r}: give a path to its Appspec, or a catalogue id."
+            f"No agent {reference!r}: give a path to its agent spec, or a catalogue id."
         )
     return found
 
 
-def local_agent_source(app: AppSpec) -> AgentSource:
-    """The application's agent, made in this process from its spec (``local_agent``)."""
-    from agent_runtimes.apps.agent import local_agent
+def local_agent_source(app: AgentSpec) -> AgentSource:
+    """The agent's agent, made in this process from its spec (``local_agent``)."""
+    from agent_runtimes.agents.agent import local_agent
 
     made: Dict[str, OperationAgent] = {}
 
@@ -213,7 +213,7 @@ def local_addressed(
     policy: Optional[AddressPolicy] = None,
     access: Optional[AddressAccess] = None,
 ) -> AddressedAgent:
-    """An application served by ``agent-runtimes serve --mode`` in this process."""
+    """An agent served by ``agent-runtimes serve local: --mode`` in this process."""
     from agent_runtimes.addresses.access import policy_from_environment
 
     app = app_from(reference)

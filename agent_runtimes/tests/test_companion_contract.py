@@ -9,7 +9,7 @@ fixed in-pod port. Those routes are a contract between two processes in one pod,
 not internal detail.
 
 The failure these tests exist to catch is quiet and expensive: an innocent
-rename in `/api/v1/configure/*` or `/api/v1/agents/*` fails pod boot in
+rename in `/api/v1/configure/*` or `/api/v1/runtime-agents/*` fails pod boot in
 Kubernetes while every local test still passes. They belong to Phase 3 — the
 first phase that touches those routes — rather than to the phase that
 eventually breaks them.
@@ -31,15 +31,19 @@ from agent_runtimes.routes import agents_router, configure_router, history_route
 COMPANION_CALLS: tuple[tuple[str, str, str], ...] = (
     (
         "POST",
-        "/agents/declared-secrets",
+        "/runtime-agents/declared-secrets",
         "run-start-hooks asks which secrets to give (R-19)",
     ),
-    ("POST", "/agents/configure-from-spec", "run-start-hooks configures the agent"),
-    ("POST", "/agents/prepare-checkpoint", "checkpoint flushes DBOS state"),
-    ("POST", "/agents/post-restore", "restore relaunches DBOS"),
-    ("POST", "/agents/mcp-servers/start", "run-start-hooks starts MCP servers"),
+    (
+        "POST",
+        "/runtime-agents/configure-from-spec",
+        "run-start-hooks configures the agent",
+    ),
+    ("POST", "/runtime-agents/prepare-checkpoint", "checkpoint flushes DBOS state"),
+    ("POST", "/runtime-agents/post-restore", "restore relaunches DBOS"),
+    ("POST", "/runtime-agents/mcp-servers/start", "run-start-hooks starts MCP servers"),
     ("GET", "/history", "light checkpoint restore rehydrates history"),
-    ("POST", "/agents/{agent_id}/trigger/run", "a trigger fires a run"),
+    ("POST", "/runtime-agents/{agent_id}/trigger/run", "a trigger fires a run"),
 )
 
 
@@ -55,13 +59,13 @@ def _routes() -> set[tuple[str, str]]:
 
 
 def _mounted() -> set[tuple[str, str]]:
-    """Every (method, path) the built application actually serves.
+    """Every (method, path) the built agent actually serves.
 
     Declaring a route on a router is not serving it: `history_router` carried
     `GET /history` for as long as nothing mounted it, and every call for the
     conversation came back 404 while the check below stayed green.
 
-    Read off the application's own schema rather than `app.routes`, which
+    Read off the agent's own schema rather than `app.routes`, which
     holds each included router as one opaque entry, not as the routes inside
     it. Every path here is a public API route, so none is hidden from it.
     """

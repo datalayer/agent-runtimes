@@ -32,7 +32,7 @@ from agent_runtimes.agentcore.target import (
     AgentCoreTarget,
     JwtAuthorizer,
 )
-from agent_runtimes.apps.sessions import new_session_uid
+from agent_runtimes.agents.sessions import new_session_uid
 from agent_runtimes.plugins.points import Deployment
 
 app = typer.Typer(

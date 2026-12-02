@@ -3,15 +3,15 @@
 
 """Every agent's ``poppy.json``, built with the Personal Agent Protocol SDK.
 
-Served at ``/.well-known/poppy.json`` on the agent's agent and web hosts, so
+Served at ``/.well-known/poppy.json`` on the agent it extends and web hosts, so
 that two agents of any kind find and reach each other the same way:
 
-- **a company** — its application's ``pap.company`` enabled — publishes the
+- **a company** — its agent's ``pap.company`` enabled — publishes the
   SDK's company document (``CompanyService.discovery_document``): its sign-in,
   its scopes, its operations (derived from ``openapi``), its conversations on
   its agent host; its ``apis`` are its API's ``openapi.json`` and its MCP
   server, at their own hosts;
-- **a person's own agent**, or **an application** that is no company, publishes
+- **a person's own agent**, or **an agent** that is no company, publishes
   a document naming its agent (A2A on its agent host), its API and its MCP
   server, and, under the ``datalayer.ai/agent`` extension, what it is: whom it
   acts for, what it accepts from other agents, and how a caller signs in.
@@ -29,8 +29,8 @@ from personal_agent_protocol.models import DiscoveryDocument
 
 from agent_runtimes.addresses.addressed import AddressedAgent
 from agent_runtimes.addresses.hosts import consent_page
-from agent_runtimes.pap.company import agent_description, company_config
-from agent_runtimes.protocols.pap import pap_protocol_version
+from agent_runtimes.poppy.company import agent_description, company_config
+from agent_runtimes.protocols.poppy import poppy_protocol_version
 
 #: The extension saying what a Datalayer agent is (its role, whom it acts for).
 AGENT_EXTENSION = "datalayer.ai/agent"
@@ -94,7 +94,7 @@ def company_document(addressed: AddressedAgent) -> Dict[str, Any]:
 
 
 def agent_document(addressed: AddressedAgent) -> Dict[str, Any]:
-    """The ``poppy.json`` of a person's own agent, or of an application that is no company."""
+    """The ``poppy.json`` of a person's own agent, or of an agent that is no company."""
     hosts = addressed.hosts
     if hosts is None:
         raise ValueError("An agent's poppy.json names its addresses: it has none here.")
@@ -111,7 +111,7 @@ def agent_document(addressed: AddressedAgent) -> Dict[str, Any]:
     if addressed.role == "personal":
         entry["acts_for"] = addressed.acts_for
     return {
-        "protocol_version": pap_protocol_version(),
+        "protocol_version": poppy_protocol_version(),
         "organization": {"name": addressed.app.name, "domain": hosts.host("agent")},
         "agent": {
             "protocols": [

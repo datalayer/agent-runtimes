@@ -84,7 +84,7 @@ const nextConfig = {
     return [
       {
         source: '/api/jupyter/:path*',
-        destination: 'https://prod1.datalayer.run/api/jupyter/:path*',
+        destination: 'https://core1.datalayer.run/api/jupyter/:path*',
       },
     ];
   },

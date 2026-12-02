@@ -47,12 +47,15 @@ export function ModelSelector({
   selectedModel,
   onModelSelect,
   isA2AProtocol,
+  showName = false,
 }: {
   models: ModelConfig[];
   decisions?: Decisions;
   selectedModel: string;
   onModelSelect: (modelId: string) => void;
   isA2AProtocol: boolean;
+  /** The chosen model's name beside the icon; the icon alone unless said, the tooltip naming it. */
+  showName?: boolean;
 }) {
   const active = models.find(model => model.id === selectedModel);
   /*
@@ -83,7 +86,11 @@ export function ModelSelector({
                   : undefined
               }
             >
-              <Text sx={{ fontSize: 0 }}>{models.length}</Text>
+              {showName ? (
+                <Text sx={{ fontSize: 0 }}>
+                  {active?.name ?? models.length}
+                </Text>
+              ) : null}
             </Button>
           </Tooltip>
         </ActionMenu.Anchor>

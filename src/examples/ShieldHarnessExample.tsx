@@ -35,7 +35,7 @@ import { registerReactor } from '@datalayer/reactor/react';
 import { ThemedProvider } from './utils/themedProvider';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { Chat } from '../chat';
-import { createShieldDisplaysPlugin } from '../apps/plugins/shield-displays';
+import { createShieldDisplaysPlugin } from '../agents/plugins/shield-displays';
 import {
   SHIELD_HARNESS_AGENT,
   SHIELD_HARNESS_OPENERS,

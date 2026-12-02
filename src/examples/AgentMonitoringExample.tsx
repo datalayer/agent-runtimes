@@ -50,9 +50,9 @@ import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 
 const queryClient = new QueryClient();
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { AgentEmbed } from '../apps';
-import { AgentMonitoringPlugin } from '../apps/plugins/agent-monitoring';
-import { createChatExtrasPlugin } from '../apps/plugins/chat-extras';
+import { AgentEmbed } from '../agents';
+import { AgentMonitoringPlugin } from '../agents/plugins/agent-monitoring';
+import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 import type { McpToolsetsStatusResponse } from '../types/mcp';
 
 const AGENT_NAME = 'monitoring-example-agent';
@@ -128,7 +128,7 @@ const AgentMonitoringInner: React.FC<{ onLogout: () => void }> = ({
     agentBaseUrl;
   const runtimeName = agentId;
   // The OTEL service_name resource attribute is 'agent-runtimes' (the
-  // application name), NOT the individual agent ID.  Use the correct value
+  // agent name), NOT the individual agent ID.  Use the correct value
   // so the TokenUsageChart WS filter and HTTP query match actual rows.
   const otelServiceName = 'agent-runtimes';
   const chatAuthToken: string | undefined = token === null ? undefined : token;

@@ -170,3 +170,17 @@ describe('ChatEmptyState in levels', () => {
     expect(text).not.toContain('ignored');
   });
 });
+
+describe('ChatEmptyState description', () => {
+  it('draws a long welcome on one line, the whole of it in the tooltip', () => {
+    const welcome =
+      "I'm the Accountant, in a demo on Datalayer's demo Odoo books: ask me for open invoices, aged receivables, payments to match or the trial balance. I read the books and change nothing.";
+    const { container } = render(<ChatEmptyState description={welcome} />);
+    const line = container.querySelector(
+      '[data-empty-state-description]',
+    ) as HTMLElement;
+    expect(line).not.toBeNull();
+    expect(line.getAttribute('title')).toBe(welcome);
+    expect(line.textContent).toBe(welcome);
+  });
+});

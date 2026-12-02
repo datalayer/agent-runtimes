@@ -5,10 +5,9 @@ title: Served over every protocol
 
 # A harness, served over every protocol
 
-A harness is one `BaseAgent` (the [adapter](./index.mdx#the-adapter-built-sh-10s-adapter-sh-11-sh-12s-runtime-side-sh-13-sh-18-sh-19s-loop-15-october-2026)),
+A harness is one `BaseAgent` (the [adapter](./index.mdx#the-adapter)),
 so every transport the runtime serves gets it without a mapping of its own.
-This page is the Shield's transports as built (read again on 16 October 2026, agent-runtimes
-1.5.42) — the normalisation once, the permissions as Rules, then what each
+This page is the Shield's transports as built — the normalisation once, the permissions as Rules, then what each
 face adds — with the boxes that built it. Everything below is drilled on the
 ACP SDK's fake agent (`agent_runtimes/tests/fixtures/acp_fake_agent.py`);
 Claude Code's live turn still waits on a funded key. Each face has a runnable
@@ -36,7 +35,7 @@ ACP's `session/update`s become the `StreamEvent`s every transport reads:
 ACP's tool `kind` is classed by the package's one table
 (`agent_shield.policy.class_of`, `KIND_CLASS` in `@datalayer/agent-shield`),
 and the class is decided by the policies in force (the organization's, the
-application's Rules, the session's — [The Shield](../shield/)):
+agent's Rules, the session's — [The Shield](../shield/)):
 
 | ACP `kind` | Class decided |
 | --- | --- |
@@ -67,19 +66,19 @@ The harness's session is kept in the protocol state store; a restarted
 runtime loads it when the harness advertises `loadSession`, and otherwise
 **says** it starts over. `agent --harness <id>` runs a harness on this machine
 (`harness_on_the_runtime.py` starts the same runtime from Python); with the
-operator's `AGENT_RUNTIMES_HARNESS_SIDECAR_URL` (1.5.38, the operator's flag
-off by default) the harness runs in the pod's `datalayer-harnesses` sidecar
+operator's `AGENT_RUNTIMES_HARNESS_SIDECAR_URL` (the operator's flag, off by
+default) the harness runs in the pod's `datalayer-harnesses` sidecar
 and the runtime reaches it over the WebSocket channel, deciding the same.
 
 ## MCP, lent through the gateway
 
 `session/new.mcpServers` is how a harness gets tools; it is **never** given a
 credential of its own. `adapters/acp_agent.py`'s `lent_toolsets` reads the
-Appspec's `connections`: each must be a toolset of the Datalayer MCP gateway
+agent spec's `connections`: each must be a toolset of the Datalayer MCP gateway
 (`earthdata` → `…/mcp?only=earthdata`, `datalayer` the whole gateway); a
 connection to any other server is refused at load in a sentence. The harness
 spec's `acp.mcp` is honoured: `lend` lends them, `own` leaves the agent its
-native tools and lends none, `none` lends none and refuses an application that
+native tools and lends none, `none` lends none and refuses an agent that
 connects any.
 
 The shape follows what the agent advertised at `initialize`:
@@ -146,7 +145,7 @@ Two displays join `portable/displays`, typed in Python in
   Shield's own row when the harness's did not say it.
 
 The web chat and the embed draw them through the preset's
-`ShieldDisplaysPlugin` (`src/apps/plugins/shield-displays`: two renderers, no
+`ShieldDisplaysPlugin` (`src/agents/plugins/shield-displays`: two renderers, no
 tool binding — the display says what it is); the session API's record carries
 each as a `tool_call` entry *shown* with the display; the phone reads the same
 contract (`protocolDisplayOf`, `displayLine`, `shieldDisplayFixtures()` as its
@@ -163,11 +162,11 @@ seen in a browser.
 ## ACP in, ACP out (proved with the SDK's client)
 
 An IDE connects to the runtime's ACP endpoint (`routes/acp.py`,
-`/api/v1/acp/ws/{agent_id}`) and names an application whose agent is a harness:
+`/api/v1/acp/ws/{agent_id}`) and names an agent whose agent is a harness:
 
 - `session/new` opens the adapter's session **in the runtime's workspace**
  : the IDE's `cwd` and `mcpServers` are not what the harness
-  gets — it is lent the application's connections;
+  gets — it is lent the agent's connections;
 - prompts go to prompts; updates come back as ACP spells them — a harness's
   tool call with its kind, status, locations and displays as content (a
   `diff`, a `terminal`), a later event on it a `tool_call_update`, the `plan`,
@@ -184,7 +183,7 @@ An IDE connects to the runtime's ACP endpoint (`routes/acp.py`,
 Proved with a real ACP client — agent-shield's WebSocket channel on the SDK's
 `Connection` — against the route served by uvicorn: the edit done without the
 IDE, the push asked of it, its filesystem never touched
-(`test_acp_route_harness.py`). Zed or `vscode-acp` against a runtime on r1 is
+(`test_acp_route_harness.py`). Zed or `vscode-acp` against a runtime on run1 is
 not yet drilled. The standalone Shield is the same proxy without a runtime:
 `examples/shield/proxy_from_python.py` drives `agent-shield run` from Python
 as an editor would.
@@ -192,14 +191,14 @@ as an editor would.
 ## Skills, in the harness's format (built on the fake agent)
 
 Before the harness starts, `adapters/harness_skills.py` writes the
-application's **enabled** skills into the workspace where the harness spec
+agent's **enabled** skills into the workspace where the harness spec
 says (`skills.format: skill-md`, `skills.dir: .claude/skills`, `.agents/skills`,
 …): one `SKILL.md` per skill in the agentskills.io shape, generated from the
 catalogue spec — `name`, `description`, `version`, `tags`, Datalayer's
 `metadata` — with what it is for, when to use it, the package's own page as
 its instructions, and how its code runs (on Datalayer, through the skills
 tools, never from the directory; a declared secret named as held by Datalayer,
-never written). The application's instructions become the harness's
+never written). The agent's instructions become the harness's
 instructions file (`CLAUDE.md` for Claude Code, `AGENTS.md` for Codex, OpenCode and pi): the
 instructions verbatim, the Rules in words, the lent toolsets, the skills.
 

@@ -4,10 +4,8 @@
  */
 
 /**
- * What an anonymous visitor's conversation draws (the user, 15 November
- * 2026): Sign in to use a refused tool. The
- * limited preview is an indicator beside the composer, no box on top (20
- * November 2026; `apps/plugins/limited-preview`). Its MCP servers and skills
+ * What an anonymous visitor's conversation draws: Sign in to use a refused tool. The
+ * limited preview is an indicator beside the composer, no box on top. Its MCP servers and skills
  * are listed as the runtime says them, in the same overlays as anyone's
  * (equipment-menus.test).
  */

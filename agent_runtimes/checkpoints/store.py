@@ -27,7 +27,7 @@ _DEFAULT_CHECKPOINTS_DIR = os.path.join(tempfile.gettempdir(), "agent-checkpoint
 class RewindRequested(Exception):
     """Raised when the agent requests a rewind to a checkpoint.
 
-    The controlling application code should catch this, restore
+    The controlling agent code should catch this, restore
     the message history from ``checkpoint``, and restart the agent loop.
     """
 

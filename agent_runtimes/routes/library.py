@@ -18,7 +18,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from agent_runtimes.apps.callers import refuse_unless_a_skill
+from agent_runtimes.agents.callers import refuse_unless_a_skill
 from agent_runtimes.routes.spaces import owner_token
 
 router = APIRouter(prefix="/library", tags=["library"])
@@ -42,7 +42,6 @@ ARTIFACT_TYPES = frozenset(
         "report",
         "investigation",
         "evaluator",
-        "app",
     }
 )
 

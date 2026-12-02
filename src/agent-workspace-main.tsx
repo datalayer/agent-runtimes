@@ -8,10 +8,10 @@
  *
  * This is the entry point, and it owns the providers — theme, query client —
  * because the workspace itself mounts none. The same component runs unchanged
- * inside the Datalayer app and, later, inside a JupyterLab panel, each bringing
+ * inside the Datalayer platform and, later, inside a JupyterLab panel, each bringing
  * providers of its own.
  *
- * @module apps-main
+ * @module agents-main
  */
 
 // `@jupyter-widgets` assigns to a bare `__webpack_public_path__` at module
@@ -43,21 +43,21 @@ import {
   useThemeStore,
 } from '@datalayer/primer-addons';
 import { configurePlugin } from '@datalayer/reactor';
-import { AgentWorkspace } from './apps/shell/AgentWorkspace';
-import { ChatPlugin } from './apps/plugins/chat';
-import { A2uiPlugin } from './apps/plugins/a2ui';
-import { AgentspecsPlugin } from './apps/plugins/agentspecs';
-import { AgentsPlugin } from './apps/plugins/agents';
+import { AgentWorkspace } from './agents/shell/AgentWorkspace';
+import { ChatPlugin } from './agents/plugins/chat';
+import { A2uiPlugin } from './agents/plugins/a2ui';
+import { AgentspecsPlugin } from './agents/plugins/agentspecs';
+import { AgentsPlugin } from './agents/plugins/agents';
 import {
   agentsConfigOf,
   sessionRuntimeOf,
   type SessionRuntime,
-} from './apps/plugins/agents/handoffRuntime';
-import { ModelsPlugin } from './apps/plugins/models';
-import { DocumentPlugin } from './apps/plugins/document';
-import { NotebookPlugin } from './apps/plugins/notebook';
+} from './agents/plugins/agents/handoffRuntime';
+import { ModelsPlugin } from './agents/plugins/models';
+import { DocumentPlugin } from './agents/plugins/document';
+import { NotebookPlugin } from './agents/plugins/notebook';
 import { internalQueryClient } from './utils';
-import type { SandboxSnapshot } from './apps/core';
+import type { SandboxSnapshot } from './agents/core';
 
 // `src/index.css` is the Vite starter template's stylesheet: it sets
 // `body { display: flex; place-items: center }`, which shrink-wraps #root to
@@ -140,7 +140,7 @@ async function resolveSession(serverUrl: string): Promise<Session> {
   };
 }
 
-function AgentPage(): JSX.Element {
+function AgentWorkspacePage(): JSX.Element {
   const [session, setSession] = useState<Session | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const { colorMode, theme } = useThemeStore();
@@ -210,7 +210,7 @@ const container = document.getElementById('root');
 if (container) {
   createRoot(container).render(
     <StrictMode>
-      <AgentPage />
+      <AgentWorkspacePage />
     </StrictMode>,
   );
 }

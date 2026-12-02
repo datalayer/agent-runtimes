@@ -47,7 +47,7 @@ class EventsMixin:
             params["status"] = status
 
         if agent_id:
-            url = "{}/api/ai-agents/v1/agents/{}/events".format(
+            url = "{}/api/ai-agents/v1/runtime-agents/{}/events".format(
                 self.urls.ai_agents_url,
                 agent_id,
             )
@@ -79,7 +79,7 @@ class EventsMixin:
             "metadata": metadata or {},
         }
         response = self._fetch(
-            "{}/api/ai-agents/v1/agents/{}/events".format(
+            "{}/api/ai-agents/v1/runtime-agents/{}/events".format(
                 self.urls.ai_agents_url,
                 agent_id,
             ),
@@ -94,7 +94,7 @@ class EventsMixin:
         """Get a single event by ID."""
         resolved_agent_id = agent_id or self._resolve_event_agent_id(event_id)
         response = self._fetch(
-            "{}/api/ai-agents/v1/agents/{}/events/{}".format(
+            "{}/api/ai-agents/v1/runtime-agents/{}/events/{}".format(
                 self.urls.ai_agents_url,
                 resolved_agent_id,
                 event_id,
@@ -131,7 +131,7 @@ class EventsMixin:
             body["metadata"] = metadata
 
         response = self._fetch(
-            "{}/api/ai-agents/v1/agents/{}/events/{}".format(
+            "{}/api/ai-agents/v1/runtime-agents/{}/events/{}".format(
                 self.urls.ai_agents_url,
                 resolved_agent_id,
                 event_id,
@@ -147,7 +147,7 @@ class EventsMixin:
         """Delete an event by ID."""
         resolved_agent_id = agent_id or self._resolve_event_agent_id(event_id)
         response = self._fetch(
-            "{}/api/ai-agents/v1/agents/{}/events/{}".format(
+            "{}/api/ai-agents/v1/runtime-agents/{}/events/{}".format(
                 self.urls.ai_agents_url,
                 resolved_agent_id,
                 event_id,

@@ -3,7 +3,7 @@
 
 """A deployment's connections in the name of who uses it.
 
-The gateway's servers an application reaches in each user's name are reached
+The gateway's servers an agent reaches in each user's name are reached
 with the token of the person talking to it, which IAM mints from what they let
 it do; the others with its principal's. Without one, nothing of theirs is sent.
 """
@@ -16,7 +16,7 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps import acting
+from agent_runtimes.agents import acting
 from agent_runtimes.mcp import datalayer_gateway
 from agent_runtimes.mcp.datalayer_gateway import toolsets_for_the_run
 
@@ -123,11 +123,9 @@ def test_the_servers_in_the_users_name_are_reached_with_their_token(
 def test_a_company_in_each_persons_name_is_left_out_of_a_turn_nobody_signed_in_to_datalayer_asked(
     monkeypatch: Any,
 ) -> None:
-    """Found on r1 (runtime image 0.0.30): a company application's
-    turn for a personal agent runs as its deployment's principal; its own company connection
-    in each person's name had no token, was opened with `Bearer ` and the MCP client refused
-    the header — the whole turn failed (*could not answer just now*). That company is left
-    out of the turn now; one reached as the owner stays."""
+    """A company agent's turn for a personal agent runs as its deployment's
+    principal; its own company connection in each person's name has no token,
+    so that company is left out of the turn; one reached as the owner stays."""
     seen: list = []
 
     def client(
@@ -136,7 +134,7 @@ def test_a_company_in_each_persons_name_is_left_out_of_a_turn_nobody_signed_in_t
         seen.append(dict(headers or {}))
         return httpx.AsyncClient(headers=headers)
 
-    from agent_runtimes.apps import pap_connections
+    from agent_runtimes.agents import poppy_connections
 
     monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
     app = SimpleNamespace(
@@ -147,14 +145,14 @@ def test_a_company_in_each_persons_name_is_left_out_of_a_turn_nobody_signed_in_t
             ]
         )
     )
-    pap_connections.remember(app)
+    poppy_connections.remember(app)
     try:
-        mine = pap_connections.server_id("manzanita.example")
-        owners = pap_connections.server_id("ledgerly.example")
+        mine = poppy_connections.server_id("manzanita.example")
+        owners = poppy_connections.server_id("ledgerly.example")
         toolsets = toolsets_for_the_run(
             [], PRINCIPAL, companies=((mine, "user"), (owners, "owner"))
         )
     finally:
-        pap_connections.forget()
+        poppy_connections.forget()
     assert [toolset.wrapped.id for toolset in toolsets] == [owners]
     assert seen == [{"Authorization": f"Bearer {PRINCIPAL}"}]

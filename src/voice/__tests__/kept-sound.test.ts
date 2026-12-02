@@ -4,7 +4,7 @@
  */
 
 /**
- * What is said kept as sound, on the page: only for an application
+ * What is said kept as sound, on the page: only for an agent
  * whose record keeps `audio`, 30 days at most, asked apart from being heard,
  * each turn a WAV sent with its words.
  */
@@ -43,7 +43,7 @@ describe('what is said, kept as sound', () => {
   });
 
   it('is said on the chat’s voice only when it listens', () => {
-    const place = { speechUrl: 'https://r1.example', consentKey: 'desk' };
+    const place = { speechUrl: 'https://run1.example', consentKey: 'desk' };
     const voice = {
       enabled: true,
       input: 'push_to_talk',

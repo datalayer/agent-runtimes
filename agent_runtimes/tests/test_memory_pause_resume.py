@@ -75,7 +75,7 @@ def test_a_runtime_keeps_memories_in_postgres_and_embeds_through_ai_inference(
     datalayer_runtime: Dict[str, str],
 ) -> None:
     resolved: Optional[Dict[str, Any]] = memory_config.resolve_mem0_config(
-        "u1", "worker-marketer"
+        "u1", "marketer"
     )
     assert resolved is not None
     store = resolved["vector_store"]
@@ -101,7 +101,7 @@ def test_a_runtime_without_postgres_is_refused_never_given_a_local_store(
     monkeypatch.delenv("DATALAYER_POSTGRESQL_AGENT_MEMORIES_URI", raising=False)
     monkeypatch.delenv("DATALAYER_POSTGRESQL_AGENT_MEMORIES_PASSWORD", raising=False)
     with pytest.raises(MemoryNotConfigured, match="no PostgreSQL is configured"):
-        memory_config.resolve_mem0_config("u1", "worker-marketer")
+        memory_config.resolve_mem0_config("u1", "marketer")
 
 
 def test_a_runtime_without_its_token_is_refused(
@@ -109,7 +109,7 @@ def test_a_runtime_without_its_token_is_refused(
 ) -> None:
     datalayer_runtime["value"] = ""
     with pytest.raises(MemoryNotConfigured, match="no ai-inference token"):
-        memory_config.resolve_mem0_config("u1", "worker-marketer")
+        memory_config.resolve_mem0_config("u1", "marketer")
 
 
 def test_a_runtime_nobody_was_named_the_owner_of_keeps_no_memories(
@@ -117,7 +117,7 @@ def test_a_runtime_nobody_was_named_the_owner_of_keeps_no_memories(
 ) -> None:
     # Every user's memories would meet under the one id a runtime falls back to.
     with pytest.raises(MemoryNotConfigured, match="not told whose it is"):
-        memory_config.resolve_mem0_config("default", "worker-marketer")
+        memory_config.resolve_mem0_config("default", "marketer")
 
 
 def test_off_datalayer_the_local_defaults_stay(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -206,12 +206,12 @@ def fake_mem0(monkeypatch: pytest.MonkeyPatch) -> type[FakeMem0]:
     return FakeMem0
 
 
-#: The catalogue agents that keep the person's memories across a pause (the
-#: user, 9 November 2026): the Marketer and the Crawler.
-REMEMBERING_AGENTS = ["worker-marketer", "worker-crawler"]
+#: The catalogue agents that keep the person's memories across a pause: the
+#: Marketer and the Crawler.
+REMEMBERING_AGENTS = ["marketer", "crawler"]
 
 
-def _spec(agent_spec_id: str = "worker-marketer") -> Any:
+def _spec(agent_spec_id: str = "marketer") -> Any:
     from agent_runtimes.routes.agents import get_library_agent_spec
 
     spec = get_library_agent_spec(agent_spec_id)
@@ -220,14 +220,14 @@ def _spec(agent_spec_id: str = "worker-marketer") -> Any:
 
 
 def _marketer() -> Any:
-    return _spec("worker-marketer")
+    return _spec("marketer")
 
 
 def _runtime(
     monkeypatch: pytest.MonkeyPatch,
     runtime_uid: str,
     user_uid: str,
-    agent_spec_id: str = "worker-marketer",
+    agent_spec_id: str = "marketer",
 ) -> MemoryCapability:
     """An agent's memory on a runtime launched for a user: its agent is `default`."""
     monkeypatch.setenv("DATALAYER_RUNTIME_ID", runtime_uid)
@@ -251,10 +251,10 @@ def _tool(memory: MemoryCapability, name: str) -> Any:
 
 
 def test_the_marketer_s_spec_carries_mem0() -> None:
-    from agent_runtimes.specs.apps import get_app
+    from agent_runtimes.specs.catalogue import get_catalogue_agent
 
     assert _marketer().memory == "mem0"
-    app = get_app("marketer")
+    app = get_catalogue_agent("marketer")
     assert app is not None and app.memory == "mem0"
 
 
@@ -265,8 +265,7 @@ def test_the_agent_s_spec_carries_mem0(agent_spec_id: str) -> None:
 
 @pytest.mark.parametrize("agent_spec_id", REMEMBERING_AGENTS)
 def test_the_agent_can_list_and_forget_what_it_remembers(agent_spec_id: str) -> None:
-    # The datalayer-memory skills: the Marketer's since agentspecs 0.0.167
-    # (9 November 2026), as the Crawler's since 0.0.166.
+    # The datalayer-memory skills, the Marketer's as the Crawler's.
     skills = {str(skill).split(":", 1)[0] for skill in _spec(agent_spec_id).skills}
     for skill in (
         "datalayer-memory-add",
@@ -331,9 +330,7 @@ def test_another_user_reads_none_of_it(
 def test_another_agent_of_the_same_user_reads_none_of_it(
     datalayer_runtime: Dict[str, str], fake_mem0: type[FakeMem0]
 ) -> None:
-    marketer = create_memory_backend(
-        "mem0", user_id="user-ada", agent_id="worker-marketer"
-    )
+    marketer = create_memory_backend("mem0", user_id="user-ada", agent_id="marketer")
     other = create_memory_backend(
         "mem0", user_id="user-ada", agent_id="worker-researcher"
     )
@@ -345,9 +342,7 @@ def test_another_agent_of_the_same_user_reads_none_of_it(
 def test_mem0_is_built_again_when_the_runtime_s_token_is_renewed(
     datalayer_runtime: Dict[str, str], fake_mem0: type[FakeMem0]
 ) -> None:
-    backend = create_memory_backend(
-        "mem0", user_id="user-ada", agent_id="worker-marketer"
-    )
+    backend = create_memory_backend("mem0", user_id="user-ada", agent_id="marketer")
     assert isinstance(backend, Mem0Backend)
     asyncio.run(backend.search("voice"))
     asyncio.run(backend.search("voice"))
@@ -534,7 +529,7 @@ def test_on_postgres_a_resumed_agent_reads_back_its_memory(
     before = _runtime(monkeypatch, "01runtimebeforepause000000", "user-ada")
     assert asyncio.run(_tool(before, "remember")(BRAND_FACT)) == "Stored in memory."
     [(memory_id, user_id, agent_id, data)] = _rows(on_real_postgres["dsn"])
-    assert (user_id, agent_id, data) == ("user-ada", "worker-marketer", BRAND_FACT)
+    assert (user_id, agent_id, data) == ("user-ada", "marketer", BRAND_FACT)
     # Embedded through ai-inference, with the runtime's token, at its dimensions.
     asked = _Embeddings.asked[0]
     assert asked["path"] == "/api/ai-inference/v1/embeddings"

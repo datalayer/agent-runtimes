@@ -32,13 +32,14 @@ from agent_runtimes.agentcore.exchange import (
 )
 from agent_runtimes.agentcore.session_ids import session_uid_to_agentcore
 from agent_runtimes.models import offered
+from agent_runtimes.utils.ulid import new_ulid
 
 IAM = "https://iam.test"
 RUNTIME = "arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/marketer-AbC123"
 OTHER = "arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/another-Q1"
 #: The inbound tokens, by the runtime they were issued for (their ``aud``).
 INBOUND = {"rs256-for-marketer": RUNTIME, "rs256-for-another": OTHER}
-UID = "session-0001"
+UID = new_ulid()
 SID = session_uid_to_agentcore(UID)
 
 

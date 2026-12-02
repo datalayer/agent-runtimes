@@ -11,27 +11,28 @@ import json
 from typing import Any, Dict, List
 
 import pytest
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 from rich.console import Console
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    Agent,
+    AgentspecHost,
     MemoryChannel,
     Step,
     StepDelta,
     sessions,
 )
-from agent_runtimes.apps.agent import local_agent
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.enforcement import AppRuleBlockedError
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.scaffold import BLANK_PYTHON_AGENT
-from agent_runtimes.apps.terminal import TerminalChannel
+from agent_runtimes.agents.agent import local_agent
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError
+from agent_runtimes.agents.scaffold import BLANK_PYTHON_AGENT
+from agent_runtimes.agents.terminal import TerminalChannel
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
 from agent_runtimes.tests.test_app_own_code import desk, hosted
+from agent_runtimes.tests.test_app_sessions import uid
 from agent_runtimes.tests.test_apps_guards import scripted
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 
 def ended(channel: MemoryChannel) -> List[Step]:
@@ -41,8 +42,8 @@ def ended(channel: MemoryChannel) -> List[Step]:
 # --- a step that streams -----------------------------------------------------
 
 
-def writer() -> Application:
-    app = Application(id="sql-writer", kind="chat", agent=BLANK_PYTHON_AGENT)
+def writer() -> Agent:
+    app = Agent(id="sql-writer", kind="chat", extends=BLANK_PYTHON_AGENT)
 
     @app.message
     async def main(session: Any, text: str) -> None:
@@ -57,10 +58,10 @@ def writer() -> Application:
 
 async def test_a_step_writes_its_output_as_the_model_writes_it() -> None:
     channel = MemoryChannel()
-    host = AppHost(
+    host = AgentspecHost(
         writer(),
         channel,
-        agent=lambda spec: Agent(
+        agent=lambda spec: PydanticAgent(
             scripted(["`SELECT *", " FROM orders", " WHERE order_id = 1003`"])
         ),
     )
@@ -88,9 +89,9 @@ async def test_a_step_writes_its_output_as_the_model_writes_it() -> None:
 
 
 async def test_a_step_streams_text_only_and_writes_on() -> None:
-    app = Application(id="streams", kind="chat", agent=BLANK_PYTHON_AGENT)
+    app = Agent(id="streams", kind="chat", extends=BLANK_PYTHON_AGENT)
     channel = MemoryChannel()
-    host = AppHost(app, channel, agent=lambda spec: Agent(scripted("x")))
+    host = AgentspecHost(app, channel, agent=lambda spec: PydanticAgent(scripted("x")))
     session = await host.open()
     async with session.step("Counting") as step:
         assert await step.stream(["one", "", " two"]) == "one two"
@@ -108,16 +109,16 @@ async def test_a_step_streams_text_only_and_writes_on() -> None:
 async def test_the_session_api_says_the_step_again_with_what_it_wrote_so_far() -> None:
     application = writer()
     app = application.spec
-    live = sessions.LiveSession(
-        uid="session-0031",
+    new_sessions("sql-writer", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="sql-writer",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=lambda body: _nothing()),
+        uid=uid("session-0031"),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     queue = live._open_stream()
     async with live.session.step("gen_query", kind="tool", input="q") as step:
@@ -153,19 +154,15 @@ async def test_the_session_api_says_the_step_again_with_what_it_wrote_so_far() -
     assert [e["type"] for e in events].count("STEP_STARTED") == 1
 
 
-async def _nothing() -> None:
-    return None
-
-
 async def test_the_terminal_writes_a_step_as_it_comes() -> None:
     out = io.StringIO()
     channel = TerminalChannel(
-        Console(file=out, force_terminal=False, width=100), app_name="Writer"
+        Console(file=out, force_terminal=False, width=100), agentspec_name="Writer"
     )
-    host = AppHost(
+    host = AgentspecHost(
         writer(),
         channel,
-        agent=lambda spec: Agent(scripted(["SELECT 1", " FROM orders"])),
+        agent=lambda spec: PydanticAgent(scripted(["SELECT 1", " FROM orders"])),
     )
     session = await host.open()
     await host.message(session, "Count")
@@ -212,7 +209,7 @@ async def test_a_call_the_person_refuses_ends_its_step_saying_why() -> None:
     )
     session = await host.open()
     channel.reply("Refuse")
-    with pytest.raises(AppRuleBlockedError):
+    with pytest.raises(AgentRuleBlockedError):
         await session.agent.run("Refund it.")
     started = [e for e in channel.events if isinstance(e, Step) and not e.ended_at]
     [refused] = ended(channel)
@@ -252,11 +249,11 @@ def test_the_blank_agent_is_built_here_and_says_only_the_applications_words() ->
         [],
         [],
     )
-    app = Application(
+    app = Agent(
         id="echo-desk",
         kind="chat",
-        agent=BLANK_PYTHON_AGENT,
-        instructions="You are Echo Desk. You repeat what you are told.",
+        extends=BLANK_PYTHON_AGENT,
+        system_prompt_append="You are Echo Desk. You repeat what you are told.",
     )
     agent = local_agent(app.spec)
     assert [
@@ -269,16 +266,16 @@ async def test_on_a_runtime_a_tool_call_of_the_codes_agent_reaches_the_chat_as_a
 ):
     """The agent a runtime made (``agent_maker``), called by the code: each
     call is said on the session API's stream as ``agent.step``."""
-    from agent_runtimes.apps.agent import AppAgent
+    from agent_runtimes.agents.agent import SessionAgent
 
-    application = Application(id="order-desk", kind="chat", agent=BLANK_PYTHON_AGENT)
+    application = Agent(id="order-desk", kind="chat", extends=BLANK_PYTHON_AGENT)
 
     @application.message
     async def main(session: Any, text: str) -> None:
         await session.send((await session.agent.run(text)).text)
 
-    def made(session: Any) -> AppAgent:
-        agent: Agent = Agent(
+    def made(session: Any) -> SessionAgent:
+        agent: PydanticAgent = PydanticAgent(
             scripted(("lookup_order", {"number": "42"}), "Order 42 has shipped.")
         )
 
@@ -286,19 +283,21 @@ async def test_on_a_runtime_a_tool_call_of_the_codes_agent_reaches_the_chat_as_a
         def lookup_order(number: str) -> dict:
             return {"number": number, "status": "shipped"}
 
-        return AppAgent(app=session.app, agent=agent, session_id=session.uid)
+        return SessionAgent(app=session.app, agent=agent, session_id=session.uid)
 
     app = application.spec
-    live = sessions.LiveSession(
-        uid="session-0033",
+    new_sessions("order-desk", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="order-desk",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=lambda body: _nothing()),
+        uid=uid("session-0033"),
     )
-    live.host = AppHost(application, live, recorder=live.recorder, agent_maker=made)
+    live.host = AgentspecHost(
+        application, live, recorder=live.recorder, agent_maker=made
+    )
     live.session = await live.host.open(uid=live.uid)
     queue = live._open_stream()
     await live.host.message(live.session, "Where is order 42?")

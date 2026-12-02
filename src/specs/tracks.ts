@@ -23,7 +23,7 @@ export const DRAFTING_TRACK_0_0_1: TrackSpec = {
   retainFor: '90_days',
   include: [
     'op',
-    'cogs_invoked',
+    'agents_invoked',
     'guard_results',
     'gate_decisions',
     'final_output',
@@ -51,7 +51,7 @@ export const FINANCIAL_REPORTING_TRACK_0_0_1: TrackSpec = {
   include: [
     'op',
     'frames_used',
-    'cogs_invoked',
+    'agents_invoked',
     'input_data',
     'source_documents',
     'model_versions',
@@ -89,7 +89,7 @@ export const REGULATED_TRACK_0_0_1: TrackSpec = {
   include: [
     'op',
     'frames_used',
-    'cogs_invoked',
+    'agents_invoked',
     'input_data',
     'source_documents',
     'model_versions',
@@ -134,7 +134,7 @@ export const STANDARD_TRACK_0_0_1: TrackSpec = {
   include: [
     'op',
     'frames_used',
-    'cogs_invoked',
+    'agents_invoked',
     'model_versions',
     'guard_results',
     'gate_decisions',

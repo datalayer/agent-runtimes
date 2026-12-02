@@ -175,14 +175,14 @@ async def test_routes_list_save_rewind_and_delete(agent_id: str) -> None:
     app.include_router(checkpoints_router, prefix="/api/v1")
     client = TestClient(app)
 
-    listing = client.get(f"/api/v1/agents/{agent_id}/checkpoints").json()
+    listing = client.get(f"/api/v1/runtime-agents/{agent_id}/checkpoints").json()
     assert listing["enabled"] is True
     assert listing["frequency"] == "every_turn"
     assert listing["turn"] == 1
     assert [c["label"] for c in listing["checkpoints"]] == ["turn-1"]
 
     saved = client.post(
-        f"/api/v1/agents/{agent_id}/checkpoints", json={"label": "by hand"}
+        f"/api/v1/runtime-agents/{agent_id}/checkpoints", json={"label": "by hand"}
     )
     assert saved.status_code == 201
     assert saved.json()["auto"] is False
@@ -190,26 +190,30 @@ async def test_routes_list_save_rewind_and_delete(agent_id: str) -> None:
 
     stats.message_history = []
     rewound = client.post(
-        f"/api/v1/agents/{agent_id}/checkpoints/{saved.json()['id']}/rewind"
+        f"/api/v1/runtime-agents/{agent_id}/checkpoints/{saved.json()['id']}/rewind"
     ).json()
     assert rewound["message_count"] == len(first.all_messages())
     assert len(stats.message_history) == len(first.all_messages())
 
-    one = client.get(f"/api/v1/agents/{agent_id}/checkpoints/{saved.json()['id']}")
+    one = client.get(
+        f"/api/v1/runtime-agents/{agent_id}/checkpoints/{saved.json()['id']}"
+    )
     assert one.status_code == 200
     assert len(one.json()["messages"]) == len(first.all_messages())
 
-    gone = client.delete(f"/api/v1/agents/{agent_id}/checkpoints/{saved.json()['id']}")
+    gone = client.delete(
+        f"/api/v1/runtime-agents/{agent_id}/checkpoints/{saved.json()['id']}"
+    )
     assert gone.json()["deleted"] == saved.json()["id"]
     assert (
         client.get(
-            f"/api/v1/agents/{agent_id}/checkpoints/{saved.json()['id']}"
+            f"/api/v1/runtime-agents/{agent_id}/checkpoints/{saved.json()['id']}"
         ).status_code
         == 404
     )
 
     # An agent that never asked for checkpoints answers, and says so.
-    quiet = client.get("/api/v1/agents/nobody/checkpoints").json()
+    quiet = client.get("/api/v1/runtime-agents/nobody/checkpoints").json()
     assert quiet == {
         "agent_id": "nobody",
         "enabled": False,
@@ -218,7 +222,7 @@ async def test_routes_list_save_rewind_and_delete(agent_id: str) -> None:
     }
     assert (
         client.post(
-            "/api/v1/agents/nobody/checkpoints", json={"label": "x"}
+            "/api/v1/runtime-agents/nobody/checkpoints", json={"label": "x"}
         ).status_code
         == 404
     )

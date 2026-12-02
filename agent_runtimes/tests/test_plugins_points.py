@@ -28,9 +28,7 @@ from agent_runtimes.plugins.points import (
     HARNESSES,
     POINTS,
     SESSION_CARRY,
-    SESSION_FORMATS,
     SESSION_HOOKS,
-    SESSION_STORES,
     HarnessContribution,
 )
 from agent_runtimes.specs.harnesses import HARNESS_CATALOGUE
@@ -69,8 +67,6 @@ def _register(
 def test_the_points_are_registered_at_start(platform: PluginPlatform) -> None:
     assert [point.id for point in POINTS] == [
         "harness",
-        "session.store",
-        "session.format",
         "session.carry",
         "session.hook",
         "runtime.target",
@@ -119,8 +115,6 @@ def test_a_malformed_contribution_is_refused_naming_the_plugin_and_the_host_runs
             "aider",
         ),
         (HARNESSES, good, "codex"),
-        (SESSION_STORES, object(), "memory"),
-        (SESSION_FORMATS, object(), "omnigent-jsonl/1"),
         (SESSION_CARRY, object(), "stricter"),
         (SESSION_HOOKS, object(), "silent"),
     )
@@ -135,11 +129,9 @@ def test_a_malformed_contribution_is_refused_naming_the_plugin_and_the_host_runs
     assert refused[("harness", "codex")] == (
         "broken-one contributes harness 'codex', which agent-runtimes.harnesses.codex contributed first: one harness per id."
     )
-    assert "not a SessionStore" in refused[("session.store", "memory")]
-    assert "not a SessionFormat" in refused[("session.format", "omnigent-jsonl/1")]
     assert "not a SessionCarry" in refused[("session.carry", "stricter")]
     assert refused[("session.hook", "silent")].endswith(
-        "that hooks nothing: one of on_open, on_resume, on_swap, on_clone, on_export, on_import, on_end."
+        "that hooks nothing: one of on_open, on_resume, on_swap, on_fork, on_export, on_import, on_end."
     )
     # The host runs with the rest: the catalogue's codex is the one read.
     [codex] = [c for c in host.accepted(platform, HARNESSES) if c.id == "codex"]
@@ -222,7 +214,7 @@ def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
     assert lines[0].startswith(
         "agent-runtimes 1.0.0 — The session as the unit of agent-runtimes"
     )
-    assert lines[1].startswith(f"  {host.BUILTIN_PLUGIN}: session.store (record)")
+    assert lines[1].startswith(f"  {host.BUILTIN_PLUGIN}: session.carry (default)")
     assert lines[2] == "  agent-runtimes.harnesses.claude-code: harness (claude-code)"
     assert lines[-2:] == [
         "Refused:",
@@ -242,7 +234,7 @@ def test_agent_plugins_lists_extensions_contributions_and_what_was_refused(
 def test_the_command_prints_the_entry_point_and_the_error(
     monkeypatch: pytest.MonkeyPatch, broken: Path
 ) -> None:
-    from agent_runtimes.apps import plugins as runtime_plugins
+    from agent_runtimes.agents import plugins as runtime_plugins
     from agent_runtimes.commands.plugins import app
 
     fresh = PluginPlatform(extension_group=TEST_GROUP)
@@ -274,7 +266,7 @@ def test_a_contribution_is_its_extension_s_when_registered_through_it() -> None:
         "open",
         "resume",
         "swap",
-        "clone",
+        "fork",
         "export",
         "import",
         "end",
@@ -290,7 +282,7 @@ def test_a_plugins_harness_is_listed_by_agent_harnesses_and_resolved_by_harness_
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from agent_runtimes.adapters.acp_agent import HarnessRefused, harness_agent
-    from agent_runtimes.apps import plugins as runtime_plugins
+    from agent_runtimes.agents import plugins as runtime_plugins
     from agent_runtimes.chat.cli import harnesses
 
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)
@@ -356,7 +348,7 @@ def test_an_organizations_harness_is_contributed_for_its_organization_alone(
     platform: PluginPlatform, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_runtimes.adapters.acp_agent import HarnessRefused, harness_agent
-    from agent_runtimes.apps import plugins as runtime_plugins
+    from agent_runtimes.agents import plugins as runtime_plugins
     from agent_runtimes.guardrails import organization_harnesses as org
 
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)

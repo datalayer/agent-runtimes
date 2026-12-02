@@ -110,7 +110,7 @@ describe('what hands-free is doing', () => {
     );
   });
 
-  it('implies the answers heard as they are written, from an Appspec', () => {
+  it('implies the answers heard as they are written, from an Agentspec', () => {
     const voice = chatVoiceOf(
       {
         enabled: true,
@@ -120,7 +120,7 @@ describe('what hands-free is doing', () => {
         language: 'en-US',
         where: 'auto',
       },
-      { speechUrl: 'https://r1.example', consentKey: 'desk' },
+      { speechUrl: 'https://run1.example', consentKey: 'desk' },
     );
     expect(voice).toMatchObject({ input: 'hands_free', output: 'always' });
   });

@@ -22,7 +22,7 @@ export interface DynamicToolPartProps {
  * DynamicToolPart component for displaying dynamic tool UI.
  *
  * This is a placeholder component that displays a warning flash
- * for dynamic tool parts. In a production application, this would
+ * for dynamic tool parts. In a production agent, this would
  * render custom UI based on the tool's specification.
  */
 export function DynamicToolPart({ part }: DynamicToolPartProps) {

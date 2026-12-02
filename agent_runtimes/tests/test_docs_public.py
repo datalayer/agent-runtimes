@@ -52,16 +52,18 @@ def test_nothing_public_names_a_private_plan_or_the_private_web_client() -> None
 
 
 def test_the_sessions_page_says_the_seam_in_public_words() -> None:
-    """Which variables turn the platform's record on, and what the file store is."""
-    page = (REPO / "docs" / "docs" / "sessions" / "index.mdx").read_text(
-        encoding="utf-8"
-    )
+    """Where a machine's runtime keeps its sessions, and how the platform is
+    told of a session: the variables and the header, by name."""
+    docs = REPO / "docs" / "docs"
+    page = (docs / "sessions" / "index.mdx").read_text(encoding="utf-8")
+    for words in ("AGENT_RUNTIMES_SESSIONS_PATH", "agents.json"):
+        assert words in page, words
+    endpoints = (docs / "endpoints" / "index.mdx").read_text(encoding="utf-8")
     for words in (
         "DATALAYER_AI_AGENTS_URL",
-        "DATALAYER_API_KEY",
-        "AGENT_RUNTIMES_SESSION_STORE",
-        "file store",
+        "/api/ai-agents/v1/agents/sessions/{address}/events",
+        "X-Datalayer-Runtime-Proof",
     ):
-        assert words in page, words
+        assert words in endpoints, words
     if not (REPO / "docs" / "docs" / "sessions").is_dir():
         pytest.skip("no Sessions section")

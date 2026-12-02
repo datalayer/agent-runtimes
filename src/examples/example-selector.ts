@@ -60,7 +60,7 @@ function inferTags(id: string): string[] {
   if (id.startsWith('AgUi')) tags.add('ag-ui');
   if (id.startsWith('A2Ui')) tags.add('a2ui');
   if (id.startsWith('AgentA2A')) tags.add('a2a');
-  if (id.startsWith('Pap')) tags.add('pap');
+  if (id.startsWith('Poppy')) tags.add('poppy');
   if (id.includes('Notebook')) tags.add('notebook');
   if (id.includes('Lexical') || id.includes('Document')) tags.add('document');
   if (id.includes('Chat')) tags.add('chat');
@@ -91,9 +91,9 @@ function makeEntry(
   };
 }
 
-/** Why an `AIApplication` has no Browser or bare Jupyter target. */
+/** Why an `Agent` has no Browser or bare Jupyter target. */
 const AI_APPLICATION_RUNS_ON =
-  'An AIApplication runs on an agent-runtimes server (Local) or a Datalayer runtime.';
+  'An Agent runs on an agent-runtimes server (Local) or a Datalayer runtime.';
 
 /**
  * Central examples registry. Keep all example definitions in this list so
@@ -237,6 +237,12 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     'Checkpoint and resume lifecycle for agents.',
   ),
   makeEntry(
+    'AgentSessionsExample',
+    () => import('./AgentSessionsExample'),
+    'Several sessions on one agent: the pane beside its chat — new, switch, rename, fork, export, delete — each addressed <AGENT_ULID>:<SESSION_ULID>.',
+    ['example', 'agent', 'sessions', 'conversation', 'fork'],
+  ),
+  makeEntry(
     'AgentCompactionExample',
     () => import('./AgentCompactionExample'),
     'Set a context token budget and watch history compaction summarize older messages, with live from/to token and timing details.',
@@ -281,9 +287,9 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     ['example', 'agent', 'inference', 'provider', 'runtime'],
   ),
   makeEntry(
-    'AgentApplicationExample',
-    () => import('./AgentApplicationExample'),
-    'An extensible AI application: AIApplication with an Appspec written in the page or named from the catalogue, run where the header says (Local or Datalayer), composed of the chat, the plugins manager (the plug button in its footer, which lists every plugin it runs), the presentation plugin and a plugin of its own in the title bar and the right panel.',
+    'AgentUiExample',
+    () => import('./AgentUiExample'),
+    'An extensible AI agent: Agent with an Agentspec written in the page or named from the catalogue, run where the header says (Local or Datalayer), composed of the chat, the plugins manager (the plug button in its footer, which lists every plugin it runs), the presentation plugin and a plugin of its own in the title bar and the right panel.',
     ['example', 'app', 'ai-application', 'plugins', 'extensible'],
     { browser: AI_APPLICATION_RUNS_ON, jupyter: AI_APPLICATION_RUNS_ON },
   ),
@@ -297,13 +303,13 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
   makeEntry(
     'AgentComputerExample',
     () => import('./AgentComputerExample'),
-    'An application beside its computer: what its agent ran on its sandbox, its files, and Take over and Hand back (R-23).',
+    'An agent beside its computer: what its agent ran on its sandbox, its files, and Take over and Hand back (R-23).',
     ['example', 'agent', 'app', 'computer', 'sandbox'],
     {
       browser:
         'Its computer is a sandbox on a server: its browser, files and shell cannot run in this page.',
       jupyter:
-        'An anonymous Jupyter server brings no agent, and an application needs one.',
+        'An anonymous Jupyter server brings no agent, and an agent needs one.',
     },
   ),
   makeEntry(
@@ -372,7 +378,7 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
   makeEntry(
     'AgentA2ATeamExample',
     () => import('./AgentA2ATeamExample'),
-    'Two applications as a team over A2A: Sales in the browser (@a2a-js/sdk) asks Accounting on a runtime (fasta2a, Odoo read only), each an Office Assistant character.',
+    'Two agents as a team over A2A: Sales in the browser (@a2a-js/sdk) asks Accounting on a runtime (fasta2a, Odoo read only), each an Office Assistant character.',
   ),
   makeEntry(
     'ProtocolSignedRequestsExample',
@@ -398,73 +404,73 @@ export const EXAMPLE_ENTRIES: ExampleEntry[] = [
     ['example', 'shield', 'policy'],
   ),
   makeEntry(
-    'PapCompanyDiscoveryExample',
-    () => import('./PapCompanyDiscoveryExample'),
+    'PoppyCompanyDiscoveryExample',
+    () => import('./PoppyCompanyDiscoveryExample'),
     'Validate a PAP company document and reduce it to the public capabilities safe for an agent or UI.',
   ),
   makeEntry(
-    'PapAgentIdentityExample',
-    () => import('./PapAgentIdentityExample'),
+    'PoppyAgentIdentityExample',
+    () => import('./PoppyAgentIdentityExample'),
     'Verify personal-agent client metadata and signing policy without exposing JWK coordinates.',
   ),
   makeEntry(
-    'PapAuthorizationBoundaryExample',
-    () => import('./PapAuthorizationBoundaryExample'),
+    'PoppyAuthorizationBoundaryExample',
+    () => import('./PoppyAuthorizationBoundaryExample'),
     'Generate real Session and Direct Sign-In security material while showing only safe policy status.',
   ),
   makeEntry(
-    'PapSessionJwtExample',
-    () => import('./PapSessionJwtExample'),
+    'PoppySessionJwtExample',
+    () => import('./PoppySessionJwtExample'),
     'Create fresh request-bound Session JWTs while withholding the JWT, token, identifiers, and key material.',
   ),
   makeEntry(
-    'PapSessionLifecycleExample',
-    () => import('./PapSessionLifecycleExample'),
+    'PoppySessionLifecycleExample',
+    () => import('./PoppySessionLifecycleExample'),
     'Start, retry, and renew a signed-out PAP Session while credentials remain host-owned.',
   ),
   makeEntry(
-    'PapGuidedJourneyExample',
-    () => import('./PapGuidedJourneyExample'),
+    'PoppyGuidedJourneyExample',
+    () => import('./PoppyGuidedJourneyExample'),
     'Follow a visual PAP return journey across discovery, signed-out conversation, Direct Sign-In, and an exact user-authorized result.',
   ),
   makeEntry(
-    'PapUserWithACompanyExample',
-    () => import('./PapUserWithACompanyExample'),
+    'PoppyUserWithACompanyExample',
+    () => import('./PoppyUserWithACompanyExample'),
     'Replay, step by step, Ada, her personal agent and one company: question, Device Sign-In, the same conversation, and one exactly approved operation.',
   ),
   makeEntry(
-    'PapTwoCompaniesExample',
-    () => import('./PapTwoCompaniesExample'),
+    'PoppyTwoCompaniesExample',
+    () => import('./PoppyTwoCompaniesExample'),
     "Replay two companies working together: Ledgerly is a company to Ada's agent and her personal agent at Northwind Bank; every approval is an Operation.",
   ),
   makeEntry(
-    'PapAccountTokensExample',
-    () => import('./PapAccountTokensExample'),
+    'PoppyAccountTokensExample',
+    () => import('./PoppyAccountTokensExample'),
     'Replay refresh, rotation, narrowing, re-consent and revocation, with the token kept behind a host reference.',
   ),
   makeEntry(
-    'PapMediatedSignInExample',
-    () => import('./PapMediatedSignInExample'),
+    'PoppyMediatedSignInExample',
+    () => import('./PoppyMediatedSignInExample'),
     "Replay Mediated Sign-In: credentials and a one-time code on the host's protected input, sent once to the company's own endpoint.",
   ),
   makeEntry(
-    'PapConversationStreamingExample',
-    () => import('./PapConversationStreamingExample'),
+    'PoppyConversationStreamingExample',
+    () => import('./PoppyConversationStreamingExample'),
     'Replay a PAP conversation over SSE: display-only text deltas, complete events, and a Last-Event-ID resume.',
   ),
   makeEntry(
-    'PapConversationControlExample',
-    () => import('./PapConversationControlExample'),
+    'PoppyConversationControlExample',
+    () => import('./PoppyConversationControlExample'),
     'Replay conversation control: a Direct Conversation, a handoff to a person, and closing.',
   ),
   makeEntry(
-    'PapOperationsExample',
-    () => import('./PapOperationsExample'),
+    'PoppyOperationsExample',
+    () => import('./PoppyOperationsExample'),
     'Replay PAP Operations version 2: the person asked about every revision, new terms asked again, performed at most once.',
   ),
   makeEntry(
-    'PapSignInDisplayExample',
-    () => import('./PapSignInDisplayExample'),
+    'PoppySignInDisplayExample',
+    () => import('./PoppySignInDisplayExample'),
     'The sign-in card as a display: a PapSignIn tool result drawn with resolveToolResult and ReactorDisplay, its link and code never in the model view.',
   ),
   makeEntry(

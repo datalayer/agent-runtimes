@@ -70,20 +70,6 @@ class AIModels(str, Enum):
     OPENAI_GPT_4O = "openai:gpt-4o"
     OPENAI_O3_MINI = "openai:o3-mini"
     OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5 = "openrouter:anthropic/claude-opus-5.5"
-    CLOUDFLARE_GOOGLE_GEMMA_4_26B_A4B_IT = (
-        "cloudflare:google/gemma-4-26b-a4b-it"  # before the id moved
-    )
-    CLOUDFLARE_ZAI_ORG_GLM_5_2 = "cloudflare:zai-org/glm-5.2"  # before the id moved
-    CLOUDFLARE_OPENAI_GPT_OSS_120B = (
-        "cloudflare:openai/gpt-oss-120b"  # before the id moved
-    )
-    CLOUDFLARE_MOONSHOTAI_KIMI_K2_6 = (
-        "cloudflare:moonshotai/kimi-k2.6"  # before the id moved
-    )
-    CLOUDFLARE_META_LLAMA_3_3_70B_INSTRUCT_FP8_FAST = (
-        "cloudflare:meta/llama-3.3-70b-instruct-fp8-fast"  # before the id moved
-    )
-    CLOUDFLARE_QWEN_QWEN3_8_27B = "cloudflare:qwen/qwen3.8-27b"  # before the id moved
 
 
 # ============================================================================
@@ -484,7 +470,6 @@ CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT_0_0_1 = AIModel(
     billing="standard",
     route="workers-ai",
     context_window=256000,
-    aliases=["cloudflare:google/gemma-4-26b-a4b-it"],
     pricing=ModelPricing(input_usd_per_million=0.1, output_usd_per_million=0.3),
 )
 
@@ -503,7 +488,6 @@ CLOUDFLARE_WRK_ZAI_ORG_GLM_5_2_0_0_1 = AIModel(
     billing="credits",
     route="workers-ai",
     context_window=262144,
-    aliases=["cloudflare:zai-org/glm-5.2"],
     pricing=ModelPricing(input_usd_per_million=1.4, output_usd_per_million=4.4),
 )
 
@@ -522,7 +506,6 @@ CLOUDFLARE_WRK_OPENAI_GPT_OSS_120B_0_0_1 = AIModel(
     billing="standard",
     route="workers-ai",
     context_window=128000,
-    aliases=["cloudflare:openai/gpt-oss-120b"],
     pricing=ModelPricing(input_usd_per_million=0.35, output_usd_per_million=0.75),
 )
 
@@ -541,7 +524,6 @@ CLOUDFLARE_WRK_MOONSHOTAI_KIMI_K2_6_0_0_1 = AIModel(
     billing="credits",
     route="workers-ai",
     context_window=262144,
-    aliases=["cloudflare:moonshotai/kimi-k2.6"],
     pricing=ModelPricing(input_usd_per_million=0.95, output_usd_per_million=4.0),
 )
 
@@ -560,7 +542,6 @@ CLOUDFLARE_WRK_META_LLAMA_3_3_70B_INSTRUCT_FP8_FAST_0_0_1 = AIModel(
     billing="standard",
     route="workers-ai",
     context_window=24000,
-    aliases=["cloudflare:meta/llama-3.3-70b-instruct-fp8-fast"],
     pricing=ModelPricing(input_usd_per_million=0.293, output_usd_per_million=2.253),
 )
 
@@ -579,7 +560,6 @@ CLOUDFLARE_WRK_QWEN_QWEN3_8_27B_0_0_1 = AIModel(
     billing="standard",
     route="workers-ai",
     context_window=262144,
-    aliases=["cloudflare:qwen/qwen3.8-27b"],
     pricing=ModelPricing(input_usd_per_million=0.45, output_usd_per_million=3.2),
 )
 
@@ -795,17 +775,6 @@ AI_MODEL_CATALOGUE: Dict[str, AIModel] = {
     "openrouter:anthropic/claude-opus-5.5": OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5_0_0_1,
 }
 
-# The ids a model answered to before its id moved, to the id it has now.
-# Kept apart from the catalogue, which lists each model once.
-AI_MODEL_ALIASES: Dict[str, str] = {
-    "cloudflare:google/gemma-4-26b-a4b-it": "cloudflare:wrk/google/gemma-4-26b-a4b-it",
-    "cloudflare:zai-org/glm-5.2": "cloudflare:wrk/zai-org/glm-5.2",
-    "cloudflare:openai/gpt-oss-120b": "cloudflare:wrk/openai/gpt-oss-120b",
-    "cloudflare:moonshotai/kimi-k2.6": "cloudflare:wrk/moonshotai/kimi-k2.6",
-    "cloudflare:meta/llama-3.3-70b-instruct-fp8-fast": "cloudflare:wrk/meta/llama-3.3-70b-instruct-fp8-fast",
-    "cloudflare:qwen/qwen3.8-27b": "cloudflare:wrk/qwen/qwen3.8-27b",
-}
-
 
 DEFAULT_MODEL: AIModels = AIModels.BEDROCK_US_ANTHROPIC_CLAUDE_SONNET_5_5
 
@@ -835,7 +804,7 @@ def get_model(model_id: str) -> Optional[AIModel]:
     Returns:
         The AIModel specification, or None if not found.
     """
-    model = AI_MODEL_CATALOGUE.get(AI_MODEL_ALIASES.get(model_id, model_id))
+    model = AI_MODEL_CATALOGUE.get(model_id)
     if model is not None:
         return model
     base, _, ver = model_id.rpartition(":")

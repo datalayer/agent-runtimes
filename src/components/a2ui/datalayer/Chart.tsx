@@ -4,7 +4,7 @@
  */
 
 /**
- * Chart: the points an application publishes, drawn as a bar, a
+ * Chart: the points an agent publishes, drawn as a bar, a
  * line, an area or a scatter — one field along the bottom, one measured, a
  * series apart for each value of a third. Drawn with ECharts, the chart
  * library agent-runtimes already draws its usage and context charts with,

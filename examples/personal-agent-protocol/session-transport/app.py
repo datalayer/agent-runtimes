@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that demonstrates the Session header on PAP HTTP requests."""
+"""An agent that demonstrates the Session header on PAP HTTP requests."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from personal_agent_protocol import (
 from pydantic import SecretStr
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 
 class RecordingSessionSigner:
@@ -44,15 +44,15 @@ class TransportPlugin:
         )
 
 
-app = Application(
+app = Agent(
     id="pap-session-transport",
     name="PAP Session Transport",
     description="The Session header on every request: fresh JWTs, refused redirects.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_session_transport. Never request or expose an access token, "
         "Session JWT, Session ID, or protected header."
     ),

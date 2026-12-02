@@ -269,7 +269,7 @@ const CALLS: Array<[string, () => Promise<unknown>, Sent]> = [
         {
           variants: ['datalayer', 'e2b'],
           requiredVariants: ['datalayer'],
-          regions: ['r1'],
+          regions: ['run1'],
           force: true,
         },
         { idempotencyKey: 'build-1', correlationId: 'trace-3' },
@@ -281,7 +281,7 @@ const CALLS: Array<[string, () => Promise<unknown>, Sent]> = [
       body: {
         variants: ['datalayer', 'e2b'],
         requiredVariants: ['datalayer'],
-        regions: ['r1'],
+        regions: ['run1'],
         force: true,
       },
       headers: { 'Idempotency-Key': 'build-1', 'X-Correlation-Id': 'trace-3' },
@@ -582,7 +582,7 @@ describe('Runtimes Environments API', () => {
 
 const encoder = new TextEncoder();
 
-/** What the build log routes answered for one build, recorded from Runtimes' in-memory app. */
+/** What the build log routes answered for one build, recorded from Runtimes' in-memory agent. */
 const FIXTURES = join(
   __dirname,
   '..',

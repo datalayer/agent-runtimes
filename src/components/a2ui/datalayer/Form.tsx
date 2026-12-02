@@ -12,7 +12,7 @@
  * its action is dispatched, so the action's context reads them. A form the
  * schema refuses says why beside each field and sends nothing.
  *
- * A form without an action is a set of settings — an application's
+ * A form without an action is a set of settings — an agent's
  * `interface.settings` drawn beside its conversation: no button, its values
  * written where `values` points as they are filled, for the next run to take;
  * the runtime checks them against the same schema.
@@ -57,7 +57,7 @@ export function FormView({ props }: { props: FormProps }) {
   // Checked as it is filled once a field is left or a send is tried: an
   // untouched form does not open with every required field in red.
   const [touched, setTouched] = useState(false);
-  // What the application publishes anew is what the form shows.
+  // What the agent publishes anew is what the form shows.
   const shownKey = JSON.stringify(shown);
   useEffect(() => {
     setLocal(JSON.parse(shownKey));

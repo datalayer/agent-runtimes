@@ -539,7 +539,7 @@ def create_shared_sandbox(
     all consumers automatically use the new sandbox.
 
     Args:
-        jupyter_sandbox_url: Optional Jupyter server URL (with token)
+        jupyter_sandbox_url: Optional Jupyter server URL (its token is JUPYTER_TOKEN's)
         variant: The variant the caller settled on. Without it this function
             configured ``eval`` and nothing else, so an agent that asked for
             Kaggle, Modal, Daytona, E2B, CoreWeave or Cloudflare had its

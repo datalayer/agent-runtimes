@@ -39,7 +39,7 @@ interface IRuntimeCellVariablesProps {
    */
   setOutput: (value?: string) => void;
   /**
-   * Application translator object
+   * Agent translator object
    */
   translator?: ITranslator;
 }

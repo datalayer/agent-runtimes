@@ -4,7 +4,7 @@
 """Who this runtime runs for, asked by a skill on the pod's loopback.
 
 A Datalayer skill that needs the platform identity — who the person is, the
-agent's events — used to read ``DATALAYER_API_KEY`` from the sandbox's
+agent's events — reads no ``DATALAYER_API_KEY`` from the sandbox's
 environment. A sandbox holds none: the key is the platform's, no person sets
 it, and a pool runtime handed to a hosted page or kept by the keeper is given
 no key at all. So the skill asks the runtime beside it, as the memory, mail
@@ -18,17 +18,17 @@ and Library skills do, and the runtime answers with the identity it holds:
 
 **Whose identity.** A runtime a person launched for themselves holds their
 token (``routes.spaces.owner_token``): IAM says their profile. A runtime that
-serves a deployment acts as the application's principal and as nothing else
-(:mod:`agent_runtimes.apps.principal`) — never as whoever launched it — so
+serves a deployment acts as the agent's principal and as nothing else
+(:mod:`agent_runtimes.agents.principal`) — never as whoever launched it — so
 there the answer is its owner's public face (handle, name, avatar; no email,
-no roles: the people talking to a hosted application are not its owner), and
-the events are the principal's. The visitors' runtime runs for nobody.
+no roles: the people talking to a hosted agent are not its owner), and
+the events are the principal's. The Anonymous Shared Runtime runs for nobody.
 
 **No secret crosses.** The sandbox names no token and receives none; the
 caller can only name which of the runtime's agents asks, never whose account.
 
 **Nothing the caller says chooses the identity or the address.** The sandbox
-names no account and no deployment: on a runtime that serves applications the
+names no account and no deployment: on a runtime that serves agents the
 identity is that of the one agent whose code is running
 (`enforcement.code_runs`), refused when the code of several agents runs at
 once or when the caller names another of the runtime's agents. What the
@@ -39,13 +39,13 @@ segment; the host, the method and the headers are the runtime's.
 **The pod's loopback only**, as the Space and Library routes are, and never a
 browser's page: a request that carries an ``Origin`` or fetch metadata is
 refused, since on a person's own machine a page reaches the loopback too. On a runtime
-held to its application's own routes (`apps.visitors.OwnRoutesOnly`), the
+held to its agent's own routes (`agents.anonymous_shared.OwnRoutesOnly`), the
 identity is answered to the sandbox at any time — it is public there — and
 the events only while code the agent was let run is running.
 
 **No identity is said in a sentence** (:data:`NOBODY`), and
 :func:`identity_refusal` is what a skill's readiness is read from
-(``GET /api/v1/configure/skills``, an application's equipment).
+(``GET /api/v1/configure/skills``, an agent's equipment).
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ NOBODY = (
     "Sign in and start it from your account."
 )
 
-#: Said on the visitors' runtime, which runs for whoever visits.
+#: Said on the Anonymous Shared Runtime, which runs for whoever visits.
 VISITORS = (
     "This runtime runs for visitors, not for an account: sign in and start an "
     "agent from your account."
@@ -121,7 +121,7 @@ class IdentityRefused(Exception):
 
 def _expired(token: str) -> bool:
     """Whether a token says it has expired; a key that says nothing has not."""
-    from agent_runtimes.apps.callers import _unverified_claims
+    from agent_runtimes.agents.callers import _unverified_claims
 
     expiry = _unverified_claims(token).get("exp")
     return isinstance(expiry, (int, float)) and expiry <= time.time()
@@ -129,7 +129,7 @@ def _expired(token: str) -> bool:
 
 def _serves_deployments() -> bool:
     """Whether this runtime serves a deployment, or was launched for one."""
-    from agent_runtimes.apps.principal import a_deployment_is_served, launched_for
+    from agent_runtimes.agents.principal import a_deployment_is_served, launched_for
 
     return a_deployment_is_served() or bool(launched_for())
 
@@ -160,7 +160,7 @@ def path_id(value: str, what: str) -> str:
 
 def _agents_whose_code_runs() -> set[str]:
     """The agents of this runtime whose code is running now, by id."""
-    from agent_runtimes.apps.enforcement import code_runs
+    from agent_runtimes.agents.enforcement import code_runs
 
     return {agent for agent in code_runs() if agent}
 
@@ -169,24 +169,24 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
     """The identity this runtime acts with for the caller, or :class:`IdentityRefused`.
 
     A person's runtime holds one identity, its person's: nothing the caller
-    says chooses it. A runtime that serves applications acts as the principal
+    says chooses it. A runtime that serves agents acts as the principal
     of the one agent whose code is running: never one the caller names
     (``agent_id`` naming another of the runtime's agents is refused), never a
     guess among several running at once. With no code running it says, of the
     only deployment it serves, who it runs for; it acts (``acting``: the
     events) for nobody then.
     """
-    from agent_runtimes.apps.principal import (
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.principal import (
         deployment_of,
         deployments_served,
         principal_token,
         principal_token_refusal,
     )
-    from agent_runtimes.apps.visitors import visitors_runtime
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
     from agent_runtimes.routes.spaces import owner_token
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         raise IdentityRefused(VISITORS)
     if not _serves_deployments():
         token = owner_token()
@@ -207,22 +207,22 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
         )
     if running:
         (agent,) = running
-        if asked and asked != agent and app_instance_of(asked) is not None:
+        if asked and asked != agent and agentspec_instance_of(asked) is not None:
             raise IdentityRefused(
                 f"The code running is {agent}'s: it does not act as {asked}.", 403
             )
-        deployments = [deployment_of(app_instance_of(agent))]
+        deployments = [deployment_of(agentspec_instance_of(agent))]
     elif acting:
         raise IdentityRefused(
             "No code the agent was let run is running: nothing is done in its "
-            "application's name outside a run.",
+            "agent's name outside a run.",
             409,
         )
     else:
         deployments = deployments_served()
         if len(deployments) > 1:
             raise IdentityRefused(
-                "Several applications run on this runtime: who it runs for is "
+                "Several agents run on this runtime: who it runs for is "
                 "said to the code of one of them, while it runs.",
                 409,
             )
@@ -236,15 +236,15 @@ def runs_for(agent_id: str = "", *, acting: bool = False) -> Identity:
     return Identity(str(held), "principal", deployment)
 
 
-#: Said of the mail on a runtime that serves an application.
+#: Said of the mail on a runtime that serves an agent.
 NO_MAIL_HERE = (
-    "This runtime serves an application: it mails nobody. A mail to the person "
+    "This runtime serves an agent: it mails nobody. A mail to the person "
     "an agent runs for is sent from a runtime they started from their account."
 )
 
 #: Said of a publication where the person asking is not the owner.
 NOT_THE_OWNERS_ASKING = (
-    "This runtime serves an application to people who are not its owner: it "
+    "This runtime serves an agent to people who are not its owner: it "
     "publishes nothing in their name."
 )
 
@@ -253,19 +253,19 @@ def publication_place_refusal() -> Optional[str]:
     """Why no skill publishes its owner's work from this runtime, or ``None``.
 
     The one predicate of where a publication may be made, read by the gate
-    (`apps.visitors.sandbox_may_publish`) and by readiness alike: never on the
-    visitors' runtime; on a runtime that serves an application, only one
+    (`agents.anonymous_shared.sandbox_may_publish`) and by readiness alike: never on the
+    Anonymous Shared Runtime; on a runtime that serves an agent, only one
     launched for a deployment by its owner (its proof held, ai-agents saying
     so), where the person talking to it is the one whose work it is.
     """
-    from agent_runtimes.apps.principal import (
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.principal import (
         a_deployment_is_served,
         kernel_holds_owner_secrets,
         launched_for,
     )
-    from agent_runtimes.apps.visitors import visitors_runtime
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         return VISITORS
     launched = bool(launched_for())
     if (launched or a_deployment_is_served()) and not (
@@ -278,13 +278,16 @@ def publication_place_refusal() -> Optional[str]:
 def mail_place_refusal() -> Optional[str]:
     """Why no skill mails from this runtime, or ``None``.
 
-    A runtime held to its application's own routes answers the mail route to
-    nobody in its sandbox (`apps.visitors.OwnRoutesOnly`), and mailing an
+    A runtime held to its agent's own routes answers the mail route to
+    nobody in its sandbox (`agents.anonymous_shared.OwnRoutesOnly`), and mailing an
     owner on a visitor's word is not decided: unavailable there, said.
     """
-    from agent_runtimes.apps.visitors import held_to_own_routes, visitors_runtime
+    from agent_runtimes.agents.anonymous_shared import (
+        anonymous_shared_runtime,
+        held_to_own_routes,
+    )
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         return VISITORS
     if held_to_own_routes():
         return NO_MAIL_HERE
@@ -298,7 +301,7 @@ def identity_refusal(skill_id: str, agent_id: str = "") -> Optional[str]:
     read from, by the predicates its route and the gate enforce: the place
     (:func:`mail_place_refusal`, :func:`publication_place_refusal`,
     :func:`sandbox_may_ask`) and the identity held. That code must be running
-    for the events and a publication on a runtime that serves an application
+    for the events and a publication on a runtime that serves an agent
     is the moment's, not the runtime's: a skill runs as code, so it is not
     counted against readiness.
     """
@@ -332,22 +335,22 @@ def _held_identity(agent_id: str = "") -> None:
     Readiness is asked from outside a run: of the agent named when it serves
     a deployment, else of the runtime's only deployment or of its person.
     """
-    from agent_runtimes.apps.principal import (
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.principal import (
         deployment_of,
         deployments_served,
         principal_token,
         principal_token_refusal,
     )
-    from agent_runtimes.apps.visitors import visitors_runtime
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.models.models import agentspec_instance_of
 
-    if visitors_runtime() or not _serves_deployments():
+    if anonymous_shared_runtime() or not _serves_deployments():
         runs_for()
         return
     if agent_id:
         # A named agent's own deployment, never another's: one that serves
         # none (a Preview beside a deployment) holds no identity here.
-        named = deployment_of(app_instance_of(agent_id))
+        named = deployment_of(agentspec_instance_of(agent_id))
         deployments = [named] if named else []
     else:
         deployments = deployments_served()
@@ -360,15 +363,15 @@ def _held_identity(agent_id: str = "") -> None:
 def sandbox_may_ask(method: str, path: str) -> bool:
     """Whether a loopback call is a skill asking who the runtime runs for, or for its events.
 
-    On a runtime held to its application's own routes
-    (`apps.visitors.OwnRoutesOnly`): the identity at any time — it is the
+    On a runtime held to its agent's own routes
+    (`agents.anonymous_shared.OwnRoutesOnly`): the identity at any time — it is the
     owner's public face there — and the events only while code the agent was
-    let run is running, as its tool calls are. Never on the visitors' runtime.
+    let run is running, as its tool calls are. Never on the Anonymous Shared Runtime.
     """
-    from agent_runtimes.apps.enforcement import code_is_running
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
+    from agent_runtimes.agents.enforcement import code_is_running
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         return False
     if method == "GET" and _IDENTITY_PATH.match(path):
         return True
@@ -381,7 +384,7 @@ def sandbox_may_ask(method: str, path: str) -> bool:
 
 def from_a_browser(request: Request) -> bool:
     """Whether a request says a browser made it (`callers.from_a_browser`)."""
-    from agent_runtimes.apps import callers
+    from agent_runtimes.agents import callers
 
     return callers.from_a_browser(request.headers)
 
@@ -395,7 +398,7 @@ def _local(request: Request) -> None:
     metadata) and a script's does not: one that does is refused, before any
     identity is read.
     """
-    from agent_runtimes.apps.callers import refuse_unless_a_skill
+    from agent_runtimes.agents.callers import refuse_unless_a_skill
 
     refuse_unless_a_skill(
         request, "Only a skill in this runtime's pod asks who it runs for."
@@ -490,7 +493,7 @@ def _person(profile: dict[str, Any]) -> dict[str, Any]:
 
 
 def _public_face(face: dict[str, Any], uid: str) -> dict[str, Any]:
-    """An application owner's public face, in the same words: no email, no roles."""
+    """An agent owner's public face, in the same words: no email, no roles."""
     handle = str(face.get("handle") or "")
     name = str(face.get("display_name") or "").strip()
     first, _, last = ("" if name == handle else name).partition(" ")
@@ -515,7 +518,7 @@ async def who_it_runs_for(
     identity = _identity(agent.strip())
     iam = _service("iam_url", "IAM")
     if identity.kind == "principal":
-        from agent_runtimes.apps.principal import owner_of
+        from agent_runtimes.agents.principal import owner_of
 
         owner = owner_of(identity.deployment_uid)
         if not owner:
@@ -527,9 +530,7 @@ async def who_it_runs_for(
         )
         face = _json(answer).get("profile") if answer.status_code == 200 else None
         if not isinstance(face, dict):
-            raise HTTPException(
-                502, "IAM did not say whose application this runtime serves."
-            )
+            raise HTTPException(502, "IAM did not say whose agent this runtime serves.")
         return _public_face(face, owner)
     answer = await _asked("IAM", "GET", f"{iam}/api/iam/v1/whoami", identity.token)
     if answer.status_code in (401, 403):
@@ -602,7 +603,7 @@ def _events_url(agent_id: str, event_id: Optional[str] = None) -> str:
     agent = path_id(agent_id, "an agent id")
     event = None if event_id is None else path_id(event_id, "an event id")
     base = _service("ai_agents_url", "ai-agents")
-    url = f"{base}/api/ai-agents/v1/agents/{agent}/events"
+    url = f"{base}/api/ai-agents/v1/runtime-agents/{agent}/events"
     return url if event is None else f"{url}/{event}"
 
 
@@ -621,7 +622,7 @@ async def _events(
     if identity.kind == "principal" and identity.deployment_uid:
         # As the deployment's principal: to the address its token is put in for, on
         # a runtime that does not hold it (`principal_address`); the path stays the one checked.
-        from agent_runtimes.apps.principal import principal_address
+        from agent_runtimes.agents.principal import principal_address
 
         base = _service("ai_agents_url", "ai-agents")
         url = principal_address(identity.deployment_uid, base) + url[len(base) :]

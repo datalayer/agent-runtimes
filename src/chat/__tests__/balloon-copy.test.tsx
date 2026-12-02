@@ -4,7 +4,7 @@
  */
 
 /**
- * The balloon's copy icon (asked 6 November 2026): under the words, the
+ * The balloon's copy icon: under the words, the
  * words whole to the clipboard, a check for a moment; none under an
  * approval or a tool line.
  */

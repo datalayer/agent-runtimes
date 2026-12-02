@@ -104,8 +104,7 @@ def _lines(text: str) -> list[dict[str, Any]]:
 # `convert/markdown/MarkdownTransformers.ts` is the reference for both the
 # syntax and the priority a marker is tried in, so a heading or an emphasis a
 # worker wrote is a heading or an emphasis here too, not the literal `#` or
-# `**` characters a plain-text paragraph would have shown them as — found
-# live, 2026-09-13, on an execution's own committed answer.
+# `**` characters a plain-text paragraph would show them as.
 # ---------------------------------------------------------------------------
 
 
@@ -236,7 +235,7 @@ def _markdown_blocks(body: str, mark: dict[str, Any] | None) -> list[dict[str, A
 def markdown_document(title: str, body: str) -> dict[str, Any]:
     """
     A document of a title and a text in markdown, its blocks unmarked — an
-    editable page, anybody's to change: what an application saves once a
+    editable page, anybody's to change: what an agent saves once a
     person approved it.
 
     Parameters

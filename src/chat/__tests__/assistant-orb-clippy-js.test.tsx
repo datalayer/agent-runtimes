@@ -20,8 +20,8 @@ import {
   ClippyJsCharactersPlugin,
   assistantCharacterFor,
   assistantCharactersOf,
-} from '../../apps/plugins/assistant-characters';
-import { AVATAR_PARTS } from '../../apps/plugins/canvas-parts';
+} from '../../agents/plugins/assistant-characters';
+import { AVATAR_PARTS } from '../../agents/plugins/canvas-parts';
 import {
   SHIPPED_ASSISTANT_CHARACTERS,
   familyOf,
@@ -34,7 +34,7 @@ import {
   fetchClippyJsCharacter,
 } from '../assistant/clippyJsCharacters';
 import { orbStateOf } from '../assistant/orbCharacters';
-import { APP_ASSISTANT_AVATAR_ID } from '../../apps/apps/appspec';
+import { AGENT_ASSISTANT_AVATAR_ID } from '../../agents/agents/agentspec';
 
 vi.mock('@datalayer/design/lib/avatar/SvgAvatarOrb', () => ({
   SvgAvatarOrb: ({
@@ -135,7 +135,7 @@ describe('the clippy.js characters', () => {
     for (const character of CLIPPY_JS_ASSISTANT_CHARACTERS) {
       expect(character.family).toBe('clippy-js');
       expect(character.fetchedFrom).toMatch(/jsDelivr/);
-      expect(APP_ASSISTANT_AVATAR_ID.test(character.id)).toBe(true);
+      expect(AGENT_ASSISTANT_AVATAR_ID.test(character.id)).toBe(true);
     }
     expect(ASSISTANT_CHARACTER_PLUGINS).toContain(ClippyJsCharactersPlugin);
   });

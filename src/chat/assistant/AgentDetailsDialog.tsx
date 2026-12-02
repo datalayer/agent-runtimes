@@ -8,7 +8,7 @@
  * in a dialog over the page. On an agent-runtimes server it reads what that
  * server says of the agent (its spec, MCP servers, codemode, context); an
  * agent in the page, or a peer known by its A2A card, is described by what
- * its host knows: its Appspec, model and where it runs.
+ * its host knows: its Agentspec, model and where it runs.
  *
  * Loaded when it is first opened, never with the character.
  *

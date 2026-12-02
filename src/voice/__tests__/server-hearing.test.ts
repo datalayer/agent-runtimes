@@ -49,7 +49,7 @@ const second = (seconds = 1) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Where a chat hears', () => {
-  const url = 'https://r1.example';
+  const url = 'https://run1.example';
   it('in the browser unless the server is named and asked for', () => {
     expect(hearingPlace({ language: 'en-US' })).toBe('device');
     expect(hearingPlace({ language: 'en-US', speechUrl: url })).toBe('device');
@@ -77,7 +77,7 @@ describe('Where a chat hears', () => {
     const app: ChatVoice = {
       language: 'en-US',
       input: 'push_to_talk',
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       where: 'auto',
     };
     expect(saneVoiceSettings({ detectLanguage: 'yes' as never })).toEqual({});
@@ -128,7 +128,7 @@ describe('A recording heard on the server', () => {
       );
     }) as unknown as typeof fetch;
     const hearing = new ServerHearing(finder, {
-      speechUrl: 'https://r1.example/',
+      speechUrl: 'https://run1.example/',
       token: 'visitor-token',
       fetcher,
     });
@@ -138,7 +138,7 @@ describe('A recording heard on the server', () => {
     // A press heard with no look before it is sent whole, as a recording.
     const heard = await hearing.hear(second(), 'en-US');
     expect(asked[0].url).toBe(
-      `https://r1.example${TRANSCRIPTIONS_PATH}?language=en-US`,
+      `https://run1.example${TRANSCRIPTIONS_PATH}?language=en-US`,
     );
     const headers = new Headers(asked[0].init.headers);
     expect(headers.get('Authorization')).toBe('Bearer visitor-token');
@@ -161,7 +161,7 @@ describe('A recording heard on the server', () => {
   it('lets Whisper find the language when the person asked', async () => {
     let url = '';
     const hearing = new ServerHearing(new AllSpeech(), {
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       detect: true,
       fetcher: (async (asked: string) => {
         url = asked;
@@ -171,13 +171,13 @@ describe('A recording heard on the server', () => {
       }) as unknown as typeof fetch,
     });
     const heard = await hearing.hear(second(), 'en-US');
-    expect(url).toBe(`https://r1.example${TRANSCRIPTIONS_PATH}`);
+    expect(url).toBe(`https://run1.example${TRANSCRIPTIONS_PATH}`);
     expect(heard?.metadata.language).toBe('fr');
   });
 
   it('says the service’s sentence when it refuses, and nothing for silence', async () => {
     const refusing = new ServerHearing(new AllSpeech(), {
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       fetcher: (async () =>
         new Response(
           JSON.stringify({
@@ -197,7 +197,7 @@ describe('A recording heard on the server', () => {
         findSpeech: async () => ({ speech: new Float32Array(0), silentMs: 0 }),
       },
       {
-        speechUrl: 'https://r1.example',
+        speechUrl: 'https://run1.example',
         fetcher: fetcher as unknown as typeof fetch,
       },
     );
@@ -255,8 +255,8 @@ describe('Speech heard on the server as it is said', () => {
   });
 
   it('streams 16-bit PCM at 16 kHz to the stream on ai-agents’ origin', () => {
-    expect(streamUrlOf('https://r1.example/')).toBe(
-      `wss://r1.example${TRANSCRIPTION_STREAM_PATH}`,
+    expect(streamUrlOf('https://run1.example/')).toBe(
+      `wss://run1.example${TRANSCRIPTION_STREAM_PATH}`,
     );
     expect(streamUrlOf('http://localhost:4401')).toBe(
       `ws://localhost:4401${TRANSCRIPTION_STREAM_PATH}`,
@@ -271,7 +271,7 @@ describe('Speech heard on the server as it is said', () => {
   it('greys the service’s partial words while the person speaks, and takes its final words', async () => {
     const fetcher = vi.fn() as unknown as typeof fetch;
     const hearing = new ServerHearing(new AllSpeech(), {
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       token: 'person-token',
       fetcher,
       socket,
@@ -283,7 +283,7 @@ describe('Speech heard on the server as it is said', () => {
       silentMs: 400,
     });
     const [ws] = FakeSocket.opened;
-    expect(ws.url).toBe(`wss://r1.example${TRANSCRIPTION_STREAM_PATH}`);
+    expect(ws.url).toBe(`wss://run1.example${TRANSCRIPTION_STREAM_PATH}`);
     expect(ws.url).not.toContain('token');
     ws.open();
     expect(ws.first()).toEqual({
@@ -324,7 +324,7 @@ describe('Speech heard on the server as it is said', () => {
 
   it('asks the stream for no language when the person asked for detection', async () => {
     const hearing = new ServerHearing(new AllSpeech(), {
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       detect: true,
       socket,
     });
@@ -335,7 +335,7 @@ describe('Speech heard on the server as it is said', () => {
 
   it('says the stream’s refusal in its sentence, and shows no words for silence', async () => {
     const hearing = new ServerHearing(new AllSpeech(), {
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       socket,
     });
     await hearing.hearSoFar(second(1), 'en-US');
@@ -354,7 +354,7 @@ describe('Speech heard on the server as it is said', () => {
         readyToFindSpeech: async () => undefined,
         findSpeech: async () => ({ speech: new Float32Array(0), silentMs: 0 }),
       },
-      { speechUrl: 'https://r1.example', socket },
+      { speechUrl: 'https://run1.example', socket },
     );
     expect(await quiet.hearSoFar(second(1), 'en-US')).toMatchObject({
       text: '',
@@ -374,7 +374,7 @@ describe('Speech heard on the server as it is said', () => {
 
   it('hears a person who waits longer than the service’s silence before speaking', async () => {
     const hearing = new ServerHearing(new AllSpeech(), {
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       socket,
     });
     // Hands-free's microphone is open; the person has not spoken yet.
@@ -413,7 +413,7 @@ describe('Speech heard on the server as it is said', () => {
   it('opens a new stream for a new press, and closes one a cancelled press left', async () => {
     vi.useFakeTimers();
     const hearing = new ServerHearing(new AllSpeech(), {
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       socket,
     });
     await hearing.hearSoFar(second(2), 'en-US');

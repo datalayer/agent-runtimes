@@ -3,7 +3,7 @@
 
 """The session file format as agent-runtimes reads it.
 
-Generated from agentspecs 0.0.119's `sessions/` kind by
+Generated from agentspecs' `sessions/` kind by
 `scripts/codegen/generate_session_files.py`, wired into `make specs`: the
 caps, the states, the entry kinds, the redaction rules and the refusal
 sentences are agentspecs' own, word for word, so the runtime, `agent`, the

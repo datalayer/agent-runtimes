@@ -12,13 +12,13 @@ YAML per scene under ``agentspecs/scenes``.
 
 Each scene is validated here, by ``agentspecs`` itself (``scene_problems``),
 and arrives with its cast resolved — every member of the team, its persona
-filled from its application (``cast_of``) — its ``entry`` said, what each
+filled from its agent (``cast_of``) — its ``entry`` said, what each
 beat ``shows`` said, and what it names that is not enabled (``setup``).
-Empty optional lists are dropped, as ``generate_apps.py`` drops them.
+Empty optional lists are dropped, as the agent catalogue drops them.
 
 The scene spec's JSON Schema is written beside the TypeScript catalogue as
 ``sceneSchema.ts`` (``agentspecs.scenes.json_schema``), the way
-``generate_apps.py`` writes ``appspecSchema.ts``: what an editor of the text
+``generate_agents.py`` writes ``agentspecSchema.ts``: what an editor of the text
 completes and explains is what the spec accepts.
 
 A scene's recording — the transcript of a passing rehearsal, kept beside
@@ -371,7 +371,7 @@ def generate_schema_typescript_code(specs_dir: Path) -> str:
 
     Taken from the agentspecs the catalogue is generated from, so that what
     the editor completes and explains is what the spec accepts. The
-    ``JsonSchema`` type is ``appspecSchema.ts``'s.
+    ``JsonSchema`` type is ``agentspecSchema.ts``'s.
     """
     scenes_module = import_from_clone(specs_dir, "scenes")
     schema = json.dumps(
@@ -391,7 +391,7 @@ def generate_schema_typescript_code(specs_dir: Path) -> str:
             " * @module specs/sceneSchema",
             " */",
             "",
-            "import type { JsonSchema } from './appspecSchema';",
+            "import type { JsonSchema } from './agentspecSchema';",
             "",
             f"export const SCENE_SCHEMA: JsonSchema = {schema};",
             "",

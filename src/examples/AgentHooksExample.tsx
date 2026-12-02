@@ -8,9 +8,8 @@
  *
  * The capacity lives in `@datalayer/agent-plugin-agent-hooks`: the agentspec
  * the agent is created from, and the openers worth asking it. This file is
- * only the mounting — a reactor application assembled from the standard
- * chat plugins plus that one capacity — where it used to be a bespoke
- * chat component carrying the same facts as props.
+ * only the mounting — a reactor agent assembled from the standard
+ * chat plugins plus that one capacity.
  *
  * @module examples/AgentHooksExample
  */
@@ -20,8 +19,8 @@ import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
-import { AgentEmbed } from '../apps';
-import { AgentHooksPlugin } from '../apps/plugins/agent-hooks';
+import { AgentEmbed } from '../agents';
+import { AgentHooksPlugin } from '../agents/plugins/agent-hooks';
 
 setupPrimerPortals();
 

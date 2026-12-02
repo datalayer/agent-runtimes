@@ -67,7 +67,7 @@ def test_one_file_per_protocol_plugin():
         "ucp",
         "agentic_commerce",
         "pact",
-        "pap",
+        "poppy",
     } <= names
 
 
@@ -150,11 +150,12 @@ def test_each_plugin_describes_its_protocol():
         "ucp",
         "web_bot_auth",
     }
+    # Found by its plugin: Poppy's folder is `poppy`, its description's id `pap`.
+    by_plugin = {d.plugin: d for d in described.values()}
     for name, data in INVENTORY.items():
         if name == "protocols":
             continue
-        description = described[name]
-        assert description.plugin == data["plugin"]["python"]
+        description = by_plugin[data["plugin"]["python"]]
         assert set(description.points) == {entry["id"] for entry in data["points"]}
         assert description.version
 

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application demonstrating PAP conversation streaming over SSE."""
+"""An agent demonstrating PAP conversation streaming over SSE."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from personal_agent_protocol.demo.kit import (
 )
 from personal_agent_protocol.demo.manzanita import CONFIG, manzanita
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 TENANT = "atlas-example"
 PAIRWISE = "usr_ada_at_manzanita_000000"
@@ -67,15 +67,15 @@ class DroppedConnection(httpx.AsyncBaseTransport):
         )
 
 
-app = Application(
+app = Agent(
     id="pap-conversation-streaming",
     name="PAP Conversation Streaming",
     description="Stream a company conversation over SSE and act only on complete events.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_conversation_streaming to explain PAP conversation streaming. "
         "Text deltas are for display only: never act on one. Never expose tokens or Session JWTs."
     ),

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What a runtime says it speaks: the route and `agent apps protocols`."""
+"""What a runtime says it speaks: the route and `agent specs protocols`."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from agent_runtimes.commands.apps import app as apps_cli
-from agent_runtimes.commands.apps import protocols_used
+from agent_runtimes.commands.agentspecs import app as apps_cli
+from agent_runtimes.commands.agentspecs import protocols_used
 from agent_runtimes.routes.protocols import router
 
 IDS = {"a2a", "agentic_commerce", "mcp", "pact", "pap", "ucp", "web_bot_auth"}
@@ -32,7 +32,7 @@ def test_the_route_lists_what_the_plugins_contributed():
 
 def test_what_an_application_uses():
     spec = {
-        "connections": [{"server": "gmail"}],
+        "mcp_servers": [{"server": "gmail"}],
         "pap": {
             "connections": [{"company": "manzanita.example"}],
             "company": {"enabled": True},
@@ -68,14 +68,14 @@ def test_the_command_says_pap_with_its_plugin(tmp_path: Path):
     )
     result = CliRunner().invoke(apps_cli, ["protocols", str(spec)])
     assert result.exit_code == 0, result.output
-    assert "Personal Agent Protocol (pap) 1.0" in result.output
+    assert "Poppy (pap) 1.0" in result.output
     assert "works with manzanita.example" in result.output
     assert "its own SDK's plugins" not in result.output
 
 
 def test_the_command(tmp_path: Path):
     spec = tmp_path / "app.yaml"
-    spec.write_text("id: x\nname: X\nkind: chat\nconnections:\n  - server: gmail\n")
+    spec.write_text("id: x\nname: X\nkind: chat\nmcp_servers:\n  - server: gmail\n")
     result = CliRunner().invoke(apps_cli, ["protocols", str(spec), "--json"])
     assert result.exit_code == 0, result.output
     data = json.loads(result.output)

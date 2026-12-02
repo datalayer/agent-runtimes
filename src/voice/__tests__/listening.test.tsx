@@ -29,7 +29,7 @@ import {
 import { useVoiceSpeaker, type VoiceSpeaker } from '../useVoiceSpeaker';
 import { SYNTHESES_PATH } from '../speaker';
 import type { Transcript, TransformersModule, VadModule } from '../types';
-import type { AppVoiceSpec } from '../../types/agentspecs';
+import type { AgentVoiceSpec } from '../../types/agentspecs';
 
 vi.mock('../capture', async original => ({
   ...(await original<typeof import('../capture')>()),
@@ -448,7 +448,7 @@ describe('the composer a host holds', () => {
 });
 
 describe('a chat’s voice from its spec', () => {
-  const spec = (more: Partial<AppVoiceSpec> = {}): AppVoiceSpec => ({
+  const spec = (more: Partial<AgentVoiceSpec> = {}): AgentVoiceSpec => ({
     enabled: true,
     input: 'push_to_talk',
     output: 'on_request',
@@ -457,7 +457,7 @@ describe('a chat’s voice from its spec', () => {
     where: 'auto',
     ...more,
   });
-  const place = { speechUrl: 'https://r1.example', consentKey: 'app-1' };
+  const place = { speechUrl: 'https://run1.example', consentKey: 'app-1' };
 
   it('is none unless said', () => {
     expect(chatVoiceOf(undefined, place)).toBeUndefined();
@@ -475,7 +475,7 @@ describe('a chat’s voice from its spec', () => {
       output: 'on_request',
       voice: 'kokoro-ff-siwis',
       modelsUrl: 'https://models-speech.datalayer.tech',
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       consentKey: 'app-1',
     });
     expect(voice.engines).toBe(DATALAYER_VOICE_ENGINES);
@@ -495,7 +495,7 @@ describe('a chat’s voice from its spec', () => {
       language: 'en-US',
       input: 'push_to_talk' as const,
       output: 'always' as const,
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
       token: 'tok',
     };
     expect(
@@ -563,7 +563,7 @@ describe('a chat’s answers said by the speech service', () => {
           language: 'en-GB',
           input: 'off',
           output: 'on_request',
-          speechUrl: 'https://r1.example/',
+          speechUrl: 'https://run1.example/',
           token: 'tok',
         }),
       );
@@ -578,7 +578,7 @@ describe('a chat’s answers said by the speech service', () => {
     });
     await until(() => !!speaker?.state.refused);
     expect(asked[0]).toEqual({
-      url: `https://r1.example${SYNTHESES_PATH}`,
+      url: `https://run1.example${SYNTHESES_PATH}`,
       body: {
         text: 'The report is ready.',
         voice: 'kokoro-bf-emma',
@@ -600,7 +600,7 @@ describe('a chat’s answers said by the speech service', () => {
       language: 'en-US',
       input: 'push_to_talk' as const,
       output: 'always' as const,
-      speechUrl: 'https://r1.example',
+      speechUrl: 'https://run1.example',
     };
     expect(voiceAskedAs(undefined, 'tok')).toBeUndefined();
     expect(voiceAskedAs(given, 'visitor-tok')).toEqual({

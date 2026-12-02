@@ -6,12 +6,12 @@ title: Harness capabilities
 # Harness capabilities
 
 What a session may rely on of each harness, declared in its spec
-(`capabilities:` in `agentspecs/harnesses/*.yaml`) and read by swap, clone
+(`capabilities:` in `agentspecs/harnesses/*.yaml`) and read by swap, fork
 and resume instead of a branch per harness. `resume` says how the harness's
 own session comes back after its process ended (`none`, `load` through ACP's
 `session/load`, `native` through the vendor's own resume); `fork_history`
-what a clone carries of its history (`none`, `replay` as text, `rebuild` of
-the vendor's file); `interrupt` whether a turn can be cancelled; `steering`
+what a fork carries of the harness's own history (`none`, `replay` as text,
+`rebuild` of the vendor's file); `interrupt` whether a turn can be cancelled; `steering`
 whether it takes input mid-turn (ACP has none); `images` whether a prompt
 may carry an image; `compaction` who compacts the context; `vendor id`
 whether the adapter exposes the vendor's own session id (`acp.native_session`);
@@ -19,9 +19,9 @@ whether the adapter exposes the vendor's own session id (`acp.native_session`);
 client (`auto_run`: its own read-only allowlist, as data — `cat`, `wc`, `ls`,
 `git status`… for Claude Code, read from the version its adapter pins), which
 the Shield's *ask me first* on a command knowingly excludes: a run of one is
-never an action against an application's rules.
+never an action against an agent's rules.
 
-The four the catalogue offers (28 October 2026):
+The four the catalogue offers:
 
 | Harness | `resume` | `fork_history` | `interrupt` | `steering` | `images` | `compaction` | vendor id | runs unasked |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -44,8 +44,7 @@ stay for the day they are offered), and the organization's own:
 A harness whose `resume` is `none` (OpenCode) is swapped onto
 with the warning that a swap back to it will start over; its row is still
 kept for the vendor id. Claude Code's `load` is what the adapter advertises;
-drilled on r1 (21 October 2026), a swap back started a new Claude Code
-session and said so — its own uuid comes with each turn's stop result, not
+a swap back starts a new Claude Code session and says so — its own uuid comes with each turn's stop result, not
 in a form `session/load` takes. `images` is a claim `initialize` must
 confirm; the vendor session id is `none` for every harness until the adapter
 drill answers it. `agent harnesses` prints the table beside each harness's

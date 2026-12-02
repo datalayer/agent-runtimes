@@ -97,7 +97,7 @@ export interface SpokenMetadata {
   engine: string;
   where: 'device' | 'server';
   /**
-   * The turn's sound, sent to be kept with its words when the application's
+   * The turn's sound, sent to be kept with its words when the agent's
    * record keeps `audio` and the person agreed; never on the
    * conversation's own message.
    */

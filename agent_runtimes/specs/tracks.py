@@ -26,7 +26,7 @@ DRAFTING_TRACK_0_0_1 = TrackSpec.model_validate(
         "retain_for": "90_days",
         "include": [
             "op",
-            "cogs_invoked",
+            "agents_invoked",
             "guard_results",
             "gate_decisions",
             "final_output",
@@ -55,7 +55,7 @@ FINANCIAL_REPORTING_TRACK_0_0_1 = TrackSpec.model_validate(
         "include": [
             "op",
             "frames_used",
-            "cogs_invoked",
+            "agents_invoked",
             "input_data",
             "source_documents",
             "model_versions",
@@ -94,7 +94,7 @@ REGULATED_TRACK_0_0_1 = TrackSpec.model_validate(
         "include": [
             "op",
             "frames_used",
-            "cogs_invoked",
+            "agents_invoked",
             "input_data",
             "source_documents",
             "model_versions",
@@ -140,7 +140,7 @@ STANDARD_TRACK_0_0_1 = TrackSpec.model_validate(
         "include": [
             "op",
             "frames_used",
-            "cogs_invoked",
+            "agents_invoked",
             "model_versions",
             "guard_results",
             "gate_decisions",

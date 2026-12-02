@@ -12,7 +12,7 @@ each piece of personal data replaced by its kind (Presidio's anonymizer:
 ``<PERSON>``, ``<CREDIT_CARD>``…).
 
 Here: the same, in the message's code — ``session.ask(ChoiceQuestion(...))``
-for the two buttons, and the application's agent given the anonymized text.
+for the two buttons, and the agent it extends given the anonymized text.
 The detector is a few patterns — an e-mail, a phone number, a credit card —
 standing in for Presidio, which is the developer's library in Chainlit's
 example as here: names and places, which Presidio finds with a language
@@ -23,16 +23,16 @@ model of its own, the patterns do not; what the agent says is checked by the pla
 import re
 from typing import List, Tuple
 
-from agent_runtimes.apps import Application, ChoiceQuestion, Session
+from agent_runtimes.agents import Agent, ChoiceQuestion, Session
 
 AGENT = "blank:0.0.1"
 
-app = Application(
+app = Agent(
     id="pii-guard",
     name="Personal Data Guard",
-    agent=AGENT,
+    extends=AGENT,
     description="Asks before it passes on personal data, and passes it on anonymized.",
-    instructions=(
+    system_prompt_append=(
         "You are a helpful assistant. Placeholders such as <EMAIL_ADDRESS> stand "
         "for data you are not shown: keep them as they are."
     ),

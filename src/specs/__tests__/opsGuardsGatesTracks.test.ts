@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { COG_CATALOGUE } from '../cogs';
+import { getAgentspecs } from '../agents';
 import { GATE_CATALOGUE, getGate, listGates } from '../gates';
 import { GUARD_CATALOGUE, getGuard, listGuards, policyOf } from '../guards';
 import { OP_CATALOGUE, getOp, listOps } from '../ops';
@@ -110,12 +110,13 @@ describe('Gates and Tracks', () => {
 });
 
 describe('the comprehensive Op', () => {
-  it('arrives with its Cog, its Guards by stage, its Gates and its Track', () => {
+  it('arrives with its agents, its Guards by stage, its Gates and its Track', () => {
     expect(listOps().map(op => op.id)).toEqual([OP]);
     const op = OP_CATALOGUE[OP];
     expect(op.owner).toBeTruthy();
-    for (const cog of op.cogs) {
-      expect(COG_CATALOGUE[cog.id].agent).toBe(cog.agent);
+    expect(op.agents.length).toBeGreaterThan(0);
+    for (const agent of op.agents) {
+      expect(getAgentspecs(agent.id)).toBeDefined();
     }
     expect(op.lineage).toEqual([
       'datalayer',

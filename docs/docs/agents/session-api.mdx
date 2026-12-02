@@ -1,0 +1,246 @@
+---
+sidebar_position: 3
+title: Session API
+---
+
+# Session API
+
+An agent's sessions over the wire, under the agent's ULID
+(`/api/v1/agents/{agent_uid}/sessions…`): **start**, **message**,
+**action**, **settings change**, **stop** and **resume**, each streamed as
+the [AG-UI](https://docs.ag-ui.com) events a chat already reads; **list**,
+**get**, **rename**, **delete**, **fork**, **export** and **import**, each
+JSON. It is how a page — the Studio's Preview, the hosted page, an embed —
+and any other client drive an agent that runs on a runtime.
+
+A session is one conversation of one caller with one agent, addressed
+`<AGENT_ULID>:<SESSION_ULID>`. Its uid is its AG-UI thread; its history is a
+Pydantic AI `Conversation` kept by the agent's sessions capability
+([Sessions](../sessions/index.mdx)), which the runtime holds while the
+session is open. Who opened it is its **scope**: on a runtime shared with
+other people, a person sees and drives their own sessions alone, and another
+person's is not said to exist (404).
+
+The routes live in `agent_runtimes/routes/agentspecs.py`, beside `configure`,
+`decide` and `feedback`; what they drive is `agent_runtimes.agents.sessions`.
+The whole table, with the bodies, is on the
+[Endpoints](../endpoints/index.mdx#sessions) page.
+
+## The agent first
+
+A session is opened on an agent the runtime made: `POST /api/v1/runtime-agents`
+with the agent spec (`agentspec`) and the instance it runs
+(`agentspec_instance`: `agentspec_uid`, `deployment_uid`, `version`). The
+answer carries the agent's `agent_uid`, under which its sessions are
+addressed; `GET /api/v1/runtime-agents` lists every agent with it, and
+`?agent_spec_id=` finds the agent of an agentspec. A body naming
+`agent_uid` creates the agent under that ULID — what the Operator does when
+it resumes a paused runtime, so the sessions' addresses survive the pause.
+For a deployment of an agent written in Python, the runtime reads the
+version's `app.py` from the deployment and runs that agent's sessions with
+it; a request carrying code of its own (`app_code`) is refused (422). An
+agent made **without** an agent spec answers as the agent of that one
+agent: its conversations are sessions of the same model, under the same
+routes, said `kind: runtime-agent` wherever a session is described.
+
+## In whose name it runs
+
+- **A deployment's session** runs as its agent's **principal**: the
+  agent holds the principal's token, asked of ai-agents with the caller's
+  token, and asked again with the latest request's token when it runs out.
+  A runtime launched for a deployment proves it beside that token.
+- **Its connections in the name of each person who uses it** (`as: user`) to
+  the Datalayer MCP gateway are reached with **the person's** token, never
+  the principal's.
+- **A Preview** (no deployment) runs as the person, held to its agent's
+  grants: the token its runs carry is theirs, narrowed to the Spaces and the
+  companies the agent spec grants; without one it runs nothing.
+- **An embed's visitor** holds an embed token for one agent, and drives their
+  own visit's session alone. **A visitor not signed in** (the Anonymous
+  Shared Runtime) likewise. Neither forks, exports or imports anything:
+  nothing is kept of them.
+- **The machine itself** (a call from the loopback with the pod's secret, or
+  with the runtime's own token) reaches every session of the runtime: it is
+  how the Operator exports and imports an agent's conversations whole.
+
+## What a session is, as the API says it
+
+`GET /api/v1/agents/{agent_uid}/sessions/{session_uid}` answers the session's
+details (`address`, `agent_uid`, `session_uid`, `locality`, `scope`, `title`,
+`state`, `turns`, `usage`, `opened_at`, `last_activity_at`, `agent_spec_id`,
+`forked_from`) and, for one this runtime holds, what the runtime adds:
+`uid`, `kind`, `agent` (the agentspec bound now), `agentspec`, `instance`,
+`preview`, `acts_as`, `opened_by`, `user`, `turn` (`idle`, `running`,
+`waiting`), `held`, `harness`, `runs_on`, `settings`, `profile`, `asking`
+(the question waiting), `actions` (what its code offers), `files`,
+`python`, `started_at`, `resumed`. The same object opens every stream as
+the `agent.session` custom event.
+
+## Over AG-UI
+
+`POST /api/v1/agents/agents/{agent}/ag-ui/` takes AG-UI's `RunAgentInput` and
+answers its events, so any AG-UI front end drives an agent's session. **The
+thread is the session**: its id is the session's ULID, and the first run on
+a new thread opens the session. The history is the store's: the adapter
+loads the thread's conversation, takes the client's new turn — the messages
+after the last assistant message — runs the agent and saves what the run
+added, then says so (`CUSTOM` `pydantic_ai_conversation_saved`) before
+`RUN_FINISHED`. `forwardedProps.agent` carries what a page did besides the
+message:
+
+```json
+{
+  "threadId": "01M8TD0Z8QW5R2N7K4P1V9B3HM",
+  "runId": "run-1",
+  "messages": [{"id": "m1", "role": "user", "content": "Run on report.pdf."}],
+  "forwardedProps": {
+    "agent": {
+      "files": [{"ref": "Qm9…", "name": "report.pdf", "media_type": "application/pdf", "size": 18}],
+      "settings": {"tone": "Warm"},
+      "modes": {"depth": "thorough"},
+      "profile": "sales"
+    }
+  }
+}
+```
+
+`header` says the option each drop-down of the chat's title bar is on;
+`modes` the option of each of the agent's modes the person is in; `profile`
+the profile the conversation is with, kept once it has one; `settings` the
+values the page holds, told to a Python agent's `@app.settings` when they
+changed and to the agent of a spec in words; `press` a press checked on the
+ui socket, which the run runs; `files` the refs of files uploaded first.
+What the agent does not have is refused with 422 in a sentence (*The mode
+Depth has no option 'deep'.*).
+
+## The turns
+
+`POST …/sessions` opens a session (`session_uid` names its ULID, a new one
+unsaid; `title`; `opener`, the first message, answered at once; `settings`;
+`profile`; `woken_by`, what woke it when nobody opened it; `user_token`;
+`external_event_id` and `provenance` for a host's turn) and streams its
+opening. `POST …/messages` is the next turn, or the answer to what the agent
+asked; `POST …/press` a press of what the session offered (Reactor's
+`UiAction`, checked before anything runs); `POST …/page` a widget's page run
+on its inputs; `POST …/audio` the turn's sound, heard first (nothing of the
+sound is kept); `PUT …/settings` a settings change; `GET`/`PUT …/switches`
+what the conversation switched of its agent's MCP tools and skills;
+`POST …/window` a message from the page the agent sits in; `GET`, `POST`,
+`DELETE …/rules` the rules in force and the person's own; `POST …/interrupt`
+the person speaking over the agent. A session that is paused, or whose turn
+runs or waits, refuses a turn with 409 in a sentence.
+
+The ui socket (`WS /api/v1/agents/ui`) carries what a session shows besides
+its text — displays, steps, elements, authors, removals, window messages —
+and the presses up; files are uploaded first (`POST /api/v1/agents/agents/{agent}/files`)
+and named by their refs. These are as the chat reads them, unchanged by
+where the history lives.
+
+## When the agent asks
+
+When the code asks the person something, the stream ends on the question:
+the question in words as a message, its display on the ui socket offering
+`reactor.answer`, then `RUN_FINISHED` whose `result` is `{asking: {kind,
+prompt, …}}`. The session is `waiting`, and the platform is told
+(`question.asked`, see [session events](../endpoints/index.mdx#session-events)).
+A press of `reactor.answer`, a message (text, a choice), a settings change
+(a form) or a file's ref (a file) answers it; the answer is checked against
+what was asked (422 the question still waiting; 409 a question no longer
+asked), and the rest of the turn streams on the answer's request.
+
+## Stop, resume, delete
+
+**Stop** (`POST …/stop`, the chat's *Pause*) cancels the turn and pauses the
+session: what its conversation holds is given to the agent's memory first,
+when the agent has one (`remembered`), and the store says `paused`.
+
+**Resume** (`POST …/resume`) streams the conversation so far as a
+`MESSAGES_SNAPSHOT`, runs a Python agent's `resume`, and opens it again.
+A session the runtime no longer holds — it restarted, the Operator resumed
+it, a transfer landed — is held again from its store: its conversation,
+settings, files, rules and title are what the store kept.
+
+**Delete** (`DELETE …/sessions/{session_uid}`) ends the session — the turn
+is cancelled, a Python agent's `end` runs — and deletes it for good, the
+answer its export: whoever ends a session gets its conversation in one call,
+and nothing of it stays here. **Sign out** (`POST …/sessions/logout`) ends
+every session the caller drives on the agent, each running its `logout`
+first.
+
+## Reading, forking, exporting, importing
+
+`GET …/messages` answers what the session's conversation holds, as AG-UI
+messages, the way a `MESSAGES_SNAPSHOT` says them — what a page that
+reloaded draws again ([Embedding](./embedding.mdx#after-a-reload)).
+
+`POST …/fork` (`{at?, title?}`) is a new session of the same agent sharing
+the history so far: the entries are shared in the store, not copied; the
+fork is open and goes its own way, the source stays where it was (201).
+
+`GET …/conversation` exports the conversation whole: `{address, agent_uid,
+session_uid, details, revision, messages, usage}` — `details` the session's
+scope, title, locality, state, turns, settings, files and the rest of what
+the store keeps, `messages` as Pydantic AI's `ModelMessagesTypeAdapter`
+writes them. `PUT …/conversation` imports the same JSON under the address's
+session uid, as the caller's session (201); one kept already is 409 unless
+`?replace=true`; the export's own rules are not applied.
+
+`GET` and `PUT /api/v1/agents/{agent_uid}/conversations` export and import
+every session of the agent, `{agent_uid, agent_spec_id, conversations:
+[…]}`: the platform's routes, for the Operator pausing and resuming a
+runtime with the runtime's own token; a person is refused (403).
+
+## Who is told what
+
+The runtime writes no record of a session anywhere. What happens in one is
+told to the platform as [session events](../endpoints/index.mdx#session-events)
+— a turn completed, a question asked and answered, a run finished or
+failed, a tool called — each a `POST` to ai-agents after the fact, and the
+session never waits on one. A runtime with no platform URL configured emits
+nothing.
+
+## From a native app
+
+`@datalayer/agent-runtimes/lib/portable` is what a client with no DOM —
+Datalayer Mobile — drives these routes with: `agentSessionsClient({ baseUrl,
+agentUid, getAccessToken, fetch })` (start, message, settings change,
+resume, stop, list, `info`, rename, fork, `exportConversation`,
+`importConversation`, `remove` — the delete that answers the export —,
+`describe`, `messages`), `endedSessionsClient` (the ended sessions the
+platform keeps, and a kept conversation by its address), `agentRunClient`,
+`readRunStream`, `reduceConversation`, `openThread`, `messagesOfThread` and
+`messagesOfExport` (an export drawn as a transcript); the addresses with
+`addressOf`, `parseAddress` and `sessionsPathOf`. A native client answers
+a text or choice question with a message and a form with a settings
+change, as any client of these routes does. See
+[Portable code for phones and chat hosts](./portable.mdx).
+
+## In a page
+
+The agent's ULID comes from the runtime's agents list
+(`useAgentUid`, `readRuntimeSessions` in `agents/runtimeAgent`); the chat
+makes its session client once it is known, and connects to nothing before.
+A sessions pane beside the chat is `useAgentSessions(…)` feeding
+`SessionsPane`: the agent's live sessions most recently active first, the
+current one kept per agent in the tab's storage (a reload lands on it, the
+address's session first when it names one), *New* opening one silent under
+a new ULID, Rename, Fork, Export and Delete on each row, and the ended
+sessions the platform keeps under their own heading, read as a transcript
+and forked into a new live session by an import. The `AgentSessionsExample`
+(`src/examples/AgentSessionsExample.tsx`) shows one agent on a local server
+with the pane beside its chat. The `SessionsMixin` of `lib/client` offers
+the same verbs on a DatalayerClient (`agentSessions(runtimeUrl, agentUid)`,
+`listAgentSessions`, `openAgentSession`, `renameAgentSession`,
+`forkAgentSession`, `deleteAgentSession`, `exportAgentConversation`,
+`importAgentConversation`, `listEndedAgentSessions`, `readKeptConversation`).
+
+## What is verified
+
+`agent_runtimes/tests/test_app_sessions.py` runs the real routes in process
+on an agent made as the create route makes one, its model scripted; the
+route table, the export and import round trip, a fork sharing its history,
+a delete answering the export, the platform's routes and one person's
+sessions unseen by another in `test_session_routes.py`; the capability and
+the stores in `test_sessions_capability.py`; the events in
+`test_session_events.py`; files, questions, typed actions, the ui socket,
+visitors, Previews and embeds each in their own file beside them.

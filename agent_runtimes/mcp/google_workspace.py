@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Gmail, reached in the name of the person an application acts for.
+"""Gmail, reached in the name of the person an agent acts for.
 
 The catalogue's ``google-workspace`` server is ``workspace-mcp`` in its
 external OAuth provider mode: a local HTTP process (its spec's ``command``,
@@ -10,15 +10,15 @@ of whichever Google access token each request carries.
 
 Where the token comes from: the person connected Gmail in Google's own consent
 screen, at *can read* or *can read and send*, and Datalayer's IAM keeps the
-refresh token as their secret. For each run of a deployed application's agent
+refresh token as their secret. For each run of a deployed agent's agent
 the runtime makes a toolset of its own, bound to who the run is for, whose
 every HTTP request to the server carries an access token IAM minted
 (``POST /api/iam/v1/oauth2/google-workspace/token``) — asked with
 
-- the person's token naming the application (``apps.acting``)
-  when the application's connection to Gmail is in the name of who uses it
+- the person's token naming the agent (``agents.acting``)
+  when the agent's connection to Gmail is in the name of who uses it
   (``as: user``);
-- the application's principal's token when it is in its owner's;
+- the agent's principal's token when it is in its owner's;
 
 and narrowed by IAM to the connection's level (``access: read`` is *can read*,
 ``write`` *can read and send*). The access token is held in memory until
@@ -69,7 +69,7 @@ GOOGLE_WORKSPACE_SERVER = "google-workspace"
 #: Asked again when less than this is left of an access token.
 REFRESH_MARGIN_SECONDS = 120
 
-#: agent id -> in whose name its application's connection to Gmail is (`user`, `owner`).
+#: agent id -> in whose name its agent's connection to Gmail is (`user`, `owner`).
 _ACTS_AS: dict[str, str] = {}
 
 #: (who asks, deployment) -> {"token", "expires_at"}. Process memory only.
@@ -86,7 +86,7 @@ def _id_of(ref: str) -> str:
 
 
 def remember_gmail_connection(agent_id: str, connections: Iterable[Any] | None) -> None:
-    """Keep in whose name an agent's application reaches Gmail; none forgets."""
+    """Keep in whose name the agent an agent extends reaches Gmail; none forgets."""
     for connection in connections or ():
         if _id_of(getattr(connection, "server", "")) == GOOGLE_WORKSPACE_SERVER:
             acting = getattr(connection, "acts_as", "owner")
@@ -96,7 +96,7 @@ def remember_gmail_connection(agent_id: str, connections: Iterable[Any] | None) 
 
 
 def acts_as_of(agent_id: str | None) -> str:
-    """In whose name an agent's application reaches Gmail, or ``""`` when it does not."""
+    """In whose name the agent an agent extends reaches Gmail, or ``""`` when it does not."""
     return _ACTS_AS.get(agent_id or "", "")
 
 
@@ -145,23 +145,23 @@ async def _iam_bearer(
     """The token IAM is asked with, and who it stands for: `(token, key)`."""
     acting = acts_as_of(agent_id)
     if not acting:
-        raise GmailRefused("This application has no connection to Gmail.")
+        raise GmailRefused("This agent has no connection to Gmail.")
     if acting == "user":
-        from agent_runtimes.apps.acting import acting_token
+        from agent_runtimes.agents.acting import acting_token
 
         person = await acting_token(deployment_uid, bearer)
         if not person:
             raise GmailRefused(
-                "Gmail is reached in the name of who uses this application, and they have not let it "
+                "Gmail is reached in the name of who uses this agent, and they have not let it "
                 "act in their name (or nobody signed in is talking to it)."
             )
         return person, f"user:{hashlib.sha256((bearer or '').encode()).hexdigest()}"
-    from agent_runtimes.apps.principal import principal_token
+    from agent_runtimes.agents.principal import principal_token
 
     principal = principal_token(deployment_uid) or ""
     if not principal:
         raise GmailRefused(
-            "This deployment holds no token of its application's principal: nothing reaches its owner's Gmail."
+            "This deployment holds no token of its agent's principal: nothing reaches its owner's Gmail."
         )
     return principal, "owner"
 
@@ -173,7 +173,7 @@ async def gmail_access_token(agent_id: str, bearer: Optional[str]) -> str:
     Parameters
     ----------
     agent_id : str
-        The deployed application's agent.
+        The deployed agent's agent.
     bearer : str | None
         The token of the person talking to it, as their request carries it.
 
@@ -187,13 +187,13 @@ async def gmail_access_token(agent_id: str, bearer: Optional[str]) -> str:
     GmailRefused
         Nobody's Gmail can be reached for this run, and why.
     """
-    from agent_runtimes.apps.principal import deployment_of
-    from agent_runtimes.models.models import app_instance_of
+    from agent_runtimes.agents.principal import deployment_of
+    from agent_runtimes.models.models import agentspec_instance_of
 
-    deployment_uid = deployment_of(app_instance_of(agent_id))
+    deployment_uid = deployment_of(agentspec_instance_of(agent_id))
     if not deployment_uid:
         raise GmailRefused(
-            "Gmail is reached only by a deployed application, in the name of whom it acts for: "
+            "Gmail is reached only by a deployed agent, in the name of whom it acts for: "
             "not in a Preview or a local run."
         )
     iam_bearer, who = await _iam_bearer(agent_id, deployment_uid, bearer)

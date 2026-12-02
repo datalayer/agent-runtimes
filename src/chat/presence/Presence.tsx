@@ -4,7 +4,7 @@
  */
 
 /**
- * An application's presence in its chat: its face, with a quiet
+ * An agent's presence in its chat: its face, with a quiet
  * motion around it while it thinks or works, and one line saying what it is
  * doing. The face is never redrawn; the motion is a soft ring in the accent,
  * still under `prefers-reduced-motion`, and the line changes at the theme's
@@ -15,9 +15,8 @@
  */
 
 import type { ReactNode } from 'react';
-import { Box } from '@datalayer/primer-addons';
+import { Box, FluentEmoji } from '@datalayer/primer-addons';
 import { Text } from '@primer/react';
-import { FluentEmoji } from '@datalayer/core/lib/components/emoji';
 import { presenceLine, type PresenceLineProps } from '../../portable/views';
 import type { PresenceState } from './presenceStatus';
 

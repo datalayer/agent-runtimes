@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """A direct provider's model is called by the agent itself, wherever the runtime
-routes its inference (the user, 7 November 2026): OpenRouter goes from the agent to
+routes its inference: OpenRouter goes from the agent to
 openrouter.ai with the person's OPENROUTER_API_KEY, never through ai-inference, which
 holds no account with it; Cloudflare keeps going through ai-inference on Datalayer.
 
@@ -30,7 +30,7 @@ CLOUDFLARE = "cloudflare:wrk/openai/gpt-oss-120b"
 def on_datalayer(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     """A Datalayer runtime: every call through ai-inference, with its token."""
     monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     monkeypatch.setenv("DATALAYER_API_KEY", "key")
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     return monkeypatch
@@ -80,7 +80,7 @@ def test_a_direct_model_is_offered_by_its_key_not_by_what_ai_inference_serves(
     on_datalayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     served = offered.InferenceModels(
-        served=(CLOUDFLARE,), url="https://r1.example", note="served"
+        served=(CLOUDFLARE,), url="https://run1.example", note="served"
     )
     monkeypatch.setattr(offered, "_state", served)
     monkeypatch.setattr(offered, "inference_token_refusal", lambda: None)

@@ -186,7 +186,7 @@ describe('how a band lays out', () => {
     );
 
     // Beside a panel the chat is narrow: the live part goes to a line of its
-    // own instead of being drawn over the model's name (20 November 2026).
+    // own instead of being drawn over the model's name.
     const band = container.querySelector<HTMLElement>(
       '[data-prompt-stack="session-controls"]',
     )!;
@@ -202,7 +202,7 @@ describe('how a band lays out', () => {
 
 describe('a band clear of the floating assistant', () => {
   it("pads its right end by the assistant's clearance, else its own padding", () => {
-    // On an application's page the character stands in the bottom-right
+    // On an agent's page the character stands in the bottom-right
     // corner, over the right end of the composer's session controls — the
     // microphone, the voice menu, *Talk with it* — and took their clicks.
     expect(clearOfAssistant('16px')).toBe('var(--assistant-clearance, 16px)');

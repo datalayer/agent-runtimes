@@ -51,8 +51,8 @@ export type { VoiceSpeaker } from './useVoiceSpeaker';
 
 /**
  * A chat's voice: what a host gives `ChatBase`, `ChatFloating` or an
- * application's workspace to let a person talk to the agent and hear it —
- * the Appspec's `interface.voice` (`chatVoiceOf`), with where the models and
+ * agent's workspace to let a person talk to the agent and hear it —
+ * the Agentspec's `voice` (`chatVoiceOf`), with where the models and
  * the speech service are.
  *
  * The least is `{ language: 'en-US', input: 'push_to_talk' }`: a microphone
@@ -93,8 +93,8 @@ export interface ChatVoice {
   /**
    * Where what is said is heard: `device`, the browser; `server`,
    * Datalayer's speech service; `auto`, the default, the browser where a
-   * model there hears the language, else the server. The Appspec's
-   * `interface.voice.where`.
+   * model there hears the language, else the server. The Agentspec's
+   * `voice.where`.
    */
   where?: 'auto' | 'device' | 'server';
   /** The person asked for their language to be found by Whisper on the server. */
@@ -102,7 +102,7 @@ export interface ChatVoice {
   /** The token the speech service is asked with. */
   token?: string;
   /**
-   * The days the application keeps what is said as sound, when its
+   * The days the agent keeps what is said as sound, when its
    * record keeps `audio`: asked in the microphone's first sentence, each
    * turn's recording sent with its words. Never for a visitor.
    */
@@ -119,6 +119,6 @@ export interface ChatVoice {
   volume?: number;
   /** The microphone to listen with, a `MediaDeviceInfo.deviceId`. */
   microphoneId?: string;
-  /** Whose consent to the microphone is remembered: the application's id. */
+  /** Whose consent to the microphone is remembered: the agent's id. */
   consentKey?: string;
 }

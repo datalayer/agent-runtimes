@@ -4,8 +4,8 @@
  */
 
 /**
- * The protocol and harness engine plugins as the Python Reactor lists them
- * (the user, 21 November 2026): what `list_plugins()` says of each plugin of
+ * The protocol and harness engine plugins as the Python Reactor lists them:
+ * what `list_plugins()` says of each plugin of
  * the `agent-protocols` and `agent-runtimes` Extensions whose manifest
  * carries a protocol or a harness spec, exported at build time
  * (`make specs-manifests`, `pluginManifests.generated.*`) — no server, no

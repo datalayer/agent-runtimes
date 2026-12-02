@@ -6,6 +6,11 @@
 /**
  * AI Agent model
  */
+import type {
+  IRuntimeBackend,
+  IRuntimeKind,
+  IRuntimePhase,
+} from '../models/Runtime';
 import type { Agentspec } from './agentspecs';
 import type { AgentConnection } from './connection';
 
@@ -114,6 +119,29 @@ export type AgentRuntimeData = {
   home_folder_mounts?: RuntimeHomeFolderMount[];
   /** Contents attachments the runtime mounts, as recorded on its pod. */
   content_attachments?: RuntimeContentAttachment[];
+  /**
+   * What it runs, as the Operator says it (`agent`, `agent`,
+   * `sandbox`); absent only on a remote runtimes service's row.
+   */
+  kind?: IRuntimeKind;
+  /** What holds it: `pod`, `ate`, `kagent`, `local` or `external`. */
+  backend?: IRuntimeBackend;
+  /** `datalayer`, or the external sandbox's provider. */
+  provider?: string;
+  /** The Kagent Agent it serves, `namespace--agent`; `''` for none. */
+  kagent_agent?: string;
+  /** The deployment it serves (kind `agent`), `''` for none. */
+  deployment_uid?: string;
+  /** The agent it runs (kind `agent`), `''` for none. */
+  agentspec_uid?: string;
+  /** Its deployment's slug, `''` for none. */
+  deployment_slug?: string;
+  /** For a preview deployment's runtime, the version previewed; `0` otherwise. */
+  deployment_preview_version?: number;
+  /** Where it is in its life, as the Operator answers it (absent only on a remote service's row). */
+  phase?: IRuntimePhase;
+  /** `remote` on a row announced by a remote runtimes service. */
+  location?: string;
 };
 
 /** One home folder a runtime mounts, at `~/{handle}`. */

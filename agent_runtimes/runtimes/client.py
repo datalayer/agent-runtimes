@@ -168,11 +168,11 @@ class RuntimesClient:
         content_attachment_uids: Optional[list[str]] = None,
         parent_reservation_uid: Optional[str] = None,
         environment_version: Optional[Union[int, str]] = None,
-        app_uid: Optional[str] = None,
+        agentspec_uid: Optional[str] = None,
         deployment_uid: Optional[str] = None,
         deployment_slug: Optional[str] = None,
         deployment_preview_version: Optional[int] = None,
-        app_spec: Optional[dict[str, Any]] = None,
+        agentspec: Optional[dict[str, Any]] = None,
         agent_setup: Optional[dict[str, Any]] = None,
         client_id: Optional[str] = None,
         agent_uid: Optional[str] = None,
@@ -209,28 +209,28 @@ class RuntimesClient:
             The execution tree the runtime is metered against:
             IAM grants its reservation no more than
             the tree has left, and refuses it once the tree has nothing.
-        app_uid : Optional[str]
-            The Agent application the runtime runs for.
+        agentspec_uid : Optional[str]
+            The agent the runtime runs for.
         deployment_uid : Optional[str]
-            The deployment of that application it runs for — a scheduled
+            The deployment of that agent it runs for — a scheduled
             tick's or an event's session. The Operator writes both on the
             runtime's reservation, so its running time is counted per
-            application and per deployment; they never change who pays. A
-            deployment is always of an application: one named without
-            ``app_uid`` is refused (`ValueError`).
+            agent and per deployment; they never change who pays. A
+            deployment is always of an agent: one named without
+            ``agentspec_uid`` is refused (`ValueError`).
         deployment_slug : Optional[str]
-            That deployment's public address, ``/apps/<slug>``: the Operator
+            That deployment's public address, ``/agents/<slug>``: the Operator
             puts it on the runtime and answers it, so anybody's agent page
             sends the runtime's visitor there. Only with ``deployment_uid``
             (`ValueError` otherwise).
         deployment_preview_version : Optional[int]
             For a preview deployment, the version previewed: its address is
-            ``/apps/<slug>/preview/<version>``. Only with ``deployment_slug``
+            ``/agents/<slug>/preview/<version>``. Only with ``deployment_slug``
             (`ValueError` otherwise).
-        app_spec : Optional[dict[str, Any]]
-            The Appspec of the application the runtime is launched for. The Operator passes it to the runtime's companion, which
+        agentspec : Optional[dict[str, Any]]
+            The agent spec of the agent the runtime is launched for. The Operator passes it to the runtime's companion, which
             gives the runtime the secrets its connections declare before its
-            agent is made. An application's launch carries it: ``app_uid``
+            agent is made. An agent's launch carries it: ``agentspec_uid``
             without it is refused (`ValueError`).
         agent_setup : Optional[dict[str, Any]]
             How the runtime's companion configures its agent at launch:
@@ -261,9 +261,9 @@ class RuntimesClient:
         dict[str, Any]
             Response containing runtime creation details.
         """
-        if deployment_uid and not app_uid:
+        if deployment_uid and not agentspec_uid:
             raise ValueError(
-                f"Deployment {deployment_uid} is named without its application: give app_uid."
+                f"Deployment {deployment_uid} is named without its agent: give agentspec_uid."
             )
         if runtime_engine is not None and runtime_engine not in RUNTIME_ENGINES:
             raise ValueError(
@@ -278,9 +278,9 @@ class RuntimesClient:
             raise ValueError(
                 "A preview version is named without its deployment's slug: give deployment_slug."
             )
-        if app_uid and not app_spec:
+        if agentspec_uid and not agentspec:
             raise ValueError(
-                f"Application {app_uid} is launched without its Appspec: give app_spec, "
+                f"Agent {agentspec_uid} is launched without its agent spec: give agentspec, "
                 "so its runtime is given the secrets its connections declare."
             )
         # The launch contract is `environment: {name, version}`, and the
@@ -364,16 +364,16 @@ class RuntimesClient:
             if resolved_billing_entity_handle:
                 body["billing_entity_handle"] = resolved_billing_entity_handle
 
-            if app_uid:
-                body["app_uid"] = app_uid
+            if agentspec_uid:
+                body["agentspec_uid"] = agentspec_uid
             if deployment_uid:
                 body["deployment_uid"] = deployment_uid
             if deployment_slug:
                 body["deployment_slug"] = deployment_slug
                 if deployment_preview_version:
                     body["deployment_preview_version"] = int(deployment_preview_version)
-            if app_spec:
-                body["app_spec"] = dict(app_spec)
+            if agentspec:
+                body["agentspec"] = dict(agentspec)
             if agent_setup:
                 body["agent_setup"] = dict(agent_setup)
             if client_id:
@@ -425,7 +425,7 @@ class RuntimesClient:
                         # A create that timed out may have been made all the
                         # same: one launch that took longer than the read
                         # timeout became four sandboxes, each reserving
-                        # credits (found live, 2026-09-19). The runtime this
+                        # credits. The runtime this
                         # request named is looked for before another is asked.
                         made = self._made_as(body.get("given_name"))
                         if made is not None:

@@ -10,14 +10,14 @@
 On Datalayer the Shield never holds OpenFGA's address: the runtime hands it
 ``agent_shield.saas.IamAuthorizer`` — IAM's AuthZen route, asked with the
 run's credential — and the **subject** the run acts as: the deployment its
-token names (an application's runtime), else the account the token is minted
+token names (an agent's runtime), else the account the token is minted
 for. The PAP grant is then a decision input: IAM wrote
 ``connection:<company>`` relationships for the deployment when its grant was
 made, and a ``propose`` at a company the person did not connect is refused at
 the Rules through the authorizer, as the gateway refuses it at the toolset.
 
 The lent tools of a company are classed by agentspecs' table
-(:mod:`agent_runtimes.apps.pap_connections`), the strictest class when a
+(:mod:`agent_runtimes.agents.poppy_connections`), the strictest class when a
 tool may do two things, and name the company as the resource.
 """
 
@@ -29,7 +29,7 @@ from typing import Any, Callable, Optional, Tuple
 
 from agent_shield.policy import Subject, strictest
 
-from agent_runtimes.apps import pap_connections
+from agent_runtimes.agents import poppy_connections
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +85,7 @@ def runtime_subject(credential: str, deployment_uid: str = "") -> Subject:
 
 
 def deployment_of_token(credential: str) -> str:
-    """The deployment an application principal's token acts for, from its ``task_id`` (``deployment:<uid>:<ulid>``)."""
+    """The deployment an agent principal's token acts for, from its ``task_id`` (``deployment:<uid>:<ulid>``)."""
     import base64  # noqa: PLC0415
     import binascii  # noqa: PLC0415
     import json  # noqa: PLC0415
@@ -113,8 +113,7 @@ def runtime_authorizer(credential: "str | Callable[[], str]") -> Optional[Any]:
     ``credential`` is the token, or a callable read at each decision — the
     deployment's principal token the runtime holds *now*, renewed by its
     keeper — so a harness relaunched under a short-lived minted key does not
-    keep asking IAM with that key once it expired (every decision answered
-    *the authorizer answered 401* after fifteen minutes, as found on r1).
+    keep asking IAM with that key once it expired.
     Every class a policy lists under ``authorize:`` is then refused — never a fail-open.
     """
     iam_url = (os.environ.get(IAM_URL_VARIABLE) or "").strip().rstrip("/")
@@ -131,11 +130,11 @@ def runtime_authorizer(credential: "str | Callable[[], str]") -> Optional[Any]:
 
 def lent_tool_class(tool_name: str) -> Optional[Tuple[str, Optional[str]]]:
     """A company's tool as the model names it: its strictest class and the company as the resource."""
-    classes = pap_connections.classes_of(tool_name)
+    classes = poppy_connections.classes_of(tool_name)
     if classes is None:
         return None
-    found = pap_connections.pap_tool(tool_name)
-    domain = pap_connections.domain_of(found[0]) if found else None
+    found = poppy_connections.pap_tool(tool_name)
+    domain = poppy_connections.domain_of(found[0]) if found else None
     cls = strictest(classes)
     if cls is None:
         return None
@@ -143,8 +142,10 @@ def lent_tool_class(tool_name: str) -> Optional[Tuple[str, Optional[str]]]:
 
 
 def companies_of(app: Any) -> list[str]:
-    """The companies' domains an application connects, every protocol (PAP, PACT, the merchants, the sites)."""
-    return sorted({c["company"] for c in pap_connections.connections_of(app).values()})
+    """The companies' domains an agent connects, every protocol (PAP, PACT, the merchants, the sites)."""
+    return sorted(
+        {c["company"] for c in poppy_connections.connections_of(app).values()}
+    )
 
 
 ToolClass = Callable[[str], Optional[Tuple[str, Optional[str]]]]

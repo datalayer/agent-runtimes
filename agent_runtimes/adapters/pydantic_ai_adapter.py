@@ -113,10 +113,14 @@ def _tool_call_of(event: Any) -> dict[str, Any]:
     return {"id": part.tool_call_id, "name": part.tool_name, "arguments": arguments}
 
 
-def _tool_result_of(event: Any, retry_part: type) -> dict[str, Any]:
-    """A tool call's end as the stream tells it: what it returned, or why it is retried."""
+def _tool_result_of(event: Any) -> dict[str, Any]:
+    """A tool call's end as the stream tells it: what it returned, or why it
+    is retried (its return's ``outcome`` is ``retried``).
+    """
+    from pydantic_ai.messages import is_retry
+
     part = event.part
-    retried = isinstance(part, retry_part)
+    retried = is_retry(part)
     return {
         "id": part.tool_call_id,
         "name": part.tool_name,
@@ -216,20 +220,10 @@ class PydanticAIAdapter(BaseAgent):
         """Build a codemode toolset from the configured builder."""
         if not self._codemode_builder:
             return None
-        try:
-            return self._codemode_builder(
-                self._selected_mcp_servers,
-                enable_discovery_tools,
-            )
-        except TypeError:
-            # Backward compatibility: older builders only accept servers.
-            if enable_discovery_tools:
-                return self._codemode_builder(self._selected_mcp_servers)
-            logger.warning(
-                "PydanticAIAdapter [%s]: codemode builder does not support sandbox-only rebuild",
-                self._name,
-            )
-            return None
+        return self._codemode_builder(
+            self._selected_mcp_servers,
+            enable_discovery_tools,
+        )
 
     def _extract_tools(self) -> None:
         """
@@ -467,10 +461,9 @@ class PydanticAIAdapter(BaseAgent):
         """
         The toolsets of a run: the MCP servers running now, never waited for.
 
-        A turn no longer waits on a server that is starting: the agent
+        A turn never waits on a server that is starting: the agent
         answers with its model as soon as it is ready, and each server's
-        tools are in the turns after it is up (the user, 8 November 2026 —
-        a turn waited 30 s on a server that was never going to start).
+        tools are in the turns after it is up.
         A server that is not running is started again in the background
         (`MCPLifecycleManager.retry_in_background`).
         """
@@ -538,20 +531,21 @@ class PydanticAIAdapter(BaseAgent):
     async def _toolsets_of_the_run(self, user_token: str | None) -> list[Any]:
         """The toolsets of one run, the Datalayer MCP gateway reached as whom the run is.
 
-        An application's run reaches it as its AG-UI runs do
+        An agent's run reaches it as its AG-UI runs do
         (`gateway_toolsets_of_the_run`): a deployment as its principal, with
         the companies it works with — over A2A too, where a company's turn
-        reaches its kept deployment (found on r1, its
-        agent answered without the company's tools it was given). Any other
+        reaches its always-on deployment. Any other
         run with an identity of its own reaches it with that identity, never
         with the process's key.
         """
         toolsets = await self._get_runtime_toolsets_async()
-        from ..models.models import app_instance_of
+        from ..models.models import agentspec_instance_of
 
-        if str((app_instance_of(self._agent_id) or {}).get("app_uid") or "").strip():
-            from ..apps.principal import gateway_toolsets_of_the_run
-            from ..apps.sessions import agent_code_toolset
+        if str(
+            (agentspec_instance_of(self._agent_id) or {}).get("agentspec_uid") or ""
+        ).strip():
+            from ..agents.principal import gateway_toolsets_of_the_run
+            from ..agents.sessions import agent_code_toolset
 
             # And the tools of its code, when it is written in Python: a session adds them itself, a run over A2A only here.
             own = agent_code_toolset(self._agent_id)
@@ -564,7 +558,7 @@ class PydanticAIAdapter(BaseAgent):
 
             return toolsets_for_the_run(toolsets, user_token)
         # As the process holds them, but the books only for a Battle's run.
-        from ..apps.battle_books import books_left_out
+        from ..agents.battle_books import books_left_out
 
         return books_left_out(toolsets)
 
@@ -963,7 +957,6 @@ class PydanticAIAdapter(BaseAgent):
             FunctionToolResultEvent,
             PartDeltaEvent,
             PartStartEvent,
-            RetryPromptPart,
             TextPartDelta,
         )
 
@@ -1036,7 +1029,7 @@ class PydanticAIAdapter(BaseAgent):
                             await text_queue.put(
                                 StreamEvent(
                                     type="tool_result",
-                                    data=_tool_result_of(ev, RetryPromptPart),
+                                    data=_tool_result_of(ev),
                                 )
                             )
 

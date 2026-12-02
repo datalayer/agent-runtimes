@@ -56,8 +56,8 @@ import {
 } from './utils/runtimeTargetStore';
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
 import { useCoreStore } from '@datalayer/core';
-import { AgentEmbed } from '../apps';
-import { AgentEvalsPlugin } from '../apps/plugins/agent-evals';
+import { AgentEmbed } from '../agents';
+import { AgentEvalsPlugin } from '../agents/plugins/agent-evals';
 import { getAgentspecs } from '../specs/agents';
 import { useExampleAgentRuntimes as useAgentRuntimes } from './hooks/useExampleAgentRuntimes';
 
@@ -155,8 +155,8 @@ const AgentEvalsInner: React.FC<{
   } = useAgentRuntimes({
     agentSpecId: AGENTSPEC_ID,
     autoStart: executionTarget === 'datalayer',
-    runtimeCreationTarget:
-      executionTarget === 'local' ? 'local-agent-runtimes' : 'backend-services',
+    variant:
+      executionTarget === 'local' ? 'local-pydanticai' : 'cloud-pydanticai',
     runtimeCreationBaseUrl:
       executionTarget === 'local' ? localRuntimeBaseUrl : cloudRuntimeBaseUrl,
     agentConfig: {

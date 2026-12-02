@@ -40,7 +40,7 @@ from agent_runtimes.plugins.points import (  # noqa: E402
 WORKLOAD = "workload-access-token"
 URL = "https://bedrock-agentcore.us-east-1.amazonaws.com/identities/oauth2/authorize?request_uri=urn:1"
 SESSION_URI = "urn:ietf:params:oauth:request_uri:abc"
-RETURN = "https://prod1.datalayer.run/api/iam/v1/identity/agentcore/bind"
+RETURN = "https://core1.datalayer.run/api/iam/v1/identity/agentcore/bind"
 
 
 @pytest.fixture()

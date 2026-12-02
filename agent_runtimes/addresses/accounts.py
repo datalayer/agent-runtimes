@@ -5,7 +5,7 @@
 
 ``pap.company.accounts``: no password is ever typed into an agent (no Mediated
 Sign-In); the person approves a personal agent's sign-in on Datalayer, which
-names their account (``PapCompanyCapability.approve_device``).
+names their account (``PoppyCompanyCapability.approve_device``).
 
 For a deployment, it also says the SDK whose sign-ins are over
 (``AccountSignOuts.signed_out_before``): those of an account its deployment no

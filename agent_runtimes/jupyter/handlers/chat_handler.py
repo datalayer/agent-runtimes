@@ -103,7 +103,7 @@ class VercelAIChatHandler(APIHandler):
                 )
                 return
 
-            # Get agent from application settings
+            # Get agent from agent settings
             agent = self.settings.get("chat_agent")
             if not agent:
                 self.set_status(503)

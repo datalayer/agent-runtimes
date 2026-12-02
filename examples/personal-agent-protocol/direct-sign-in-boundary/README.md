@@ -8,7 +8,7 @@ model—owns the redirect URI, authorization URL, state, verifier, callback, and
 tokens.
 
 ```bash
-agent apps run examples/personal-agent-protocol/direct-sign-in-boundary/app.py
+agent specs run examples/personal-agent-protocol/direct-sign-in-boundary/app.py
 ```
 
 See the canonical

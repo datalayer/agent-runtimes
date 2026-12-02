@@ -28,7 +28,7 @@ import type { OAuthProvider, OAuthProviderConfig, Identity } from '../identity';
 import { useConnectedIdentities } from '../identity';
 import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
 import { buildReactorFromPlugins } from '@datalayer/reactor';
-import { AgentUiPlatformContext } from '../apps/toolCards/kit';
+import { AgentUiPlatformContext } from '../agents/toolCards/kit';
 import {
   AGENT_UI_PLUGINS,
   agentUiChoicesOf,
@@ -37,13 +37,13 @@ import {
   lockedUiOf,
   placementOf,
   type AgentUiChoice,
-} from '../apps/agentUiPlugins';
+} from '../agents/agentUiPlugins';
 import { uiChromeHeaderItems } from './header/uiChromeItems';
-import type { ChromePlacement } from '../apps/toolCards/chrome';
+import type { ChromePlacement } from '../agents/toolCards/chrome';
 import {
   ToolResultsContext,
   ToolResultsStore,
-} from '../apps/toolCards/toolResults';
+} from '../agents/toolCards/toolResults';
 import type {
   ChatBaseProps,
   ChatCommonProps,
@@ -54,10 +54,11 @@ import type {
 } from '../types';
 import { ChatBase } from './base/ChatBase';
 import { AgentDetails } from '../agents/AgentDetails';
-import { SessionActionsMenu } from '../apps/plugins/chat/SessionActionsMenu';
-import { BrowserSessionButton } from '../apps/plugins/browser-session/BrowserSessionButton';
-import type { SessionActionContext } from '../apps/core';
-import { appSessionsClient } from '../portable/sessions';
+import { SessionActionsMenu } from '../agents/plugins/chat/SessionActionsMenu';
+import { BrowserSessionButton } from '../agents/plugins/browser-session/BrowserSessionButton';
+import type { SessionActionContext } from '../agents/core';
+import { agentSessionsClient } from '../portable/sessions';
+import { useAgentUid } from '../agents/runtimeAgent';
 import { openThread, THREAD_WORDS } from '../portable/thread';
 import { generateMessageId } from '../types/messages';
 
@@ -118,7 +119,7 @@ function getEndpointPath(protocol: Protocol, agentId?: string): string {
     case 'acp':
       return `/api/v1/acp/ws/${resolvedAgentId}`;
     default:
-      return `/api/v1/agents/${resolvedAgentId}/chat`;
+      return `/api/v1/runtime-agents/${resolvedAgentId}/chat`;
   }
 }
 
@@ -169,9 +170,9 @@ export interface ChatSessionActions {
  */
 export interface ChatProps extends ChatCommonProps {
   /**
-   * The conversation to go on with: an application's session,
+   * The conversation to go on with: an agent's session,
    * read from its runtime by uid when `fromRuntime` is set (`GET
-   * …/apps/sessions/{uid}/messages`, else resumed from its record), and
+   * …/agents/sessions/{uid}/messages`, else resumed from its record), and
    * drawn in place of the runtime's history. The chat is remounted on
    * another thread's id; a thread that cannot be opened is said, and a
    * new one starts.
@@ -190,14 +191,13 @@ export interface ChatProps extends ChatCommonProps {
   /**
    * *Sign in to LinkedIn* in the header, when the runtime at `baseUrl` (asked
    * with `authToken`) has agents using the linkedin server and holds no live
-   * session: the browser-session plugin's button (the user, 15 November
-   * 2026). A person's own chat sets it; never an anonymous visitor's.
+   * session: the browser-session plugin's button. A person's own chat sets it; never an anonymous visitor's.
    */
   browserSessions?: boolean;
 
   /**
    * The agent's own UI plugins, by the ids its spec names under `ui`
-   * (`apps/agentUiPlugins`): the Marketer's linked accounts, X budget and
+   * (`agents/agentUiPlugins`): the Marketer's linked accounts, X budget and
    * post previews, the Shopper's basket, the Accountant's reconciliation…
    * Mounted on a platform of the chat's own, so the transcript draws their
    * tools and the header their chips without an Agent workspace around it.
@@ -419,8 +419,6 @@ export function Chat({
   onChatViewModeChange,
   frontendTools,
   enableEphemeralNotebook,
-  initialEphemeralNotebookOpen,
-  onEphemeralNotebookOpenChange,
   enableEphemeralDocument,
   initialEphemeralSurfaceMode,
   onEphemeralSurfaceModeChange,
@@ -625,6 +623,16 @@ export function Chat({
     (typeof transport === 'object' && transport !== null
       ? transport.authToken
       : undefined);
+  // The agent's ULID on the runtime, under which its sessions are addressed
+  // (`/api/v1/agents/{agent_uid}/sessions…`): asked once; nothing of its
+  // sessions is asked before it is known.
+  const agentUidFound = useAgentUid({
+    url: baseUrl,
+    agentId: resolvedAgentId,
+    token: runtimeToken,
+  });
+  const agentUid =
+    agentUidFound && 'agentUid' in agentUidFound ? agentUidFound.agentUid : '';
 
   // Set initialized once protocol config is built
   useEffect(() => {
@@ -689,7 +697,7 @@ export function Chat({
     wantedThread?.fromRuntime && openedThread?.given !== wantedThread.id,
   );
   useEffect(() => {
-    if (!wantedThread?.fromRuntime) {
+    if (!wantedThread?.fromRuntime || !agentUid) {
       return undefined;
     }
     let current = true;
@@ -699,7 +707,7 @@ export function Chat({
         try {
           const messages = await openThread({
             agentBaseUrl: baseUrl,
-            agentId: resolvedAgentId,
+            agentUid,
             uid: wantedThread.id,
             token: runtimeToken,
           });
@@ -713,7 +721,7 @@ export function Chat({
           return;
         } catch (error) {
           failure = error instanceof Error ? error.message : String(error);
-          // The runtime may still be making the application's agent.
+          // The runtime may still be making the agent's base agent.
           await new Promise(resolve => setTimeout(resolve, 1500));
         }
       }
@@ -740,6 +748,7 @@ export function Chat({
     baseUrl,
     resolvedAgentId,
     runtimeToken,
+    agentUid,
   ]);
   const chatThread = wantedThread?.fromRuntime
     ? openedThread?.given === wantedThread.id
@@ -785,12 +794,13 @@ export function Chat({
   const [actionSaid, setActionSaid] = useState('');
   const sessionsClient = useMemo(
     () =>
-      appSessionsClient({
+      agentSessionsClient({
         baseUrl,
+        agentUid,
         getAccessToken: () => runtimeToken,
         fetch: (input, init) => fetch(input, init),
       }),
-    [baseUrl, runtimeToken],
+    [baseUrl, agentUid, runtimeToken],
   );
   const sessionActionsRef = useRef(sessionActions);
   sessionActionsRef.current = sessionActions;
@@ -1223,10 +1233,6 @@ export function Chat({
                     onChatViewModeChange={onChatViewModeChange}
                     frontendTools={frontendTools}
                     enableEphemeralNotebook={enableEphemeralNotebook}
-                    initialEphemeralNotebookOpen={initialEphemeralNotebookOpen}
-                    onEphemeralNotebookOpenChange={
-                      onEphemeralNotebookOpenChange
-                    }
                     enableEphemeralDocument={enableEphemeralDocument}
                     initialEphemeralSurfaceMode={initialEphemeralSurfaceMode}
                     onEphemeralSurfaceModeChange={onEphemeralSurfaceModeChange}

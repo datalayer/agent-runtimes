@@ -42,8 +42,8 @@ import { waitForAgent } from './utils/waitForAgent';
 
 const queryClient = new QueryClient();
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { AgentEmbed } from '../apps';
-import { AgentMemoryPlugin } from '../apps/plugins/agent-memory';
+import { AgentEmbed } from '../agents';
+import { AgentMemoryPlugin } from '../agents/plugins/agent-memory';
 import { listRuntimeMemories } from '../api/runtimes/runtimes';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { useRuntimeTargetStore } from './utils/runtimeTargetStore';
@@ -152,7 +152,7 @@ const AgentMemoryInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     if (!isReady || !agentBaseUrl) return;
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/memory`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/memory`,
       );
       if (res.ok) {
         const data = await res.json();
@@ -224,7 +224,7 @@ const AgentMemoryInner: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     setSearching(true);
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/memory/search`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/memory/search`,
         {
           method: 'POST',
           body: JSON.stringify({ query: searchQuery, limit: 5 }),

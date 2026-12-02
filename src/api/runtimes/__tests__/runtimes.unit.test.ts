@@ -97,7 +97,7 @@ describe('Runtimes API', () => {
     ).rejects.toThrow();
   });
 
-  it('forgets everything an application remembers, no more than confirmed', async () => {
+  it('forgets everything an agent remembers, no more than confirmed', async () => {
     vi.mocked(requestDatalayerAPI).mockResolvedValue({
       success: true,
       forgotten: 7,
@@ -119,7 +119,7 @@ describe('Runtimes API', () => {
       runtimes.forgetRuntimeMemories(MOCK_JWT_TOKEN, 'app:01ABC', -1),
     ).rejects.toThrow('the count confirmed');
   });
-  it('reads, allows and stops what an application shares of the caller', async () => {
+  it('reads, allows and stops what an agent shares of the caller', async () => {
     vi.mocked(requestDatalayerAPI).mockResolvedValue({
       success: true,
       shares: [{ source: 'app:01A', reader: 'app:01B', allowed_at: null }],

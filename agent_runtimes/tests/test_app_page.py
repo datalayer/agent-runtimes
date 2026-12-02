@@ -14,31 +14,29 @@ from typing import Any, Dict, List, Literal, Optional
 import pytest
 from rich.console import Console
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    Agent,
+    AgentspecHost,
     MemoryChannel,
     PageShown,
     Session,
     sessions,
 )
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.loading import AppNotRunnable
-from agent_runtimes.apps.pages import (
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.loading import AgentNotRunnable
+from agent_runtimes.agents.pages import (
     AGENT_PAGE,
     field_of,
     page_signature,
     page_values,
 )
-from agent_runtimes.apps.plugins import reaction_of
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.terminal import TerminalChannel
+from agent_runtimes.agents.plugins import reaction_of
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.terminal import TerminalChannel
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
+from agent_runtimes.utils.ulid import new_ulid
 
-pytest.importorskip("agentspecs.apps")
-
-
-async def _nothing(_body: Any = None) -> None:
-    return None
+pytest.importorskip("agentspecs.agents")
 
 
 class Term(enum.Enum):
@@ -46,8 +44,8 @@ class Term(enum.Enum):
     ANNUAL = "Annual"
 
 
-def quote_app() -> Application:
-    app = Application(id="quote", kind="widget", agent="worker-data-analyst:0.0.1")
+def quote_app() -> Agent:
+    app = Agent(id="quote", kind="widget", extends="data-analyst:0.0.1")
     app.output("total", title="Total")
     app.output("lines", "Table", columns=["item", "amount"])
 
@@ -76,11 +74,11 @@ def quote_app() -> Application:
     return app
 
 
-def host_of(application: Application, channel: Any = None) -> AppHost:
-    return AppHost(
+def host_of(application: Agent, channel: Any = None) -> AgentspecHost:
+    return AgentspecHost(
         application,
         channel or MemoryChannel(),
-        recorder=AppRecorder(app=application.spec, send=_nothing),
+        recorder=AgentRecorder(app=application.spec),
     )
 
 
@@ -149,7 +147,7 @@ def test_the_page_is_in_its_spec() -> None:
 
 
 def test_a_page_of_no_output_shows_its_result() -> None:
-    app = Application(id="square", kind="widget", agent="worker-data-analyst:0.0.1")
+    app = Agent(id="square", kind="widget", extends="data-analyst:0.0.1")
 
     @app.page(live=False)
     def square(n: int = 3) -> int:
@@ -164,7 +162,7 @@ def test_a_page_of_no_output_shows_its_result() -> None:
 
 
 def test_what_the_page_declares_is_refused_in_sentences() -> None:
-    app = Application(id="quote", kind="widget", agent="worker-data-analyst:0.0.1")
+    app = Agent(id="quote", kind="widget", extends="data-analyst:0.0.1")
     with pytest.raises(
         ValueError, match="an output is one of Text, Image, Table, Chart"
     ):
@@ -177,7 +175,7 @@ def test_what_the_page_declares_is_refused_in_sentences() -> None:
     with pytest.raises(TypeError, match="its JSON Schema"):
         app.input("seats", "integer")  # type: ignore[arg-type]
     app.input("colour", {"type": "string"})
-    with pytest.raises(AppNotRunnable, match="decorate one with @app.page"):
+    with pytest.raises(AgentNotRunnable, match="decorate one with @app.page"):
         app.spec  # noqa: B018
 
     def page(seats: int = 1) -> str:
@@ -189,14 +187,14 @@ def test_what_the_page_declares_is_refused_in_sentences() -> None:
         app.page(page)
     with pytest.raises(ValueError, match="'page' is the action that runs its page"):
         app.action("page")
-    chat = Application(id="desk", kind="chat", agent="worker-data-analyst:0.0.1")
+    chat = Agent(id="desk", kind="chat", extends="data-analyst:0.0.1")
 
     @chat.page
     def desk(n: int = 1) -> str:
         return ""
 
     with pytest.raises(
-        AppNotRunnable, match="a page of inputs and outputs is a widget's"
+        AgentNotRunnable, match="a page of inputs and outputs is a widget's"
     ):
         chat.spec  # noqa: B018
     later = quote_app()
@@ -205,7 +203,7 @@ def test_what_the_page_declares_is_refused_in_sentences() -> None:
 
 
 def test_the_page_is_a_contribution_of_its_plugin_and_marked_as_code() -> None:
-    from agent_runtimes.apps.build import code_marks
+    from agent_runtimes.agents.build import code_marks
 
     application = quote_app()
     host = host_of(application)
@@ -259,8 +257,8 @@ async def test_inputs_its_form_refuses_are_refused_in_a_sentence() -> None:
 
 
 async def test_outputs_it_cannot_show_are_refused_in_a_sentence() -> None:
-    def app_returning(value: Any, *outputs: Dict[str, Any]) -> Application:
-        app = Application(id="odd", kind="widget", agent="worker-data-analyst:0.0.1")
+    def app_returning(value: Any, *outputs: Dict[str, Any]) -> Agent:
+        app = Agent(id="odd", kind="widget", extends="data-analyst:0.0.1")
         for output in outputs:
             app.output(**output)
 
@@ -297,7 +295,7 @@ async def test_outputs_it_cannot_show_are_refused_in_a_sentence() -> None:
 
 async def test_a_table_of_pandas_is_its_rows() -> None:
     pandas = pytest.importorskip("pandas")
-    app = Application(id="frame", kind="widget", agent="worker-data-analyst:0.0.1")
+    app = Agent(id="frame", kind="widget", extends="data-analyst:0.0.1")
     app.output("rows", "Table", columns=["a"])
 
     @app.page
@@ -311,7 +309,9 @@ async def test_a_table_of_pandas_is_its_rows() -> None:
 
 async def test_the_terminal_says_the_outputs() -> None:
     console = Console(record=True, width=120)
-    host = host_of(quote_app(), TerminalChannel(console=console, app_name="Quote"))
+    host = host_of(
+        quote_app(), TerminalChannel(console=console, agentspec_name="Quote")
+    )
     session = await host.open()
     await host.page(session, {"seats": 1})
     said = console.export_text()
@@ -321,9 +321,9 @@ async def test_the_terminal_says_the_outputs() -> None:
 def test_the_terminal_runs_the_page_with_slash_page() -> None:
     import asyncio
 
-    from agent_runtimes.apps.terminal import AppTux
+    from agent_runtimes.agents.terminal import AgentTux
 
-    tux = AppTux(
+    tux = AgentTux(
         quote_app(),
         agent_url="http://runtime/api/v1/ag-ui/default/",
         server_url="http://runtime",
@@ -335,15 +335,15 @@ def test_the_terminal_runs_the_page_with_slash_page() -> None:
         async def prompt(self: Any) -> str:
             return ""
 
-        original = AppTux.__mro__[1].show_prompt
-        AppTux.__mro__[1].show_prompt = prompt
+        original = AgentTux.__mro__[1].show_prompt
+        AgentTux.__mro__[1].show_prompt = prompt
         try:
             await tux.show_prompt()
             assert await tux.handle_command('/page {"seats": 2}') is None
             assert await tux.handle_command('/page {"seats": 0}') is None
             assert await tux.handle_command("/page {") is None
         finally:
-            AppTux.__mro__[1].show_prompt = original
+            AgentTux.__mro__[1].show_prompt = original
 
     asyncio.run(go())
     said = tux.console.export_text()
@@ -364,24 +364,24 @@ def _events(chunks: List[str]) -> List[Dict[str, Any]]:
     ]
 
 
-def live_of(application: Optional[Application], spec: Any = None) -> Any:
+async def live_of(application: Optional[Agent], spec: Any = None) -> Any:
     app = spec if spec is not None else application.spec  # type: ignore[union-attr]
-    live = sessions.LiveSession(
-        uid="session-p05",
+    new_sessions("quote", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="quote",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=_nothing),
+        uid=new_ulid(),
     )
     if application is not None:
-        live.host = AppHost(application, live, recorder=live.recorder)
+        live.host = AgentspecHost(application, live, recorder=live.recorder)
     return live
 
 
 async def test_over_the_session_api_its_page_run_answers_a_agent_page_event() -> None:
-    live = live_of(quote_app())
+    live = await live_of(quote_app())
     chunks = [chunk async for chunk in live.run_page({"seats": 2})]
     events = _events(chunks)
     assert [event["type"] for event in events] == [
@@ -407,7 +407,7 @@ async def test_over_the_session_api_its_page_run_answers_a_agent_page_event() ->
 
 async def test_a_page_without_its_code_is_refused() -> None:
     spec = quote_app().spec
-    live = live_of(None, spec)
+    live = await live_of(None, spec)
     with pytest.raises(sessions.SessionRefused) as refused:
         live.run_page({})
     assert refused.value.status == 422
@@ -418,9 +418,9 @@ async def test_a_page_without_its_code_is_refused() -> None:
 
 APP_PY = """
 from typing import Literal
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
-app = Application(id="quote", kind="widget", agent="worker-data-analyst:0.0.1")
+app = Agent(id="quote", kind="widget", extends="data-analyst:0.0.1")
 app.output("total", title="Total")
 
 @app.page
@@ -430,7 +430,7 @@ def quote(seats: int = 10, plan: Literal["Team", "Business"] = "Team") -> str:
 
 
 def test_validate_runs_the_page_on_its_defaults(tmp_path: Path) -> None:
-    from agent_runtimes.commands.apps import (
+    from agent_runtimes.commands.agentspecs import (
         PAGE_TEST,
         PASSES,
         _code_tests_of,

@@ -43,7 +43,7 @@ class TestStreamSkillsState:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # Discovery knows no skill here: an installed package that declares
-        # the skill as an entry point (datalayer-skills does, since 0.3.0)
+        # the skill as an entry point (datalayer-skills does)
         # would name it by its SKILL.md, and the catalogue would not be asked.
         from agent_runtimes.routes import configure
 

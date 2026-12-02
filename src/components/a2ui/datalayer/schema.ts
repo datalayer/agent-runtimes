@@ -7,7 +7,7 @@
  * The A2UI schema of a component of Datalayer's own, read from the catalog:
  * each property its JSON Schema declares, typed as it
  * says; each thing it shows or sends a binding into the data model — a path
- * the application publishes, or a value given in place; its `action`, what
+ * the agent publishes, or a value given in place; its `action`, what
  * it dispatches when a person acts on it, written as A2UI writes a Button's.
  *
  * A2UI's renderer reads a component's schema to tell its properties apart —
@@ -58,7 +58,7 @@ const BindingSchema = z
     DataBindingSchema as unknown as z.ZodTypeAny,
   ])
   .describe(
-    'REF:#/$defs/DynamicValue|Datalayer: what the component shows or sends — a path the application publishes or takes, or a value given in place.',
+    'REF:#/$defs/DynamicValue|Datalayer: what the component shows or sends — a path the agent publishes or takes, or a value given in place.',
   );
 
 type JsonProperty = {
@@ -108,7 +108,7 @@ export function ownComponentSchema(id: string) {
 
 /**
  * The A2UI schema of a component of Datalayer's own kind, from its entry in
- * the catalog — one of Datalayer's own, or one an application's developer
+ * the catalog — one of Datalayer's own, or one an agent's developer
  * wrote, listed as the catalog lists a component.
  */
 export function componentSchemaOf(component: ComponentSpec) {

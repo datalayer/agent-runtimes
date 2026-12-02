@@ -29,8 +29,8 @@ aws cloudformation deploy \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
       DatalayerApiKey=$DATALAYER_API_KEY \
-      DatalayerIamUrl=https://prod1.datalayer.run \
-      DatalayerRuntimesUrl=https://r1.datalayer.run \
+      DatalayerIamUrl=https://core1.datalayer.run \
+      DatalayerRuntimesUrl=https://run1.datalayer.run \
       KeyName=$EC2_KEY_PAIR
 ```
 
@@ -59,8 +59,8 @@ aws cloudformation deploy \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
       DatalayerApiKey=$DATALAYER_API_KEY \
-      DatalayerIamUrl=https://prod1.datalayer.run \
-      DatalayerRuntimesUrl=https://r1.datalayer.run
+      DatalayerIamUrl=https://core1.datalayer.run \
+      DatalayerRuntimesUrl=https://run1.datalayer.run
 ```
 
 The Application Load Balancer URL is printed in the stack outputs:
@@ -146,9 +146,9 @@ The Datalayer IAM and Runtimes services read it as
 `DATALAYER_AGENTCORE_AWS_SECRET_ACCESS_KEY`, with the account id as
 `DATALAYER_AWS_ACCOUNT_ID`.
 
-## The roles of Cloud Steward
+## The roles of Clouder
 
-Cloud Steward, the Steward (the agentspec `worker-steward-aws`),
+Clouder, the Steward (the agentspec `steward-aws`),
 runs in AgentCore
 in your account and reads the account's cost recommendations and spend. It
 reads with a role of its own, never with its execution role's permissions.
@@ -197,7 +197,7 @@ does not use it yet: it recommends, and a person applies the fix.
 
 ### The week's report
 
-Every Monday at 8:00 the application **Cloud Steward** reports the
+Every Monday at 8:00 the application **Clouder** reports the
 week (`recommendations_report`): how many recommendations were approved,
 dismissed and are still open, the estimated monthly savings approved and
 still open, the largest savings still to act on with the evidence each rests
@@ -230,7 +230,7 @@ nothing is written in your AWS account.
 ## The AgentCore image
 
 AgentCore Runtime runs one image for every agentspec: agent-runtimes from
-PyPI, started with `agent-runtimes serve --target agentcore` and the agentspec
+PyPI, started with `agent-runtimes serve local: --target agentcore` and the agentspec
 id in `AGENT_SPEC_ID` ([`docker/Dockerfile.agentcore`](../docker/Dockerfile.agentcore):
 Python 3.11 on Debian slim, wheels only, a non-root user, ports 8080 and
 9000; no Node.js, so no npm MCP server and no coding-agent harness). The

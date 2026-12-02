@@ -56,9 +56,9 @@ from .routes import (
     acp_router,
     agent_node_router,
     agents_router,
+    agentspec_plugins_router,
+    agentspecs_router,
     agui_router,
-    app_plugins_router,
-    apps_router,
     browser_sessions_router,
     checkpoints_router,
     configure_router,
@@ -86,7 +86,6 @@ from .routes import (
     spaces_router,
     start_a2a_task_managers,
     stop_a2a_task_managers,
-    tool_approvals_legacy_router,
     tool_approvals_router,
     tool_approvals_ws_router,
     triggers_webhook_router,
@@ -579,8 +578,6 @@ async def _create_and_register_cli_agent(
     }
     if capabilities:
         agent_kwargs["capabilities"] = capabilities
-    if usage_limits is not None:
-        agent_kwargs["usage_limits"] = usage_limits
     approval_tool_ids: list[str] = []
     if not tool_approvals_disabled:
         approval_tool_ids = tools_requiring_approval_ids(tool_ids)
@@ -619,28 +616,11 @@ async def _create_and_register_cli_agent(
     agent_kwargs["capabilities"] = credentials_withheld(
         list(agent_kwargs.get("capabilities") or [])
     )
-    try:
-        resolved_model = resolve_model_for_inference_provider(
-            model,
-            inference_provider,
-        )
-        pydantic_agent = PydanticAgent(resolved_model, **agent_kwargs)
-    except Exception as exc:
-        # Keep compatibility across pydantic-ai versions where Agent()
-        # may not accept `usage_limits` as a constructor kwarg.
-        if "usage_limits" in agent_kwargs and "usage_limits" in str(exc):
-            logger.warning(
-                "PydanticAgent constructor rejected usage_limits for agent '%s'; retrying without usage_limits.",
-                agent_id,
-            )
-            agent_kwargs.pop("usage_limits", None)
-            resolved_model = resolve_model_for_inference_provider(
-                model,
-                inference_provider,
-            )
-            pydantic_agent = PydanticAgent(resolved_model, **agent_kwargs)
-        else:
-            raise
+    resolved_model = resolve_model_for_inference_provider(
+        model,
+        inference_provider,
+    )
+    pydantic_agent = PydanticAgent(resolved_model, **agent_kwargs)
 
     # Register runtime tools declared in Agentspec.
     registered_tools = register_agent_tools(
@@ -648,7 +628,7 @@ async def _create_and_register_cli_agent(
         tool_ids,
         agent_id=agent_id,
         disable_tool_approvals=tool_approvals_disabled,
-        decisions=agent_spec.decisions,
+        decisions=agent_spec.decider,
     )
 
     # Wrap with DBOS durable execution if enabled (globally or per-spec)
@@ -672,15 +652,26 @@ async def _create_and_register_cli_agent(
     codemode_builder = None
     if enable_codemode:
 
-        def rebuild_codemode(new_servers: list[str | dict[str, str]]) -> Any:
+        def rebuild_codemode(
+            new_servers: list[str | dict[str, str]],
+            enable_discovery_tools: bool = True,
+        ) -> Any:
             """Rebuild codemode toolset with new MCP server selection.
 
             This function properly rebuilds the codemode toolset by:
             1. Creating a new ToolRegistry with the specified servers
             2. Adding MCPServerConfig for each server from mcp_manager
             3. Creating a new CodemodeToolset with the new registry
+
+            A sandbox-only toolset (no discovery tools) is not built here:
+            ``None``, and the agent keeps the toolset it has.
             """
             nonlocal codemode_toolset
+            if not enable_discovery_tools:
+                logger.warning(
+                    "rebuild_codemode: a sandbox-only rebuild is not supported here"
+                )
+                return None
             logger.info(f"Rebuild codemode requested with servers: {new_servers}")
 
             try:
@@ -892,7 +883,6 @@ async def _create_and_register_cli_agent(
         codemode_builder=codemode_builder,
     )
 
-    # Create agent info with protocol
     info = AgentInfo(
         id=agent_id,
         name=agent_spec.name,
@@ -902,7 +892,7 @@ async def _create_and_register_cli_agent(
             tool_calling=True,
             code_execution=enable_codemode,
         ),
-        protocol=protocol,
+        transport=protocol,
     )
 
     # Register with ACP (base registration)
@@ -937,7 +927,7 @@ async def _create_and_register_cli_agent(
         "backend_tools": list(agent_spec.backend_tools)
         if agent_spec.backend_tools
         else [],
-        "decisions": agent_spec.decisions,
+        "decisions": agent_spec.decider,
         "frontend_tools": list(getattr(agent_spec, "frontend_tools", []) or []),
         "icon": getattr(agent_spec, "icon", None),
         "emoji": getattr(agent_spec, "emoji", None),
@@ -1055,11 +1045,15 @@ async def _create_and_register_cli_agent(
     env_model = os.environ.get("AGENT_RUNTIMES_MODEL")
     startup_model = env_model or agent_spec.model or DEFAULT_MODEL.value
 
+    from .sessions import agent_uid_of
+
     startup_info: dict[str, Any] = {
         "agent": {
             "id": agent_id,
+            # Its ULID: what its sessions are addressed under.
+            "agent_uid": agent_uid_of(agent_id),
             "name": agent_spec.name,
-            "protocol": protocol,
+            "transport": protocol,
             "model": startup_model,
             "inference_provider": inference_provider,
             "codemode": enable_codemode,
@@ -1067,7 +1061,7 @@ async def _create_and_register_cli_agent(
             "skills": list(skills) if skills else [],
             # How it decides, when its spec names decisions; None when it does not.
             "decisions": decisions_info(
-                decisions_spec(agent_spec.decisions) if agent_spec.decisions else None
+                decisions_spec(agent_spec.decider) if agent_spec.decider else None
             ),
             "tools": registered_tools,
             "mcp_servers": [s.id for s in all_mcp_servers] if all_mcp_servers else [],
@@ -1127,8 +1121,8 @@ class ServerConfig(BaseModel):
 
 async def _create_harness_agent(app: FastAPI, harness_id: str, api_prefix: str) -> None:
     """Make the agent of a catalogue harness through the runtime's own create
-    route, in process (as `apps/mounting.create_agent` mounts an
-    application); what refuses it is raised, so the runtime does not start
+    route, in process (as `agents/mounting.create_agent` mounts an
+    agent); what refuses it is raised, so the runtime does not start
     without the agent it was started for.
     """
     from starlette.requests import Request
@@ -1140,7 +1134,7 @@ async def _create_harness_agent(app: FastAPI, harness_id: str, api_prefix: str) 
         "type": "http",
         "app": app,
         "method": "POST",
-        "path": f"{api_prefix}/agents",
+        "path": f"{api_prefix}/runtime-agents",
         "headers": [],
         "query_string": b"",
         "scheme": "http",
@@ -1192,21 +1186,26 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         """
-        Application lifespan handler.
+        Agent lifespan handler.
 
         Yields
         ------
         None
-            Control is yielded to FastAPI during the application runtime.
+            Control is yielded to FastAPI during the agent runtime.
         """
         nonlocal _mcp_toolsets_task, _mcp_servers_task, _durable_lifecycle
         logger.info("Starting agent-runtimes server...")
 
-        # One session store, chosen by configuration: two named, or
-        # one nothing contributes, refuse the host before it serves a session.
-        from .apps.session_store import active_store
+        # Where this runtime keeps its agents' sessions: in files on a
+        # machine, in the process on Datalayer.
+        from .sessions import LOCAL, runtime_locality, sessions_root
 
-        logger.info("Sessions are kept in the %s store", active_store().name)
+        logger.info(
+            "Sessions are %s",
+            f"local, in {sessions_root()}"
+            if runtime_locality() == LOCAL
+            else "cloud, in this process until the Operator exports them",
+        )
 
         # pydantic-ai's GenAI spans for every agent, on AgentCore
         # Runtime also to AgentCore Observability's endpoint.
@@ -1216,7 +1215,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
         # The demo books' key, taken out of the environment before anything is
         # started from it: no MCP server, command or sandbox inherits it.
-        from .apps.battle_books import take_books_key
+        from .agents.battle_books import take_books_key
 
         if take_books_key():
             logger.info("This runtime holds the demo books' key for catalogue Battles.")
@@ -1341,7 +1340,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 )
                 protocol = os.environ.get(
                     "AGENT_RUNTIMES_PROTOCOL",
-                    agent_spec.protocol or "vercel-ai",
+                    agent_spec.transport or "vercel-ai",
                 )
                 no_catalog_mcp_servers = (
                     os.environ.get("AGENT_RUNTIMES_NO_CATALOG_MCP_SERVERS", "").lower()
@@ -1385,7 +1384,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                     all_mcp_servers: list[Any] = []
 
                     # Store agent spec servers in app state for later API startup
-                    # This enables the /api/v1/agents/mcp-servers/start endpoint to start them
+                    # This enables the /api/v1/runtime-agents/mcp-servers/start endpoint to start them
                     app.state.pending_mcp_servers = list(agent_spec.mcp_servers)
                     logger.info(
                         f"Stored {len(agent_spec.mcp_servers)} pending MCP servers for later API startup: {[s.id for s in agent_spec.mcp_servers]}"
@@ -1414,7 +1413,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                         "No CLI --mcp-servers specified: using agent spec servers"
                     )
                     # What it declares optional and is not set up for here is
-                    # left out, as a created agent's is (agentspecs 0.0.188).
+                    # left out, as a created agent's is.
                     spec_servers = [
                         server
                         for server in agent_spec.mcp_servers
@@ -1518,7 +1517,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                     capabilities=AgentCapabilities(
                         tool_calling=False, code_execution=False
                     ),
-                    protocol="acp",
+                    transport="acp",
                 ),
             )
             logger.info(
@@ -1569,19 +1568,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         else:
             logger.info("Agent Node mode disabled (use --node to enable)")
 
-        # The visitors' runtime: the examples it keeps warm, their
-        # agents made through its own API once it listens.
-        from .apps.visitors import loopback_url, visitors_runtime, warm
-
-        _visitors_task = (
-            asyncio.create_task(warm(loopback_url()), name="runtime-visitors-warm")
-            if visitors_runtime()
-            else None
-        )
+        # The Anonymous Shared Runtime makes no agent at start: the Operator makes the examples it
+        # keeps and the platform's anonymous shared agents before it serves, and keeps them.
 
         # AgentCore's A2A contract: the configured agent as a team seat, on
         # port 9000 at `/`, through the runtime's A2A transport. A runtime
-        # that runs a deployment serves its application's sessions, not a
+        # that runs a deployment serves its agent's sessions, not a
         # seat, unless it was created as one (`AGENTCORE_PROTOCOL=A2A`).
         _agentcore_seat = None
         from .agentcore.settings import deployment_of_runtime, serves_seat
@@ -1595,7 +1587,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
             _agentcore_seat = await start_seat()
 
-        # The agent's addresses (the user, 16 November 2026): its MCP, API and web
+        # The agent's addresses: its MCP, API and web
         # servers beside this one, in this process, on 8766, 8767 and 8768, answering
         # for the runtime's agent once it is made (`agent_runtimes.addresses`).
         from .addresses.servers import RUNTIME_ADDRESSES
@@ -1615,16 +1607,13 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         # The sessions this runtime holds are paused in their record before
         # it goes: a listing from the record then says the truth.
         try:
-            from .apps.sessions import pause_held
+            from .agents.sessions import pause_held
 
             paused = await pause_held()
             if paused:
                 logger.info("Paused %d session(s) as the runtime stops", len(paused))
         except Exception as exc:  # noqa: BLE001
             logger.warning("The held sessions were not paused: %s", exc)
-
-        if _visitors_task is not None and not _visitors_task.done():
-            _visitors_task.cancel()
 
         if _node_enabled:
             _agent_node_stop_event.set()
@@ -1700,8 +1689,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         except Exception as e:
             logger.warning(f"Error stopping sandboxes during shutdown: {e}")
 
-        # Stop the browsers of applications' computers.
-        from .apps.browser import close_browsers
+        # Stop the browsers of agents' computers.
+        from .agents.browser import close_browsers
 
         await close_browsers()
 
@@ -1718,16 +1707,21 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    # One gate (the release gates, decided 14 October 2026): the
-    # visitors' runtime, and a runtime that serves a deployment —
-    # kept always on, or launched by a hosted page — answer anybody but the
-    # pod itself only on the application's own routes, websockets and the
+    # One gate: the
+    # Anonymous Shared Runtime, and a runtime that serves a deployment —
+    # always-on, or launched by a hosted page — answer anybody but the
+    # pod itself only on the agent's own routes, websockets and the
     # dynamic AG-UI and A2A mounts included. Inside CORS, so that a page reads
     # the refusal's sentence.
-    from .apps.visitors import OwnersOnly, OwnRoutesOnly, access_mode, route_templates
+    from .agents.anonymous_shared import (
+        OwnersOnly,
+        OwnRoutesOnly,
+        access_mode,
+        route_templates,
+    )
 
     # The lock, inside that gate: what the gate lets through and is neither
-    # public, an application's own nor self-proving answers the runtime's
+    # public, an agent's own nor self-proving answers the runtime's
     # owner. In `log` mode a call that proves nothing is served and said in
     # the log; in `enforce` mode it is refused. Read here, once: a runtime
     # does not start on a mode it cannot read.
@@ -1767,10 +1761,13 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.include_router(identity_router)  # No prefix - uses /api/v1/identity internally
     if _node_enabled:
         app.include_router(agent_node_router, prefix=config.api_prefix)
-    # Before the agents router: its catch-all `/agents/{agent_id:path}` would
-    # otherwise take `/agents/{id}/checkpoints` for an agent named so.
+    # Before the agents router: its catch-all `/runtime-agents/{agent_id:path}` would
+    # otherwise take `/runtime-agents/{id}/checkpoints`, `/notifications` and
+    # `/webhook` for an agent named so.
     app.include_router(checkpoints_router, prefix=config.api_prefix)
     app.include_router(notifications_router, prefix=config.api_prefix)
+    if triggers_webhook_router is not None:
+        app.include_router(triggers_webhook_router, prefix=config.api_prefix)
     app.include_router(agents_router, prefix=config.api_prefix)
     if acp_router is not None:
         app.include_router(acp_router, prefix=config.api_prefix)
@@ -1783,13 +1780,13 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     # the router existed and nothing mounted it.
     app.include_router(history_router, prefix=config.api_prefix)
     app.include_router(handoff_router, prefix=config.api_prefix)
-    # Which of an application's plugins this runtime holds, followed by the
+    # Which of an agent's plugins this runtime holds, followed by the
     # page's plugin of the same name.
-    app.include_router(app_plugins_router, prefix=config.api_prefix)
-    app.include_router(apps_router, prefix=config.api_prefix)
+    app.include_router(agentspec_plugins_router, prefix=config.api_prefix)
+    app.include_router(agentspecs_router, prefix=config.api_prefix)
     # The harness catalogue, as `agent harnesses` prints it.
     app.include_router(harnesses_router, prefix=config.api_prefix)
-    # An application's computer, shown where the person is.
+    # An agent's computer, shown where the person is.
     app.include_router(computer_router, prefix=config.api_prefix)
     app.include_router(mcp_router, prefix=config.api_prefix)
     app.include_router(mcp_auth_router, prefix=config.api_prefix)
@@ -1804,7 +1801,6 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     # Who the runtime runs for, and its agent's events, asked by a skill.
     app.include_router(owner_router, prefix=config.api_prefix)
     app.include_router(tool_approvals_router, prefix=config.api_prefix)
-    app.include_router(tool_approvals_legacy_router)
     app.include_router(tool_approvals_ws_router)
     app.include_router(evals_router, prefix=config.api_prefix)
     app.include_router(evals_adapters_router, prefix=config.api_prefix)
@@ -1814,8 +1810,6 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
     app.include_router(a2a_protocol_router, prefix=config.api_prefix)
     app.include_router(protocols_router, prefix=config.api_prefix)
     app.include_router(a2ui_router, prefix=config.api_prefix)
-    if triggers_webhook_router is not None:
-        app.include_router(triggers_webhook_router, prefix=config.api_prefix)
     if _agentcore:
         # AgentCore Runtime's contract, at the root.
         from .agentcore.contract import router as agentcore_router
@@ -1842,6 +1836,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             "docs": config.docs_url,
             "endpoints": {
                 "health": "/health",
+                "runtime_agents": f"{config.api_prefix}/runtime-agents",
                 "agents": f"{config.api_prefix}/agents",
                 "acp": f"{config.api_prefix}/acp",
                 "configure": f"{config.api_prefix}/configure",
@@ -1861,7 +1856,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
         The sandbox's own credentials are said only to a caller that proved
         the runtime is theirs (`callers.sandbox_answer`).
         """
-        from .apps.callers import sandbox_answer
+        from .agents.callers import sandbox_answer
 
         startup_info = dict(getattr(app.state, "startup_info", None) or {})
 
@@ -1878,7 +1873,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             "service": config.title,
             "version": config.version,
             # What this runtime can do, said for who talks to it: an agent
-            # made without an Appspec has its conversations kept as
+            # made without an agent spec has its conversations kept as
             # sessions (listed, paused, resumed). A runtime that does not
             # say it does not.
             "agent_sessions": True,
@@ -2001,8 +1996,8 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             StaticFiles(directory=str(_dist_dir), html=True),
             name="frontend-static",
         )
-        # Backward-compatible alias used by some clients/tools.
-        # Keep serving the same built artifacts at /html as well.
+        # The same built pages at /html, the address the pages and the
+        # terminal open.
         app.mount(
             "/html",
             StaticFiles(directory=str(_dist_dir), html=True),
@@ -2015,7 +2010,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
 
 def create_dev_app() -> FastAPI:
     """
-    Create a development application with debug settings.
+    Create a development agent with debug settings.
 
     Returns:
         FastAPI application configured for development.
@@ -2031,7 +2026,7 @@ def create_production_app(
     cors_origins: list[str] | None = None,
 ) -> FastAPI:
     """
-    Create a production application with stricter settings.
+    Create a production agent with stricter settings.
 
     Args:
         cors_origins: Allowed CORS origins. Defaults to empty list.

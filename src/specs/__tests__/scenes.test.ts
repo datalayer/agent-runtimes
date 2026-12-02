@@ -94,7 +94,7 @@ describe('the scene catalogue', () => {
         team.agents.map(agent => agent.id),
       );
       for (const member of scene.cast) {
-        expect(member.app).toBeTruthy();
+        expect(member.agent).toBeTruthy();
         expect(member.persona.name).toBeTruthy();
         expect(member.persona.face).toBeTruthy();
         expect(member.brief).toBeTruthy();
@@ -133,12 +133,12 @@ describe('the scene catalogue', () => {
     expect(solo.setting.frames).toBeUndefined();
     expect(solo.script[2].branch).toBeUndefined();
     expect(solo.script[0].branch).toHaveLength(1);
-    // The demo scenes are recorded (29 October 2026); a scene never recorded says none.
+    // The demo scenes are recorded; a scene never recorded says none.
     expect(solo.rehearsal.recording?.path).toBe(
       'month-end-close/recording.json',
     );
     expect(
-      SCENE_CATALOGUE['pap-approve-once'].rehearsal.recording,
+      SCENE_CATALOGUE['poppy-approve-once'].rehearsal.recording,
     ).toBeUndefined();
     const pair = SCENE_CATALOGUE['sales-and-accounting'];
     expect(pair.cast[0].talksTo).toEqual([
@@ -161,7 +161,7 @@ describe('the scene catalogue', () => {
   it('lets a coding agent act in its workspace behind the Shield', () => {
     const scene = SCENE_CATALOGUE['coding-agent-behind-the-shield'];
     expect(scene.team).toBe('');
-    expect(scene.cast.map(member => [member.member, member.app])).toEqual([
+    expect(scene.cast.map(member => [member.member, member.agent])).toEqual([
       ['code-explainer', 'code-explainer:0.0.1'],
     ]);
     expect(scene.rehearsal.beats.flatMap(item => item.lines)).toContain(
@@ -189,8 +189,7 @@ describe('the scene catalogue', () => {
   });
 
   it('carries what a scene needs as setup', () => {
-    expect(SCENE_CATALOGUE['crop-monitoring'].setup).toEqual([
-      "The agent 'worker-crop-monitoring:0.0.1' is not enabled.",
-    ]);
+    // Folded into its agent, which is enabled (agentspecs).
+    expect(SCENE_CATALOGUE['crop-monitoring'].setup).toEqual([]);
   });
 });

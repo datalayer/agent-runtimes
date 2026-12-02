@@ -17,7 +17,7 @@
 
 import type { JSX } from 'react';
 import { contribution, definePlugin } from '@datalayer/reactor';
-import { AgentAssistantCharacter } from '../../apps/core';
+import { AgentAssistantCharacter } from '../../agents/core';
 import type {
   AssistantCharacter,
   AssistantColorMode,

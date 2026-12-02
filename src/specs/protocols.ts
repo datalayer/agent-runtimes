@@ -20,7 +20,7 @@ export const A2A_PROTOCOL_0_0_1: ProtocolSpec = {
   name: 'Agent2Agent',
   description:
     "How agents talk to agents: teams and scenes talk over it, an application's route serves it, and its Agent Card advertises its extensions.",
-  publisher: 'Google, now the Linux Foundation',
+  publisher: 'The Linux Foundation (from Google)',
   layer: 'transport',
   specUrl: 'https://a2a-protocol.org',
   specVersion: '1.0',
@@ -32,7 +32,7 @@ export const A2A_PROTOCOL_0_0_1: ProtocolSpec = {
     typescript: ['@a2a-js/sdk'],
   },
   protocolTools: [],
-  appspecBlock: 'a2a',
+  agentspecBlock: 'a2a',
 };
 
 export const A2UI_PROTOCOL_0_0_1: ProtocolSpec = {
@@ -60,7 +60,7 @@ export const ACP_PROTOCOL_0_0_1: ProtocolSpec = {
   version: '0.0.1',
   name: 'Agentic Commerce Protocol',
   description:
-    'Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token (decided 2026-10-13): each purchase asked of the person first, made at most once.',
+    'Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token: each purchase asked of the person first, made at most once.',
   publisher: 'OpenAI, Stripe',
   layer: 'commerce',
   specUrl:
@@ -134,13 +134,13 @@ export const PACT_PROTOCOL_0_0_1: ProtocolSpec = {
     typescript: ['@datalayer/agent-runtimes'],
   },
   protocolTools: ['pact'],
-  appspecBlock: 'pact',
+  agentspecBlock: 'pact',
 };
 
-export const PAP_PROTOCOL_0_0_1: ProtocolSpec = {
-  id: 'pap',
+export const POPPY_PROTOCOL_0_0_1: ProtocolSpec = {
+  id: 'poppy',
   version: '0.0.1',
-  name: 'Personal Agent Protocol',
+  name: 'Poppy',
   description:
     "A person's agent working with a company for them — signed out, then signed in at the company, its changes confirmed by the person — and an application being a company personal agents reach.",
   publisher: 'Sierra, Meta',
@@ -154,8 +154,8 @@ export const PAP_PROTOCOL_0_0_1: ProtocolSpec = {
     python: ['personal-agent-protocol'],
     typescript: ['@datalayer/personal-agent-protocol'],
   },
-  protocolTools: ['pap'],
-  appspecBlock: 'pap',
+  protocolTools: ['poppy'],
+  agentspecBlock: 'pap',
 };
 
 export const TAP_PROTOCOL_0_0_1: ProtocolSpec = {
@@ -163,7 +163,7 @@ export const TAP_PROTOCOL_0_0_1: ProtocolSpec = {
   version: '0.0.1',
   name: 'Trusted Agent Protocol',
   description:
-    "An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications (2026-10-13) until Visa confirms it. In applications at test merchants only (decided 2026-10-14): the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
+    "An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications until Visa confirms it. In applications at test merchants only: the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
   publisher: 'Visa',
   layer: 'identity',
   specUrl:
@@ -184,7 +184,7 @@ export const UCP_PROTOCOL_0_0_1: ProtocolSpec = {
   version: '0.0.1',
   name: 'Universal Commerce Protocol',
   description:
-    'Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment (decided 2026-10-13): each purchase asked of the person first, made at most once.',
+    'Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment: each purchase asked of the person first, made at most once.',
   publisher: 'Google, with Shopify and retailers',
   layer: 'commerce',
   specUrl: 'https://github.com/Universal-Commerce-Protocol/ucp',
@@ -204,7 +204,7 @@ export const WEB_BOT_AUTH_PROTOCOL_0_0_1: ProtocolSpec = {
   version: '0.0.1',
   name: 'Web Bot Auth',
   description:
-    'Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only (decided 2026-10-13).',
+    'Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only.',
   publisher: 'Cloudflare (IETF draft)',
   layer: 'identity',
   specUrl:
@@ -219,7 +219,7 @@ export const WEB_BOT_AUTH_PROTOCOL_0_0_1: ProtocolSpec = {
     typescript: ['@datalayer/agent-runtimes', 'web-bot-auth'],
   },
   protocolTools: ['signed-fetch'],
-  appspecBlock: 'signed_fetch',
+  agentspecBlock: 'signed_fetch',
 };
 
 export const PROTOCOL_CATALOGUE: Record<string, ProtocolSpec> = {
@@ -229,7 +229,7 @@ export const PROTOCOL_CATALOGUE: Record<string, ProtocolSpec> = {
   'ag-ui': AG_UI_PROTOCOL_0_0_1,
   mcp: MCP_PROTOCOL_0_0_1,
   pact: PACT_PROTOCOL_0_0_1,
-  pap: PAP_PROTOCOL_0_0_1,
+  poppy: POPPY_PROTOCOL_0_0_1,
   tap: TAP_PROTOCOL_0_0_1,
   ucp: UCP_PROTOCOL_0_0_1,
   'web-bot-auth': WEB_BOT_AUTH_PROTOCOL_0_0_1,

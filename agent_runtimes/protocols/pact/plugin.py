@@ -10,7 +10,7 @@ Points it declares:
 - ``pact.delegationStore`` — holds delegation tokens by (Brand, user);
   default ``memory``. On Datalayer, IAM custody.
 - ``pact.receiptStore`` — keeps the receipts a Brand signs; default
-  ``memory``. On Datalayer, the application's record.
+  ``memory``. On Datalayer, the agent's record.
 - ``pact.extension.delegated`` — the *Delegated* profile, PACT's one
   optional part: default ``device-code``, RFC 8628 as §5.3 says. Without a
   contribution here, a personal agent speaks the *Identity* profile alone

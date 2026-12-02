@@ -25,10 +25,10 @@ model into a validated surface, and its messages reach the page over
 [AG-UI](./ag-ui).
 
 ```bash
-agent-runtimes serve --agent-id form-builder --protocol ag-ui --port 8765
+agent-runtimes serve local:form-builder --protocol ag-ui --port 8765
 ```
 
-An Appspec's UI plugin says when it is exposed through A2UI (`ui`, `renderer: a2ui`).
+An agent spec's UI plugin says when it is exposed through A2UI (`ui`, `renderer: a2ui`).
 
 The examples below need the `a2ui` extra (`pip install "agent-runtimes[a2ui]"`,
 also part of `all`): the v0.9 basic catalog comes from `a2ui-core`

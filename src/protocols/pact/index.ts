@@ -7,8 +7,7 @@
  * PACT 1.0, Personal Agent Consent & Trust, as a Reactor Plugin and a
  * personal agent — the twin of
  * `agent_runtimes.protocols.pact`. Built against
- * `openpactprotocol/openpactprotocol` `docs/spec.md` at 838c6bd
- * (2026-10-06), reviewed 2026-10-12.
+ * `openpactprotocol/openpactprotocol` `docs/spec.md` at 838c6bd.
  *
  * The personal-agent JWT is signed by the host's key through
  * `pact.signer` (ES256, the Web Bot Auth signer's contract); the delegation

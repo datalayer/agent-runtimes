@@ -5,8 +5,8 @@
 behind the ``identity.provider`` point, with no change of behaviour.
 
 - ``inbound_token`` — the platform JWT the caller carries, unchanged.
-- ``workload_token`` — the deployment's acting token: its application's
-  principal's (:func:`agent_runtimes.apps.principal.principal_token`).
+- ``workload_token`` — the deployment's acting token: its agent's
+  principal's (:func:`agent_runtimes.agents.principal.principal_token`).
 - ``oauth_token`` — IAM's held secret, answered per call: Gmail through
   ``google-workspace`` (:func:`agent_runtimes.mcp.google_workspace.gmail_access_token`),
   narrowed by IAM to the connection's level (the scopes asked are not IAM's
@@ -79,8 +79,8 @@ class DatalayerIdentity:
         return token
 
     async def workload_token(self, context: Mapping[str, Any]) -> str:
-        """The token of the deployment's application's principal."""
-        from agent_runtimes.apps.principal import (
+        """The token of the deployment's agent's principal."""
+        from agent_runtimes.agents.principal import (
             principal_token,
             principal_token_refusal,
         )
@@ -88,7 +88,7 @@ class DatalayerIdentity:
         deployment_uid = str(context.get("deployment_uid") or "")
         if not deployment_uid:
             raise IdentityRefused(
-                "No deployment: an agent acts with its application's principal's token only "
+                "No deployment: an agent acts with its agent's principal's token only "
                 "when deployed."
             )
         refusal = principal_token_refusal(deployment_uid)
@@ -125,7 +125,7 @@ class DatalayerIdentity:
         agent_id = str(context.get("agent_id") or "")
         if not agent_id:
             raise IdentityRefused(
-                f"No agent: a {provider} token is minted for a deployed application's agent."
+                f"No agent: a {provider} token is minted for a deployed agent's agent."
             )
         try:
             return await gmail_access_token(agent_id, context.get("bearer"))

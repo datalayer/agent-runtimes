@@ -377,7 +377,7 @@ def get_config_mcp_servers_sync() -> list[MCPServer]:
 
 async def initialize_config_mcp_servers(discover_tools: bool = True) -> list[MCPServer]:
     """
-    Initialize config MCP servers (from ~/.datalayer/mcp.json) during application startup.
+    Initialize config MCP servers (from ~/.datalayer/mcp.json) during agent startup.
 
     This should be called during FastAPI/Jupyter server startup.
 

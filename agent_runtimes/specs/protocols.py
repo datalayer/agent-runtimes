@@ -18,7 +18,7 @@ A2A_PROTOCOL_0_0_1 = ProtocolSpec(
     version="0.0.1",
     name="Agent2Agent",
     description="How agents talk to agents: teams and scenes talk over it, an application's route serves it, and its Agent Card advertises its extensions.",
-    publisher="Google, now the Linux Foundation",
+    publisher="The Linux Foundation (from Google)",
     layer="transport",
     spec_url="https://a2a-protocol.org",
     spec_version="1.0",
@@ -30,7 +30,7 @@ A2A_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@a2a-js/sdk"],
     ),
     protocol_tools=[],
-    appspec_block="a2a",
+    agentspec_block="a2a",
 )
 
 A2UI_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -50,14 +50,14 @@ A2UI_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@a2ui/react", "@a2ui/web_core"],
     ),
     protocol_tools=[],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 ACP_PROTOCOL_0_0_1 = ProtocolSpec(
     id="acp",
     version="0.0.1",
     name="Agentic Commerce Protocol",
-    description="Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token (decided 2026-10-13): each purchase asked of the person first, made at most once.",
+    description="Checkout sessions at a seller, completed with a payment the model never sees. In applications at test merchants only, with no real payment token: each purchase asked of the person first, made at most once.",
     publisher="OpenAI, Stripe",
     layer="commerce",
     spec_url="https://github.com/agentic-commerce-protocol/agentic-commerce-protocol",
@@ -70,7 +70,7 @@ ACP_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/agent-runtimes"],
     ),
     protocol_tools=["agentic-commerce"],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 AG_UI_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -90,7 +90,7 @@ AG_UI_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@ag-ui/client", "@ag-ui/core"],
     ),
     protocol_tools=[],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 MCP_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -110,7 +110,7 @@ MCP_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@modelcontextprotocol/sdk", "@mcp-ui/client"],
     ),
     protocol_tools=[],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 PACT_PROTOCOL_0_0_1 = ProtocolSpec(
@@ -130,13 +130,13 @@ PACT_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/agent-runtimes"],
     ),
     protocol_tools=["pact"],
-    appspec_block="pact",
+    agentspec_block="pact",
 )
 
-PAP_PROTOCOL_0_0_1 = ProtocolSpec(
-    id="pap",
+POPPY_PROTOCOL_0_0_1 = ProtocolSpec(
+    id="poppy",
     version="0.0.1",
-    name="Personal Agent Protocol",
+    name="Poppy",
     description="A person's agent working with a company for them — signed out, then signed in at the company, its changes confirmed by the person — and an application being a company personal agents reach.",
     publisher="Sierra, Meta",
     layer="consent",
@@ -149,15 +149,15 @@ PAP_PROTOCOL_0_0_1 = ProtocolSpec(
         python=["personal-agent-protocol"],
         typescript=["@datalayer/personal-agent-protocol"],
     ),
-    protocol_tools=["pap"],
-    appspec_block="pap",
+    protocol_tools=["poppy"],
+    agentspec_block="pap",
 )
 
 TAP_PROTOCOL_0_0_1 = ProtocolSpec(
     id="tap",
     version="0.0.1",
     name="Trusted Agent Protocol",
-    description="An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications (2026-10-13) until Visa confirms it. In applications at test merchants only (decided 2026-10-14): the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
+    description="An agent-recognition profile over Web Bot Auth for merchants: a signature tagged agent-browser-auth to browse or agent-payer-auth to pay. Still a draft profile, built from Visa's public Merchant Specifications until Visa confirms it. In applications at test merchants only: the MCP gateway signs each UCP or ACP purchase with agent-payer-auth under the application's own key, and the test merchants verify it; browsing stays Web Bot Auth.",
     publisher="Visa",
     layer="identity",
     spec_url="https://developer.visa.com/capabilities/trusted-agent-protocol/trusted-agent-protocol-specifications",
@@ -170,14 +170,14 @@ TAP_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/agent-runtimes", "http-message-sig"],
     ),
     protocol_tools=[],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 UCP_PROTOCOL_0_0_1 = ProtocolSpec(
     id="ucp",
     version="0.0.1",
     name="Universal Commerce Protocol",
-    description="Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment (decided 2026-10-13): each purchase asked of the person first, made at most once.",
+    description="Shopping at a merchant: catalogue, checkout and orders, every purchase an exact proposal the person approves. In applications at test merchants only, with no real payment: each purchase asked of the person first, made at most once.",
     publisher="Google, with Shopify and retailers",
     layer="commerce",
     spec_url="https://github.com/Universal-Commerce-Protocol/ucp",
@@ -190,14 +190,14 @@ UCP_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@ucp-js/sdk", "@datalayer/agent-runtimes"],
     ),
     protocol_tools=["ucp"],
-    appspec_block=None,
+    agentspec_block=None,
 )
 
 WEB_BOT_AUTH_PROTOCOL_0_0_1 = ProtocolSpec(
     id="web-bot-auth",
     version="0.0.1",
     name="Web Bot Auth",
-    description="Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only (decided 2026-10-13).",
+    description="Signed outbound requests (RFC 9421) and the key directory a website checks them against. In applications, every request to a company, business or merchant is signed, and a signed fetch reads pages at the sites an application names, GET only.",
     publisher="Cloudflare (IETF draft)",
     layer="identity",
     spec_url="https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/",
@@ -210,7 +210,7 @@ WEB_BOT_AUTH_PROTOCOL_0_0_1 = ProtocolSpec(
         typescript=["@datalayer/agent-runtimes", "web-bot-auth"],
     ),
     protocol_tools=["signed-fetch"],
-    appspec_block="signed_fetch",
+    agentspec_block="signed_fetch",
 )
 
 
@@ -221,7 +221,7 @@ PROTOCOL_CATALOGUE: Dict[str, ProtocolSpec] = {
     "ag-ui": AG_UI_PROTOCOL_0_0_1,
     "mcp": MCP_PROTOCOL_0_0_1,
     "pact": PACT_PROTOCOL_0_0_1,
-    "pap": PAP_PROTOCOL_0_0_1,
+    "poppy": POPPY_PROTOCOL_0_0_1,
     "tap": TAP_PROTOCOL_0_0_1,
     "ucp": UCP_PROTOCOL_0_0_1,
     "web-bot-auth": WEB_BOT_AUTH_PROTOCOL_0_0_1,

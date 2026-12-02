@@ -5,18 +5,18 @@
 
 The scenes of the catalogue (``agent_runtimes.specs.scenes``) cast members
 that run on a runtime: Accounting, Month-end close, Crop monitoring, Disaster
-assessment, Change detection. A runtime serves one application over A2A at a
+assessment, Change detection. A runtime serves one agent over A2A at a
 time, so each gets a runtime of its own: Accounting on the one already
 running at ``--url`` (``npm run examples`` starts it on 8767, as before), and
 each other member on a runtime this script starts (``python -m agent_runtimes
-serve --port N``), ports from ``--ports-from`` (8768) in the catalogue's
+serve local: --port N``), ports from ``--ports-from`` (8768) in the catalogue's
 order — the same ports the Scenes example reads (``sceneRuntimePorts``)
 unless ``VITE_A2A_<MEMBER>_URL`` says otherwise.
 
     python examples/sales-accounting-a2a/serve_scenes.py --url http://127.0.0.1:8767 --wait 300
 
 A member whose setup is incomplete — Odoo or Earthdata keys missing on this
-machine — is not served, and what it needs is printed (its application's
+machine — is not served, and what it needs is printed (its agent's
 setup notes, and what the runtime refused); the others are served all the
 same, and the page draws the member and says what it needs. ``--only`` names
 the members to serve, ``--no-start`` serves on runtimes already running at
@@ -58,7 +58,7 @@ def runtime_members(scenes: Optional[Iterable] = None) -> List[str]:
     seen: List[str] = []
     for scene in scenes:
         for member in scene.cast:
-            app_id = _id_of(member.app)
+            app_id = _id_of(member.agent)
             if (
                 app_id
                 and (member.runs_in or "runtime") == "runtime"
@@ -91,10 +91,10 @@ def a2a_url(url: str, app_id: str) -> str:
 
 
 def member_setup(app_id: str) -> List[str]:
-    """What a member's application needs that is not set up, in sentences, from the catalogue."""
-    from agent_runtimes.specs.apps import APP_CATALOGUE
+    """What a member's agent needs that is not set up, in sentences, from the catalogue."""
+    from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 
-    app = APP_CATALOGUE.get(app_id)
+    app = AGENT_CATALOGUE.get(app_id)
     return list(getattr(app, "setup", None) or []) if app is not None else []
 
 
@@ -115,16 +115,16 @@ def wait_for(url: str, seconds: float) -> bool:
 
 def serve(url: str, app_id: str) -> bool:
     """Serve one member on the runtime at ``url``; says what it needs when it is refused."""
-    from agentspecs.apps import APP_CATALOGUE, dump_app
+    from agentspecs.agents import AGENT_CATALOGUE, dump_agent
 
-    from agent_runtimes.commands.apps import configure_on
+    from agent_runtimes.commands.agentspecs import configure_on
 
-    app = APP_CATALOGUE.get(app_id)
+    app = AGENT_CATALOGUE.get(app_id)
     if app is None:
-        print(f"• {app_id} is not in the application catalogue: not served.")
+        print(f"• {app_id} is not in the agent catalogue: not served.")
         return False
     try:
-        configured = configure_on(url, dump_app(app), a2a_url=url)
+        configured = configure_on(url, dump_agent(app), a2a_url=url)
     except Exception as error:  # noqa: BLE001 - said, not raised: the others are served.
         print(f"• {app.name} is not served on {url}: {error}")
         for note in member_setup(app_id):
@@ -152,6 +152,7 @@ def start_runtime(port: int) -> subprocess.Popen:
             "-m",
             "agent_runtimes",
             "serve",
+            "local:",
             "--port",
             str(port),
             "--log-level",
@@ -183,7 +184,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--only",
         default="",
-        help="The members to serve, by application id, comma-separated; all unsaid.",
+        help="The members to serve, by agent id, comma-separated; all unsaid.",
     )
     parser.add_argument(
         "--no-start",

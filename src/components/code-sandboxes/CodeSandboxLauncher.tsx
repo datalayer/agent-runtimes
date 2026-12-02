@@ -16,7 +16,7 @@ import {
   ToggleSwitch,
 } from '@primer/react';
 import { Dialog } from '@primer/react/experimental';
-import { Box } from '@datalayer/primer-addons';
+import { Box, Timer } from '@datalayer/primer-addons';
 import { useJupyterReactStore } from '@datalayer/jupyter-react';
 import { useNavigate } from '@datalayer/core/lib/hooks';
 import { NO_RUNTIME_AVAILABLE_LABEL } from '@datalayer/core/lib/i18n';
@@ -57,7 +57,6 @@ import {
 import { createRuntime as createRuntimeRecord } from '../../runtimes/actions';
 import { createNotebook, sleep } from '@datalayer/core/lib/utils';
 import { Markdown } from '@datalayer/core/lib/components/display';
-import { Timer } from '@datalayer/core/lib/components/progress';
 import { FlashClosable } from '@datalayer/core/lib/components/flashes';
 import {
   creditsLimitFor,
@@ -147,7 +146,7 @@ export interface ICodeSandboxLauncherProps {
    * ABSOLUTE, always: a relative route resolves against the CURRENT
    * location — opened from `/…/code-sandboxes`, `usage` landed on
    * `code-sandboxes/usage` and a `:sandboxId` route swallowed it as a
-   * sandbox called "usage". The default is the web application's `/plans`
+   * sandbox called "usage". The default is the web agent's `/plans`
    * (which redirects to the plan overview); a nested surface passes its
    * own (e.g. `/datalayer/jupyter-kernels/usage/plans`).
    */
@@ -269,7 +268,7 @@ export function CodeSandboxLauncher(
     /*
      * ...and only inside JupyterLab.
      *
-     * The rule cuts both ways: the web application talks to no Jupyter Server
+     * The rule cuts both ways: the web agent talks to no Jupyter Server
      * of its own, so a kernelspec of one is not something it can start — the
      * entries read as choices that lead nowhere.
      */
@@ -586,8 +585,7 @@ export function CodeSandboxLauncher(
             /*
              * Saying what failed, not only that it did: the bare sentence
              * stood over a launch the browser had cut while the platform
-             * created the runtime, and nothing told the two apart (the user,
-             * 21 November 2026).
+             * created the runtime, and nothing told the two apart.
              */
             const reason = launchFailureReason(error);
             let msg = (
@@ -760,7 +758,7 @@ export function CodeSandboxLauncher(
             can carry.
           */}
           {/*
-            The one environment control of the application, shared with the
+            The one environment control of the agent, shared with the
             picker: the trigger reads like the rows, name left and labels
             right, and neither place can drift from the other.
           */}
@@ -784,7 +782,7 @@ export function CodeSandboxLauncher(
                 </Box>
               ) : sanitizer ? (
                 // The description of an environment carries markup. With no
-                // parser to render it, the sanitizer of the application is
+                // parser to render it, the sanitizer of the agent is
                 // enough to show it as what it is rather than as its tags.
                 <Box
                   sx={{ img: { maxWidth: '100%' } }}

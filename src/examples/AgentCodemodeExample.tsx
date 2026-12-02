@@ -37,12 +37,12 @@ import { ThemedProvider } from './utils/themedProvider';
 import { AuthRequiredView } from './components';
 import { uniqueAgentId } from './utils/agentId';
 import { useAIAgentsWebSocket } from '../hooks';
-import { AgentEmbed } from '../apps';
+import { AgentEmbed } from '../agents';
 import {
   AgentCodemodePlugin,
   AgentNoCodemodePlugin,
-} from '../apps/plugins/agent-codemode';
-import { createChatExtrasPlugin } from '../apps/plugins/chat-extras';
+} from '../agents/plugins/agent-codemode';
+import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 import {
   ContextPanel,
   type ContextSnapshotResponse,

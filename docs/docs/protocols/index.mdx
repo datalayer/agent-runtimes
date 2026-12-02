@@ -25,11 +25,11 @@ uses to reach an agent, and helps you choose.
 | Web Bot Auth | Identity | `draft-ietf-webbotauth-httpsig-protocol-00` | signer, verifier, key directory | [Web Bot Auth](./web-bot-auth) |
 | TAP, Trusted Agent Protocol | Identity | draft profile, from Visa's public documentation | signer, verifier | [TAP](./tap) |
 | PAP, Personal Agent Protocol | Consent | draft 0.3 | personal agent, company | [Personal Agent Protocol](../integrations/personal-agent-protocol) |
-| PACT, Personal Agent Consent & Trust | Consent | 1.0 (partial) | personal agent, local provider | [PACT](./pact), [PAP and PACT](./pap-and-pact) |
+| PACT, Personal Agent Consent & Trust | Consent | 1.0 (partial) | personal agent, local provider | [PACT](./pact), [PAP and PACT](./poppy-and-pact) |
 | UCP, Universal Commerce Protocol | Commerce | 2026-08-25 (partial) | shopper, test merchant | [UCP](./ucp) |
 | Agentic Commerce Protocol | Commerce | 2026-04-17 (partial) | buyer, test seller | [Agentic Commerce](./agentic-commerce) |
 
-A running runtime says this for itself: `agent apps protocols` and
+A running runtime says this for itself: `agent specs protocols` and
 `GET /api/v1/protocols` list what its protocol plugins describe, each with its
 version, roles and state. That list has the seven plugins, from MCP down, without
 TAP, which is a profile of Web Bot Auth; the protocols of the UI layer are served
@@ -165,7 +165,7 @@ prompt in a session loaded after the runtime restarted is answered from the
 same tree, and cancelling the turn cancels the tree.
 
 ```bash
-agent-runtimes serve --orchestrator-root http://127.0.0.1:8765/api/v1/a2a/agents/researcher
+agent-runtimes serve local: --orchestrator-root http://127.0.0.1:8765/api/v1/a2a/agents/researcher
 ```
 
 ## Choosing a Protocol
@@ -198,7 +198,7 @@ See [MCP-UI](./mcp-ui).
 
 ## MCP Apps
 
-An extension of MCP for full application experiences. It is not implemented here:
+An extension of MCP for full agent experiences. It is not implemented here:
 the package declares `@modelcontextprotocol/ext-apps` and nothing uses it. See
 [MCP Apps](./mcp-apps).
 

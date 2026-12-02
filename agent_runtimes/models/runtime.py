@@ -96,11 +96,6 @@ class RuntimeModel(BaseModel):
         default=False, description="Whether code is currently executing"
     )
 
-    # Legacy compatibility (keeping for backward compatibility)
-    url: str = Field(
-        default=DEFAULT_DATALAYER_RUNTIMES_URL,
-        description="Runtime service URL (alias for runtimes_url)",
-    )
     credits_per_second: CreditsPerSecond = Field(
         default=1, description="Credits consumed per second of runtime (default: 1)"
     )

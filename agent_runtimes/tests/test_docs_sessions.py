@@ -4,9 +4,10 @@
 """The sessions documentation holds to the code.
 
 Each verb `agent sessions --help` offers has its row on the CLI page, the
-REPL's commands and `agent plugins` are named, the harness capabilities page
-says each catalogue harness's table as the catalogue does, the pages name
-nothing private, and the sidebar lists them.
+REPL's commands and `agent plugins` are named, the Python page shows the
+capability on an Agent, the harness capabilities page says each catalogue
+harness's table as the catalogue does, the pages name nothing private, and
+the sidebar lists them.
 """
 
 from __future__ import annotations
@@ -32,18 +33,14 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
     assert result.exit_code == 0, result.output
     verbs = [command.name for command in sessions_app.registered_commands]
     assert set(verbs) == {
-        "list",
+        "ls",
         "show",
-        "pause",
-        "resume",
-        "swap",
-        "clone",
+        "new",
+        "rename",
+        "delete",
+        "fork",
         "export",
         "import",
-        "end",
-        "feedback",
-        "transfer",
-        "delete",
     }
     for verb in verbs:
         assert verb in result.output, verb
@@ -52,14 +49,34 @@ def test_every_cli_verb_has_its_row_on_the_page() -> None:
         assert f"`agent sessions {verb}" in page, verb
     for command in (
         "/sessions",
-        "/resume <uid>",
+        "/sessions new",
+        "/sessions fork",
+        "/sessions rename <title>",
+        "/sessions delete",
+        "/sessions export [file]",
+        "/pause",
+        "/resume <n or address>",
+        "/transfer",
         "/swap <agent>",
-        "/clone [turn]",
-        "/export [file]",
     ):
         assert command in page, command
     assert "`agent plugins [<name>]`" in page
-    assert "`agent apps threads` and `agent apps feedback` are retired" in page
+
+
+def test_the_python_page_shows_the_capability_on_an_agent() -> None:
+    page = _text("python.mdx")
+    for said in (
+        "SessionsCapability(",
+        "capabilities=[sessions]",
+        "await sessions.run(",
+        "FileConversationStore(",
+        "MemoryConversationStore(",
+        "sessions.conversation(",
+        "sessions.export(",
+        "sessions.import_(",
+        "sessions.fork(",
+    ):
+        assert said in page, said
 
 
 def test_the_capabilities_page_says_the_catalogue() -> None:
@@ -90,8 +107,8 @@ def test_the_pages_are_in_the_sidebar_and_name_nothing_private() -> None:
     sidebar = (DOCS / "sidebars.js").read_text(encoding="utf-8")
     for page in (
         "sessions/index",
+        "sessions/python",
         "sessions/cli",
-        "sessions/files",
         "sessions/plugins",
         "sessions/harnesses",
     ):
@@ -99,7 +116,5 @@ def test_the_pages_are_in_the_sidebar_and_name_nothing_private() -> None:
     for path in PAGES.glob("*.mdx"):
         text = path.read_text(encoding="utf-8")
         assert "plans/" not in text and "datalayer/ui" not in text, path.name
-    index = _text("index.mdx")
-    assert "## Not built yet" in index
-    for left in ("phone", "Sharing", "bench", "Side chats", "child sessions"):
-        assert left in index, left
+        for stale in ("session.store", "session.format", "datalayer-session/1", "clone"):
+            assert stale not in text, (path.name, stale)

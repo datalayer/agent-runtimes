@@ -4,10 +4,9 @@
  */
 
 /**
- * The MCP servers and skills of a conversation (the user, 18 and 19 November
- * 2026): each listed whole — on or off — with its state and why, in one
+ * The MCP servers and skills of a conversation: each listed whole — on or off — with its state and why, in one
  * overlay opened from the dot beside the send button or the footer's menu,
- * with the conversation's switches; an application's model, to read.
+ * with the conversation's switches; an agent's model, to read.
  */
 
 import { readFileSync } from 'node:fs';
@@ -56,7 +55,7 @@ import { iconOf, loadIconPackage, parseIconRef } from '../marks';
 
 /** What the runtime answers for the Marketer with GITHUB_TOKEN alone set up. */
 const ANSWER = {
-  agent: 'at-marketer-tryout',
+  agent: 'at-marketer-anonymous-shared',
   mcp_servers: [
     {
       id: 'discord',
@@ -148,9 +147,9 @@ afterEach(() => {
 });
 
 describe('reading what the runtime says', () => {
-  it('asks the application’s own routes', () => {
+  it('asks the agent’s own routes', () => {
     expect(equipmentUrl('https://r/api/x/', 'at-demo marketer')).toBe(
-      'https://r/api/x/api/v1/apps/agents/at-demo%20marketer/equipment',
+      'https://r/api/x/api/v1/agents/agents/at-demo%20marketer/equipment',
     );
     expect(equipmentModelsUrl('https://r', 'a')).toBe(
       'https://r/api/v1/configure/models?agent_id=a',
@@ -198,7 +197,7 @@ describe('reading what the runtime says', () => {
 
 describe('before the runtime answers', () => {
   it('lists what the agent’s spec declares, with no state', () => {
-    const declared = declaredEquipment('worker-marketer:0.0.1');
+    const declared = declaredEquipment('marketer:0.0.1');
     expect(declared.source).toBe('declared');
     expect(declared.servers.map(server => server.id)).toEqual(
       expect.arrayContaining(['discord', 'linkedin']),
@@ -210,7 +209,7 @@ describe('before the runtime answers', () => {
     expect(declared.skills.length).toBeGreaterThan(3);
     expect(declared.models[0].current).toBe(true);
     expect(declared.models.length).toBeGreaterThan(1);
-    // An application whose agent the catalogue does not have: nothing to list.
+    // An agent whose agent the catalogue does not have: nothing to list.
     expect(declaredEquipment('nobody')).toMatchObject({
       servers: [],
       skills: [],
@@ -225,7 +224,7 @@ describe('before the runtime answers', () => {
           kind="servers"
           trigger="button"
           lists={equipmentLists({
-            equipment: declaredEquipment('worker-marketer'),
+            equipment: declaredEquipment('marketer'),
           })}
           switches={switches()}
         />
@@ -270,7 +269,7 @@ describe('the rows', () => {
   });
 });
 
-/** What the visitors' runtime answers for the Traveller's demo. */
+/** What the Anonymous Shared Runtime answers for the Traveller's demo. */
 const TRAVELLER = readEquipment({
   mcp_servers: [
     { id: 'kiwi', name: 'Kiwi.com', state: 'started', tools: 1 },
@@ -512,8 +511,7 @@ describe('one overlay, from the dot or the footer', () => {
 });
 
 describe('a tool that only reads', () => {
-  // The user, 26 November 2026: tools classed read in the catalogue run
-  // without asking; tools that write or act still ask; approval can still be
+  // Tools classed read in the catalogue run without asking; tools that write or act still ask; approval can still be
   // turned on per tool.
   const status = {
     ...STATUS,
@@ -557,6 +555,10 @@ describe('a tool that only reads', () => {
       </ThemeProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: /^MCP servers — / }));
+    // A server's tools are folded until shown.
+    document
+      .querySelectorAll('[data-equipment-tools-toggle]')
+      .forEach(button => fireEvent.click(button));
     expect(screen.getByText(EQUIPMENT_WORDS.readOnly.runs)).toBeTruthy();
     fireEvent.click(
       document.querySelector(
@@ -587,6 +589,10 @@ describe('a tool that only reads', () => {
       </ThemeProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: /^MCP servers — / }));
+    // A server's tools are folded until shown.
+    document
+      .querySelectorAll('[data-equipment-tools-toggle]')
+      .forEach(button => fireEvent.click(button));
     expect(screen.getByText(EQUIPMENT_WORDS.readOnly.asks)).toBeTruthy();
   });
 });
@@ -611,6 +617,10 @@ describe('the switches', () => {
       </ThemeProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: /^MCP servers — / }));
+    // A server's tools are folded until shown.
+    document
+      .querySelectorAll('[data-equipment-tools-toggle]')
+      .forEach(button => fireEvent.click(button));
     const press = (name: string) =>
       fireEvent.click(
         document.querySelector(
@@ -687,6 +697,10 @@ describe('a refused switch', () => {
       </ThemeProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: /^MCP servers — / }));
+    // A server's tools are folded until shown.
+    document
+      .querySelectorAll('[data-equipment-tools-toggle]')
+      .forEach(button => fireEvent.click(button));
     expect(screen.getByRole('alert').textContent).toBe(
       'kiwi has no tool book.',
     );
@@ -705,6 +719,10 @@ describe('a refused switch', () => {
       </ThemeProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: /^MCP servers — / }));
+    // A server's tools are folded until shown.
+    document
+      .querySelectorAll('[data-equipment-tools-toggle]')
+      .forEach(button => fireEvent.click(button));
     fireEvent.click(
       document.querySelector(
         '[data-equipment-switch="server:kiwi"] button',
@@ -714,11 +732,22 @@ describe('a refused switch', () => {
   });
 });
 
-describe('an application’s model, to read', () => {
-  it('names the one in use, of all it may run on', () => {
-    render(
+describe('an agent’s model, to read', () => {
+  it('names the one in use, of all it may run on: in its name and tooltip, its icon alone unless the name is asked for', () => {
+    const { unmount } = render(
       <ThemeProvider>
         <EquipmentModelMenu equipment={live()} />
+      </ThemeProvider>,
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Model — Claude Sonnet, of 2 it may run on',
+      }).textContent,
+    ).toBe('');
+    unmount();
+    render(
+      <ThemeProvider>
+        <EquipmentModelMenu equipment={live()} showName />
       </ThemeProvider>,
     );
     expect(
@@ -796,9 +825,9 @@ describe('useEquipment', () => {
     render(
       <Probe
         agentServerUrl="https://r"
-        agentId="at-marketer-tryout"
+        agentId="at-marketer-anonymous-shared"
         token="visitor-token"
-        specId="worker-marketer:0.0.1"
+        specId="marketer:0.0.1"
         enabled
       />,
     );
@@ -812,7 +841,7 @@ describe('useEquipment', () => {
     await waitFor(() => expect(read().modelsSource).toBe('live'));
     expect(read().models).toEqual(['bedrock:claude', 'alibaba:qwen-max']);
     expect(asked.find(each => each.url.endsWith('/equipment'))).toEqual({
-      url: 'https://r/api/v1/apps/agents/at-marketer-tryout/equipment',
+      url: 'https://r/api/v1/agents/agents/at-marketer-anonymous-shared/equipment',
       authorization: 'Bearer visitor-token',
     });
   });
@@ -836,16 +865,16 @@ describe('useEquipment', () => {
     render(
       <Probe
         agentServerUrl="https://r"
-        agentId="at-marketer-tryout"
+        agentId="at-marketer-anonymous-shared"
         token="visitor-token"
-        specId="worker-marketer"
+        specId="marketer"
         enabled
       />,
     );
     await waitFor(() => expect(read().source).toBe('live'));
     expect(read().modelsSource).toBe('declared');
     expect(read().models).toEqual(
-      declaredEquipment('worker-marketer').models.map(each => each.id),
+      declaredEquipment('marketer').models.map(each => each.id),
     );
   });
 
@@ -859,7 +888,7 @@ describe('useEquipment', () => {
         agentServerUrl="https://r"
         agentId="a"
         token={undefined}
-        specId="worker-marketer"
+        specId="marketer"
         enabled
       />,
     );
@@ -872,7 +901,7 @@ describe('useEquipment', () => {
         agentServerUrl="https://r"
         agentId="b"
         token={undefined}
-        specId="worker-marketer"
+        specId="marketer"
         enabled={false}
       />,
     );
@@ -920,9 +949,7 @@ describe('a long line', () => {
 });
 
 /**
- * A skill's row (the user, 25 November 2026: "We need icons, display name
- * and description for the datalayer memory skills - we need that for all the
- * datalayer skills"): the anonymous page listed `datalayer-memory-add` and
+ * A skill's row: the anonymous page listed `datalayer-memory-add` and
  * its three siblings as bare ids with nothing under them.
  */
 describe('a skill’s row', () => {
@@ -1091,9 +1118,9 @@ describe('the skills the generated specs name', () => {
       ),
     );
   };
-  const refs = [...named('agents/agents.ts'), ...named('cogs.ts')];
+  const refs = named('agents/agents.ts');
 
-  it('are named by the agents and the cogs', () => {
+  it('are named by the agents', () => {
     expect(refs.length).toBeGreaterThan(10);
     expect(refs).toContain('datalayer-memory-add:0.0.1');
     expect(refs).toContain('datalayer-whoami:1.0.0');
@@ -1162,5 +1189,83 @@ describe('the skills the generated specs name', () => {
       expect(spec.description.length, id).toBeGreaterThan(20);
       expect(spec.icon && spec.emoji, id).toBeTruthy();
     }
+  });
+});
+
+describe('a server’s tools, folded', () => {
+  it('opens with the servers only, its tools drawn once shown, and folds them again', () => {
+    render(
+      <ThemeProvider>
+        <EquipmentMenu
+          kind="servers"
+          trigger="button"
+          lists={equipmentLists({
+            equipment: { source: 'live', ...TRAVELLER },
+            mcpStatus: STATUS,
+          })}
+          switches={switches([])}
+        />
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^MCP servers — / }));
+    expect(document.querySelector('[data-equipment-tool]')).toBeNull();
+    const toggle = document.querySelector(
+      '[data-equipment-tools-toggle]',
+    ) as HTMLElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toMatch(/^Show \d+ tools?/);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('[data-equipment-tool]')).not.toBeNull();
+    fireEvent.click(toggle);
+    expect(document.querySelector('[data-equipment-tool]')).toBeNull();
+  });
+});
+
+describe('the dots beside Send, or the footer', () => {
+  it('draws the MCP and skills dots only when a host asks: the footer carries them', async () => {
+    const { readFileSync } = await import('fs');
+    const { join } = await import('path');
+    const prompt = readFileSync(
+      join(__dirname, '..', 'prompt', 'InputPrompt.tsx'),
+      'utf8',
+    );
+    expect(prompt).toContain('showInlineEquipmentMenus = false,');
+    const chat = readFileSync(
+      join(__dirname, '..', '..', 'agents', 'plugins', 'chat', 'ChatView.tsx'),
+      'utf8',
+    );
+    expect(chat).toContain(
+      'showInlineEquipmentMenus: config?.showInlineEquipmentMenus ?? false,',
+    );
+  });
+});
+
+describe('the servers of an agent on a shared runtime', () => {
+  it('lists the agent’s own servers alone, not the others the runtime runs (the Accountant listed Terra’s earthdata)', () => {
+    const lists = traveller({
+      mcpStatus: {
+        ...STATUS,
+        servers: [
+          ...STATUS.servers,
+          {
+            id: 'earthdata',
+            status: 'started' as const,
+            tools: [{ name: 'search_datasets' }],
+          },
+        ],
+      } as never,
+    });
+    expect(lists.servers.map(row => row.id)).not.toContain('earthdata');
+  });
+
+  it('still lists the runtime’s servers when no agent says its own', () => {
+    const lists = equipmentLists({
+      mcpStatus: {
+        ...STATUS,
+        servers: [{ id: 'earthdata', status: 'started' as const, tools: [] }],
+      } as never,
+    });
+    expect(lists.servers.map(row => row.id)).toContain('earthdata');
   });
 });

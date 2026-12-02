@@ -39,6 +39,7 @@ from agent_runtimes.agentcore.target import (  # noqa: E402
 )
 from agent_runtimes.commands import agentcore as agentcore_cli  # noqa: E402
 from agent_runtimes.plugins.points import Deployment  # noqa: E402
+from agent_runtimes.utils.ulid import new_ulid  # noqa: E402
 
 REGION = "us-east-1"
 ARN = "arn:aws:bedrock-agentcore:us-east-1:111122223333:runtime/datalayer_crawler-AbCdEf1234"
@@ -46,7 +47,7 @@ RUNTIME_ID = "datalayer_crawler-AbCdEf1234"
 IMAGE = "111122223333.dkr.ecr.us-east-1.amazonaws.com/agent-runtimes:1.5.128"
 ROLE = "arn:aws:iam::111122223333:role/AgentCoreRuntime"
 WORKLOAD = "arn:aws:bedrock-agentcore:us-east-1:111122223333:workload-identity-directory/default/workload-identity/datalayer_crawler"
-SESSION = "0123456789abcdef0123456789abcdef"
+SESSION = new_ulid()
 NOW = datetime(2026, 11, 9, tzinfo=timezone.utc)
 
 
@@ -145,7 +146,7 @@ def _sse(*events: dict[str, Any]) -> StreamingBody:
 
 def _authorizer(audience: list[str] | None) -> dict[str, Any]:
     authorizer: dict[str, Any] = {
-        "discoveryUrl": "https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
+        "discoveryUrl": "https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
     }
     if audience is not None:
         authorizer["allowedAudience"] = audience
@@ -185,7 +186,7 @@ def test_deploy_creates_an_agui_runtime_then_tells_it_its_arn_and_audience(
                 "AGENT_SPEC_ID": "crawler",
                 "AGENT_RUNTIMES_TARGET": "agentcore",
                 # Told where IAM is, read from the authorizer's discovery URL.
-                "DATALAYER_IAM_URL": "https://prod1.datalayer.run",
+                "DATALAYER_IAM_URL": "https://core1.datalayer.run",
             },
             "authorizerConfiguration": _authorizer(None),
             # The validated bearer passed through to the runtime.
@@ -209,7 +210,7 @@ def test_deploy_creates_an_agui_runtime_then_tells_it_its_arn_and_audience(
                 "LOG_LEVEL": "INFO",
                 "AGENT_SPEC_ID": "crawler",
                 "AGENT_RUNTIMES_TARGET": "agentcore",
-                "DATALAYER_IAM_URL": "https://prod1.datalayer.run",
+                "DATALAYER_IAM_URL": "https://core1.datalayer.run",
                 "AGENTCORE_RUNTIME_URL": RUNTIME_URL,
                 "AGENTCORE_RUNTIME_ARN": ARN,
             },
@@ -221,7 +222,7 @@ def test_deploy_creates_an_agui_runtime_then_tells_it_its_arn_and_audience(
         description="The Crawler",
         environment={"LOG_LEVEL": "INFO"},
         authorizer=JwtAuthorizer(
-            discovery_url="https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
+            discovery_url="https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration",
             allowed_clients=("datalayer-platform",),
             custom_claims={"org_uid": "org-1"},
         ),
@@ -728,9 +729,9 @@ def test_iam_url_of_reads_only_datalayer_iams_discovery_document() -> None:
 
     assert (
         iam_url_of(
-            "https://prod1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration"
+            "https://core1.datalayer.run/api/iam/v1/oauth/.well-known/openid-configuration"
         )
-        == "https://prod1.datalayer.run"
+        == "https://core1.datalayer.run"
     )
     assert (
         iam_url_of("https://login.example.com/.well-known/openid-configuration") == ""
@@ -772,7 +773,7 @@ def test_invoke_with_a_bearer_calls_https_with_it_and_reads_the_stream(
         return [
             e
             async for e in AgentCoreTarget().invoke(
-                deployment, "session-0001", {"prompt": "Hi"}, bearer="rs256"
+                deployment, SESSION, {"prompt": "Hi"}, bearer="rs256"
             )
         ]
 

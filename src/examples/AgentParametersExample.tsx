@@ -13,8 +13,8 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { ErrorView } from './components';
-import { AgentEmbed } from '../apps';
-import { AgentParametersPlugin } from '../apps/plugins/agent-parameters';
+import { AgentEmbed } from '../agents';
+import { AgentParametersPlugin } from '../agents/plugins/agent-parameters';
 
 const AGENT_PLUGINS_AGENTPAR = [AgentParametersPlugin];
 
@@ -185,7 +185,7 @@ const AgentParametersExample: React.FC = () => {
 
     try {
       const response = await fetch(
-        `${baseUrl}/api/v1/agents/library/${AGENTSPEC_ID}`,
+        `${baseUrl}/api/v1/runtime-agents/library/${AGENTSPEC_ID}`,
       );
       if (!response.ok) {
         throw new Error(`Failed to load schema: ${response.status}`);

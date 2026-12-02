@@ -36,7 +36,7 @@ from .banner import (
     TOKENS_UP,
     drawn_cells,
 )
-from .commands import SlashCommand, build_registry
+from .commands import SlashCommandSpec, build_registry
 from .execution import TuxExecutionGateway
 from .markdown_stream import MarkdownStream
 
@@ -225,7 +225,7 @@ class CliTux:
         self.command_registry: SlashCommandRegistry = build_registry(
             self, eggs=eggs, jupyter_url=jupyter_url
         )
-        self.commands: dict[str, SlashCommand] = self.command_registry.as_mapping()
+        self.commands: dict[str, SlashCommandSpec] = self.command_registry.as_mapping()
         # Whether the session's agent decides, as its runtime said it: the
         # runtime and agent it was read for, and its decisions or None
         # (`commands.decisions.refresh`). /decisions is offered only then.
@@ -1119,7 +1119,7 @@ class CliTux:
             client = self._agui_client
             if is_session_agui_url(self.agent_url):
                 # The thread is a session of the agent from this message on:
-                # what `/pause`, `/swap`, `/clone` and `/export` act on.
+                # what `/pause`, `/swap` and the `/sessions` family act on.
                 self.session.session_uid = client.thread_id
                 self.session.conversation_id = client.thread_id
 

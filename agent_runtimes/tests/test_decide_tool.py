@@ -3,7 +3,7 @@
 
 """The ``decide`` tool: typed questions asked of an agent's decision model.
 
-An agent has it when its spec names decisions (``decisions: jev:0.0.1``): the
+An agent has it when its spec names decisions (``decider: jev:0.0.1``): the
 tool asks that spec's model, within its limits.
 
 ai-inference is mocked: what the tool sends to ``POST /decisions``, with which
@@ -76,7 +76,7 @@ def inference(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[httpx.Request]]:
         return REAL_CLIENT(*args, **kwargs)
 
     monkeypatch.setattr(decisions.httpx, "AsyncClient", client)
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     monkeypatch.delenv("DATALAYER_AI_INFERENCE_API_KEY", raising=False)
     monkeypatch.delenv("DATALAYER_API_KEY", raising=False)
     give_inference_token("given-token")
@@ -102,7 +102,7 @@ def test_a_noul_question_is_asked_of_jev_with_the_runtimes_token(
         "answers": {"urgent": {"type": "noul", "probability": 0.93}},
     }
     (request,) = inference
-    assert str(request.url) == "https://r1.example/api/ai-inference/v1/decisions"
+    assert str(request.url) == "https://run1.example/api/ai-inference/v1/decisions"
     assert request.headers["Authorization"] == "Bearer given-token"
     assert json.loads(request.content) == {
         "model": "cloudflare:wrk/typesafe/jev",
@@ -213,7 +213,7 @@ def test_the_tool_is_a_reader_and_the_simple_agent_has_it_through_its_decisions(
     assert spec.runtime.package == "agent_runtimes.tools.decisions"
     assert BACKEND_TOOL_ACTIONS["decide"] == ["read"]
     simple = get_agent_spec("chat-agent")
-    assert simple is not None and simple.decisions == "jev:0.0.1"
+    assert simple is not None and simple.decider == "jev:0.0.1"
     assert "decide:0.0.1" in simple.backend_tools
     assert any("urgent" in s.text for s in simple.suggestions)
 
@@ -249,7 +249,7 @@ def test_decide_without_decisions_is_refused_in_a_sentence_naming_the_agent() ->
         register_agent_tools(_Agent(), ["decide:0.0.1"], agent_id="plain")
     assert str(refused.value) == (
         "The agent plain lists the backend tool `decide` but its spec names no "
-        "decisions: add `decisions: jev:0.0.1` to its agentspec, which brings the tool."
+        "decisions: add `decider: jev:0.0.1` to its agentspec, which brings the tool."
     )
     assert tools_with_decisions(["runtime-echo:0.0.1"], None, "plain") == [
         "runtime-echo:0.0.1"

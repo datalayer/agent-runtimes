@@ -4,9 +4,9 @@
  */
 
 import { createRoot } from 'react-dom/client';
-import { Agent } from './Agent';
+import { AgentPage } from './AgentPage';
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
-  createRoot(rootElement).render(<Agent />);
+  createRoot(rootElement).render(<AgentPage />);
 }

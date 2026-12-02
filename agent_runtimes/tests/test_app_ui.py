@@ -1,12 +1,12 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The UI plugins an application is drawn with (R8), one mapping in two languages.
+"""The UI plugins an agent is drawn with (R8), one mapping in two languages.
 
-agentspecs' ``ui_for`` and agent-runtimes' ``uiFor`` (``src/apps/apps/appspec.ts``)
+agentspecs' ``ui_for`` and agent-runtimes' ``uiFor`` (``src/agents/agents/agentspec.ts``)
 are held to the same cases, the fixture ``fixtures/app_ui.json``, which the
-TypeScript test (``src/apps/__tests__/app-ui.test.ts``) reads too. A new blank
-application starts with its kind's: ``agent apps init`` writes them.
+TypeScript test (``src/agents/__tests__/app-ui.test.ts``) reads too. A new blank
+agent starts with its kind's: ``agent specs init`` writes them.
 """
 
 from __future__ import annotations
@@ -18,9 +18,9 @@ from typing import Any, Dict
 import pytest
 import yaml
 
-from agent_runtimes.apps.scaffold import init
+from agent_runtimes.agents.scaffold import init
 
-apps = pytest.importorskip("agentspecs.apps")
+apps = pytest.importorskip("agentspecs.agents")
 
 FIXTURE = Path(__file__).parent / "fixtures" / "app_ui.json"
 
@@ -49,6 +49,6 @@ def test_a_blank_application_starts_with_its_kinds_ui(
     tmp_path: Path, kind: str, python: bool
 ) -> None:
     """What it writes, in YAML or in Python (its ``app.yaml`` built from its ``app.py``)."""
-    scaffold = init("blank", tmp_path, kind=kind, python=python)
+    scaffold = init("blank-of-mine", tmp_path, kind=kind, python=python)
     written = yaml.safe_load((scaffold.folder / "app.yaml").read_text())
     assert written["ui"] == apps.ui_for(kind)

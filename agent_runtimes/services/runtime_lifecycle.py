@@ -4,8 +4,7 @@
 """Shared runtime lifecycle helpers.
 
 One teardown path, so invokers and routes stop a runtime the same way — and
-one word for it: `stop`, as in `code_sandboxes.lifecycle`, rather than the
-`terminate` this module used to say and nothing else did.
+one word for it: `stop`, as in `code_sandboxes.lifecycle`.
 """
 
 from __future__ import annotations
@@ -111,7 +110,7 @@ async def stop_runtime_and_local_agent(
     2. Prefer the datalayer-core runtime stop.
     3. Fall back to a direct runtime API delete.
     """
-    url = f"{local_server_base_url.rstrip('/')}/api/v1/agents/{agent_id}"
+    url = f"{local_server_base_url.rstrip('/')}/api/v1/runtime-agents/{agent_id}"
     async with httpx.AsyncClient() as client:
         resp = await client.delete(url, timeout=10)
         logger.info(

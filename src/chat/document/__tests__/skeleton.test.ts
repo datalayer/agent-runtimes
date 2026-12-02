@@ -6,11 +6,10 @@
 /**
  * What the ephemeral document shows before it is there.
  *
- * It arrives two ways, and both used to be a gap: a room that had not sent
- * its first snapshot was an empty editor with a placeholder, and a runtime
- * still starting was a spinner beside a sentence. Both are the document
- * skeleton now — the package's own, so this document and one in the
- * library look like the same application waiting.
+ * It arrives two ways: a room that has not sent its first snapshot, and a
+ * runtime still starting. Both are the document skeleton — the package's
+ * own, so this document and one in the
+ * library look like the same agent waiting.
  *
  * The document needs a room and a runtime, so this reads its source.
  */
@@ -58,7 +57,7 @@ describe('the ephemeral document before it is there', () => {
   });
 });
 
-describe('a document with no runtime (24 November 2026)', () => {
+describe('a document with no runtime', () => {
   it('draws its editor when asked to, without waiting for services, and keeps it while they arrive', () => {
     expect(source).toContain('withoutRuntime = false');
     // Not `withoutRuntime && !isRuntimeStarting`: the editor swapped for the
@@ -73,7 +72,7 @@ describe('a document with no runtime (24 November 2026)', () => {
         '..',
         '..',
         '..',
-        'apps',
+        'agents',
         'plugins',
         'page-document',
         'PageDocumentEditor.tsx',

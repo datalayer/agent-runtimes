@@ -4,17 +4,17 @@
  */
 
 /**
- * Chat: the conversation with the application, drawn by the
+ * Chat: the conversation with the agent, drawn by the
  * chat's own parts — its transcript (`ChatMessageList`, the one every chat
  * draws its turns with), its welcome and starters (`ChatEmptyState`) and its
- * composer (`InputPromptText`) — from what the application publishes.
+ * composer (`InputPromptText`) — from what the agent publishes.
  *
  * It shows the messages its `messages` binding points at, each
  * `{role: 'user' | 'assistant', text}`, or `{role: 'tool', name, args,
  * result}` for a tool call, shown only while `show_tools` holds. Before the
  * first message it says its welcome and offers its starters. A message
  * written in the composer — or a starter chosen — is written where its
- * `message` binding points, then its action is dispatched (the application's
+ * `message` binding points, then its action is dispatched (the agent's
  * `send`), so the action's context reads the message just written, as a
  * basic input's action reads its value.
  *

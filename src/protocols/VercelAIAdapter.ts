@@ -52,11 +52,9 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
   /**
    * Every in-flight request's abort controller, not just the newest.
    *
-   * `abortController` is a single field that each request overwrites, and each
-   * request's `finally` used to clear it unconditionally — so a request that
-   * finished just after a newer one started would null the newer one's handle,
-   * and a subsequent stop had nothing left to abort. The stream carried on and
-   * the transcript went on typing itself after the reader had asked it not to.
+   * `abortController` is a single field that each request overwrites: a
+   * request that finishes just after a newer one started must not null the
+   * newer one's handle, or a stop has nothing left to abort.
    */
   private inFlight = new Set<AbortController>();
 

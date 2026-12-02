@@ -4,11 +4,9 @@
 """A server of the catalogue asking for ``${DATALAYER_API_KEY}`` on a runtime
 launched without one sends the served deployment's principal token.
 
-Seen 6 November 2026: the home page's Accounting agent, on a pool runtime a
-hosted page gave its deployment, could not open `odoo-accounting` — the
-runtime held no key, the server was not started, and the agent answered
-that no tools were connected. The principal's token is what such a runtime
-acts with (`apps/principal`), the gateway included.
+A pool runtime a hosted page gave its deployment holds no key; the
+principal's token is what such a runtime
+acts with (`agents/principal`), the gateway included.
 """
 
 from __future__ import annotations
@@ -22,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_mcp_start_fails_closed import _Toolset  # noqa: E402
 
-from agent_runtimes.apps import principal  # noqa: E402
+from agent_runtimes.agents import principal  # noqa: E402
 from agent_runtimes.mcp import lifecycle  # noqa: E402
 from agent_runtimes.mcp.lifecycle import MCPLifecycleManager  # noqa: E402
 from agent_runtimes.types import MCPServer  # noqa: E402

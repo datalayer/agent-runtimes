@@ -1,14 +1,14 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's two plugins, named once.
+"""An agent's two plugins, named once.
 
-The runtime's plugin and the page's share the application's name,
+The runtime's plugin and the page's share the agent's name,
 ``agent-app-<id>``; the runtime's manifest names the page's as what it cannot be
 used without, both are delivered as one extension of that name, and the page
-follows what the runtime holds through ``/api/v1/apps/<id>/plugins/state``.
-Written as a spec or ejected to an ``app.py``, an application is the same pair
-(the page's half, and its Canvas round trip, in ``src/apps/__tests__/plugin-pair.test.ts``).
+follows what the runtime holds through ``/api/v1/agents/<id>/plugins/state``.
+Written as a spec or ejected to an ``app.py``, an agent is the same pair
+(the page's half, and its Canvas round trip, in ``src/agents/__tests__/plugin-pair.test.ts``).
 """
 
 from __future__ import annotations
@@ -21,9 +21,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from reactor import PluginPlatform
 
-from agent_runtimes.apps.application import load_application
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.plugins import (
+from agent_runtimes.agents.application import load_agent_file
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.plugins import (
     PLATFORM,
     app_plugin_name,
     app_plugins_state,
@@ -33,9 +33,9 @@ from agent_runtimes.apps.plugins import (
     revision_of,
     unregister_app,
 )
-from agent_runtimes.apps.scaffold import eject, init
-from agent_runtimes.routes.app_plugins import router
-from agent_runtimes.specs.apps import APP_CATALOGUE
+from agent_runtimes.agents.scaffold import eject, init
+from agent_runtimes.routes.agentspec_plugins import router
+from agent_runtimes.specs.catalogue import AGENT_CATALOGUE
 
 
 def _pair(manifest) -> tuple:
@@ -46,7 +46,7 @@ def _pair(manifest) -> tuple:
 
 
 def test_the_pair_has_one_name_declared_each_way() -> None:
-    for app in APP_CATALOGUE.values():
+    for app in AGENT_CATALOGUE.values():
         name = app_plugin_name(app.id)
         assert name == f"agent-app-{app.id}"
         assert _pair(manifest_of(app)) == (name, (name,), name)
@@ -54,7 +54,7 @@ def test_the_pair_has_one_name_declared_each_way() -> None:
 
 def test_the_state_says_the_applications_own_plugin_once_it_is_held() -> None:
     registry = PluginPlatform()
-    app = APP_CATALOGUE["web-research"]
+    app = AGENT_CATALOGUE["web-research"]
     before = app_plugins_state(app.id, registry)
     # Known from the catalogue, not configured: its own plugin is not held.
     assert before["plugins"] == []
@@ -72,8 +72,8 @@ def test_the_state_says_the_applications_own_plugin_once_it_is_held() -> None:
         }
     ]
     assert held["revision"] > before["revision"]
-    # Nothing of another application, held or not.
-    register_app(APP_CATALOGUE["inbox-triage"], registry)
+    # Nothing of another agent, held or not.
+    register_app(AGENT_CATALOGUE["inbox-triage"], registry)
     assert [p["name"] for p in app_plugins_state(app.id, registry)["plugins"]] == [
         "agent-app-web-research"
     ]
@@ -91,16 +91,16 @@ def test_the_routes_answer_reactors_shape_for_one_application() -> None:
     api = FastAPI()
     api.include_router(router, prefix="/api/v1")
     client = TestClient(api)
-    app = APP_CATALOGUE["web-research"]
+    app = AGENT_CATALOGUE["web-research"]
     unregister_app(app.id)
     try:
-        state = client.get(f"/api/v1/apps/{app.id}/plugins/state").json()
+        state = client.get(f"/api/v1/agents/{app.id}/plugins/state").json()
         assert state == {"revision": revision_of(PLATFORM), "plugins": []}
         register_app(app)
-        state = client.get(f"/api/v1/apps/{app.id}/plugins/state").json()
+        state = client.get(f"/api/v1/agents/{app.id}/plugins/state").json()
         assert [p["name"] for p in state["plugins"]] == ["agent-app-web-research"]
         streamed = client.get(
-            f"/api/v1/apps/{app.id}/events/stream",
+            f"/api/v1/agents/{app.id}/events/stream",
             params={"poll_seconds": 0.01, "max_seconds": 0.05},
         )
         assert streamed.headers["content-type"].startswith("text/event-stream")
@@ -117,11 +117,11 @@ def test_the_routes_answer_reactors_shape_for_one_application() -> None:
 
 def test_a_spec_and_the_app_py_eject_writes_give_the_same_pair(tmp_path: Path) -> None:
     """The runtime's half: the spec, and the ``app.py`` that
-    ``agent apps eject`` writes from it, are the same plugin pair."""
+    ``agent specs eject`` writes from it, are the same plugin pair."""
     written = init("desk", tmp_path, example="support-desk")
     spec_path = written.folder / "app.yaml"
-    from_spec = manifest_of(load_app(yaml.safe_load(spec_path.read_text())))
-    application = load_application(eject(spec_path))
+    from_spec = manifest_of(load_agent(yaml.safe_load(spec_path.read_text())))
+    application = load_agent_file(eject(spec_path))
     from_python = register_application(application, PluginPlatform())
     assert (
         _pair(from_spec)

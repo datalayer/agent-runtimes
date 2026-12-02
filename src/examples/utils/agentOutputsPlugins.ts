@@ -15,12 +15,12 @@
  * @module examples/utils/agentOutputsPlugins
  */
 
-import { AgentOutputsPlugin } from '../../apps/plugins/agent-outputs';
+import { AgentOutputsPlugin } from '../../agents/plugins/agent-outputs';
 import {
   AgentOutputsSheetsPlugin,
   AgentOutputsSheetToolsPlugin,
-} from '../../apps/plugins/agent-outputs/sheets';
-import { createChatExtrasPlugin } from '../../apps/plugins/chat-extras';
+} from '../../agents/plugins/agent-outputs/sheets';
+import { createChatExtrasPlugin } from '../../agents/plugins/chat-extras';
 
 const SHEET_EXTRAS = createChatExtrasPlugin();
 SHEET_EXTRAS.setExtras({ agentToolBundles: ['cells'] });

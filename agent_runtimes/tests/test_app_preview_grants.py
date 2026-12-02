@@ -1,15 +1,15 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A Preview is held to its application's Space grants.
+"""A Preview is held to its agent's Space grants.
 
-Decided 2026-10-06: a Preview, though it runs as the person trying it, reaches
-only the Spaces its application is granted, as its deployments do. As its
+A Preview, though it runs as the person trying it, reaches
+only the Spaces its agent is granted, as its deployments do. As its
 session opens, and on each of its requests, the runtime asks ai-agents with
-the person's token for a token of theirs narrowed to the Spaces the Appspec
+the person's token for a token of theirs narrowed to the Spaces the agent spec
 it runs grants, keeps it, asks again before it runs out, and its runs carry
-it in place of the person's; without one, nothing runs. The person's own
-token stays for what reaches no Space — the application's documents.
+it in place of the person's; without one, nothing runs. The user's own
+token stays for what reaches no Space — the agent's documents.
 """
 
 from __future__ import annotations
@@ -32,16 +32,16 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 import agent_runtimes.tests.test_app_sessions as sessions_api
-from agent_runtimes.apps import plugins, principal
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.principal import (
+from agent_runtimes.agents import plugins, principal
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.principal import (
     PrincipalTokenMissing,
     ensure_preview_token,
     preview_key,
     preview_token,
 )
-from agent_runtimes.apps.record import (
-    AppRecorder,
+from agent_runtimes.agents.record import (
+    AgentRecorder,
     keep_agent_recorder,
     own_token_for,
     persons_own_token,
@@ -49,19 +49,21 @@ from agent_runtimes.apps.record import (
 )
 from agent_runtimes.routes import agents
 from agent_runtimes.routes.agui import register_agui_agent
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
 
 runtime = sessions_api.runtime
 remote = sessions_api.remote
 events_of = sessions_api.events_of
 answer_of = sessions_api.answer_of
 as_ = sessions_api.as_
+S = sessions_api.S
 
 DESK = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "support-desk",
     "name": "Support Desk",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "permissions": {"spaces": [{"space": "support", "access": "write"}]},
 }
 
@@ -75,9 +77,9 @@ class AiAgents:
         self.refuse = ""
 
     async def __call__(
-        self, app_uid: str, grants: Mapping[str, Any], bearer: str
+        self, agentspec_uid: str, grants: Mapping[str, Any], bearer: str
     ) -> Dict[str, Any]:
-        self.asked.append((app_uid, dict(grants), bearer))
+        self.asked.append((agentspec_uid, dict(grants), bearer))
         permissions = grants.get("permissions") or {}
         if self.refuse:
             raise PrincipalTokenMissing(self.refuse)
@@ -146,26 +148,29 @@ class ReachesSpaces:
 def _make(
     agent_id: str, spec: Dict[str, Any], instance: Dict[str, Any], ai_agents: AiAgents
 ) -> List[str]:
-    """The application's agent, as the create route makes it, with one tool
+    """The agent's agent, as the create route makes it, with one tool
     that reaches a Space with the token of the run. Answers what each call carried.
     """
     from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter
     from agent_runtimes.context.identities import get_request_user_jwt
     from agent_runtimes.transports import AGUITransport
 
-    app = load_app(spec)
+    app = load_agent(spec)
     plugins.register_app(app)
-    recorder = AppRecorder(
+    recorder = AgentRecorder(
         app=app,
-        app_uid=str(instance.get("app_uid") or ""),
+        agentspec_uid=str(instance.get("agentspec_uid") or ""),
         deployment_uid="",
         version=int(instance.get("version") or 0),
-        send=_kept,
     )
+    # Its sessions, kept in memory for the test.
+    kept = new_sessions(agent_id, app.id, store=MemoryConversationStore())
     model = ReachesSpaces(["support", "finance"])
     # Without its rules: the tool is the test's, and what it reaches is
     # Spacer's to say, by the token it carries.
-    agent = Agent(FunctionModel(model, stream_function=model.stream))
+    agent = Agent(
+        FunctionModel(model, stream_function=model.stream), capabilities=[kept]
+    )
     carried: List[str] = []
 
     @agent.tool_plain
@@ -181,27 +186,23 @@ def _make(
         agent_id,
         AGUITransport(PydanticAIAdapter(agent, agent_id=agent_id), agent_id=agent_id),
     )
-    agents._agentspecs[agent_id] = {"app_spec": spec, "app_instance": instance}
+    agents._agentspecs[agent_id] = {"agentspec": spec, "agentspec_instance": instance}
     keep_agent_recorder(agent_id, recorder)
     return carried
-
-
-async def _kept(body: Dict[str, Any]) -> None:
-    return None
 
 
 def test_a_previews_run_carries_the_narrowed_token_and_an_ungranted_space_is_refused(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
-    carried = _make("support-desk", DESK, {"app_uid": "app-1"}, ai_agents)
+    carried = _make("support-desk", DESK, {"agentspec_uid": "app-1"}, ai_agents)
     started = events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            S("support-desk"),
             headers=as_("ada"),
-            json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+            json={"agentspec_uid": "app-1", "opener": "Look"},
         )
     )
-    # Asked with the person's token, for the Spaces the Appspec it runs grants.
+    # Asked with the person's token, for the Spaces the agent spec it runs grants.
     assert ai_agents.asked == [
         (
             "app-1",
@@ -229,12 +230,12 @@ def test_no_grant_reaches_no_space(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
     plain = {key: value for key, value in DESK.items() if key != "permissions"}
-    carried = _make("support-desk", plain, {"app_uid": "app-1"}, ai_agents)
+    carried = _make("support-desk", plain, {"agentspec_uid": "app-1"}, ai_agents)
     started = events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            S("support-desk"),
             headers=as_("ada"),
-            json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+            json={"agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     assert ai_agents.asked[0][1]["permissions"]["spaces"] == []
@@ -246,12 +247,12 @@ def test_no_grant_reaches_no_space(
 def test_its_companies_are_asked_for_with_its_spaces(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
-    """Found in a Preview on r1: its token named no company, so
-    the gateway refused every call of its `pap` toolset. The Preview asks for the
-    companies its Appspec works with beside its Spaces."""
+    """A token that names no company has every call of the `pap` toolset
+    refused at the gateway. The Preview asks for the
+    companies its agent spec works with beside its Spaces."""
     shop: dict[str, Any] = {
         **DESK,
-        "protocols": ["pap"],
+        "protocols": ["poppy"],
         "pap": {
             "profile": "draft-01",
             "connections": [
@@ -263,24 +264,24 @@ def test_its_companies_are_asked_for_with_its_spaces(
             ],
         },
     }
-    _make("support-desk", shop, {"app_uid": "app-1"}, ai_agents)
+    _make("support-desk", shop, {"agentspec_uid": "app-1"}, ai_agents)
     events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            S("support-desk"),
             headers=as_("ada"),
-            json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+            json={"agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     asked = ai_agents.asked[0][1]
     assert asked["permissions"]["spaces"] == [{"space": "support", "access": "write"}]
-    # As the Appspec says it: ai-agents compiles it as a deployment's grant is, in the person's name.
+    # As the agent spec says it: ai-agents compiles it as a deployment's grant is, in the person's name.
     assert asked["pap"]["connections"] == shop["pap"]["connections"]
 
 
 def test_its_businesses_and_merchants_are_asked_for_too(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
-    """A Preview of an application that asks a business over PACT or
+    """A Preview of an agent that asks a business over PACT or
     buys at a test merchant names them as its token is asked for, as its deployment's grant
     does; without them, every call of the gateway's `pact`, `ucp` and `acp` toolsets was refused."""
     desk = {
@@ -313,12 +314,12 @@ def test_its_businesses_and_merchants_are_asked_for_too(
             "sites": [{"id": "verifier", "site": "verify.examples.datalayer.run"}]
         },
     }
-    _make("support-desk", desk, {"app_uid": "app-1"}, ai_agents)
+    _make("support-desk", desk, {"agentspec_uid": "app-1"}, ai_agents)
     events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            S("support-desk"),
             headers=as_("ada"),
-            json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+            json={"agentspec_uid": "app-1", "opener": "Look"},
         )
     )
     asked = ai_agents.asked[0][1]
@@ -352,12 +353,12 @@ def test_its_businesses_and_merchants_are_asked_for_too(
 def test_without_its_token_a_preview_runs_nothing(
     runtime: Any, remote: TestClient, ai_agents: AiAgents
 ) -> None:
-    carried = _make("support-desk", DESK, {"app_uid": "app-1"}, ai_agents)
-    ai_agents.refuse = "ai-agents gave the Preview of app-1 no token (403): A Preview is tried by the owner and the editors of its application, with their own token."
+    carried = _make("support-desk", DESK, {"agentspec_uid": "app-1"}, ai_agents)
+    ai_agents.refuse = "ai-agents gave the Preview of app-1 no token (403): A Preview is tried by the owner and the editors of its agent, with their own token."
     refused = remote.post(
-        "/api/v1/apps/sessions",
+        S("support-desk"),
         headers=as_("bob"),
-        json={"agent": "support-desk", "app_uid": "app-1", "opener": "Look"},
+        json={"agentspec_uid": "app-1", "opener": "Look"},
     )
     assert refused.status_code == 403
     assert "owner and the editors" in refused.json()["detail"]
@@ -369,9 +370,9 @@ def test_an_application_not_on_datalayer_is_not_previewed_with_a_persons_token(
 ) -> None:
     _make("support-desk", DESK, {}, ai_agents)
     refused = remote.post(
-        "/api/v1/apps/sessions",
+        S("support-desk"),
         headers=as_("ada"),
-        json={"agent": "support-desk", "opener": "Look"},
+        json={"opener": "Look"},
     )
     assert refused.status_code == 403
     assert "save it first" in refused.json()["detail"]
@@ -424,7 +425,7 @@ def test_it_is_kept_and_asked_again_before_it_runs_out(ai_agents: AiAgents) -> N
 
 
 def test_the_persons_own_token_reads_the_applications_documents_only() -> None:
-    """Contents reads an application's documents with the person's own token,
+    """Contents reads an agent's documents with the person's own token,
     never the one narrowed to Spaces; a deployment's stays its principal's."""
     from agent_runtimes.context.identities import set_request_user_jwt
 

@@ -3,9 +3,8 @@
 
 """Backend tools: the tools that run on the runtime, named apart from the page's.
 
-`tools` was the name of the catalogue and of the field that names its entries;
-it is `backend_tools` now, beside `frontend_tools`, and the old name is refused
-rather than read.
+The catalogue and the field that names its entries are `backend_tools`,
+beside `frontend_tools`; a spec or a request that says `tools` is refused.
 """
 
 import pytest

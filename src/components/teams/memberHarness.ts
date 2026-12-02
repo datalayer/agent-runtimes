@@ -5,14 +5,14 @@
 
 /**
  * What a member of a team runs on, as its details say it: its harness, its
- * model, and what its application does.
+ * model, and what its agent does.
  *
  * @module components/teams/memberHarness
  */
 
 import { getAgentspecs } from '../../specs/agents';
 import { getHarness } from '../../specs/harnesses';
-import type { AppSpec } from '../../types/agentspecs';
+import type { AgentSpec } from '../../types/agentspecs';
 
 /** The harness a member runs on. */
 export type MemberHarness = { id: string; name: string };
@@ -29,27 +29,27 @@ const DEFAULT_HARNESS: MemberHarness = {
   name: 'Pydantic AI',
 };
 
-/** The harness an application runs on, read from its agent's spec. */
+/** The harness an agent runs on, read from its agent's spec. */
 export function memberHarnessOf(
-  app: Pick<AppSpec, 'agent'>,
+  app: Pick<AgentSpec, 'id' | 'extends'>,
   runsIn: 'browser' | 'runtime',
 ): MemberHarness {
   if (runsIn === 'browser') {
     return BROWSER_HARNESS;
   }
-  const id = getAgentspecs(app.agent)?.harness;
+  const id = getAgentspecs(app.extends || app.id)?.harness;
   if (!id || id === DEFAULT_HARNESS.id) {
     return DEFAULT_HARNESS;
   }
   return { id, name: getHarness(id)?.name ?? id };
 }
 
-/** What a member's details say of its application. */
-export function memberAppDetails(
-  app: Pick<AppSpec, 'agent' | 'description' | 'model'>,
+/** What a member's details say of its agent. */
+export function memberAgentDetails(
+  app: Pick<AgentSpec, 'id' | 'extends' | 'description' | 'model'>,
   runsIn: 'browser' | 'runtime',
 ): { description: string; harness: MemberHarness; model?: string } {
-  const model = app.model || getAgentspecs(app.agent)?.model;
+  const model = app.model || getAgentspecs(app.extends || app.id)?.model;
   return {
     description: app.description,
     harness: memberHarnessOf(app, runsIn),

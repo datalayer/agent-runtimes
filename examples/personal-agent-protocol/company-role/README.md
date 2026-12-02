@@ -1,7 +1,7 @@
 # PAP Company Role
 
-An Agent Runtimes application can itself be a **company** personal agents work
-with. Its Appspec says so in `pap.company` (agentspecs 0.0.77):
+An Agent Runtimes agent can itself be a **company** personal agents work
+with. Its agent spec says so in `pap.company` (agentspecs 0.0.77):
 
 ```yaml
 pap:
@@ -21,9 +21,9 @@ pap:
         summary: Exchange order {order_id} for size {size}
 ```
 
-Datalayer's company service publishes the application, admits the personal
+Datalayer's company service publishes the agent, admits the personal
 agents it names, and asks it over A2A, marking each message `metadata.pap`.
-The runtime (`agent_runtimes.apps.pap_company`) then:
+The runtime (`agent_runtimes.agents.poppy_company`) then:
 
 1. **proposes** a declared operation instead of making it: in a company turn,
    the model's call of `exchange_order` does not run; its arguments become the
@@ -36,12 +36,12 @@ The runtime (`agent_runtimes.apps.pap_company`) then:
    revision: the declared tool, with exactly the confirmed terms, once. Other
    terms and a retry are refused, and the turn reports `pap_performed`.
 
-This `Application` walks that journey in process (the company service's ticket
+This `Agent` walks that journey in process (the company service's ticket
 redemption is represented by the `Performing` it would answer) and returns
 the states, summaries and gate decisions. The tool ran once.
 
 ```bash
-agent apps run examples/personal-agent-protocol/company-role/app.py
+agent specs run examples/personal-agent-protocol/company-role/app.py
 ```
 
 For the personal agent's side of the same exchange over HTTP, see

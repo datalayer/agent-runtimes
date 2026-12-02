@@ -11,7 +11,7 @@ What a host decides is passed in, never assumed: the key that
 signs (an :class:`~agent_runtimes.protocols.web_bot_auth.HttpSigner`, ES256),
 which issuers it accepts (:class:`IssuerKeys`), where its grants, contexts and
 replies are kept (:class:`BrandStore`), and the Brand's own agent
-(:class:`BrandAgent`). Datalayer hosts an application as a business this way
+(:class:`BrandAgent`). Datalayer hosts an agent as a business this way
 (ai-agents, ``pact.business``).
 
 :class:`ExampleAir` is one Brand of it with everything in memory, for tests

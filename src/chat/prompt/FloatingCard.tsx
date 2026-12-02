@@ -6,7 +6,7 @@
 /**
  * A card that floats over its host and can be dragged by its handle.
  *
- * The mechanics behind `InputPrompt`'s `draggable` prop, kept apart from the
+ * The mechanics behind `InputPrompt`'s floating placement, kept apart from the
  * prompt so the prompt module stays about composing messages. The card is
  * absolutely positioned against the nearest positioned ancestor — whoever
  * mounts a floating prompt owns giving it one — and sits bottom-centre until

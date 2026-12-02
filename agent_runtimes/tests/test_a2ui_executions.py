@@ -299,12 +299,9 @@ class TestInteractionRoundTrip:
     """What the reader did goes back to the code that drew the surface."""
 
     def test_no_action_clears_the_previous_one(self) -> None:
-        """It used to leave the code alone, and that was the bug.
-
-        The kernel outlives the request, so `a2ui_action` survived from one run
-        to the next: a plain run read whatever button had been pressed before
-        it, and the interactive demonstration answered "errors: 3" to a reader
-        who had pressed nothing. Prepending the reset is the whole fix.
+        """The kernel outlives the request, so `a2ui_action` would survive from
+        one run to the next: a plain run would read whatever button had been
+        pressed before it. The reset is prepended.
         """
         from agent_runtimes.routes.sandbox import _bind_action
 

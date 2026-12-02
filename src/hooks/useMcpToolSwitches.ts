@@ -5,8 +5,7 @@
 
 /**
  * The conversation's MCP tool switches, for a chat that draws its own
- * composer (the user, 19 November 2026: the toggles back in the MCP
- * overlay): which tools of each server are on and approved, as the
+ * composer: which tools of each server are on and approved, as the
  * runtime's status says, with what was just switched held until its next
  * status, and the switches, sent over the runtime's monitoring stream as
  * `ChatBase` sends them (`mcp_server_tools_set`, `mcp_server_tool_approve`).

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that demonstrates complete PAP Direct Sign-In."""
+"""An agent that demonstrates complete PAP Direct Sign-In."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from personal_agent_protocol import (
 from pydantic import SecretStr
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 
 class OneUseStateStore:
@@ -98,15 +98,15 @@ class DirectSignInSecurityPlugin:
         contribute(TOKEN_STORES, self.vault, contribution_id="host-vault")
 
 
-app = Application(
+app = Agent(
     id="pap-direct-sign-in-lifecycle",
     name="PAP Direct Sign-In Lifecycle",
     description="Sign in with one-use state and PKCE, as plain OAuth that names no Session.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_direct_sign_in_lifecycle to explain PAP Direct Sign-In. "
         "Never ask for or expose an authorization URL, callback, code, state, "
         "verifier, assertion, access token, or refresh token."

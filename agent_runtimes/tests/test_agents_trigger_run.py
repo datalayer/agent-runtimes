@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Tests for POST /agents/{agent_id}/trigger/run route behavior."""
+"""Tests for POST /runtime-agents/{agent_id}/trigger/run route behavior."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def test_trigger_run_rejects_malformed_identity_payload_with_422() -> None:
     client = TestClient(app)
 
     response = client.post(
-        "/api/v1/agents/some-agent/trigger/run",
+        "/api/v1/runtime-agents/some-agent/trigger/run",
         json={
             "source": "once",
             "identities": [

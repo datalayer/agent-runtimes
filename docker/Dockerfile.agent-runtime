@@ -75,4 +75,4 @@ ENV AGENT_RUNTIMES_ADDRESSES="1"
 
 EXPOSE 8765 8766 8767 8768
 
-CMD ["python", "-m", "agent_runtimes", "serve", "--host", "0.0.0.0", "--port", "8765"]
+CMD ["python", "-m", "agent_runtimes", "serve", "local:", "--host", "0.0.0.0", "--port", "8765"]

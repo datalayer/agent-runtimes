@@ -6,7 +6,7 @@
 Agent Substrate's egress gateway refuses every WebSocket upgrade ("egress
 denied: WebSocket upgrades are not supported"), so the listener of a Kagent
 actor never connected to ai-agents, and a tool that asked for approval waited
-on a decision that could not arrive (the drill of 26 November 2026). On an
+on a decision that could not arrive. On an
 actor, every approval is read at ai-agents one by one over plain HTTP, and a
 decision taken on the runtime's own page is sent to ai-agents over HTTP too:
 with the token that asked it, to ai-agents' usual name, nothing put in.
@@ -65,7 +65,7 @@ async def test_on_an_actor_a_person_s_approvals_are_read_and_the_websocket_never
 @pytest.mark.asyncio
 async def test_off_an_actor_a_person_s_approvals_are_still_listened_to(monkeypatch):
     monkeypatch.delenv("AGENT_RUNTIMES_TARGET", raising=False)
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.test")
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.test")
     opened: list[str] = []
 
     def connect(url, *args, **kwargs):
@@ -75,7 +75,7 @@ async def test_off_an_actor_a_person_s_approvals_are_still_listened_to(monkeypat
     monkeypatch.setattr("websockets.asyncio.client.connect", connect)
     with pytest.raises(asyncio.CancelledError):
         await listener._run_listener(PERSON)
-    assert opened and opened[0].startswith("wss://r1.test/api/ai-agents/v1/ws")
+    assert opened and opened[0].startswith("wss://run1.test/api/ai-agents/v1/ws")
 
 
 @pytest.mark.asyncio

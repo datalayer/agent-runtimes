@@ -12,7 +12,7 @@
 import { updateRuntime } from '../api/runtimes/runtimes';
 import type { AgentRuntimesClient as DatalayerClient } from '../client/AgentRuntimesClient';
 import { CodeSandboxSnapshotDTO } from './CodeSandboxSnapshotDTO';
-import type { IRuntimeRecord } from './Runtime';
+import type { IRuntimeBackend, IRuntimeKind, IRuntimeRecord } from './Runtime';
 import { validateJSON } from '@datalayer/core/lib/api/utils/validation';
 
 /**
@@ -52,6 +52,14 @@ export interface RuntimeJSON {
   startedAt: string;
   /** When the runtime will expire */
   expiredAt: string;
+  /** What it runs, as the Operator says it; `''` for a remote service's row */
+  kind: IRuntimeKind | '';
+  /** What holds it; `''` for a remote service's row */
+  backend: IRuntimeBackend | '';
+  /** `datalayer`, or the external sandbox's provider */
+  provider: string;
+  /** The agentspec it runs, `''` for none */
+  agentSpecId: string;
 }
 
 /**
@@ -223,10 +231,40 @@ export class RuntimeDTO {
     return this._data.deployment_uid ?? '';
   }
 
-  /** The application of the deployment this runtime serves, `''` for none. */
-  get appUid(): string {
+  /** The agent of the deployment this runtime serves, `''` for none. */
+  get agentspecUid(): string {
     this._checkDeleted();
-    return this._data.app_uid ?? '';
+    return this._data.agentspec_uid ?? '';
+  }
+
+  /** What it runs, as the Operator says it; `''` for a remote service's row. */
+  get kind(): IRuntimeKind | '' {
+    this._checkDeleted();
+    return this._data.kind ?? '';
+  }
+
+  /** What holds it (`pod`, `ate`, `kagent`, `local`, `external`); `''` for a remote service's row. */
+  get backend(): IRuntimeBackend | '' {
+    this._checkDeleted();
+    return this._data.backend ?? '';
+  }
+
+  /** `datalayer`, or the external sandbox's provider; `''` for a remote service's row. */
+  get provider(): string {
+    this._checkDeleted();
+    return this._data.provider ?? '';
+  }
+
+  /** The agentspec it runs (an agent's, or an agent's base agent), `''` for none. */
+  get agentSpecId(): string {
+    this._checkDeleted();
+    return this._data.agent_spec_id ?? '';
+  }
+
+  /** Its deployment's slug, `''` for none. */
+  get deploymentSlug(): string {
+    this._checkDeleted();
+    return this._data.deployment_slug ?? '';
   }
 
   /** Environment title for display. */
@@ -337,6 +375,12 @@ export class RuntimeDTO {
       // Timing
       startedAt: safeToISO(this.startedAt),
       expiredAt: safeToISO(this.expiredAt),
+
+      // What it runs, as the Operator says it
+      kind: this.kind,
+      backend: this.backend,
+      provider: this.provider,
+      agentSpecId: this.agentSpecId,
     };
     validateJSON(obj, 'Runtime');
     return obj;

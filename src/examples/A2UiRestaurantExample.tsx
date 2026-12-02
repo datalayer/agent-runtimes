@@ -4,7 +4,7 @@
  */
 
 /**
- * A2UI Restaurant, as a reactor application.
+ * A2UI Restaurant, as a reactor agent.
  *
  * The scene lives in `./scenes/A2UiRestaurantScene` and arrives as an A2UI scene
  * plugin — one workspace view, ordered ahead of the chat. The rest is the
@@ -17,8 +17,8 @@
 import React, { useMemo } from 'react';
 import { Box, setupPrimerPortals } from '@datalayer/primer-addons';
 import { ThemedProvider } from './utils/themedProvider';
-import { AgentEmbed } from '../apps';
-import { defineA2uiScenePlugin } from '../apps/plugins/a2ui-scene';
+import { AgentEmbed } from '../agents';
+import { defineA2uiScenePlugin } from '../agents/plugins/a2ui-scene';
 
 setupPrimerPortals();
 

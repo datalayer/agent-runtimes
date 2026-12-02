@@ -1,0 +1,91 @@
+/*
+ * Copyright (c) 2025-2026 Datalayer, Inc.
+ * Distributed under the terms of the Modified BSD License.
+ */
+
+/**
+ * `@datalayer/agent-plugin-plugins-panel` — the plugin list, as a plugin.
+ *
+ * It fills the sidebar slot like any other contribution, which is the joke and
+ * also the proof: the thing that switches plugins on and off is itself one, and
+ * can be left out of a host that does not want it.
+ *
+ * The list itself is `@datalayer/reactor-manager`'s — a filter, a row per
+ * plugin, a switch each. This plugin is the Agent's placement of it: which
+ * slot it goes in, and which plugin may not be switched off. The graph button
+ * is the graph plugin's, contributed to the manager's action slot.
+ *
+ * @module agents/plugins/plugins-panel
+ */
+
+import { definePlugin } from '@datalayer/reactor';
+import type { ReactorReactOutput } from '@datalayer/reactor/react';
+import { PluginsManagerView } from '@datalayer/reactor-manager';
+import { AgentSlots, type AgentWorkspaceContext } from '../../core';
+
+export const PLUGINS_PANEL_PLUGIN_NAME =
+  '@datalayer/agent-plugin-plugins-panel';
+
+/**
+ * How wide the panel is, and the aside around it.
+ *
+ * Declared here rather than in the shell so the two cannot disagree: the panel
+ * truncates its descriptions to the width it was given, and truncating to a
+ * width the container does not actually have is how text ends up cut short in
+ * the middle of empty space.
+ */
+export const SIDEBAR_WIDTH = 420;
+
+/**
+ * The generic graph plugin, which the Agent's own adapter wraps: by its name
+ * (`GraphPlugin.name`), not its module — importing `@datalayer/reactor-graph`
+ * for a string would bring ECharts to every workspace with this panel, and
+ * to every one built by the preset, embedded agents too.
+ * `plugins-panel.test` holds it to the plugin's own name.
+ */
+export const REACTOR_GRAPH_PLUGIN_NAME = '@datalayer/reactor-graph';
+
+export const PluginsPanelPlugin = definePlugin<
+  Record<string, never>,
+  unknown,
+  ReactorReactOutput
+>({
+  name: PLUGINS_PANEL_PLUGIN_NAME,
+  displayName: 'Plugins panel',
+  description: 'Switch plugins on and off while the workspace runs.',
+  octicon: 'plug',
+  emoji: '\u{1F50C}',
+  build: () => ({
+    components: [
+      {
+        id: 'plugins-panel',
+        slot: AgentSlots.sidebar,
+        // Last in the sidebar: it is about the workspace rather than part of
+        // the work, so a plugin's own panel — the decks list, say — sits
+        // above it whatever order the plugins were listed in.
+        order: 900,
+        // Itself protected: switching the panel off would remove the only way
+        // to switch anything back on.
+        //
+        // The workspace is forwarded rather than used here — the manager
+        // passes whatever it is given to the plugins contributing actions, and
+        // the graph button is the one that needs it.
+        Component: ({ workspace }: { workspace?: AgentWorkspaceContext }) => (
+          <PluginsManagerView
+            protectedPlugins={[PLUGINS_PANEL_PLUGIN_NAME]}
+            // `@datalayer/agent-plugin-graph` is the switch that matters: it
+            // places the graph in this workspace and pulls the generic plugin
+            // in as a dependency. Listing both put two switches in front of
+            // one feature, with no way to tell which to use.
+            hiddenPlugins={[REACTOR_GRAPH_PLUGIN_NAME]}
+            width={SIDEBAR_WIDTH}
+            workspace={workspace}
+          />
+        ),
+      },
+    ],
+  }),
+});
+
+export { PluginsManagerView as PluginsPanel } from '@datalayer/reactor-manager';
+export default PluginsPanelPlugin;

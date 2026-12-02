@@ -47,7 +47,7 @@ export type HostSelf = Readonly<{
   defaultDeployment?: string;
   deployments: ReadonlyArray<{
     alwaysOn: boolean;
-    appName: string;
+    agentspecName: string;
     uid: string;
   }>;
   directOnly: readonly string[];
@@ -140,7 +140,7 @@ export class DatalayerHostClient {
     }
     const bound = await this.#call(
       'Datalayer did not bind the installation',
-      '/apps/hosts/bind',
+      '/agents/hosts/bind',
       {
         body: {
           code: input.code,
@@ -166,7 +166,7 @@ export class DatalayerHostClient {
   async uninstalled(hostKey: string): Promise<void> {
     await this.#call(
       'Datalayer did not end the installation',
-      '/apps/hosts/self',
+      '/agents/hosts/self',
       { hostKey, method: 'DELETE' },
       z.unknown(),
     );
@@ -182,7 +182,7 @@ export class DatalayerHostClient {
   async self(hostKey: string): Promise<HostSelf> {
     const answered = await this.#call(
       'Datalayer did not answer the installation',
-      '/apps/hosts/self',
+      '/agents/hosts/self',
       { hostKey },
       selfSchema,
     );
@@ -197,7 +197,7 @@ export class DatalayerHostClient {
       defaultDeployment: host.default_deployment || undefined,
       deployments: host.deployments.map(one => ({
         alwaysOn: one.always_on ?? false,
-        appName: one.app_name ?? '',
+        agentspecName: one.agentspec_name ?? '',
         uid: one.uid,
       })),
       directOnly: host.direct_only ?? [],
@@ -236,7 +236,7 @@ export class DatalayerHostClient {
   ): Promise<{ paused: boolean }> {
     const answered = await this.#call(
       'Datalayer did not take the change',
-      '/apps/hosts/self/admin',
+      '/agents/hosts/self/admin',
       {
         body: { external_user_id: externalUserId, ...change },
         hostKey,
@@ -253,7 +253,7 @@ export class DatalayerHostClient {
   async unlink(hostKey: string, externalUserId: string): Promise<number> {
     const answered = await this.#call(
       'Datalayer did not unlink the account',
-      `/apps/hosts/self/links/${encodeURIComponent(externalUserId)}`,
+      `/agents/hosts/self/links/${encodeURIComponent(externalUserId)}`,
       { hostKey, method: 'DELETE' },
       z.object({ revoked: z.number().int() }),
     );
@@ -268,7 +268,7 @@ export class DatalayerHostClient {
   ): Promise<{ code: string; expiresIn: number }> {
     const answered = await this.#call(
       'Datalayer did not answer a link code',
-      '/apps/hosts/self/link-codes',
+      '/agents/hosts/self/link-codes',
       {
         body: {
           external_user_id: externalUserId,
@@ -289,7 +289,7 @@ export class DatalayerHostClient {
   ): Promise<{ linked: boolean; principalUid?: string }> {
     const state = await this.#call(
       'Datalayer did not say whether the account is linked',
-      `/apps/hosts/self/links/${encodeURIComponent(externalUserId)}`,
+      `/agents/hosts/self/links/${encodeURIComponent(externalUserId)}`,
       { hostKey },
       linkStateSchema,
     );
@@ -307,7 +307,7 @@ export class DatalayerHostClient {
   ): Promise<{ key?: string; signingSecret: string; version: number }> {
     const hook = await this.#call(
       'Datalayer did not register the delivery address',
-      '/apps/hosts/self/delivery',
+      '/agents/hosts/self/delivery',
       {
         body: {
           events: ['approval.requested', 'approval.decided', 'turn.completed'],
@@ -329,7 +329,7 @@ export class DatalayerHostClient {
   async outbox(hostKey: string, limit = 100): Promise<HostDelivery[]> {
     const listed = await this.#call(
       'Datalayer did not answer the outbox',
-      `/apps/hosts/self/deliveries?limit=${limit}`,
+      `/agents/hosts/self/deliveries?limit=${limit}`,
       { hostKey },
       z.object({ deliveries: z.array(z.unknown()) }),
     );
@@ -339,7 +339,7 @@ export class DatalayerHostClient {
   async acknowledge(hostKey: string, deliveryUid: string): Promise<void> {
     await this.#call(
       'Datalayer did not take the acknowledgement',
-      `/apps/hosts/self/deliveries/${encodeURIComponent(deliveryUid)}/ack`,
+      `/agents/hosts/self/deliveries/${encodeURIComponent(deliveryUid)}/ack`,
       { hostKey, method: 'POST' },
       z.unknown(),
     );
@@ -357,7 +357,7 @@ export class DatalayerHostClient {
   ): Promise<{ path: string; expiresIn: number }> {
     const made = await this.#call(
       'Datalayer did not make the link',
-      '/apps/hosts/handoffs',
+      '/agents/hosts/handoffs',
       { body: { kind, target }, method: 'POST', token },
       handoffSchema,
     );
@@ -386,7 +386,7 @@ export class DatalayerHostClient {
   ): Promise<{ status: string }> {
     const answered = await this.#call(
       'Datalayer did not take the decision',
-      `/apps/hosts/approvals/${encodeURIComponent(approvalId)}/decision`,
+      `/agents/hosts/approvals/${encodeURIComponent(approvalId)}/decision`,
       {
         body: {
           approve: decision.approve,

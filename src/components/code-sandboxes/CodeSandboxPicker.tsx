@@ -183,11 +183,11 @@ export interface ICodeSandboxPickerProps {
    */
   sessionContext?: ISessionContext;
   /**
-   * Application service manager
+   * Agent service manager
    */
   multiServiceManager: IMultiServiceManager;
   /**
-   * Application translator.
+   * Agent translator.
    */
   translator?: ITranslator;
   /**

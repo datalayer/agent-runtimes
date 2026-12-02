@@ -4,7 +4,7 @@
 """Every agent at its addresses.
 
 The call contract, who may call, the API, the MCP server, the web page and its
-gallery, poppy.json and the agent host (the user, 16 November 2026).
+gallery, poppy.json and the agent host.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ from agent_runtimes.addresses.operations import (
 )
 from agent_runtimes.addresses.poppy import AGENT_EXTENSION, poppy_document
 from agent_runtimes.addresses.web import VIEW_ID, agent_view, web_app
-from agent_runtimes.apps.loading import load_app
+from agent_runtimes.agents.loading import load_agent
 
 OPENAPI: Dict[str, Any] = {
     "openapi": "3.1.0",
@@ -129,13 +129,13 @@ APP = {
     "name": "Shop",
     "kind": "chat",
     "description": "Sells things.",
-    "agent": "worker-shopper",
+    "extends": "shopper",
     "openapi": OPENAPI,
 }
 
 COMPANY: dict[str, Any] = {
     **APP,
-    "protocols": ["pap"],
+    "protocols": ["poppy"],
     "pap": {
         "profile": "draft-01",
         "company": {
@@ -184,7 +184,7 @@ def addressed(
     async def source() -> OperationAgent:
         return agent_of(model)
 
-    app = load_app(spec)
+    app = load_agent(spec)
     return AddressedAgent(
         app=app,
         access=AddressAccess(policy or AddressPolicy("public"), **access),
@@ -461,7 +461,7 @@ def test_a_company_apps_poppy_json_is_the_sdks_company_document() -> None:
     assert parsed.agent.protocols[0].endpoint.startswith(
         "https://shop.agent.datalayer.ai/"
     )
-    # What its agent can help with (PAP 1.0 §3.1): the Appspec's description.
+    # What its agent can help with (PAP 1.0 §3.1): the agent spec's description.
     assert parsed.agent.protocols[0].description == COMPANY["description"]
     assert {(api.type, api.url) for api in parsed.apis} == {
         ("openapi", "https://shop.api.datalayer.ai/openapi.json"),
@@ -501,7 +501,8 @@ def test_a_personal_agents_poppy_json_says_whom_it_acts_for() -> None:
 
 
 def test_an_agent_that_says_nothing_helps_with_anything_about_it() -> None:
-    spec = {**COMPANY, "description": ""}
+    # `null` resets the description of the agent it extends.
+    spec = {**COMPANY, "description": None}
     parsed = DiscoveryDocument.model_validate(
         poppy_document(addressed(Answers(), spec))
     )
@@ -758,10 +759,15 @@ def test_serve_mode_needs_an_application() -> None:
 
     from agent_runtimes.__main__ import app
 
-    result = CliRunner().invoke(app, ["serve", "--mode", "mcp"])
+    result = CliRunner().invoke(app, ["serve", "local:", "--mode", "mcp"])
     assert result.exit_code == 1
-    result = CliRunner().invoke(app, ["serve", "--mode", "nope", "--app", "x"])
+    result = CliRunner().invoke(
+        app, ["serve", "local:", "--mode", "nope", "--agent", "x"]
+    )
     assert result.exit_code == 1
+    # A mode serves on this machine: refused for Datalayer (bare serve).
+    result = CliRunner().invoke(app, ["serve", "--mode", "mcp", "--agent", "x"])
+    assert result.exit_code == 2
 
 
 # --- in a runtime ----------------------------------------------------------------------
@@ -795,7 +801,7 @@ async def test_a_runtimes_own_agent_is_a_persons_at_its_addresses(
     monkeypatch.delenv("AGENT_RUNTIMES_ADDRESS_VISIBILITY", raising=False)
     agent = await addressed_in_runtime(
         "marketer",
-        agent_spec_id="worker-marketer",
+        agent_spec_id="marketer",
         name="Marketer",
         description="Posts for you.",
     )
@@ -906,7 +912,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
         DatalayerReplayCache,
         StoreUnavailable,
     )
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     asked: List[tuple[str, dict, str]] = []
 
@@ -938,7 +944,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
 
     monkeypatch.setattr(principal, "launched_for", lambda: "dep-1")
     monkeypatch.setattr(principal, "_asked_with_proof", with_proof)
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.example")
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
     store = DatalayerCompanyStore("shop", http=client)
     assert await store.get("session", "s1") is None
@@ -946,7 +952,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
     assert await DatalayerReplayCache(store).mark_once("jti", expires_at=later)
     records = await store.records("session")
     assert (records[0].value, records[0].version) == ({"a": 1}, "7")
-    assert asked[0][0] == "/api/ai-agents/v1/apps/internal/addresses/shop/store/get"
+    assert asked[0][0] == "/api/ai-agents/v1/agents/internal/addresses/shop/store/get"
     assert asked[1][1] == {
         "kind": "replay",
         "key": "jti",
@@ -968,7 +974,7 @@ async def test_the_companys_store_is_kept_through_ai_agents_with_the_runtimes_pr
 async def test_a_pap_operation_is_performed_through_the_call_contract() -> None:
     from personal_agent_protocol.company import OperationFailed
 
-    from agent_runtimes.pap.company import (
+    from agent_runtimes.poppy.company import (
         OpenApiOperationExecutor,
         openapi_operation_of,
     )
@@ -1315,7 +1321,7 @@ def test_the_companys_issuer_lists_its_mcp_server_and_would_issue_for_it() -> No
     document (§3.2), and the company is configured to issue tokens for it (§4.5)."""
     from personal_agent_protocol.company import build_company
 
-    from agent_runtimes.pap.company import company_config
+    from agent_runtimes.poppy.company import company_config
 
     agent = _company_agent(PRIVATE)
     config = company_config(
@@ -1512,7 +1518,7 @@ def test_a_company_offers_other_mcp_clients_nothing_unless_its_owner_said_so() -
     from personal_agent_protocol.company import build_company
 
     from agent_runtimes.addresses.hosts import consent_page
-    from agent_runtimes.pap.company import company_config
+    from agent_runtimes.poppy.company import company_config
 
     agent = _company_agent(PRIVATE)
     assert agent.mcp_clients is False
@@ -1658,7 +1664,7 @@ async def test_another_mcp_clients_token_is_nobodys_at_the_other_addresses() -> 
 async def test_a_company_that_lists_its_personal_agents_takes_other_clients_apart() -> (
     None
 ):
-    from agent_runtimes.pap.company import RegisteredAgents
+    from agent_runtimes.poppy.company import RegisteredAgents
 
     listed = RegisteredAgents(["https://atlas.example/agent"])
     assert await listed.allows("https://atlas.example/agent") is True

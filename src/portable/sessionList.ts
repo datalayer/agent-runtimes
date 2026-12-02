@@ -5,9 +5,9 @@
 
 /**
  * The person's sessions in one list:
- * on Datalayer (the record, through ai-agents) and on this machine
- * (a local runtime's `GET /api/v1/apps/sessions`, which lists every local
- * session since the file store is one) — grouped by place then application,
+ * on Datalayer (the platform's, through ai-agents) and on this machine
+ * (a local runtime's `GET /api/v1/agents/{agent_uid}/sessions`, one agent's
+ * sessions under its ULID) — grouped by place then application,
  * each row as `agent sessions list` prints it (title, state with the turn
  * phase, agent and harness, turns, lineage, *not held*), filtered by
  * application, state and title, the archived hidden; the person's team runs
@@ -23,6 +23,7 @@
  * @module portable/sessionList
  */
 
+import { AI_AGENTS_SESSIONS_PATH, sessionsPathOf } from './sessions';
 import {
   sessionAgentSaid,
   sessionLineageSaid,
@@ -62,22 +63,25 @@ export function placeLabel(place: SessionPlace): string {
 }
 
 /**
- * Where a session is listed on Datalayer: the record, through ai-agents, for its opener.
+ * Where the caller's sessions are listed on Datalayer, through ai-agents:
+ * the open and paused ones the Operator holds, or the ended ones it keeps
+ * (`?state=ended`), each with its address.
  *
  * @param aiAgentsUrl - ai-agents' base URL.
- * @param openedBy - The person's uid.
+ * @param state - `open`, `paused`, `ended`, or `''` for the open and paused ones.
  *
  * @returns The URL.
  */
 export function datalayerSessionsUrl(
   aiAgentsUrl: string,
-  openedBy: string,
+  state: 'open' | 'paused' | 'ended' | '' = '',
 ): string {
-  return `${aiAgentsUrl.replace(/\/$/, '')}/api/ai-agents/v1/apps/sessions?opened_by=${encodeURIComponent(openedBy)}`;
+  return `${aiAgentsUrl.replace(/\/$/, '')}${AI_AGENTS_SESSIONS_PATH}${state ? `?state=${state}` : ''}`;
 }
 
-/** The session API's list route on a runtime. */
-export const LOCAL_SESSIONS_PATH = '/api/v1/apps/sessions';
+/** The session API's list route of one agent on a runtime: `/api/v1/agents/{agent_uid}/sessions`. */
+export const localSessionsPath = (agentUid: string): string =>
+  sessionsPathOf(agentUid);
 
 /** The application a session belongs to, as the list groups it. */
 export interface SessionApplication {
@@ -104,8 +108,8 @@ function said(value: unknown): string {
 }
 
 /**
- * The application of a raw session row: ai-agents' rows carry `app_uid`;
- * a runtime's rows carry `app: {id, name}` and `instance.app_uid`.
+ * The agent of a raw session row: ai-agents' rows carry `agentspec_uid`;
+ * a runtime's rows carry `agentspec: {id, name}` and `instance.agentspec_uid`.
  *
  * @param raw - The row as answered.
  *
@@ -114,25 +118,25 @@ function said(value: unknown): string {
 export function applicationOf(
   raw: Record<string, unknown>,
 ): SessionApplication {
-  const app =
-    raw.app && typeof raw.app === 'object'
-      ? (raw.app as Record<string, unknown>)
+  const agentspec =
+    raw.agentspec && typeof raw.agentspec === 'object'
+      ? (raw.agentspec as Record<string, unknown>)
       : {};
   const instance =
     raw.instance && typeof raw.instance === 'object'
       ? (raw.instance as Record<string, unknown>)
       : {};
-  const uid = said(raw.app_uid) || said(instance.app_uid);
-  const id = said(app.id) || (typeof raw.app === 'string' ? raw.app : '');
+  const uid = said(raw.agentspec_uid) || said(instance.agentspec_uid);
+  const id = said(agentspec.id);
   return {
     key: uid || id,
-    name: said(app.name) || id || uid || 'An application',
+    name: said(agentspec.name) || id || uid || 'An agent',
   };
 }
 
 /**
  * The folder a raw row names for its harness session: `workspace` on the
- * row (the list's rows since 1.5.71), else `harness_session.workspace`
+ * row (the list's rows), else `harness_session.workspace`
  * (`GET /sessions/{uid}` on a runtime that holds it).
  *
  * @param raw - The row as answered.

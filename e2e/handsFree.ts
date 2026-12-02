@@ -5,7 +5,7 @@
 
 /**
  * What the hands-free cases share: the browser with Chrome's
- * fake microphone playing a fixture, and the application's Preview with
+ * fake microphone playing a fixture, and the agent's Preview with
  * hands-free turned on, every state it shows recorded as it changes.
  *
  * @module e2e/handsFree
@@ -25,8 +25,8 @@ export const fixture = (name: string): string =>
 
 /**
  * A hosted address to drive instead of the Studio's Preview:
- * `/apps/<slug>`, opened by a visitor without an account, the voice turned
- * on for the page alone. The application's own page is lighter than the
+ * `/agents/<slug>`, opened by a visitor without an account, the voice turned
+ * on for the page alone. The agent's own page is lighter than the
  * Studio's, so the browser's own model hears inside the memory a test is
  * given there.
  */
@@ -39,14 +39,14 @@ export const unreachable =
     : !process.env.E2E_STATE
       ? 'E2E_STATE names no signed-in storage state: the Preview needs a person (or name a hosted address, E2E_VOICE_ADDRESS).'
       : !process.env.E2E_VOICE_APP
-        ? 'E2E_VOICE_APP names no application to preview.'
+        ? 'E2E_VOICE_APP names no agent to preview.'
         : '');
 
 /**
  * Press a voice control. At a hosted address the floating assistant's
  * character is drawn over the right end of the composer's footer, where the
- * microphone, the voice menu and *Talk with it* are, and takes their clicks
- * (20 October 2026, 1280×900): there they are pressed from the keyboard,
+ * microphone, the voice menu and *Talk with it* are, and takes their clicks:
+ * there they are pressed from the keyboard,
  * Enter on the focused button, as a person using the keyboard does.
  */
 export const activate = (
@@ -54,7 +54,7 @@ export const activate = (
   address = voiceAddress(),
 ): Promise<void> => (address ? target.press('Enter') : target.click());
 
-/** The voice an Appspec says, as its JSON writes it (`interface.voice`). */
+/** The voice an Agentspec says, as its JSON writes it (`interface.voice`). */
 export interface VoiceSaid {
   input: 'push_to_talk' | 'hands_free';
   output: 'off' | 'on_request' | 'always';
@@ -63,10 +63,10 @@ export interface VoiceSaid {
 
 /**
  * The page the voice is driven on, open and its composer shown: the
- * application's Preview in the Studio, signed in; or, with
+ * agent's Preview in the Studio, signed in; or, with
  * `E2E_VOICE_ADDRESS`, its hosted address as a visitor, its voice turned on
  * for the page alone in the answer that address is read from. Nothing of
- * the application is changed: writes are refused in the browser.
+ * the agent is changed: writes are refused in the browser.
  */
 export async function openVoice(
   page: Page,
@@ -91,7 +91,7 @@ export async function openVoice(
     await context.route(
       url =>
         url.pathname.endsWith(
-          `/apps/deployments/at/${encodeURIComponent(slug)}`,
+          `/agents/deployments/at/${encodeURIComponent(slug)}`,
         ),
       async route => {
         const response = await route.fetch();
@@ -107,11 +107,11 @@ export async function openVoice(
         await route.fulfill({ response, json: read });
       },
     );
-    await page.goto(`${landingUrl()}/apps/${encodeURIComponent(slug)}`);
+    await page.goto(`${landingUrl()}/agents/${encodeURIComponent(slug)}`);
     return;
   }
   await page.goto(
-    `${landingUrl()}/studio/apps/${process.env.E2E_VOICE_APP}?section=face&try=1`,
+    `${landingUrl()}/studio/agents/${process.env.E2E_VOICE_APP}?section=face&try=1`,
   );
   const card = page.locator('#app-voice');
   await expect(card).toBeVisible({ timeout: 180_000 });
@@ -362,7 +362,7 @@ export interface Talk {
 }
 
 /**
- * The application's Preview with hands-free chosen and turned on, its
+ * The agent's Preview with hands-free chosen and turned on, its
  * consent given; `settings` are the person's voice settings.
  */
 export async function talkWith(
@@ -376,8 +376,7 @@ export async function talkWith(
   // In the Studio's Preview, heard on Datalayer's servers as it is said (the
   // person's *Detect the language I speak*): the browser runs only the VAD,
   // and the Studio's page stays inside the memory a test is given — with the
-  // browser's own model besides, it did not (OOM at 2.5 GB, 16 October
-  // 2026). At a hosted address, lighter, the browser's own model hears.
+  // browser's own model besides, it did not (OOM at 2.5 GB). At a hosted address, lighter, the browser's own model hears.
   const onDevice = Boolean(address);
   await timeVoice(context);
   await context.addInitScript(

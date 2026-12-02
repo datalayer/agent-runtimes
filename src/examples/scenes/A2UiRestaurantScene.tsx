@@ -6,7 +6,7 @@
 /*
  * Scene extracted from the A2UiRestaurantExample page: the same canned A2UI
  * messages, rendered as an Agent workspace view. The page itself now mounts
- * a reactor application with this scene as a plugin.
+ * a reactor agent with this scene as a plugin.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';

@@ -17,20 +17,20 @@ from typing import Any
 
 import pytest
 
-from agent_runtimes.apps import battle_books
-from agent_runtimes.apps.battle_books import (
+from agent_runtimes.agents import battle_books
+from agent_runtimes.agents.anonymous_shared import (
+    battle_of_a2a,
+    battle_of_the_run,
+    enter_battle_run,
+    leave_battle_run,
+)
+from agent_runtimes.agents.battle_books import (
     BOOKS_KEY_ENV,
     books_bearer,
     books_left_out,
     books_servers_of,
     books_start_key,
     take_books_key,
-)
-from agent_runtimes.apps.visitors import (
-    battle_of_a2a,
-    battle_of_the_run,
-    enter_battle_run,
-    leave_battle_run,
 )
 from agent_runtimes.guardrails.credentials import redact, release
 
@@ -41,7 +41,7 @@ BOOKS = "books-key-of-the-demo-account"
 def fresh(monkeypatch: pytest.MonkeyPatch):
     battle_books.forget_books_key()
     monkeypatch.delenv(BOOKS_KEY_ENV, raising=False)
-    monkeypatch.delenv("AGENT_RUNTIMES_VISITORS", raising=False)
+    monkeypatch.delenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", raising=False)
     yield
     battle_books.forget_books_key()
     release(BOOKS)
@@ -81,13 +81,13 @@ def test_the_odoo_battles_play_on_the_books_and_the_others_not() -> None:
         assert books_servers_of(battle) == frozenset()
 
 
-def test_the_visitors_runtime_starts_the_books_server_with_the_key(
+def test_the_anonymous_shared_runtime_starts_the_books_server_with_the_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _given(monkeypatch)
-    # Not the visitors' runtime: nothing.
+    # Not the Anonymous Shared Runtime: nothing.
     assert books_start_key("odoo-accounting", {}) == ""
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     assert books_start_key("odoo-accounting", {}) == BOOKS
     # A key of its own, or a server that is not the books: nothing.
     assert books_start_key("odoo-accounting", {"DATALAYER_API_KEY": "own"}) == ""
@@ -97,7 +97,7 @@ def test_the_visitors_runtime_starts_the_books_server_with_the_key(
 
 def test_only_a_battles_run_reaches_the_books(monkeypatch: pytest.MonkeyPatch) -> None:
     _given(monkeypatch)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     books_start_key("odoo-accounting", {})
     # No Battle: a server started with the key is left out; any other keeps its rule.
     assert books_bearer("odoo-accounting") == ""
@@ -122,7 +122,7 @@ def test_the_process_toolsets_keep_the_books_for_a_battle_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _given(monkeypatch)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     books_start_key("odoo-accounting", {})
     chart, books = SimpleNamespace(id="chart"), SimpleNamespace(id="odoo-accounting")
     assert books_left_out([chart, books]) == [chart]
@@ -175,7 +175,11 @@ def _meta_of(body: bytes) -> dict[str, Any]:
 
 
 def test_the_gate_marks_the_battle_the_visitors_token_names_and_no_other() -> None:
-    from agent_runtimes.apps.a2a import _RUN_METHODS, _with_credential, as_visitors_run
+    from agent_runtimes.agents.a2a import (
+        _RUN_METHODS,
+        _with_credential,
+        as_visitors_run,
+    )
 
     assert "SendStreamingMessage" in _RUN_METHODS
     forged = {"datalayer": {"battle": "invoice-race", "visitor": "someone"}}
@@ -200,7 +204,7 @@ def test_the_gate_marks_the_battle_the_visitors_token_names_and_no_other() -> No
 
 
 def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
-    from agent_runtimes.apps.callers import Caller
+    from agent_runtimes.agents.callers import Caller
 
     assert Caller(kind="visitor", uid="tab-0001-visitor").battle == ""
     assert (
@@ -211,16 +215,15 @@ def test_a_visitor_is_told_by_the_battle_ai_inference_says() -> None:
 
 # --- a public demo of the account that keeps the books ---------------------
 #
-# The user, 19 November 2026: "the demo agents should try to start mcp server
-# as much as possible ... accountant should also use the odoo account mcp
-# server connected to the demo odoo, use the same credential as the Accounting
-# agent in the accounting stage". The key the visitors' runtime holds is that
+# The demo agents start their MCP servers: the Accountant uses the Odoo
+# accounting server connected to the demo Odoo, with the same credential as
+# the Accounting agent in the accounting Stage. The key the Anonymous Shared Runtime holds is that
 # account's own: a visitor's run of one of its public deployments reaches the
-# gateway's servers its application connects to, read only and in its owner's
+# gateway's servers its agent connects to, read only and in its owner's
 # account, with it. Nobody else's deployment does.
 
-DEMO_ACCOUNT = "u-datalayer-demo"
-DEMO_AGENT = "at-accountant-tryout"
+DEMO_ACCOUNT = "u-datalayer-platform"
+DEMO_AGENT = "at-accountant-anonymous-shared"
 
 
 def _connection(server: str, access: str = "read", acts_as: str = "owner") -> Any:
@@ -229,7 +232,7 @@ def _connection(server: str, access: str = "read", acts_as: str = "owner") -> An
 
 @pytest.fixture
 def demo(monkeypatch: pytest.MonkeyPatch):
-    from agent_runtimes.models.models import remember_app_instance
+    from agent_runtimes.models.models import remember_agentspec_instance
 
     asked: list[str] = []
 
@@ -238,29 +241,29 @@ def demo(monkeypatch: pytest.MonkeyPatch):
         return DEMO_ACCOUNT
 
     _given(monkeypatch)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     monkeypatch.setattr(battle_books, "_whoami", whoami)
     battle_books.remember_owners_servers(
         DEMO_AGENT, [_connection("odoo-accounting:0.0.1")]
     )
     instance = {
-        "app_uid": "01ACCOUNTANT",
+        "agentspec_uid": "01ACCOUNTANT",
         "deployment_uid": "dep-accountant",
         "version": 7,
-        "visitor_app": "at:accountant-tryout",
+        "visitor_app": "at:accountant-anonymous-shared",
         "owner_uid": DEMO_ACCOUNT,
     }
-    remember_app_instance(DEMO_AGENT, instance)
+    remember_agentspec_instance(DEMO_AGENT, instance)
     yield SimpleNamespace(asked=asked, instance=instance)
-    remember_app_instance(DEMO_AGENT, None)
+    remember_agentspec_instance(DEMO_AGENT, None)
 
 
-def test_the_visitors_runtime_starts_every_gateway_server_with_the_key(
+def test_the_anonymous_shared_runtime_starts_every_gateway_server_with_the_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Earthdata's search is the gateway's too: started so a demo's run can reach it."""
     _given(monkeypatch)
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     assert books_start_key("earthdata", {}) == BOOKS
     # Never a server that is not the gateway, nor the gateway's notebook surface itself.
     assert books_start_key("shopify", {}) == ""
@@ -290,7 +293,7 @@ def test_only_read_connections_in_the_owners_account_to_the_gateway_are_kept() -
 async def test_a_demo_of_the_books_account_reaches_its_servers_with_the_key(
     demo: Any,
 ) -> None:
-    from agent_runtimes.apps.battle_books import owners_servers_of_the_run
+    from agent_runtimes.agents.battle_books import owners_servers_of_the_run
 
     assert await owners_servers_of_the_run(DEMO_AGENT, demo.instance) == {
         "odoo-accounting"
@@ -310,7 +313,7 @@ async def test_a_demo_of_the_books_account_reaches_its_servers_with_the_key(
 async def test_anybody_elses_deployment_never_reaches_the_books(
     demo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps.battle_books import owners_servers_of_the_run
+    from agent_runtimes.agents.battle_books import owners_servers_of_the_run
 
     # Another account's public deployment connecting to the same server.
     other = {**demo.instance, "owner_uid": "u-somebody-else"}
@@ -333,14 +336,14 @@ async def test_anybody_elses_deployment_never_reaches_the_books(
 
 
 @pytest.mark.asyncio
-async def test_without_the_key_or_off_the_visitors_runtime_nothing_is_reached(
+async def test_without_the_key_or_off_the_anonymous_shared_runtime_nothing_is_reached(
     demo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps.battle_books import owners_servers_of_the_run
+    from agent_runtimes.agents.battle_books import owners_servers_of_the_run
 
-    monkeypatch.delenv("AGENT_RUNTIMES_VISITORS")
+    monkeypatch.delenv("AGENT_RUNTIMES_ANONYMOUS_SHARED")
     assert await owners_servers_of_the_run(DEMO_AGENT, demo.instance) == frozenset()
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "accounting")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "accounting")
     battle_books.forget_books_key()
     monkeypatch.delenv(BOOKS_KEY_ENV, raising=False)
     battle_books.remember_owners_servers(
@@ -354,7 +357,7 @@ async def test_without_the_key_or_off_the_visitors_runtime_nothing_is_reached(
 async def test_a_visitors_run_of_the_demo_reaches_the_books_with_the_key(
     demo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.apps.principal import gateway_toolsets_of_the_run
+    from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
     from agent_runtimes.mcp import datalayer_gateway
 
     seen: list[dict[str, str]] = []
@@ -368,10 +371,10 @@ async def test_a_visitors_run_of_the_demo_reaches_the_books_with_the_key(
     assert [toolset.id for toolset in toolsets] == ["shopify", "odoo-accounting"]
     assert seen == [{"Authorization": f"Bearer {BOOKS}"}]
     # Another owner's deployment: the books are left out of its run.
-    from agent_runtimes.models.models import remember_app_instance
+    from agent_runtimes.models.models import remember_agentspec_instance
 
     seen.clear()
-    remember_app_instance(DEMO_AGENT, {**demo.instance, "owner_uid": "u-other"})
+    remember_agentspec_instance(DEMO_AGENT, {**demo.instance, "owner_uid": "u-other"})
     toolsets = await gateway_toolsets_of_the_run(DEMO_AGENT, process, "visitor-token")
     assert [toolset.id for toolset in toolsets] == ["shopify"]
     assert seen == []

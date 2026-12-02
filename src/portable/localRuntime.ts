@@ -35,15 +35,16 @@
  * @module portable/localRuntime
  */
 
-/** The oldest Agent Runtimes whose `agent` a host starts: the release that keeps the folder's instructions file, serves `GET /api/v1/harnesses` and binds the Shield's subject right. */
-export const AGENT_MIN_VERSION = '1.5.70';
+/** The oldest Agent Runtimes whose `agent` a host starts: the release whose `agent serve` takes its place, `local:` for a server on this machine (bare `serve` is a runtime on Datalayer). */
+export const AGENT_MIN_VERSION = '1.10.11';
 
 /** The one line that installs `agent` with the Shield. */
 export const INSTALL_LINE = "uv tool install 'agent-runtimes[shield]'";
 
-/** How a local runtime is started: loopback, a free port picked by the server. */
+/** How a local runtime is started: on this machine (`local:`), no agent, loopback, a free port picked by the server. */
 export const AGENT_SERVE_ARGUMENTS: readonly string[] = [
   'serve',
+  'local:',
   '--host',
   '127.0.0.1',
   '--port',
@@ -89,7 +90,7 @@ export const TRIMMED_VARIABLES: readonly string[] = [
  * extension and a desktop application, the rules do not.
  */
 export interface LocalRuntimeHost {
-  /** *this extension*, *Datalayer Desktop*: the subject of *needs 1.5.70 or later*. */
+  /** *this extension*, *Datalayer Desktop*: the subject of *needs 1.10.11 or later*. */
   name: string;
   /** How a path to `agent` is set by hand: *set datalayer.local.agentPath to where it is*. */
   agentPathHint: string;

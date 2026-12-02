@@ -13,10 +13,10 @@ and its rehearsal, the shape each beat's transcript must take.
   (`agentspecs.scenes.scene_played`, the file `<id>/rehearsal.json` beside
   the specs); one that did not says so.
 - ``agent scenes rehearse <scene>`` plays each beat's cue through the scene —
-  the entry's application run the way `agent apps run` runs one, in this
+  the entry's agent run the way `agent specs run` runs one, in this
   process (a member the scene puts in the browser played as the browser
   plays it), or with ``--cloud`` every member on a runtime served over A2A
-  on a cloud runtime of its own, launched for its application so that it is
+  on a cloud runtime of its own, launched for its agent so that it is
   given the secrets its connections declare, or at an address
   it is already served at (``--address member=URL``, or the variable the
   scene's ``deployment.addresses`` names: a deployment's stable address, a
@@ -24,7 +24,7 @@ and its rehearsal, the shape each beat's transcript must take.
   (``--key``) — reads the transcript from what happened and compares it to
   the beat's expected lines, words and time. Each beat is **passed**,
   **failed** with what differed, or **not run** with why, in the Validate
-  tab's words; the exit code is `agent apps validate`'s (1 when a beat failed,
+  tab's words; the exit code is `agent specs validate`'s (1 when a beat failed,
   3 when one was not run). A member whose setup is incomplete, or whose
   runtime Datalayer refused or did not set up, makes the beats that need it
   *not run* with that sentence; nothing crashes. A scene with a recording
@@ -74,18 +74,8 @@ _MARKS = {"passed": "[green]✓[/green]", "failed": "[red]✗[/red]", "not_run":
 
 
 def _require_scenes() -> Any:
-    try:
-        import agentspecs
-        from agentspecs import scenes as module
-    except ImportError as error:  # pragma: no cover - agentspecs is a dependency
-        raise typer.BadParameter(
-            "Scenes need agentspecs 0.0.61 or later; its scenes module is not installed."
-        ) from error
-    version = tuple(int(part) for part in agentspecs.__version__.split(".")[:3])
-    if version < (0, 0, 61):
-        raise typer.BadParameter(
-            f"Scenes need agentspecs 0.0.61 or later; {agentspecs.__version__} is installed."
-        )
+    from agentspecs import scenes as module
+
     return module
 
 
@@ -226,18 +216,19 @@ def keep_played(module: Any, scene: Any, verdict: Any) -> Optional[Any]:
 
 def member_lines(scene: Any) -> List[str]:
     """Each member in a line: its face and name, where it runs, whom it asks, what it reaches."""
-    from agentspecs.apps import APP_CATALOGUE
+    from agentspecs.agents import AGENT_CATALOGUE, resolve_agent
 
     shown = {system.id: system.name for system in scene.setting.systems}
     lines: List[str] = []
     for member in scene.cast_of():
-        app_id = member.app.split(":")[0] if member.app else ""
-        application = APP_CATALOGUE.get(app_id) if app_id else None
+        app_id = member.agent.split(":")[0] if member.agent else ""
+        written = AGENT_CATALOGUE.get(app_id) if app_id else None
+        application = resolve_agent(written) if written is not None else None
         reaches = [
             shown.get(connection.server.split(":")[0])
             or connection.server.split(":")[0]
             for connection in (
-                application.connections if application is not None else []
+                application.mcp_servers if application is not None else []
             )
         ]
         where = (
@@ -380,7 +371,7 @@ def stage_in_cloud(
 ) -> Tuple[Any, List[Any]]:
     """The scene's stage with every runtime member served over A2A on a cloud runtime of its own.
 
-    A member on a runtime is launched for its application (``app_spec``), so
+    A member on a runtime is launched for its agent (``agentspec``), so
     that the runtime is given the secrets its connections declare and no
     other, then configured with it and served over A2A. One at an
     ``addresses`` entry is asked there instead, and nothing is launched for
@@ -392,7 +383,7 @@ def stage_in_cloud(
     from agent_runtimes.agent.launch import CloudRefused, NotSignedIn, launch_cloud
     from agent_runtimes.agent.scenes.stage import Stage, members_of, refused_here
     from agent_runtimes.client.agent_client import build_agent_runtimes_base_url
-    from agent_runtimes.commands.apps import BOOTSTRAP_AGENT_SPEC_ID, configure_on
+    from agent_runtimes.commands.agentspecs import BOOTSTRAP_AGENT_SPEC_ID, configure_on
 
     members, entry = members_of(
         scene,
@@ -423,7 +414,7 @@ def stage_in_cloud(
                 environment=environment,
                 minutes=minutes,
                 status=status,
-                app_spec=member.document,
+                agentspec=member.document,
             )
         except NotSignedIn:
             member.reason = "Not signed in to Datalayer: run `datalayer login`, or set DATALAYER_API_KEY."
@@ -442,7 +433,7 @@ def stage_in_cloud(
             continue
         # What the runtime says is to set up — the catalogue's own notes, an
         # agent or a server not offered by default — is kept for the verdict;
-        # it is served all the same, as `agent apps run` serves it. A secret it
+        # it is served all the same, as `agent specs run` serves it. A secret it
         # was not given is a refusal of the configure, said above.
         member.notes = [str(note) for note in configured.get("setup") or []]
         member.address = str((configured.get("a2a") or {}).get("url") or "")
@@ -526,7 +517,7 @@ def scenes_rehearse(
     Exit 1 when a beat failed, 3 when one was not run, 0 when every beat passed.
     """
     from agent_runtimes.agent.scenes.rehearsal import rehearse
-    from agent_runtimes.commands.apps import _quiet
+    from agent_runtimes.commands.agentspecs import _quiet
 
     if local and cloud:
         raise typer.BadParameter("--local or --cloud: one place to play it.")
@@ -798,7 +789,7 @@ def scenes_push(
 
     from agent_runtimes.agent.launch import NotSignedIn, make_client
     from agent_runtimes.agent.scenes.store import SceneStore
-    from agent_runtimes.apps.deployments import DeployRefused
+    from agent_runtimes.agents.deployments import DeployRefused
 
     if bool(scene_uid) == bool(space):
         console.print(

@@ -54,7 +54,7 @@ describe('the other protocols’ decks', () => {
   });
 
   it('refuses a case it has no deck for', () => {
-    expect(() => protocolDeck('pap-approve-once')).toThrow(/no deck/);
+    expect(() => protocolDeck('poppy-approve-once')).toThrow(/no deck/);
   });
 
   it.each(CASES)(

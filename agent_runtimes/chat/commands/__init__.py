@@ -24,28 +24,24 @@ repository can ship a slash command without editing this file.
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional, TypeAlias
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional
 
-from agent_runtimes.agent.commands import (
+from reactor.slash import (
     CommandArgSpec,
     CommandCollisionError,
     SlashCommandRegistry,
     SlashCommandSpec,
     spec_from_module,
 )
+
 from agent_runtimes.agent.discovery import discover_slash_commands
 
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-#: The registry's spec is the command type. The old name is kept because the
-#: terminal UI and its completer are written against it.
-SlashCommand: TypeAlias = SlashCommandSpec
-
 __all__ = [
     "CommandArgSpec",
     "CommandCollisionError",
-    "SlashCommand",
     "SlashCommandRegistry",
     "SlashCommandSpec",
     "build_commands",
@@ -70,7 +66,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # List, pause, resume: the three verbs of a session, together.
     (
         "Sessions",
-        ("sessions", "pause", "resume", "transfer", "swap", "clone", "export"),
+        ("sessions", "pause", "resume", "transfer", "swap"),
     ),
     ("Context", ("context", "context_export")),
     (
@@ -150,7 +146,6 @@ def build_registry(
         browser_document,
         browser_notebook,
         clear,
-        clone,
         cls,
         code_sandbox,
         codemode_toggle,
@@ -159,7 +154,6 @@ def build_registry(
         datalayer,
         decisions,
         exit,
-        export,
         help,
         mcp_servers,
         models,
@@ -208,8 +202,6 @@ def build_registry(
         resume,
         transfer,
         swap,
-        clone,
-        export,
     ]
 
     # Conditionally add egg commands
@@ -248,7 +240,7 @@ def build_commands(
     tux: "CliTux",
     eggs: bool = False,
     jupyter_url: Optional[str] = None,
-) -> dict[str, SlashCommand]:
+) -> dict[str, SlashCommandSpec]:
     """Build all slash commands, binding handlers to the tux instance.
 
     Returns:

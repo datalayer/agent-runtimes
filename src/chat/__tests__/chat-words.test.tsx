@@ -78,7 +78,7 @@ describe('the words', () => {
     }
   });
 
-  it('are picked as an application’s are: a region reads its language, another English', () => {
+  it('are picked as an agent’s are: a region reads its language, another English', () => {
     expect(chatLanguage(['fr-CA', 'en'])).toBe('fr');
     expect(chatLanguage(['ja', 'pt-BR'])).toBe('pt');
     expect(chatLanguage(['ja'])).toBe('en');

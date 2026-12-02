@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application that demonstrates the PAP Session JWT trust boundary."""
+"""An agent that demonstrates the PAP Session JWT trust boundary."""
 
 from __future__ import annotations
 
@@ -24,17 +24,17 @@ from personal_agent_protocol.demo.kit import AgentIdentity
 from personal_agent_protocol.sessions import new_session_id
 from pydantic import SecretStr
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
-app = Application(
+app = Agent(
     id="pap-session-jwt",
     name="PAP Session JWT",
     description="Verify a Session JWT's bindings and replay refusal without exposing secrets.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use explain_session_jwt to explain how a Session JWT protects a request. Never "
         "ask for or expose a private key, access token, Session JWT, delegation, JWK, "
         "jti, Session ID, or User ID."

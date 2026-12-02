@@ -14,7 +14,7 @@
  * each component's schema declaring `visible_when` as a `DynamicBoolean`, and
  * each component drawn inside a guard that reads it.
  *
- * The condition is what the application publishes, by path —
+ * The condition is what the agent publishes, by path —
  * `{"path": "/chosen"}`, or `{"path": "isChosen"}` inside a List's template —
  * resolved by A2UI like any other binding, so the block appears and goes as
  * the data changes. A block is shown while the value is there: `true`, or a
@@ -62,7 +62,7 @@ export function nodeIsShown(props: Record<string, unknown>): boolean {
 }
 
 const VISIBLE_WHEN_SCHEMA = DynamicBooleanSchema.describe(
-  'REF:#/$defs/DynamicBoolean|Datalayer: the block is shown only while this is true or not empty — a path the application publishes.',
+  'REF:#/$defs/DynamicBoolean|Datalayer: the block is shown only while this is true or not empty — a path the agent publishes.',
 ).optional();
 
 /** A component, its schema declaring `visible_when`, drawn behind the guard. */
@@ -122,11 +122,11 @@ export const datalayerCatalog = new Catalog<ReactComponentImplementation>(
 /**
  * Datalayer's catalog narrowed to the components named — what the enabled
  * plugins contribute as blocks (`agent.canvas.block`), so that an
- * application's page draws what its Canvas can place and nothing else. Under
+ * agent's page draws what its Canvas can place and nothing else. Under
  * the same id; a name the catalog does not draw is an error.
  *
- * `own` are the renderers of the components the application's developer
- * wrote (`customImplementations`): drawn for that application's
+ * `own` are the renderers of the components the agent's developer
+ * wrote (`customImplementations`): drawn for that agent's
  * page alone, each behind `visible_when` as the catalog's are. One that
  * takes the name of a component of the catalog is an error.
  */
@@ -142,7 +142,7 @@ export function catalogOfBlocks(
   );
   if (taken.length > 0) {
     throw new Error(
-      `${taken.join(', ')} ${taken.length === 1 ? 'is a component' : 'are components'} of the catalog: a component of an application's own is named otherwise.`,
+      `${taken.join(', ')} ${taken.length === 1 ? 'is a component' : 'are components'} of the catalog: a component of an agent's own is named otherwise.`,
     );
   }
   const unknown = names.filter(
@@ -166,7 +166,7 @@ export function catalogOfBlocks(
 }
 
 /**
- * Datalayer's whole catalog with the components an application's developer
+ * Datalayer's whole catalog with the components an agent's developer
  * wrote: what its answers and the elements its code shows are
  * drawn with. Datalayer's catalog itself when it wrote none.
  */

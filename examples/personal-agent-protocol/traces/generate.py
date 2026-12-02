@@ -24,7 +24,7 @@ trace says the SDK release that recorded it:
 python examples/personal-agent-protocol/traces/generate.py
 ```
 
-It writes `src/examples/pap/traces/<slug>.json`. The commit hook then formats
+It writes `src/examples/poppy/traces/<slug>.json`. The commit hook then formats
 them with prettier; the content is unchanged.
 """
 

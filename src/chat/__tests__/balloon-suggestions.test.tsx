@@ -182,7 +182,7 @@ describe('words cut to fit', () => {
     });
     const toggle = document.querySelector<HTMLElement>('[data-balloon-whole]')!;
     // Folded, the whole words are drawn as markdown and the balloon's height
-    // clips them (the user, 17 November 2026: a cut flattened tables); more
+    // clips them; more
     // unfolds the box, less folds it back.
     const box = () =>
       document

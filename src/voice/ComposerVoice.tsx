@@ -5,14 +5,14 @@
 
 /**
  * The microphone of a composer whose text its host holds:
- * `ChatBase`'s own, and the workspace's (an application's page,
+ * `ChatBase`'s own, and the workspace's (an agent's page,
  * whose composer is a plugin of its own). What the box held when the
  * microphone opened stays; the words heard go after it as they come, and the
  * whole of what was heard replaces them once it stops. Put there for the
  * person to edit and send — or sent at once with *Send what I say*. While
  * the words are still being heard the host is told (`onInterimChange`), to
  * grey them until they are final. Beside the microphone, the
- * person's voice menu (`VoiceMenu`). Where the application's voice
+ * person's voice menu (`VoiceMenu`). Where the agent's voice
  * says `hands_free`, *Talk with it* too (`HandsFree`): a turn
  * is sent by itself and the agent's answer may be spoken over.
  *
@@ -58,7 +58,7 @@ export interface ComposerVoiceProps {
    */
   onInterimChange?: (interim: boolean) => void;
   /**
-   * The application lets its answers be heard: the voice menu offers when,
+   * The agent lets its answers be heard: the voice menu offers when,
    * the voice, its speed and loudness.
    */
   answers?: boolean;
@@ -91,7 +91,7 @@ export function ComposerVoice({
   onInterimChange,
   answers = false,
 }: ComposerVoiceProps): JSX.Element | null {
-  // In the browser, or on Datalayer's servers where the application, the
+  // In the browser, or on Datalayer's servers where the agent, the
   // language or the person's detection asks for it.
   const place = hearingPlace(voice);
   const hearing = useMemo((): Hearing | undefined => {

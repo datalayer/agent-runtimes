@@ -5,8 +5,8 @@
 
 A message in a person's mailbox wakes a session nobody opened, run by the
 scheduler on the owner's key. With that key IAM would list what the owner
-let applications do, never the person's: so the scheduler mints the person's
-token naming the application from their grant and gives it with the session
+let agents do, never the person's: so the scheduler mints the person's
+token naming the agent from their grant and gives it with the session
 request (`X-Datalayer-Acting-Token`), and the runtime holds it where a
 person's own session's token would be — every run of the session, Gmail and
 the gateway's servers in the person's name alike, finds it through
@@ -27,31 +27,33 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import acting, principal, sessions
+from agent_runtimes.agents import acting, principal, sessions
 from agent_runtimes.mcp import google_workspace as gw
-from agent_runtimes.models.models import remember_app_instance
-from agent_runtimes.routes.apps import NOT_WOKEN_BY_THEM
+from agent_runtimes.models.models import remember_agentspec_instance
+from agent_runtimes.routes.agentspecs import NOT_WOKEN_BY_THEM
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     Runtime,
+    S,
     answer_of,
     as_,
     events_of,
     principal_token_of,
     remote,
     runtime,
+    uid,
 )
 
-DEPLOYMENT = {"app_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
+DEPLOYMENT = {"agentspec_uid": "app-1", "deployment_uid": "dep-1", "version": 2}
 PERSON = "ada"
 GRANT = "grant-1"
 OWNER_KEY = "owner"
 
 TRIAGE = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "inbox-triage",
     "name": "Inbox triage",
     "kind": "worker",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "goal": "Sort what arrives.",
     "record": {"keep_for": "30_days", "include": ["conversations", "outputs"]},
     "triggers": [
@@ -74,7 +76,7 @@ def token_of(
     """A token as IAM mints it from a person's grant: its claims, unsigned here."""
     claims = {
         "sub": person,
-        "app_uid": "app-1",
+        "agentspec_uid": "app-1",
         "agent_uid": agent,
         "task_grant_uid": grant,
         "exp": int(time.time() + ends_in),
@@ -154,7 +156,7 @@ async def test_a_token_given_that_ends_reaches_nothing_more_in_their_name(
 
 
 def test_a_token_not_the_persons_from_their_grant_or_ended_is_refused() -> None:
-    with pytest.raises(ValueError, match="another application"):
+    with pytest.raises(ValueError, match="another agent"):
         acting.given(
             "dep-1",
             OWNER_KEY,
@@ -206,23 +208,22 @@ def deployed(runtime: Runtime) -> Iterator[Runtime]:  # noqa: F811 - the fixture
     principal.use_asker(ask)
     principal.forget_principal_token("dep-1")
     runtime.make("inbox-triage", TRIAGE, DEPLOYMENT)
-    remember_app_instance("inbox-triage", DEPLOYMENT)
+    remember_agentspec_instance("inbox-triage", DEPLOYMENT)
     yield runtime
     principal.forget_principal_token("dep-1")
-    remember_app_instance("inbox-triage", None)
+    remember_agentspec_instance("inbox-triage", None)
     gw.remember_gmail_connection("inbox-triage", None)
 
 
 def start(client: TestClient, woken_by: Dict[str, Any], **headers: str) -> Any:
     return client.post(
-        "/api/v1/apps/sessions",
+        S("inbox-triage"),
         headers={**as_(OWNER_KEY), **headers},
         json={
-            "agent": "inbox-triage",
             **DEPLOYMENT,
             "opener": "A message arrived: read it and sort it.",
             "woken_by": woken_by,
-            "session": "session-mail-01",
+            "session_uid": uid("session-mail-01"),
         },
     )
 
@@ -239,20 +240,19 @@ def test_nobody_but_its_owner_says_what_woke_a_deployments_session(
 
     principal.use_memberships_asker(administers_nothing)
     refused = remote.post(
-        "/api/v1/apps/sessions",
+        S("inbox-triage"),
         headers={**as_("a-second-account"), acting.ACTING_TOKEN_HEADER: token_of()},
         json={
-            "agent": "inbox-triage",
             **DEPLOYMENT,
             "opener": "A message arrived.",
             "woken_by": woken_for(),
-            "session": "session-claimed",
+            "session_uid": uid("session-claimed"),
         },
     )
     assert refused.status_code == 403
     assert refused.json()["detail"] == NOT_WOKEN_BY_THEM
     principal.use_memberships_asker(None)
-    assert sessions.session_of("session-claimed") is None
+    assert sessions.session_of(uid("session-claimed")) is None
     assert deployed.records == []
 
 
@@ -267,9 +267,9 @@ async def test_a_session_woken_for_a_person_reads_in_their_name_with_the_token_g
         start(remote, woken_for(), **{acting.ACTING_TOKEN_HEADER: token})
     )
     assert "A message arrived" in answer_of(events)
-    live = sessions.session_of("session-mail-01")
+    live = sessions.session_of(uid("session-mail-01"))
     assert live is not None
-    # It runs as the application's principal, as any woken session does...
+    # It runs as the agent's principal, as any woken session does...
     assert live.describe()["acts_as"]["kind"] == "principal"
     # ...and its runs find the person's token where a person's own session's
     # would be: keyed on the request's bearer, the owner's key.
@@ -305,7 +305,7 @@ def test_a_session_woken_for_a_person_without_their_token_is_refused(
         "woken for the source of ada and carries no token of theirs"
         in refused.json()["detail"]
     )
-    assert sessions.session_of("session-mail-01") is None
+    assert sessions.session_of(uid("session-mail-01")) is None
     # Somebody else's token, or one from another grant, or ended: refused too.
     for wrong, said in (
         (token_of(person="bob"), "not ada's"),
@@ -316,7 +316,7 @@ def test_a_session_woken_for_a_person_without_their_token_is_refused(
         refused = start(remote, woken_for(), **{acting.ACTING_TOKEN_HEADER: wrong})
         assert refused.status_code == 422, refused.text
         assert said in refused.json()["detail"]
-    assert sessions.session_of("session-mail-01") is None
+    assert sessions.session_of(uid("session-mail-01")) is None
     assert acting._HELD == {}
     assert never_asked == []
 
@@ -349,8 +349,9 @@ def test_a_token_given_to_a_session_not_woken_for_a_person_is_refused(
 def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_only() -> (
     None
 ):
-    from agent_runtimes.apps.deployments import start_session
+    from agent_runtimes.agents.deployments import start_session
 
+    AGENT_UID = uid("inbox-triage")
     seen: List[tuple[str, str]] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -360,7 +361,13 @@ def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_
                 request.headers.get(acting.ACTING_TOKEN_HEADER, ""),
             )
         )
-        if request.url.path.endswith("/api/v1/agents"):
+        if request.url.path.endswith("/api/v1/runtime-agents"):
+            if request.method == "GET":
+                # The agent listed with its ULID, as the runtime lists it.
+                return httpx.Response(
+                    200,
+                    json={"agents": [{"id": "inbox-triage", "agent_uid": AGENT_UID}]},
+                )
             return httpx.Response(200, json={"id": "inbox-triage"})
         assert request.headers["authorization"] == f"Bearer {OWNER_KEY}"
         stream = (
@@ -373,12 +380,12 @@ def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_
 
     token = token_of()
     started = start_session(
-        ingress="https://r1.example/jupyter/server/rt-1",
+        ingress="https://run1.example/jupyter/server/rt-1",
         token=OWNER_KEY,
         payload={
             "name": "inbox-triage",
             "transport": "ag-ui",
-            "app_instance": {**DEPLOYMENT, "woken_by": woken_for()},
+            "agentspec_instance": {**DEPLOYMENT, "woken_by": woken_for()},
         },
         prompt="A message arrived.",
         client=httpx.Client(transport=httpx.MockTransport(handle)),
@@ -387,4 +394,8 @@ def test_the_scheduler_s_start_session_sends_the_token_with_the_session_request_
     assert started["session_uid"] == "s-1"
     assert started["result"]["status"] == "completed"
     # With the agent's creation, nothing; with the session request, the token.
-    assert seen == [("agents", ""), ("apps/sessions", token)]
+    assert seen == [
+        ("runtime-agents", ""),
+        ("runtime-agents", ""),
+        (f"agents/{AGENT_UID}/sessions", token),
+    ]

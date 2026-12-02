@@ -5,11 +5,11 @@
 
 /**
  * Markdown without markup: what every renderer of an agent's
- * words hands Streamdown, so that no markup a model or an application writes
+ * words hands Streamdown, so that no markup a model or an agent writes
  * reaches the page.
  *
  * Streamdown parses the HTML written in markdown (`rehype-raw`) and then
- * sanitizes it; sanitized markup still reaches the page — an application
+ * sanitizes it; sanitized markup still reaches the page — an agent
  * hosted on the platform's origin would draw what its model wrote. Here the
  * HTML is never parsed: each piece of it is shown as the text it is
  * (`<script>…</script>` reads as those characters), and the rest of
@@ -52,7 +52,7 @@ export function rehypeHtmlAsText() {
 
 const { raw, ...withoutRaw } = defaultRehypePlugins;
 if (!raw) {
-  // Streamdown no longer names its raw-HTML plugin `raw`: what it parses
+  // Streamdown does not name its raw-HTML plugin `raw`: what it parses
   // has to be read again before these plugins are trusted.
   throw new Error(
     "Streamdown's rehype plugins have no `raw`: markdownWithoutHtml cannot say what it leaves out.",

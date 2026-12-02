@@ -6,12 +6,9 @@
 /**
  * Which side each speaker stands on, and that neither side moves.
  *
- * The person's messages belong on the right and the agent's on the left, and
- * both used to be true only approximately: each row shrank to its content, so
- * the bubble's percentage width resolved against geometry that re-settled
- * with every streamed chunk, and the person's own message drifted while the
- * agent was answering. The cure is full-width rows — fixed ground the
- * alignment can stand on — and these tests pin exactly that, from the real
+ * The person's messages belong on the right and the agent's on the left, on
+ * full-width rows — fixed ground the alignment can stand on, whatever is
+ * streamed — and these tests pin exactly that, from the real
  * component rather than from a description of it.
  */
 

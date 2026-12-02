@@ -3,11 +3,9 @@
 
 """A transport switch keeps the agent, and so what it was given.
 
-``agent`` switches the agent's transport before its first turn. Unregistering
-the old transport purged the agent's stream state, and its spec's skills read
-"available" afterwards: every skill call was refused as "disabled by user
-selection" (worker-crawler on r1, 8 November 2026). Removing the agent still
-purges it.
+``agent`` switches the agent's transport before its first turn: unregistering
+the transport keeps the agent's stream state, so its spec's skills stay
+enabled. Removing the agent purges it.
 """
 
 from __future__ import annotations

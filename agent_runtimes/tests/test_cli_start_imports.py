@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The command groups register without pydantic_ai, Jupyter's server or jsonschema (21 November 2026).
+"""The command groups register without pydantic_ai, Jupyter's server or jsonschema.
 
 Every `datalayer` command registers every command group of this package
 before it runs, so what those modules import at their top every command

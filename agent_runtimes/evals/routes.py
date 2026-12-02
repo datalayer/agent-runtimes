@@ -60,13 +60,13 @@ class EvalReportResponse(BaseModel):
 
 
 @router.post(
-    "/agents/{agent_id}/evals/run",
+    "/runtime-agents/{agent_id}/evals/run",
     response_model=EvalReportResponse,
 )
 async def run_evals(agent_id: str, body: RunEvalsRequest) -> EvalReportResponse:
     """Trigger an evaluation run for the specified agent.
 
-    POST /api/v1/agents/{agent_id}/evals/run
+    POST /api/v1/runtime-agents/{agent_id}/evals/run
     """
     runner = EvalRunner(agent_id=agent_id)
 
@@ -97,13 +97,13 @@ async def run_evals(agent_id: str, body: RunEvalsRequest) -> EvalReportResponse:
 
 
 @router.get(
-    "/agents/{agent_id}/evals",
+    "/runtime-agents/{agent_id}/evals",
     response_model=list[EvalReportResponse],
 )
 async def list_evals(agent_id: str) -> list[EvalReportResponse]:
     """List past evaluation runs for an agent.
 
-    GET /api/v1/agents/{agent_id}/evals
+    GET /api/v1/runtime-agents/{agent_id}/evals
     """
     reports = [
         EvalReportResponse(**r)
@@ -114,13 +114,13 @@ async def list_evals(agent_id: str) -> list[EvalReportResponse]:
 
 
 @router.get(
-    "/agents/{agent_id}/evals/{eval_id}",
+    "/runtime-agents/{agent_id}/evals/{eval_id}",
     response_model=EvalReportResponse,
 )
 async def get_eval(agent_id: str, eval_id: str) -> EvalReportResponse:
     """Get a specific evaluation report.
 
-    GET /api/v1/agents/{agent_id}/evals/{eval_id}
+    GET /api/v1/runtime-agents/{agent_id}/evals/{eval_id}
     """
     report = _eval_reports.get(eval_id)
     if report is None or report["agent_id"] != agent_id:

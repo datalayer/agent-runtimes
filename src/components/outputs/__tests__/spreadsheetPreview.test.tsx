@@ -23,11 +23,11 @@ import {
   codeBlockRenderer,
 } from '../../../chat/messages/codeBlocks';
 import { OUTPUT_CATALOG } from '../../../specs/outputs';
-import { agentPlugins } from '../../../apps/presets';
+import { agentPlugins } from '../../../agents/presets';
 import {
   AgentOutputsXlsxPlugin,
   AGENT_OUTPUTS_XLSX_PLUGIN_NAME,
-} from '../../../apps/plugins/agent-outputs/xlsx';
+} from '../../../agents/plugins/agent-outputs/xlsx';
 import {
   SPREADSHEET_MEDIA_TYPE,
   parseXlsxBlock,
@@ -191,8 +191,8 @@ describe('Cells loads only when a workbook is drawn', () => {
     'components/outputs/spreadsheetOutput.ts',
     'components/outputs/SpreadsheetPreview.tsx',
     'components/outputs/index.ts',
-    'apps/plugins/agent-outputs/xlsx.ts',
-    'apps/plugins/spreadsheet/index.ts',
+    'agents/plugins/agent-outputs/xlsx.ts',
+    'agents/plugins/spreadsheet/index.ts',
   ])('%s imports no Cells', file => {
     const source = readFileSync(join(root, file), 'utf8');
     expect(source).not.toMatch(/from '@datalayer\/cells/);

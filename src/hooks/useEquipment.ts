@@ -4,17 +4,14 @@
  */
 
 /**
- * What an application's agent is equipped with, for its composer to list
- * (the user, 18 November 2026: "the application component should show in the
- * footer the model, mcp and skill selector — those selectors should indicate
- * all the available (enabled or disabled)").
+ * What an agent's base agent is equipped with, for its composer to list.
  *
  * Three lists, each of everything the agent declares, on or off, with why
  * one is off — by the names of the variables it needs, never a value:
  *
  * - its **MCP servers** and its **skills**, from the runtime's
- *   `GET /api/v1/apps/agents/{agent}/equipment` (`agent_runtimes.apps.equipment`),
- *   which every runtime that serves an application answers, the visitors'
+ *   `GET /api/v1/agents/agents/{agent}/equipment` (`agent_runtimes.agents.equipment`),
+ *   which every runtime that serves an agent answers, the visitors'
  *   and a deployment's included;
  * - its **models**, from the chat's own read, `GET /api/v1/configure/models`,
  *   which those runtimes answer too.
@@ -83,9 +80,9 @@ const base = (url: string): string => url.replace(/\/+$/, '');
 
 const bare = (id: string): string => id.split(':')[0];
 
-/** `GET /api/v1/apps/agents/{agent}/equipment`: answered wherever an application runs. */
+/** `GET /api/v1/agents/agents/{agent}/equipment`: answered wherever an agent runs. */
 export function equipmentUrl(agentServerUrl: string, agentId: string): string {
-  return `${base(agentServerUrl)}/api/v1/apps/agents/${encodeURIComponent(agentId)}/equipment`;
+  return `${base(agentServerUrl)}/api/v1/agents/agents/${encodeURIComponent(agentId)}/equipment`;
 }
 
 /** `GET /api/v1/configure/models` for an agent: a read every such runtime answers. */
@@ -256,7 +253,7 @@ export function useEquipment({
           if (!signal.aborted && payload) {
             const said = readEquipmentModels(payload, model);
             // A runtime that says none of them usable is not saying which
-            // the chat runs on (the visitors' runtime calls the model with
+            // the chat runs on (the Anonymous Shared Runtime calls the model with
             // each visitor's own token, and holds none itself): the spec's
             // list stays, said declared.
             setModels(

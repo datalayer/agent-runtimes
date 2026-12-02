@@ -53,10 +53,10 @@ if TYPE_CHECKING:  # pragma: no cover - for type checkers only
         setup_otel,
         uninstrument_agent_runtimes,
     )
-    from agent_runtimes.pap import (
-        PapAgentIdentitySummary,
-        PapCompanySummary,
-        PapPersonalAgentCapability,
+    from agent_runtimes.poppy import (
+        PoppyAgentIdentitySummary,
+        PoppyCompanySummary,
+        PoppyPersonalAgentCapability,
     )
     from agent_runtimes.routes.acp import router as acp_router
     from agent_runtimes.routes.health import router as health_router
@@ -93,9 +93,9 @@ _EXPORTS: Dict[str, str] = {
     "get_tracer": "agent_runtimes.otel",
     "get_meter": "agent_runtimes.otel",
     "create_otel_middleware": "agent_runtimes.otel",
-    "PapAgentIdentitySummary": "agent_runtimes.pap",
-    "PapCompanySummary": "agent_runtimes.pap",
-    "PapPersonalAgentCapability": "agent_runtimes.pap",
+    "PoppyAgentIdentitySummary": "agent_runtimes.poppy",
+    "PoppyCompanySummary": "agent_runtimes.poppy",
+    "PoppyPersonalAgentCapability": "agent_runtimes.poppy",
 }
 
 #: The name the router is exported under, where the module calls it `router`.
@@ -105,14 +105,10 @@ _ROUTER_ALIASES = {"acp_router", "health_router"}
 def __getattr__(name: str) -> Any:
     """Fetch an export the first time it is asked for.
 
-    Importing this package used to build the whole server: the FastAPI app,
-    every route, every transport. A consumer that wanted only
-    `agent_runtimes.client` — a client, over HTTP, to a service somewhere
-    else — paid for all of it, and failed outright when any optional extra
-    was absent. `ag-ui-protocol` is declared under the `ui` extra, so an
-    install without that extra could not import this package AT ALL, and what
-    the user was shown was "agent-runtimes package is required for
-    DatalayerSandbox" — a message about the wrong package entirely.
+    Importing this package builds nothing: a consumer that wants only
+    `agent_runtimes.client` pays for no server, route or transport, and an
+    install without an optional extra (`ag-ui-protocol` is under `ui`) still
+    imports it.
 
     Nothing is imported here. What is asked for is imported then, so a
     missing extra breaks exactly the name that needs it and nothing else.
@@ -153,9 +149,9 @@ def _jupyter_server_extension_points() -> List[Dict[str, Any]]:
 __all__ = [
     # Version
     "__version__",
-    "PapAgentIdentitySummary",
-    "PapCompanySummary",
-    "PapPersonalAgentCapability",
+    "PoppyAgentIdentitySummary",
+    "PoppyCompanySummary",
+    "PoppyPersonalAgentCapability",
     "create_app",
     "create_event",
     "list_events",

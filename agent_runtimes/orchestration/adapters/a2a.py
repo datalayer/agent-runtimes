@@ -534,12 +534,9 @@ class A2AWorkerAdapter(WorkerAdapter):
                 # after a restart (the "no lease beyond polling" rule),
                 # reused here because a dropped long-lived connection is
                 # that same situation, just discovered inside the same
-                # attempt instead of a later one. Found live, 2026-09-14: a
-                # worker genuinely working for minutes had its stream's
-                # connection closed by something between it and here well
-                # before it finished, and this step reported a fabricated
-                # `worker_unreachable` for what a `tasks/get` moments later
-                # would have shown was either still running or already done.
+                # attempt instead of a later one: a worker working for minutes
+                # may have its stream closed by something in between, and is
+                # not unreachable for it.
                 if seen.task_id and seen.state not in TERMINAL_STATES:
                     async for observation in self._reattach(
                         remote, execution, attempt, worker, seen.task_id
@@ -562,11 +559,9 @@ class A2AWorkerAdapter(WorkerAdapter):
                 LifecycleEvent.COMPLETE,
                 message=seen.state or "completed",
                 protocol_task_id=seen.task_id,
-                # The apps session a team seat worked in, on the
+                # The agent session a team seat worked in, on the
                 # completed status as on any other ending: kept on the run
-                # and handed the seat's next task (MH-P05). Found on r1, 22
-                # October 2026: a completed seat's attempt carried none, so
-                # the run had no seat session to swap, clone or export.
+                # and handed the seat's next task (MH-P05).
                 session_id=session_of_meta(seen.metadata),
                 # What the worker says the task spent, on its final status.
                 usage=spent_of(seen.metadata),
@@ -1093,7 +1088,7 @@ class A2AWorkerAdapter(WorkerAdapter):
         """
         state = seen.state or ""
         spent = spent_of(seen.metadata)
-        # The apps session a team seat worked in: the attempt's
+        # The agent session a team seat worked in: the attempt's
         # session, which the control plane keeps on the run and hands the
         # seat's next task (MH-P05).
         session = session_of_meta(seen.metadata)

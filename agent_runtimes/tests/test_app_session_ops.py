@@ -26,20 +26,24 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_runtimes.apps import AppHost, Application, sessions
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents import Agent, AgentspecHost, sessions
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.sessions import (
+    MemoryConversationStore,
+    forget_sessions,
+    new_sessions,
+)
+from agent_runtimes.utils.ulid import new_ulid
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
+
+#: The session's uid, a ULID, named as the fixture names it.
+SESSION = new_ulid()
 
 FIXTURE = Path(__file__).parent / "fixtures" / "app_session_ops.json"
 
 _ID = re.compile(r"\b[0-9a-f]{32}\b")
 _TIME = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+\+00:00$")
-
-
-async def _nothing(_body: Any = None) -> None:
-    return None
 
 
 def _stable(value: Any, ids: Dict[str, str]) -> Any:
@@ -49,6 +53,8 @@ def _stable(value: Any, ids: Dict[str, str]) -> Any:
     if isinstance(value, list):
         return [_stable(item, ids) for item in value]
     if isinstance(value, str):
+        if value == SESSION:
+            return "session-ru3"
         if _TIME.match(value):
             return "2026-10-12T00:00:00+00:00"
         return _ID.sub(
@@ -58,18 +64,18 @@ def _stable(value: Any, ids: Dict[str, str]) -> Any:
 
 
 async def _session_events() -> Dict[str, Any]:
-    application = Application(id="runs-desk", kind="chat", agent="chat-agent")
+    application = Agent(id="runs-desk", kind="chat", extends="chat-agent")
     app = application.spec
-    live = sessions.LiveSession(
-        uid="session-ru3",
+    new_sessions("runs-desk", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="runs-desk",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=_nothing),
+        uid=SESSION,
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     session = live.session
     queue = live._open_stream()
@@ -95,6 +101,8 @@ async def _session_events() -> Dict[str, Any]:
             if line.startswith("data:")
         )
     ui = [frame.model_dump(mode="json") for frame in sessions.UI_HUB.ops(live.uid)]
+    forget_sessions("runs-desk")
+    sessions.forget_sessions()
     return _stable({"run": run, "ui": ui}, {})
 
 
@@ -137,15 +145,3 @@ async def test_the_session_says_steps_elements_authors_and_windows_as_ops() -> N
     assert shown[0]["text"] == "tool step gen_query running"
     assert shown[1]["text"] == "tool step gen_query ended"
     assert shown[2]["data"]["where"] == "panel"
-
-
-def test_no_agent_step_element_message_or_window_name_is_left() -> None:
-    """The readers' and the producers' old names are gone."""
-    for name in (
-        "AGENT_MESSAGE",
-        "AGENT_STEP",
-        "AGENT_ELEMENT",
-        "AGENT_WINDOW",
-        "step_of",
-    ):
-        assert not hasattr(sessions, name), name

@@ -132,7 +132,7 @@ def test_the_traveller_and_terra_cards_order_and_complete_their_data():
 
 
 def test_the_trip_map_keeps_the_points_a_tool_returned_and_its_attribution():
-    # The user, 19 November 2026: the Traveller's options on a real map (Overture Maps).
+    # The Traveller's options on a real map (Overture Maps).
     shown = cards.show_trip_map(
         [
             {

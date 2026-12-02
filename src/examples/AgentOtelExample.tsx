@@ -44,9 +44,9 @@ import {
 import { useCoreStore } from '@datalayer/core';
 import { ThemedProvider } from './utils/themedProvider';
 import { AuthRequiredView } from './components';
-import { AgentEmbed } from '../apps';
+import { AgentEmbed } from '../agents';
 import { uniqueAgentId } from './utils/agentId';
-import { AgentOtelPlugin } from '../apps/plugins/agent-otel';
+import { AgentOtelPlugin } from '../agents/plugins/agent-otel';
 import { Protocol } from '../types';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 
@@ -256,9 +256,12 @@ const AgentOtelExampleInner: React.FC<{
   const handleAgentDisconnected = useCallback(async () => {
     if (connectedAgentId) {
       try {
-        await fetch(`${agentBaseUrl}/api/v1/agents/${connectedAgentId}`, {
-          method: 'DELETE',
-        });
+        await fetch(
+          `${agentBaseUrl}/api/v1/runtime-agents/${connectedAgentId}`,
+          {
+            method: 'DELETE',
+          },
+        );
       } catch (e) {
         console.warn('[AgentOtelExample] Failed to delete agent:', e);
       }

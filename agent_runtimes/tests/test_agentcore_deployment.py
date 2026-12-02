@@ -1,16 +1,15 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An AgentCore runtime that runs a deployment: its application, its sessions recorded.
+"""An AgentCore runtime that runs a deployment: its agent, its sessions recorded.
 
 The server in process, started as AgentCore starts it for a deployment
 (``AGENT_RUNTIMES_TARGET=agentcore``, ``AGENTCORE_DEPLOYMENT_UID``): the
 deployment's agent made at the first invocation from what ai-agents answers
-(`deployment_runtime_payload`), each invocation run through the application's session
+(`deployment_runtime_payload`), each invocation run through the agent's session
 routes, the session recorded under the deployment where it runs
-(``{kind: agentcore, arn}``), and resumed from its record on a new microVM —
-the person's earlier turns in context, whether they talk in AG-UI runs or in
-``{"prompt"}``s.
+(``{kind: agentcore, arn}``), the person's earlier turns in context, whether
+they talk in AG-UI runs or in ``{"prompt"}``s.
 """
 
 import os
@@ -24,8 +23,8 @@ from agent_runtimes.agentcore import contract
 from agent_runtimes.agentcore.contract import SESSION_HEADER
 from agent_runtimes.agentcore.exchange import PlatformTokens
 from agent_runtimes.agentcore.session_ids import session_uid_to_agentcore
-from agent_runtimes.apps import opening, plugins, principal, sessions
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.agents import opening, plugins, principal, sessions
+from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
@@ -34,13 +33,14 @@ from agent_runtimes.tests.test_app_sessions import (
     answer_of,
     events_of,
 )
+from agent_runtimes.utils.ulid import new_ulid
 
-#: The secrets the assistant's agent (cog-crawler) declares.
+#: The secrets the assistant's agent (crawler) declares.
 DECLARED = ("TAVILY_API_KEY", "GITHUB_TOKEN")
 
 ARN = "arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/chat_check-Ab12Cd34Ef"
 DEPLOYMENT = "dep-ac-1"
-UID = "0123456789abcdef0123456789abcdef"
+UID = new_ulid()
 SID = session_uid_to_agentcore(UID)
 
 
@@ -59,10 +59,9 @@ def deployed(
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AGENT_RUNTIMES_TARGET", "agentcore")
-    monkeypatch.setenv("AGENT_SPEC_ID", "cog-crawler")
+    monkeypatch.setenv("AGENT_SPEC_ID", "crawler")
     monkeypatch.setenv("AGENTCORE_DEPLOYMENT_UID", DEPLOYMENT)
     monkeypatch.setenv("AGENTCORE_RUNTIME_ARN", ARN)
-    monkeypatch.setenv("AGENT_RUNTIMES_SESSION_STORE", "record")
     monkeypatch.setattr(plugins, "PLATFORM", PluginPlatform())
     monkeypatch.setattr(routes, "VERIFIER", Verifier())
     monkeypatch.setattr(contract, "runtime_exchange", lambda: Exchange())
@@ -78,7 +77,7 @@ def deployed(
             "spec": ASSISTANT,
             "code": None,
             "version": 4,
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "organization_uid": "org-1",
         }
 
@@ -97,7 +96,9 @@ def deployed(
 
     async def make(server: Any, payload: Dict[str, Any], bearer: str) -> None:
         made.append({**payload, "bearer": bearer})
-        runtime.make(payload["name"], payload["app_spec"], payload["app_instance"])
+        runtime.make(
+            payload["name"], payload["agentspec"], payload["agentspec_instance"]
+        )
 
     contract.use_deployment_maker(make)
     contract.forget_deployment_agent()
@@ -114,26 +115,12 @@ def deployed(
         monkeypatch.delenv(name, raising=False)
     agent_secrets.use_secrets_reader(from_iam)
 
-    async def reader(uid: str, bearer: str) -> List[Dict[str, Any]]:
-        return [
-            {
-                **entry,
-                "app_uid": body["app_uid"],
-                "session_uid": body["session_uid"],
-                "opened_by": body.get("opened_by"),
-            }
-            for body in runtime.records
-            for entry in body["entries"]
-            if body["session_uid"] == uid
-        ]
-
-    sessions.use_record_reader(reader)
     yield runtime, made
     agent_secrets.use_secrets_reader(None)
     forget_given(DECLARED)
     for name in DECLARED:
         os.environ.pop(name, None)
-    from agent_runtimes.apps.record import keep_agent_recorder
+    from agent_runtimes.agents.record import keep_agent_recorder
     from agent_runtimes.routes import agents
     from agent_runtimes.routes.agui import unregister_agui_agent
 
@@ -142,7 +129,6 @@ def deployed(
         agents._agentspecs.pop(agent_id, None)
         keep_agent_recorder(agent_id, None)
     sessions.forget_sessions()
-    sessions.use_record_reader(None)
     principal.use_asker(None)
     principal.forget_principal_token(DEPLOYMENT)
     opening.use_opener(None)
@@ -190,12 +176,12 @@ def test_the_deployments_agent_is_made_at_the_first_invocation_and_its_session_r
         agentcore.post("/invocations", headers=as_("ada"), json=run_of(("user", "One")))
     )
     assert answer_of(first).startswith("Heard 1: One")
-    # Made once, as the keeper makes a kept deployment's, with the caller's token.
+    # Made once, as the keeper makes an always-on deployment's, with the caller's token.
     [payload] = made
     assert payload["bearer"] == "ada"
     assert payload["name"] == "notes-assistant"
-    assert payload["app_instance"] == {
-        "app_uid": "app-1",
+    assert payload["agentspec_instance"] == {
+        "agentspec_uid": "app-1",
         "deployment_uid": DEPLOYMENT,
         "version": 4,
         "organization_uid": "org-1",
@@ -228,29 +214,6 @@ def test_the_deployments_agent_is_made_at_the_first_invocation_and_its_session_r
     assert ends and all(e["invocation"]["target"] == "agentcore" for e in ends)
 
 
-def test_a_session_is_resumed_from_its_record_on_a_new_microvm(
-    deployed: Any, agentcore: TestClient
-) -> None:
-    runtime, made = deployed
-    for text in ("Remember PELICAN", "And this"):
-        said = agentcore.post("/invocations", headers=as_("ada"), json={"prompt": text})
-        assert said.json()["status"] == "success"
-    # A new microVM: nothing of the session or the agent held in this process.
-    sessions.forget_sessions()
-    contract.forget_held()
-    contract.forget_deployment_agent()
-    fourth = agentcore.post("/invocations", headers=as_("ada"), json={"prompt": "Four"})
-    assert fourth.json() == {"response": "Heard 3: Four", "status": "success"}
-    model = runtime.models["notes-assistant"]
-    assert model.prompts[-1] == "Four"
-    # The record says it resumed, where it runs now.
-    resumed = [e for e in runtime.entries("session") if e["payload"].get("resumed")]
-    assert len(resumed) == 1
-    assert resumed[0]["payload"]["runs_on"] == {"kind": "agentcore", "arn": ARN}
-    assert resumed[0]["payload"]["state"] == "open"
-    assert resumed[0]["payload"]["agent"] == "notes-assistant"
-
-
 def test_another_person_is_not_given_a_recorded_session(
     deployed: Any, agentcore: TestClient
 ) -> None:
@@ -258,9 +221,12 @@ def test_another_person_is_not_given_a_recorded_session(
     assert said.json()["status"] == "success"
     sessions.forget_sessions()
     contract.forget_held()
-    # Not told the session exists: run as a session of their own, nothing of ada's in it.
+    # Not given it: its uid is kept, and nothing of ada's is in the answer.
     other = agentcore.post("/invocations", headers=as_("bob"), json={"prompt": "Mine?"})
-    assert other.json() == {"response": "Heard 1: Mine?", "status": "success"}
+    assert other.status_code == 409
+    assert other.json()["detail"].endswith(
+        "is kept already: a new session is a new uid."
+    )
 
 
 def test_a_deployments_runtime_is_invoked_with_a_token(
@@ -273,22 +239,6 @@ def test_a_deployments_runtime_is_invoked_with_a_token(
     assert f"runs deployment {DEPLOYMENT}" in refused.json()["detail"]
 
 
-def test_a_deployments_runtime_refuses_to_keep_sessions_in_its_files(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A microVM's files go with it: the record store, or the runtime does not start."""
-    import asyncio
-
-    from fastapi import FastAPI
-
-    monkeypatch.setenv("AGENT_SPEC_ID", "cog-crawler")
-    monkeypatch.setenv("AGENTCORE_DEPLOYMENT_UID", DEPLOYMENT)
-    monkeypatch.setenv("AGENT_RUNTIMES_SESSION_STORE", "file")
-    with pytest.raises(RuntimeError) as refused:
-        asyncio.run(contract.configure_at_start(FastAPI(), "/api/v1"))
-    assert "DATALAYER_AI_AGENTS_URL" in str(refused.value)
-
-
 # --- the secrets the agent needs, read at IAM as the caller ------------------------------
 
 NEEDS_A_SECRET = {
@@ -296,15 +246,15 @@ NEEDS_A_SECRET = {
     "id": "scout",
     "name": "Scout",
     # Its github skill requires GITHUB_TOKEN (Tavily, which web-researcher names,
-    # is optional since agentspecs 0.1.24: it would start without it).
-    "agent": "skills-agent:0.0.1",
+    # is optional: it would start without it).
+    "extends": "skills-agent:0.0.1",
 }
 
 STARTS_WITHOUT_TAVILY = {
     **ASSISTANT,
     "id": "searcher",
     "name": "Searcher",
-    "agent": "web-researcher:0.0.1",
+    "extends": "web-researcher:0.0.1",
 }
 
 
@@ -325,7 +275,12 @@ def test_the_declared_secrets_are_read_as_the_caller_and_held_by_the_process(
     async def needs_github(
         deployment: str, version: Optional[int], bearer: Optional[str]
     ) -> Dict[str, Any]:
-        return {"spec": NEEDS_A_SECRET, "code": None, "version": 1, "app_uid": "app-2"}
+        return {
+            "spec": NEEDS_A_SECRET,
+            "code": None,
+            "version": 1,
+            "agentspec_uid": "app-2",
+        }
 
     monkeypatch.setattr(principal, "_read_from_ai_agents", needs_github)
     monkeypatch.delenv("OTHER_SECRET", raising=False)
@@ -357,7 +312,7 @@ def test_the_declared_secrets_are_read_as_the_caller_and_held_by_the_process(
 def test_an_agent_whose_tavily_is_optional_starts_without_the_key(
     monkeypatch: pytest.MonkeyPatch, deployed: Any, agentcore: TestClient
 ) -> None:
-    """web-researcher names Tavily optional (agentspecs 0.1.24): without the key it is
+    """web-researcher names Tavily optional: without the key it is
     not refused, and no key is given to the process."""
     from agent_runtimes.agentcore import secrets
 
@@ -373,7 +328,7 @@ def test_an_agent_whose_tavily_is_optional_starts_without_the_key(
             "spec": STARTS_WITHOUT_TAVILY,
             "code": None,
             "version": 1,
-            "app_uid": "app-4",
+            "agentspec_uid": "app-4",
         }
 
     monkeypatch.setattr(principal, "_read_from_ai_agents", searcher)
@@ -401,8 +356,8 @@ def test_an_agent_that_declares_no_secret_asks_iam_for_none(
     async def plain_chat(
         deployment: str, version: Optional[int], bearer: Optional[str]
     ) -> Dict[str, Any]:
-        spec = {**ASSISTANT, "id": "chat", "agent": "world-clock:0.0.1"}
-        return {"spec": spec, "code": None, "version": 1, "app_uid": "app-3"}
+        spec = {**ASSISTANT, "id": "chat", "extends": "world-clock:0.0.1"}
+        return {"spec": spec, "code": None, "version": 1, "agentspec_uid": "app-3"}
 
     monkeypatch.setattr(principal, "_read_from_ai_agents", plain_chat)
     secrets.use_secrets_reader(never)

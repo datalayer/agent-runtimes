@@ -26,13 +26,13 @@ from typing import Any, AsyncIterator, Dict, Iterator, List
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import external_turns
-from agent_runtimes.apps.callers import Caller
+from agent_runtimes.agents import external_turns
+from agent_runtimes.agents.callers import Caller
 from agent_runtimes.protocol_state import (
     SqliteProtocolStateStore,
     use_protocol_state_store,
 )
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.routes import agentspecs as routes
 from agent_runtimes.tests.test_app_host_sessions import (
     DEPLOYED,
     _start,
@@ -41,7 +41,14 @@ from agent_runtimes.tests.test_app_host_sessions import (
     remote,
     runtime,
 )
-from agent_runtimes.tests.test_app_sessions import ASSISTANT, Runtime, as_, events_of
+from agent_runtimes.tests.test_app_sessions import (
+    ASSISTANT,
+    Runtime,
+    S,
+    as_,
+    events_of,
+    uid,
+)
 
 __all__ = ["hosted", "remote", "runtime"]
 
@@ -85,7 +92,7 @@ def test_a_start_and_a_message_retried_after_a_restart_answer_the_original_turns
         )
     )
     keyed = {**as_(HOST), "Idempotency-Key": "k-durable"}
-    messages = "/api/v1/apps/sessions/slack-thread-0101/messages"
+    messages = f"{S()}/{uid('slack-thread-0101')}/messages"
     message = {"text": "And the costs?", "external_event_id": "Ev-durable-2"}
     said = _turn(events_of(remote.post(messages, headers=keyed, json=message)))
     assert len(model.prompts) == 2
@@ -250,7 +257,7 @@ def test_a_turn_running_in_a_killed_process_is_answered_failed_by_the_next(
     child = textwrap.dedent(
         f"""
         import asyncio, os, signal
-        from agent_runtimes.apps import external_turns
+        from agent_runtimes.agents import external_turns
 
         async def main():
             turn, _ = external_turns.claim(

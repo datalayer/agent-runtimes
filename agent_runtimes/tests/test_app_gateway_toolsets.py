@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's run reaches the Datalayer MCP gateway as the application.
+"""An agent's run reaches the Datalayer MCP gateway as the agent.
 
 A session's run goes through the agent's AG-UI app, which reached the gateway
-with the runtime's key: whatever its launcher may reach. An application's run
-reaches it with the application's token instead — a deployment's principal's,
+with the runtime's key: whatever its launcher may reach. An agent's run
+reaches it with the agent's token instead — a deployment's principal's,
 a Preview's narrowed to its granted Spaces — which the gateway holds to those
 Spaces. Any other agent's toolsets are left as they are.
 """
@@ -18,10 +18,10 @@ from typing import Any
 import httpx
 import pytest
 
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.principal import gateway_toolsets_of_the_run
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.principal import gateway_toolsets_of_the_run
 from agent_runtimes.mcp import datalayer_gateway
-from agent_runtimes.models.models import remember_app_instance
+from agent_runtimes.models.models import remember_agentspec_instance
 
 AGENT = "agent-r25"
 PREVIEW_TOKEN = "preview-token"
@@ -40,7 +40,7 @@ def seen(monkeypatch: Any) -> Any:
 
     monkeypatch.setattr(datalayer_gateway, "tracing_client", client)
     yield headers_seen
-    remember_app_instance(AGENT, None)
+    remember_agentspec_instance(AGENT, None)
     principal.forget_principal_token("dep-1")
 
 
@@ -57,7 +57,7 @@ async def test_an_agent_of_no_application_keeps_its_toolsets(seen: list) -> None
 async def test_a_previews_run_reaches_the_gateway_with_its_narrowed_token(
     seen: list,
 ) -> None:
-    remember_app_instance(AGENT, {"app_uid": "01APP"})
+    remember_agentspec_instance(AGENT, {"agentspec_uid": "01APP"})
     chart = SimpleNamespace(id="chart")
     toolsets = await gateway_toolsets_of_the_run(
         AGENT, [chart, SimpleNamespace(id="datalayer")], PREVIEW_TOKEN
@@ -70,7 +70,7 @@ async def test_a_previews_run_reaches_the_gateway_with_its_narrowed_token(
 async def test_a_preview_without_a_token_leaves_the_gateway_out(seen: list) -> None:
     # Nobody to reach it in the name of: never an empty Bearer (e0280f71), and
     # never the process's own server, with the runtime's key, in its place.
-    remember_app_instance(AGENT, {"app_uid": "01APP"})
+    remember_agentspec_instance(AGENT, {"agentspec_uid": "01APP"})
     chart = SimpleNamespace(id="chart")
     toolsets = await gateway_toolsets_of_the_run(
         AGENT, [chart, SimpleNamespace(id="datalayer")], None
@@ -81,7 +81,9 @@ async def test_a_preview_without_a_token_leaves_the_gateway_out(seen: list) -> N
 
 @pytest.mark.asyncio
 async def test_a_deployments_run_reaches_it_as_its_principal(seen: list) -> None:
-    remember_app_instance(AGENT, {"app_uid": "01APP", "deployment_uid": "dep-1"})
+    remember_agentspec_instance(
+        AGENT, {"agentspec_uid": "01APP", "deployment_uid": "dep-1"}
+    )
     principal.give_principal_token("dep-1", PRINCIPAL_TOKEN, expires_in=3600)
     await gateway_toolsets_of_the_run(
         AGENT, [SimpleNamespace(id="datalayer")], "openers-token"
@@ -111,7 +113,9 @@ async def test_a_deployments_ended_execution_is_renewed_with_the_runs_token(
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", Gateway)
     principal.use_asker(ask)
     try:
-        remember_app_instance(AGENT, {"app_uid": "01APP", "deployment_uid": "dep-1"})
+        remember_agentspec_instance(
+            AGENT, {"agentspec_uid": "01APP", "deployment_uid": "dep-1"}
+        )
         principal.give_principal_token("dep-1", PRINCIPAL_TOKEN, expires_in=3600)
         await gateway_toolsets_of_the_run(
             AGENT, [SimpleNamespace(id="datalayer")], "openers-token"
@@ -133,7 +137,7 @@ async def test_a_previews_token_is_never_renewed(seen: list, monkeypatch: Any) -
             made.append(kwargs)
 
     monkeypatch.setattr(datalayer_gateway, "DisplayMCPToolset", Gateway)
-    remember_app_instance(AGENT, {"app_uid": "01APP"})
+    remember_agentspec_instance(AGENT, {"agentspec_uid": "01APP"})
     await gateway_toolsets_of_the_run(
         AGENT, [SimpleNamespace(id="datalayer")], PREVIEW_TOKEN
     )

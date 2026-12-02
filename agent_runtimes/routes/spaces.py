@@ -297,7 +297,7 @@ async def save_file_to_space(
 ) -> dict[str, Any]:
     """Keep the request's body as a file in the runtime owner's Space."""
     # A skill's script on the pod's loopback, never a browser's page there.
-    from agent_runtimes.apps.callers import refuse_unless_a_skill
+    from agent_runtimes.agents.callers import refuse_unless_a_skill
 
     refuse_unless_a_skill(
         request, "Only the runtime's own pod keeps files in its owner's Space."

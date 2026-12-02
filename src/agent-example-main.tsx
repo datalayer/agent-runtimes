@@ -9,7 +9,7 @@
  * Owns the providers, as every entry point does — the workspace mounts none of
  * its own.
  *
- * @module apps-example-main
+ * @module agents-example-main
  */
 
 // `@jupyter-widgets` assigns to a bare `__webpack_public_path__` at module

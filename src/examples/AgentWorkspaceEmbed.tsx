@@ -41,7 +41,7 @@ import type { AgentWorkspaceExampleProps } from './AgentWorkspaceExample';
  * The workspace itself, split out of the host's bundle.
  *
  * The real one — plugins, views, chat, sandbox and all, exactly as the
- * examples app runs it. Reaching for it rather than rebuilding a smaller one
+ * examples agent runs it. Reaching for it rather than rebuilding a smaller one
  * for embedding is the whole point: a second implementation drifts from the
  * first by the following release.
  */

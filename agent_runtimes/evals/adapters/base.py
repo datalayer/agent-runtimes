@@ -195,7 +195,7 @@ class InferenceRoute(_Record):
 
     url: str
     token: str
-    #: The application and deployment the calls are metered under.
+    #: The agent and deployment the calls are metered under.
     headers: dict[str, str] = Field(default_factory=dict)
     #: Whether ai-inference answers Anthropic's Messages API on this deployment.
     anthropic: bool = False

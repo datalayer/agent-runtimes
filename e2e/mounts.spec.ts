@@ -7,13 +7,13 @@
  * The embed and the hosted page pass the same suite: one set of cases, two
  * mounts.
  *
- * The **hosted** mount is an application at its address on the landing,
- * `/apps/<slug>`, read by a visitor without an account. The **element**
- * mount is `<datalayer-app>` on a host page of another origin
+ * The **hosted** mount is an agent at its address on the landing,
+ * `/agents/<slug>`, read by a visitor without an account. The **element**
+ * mount is `<datalayer-agent>` on a host page of another origin
  * (`examples/embed-host/index.html`), its bundle fetched from the landing's
  * `/embed/`, or from `E2E_EMBED_URL`. Each runs the same four cases:
  *
- * 1. the page loads: the application's conversation is drawn, its prompt
+ * 1. the page loads: the agent's conversation is drawn, its prompt
  *    ready;
  * 2. a visitor's message is answered — one model request per mount, the
  *    answer kept for the next case;
@@ -22,7 +22,7 @@
  *    ai-agents' sentence, and nothing is asked of a model.
  *
  * What is not reachable — the landing's dev server, the rebuilt bundle, the
- * visitors' runtime, an address open to visitors — skips its cases with the
+ * anonymous shared runtime, an address open to visitors — skips its cases with the
  * sentence `global-setup.ts` wrote, and opens no browser for them.
  */
 
@@ -49,12 +49,12 @@ const probe = (name: string): string => process.env[name] ?? '';
 const notReachable = (...names: string[]): string =>
   names.map(probe).filter(Boolean).join(' ');
 
-/** A mount: where the application is, and how to find things on it. */
+/** A mount: where the agent is, and how to find things on it. */
 type Mount = {
   name: string;
   /** Why the whole mount is skipped, or `''`. */
   unreachable: string;
-  /** Open the application a visitor may talk to. */
+  /** Open the agent a visitor may talk to. */
   openAnswering: (page: Page) => Promise<void>;
   /** Why the answering cases are skipped, or `''`. */
   notAnswering: string;
@@ -75,11 +75,11 @@ const MOUNTS: Mount[] = [
     name: 'the hosted page',
     unreachable: notReachable(PROBES.landing),
     openAnswering: page =>
-      page.goto(`${landingUrl()}/apps/${address()}`).then(() => undefined),
+      page.goto(`${landingUrl()}/agents/${address()}`).then(() => undefined),
     notAnswering: notReachable(PROBES.address, PROBES.visitors),
     openRefused: page =>
       page
-        .goto(`${landingUrl()}/apps/${refusedAddress()}`)
+        .goto(`${landingUrl()}/agents/${refusedAddress()}`)
         .then(() => undefined),
     notRefusing: notReachable(PROBES.refused),
     prompt: page => page.locator('[contenteditable="true"]').first(),
@@ -89,9 +89,9 @@ const MOUNTS: Mount[] = [
   {
     name: 'the element on a host page',
     unreachable: notReachable(PROBES.bundle, PROBES.hostPage),
-    // The same application as the hosted page when an address is named
+    // The same agent as the hosted page when an address is named
     // (an `at:` address's agent, made as the element opens);
-    // else an example the visitors' runtime keeps warm.
+    // else an example the anonymous shared runtime keeps warm.
     openAnswering: page =>
       page
         .goto(hostPage({ app: address() || exampleId() }))
@@ -103,17 +103,17 @@ const MOUNTS: Mount[] = [
       page.goto(hostPage({ app: refusedAddress() })).then(() => undefined),
     notRefusing: notReachable(PROBES.refused),
     prompt: page =>
-      page.locator('datalayer-app [contenteditable="true"]').first(),
+      page.locator('datalayer-agent [contenteditable="true"]').first(),
     answers: page =>
-      page.locator('datalayer-app [data-chat-message="assistant"]'),
-    said: page => page.locator('datalayer-app .datalayer-app-said'),
+      page.locator('datalayer-agent [data-chat-message="assistant"]'),
+    said: page => page.locator('datalayer-agent .datalayer-agent-said'),
   },
 ];
 
 /** The host page, told what to embed and where Datalayer is. */
 function hostPage(query: Record<string, string>): string {
   const params = new URLSearchParams({
-    embed: `${embedUrl()}/datalayer-app.js`,
+    embed: `${embedUrl()}/datalayer-agent.js`,
     origin: landingUrl(),
     api: apiUrl(),
     mode: 'inline',
@@ -149,7 +149,7 @@ for (const mount of MOUNTS) {
         // Nothing refused in place of the conversation (where nothing is
         // said at all, there is nothing to read).
         await expect(
-          mount.said(page).filter({ hasText: 'datalayer-app:' }),
+          mount.said(page).filter({ hasText: 'datalayer-agent:' }),
         ).toHaveCount(0);
       });
 

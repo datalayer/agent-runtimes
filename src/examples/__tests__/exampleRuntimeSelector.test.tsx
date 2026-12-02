@@ -4,8 +4,7 @@
  */
 
 /**
- * Every example shows where it runs, and is the example it says it is (the
- * user, 22 November 2026): the runtime selector — Browser, Local, Jupyter,
+ * Every example shows where it runs, and is the example it says it is: the runtime selector — Browser, Local, Jupyter,
  * Datalayer — is the shared header's, on every registered example, a target
  * an example cannot run on disabled with why; each example key loads a module
  * of its own, and a load that lands after another was asked never mounts.
@@ -78,12 +77,12 @@ describe('the runtime selector, on every example', () => {
     }
   });
 
-  it('is what the Agent examples and the Agent Application run on', () => {
+  it('is what the Agent examples and the Agent Agent run on', () => {
     for (const file of [
       'AgentWorkspaceExample.tsx',
       'AgentShellExample.tsx',
       'AgentComputerExample.tsx',
-      'AgentApplicationExample.tsx',
+      'AgentUiExample.tsx',
     ]) {
       expect(source(file), file).toContain(
         'useRuntimeTargetStore(state => state.target)',
@@ -107,12 +106,12 @@ describe('each example is the one it says', () => {
     }
   });
 
-  it('says the Agent Application’s words in the Agent Application only', () => {
+  it('says the Agent Agent’s words in the Agent Agent only', () => {
     const files = readdirSync(examplesDir).filter(file => /\.tsx?$/.test(file));
     const saying = files.filter(file =>
       source(file).includes('Added by this page'),
     );
-    expect(saying).toEqual(['AgentApplicationExample.tsx']);
+    expect(saying).toEqual(['AgentUiExample.tsx']);
   });
 
   it('never mounts a load that lands after another was asked', () => {

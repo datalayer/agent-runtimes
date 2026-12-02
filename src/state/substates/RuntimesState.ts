@@ -254,7 +254,7 @@ const kernelsPoll = new Poll({
   name: '@datalayer/jupyter-kernels:KernelsManager#kernels',
   // Only for somebody signed in: the list is the person's, asked with their
   // token. A runtimes URL alone (it always has one) polled for a visitor
-  // signed out too, a 401 each minute on a public page (14 November 2026).
+  // signed out too, a 401 each minute on a public page.
   standby: () => (iamStore.getState().token ? 'when-hidden' : true),
 });
 

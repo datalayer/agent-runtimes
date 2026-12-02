@@ -14,7 +14,7 @@ sources and showing each beside the conversation (``cl.Text``,
 
 Here: ``session.ask(FileQuestion(...), timeout=180)`` asked again on
 ``AskTimeout``; ``session.send`` then ``message.update``; ``run_sync`` for
-the split; a ``retrieval`` step; the application's agent, which keeps the
+the split; a ``retrieval`` step; the agent it extends, which keeps the
 conversation from turn to turn itself, so a follow-up is understood with no
 memory to wire; the passages shown in the side panel (``session.show(...,
 where="panel")``), changed in place at each answer. The retriever is words in
@@ -26,8 +26,8 @@ developer's, in Chainlit's example as here.
 import re
 from typing import List
 
-from agent_runtimes.apps import (
-    Application,
+from agent_runtimes.agents import (
+    Agent,
     AskTimeout,
     FileQuestion,
     Session,
@@ -37,12 +37,12 @@ from agent_runtimes.apps import (
 
 AGENT = "blank:0.0.1"
 
-app = Application(
+app = Agent(
     id="conversational-qa",
     name="Conversational QA",
-    agent=AGENT,
+    extends=AGENT,
     description="Answers questions about a text file, follow-ups included, citing its passages.",
-    instructions=(
+    system_prompt_append=(
         "Answer only from the passages you are given and from the conversation so "
         "far. When they do not hold the answer, say so; never guess."
     ),

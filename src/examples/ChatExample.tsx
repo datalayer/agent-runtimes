@@ -20,7 +20,7 @@
  * `useExampleAgentProtocol` rather than in the notebook-shaped hook it started
  * out in.
  *
- * Backend: POST /api/v1/agents  →  /api/v1/ag-ui/{agentId}/
+ * Backend: POST /api/v1/runtime-agents  →  /api/v1/ag-ui/{agentId}/
  */
 
 import React, { useMemo } from 'react';

@@ -4,10 +4,7 @@
  */
 
 /**
- * The chat header is a primer-addons `Toolbar` (the user, 15 November 2026:
- * "the chat header is actually a primer addons toolbar and elements are added
- * on that toolbar — make sure the ui plugins inject (add) elements on that
- * toolbar"): the chat's controls, each UI plugin's header chrome and the
+ * The chat header is a primer-addons `Toolbar`: the chat's controls, each UI plugin's header chrome and the
  * host's actions are its items, and what does not fit moves into "…".
  */
 
@@ -17,7 +14,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { ThemeProvider } from '@primer/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../apps/agentUiPlugins', () => ({
+vi.mock('../../agents/agentUiPlugins', () => ({
   AGENT_UI_PLUGINS: {
     'x-budget': {
       Chrome: () => <span data-testid="chip-x-budget">12 / 50 posts</span>,

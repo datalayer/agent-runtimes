@@ -6,9 +6,8 @@ No token in the server's log.
 
 A browser cannot set a header on a websocket, so the page sends its token in
 the query string — ``/api/v1/configure/sandbox/ws?agent_id=…&token=eyJ…`` —
-and uvicorn logged that path whole, the user's JWT with it (r1, 8 November
-2026): in its access log for a request, in ``uvicorn.error`` for a websocket
-it accepted or refused. A filter on both loggers withholds the value of every
+and uvicorn logs that path whole: in its access log for a request, in
+``uvicorn.error`` for a websocket it accepted or refused. A filter on both loggers withholds the value of every
 credential in a query string before the line is written.
 """
 

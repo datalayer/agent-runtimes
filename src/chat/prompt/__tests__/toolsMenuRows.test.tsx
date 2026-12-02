@@ -4,8 +4,8 @@
  */
 
 /**
- * The tools menu's frontend tools, each with its mark on its name's line
- * (the user, 15 November 2026): the mark is the row's leading visual, never
+ * The tools menu's frontend tools, each with its mark on its name's line:
+ * the mark is the row's leading visual, never
  * drawn inside the label above the name.
  */
 
@@ -53,7 +53,7 @@ describe('the tools menu’s frontend tools', () => {
     expect(leading?.contains(label)).toBe(false);
   });
 
-  it('says what each does under its name, clamped, the whole on hover (24 November 2026)', () => {
+  it('says what each does under its name, clamped, the whole on hover', () => {
     const description = 'Shows a notice to the person, in their page.';
     render(
       <ThemeProvider>
@@ -80,7 +80,7 @@ describe('the tools menu’s frontend tools', () => {
         '..',
         '..',
         '..',
-        'apps',
+        'agents',
         'plugins',
         'chat',
         'ChatView.tsx',

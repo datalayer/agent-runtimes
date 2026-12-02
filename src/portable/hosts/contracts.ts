@@ -30,7 +30,7 @@ export const DELIVERY_HEADER = 'X-Datalayer-Delivery';
 export const DELIVERY_KEY_HEADER = 'X-Datalayer-Delivery-Key';
 export const DELIVERY_KEY_PATTERN = /^ai-agents-host-deliveries-v\d+$/;
 /**
- * The end of the platform's HS256 window (31 December 2026, 00:00 UTC):
+ * The end of the platform's HS256 window:
  * from then on a push without a `key` is refused, and ai-agents holds such a
  * registration's pushes in the outbox until its host registers again.
  */
@@ -57,7 +57,7 @@ export const bindSchema = z.object({
 export const LINK_PAGE_PATH = '/hosts/link';
 
 /**
- * `GET /apps/hosts/self`: the installation with its allowed deployments.
+ * `GET /agents/hosts/self`: the installation with its allowed deployments.
  * `channels`, `direct_only` and `paused` are the installation's channel
  * policy and pause.
  */
@@ -71,7 +71,7 @@ export const selfSchema = z.object({
         z
           .object({
             uid: z.string().min(1),
-            app_name: z.string().optional(),
+            agentspec_name: z.string().optional(),
             always_on: z.boolean().optional(),
           })
           .loose(),
@@ -104,7 +104,7 @@ export const selfSchema = z.object({
     .loose(),
 });
 
-/** `POST /apps/hosts/handoffs`: a one-use code that opens one session or approval. */
+/** `POST /agents/hosts/handoffs`: a one-use code that opens one session or approval. */
 export const handoffSchema = z.object({
   code: z.string().startsWith('dlho_'),
   expires_in: z.number().int().nonnegative(),
@@ -158,8 +158,8 @@ export const exchangeSchema = z.object({
   host_uid: z.string().min(1),
   deployment: z.object({
     uid: z.string().min(1),
-    app_uid: z.string(),
-    app_name: z.string(),
+    agentspec_uid: z.string(),
+    agentspec_name: z.string(),
     version: z.number().int(),
   }),
   session_api: z.object({ url: z.url(), agent: z.string() }),

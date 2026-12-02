@@ -29,8 +29,8 @@ import { useOptionalReactorPlatform } from '@datalayer/reactor/react';
 import {
   AgentUiPlatformContext,
   PlatformDisplay,
-} from '../../apps/toolCards/kit';
-import { ToolResultsContext } from '../../apps/toolCards/toolResults';
+} from '../../agents/toolCards/kit';
+import { ToolResultsContext } from '../../agents/toolCards/toolResults';
 import {
   resolveToolResult,
   type Display,
@@ -90,17 +90,6 @@ const NO_SUBSCRIPTION = () => () => {};
 const NotebookToolSurfaces = lazy(() => import('./NotebookToolSurfaces'));
 
 // ---------------------------------------------------------------------------
-// Tool Approval Config (kept for backward compat — no longer used for REST)
-// ---------------------------------------------------------------------------
-
-export interface ToolApprovalConfig {
-  /** Base API URL for the agent runtime (e.g., `http://localhost:8765/api/v1`). */
-  apiBaseUrl: string;
-  /** Auth token for API calls */
-  authToken?: string;
-}
-
-// ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
 
@@ -154,13 +143,6 @@ export interface ChatMessageListProps {
    * Called when the user responds to an 'executing' tool.
    */
   onRespond: (toolCallId: string, result: unknown) => Promise<void>;
-  /**
-   * Approval config for built-in tool approval support.
-   * When provided, the default tool call rendering detects `pending_approval`
-   * results and shows approve/deny buttons that call the agent-runtimes
-   * approval API.
-   */
-  approvalConfig?: ToolApprovalConfig;
   /**
    * Whether each turn closes with a `TurnFooter` — the quiet accounting row
    * (`ctx · turn ▲▼`) with copy/remove actions once the turn is over.
@@ -265,6 +247,28 @@ type SubagentAvatarConfig = Required<
     | 'assistantAvatarBg'
   >
 >;
+
+/** A message with no words and nothing else to show: no text, and no part but empty text. */
+export function isEmptyMessage(message: ChatMessage): boolean {
+  // Still being written, or carrying something of its own to show: never empty.
+  if (
+    message.live ||
+    message.displays?.length ||
+    message.toolCalls?.length ||
+    message.toolChips?.length ||
+    message.activityType
+  ) {
+    return false;
+  }
+  if (typeof message.content === 'string') {
+    return message.content.trim() === '';
+  }
+  const parts = (message.content ?? []) as Array<{
+    type: string;
+    text?: string;
+  }>;
+  return parts.every(part => part.type === 'text' && !(part.text ?? '').trim());
+}
 
 const SUBAGENT_AVATAR_CONFIG: SubagentAvatarConfig = {
   userAvatar: <PersonIcon size={14} />,
@@ -583,7 +587,6 @@ function DefaultToolCallRenderer({
   density,
 }: {
   item: ToolCallMessage;
-  approvalConfig?: ToolApprovalConfig;
   onRespond: RespondCallback;
   mcpServers?: readonly MarkedMcpServer[];
   density?: ChatDensity;
@@ -797,7 +800,6 @@ export function ChatMessageList({
   emptyContent,
   messagesEndRef,
   onRespond,
-  approvalConfig,
   showTurnFooters = false,
   agentUsage,
   onRemoveItems,
@@ -814,10 +816,10 @@ export function ChatMessageList({
    * platform's revision, so a plugin enabled later redraws the transcript.
    */
   // A `Chat` given its agent's own UI plugins draws from their platform
-  // (`apps/agentUiPlugins`); every other chat from the page's reactor.
+  // (`agents/agentUiPlugins`); every other chat from the page's reactor.
   const agentUiPlatform = useContext(AgentUiPlatformContext);
   // The calls answered, for the agent's UI in the chat's chrome to read
-  // (`apps/toolCards/toolResults`): the header chips say only what came back.
+  // (`agents/toolCards/toolResults`): the header chips say only what came back.
   const toolResults = useContext(ToolResultsContext);
   // A conversation started over (it held messages, it holds none): what its
   // calls said is forgotten, so the title bar starts over with it.
@@ -961,7 +963,6 @@ export function ChatMessageList({
       const row = (
         <DefaultToolCallRenderer
           item={item}
-          approvalConfig={approvalConfig}
           onRespond={createRespondCallback(item.toolCallId)}
           mcpServers={mcpServers}
           density={density}
@@ -1100,6 +1101,15 @@ export function ChatMessageList({
       );
     }
 
+    /*
+     * An answer that says nothing, between two steps: no bubble. A model
+     * opens a text message before its next tool call and writes nothing in
+     * it. The last item is kept: an empty one there is an answer arriving.
+     */
+    if (!isUser && index < displayItems.length - 1 && isEmptyMessage(message)) {
+      return null;
+    }
+
     // Optionally hide assistant messages that follow a rendered tool call
     if (!isUser && hideMessagesAfterToolUI && hasRenderedToolCall) {
       const messageText = getMessageText(message);
@@ -1179,12 +1189,8 @@ export function ChatMessageList({
           /*
                   Full width, always.
 
-                  This row used to shrink to its content under the column's
-                  alignment, so the bubble's `maxWidth: '85%'` resolved
-                  against a parent whose width was itself the content's —
-                  circular geometry that re-settled with every streamed
-                  chunk, and the person's own message drifted leftward while
-                  the agent was answering. A full-width row is fixed ground:
+                  A full-width row is fixed ground for the bubble's
+                  `maxWidth: '85%'`, whatever is streamed:
                   `row-reverse` pins the person's bubble to the right edge,
                   `row` pins the agent's to the left, and 85% means 85% of
                   the column whatever is being generated below.

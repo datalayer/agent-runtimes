@@ -74,8 +74,7 @@ export type PromptStack = {
    * What stays usable while the band is disabled, at its trailing end:
    * never dimmed, never inert. For a status that explains why the region
    * is closed and offers the way out — a visitor's limited preview, whose
-   * turns are spent: its refusal and *Sign in* must still be reached
-   * (Copilot's review of #146, the user, 20 November 2026). Only the
+   * turns are spent: its refusal and *Sign in* must still be reached. Only the
    * band's `content` is dimmed and made inert.
    */
   live?: ReactNode;
@@ -130,7 +129,7 @@ export type PromptStack = {
    * clearance (`--assistant-clearance`), so that the character is never
    * drawn over the band's controls and never takes their clicks. For a band
    * that runs to the page's right edge, as the composer's session controls
-   * do on an application's page.
+   * do on an agent's page.
    */
   clearsAssistant?: boolean;
 };
@@ -195,7 +194,7 @@ export function PromptStacks({
             // With something live, the band wraps: where the two do not fit
             // side by side (a narrow chat beside a panel), the live part goes
             // to a line of its own rather than under the content (the model's
-            // name drawn over *Limited preview*, 20 November 2026).
+            // name drawn over *Limited preview*).
             flexWrap={
               stack.live && stack.layout !== 'block' ? 'wrap' : undefined
             }

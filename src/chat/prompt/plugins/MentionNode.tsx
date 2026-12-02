@@ -6,17 +6,10 @@
 /**
  * An `@agent` in the prompt, as one thing.
  *
- * It used to be plain text — `@Notebook Compactor` typed straight into the
- * paragraph — which reads correctly and edits badly. A name with a space in it
- * is several words to a text editor: backspace takes off "Compactor" and
- * leaves "@Notebook", which is a mention of somebody who does not exist, and
- * arrow keys walk through the middle of it. Whatever a person does to half a
- * mention, the model still receives it as an address.
- *
- * A `DecoratorNode` makes it atomic: selected in one, moved in one, deleted in
- * one. `getTextContent` still returns `@Name`, so the string handed to the
- * agent is exactly what it was before — the change is to editing, not to the
- * message.
+ * Plain text would edit badly: a name with a space in it is several words to
+ * a text editor, and backspace would leave half a mention. A
+ * `DecoratorNode` makes it atomic: selected in one, moved in one, deleted in
+ * one. `getTextContent` returns `@Name`, the string handed to the agent.
  *
  * @module chat/prompt/plugins/MentionNode
  */

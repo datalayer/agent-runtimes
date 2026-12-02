@@ -17,6 +17,7 @@
  */
 
 import { z } from 'zod';
+import { sessionsPathOf } from '../addresses';
 
 import { AgUiFrames, type AgUiEvent } from '../agui';
 import type { SemanticEvent } from '../semantic';
@@ -174,7 +175,7 @@ export class HostKeyCredentials<P> implements HostCredentials<P> {
     visitor?: boolean;
   }): Promise<HostExchange> {
     const response = await this.fetchImplementation(
-      `${this.apiUrl}/api/ai-agents/v1/apps/hosts/self/token`,
+      `${this.apiUrl}/api/ai-agents/v1/agents/hosts/self/token`,
       {
         body: JSON.stringify({
           deployment_uid: input.deploymentUid,
@@ -253,7 +254,7 @@ export class DevelopmentCredentials<P> implements HostCredentials<P> {
 
   async forTurn(request: HostTurnRequest<P>): Promise<HostSession> {
     const response = await this.fetchImplementation(
-      `${this.apiUrl}/api/ai-agents/v1/apps/deployments/${encodeURIComponent(request.applicationId)}`,
+      `${this.apiUrl}/api/ai-agents/v1/agents/deployments/${encodeURIComponent(request.applicationId)}`,
       { headers: { authorization: `Bearer ${this.token}` } },
     );
     if (!response.ok) {
@@ -265,7 +266,12 @@ export class DevelopmentCredentials<P> implements HostCredentials<P> {
     }
     const body = (await response.json()) as {
       deployment?: {
-        always_on_record?: { agent_id?: string; url?: string; why?: string };
+        always_on_record?: {
+          agent_id?: string;
+          agent_uid?: string;
+          url?: string;
+          why?: string;
+        };
       };
     };
     const alwaysOn = body.deployment?.always_on_record;
@@ -280,12 +286,19 @@ export class DevelopmentCredentials<P> implements HostCredentials<P> {
         'The deployment',
       );
     }
+    if (!alwaysOn.agent_uid) {
+      throw new HostRefusedError(
+        409,
+        "The deployment's always-on record names no agent uid: its sessions cannot be addressed.",
+        'The deployment',
+      );
+    }
     return {
       accessToken: this.token,
       agent: alwaysOn.agent_id,
       bindable: false,
       deploymentUid: request.applicationId,
-      sessionApiUrl: `${alwaysOn.url.replace(/\/+$/, '')}/api/v1/apps/sessions`,
+      sessionApiUrl: `${alwaysOn.url.replace(/\/+$/, '')}${sessionsPathOf(alwaysOn.agent_uid)}`,
     };
   }
 }
@@ -302,15 +315,17 @@ export interface StarterSource<K> {
   ): Promise<readonly Starter[]>;
 }
 
-/** What `GET /api/v1/apps/current` answers that a host reads: the application's starters. */
+/** What `GET /api/v1/agents/current` answers that a host reads: the agent's suggestions. */
 const currentAppSchema = z.object({
-  starters: z.array(z.object({ label: z.string(), message: z.string() })),
+  suggestions: z.array(
+    z.object({ summary: z.string().optional(), text: z.string() }),
+  ),
 });
 
 /**
  * An application's starters, read from its runtime as the
  * linked person: the host credential exchange (no place: what is suggested
- * is private to them), then `GET /api/v1/apps/current` beside the session
+ * is private to them), then `GET /api/v1/agents/current` beside the session
  * API it answers. A runtime that does not answer starters is refused.
  */
 export class HostStarters<K, P> implements StarterSource<K> {
@@ -337,13 +352,16 @@ export class HostStarters<K, P> implements StarterSource<K> {
     });
     const sessions = exchanged.session_api.url.replace(/\/+$/, '');
     assertTrustedStreamUrl(this.apiUrl, sessions);
-    if (!sessions.endsWith('/api/v1/apps/sessions')) {
+    // An agent's sessions, under its ULID: `…/api/v1/agents/<AGENT_ULID>/sessions`.
+    const agentSessions =
+      /\/api\/v1\/agents\/[0-9A-HJKMNP-TV-Z]{26}\/sessions$/i;
+    if (!agentSessions.test(sessions)) {
       throw new Error(
         "Datalayer answered a session API that is not an application runtime's.",
       );
     }
     const response = await this.fetchImplementation(
-      `${sessions.slice(0, -'/sessions'.length)}/current`,
+      sessions.replace(agentSessions, '/api/v1/agents/current'),
       { headers: { authorization: `Bearer ${exchanged.access_token}` } },
     );
     if (!response.ok) {
@@ -353,7 +371,13 @@ export class HostStarters<K, P> implements StarterSource<K> {
         'The application did not say what it suggests asking',
       );
     }
-    return currentAppSchema.parse(await response.json()).starters;
+    // Each suggestion as a host offers it: its short label, and what it sends.
+    return currentAppSchema
+      .parse(await response.json())
+      .suggestions.map(said => ({
+        label: said.summary || said.text,
+        message: said.text,
+      }));
   }
 }
 
@@ -541,7 +565,7 @@ export class HttpAgentClient<P> implements AgentClient<P>, SessionBinder<P> {
     hostKey: string,
   ): Promise<void> {
     const response = await this.fetchImplementation(
-      `${this.apiUrl}/api/ai-agents/v1/apps/hosts/sessions/${encodeURIComponent(sessionId)}`,
+      `${this.apiUrl}/api/ai-agents/v1/agents/hosts/sessions/${encodeURIComponent(sessionId)}`,
       {
         // Handed back with every delivery: the thread, and the host user the
         // host token speaks for, whom an approval waits on.

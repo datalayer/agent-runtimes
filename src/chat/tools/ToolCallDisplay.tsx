@@ -28,6 +28,10 @@ import type {
   DisplayToolCallStatus,
 } from '../../types';
 import { SpecMark, hasMark, type Marks } from '../marks';
+import { poppyToolOf } from './poppy';
+
+export { poppyToolOf } from './poppy';
+import { ToolResultView } from './ToolResultView';
 import { useChatWords } from '../ChatLanguage';
 import type { ChatWords } from '../words';
 
@@ -47,7 +51,7 @@ export interface ToolCallDisplayProps {
   result?: unknown;
   /** Current status */
   status: DisplayToolCallStatus;
-  /** Error message if failed (backwards compatible) */
+  /** Error message if failed */
   error?: string;
   /** Rich execution result with detailed error information */
   executionResult?: ExecutionResult;
@@ -163,12 +167,39 @@ function getStatusDisplay(
  * Format tool name for display (convert snake_case to Title Case)
  */
 function formatToolName(name: string): string {
+  const poppy = poppyToolOf(name);
+  if (poppy) {
+    return `Poppy ${titled(poppy.action)}${poppy.company ? ` · ${titled(poppy.company)}` : ''}`;
+  }
+  return titled(name);
+}
+
+function titled(name: string): string {
   return name
     .replace(/_/g, ' ')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .split(' ')
     .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
+}
+
+/** What a Poppy tool's company answered: its `body`, from `{status, body}` or its JSON. */
+export function poppyBodyOf(result: unknown): Record<string, unknown> | null {
+  let value = result;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const body = (value as Record<string, unknown>).body;
+  return body && typeof body === 'object'
+    ? (body as Record<string, unknown>)
+    : (value as Record<string, unknown>);
 }
 
 /**
@@ -388,6 +419,17 @@ export function ToolCallDisplay({
           </Text>
         )}
       </Box>
+
+      {/* What every tool answered, drawn without opening the row: its JSON in the row, opened. */}
+      {status === 'complete' && result !== undefined && !error ? (
+        <Box
+          px={compact ? 1 : 2}
+          data-tool-result-view=""
+          {...(poppyToolOf(toolName) ? { 'data-poppy-result': '' } : {})}
+        >
+          <ToolResultView toolName={toolName} result={result} />
+        </Box>
+      ) : null}
 
       {/* Expanded content */}
       {isExpanded && (
@@ -635,7 +677,7 @@ export function ToolCallDisplay({
             </Box>
           )}
 
-          {/* Generic Error section (fallback for backwards compatibility) */}
+          {/* Generic Error section: an error with no execution, code or exit detail */}
           {status === 'error' &&
             effectiveError &&
             !effectiveExecutionError &&

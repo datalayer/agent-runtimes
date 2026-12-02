@@ -36,7 +36,7 @@ import {
 import { SceneTranscript } from '../SceneTranscript';
 import { SceneView } from '../SceneView';
 import type { A2ATeamConnection } from '../a2aTeamFlow';
-import type { RecordEntry } from '../../../apps/apps/records';
+import type { RecordEntry } from '../../../agents/agents/records';
 
 const ODOO: A2ATeamConnection = {
   id: 'odoo-accounting',
@@ -486,7 +486,7 @@ describe('SceneTranscript and SceneView', () => {
     );
     const said = container.querySelectorAll('[data-transcript-line="said"]');
     expect(said).toHaveLength(1);
-    // Not its markdown run into one line (2026-10-10).
+    // Not its markdown run into one line.
     expect(said[0].querySelector('table')).not.toBeNull();
     expect(said[0].querySelectorAll('tbody tr')).toHaveLength(2);
     expect(said[0].textContent).toContain('2 open invoices');

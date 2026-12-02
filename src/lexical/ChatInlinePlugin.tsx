@@ -10,8 +10,7 @@
  * an AI action (via the toolbar's AI dropdown or sparkle button). It provides
  * AI-powered text manipulation features like improve, summarize, translate, etc.
  *
- * IMPORTANT: This plugin no longer renders its own formatting toolbar.
- * Instead, AI actions are registered as `extraItems` in the
+ * This plugin renders no formatting toolbar of its own: AI actions are registered as `extraItems` in the
  * `FloatingTextFormatToolbarPlugin` via the `useChatInlineToolbarItems` hook.
  *
  * Usage:

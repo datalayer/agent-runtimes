@@ -5,7 +5,7 @@
 
 /**
  * What the floating assistant acts out: the presence of the
- * application — paused among them, when its owner paused it — and
+ * agent — paused among them, when its owner paused it — and
  * three moments of its own — greeting when it
  * arrives, speaking while an answer streams in, goodbye when it is sent away.
  *
@@ -25,7 +25,7 @@ export type AssistantState =
   | 'speaking'
   | 'goodbye';
 
-/** What a character is doing, beyond what the application is doing. */
+/** What a character is doing, beyond what the agent is doing. */
 export interface AssistantMoment {
   /** It has just appeared, and says hello once. */
   arriving?: boolean;
@@ -41,9 +41,9 @@ export interface AssistantMoment {
 }
 
 /**
- * The state to act, from the application's presence and the moment.
+ * The state to act, from the agent's presence and the moment.
  *
- * Leaving wins, being short; then paused — a paused application neither
+ * Leaving wins, being short; then paused — a paused agent neither
  * greets nor speaks, it dozes; then arriving; then waiting for the person,
  * which must never be missed; then speaking over thinking, since words
  * arriving are what the person watches — and while its voice is heard, even

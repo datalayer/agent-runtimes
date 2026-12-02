@@ -4,7 +4,7 @@
  */
 
 /**
- * A team of applications over A2A, drawn and run in a page.
+ * A team of agents over A2A, drawn and run in a page.
  *
  * Not re-exported by `components/index.ts`: it brings React Flow, which a
  * page that shows no team should not load. Import it from here.

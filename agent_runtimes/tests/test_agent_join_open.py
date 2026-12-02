@@ -3,7 +3,7 @@
 
 """An open session is joined where it runs, not resumed on a new runtime.
 
-Picked on the start screen or named by `agent --resume <uid>`: open on a
+Picked on the start screen or named by `agent --resume <address>`: open on a
 runtime on Datalayer that still runs, it is joined there — no environment
 asked, nothing launched, left running when the prompt ends. Its runtime
 gone, it is resumed as a paused one. Where a terminal cannot join it (a run
@@ -31,20 +31,20 @@ from agent_runtimes.agent.picker import why_not
 
 def _open(**fields: Any) -> Paused:
     given: dict[str, Any] = {
-        "uid": "01M78A",
-        "kind": "application",
-        "agent": "worker-steward-aws",
+        "uid": "01M78A0000000000000000000A",
+        "agent_uid": "01M78A0000000000000000000B",
+        "kind": "agent",
+        "agent": "steward-aws",
         "title": "Cost check",
         "where": ON_DATALAYER,
-        "store": "record",
         "started_at": "2026-11-12T15:30:13Z",
-        "app_uid": "01M785Z6PVBDHXQ53EZ8QPAJX6",
-        "app_name": "Cost check",
+        "agentspec_uid": "01M785Z6PVBDHXQ53EZ8QPAJX6",
+        "agentspec_name": "Cost check",
         "deployment_uid": "dep-1",
         "state": "open",
         "runs_on": "runtime",
         "runs_on_id": "pool-runtime-7",
-        "address": "https://datalayer.ai/apps/cost-check?thread=01M78A",
+        "address": "https://datalayer.ai/agents/cost-check?thread=01M78A0000000000000000000A",
     }
     given.update(fields)
     return Paused(**given)
@@ -66,7 +66,7 @@ def test_open_on_a_runtime_that_is_gone_is_resumed_as_a_paused_one() -> None:
 
 def test_paused_and_this_machines_are_not_joined() -> None:
     assert joined_runtime(_open(state="paused"), _never) == ""
-    assert joined_runtime(_open(where=ON_THIS_MACHINE, store="file"), _never) == ""
+    assert joined_runtime(_open(where=ON_THIS_MACHINE), _never) == ""
     assert joined_runtime(_open(runs_on_id="local"), _never) == ""
 
 
@@ -76,8 +76,9 @@ def test_a_run_in_agentcore_and_a_running_team_run_are_said_in_a_sentence() -> N
             _open(runs_on="agentcore", runs_on_id="arn:aws:bedrock-agentcore:…"), _never
         )
     assert str(agentcore.value) == (
-        "Session 01M78A is running now in AgentCore, where a terminal cannot join a run: "
-        "open it at https://datalayer.ai/apps/cost-check?thread=01M78A. "
+        "Session 01M78A0000000000000000000B:01M78A0000000000000000000A is running now in "
+        "AgentCore, where a terminal cannot join a run: open it at "
+        "https://datalayer.ai/agents/cost-check?thread=01M78A0000000000000000000A. "
         "Once its run ends it is paused, and resumed from here."
     )
     with pytest.raises(RunsElsewhere) as seat:
@@ -92,18 +93,18 @@ def test_a_run_in_agentcore_and_a_running_team_run_are_said_in_a_sentence() -> N
     assert "`agent-teams sessions show exec_400b`" in str(seat.value)
 
 
-def test_the_record_says_where_it_runs() -> None:
+def test_the_operator_says_where_it_runs() -> None:
     [row] = paused_of(
         [
             {
-                "uid": "s-1",
+                "uid": "01M78A0000000000000000000C",
                 "state": "open",
-                "app_uid": "agent:chat-agent",
+                "agentspec_uid": "agent:chat-agent",
                 "agent": "chat-agent",
                 "runs_on": {"kind": "agentcore", "arn": "arn:aws:x"},
             }
         ],
-        "record",
+        ON_DATALAYER,
         {},
         {},
         ("open",),
@@ -116,21 +117,21 @@ def test_somebody_elses_open_session_is_refused_in_a_sentence() -> None:
     [row] = paused_of(
         [
             {
-                "uid": "s-2",
+                "uid": "01M78A0000000000000000000D",
                 "state": "open",
-                "app_uid": "app-9",
+                "agentspec_uid": "app-9",
                 "deployment_uid": "dep-of-somebody-else",
-                "agent": "cog-crawler",
+                "agent": "crawler",
                 "runs_on": {"kind": "runtime", "uid": "theirs"},
             }
         ],
-        "record",
+        ON_DATALAYER,
         {},
         {},
         ("open",),
     )
     assert why_not("resume", row) == (
-        "Session s-2 is a session of somebody else's deployment: a terminal starts a "
+        "Session 01M78A0000000000000000000D is a session of somebody else's deployment: a terminal starts a "
         "runtime for a deployment of its owner's only."
     )
 
@@ -155,7 +156,7 @@ def _joined() -> launch.CloudLaunch:
         runtime_name="pool-runtime-7",
         environment="ai-agents-env",
         minutes=20,
-        ingress="https://r1.example/pool-runtime-7",
+        ingress="https://run1.example/pool-runtime-7",
         relay=_Relay(),  # type: ignore[arg-type]
         client=_Client(),
         jupyter_token="t",
@@ -182,18 +183,18 @@ def test_an_applications_open_session_is_joined_with_no_launch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from agent_runtimes.chat import tux
-    from agent_runtimes.commands import apps
+    from agent_runtimes.commands import agentspecs as apps
 
     joined = _joined()
     monkeypatch.setattr(
         apps,
         "resumed_application",
-        lambda app_uid: (
+        lambda agentspec_uid: (
             {
                 "id": "decide",
                 "name": "Decide",
                 "kind": "chat",
-                "agent": "chat-agent",
+                "extends": "chat-agent",
             },
             "",
         ),
@@ -220,10 +221,10 @@ def test_an_applications_open_session_is_joined_with_no_launch(
 
     monkeypatch.setattr(tux, "run_tux", run_tux)
     monkeypatch.setattr(launch, "interactive", lambda: True)
-    apps.resume_application_session(
-        "decide", "01M78A", cloud=True, runtime="pool-runtime-7"
+    apps.resume_agent_session(
+        "decide", "01M78A0000000000000000000A", cloud=True, runtime="pool-runtime-7"
     )
-    assert ran and ran[0][2:] == ("01M78A", "pool-runtime-7")
+    assert ran and ran[0][2:] == ("01M78A0000000000000000000A", "pool-runtime-7")
     assert joined.relay.stopped
 
 

@@ -125,15 +125,15 @@ def test_agent_connect_to_a_datalayer_runtime_goes_back_as_runtime_does(
         uid,
         "ai-agents-env",
         10,
-        f"https://r1.datalayer.run/jupyter/server/ai-agents-pool/{uid}",
+        f"https://run1.datalayer.run/jupyter/server/ai-agents-pool/{uid}",
         launch.Relay(target="http://127.0.0.1:1", token=PERSON_TOKEN),
         FakeDatalayer(),
         JUPYTER_TOKEN,
     )
-    # What `agent` prints for a kept runtime names it.
+    # What `agent` prints for an always-on runtime names it.
     printed = launch.build_url(kept)
     assert printed == (
-        f"https://r1.datalayer.run/agent-runtimes/ai-agents-pool/{uid}"
+        f"https://run1.datalayer.run/agent-runtimes/ai-agents-pool/{uid}"
         "/api/v1/ag-ui/default/"
     )
     assert launch.runtime_of_url(printed) == uid
@@ -151,7 +151,7 @@ def test_agent_connect_to_a_datalayer_runtime_goes_back_as_runtime_does(
 
     # The runtime's Jupyter server, as the browser reaches it.
     assert kept.jupyter_url == (
-        f"https://r1.datalayer.run/jupyter/server/ai-agents-pool/{uid}"
+        f"https://run1.datalayer.run/jupyter/server/ai-agents-pool/{uid}"
         f"?token={JUPYTER_TOKEN}"
     )
 

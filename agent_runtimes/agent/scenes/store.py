@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Dict
 from urllib.parse import quote
 
-from agent_runtimes.apps.deployments import Deployments, DeployRefused
+from agent_runtimes.agents.deployments import Deployments, DeployRefused
 
 #: The item type a scene is kept under (`SCENE_ITEM_TYPE`).
 SCENE_ITEM_TYPE = "scene"
@@ -41,7 +41,7 @@ class SceneItem:
 #: The keys agentspecs spells with an underscore, as the Studio's item spells
 #: them (`sceneYaml.ts`'s `TEXT_KEYS`): the item holds the Studio's
 #: `SceneSpec`, and `sceneOfStored` reads it without respelling, so a
-#: `talks_to` kept as written was read as no link at all (seen 2026-10-10).
+#: `talks_to` kept as written was read as no link at all.
 STUDIO_KEYS: Dict[str, str] = {
     "runs_in": "runsIn",
     "talks_to": "talksTo",

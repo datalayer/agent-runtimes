@@ -94,7 +94,7 @@ def session(
     app = FastAPI()
     app.include_router(configure_route.router, prefix="/api/v1")
 
-    @app.get("/api/v1/agents/{agent_id}")
+    @app.get("/api/v1/runtime-agents/{agent_id}")
     async def agent(agent_id: str) -> dict[str, Any]:
         """Say an agent's decisions as the runtime's agent route does."""
         return {"id": agent_id, "decisions": decisions_info(agent_decisions(agent_id))}
@@ -111,7 +111,7 @@ def session(
         "AsyncClient",
         lambda *args, **kwargs: REAL_CLIENT(transport=_Routed(app, seen), **kwargs),
     )
-    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+    monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
     give_inference_token("the-runtime-token")
     tux = SimpleNamespace(
         console=Console(file=io.StringIO(), width=300),
@@ -178,7 +178,7 @@ def test_jev_is_asked_through_the_runtime_with_its_token(
     assert "is_it_urgent: yes (0.93 that it holds)" in said
     assert "which_team: Billing (confidence 1.00)" in said
     [asked] = seen
-    assert str(asked.url) == "https://r1.example/api/ai-inference/v1/decisions"
+    assert str(asked.url) == "https://run1.example/api/ai-inference/v1/decisions"
     assert asked.headers["Authorization"] == "Bearer the-runtime-token"
     body = json.loads(asked.content)
     assert body["model"] == "cloudflare:wrk/typesafe/jev"
@@ -208,7 +208,7 @@ def test_for_an_agent_whose_spec_names_no_decisions_it_says_so_and_how_to_add_th
     tux.agent_id = PLAIN
     sentence = (
         "The agent plain-agent does not decide: its spec names no decisions. "
-        "To give it the capability, add `decisions: jev:0.0.1` to its agentspec."
+        "To give it the capability, add `decider: jev:0.0.1` to its agentspec."
     )
     assert _run(tux, f'"{TICKET}" --yes-no "Is it urgent?"') == sentence
     tux.console = Console(file=io.StringIO(), width=300)
@@ -243,7 +243,7 @@ def test_the_route_refuses_an_agent_without_decisions_in_its_own_sentence(
         "refusal": (
             "Nothing was decided: the agent plain-agent does not decide, its spec "
             "names no decisions. To give it the capability, add "
-            "`decisions: jev:0.0.1` to its agentspec."
+            "`decider: jev:0.0.1` to its agentspec."
         )
     }
     assert asyncio.run(ask("nobody")) == {
@@ -313,34 +313,3 @@ def test_with_nothing_typed_it_shows_how(
     assert '/decisions "<text>" --yes-no "<question>"' in said
     assert "For example: /decisions" in said
     assert seen == []
-
-
-def test_an_older_runtime_is_said_to_be_older(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A runtime without the route answers 404: the command says so, with versions."""
-    older = FastAPI()
-
-    @older.get("/api/v1/runtime/status")
-    async def status() -> dict[str, str]:
-        """Answer as an older runtime does."""
-        return {"version": "1.3.32"}
-
-    monkeypatch.setattr(
-        httpx,
-        "AsyncClient",
-        lambda *args, **kwargs: REAL_CLIENT(
-            transport=httpx.ASGITransport(app=older), **kwargs
-        ),
-    )
-    tux = SimpleNamespace(
-        console=Console(file=io.StringIO(), width=300),
-        server_url="http://runtime",
-        where=None,
-    )
-    said = _run(tux, f'"{TICKET}" --yes-no "Is it urgent?"')
-
-    assert (
-        "This runtime (agent-runtimes 1.3.32) does not say decisions (/decisions): "
-        "it is older than this agent" in said
-    )

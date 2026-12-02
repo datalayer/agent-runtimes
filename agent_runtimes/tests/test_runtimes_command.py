@@ -1,0 +1,697 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""`agent runtimes …` drives an agent's runtime on Datalayer without a prompt:
+create, ls, get, say, pause, resume, terminate — each against a fake
+Runtimes (the Operator's records, their phase advancing as they are read)
+and a fake runtime (its agents listing and its session API, streaming AG-UI).
+"""
+
+from __future__ import annotations
+
+import json
+from collections import deque
+from types import SimpleNamespace
+from typing import Any, Deque, Dict, Iterator, List, Optional
+
+import httpx
+import pytest
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse, PlainTextResponse
+from starlette.routing import Route
+from starlette.testclient import TestClient
+from typer.testing import CliRunner
+
+from agent_runtimes.agent import cloud_sessions
+from agent_runtimes.commands import runtimes as command
+from agent_runtimes.utils.ulid import new_ulid
+
+runner = CliRunner()
+
+TOKEN = "the-token"
+AGENT = new_ulid()
+OTHER_AGENT = new_ulid()
+RUNTIME = new_ulid()
+PAUSED = new_ulid()
+#: The fake runtime's ingress: a plain host, so its routes are at its root.
+INGRESS = "http://runtime.test"
+
+
+def _record(uid: str, phase: str, **more: Any) -> Dict[str, Any]:
+    return {
+        "uid": uid,
+        "runtime_name": uid,
+        "given_name": more.pop("given_name", "shopper"),
+        "environment": {"name": "ai-agents-env", "title": "AI Agents"},
+        "ingress": INGRESS if phase == "running" else "",
+        "token": "never-printed",
+        "kind": "agent",
+        "agent_spec_id": "chat-agent",
+        "phase": phase,
+        "agents": [],
+        "sessions": 0,
+        "pause": {},
+        "expired_at": "",
+        **more,
+    }
+
+
+class FakeRuntimes:
+    """Runtimes' records, each read advancing its phase along what was queued."""
+
+    def __init__(self, records: Dict[str, Dict[str, Any]]) -> None:
+        self.records = records
+        self.steps: Dict[str, Deque[Dict[str, Any]]] = {}
+        self.paused: List[tuple] = []
+        self.resumed: List[tuple] = []
+        self.stopped: List[str] = []
+
+    def will(self, uid: str, *steps: Dict[str, Any]) -> None:
+        """What the record says at each of the next reads."""
+        self.steps[uid] = deque(steps)
+
+    def _now(self, uid: str) -> Dict[str, Any]:
+        queued = self.steps.get(uid)
+        if queued:
+            self.records[uid].update(queued.popleft())
+            record = self.records[uid]
+            record["ingress"] = INGRESS if record["phase"] == "running" else ""
+        return dict(self.records[uid])
+
+    def list(self) -> Dict[str, Any]:
+        return {"success": True, "runtimes": [self._now(uid) for uid in self.records]}
+
+    def get(self, uid: str) -> Dict[str, Any]:
+        if uid not in self.records:
+            return {
+                "success": False,
+                "message": "Failed to get runtime: HTTP 404 - Not found",
+            }
+        return {"success": True, "runtime": self._now(uid)}
+
+    def pause(self, uid: str, **body: Any) -> Dict[str, Any]:
+        self.paused.append((uid, body))
+        return {
+            "success": True,
+            "message": "Pausing.",
+            "runtime_uid": uid,
+            "phase": "pausing",
+        }
+
+    def resume(self, uid: str, **body: Any) -> Dict[str, Any]:
+        self.resumed.append((uid, body))
+        return {
+            "success": True,
+            "message": "Resuming.",
+            "runtime_uid": uid,
+            "phase": "resuming",
+        }
+
+    def stop(self, uid: str) -> Dict[str, Any]:
+        if uid not in self.records:
+            return {
+                "success": False,
+                "message": "Failed to stop runtime: HTTP 404 - Not found",
+            }
+        self.stopped.append(uid)
+        return {"success": True, "message": "Runtime stopped successfully."}
+
+
+class FakeDatalayer:
+    """The `AgentClient` the commands reach: its Runtimes API and `create_runtime`."""
+
+    def __init__(self, runtimes: FakeRuntimes) -> None:
+        self.runtimes = runtimes
+        self.created: List[Dict[str, Any]] = []
+
+    def _get_api_key(self) -> str:
+        return TOKEN
+
+    def create_runtime(self, **asked: Any) -> Any:
+        self.created.append(asked)
+        uid = new_ulid()
+        self.runtimes.records[uid] = _record(
+            uid,
+            "pending",
+            given_name=asked.get("name") or f"runtime-{uid[-4:]}",
+            agent_spec_id=asked["agent_spec_id"],
+            environment={"name": asked["environment"], "title": None},
+        )
+        return SimpleNamespace(
+            uid=uid,
+            runtime_name=uid,
+            name=asked.get("name") or f"runtime-{uid[-4:]}",
+            environment=asked["environment"],
+            ingress="",
+            jupyter_token="never-printed",
+            expired_at="",
+        )
+
+
+def _sse(events: List[Dict[str, Any]]) -> PlainTextResponse:
+    body = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+    return PlainTextResponse(body, media_type="text/event-stream")
+
+
+def _turn(uid: str, agent_uid: str, text: str) -> List[Dict[str, Any]]:
+    events: List[Dict[str, Any]] = [
+        {
+            "type": "CUSTOM",
+            "name": "agent.session",
+            "value": {"uid": uid, "address": f"{agent_uid}:{uid}", "state": "open"},
+        },
+        {"type": "RUN_STARTED", "threadId": uid, "runId": "r"},
+    ]
+    if text == "fail":
+        events.append({"type": "RUN_ERROR", "message": "model down"})
+        return events
+    events += [
+        {"type": "TEXT_MESSAGE_START", "messageId": "m", "role": "assistant"},
+        {"type": "TEXT_MESSAGE_CONTENT", "messageId": "m", "delta": f"Heard: {text}"},
+        {"type": "TEXT_MESSAGE_END", "messageId": "m"},
+        {"type": "RUN_FINISHED", "threadId": uid, "runId": "r"},
+    ]
+    return events
+
+
+class FakeRuntime:
+    """A runtime's own routes: its agents with their ULIDs, and each agent's
+    session API — an opener opens a session, a message is its next turn.
+    """
+
+    def __init__(self, agents: Optional[List[Dict[str, Any]]] = None) -> None:
+        self.agents = agents or [
+            {
+                "id": "default",
+                "agent_uid": AGENT,
+                "agent_spec_id": "chat-agent",
+                "transport": "ag-ui",
+            }
+        ]
+        self.sessions: Dict[str, List[str]] = {}
+        self.asked: List[tuple] = []
+
+    def _signed(self, request: Request) -> Optional[JSONResponse]:
+        if request.headers.get("authorization") != f"Bearer {TOKEN}":
+            return JSONResponse({"detail": "Who are you?"}, status_code=401)
+        return None
+
+    async def list_agents(self, request: Request) -> Any:
+        return self._signed(request) or JSONResponse({"agents": self.agents})
+
+    async def open_session(self, request: Request) -> Any:
+        refused = self._signed(request)
+        if refused:
+            return refused
+        body = await request.json()
+        agent_uid = request.path_params["agent_uid"]
+        uid = new_ulid()
+        self.sessions[uid] = [body.get("opener", "")]
+        self.asked.append(("open", agent_uid, body))
+        return _sse(_turn(uid, agent_uid, body.get("opener", "")))
+
+    async def message(self, request: Request) -> Any:
+        refused = self._signed(request)
+        if refused:
+            return refused
+        uid = request.path_params["session_uid"]
+        if uid not in self.sessions:
+            return JSONResponse(
+                {"detail": f"No session {uid} is held here."}, status_code=404
+            )
+        body = await request.json()
+        self.sessions[uid].append(body["text"])
+        self.asked.append(
+            ("message", request.path_params["agent_uid"], uid, body["text"])
+        )
+        return _sse(_turn(uid, request.path_params["agent_uid"], body["text"]))
+
+    def app(self) -> Starlette:
+        return Starlette(
+            routes=[
+                Route("/api/v1/runtime-agents", self.list_agents),
+                Route(
+                    "/api/v1/agents/{agent_uid}/sessions",
+                    self.open_session,
+                    methods=["POST"],
+                ),
+                Route(
+                    "/api/v1/agents/{agent_uid}/sessions/{session_uid}/messages",
+                    self.message,
+                    methods=["POST"],
+                ),
+            ]
+        )
+
+
+@pytest.fixture()
+def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[str, Any]]:
+    runtimes = FakeRuntimes(
+        {
+            RUNTIME: _record(RUNTIME, "running", sessions=2),
+            PAUSED: _record(
+                PAUSED,
+                "paused",
+                given_name="analyst",
+                agent_spec_id="data-analyst",
+                agents=[
+                    {
+                        "agentUid": OTHER_AGENT,
+                        "agentSpecId": "data-analyst",
+                        "id": "default",
+                    }
+                ],
+                sessions=1,
+                pause={
+                    "mode": "light",
+                    "by": "ada",
+                    "at": 1794470400,
+                    "why": "the night",
+                },
+            ),
+        }
+    )
+    datalayer = FakeDatalayer(runtimes)
+    runtime = FakeRuntime()
+    monkeypatch.setattr(command, "_sleep", lambda seconds: None)
+    monkeypatch.delenv("DATALAYER_RUNTIMES_URL", raising=False)
+    command.use_clients(datalayer=datalayer, runtime=TestClient(runtime.app()))
+    try:
+        yield {"datalayer": datalayer, "runtimes": runtimes, "runtime": runtime}
+    finally:
+        command.use_clients(None, None)
+        cloud_sessions.use_operator_transport(None)
+
+
+def _json_of(result: Any) -> Any:
+    return json.loads(result.stdout)
+
+
+# --- ls and get ----------------------------------------------------------------------------------
+
+
+def test_ls_says_phase_kind_agentspec_and_sessions(fakes: Dict[str, Any]) -> None:
+    result = runner.invoke(command.app, ["ls"])
+    assert result.exit_code == 0, result.output
+    assert "running" in result.stdout and "paused" in result.stdout
+    assert "chat-agent" in result.stdout and "data-analyst" in result.stdout
+    assert "never-printed" not in result.output
+    as_json = _json_of(runner.invoke(command.app, ["ls", "--json"]))
+    rows = {row["uid"]: row for row in as_json["runtimes"]}
+    assert rows[RUNTIME]["phase"] == "running" and rows[RUNTIME]["sessions"] == 2
+    assert rows[PAUSED] == {
+        "uid": PAUSED,
+        "name": "analyst",
+        "phase": "paused",
+        "kind": "agent",
+        "agent_spec_id": "data-analyst",
+        "environment": "ai-agents-env",
+        "sessions": 1,
+        "agents": [
+            {"agent_uid": OTHER_AGENT, "agent_spec_id": "data-analyst", "id": "default"}
+        ],
+        "expired_at": "",
+    }
+
+
+def test_get_shows_the_agents_the_sessions_count_and_your_sessions(
+    fakes: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session_uid = new_ulid()
+
+    def operator(request: httpx.Request) -> httpx.Response:
+        assert request.headers["authorization"] == f"Bearer {TOKEN}"
+        assert request.url.path == "/api/runtimes/v1/sessions"
+        return httpx.Response(
+            200,
+            json={
+                "sessions": [
+                    {
+                        "session_uid": session_uid,
+                        "agent_uid": OTHER_AGENT,
+                        "state": "paused",
+                        "title": "The night's books",
+                        "turns": 4,
+                        "runtime_uid": PAUSED,
+                        "runs": {"kind": "agent", "agentSpecId": "data-analyst"},
+                        "last_activity_at": 1794470400,
+                    },
+                    {
+                        "session_uid": new_ulid(),
+                        "agent_uid": AGENT,
+                        "state": "open",
+                        "turns": 1,
+                        "placement": {"engine": "datalayer", "runtimeUid": RUNTIME},
+                        "runs": {"kind": "agent", "agentSpecId": "chat-agent"},
+                        "last_activity_at": 1794470500,
+                    },
+                ]
+            },
+        )
+
+    monkeypatch.setenv("DATALAYER_RUNTIMES_URL", "http://runtimes.test")
+    cloud_sessions.use_operator_transport(httpx.MockTransport(operator))
+    result = runner.invoke(command.app, ["get", PAUSED])
+    assert result.exit_code == 0, result.output
+    assert f"agent        {OTHER_AGENT}  data-analyst  as default" in result.stdout
+    assert "sessions     1 on the runtime" in result.stdout
+    assert (
+        f"{OTHER_AGENT}:{session_uid}  paused  4 turns  — The night's books"
+        in result.stdout
+    )
+    assert (
+        "pause        mode light, by ada, at 1794470400, why the night" in result.stdout
+    )
+    assert "never-printed" not in result.output
+    as_json = _json_of(runner.invoke(command.app, ["get", PAUSED, "--json"]))
+    assert [s["address"] for s in as_json["your_sessions"]] == [
+        f"{OTHER_AGENT}:{session_uid}"
+    ]
+    assert as_json["pause"]["why"] == "the night" and as_json["sessions"] == 1
+
+
+def test_get_without_a_uid_or_of_a_stranger_is_a_sentence(
+    fakes: Dict[str, Any],
+) -> None:
+    missing = runner.invoke(command.app, ["get"])
+    assert missing.exit_code == 1 and "Name the runtime" in missing.output
+    unknown = runner.invoke(command.app, ["get", "01NOBODY"])
+    assert (
+        unknown.exit_code == 1
+        and "Runtime 01NOBODY could not be read" in unknown.output
+    )
+
+
+# --- create --------------------------------------------------------------------------------------
+
+
+def test_create_asks_nothing_and_answers_the_uid_and_phase(
+    fakes: Dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "agent_runtimes.agent.launch.default_agentspec", lambda: "chat-agent"
+    )
+    result = runner.invoke(command.app, ["create", "--json"])
+    assert result.exit_code == 0, result.output
+    asked = fakes["datalayer"].created[0]
+    assert (
+        asked["environment"],
+        asked["time_reservation"],
+        asked["agent_spec_id"],
+    ) == (
+        "ai-agents-env",
+        30,
+        "chat-agent",
+    )
+    answered = _json_of(result)
+    assert answered["phase"] == "pending" and answered["agent_spec_id"] == "chat-agent"
+    assert answered["uid"] in fakes["runtimes"].records and answered["agent_uid"] == ""
+    assert "your default agentspec" in result.stderr
+    named = runner.invoke(
+        command.app,
+        ["create", "-a", "shopper", "--name", "Shop", "-e", "my-env", "-m", "5"],
+    )
+    assert named.exit_code == 0, named.output
+    asked = fakes["datalayer"].created[1]
+    assert (
+        asked["name"],
+        asked["environment"],
+        asked["time_reservation"],
+        asked["agent_spec_id"],
+    ) == (
+        "Shop",
+        "my-env",
+        5,
+        "shopper",
+    )
+    assert "runs shopper on my-env, reserved 5 min." in named.stdout
+
+
+def test_create_wait_polls_until_running_and_names_the_agent(
+    fakes: Dict[str, Any],
+) -> None:
+    datalayer: FakeDatalayer = fakes["datalayer"]
+    runtimes: FakeRuntimes = fakes["runtimes"]
+    made = datalayer.create_runtime
+
+    def create_then_queue(**asked: Any) -> Any:
+        created = made(**asked)
+        runtimes.will(
+            created.uid,
+            {"phase": "pending"},
+            {"phase": "starting"},
+            {"phase": "running"},
+        )
+        return created
+
+    datalayer.create_runtime = create_then_queue  # type: ignore[method-assign]
+    result = runner.invoke(
+        command.app, ["create", "-a", "chat-agent", "--wait", "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    answered = _json_of(result)
+    assert answered["phase"] == "running" and answered["agent_uid"] == AGENT
+    uid = answered["uid"]
+    assert [
+        line for line in result.stderr.splitlines() if line.startswith("Runtime")
+    ] == [
+        f"Runtime {uid} is pending.",
+        f"Runtime {uid} is starting.",
+        f"Runtime {uid} is running.",
+    ]
+
+
+def test_create_refused_by_datalayer_is_a_sentence(fakes: Dict[str, Any]) -> None:
+    def refuse(**asked: Any) -> Any:
+        raise RuntimeError("Runtime creation failed (environment='x'): no credits")
+
+    fakes["datalayer"].create_runtime = refuse
+    result = runner.invoke(command.app, ["create", "-a", "chat-agent"])
+    assert result.exit_code == 1
+    assert "Datalayer refused the runtime: Runtime creation failed" in result.output
+
+
+# --- pause and resume ----------------------------------------------------------------------------
+
+
+def test_pause_wait_goes_pausing_then_paused(fakes: Dict[str, Any]) -> None:
+    runtimes: FakeRuntimes = fakes["runtimes"]
+    runtimes.will(
+        RUNTIME, {"phase": "pausing"}, {"phase": "pausing"}, {"phase": "paused"}
+    )
+    result = runner.invoke(command.app, ["pause", RUNTIME, "--wait"])
+    assert result.exit_code == 0, result.output
+    assert runtimes.paused == [(RUNTIME, {"mode": "light"})]
+    assert f"Runtime {RUNTIME} is pausing." in result.stderr
+    assert result.stdout.strip() == f"Runtime {RUNTIME} is paused."
+    runtimes.records[RUNTIME]["phase"] = "running"
+    criu = runner.invoke(
+        command.app, ["pause", RUNTIME, "--criu", "--why", "the night", "--json"]
+    )
+    assert criu.exit_code == 0, criu.output
+    assert runtimes.paused[-1] == (RUNTIME, {"mode": "criu", "why": "the night"})
+    assert _json_of(criu) == {
+        "uid": RUNTIME,
+        "phase": "pausing",
+        "mode": "criu",
+        "message": "Pausing.",
+        "pause": {},
+    }
+
+
+def test_a_pause_that_did_not_go_through_says_why(fakes: Dict[str, Any]) -> None:
+    runtimes: FakeRuntimes = fakes["runtimes"]
+    runtimes.will(
+        RUNTIME,
+        {"phase": "pausing"},
+        {
+            "phase": "running",
+            "pause": {
+                "mode": "light",
+                "failed": "The runtime did not answer its conversations.",
+            },
+        },
+    )
+    result = runner.invoke(command.app, ["pause", RUNTIME, "--wait"])
+    assert result.exit_code == 1
+    assert (
+        f"✗ Runtime {RUNTIME} is running: it did not go through. The runtime did not answer its conversations."
+        in result.output
+    )
+
+
+def test_resume_wait_until_running_on_the_same_uid(fakes: Dict[str, Any]) -> None:
+    runtimes: FakeRuntimes = fakes["runtimes"]
+    runtimes.will(
+        PAUSED, {"phase": "resuming"}, {"phase": "starting"}, {"phase": "running"}
+    )
+    result = runner.invoke(command.app, ["resume", PAUSED, "--wait", "--json"])
+    assert result.exit_code == 0, result.output
+    assert runtimes.resumed == [(PAUSED, {})]
+    assert _json_of(result)["phase"] == "running" and _json_of(result)["uid"] == PAUSED
+    assert [
+        line for line in result.stderr.splitlines() if line.startswith("Runtime")
+    ] == [
+        f"Runtime {PAUSED} is resuming.",
+        f"Runtime {PAUSED} is starting.",
+        f"Runtime {PAUSED} is running.",
+    ]
+
+
+def test_resume_that_fails_or_takes_too_long_is_a_sentence(
+    fakes: Dict[str, Any],
+) -> None:
+    runtimes: FakeRuntimes = fakes["runtimes"]
+    runtimes.will(
+        PAUSED,
+        {"phase": "resuming"},
+        {
+            "phase": "paused",
+            "pause": {"mode": "light", "failed": "No node has a whole CPU."},
+        },
+    )
+    failed = runner.invoke(command.app, ["resume", PAUSED, "--wait"])
+    assert failed.exit_code == 1
+    assert (
+        f"Runtime {PAUSED} is paused: it did not go through. No node has a whole CPU."
+        in failed.output
+    )
+    runtimes.records[PAUSED]["pause"] = {}
+    runtimes.will(PAUSED, {"phase": "resuming"}, {"phase": "resuming"})
+    late = runner.invoke(command.app, ["resume", PAUSED, "--wait", "--timeout", "0"])
+    assert late.exit_code == 1
+    assert f"Runtime {PAUSED} is still resuming after 0 s" in late.output
+    missing = runner.invoke(command.app, ["resume"])
+    assert missing.exit_code == 1 and "Name the runtime" in missing.output
+
+
+# --- say -----------------------------------------------------------------------------------------
+
+
+def test_say_opens_a_session_then_goes_on_with_it(fakes: Dict[str, Any]) -> None:
+    runtime: FakeRuntime = fakes["runtime"]
+    opened = runner.invoke(command.app, ["say", RUNTIME, "My name is Ada."])
+    assert opened.exit_code == 0, opened.output
+    (session_uid,) = runtime.sessions
+    assert opened.stderr.strip().endswith(f"Session {AGENT}:{session_uid} opened.")
+    assert opened.stdout.strip() == "Heard: My name is Ada."
+    assert runtime.asked[0] == ("open", AGENT, {"opener": "My name is Ada."})
+
+    again = runner.invoke(
+        command.app,
+        ["say", RUNTIME, "What is my name?", "--session", session_uid, "--json"],
+    )
+    assert again.exit_code == 0, again.output
+    assert _json_of(again) == {
+        "runtime": RUNTIME,
+        "agent_uid": AGENT,
+        "address": f"{AGENT}:{session_uid}",
+        "session_uid": session_uid,
+        "status": "completed",
+        "answer": "Heard: What is my name?",
+        "failure_cause": "",
+    }
+    assert runtime.sessions[session_uid] == ["My name is Ada.", "What is my name?"]
+
+    by_address = runner.invoke(
+        command.app,
+        ["say", RUNTIME, "And again?", "--session", f"{AGENT}:{session_uid}"],
+    )
+    assert by_address.exit_code == 0, by_address.output
+    assert by_address.stdout.strip() == "Heard: And again?"
+
+    titled = runner.invoke(command.app, ["say", RUNTIME, "Hello", "--title", "Tea"])
+    assert titled.exit_code == 0, titled.output
+    assert runtime.asked[-1] == ("open", AGENT, {"opener": "Hello", "title": "Tea"})
+
+
+def test_say_refuses_what_cannot_be_said(fakes: Dict[str, Any]) -> None:
+    paused = runner.invoke(command.app, ["say", PAUSED, "Hello"])
+    assert paused.exit_code == 1
+    assert (
+        f"Runtime {PAUSED} is paused: `agent runtimes resume {PAUSED} --wait` first."
+        in paused.output
+    )
+    nothing = runner.invoke(command.app, ["say", RUNTIME])
+    assert nothing.exit_code == 1 and "Say something" in nothing.output
+    unknown_session = runner.invoke(
+        command.app, ["say", RUNTIME, "Hi", "--session", new_ulid()]
+    )
+    assert unknown_session.exit_code == 1 and "No session" in unknown_session.output
+    failed = runner.invoke(command.app, ["say", RUNTIME, "fail"])
+    assert failed.exit_code == 1 and "model down" in failed.output
+    fakes["runtimes"].will(RUNTIME, {"phase": "resuming"})
+    resuming = runner.invoke(command.app, ["say", RUNTIME, "Hello"])
+    assert (
+        resuming.exit_code == 1 and f"Runtime {RUNTIME} is resuming" in resuming.output
+    )
+
+
+def test_say_on_a_runtime_with_several_agents_needs_agent(
+    fakes: Dict[str, Any],
+) -> None:
+    runtime: FakeRuntime = fakes["runtime"]
+    runtime.agents = [
+        {"id": "default", "agent_uid": AGENT, "agent_spec_id": "chat-agent"},
+        {"id": "shopper", "agent_uid": OTHER_AGENT, "agent_spec_id": "shopper"},
+    ]
+    # The runtime's agentspec picks among them.
+    chosen = runner.invoke(command.app, ["say", RUNTIME, "Hello"])
+    assert chosen.exit_code == 0, chosen.output
+    assert runtime.asked[-1][1] == AGENT
+    # Named by the id the runtime serves it under, or by its ULID.
+    by_id = runner.invoke(command.app, ["say", RUNTIME, "Hello", "--agent", "shopper"])
+    assert by_id.exit_code == 0 and runtime.asked[-1][1] == OTHER_AGENT
+    by_ulid = runner.invoke(
+        command.app, ["say", RUNTIME, "Hello", "--agent", OTHER_AGENT.lower()]
+    )
+    assert by_ulid.exit_code == 0 and runtime.asked[-1][1] == OTHER_AGENT
+    # Nothing picks: the agents are named.
+    fakes["runtimes"].records[RUNTIME]["agent_spec_id"] = "something-else"
+    several = runner.invoke(command.app, ["say", RUNTIME, "Hello"])
+    assert several.exit_code == 1
+    assert (
+        f"serves 2 agents: --agent <ULID> names one of default ({AGENT}), shopper ({OTHER_AGENT})."
+        in several.output
+    )
+
+
+# --- terminate -----------------------------------------------------------------------------------
+
+
+def test_terminate_without_a_uid_is_a_sentence_not_a_prompt(
+    fakes: Dict[str, Any],
+) -> None:
+    missing = runner.invoke(command.app, ["terminate"])
+    assert missing.exit_code == 1
+    assert "Name the runtime: agent runtimes terminate <uid>" in missing.output
+    assert fakes["runtimes"].stopped == []
+    stopped = runner.invoke(command.app, ["terminate", PAUSED, "--json"])
+    assert stopped.exit_code == 0, stopped.output
+    assert _json_of(stopped) == {"uid": PAUSED, "stopped": True}
+    assert fakes["runtimes"].stopped == [PAUSED]
+    gone = runner.invoke(command.app, ["delete", "01NOBODY"])
+    assert gone.exit_code == 1 and "Runtime 01NOBODY was not stopped" in gone.output
+
+
+def test_the_group_has_every_verb_and_no_questionary(fakes: Dict[str, Any]) -> None:
+    import inspect
+
+    result = runner.invoke(command.app, ["--help"])
+    assert result.exit_code == 0
+    for verb in (
+        "create",
+        "ls",
+        "get",
+        "say",
+        "pause",
+        "resume",
+        "terminate",
+        "delete",
+        "update",
+        "inspect",
+        "health",
+    ):
+        assert verb in result.output
+    assert "questionary" not in inspect.getsource(command)

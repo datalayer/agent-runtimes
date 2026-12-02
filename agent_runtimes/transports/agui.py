@@ -45,7 +45,7 @@ from .base import BaseTransport
 logger = logging.getLogger(__name__)
 
 #: What a run is told besides its agent's instructions, set by the runtime
-#: itself, never by the request: the modes an application's session is in,
+#: itself, never by the request: the modes an agent's session is in,
 #: for the run it forwards to its agent.
 _run_instructions: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "run_instructions", default=None
@@ -74,10 +74,8 @@ async def watch_run_stream(
     """
     A run's AG-UI stream, passed through, that always ends with a statement.
 
-    A Preview run on Datalayer gave no answer for minutes and nothing in the
-    runtime's logs (PAP browser pass, 2026-10-12): a run that ends in error
-    says so only to the page (`RUN_ERROR`), and a stream cut before its end
-    said so to nobody. Here each end is logged with the agent and how long
+    A run that ends in error says so only to the page (`RUN_ERROR`), and a
+    stream cut before its end says so to nobody. Here each end is logged with the agent and how long
     the run took — an error with its message, a stream the page closed
     before the run ended — and a stream that ends without `RUN_FINISHED` or
     `RUN_ERROR` ends with a `RUN_ERROR` of its own: the page never waits for
@@ -236,7 +234,7 @@ def header_of_run(body: Any) -> str:
         When it names a header, a drop-down or an option the catalogue does
         not have.
     """
-    from ..apps.header import header_instructions  # noqa: PLC0415
+    from ..agents.header import header_instructions  # noqa: PLC0415
 
     forwarded = body.get("forwardedProps") if isinstance(body, dict) else None
     agent_props = forwarded.get("agent") if isinstance(forwarded, dict) else None
@@ -255,6 +253,32 @@ def run_instructions(instructions: str | None) -> Iterator[None]:
         _run_instructions.reset(token)
 
 
+#: The conversation store, and the scope in it, the runs started inside
+#: `run_conversation` hold their history with: a session's turn (the AG-UI
+#: adapter loads the thread's conversation, takes the client's new turn and
+#: saves what the run added). ``None`` outside one: the client holds the history.
+_run_conversation: contextvars.ContextVar[tuple[Any, str | None] | None] = (
+    contextvars.ContextVar("agui_run_conversation", default=None)
+)
+
+
+@contextmanager
+def run_conversation(store: Any, scope: str | None) -> Iterator[None]:
+    """Hold the history of the runs started inside this block in ``store``,
+    under ``scope`` (whose the conversation is): the thread is the conversation.
+    """
+    token = _run_conversation.set((store, scope))
+    try:
+        yield
+    finally:
+        _run_conversation.reset(token)
+
+
+def run_conversation_of() -> tuple[Any, str | None] | None:
+    """The store and scope the current run holds its history with, or ``None``."""
+    return _run_conversation.get()
+
+
 class AGUITransport(BaseTransport):
     """
     AG-UI (Agent UI) protocol adapter.
@@ -263,7 +287,7 @@ class AGUITransport(BaseTransport):
     the AG-UI protocol as an ASGI/Starlette application.
 
     The adapter creates a Starlette app that can be mounted into a FastAPI
-    application or run standalone.
+    agent or run standalone.
 
     This adapter supports per-request model override by extracting the model
     from the request body and passing it to the AGUIAdapter.
@@ -448,7 +472,7 @@ class AGUITransport(BaseTransport):
                     # What the chat's title bar says: the option each of its
                     # drop-downs is on, told to the agent for this run
                     # (`forwardedProps.agent.header`; a session of an
-                    # application has told it already and sends no `agent`).
+                    # agent has told it already and sends no `agent`).
                     try:
                         header_told = header_of_run(body)
                     except ValueError as refused:
@@ -556,7 +580,7 @@ class AGUITransport(BaseTransport):
 
                 # A model the request names is called as the agent's own is:
                 # through its provider — ai-inference on a Datalayer runtime,
-                # naming the application it serves — never handed to
+                # naming the agent it serves — never handed to
                 # pydantic-ai as a bare string it would call directly (a
                 # hosted page's agent called Bedrock with no region).
                 # A model the agent does not offer is refused before
@@ -768,9 +792,9 @@ class AGUITransport(BaseTransport):
                 set_request_identities(identities_from_request)
                 set_request_user_jwt(metric_user_jwt_token)
                 # The run's frontend tools, which the page runs: a visitor
-                # calls them as anybody does (`apps.page_tools`). Set for the
+                # calls them as anybody does (`agents.page_tools`). Set for the
                 # whole request, as the identities are.
-                from ..apps.page_tools import tool_names_of, use_run_frontend_tools
+                from ..agents.page_tools import tool_names_of, use_run_frontend_tools
 
                 use_run_frontend_tools(
                     tool_names_of(body.get("tools") if isinstance(body, dict) else [])
@@ -789,12 +813,12 @@ class AGUITransport(BaseTransport):
 
                 # Get runtime toolsets from the adapter (includes MCP servers)
                 runtime_toolsets = transport_self._get_runtime_toolsets()
-                # An application's run reaches the Datalayer MCP gateway as
-                # the application, never with the process's key: a session's
+                # An agent's run reaches the Datalayer MCP gateway as
+                # the agent, never with the process's key: a session's
                 # run of a deployment as its principal, of a
                 # Preview with the token the session gives the run, narrowed
                 # to its granted Spaces — which the gateway holds.
-                from ..apps.principal import gateway_toolsets_of_the_run
+                from ..agents.principal import gateway_toolsets_of_the_run
 
                 runtime_toolsets = await gateway_toolsets_of_the_run(
                     agent_id,
@@ -842,6 +866,9 @@ class AGUITransport(BaseTransport):
                     told = "\n\n".join(
                         part for part in (_run_instructions.get(), header_told) if part
                     )
+                    # A session's turn: the store holds the thread's
+                    # conversation, and the adapter saves the run to it.
+                    held = _run_conversation.get()
                     response = await AGUIAdapter.dispatch_request(
                         request,
                         agent=pydantic_agent,
@@ -849,6 +876,14 @@ class AGUITransport(BaseTransport):
                         toolsets=runtime_toolsets,
                         on_complete=on_complete,
                         **({"instructions": told} if told else {}),
+                        **(
+                            {
+                                "conversation_store": held[0],
+                                "conversation_scope": held[1],
+                            }
+                            if held is not None
+                            else {}
+                        ),
                         **agui_kwargs,
                     )
 

@@ -24,11 +24,10 @@ Usage:
     # Get the singleton manager
     manager = get_code_sandbox_manager()
 
-    # Configure for Jupyter sandbox
+    # Configure for Jupyter sandbox: its token from JUPYTER_TOKEN, or given
     manager.configure(
         variant="jupyter-server",
         jupyter_url="http://localhost:8888",
-        jupyter_token="my-token",
     )
 
     # Get a managed proxy — safe to hold long-term
@@ -44,12 +43,42 @@ from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from threading import Lock, RLock
 from typing import TYPE_CHECKING, Any, Literal, Optional
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 if TYPE_CHECKING:
     from code_sandboxes import ExecutionResult, Sandbox
 
 logger = logging.getLogger(__name__)
+
+#: Where a Jupyter sandbox's token is read when the caller gives none: on
+#: Datalayer the runtime's Secret sets it in this container (WHAT_RUNS 2.4),
+#: as it does in the Jupyter container beside it.
+JUPYTER_TOKEN_ENV = "JUPYTER_TOKEN"
+
+
+class JupyterTokenMissing(RuntimeError):
+    """A Jupyter server is named and no token is known for it: said in a sentence."""
+
+
+def jupyter_token_of_environment(jupyter_url: str) -> str:
+    """The token of the Jupyter server at ``jupyter_url``, from ``JUPYTER_TOKEN``.
+
+    A token is never read from a URL: the addresses handed to agent-runtimes
+    on the pod's loopback carry none, and one that still does is not believed.
+
+    Raises
+    ------
+    JupyterTokenMissing
+        ``JUPYTER_TOKEN`` is not set.
+    """
+    token = os.environ.get(JUPYTER_TOKEN_ENV, "").strip()
+    if not token:
+        raise JupyterTokenMissing(
+            f"The Jupyter server at {jupyter_url} is used and {JUPYTER_TOKEN_ENV} is not set: "
+            "a Jupyter sandbox's token is read from it (on Datalayer, from the runtime's Secret), "
+            "never from its URL."
+        )
+    return token
 
 
 # The full set of ``code_sandboxes.models.SandboxVariant``: what the factory
@@ -559,8 +588,11 @@ class CodeSandboxManager:
 
         Args:
             variant: The sandbox variant to use. If None, keeps current.
-            jupyter_url: The Jupyter server URL. Can include token as query param.
-            jupyter_token: The Jupyter server token. Overrides token in URL.
+            jupyter_url: The Jupyter server URL. A query string (a ``token``
+                included) is dropped: a token is never read from a URL.
+            jupyter_token: The Jupyter server token. Unsaid with a URL, it is
+                ``JUPYTER_TOKEN`` (`jupyter_token_of_environment`), and its
+                absence is refused (`JupyterTokenMissing`).
             mcp_proxy_url: The MCP tool proxy URL for two-container setups.
                 When set, remote sandboxes will call tools via HTTP to this URL.
             env_vars: Environment variables to inject into the sandbox.
@@ -583,21 +615,15 @@ class CodeSandboxManager:
                 self._config.jupyter_url = None
                 self._config.jupyter_token = None
 
-            # Parse jupyter_url if it contains a token query parameter
             if jupyter_url:
+                # The address alone: a query string, a token in it included,
+                # is dropped and never believed. The token is the one given,
+                # else JUPYTER_TOKEN's (the runtime's Secret on Datalayer).
                 parsed = urlparse(jupyter_url)
-                query_params = parse_qs(parsed.query)
-
-                # Extract token from URL if present
-                url_token = query_params.get("token", [None])[0]
-
-                # Use explicit token if provided, otherwise use URL token
-                final_token = jupyter_token if jupyter_token else url_token
-
-                # Reconstruct URL without token query param
                 clean_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
                 if clean_url.endswith("/"):
                     clean_url = clean_url[:-1]
+                final_token = jupyter_token or jupyter_token_of_environment(clean_url)
 
                 self._config.jupyter_url = clean_url
                 self._config.jupyter_token = final_token
@@ -656,16 +682,14 @@ class CodeSandboxManager:
         env_vars: dict[str, str] | None = None,
     ) -> None:
         """
-        Configure for Jupyter sandbox from a URL with optional token.
-
-        This is a convenience method for CLI/API usage where the URL format
-        is: <URL>?token=<TOKEN>
+        Configure for a Jupyter sandbox from its URL, its token from
+        ``JUPYTER_TOKEN`` (never from the URL: a query string is dropped).
 
         For two-container setups (Kubernetes), the mcp_proxy_url should be
         set to the agent-runtimes container's MCP proxy endpoint.
 
         Args:
-            jupyter_sandbox_url: The Jupyter server URL, optionally with token.
+            jupyter_sandbox_url: The Jupyter server URL.
             mcp_proxy_url: The MCP tool proxy URL for two-container setups.
                 If not provided, will default to http://127.0.0.1:8765/api/v1/mcp/proxy
                 for jupyter variant (assumes colocated containers).
@@ -731,7 +755,7 @@ class CodeSandboxManager:
 
         Args:
             start: Whether to start the sandbox if creating new one.
-                   Default is True for backward compatibility.
+                   Default is True.
 
         Returns:
             The configured Sandbox instance.

@@ -1,10 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Who may call an application's addresses is its deployment's, as it says now.
+"""Who may call an agent's addresses is its deployment's, as it says now.
 
-Decided 18 November 2026: "Someone removed from 'People I invite' should lose access
-at once, rather than when the runtime restarts." A runtime launched for a deployment
+Someone removed from *People I invite* loses access at once, not when the
+runtime restarts. A runtime launched for a deployment
 reads its record from ai-agents again when a request comes and the last read is
 ``POLICY_READ_SECONDS`` old (one read at a time), for every way in at its four
 addresses. Somebody removed is refused on their next request after that window, their
@@ -196,7 +196,7 @@ async def test_another_mcp_client_of_somebody_removed_is_refused_its_tools() -> 
 
 @pytest.mark.asyncio
 async def test_a_personal_agent_of_somebody_removed_is_proposed_nothing() -> None:
-    from agent_runtimes.pap.company import ApprovedOperationsApi
+    from agent_runtimes.poppy.company import ApprovedOperationsApi
 
     deployment = _Deployment()
     api = ApprovedOperationsApi(_company(deployment, _with_an_approved_operation()))

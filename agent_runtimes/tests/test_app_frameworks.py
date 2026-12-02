@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An agent of the application's code: a plain function, a LangGraph graph, a
+"""An agent of the agent's code: a plain function, a LangGraph graph, a
 LlamaIndex agent.
 
 Each framework is run twice where it is installed: through a small fake that
@@ -25,25 +25,25 @@ from typing import Any, Callable, Dict, List, Tuple
 
 import pytest
 
-from agent_runtimes.apps import AppHost, Application, MemoryChannel, Session
-from agent_runtimes.apps.build import build
-from agent_runtimes.apps.enforcement import AppRuleBlockedError
-from agent_runtimes.apps.frameworks import (
+from agent_runtimes.agents import Agent, AgentspecHost, MemoryChannel, Session
+from agent_runtimes.agents.build import build
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError
+from agent_runtimes.agents.frameworks import (
     FrameworkAgent,
     FrameworkCallRefused,
     code_agent_problems,
     framework_of,
     missing_framework,
 )
-from agent_runtimes.apps.loading import AppNotRunnable
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.session import ALLOW, REFUSE, Delta, Message, Step
+from agent_runtimes.agents.loading import AgentNotRunnable
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.session import ALLOW, REFUSE, Delta, Message, Step
 from agent_runtimes.chat.tux import SessionStats
-from agent_runtimes.commands.apps import NEEDS_ATTENTION, validate_file
+from agent_runtimes.commands.agentspecs import NEEDS_ATTENTION, validate_file
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
-AGENT = "cog-crawler:0.0.1"
+AGENT = "blank:0.0.1"
 ANSWER = "The answer is here"
 
 
@@ -59,23 +59,19 @@ KEPT = ["actions", "decisions", "outputs", "conversations", "approvals"]
 
 
 def hosted(
-    app: Application, include: List[str] = KEPT
-) -> Tuple[AppHost, MemoryChannel, List[Dict[str, Any]]]:
-    sent: List[Dict[str, Any]] = []
-
-    async def send(body: Dict[str, Any]) -> None:
-        sent.append(body)
-
+    app: Agent, include: List[str] = KEPT
+) -> Tuple[AgentspecHost, MemoryChannel, AgentRecorder]:
     channel = MemoryChannel()
     spec = app.spec.model_copy(
         update={"record": app.spec.record.model_copy(update={"include": list(include)})}
     )
-    host = AppHost(app, channel, recorder=AppRecorder(app=spec, send=send))
-    return host, channel, sent
+    recorder = AgentRecorder(app=spec)
+    host = AgentspecHost(app, channel, recorder=recorder)
+    return host, channel, recorder
 
 
-def entries(sent: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [entry for body in sent for entry in body["entries"]]
+def entries(recorder: AgentRecorder) -> List[Dict[str, Any]]:
+    return recorder.entries
 
 
 def steps(channel: MemoryChannel) -> List[Step]:
@@ -91,7 +87,7 @@ def steps(channel: MemoryChannel) -> List[Step]:
 
 
 def test_a_plain_function_answers_streamed_and_is_a_step() -> None:
-    app = Application(id="echo", kind="chat", agent=AGENT)
+    app = Agent(id="echo", kind="chat", extends=AGENT)
 
     @app.agent
     async def answer(text: str, history: list) -> Any:
@@ -124,9 +120,9 @@ def test_a_plain_function_answers_streamed_and_is_a_step() -> None:
 def test_a_framework_turns_end_is_kept_without_its_answer_when_outputs_are_not() -> (
     None
 ):
-    """Decided 2026-10-13: every run's end is kept, so
+    """Every run's end is kept, so
     Activity never reads the session *In progress* once it answered."""
-    app = Application(id="echo", kind="chat", agent=AGENT)
+    app = Agent(id="echo", kind="chat", extends=AGENT)
 
     @app.agent
     async def answer(text: str, history: list) -> Any:
@@ -145,9 +141,9 @@ def test_a_framework_turns_end_is_kept_without_its_answer_when_outputs_are_not()
 
 
 def test_a_framework_agent_is_refused_a_models_settings_in_a_sentence() -> None:
-    """``model_settings`` is the application's own agent's: a
+    """``model_settings`` is the agent's own agent's: a
     framework's model is set in its own code, and saying it here is refused."""
-    app = Application(id="echo", kind="chat", agent=AGENT)
+    app = Agent(id="echo", kind="chat", extends=AGENT)
 
     @app.agent
     def answer(text: str) -> str:
@@ -167,7 +163,7 @@ def test_a_framework_agent_is_refused_a_models_settings_in_a_sentence() -> None:
 
 @pytest.mark.parametrize("flavor", ["sync", "async", "generator"])
 def test_a_function_sync_or_async_returning_text_or_yielding(flavor: str) -> None:
-    app = Application(id="echo", kind="chat", agent=AGENT)
+    app = Agent(id="echo", kind="chat", extends=AGENT)
     if flavor == "sync":
 
         def answer(text: str) -> str:
@@ -202,7 +198,7 @@ def test_a_function_sync_or_async_returning_text_or_yielding(flavor: str) -> Non
 
 
 def test_a_function_is_given_the_session_and_what_the_code_tells_it() -> None:
-    app = Application(id="goal", kind="chat", agent=AGENT)
+    app = Agent(id="goal", kind="chat", extends=AGENT)
 
     @app.agent
     def answer(text: str, session: Session, goal: str = "") -> str:
@@ -226,7 +222,7 @@ def test_a_function_is_given_the_session_and_what_the_code_tells_it() -> None:
 
 
 def test_a_function_that_takes_no_context_is_refused_it_in_a_sentence() -> None:
-    app = Application(id="goal", kind="chat", agent=AGENT)
+    app = Agent(id="goal", kind="chat", extends=AGENT)
     app.agent(lambda text: text, name="echo")
 
     @app.message
@@ -243,7 +239,7 @@ def test_a_function_that_takes_no_context_is_refused_it_in_a_sentence() -> None:
 
 
 def test_a_credential_is_withheld_as_a_function_answers() -> None:
-    app = Application(id="leaky", kind="chat", agent=AGENT)
+    app = Agent(id="leaky", kind="chat", extends=AGENT)
     key = "sk-" + "a" * 40
 
     @app.agent
@@ -264,9 +260,9 @@ def test_a_credential_is_withheld_as_a_function_answers() -> None:
 
 
 def test_an_answer_its_code_refuses_is_not_given() -> None:
-    from agent_runtimes.apps.guards import AppCheckBlockedError
+    from agent_runtimes.agents.guards import AgentCheckBlockedError
 
-    app = Application(id="priced", kind="chat", agent=AGENT)
+    app = Agent(id="priced", kind="chat", extends=AGENT)
 
     @app.agent
     def answer(text: str) -> str:
@@ -280,7 +276,7 @@ def test_an_answer_its_code_refuses_is_not_given() -> None:
     async def scenario() -> MemoryChannel:
         host, channel, _ = hosted(app)
         session = await host.open()
-        with pytest.raises(AppCheckBlockedError, match="quoted a price"):
+        with pytest.raises(AgentCheckBlockedError, match="quoted a price"):
             await host.message(session, "price?")
         return channel
 
@@ -294,9 +290,9 @@ def test_an_answer_its_code_refuses_is_not_given() -> None:
 
 
 APP_PY = """
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
-app = Application(id="echo", kind="chat", agent="cog-crawler:0.0.1")
+app = Agent(id="echo", kind="chat", extends="blank:0.0.1")
 
 
 @app.agent
@@ -326,7 +322,7 @@ def test_a_framework_missing_here_is_refused_naming_its_extra(
     monkeypatch.setitem(sys.modules, "langgraph", None)
     file = tmp_path / "app.py"
     file.write_text("import langgraph\n" + APP_PY)
-    with pytest.raises(AppNotRunnable) as refused:
+    with pytest.raises(AgentNotRunnable) as refused:
         build(file)
     assert refused.value.problems == [
         "app.py does not load. It needs LangGraph, which is not installed here: "
@@ -344,7 +340,7 @@ def test_what_is_not_an_agent_is_refused() -> None:
 
 
 def test_an_agent_of_its_code_and_tools_of_its_code_do_not_go_together() -> None:
-    app = Application(id="both", kind="chat", agent=AGENT)
+    app = Agent(id="both", kind="chat", extends=AGENT)
 
     @app.tool(does="read")
     def lookup(number: str) -> str:
@@ -353,7 +349,7 @@ def test_an_agent_of_its_code_and_tools_of_its_code_do_not_go_together() -> None
 
     with pytest.raises(ValueError, match="brings its own tools"):
         app.agent(lambda text: text)
-    other = Application(id="both", kind="chat", agent=AGENT)
+    other = Agent(id="both", kind="chat", extends=AGENT)
     other.agent(lambda text: text, name="echo")
     with pytest.raises(ValueError, match="brings its own tools"):
 
@@ -367,7 +363,7 @@ def test_an_agent_of_its_code_and_tools_of_its_code_do_not_go_together() -> None
 
 
 def test_a_function_has_no_tools_to_say() -> None:
-    app = Application(id="echo", kind="chat", agent=AGENT)
+    app = Agent(id="echo", kind="chat", extends=AGENT)
     with pytest.raises(ValueError, match="nothing to say tools= of"):
         app.agent(lambda text: text, tools={"search": "read"})
 
@@ -375,10 +371,10 @@ def test_a_function_has_no_tools_to_say() -> None:
 def test_what_agent_gives_an_agent_of_the_catalogue_is_not_given_to_one_of_its_code() -> (
     None
 ):
-    app = Application(id="connected", kind="chat", agent=AGENT)
+    app = Agent(id="connected", kind="chat", extends=AGENT)
     app.agent(lambda text: text, name="echo")
-    spec = Application(id="connected", kind="chat", agent=AGENT)
-    spec.connection("tavily")
+    spec = Agent(id="connected", kind="chat", extends=AGENT)
+    spec.mcp_server("tavily")
     assert app.code_agent is not None
     problems = code_agent_problems(spec.spec, app.code_agent)
     assert problems == [
@@ -386,8 +382,8 @@ def test_what_agent_gives_an_agent_of_the_catalogue_is_not_given_to_one_of_its_c
         "not its agent echo (a plain function): give them to it in its own code, "
         "or leave app.agent out."
     ]
-    app.connection("tavily")
-    with pytest.raises(AppNotRunnable, match="has connections"):
+    app.mcp_server("tavily")
+    with pytest.raises(AgentNotRunnable, match="has connections"):
         app.spec  # noqa: B018
 
 
@@ -653,14 +649,14 @@ def test_a_langgraph_run_is_steps_and_its_tokens_the_answer(
     graph = make(
         monkeypatch, research_tools(ran), [[("search", {"query": "x"})], ANSWER]
     )
-    app = Application(id="research", kind="chat", agent=AGENT)
+    app = Agent(id="research", kind="chat", extends=AGENT)
     app.agent(graph, name="research", tools={"search": "read", "send_email": "send"})
     assert framework_of(graph) == "langgraph"
-    declared = {tool["name"]: tool for tool in app.document["tools"]}
+    declared = {tool["name"]: tool for tool in app.document["code_tools"]}
     assert declared["search"]["does"] == ["read"]
     assert declared["search"]["description"].startswith("Search the web.")
 
-    async def scenario() -> Tuple[MemoryChannel, List[Dict[str, Any]]]:
+    async def scenario() -> Tuple[MemoryChannel, AgentRecorder]:
         host, channel, sent = hosted(app)
         session = await host.open()
         await host.message(session, "find x")
@@ -699,16 +695,16 @@ def test_a_langgraph_tool_its_rules_ask_of_runs_only_once_allowed(
     graph = make(
         monkeypatch, research_tools(ran), [[("send_email", {"to": "ann"})], "Sent."]
     )
-    app = Application(id="mailer", kind="chat", agent=AGENT)
+    app = Agent(id="mailer", kind="chat", extends=AGENT)
     app.agent(graph, name="mailer", tools={"search": "read", "send_email": "send"})
 
-    async def scenario() -> Tuple[MemoryChannel, List[Dict[str, Any]], Any]:
+    async def scenario() -> Tuple[MemoryChannel, AgentRecorder, Any]:
         host, channel, sent = hosted(app)
         session = await host.open()
         channel.reply(answer)
         try:
             await host.message(session, "mail ann")
-        except AppRuleBlockedError as refused:
+        except AgentRuleBlockedError as refused:
             return channel, sent, refused
         return channel, sent, None
 
@@ -735,7 +731,7 @@ def test_a_tool_not_said_is_refused_when_given_and_one_it_lacks_too(
     make: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     graph = make(monkeypatch, research_tools([]), [ANSWER])
-    app = Application(id="research", kind="chat", agent=AGENT)
+    app = Agent(id="research", kind="chat", extends=AGENT)
     with pytest.raises(
         ValueError, match=r"Say what each tool of research does.*'send_email': 'read'"
     ):
@@ -967,11 +963,11 @@ def test_a_llamaindex_agent_run_is_steps_and_its_answer_given_whole(
     agent = make(
         monkeypatch, research_tools(ran), [[("search", {"query": "x"})], ANSWER]
     )
-    app = Application(id="research", kind="chat", agent=AGENT)
+    app = Agent(id="research", kind="chat", extends=AGENT)
     app.agent(agent, name="research", tools={"search": "read", "send_email": "send"})
     assert framework_of(agent) == "llamaindex-agent"
 
-    async def scenario() -> Tuple[MemoryChannel, List[Dict[str, Any]]]:
+    async def scenario() -> Tuple[MemoryChannel, AgentRecorder]:
         host, channel, sent = hosted(app)
         session = await host.open()
         await host.message(session, "find x")
@@ -1008,14 +1004,14 @@ def test_a_llamaindex_tool_its_rules_ask_of_is_not_run_when_refused(
     agent = make(
         monkeypatch, research_tools(ran), [[("send_email", {"to": "ann"})], "Sent."]
     )
-    app = Application(id="mailer", kind="chat", agent=AGENT)
+    app = Agent(id="mailer", kind="chat", extends=AGENT)
     app.agent(agent, name="mailer", tools={"search": "read", "send_email": "send"})
 
     async def scenario() -> MemoryChannel:
         host, channel, _ = hosted(app)
         session = await host.open()
         channel.reply(REFUSE)
-        with pytest.raises(AppRuleBlockedError):
+        with pytest.raises(AgentRuleBlockedError):
             await host.message(session, "mail ann")
         return channel
 
@@ -1033,7 +1029,7 @@ def test_a_llamaindex_agent_given_to_an_application_refuses_tools_outside_a_sess
     agent = make(
         monkeypatch, research_tools(ran), [[("search", {"query": "x"})], ANSWER]
     )
-    app = Application(id="research", kind="chat", agent=AGENT)
+    app = Agent(id="research", kind="chat", extends=AGENT)
     app.agent(agent, name="research", tools={"search": "read", "send_email": "send"})
 
     async def outside() -> None:
@@ -1060,7 +1056,7 @@ def test_an_agent_workflow_calls_its_agents_tools_decided_once(
     react = real_llama_agent(
         monkeypatch, research_tools(ran), [[("send_email", {"to": "ann"})], "Sent."]
     )
-    app = Application(id="mailer", kind="chat", agent=AGENT)
+    app = Agent(id="mailer", kind="chat", extends=AGENT)
     app.agent(
         AgentWorkflow(agents=[react]),
         name="team",
@@ -1072,7 +1068,7 @@ def test_an_agent_workflow_calls_its_agents_tools_decided_once(
         session = await host.open()
         channel.reply(answer)
         if answer == REFUSE:
-            with pytest.raises(AppRuleBlockedError):
+            with pytest.raises(AgentRuleBlockedError):
                 await host.message(session, "mail ann")
         else:
             await host.message(session, "mail ann")
@@ -1107,7 +1103,7 @@ def test_a_llamaindex_workflow_is_steps_and_validation_says_its_rules_see_nothin
             return Handler()
 
     Report.__module__ = "llama_index.core.workflow.workflow"
-    app = Application(id="report", kind="chat", agent=AGENT)
+    app = Agent(id="report", kind="chat", extends=AGENT)
     app.agent(Report(), name="report")
     assert app.code_agent is not None and app.code_agent.note()
 
@@ -1129,7 +1125,7 @@ def test_validation_says_nothing_of_an_agent_whose_tool_calls_its_rules_decide(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     graph = fake_graph(monkeypatch, research_tools([]), [ANSWER])
-    app = Application(id="research", kind="chat", agent=AGENT)
+    app = Agent(id="research", kind="chat", extends=AGENT)
     app.agent(graph, name="research", tools={"search": "read", "send_email": "send"})
     assert app.code_agent is not None and app.code_agent.note() is None
 
@@ -1137,9 +1133,9 @@ def test_validation_says_nothing_of_an_agent_whose_tool_calls_its_rules_decide(
 def test_the_terminal_gives_a_message_to_the_agent_of_its_code() -> None:
     from rich.console import Console
 
-    from agent_runtimes.apps.terminal import AppTux, ask_once
+    from agent_runtimes.agents.terminal import AgentTux, ask_once
 
-    app = Application(id="echo", kind="chat", agent=AGENT)
+    app = Agent(id="echo", kind="chat", extends=AGENT)
 
     @app.agent
     def answer(text: str) -> str:
@@ -1150,7 +1146,7 @@ def test_the_terminal_gives_a_message_to_the_agent_of_its_code() -> None:
     assert "You said hello" in console.export_text()
     sent: List[str] = []
 
-    class Tux(AppTux):
+    class Tux(AgentTux):
         async def _turn(self, work: Callable[[], Any]) -> None:
             sent.append("code")
 

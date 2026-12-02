@@ -13,14 +13,8 @@
  */
 
 import { type KeyboardEvent, type ReactNode } from 'react';
-import {
-  Text,
-  LabelGroup,
-  Label,
-  Truncate,
-  ThemeProvider,
-} from '@primer/react';
-import { Box } from '@datalayer/primer-addons';
+import { Text, LabelGroup, Label, ThemeProvider } from '@primer/react';
+import { Box, Truncate } from '@datalayer/primer-addons';
 import { AiAgentIcon } from '@datalayer/icons-react';
 
 import type { EmptyStateConfig, Suggestion } from '../../types/chat';
@@ -227,10 +221,19 @@ export function ChatEmptyState({
             <Text sx={{ fontSize: 2 }}>
               {emptyState?.title || chatText.startConversation}
             </Text>
+            {/* One line, the whole introduction in its tooltip: a welcome
+                runs to a paragraph ("I'm the Accountant, in a demo on…")
+                and pushed the openers under the fold. */}
             {(emptyState?.subtitle || description) && (
-              <Text sx={{ fontSize: 1 }}>
+              <Truncate
+                inline
+                data-empty-state-description
+                title={emptyState?.subtitle || description}
+                maxWidth="100%"
+                sx={{ fontSize: 1, minWidth: 0 }}
+              >
                 {emptyState?.subtitle || description}
-              </Text>
+              </Truncate>
             )}
           </>
         )}

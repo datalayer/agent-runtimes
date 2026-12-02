@@ -4,11 +4,11 @@
 """
 ``@app.audio`` and ``@app.interrupted`` reached over the session API.
 
-``POST /apps/sessions/{uid}/audio`` takes a turn's sound as its body — WAV,
+``POST /agents/{agent_uid}/sessions/{uid}/audio`` takes a turn's sound as its body — WAV,
 FLAC, Ogg Opus or WebM, as its ``Content-Type`` says, at most a minute —
 hears it, then runs the turn, streamed: its code's ``@app.audio`` with what
 was heard, or, without code, the words sent to its agent marked spoken.
-``POST /apps/sessions/{uid}/interrupt`` is the person speaking over the
+``POST /agents/{agent_uid}/sessions/{uid}/interrupt`` is the person speaking over the
 agent: what runs is cancelled, the client reading the turn told
 (``voice.interrupted``) before its stream ends, ``@app.interrupted`` run —
 and, unlike Stop, the session stays open for what is said next. The hearing
@@ -26,42 +26,48 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    Agent,
+    AgentspecHost,
     HeardSpeech,
     Session,
     mounting,
     sessions,
 )
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.routes import agentspecs as routes
+from agent_runtimes.sessions import (
+    MemoryConversationStore,
+    forget_sessions,
+    new_sessions,
+)
 from agent_runtimes.tests.test_app_audio import SAID, HereHearing, wav
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
+    S,
     answer_of,
     events_of,
     local,
     runtime,
     types_of,
+    uid,
 )
 from agent_runtimes.voice import VOICE_INTERRUPTED_EVENT
 from agent_runtimes.voice import cli as voice_cli
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 
-def listener() -> Application:
-    """A Python application that answers what it hears, and is spoken over."""
-    application = Application.from_spec(
+def listener() -> Agent:
+    """A Python agent that answers what it hears, and is spoken over."""
+    application = Agent.from_spec(
         {
-            "schema": "agent.app/v1",
+            "schema": "agent/v1",
             "id": "listener",
             "name": "Listener",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
         }
     )
 
@@ -91,7 +97,9 @@ def mounted(
 ) -> Iterator[TestClient]:
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:
         runtime.make(
-            payload["name"], payload["app_spec"], payload.get("app_instance") or {}
+            payload["name"],
+            payload["agentspec"],
+            payload.get("agentspec_instance") or {},
         )
 
     monkeypatch.setattr(mounting, "create_agent", create)
@@ -100,7 +108,7 @@ def mounted(
     def visit_token(request: Request) -> str:
         return "visit-token"
 
-    listener().mount(api, path="/listener", app_uid="app-43", token=visit_token)
+    listener().mount(api, path="/listener", agentspec_uid="app-43", token=visit_token)
     with TestClient(api, client=("127.0.0.1", 50000)) as client:
         yield client
 
@@ -108,8 +116,8 @@ def mounted(
 def _open(client: TestClient, session: str) -> None:
     events_of(
         client.post(
-            "/listener/api/v1/apps/sessions",
-            json={"agent": "listener", "session": session},
+            f"/listener{S('listener')}",
+            json={"session_uid": uid(session)},
         )
     )
 
@@ -121,7 +129,7 @@ def test_a_turn_said_is_heard_and_given_to_app_audio_streamed(
     sound = wav()
     answered = events_of(
         mounted.post(
-            "/listener/api/v1/apps/sessions/session-a-001/audio?language=en-US",
+            f"/listener{S('listener')}/{uid('session-a-001')}/audio?language=en-US",
             content=sound,
             headers={"Content-Type": "audio/wav"},
         )
@@ -150,7 +158,7 @@ def test_a_body_that_is_not_a_turn_s_sound_is_refused_in_a_sentence(
 ) -> None:
     _open(mounted, "session-a-002")
     refused = mounted.post(
-        "/listener/api/v1/apps/sessions/session-a-002/audio",
+        f"/listener{S('listener')}/{uid('session-a-002')}/audio",
         content=body,
         headers={"Content-Type": kind} if kind else {},
     )
@@ -165,7 +173,7 @@ def test_more_than_a_turn_of_sound_is_refused(
     monkeypatch.setattr(routes, "AUDIO_TURN_BYTES", 1000)
     _open(mounted, "session-a-003")
     refused = mounted.post(
-        "/listener/api/v1/apps/sessions/session-a-003/audio",
+        f"/listener{S('listener')}/{uid('session-a-003')}/audio",
         content=wav(),
         headers={"Content-Type": "audio/wav"},
     )
@@ -183,7 +191,7 @@ def test_what_cannot_be_heard_is_said_on_the_stream(
     _open(mounted, "session-a-004")
     answered = events_of(
         mounted.post(
-            "/listener/api/v1/apps/sessions/session-a-004/audio",
+            f"/listener{S('listener')}/{uid('session-a-004')}/audio",
             content=wav(),
             headers={"Content-Type": "audio/wav"},
         )
@@ -194,7 +202,7 @@ def test_what_cannot_be_heard_is_said_on_the_stream(
     monkeypatch.setattr(voice_cli, "Hearing", lambda **_: HereHearing())
     again = events_of(
         mounted.post(
-            "/listener/api/v1/apps/sessions/session-a-004/audio",
+            f"/listener{S('listener')}/{uid('session-a-004')}/audio",
             content=wav(),
             headers={"Content-Type": "audio/wav"},
         )
@@ -207,23 +215,23 @@ def test_an_application_without_code_sends_the_words_to_its_agent_marked_spoken(
     local: TestClient,  # noqa: F811 - the fixture
     here: HereHearing,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1"})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     events_of(
         local.post(
-            "/api/v1/apps/sessions",
-            json={"agent": "notes-assistant", "session": "session-a-005"},
+            S(),
+            json={"session_uid": uid("session-a-005")},
         )
     )
     answered = events_of(
         local.post(
-            "/api/v1/apps/sessions/session-a-005/audio?language=en-US",
+            f"{S()}/{uid('session-a-005')}/audio?language=en-US",
             content=wav(),
             headers={"Content-Type": "audio/wav"},
         )
     )
     assert "RUN_FINISHED" in types_of(answered)
     # Its agent was asked the words heard.
-    thread = local.get("/api/v1/apps/sessions/session-a-005/messages").json()
+    thread = local.get(f"{S()}/{uid('session-a-005')}/messages").json()
     asked = [m for m in thread["messages"] if m["role"] == "user"]
     # The words heard, with its settings in words as a typed message has them.
     assert asked[-1]["content"].startswith(SAID)
@@ -241,12 +249,12 @@ def test_a_message_said_on_the_page_reaches_app_audio_as_heard_there(
     mounted: TestClient,
 ) -> None:
     """The page hears what is said — in the browser or by the speech
-    service — and sends the words marked spoken: an application whose code
+    service — and sends the words marked spoken: an agent whose code
     has ``@app.audio`` is given them as what was heard, the sound staying
     where it was heard. A typed message is not.
     """
     run = {
-        "threadId": "session-a-008",
+        "threadId": uid("session-a-008"),
         "runId": "run-1",
         "state": None,
         "messages": [{"id": "m1", "role": "user", "content": SAID}],
@@ -262,7 +270,7 @@ def test_a_message_said_on_the_page_reaches_app_audio_as_heard_there(
         },
     }
     answered = events_of(
-        mounted.post("/listener/api/v1/apps/agents/listener/ag-ui/", json=run)
+        mounted.post("/listener/api/v1/agents/agents/listener/ag-ui/", json=run)
     )
     assert answer_of(answered) == f"You said: {SAID} (device)"
 
@@ -271,23 +279,19 @@ def test_interrupt_keeps_the_session_open_and_reaches_app_interrupted(
     mounted: TestClient,
 ) -> None:
     _open(mounted, "session-a-006")
-    told = mounted.post("/listener/api/v1/apps/sessions/session-a-006/interrupt")
+    told = mounted.post(f"/listener{S('listener')}/{uid('session-a-006')}/interrupt")
     assert told.status_code == 200
     assert told.json()["state"] == "open"
-    live = sessions._SESSIONS["session-a-006"]
+    live = sessions._SESSIONS[uid("session-a-006")]
     assert live.session is not None
     assert live.session.state["interrupted"] == 1
     # Stopped is another thing: it waits to be resumed, and is not spoken over.
-    mounted.post("/listener/api/v1/apps/sessions/session-a-006/stop")
-    refused = mounted.post("/listener/api/v1/apps/sessions/session-a-006/interrupt")
+    mounted.post(f"/listener{S('listener')}/{uid('session-a-006')}/stop")
+    refused = mounted.post(f"/listener{S('listener')}/{uid('session-a-006')}/interrupt")
     assert (refused.status_code, refused.json()["detail"]) == (
         409,
-        "Session session-a-006 is paused: resume it before going on.",
+        f"Session {uid('session-a-006')} is paused: resume it before going on.",
     )
-
-
-async def _nothing(_body: Any = None) -> None:
-    return None
 
 
 @pytest.mark.asyncio
@@ -302,17 +306,16 @@ async def test_spoken_over_the_turn_s_reader_is_told_then_its_stream_ends() -> N
         await session.send("never said")
 
     app = application.spec
-    live = sessions.LiveSession(
-        uid="session-a-007",
+    new_sessions("listener", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="listener",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=_nothing),
+        uid=uid("session-a-007"),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
-    sessions._SESSIONS[live.uid] = live
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     try:
         stream = live.message("Tell me a long story")
         read: List[str] = []
@@ -338,26 +341,27 @@ async def test_spoken_over_the_turn_s_reader_is_told_then_its_stream_ends() -> N
         assert live.session is not None and live.session.state["interrupted"] == 1
     finally:
         sessions._SESSIONS.pop(live.uid, None)
+        forget_sessions("listener")
 
 
 @pytest.mark.asyncio
 async def test_at_the_terminal_voice_gives_the_sound_to_app_audio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """``agent`` running an application whose code hears:
+    """``agent`` running an agent whose code hears:
     ``/voice`` twice, and the turn's sound goes to ``@app.audio``, heard
     where ``agent --voice`` hears — not to the prompt line.
     """
     from rich.console import Console
 
-    from agent_runtimes.apps.terminal import AppTux
+    from agent_runtimes.agents.terminal import AgentTux
     from agent_runtimes.tests.test_agent_voice import Stream
 
     monkeypatch.setattr(
         voice_cli, "microphone_problem", lambda query_devices=None: None
     )
     application = listener()
-    tux = AppTux(
+    tux = AgentTux(
         application,
         agent_url="http://runtime/api/v1/ag-ui/default/",
         server_url="http://runtime",

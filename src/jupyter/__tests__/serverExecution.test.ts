@@ -99,8 +99,8 @@ describe('a server that is briefly unwell', () => {
   it('is asked again, and reported with its status', async () => {
     const request = vi
       .spyOn(ServerConnection, 'makeRequest')
-      // An empty body used to make the error path throw a `SyntaxError` of its
-      // own, replacing the status the reader needed with a parse error.
+      // An empty body does not make the error path throw a `SyntaxError` of
+      // its own: the reader gets the status.
       .mockResolvedValue(new Response(null, { status: 503 }) as never);
 
     const panel = notebookWithKernel();

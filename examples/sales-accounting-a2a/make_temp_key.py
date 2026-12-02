@@ -3,24 +3,24 @@
 
 """Mint a temporary key for the Sales and Accounting example, narrowed to what it needs.
 
-The browser's Sales application asks Accounting over A2A. Accounting runs on a
+The browser's Sales agent asks Accounting over A2A. Accounting runs on a
 runtime, where its route answers the machine itself and a key granted to that
-route (`agent_runtimes.apps.a2a`). This script mints that key with IAM's
+route (`agent_runtimes.agents.a2a`). This script mints that key with IAM's
 task grants, and it reaches exactly this:
 
-- **the route**: the grant's task is ``a2a:<runtime uid>:<application>:<nonce>``,
+- **the route**: the grant's task is ``a2a:<runtime uid>:<agent>:<nonce>``,
   and the runtime's gate answers only a key whose task begins with its own
-  uid and the application's id: that one runtime's ``/api/v1/a2a/agents/accounting/``;
+  uid and the agent's id: that one runtime's ``/api/v1/a2a/agents/accounting/``;
 - **Odoo, read only**: one ``datalayer_connection`` detail, the Datalayer MCP
   gateway in the owner's name, ``read``, ``only: ["odoo_accounting_*"]``, and
   the scope ``data:read``. A scene's other members are served the same way,
-  with ``--app <id>`` and one ``--only`` per pattern their servers' tools take.
+  with ``--agent <id>`` and one ``--only`` per pattern their servers' tools take.
   **A pattern matches a tool's own name, which is not its server's name with a
   prefix**: Earthdata's three tools are ``search_earth_datasets``,
   ``search_earth_datagranules`` and ``download_earth_data_granules``, so the
   read pair is ``search_earth_*`` and ``earthdata_*`` matches nothing — a
-  member keyed from that pattern is refused every tool at the gateway
-  (2026-10-09, a drill). Tavily's happen to be named for it
+  member keyed from that pattern is refused every tool at the gateway.
+  Tavily's happen to be named for it
   (``tavily_search``, ``tavily_extract``, …), so ``tavily_*`` is right. Read
   the names in the catalogue's server (``agentspecs/mcp-servers/<server>.yaml``)
   rather than guessing from the server's name. The gateway lets it call the ``odoo_accounting_*``
@@ -45,7 +45,7 @@ only) and never printed.
 
     python examples/sales-accounting-a2a/make_temp_key.py --runtime <runtime uid>
     python examples/sales-accounting-a2a/make_temp_key.py --runtime <uid> \
-        --app crop-monitoring --only "search_earth_*"
+        --agent crop-monitoring --only "search_earth_*"
     python examples/sales-accounting-a2a/make_temp_key.py --revoke <grant uid>
 """
 
@@ -63,10 +63,10 @@ from typing import Any, Sequence
 
 import httpx
 
-#: The application whose route the key is granted to, unless ``--app`` says another:
+#: The agent whose route the key is granted to, unless ``--agent`` says another:
 #: a scene's other members are served the same way (``month-end-close``,
 #: ``crop-monitoring``, ``disaster-assessment``, ``change-detection``).
-APP_ID = "accounting"
+AGENT_ID = "accounting"
 
 #: What the key reaches at the Datalayer MCP gateway, unless ``--only`` says:
 #: the tools of the member's own servers, and nothing else.
@@ -89,9 +89,9 @@ def _details(only: Sequence[str]) -> list[dict[str, Any]]:
     ]
 
 
-def _variables(app_id: str) -> tuple[str, str]:
-    """The variables the key and the address are written as, after the application's id."""
-    name = re.sub(r"[^A-Z0-9]+", "_", app_id.upper()).strip("_")
+def _variables(agent_id: str) -> tuple[str, str]:
+    """The variables the key and the address are written as, after the agent's id."""
+    name = re.sub(r"[^A-Z0-9]+", "_", agent_id.upper()).strip("_")
     return f"VITE_A2A_{name}_KEY", f"VITE_A2A_{name}_URL"
 
 
@@ -156,8 +156,8 @@ def mint(args: argparse.Namespace) -> None:
     if not 0 < args.hours <= 24:
         sys.exit("--hours is more than 0 and at most 24: the grant itself lives a day.")
     owner = _owner_uid(args)
-    key_variable, url_variable = _variables(args.app)
-    task_uid = f"a2a:{args.runtime}:{args.app}:{secrets.token_hex(6)}"
+    key_variable, url_variable = _variables(args.agent)
+    task_uid = f"a2a:{args.runtime}:{args.agent}:{secrets.token_hex(6)}"
     until = datetime.now(timezone.utc) + timedelta(hours=args.hours)
     grant = {
         "task_uid": task_uid,
@@ -233,9 +233,9 @@ def main() -> None:
     )
     parser.add_argument("--org-uid", help="The organization the grant is for, if any.")
     parser.add_argument(
-        "--app",
-        default=APP_ID,
-        help=f"The application whose A2A route the key is granted to ({APP_ID} when unsaid).",
+        "--agent",
+        default=AGENT_ID,
+        help=f"The agent whose A2A route the key is granted to ({AGENT_ID} when unsaid).",
     )
     parser.add_argument(
         "--only",
@@ -248,14 +248,14 @@ def main() -> None:
     )
     parser.add_argument(
         "--url",
-        help="The application's A2A address, written as VITE_A2A_<APP>_URL beside the key.",
+        help="The agent's A2A address, written as VITE_A2A_<APP>_URL beside the key.",
     )
     parser.add_argument(
         "--out", default=str(DEFAULT_OUT), help="The env file the key is written to."
     )
     parser.add_argument(
         "--iam-url",
-        default=os.environ.get("DATALAYER_IAM_URL") or "https://prod1.datalayer.run",
+        default=os.environ.get("DATALAYER_IAM_URL") or "https://core1.datalayer.run",
         help="IAM's host.",
     )
     parser.add_argument("--yes", action="store_true", help="Mint without asking.")

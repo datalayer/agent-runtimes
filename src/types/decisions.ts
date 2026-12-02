@@ -39,7 +39,7 @@ export interface DecisionsSpec {
 }
 
 /**
- * What a runtime says of an agent that decides (`GET /api/v1/agents/{id}`,
+ * What a runtime says of an agent that decides (`GET /api/v1/runtime-agents/{id}`,
  * `/api/v1/configure?agent_id=`): its decisions spec and the model asked. An
  * agent that does not decide says none.
  */

@@ -10,7 +10,7 @@ sandbox. Many actors share a small pool of warm worker pods. An idle actor is
 suspended to a snapshot of its memory and files and resumed on its next
 request.
 
-Agent Runtimes runs as an actor with `agent-runtimes serve --target ate`. Every
+Agent Runtimes runs as an actor with `agent-runtimes serve local: --target ate`. Every
 agentspec of the library can then run as an actor that suspends while it waits
 and resumes where it stopped.
 
@@ -87,7 +87,7 @@ You need a cluster with Agent Substrate installed (its
      | kubectl ate create actor-template -f -
    ```
 
-   The template runs `agent-runtimes serve --target ate`, probes `/ate/wakeup`,
+   The template runs `agent-runtimes serve local: --target ate`, probes `/ate/wakeup`,
    mounts the actor's metadata at `/run/ate`, the trust bundle at
    `/run/substrate/certs`, and a durable `/data`, and sizes each actor
    (`--cpu-millicores`, 2000 by default; `--memory-bytes`, 2 GiB). The first

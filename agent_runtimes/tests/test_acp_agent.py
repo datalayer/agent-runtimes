@@ -47,7 +47,7 @@ from agent_runtimes.adapters.harness_skills import (
 from agent_runtimes.guardrails.shield_policy import policies_of, rules_policy
 from agent_runtimes.guardrails.tool_approvals import ToolApprovalRejectedError
 from agent_runtimes.types import (
-    AppRuleSpec,
+    AgentRuleSpec,
     HarnessAcpSpec,
     HarnessCapabilitiesSpec,
     HarnessHonoursSpec,
@@ -71,7 +71,7 @@ def catalogued_fake(monkeypatch: Any, **overrides: Any) -> HarnessSpec:
     """
     from reactor import PluginPlatform
 
-    from agent_runtimes.apps import plugins as runtime_plugins
+    from agent_runtimes.agents import plugins as runtime_plugins
     from agent_runtimes.specs import harnesses as catalogue
 
     harness = fake_harness(**overrides)
@@ -192,6 +192,10 @@ def an_agent(workspace: Path, **kwargs: Any) -> ACPAgent:
         workspace=workspace,
         **kwargs,
     )
+
+
+#: A session as the session API opens it: a ULID, what a turn is recorded under.
+SESSION = "01M780EXBBXNNH629KKJJ3PR62"
 
 
 async def turn(
@@ -484,7 +488,7 @@ class TestTheDisplays:
         recorder = Recorder()
         agent = an_agent(workspace, recorder=recorder)
         try:
-            events = await turn(agent, "edit", session="s")
+            events = await turn(agent, "edit", session=SESSION)
         finally:
             await agent.cleanup()
         written = next(r for r in of(events, "tool_result") if r["id"] == "c1")
@@ -666,7 +670,7 @@ class TestPermissionsAreRules:
                 "Edit hello.txt",
                 "Write hello.txt",
             ]
-            # And a rule of the application's (team scope) is never loosened
+            # And a rule of the agent's (team scope) is never loosened
             # by a session rule: it decides first.
             agent.policies[:] = [Policy(scope="team", rules=[asks]), tightened]
             (workspace / "hello.txt").unlink()
@@ -702,17 +706,17 @@ class TestPermissionsAreRules:
     async def test_the_applications_rules_decide_first(self, workspace: Path) -> None:
         app = SimpleNamespace(
             rules=[
-                AppRuleSpec(
+                AgentRuleSpec(
                     action="never change my files",
                     applies_to=["write"],
                     behaviour="leave_to_me",
                 ),
-                AppRuleSpec(
+                AgentRuleSpec(
                     action="read freely",
                     applies_to=["read", "publish"],
                     behaviour="do_it",
                 ),
-                AppRuleSpec(
+                AgentRuleSpec(
                     action="only if I asked", applies_to=["send"], behaviour="if_asked"
                 ),
             ]
@@ -720,13 +724,15 @@ class TestPermissionsAreRules:
         policy = rules_policy(app)
         assert policy is not None and policy.scope == "team"
         assert [(r.name, r.decision, r.classes) for r in policy.rules] == [
-            # The commands: one that only reads as reading, any other as writing.
+            # The commands: one that only reads as reading, any other as
+            # writing — each once its command is known.
             ("read freely: a command that only reads", "allow", ["execute"]),
-            ("never change my files", "deny", ["write", "execute"]),
+            ("never change my files", "deny", ["write"]),
             ("read freely", "allow", ["read"]),
             ("only if I asked", "ask", ["send"]),
+            ("never change my files: any other command", "deny", ["execute"]),
         ]
-        assert policy.rules[0].commands
+        assert policy.rules[0].commands and policy.rules[-1].commands
         assert rules_policy(SimpleNamespace(rules=[])) is None
         agent = an_agent(workspace, policies=policies_of(app), approvals=Approvals())
         try:
@@ -739,7 +745,7 @@ class TestPermissionsAreRules:
 
 
 class TestLentRepository:
-    """The repository an application is lent is checked out as the workspace, at its commit."""
+    """The repository an agent is lent is checked out as the workspace, at its commit."""
 
     @staticmethod
     def a_repository(tmp_path: Path) -> Tuple[str, str]:
@@ -819,8 +825,52 @@ class TestLentRepository:
         assert not any(workspace.iterdir())
 
 
+def code_explainer_rules() -> Any:
+    """The Code Explainer's Rules: reading done, changing a file left to a person."""
+    return SimpleNamespace(
+        rules=[
+            AgentRuleSpec(
+                action="Read the repository", applies_to=["read"], behaviour="do_it"
+            ),
+            AgentRuleSpec(
+                action="Change a file",
+                applies_to=["write", "delete"],
+                behaviour="leave_to_me",
+            ),
+        ]
+    )
+
+
+class TestAShellToolSaidBeforeItsCommand:
+    """OpenCode's bash: a pending ``tool_call`` with no command, then the permission that says it."""
+
+    pytestmark = pytest.mark.asyncio
+
+    async def test_a_command_that_only_reads_runs(self, workspace: Path) -> None:
+        agent = an_agent(workspace, policies=policies_of(code_explainer_rules()))
+        try:
+            events = await turn(agent, "shell:ls -la")
+        finally:
+            await agent.cleanup()
+        said = texts(events)
+        assert "shell: allowed" in said and "Change a file" not in said
+        [done] = of(events, "done")
+        assert done["stop_reason"] == "end_turn"
+
+    async def test_a_command_that_writes_is_refused_by_the_rule(
+        self, workspace: Path
+    ) -> None:
+        agent = an_agent(workspace, policies=policies_of(code_explainer_rules()))
+        try:
+            events = await turn(agent, "shell:echo hi > README.md")
+        finally:
+            await agent.cleanup()
+        said = texts(events)
+        assert "Change a file" in said and "shell: allowed" not in said
+
+
 def self_less_app() -> Any:
-    """An application with a computer and no repository."""
+    """An agent with a computer and no repository."""
     return SimpleNamespace(
         permissions=SimpleNamespace(computer=SimpleNamespace(repository=None))
     )
@@ -853,12 +903,12 @@ class TestCommandsByTheRules:
     def test_reading_is_done_and_changing_is_refused(self, tmp_path: Path) -> None:
         app = SimpleNamespace(
             rules=[
-                AppRuleSpec(
+                AgentRuleSpec(
                     action="Read the repository",
                     applies_to=["read"],
                     behaviour="do_it",
                 ),
-                AppRuleSpec(
+                AgentRuleSpec(
                     action="Change a file",
                     applies_to=["write", "delete"],
                     behaviour="leave_to_me",
@@ -882,19 +932,38 @@ class TestCommandsByTheRules:
             ("allow", "Read the repository: a command that only reads"),
             ("allow", "Read the repository: a command that only reads"),
             ("allow", "Read the repository: a command that only reads"),
+            ("deny", "Change a file: any other command"),
             ("deny", "Change a file"),
             ("deny", "Change a file"),
-            ("deny", "Change a file"),
-            ("deny", "Change a file"),
-            ("deny", "Change a file"),
+            ("deny", "Change a file: any other command"),
+            ("deny", "Change a file: any other command"),
         ]
+
+    def test_a_command_not_yet_said_is_asked_not_refused(self, tmp_path: Path) -> None:
+        from agent_shield.policy import Action
+
+        # OpenCode's bash, pending: titled *bash*, its working directory, no
+        # command. Refusing it refused `ls` before it was said.
+        decision = decide(
+            Action(
+                kind="execute",
+                title="bash",
+                path=".",
+                inside=True,
+                **{"class": "execute"},
+            ),
+            Context(workspace=str(tmp_path)),
+            policies_of(code_explainer_rules()),
+        )
+        assert decision.verdict == "ask"
+        assert not (decision.rule or "").startswith("Change a file")
 
     def test_a_rule_that_lets_writes_be_done_never_widens_commands(
         self, tmp_path: Path
     ) -> None:
         app = SimpleNamespace(
             rules=[
-                AppRuleSpec(
+                AgentRuleSpec(
                     action="Edit freely", applies_to=["write"], behaviour="do_it"
                 ),
             ]
@@ -1068,11 +1137,12 @@ class TestSessionsAndTheRecord:
         recorder = Recorder()
         agent = an_agent(workspace, recorder=recorder, approvals=Approvals())
         try:
-            await turn(agent, "edit", session="s")
-            await turn(agent, "run echo hi", session="s")
+            await turn(agent, "edit", session=SESSION)
+            await turn(agent, "run echo hi", session=SESSION)
         finally:
             await agent.cleanup()
-        assert recorder.started == ["s", "s"] and recorder.flushed == ["s", "s"]
+        assert recorder.started == [SESSION, SESSION]
+        assert recorder.flushed == [SESSION, SESSION]
         kinds = recorder.kinds()
         assert kinds.count("turn") == 2 and kinds.count("output") == 2
         decisions = [(s, p) for k, s, p in recorder.entries if k == "decision"]
@@ -1093,9 +1163,9 @@ class TestSessionsAndTheRecord:
 
 
 def connecting(*servers: str) -> SimpleNamespace:
-    """An application connecting ``servers``, with no Rules."""
+    """An agent connecting ``servers``, with no Rules."""
     return SimpleNamespace(
-        connections=[SimpleNamespace(server=server) for server in servers], rules=[]
+        mcp_servers=[SimpleNamespace(server=server) for server in servers], rules=[]
     )
 
 
@@ -1252,7 +1322,7 @@ class TestMcpLentThroughTheGateway:
             and os.environ.get("DATALAYER_MCP_SERVER_URL")
         ),
         reason=(
-            "the gateway drill runs under the r1 rc with its key in "
+            "the gateway drill runs under the run1 rc with its key in "
             "DATALAYER_LIVE_GATEWAY_TOKEN (conftest scrubs DATALAYER_API_KEY)"
         ),
     )
@@ -1301,26 +1371,26 @@ def reading_skills() -> HarnessSpec:
 
 
 def an_app(**overrides: Any) -> SimpleNamespace:
-    """An application naming a skill, with instructions and one Rule."""
+    """An agent naming a skill, with instructions and one Rule."""
     fields: dict[str, Any] = dict(
         id="coder",
         name="Coder",
         description="Writes the code the person asks for.",
-        instructions="Be brief. Never touch the tests.",
+        system_prompt_append="Be brief. Never touch the tests.",
         skills=["crawl"],
         rules=[
-            AppRuleSpec(
+            AgentRuleSpec(
                 action="delete anything", applies_to=["delete"], behaviour="leave_to_me"
             )
         ],
-        connections=[],
+        mcp_servers=[],
     )
     fields.update(overrides)
     return SimpleNamespace(**fields)
 
 
 class TestSkillsLentInTheHarnessFormat:
-    """The catalogue's enabled skills as SKILL.md folders, the Appspec as the instructions file."""
+    """The catalogue's enabled skills as SKILL.md folders, the agent spec as the instructions file."""
 
     def test_the_skills_are_written_in_the_harness_format_read_only(
         self, tmp_path: Path
@@ -1339,7 +1409,7 @@ class TestSkillsLentInTheHarnessFormat:
         assert "run_skill_script" in text and "fetch_page" in text
         assert lent.instructions == tmp_path / "CLAUDE.md"
         instructions = lent.instructions.read_text()
-        # Marked as Datalayer's on its first line, then the application.
+        # Marked as Datalayer's on its first line, then the agent.
         assert instructions.startswith(LENT_MARK + "\n# Coder\n\nWrites the code")
         assert "Be brief. Never touch the tests." in instructions
         assert "- delete anything (delete): leave it to the person." in instructions
@@ -1347,13 +1417,15 @@ class TestSkillsLentInTheHarnessFormat:
         assert lent.protects(page) and lent.protects(tmp_path / "CLAUDE.md")
         assert not lent.protects(tmp_path / "notes.md")
         # Written again: the read-only file is replaced, not refused.
-        write_lent_files(tmp_path, reading_skills(), an_app(instructions="Terse."))
+        write_lent_files(
+            tmp_path, reading_skills(), an_app(system_prompt_append="Terse.")
+        )
         assert "Terse." in (tmp_path / "CLAUDE.md").read_text()
 
     def test_a_skill_with_secrets_says_datalayer_holds_them(self) -> None:
         from agent_runtimes.specs.skills import get_skill_spec
 
-        # crawl asks no key since agentspecs 0.1.22; github needs its token.
+        # crawl asks no key; github needs its token.
         github = get_skill_spec("github")
         assert github is not None
         text = skill_markdown(github, reading_skills())
@@ -1370,7 +1442,7 @@ class TestSkillsLentInTheHarnessFormat:
             HarnessRefused, match="no skill named 'nope' in the catalogue"
         ):
             skill_specs_of(an_app(skills=["nope"]), reading_skills())
-        # Every skill of the catalogue is enabled (7 November 2026), so the
+        # Every skill of the catalogue is enabled, so the
         # disabled one is put there for the test.
         from agent_runtimes.specs import skills as skills_catalogue
         from agent_runtimes.types.types import SkillSpec
@@ -1442,7 +1514,7 @@ class TestSkillsLentInTheHarnessFormat:
         from reactor import PluginManifest, PluginPlatform, hookimpl
 
         from agent_runtimes.adapters.acp_agent import acp_harness_agent
-        from agent_runtimes.apps import plugins as runtime_plugins
+        from agent_runtimes.agents import plugins as runtime_plugins
         from agent_runtimes.plugins.points import HARNESSES, HarnessContribution
 
         platform = PluginPlatform(extension_group="agent-runtimes.tests.extensions")
@@ -1535,7 +1607,7 @@ class TestResolvingACatalogueHarness:
         assert claude is not None
         datalayer = {
             "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-            "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+            "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
             # A key in the environment anyway is not passed on.
             "ANTHROPIC_API_KEY": "sk-ant-not-given",
         }
@@ -1594,9 +1666,9 @@ class TestResolvingACatalogueHarness:
             offered, "_given", {"token": "the-inference-token", "expires_at": None}
         )
         monkeypatch.setitem(
-            models._APP_INSTANCES,
+            models._AGENTSPEC_INSTANCES,
             "metered",
-            {"app_uid": "app-1", "deployment_uid": "dep-1"},
+            {"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
         )
         claude = get_harness("claude-code")
         assert claude is not None
@@ -1605,12 +1677,12 @@ class TestResolvingACatalogueHarness:
             harness=claude,
             command=["/nonexistent/claude-agent-acp"],
             workspace=tmp_path,
-            environment={"ANTHROPIC_BASE_URL": "https://r1.example/a"},
+            environment={"ANTHROPIC_BASE_URL": "https://run1.example/a"},
         )
         agent._give_routed_token()
         assert agent.agent_env["ANTHROPIC_AUTH_TOKEN"] != "the-inference-token"
         assert agent.agent_env["ANTHROPIC_CUSTOM_HEADERS"].splitlines() == [
-            "X-Datalayer-App-Uid: app-1",
+            "X-Datalayer-Agentspec-Uid: app-1",
             "X-Datalayer-Deployment-Uid: dep-1",
         ]
 
@@ -1633,7 +1705,7 @@ class TestResolvingACatalogueHarness:
             codex,
             {
                 "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-                "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+                "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
                 "OPENAI_API_KEY": "sk-not-given",
             },
         )
@@ -1642,9 +1714,9 @@ class TestResolvingACatalogueHarness:
         assert given["DATALAYER_AI_INFERENCE_TOKEN"] != "the-inference-token"
 
         monkeypatch.setitem(
-            models._APP_INSTANCES,
+            models._AGENTSPEC_INSTANCES,
             "codex-app",
-            {"app_uid": "app-1", "deployment_uid": "dep-1"},
+            {"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
         )
         agent = ACPAgent(
             agent_id="codex-app",
@@ -1669,7 +1741,7 @@ class TestResolvingACatalogueHarness:
         assert provider["wire_api"] == "responses"
         assert provider["requires_openai_auth"] is False
         assert provider["http_headers"] == {
-            "X-Datalayer-App-Uid": "app-1",
+            "X-Datalayer-Agentspec-Uid": "app-1",
             "X-Datalayer-Deployment-Uid": "dep-1",
         }
 
@@ -1764,7 +1836,7 @@ class TestResolvingACatalogueHarness:
         from agent_runtimes.adapters import harness_inference
 
         directory = harness_inference.write_config_directory(
-            harness_inference.ROUTES["pi"], tmp_path, "https://r1.example/a"
+            harness_inference.ROUTES["pi"], tmp_path, "https://run1.example/a"
         )
         extension = (directory / "extensions" / "shield.ts").read_text()
         assert 'pi.on("tool_call"' in extension
@@ -1866,7 +1938,7 @@ class TestResolvingACatalogueHarness:
                 harness,
                 {
                     "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-                    "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+                    "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
                     "ANTHROPIC_API_KEY": "sk-ant-not-given",
                     "GEMINI_API_KEY": "not-given",
                     "LLM_API_KEY": "not-given",
@@ -1882,7 +1954,7 @@ class TestResolvingACatalogueHarness:
         goose = get_harness("goose")
         assert goose is not None
         monkeypatch.setenv("AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE", "datalayer")
-        monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://r1.example")
+        monkeypatch.setenv("DATALAYER_AI_INFERENCE_URL", "https://run1.example")
 
         def lent(*_args: object, **_kwargs: object) -> None:
             raise AssertionError("nothing is lent to a harness that is refused")
@@ -1911,7 +1983,7 @@ class TestResolvingACatalogueHarness:
             pi,
             {
                 "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-                "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+                "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
                 "ANTHROPIC_API_KEY": "sk-ant-not-given",
             },
         )
@@ -1921,7 +1993,9 @@ class TestResolvingACatalogueHarness:
         # Nothing of pi's own reaches outside the boundary.
         assert given["PI_OFFLINE"] == "1" and given["PI_TELEMETRY"] == "0"
 
-        monkeypatch.setitem(models._APP_INSTANCES, "pi-app", {"app_uid": "app-1"})
+        monkeypatch.setitem(
+            models._AGENTSPEC_INSTANCES, "pi-app", {"agentspec_uid": "app-1"}
+        )
         agent = ACPAgent(
             agent_id="pi-app",
             harness=pi,
@@ -1939,7 +2013,7 @@ class TestResolvingACatalogueHarness:
         assert provider["api"] == "anthropic-messages"
         assert provider["apiKey"] == "$DATALAYER_AI_INFERENCE_TOKEN"
         assert provider["authHeader"] is True
-        assert provider["headers"] == {"X-Datalayer-App-Uid": "app-1"}
+        assert provider["headers"] == {"X-Datalayer-Agentspec-Uid": "app-1"}
         bedrock = DEFAULT_MODEL.value.removeprefix("bedrock:")
         assert [item["id"] for item in provider["models"]] == [bedrock]
         settings = json.loads((directory / "settings.json").read_text())
@@ -1995,7 +2069,7 @@ class TestResolvingACatalogueHarness:
         assert opencode is not None
         datalayer = {
             "AGENT_RUNTIMES_INFERENCE_PROVIDER_OVERRIDE": "datalayer",
-            "DATALAYER_AI_INFERENCE_URL": "https://r1.example",
+            "DATALAYER_AI_INFERENCE_URL": "https://run1.example",
             "ANTHROPIC_API_KEY": "sk-ant-not-given",
         }
         monkeypatch.setattr(
@@ -2016,24 +2090,23 @@ class TestResolvingACatalogueHarness:
             "apiKey": harness_inference.relay_handle(),
             "headers": {"Authorization": f"Bearer {harness_inference.relay_handle()}"},
         }
-        # The application and deployment a call is metered under go with it.
+        # The agent and deployment a call is metered under go with it.
         route = harness_inference.ROUTES["opencode"]
         headed = json.loads(
             harness_inference.inline_config(
                 route,
-                "https://r1.example/api/ai-inference/v1",
+                "https://run1.example/api/ai-inference/v1",
                 "t",
                 model="bedrock:a-model",
-                headers={"X-Datalayer-App-Uid": "app-1"},
+                headers={"X-Datalayer-Agentspec-Uid": "app-1"},
             )
         )
         assert headed["model"] == "datalayer/bedrock:a-model"
         assert headed["provider"]["datalayer"]["options"]["headers"] == {
-            "X-Datalayer-App-Uid": "app-1",
+            "X-Datalayer-Agentspec-Uid": "app-1",
             "Authorization": "Bearer t",
         }
-        # Every step asks, so the Shield decides it (r1, 30 October 2026: an
-        # edit OpenCode was allowed by its own defaults went through).
+        # Every step asks, so the Shield decides it.
         assert config["permission"] == harness_inference.opencode_permission()
         # Off Datalayer, the person's own key, as the spec says, and the same
         # asking: OpenCode never acts before the Shield has answered.
@@ -2043,6 +2116,7 @@ class TestResolvingACatalogueHarness:
             "$schema": "https://opencode.ai/config.json",
             "permission": harness_inference.opencode_permission(),
             "agent": harness_inference.opencode_agents_asking(),
+            "experimental": {"continue_loop_on_deny": True},
         }
 
     def test_opencode_asks_the_shield_for_every_step_and_allows_none(self) -> None:
@@ -2065,10 +2139,15 @@ class TestResolvingACatalogueHarness:
         assert all(agent["permission"] == permission for agent in agents.values())
         routed = json.loads(
             harness_inference.opencode_config(
-                "https://r1.example/api/ai-inference/v1", "t", model="bedrock:a-model"
+                "https://run1.example/api/ai-inference/v1", "t", model="bedrock:a-model"
             )
         )
         assert routed["permission"] == permission and routed["agent"] == agents
+        # A refused step does not end OpenCode's loop, routed or not.
+        assert routed["experimental"] == {"continue_loop_on_deny": True}
+        assert json.loads(harness_inference.opencode_asking_config())[
+            "experimental"
+        ] == {"continue_loop_on_deny": True}
         text = json.dumps(routed) + json.dumps(
             json.loads(harness_inference.opencode_asking_config())
         )
@@ -2130,7 +2209,7 @@ class TestResolvingACatalogueHarness:
             command=["/nonexistent/claude-agent-acp"],
             workspace=tmp_path,
             environment={
-                "ANTHROPIC_BASE_URL": "https://r1.example/api/ai-inference/v1/anthropic"
+                "ANTHROPIC_BASE_URL": "https://run1.example/api/ai-inference/v1/anthropic"
             },
         )
         with pytest.raises(
@@ -2156,7 +2235,7 @@ class TestResolvingACatalogueHarness:
             command=["/nonexistent/claude-agent-acp"],
             workspace=tmp_path,
             environment={
-                "ANTHROPIC_BASE_URL": "https://r1.example/api/ai-inference/v1/anthropic"
+                "ANTHROPIC_BASE_URL": "https://run1.example/api/ai-inference/v1/anthropic"
             },
         )
 
@@ -2164,11 +2243,9 @@ class TestResolvingACatalogueHarness:
     async def test_a_routed_harness_waits_for_the_token_the_companion_is_giving_the_runtime(
         self, monkeypatch, tmp_path: Path
     ) -> None:
-        """A kept deployment's first keep on a fresh runtime (r1, 28 October
-        2026, an OpenCode application) started its harness as the companion
-        was still giving the runtime its token: refused "This runtime has no
-        ai-inference token yet", and fine on the next try. The start waits,
-        bounded, for the token instead."""
+        """An always-on deployment's first keep on a fresh runtime starts its
+        harness as the companion is still giving the runtime its token: the
+        start waits, bounded, for the token."""
         from agent_runtimes.models import offered
 
         given: dict = {"token": None, "expires_at": None}
@@ -2309,7 +2386,7 @@ def test_an_agent_on_the_sidecar_connects_instead_of_launching(tmp_path):
 
 
 class TestPapThroughTheShield:
-    """The companies an application works with are lent
+    """The companies an agent works with are lent
     as the gateway's ``pap`` toolset; their tools classed by agentspecs' table and
     naming the company; the run's subject and IAM's authorizer on the Shield.
     """
@@ -2317,10 +2394,10 @@ class TestPapThroughTheShield:
     GATEWAY = "https://mcp.datalayer.run/mcp"
 
     def test_the_companies_are_lent_as_the_gateways_pap_toolset(self) -> None:
-        from agent_runtimes.apps import pap_connections
+        from agent_runtimes.agents import poppy_connections
 
         app = SimpleNamespace(
-            connections=[SimpleNamespace(server="earthdata")],
+            mcp_servers=[SimpleNamespace(server="earthdata")],
             rules=[],
             pap=SimpleNamespace(
                 connections=[
@@ -2333,7 +2410,7 @@ class TestPapThroughTheShield:
             ),
         )
         lent = lent_toolsets(fake_harness(), app)
-        sid = pap_connections.server_id("manzanita.examples.datalayer.run")
+        sid = poppy_connections.server_id("manzanita.examples.datalayer.run")
         assert lent == [
             LentToolset("earthdata", f"{self.GATEWAY}?only=earthdata"),
             LentToolset(
@@ -2341,7 +2418,7 @@ class TestPapThroughTheShield:
                 f"{self.GATEWAY}?only=pap&pap-company=manzanita.examples.datalayer.run",
             ),
         ]
-        # A harness lent no MCP is refused an application that connects a company.
+        # A harness lent no MCP is refused an agent that connects a company.
         with pytest.raises(HarnessRefused, match="lent no MCP"):
             lent_toolsets(
                 fake_harness(
@@ -2350,7 +2427,7 @@ class TestPapThroughTheShield:
                     )
                 ),
                 SimpleNamespace(
-                    connections=[SimpleNamespace(server="earthdata")],
+                    mcp_servers=[SimpleNamespace(server="earthdata")],
                     rules=[],
                     pap=app.pap,
                 ),
@@ -2359,7 +2436,7 @@ class TestPapThroughTheShield:
     def test_a_companys_tool_is_classed_by_agentspecs_table_and_names_the_company(
         self,
     ) -> None:
-        from agent_runtimes.apps import pap_connections
+        from agent_runtimes.agents import poppy_connections
         from agent_runtimes.guardrails import shield_authorizer
 
         app = SimpleNamespace(
@@ -2367,7 +2444,7 @@ class TestPapThroughTheShield:
                 connections=[{"id": "o", "company": "acme.example", "access": "read"}]
             )
         )
-        sid = pap_connections.remember(app)[0]
+        sid = poppy_connections.remember(app)[0]
         assert shield_authorizer.lent_tool_class(f"{sid}_pap_confirm") == (
             "buy",
             "connection:acme.example",
@@ -2422,27 +2499,26 @@ class TestPapThroughTheShield:
         assert shield_authorizer.runtime_subject("").id == "local"
         monkeypatch.delenv("DATALAYER_IAM_URL", raising=False)
         assert shield_authorizer.runtime_authorizer(person) is None
-        monkeypatch.setenv("DATALAYER_IAM_URL", "https://prod1.datalayer.run")
+        monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
         authorizer = shield_authorizer.runtime_authorizer(person)
         assert authorizer is not None and authorizer.name == "openfga-through-iam"
-        assert authorizer.url == "https://prod1.datalayer.run/api/iam/v1/authz/evaluate"
+        assert authorizer.url == "https://core1.datalayer.run/api/iam/v1/authz/evaluate"
         assert shield_authorizer.runtime_authorizer("") is None
 
     def test_the_authorizer_reads_the_held_principal_token_at_each_decision(
         self, workspace: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A harness the keeper relaunched starts under the owner's minted key
-        (fifteen minutes): bound at creation, every decision after its life
-        answered 401 (r1). The authorizer now asks IAM with the
+        (fifteen minutes). The authorizer asks IAM with the
         deployment's principal token the runtime holds *now*, renewed by the
         keeper, and the subject is the deployment served."""
         import time
 
-        from agent_runtimes.apps import principal
-        from agent_runtimes.models.models import remember_app_instance
+        from agent_runtimes.agents import principal
+        from agent_runtimes.models.models import remember_agentspec_instance
 
-        monkeypatch.setenv("DATALAYER_IAM_URL", "https://prod1.datalayer.run")
-        remember_app_instance("fake", {"deployment_uid": "d-9"})
+        monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
+        remember_agentspec_instance("fake", {"deployment_uid": "d-9"})
         principal.give_principal_token("d-9", "principal-1", expires_in=3600)
         try:
             agent = an_agent(workspace, credential="owner-key-minted")
@@ -2464,7 +2540,7 @@ class TestPapThroughTheShield:
             assert agent.authorizer._token() == "owner-key-minted"
         finally:
             principal.forget_principal_token("d-9")
-            remember_app_instance("fake", None)
+            remember_agentspec_instance("fake", None)
         # Outside a deployment, the run's credential as a value, as before.
         plain = an_agent(workspace, credential="tok-caller")
         assert (
@@ -2475,26 +2551,22 @@ class TestPapThroughTheShield:
     def test_the_subject_follows_the_held_principal_token(
         self, workspace: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A kept application loads its agent before the keeper hands the
-        deployment's principal token. On r1 (21 October 2026, image 0.0.59)
-        the subject stayed the creator's account, bound at creation, while
-        the credential moved on to the principal token, and IAM answered
-        every decision *403: a principal asks what it may do itself*. The
-        subject is read when it is needed, like the credential: the
+        """An always-on agent loads its agent before the keeper hands the
+        deployment's principal token. The subject is read when it is needed, like the credential: the
         creator's account until the deployment's token is held, the
         deployment from then on — and in the session the Shield opens."""
-        from agent_runtimes.apps import principal
-        from agent_runtimes.models.models import remember_app_instance
+        from agent_runtimes.agents import principal
+        from agent_runtimes.models.models import remember_agentspec_instance
 
-        monkeypatch.setenv("DATALAYER_IAM_URL", "https://prod1.datalayer.run")
-        remember_app_instance("fake", None)
+        monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
+        remember_agentspec_instance("fake", None)
         agent = an_agent(workspace, credential="owner-key-minted")
         assert agent.subject is not None and agent.subject.type == "account"
         assert agent.authorizer is not None
         assert agent.authorizer._token() == "owner-key-minted"
         try:
             # The keeper hands the token after the agent is built.
-            remember_app_instance("fake", {"deployment_uid": "d-9"})
+            remember_agentspec_instance("fake", {"deployment_uid": "d-9"})
             principal.give_principal_token("d-9", "principal-1", expires_in=3600)
             assert agent.authorizer._token() == "principal-1"
             assert (agent.subject.type, agent.subject.id) == ("deployment", "d-9")
@@ -2505,7 +2577,7 @@ class TestPapThroughTheShield:
             ) == ("deployment", "d-9")
         finally:
             principal.forget_principal_token("d-9")
-            remember_app_instance("fake", None)
+            remember_agentspec_instance("fake", None)
             agent.sessions.pop("s-1", None)
 
     def test_a_runtime_pods_workspace_needs_the_authorizer_too(
@@ -2518,7 +2590,7 @@ class TestPapThroughTheShield:
         monkeypatch.setenv(
             "AGENT_RUNTIMES_WORKSPACE_ROOT", "/mnt/shared-agent/workspace/"
         )
-        monkeypatch.setenv("DATALAYER_IAM_URL", "https://prod1.datalayer.run")
+        monkeypatch.setenv("DATALAYER_IAM_URL", "https://core1.datalayer.run")
         monkeypatch.delenv("DATALAYER_SHIELD_AUTHORIZE_WORKSPACE", raising=False)
         assert datalayer_default().authorize == [
             "read",
@@ -2582,9 +2654,39 @@ async def test_a_refused_turn_is_kept_as_a_turn(workspace: Path) -> None:
     recorder = Recorder()
     agent = an_agent(workspace, recorder=recorder)
     try:
-        await turn(agent, "bad", session="s")
+        await turn(agent, "bad", session=SESSION)
     finally:
         await agent.cleanup()
     turns = [entry for entry in recorder.entries if entry[0] == "turn"]
     assert [asked for _, asked, _ in turns] == ["bad"], recorder.entries
     assert turns[0][2]["answered"].startswith("Stopped: ")
+
+
+@pytest.mark.asyncio
+async def test_a_turn_is_recorded_under_the_runtime_session_never_a_thread_uuid(
+    workspace: Path,
+) -> None:
+    """A thread id a page or an ACP client made up (a UUID) is no session:
+    ai-agents refused the record keyed by one (422, "A session's uid is a
+    ULID"). In the session API's run the turn is recorded under its session,
+    whatever thread id the context carries; outside one, not at all.
+    """
+    from agent_runtimes.agents.record import _SESSION
+
+    thread = "8ec79837-bc60-4c4e-9a43-1f2b3c4d5e6f"
+    recorder = Recorder()
+    agent = an_agent(workspace, recorder=recorder)
+    try:
+        await turn(agent, "edit", session=thread)
+        assert recorder.started == [] and recorder.flushed == []
+        assert not [entry for entry in recorder.entries if entry[0] == "turn"]
+        held = _SESSION.set(SESSION)
+        try:
+            await turn(agent, "edit", session=thread)
+        finally:
+            _SESSION.reset(held)
+    finally:
+        await agent.cleanup()
+    assert recorder.started == [SESSION] and recorder.flushed == [SESSION]
+    turns = [entry for entry in recorder.entries if entry[0] == "turn"]
+    assert [asked for _, asked, _ in turns] == ["edit"]

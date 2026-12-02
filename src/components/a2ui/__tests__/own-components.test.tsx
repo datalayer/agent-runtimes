@@ -6,7 +6,7 @@
 /**
  * Datalayer's own components, drawn: each of Table, Chart, File
  * upload, Chat, Evidence, Form and File to download renders from its catalog example on a
- * surface drawn by `datalayerCatalog`, reads what the application publishes
+ * surface drawn by `datalayerCatalog`, reads what the agent publishes
  * through its binding, and sends what a person does through the A2UI action
  * path — written where its binding points, then its action dispatched with
  * that value in its context. Each stays behind `visible_when`.
@@ -19,7 +19,7 @@ import type { A2uiClientAction, A2uiMessage } from '@a2ui/web_core/v0_9';
 import {
   InlineSurface,
   SURFACE_CATALOG_ID,
-} from '../../../apps/plugins/a2ui-surface/InlineSurface';
+} from '../../../agents/plugins/a2ui-surface/InlineSurface';
 import { COMPONENT_CATALOGUE } from '../../../specs/ui';
 import {
   OWN_COMPONENT_IDS,
@@ -255,7 +255,7 @@ describe('Datalayer’s own components', () => {
     ]);
     expect(body()[1].getAttribute('aria-selected')).toBe('true');
 
-    // What the application publishes anew is what it shows.
+    // What the agent publishes anew is what it shows.
     await render({ '/rows': [{ model: 'new', 'pass rate': 1, cost: 2 }] });
     body = () => [...container.querySelectorAll('tbody tr')];
     expect(body().map(row => row.textContent)).toEqual(['new12']);

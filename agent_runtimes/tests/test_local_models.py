@@ -243,7 +243,7 @@ class TestCatalogEndpoint:
         )
         payload = self._payload(monkeypatch, {"ollama": ("mystery-model:7b",)})
 
-        # A direct provider's model (OpenRouter, the user, 7 November 2026) is
+        # A direct provider's model (OpenRouter) is
         # the exception: listed, as the agent calls it itself, wanting its key.
         assert [(m["id"], m["available"]) for m in payload["models"]] == [
             (sonnet, True),

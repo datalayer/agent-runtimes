@@ -32,11 +32,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useReactor } from '@datalayer/reactor/react';
 import { registerDeckComponents, registerDecks } from '@datalayer/decks';
 import { exampleDeckComponents, exampleDecks } from '@datalayer/decks/examples';
-import { buildAgentReactor, AgentWorkspace } from '../apps/shell';
-import { DeckViewPlugin, AgentDecksPlugin } from '../apps/plugins/decks';
-import { agentPlugins } from '../apps/presets';
+import { buildAgentReactor, AgentWorkspace } from '../agents/shell';
+import { DeckViewPlugin, AgentDecksPlugin } from '../agents/plugins/decks';
+import { agentPlugins } from '../agents/presets';
 import { internalQueryClient } from '../utils';
-import type { SandboxTarget } from '../apps/plugins/agents';
+import type { SandboxTarget } from '../agents/plugins/agents';
 import { resolveExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { useRuntimeTargetStore } from './utils/runtimeTargetStore';
 import { ThemedProvider } from './utils/themedProvider';
@@ -44,7 +44,7 @@ import { ThemedProvider } from './utils/themedProvider';
 /** The team the landing page runs, and this example with it. */
 const TEAM_ID = 'jupyter';
 /** Its front door: the member a prompt reaches unless `@` says otherwise. */
-const FRONT_DOOR = 'worker-data-analyst';
+const FRONT_DOOR = 'data-analyst';
 
 // The package's example decks, so the Decks member has something to open and
 // change before it has made one. Once, at module load.

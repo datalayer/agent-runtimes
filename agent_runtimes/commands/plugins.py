@@ -6,7 +6,7 @@
 Every reactor extension the runtime holds — its own, the protocols', and
 whatever is installed beside it under ``datalayer.reactor.extensions`` —
 with each plugin's contributions to the session's points (``harness``,
-``session.store``, ``session.format``, ``session.carry``, ``session.hook``)
+``session.carry``, ``session.hook``)
 and the others'; then what was refused at the seam, each with the plugin's
 name and the reason, and every entry point that did not resolve, with the
 entry point and the error. One name given, that extension alone — or that

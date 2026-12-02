@@ -12,31 +12,31 @@ streams the query into a message shown as SQL.
 Here: ``app.starter``, the same template, ``session.agent.stream`` with
 ``model_settings`` for this call, and ``session.stream`` writing the query
 into a message, fenced as SQL, as the model writes it. Nothing of Chainlit's
-OpenAI client is the developer's: the application's agent is the model.
+OpenAI client is the developer's: the agent it extends is the model.
 """
 
-from agent_runtimes.apps import Application, Session
+from agent_runtimes.agents import Agent, Session
 
 AGENT = "blank:0.0.1"
 
-app = Application(
+app = Agent(
     id="sql-from-words",
     name="SQL from Words",
-    agent=AGENT,
+    extends=AGENT,
     description="Writes the SQL query a question asks for, on a streaming service's tables.",
     # Chainlit's template ends on an open fence, which its model continues;
     # Claude opens a fence of its own, where the stop sequence would cut it
     # short: it is told to write the query bare, and shown fenced as SQL.
-    instructions=(
+    system_prompt_append=(
         "You write SQL queries, and nothing else: the query alone, with no "
         "fence and no words around it."
     ),
     # Its interface (R8): the conversation.
     ui=[{"plugin": "chat"}],
 )
-app.starter(
-    ">50 minutes watched",
+app.suggestion(
     "Compute the number of customers who watched more than 50 minutes of video this month.",
+    ">50 minutes watched",
 )
 
 TEMPLATE = """SQL tables (and columns):

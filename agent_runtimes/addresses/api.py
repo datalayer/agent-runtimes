@@ -46,7 +46,7 @@ def called_url(addressed: AddressedAgent, request: Request) -> str:
     §5.3). Behind the ingress the server sees its own side of the connection —
     plain ``http``, since TLS ends at the ingress — so the URL the request carries
     here is not the one that was signed, and the company refused every such call
-    ``invalid_session`` (found on r1, 18 November 2026). An agent with no public
+    ``invalid_session``. An agent with no public
     address (served locally) was called at the URL the request carries.
     """
     if addressed.hosts is None:
@@ -59,7 +59,7 @@ async def approved_through_the_company(
     addressed: AddressedAgent, request: Request
 ) -> Response:
     """A personal agent's call of an operation a person approves, answered by the
-    company's own service (``PapCompanyCapability.api_call``): the request as it came,
+    company's own service (``PoppyCompanyCapability.api_call``): the request as it came,
     its answer as it is — the operation to approve, what the approved action came to,
     or the SDK's refusal with its challenge.
     """

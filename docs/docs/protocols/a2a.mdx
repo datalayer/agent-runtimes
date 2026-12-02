@@ -20,11 +20,11 @@ is in [MCP and A2A](./mcp-and-a2a#a2a).
 ## Enable it
 
 ```bash
-agent-runtimes serve --agent-id research-writer-a2a --protocol a2a --port 8765
+agent-runtimes serve local:research-writer-a2a --protocol a2a --port 8765
 ```
 
 ```bash
-curl -X POST http://localhost:8765/api/v1/agents \
+curl -X POST http://localhost:8765/api/v1/runtime-agents \
   -H 'Content-Type: application/json' \
   -d '{"name": "Demo", "transport": "a2a"}'
 ```
@@ -48,9 +48,9 @@ register_a2a_agent(
 
 Any `BaseAgent` will do: a worker runs the agent adapter, with the same MCP
 servers, skills and guardrails it has on the other transports. An
-[application](../apps) declares the card extensions it publishes in its Appspec,
+[agent](../agents) declares the card extensions it publishes in its agent spec,
 under `a2a`: see [A2A card extensions](./agent-protocols#a2a-card-extensions), and
-[Teams over A2A](../apps/teams-over-a2a) for applications that ask each other.
+[Teams over A2A](../agents/teams-over-a2a) for agents that ask each other.
 
 ## Routes
 

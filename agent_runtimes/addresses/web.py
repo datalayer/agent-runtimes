@@ -6,10 +6,10 @@
 The page (``agent-web.html``, built into the runtime's static bundle) renders
 what :func:`agent_view` says: what it does, its agent (model, MCP servers,
 skills, tools), its operations with their inputs and outputs, its protocols,
-who may open it and its four addresses, in the application's
+who may open it and its four addresses, in the agent's
 ``interface.theme`` and ``accent``. The view is written into the page and
 served at ``/api/agent``; ``/.well-known/poppy.json`` is its ``poppy.json``.
-An application whose ``openapi`` names a gallery (the operation carrying
+An agent whose ``openapi`` names a gallery (the operation carrying
 ``x-datalayer-gallery``) shows that operation's answer as product cards: the
 page reads it at ``/api/gallery``, called with no input and kept
 :data:`GALLERY_SECONDS` (:class:`Gallery`), each read counted under the
@@ -64,18 +64,20 @@ def _dist() -> Optional[Path]:
 
 def _agent_of(addressed: AddressedAgent) -> Dict[str, Any]:
     """What its agent is made of: its model, MCP servers, skills and tools."""
-    from agent_runtimes.apps.agent import _agent_spec
+    from agent_runtimes.agents.agent import _agent_spec
+    from agent_runtimes.agents.loading import agent_id_of
 
     app = addressed.app
-    spec = _agent_spec(app.agent) if app.agent else None
+    run_view = agent_id_of(app)
+    spec = _agent_spec(run_view) if run_view else None
     return {
-        "id": app.agent or app.team,
-        "name": getattr(spec, "name", "") or app.agent or app.team,
+        "id": run_view or app.id,
+        "name": getattr(spec, "name", "") or app.name or app.id,
         "description": getattr(spec, "description", "") or "",
         "model": app.model or (getattr(spec, "model", "") or ""),
         "mcp_servers": sorted(
             {
-                *(connection.server for connection in app.connections),
+                *(connection.server for connection in app.mcp_servers),
                 *(
                     str(getattr(server, "id", server))
                     for server in (getattr(spec, "mcp_servers", None) or [])
@@ -92,7 +94,8 @@ def _agent_of(addressed: AddressedAgent) -> Dict[str, Any]:
             }
         ),
         "tools": [
-            {"name": tool.name, "description": tool.description} for tool in app.tools
+            {"name": tool.name, "description": tool.description}
+            for tool in app.code_tools
         ]
         + [{"name": name, "description": ""} for name in app.backend_tools],
     }

@@ -3,12 +3,11 @@
 
 """The datalayer-social tools: posting to X, Bluesky and LinkedIn on the person's linked accounts, through IAM.
 
-The runtime holds a social token the companion gives it (decided 14 November
-2026), renews it with itself ahead of its expiry, and calls IAM's social routes
+The runtime holds a social token the companion gives it, renews it with itself ahead of its expiry, and calls IAM's social routes
 with it; IAM posts with the accounts' tokens, which never reach the runtime.
 The posting tools are ``publish`` and wait for approval; they need no pasted
 secret; an optional posting tool counts in the Marketer's group of networks
-when its account is linked, and an application follows its agent's groups
+when its account is linked, and an agent follows its agent's groups
 through its own connections.
 """
 
@@ -417,7 +416,7 @@ def test_it_comments_under_the_linkedin_post_the_person_names(iam):
 
 
 def test_no_tool_reads_linkedin_posts():
-    """LinkedIn grants Datalayer's application no reading scope (14 November 2026): nothing pretends to."""
+    """LinkedIn grants Datalayer's agent no reading scope: nothing pretends to."""
     tools = {spec.id: spec for spec in BACKEND_TOOL_CATALOG.values()}
     linkedin = {
         tool_id: spec
@@ -487,7 +486,7 @@ def _linked(monkeypatch, *accounts: str) -> None:
 
 
 class TestTheMarketersNetworks:
-    marketer = get_agent_spec("worker-marketer")
+    marketer = get_agent_spec("marketer")
 
     def test_a_linked_account_counts_for_one_network(self, monkeypatch):
         declared = declared_secrets(self.marketer)
@@ -523,11 +522,11 @@ class TestTheMarketersNetworks:
     ):
         import yaml
 
-        APPS_DIR = Path(agentspecs.__file__).parent / "apps"
+        APPS_DIR = Path(agentspecs.__file__).parent / "agents"
 
-        app = yaml.safe_load((APPS_DIR / "marketer.yaml").read_text())
+        app = yaml.safe_load((APPS_DIR / "marketer-campaigns.yaml").read_text())
         _linked(monkeypatch)
-        declared = declared_secrets(self.marketer, app_spec=app)
+        declared = declared_secrets(self.marketer, agentspec=app)
         assert declared.missing(lambda name: False, "Marketer")
         _linked(monkeypatch, "x")
         assert declared.missing(lambda name: False, "Marketer") == []
@@ -540,16 +539,18 @@ class TestTheMarketersNetworks:
     def test_its_demo_connects_to_no_network_and_needs_none(self, monkeypatch):
         import yaml
 
-        APPS_DIR = Path(agentspecs.__file__).parent / "apps"
+        APPS_DIR = Path(agentspecs.__file__).parent / "agents"
 
         _linked(monkeypatch)
-        demo = yaml.safe_load((APPS_DIR / "marketer-tryout.yaml").read_text())
+        demo = yaml.safe_load((APPS_DIR / "marketer-anonymous-shared.yaml").read_text())
         declared = declared_secrets(
-            self.marketer, app_spec=demo, app_instance={"deployment_uid": "dep-1"}
+            self.marketer,
+            agentspec=demo,
+            agentspec_instance={"deployment_uid": "dep-1"},
         )
         assert declared.at_least_one == ()
         assert declared.missing(lambda name: False, "Marketer") == []
-        # Configured from the agent alone, merged with the application launched: the application's groups win.
+        # Configured from the agent alone, merged with the agent launched: the agent's groups win.
         assert (
             declared_secrets(self.marketer)
             .merged(declared)
@@ -564,7 +565,7 @@ def test_its_social_token_is_the_pod_s_to_give(iam, monkeypatch):
 
     from fastapi import HTTPException
 
-    from agent_runtimes.apps import callers
+    from agent_runtimes.agents import callers
     from agent_runtimes.routes.configure import (
         SocialTokenRequest,
         give_social_token_endpoint,
@@ -595,7 +596,7 @@ def test_its_social_token_is_the_pod_s_to_give(iam, monkeypatch):
 
 
 class TestBlueskyEverything:
-    """15 November 2026: Bluesky read and acted on as the person, through IAM's read routes and records."""
+    """Bluesky read and acted on as the person, through IAM's read routes and records."""
 
     def test_the_timeline_is_read_through_iam_and_made_short(self, iam):
         answer = asyncio.run(social.read_bluesky("timeline", limit=5))
@@ -745,12 +746,12 @@ class TestBlueskyEverything:
             assert callable(getattr(social, tools[tool_id].runtime.method))
 
     def test_the_marketer_reads_bluesky_without_its_server(self):
-        marketer = get_agent_spec("worker-marketer")
+        marketer = get_agent_spec("marketer")
         assert "bluesky" not in [server.id for server in marketer.mcp_servers]
 
 
 class TestXEverything:
-    """15 November 2026: X read and acted on as the person through IAM ("move X read/write to iam"), every call held to the X budget."""
+    """X read and acted on as the person through IAM ("move X read/write to iam"), every call held to the X budget."""
 
     def test_the_timeline_is_read_through_iam_made_short_with_what_x_returned(
         self, iam
@@ -839,13 +840,13 @@ class TestXEverything:
             assert callable(getattr(social, tools[tool_id].runtime.method))
 
     def test_the_marketer_reads_x_without_its_server_or_a_pasted_key(self):
-        marketer = get_agent_spec("worker-marketer")
+        marketer = get_agent_spec("marketer")
         assert "x" not in [server.id for server in marketer.mcp_servers]
         assert "X_BEARER_TOKEN" not in json.dumps(marketer.model_dump(), default=str)
 
 
 class TestAMail:
-    """15 November 2026: a mail through Datalayer's mailer (IAM's /social/mail), to support or the person alone."""
+    """A mail through Datalayer's mailer (IAM's /social/mail), to support or the person alone."""
 
     def test_to_the_person_and_to_support_through_iam(self, iam):
         assert asyncio.run(

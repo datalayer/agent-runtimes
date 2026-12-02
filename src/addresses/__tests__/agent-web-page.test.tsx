@@ -37,7 +37,7 @@ const VIEW: AgentView = {
   role: 'company',
   acts_for: '',
   agent: {
-    id: 'worker-shopper',
+    id: 'shopper',
     name: 'Shopper',
     description: 'Finds things.',
     model: 'bedrock:us.anthropic.claude-sonnet-4-6',
@@ -62,7 +62,7 @@ const VIEW: AgentView = {
     },
   ],
   declares_openapi: true,
-  protocols: ['pap', 'a2a'],
+  protocols: ['poppy', 'a2a'],
   visibility: 'private',
   addresses: {
     agent: {
@@ -114,7 +114,7 @@ describe('an agent at its address', () => {
     expect(getByText('eric’s own agent')).toBeTruthy();
     expect(getByText(/ask it anything/)).toBeTruthy();
     expect(queryByText('Where it is')).toBeNull();
-    expect(roleOf({ role: 'app', acts_for: '' })).toBe('An application');
+    expect(roleOf({ role: 'app', acts_for: '' })).toBe('An agent');
   });
 
   it('reads the view its web server wrote into the page', () => {
@@ -192,7 +192,7 @@ describe('a gallery on the page', () => {
     expect(getByLabelText('Rated 4.6 out of 5')).toBeTruthy();
   });
 
-  it('shows no gallery for an application whose openapi names none', () => {
+  it('shows no gallery for an agent whose openapi names none', () => {
     const fetcher = answering(200, PRODUCTS);
     const { queryByText } = render(
       <AgentWebPage view={{ ...VIEW, gallery: null }} fetcher={fetcher} />,

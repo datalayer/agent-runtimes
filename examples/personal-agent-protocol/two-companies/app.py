@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application showing two companies working together over PAP, by composition.
+"""An agent showing two companies working together over PAP, by composition.
 
 Draft 0.3 defines no company-to-company protocol. Ledgerly, an accounting firm, is
 a PAP company to Ada's personal agent (Atlas) and, for the same Ada, a PAP personal
@@ -44,20 +44,20 @@ from personal_agent_protocol.demo.northwind import ACCOUNT, northwind
 from personal_agent_protocol.operations import OperationsClient
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 TENANT = "atlas-example"
 PAIRWISE = "usr_ada_at_ledgerly_00000000"
 
-app = Application(
-    id="pap-two-companies",
+app = Agent(
+    id="poppy-two-companies",
     name="PAP Two Companies",
     description="Ledgerly is a company to Ada's agent and her personal agent at Northwind Bank.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use run_two_companies to show how Ledgerly pays Ada's invoices at Northwind "
         "Bank for her. Be clear that this is composition of two PAP relationships, not "
         "a company-to-company protocol. Never expose tokens, codes, or Session JWTs."

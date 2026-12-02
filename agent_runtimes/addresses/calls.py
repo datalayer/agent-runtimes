@@ -7,7 +7,7 @@ Who called (anonymous, an API key or a token, and the person's uid when they
 said who they are), by which address (agent, MCP, API, web), which operation,
 its status, how long it took and the tokens its agent spent. A runtime
 launched for a deployment sends them, a batch at a time, to ai-agents
-(``POST /api/ai-agents/v1/apps/internal/addresses/{name}/calls``, with its
+(``POST /api/ai-agents/v1/agents/internal/addresses/{name}/calls``, with its
 proof), which records them on the deployment. Never what was said, a key or a
 token. A batch ai-agents does not take is said in the log and dropped: a
 call is never held up by its record.
@@ -98,7 +98,7 @@ def ai_agents_sender(name: str) -> Sender:
         import httpx
         from datalayer_core.utils.urls import DatalayerURLs
 
-        from agent_runtimes.apps.principal import _asked_with_proof, launched_for
+        from agent_runtimes.agents.principal import _asked_with_proof, launched_for
 
         deployment = launched_for()
         url = (
@@ -111,7 +111,7 @@ def ai_agents_sender(name: str) -> Sender:
                 deployment,
                 url,
                 lambda proved: client.post(
-                    f"{url}/api/ai-agents/v1/apps/internal/addresses/{name}/calls",
+                    f"{url}/api/ai-agents/v1/agents/internal/addresses/{name}/calls",
                     json={"calls": calls},
                     headers=proved,
                 ),

@@ -4,7 +4,7 @@
  */
 
 /**
- * File upload: a file a person gives the application — chosen
+ * File upload: a file a person gives the agent — chosen
  * with *Choose a file*, or dropped on the block. One of a kind it does not
  * accept, or larger than it takes, is refused in words and never sent. What
  * it takes is read and written where its `files` binding points, as a list
@@ -22,7 +22,7 @@ import { UploadIcon } from '@primer/octicons-react';
 import { Box } from '@datalayer/primer-addons';
 import { BlockFrame, CARD_RADIUS, Problem, Quiet, isRecord } from './parts';
 import { ownImplementation, type OwnCommon } from './implementation';
-import { acceptsFile } from '../../../apps/apps/uploads';
+import { acceptsFile } from '../../../agents/agents/uploads';
 
 export type FileUploadProps = OwnCommon & {
   label: string;
@@ -33,7 +33,7 @@ export type FileUploadProps = OwnCommon & {
   setFiles: (files: GivenFile[]) => void;
 };
 
-/** A file as the application receives it. */
+/** A file as the agent receives it. */
 export type GivenFile = {
   name: string;
   type: string;
@@ -47,7 +47,7 @@ const MAX_MB = 25;
 /**
  * Why a file is refused, or `null` when it is taken: its kinds are
  * extensions (`.csv`), media types (`application/pdf`) or families
- * (`image/*`), as the Appspec's uploads say them.
+ * (`image/*`), as the Agentspec's uploads say them.
  */
 export function refusal(
   file: Pick<File, 'name' | 'size'> & { type?: string },
@@ -63,7 +63,7 @@ export function refusal(
   return null;
 }
 
-/** A file as the application receives it: its content as a data URL. */
+/** A file as the agent receives it: its content as a data URL. */
 export const readFile = (file: File): Promise<GivenFile> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();

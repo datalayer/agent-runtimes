@@ -36,10 +36,10 @@ export interface AGUIAdapterConfig extends ProtocolAdapterConfig {
   /** Runtime URL (e.g., /api/copilotkit) */
   runtimeUrl?: string;
   /**
-   * An application's sessions (`…/api/v1/apps/sessions`): Stop is the
-   * thread's session's (`ProtocolConfig.appSessions`).
+   * An agent's sessions (`…/api/v1/agents/{agent_uid}/sessions`): Stop is the
+   * thread's session's (`ProtocolConfig.agentSessions`).
    */
-  appSessions?: string;
+  agentSessions?: string;
 }
 
 /**
@@ -58,13 +58,8 @@ export class AGUIAdapter extends BaseProtocolAdapter {
    *
    * A turn is rarely one request. Each tool result starts a continuation
    * through `sendMessage`, and that overwrites `abortController` — so the
-   * moment two streams overlap, the earlier one's controller is no longer
-   * reachable and `stopGeneration` cannot abort it. It aborted whichever
-   * request happened to be last and left the others pouring tokens into a
-   * transcript the reader had already asked to stop, which is worst in
-   * exactly the tool-heavy sessions where stopping matters most.
-   *
-   * A set, because the fix has to hold however many are open.
+   * moment two streams overlap, the earlier one's controller is reachable
+   * only here, for `stopGeneration` to abort. A set, however many are open.
    */
   private inFlight = new Set<AbortController>();
   private currentThreadId: string | null = null;
@@ -131,7 +126,7 @@ export class AGUIAdapter extends BaseProtocolAdapter {
 
   constructor(config: AGUIAdapterConfig) {
     super(config);
-    // Ensure baseUrl ends with trailing slash (required for mounted Starlette apps)
+    // Ensure baseUrl ends with trailing slash (required for mounted Starlette agents)
     this.aguiConfig = {
       ...config,
       baseUrl: config.baseUrl.endsWith('/')
@@ -158,9 +153,9 @@ export class AGUIAdapter extends BaseProtocolAdapter {
     this.stopGeneration();
 
     // Send terminate request to backend if we have a thread ID. Never an
-    // application's session: a page going away, or the chat rebuilt with a
+    // agent's session: a page going away, or the chat rebuilt with a
     // fresh token, is not the person's Stop — it waits for them to come back.
-    if (this.currentThreadId && !this.aguiConfig.appSessions) {
+    if (this.currentThreadId && !this.aguiConfig.agentSessions) {
       this.terminateAgent(this.currentThreadId).catch(err => {
         console.warn('[AGUIAdapter] Failed to terminate agent:', err);
       });
@@ -173,7 +168,7 @@ export class AGUIAdapter extends BaseProtocolAdapter {
    * Terminate a running agent thread on the backend
    */
   async terminateAgent(threadId?: string): Promise<void> {
-    const sessions = this.aguiConfig.appSessions;
+    const sessions = this.aguiConfig.agentSessions;
     if (sessions) {
       await this.stopSession(sessions, threadId || this.currentThreadId);
       return;
@@ -204,14 +199,14 @@ export class AGUIAdapter extends BaseProtocolAdapter {
   }
 
   /**
-   * The person spoke over the agent: an application's
+   * The person spoke over the agent: an agent's
    * session is told (`POST {sessions}/{uid}/interrupt`) — what runs is
-   * cancelled, its code's `@app.interrupted` runs, and it stays open for
+   * cancelled, its code's `@agent.interrupted` runs, and it stays open for
    * what is said next, where Stop would leave it waiting to be resumed.
    * Another agent's run is stopped, as Stop stops it.
    */
   async interruptSession(threadId?: string): Promise<void> {
-    const sessions = this.aguiConfig.appSessions;
+    const sessions = this.aguiConfig.agentSessions;
     const thread = threadId || this.currentThreadId;
     if (!sessions) {
       await this.terminateAgent(threadId);
@@ -233,7 +228,7 @@ export class AGUIAdapter extends BaseProtocolAdapter {
   }
 
   /**
-   * Stop an application's session (`POST {sessions}/{uid}/stop`): what runs
+   * Stop an agent's session (`POST {sessions}/{uid}/stop`): what runs
    * is cancelled and it waits to be resumed. Its thread is the session; with
    * none, nothing was sent and there is nothing to stop.
    */
@@ -720,7 +715,7 @@ export class AGUIAdapter extends BaseProtocolAdapter {
     // Whether the run said how it ended. A stream that closes without
     // RUN_FINISHED or RUN_ERROR is a run cut short — by the runtime, a proxy
     // or the network — and the page says so instead of waiting for an answer
-    // that is not coming (a Preview gave no answer for minutes, 2026-10-12).
+    // that is not coming.
     let ended = false;
 
     const handle = (events: AgUiEvent[]) => {

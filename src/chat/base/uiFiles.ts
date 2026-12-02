@@ -7,7 +7,7 @@
  * A conversation's files as references.
  *
  * What the page holds of a file it was given — File upload and the composer
- * read it as `{name, type, data_url}` — is uploaded to the application's
+ * read it as `{name, type, data_url}` — is uploaded to the agent's
  * runtime before the run that names it (Reactor's `uploadFile`), and the run
  * carries the ref it answers (`forwardedProps.agent.files`): a file's bytes
  * never ride in the run.

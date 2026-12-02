@@ -65,7 +65,7 @@ import { extractChatMessagesFromFullContext } from './fullContextMessages';
 import {
   ToolCardSendContext,
   type ToolCardSend,
-} from '../../apps/toolCards/kit';
+} from '../../agents/toolCards/kit';
 import {
   generateMessageId,
   generateSessionUid,
@@ -102,7 +102,6 @@ import {
   isToolCallMessage,
   getMessageText,
   createProtocolAdapter,
-  getApiBaseFromConfig,
   sanitizeAssistantContent,
 } from '../../utils';
 import {
@@ -153,10 +152,7 @@ import { FloatingBrandButton } from '../display/FloatingBrandButton';
 import { PoweredByTag } from '../display/PoweredByTag';
 import type { ToolbarItem } from '@datalayer/primer-addons';
 import { EphemeralSurfaceControl } from '../EphemeralSurfaceControl';
-import {
-  ChatMessageList,
-  type ToolApprovalConfig,
-} from '../messages/ChatMessageList';
+import { ChatMessageList } from '../messages/ChatMessageList';
 import { InputPrompt } from '../prompt/InputPrompt';
 import {
   parseApprovedMcpToolsByServer,
@@ -209,7 +205,7 @@ const EphemeralDocument = React.lazy(() =>
 // The agent's details (its context charts draw with ECharts) and the
 // companion notebook (JupyterLab's notebook) are opened by a click, not drawn
 // with the conversation: each is its own chunk, fetched when first shown, so
-// a chat — and an embedded application — loads without them.
+// a chat — and an embedded agent — loads without them.
 // A chunk that cannot load says so where the view would be.
 const loadAgentDetails = () =>
   import('../../agents/AgentDetails').then(m => ({ default: m.AgentDetails }));
@@ -394,7 +390,7 @@ function ThemedChatBoundary({
     ...(resolvedMode === 'dark'
       ? themeConfig.themeStyles.dark
       : themeConfig.themeStyles.light),
-    // What the host lays over the theme: an application's accent.
+    // What the host lays over the theme: an agent's accent.
     ...themeOverrides?.[resolvedMode],
   };
   const themeBackground =
@@ -800,8 +796,6 @@ function ChatBaseInner({
   focusTrigger,
   frontendTools: frontendToolsProp,
   enableEphemeralNotebook = false,
-  initialEphemeralNotebookOpen = true,
-  onEphemeralNotebookOpenChange,
   enableEphemeralDocument = false,
   initialEphemeralSurfaceMode,
   onEphemeralSurfaceModeChange,
@@ -940,19 +934,15 @@ function ChatBaseInner({
   // ── Companion surface mode (none / notebook / document) ─────────────────
   const defaultSurfaceMode: EphemeralSurfaceMode =
     initialEphemeralSurfaceMode ??
-    (enableEphemeralNotebook && initialEphemeralNotebookOpen
-      ? 'notebook'
-      : 'none');
+    (enableEphemeralNotebook ? 'notebook' : 'none');
   const [ephemeralSurfaceMode, setEphemeralSurfaceMode] =
     useState<EphemeralSurfaceMode>(defaultSurfaceMode);
   const handleEphemeralSurfaceModeChange = useCallback(
     (mode: EphemeralSurfaceMode) => {
       setEphemeralSurfaceMode(mode);
       onEphemeralSurfaceModeChange?.(mode);
-      // Back-compat: keep the legacy notebook open-state callback in sync.
-      onEphemeralNotebookOpenChange?.(mode === 'notebook');
     },
-    [onEphemeralSurfaceModeChange, onEphemeralNotebookOpenChange],
+    [onEphemeralSurfaceModeChange],
   );
   const notebookVisible =
     enableEphemeralNotebook && ephemeralSurfaceMode === 'notebook';
@@ -1060,8 +1050,7 @@ function ChatBaseInner({
   const compactFloating =
     chatViewMode === 'floating-small' || chatViewMode === 'floating-draggable';
   // "Floating draggable" over a surface: the card moves about the viewport by
-  // its handle, at the size it had when taken (the user, 14 November 2026: the
-  // handle had gone from the agent page's floating chat).
+  // its handle, at the size it had when taken.
   const draggableFloating =
     surfaceChatFloating && chatViewMode === 'floating-draggable';
   const floatingChatRef = useRef<HTMLDivElement>(null);
@@ -1535,7 +1524,7 @@ function ChatBaseInner({
     if (!aiAgentsAuthToken) {
       return;
     }
-    // A deployment's runtime and the visitors' answer only the application's
+    // A deployment's runtime and the visitors' answer only the agent's
     // own routes (OwnRoutesOnly): their token — a visitor's, an embed's — is
     // not one ai-agents takes, and the socket was refused (403).
     if (protocolConfig?.ownRoutesOnly) {
@@ -1903,7 +1892,7 @@ function ChatBaseInner({
   const [historyLoaded, setHistoryLoaded] = useState(!historyScopeId);
   const [historyRefreshTick, setHistoryRefreshTick] = useState(0);
   const historyRetryAttemptsRef = useRef<Map<string, number>>(new Map());
-  // The steps of an application's code shown so far, as displays (patched
+  // The steps of an agent's code shown so far, as displays (patched
   // as they stream), and the elements it showed.
   const uiStepsRef = useRef<UiModel>(emptyUiModel());
   const uiElementsRef = useRef<Set<string>>(new Set());
@@ -1933,7 +1922,7 @@ function ChatBaseInner({
   const [approvedMcpTools, setApprovedMcpTools] = useState<
     Map<string, Set<string>>
   >(new Map());
-  // Note: legacy _enabledTools for backend-defined tools from config query
+  // The backend-defined tools from the config query.
   const [_enabledTools, setEnabledTools] = useState<string[]>([]);
   const wsState = useAgentRuntimeWsState();
 
@@ -1983,8 +1972,8 @@ function ChatBaseInner({
     return set;
   }, [skillsQuery.data]);
 
-  // Backward-compatibility bootstrap: if a running agent reports skills as
-  // available-only, enable them once. This is gated per agent so explicit
+  // If a running agent reports its skills as available only, enable them
+  // once. This is gated per agent so explicit
   // user disable actions are not overridden later.
   useEffect(() => {
     if (!activeAgentId) {
@@ -2118,8 +2107,7 @@ function ChatBaseInner({
    *
    * A host with a team passes its own list. Everything else gets the agent
    * this chat is actually talking to — which the control states rather than
-   * switches, and which nothing else on screen said. It used to be omitted
-   * entirely, so the chip and the footer menu were both simply absent.
+   * switches, and which nothing else on screen says.
    */
   const footerAgents = useMemo(
     () =>
@@ -2172,8 +2160,8 @@ function ChatBaseInner({
        *
        * A server tells the chat which models it can reach and that answer wins.
        * Without one — an in-page agent, or a server that has not answered yet —
-       * this used to offer the single model the protocol was built with, which
-       * is a menu with nothing to choose.
+       * the catalogue's available models are offered, not the single model the
+       * protocol was built with, which would be a menu with nothing to choose.
        *
        * `available` is the filter, not the whole catalogue: twenty-six models,
        * most of them superseded, is a list nobody reads. The specs say which
@@ -2204,10 +2192,8 @@ function ChatBaseInner({
   /*
    * Who `@` may address.
    *
-   * The same people the footer offers, unless a host supplies its own list.
-   * It used to be the host's or nothing, so a chat that had not been told
-   * about mentions had no menu at all — and the menu is also how a person
-   * *discovers* that agents can be addressed.
+   * The same people the footer offers, unless a host supplies its own list:
+   * the menu is also how a person *discovers* that agents can be addressed.
    *
    * The one being addressed is listed and disabled rather than dropped: a
    * menu of one that hides its only row is a menu that looks broken, and
@@ -2342,7 +2328,7 @@ function ChatBaseInner({
   useEffect(() => {
     onContextSnapshot?.(agentUsage);
   }, [agentUsage, onContextSnapshot]);
-  // Never on a runtime held to the application's own routes: it answers no
+  // Never on a runtime held to the agent's own routes: it answers no
   // sandbox socket (OwnRoutesOnly).
   const sandboxStatusQuery = useSandbox(
     configQueriesEnabled && showHeader && !protocol?.ownRoutesOnly,
@@ -2768,8 +2754,8 @@ function ChatBaseInner({
     ? protocol.configEndpoint.replace(/\/api\/v1\/(config|configure)\/?$/, '')
     : (protocol?.endpoint?.replace(/\/api\/v1\/.*$/, '') ?? '');
   /*
-   * Not on a runtime held to the application's own routes (OwnRoutesOnly): it
-   * answers no monitoring stream, and an application's session asks its
+   * Not on a runtime held to the agent's own routes (OwnRoutesOnly): it
+   * answers no monitoring stream, and an agent's session asks its
    * approvals in the conversation, over its ui socket.
    */
   useAgentRuntimeWebSocket({
@@ -3583,15 +3569,6 @@ function ChatBaseInner({
 
   const padding = compact ? 2 : 3;
 
-  // Derive approval config from protocol for built-in tool approval support
-  const approvalConfig = useMemo((): ToolApprovalConfig | undefined => {
-    if (!protocol?.configEndpoint) return undefined;
-    return {
-      apiBaseUrl: getApiBaseFromConfig(protocol.configEndpoint),
-      authToken: protocol.authToken,
-    };
-  }, [protocol?.configEndpoint, protocol?.authToken]);
-
   const defaultAvatarConfig: Required<
     Pick<
       AvatarConfig,
@@ -3640,7 +3617,7 @@ function ChatBaseInner({
       // The run's session is there once it answers: its ui socket opens.
       // Not on the adapter's own connection events: it says `connected` as
       // it is made, before any run, and the runtime then refused the socket
-      // ("No session … is held here", 14 November 2026).
+      // ("No session … is held here").
       if (event.type !== 'connected' && event.type !== 'disconnected') {
         ensureUiSocketRef.current();
       }
@@ -4093,7 +4070,7 @@ function ChatBaseInner({
   // Voice (V1): what was said and put in the composer, until sent.
   const spokenRef = useRef<SpokenMetadata | undefined>(undefined);
   // Its voice with what it leaves unsaid filled in: Datalayer's models and packages.
-  // The person's own settings, followed as the voice menu changes them.
+  // The user's own settings, followed as the voice menu changes them.
   const [personVoice] = useVoiceSettings();
   const settled = useMemo(
     () => (voice ? settledVoice(voice, personVoice) : undefined),
@@ -4179,7 +4156,7 @@ function ChatBaseInner({
     async (
       messageOverride?: string,
       // AG-UI's: what goes with the run besides the conversation — an
-      // application's page says there what it did.
+      // agent's page says there what it did.
       forwardedPropsGiven?: Record<string, unknown>,
       // How the message was heard, when it was said.
       spokenGiven?: SpokenMetadata,
@@ -4452,7 +4429,7 @@ function ChatBaseInner({
   ]);
 
   // ---- handleStop ----
-  // Spoken over, an application's session is told so and
+  // Spoken over, an agent's session is told so and
   // stays open; Stop leaves it to be resumed.
   const stopTurn = useCallback(
     (spokenOver: boolean) => {
@@ -4573,7 +4550,7 @@ function ChatBaseInner({
   );
 
   // What an agent's own UI plugin's card sends as the person's next turn
-  // (*Choose this trip*, *Approve these matches*): `apps/toolCards`.
+  // (*Choose this trip*, *Approve these matches*): `agents/toolCards`.
   const sendFromCard = useCallback<ToolCardSend>(
     message => {
       void handleSend(message);
@@ -4625,7 +4602,7 @@ function ChatBaseInner({
       voiceLevel: playbackLevel,
       // The answer spoken over, marked for a host's own composer.
       markInterrupted,
-      // Spoken over: the run ends, the application's session stays open.
+      // Spoken over: the run ends, the agent's session stays open.
       interrupt: handleSpokenOver,
     });
     return () => {
@@ -5175,7 +5152,6 @@ function ChatBaseInner({
           // notebook's cell surfaces stand in for the default row of its tools,
           // so every chat with a headless notebook gets the same transcript.
           notebookToolSurfacesId={notebookToolSurfacesId}
-          approvalConfig={approvalConfig}
           messagesEndRef={messagesEndRef as React.RefObject<HTMLDivElement>}
           onRespond={handleRespond}
           showTurnFooters={showTurnFooter}
@@ -5219,11 +5195,11 @@ function ChatBaseInner({
         // Hands-free: the run in progress, stopped when the
         // person speaks over it, and the answer marked interrupted.
         running={isLoading}
-        // Spoken over, the application's session stays open.
+        // Spoken over, the agent's session stays open.
         onStopRun={handleSpokenOver}
         onInterrupted={markInterrupted}
         onInterimChange={setVoiceInterim}
-        // The menu offers when answers are heard where the application
+        // The menu offers when answers are heard where the agent
         // lets them be.
         answers={Boolean(
           voice?.output && voice.output !== 'off' && voice.speechUrl,
@@ -5303,9 +5279,9 @@ function ChatBaseInner({
       padding={padding}
       onSend={() => handleSend()}
       onStop={handleStop}
-      // Each thread a session (`appSessions`): its turn stopped is its
+      // Each thread a session (`agentSessions`): its turn stopped is its
       // session paused, until resumed.
-      stopPausesSession={Boolean(protocol?.appSessions)}
+      stopPausesSession={Boolean(protocol?.agentSessions)}
       disableInputPrompt={
         disableInputPrompt || disabled || !!overlay || launching
       }
@@ -5314,7 +5290,7 @@ function ChatBaseInner({
       promptCommands={promptCommands}
       // The runtime's memory of what was sent to this agent, for the arrow
       // keys — part of the same initial state as the models and tools.
-      // Without what the runtime told the application before a personal
+      // Without what the runtime told the agent before a personal
       // agent's request (`askedOf`): the person never wrote it.
       promptHistory={configQuery.data?.promptHistory?.map(askedOf)}
       showTokenUsage={showTokenUsage}

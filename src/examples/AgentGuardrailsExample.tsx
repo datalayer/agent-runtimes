@@ -59,10 +59,10 @@ import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 
 const queryClient = new QueryClient();
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { AgentEmbed } from '../apps';
+import { AgentEmbed } from '../agents';
 import { agentRuntimeStore } from '../stores';
-import { AgentGuardrailsPlugin } from '../apps/plugins/agent-guardrails';
-import { createChatExtrasPlugin } from '../apps/plugins/chat-extras';
+import { AgentGuardrailsPlugin } from '../agents/plugins/agent-guardrails';
+import { createChatExtrasPlugin } from '../agents/plugins/chat-extras';
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 

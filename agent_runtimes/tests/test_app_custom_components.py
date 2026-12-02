@@ -1,8 +1,8 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Components a developer writes: declared in the application's
-spec, of that application only, reviewed as the catalog's own, placed on its
+"""Components a developer writes: declared in the agent's
+spec, of that agent only, reviewed as the catalog's own, placed on its
 surface, shown by its code and drawing a widget's page's output.
 """
 
@@ -10,12 +10,12 @@ from typing import Any, Dict
 
 import pytest
 
-from agent_runtimes.apps import AppHost, Application, MemoryChannel, Shown
-from agent_runtimes.apps.components import answer_components, component_node
-from agent_runtimes.apps.loading import AppNotRunnable, load_app
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents import Agent, AgentspecHost, MemoryChannel, Shown
+from agent_runtimes.agents.components import answer_components, component_node
+from agent_runtimes.agents.loading import AgentNotRunnable, load_agent
+from agent_runtimes.agents.record import AgentRecorder
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 GAUGE: Dict[str, Any] = {
     "description": "A dial, from nothing to its most.",
@@ -33,21 +33,17 @@ GAUGE: Dict[str, Any] = {
 }
 
 
-async def _nothing(_body: Any = None) -> None:
-    return None
-
-
-def gauge_app(kind: str = "chat") -> Application:
-    app = Application(id="load-desk", kind=kind, agent="chat-agent")
+def gauge_app(kind: str = "chat") -> Agent:
+    app = Agent(id="load-desk", kind=kind, extends="chat-agent")
     app.custom_component("Gauge", **GAUGE)
     return app
 
 
-async def opened(application: Application, channel: Any) -> Any:
-    host = AppHost(
+async def opened(application: Agent, channel: Any) -> Any:
+    host = AgentspecHost(
         application,
         channel,
-        recorder=AppRecorder(app=application.spec, send=_nothing),
+        recorder=AgentRecorder(app=application.spec),
     )
     return await host.open()
 
@@ -60,7 +56,7 @@ def test_a_component_is_declared_in_its_spec_and_reviewed() -> None:
     assert app.document["interface"]["custom_components"][0]["shows"] == ["value"]
     # Refused in agentspecs' sentences, before anything runs.
     # A file of its folder is named by its path in it.
-    with pytest.raises(ValueError, match="is a file of the application's folder"):
+    with pytest.raises(ValueError, match="is a file of the agent's folder"):
         app.custom_component("Dial", **{**GAUGE, "source": "../dial.js"})
     assert (
         app.custom_component("Dial", **{**GAUGE, "source": "./dial.js"})["source"]
@@ -96,20 +92,20 @@ def test_it_is_placed_on_its_surface_checked_against_its_schema() -> None:
 
 
 def test_it_is_of_its_application_only() -> None:
-    # The catalog does not open: another application, or no application, has no Gauge.
+    # The catalog does not open: another agent, or no agent, has no Gauge.
     with pytest.raises(ValueError, match="The catalog has no component 'Gauge'"):
         component_node("load", "Gauge", label="Load")
     with pytest.raises(ValueError, match="The catalog has no component 'Gauge'"):
-        Application(id="other", kind="chat", agent="chat-agent").component(
+        Agent(id="other", kind="chat", extends="chat-agent").component(
             "load", "Gauge", label="Load"
         )
-    with pytest.raises(AppNotRunnable, match="There is no component named 'Gauge'"):
-        load_app(
+    with pytest.raises(AgentNotRunnable, match="There is no component named 'Gauge'"):
+        load_agent(
             {
                 "id": "other",
                 "name": "Other",
                 "kind": "chat",
-                "agent": "chat-agent",
+                "extends": "chat-agent",
                 "interface": {"components": ["Gauge"]},
             }
         )
@@ -149,16 +145,14 @@ async def test_a_widgets_page_shows_an_output_with_it() -> None:
     assert page is not None
     output = page.outputs[0]
     assert (output.component, output.props) == ("Gauge", {"label": "Load"})
-    host = AppHost(
-        app, MemoryChannel(), recorder=AppRecorder(app=app.spec, send=_nothing)
-    )
+    host = AgentspecHost(app, MemoryChannel(), recorder=AgentRecorder(app=app.spec))
     session = await host.open()
     assert await host.page(session, {"seats": 30}) == {"load": {"used": 30, "of": 100}}
     with pytest.raises(ValueError, match="'label' is a required property"):
         app.output("bare", "Gauge")
     with pytest.raises(ValueError, match="a component of its own"):
         app.output("dial", "Dial")
-    blind = Application(id="blind", kind="widget", agent="chat-agent")
+    blind = Agent(id="blind", kind="widget", extends="chat-agent")
     blind.custom_component("Badge", **{**GAUGE, "shows": [], "sends": []})
     with pytest.raises(ValueError, match="which shows nothing"):
         blind.output("badge", "Badge", label="x")

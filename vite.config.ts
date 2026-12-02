@@ -291,24 +291,24 @@ export default defineConfig(({ mode, command }) => {
               )
               .replaceAll(
                 '%VITE_DATALAYER_RUNTIMES_URL%',
-                env.VITE_DATALAYER_RUNTIMES_URL || 'https://r1.datalayer.run',
+                env.VITE_DATALAYER_RUNTIMES_URL || 'https://run1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_AGENT_RUNTIMES_URL%',
                 env.VITE_DATALAYER_AGENT_RUNTIMES_URL ||
-                  'https://r1.datalayer.run',
+                  'https://run1.datalayer.run',
               )
               // One URL per service. In production they sit behind one gateway, so
               // they share a default; local dev overrides each to its own port so
               // http + ws both target local servers.
               .replaceAll(
                 '%VITE_DATALAYER_AI_AGENTS_URL%',
-                env.VITE_DATALAYER_AI_AGENTS_URL || 'https://r1.datalayer.run',
+                env.VITE_DATALAYER_AI_AGENTS_URL || 'https://run1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_AI_INFERENCE_URL%',
                 env.VITE_DATALAYER_AI_INFERENCE_URL ||
-                  'https://r1.datalayer.run',
+                  'https://run1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_MCP_SERVER_URL%',
@@ -317,56 +317,56 @@ export default defineConfig(({ mode, command }) => {
               )
               .replaceAll(
                 '%VITE_DATALAYER_IAM_URL%',
-                env.VITE_DATALAYER_IAM_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_IAM_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_LIBRARY_URL%',
-                env.VITE_DATALAYER_LIBRARY_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_LIBRARY_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_SPACER_URL%',
-                env.VITE_DATALAYER_SPACER_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_SPACER_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_OTEL_URL%',
                 env.VITE_DATALAYER_OTEL_URL ||
                   env.VITE_OTEL_IN_BASE_URL ||
                   env.VITE_OTEL_BASE_URL ||
-                  'https://prod1.datalayer.run',
+                  'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_GROWTH_URL%',
-                env.VITE_DATALAYER_GROWTH_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_GROWTH_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_SUCCESS_URL%',
-                env.VITE_DATALAYER_SUCCESS_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_SUCCESS_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_INBOUNDS_URL%',
                 env.VITE_DATALAYER_INBOUNDS_URL ||
-                  'https://prod1.datalayer.run',
+                  'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_SUPPORT_URL%',
-                env.VITE_DATALAYER_SUPPORT_URL || 'https://prod1.datalayer.run',
+                env.VITE_DATALAYER_SUPPORT_URL || 'https://core1.datalayer.run',
               )
               .replaceAll(
                 '%VITE_DATALAYER_RUNTIMES_URL_WS%',
                 (
-                  env.VITE_DATALAYER_RUNTIMES_URL || 'https://r1.datalayer.run'
+                  env.VITE_DATALAYER_RUNTIMES_URL || 'https://run1.datalayer.run'
                 ).replace('http', 'ws'),
               )
               .replaceAll(
                 '%VITE_JUPYTER_SERVER_URL%',
                 env.VITE_JUPYTER_SERVER_URL ||
-                  `${env.VITE_DATALAYER_RUNTIMES_URL || 'https://r1.datalayer.run'}/api/jupyter-server`,
+                  `${env.VITE_DATALAYER_RUNTIMES_URL || 'https://run1.datalayer.run'}/api/jupyter-server`,
               )
               .replaceAll(
                 '%VITE_JUPYTER_SERVER_URL_WS%',
                 (
                   env.VITE_JUPYTER_SERVER_URL ||
-                  `${env.VITE_DATALAYER_RUNTIMES_URL || 'https://r1.datalayer.run'}/api/jupyter-server`
+                  `${env.VITE_DATALAYER_RUNTIMES_URL || 'https://run1.datalayer.run'}/api/jupyter-server`
                 ).replace('http', 'ws'),
               )
           );

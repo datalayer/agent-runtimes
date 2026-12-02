@@ -36,7 +36,7 @@ export const runEvals = async (
 ): Promise<EvalReport> => {
   validateToken(token);
   return requestDatalayerAPI<EvalReport>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/evals/run`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/evals/run`,
     method: 'POST',
     token,
     body: request,
@@ -57,7 +57,7 @@ export const listEvals = async (
 ): Promise<EvalReport[]> => {
   validateToken(token);
   return requestDatalayerAPI<EvalReport[]>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/evals`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/evals`,
     method: 'GET',
     token,
   });
@@ -79,7 +79,7 @@ export const getEval = async (
 ): Promise<EvalReport> => {
   validateToken(token);
   return requestDatalayerAPI<EvalReport>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/evals/${encodeURIComponent(evalId)}`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/evals/${encodeURIComponent(evalId)}`,
     method: 'GET',
     token,
   });

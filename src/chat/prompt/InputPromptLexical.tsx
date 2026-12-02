@@ -400,7 +400,7 @@ export interface InputPromptLexicalProps {
   mentionableAgents?: MentionableAgent[];
   /**
    * Commands listed while `/` is typed, before the prompt's own: an
-   * application's.
+   * agent's.
    */
   promptCommands?: PromptCommand[];
 }
@@ -503,7 +503,7 @@ export function InputPromptLexical({
         <AutoFocusPlugin autoFocus={autoFocus} focusSignal={focusSignal} />
         {/* `/` for commands, beside `@` for agents. Always mounted: its own
             list is fixed, so unlike the mentions there is no host that might
-            have nothing to offer; a host's commands (an application's)
+            have nothing to offer; a host's commands (an agent's)
             come first. */}
         <CommandPlugin
           commands={

@@ -12,6 +12,7 @@ span per operation under the session's trace.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
@@ -19,9 +20,9 @@ import pytest
 from fastapi.testclient import TestClient
 from reactor import PluginManifest, PluginPlatform, hookimpl
 
-from agent_runtimes.apps import plugins as runtime_plugins
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.session_hooks import (
+from agent_runtimes.agents import plugins as runtime_plugins
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.session_hooks import (
     AuditHook,
     HookFailed,
     OtelHook,
@@ -33,10 +34,12 @@ from agent_runtimes.plugins.points import HOOK_EVENTS, SESSION_HOOKS, HookRefuse
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
+    S,
     as_,
     events_of,
     remote,
     runtime,
+    uid,
 )
 
 
@@ -120,29 +123,26 @@ def test_a_refusing_hook_stops_the_operation_with_its_sentence_on_the_route(
 ) -> None:
     platform = _platform(("iam-sharing", Refusing(), "iam-sharing"))
     monkeypatch.setattr(runtime_plugins, "PLATFORM", platform)
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     events_of(
         remote.post(
-            "/api/v1/apps/sessions",
+            S(),
             headers=as_("ada"),
             json={
-                "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "One",
-                "session": "session-h002",
+                "session_uid": uid("session-h002"),
             },
         )
     )
-    refused = remote.post("/api/v1/apps/sessions/session-h002/end", headers=as_("ada"))
+    refused = remote.delete(f"{S()}/{uid('session-h002')}", headers=as_("ada"))
     assert (refused.status_code, refused.json()["detail"]) == (
         403,
-        "Session session-h002 is shared with two people: only its owner ends it.",
+        f"Session {uid('session-h002')} is shared with two people: only its owner ends it.",
     )
     assert (
-        remote.get("/api/v1/apps/sessions/session-h002", headers=as_("ada")).json()[
-            "state"
-        ]
+        remote.get(f"{S()}/{uid('session-h002')}", headers=as_("ada")).json()["state"]
         == "open"
     )
 
@@ -159,12 +159,14 @@ def test_a_failing_hook_stops_the_operation_naming_it() -> None:
 def test_the_audit_hook_writes_the_rows_and_the_otel_hook_a_span_each(
     runtime: Runtime,  # noqa: F811 - the fixture
 ) -> None:
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
-    recorder = AppRecorder(app=load_app(ASSISTANT), app_uid="app-1", send=runtime.send)
-    recorder.opened("session-h003", "ada")
+    recorder = AgentRecorder(app=load_agent(ASSISTANT), agentspec_uid="app-1")
+    recorder.opened(uid("session-h003"), "ada")
     session = Fake(
-        uid="session-h003", recorder=recorder, _facts={"agent": "a", "harness": None}
+        uid=uid("session-h003"),
+        recorder=recorder,
+        _facts={"agent": "a", "harness": None},
     )
     audit, otel = AuditHook(), OtelHook(spans=[])
     swap = {
@@ -177,43 +179,29 @@ def test_the_audit_hook_writes_the_rows_and_the_otel_hook_a_span_each(
         "carried": {"turns": 4},
         "dropped": {"allow_always": 1},
     }
-    audit.on_swap(session, swap)
-    audit.on_clone(session, {"to": "session-h004", "at_turn": 2})
-    audit.on_export(
-        session, {"by": "ada", "entries": 9, "redactions": 2, "digest": "sha256:0"}
-    )
-    audit.on_import(
-        session,
-        {
-            "digest": "sha256:1",
-            "exported_at": "t",
-            "exported_by": "bob",
-            "redactions": 0,
-            "file_version": 2,
-            "current_version": 3,
-            "source_uid": "s",
-        },
-    )
-    asyncio.run(recorder.flush("session-h003"))
-    rows = {
-        e["kind"]: e["payload"]
-        for e in runtime.entries("swapped")
-        + runtime.entries("cloned")
-        + runtime.entries("exported")
-        + runtime.entries("imported")
-    }
+
+    def rows_written() -> None:
+        audit.on_swap(session, swap)
+        audit.on_fork(session, {"to": uid("session-h004"), "at": 2})
+        audit.on_export(session, {"by": "ada", "messages": 9})
+        audit.on_import(session, {"by": "bob", "source": "elsewhere", "messages": 3})
+
+    # In a context of their own: the session a row is written under is not
+    # left as the current one for what runs after.
+    contextvars.copy_context().run(rows_written)
+    asyncio.run(recorder.flush(uid("session-h003")))
+    entries = recorder.entries_of(uid("session-h003"))
+    rows = {e["kind"]: e["payload"] for e in entries}
     assert (
         rows["swapped"]["said"] == "S"
         and rows["swapped"]["agent"] == "b"
         and rows["swapped"]["at_turn"] == 4
     )
-    assert rows["cloned"] == {"to": "session-h004", "at_turn": 2}
-    assert (
-        rows["exported"]["digest"] == "sha256:0"
-        and rows["imported"]["file_version"] == 2
-    )
-    [imported] = runtime.entries("imported")
-    assert "the file is version 2 of the application, this is 3" in imported["summary"]
+    assert rows["forked"] == {"to": uid("session-h004"), "at": 2}
+    assert rows["exported"] == {"by": "ada", "messages": 9}
+    assert rows["imported"] == {"by": "bob", "source": "elsewhere", "messages": 3}
+    [imported] = [e for e in entries if e["kind"] == "imported"]
+    assert imported["summary"] == "Imported 3 messages from elsewhere"
     for event in HOOK_EVENTS:
         asyncio.run(
             fire(
@@ -226,7 +214,7 @@ def test_the_audit_hook_writes_the_rows_and_the_otel_hook_a_span_each(
     assert otel.spans is not None
     assert [s["name"] for s in otel.spans] == [f"session.{e}" for e in HOOK_EVENTS]
     assert (
-        otel.spans[0]["session"] == "session-h003"
+        otel.spans[0]["session"] == uid("session-h003")
         and otel.spans[0]["session.at_turn"] == 1
         and otel.spans[0]["session.carried"] == '{"x": 1}'
     )

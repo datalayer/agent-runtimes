@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from agent_runtimes.apps.header import header_instructions, header_says, with_header
+from agent_runtimes.agents.header import header_instructions, header_says, with_header
 from agent_runtimes.specs.ui import UI_CATALOGUE, get_ui
 from agent_runtimes.transports.agui import header_of_run
 

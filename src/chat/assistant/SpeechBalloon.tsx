@@ -26,8 +26,7 @@
  * ("Using **list_invoices**…"), cut to a few lines, and what goes with them
  * (a notebook given, read-only). Either way a tool line stands in for the
  * peek while a tool runs, and a screen reader hears it once as it starts and
- * once as it ends. Words said carry a small copy icon under them (asked 6
- * November 2026): the words whole to the clipboard, a check for a moment.
+ * once as it ends. Words said carry a small copy icon under them: the words whole to the clipboard, a check for a moment.
  *
  * @module chat/assistant/SpeechBalloon
  */
@@ -98,7 +97,7 @@ export function BalloonSuggestions({
 }
 
 /**
- * The balloon's own prompt (13 November 2026): a line to type in, *Send*
+ * The balloon's own prompt: a line to type in, *Send*
  * beside it, Enter sends and Escape closes, whatever the page around it.
  * Disabled with `notReady` as its words while the conversation cannot take
  * a message yet.
@@ -205,11 +204,10 @@ export interface SpeechBalloonProps {
   /** The decision's form or answer is on screen: it stays, and is wider. */
   onDecisionActive?: (active: boolean) => void;
   /**
-   * The balloon's width, fixed whatever it says (the user, 17 November 2026:
-   * "stable and fixed"), never wider than the window; `BALLOON_WIDTH`
+   * The balloon's width, fixed whatever it says, never wider than the window; `BALLOON_WIDTH`
    * unless given. Not capped by its container: it hangs from an avatar
    * narrower than itself, and a percentage there squeezed it to the
-   * avatar's width (18 November 2026).
+   * avatar's width.
    */
   width?: number;
   /** Puts the peek away: a × beside its line. Never for an approval. */

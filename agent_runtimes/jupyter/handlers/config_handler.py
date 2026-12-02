@@ -48,8 +48,7 @@ class ConfigHandler(ExtensionHandlerMixin, APIHandler):
             {
                 "extension": "datalayer",
                 "version": __version__,
-                "settings": configuration,  # TODO this is for backwards compatibility, remove at some point...
-                "configuration": configuration,  # TODO this is for backwards compatibility, remove at some point...
+                "configuration": configuration,
             }
         )
         self.finish(res)

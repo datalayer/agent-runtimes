@@ -35,7 +35,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
     folder="a2ui-surface",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/a2ui-surface",
+        module="lib/agents/plugins/a2ui-surface",
         export="A2uiSurfacePlugin",
         kind="plugin",
     ),
@@ -761,7 +761,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="Table",
             name="Table",
-            description="Rows the application found or keeps, with the columns the builder chooses.",
+            description="Rows the agent found or keeps, with the columns the builder chooses.",
             category="data",
             emoji="📋",
             version="1.0.0",
@@ -805,7 +805,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="Chart",
             name="Chart",
-            description="Numbers drawn: a bar, a line, a scatter of what the application measured.",
+            description="Numbers drawn: a bar, a line, a scatter of what the agent measured.",
             category="data",
             emoji="📊",
             version="1.0.0",
@@ -850,7 +850,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="FileUpload",
             name="File upload",
-            description="A file the person gives the application: a document to read, a sheet to check.",
+            description="A file the person gives the agent: a document to read, a sheet to check.",
             category="input",
             emoji="📎",
             version="1.0.0",
@@ -893,7 +893,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="Chat",
             name="Chat",
-            description="The conversation with the application: its welcome, its starters, the composer.",
+            description="The conversation with the agent: its welcome, its starters, the composer.",
             category="conversation",
             emoji="💬",
             version="1.0.0",
@@ -1022,7 +1022,7 @@ A2UI_SURFACE_UI_0_0_1 = UISpec(
         ComponentSpec(
             id="Download",
             name="File to download",
-            description="A file the application gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.",
+            description="A file the agent gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.",
             category="data",
             emoji="📄",
             version="1.0.0",
@@ -1085,7 +1085,7 @@ A2UI_VIEW_UI_0_0_1 = UISpec(
     folder="a2ui",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/a2ui",
+        module="lib/agents/plugins/a2ui",
         export="A2uiPlugin",
         kind="plugin",
     ),
@@ -1116,7 +1116,7 @@ AGENTSPECS_UI_0_0_1 = UISpec(
     folder="agentspecs",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/agentspecs",
+        module="lib/agents/plugins/agentspecs",
         export="AgentspecsPlugin",
         kind="plugin",
     ),
@@ -1147,7 +1147,7 @@ ANALYSIS_HEADER_UI_0_0_1 = UISpec(
     folder="analysis-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/analysis-header",
+        module="lib/agents/plugins/analysis-header",
         export="analysisHeaderPlugin",
         kind="factory",
     ),
@@ -1200,18 +1200,18 @@ APP_ACTIVITY_UI_0_0_1 = UISpec(
     id="app-activity",
     version="0.0.1",
     name="Activity",
-    description="What your application did, is doing, and is about to do, beside its page.",
+    description="What your agent did, is doing, and is about to do, beside its page.",
     emoji="🕘",
     octicon="pulse",
     plugin="@datalayer/agent-plugin-app-activity",
     folder="app-activity",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-activity",
-        export="defineAppActivityPlugin",
+        module="lib/agents/plugins/app-activity",
+        export="defineAgentActivityPlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=["agent.sidebar"],
         points=[],
@@ -1231,18 +1231,18 @@ APP_COMPONENTS_UI_0_0_1 = UISpec(
     id="app-components",
     version="0.0.1",
     name="Your own components",
-    description="The components your application's developer wrote, on its page and in its answers.",
+    description="The components your agent's developer wrote, on its page and in its answers.",
     emoji="🧩",
     octicon="apps",
     plugin="@datalayer/agent-plugin-app-components",
     folder="app-components",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-components",
-        export="defineAppComponentsPlugin",
+        module="lib/agents/plugins/app-components",
+        export="defineAgentComponentsPlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=[],
         points=["agent.a2ui.component", "agent.canvas.block"],
@@ -1262,18 +1262,18 @@ APP_COMPUTER_UI_0_0_1 = UISpec(
     id="app-computer",
     version="0.0.1",
     name="Computer",
-    description="The computer your application works on: what ran there, its files, and taking it over.",
+    description="The computer your agent works on: what ran there, its files, and taking it over.",
     emoji="🖥️",
     octicon="device-desktop",
     plugin="@datalayer/agent-plugin-app-computer",
     folder="app-computer",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-computer",
-        export="defineAppComputerPlugin",
+        module="lib/agents/plugins/app-computer",
+        export="defineAgentComputerPlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=["agent.sidebar"],
         points=[],
@@ -1293,15 +1293,15 @@ APP_ELEMENTS_UI_0_0_1 = UISpec(
     id="app-elements",
     version="0.0.1",
     name="Side panel and pages",
-    description="What your application opens beside the conversation: a side panel, a page of its own, a question for you.",
+    description="What your agent opens beside the conversation: a side panel, a page of its own, a question for you.",
     emoji="🗂️",
     octicon="sidebar-expand",
     plugin="@datalayer/agent-plugin-app-elements",
     folder="app-elements",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-elements",
-        export="AppElementsPlugin",
+        module="lib/agents/plugins/app-elements",
+        export="AgentElementsPlugin",
         kind="plugin",
     ),
     per=None,
@@ -1323,19 +1323,19 @@ APP_ELEMENTS_UI_0_0_1 = UISpec(
 APP_PAGE_UI_0_0_1 = UISpec(
     id="app-page",
     version="0.0.1",
-    name="Application page",
-    description="Your application's page, drawn beside its conversation.",
+    name="Agent page",
+    description="Your agent's page, drawn beside its conversation.",
     emoji="📈",
     octicon="browser",
     plugin="@datalayer/agent-plugin-app-page",
     folder="app-page",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-page",
-        export="defineAppPagePlugin",
+        module="lib/agents/plugins/app-page",
+        export="defineAgentPagePlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=[],
         points=["agent.chat.surface"],
@@ -1355,18 +1355,18 @@ APP_RULES_UI_0_0_1 = UISpec(
     id="app-rules",
     version="0.0.1",
     name="Rules and approvals",
-    description="When your application acts alone, when it asks you, and the approvals waiting for your yes.",
+    description="When your agent acts alone, when it asks you, and the approvals waiting for your yes.",
     emoji="🛡️",
     octicon="shield-check",
     plugin="@datalayer/agent-plugin-app-rules",
     folder="app-rules",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/app-rules",
-        export="defineAppRulesPlugin",
+        module="lib/agents/plugins/app-rules",
+        export="defineAgentRulesPlugin",
         kind="factory",
     ),
-    per="application",
+    per="agent",
     contributions=UiContributionsSpec(
         slots=["agent.sidebar"],
         points=[],
@@ -1393,7 +1393,7 @@ AWS_HEADER_UI_0_0_1 = UISpec(
     folder="aws-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/aws-header",
+        module="lib/agents/plugins/aws-header",
         export="awsHeaderPlugin",
         kind="factory",
     ),
@@ -1463,7 +1463,7 @@ AWS_SAVINGS_BADGE_UI_0_0_1 = UISpec(
     folder="aws-savings-badge",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/aws-savings-badge",
+        module="lib/agents/plugins/aws-savings-badge",
         export="awsSavingsBadgePlugin",
         kind="factory",
     ),
@@ -1494,7 +1494,7 @@ AWS_SAVINGS_UI_0_0_1 = UISpec(
     folder="aws-savings",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/aws-savings",
+        module="lib/agents/plugins/aws-savings",
         export="AwsSavingsPlugin",
         kind="plugin",
     ),
@@ -1525,7 +1525,7 @@ BANK_RECONCILIATION_UI_0_0_1 = UISpec(
     folder="bank-reconciliation",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/bank-reconciliation",
+        module="lib/agents/plugins/bank-reconciliation",
         export="BankReconciliationPlugin",
         kind="plugin",
     ),
@@ -1556,7 +1556,7 @@ BASKET_TOTAL_UI_0_0_1 = UISpec(
     folder="basket-total",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/basket-total",
+        module="lib/agents/plugins/basket-total",
         export="basketTotalPlugin",
         kind="factory",
     ),
@@ -1576,6 +1576,37 @@ BASKET_TOTAL_UI_0_0_1 = UISpec(
     components=[],
 )
 
+BELGIAN_FEDERAL_UI_0_0_1 = UISpec(
+    id="belgian-federal",
+    version="0.0.1",
+    name="Belgian federal services",
+    description="Your organizations with their Belgian enterprise number, a picker that proposes the one with a valid number, and what the Belgian tools do by task; the company chosen in the chat's title bar.",
+    emoji="🇧🇪",
+    octicon="organization",
+    plugin="@datalayer/agent-plugin-belgian-federal",
+    folder="belgian-federal",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/belgian-federal",
+        export="BelgianFederalPlugin",
+        kind="plugin",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=["agent.chatHeader"],
+        points=["agent.chat.extras", "reactor.ui.renderer", "reactor.ui.toolBinding"],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={},
+    renderers=[],
+    placements=["message"],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
 BLUESKY_POST_PREVIEW_UI_0_0_1 = UISpec(
     id="bluesky-post-preview",
     version="0.0.1",
@@ -1587,7 +1618,7 @@ BLUESKY_POST_PREVIEW_UI_0_0_1 = UISpec(
     folder="bluesky-post-preview",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/bluesky-post-preview",
+        module="lib/agents/plugins/bluesky-post-preview",
         export="BlueskyPostPreviewPlugin",
         kind="plugin",
     ),
@@ -1618,7 +1649,7 @@ BOOKS_HEADER_UI_0_0_1 = UISpec(
     folder="books-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/books-header",
+        module="lib/agents/plugins/books-header",
         export="booksHeaderPlugin",
         kind="factory",
     ),
@@ -1678,14 +1709,14 @@ BROWSER_SESSION_UI_0_0_1 = UISpec(
     id="browser-session",
     version="0.0.1",
     name="Browser sessions",
-    description="Sign in to LinkedIn in your runtime's own browser, from the chat, so that its MCP server reads and acts through your session (the user, 15 November 2026).",
+    description="Sign in to LinkedIn in your runtime's own browser, from the chat, so that its MCP server reads and acts through your session.",
     emoji="🌐",
     octicon="browser",
     plugin="@datalayer/agent-plugin-browser-session",
     folder="browser-session",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/browser-session",
+        module="lib/agents/plugins/browser-session",
         export="BrowserSessionPlugin",
         kind="plugin",
     ),
@@ -1709,14 +1740,14 @@ CANVAS_BLOCKS_UI_0_0_1 = UISpec(
     id="canvas-blocks",
     version="0.0.1",
     name="Blocks",
-    description="The blocks you place on your application's page in the visual editor, one set for each part that draws them.",
+    description="The blocks you place on your agent's page in the visual editor, one set for each part that draws them.",
     emoji="🧱",
     octicon="apps",
     plugin="@datalayer/agent-plugin-ui",
     folder="canvas-blocks",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/canvas-blocks",
+        module="lib/agents/plugins/canvas-blocks",
         export="CANVAS_BLOCK_PLUGINS",
         kind="plugins",
     ),
@@ -1747,7 +1778,7 @@ CANVAS_PARTS_UI_0_0_1 = UISpec(
     folder="canvas-parts",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/canvas-parts",
+        module="lib/agents/plugins/canvas-parts",
         export="CANVAS_PART_PLUGINS",
         kind="plugins",
     ),
@@ -1778,7 +1809,7 @@ CHAT_EXTRAS_UI_0_0_1 = UISpec(
     folder="chat-extras",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/chat-extras",
+        module="lib/agents/plugins/chat-extras",
         export="createChatExtrasPlugin",
         kind="factory",
     ),
@@ -1809,7 +1840,7 @@ CHAT_HEADER_UI_0_0_1 = UISpec(
     folder="chat-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/chat-header",
+        module="lib/agents/plugins/chat-header",
         export="ChatHeaderPlugin",
         kind="plugin",
     ),
@@ -1840,7 +1871,7 @@ CHAT_VIEW_UI_0_0_1 = UISpec(
     folder="chat-view",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/chat-view",
+        module="lib/agents/plugins/chat-view",
         export="ChatViewPlugin",
         kind="plugin",
     ),
@@ -1871,7 +1902,7 @@ CHAT_UI_0_0_1 = UISpec(
     folder="chat",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/chat",
+        module="lib/agents/plugins/chat",
         export="ChatPlugin",
         kind="plugin",
     ),
@@ -1994,7 +2025,7 @@ COMMANDS_UI_0_0_1 = UISpec(
     folder="commands",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/commands",
+        module="lib/agents/plugins/commands",
         export="AgentCommandsPlugin",
         kind="plugin",
     ),
@@ -2018,14 +2049,14 @@ COMPOSER_PORTAL_UI_0_0_1 = UISpec(
     id="composer-portal",
     version="0.0.1",
     name="Composer",
-    description="A button in the chat's toolbar that opens the application's Composer full screen: its Canvas, its spec and its Python, read only. Every application's chat has it, listed in its `ui` or not, unless its spec leaves it out (`interface.composer_portal_disabled: true`). Needs no connection: an anonymous visitor has it.",
+    description="A button in the chat's toolbar that opens the agent's Composer full screen: its Canvas, its spec and its Python, read only. Every agent's chat has it, listed in its `ui` or not, unless its spec leaves it out (`interface.composer_portal_disabled: true`). Needs no connection: an anonymous visitor has it.",
     emoji="🧱",
     octicon="pencil",
     plugin="@datalayer/agent-plugin-composer-portal",
     folder="composer-portal",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/composer-portal",
+        module="lib/agents/plugins/composer-portal",
         export="composerPortalPlugin",
         kind="factory",
     ),
@@ -2056,7 +2087,7 @@ DOCUMENT_TOOLBAR_UI_0_0_1 = UISpec(
     folder="document-toolbar",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/document-toolbar",
+        module="lib/agents/plugins/document-toolbar",
         export="DocumentToolbarPlugin",
         kind="plugin",
     ),
@@ -2087,7 +2118,7 @@ DOCUMENT_VIEW_UI_0_0_1 = UISpec(
     folder="document-view",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/document-view",
+        module="lib/agents/plugins/document-view",
         export="DocumentViewPlugin",
         kind="plugin",
     ),
@@ -2118,7 +2149,7 @@ DOCUMENT_UI_0_0_1 = UISpec(
     folder="document",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/document",
+        module="lib/agents/plugins/document",
         export="DocumentPlugin",
         kind="plugin",
     ),
@@ -2149,7 +2180,7 @@ EARTH_AREA_UI_0_0_1 = UISpec(
     folder="earth-area",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/earth-area",
+        module="lib/agents/plugins/earth-area",
         export="earthAreaPlugin",
         kind="factory",
     ),
@@ -2180,7 +2211,7 @@ EARTH_HEADER_UI_0_0_1 = UISpec(
     folder="earth-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/earth-header",
+        module="lib/agents/plugins/earth-header",
         export="earthHeaderPlugin",
         kind="factory",
     ),
@@ -2240,7 +2271,7 @@ EARTH_INDEX_UI_0_0_1 = UISpec(
     folder="earth-index",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/earth-index",
+        module="lib/agents/plugins/earth-index",
         export="EarthIndexPlugin",
         kind="plugin",
     ),
@@ -2271,7 +2302,7 @@ EARTH_SCENES_UI_0_0_1 = UISpec(
     folder="earth-scenes",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/earth-scenes",
+        module="lib/agents/plugins/earth-scenes",
         export="EarthScenesPlugin",
         kind="plugin",
     ),
@@ -2302,7 +2333,7 @@ INPUT_PROMPT_UI_0_0_1 = UISpec(
     folder="input-prompt",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/input-prompt",
+        module="lib/agents/plugins/input-prompt",
         export="InputPromptPlugin",
         kind="plugin",
     ),
@@ -2333,7 +2364,7 @@ LINKEDIN_LINK_UI_0_0_1 = UISpec(
     folder="linkedin-link",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/linkedin-link",
+        module="lib/agents/plugins/linkedin-link",
         export="linkedInLinkPlugin",
         kind="factory",
     ),
@@ -2364,7 +2395,7 @@ LINKEDIN_POST_PREVIEW_UI_0_0_1 = UISpec(
     folder="linkedin-post-preview",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/linkedin-post-preview",
+        module="lib/agents/plugins/linkedin-post-preview",
         export="LinkedInPostPreviewPlugin",
         kind="plugin",
     ),
@@ -2395,7 +2426,7 @@ MODELS_UI_0_0_1 = UISpec(
     folder="models",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/models",
+        module="lib/agents/plugins/models",
         export="ModelsPlugin",
         kind="plugin",
     ),
@@ -2426,7 +2457,7 @@ NOTEBOOK_HEADER_UI_0_0_2 = UISpec(
     folder="notebook-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notebook-header",
+        module="lib/agents/plugins/notebook-header",
         export="notebookHeaderPlugin",
         kind="factory",
     ),
@@ -2486,7 +2517,7 @@ NOTEBOOK_TOOLBAR_UI_0_0_1 = UISpec(
     folder="notebook-toolbar",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notebook-toolbar",
+        module="lib/agents/plugins/notebook-toolbar",
         export="NotebookToolbarPlugin",
         kind="plugin",
     ),
@@ -2517,7 +2548,7 @@ NOTEBOOK_VIEW_UI_0_0_1 = UISpec(
     folder="notebook-view",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notebook-view",
+        module="lib/agents/plugins/notebook-view",
         export="NotebookViewPlugin",
         kind="plugin",
     ),
@@ -2548,7 +2579,7 @@ NOTEBOOK_UI_0_0_1 = UISpec(
     folder="notebook",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notebook",
+        module="lib/agents/plugins/notebook",
         export="NotebookPlugin",
         kind="plugin",
     ),
@@ -2579,7 +2610,7 @@ NOTICES_UI_0_0_1 = UISpec(
     folder="notices",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/notices",
+        module="lib/agents/plugins/notices",
         export="NoticesPlugin",
         kind="plugin",
     ),
@@ -2610,7 +2641,7 @@ ODOO_CONTEXT_UI_0_0_1 = UISpec(
     folder="odoo-context",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/odoo-context",
+        module="lib/agents/plugins/odoo-context",
         export="odooContextPlugin",
         kind="factory",
     ),
@@ -2641,7 +2672,7 @@ PAGE_DECK_UI_0_0_1 = UISpec(
     folder="page-deck",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-deck",
+        module="lib/agents/plugins/page-deck",
         export="PageDeckPlugin",
         kind="plugin",
     ),
@@ -2672,7 +2703,7 @@ PAGE_DOCUMENT_UI_0_0_1 = UISpec(
     folder="page-document",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-document",
+        module="lib/agents/plugins/page-document",
         export="PageDocumentPlugin",
         kind="plugin",
     ),
@@ -2703,7 +2734,7 @@ PAGE_EXCALIDRAW_UI_0_0_1 = UISpec(
     folder="page-excalidraw",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-excalidraw",
+        module="lib/agents/plugins/page-excalidraw",
         export="PageExcalidrawPlugin",
         kind="plugin",
     ),
@@ -2734,7 +2765,7 @@ PAGE_LAYOUT_UI_0_0_1 = UISpec(
     folder="page-layout",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-layout",
+        module="lib/agents/plugins/page-layout",
         export="AgentPageLayoutPlugin",
         kind="plugin",
     ),
@@ -2827,7 +2858,7 @@ PAGE_MERMAID_UI_0_0_1 = UISpec(
     folder="page-mermaid",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-mermaid",
+        module="lib/agents/plugins/page-mermaid",
         export="PageMermaidPlugin",
         kind="plugin",
     ),
@@ -2858,7 +2889,7 @@ PAGE_NOTEBOOK_UI_0_0_1 = UISpec(
     folder="page-notebook",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-notebook",
+        module="lib/agents/plugins/page-notebook",
         export="PageNotebookPlugin",
         kind="plugin",
     ),
@@ -2889,7 +2920,7 @@ PAGE_REACT_FLOW_UI_0_0_1 = UISpec(
     folder="page-react-flow",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-react-flow",
+        module="lib/agents/plugins/page-react-flow",
         export="PageReactFlowPlugin",
         kind="plugin",
     ),
@@ -2920,7 +2951,7 @@ PAGE_SHEET_UI_0_0_1 = UISpec(
     folder="page-sheet",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/page-sheet",
+        module="lib/agents/plugins/page-sheet",
         export="PageSheetPlugin",
         kind="plugin",
     ),
@@ -2940,80 +2971,18 @@ PAGE_SHEET_UI_0_0_1 = UISpec(
     components=[],
 )
 
-PAP_PURCHASE_UI_0_0_1 = UISpec(
-    id="pap-purchase",
-    version="0.0.1",
-    name="Approve a purchase",
-    description="A company's operation you approve, in the chat: the company, its summary and every term, the exact revision and until when it holds, above the chat's own approval (pap_confirm).",
-    emoji="💳",
-    octicon="credit-card",
-    plugin="@datalayer/agent-plugin-pap-purchase",
-    folder="pap-purchase",
-    implementation=UiImplementationSpec(
-        package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/pap-purchase",
-        export="PapPurchasePlugin",
-        kind="plugin",
-    ),
-    per=None,
-    contributions=UiContributionsSpec(
-        slots=[],
-        points=["reactor.ui.renderer", "reactor.ui.toolBinding"],
-        commands=[],
-    ),
-    contribution_points=[],
-    settings={},
-    renderers=[],
-    placements=["message"],
-    header=None,
-    supersedes=[],
-    catalog="",
-    components=[],
-)
-
-PAP_SIGN_IN_UI_0_0_1 = UISpec(
-    id="pap-sign-in",
-    version="0.0.1",
-    name="Sign in at a company",
-    description="Where your agent asks you to sign in at a company: its page, the code, and until when.",
-    emoji="🔑",
-    octicon="sign-in",
-    plugin="@datalayer/agent-plugin-pap-sign-in",
-    folder="pap-sign-in",
-    implementation=UiImplementationSpec(
-        package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/pap-sign-in",
-        export="PapSignInPlugin",
-        kind="plugin",
-    ),
-    per=None,
-    contributions=UiContributionsSpec(
-        slots=["agent.chatHeader"],
-        points=["reactor.ui.renderer", "reactor.ui.toolBinding"],
-        commands=[],
-    ),
-    contribution_points=[],
-    settings={},
-    renderers=["mcp-ui"],
-    placements=["message"],
-    header=None,
-    supersedes=[],
-    catalog="",
-    components=[],
-)
-
 PLUGIN_MANAGER_UI_0_0_1 = UISpec(
     id="plugin-manager",
     version="0.0.1",
     name="Plugins",
-    description="A plug button in the chat's footer, in its row under the prompt (`agent.promptStatus`, usable while the prompt is closed), that opens the plugins manager in a dialog over the page: every plugin of the application's platform, filtered by name, each with a switch to turn it off and back on while the application runs. Every application has it, listed in its `ui` or not, unless its spec leaves it out (`interface.plugin_manager_disabled: true`). Needs no connection: an anonymous visitor has it.",
+    description="A plug button in the chat's footer, in its row under the prompt (`agent.promptStatus`, usable while the prompt is closed), that opens the plugins manager in a dialog over the page: every plugin of the agent's platform, filtered by name, each with a switch to turn it off and back on while the agent runs. Every agent has it, listed in its `ui` or not, unless its spec leaves it out (`interface.plugin_manager_disabled: true`). Needs no connection: an anonymous visitor has it.",
     emoji="🔌",
     octicon="plug",
     plugin="@datalayer/agent-plugin-plugin-manager",
     folder="plugin-manager",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/plugin-manager",
+        module="lib/agents/plugins/plugin-manager",
         export="pluginManagerPlugin",
         kind="factory",
     ),
@@ -3033,6 +3002,68 @@ PLUGIN_MANAGER_UI_0_0_1 = UISpec(
     components=[],
 )
 
+POPPY_PURCHASE_UI_0_0_1 = UISpec(
+    id="poppy-purchase",
+    version="0.0.1",
+    name="Approve a purchase",
+    description="A company's operation you approve, in the chat: the company, its summary and every term, the exact revision and until when it holds, above the chat's own approval (pap_confirm).",
+    emoji="💳",
+    octicon="credit-card",
+    plugin="@datalayer/agent-plugin-poppy-purchase",
+    folder="poppy-purchase",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/poppy-purchase",
+        export="PapPurchasePlugin",
+        kind="plugin",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=[],
+        points=["reactor.ui.renderer", "reactor.ui.toolBinding"],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={},
+    renderers=[],
+    placements=["message"],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
+POPPY_SIGN_IN_UI_0_0_1 = UISpec(
+    id="poppy-sign-in",
+    version="0.0.1",
+    name="Sign in at a company",
+    description="Where your agent asks you to sign in at a company: its page, the code, and until when.",
+    emoji="🔑",
+    octicon="sign-in",
+    plugin="@datalayer/agent-plugin-poppy-sign-in",
+    folder="poppy-sign-in",
+    implementation=UiImplementationSpec(
+        package="@datalayer/agent-runtimes",
+        module="lib/agents/plugins/poppy-sign-in",
+        export="PapSignInPlugin",
+        kind="plugin",
+    ),
+    per=None,
+    contributions=UiContributionsSpec(
+        slots=["agent.chatHeader"],
+        points=["reactor.ui.renderer", "reactor.ui.toolBinding"],
+        commands=[],
+    ),
+    contribution_points=[],
+    settings={},
+    renderers=["mcp-ui"],
+    placements=["message"],
+    header=None,
+    supersedes=[],
+    catalog="",
+    components=[],
+)
+
 PRODUCT_CARDS_UI_0_0_1 = UISpec(
     id="product-cards",
     version="0.0.1",
@@ -3044,7 +3075,7 @@ PRODUCT_CARDS_UI_0_0_1 = UISpec(
     folder="product-cards",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/product-cards",
+        module="lib/agents/plugins/product-cards",
         export="ProductCardsPlugin",
         kind="plugin",
     ),
@@ -3075,7 +3106,7 @@ PRODUCT_COMPARISON_UI_0_0_1 = UISpec(
     folder="product-comparison",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/product-comparison",
+        module="lib/agents/plugins/product-comparison",
         export="ProductComparisonPlugin",
         kind="plugin",
     ),
@@ -3106,7 +3137,7 @@ PROMPT_UI_0_0_1 = UISpec(
     folder="prompt",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/prompt",
+        module="lib/agents/plugins/prompt",
         export="PromptPlugin",
         kind="plugin",
     ),
@@ -3137,7 +3168,7 @@ PUBLIC_LIBRARY_UI_0_0_1 = UISpec(
     folder="public-library",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/public-library",
+        module="lib/agents/plugins/public-library",
         export="PublicLibraryPlugin",
         kind="plugin",
     ),
@@ -3168,7 +3199,7 @@ SHOP_HEADER_UI_0_0_1 = UISpec(
     folder="shop-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/shop-header",
+        module="lib/agents/plugins/shop-header",
         export="shopHeaderPlugin",
         kind="factory",
     ),
@@ -3235,7 +3266,7 @@ SHOPPING_BASKET_UI_0_0_1 = UISpec(
     folder="shopping-basket",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/shopping-basket",
+        module="lib/agents/plugins/shopping-basket",
         export="ShoppingBasketPlugin",
         kind="plugin",
     ),
@@ -3266,7 +3297,7 @@ SIDE_PANELS_UI_0_0_1 = UISpec(
     folder="side-panels",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/side-panels",
+        module="lib/agents/plugins/side-panels",
         export="SidePanelsPlugin",
         kind="plugin",
     ),
@@ -3297,7 +3328,7 @@ SOCIAL_ACCOUNTS_UI_0_0_1 = UISpec(
     folder="social-accounts",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/social-accounts",
+        module="lib/agents/plugins/social-accounts",
         export="socialAccountsPlugin",
         kind="factory",
     ),
@@ -3328,7 +3359,7 @@ SOCIAL_HEADER_UI_0_0_1 = UISpec(
     folder="social-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/social-header",
+        module="lib/agents/plugins/social-header",
         export="socialHeaderPlugin",
         kind="factory",
     ),
@@ -3388,7 +3419,7 @@ SPACES_UI_0_0_1 = UISpec(
     folder="spaces",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/spaces",
+        module="lib/agents/plugins/spaces",
         export="SpacesPlugin",
         kind="plugin",
     ),
@@ -3419,7 +3450,7 @@ SPREADSHEET_VIEW_UI_0_0_1 = UISpec(
     folder="spreadsheet-view",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/spreadsheet-view",
+        module="lib/agents/plugins/spreadsheet-view",
         export="SpreadsheetViewPlugin",
         kind="plugin",
     ),
@@ -3450,7 +3481,7 @@ SPREADSHEET_UI_0_0_1 = UISpec(
     folder="spreadsheet",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/spreadsheet",
+        module="lib/agents/plugins/spreadsheet",
         export="SpreadsheetPlugin",
         kind="plugin",
     ),
@@ -3481,7 +3512,7 @@ STRIPE_CHECKOUT_UI_0_0_1 = UISpec(
     folder="stripe-checkout",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/stripe-checkout",
+        module="lib/agents/plugins/stripe-checkout",
         export="StripeCheckoutPlugin",
         kind="plugin",
     ),
@@ -3512,7 +3543,7 @@ SUBAGENT_ACTIVITY_UI_0_0_1 = UISpec(
     folder="subagent-activity",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/subagent-activity",
+        module="lib/agents/plugins/subagent-activity",
         export="SubagentActivityPlugin",
         kind="plugin",
     ),
@@ -3543,7 +3574,7 @@ TRIAL_BALANCE_UI_0_0_1 = UISpec(
     folder="trial-balance",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trial-balance",
+        module="lib/agents/plugins/trial-balance",
         export="TrialBalancePlugin",
         kind="plugin",
     ),
@@ -3574,7 +3605,7 @@ TRIP_BUDGET_UI_0_0_1 = UISpec(
     folder="trip-budget",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-budget",
+        module="lib/agents/plugins/trip-budget",
         export="TripBudgetPlugin",
         kind="plugin",
     ),
@@ -3605,7 +3636,7 @@ TRIP_HEADER_UI_0_0_1 = UISpec(
     folder="trip-header",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-header",
+        module="lib/agents/plugins/trip-header",
         export="tripHeaderPlugin",
         kind="factory",
     ),
@@ -3672,7 +3703,7 @@ TRIP_ITINERARY_UI_0_0_1 = UISpec(
     folder="trip-itinerary",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-itinerary",
+        module="lib/agents/plugins/trip-itinerary",
         export="TripItineraryPlugin",
         kind="plugin",
     ),
@@ -3703,7 +3734,7 @@ TRIP_MAP_UI_0_0_1 = UISpec(
     folder="trip-map",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-map",
+        module="lib/agents/plugins/trip-map",
         export="TripMapPlugin",
         kind="plugin",
     ),
@@ -3734,7 +3765,7 @@ TRIP_OPTIONS_UI_0_0_1 = UISpec(
     folder="trip-options",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-options",
+        module="lib/agents/plugins/trip-options",
         export="TripOptionsPlugin",
         kind="plugin",
     ),
@@ -3765,7 +3796,7 @@ TRIP_SUMMARY_UI_0_0_1 = UISpec(
     folder="trip-summary",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/trip-summary",
+        module="lib/agents/plugins/trip-summary",
         export="tripSummaryPlugin",
         kind="factory",
     ),
@@ -3796,7 +3827,7 @@ VAT_SUMMARY_UI_0_0_1 = UISpec(
     folder="vat-summary",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/vat-summary",
+        module="lib/agents/plugins/vat-summary",
         export="VatSummaryPlugin",
         kind="plugin",
     ),
@@ -3827,7 +3858,7 @@ WINDOW_FRAME_UI_0_0_1 = UISpec(
     folder="window-frame",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/window-frame",
+        module="lib/agents/plugins/window-frame",
         export="WindowFramePlugin",
         kind="plugin",
     ),
@@ -3858,7 +3889,7 @@ X_BUDGET_UI_0_0_1 = UISpec(
     folder="x-budget",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/x-budget",
+        module="lib/agents/plugins/x-budget",
         export="xBudgetPlugin",
         kind="factory",
     ),
@@ -3889,7 +3920,7 @@ X_POST_PREVIEW_UI_0_0_1 = UISpec(
     folder="x-post-preview",
     implementation=UiImplementationSpec(
         package="@datalayer/agent-runtimes",
-        module="lib/apps/plugins/x-post-preview",
+        module="lib/agents/plugins/x-post-preview",
         export="XPostPreviewPlugin",
         kind="plugin",
     ),
@@ -3930,6 +3961,7 @@ UI_CATALOGUE: Dict[str, UISpec] = {
     "aws-savings": AWS_SAVINGS_UI_0_0_1,
     "bank-reconciliation": BANK_RECONCILIATION_UI_0_0_1,
     "basket-total": BASKET_TOTAL_UI_0_0_1,
+    "belgian-federal": BELGIAN_FEDERAL_UI_0_0_1,
     "bluesky-post-preview": BLUESKY_POST_PREVIEW_UI_0_0_1,
     "books-header": BOOKS_HEADER_UI_0_0_1,
     "browser-session": BROWSER_SESSION_UI_0_0_1,
@@ -3966,9 +3998,9 @@ UI_CATALOGUE: Dict[str, UISpec] = {
     "page-notebook": PAGE_NOTEBOOK_UI_0_0_1,
     "page-react-flow": PAGE_REACT_FLOW_UI_0_0_1,
     "page-sheet": PAGE_SHEET_UI_0_0_1,
-    "pap-purchase": PAP_PURCHASE_UI_0_0_1,
-    "pap-sign-in": PAP_SIGN_IN_UI_0_0_1,
     "plugin-manager": PLUGIN_MANAGER_UI_0_0_1,
+    "poppy-purchase": POPPY_PURCHASE_UI_0_0_1,
+    "poppy-sign-in": POPPY_SIGN_IN_UI_0_0_1,
     "product-cards": PRODUCT_CARDS_UI_0_0_1,
     "product-comparison": PRODUCT_COMPARISON_UI_0_0_1,
     "prompt": PROMPT_UI_0_0_1,
@@ -3998,7 +4030,7 @@ UI_CATALOGUE: Dict[str, UISpec] = {
 
 
 def get_ui(plugin_id: str) -> UISpec | None:
-    """The UI plugin an agent's or an application's `ui` names, or None."""
+    """The UI plugin an agent's or an agent's `ui` names, or None."""
     return UI_CATALOGUE.get(plugin_id)
 
 
@@ -4028,7 +4060,7 @@ def list_components() -> list[ComponentSpec]:
 # The components as typed calls
 # ============================================================================
 
-#: A property bound to what the application publishes or takes: ``{"path": "/runs"}``.
+#: A property bound to what the agent publishes or takes: ``{"path": "/runs"}``.
 Bound = Mapping[str, str]
 
 
@@ -4036,9 +4068,9 @@ class SurfaceComponents:
     """Every component of the catalog as a typed call: ``app.ui.table("runs", columns=[...])``.
 
     Each places the node the Canvas and the YAML write, through
-    `Application.component`, which checks it against the same JSON Schema; an
+    `Agent.component`, which checks it against the same JSON Schema; an
     IDE completes its properties, and a type checker refuses a wrong value
-    before the application runs. A property may be bound instead
+    before the agent runs. A property may be bound instead
     (``{"path": ...}``); a property left as ``None`` is not written.
     """
 
@@ -4804,7 +4836,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Table, version 1.0.0: Rows the application found or keeps, with the columns the builder chooses.
+        """Table, version 1.0.0: Rows the agent found or keeps, with the columns the builder chooses.
 
         Parameters
         ----------
@@ -4853,7 +4885,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Chart, version 1.0.0: Numbers drawn: a bar, a line, a scatter of what the application measured.
+        """Chart, version 1.0.0: Numbers drawn: a bar, a line, a scatter of what the agent measured.
 
         Parameters
         ----------
@@ -4901,7 +4933,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """File upload, version 1.0.0: A file the person gives the application: a document to read, a sheet to check.
+        """File upload, version 1.0.0: A file the person gives the agent: a document to read, a sheet to check.
 
         Parameters
         ----------
@@ -4948,7 +4980,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Chat, version 1.0.0: The conversation with the application: its welcome, its starters, the composer.
+        """Chat, version 1.0.0: The conversation with the agent: its welcome, its starters, the composer.
 
         Parameters
         ----------
@@ -5085,7 +5117,7 @@ class SurfaceComponents:
         visible_when: Optional[Bound] = None,
         weight: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """File to download, version 1.0.0: A file the application gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.
+        """File to download, version 1.0.0: A file the agent gives, to save: a report, a sheet, an export — by its link, or the file itself as a data: URL.
 
         Parameters
         ----------

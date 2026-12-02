@@ -136,7 +136,7 @@ export interface EphemeralDocumentProps {
    * Draw the editor before, or without, a runtime: its text, headings and
    * lists need no kernel, only its Jupyter cells do (they wait for one). Off,
    * the editor appears once services are there; a document the agent writes
-   * in a side panel with no runtime stayed blank (24 November 2026).
+   * in a side panel with no runtime stayed blank.
    */
   withoutRuntime?: boolean;
   /**
@@ -722,7 +722,7 @@ export function EphemeralDocument({
        * Drawn without a runtime, the editor stays mounted while the kernel
        * arrives: swapping it for the skeleton unmounted the editor the
        * mirror and the person were writing in, and the one drawn after was
-       * a new, empty editor nobody mirrored (24 November 2026).
+       * a new, empty editor nobody mirrored.
        */}
       {activeServiceManager || withoutRuntime ? (
         <ThemeRoot
@@ -757,10 +757,9 @@ export function EphemeralDocument({
                  * this subtree never inherited it.
                  *
                  * Defining it here fixes every one of those rules at once,
-                 * including the ones nobody has hit yet. Chasing them class by
-                 * class is what the block below used to do, and it lost: an
-                 * emotion rule and `.editor-shell .editor-container` have the
-                 * same specificity, so which one wins comes down to stylesheet
+                 * rather than class by class: an emotion rule and
+                 * `.editor-shell .editor-container` have the same
+                 * specificity, so which one wins comes down to stylesheet
                  * order.
                  */
                 '--bgColor-default': themeBackground,

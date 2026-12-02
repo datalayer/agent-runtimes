@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an agent starts without (agentspecs 0.0.188, the user, 14 November 2026).
+"""What an agent starts without.
 
 An agent's spec names the MCP servers and skills it can do without (``optional``) and
 groups of which one at least must be set up (``optional.at_least_one``). One whose
@@ -35,19 +35,19 @@ def _having(names: Iterable[str]):
 
 
 def test_the_catalogue_says_what_the_marketer_and_the_shopper_start_without():
-    marketer = get_agent_spec("worker-marketer")
+    marketer = get_agent_spec("marketer")
     assert marketer is not None and marketer.optional is not None
-    # The linkedin server, on a browser session signed in from the chat (agentspecs 0.0.191).
-    # No bluesky server (agentspecs 0.0.192) nor x server (0.0.194): Bluesky and X
+    # The linkedin server, on a browser session signed in from the chat.
+    # No bluesky server nor x server (0.0.194): Bluesky and X
     # are read and acted on with the linked account.
     assert marketer.optional.mcp_servers == ["discord", "linkedin"]
-    # Crawling a page asks no key (agentspecs, 25 November 2026): never something it starts without.
+    # Crawling a page asks no key: never something it starts without.
     assert marketer.optional.skills == [
         "github",
         "datalayer-email",
         "image-stock",
     ]
-    # Its posting tools, set up by a linked account (agentspecs 0.0.189), count for a network.
+    # Its posting tools, set up by a linked account, count for a network.
     assert marketer.optional.backend_tools == [
         "social-post-x",
         "social-read-x",
@@ -72,15 +72,15 @@ def test_the_catalogue_says_what_the_marketer_and_the_shopper_start_without():
             "social-post-linkedin",
         ]
     ]
-    # LinkedIn through IAM (agentspecs 0.0.190), and the linkedin server on a browser session
+    # LinkedIn through IAM, and the linkedin server on a browser session
     # signed in from the chat (0.0.191): without it, it reads nothing back.
     assert "linkedin" in [server.id for server in marketer.mcp_servers]
     assert "read nothing back" in " ".join((marketer.system_prompt or "").split())
-    shopper = get_agent_spec("worker-shopper")
+    shopper = get_agent_spec("shopper")
     # Nothing of the Shopper's is optional since its crawl skill asks no key.
     assert shopper is not None and shopper.optional is None
     assert "crawl" in [skill.split(":")[0] for skill in shopper.skills]
-    assert get_agent_spec("worker-terra").optional is None
+    assert get_agent_spec("terra").optional is None
 
 
 @pytest.fixture(autouse=True)
@@ -92,7 +92,7 @@ def nothing_linked(monkeypatch):
 
 
 def test_an_optional_one_is_never_refused_and_the_group_wants_one_network():
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     nothing = declared.missing(_having([]), who="Marketer")
     for name in (
         "X_BEARER_TOKEN",
@@ -114,7 +114,7 @@ def test_an_optional_one_is_never_refused_and_the_group_wants_one_network():
     for server, names in NETWORKS.items():
         one = declared.missing(_having(names), who="Marketer")
         assert not any("one at least of" in sentence for sentence in one), server
-    # Bluesky's app password and X's bearer token no longer count: the linked account does.
+    # Bluesky's app password and X's bearer token do not count: the linked account does.
     pasted = declared.missing(
         _having(["BLUESKY_IDENTIFIER", "BLUESKY_APP_PASSWORD", "BLUESKY_SERVICE_URL"]),
         who="Marketer",
@@ -133,7 +133,7 @@ def test_linkedin_counts_for_the_group_once_its_browser_session_is_held(
     from agent_runtimes.mcp import browser_session
 
     monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / ".linkedin-mcp" / "profile"))
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     assert "linkedin" not in declared.left_out(_having([])).servers
     assert any("one at least of" in s for s in declared.missing(_having([]), who="M"))
     browser_session.write_linkedin_session(
@@ -147,9 +147,9 @@ def test_linkedin_counts_for_the_group_once_its_browser_session_is_held(
 def test_linkedin_counts_for_the_group_with_its_session_from_settings(
     tmp_path, monkeypatch
 ):
-    """LINKEDIN_LI_AT (15 November 2026): given, never required, and the Marketer's one network."""
+    """LINKEDIN_LI_AT: given, never required, and the Marketer's one network."""
     monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / ".linkedin-mcp" / "profile"))
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     assert "LINKEDIN_LI_AT" in declared.runtime
     assert "LINKEDIN_LI_AT" not in declared.kernel
     assert "linkedin" not in declared.left_out(_having([])).servers
@@ -160,11 +160,11 @@ def test_linkedin_counts_for_the_group_with_its_session_from_settings(
 
 
 def test_what_is_not_set_up_is_left_out_and_said():
-    declared = declared_secrets(get_agent_spec("worker-marketer"))
+    declared = declared_secrets(get_agent_spec("marketer"))
     left = declared.left_out(_having([]))
     assert left.servers == {"discord": NETWORKS["discord"]}
-    # image-stock requires nothing and has none of its provider keys (agentspecs 0.0.218).
-    # crawl asks no key (25 November 2026): it is never left out.
+    # image-stock requires nothing and has none of its provider keys.
+    # crawl asks no key: it is never left out.
     assert left.skills == {"github": ["GITHUB_TOKEN"], "image-stock": []}
     assert left.tools == {
         "social-post-bluesky": ["a linked Bluesky account"],
@@ -193,7 +193,7 @@ def test_what_is_not_set_up_is_left_out_and_said():
 
 
 def test_a_required_one_still_refuses_the_start():
-    declared = declared_secrets(get_agent_spec("worker-terra"))
+    declared = declared_secrets(get_agent_spec("terra"))
     assert declared.optional == frozenset()
     assert any(
         "needs DATALAYER_API_KEY" in sentence
@@ -217,8 +217,8 @@ async def test_the_agent_starts_without_them_and_is_told(
     monkeypatch: pytest.MonkeyPatch,
     creation_spy: dict[str, object],  # noqa: F811
 ) -> None:
-    # TAVILY_API_KEY is not set either: the crawl skill asks no key (agentspecs,
-    # 25 November 2026), so it is there all the same.
+    # TAVILY_API_KEY is not set either: the crawl skill asks no key, so it is
+    # there all the same.
     for name in ("X_BEARER_TOKEN", "TAVILY_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("GITHUB_TOKEN", "a-token")

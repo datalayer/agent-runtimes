@@ -55,7 +55,7 @@ TOKEN_ENV_VARS = ("DATALAYER_TOKEN", "DATALAYER_API_KEY")
 
 #: Where the speech service is: ai-agents' address.
 AI_AGENTS_URL_ENV = "DATALAYER_AI_AGENTS_URL"
-DEFAULT_AI_AGENTS_URL = "https://r1.datalayer.run"
+DEFAULT_AI_AGENTS_URL = "https://run1.datalayer.run"
 
 #: Where the pinned speech models are on this machine, laid out as the store.
 MODELS_DIR_ENV = store.MODELS_DIR_ENV

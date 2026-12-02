@@ -5,7 +5,7 @@
 
 /**
  * A conversation the chat goes on with: an embedded
- * application's session, reattached after its page reloaded. Its messages
+ * agent's session, reattached after its page reloaded. Its messages
  * are drawn, the next message is sent on its thread with them, and the
  * runtime's snapshot — its agent's, every session's — never replaces them.
  * A new thread is told to its host when a message is first sent on it.
@@ -81,7 +81,7 @@ async function mountChat(thread: ResumedThread, pendingPrompt?: string) {
         <ChatBase
           protocol={{
             type: 'ag-ui',
-            endpoint: `http://127.0.0.1:1/api/v1/apps/agents/${agentId}/ag-ui/`,
+            endpoint: `http://127.0.0.1:1/api/v1/agents/agents/${agentId}/ag-ui/`,
             agentId,
           }}
           useStore={false}

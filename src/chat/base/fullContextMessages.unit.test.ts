@@ -4,16 +4,16 @@
  */
 
 /**
- * A shipped application's page opens on the conversation its runtime's agent
+ * A shipped agent's page opens on the conversation its runtime's agent
  * holds: a turn a personal agent asked over PAP is drawn without what the
- * runtime told the application before it (decided 2026-10-14).
+ * runtime told the agent before it.
  */
 
 import { describe, expect, it } from 'vitest';
 import { extractChatMessagesFromFullContext } from './fullContextMessages';
 
 const PREAMBLE =
-  '<asked-for>Asked over PAP by the personal agent https://prod1.datalayer.run/api/iam/v1/pap/agents/01M4/agent.json for a person signed in here, their account 01JV, who granted it: orders:read, orders:write.</asked-for>';
+  '<asked-for>Asked over PAP by the personal agent https://core1.datalayer.run/api/iam/v1/pap/agents/01M4/agent.json for a person signed in here, their account 01JV, who granted it: orders:read, orders:write.</asked-for>';
 
 const drawn = (messages: Array<Record<string, unknown>>) =>
   extractChatMessagesFromFullContext({ messages }).map(m => [

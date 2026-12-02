@@ -12,7 +12,7 @@ const chatBase = readFileSync(
   'utf8',
 );
 
-/** "Floating draggable" over a notebook or a document moves by its handle (the user, 14 November 2026). */
+/** "Floating draggable" over a notebook or a document moves by its handle. */
 describe('the floating chat over a surface', () => {
   it('draws the handle in "Floating draggable" and moves by it about the viewport', () => {
     expect(chatBase).toContain(

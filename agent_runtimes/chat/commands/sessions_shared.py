@@ -7,9 +7,10 @@ sentence said when this conversation is no session yet.
 
 The prompt's turns go to its agent's AG-UI endpoint whose threads are
 sessions, so a conversation is a session from its first message — an
-application's, or the session of an agent run as such — and ``/resume <uid>``
-opens another here, its conversation loaded: ``/pause``, ``/swap``,
-``/clone`` and ``/export`` act on it.
+agent's, or the session of an agent run as such, addressed
+``<agent_uid>:<session_uid>`` — and ``/sessions <n|address>`` or
+``/resume <address>`` opens another here, its conversation loaded:
+``/pause``, ``/swap`` and the ``/sessions`` family act on it.
 """
 
 from __future__ import annotations
@@ -24,8 +25,8 @@ if TYPE_CHECKING:
 
 NOT_A_SESSION = (
     "This conversation is not a session yet: it is one from its first message, and "
-    "`/resume <uid>` opens another (`/sessions` lists yours); then `/pause`, `/swap`, "
-    "`/clone` and `/export` act on it."
+    "`/sessions <n or address>` opens another (`/sessions` lists yours); then `/pause`, "
+    "`/swap` and the `/sessions` family act on it."
 )
 
 
@@ -34,23 +35,60 @@ def session_of(tux: "CliTux") -> Any:
     return getattr(tux, "agent_session", None) or getattr(tux, "session", None)
 
 
+def sessions_base(tux: "CliTux") -> str:
+    """Where this prompt's agent keeps its sessions on its runtime:
+    ``…/api/v1/agents/<agent_uid>/sessions``.
+
+    Raises
+    ------
+    RuntimeError
+        When the runtime serves no such agent.
+    """
+    from agent_runtimes.agent.session import AgentRefused, AgentSession
+
+    session = session_of(tux)
+    if session is None:
+        session = AgentSession(
+            server_url=str(tux.server_url),
+            agent_id=str(getattr(tux, "agent_id", "") or ""),
+            token=(signing_headers(tux).get("Authorization") or "")[len("Bearer ") :]
+            or None,
+        )
+    if not session.token:
+        session.token = (signing_headers(tux).get("Authorization") or "")[
+            len("Bearer ") :
+        ] or None
+    if not session.agent_id:
+        session.agent_id = str(getattr(tux, "agent_id", "") or "")
+    try:
+        return str(session.sessions_base)
+    except AgentRefused as refused:
+        raise RuntimeError(str(refused)) from None
+
+
+def current_address(tux: "CliTux") -> str:
+    """The address of the session this conversation is, or ``""``."""
+    session = session_of(tux)
+    if session is None or not session.session_uid:
+        return ""
+    try:
+        return f"{session.agent_uid_known()}:{session.session_uid}"
+    except Exception:  # noqa: BLE001 - the runtime did not say: the uid alone
+        return ""
+
+
 def ask(tux: "CliTux", method: str, path: str, **kwargs: Any) -> httpx.Response:
-    """A call to the runtime's session API, signed with the session's token when it has one.
+    """A call to the runtime's session API of this prompt's agent, signed
+    with the session's token when it has one.
 
     Raises
     ------
     RuntimeError
         The runtime's refusal, in its sentence.
     """
-    session = session_of(tux)
-    base = (
-        session.api_base
-        if session is not None
-        else f"{tux.server_url.rstrip('/')}/api/v1"
-    )
     headers = signing_headers(tux)
     response = httpx.request(
-        method, f"{base}/apps/sessions{path}", headers=headers, timeout=120.0, **kwargs
+        method, f"{sessions_base(tux)}{path}", headers=headers, timeout=120.0, **kwargs
     )
     if response.status_code >= 300:
         try:

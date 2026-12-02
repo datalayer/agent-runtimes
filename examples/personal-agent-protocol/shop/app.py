@@ -3,9 +3,9 @@
 
 """A shop and a person's own agent, both in a local runtime.
 
-The company is the Online Shop, the catalogue's ``online-shop`` application,
-published as a PAP company by ``PapCompanyCapability`` with the scopes and
-the one operation its Appspec declares (``orders.place``, derived from its
+The company is the Online Shop, the catalogue's ``online-shop`` agent,
+published as a PAP company by ``PoppyCompanyCapability`` with the scopes and
+the one operation its agent spec declares (``orders.place``, derived from its
 ``openapi``). Its A2A route answers from the shop's own tools
 (``agent_runtimes.tools.online_shop``), as the shop's agent does on a runtime,
 with no model here: it finds products, quotes a basket and, asked to place an
@@ -13,7 +13,7 @@ order, proposes it rather than placing it. Once the person confirmed that
 exact revision, the perform turn redeems its one-use ticket and places the
 test order once — nothing is charged and nothing ships.
 
-The other side is Ada's personal agent (``PapPersonalAgentCapability``): it
+The other side is Ada's personal agent (``PoppyPersonalAgentCapability``): it
 discovers the shop, asks for tennis gear before signing in, signs in, has a
 basket quoted and places the test order with Ada's approval.
 """
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from agentspecs.apps import get_app
+from agentspecs.agents import get_agent
 from personal_agent_protocol import (
     APPROVAL_SURFACES,
     PAIRWISE_USER_ID_STORES,
@@ -44,25 +44,25 @@ from personal_agent_protocol.demo.kit import (
 )
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
-from agent_runtimes.apps.pap_company import pap_turn_of, redeem
-from agent_runtimes.pap import (
+from agent_runtimes.agents import Agent
+from agent_runtimes.agents.poppy_company import poppy_turn_of, redeem
+from agent_runtimes.poppy import (
     A2AApplication,
-    PapCompanyCapability,
-    PapPersonalAgentCapability,
+    PoppyCompanyCapability,
+    PoppyPersonalAgentCapability,
 )
 from agent_runtimes.protocols import protocols_platform
 from agent_runtimes.tools import online_shop
 
 DOMAIN = "shop.example"
-SHOP = get_app("online-shop")
+SHOP = get_agent("online-shop")
 assert SHOP is not None and SHOP.pap is not None
-# Its scopes and its operation as its Appspec says them; a local company offers
+# Its scopes and its operation as its agent spec says them; a local company offers
 # its agent alone (its A2A route): at Datalayer the shop also answers at its
 # MCP, API and web addresses.
 COMPANY = SHOP.pap.company.model_copy(update={"interfaces": ["agent"]})
 
-app = Application(
+app = Agent(
     id="pap-shop",
     name="PAP Shop",
     description=(
@@ -72,8 +72,8 @@ app = Application(
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions="Use walk_through.",
+    extends="blank:0.0.1",
+    system_prompt_append="Use walk_through.",
 )
 
 
@@ -108,7 +108,7 @@ def _said(answer: Any) -> str:
 async def shop_route(request: httpx.Request) -> httpx.Response:
     """The Online Shop's A2A route, answering as its agent does in a company turn."""
     message = json.loads(request.content)["params"]["message"]
-    turn = pap_turn_of(message["metadata"])
+    turn = poppy_turn_of(message["metadata"])
     assert turn is not None
     text = message["parts"][0]["text"]
     if turn.ticket:
@@ -193,7 +193,7 @@ async def walk_through() -> dict[str, Any]:
     atlas = AgentIdentity(domain="atlas.example", name="Atlas")
     network.add(atlas.domain, atlas.website())
     async with httpx.AsyncClient(transport=httpx.MockTransport(shop_route)) as a2a:
-        company = PapCompanyCapability(
+        company = PoppyCompanyCapability(
             name=SHOP.name,
             domain=DOMAIN,
             company=COMPANY,
@@ -219,7 +219,7 @@ async def walk_through() -> dict[str, Any]:
                     http_client=http,
                     plugins=[(PluginManifest(name="persons-host", version="1"), host)],
                 )
-                pap = PapPersonalAgentCapability(
+                pap = PoppyPersonalAgentCapability(
                     reactor=reactor, http_client=http, client_id=atlas.client_id
                 )
                 discovered = await pap.discover_company(DOMAIN)

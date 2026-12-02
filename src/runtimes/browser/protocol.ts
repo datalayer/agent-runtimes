@@ -24,7 +24,7 @@ import type { ProtocolConfig } from '../../types/protocol';
 import type { AgentStreamSubagentPayload } from '../../types/stream';
 import type { FrontendToolDefinition } from '../../types/tools';
 import type { TeamContextSharing } from '../../types/teams';
-import type { AppModeEffect } from '../../types/agentspecs';
+import type { AgentModeEffect } from '../../types/agentspecs';
 import type { BrowserModelOptions } from './model';
 import type { BrowserSubagent } from './subagents';
 
@@ -55,7 +55,7 @@ export type BrowserProtocolOptions = {
   modeEffect?: (
     chosen: Record<string, string>,
     profile?: string,
-  ) => AppModeEffect;
+  ) => AgentModeEffect;
 };
 
 /**

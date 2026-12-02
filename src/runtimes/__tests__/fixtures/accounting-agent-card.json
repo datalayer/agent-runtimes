@@ -62,7 +62,7 @@
       "httpAuthSecurityScheme": {
         "scheme": "Bearer",
         "bearerFormat": "JWT",
-        "description": "A Datalayer key granted to this route: a token exchanged from a task grant whose task is this application's route on this runtime. The machine itself needs none."
+        "description": "A Datalayer key granted to this route: a token exchanged from a task grant whose task is this agent's route on this runtime. The machine itself needs none."
       }
     }
   },

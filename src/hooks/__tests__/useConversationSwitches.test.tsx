@@ -4,8 +4,7 @@
  */
 
 /**
- * A conversation's switches over the session API (the user, 19 November
- * 2026): read once its session is held, each switch a PUT for that
+ * A conversation's switches over the session API: read once its session is held, each switch a PUT for that
  * conversation alone, with the caller's token, and a refused one said in the
  * runtime's sentence, never dropped.
  */
@@ -16,7 +15,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useConversationSwitches } from '../useConversationSwitches';
 import {
-  appSessionsClient,
+  agentSessionsClient,
   type ConversationSwitchesState,
 } from '../../portable/sessions';
 
@@ -72,7 +71,8 @@ function runtime() {
     }
     return new Response(JSON.stringify(state), { status: 200 });
   };
-  const client = appSessionsClient({
+  const client = agentSessionsClient({
+    agentUid: '01M8TC4K0Q6V0Z3S7F6YQ4W1AH',
     baseUrl: 'https://r/',
     getAccessToken: () => 'visitor-token',
     fetch: fetcher,
@@ -108,7 +108,7 @@ describe('useConversationSwitches', () => {
     expect(asked).toEqual([
       {
         method: 'GET',
-        url: 'https://r/api/v1/apps/sessions/thread-1/switches',
+        url: 'https://r/api/v1/agents/01M8TC4K0Q6V0Z3S7F6YQ4W1AH/sessions/thread-1/switches',
         body: undefined,
         auth: 'Bearer visitor-token',
       },

@@ -179,7 +179,7 @@ class AGUIDispatch:
     A mount holds the app it was given. An agent recreated under the same id
     — `configure-from-spec` does that to `default` — registered a new app
     that the old mount never reached: the runtime went on answering with the
-    agent it started with, without the application's rules, checks and
+    agent it started with, without the agent's rules, checks and
     record. Mounted once, this finds the current app on every request.
     """
 

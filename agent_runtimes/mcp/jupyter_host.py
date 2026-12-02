@@ -3,8 +3,7 @@
 
 """What runs in the runtime's Jupyter container: a server, a browser, a session.
 
-The user, 15 November 2026: "OK in the jupyter which is not a sidecar, but a
-container as such - no new sidecar/container, reuse the existing jupyter one."
+No sidecar: the existing Jupyter container is reused.
 
 A cloud runtime's Pod has two containers this module knows: agent-runtimes
 (Alpine, musl) and Jupyter (the environment's image, Debian, glibc), on one
@@ -32,7 +31,7 @@ What runs there:
   agent-runtimes, nor into a cell's code, a log or an answer: the cells carry
   ports, paths and process ids alone;
 - or the person's session pasted in Settings › LinkedIn (``LINKEDIN_LI_AT``,
-  their Vault's, given to this runtime: the user, 15 November 2026), written
+  their Vault's, given to this runtime), written
   there the same way before the server first starts (:func:`seed_session`).
   It is handed over the Pod's 127.0.0.1, once, to the cell that names a
   nonce (:class:`Handoff`): the cell's code — what a kernel's history keeps —
@@ -57,7 +56,8 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-#: The Jupyter server of the runtime's Pod, its token in its query.
+#: The Jupyter server of the runtime's Pod, its address alone: its token is
+#: ``JUPYTER_TOKEN`` (the runtime's Secret), never in a URL.
 JUPYTER_SANDBOX_ENV = "AGENT_RUNTIMES_JUPYTER_SANDBOX"
 
 #: Where the sessions are kept in the Jupyter container: never under its home.
@@ -72,7 +72,7 @@ BROWSERS_GLOB = "/opt/playwright/chromium-*/chrome-linux*/chrome"
 #: The virtual display the sign-in browser runs headful on: Xvfb, its sockets'
 #: directory (its lock files are beside it), and the screen, larger than the
 #: browser's window as a person's is. reCAPTCHA Enterprise scored the headless
-#: browser a bot on LinkedIn's sign-in (r1, 15 November 2026).
+#: browser a bot on LinkedIn's sign-in.
 XVFB_COMMAND = ["Xvfb"]
 X11_SOCKETS = "/tmp/.X11-unix"  # nosec B108 - X's own, in the Jupyter container
 SCREEN = "1920x1080x24"
@@ -98,10 +98,17 @@ class JupyterHostFailed(RuntimeError):
 
 
 def jupyter_url() -> str:
-    """The runtime's Jupyter server, or ``""`` when its Pod has none."""
+    """The runtime's Jupyter server, its address alone, or ``""`` when its Pod has none.
+
+    A query string the address still carries (a token, from a platform older
+    than WHAT_RUNS 2.4) is dropped: the token is :func:`jupyter_token`'s.
+    """
+    from urllib.parse import urlsplit
+
     named = os.environ.get(JUPYTER_SANDBOX_ENV, "").strip()
     if named:
-        return named
+        parts = urlsplit(named)
+        return f"{parts.scheme}://{parts.netloc}{parts.path}".rstrip("/")
     try:
         from agent_runtimes.services.code_sandbox_manager import (
             get_code_sandbox_manager,
@@ -109,13 +116,37 @@ def jupyter_url() -> str:
 
         config = get_code_sandbox_manager().config
         if config.variant == "jupyter-server" and config.jupyter_url:
-            if config.jupyter_token and "token=" not in config.jupyter_url:
-                separator = "&" if "?" in config.jupyter_url else "?"
-                return f"{config.jupyter_url}{separator}token={config.jupyter_token}"
             return str(config.jupyter_url)
     except Exception:
         pass
     return ""
+
+
+def jupyter_token() -> str:
+    """The token of the runtime's Jupyter server: ``JUPYTER_TOKEN`` (the
+    runtime's Secret) for the server the Pod names, else the one its sandbox
+    manager holds. Never read from a URL.
+
+    Raises
+    ------
+    JupyterHostFailed
+        No token is known for it, in a sentence.
+    """
+    from agent_runtimes.services.code_sandbox_manager import (
+        JupyterTokenMissing,
+        get_code_sandbox_manager,
+        jupyter_token_of_environment,
+    )
+
+    url = jupyter_url()
+    if not os.environ.get(JUPYTER_SANDBOX_ENV, "").strip():
+        held = str(get_code_sandbox_manager().config.jupyter_token or "")
+        if held:
+            return held
+    try:
+        return jupyter_token_of_environment(url)
+    except JupyterTokenMissing as missing:
+        raise JupyterHostFailed(str(missing)) from None
 
 
 def available() -> bool:
@@ -558,10 +589,11 @@ def _run(code: str, timeout: float) -> str:
     url = jupyter_url()
     if not url:
         raise JupyterHostFailed("This runtime has no Jupyter container.")
+    token = jupyter_token()
     from code_sandboxes import CodeSandboxClient
 
     sandbox = CodeSandboxClient.create(
-        variant="jupyter-server", server_url=url, reuse_kernel=False
+        variant="jupyter-server", server_url=url, token=token, reuse_kernel=False
     ).sandbox
     sandbox.start()
     try:

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A person's LinkedIn browser session, made in the runtime's browser (15 November 2026)."""
+"""A person's LinkedIn browser session, made in the runtime's browser."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import browser as browsers
-from agent_runtimes.apps.browser import PageSeen
+from agent_runtimes.agents import browser as browsers
+from agent_runtimes.agents.browser import PageSeen
 from agent_runtimes.mcp import browser_session as sessions
 from agent_runtimes.routes.browser_sessions import router
 
@@ -99,7 +99,7 @@ class FakeBrowser:
 def profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     where = tmp_path / ".linkedin-mcp" / "profile"
     monkeypatch.setenv("USER_DATA_DIR", str(where))
-    monkeypatch.delenv("AGENT_RUNTIMES_VISITORS", raising=False)
+    monkeypatch.delenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", raising=False)
     monkeypatch.delenv("AGENT_RUNTIMES_JUPYTER_SANDBOX", raising=False)
     monkeypatch.setattr(sessions, "on_musl", lambda: False)
     monkeypatch.setattr(sessions, "_HELD", {})
@@ -203,7 +203,7 @@ def test_an_expired_session_is_said_expired(profile: Path) -> None:
 
 def test_a_visitor_never_gets_one(client, monkeypatch: pytest.MonkeyPatch) -> None:
     test_client, made = client
-    monkeypatch.setenv("AGENT_RUNTIMES_VISITORS", "web-research")
+    monkeypatch.setenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", "web-research")
     refused = test_client.post("/api/v1/configure/browser-sessions/linkedin/start")
     assert refused.status_code == 403
     assert made == []

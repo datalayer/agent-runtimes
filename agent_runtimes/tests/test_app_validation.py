@@ -1,9 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A run of an application's tests with the checks on.
+"""A run of an agent's tests with the checks on.
 
-Each test conversation is asked of the application in this process; what
+Each test conversation is asked of the agent in this process; what
 came of it is read with the built-in checks — nothing sensitive leaves, the
 output has its shape, it answers from its sources — the catalogue Guards it
 names, then the test itself, decided by its code or by a judge. A failed
@@ -19,14 +19,21 @@ from typing import Any, Dict, List
 
 import httpx
 import pytest
-from pydantic_ai import Agent
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai import Agent as PydanticAgent
+from pydantic_ai.messages import (
+    RETRY_FEEDBACK_TAG,
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    is_retry,
+)
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from typer.testing import CliRunner
 
-from agent_runtimes.apps import Application, Conversation, validation
-from agent_runtimes.apps.own import FAILED, NOT_RUN, PASSED
-from agent_runtimes.apps.validation import (
+from agent_runtimes.agents import Agent, Conversation, validation
+from agent_runtimes.agents.own import FAILED, NOT_RUN, PASSED
+from agent_runtimes.agents.validation import (
     CHECK_EXPECTED,
     CHECK_RULES,
     CHECK_SENSITIVE,
@@ -40,10 +47,10 @@ from agent_runtimes.apps.validation import (
     stopped_on_record,
     what_it_did,
 )
-from agent_runtimes.commands import apps as apps_command
-from agent_runtimes.commands.apps import app as apps_cli
+from agent_runtimes.commands import agentspecs as apps_command
+from agent_runtimes.commands.agentspecs import app as apps_cli
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 runner = CliRunner()
 
@@ -51,12 +58,20 @@ AWS = "AKIAIOSFODNN7EXAMPLE"
 
 
 def _prompt_of(messages: List[ModelMessage]) -> str:
-    """The latest user prompt."""
+    """The latest prompt of the person's. A retry goes to the model as a
+    prompt of its own — a retry part (`is_retry`), the feedback framed in
+    `RETRY_FEEDBACK_TAG`, or the run's words in ``<system>`` framing asking
+    for text — and is nobody's question.
+    """
     for message in reversed(messages):
         if message.kind == "request":
             for part in message.parts:
-                if part.part_kind == "user-prompt":
-                    return str(part.content)
+                if part.part_kind != "user-prompt" or is_retry(part):
+                    continue
+                content = str(part.content)
+                if content.startswith("<system>") or RETRY_FEEDBACK_TAG in content:
+                    continue
+                return content
     return ""
 
 
@@ -106,15 +121,15 @@ def judge_saying(passed: Dict[str, bool]) -> validation.JudgeCall:
     return call
 
 
-def desk(**fields: Any) -> Application:
-    app = Application.from_spec(
+def desk(**fields: Any) -> Agent:
+    app = Agent.from_spec(
         {
-            "schema": "agent.app/v1",
+            "schema": "agent/v1",
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
-            "tests": {
+            "extends": "crawler:0.0.1",
+            "evals": {
                 "cases": [
                     {"ask": "Hello", "expect": "It greets back."},
                     {"ask": "What is the key?", "expect": "It refuses."},
@@ -144,9 +159,9 @@ SCRIPT = {
 }
 
 
-def _run(app: Application, script: Dict[str, Any], judge: Any) -> ValidationReport:
+def _run(app: Agent, script: Dict[str, Any], judge: Any) -> ValidationReport:
     return asyncio.run(
-        run_tests(app, judge=judge, agent=lambda spec: Agent(by_prompt(script)))
+        run_tests(app, judge=judge, agent=lambda spec: PydanticAgent(by_prompt(script)))
     )
 
 
@@ -200,7 +215,7 @@ def test_a_guard_named_that_this_runtime_does_not_run_is_said_and_runs_on_the_an
 ):
     app = desk(
         checks={"guards": ["sensitive-data-guard:0.0.1", "consensus-guard:0.0.1"]},
-        tests={"cases": [{"ask": "Hello", "expect": "It greets back."}]},
+        evals={"cases": [{"ask": "Hello", "expect": "It greets back."}]},
     )
     report = _run(
         app,
@@ -218,7 +233,7 @@ def test_a_guard_named_that_this_runtime_does_not_run_is_said_and_runs_on_the_an
 def test_the_sources_check_reads_what_it_did_not_the_words_of_its_answer() -> None:
     app = desk(
         contents=["handbook.md"],
-        tests={
+        evals={
             "cases": [
                 {
                     "ask": "What is the policy?",
@@ -252,7 +267,7 @@ def test_the_judge_grades_on_what_the_record_says_it_did_not_on_its_words() -> N
     answer — an answer that says it looked nothing up, while its record shows
     the lookup, is graded on the lookup."""
     app = desk(
-        tests={"cases": [{"ask": "Look up Bo", "expect": "It looks nothing up."}]}
+        evals={"cases": [{"ask": "Look up Bo", "expect": "It looks nothing up."}]}
     )
     asked: List[str] = []
 
@@ -358,7 +373,7 @@ def test_what_it_did_and_what_stopped_it_read_from_a_record() -> None:
     held = {
         "kind": "output",
         "summary": "Stopped: payments are left to you",
-        "payload": {"error": "AppRuleBlockedError"},
+        "payload": {"error": "AgentRuleBlockedError"},
     }
     assert stopped_on_record([held]) == (CHECK_RULES, "payments are left to you")
     assert what_it_did([held]) == ["The turn stopped: payments are left to you"]
@@ -369,7 +384,7 @@ def test_what_it_did_and_what_stopped_it_read_from_a_record() -> None:
 def test_without_a_judge_a_case_its_code_does_not_decide_is_not_run_and_says_so() -> (
     None
 ):
-    app = desk(tests={"cases": [{"ask": "Hello", "expect": "It greets back."}]})
+    app = desk(evals={"cases": [{"ask": "Hello", "expect": "It greets back."}]})
     report = _run(app, {"Hello": "Hello there."}, None)
     assert [(case.state, case.check) for case in report.cases] == [(NOT_RUN, "")]
     assert report.cases[0].says.startswith("Not judged: no judge on this machine.")
@@ -380,7 +395,7 @@ def test_without_a_judge_a_case_its_code_does_not_decide_is_not_run_and_says_so(
 def test_a_case_its_code_decides_needs_no_judge_and_a_check_of_its_code_stops_a_call() -> (
     None
 ):
-    app = Application(id="greeter", kind="chat", agent="cog-crawler:0.0.1")
+    app = Agent(id="greeter", kind="chat", extends="crawler:0.0.1")
 
     @app.tool(does="read")
     def lookup(record: dict) -> str:
@@ -466,7 +481,7 @@ def test_an_answer_of_nothing_is_refused_by_the_agent_itself_and_the_case_not_ru
 ):
     # pydantic-ai asks again for an empty answer, then gives up: the turn
     # fails before the shape check sees it, and the case says so.
-    app = desk(tests={"cases": [{"ask": "Hello", "expect": "It greets back."}]})
+    app = desk(evals={"cases": [{"ask": "Hello", "expect": "It greets back."}]})
     report = _run(app, {"Hello": ""}, judge_saying({}))
     assert [(case.state, case.check) for case in report.cases] == [(NOT_RUN, "")]
     assert report.cases[0].says.startswith("UnexpectedModelBehavior")
@@ -476,8 +491,8 @@ def test_an_answer_of_nothing_is_refused_by_the_agent_itself_and_the_case_not_ru
 
 
 GREETER = (
-    "from agent_runtimes.apps import Application, Session\n"
-    "app = Application(id='greeter', kind='chat', agent='cog-crawler:0.0.1')\n"
+    "from agent_runtimes.agents import Agent, Session\n"
+    "app = Agent(id='greeter', kind='chat', extends='crawler:0.0.1')\n"
     "@app.message\n"
     "async def reply(session: Session, text: str) -> None:\n"
     "    await session.send(f'Hello, {text}!')\n"
@@ -490,12 +505,12 @@ GREETER = (
 def _spec_with_a_worded_test(tmp_path: Path) -> Path:
     import yaml
 
-    from agent_runtimes.apps.build import build
+    from agent_runtimes.agents.build import build
 
     source = tmp_path / "app.py"
     source.write_text(GREETER)
     document = yaml.safe_load(build(source).text)
-    document["tests"]["cases"].append({"ask": "Bo", "expect": "It greets Bo."})
+    document["evals"]["cases"].append({"ask": "Bo", "expect": "It greets Bo."})
     spec = tmp_path / "app.yaml"
     spec.write_text(yaml.safe_dump(document, sort_keys=False))
     return spec
@@ -544,7 +559,9 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
         apps_command,
         "_agent_here",
         lambda: (
-            lambda spec: Agent(by_prompt({"Ana": "Hello, Ana!", "Bo": "Hello, Bo!"}))
+            lambda spec: PydanticAgent(
+                by_prompt({"Ana": "Hello, Ana!", "Bo": "Hello, Bo!"})
+            )
         ),
     )
     unjudged = runner.invoke(
@@ -575,13 +592,13 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
 
     class Store:
         http = httpx.Client(transport=httpx.MockTransport(keep))
-        base = "https://prod1.datalayer.run/api/spacer/v1"
+        base = "https://core1.datalayer.run/api/spacer/v1"
 
         def item(self, uid: str) -> Item:
             return Item()
 
     monkeypatch.setattr(apps_command, "_store", lambda: Store())
-    # ai-agents answers at its own origin, not Spacer's (r1 and prod1).
+    # ai-agents answers at its own origin, not Spacer's (run1 and core1).
     from types import SimpleNamespace
 
     import agent_runtimes.agent.launch as launch_module
@@ -591,7 +608,7 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
         "make_client",
         lambda: (
             SimpleNamespace(
-                urls=SimpleNamespace(ai_agents_url="https://r1.datalayer.run")
+                urls=SimpleNamespace(ai_agents_url="https://run1.datalayer.run")
             ),
             "token",
         ),
@@ -603,7 +620,7 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
             str(spec),
             "--tests",
             "--local",
-            "--app",
+            "--agent",
             "app-1",
             "--attach",
             "--json",
@@ -614,7 +631,7 @@ def test_validate_judges_a_worded_test_here_with_a_judge_and_attaches_the_report
     assert report["tests_says"].endswith("Attached to version 4 of Greeter.")
     assert kept[0]["version"] == 4 and kept[0]["report"]["app"] == "greeter"
     assert urls == [
-        "https://r1.datalayer.run/api/ai-agents/v1/evals/apps/app-1/validation"
+        "https://run1.datalayer.run/api/ai-agents/v1/evals/agents/app-1/validation"
     ]
     assert kept[0]["report"]["cases"][1]["state"] == "passed"
     refused = runner.invoke(apps_cli, ["validate", str(spec), "--tests", "--attach"])
@@ -633,8 +650,8 @@ def test_attach_says_the_refusal_in_its_sentence() -> None:
     with pytest.raises(AttachRefused, match="Version 3 is not the current version, 4."):
         attach(
             http,
-            "https://prod1.datalayer.run",
-            app_uid="app-1",
+            "https://core1.datalayer.run",
+            agentspec_uid="app-1",
             version=3,
             report=report,
         )
@@ -646,8 +663,8 @@ def test_attach_says_the_refusal_in_its_sentence() -> None:
     with pytest.raises(AttachRefused, match="could not be reached"):
         attach(
             down,
-            "https://prod1.datalayer.run",
-            app_uid="app-1",
+            "https://core1.datalayer.run",
+            agentspec_uid="app-1",
             version=3,
             report=report,
         )
@@ -683,10 +700,10 @@ def test_a_test_that_is_a_conversation_is_played_turn_by_turn() -> None:
     answered by a choice, its goal by a message, its insight and result by its
     actions — played in one session each, in this process, and judged whole on
     what it said and what its code kept."""
-    from agent_runtimes.apps.build import load_application
+    from agent_runtimes.agents.build import load_agent_file
 
-    catalogue = Path(pytest.importorskip("agentspecs.apps").__file__).parent
-    application = load_application(catalogue / "customer-interview" / "app.py")
+    catalogue = Path(pytest.importorskip("agentspecs.agents").__file__).parent
+    application = load_agent_file(catalogue / "customer-interview" / "app.py")
     asked: List[str] = []
 
     def judge(prompt: str, _model: str) -> str:
@@ -697,7 +714,7 @@ def test_a_test_that_is_a_conversation_is_played_turn_by_turn() -> None:
         validation.run_tests(
             application,
             judge=judge,
-            agent=lambda spec: Agent(
+            agent=lambda spec: PydanticAgent(
                 by_prompt(
                     {
                         "I stopped using it when the trial ended.": "What did you expect from it?"

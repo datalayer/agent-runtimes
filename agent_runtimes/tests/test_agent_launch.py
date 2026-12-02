@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from agent_runtimes.agent.launch import (
     CLOUD,
     DEFAULT_MINUTES,
     LOCAL,
+    SHIPPED_AGENTSPEC,
     CloudLaunch,
     NotSignedIn,
     Relay,
@@ -27,6 +29,7 @@ from agent_runtimes.agent.launch import (
     choose_where,
     finish_cloud,
     minutes_problem,
+    where_of_agent,
 )
 
 #: What the platform's agents environment declares (``ai-agents-env``).
@@ -41,20 +44,27 @@ class Env:
     metadata: Any = None
 
 
-def test_the_flags_answer_where_and_a_script_runs_here(tmp_path: Path) -> None:
-    prefs = tmp_path / "agent.json"
-    assert choose_where(local=True, preferences=prefs) == LOCAL
-    assert choose_where(cloud=True, preferences=prefs) == CLOUD
+def test_agent_runs_on_datalayer_unless_local() -> None:
+    """`agent` alone is the cloud; --local is this machine; nothing is asked."""
+    assert where_of_agent() == CLOUD
+    assert where_of_agent(cloud=True) == CLOUD
+    assert where_of_agent(local=True) == LOCAL
     with pytest.raises(ValueError):
-        choose_where(local=True, cloud=True, preferences=prefs)
-    # Nobody at the terminal: never something billed by surprise.
-    assert choose_where(can_ask=False, preferences=prefs) == LOCAL
+        where_of_agent(local=True, cloud=True)
 
 
-def test_a_person_is_asked_where_and_the_answer_is_offered_first_next_time(
-    tmp_path: Path,
+def test_an_application_is_asked_where_and_nothing_is_remembered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """`agent specs run` asks, this machine proposed each time; no `where` kept."""
     prefs = tmp_path / "agent.json"
+    monkeypatch.setattr(launch, "PREFERENCES", prefs)
+    assert choose_where(local=True) == LOCAL
+    assert choose_where(cloud=True) == CLOUD
+    with pytest.raises(ValueError):
+        choose_where(local=True, cloud=True)
+    # Nobody at the terminal: never something billed by surprise.
+    assert choose_where(can_ask=False) == LOCAL
     defaults: List[str] = []
 
     def ask(question: str, choices: list, default: str) -> str:
@@ -62,11 +72,24 @@ def test_a_person_is_asked_where_and_the_answer_is_offered_first_next_time(
         assert [value for _, value in choices] == [LOCAL, CLOUD]
         return CLOUD
 
-    assert choose_where(can_ask=True, ask=ask, preferences=prefs) == CLOUD
-    assert choose_where(can_ask=True, ask=ask, preferences=prefs) == CLOUD
-    assert defaults == [LOCAL, CLOUD]
+    assert choose_where(can_ask=True, ask=ask) == CLOUD
+    assert choose_where(can_ask=True, ask=ask) == CLOUD
+    assert defaults == [LOCAL, LOCAL]
+    assert not prefs.exists()
     with pytest.raises(KeyboardInterrupt):
-        choose_where(can_ask=True, ask=lambda *_: None, preferences=prefs)
+        choose_where(can_ask=True, ask=lambda *_: None)
+
+
+def test_the_default_agentspec_is_kept_in_the_preferences(tmp_path: Path) -> None:
+    prefs = tmp_path / "agent.json"
+    assert launch.default_agentspec(prefs) == SHIPPED_AGENTSPEC == "chat-agent"
+    assert not launch.default_agentspec_is_set(prefs)
+    # An old `where` is dropped as the file is written again.
+    prefs.write_text(json.dumps({"where": "cloud", "other": 1}))
+    launch.set_default_agentspec("crawler", prefs)
+    assert launch.default_agentspec(prefs) == "crawler"
+    assert launch.default_agentspec_is_set(prefs)
+    assert json.loads(prefs.read_text()) == {"other": 1, "default_agentspec": "crawler"}
 
 
 def test_the_environment_and_the_minutes() -> None:
@@ -196,7 +219,7 @@ class FakeClient:
             (),
             {
                 "runtime_name": "runtime-1",
-                "ingress": "https://r1.example/jupyter/server/pool/runtime-1",
+                "ingress": "https://run1.example/jupyter/server/pool/runtime-1",
                 "jupyter_token": "the-jupyter-token",
             },
         )()
@@ -222,7 +245,7 @@ def test_launch_reserves_what_was_chosen_and_reaches_it_through_a_relay(
             "agent_spec_id": "crawler",
         }
         assert (
-            started.relay.target == "https://r1.example/agent-runtimes/pool/runtime-1"
+            started.relay.target == "https://run1.example/agent-runtimes/pool/runtime-1"
         )
         assert started.agent_url == f"{started.relay.url}/api/v1/ag-ui/default/"
         assert started.credits == pytest.approx(0.02 * 60 * 15)
@@ -261,7 +284,7 @@ def _launched(client: FakeClient) -> CloudLaunch:
         "runtime-1",
         "ai-agents-env",
         10,
-        "https://r1.example/jupyter/server/p/runtime-1",
+        "https://run1.example/jupyter/server/p/runtime-1",
         relay,
         client,
         "the-jupyter-token",
@@ -277,7 +300,7 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
 
     client = FakeClient()
     finish_cloud(_launched(client), keep=True, say=said.append)
-    assert client.stopped == [] and "agent agents terminate runtime-1" in said[-1]
+    assert client.stopped == [] and "agent runtimes terminate runtime-1" in said[-1]
 
     client = FakeClient()
     finish_cloud(
@@ -285,7 +308,7 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     )
     assert client.stopped == []
     assert (
-        "agent connect https://r1.example/agent-runtimes/p/runtime-1/api/v1/ag-ui/default/"
+        "agent connect https://run1.example/agent-runtimes/p/runtime-1/api/v1/ag-ui/default/"
         in said[-1]
     )
 
@@ -301,13 +324,13 @@ def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
 ) -> None:
     import typer
 
-    from agent_runtimes.commands import apps as commands
+    from agent_runtimes.commands import agentspecs as commands
 
     calls: List[tuple] = []
 
     def post(url: str, json: dict, timeout: float) -> httpx.Response:
         calls.append((url, json))
-        if json["app"].get("id") == "refused":
+        if json["agentspec"].get("id") == "refused":
             return httpx.Response(
                 422,
                 json={"detail": {"problems": ["There is no agent or Cog named 'x'."]}},
@@ -321,7 +344,7 @@ def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
     assert commands.configure_on("http://relay", {"id": "web-research"}) == {
         "setup": []
     }
-    assert calls[0][0] == "http://relay/api/v1/apps/configure"
+    assert calls[0][0] == "http://relay/api/v1/agents/configure"
     with pytest.raises(typer.BadParameter, match="no agent or Cog named"):
         commands.configure_on("http://relay", {"id": "refused"})
 
@@ -354,7 +377,7 @@ def test_a_running_agent_runtime_is_offered_before_a_new_one(
         Running(
             "runtime-9",
             "ai-agents-env",
-            "https://r1.example/jupyter/server/p/runtime-9",
+            "https://run1.example/jupyter/server/p/runtime-9",
             time.time() + 900,
         ),
     ]
@@ -389,7 +412,7 @@ def test_a_running_agent_runtime_is_offered_before_a_new_one(
         # Nothing launched: the runtime that runs is the one reached.
         assert client.created == {}
         assert back.runtime_name == "runtime-9" and back.minutes >= 14
-        assert back.relay.target == "https://r1.example/agent-runtimes/p/runtime-9"
+        assert back.relay.target == "https://run1.example/agent-runtimes/p/runtime-9"
     finally:
         back.relay.stop()
 
@@ -464,7 +487,7 @@ def test_a_runtime_datalayer_never_sets_up_is_stopped_in_a_sentence(
 def test_a_stop_says_where_and_what_it_stops() -> None:
     from agent_runtimes.agent.launch import runtime_said, stopped_said, stopping_said
 
-    # The four: cloud or local, an agent or an application.
+    # The four: cloud or local, an agent or an agent.
     assert [
         runtime_said(cloud=cloud, app=app)
         for cloud in (True, False)
@@ -494,7 +517,7 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
         "Stop the cloud agent runtime runtime-1? It is billed until you do."
     ]
     assert said == ["Stopped cloud agent runtime runtime-1."]
-    # An application's, unmetered: billed until its reservation ends.
+    # An agent's, unmetered: billed until its reservation ends.
     launch = _launched(FakeClient())
     launch.app, launch.unmetered = True, True
     asked.clear()

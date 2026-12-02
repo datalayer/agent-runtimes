@@ -4,7 +4,7 @@
 """${VAR} and ${VAR:-default} in an MCP server's args, wherever it is started.
 
 Bluesky's server is at ``${BLUESKY_MCP_SERVER_DIR:-/opt/mcp-servers/bsky-mcp-server}``:
-Codemode's registry handed the placeholder to node as it was (10 November 2026).
+Codemode's registry handed the placeholder to node as it was.
 """
 
 from __future__ import annotations

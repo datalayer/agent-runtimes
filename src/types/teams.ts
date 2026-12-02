@@ -75,7 +75,7 @@ export interface TeamDelegationSpec {
 export interface TeamLinkSpec {
   /** The member asked, by its id in the team. */
   member: string;
-  /** The protocol: `a2a` to an agent or an application, `mcp` to a server member. */
+  /** The protocol: `a2a` to an agent or an agent, `mcp` to a server member. */
   over: 'a2a' | 'mcp' | 'acp';
 }
 
@@ -92,18 +92,18 @@ export interface TeamAgentspec {
    */
   ref?: string;
   /**
-   * Application catalogue reference, in place of `ref`: the member is that
-   * application, with its agent, connections, rules and interface.
+   * Agent catalogue reference, in place of `ref`: the member is that
+   * agent whole, with its MCP servers, rules and interface.
    */
-  app?: string;
+  agent?: string;
   /**
-   * MCP server catalogue reference, in place of `ref` and `app`: the member
+   * MCP server catalogue reference, in place of `ref` and `agent`: the member
    * is that server, a system of the scene the others reach over MCP.
    * It asks nobody.
    */
   server?: string;
   /**
-   * Harness catalogue id, in place of `ref`, `app` and `server`: the member is
+   * Harness catalogue id, in place of `ref`, `agent` and `server`: the member is
    * that agent program over ACP behind the Shield — Claude Code, Codex, an
    * organization's own — asked over A2A or ACP.
    */
@@ -145,8 +145,8 @@ export interface TeamSupervisorSpec {
   name: string;
   /** Agent catalogue reference, `id` or `id:version`. */
   ref?: string;
-  /** Application catalogue reference, in a team of applications. */
-  app?: string;
+  /** Agent catalogue reference: the supervisor is that agent whole. */
+  agent?: string;
   /** Model id, overriding the referenced agent's. */
   model?: string;
   /** What the supervisor is accountable for across the whole run. */

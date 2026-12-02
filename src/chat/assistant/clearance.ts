@@ -6,7 +6,7 @@
 /**
  * What the floating assistant covers from the right edge of the window while
  * it stands in a bottom corner, as a CSS length on the document: a line
- * written under a prompt there (what an application keeps) leaves it
+ * written under a prompt there (what an agent keeps) leaves it
  * free, so that the character never stands over its words at a phone's width.
  * Unset when it stands anywhere else, steps aside or is gone.
  *

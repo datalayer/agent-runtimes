@@ -22,7 +22,7 @@ import { AgenticCommercePlugin } from './agentic-commerce';
 import { ProtocolsCorePlugin } from './core';
 import { McpPlugin } from './mcp';
 import { PactPlugin } from './pact';
-import { PapPlugin } from './pap';
+import { PoppyPlugin } from './poppy';
 import { UcpPlugin } from './ucp';
 import { WebBotAuthPlugin } from './web-bot-auth';
 
@@ -42,7 +42,7 @@ export const AgentProtocolsExtension = defineExtension({
     UcpPlugin,
     AgenticCommercePlugin,
     PactPlugin,
-    PapPlugin,
+    PoppyPlugin,
   ],
 });
 

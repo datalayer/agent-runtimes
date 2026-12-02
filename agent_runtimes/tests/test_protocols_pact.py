@@ -207,7 +207,7 @@ async def test_polling_once_says_pending_then_granted():
         await agent.poll_sign_in(USER, sign_in)
 
 
-# --- a Brand a host answers for (an application as a PACT business) ---------------
+# --- a Brand a host answers for (an agent as a PACT business) ---------------
 
 
 class _Says:

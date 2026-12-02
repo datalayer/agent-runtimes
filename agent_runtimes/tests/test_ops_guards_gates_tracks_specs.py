@@ -1,9 +1,9 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Ops, Guards, Gates and Tracks: four catalogues generated from agentspecs 0.0.14.
+"""Ops, Guards, Gates and Tracks: four catalogues generated from agentspecs.
 
-Guards check, Gates decide, Tracks record, and an Op orchestrates Cogs under
+Guards check, Gates decide, Tracks record, and an Op orchestrates agents under
 a validation strategy made of the three. A Guard extends a Policy. All
 arrive resolved.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_runtimes.specs.cogs import COG_CATALOGUE
+from agent_runtimes.specs.agents import get_agent_spec
 from agent_runtimes.specs.frames import FRAME_CATALOGUE
 from agent_runtimes.specs.gates import GATE_CATALOGUE, get_gate, list_gates
 from agent_runtimes.specs.guards import (
@@ -121,8 +121,10 @@ class TestTheComprehensiveOp:
         op = OP_CATALOGUE[OP]
         assert get_op(f"{OP}:0.0.1") is op and get_op("nope") is None
         assert op.owner
-        for cog in op.cogs:
-            assert COG_CATALOGUE[cog.id].agent == cog.agent
+        assert op.agents
+        for agent in op.agents:
+            assert get_agent_spec(agent.id) is not None
+            assert not agent.extends or get_agent_spec(agent.extends) is not None
         for frame in [*op.frames, *op.lineage]:
             assert frame in FRAME_CATALOGUE
         assert op.lineage == ["datalayer", "sales-pipeline", "board-reporting"]

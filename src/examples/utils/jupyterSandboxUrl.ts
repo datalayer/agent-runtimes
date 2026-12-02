@@ -18,8 +18,8 @@ import type { ServiceManager } from '@jupyterlab/services';
 /**
  * Whether this URL could be a Jupyter server.
  *
- * It cannot be the page's own origin: the examples app is served by Vite, and
- * Vite answers `/api` with the single-page app rather than a Jupyter API. That
+ * It cannot be the page's own origin: the examples agent is served by Vite, and
+ * Vite answers `/api` with the single-page agent rather than a Jupyter API. That
  * is precisely the URL an in-page (Pyodide) runtime reports as its `baseUrl`,
  * so without this check the browser target hands the agent runtime a sandbox
  * that can only 404 — which is exactly what it did.
@@ -34,7 +34,7 @@ export function couldBeJupyterServer(url: string): boolean {
       return true;
     }
     // Same origin is fine when it is served under a Jupyter path — that is how
-    // a proxied server looks — but not when it is the bare app root.
+    // a proxied server looks — but not when it is the bare agent root.
     return /\/(api\/)?jupyter/i.test(parsed.pathname);
   } catch {
     return false;

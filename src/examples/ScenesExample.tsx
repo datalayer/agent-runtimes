@@ -20,7 +20,7 @@
  * says. A scene whose entry runs on a runtime itself (Month-end Close, Crop
  * monitoring) is asked over A2A from the page, as the person
  * (`useA2ATeam`'s `entryPeer`). A member that is not reached is drawn all
- * the same, and the box says what its application needs (`setup`) and how
+ * the same, and the box says what its agent needs (`setup`) and how
  * to serve it, rather than failing.
  *
  * Right-click a member for its menu: *Inspect the agent…* opens its Agent
@@ -49,7 +49,7 @@ import { useAnonymousSessionStore } from '../runtimes/browser/anonymousToken';
 import { connectA2APeer, type A2APeer } from '../runtimes/browser/a2aPeer';
 import {
   A2ATeamGraph,
-  appColorOf,
+  agentColorOf,
   NOTEBOOK_AND_WORDS,
   PERSON,
   SceneView,
@@ -70,7 +70,7 @@ import {
   type A2ATeamPeerOptions,
   type SceneStage,
   type SceneStageMember,
-  memberAppDetails,
+  memberAgentDetails,
 } from '../components/teams';
 import { listSceneSpecs } from '../specs/scenes';
 import type { SceneBackdropId, SceneSpec } from '../types/scenes';
@@ -80,7 +80,7 @@ import {
   useAgentInspector,
 } from '../components/inspector';
 
-/** Where the members on a runtime are, by application id: the local ports, unless a variable says. */
+/** Where the members on a runtime are, by agent id: the local ports, unless a variable says. */
 const PORTS = sceneRuntimePorts();
 
 /** A member reached over A2A: its peer once its card is read, or why not. */
@@ -170,7 +170,7 @@ function ReachMember({
   return null;
 }
 
-/** What a member not reached needs: its application's setup, and how to serve it. */
+/** What a member not reached needs: its agent's setup, and how to serve it. */
 function memberNeeds(member: RuntimeMember, error: string): string[] {
   return [
     `${member.app.name} is not reachable at ${member.url}: ${error}`,
@@ -242,7 +242,7 @@ function Scene({
   // The script's cues, labelled by the entry's starters: chips in
   // its balloon while it waits for a question.
   const suggestions = useMemo(
-    () => sceneCuesOf(scene, entry.app.interface.starters ?? []),
+    () => sceneCuesOf(scene, entry.app.suggestions ?? []),
     [scene, entry.app],
   );
   const [draft, setDraft] = useState('');
@@ -379,9 +379,9 @@ function Scene({
               name: entry.app.name,
               emoji: entry.cast.persona.face || entry.app.emoji,
               character: avatarShown(entry.app.interface.avatar, 'paperclip'),
-              color: appColorOf(entry.app),
+              color: agentColorOf(entry.app),
               where: whereOf(entry),
-              ...memberAppDetails(entry.app, entry.runsIn),
+              ...memberAgentDetails(entry.app, entry.runsIn),
               persona: team.entryPersona,
               onToggle: () => composer.current?.focus(),
               conversationLabel: `Ask ${entry.app.name}`,
@@ -407,9 +407,9 @@ function Scene({
                   peer.cast.persona.face ||
                   peer.app.emoji,
                 character: avatarShown(peer.app.interface.avatar, 'wizard'),
-                color: appColorOf(peer.app),
+                color: agentColorOf(peer.app),
                 where: whereOf(peer),
-                ...memberAppDetails(peer.app, peer.runsIn),
+                ...memberAgentDetails(peer.app, peer.runsIn),
                 persona: kept?.persona ?? team.peerPersona,
                 onAway: kept?.setAway,
                 history: kept?.history,
@@ -579,7 +579,7 @@ function Scenes(): JSX.Element {
   const shown = backdrop ?? stageBackdropOf(scene);
   return (
     // The scenes on the left, the one chosen on the right: side by side, each
-    // its own scroller, the two the viewport's height (22 November 2026).
+    // its own scroller, the two the viewport's height.
     <Box
       height="100%"
       minHeight={0}

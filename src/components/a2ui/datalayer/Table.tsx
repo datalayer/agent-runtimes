@@ -4,7 +4,7 @@
  */
 
 /**
- * Table: the rows an application publishes, under the columns
+ * Table: the rows an agent publishes, under the columns
  * the builder chose, a page at a time. A selectable table lets a person
  * choose a row — by pointer, or by Tab and Enter or Space — which is written
  * where its `selected` binding points, and then its action is dispatched,
@@ -77,7 +77,7 @@ export function TableView({ props }: { props: TableProps }) {
   const shown = all.slice(page * pageSize, (page + 1) * pageSize);
 
   // The row chosen here, shown as chosen whether or not `selected` is bound;
-  // what the application publishes at `selected` wins when it is.
+  // what the agent publishes at `selected` wins when it is.
   const [chosen, setChosen] = useState<unknown>(undefined);
   const current =
     selected !== undefined && selected !== null ? selected : chosen;

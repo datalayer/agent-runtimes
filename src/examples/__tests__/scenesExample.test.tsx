@@ -16,7 +16,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { listSceneSpecs, SCENE_CATALOGUE } from '../../specs/scenes';
 import { TEAM_SPECS } from '../../specs/teams/teams';
-import { APP_CATALOGUE } from '../../specs/apps';
+import { AGENT_CATALOGUE } from '../../specs/agentCatalogue';
 import {
   sceneCuesOf,
   sceneMemberUrl,
@@ -83,10 +83,10 @@ beforeAll(() => {
 afterEach(() => cleanup());
 
 describe('the stage of a scene', () => {
-  it('reads the cast with its applications, the entry and whom it asks', () => {
+  it('reads the cast with its agents, the entry and whom it asks', () => {
     const stage = sceneStageOf(SCENE_CATALOGUE['disaster-assessment']);
     expect(stage.entry.id).toBe('event-response');
-    expect(stage.entry.app).toBe(APP_CATALOGUE['event-response']);
+    expect(stage.entry.app).toBe(AGENT_CATALOGUE['event-response']);
     expect(stage.entry.runsIn).toBe('browser');
     expect(stage.peers.map(peer => peer.id)).toEqual([
       'disaster-assessment',
@@ -139,19 +139,24 @@ describe('the stage of a scene', () => {
   });
 
   it('offers the script’s cues as the entry’s suggestions, labelled by its starters', () => {
-    const starters = APP_CATALOGUE['event-response'].interface.starters ?? [];
+    const starters = AGENT_CATALOGUE['event-response'].suggestions ?? [];
     const cues = sceneCuesOf(SCENE_CATALOGUE['disaster-assessment'], starters);
     expect(cues.map(cue => cue.prompt)).toEqual(
       SCENE_CATALOGUE['disaster-assessment'].script.map(beat => beat.cue.say),
     );
     for (const cue of cues) {
-      const starter = starters.find(one => one.message === cue.prompt);
+      const starter = starters.find(one => one.text === cue.prompt);
       expect(cue.label).toBe(
-        starter?.label ?? cue.prompt.split(/\s+/).slice(0, 4).join(' '),
+        starter
+          ? starter.summary || starter.text
+          : cue.prompt.split(/\s+/).slice(0, 4).join(' '),
       );
     }
     expect(sceneCuesOf(undefined, starters)).toEqual(
-      starters.map(one => ({ label: one.label, prompt: one.message })),
+      starters.map(one => ({
+        label: one.summary || one.text,
+        prompt: one.text,
+      })),
     );
   });
 
@@ -180,9 +185,9 @@ describe('the stage of a scene', () => {
     );
     expect(
       sceneMemberUrl('change-detection', {
-        VITE_A2A_CHANGE_DETECTION_URL: 'https://r1.datalayer.run/x',
+        VITE_A2A_CHANGE_DETECTION_URL: 'https://run1.datalayer.run/x',
       }),
-    ).toBe('https://r1.datalayer.run/x');
+    ).toBe('https://run1.datalayer.run/x');
     expect(() => sceneMemberUrl('sales', {})).toThrow('VITE_A2A_SALES_URL');
   });
 });
@@ -269,14 +274,7 @@ describe('the Scenes example', () => {
     expect(needs[0].textContent).toContain(
       'Disaster Assessment is not reachable at http://127.0.0.1:8771/api/v1/a2a/agents/disaster-assessment: fetch failed',
     );
-    expect(needs[0].textContent).toContain(
-      "The agent 'worker-disaster-assessment:0.0.1' is not enabled.",
-    );
     expect(needs[0].textContent).toContain('serve_scenes.py');
-    // What the scene needs, from the catalogue.
-    expect(
-      container.querySelector('[data-scene-setup]')?.textContent,
-    ).toContain("The agent 'worker-event-response:0.0.1' is not enabled.");
     // The composer offers the first cue.
     expect(
       container.querySelector('textarea')?.getAttribute('placeholder'),

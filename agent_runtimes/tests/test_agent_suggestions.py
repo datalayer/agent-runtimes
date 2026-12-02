@@ -82,6 +82,7 @@ def test_the_companions_agent_serves_its_agentspecs_suggestions(
     assert served["suggestions"][0] == {
         "text": "Tell me a joke",
         "summary": "Tell a joke",
+        "category": "",
         "icon": None,
         "emoji": None,
     }
@@ -149,30 +150,3 @@ def test_the_chosen_suggestions_text_is_sent(
     monkeypatch.setattr("builtins.input", lambda prompt="": typed)
 
     assert asyncio.run(suggestions_command.execute(cast(Any, tux))) == sent
-
-
-def test_an_older_runtime_is_said_to_be_older(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A runtime whose creation spec has no suggestions: a sentence, no KeyError."""
-    older = FastAPI()
-
-    @older.get("/api/v1/configure/agents/{agent_id}/spec")
-    async def spec(agent_id: str) -> dict[str, Any]:
-        """Answer as a runtime before 1.3.33 does."""
-        return {"agent_spec_id": SPEC}
-
-    @older.get("/api/v1/runtime/status")
-    async def status() -> dict[str, str]:
-        """Say its version."""
-        return {"version": "1.3.32"}
-
-    tux = _tux(older, monkeypatch)
-    tux.extra_suggestions = []
-    tux.scripted = True
-    asyncio.run(suggestions_command.execute(cast(Any, tux)))
-
-    assert (
-        "This runtime (agent-runtimes 1.3.32) does not say its agent's "
-        "suggestions: it is older than this agent" in _said(tux)
-    )

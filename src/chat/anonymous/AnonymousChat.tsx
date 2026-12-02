@@ -4,8 +4,7 @@
  */
 
 /**
- * What an anonymous visitor's conversation draws (the user, 15 November
- * 2026), so that every host that runs one gets it without drawing it:
+ * What an anonymous visitor's conversation draws, so that every host that runs one gets it without drawing it:
  *
  * - **the temporary key's clock** in the header (core's `AnonymousKeyTimer`):
  *   held full until the first question, counting the conversation's minutes
@@ -17,7 +16,7 @@
  * The limited preview itself — *Limited preview · N/M turns today*, what
  * signing in keeps, what is disabled, *Sign in* or the host's call to action
  * — is no box on top any more but an indicator beside the composer, a plugin
- * of its own (`apps/plugins/limited-preview`, the user, 20 November 2026).
+ * of its own (`agents/plugins/limited-preview`).
  *
  * The conversation's state is held by the chat (`useAnonymousTurns`) and
  * handed down through {@link AnonymousChatProvider}, which the tool cards

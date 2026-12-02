@@ -4,11 +4,11 @@
  */
 
 /**
- * The runtime routes a page calls besides an application's own, and when it
- * does not (the release gates, decided 14 October 2026).
+ * The runtime routes a page calls besides an agent's own, and when it
+ * does not.
  *
- * A runtime that serves a deployment — kept always on, or launched by its
- * hosted page — and the visitors' runtime answer only the application's own
+ * A runtime that serves a deployment — always-on, or launched by its
+ * hosted page — and the Anonymous Shared Runtime answer only the agent's own
  * routes (`OwnRoutesOnly`, the same `ownRoutesOnly` its chat is told). The
  * page then asks nothing else of it: not the agent's status, not deleting
  * its agent, not the runtime's model catalogue. Each is `undefined` there,
@@ -19,14 +19,14 @@
  * @module hooks/ownRoutes
  */
 
-import type { AppLaunch } from './useAgentRuntimes';
+import type { AgentLaunch } from './useAgentRuntimes';
 
 /**
- * Whether the runtime launched for an application answers only its own
+ * Whether the runtime launched for an agent answers only its own
  * routes: it is launched for a deployment. A Preview runs on its Maker's.
  */
-export function launchesOwnRoutesOnly(appLaunch?: AppLaunch): boolean {
-  return Boolean(appLaunch?.deploymentUid);
+export function launchesOwnRoutesOnly(agentLaunch?: AgentLaunch): boolean {
+  return Boolean(agentLaunch?.deploymentUid);
 }
 
 const base = (url: string): string => url.trim().replace(/\/$/, '');
@@ -43,7 +43,7 @@ export function runtimeStatusUrl(
   return `${base(agentBaseUrl)}/api/v1/runtime/status?agent_id=${encodeURIComponent(agentId)}`;
 }
 
-/** `DELETE /api/v1/agents/{id}`, or none on such a runtime: its agent is the deployment's. */
+/** `DELETE /api/v1/runtime-agents/{id}`, or none on such a runtime: its agent is the deployment's. */
 export function agentDeletionUrl(
   agentBaseUrl: string,
   agentId: string,
@@ -52,7 +52,7 @@ export function agentDeletionUrl(
   if (ownRoutesOnly) {
     return undefined;
   }
-  return `${base(agentBaseUrl)}/api/v1/agents/${encodeURIComponent(agentId)}`;
+  return `${base(agentBaseUrl)}/api/v1/runtime-agents/${encodeURIComponent(agentId)}`;
 }
 
 /** `GET /api/v1/configure/models` for an agent, or none on such a runtime. */

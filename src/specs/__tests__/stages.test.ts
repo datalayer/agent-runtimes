@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { APP_CATALOGUE } from '../apps';
+import { AGENT_CATALOGUE } from '../agentCatalogue';
 import { BATTLE_CATALOGUE } from '../battles';
 import { SCENE_CATALOGUE } from '../scenes';
 import { STAGE_CATALOGUE, getStage, listStages } from '../stages';
@@ -22,24 +22,24 @@ const idOf = (ref: string): string => {
 };
 
 describe('the Stage catalogue', () => {
-  it('holds fourteen stages: twelve scenes, one app, one battle', () => {
+  it('holds fourteen stages: twelve scenes, one agent, one battle', () => {
     expect(Object.keys(STAGE_CATALOGUE)).toHaveLength(14);
     const kinds = listStages().map(stage => stageKindOf(stage));
     expect(kinds.filter(kind => kind === 'scene')).toHaveLength(12);
-    expect(kinds.filter(kind => kind === 'app')).toEqual(['app']);
+    expect(kinds.filter(kind => kind === 'agent')).toEqual(['agent']);
     expect(kinds.filter(kind => kind === 'battle')).toEqual(['battle']);
   });
 
   it('stages what the catalogue holds, one thing each', () => {
     for (const stage of listStages()) {
       expect(
-        [stage.scene, stage.app, stage.battle].filter(Boolean),
+        [stage.scene, stage.agent, stage.battle].filter(Boolean),
       ).toHaveLength(1);
       const held =
         stageKindOf(stage) === 'scene'
           ? SCENE_CATALOGUE
-          : stageKindOf(stage) === 'app'
-            ? APP_CATALOGUE
+          : stageKindOf(stage) === 'agent'
+            ? AGENT_CATALOGUE
             : BATTLE_CATALOGUE;
       expect([stage.id, idOf(stagedRefOf(stage)) in held]).toEqual([
         stage.id,
@@ -62,7 +62,7 @@ describe('the Stage catalogue', () => {
       'change-detection': 'change-detection-stage',
     });
     // A scripted scene and a Battle play on no deployment of their own.
-    expect(getStage('pap-approve-once')?.deployments).toEqual({});
+    expect(getStage('poppy-approve-once')?.deployments).toEqual({});
     expect(getStage('pong')?.deployments).toEqual({});
     expect(getStage('pong')?.emoji).toBe('🏓');
     expect(getStage('nobody')).toBeUndefined();

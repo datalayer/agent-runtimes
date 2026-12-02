@@ -4,8 +4,8 @@
  */
 
 /**
- * An MCP client in TypeScript, on the official `@modelcontextprotocol/sdk`
- * (decided 2026-10-13), and what it reads from a
+ * An MCP client in TypeScript, on the official `@modelcontextprotocol/sdk`,
+ * and what it reads from a
  * server's answers — the twin of `agent_runtimes.protocols.mcp.reading`.
  *
  * The readings are the plain shape both languages agree on, held to

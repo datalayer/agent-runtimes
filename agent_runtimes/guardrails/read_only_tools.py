@@ -7,7 +7,7 @@ A tool of an MCP server asks a person before it runs, until that person
 approves it in the chat's tool menu. A tool the catalogue classes ``read``
 only (`agentspecs.actions`: it looks, and changes nothing) is approved by
 default instead: it runs without asking, and a tool that writes or acts
-still asks (the user, 26 November 2026). The person can still turn approval
+still asks. The person can still turn approval
 on for such a tool in the menu, and that choice wins (``streams.pubsub``).
 
 Only the catalogue says what a tool does. A server's own ``readOnlyHint`` is
@@ -22,7 +22,7 @@ never taken for a reader).
 
 What else may ask is decided elsewhere and is not loosened by this default:
 an agent spec's approval patterns (``ToolsGuardrailCapability``), an
-application's Rules (``apps.enforcement``) and the Shield's policies each ask
+agent's Rules (``agents.enforcement``) and the Shield's policies each ask
 on their own.
 
 @module agent_runtimes.guardrails.read_only_tools
@@ -145,7 +145,7 @@ def read_only_tools(server_id: str, tool_names: Iterable[str]) -> Set[str]:
 
     Empty for a server the catalogue does not vouch for.
     """
-    from agent_runtimes.apps.rules import classes_of, is_read_only
+    from agent_runtimes.agents.rules import classes_of, is_read_only
 
     catalogue_id = vouched_catalogue_id(server_id)
     if catalogue_id is None:

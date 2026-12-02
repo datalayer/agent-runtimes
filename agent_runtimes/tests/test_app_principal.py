@@ -1,12 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A deployment's agent acts as its application's principal.
+"""A deployment's agent acts as its agent's principal.
 
 Its token is asked of ai-agents with the token of whoever opens the session,
 kept by deployment and asked for again before it runs out; the agent calls
-ai-inference and writes its record with it and with nothing else, and without
-it calls nothing.
+ai-inference with it and with nothing else, and without it calls nothing.
 """
 
 from __future__ import annotations
@@ -17,8 +16,8 @@ import time
 import httpx
 import pytest
 
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.principal import (
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.principal import (
     PrincipalTokenMissing,
     api_key_for,
     ensure_principal_token,
@@ -94,7 +93,7 @@ def test_its_model_calls_never_use_the_runtimes_token(monkeypatch):
     model = resolve_model_for_inference_provider(
         "bedrock:x",
         "datalayer",
-        app_instance={"app_uid": "app-1", "deployment_uid": "dep-1"},
+        agentspec_instance={"agentspec_uid": "app-1", "deployment_uid": "dep-1"},
     )
     model.client._client._transport = httpx.MockTransport(
         lambda request: httpx.Response(500)
@@ -113,7 +112,7 @@ def test_a_preview_calls_with_the_runtimes_token(monkeypatch):
     give_inference_token("the-runtime-token")
     seen: list[httpx.Request] = []
     model = resolve_model_for_inference_provider(
-        "bedrock:x", "datalayer", app_instance={"app_uid": "app-1"}
+        "bedrock:x", "datalayer", agentspec_instance={"agentspec_uid": "app-1"}
     )
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -130,35 +129,6 @@ def test_a_preview_calls_with_the_runtimes_token(monkeypatch):
     assert seen[0].headers["authorization"] == "Bearer the-runtime-token"
 
 
-def test_its_record_is_written_as_the_principal(monkeypatch):
-    from agent_runtimes.apps import record
-
-    sent: list[httpx.Request] = []
-    real = httpx.AsyncClient
-
-    def client(**kwargs):
-        def answer(request: httpx.Request) -> httpx.Response:
-            sent.append(request)
-            return httpx.Response(200, json={"success": True})
-
-        return real(transport=httpx.MockTransport(answer), **kwargs)
-
-    monkeypatch.setattr(httpx, "AsyncClient", client)
-    monkeypatch.setenv("DATALAYER_USER_TOKEN", "the-launchers-token")
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://ai-agents.example")
-    body = {
-        "app_uid": "app-1",
-        "deployment_uid": "dep-1",
-        "session_uid": "s",
-        "entries": [],
-    }
-    with pytest.raises(record.RecordNotSent, match="nobody's name"):
-        asyncio.run(record.send_to_ai_agents(body))
-    give_principal_token("dep-1", "narrowed", expires_in=3600)
-    asyncio.run(record.send_to_ai_agents(body))
-    assert sent[0].headers["authorization"] == "Bearer narrowed"
-
-
 def test_a_deployments_agent_is_not_made_without_its_principals_token():
     from fastapi import HTTPException
 
@@ -168,18 +138,22 @@ def test_a_deployments_agent_is_not_made_without_its_principals_token():
     request = CreateAgentRequest(
         name="digest",
         transport="vercel-ai",
-        app_spec={
-            "schema": "agent.app/v1",
+        agentspec={
+            "schema": "agent/v1",
             "id": "digest",
             "name": "Digest",
             "kind": "worker",
-            "agent": "cog-crawler:0.0.1",
+            "extends": "crawler:0.0.1",
             "goal": "A digest of the week's news.",
             "triggers": [
                 {"type": "schedule", "cron": "0 9 * * 1", "prompt": "Write it."}
             ],
         },
-        app_instance={"app_uid": "app-1", "deployment_uid": "dep-1", "version": 3},
+        agentspec_instance={
+            "agentspec_uid": "app-1",
+            "deployment_uid": "dep-1",
+            "version": 3,
+        },
     )
     # Nobody's token on the request, none held: refused, in a sentence.
     with pytest.raises(HTTPException) as refused:
@@ -189,8 +163,8 @@ def test_a_deployments_agent_is_not_made_without_its_principals_token():
 
 
 def test_its_keeper_renews_it_whatever_is_held(asked):
-    """A kept deployment asked only over A2A is renewed by ai-agents."""
-    from agent_runtimes.apps.principal import renew_principal_token
+    """An always-on deployment asked only over A2A is renewed by ai-agents."""
+    from agent_runtimes.agents.principal import renew_principal_token
 
     # Its agent made an hour ago: the token still holds, and is asked again anyway.
     give_principal_token("dep-1", "old", expires_in=1800, principal_uid="p-1")
@@ -205,7 +179,7 @@ def test_its_keeper_renews_it_whatever_is_held(asked):
 
 
 def test_no_agent_here_serves_it_nothing_is_asked(asked):
-    from agent_runtimes.apps.principal import renew_principal_token
+    from agent_runtimes.agents.principal import renew_principal_token
 
     with pytest.raises(PrincipalTokenMissing, match="No agent on this runtime"):
         asyncio.run(renew_principal_token("dep-1", "owner-key"))
@@ -213,12 +187,12 @@ def test_no_agent_here_serves_it_nothing_is_asked(asked):
 
 
 def test_the_route_renews_it_with_the_key_it_is_sent(asked):
-    """`POST /api/v1/apps/principal`: the owner's key renews it; no agent here, 404; refused, 502."""
+    """`POST /api/v1/agents/principal`: the owner's key renews it; no agent here, 404; refused, 502."""
     from fastapi import HTTPException
     from starlette.requests import Request
 
-    from agent_runtimes.apps.callers import LOCAL
-    from agent_runtimes.routes import apps as apps_routes
+    from agent_runtimes.agents.callers import LOCAL
+    from agent_runtimes.routes import agentspecs as apps_routes
 
     def request(bearer: str) -> Request:
         headers = [(b"authorization", f"Bearer {bearer}".encode())] if bearer else []

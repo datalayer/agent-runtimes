@@ -20,8 +20,8 @@
  * - `?voiceModelsUrl=` — the browser's models, as pinned: Datalayer's CDN
  *   (https://models-speech.datalayer.tech), or this machine's store
  *   (`scripts/voice/serve_store.py`, http://127.0.0.1:8770);
- * - `?speechUrl=` — Datalayer's speech service, datalayer-speech on r1
- *   (https://r1.datalayer.run), asked with the signed-in person's token.
+ * - `?speechUrl=` — Datalayer's speech service, datalayer-speech on run1
+ *   (https://run1.datalayer.run), asked with the signed-in person's token.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -43,14 +43,14 @@ function fromAddress(name: string, otherwise: string): string {
 
 const SERVER = fromAddress('agentRuntimesUrl', 'http://127.0.0.1:8765');
 const MODELS = fromAddress('voiceModelsUrl', DATALAYER_SPEECH_MODELS_URL);
-const SPEECH = fromAddress('speechUrl', 'https://r1.datalayer.run');
+const SPEECH = fromAddress('speechUrl', 'https://run1.datalayer.run');
 
 const LANGUAGES = [
   { tag: 'en-US', label: 'English' },
   { tag: 'fr-FR', label: 'Français' },
 ] as const;
 
-/** When answers are heard: on request is the Appspec's default. */
+/** When answers are heard: on request is the Agentspec's default. */
 const OUTPUTS = [
   { output: 'on_request', label: 'Read aloud on request' },
   { output: 'always', label: 'Always read aloud' },

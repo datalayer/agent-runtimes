@@ -1,6 +1,6 @@
 # Personal Agent Protocol examples
 
-Each directory is a small Agent Runtimes `Application` that teaches one PAP
+Each directory is a small Agent Runtimes `Agent` that teaches one PAP
 feature while keeping protocol secrets outside model context.
 
 | Example                                                   | Feature                                                   | Model-visible result                              |
@@ -27,8 +27,8 @@ feature while keeping protocol secrets outside model context.
 | [`sign-in-display`](./sign-in-display/)                   | The sign-in card as a display (`PapSignIn`)               | Display's model view; no link, no code            |
 | [`company-connection`](./company-connection/)             | `pap.connections`: gateway server, level, scopes          | Tools given and withheld; credentials elsewhere   |
 | [`company-role`](./company-role/)                         | `pap.company`: propose, approve, perform once             | Proposals, revisions and gate decisions           |
-| [`local-personal-agent`](./local-personal-agent/)         | `PapPersonalAgentCapability` with the host's reactor      | Summaries only; tokens and device code withheld   |
-| [`local-company`](./local-company/)                       | `PapCompanyCapability`: the application as a company      | What the person was shown; ticket used once       |
+| [`local-personal-agent`](./local-personal-agent/)         | `PoppyPersonalAgentCapability` with the host's reactor    | Summaries only; tokens and device code withheld   |
+| [`local-company`](./local-company/)                       | `PoppyCompanyCapability`: the agent as a company          | What the person was shown; ticket used once       |
 | [`shop`](./shop/)                                         | The Online Shop and a personal agent buying from it       | Products, a quote, a test order approved once     |
 
 Every example runs against the PAP Python SDK 0.37 — Agent Runtimes pins
@@ -40,9 +40,8 @@ on 2026-11-14 (upstream `8c02b42`), the specification published at
 from [personal-agent-protocol/personal-agent-protocol](https://github.com/personal-agent-protocol/personal-agent-protocol).
 The demo companies serve that version alone and the personal agents discover
 them at it alone, on the SDK's defaults: no example names a version; every
-request with the Session header names `1.0` in `Poppy-Version`. All of them ran
-on 17 November 2026 at the SDK 0.37.0
-(`python scripts/validate_pap_examples.py`). Most run
+request with the Session header names `1.0` in `Poppy-Version`. All of them run
+under `python scripts/validate_poppy_examples.py`. Most run
 the SDK's self-contained `demo` worlds: real keys, proofs and HTTP over ASGI in
 one process, with no network and no model.
 
@@ -51,15 +50,15 @@ The last three show what Agent Runtimes itself adds to PAP:
 - `sign-in-display`: a tool's `PapSignIn` display reaches the page through
   `DisplayMCPToolset` and the AG-UI adapter, while the model reads only its
   model view;
-- `company-connection`: an application working with a company as a personal
+- `company-connection`: an agent working with a company as a personal
   agent through Datalayer's gateway (`pap.connections`), given only the tools
   its level gives, its sign-in asking only the scopes it names; and
-- `company-role`: an application that is itself a company (`pap.company`,
+- `company-role`: an agent that is itself a company (`pap.company`,
   agentspecs 0.0.77), whose declared operation is proposed, approved by the
   person at its exact revision, and performed once.
 
 The first two examples use Agent Runtimes' Python
-`PapPersonalAgentCapability`. The remaining examples use PAP primitives inside
+`PoppyPersonalAgentCapability`. The remaining examples use PAP primitives inside
 a deterministic read-only tool and deliberately return no assertion,
 authorization URL, verifier, state, proof, or token.
 
@@ -77,14 +76,14 @@ live, with that release.
 From the Agent Runtimes repository:
 
 ```bash
-agent apps run examples/personal-agent-protocol/company-discovery/app.py
-python scripts/validate_pap_examples.py
+agent specs run examples/personal-agent-protocol/company-discovery/app.py
+python scripts/validate_poppy_examples.py
 ```
 
-The validator builds every example, rejects duplicate application and tool
+The validator builds every example, rejects duplicate agent and tool
 IDs and tools that take a host-only value (a token, a verifier, a pairwise
 identifier), checks that each declared company operation names one of the
-application's tools, and runs every argument-free `read` tool once.
+agent's tools, and runs every argument-free `read` tool once.
 
 Production Datalayer deployments inject metadata and authorization gateways.
 Those gateways own DNS pinning, egress, key custody, one-use state, token
@@ -121,7 +120,7 @@ function: they read redacted traces generated from the Python demo worlds:
 python examples/personal-agent-protocol/traces/generate.py
 ```
 
-The script writes `src/examples/pap/traces/<slug>.json`, replaces every token,
+The script writes `src/examples/poppy/traces/<slug>.json`, replaces every token,
 code, proof, assertion and credential with a placeholder such as
 `‹session token›`, renumbers random identifiers, and refuses to write a trace
 in which a secret survives.
@@ -131,7 +130,7 @@ in which a secret survives.
 **PAP Sign-In Display** draws a `pap_sign_in` result the way the chat does:
 the AG-UI result carries the `PapSignIn` display in `_meta`,
 `resolveToolResult` (`@datalayer/reactor/ui`) finds it, and `ReactorDisplay`
-draws it with the renderer the `pap-sign-in` plugin contributes for
+draws it with the renderer the `poppy-sign-in` plugin contributes for
 `application/vnd.datalayer.pap.sign-in+json`: the company's domain, the page
 to open, the code for a device sign-in, and until when. A plain result of the
 same tool, with no display, is read by the plugin's tool binding.

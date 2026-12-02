@@ -10,14 +10,11 @@
  * rendering a chat:
  *
  * - **Only what can be called is offered.** A server answers with its whole
- *   catalogue and a flag per model, and the menu used to draw all of it, most
- *   rows greyed out with a reason. Thirty models to choose two from reads as
- *   a broken menu, and the one thing it guarantees is that a reader's first
- *   click lands on something that cannot answer.
+ *   catalogue and a flag per model; the menu draws the models that can be
+ *   called.
  * - **The default has to be one of them.** A default naming a model this
  *   deployment cannot use — a spec claiming the default while marked
- *   unavailable — opened every chat on it, and the first message came back
- *   as the provider's complaint about a missing key.
+ *   unavailable — is not opened on.
  *
  * @module chat/base/modelChoice
  */

@@ -90,7 +90,7 @@ class TestARuntimeOfAnExecutionTree:
 class TestAnApplicationIsLaunchedWithItsAppspec:
     """Its connections' secrets are given before its agent is made."""
 
-    APP = {"schema": "agent.app/v1", "id": "web-research", "connections": []}
+    APP = {"schema": "agent/v1", "id": "web-research", "mcp_servers": []}
 
     def _posted(self, **kwargs: Any) -> dict[str, Any]:
         transport = _Transport(_Response(payload={"success": True, "runtime": {}}))
@@ -102,21 +102,23 @@ class TestAnApplicationIsLaunchedWithItsAppspec:
 
     def test_it_carries_the_appspec(self) -> None:
         posted = self._posted(
-            app_uid="app-1", deployment_uid="dep-1", app_spec=self.APP
+            agentspec_uid="app-1", deployment_uid="dep-1", agentspec=self.APP
         )
-        assert posted["app_spec"] == self.APP
-        assert (posted["app_uid"], posted["deployment_uid"]) == ("app-1", "dep-1")
+        assert posted["agentspec"] == self.APP
+        assert (posted["agentspec_uid"], posted["deployment_uid"]) == ("app-1", "dep-1")
 
     def test_an_application_without_it_is_refused_before_anything_is_sent(self) -> None:
         transport = _Transport(_Response(payload={"success": True, "runtime": {}}))
-        with pytest.raises(ValueError, match="without its Appspec"):
+        with pytest.raises(ValueError, match="without its agent spec"):
             RuntimesClient(transport).create(
-                environment_name="ai-agents-env", credits_limit=6.0, app_uid="app-1"
+                environment_name="ai-agents-env",
+                credits_limit=6.0,
+                agentspec_uid="app-1",
             )
         assert transport.calls == []
 
     def test_a_runtime_for_no_application_carries_none(self) -> None:
-        assert "app_spec" not in self._posted()
+        assert "agentspec" not in self._posted()
 
 
 class TestTheVerbsReachTheRightUrls:

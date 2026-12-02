@@ -49,7 +49,6 @@ class ConfigureHandler(APIHandler):
             available_tools = await get_available_tools(
                 base_url=base_url,
                 token=token,
-                enabled_only=False,
             )
             logger.info(
                 f"Fetched {len(available_tools)} tools: {[t.get('name') for t in available_tools]}"

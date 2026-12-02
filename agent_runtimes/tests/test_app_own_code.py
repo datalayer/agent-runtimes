@@ -9,21 +9,21 @@ from typing import Any
 
 import pytest
 import yaml
-from pydantic_ai import Agent
+from pydantic_ai import Agent as PydanticAgent
 from typer.testing import CliRunner
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    Agent,
+    AgentspecHost,
     Conversation,
     MemoryChannel,
     Session,
 )
-from agent_runtimes.apps.build import build, code_marks
-from agent_runtimes.apps.enforcement import AppRuleBlockedError
-from agent_runtimes.apps.guards import AppCheckBlockedError
-from agent_runtimes.apps.loading import AppNotRunnable
-from agent_runtimes.apps.own import (
+from agent_runtimes.agents.build import build, code_marks
+from agent_runtimes.agents.enforcement import AgentRuleBlockedError
+from agent_runtimes.agents.guards import AgentCheckBlockedError
+from agent_runtimes.agents.loading import AgentNotRunnable
+from agent_runtimes.agents.own import (
     FAILED,
     NOT_RUN,
     PASSED,
@@ -31,21 +31,21 @@ from agent_runtimes.apps.own import (
     run_code_tests,
     verdict_of,
 )
-from agent_runtimes.apps.plugins import reaction_of
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.rules import decision_for
-from agent_runtimes.apps.session import ChoiceQuestion
-from agent_runtimes.commands.apps import NEEDS_ATTENTION, validate_file
-from agent_runtimes.commands.apps import app as apps_cli
+from agent_runtimes.agents.plugins import reaction_of
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.rules import decision_for
+from agent_runtimes.agents.session import ChoiceQuestion
+from agent_runtimes.commands.agentspecs import NEEDS_ATTENTION, validate_file
+from agent_runtimes.commands.agentspecs import app as apps_cli
 from agent_runtimes.tests.test_apps_guards import scripted
 
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 runner = CliRunner()
 
 
-def desk() -> Application:
-    app = Application(id="order-desk", kind="chat", agent="cog-crawler:0.0.1")
+def desk() -> Agent:
+    app = Agent(id="order-desk", kind="chat", extends="crawler:0.0.1")
 
     @app.tool(does="read")
     def lookup_order(number: str) -> dict:
@@ -68,12 +68,9 @@ def desk() -> Application:
     return app
 
 
-def hosted(app: Application, *turns: Any) -> tuple[AppHost, MemoryChannel, list]:
-    sent: list = []
-
-    async def send(body: dict) -> None:
-        sent.append(body)
-
+def hosted(
+    app: Agent, *turns: Any
+) -> tuple[AgentspecHost, MemoryChannel, AgentRecorder]:
     channel = MemoryChannel()
     spec = app.spec.model_copy(
         update={
@@ -82,13 +79,14 @@ def hosted(app: Application, *turns: Any) -> tuple[AppHost, MemoryChannel, list]
             )
         }
     )
-    host = AppHost(
+    recorder = AgentRecorder(app=spec, agentspec_uid="app-1")
+    host = AgentspecHost(
         app,
         channel,
-        agent=lambda spec: Agent(scripted(*turns)),
-        recorder=AppRecorder(app=spec, app_uid="app-1", send=send),
+        agent=lambda spec: PydanticAgent(scripted(*turns)),
+        recorder=recorder,
     )
-    return host, channel, sent
+    return host, channel, recorder
 
 
 # --- declared in the spec ---------------------------------------------------------
@@ -102,7 +100,7 @@ def test_tools_checks_and_tests_are_declared_in_the_spec() -> None:
         return True
 
     document = app.document
-    assert document["tools"] == [
+    assert document["code_tools"] == [
         {
             "name": "lookup_order",
             "description": "Find an order by its number.",
@@ -141,7 +139,7 @@ def test_tools_checks_and_tests_are_declared_in_the_spec() -> None:
             },
         ]
     }
-    assert document["tests"] == {
+    assert document["evals"] == {
         "cases": [
             {
                 "ask": "Interview me.",
@@ -151,12 +149,12 @@ def test_tools_checks_and_tests_are_declared_in_the_spec() -> None:
         ]
     }
     spec = app.spec  # validated as any spec is
-    assert [tool.name for tool in spec.tools] == ["lookup_order", "refund"]
+    assert [tool.name for tool in spec.code_tools] == ["lookup_order", "refund"]
     refund = spec.tool("refund")
     assert refund is not None
     assert refund.does == ["write", "buy"]
     assert [check.on for check in spec.checks.code] == ["answer", "tool_call"]
-    assert spec.tests.cases[0].code == "no_leading_question"
+    assert spec.evals.cases[0].code == "no_leading_question"
     assert set(app.tools) == {"lookup_order", "refund"}
     assert set(app.checks) == {"no_prices", "small_refunds"}
     assert set(app.tests) == {"no_leading_question"}
@@ -198,7 +196,7 @@ def test_what_cannot_be_declared_is_refused_in_a_sentence() -> None:
     def flies() -> None:
         """Flies."""
 
-    with pytest.raises(AppNotRunnable, match="tools.2.does"):
+    with pytest.raises(AgentNotRunnable, match="tools.2.does"):
         app.spec  # noqa: B018
 
 
@@ -207,8 +205,8 @@ def test_build_marks_each_as_code_and_a_spec_alone_says_what_it_lacks(
 ) -> None:
     source = tmp_path / "app.py"
     source.write_text(
-        "from agent_runtimes.apps import Application\n"
-        "app = Application(id='order-desk', kind='chat', agent='cog-crawler:0.0.1')\n"
+        "from agent_runtimes.agents import Agent\n"
+        "app = Agent(id='order-desk', kind='chat', extends='crawler:0.0.1')\n"
         "@app.tool(does='read')\n"
         "def lookup_order(number: str) -> dict:\n"
         "    '''Find an order.'''\n"
@@ -271,7 +269,7 @@ async def test_the_agent_calls_its_tools_and_the_rules_decide_them() -> None:
     assert decision_for(app.spec, "refund").behaviour == "ask_first"
     assert decision_for(app.spec, "lookup_order").behaviour == "do_it"
     channel.reply("Refuse")
-    with pytest.raises(AppRuleBlockedError):
+    with pytest.raises(AgentRuleBlockedError):
         await session.agent.run("Refund it.")
     asked = channel.questions[-1]
     assert isinstance(asked, ChoiceQuestion)
@@ -294,7 +292,7 @@ async def test_a_rule_names_its_tool_by_its_name() -> None:
 
 
 async def test_an_answer_its_check_refuses_is_asked_again_and_recorded() -> None:
-    host, _, sent = hosted(desk(), "It costs $40.", "It is affordable.")
+    host, _, recorder = hosted(desk(), "It costs $40.", "It is affordable.")
     session = await host.open()
     answer = await session.agent.run("How much is it?")
     assert answer.text == "It is affordable."
@@ -302,11 +300,11 @@ async def test_an_answer_its_check_refuses_is_asked_again_and_recorded() -> None
         part.content
         for message in session.agent.history
         for part in message.parts
-        if part.part_kind == "retry-prompt"
+        if part.part_kind == "retry-feedback"
     ]
     assert retried == ["It quoted a price. Answer again without it."]
     await host.recorder.flush(session.uid)
-    checks = [e for body in sent for e in body["entries"] if e["kind"] == "check"]
+    checks = [e for e in recorder.entries if e["kind"] == "check"]
     assert [(e["summary"], e["payload"]["stage"]) for e in checks] == [
         ("It quoted a price.", "post_run")
     ]
@@ -315,14 +313,16 @@ async def test_an_answer_its_check_refuses_is_asked_again_and_recorded() -> None
 async def test_a_tool_call_its_check_refuses_is_stopped() -> None:
     app = desk()
     app.rule("Refund an order", applies_to="refund", behaviour="do_it")
-    host, _, sent = hosted(app, ("refund", {"number": "42", "amount": 500}), "Done.")
+    host, _, recorder = hosted(
+        app, ("refund", {"number": "42", "amount": 500}), "Done."
+    )
     session = await host.open()
     with pytest.raises(
-        AppCheckBlockedError, match="The check small_refunds refused it."
+        AgentCheckBlockedError, match="The check small_refunds refused it."
     ):
         await session.agent.run("Refund 500.")
     await host.recorder.flush(session.uid)
-    checks = [e for body in sent for e in body["entries"] if e["kind"] == "check"]
+    checks = [e for e in recorder.entries if e["kind"] == "check"]
     assert [(e["summary"], e["payload"]["stage"]) for e in checks] == [
         ("The check small_refunds refused it.", "in_flight")
     ]
@@ -357,8 +357,8 @@ async def test_a_later_plugin_answers_in_place_of_its_tool() -> None:
 # --- its tests ---------------------------------------------------------------------
 
 
-def interviewer() -> Application:
-    app = Application(id="interviewer", kind="chat", agent="cog-crawler:0.0.1")
+def interviewer() -> Agent:
+    app = Agent(id="interviewer", kind="chat", extends="crawler:0.0.1")
 
     @app.message
     async def reply(session: Session, text: str) -> None:
@@ -403,8 +403,8 @@ async def test_its_tests_are_run_and_decided_by_its_code() -> None:
 def test_validate_lists_its_tests_and_runs_them_here(tmp_path: Path) -> None:
     source = tmp_path / "app.py"
     source.write_text(
-        "from agent_runtimes.apps import Application, Session\n"
-        "app = Application(id='greeter', kind='chat', agent='cog-crawler:0.0.1')\n"
+        "from agent_runtimes.agents import Agent, Session\n"
+        "app = Agent(id='greeter', kind='chat', extends='crawler:0.0.1')\n"
         "@app.message\n"
         "async def reply(session: Session, text: str) -> None:\n"
         "    await session.send(f'Hello, {text}!')\n"
@@ -438,4 +438,4 @@ def test_validate_lists_its_tests_and_runs_them_here(tmp_path: Path) -> None:
     refused = runner.invoke(apps_cli, ["validate", str(source), "--tests", "--cloud"])
     assert refused.exit_code != 0
     assert runner.invoke(apps_cli, ["validate", str(source), "--local"]).exit_code != 0
-    assert yaml.safe_load(spec.read_text())["tests"]["cases"][1]["code"] == "shouts"
+    assert yaml.safe_load(spec.read_text())["evals"]["cases"][1]["code"] == "shouts"

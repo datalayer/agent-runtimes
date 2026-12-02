@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What ``agent-runtimes serve --target kagent`` is started with.
+"""What ``agent-runtimes serve local: --target kagent`` is started with.
 
 Kagent (1.0) runs a BYO Harness's image as a Substrate actor, and hands it
 its configuration as a bootstrap bundle that kagent-core materializes at

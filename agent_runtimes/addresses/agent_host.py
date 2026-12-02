@@ -11,14 +11,14 @@ For people, the hosted chat at ``/``; for agents:
 - ``/a2a/…`` — A2A, the agent's route on this runtime
   (``/api/v1/a2a/agents/{agent_id}/…``);
 - for a company, PAP sign-in, Sessions, conversations and operations: the SDK's
-  company (``company_app``), assembled by :class:`PapCompanyCapability` at this
+  company (``company_app``), assembled by :class:`PoppyCompanyCapability` at this
   host; its device link (``/pap/device``) sends the person on to Studio's page;
 - ``/.datalayer/…`` — a person's browser signs in with Datalayer for a private
   agent's chat (:mod:`.browser_sign_in`); a page asked for without, there first.
 
 Everything else of this host is the main server's, for a caller its access
 check admits — the runtime's own guards (a runtime launched for a deployment
-answers only its application's routes) still apply. A request to another host
+answers only its agent's routes) still apply. A request to another host
 is the main server's, untouched.
 """
 
@@ -96,7 +96,7 @@ class AgentHost:
         self.host = addressed.hosts.host("agent")
 
     async def _card(self) -> dict[str, Any]:
-        """The agent's A2A card, as its A2A application serves it, its ``url`` this host's."""
+        """The agent's A2A card, as its A2A agent serves it, its ``url`` this host's."""
         import httpx
 
         from agent_runtimes.routes.a2a import _a2a_agents

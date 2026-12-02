@@ -64,7 +64,7 @@ export const LOW_CONFIDENCE_REVIEW_GATE_0_0_1: GateSpec = {
   version: '0.0.1',
   name: 'Low Confidence Review',
   description:
-    'Routes the output to human review when the lowest confidence a Cog reported is under 0.80. Low confidence is not a failure: it is where the autonomy granted to the Op ends.',
+    'Routes the output to human review when the lowest confidence an agent reported is under 0.80. Low confidence is not a failure: it is where the autonomy granted to the Op ends.',
   stage: 'post_run',
   guards: ['confidence-guard:0.0.1'],
   when: 'confidence < 0.80',
@@ -124,7 +124,7 @@ export const SENSITIVE_DATA_STOP_GATE_0_0_1: GateSpec = {
   version: '0.0.1',
   name: 'Sensitive Data Stop',
   description:
-    'Stops the Op and tells the data protection officer when sensitive data is detected in what a Cog is about to send out, or in the output.',
+    'Stops the Op and tells the data protection officer when sensitive data is detected in what an agent is about to send out, or in the output.',
   stage: 'in_flight',
   guards: ['sensitive-data-guard:0.0.1'],
   when: 'sensitive_data_detected',
@@ -144,7 +144,7 @@ export const TOOL_VIOLATION_RETRY_GATE_0_0_1: GateSpec = {
   version: '0.0.1',
   name: 'Tool Violation Retry',
   description:
-    'Sends a step back to its Cog when it called a tool it does not declare or exceeded a tool limit; after the retries are used up the Op stops.',
+    'Sends a step back to its agent when it called a tool it does not declare or exceeded a tool limit; after the retries are used up the Op stops.',
   stage: 'in_flight',
   guards: ['tool-use-policy-guard:0.0.1'],
   when: 'tool_violation',

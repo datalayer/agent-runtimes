@@ -5,7 +5,7 @@
 
 The limits are the Shield's — ``limits.model_tokens`` (the budget, in tokens)
 and ``limits.spend`` (credits, 100 a USD) of the policies in force: the
-organization's from IAM, the application's, the session's — and the engine's
+organization's from IAM, the agent's, the session's — and the engine's
 :func:`agent_shield.policy.decide_budget` decides each request against them,
 strictest scope first. Before a model request, what the last one cost is
 taken as what this one will: within every limit it is done; past a **soft**
@@ -19,8 +19,8 @@ its credits from the model's price — the model catalogue's list price
 model, ``genai-prices`` (as pydantic-ai prices it) for any other; a model
 whose price is unknown cannot be held to a spend limit and the next request
 says so rather than spending unmeasured. A call through ai-inference is an
-OpenAI-compatible call genai-prices cannot place (found on r1, 16 October
-2026: ``us.anthropic.claude-sonnet-4-6`` under ``openai``), so the catalogue
+OpenAI-compatible call genai-prices cannot place (such as
+``us.anthropic.claude-sonnet-4-6`` under ``openai``), so the catalogue
 is read first.
 
 The state is per session — ``record.current_session()`` names the one the run
@@ -31,9 +31,7 @@ request); a run that ends before a response is whole — a client that leaves
 the stream as soon as the answer's text has ended, before the provider's
 usage chunk, a cancelled turn — has what pydantic-ai itself counted for the
 run (``ctx.usage``) reconciled into the session at the run's end, so what a
-session spent never stays below what its runs are known to have spent
-(found on r1, 15 October 2026: an abandoned stream's response was never
-counted).
+session spent never stays below what its runs are known to have spent.
 """
 
 from __future__ import annotations
@@ -134,7 +132,7 @@ class ShieldBudgetCapability(AbstractCapability[Any]):
     """The runtime's id of the agent, for the tool-approval path."""
 
     record: Optional[Callable[[Dict[str, Any]], None]] = None
-    """Told of each decision past a threshold, for the application's record."""
+    """Told of each decision past a threshold, for the agent's record."""
 
     said: Optional[Callable[[Any, Context, int, int], str]] = None
     """The decision's sentence as the person reads it: given the decision, the

@@ -10,7 +10,7 @@ can read. What comes in is Streamable HTTP, passed on to the one URL the handle
 holds, and no other: its headers but the ones that carry the protocol, its body,
 and what the gateway answers, as it comes.
 
-Answered on loopback alone, on any runtime; `apps.visitors.OwnRoutesOnly` lets it
+Answered on loopback alone, on any runtime; `agents.anonymous_shared.OwnRoutesOnly` lets it
 by on a deployment's. The handle is the address: not known, it is a 404.
 """
 
@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
-from agent_runtimes.apps.callers import is_loopback
+from agent_runtimes.agents.callers import is_loopback
 from agent_runtimes.mcp.lent_stdio import held
 
 router = APIRouter(prefix="/mcp/lent", tags=["mcp-lent"])

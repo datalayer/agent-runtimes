@@ -40,7 +40,7 @@ const RUNTIME = {
 function aClient(environment: Record<string, unknown>): any {
   const client: any = new AgentRuntimesClient({
     token: MOCK_JWT_TOKEN,
-    runtimesUrl: 'https://r1.example',
+    runtimesUrl: 'https://run1.example',
   } as any);
   // The listing, as `listEnvironments` would have left it: seeded so the test
   // asserts the launch and not the listing.

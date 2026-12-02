@@ -11,23 +11,23 @@ from typing import Any
 import pytest
 from pydantic_ai.messages import ToolCallPart
 
-from agent_runtimes.apps.enforcement import (
-    AppRulesCapability,
+from agent_runtimes.agents.enforcement import (
+    AgentRulesCapability,
     Enforced,
     approval_marks,
 )
-from agent_runtimes.apps.grants import (
+from agent_runtimes.agents.grants import (
     Approval,
     StandingApprovals,
     covers,
     reaches,
     recipients_of,
 )
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.rules import Decision
-from agent_runtimes.types import AppSpec
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.rules import Decision
+from agent_runtimes.types import AgentSpec
 
-APP_UID = "01J9APP"
+AGENTSPEC_UID = "01J9APP"
 SEND = "google-workspace__send_gmail_message"
 
 
@@ -38,7 +38,7 @@ def _until(days: float = 3) -> str:
 def _approval(**changes: Any) -> dict:
     raw = {
         "uid": "g1",
-        "app_uid": APP_UID,
+        "agentspec_uid": AGENTSPEC_UID,
         "action": "send",
         "to": ["@example.com"],
         "words": "send replies to my team",
@@ -59,14 +59,14 @@ def _decision(*classes: str) -> Decision:
     )
 
 
-def _app() -> AppSpec:
-    return AppSpec.model_validate(
+def _app() -> AgentSpec:
+    return AgentSpec.model_validate(
         {
             "id": "desk",
             "name": "Desk",
             "kind": "chat",
-            "agent": "cog-crawler:0.0.1",
-            "connections": [{"server": "google-workspace", "access": "write"}],
+            "extends": "crawler:0.0.1",
+            "mcp_servers": [{"server": "google-workspace", "access": "write"}],
             "rules": [
                 {"action": "Send", "applies_to": ["send"], "behaviour": "if_asked"}
             ],
@@ -132,9 +132,9 @@ class Harness:
         self.reads = 0
         self.unread: list[str] = []
 
-        async def read(app_uid: str, deployment_uid: str) -> list[dict]:
+        async def read(agentspec_uid: str, deployment_uid: str) -> list[dict]:
             self.reads += 1
-            assert app_uid == APP_UID and deployment_uid == "dep-1"
+            assert agentspec_uid == AGENTSPEC_UID and deployment_uid == "dep-1"
             if isinstance(approvals, Exception):
                 raise approvals
             return approvals
@@ -142,14 +142,14 @@ class Harness:
         async def ask(tool: str, args: dict, decision: Decision) -> None:
             self.asked.append(tool)
 
-        self.capability = AppRulesCapability(
+        self.capability = AgentRulesCapability(
             app=_app(),
-            app_uid=APP_UID,
+            agentspec_uid=AGENTSPEC_UID,
             ask=ask,
             record=self.recorded.append,
             known_mcp_tools=lambda: {SEND},
             granted=StandingApprovals(
-                app_uid=APP_UID,
+                agentspec_uid=AGENTSPEC_UID,
                 deployment_uid="dep-1",
                 read=read,
                 unread=self.unread.append,
@@ -184,7 +184,7 @@ async def test_a_call_no_approval_covers_asks_the_person() -> None:
 
 @pytest.mark.asyncio
 async def test_another_application_s_approval_covers_nothing() -> None:
-    harness = Harness([_approval(app_uid="another")])
+    harness = Harness([_approval(agentspec_uid="another")])
     await harness.call({"to": "ana@example.com"})
     assert harness.asked == [SEND]
 
@@ -208,7 +208,7 @@ async def test_approvals_are_read_again_only_after_a_few_seconds() -> None:
 @pytest.mark.asyncio
 async def test_ask_first_is_never_decided_by_an_approval() -> None:
     harness = Harness([_approval()])
-    harness.capability.app = AppSpec.model_validate(
+    harness.capability.app = AgentSpec.model_validate(
         {
             **_app().model_dump(by_alias=True, exclude_none=True),
             "rules": [
@@ -222,7 +222,7 @@ async def test_ask_first_is_never_decided_by_an_approval() -> None:
 
 
 def test_the_record_says_what_was_approved_in_advance(monkeypatch) -> None:
-    recorder = AppRecorder(app=_app(), app_uid=APP_UID)
+    recorder = AgentRecorder(app=_app(), agentspec_uid=AGENTSPEC_UID)
     added: list[tuple] = []
     monkeypatch.setattr(recorder, "add", lambda *entry: added.append(entry))
     approved = Approval.of(_approval())
@@ -234,9 +234,11 @@ def test_the_record_says_what_was_approved_in_advance(monkeypatch) -> None:
 
 
 def test_an_approval_asked_names_its_application_and_its_rule() -> None:
-    assert approval_marks("desk", APP_UID, "Your rule “Send”: ask you first.") == {
+    assert approval_marks(
+        "desk", AGENTSPEC_UID, "Your rule “Send”: ask you first."
+    ) == {
         "_rule": "Your rule “Send”: ask you first.",
         "_app": "desk",
-        "_app_uid": APP_UID,
+        "_agentspec_uid": AGENTSPEC_UID,
     }
-    assert "_app_uid" not in approval_marks("desk", "", "s")
+    assert "_agentspec_uid" not in approval_marks("desk", "", "s")

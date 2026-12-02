@@ -3,7 +3,7 @@
 
 """Kagent (https://kagent.dev): agent-runtimes as a Kagent BYO Harness.
 
-- :mod:`.settings` — what ``agent-runtimes serve --target kagent`` is started
+- :mod:`.settings` — what ``agent-runtimes serve local: --target kagent`` is started
   with: the agentspec, and the model and MCP servers of Kagent's configuration.
 - :mod:`.bridge` — the process Kagent talks to: A2A v1 over gRPC, readiness
   and Kagent's task store (kagent-core), each task forwarded to the

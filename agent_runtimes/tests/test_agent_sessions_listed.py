@@ -4,22 +4,23 @@
 """What is listed, and how: only the sessions that run or can be gone on
 with, in a table.
 
-A paused session is always resumable: an ended one — ended by its person, or
-by the record because its team run ended or its deployment was taken down —
-is not listed unless asked for, and resuming one says which command clones
-it. The list is a table: in a terminal it fits the width, the title cut;
-piped, it is a markdown table; in the picker a row stays one line.
+A paused session that is listed is resumable, or opened at its address; one
+nothing resumes from here (somebody else's deployment, a seat whose run is
+not named) is not listed by the picker, and forking one says the command
+that forks its kind. The list is a table: in a terminal it fits the width,
+the title cut; piped, it is a markdown table; in the picker a row stays one
+line.
 """
 
 from __future__ import annotations
 
 import io
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
 from rich.console import Console
-from typer.testing import CliRunner
 
 from agent_runtimes.agent import picker
 from agent_runtimes.agent.paused import (
@@ -28,7 +29,7 @@ from agent_runtimes.agent.paused import (
     ON_THIS_MACHINE,
     TEAM_WHY_NOT,
     Paused,
-    clone_command,
+    fork_command,
     is_listed,
     listed,
     paused_of,
@@ -48,84 +49,74 @@ LONG = (
     "Which coding agent are you? Answer in one short sentence, then stop — and say why."
 )
 
-runner = CliRunner()
-
 
 def _row(uid: str, state: str = "paused", **more: Any) -> Paused:
     facts: Dict[str, Any] = dict(
         uid=uid,
-        kind="agent",
-        agent="worker-marketer",
+        kind="runtime-agent",
+        agent="marketer",
         title="The autumn campaign",
         where=ON_DATALAYER,
-        store="record",
         started_at="2026-11-12T09:00:00+00:00",
         turns=4,
-        app_uid="agent:worker-marketer",
+        agentspec_uid="agent:marketer",
         state=state,
     )
     return Paused(**{**facts, **more})
 
 
 def _described() -> List[Dict[str, Any]]:
-    """Give sessions as the record lists them, of every kind and state."""
+    """Give sessions as the Operator lists them, of every kind and state."""
     base = {"agent": "an-agent", "started_at": "2026-11-12T09:00:00+00:00"}
     return [
         {
             **base,
             "uid": "agent-paused",
             "state": "paused",
-            "app_uid": "agent:chat-agent",
+            "agentspec_uid": "agent:chat-agent",
         },
         {
             **base,
             "uid": "agent-open",
             "state": "open",
-            "app_uid": "agent:chat-agent",
+            "agentspec_uid": "agent:chat-agent",
         },
-        {
-            **base,
-            "uid": "agent-ended",
-            "state": "ended",
-            "app_uid": "agent:chat-agent",
-        },
-        {**base, "uid": "preview-paused", "state": "paused", "app_uid": "app-1"},
+        {**base, "uid": "preview-paused", "state": "paused", "agentspec_uid": "app-1"},
         {
             **base,
             "uid": "mine-paused",
             "state": "paused",
-            "app_uid": "app-1",
+            "agentspec_uid": "app-1",
             "deployment_uid": "dep-mine",
         },
         {
             **base,
             "uid": "theirs-paused",
             "state": "paused",
-            "app_uid": "app-2",
+            "agentspec_uid": "app-2",
             "deployment_uid": "dep-theirs",
         },
         {
             **base,
             "uid": "seat-paused",
             "state": "paused",
-            "app_uid": "team:crew",
+            "agentspec_uid": "team:crew",
             "runs_on": {"kind": "team_run", "execution_id": "exec_1", "seat": "coder"},
         },
         {
             **base,
             "uid": "seat-no-run",
             "state": "paused",
-            "app_uid": "team:crew",
+            "agentspec_uid": "team:crew",
             "runs_on": {"kind": "team_run"},
         },
-        {**base, "uid": "seat-ended", "state": "ended", "app_uid": "team:crew"},
     ]
 
 
 DEPLOYMENTS = {
     "dep-mine": {
         "uid": "dep-mine",
-        "app_name": "Desk",
+        "agentspec_name": "Desk",
         "slug": "desk",
         "target": "hosted",
     }
@@ -133,9 +124,7 @@ DEPLOYMENTS = {
 
 
 def _rows() -> List[Paused]:
-    return paused_of(
-        _described(), "record", DEPLOYMENTS, {}, ("open", "paused", "ended")
-    )
+    return paused_of(_described(), ON_DATALAYER, DEPLOYMENTS, {}, ("open", "paused"))
 
 
 # --- what is listed -----------------------------------------------------------------
@@ -151,8 +140,7 @@ def test_only_running_and_resumable_sessions_are_listed() -> None:
         "seat-paused",
     }
     by_uid = {row.uid: row for row in rows}
-    # Ended: not listed. A seat whose run nobody names: nothing resumes it.
-    assert not is_listed(by_uid["agent-ended"]) and not is_listed(by_uid["seat-ended"])
+    # A seat whose run nobody names: nothing resumes it.
     assert by_uid["seat-no-run"].why_not == TEAM_WHY_NOT and not is_listed(
         by_uid["seat-no-run"]
     )
@@ -172,44 +160,36 @@ def test_every_session_listed_as_paused_resumes() -> None:
             assert Picker([row]).act("resume") == ("resume", row)
 
 
-def test_the_picker_lists_them_and_all_lists_the_ended_too(monkeypatch: Any) -> None:
-    record = {"sessions": _described(), "deployments": list(DEPLOYMENTS.values())}
-    stubs = dict(asker=lambda token: record, names={}, store=_NoFiles())
+def test_the_picker_lists_them_and_every_session_lists_the_rest_too(
+    tmp_path: Path,
+) -> None:
+    answered = {"sessions": _described(), "deployments": list(DEPLOYMENTS.values())}
+    stubs = dict(asker=lambda token: answered, names={}, root=tmp_path / "sessions")
     assert {row.uid for row in command.listed_sessions("the-token", **stubs)} == {
         row.uid for row in listed(_rows())
     }
     assert {row.uid for row in command.every_session("the-token", **stubs)} >= {
-        "agent-ended",
-        "seat-ended",
+        "theirs-paused",
+        "seat-no-run",
     }
 
 
-class _NoFiles:
-    def described(self) -> List[Dict[str, Any]]:
-        return []
-
-
-def test_resuming_an_ended_session_names_the_command_that_clones_its_kind() -> None:
-    ended = _row(UID, "ended")
-    assert clone_command(ended) == f"agent sessions clone {UID} --cloud"
+def test_forking_a_session_names_the_command_that_forks_its_kind() -> None:
+    agent_uid = "01M780EXBBXNNH629KKJJ3PR6A"
+    # Any session by its address, wherever it lives.
     assert (
-        clone_command(_row(UID, "ended", where=ON_THIS_MACHINE))
-        == f"agent sessions clone {UID}"
+        fork_command(_row(UID, agent_uid=agent_uid))
+        == f"agent sessions fork {agent_uid}:{UID}"
     )
-    assert why_not("resume", ended) == (
-        f"Session {UID} ended; an ended session is not resumed — clone it to go on from it "
-        f"(`agent sessions clone {UID} --cloud`), or start over."
-    )
-    seat = _row(UID, "ended", kind="application", app_uid="team:crew")
-    said = why_not("resume", seat)
-    assert "was a seat of a team run that ended; an ended run is not resumed" in said
     assert (
-        "agent-teams sessions clone <run>" in said
-        and "agent sessions clone" not in said
+        fork_command(_row(UID, where=ON_THIS_MACHINE, agent_uid=agent_uid))
+        == f"agent sessions fork {agent_uid}:{UID}"
     )
-    # A seat the record still names its run for: the run is what is cloned.
+    # A seat of a team run is forked with its run.
+    seat = _row(UID, kind="agent", agentspec_uid="team:crew")
+    assert fork_command(seat).startswith("agent-teams sessions clone <run>")
     assert (
-        clone_command(_row(UID, "paused", app_uid="team:crew", team_run="exec_1"))
+        fork_command(_row(UID, "paused", agentspec_uid="team:crew", team_run="exec_1"))
         == "agent-teams sessions clone exec_1"
     )
 
@@ -231,10 +211,7 @@ def test_piped_the_table_is_markdown_with_nothing_cut() -> None:
         set(cell.strip()) <= set("-:") for cell in lines[1].strip("|").split("|")
     )
     assert len({len(line) for line in lines}) == 1, "aligned"
-    assert (
-        f"| {UID} | paused | agent | worker-marketer |     4 | 3h  | {LONG} |"
-        in lines[2]
-    )
+    assert f"| {UID} | paused | runtime | marketer |     4 | 3h  | {LONG} |" in lines[2]
     # A pipe in a title is escaped: the row keeps its eight cells.
     assert lines[3].rstrip().endswith("| a \\| b" + " " * (len(LONG) - 6) + " |")
 
@@ -271,15 +248,16 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
     lines = table_lines(_mixed(), width)
     assert {len(line) for line in lines} == {width}, "one line a row, the width taken"
     header = [cell.strip() for cell in lines[0].strip("|").split("|")]
-    assert header == list(COLUMNS)
+    # At 80 a runtime agent's row does not fit with its Kind: it is left out.
+    assert header == [n for n in COLUMNS if width > 80 or n != "Kind"]
     sessions, agents, titles = (
         _column(lines, "Session"),
         _column(lines, "Agent"),
         _column(lines, "Title"),
     )
-    # A long uid never widens its column past 32: it is cut in its middle,
+    # A long uid never widens its column past 53 (an address whole): it is cut in its middle,
     # its start and its end kept.
-    assert max(len(uid) for uid in sessions) <= 32
+    assert max(len(uid) for uid in sessions) <= 53
     assert sessions[2].startswith("sched") and sessions[2].endswith("1111")
     assert "…" in sessions[2] and SCHEDULED not in lines[4]
     # "(no title)" is never cut.
@@ -288,11 +266,15 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
         # A ULID is whole.
         assert sessions[0] == UID
     if width >= 120:
-        # So is a hexadecimal uid; the agent's name has 20 characters and more
+        # So is a hexadecimal uid; the agent's name has 19 characters and more
         # and the title's column its 20 (a cut never ends on a space).
         assert sessions[1] == HEX
-        assert sessions[2] == "scheduled-e63f8642-a01…-20261111"
-        assert len(agents[0]) >= 20 and len(titles[2]) >= 19
+        # The long uid is cut in its middle, its start and its end kept.
+        assert sessions[2].startswith("scheduled-e63f8642-") and sessions[2].endswith(
+            "-20261111"
+        )
+        assert "…" in sessions[2] and len(sessions[2]) < len(SCHEDULED)
+        assert len(agents[0]) >= 19 and len(titles[2]) >= 19
     if width >= 160:
         # Nothing but the long uid and the long title is cut, and the title
         # takes all that is left.
@@ -304,11 +286,11 @@ def test_in_a_terminal_a_row_is_one_line_and_the_title_takes_the_rest(
 def test_the_agent_gives_before_the_title_and_a_ulid_last() -> None:
     lines = table_lines(_cells([LONG, "Short"]), 100)
     assert all(len(line) <= 100 for line in lines)
-    assert UID in lines[2] and "worker-ma…" in lines[2]
+    assert UID in lines[2] and "| marketer |" in lines[2]
     assert lines[2].rstrip(" |").endswith("…") and LONG not in lines[2]
     # With room for it, nothing but the title is cut.
     wide = table_lines(_cells([LONG, "Short"]), 140)[2]
-    assert f"| {UID} | paused | agent | worker-marketer |     4 | 3h " in wide
+    assert f"| {UID} | paused | runtime | marketer |     4 | 3h " in wide
     assert table_lines(_cells(["Short"]), 140)[2].rstrip().endswith("| Short |")
 
 
@@ -318,7 +300,9 @@ def test_under_80_columns_kind_is_left_out_then_turns() -> None:
         assert all(len(line) <= max(width, 64) for line in lines), width
         return [cell.strip() for cell in lines[0].strip("|").split("|")]
 
-    assert header(80) == list(COLUMNS)
+    # Kind is kept at 80 and over as long as a row fits with it.
+    assert header(82) == list(COLUMNS)
+    assert header(80) == [name for name in COLUMNS if name != "Kind"]
     assert header(79) == [name for name in COLUMNS if name != "Kind"]
     assert header(72) == [name for name in COLUMNS if name != "Kind"]
     assert header(64) == [name for name in COLUMNS if name not in ("Kind", "Turns")]
@@ -337,7 +321,7 @@ def test_list_in_a_terminal_fits_its_width_and_piped_cuts_nothing() -> None:
     session = {
         "uid": UID,
         "state": "paused",
-        "kind": "agent",
+        "kind": "runtime-agent",
         "agent": "default",
         "turns": 1,
         "title": LONG,
@@ -358,7 +342,7 @@ def test_list_in_a_terminal_fits_its_width_and_piped_cuts_nothing() -> None:
 
 
 def test_the_two_groups_are_two_tables_and_an_empty_group_says_so() -> None:
-    here = _row("local-one", where=ON_THIS_MACHINE, store="file", title="Here")
+    here = _row("local-one", where=ON_THIS_MACHINE, title="Here")
     there = _row("cloud-one", title="There")
     lines = listing_lines([here, there], signed_in=True, now=NOW)
     first, second = lines.index("On this machine (1)"), lines.index("On Datalayer (1)")
@@ -388,7 +372,7 @@ def test_the_two_groups_are_two_tables_and_an_empty_group_says_so() -> None:
 
 def test_the_picker_draws_each_group_as_a_table_a_row_one_line() -> None:
     rows = [
-        _row("local-one", where=ON_THIS_MACHINE, store="file", title=LONG),
+        _row("local-one", where=ON_THIS_MACHINE, title=LONG),
         _row(UID, title=LONG),
     ]
     model = Picker(rows, now=NOW, width=100)
@@ -409,78 +393,19 @@ def test_a_session_of_the_api_is_a_row_of_the_same_table() -> None:
     session = {
         "uid": UID,
         "state": "paused",
-        "kind": "agent",
+        "kind": "runtime-agent",
         "agent": "default",
         "turns": 1,
-        "archived": True,
         "started_at": "2026-11-12T11:00:00+00:00",
         "title": "",
     }
     assert cells_of_session(session, 3, NOW) == [
         "3",
         UID,
-        "paused, archived",
-        "agent",
+        "paused",
+        "runtime",
         "default",
         "1",
         "1h",
         "(no title)",
     ]
-
-
-# --- `agent sessions list` -----------------------------------------------------------
-
-
-class _Answer:
-    def __init__(self, body: Dict[str, Any]) -> None:
-        self._body = body
-
-    def json(self) -> Dict[str, Any]:
-        return self._body
-
-
-def test_list_leaves_the_ended_out_and_state_ended_lists_them(monkeypatch: Any) -> None:
-    rows = [
-        {
-            "uid": "01a",
-            "state": "paused",
-            "kind": "agent",
-            "agent": "default",
-            "turns": 2,
-        },
-        {
-            "uid": "01b",
-            "state": "ended",
-            "kind": "agent",
-            "agent": "default",
-            "turns": 1,
-        },
-    ]
-    asked: List[Dict[str, Any]] = []
-
-    def ask(client: Any, method: str, path: str, **kwargs: Any) -> _Answer:
-        asked.append(dict(kwargs.get("params") or {}))
-        wanted = asked[-1].get("state")
-        # A runtime older than the rule answers every state when none is asked.
-        return _Answer(
-            {"sessions": [row for row in rows if not wanted or row["state"] == wanted]}
-        )
-
-    monkeypatch.setattr(command, "_client", lambda server, cloud: object())
-    monkeypatch.setattr(command, "_ask", ask)
-    default = runner.invoke(command.app, ["list"])
-    assert default.exit_code == 0, default.output
-    assert "| 01a " in default.output and "01b" not in default.output
-    assert "agent sessions list --state ended" in default.output
-    ended = runner.invoke(command.app, ["list", "--state", "ended"])
-    assert (
-        asked[-1]["state"] == "ended"
-        and "| 01b " in ended.output
-        and "01a" not in ended.output
-    )
-    rows[:] = rows[1:]
-    none = runner.invoke(command.app, ["list"])
-    assert (
-        "No session to go on with. Ended ones: `agent sessions list --state ended`."
-        in none.output
-    )

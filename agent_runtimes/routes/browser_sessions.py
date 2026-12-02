@@ -18,7 +18,7 @@ authentication as every ``/configure`` route is:
 - ``POST …/{provider}/cancel``: close the browser, keeping nothing;
 - ``DELETE …/{provider}``: forget the session.
 
-A visitors' runtime refuses every one (403), and a deployment's never
+An Anonymous Shared Runtime refuses every one (403), and a deployment's never
 publishes them.
 """
 
@@ -28,8 +28,8 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from agent_runtimes.apps.browser import BrowserFailed
-from agent_runtimes.apps.computer import ComputerRefused
+from agent_runtimes.agents.browser import BrowserFailed
+from agent_runtimes.agents.computer import ComputerRefused
 from agent_runtimes.mcp import browser_session as sessions
 
 router = APIRouter(prefix="/configure/browser-sessions", tags=["browser-sessions"])

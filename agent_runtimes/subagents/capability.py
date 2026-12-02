@@ -113,7 +113,10 @@ def _routed(model: str | Model, agent_id: str | None) -> str | Model:
     """
     if not isinstance(model, str):
         return model
-    from ..models.models import app_instance_of, resolve_model_for_inference_provider
+    from ..models.models import (
+        agentspec_instance_of,
+        resolve_model_for_inference_provider,
+    )
     from ..models.offered import agent_inference_provider
 
     return cast(
@@ -121,7 +124,7 @@ def _routed(model: str | Model, agent_id: str | None) -> str | Model:
         resolve_model_for_inference_provider(
             model,
             agent_inference_provider(agent_id),
-            app_instance=app_instance_of(agent_id),
+            agentspec_instance=agentspec_instance_of(agent_id),
         ),
     )
 

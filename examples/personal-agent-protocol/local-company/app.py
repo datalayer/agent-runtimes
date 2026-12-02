@@ -1,15 +1,15 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application as a PAP company in a local runtime: PapCompanyCapability.
+"""An agent as a PAP company in a local runtime: PoppyCompanyCapability.
 
 The SDK's reference company publishes *Order Desk* at ``orders.example``;
-``pap.company.agent`` is the application over its A2A route. The route here
-answers as the runtime does in a company turn (``apps.pap_company``): a
+``pap.company.agent`` is the agent over its A2A route. The route here
+answers as the runtime does in a company turn (``agents.poppy_company``): a
 declared tool's call is proposed, not made, and once the person confirmed the
 exact revision the perform turn redeems its one-use ticket through the
 runtime's ``pap.company.operationTickets`` and makes that one call. A local
-personal agent (``PapPersonalAgentCapability``) is the other side.
+personal agent (``PoppyPersonalAgentCapability``) is the other side.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from agentspecs.apps import AppPapCompany, AppPapOperation
+from agentspecs.agents import AgentPapCompany, AgentPapOperation
 from personal_agent_protocol import (
     APPROVAL_SURFACES,
     PAIRWISE_USER_ID_STORES,
@@ -37,17 +37,17 @@ from personal_agent_protocol.demo.kit import (
 )
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
-from agent_runtimes.apps.pap_company import pap_turn_of, redeem
-from agent_runtimes.pap import (
+from agent_runtimes.agents import Agent
+from agent_runtimes.agents.poppy_company import poppy_turn_of, redeem
+from agent_runtimes.poppy import (
     A2AApplication,
-    PapCompanyCapability,
-    PapPersonalAgentCapability,
+    PoppyCompanyCapability,
+    PoppyPersonalAgentCapability,
 )
 from agent_runtimes.protocols import protocols_platform
 
 DOMAIN = "orders.example"
-COMPANY = AppPapCompany(
+COMPANY = AgentPapCompany(
     enabled=True,
     # Its own scopes, each with what it allows (PAP draft 0.3 §4.4).
     scopes=[
@@ -56,7 +56,7 @@ COMPANY = AppPapCompany(
     ],
     extensions=["operations"],
     operations=[
-        AppPapOperation(
+        AgentPapOperation(
             action="orders.exchange",
             tool="exchange_order",
             summary="Exchange order {order_id} for size {size}",
@@ -64,22 +64,22 @@ COMPANY = AppPapCompany(
     ],
 )
 
-app = Application(
+app = Agent(
     id="pap-local-company",
     name="PAP Local Company",
-    description="An application published as a PAP company by a local runtime, reached by a local personal agent.",
+    description="An agent published as a PAP company by a local runtime, reached by a local personal agent.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions="Use walk_through.",
+    extends="blank:0.0.1",
+    system_prompt_append="Use walk_through.",
 )
 
 
 async def order_desk(request: httpx.Request) -> httpx.Response:
     """Order Desk's A2A route, answering as the runtime does in a company turn."""
     message = json.loads(request.content)["params"]["message"]
-    turn = pap_turn_of(message["metadata"])
+    turn = poppy_turn_of(message["metadata"])
     assert turn is not None
     if turn.ticket:
         performing = await redeem(turn, "")
@@ -152,7 +152,7 @@ async def walk_through() -> dict[str, Any]:
     atlas = AgentIdentity(domain="atlas.example", name="Atlas")
     network.add(atlas.domain, atlas.website())
     async with httpx.AsyncClient(transport=httpx.MockTransport(order_desk)) as a2a:
-        company = PapCompanyCapability(
+        company = PoppyCompanyCapability(
             name="Order Desk",
             domain=DOMAIN,
             company=COMPANY,
@@ -178,7 +178,7 @@ async def walk_through() -> dict[str, Any]:
                     http_client=http,
                     plugins=[(PluginManifest(name="persons-host", version="1"), host)],
                 )
-                pap = PapPersonalAgentCapability(
+                pap = PoppyPersonalAgentCapability(
                     reactor=reactor, http_client=http, client_id=atlas.client_id
                 )
                 discovered = await pap.discover_company(DOMAIN)

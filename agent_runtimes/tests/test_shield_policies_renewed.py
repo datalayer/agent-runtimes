@@ -3,9 +3,8 @@
 
 """A kept harness keeps reading the Shield's policy for as long as it runs.
 
-Found on r1, 31 October 2026: about an hour after a kept OpenCode harness
-started, every step was refused, *IAM answered 401 ... and its copy expired*.
-The runtime read IAM with the one credential it first held. These tests go
+The credential it reads IAM with is renewed, not the one it first held. These
+tests go
 through the real path, ``policies_in_force`` to ``ManagedPolicies`` to
 ``IamPolicySource`` over HTTP, against an IAM on a loopback port that takes
 the tokens it is told to and answers 401 to every other, as the route does.
@@ -28,7 +27,7 @@ import pytest
 from agent_shield.saas import PolicyUnavailable
 from websockets.asyncio.server import ServerConnection, serve
 
-from agent_runtimes.apps import principal
+from agent_runtimes.agents import principal
 from agent_runtimes.guardrails import managed_policies
 from agent_runtimes.guardrails.managed_policies import (
     account_of_token,
@@ -72,7 +71,7 @@ def principals_token(jti: str, *, owner: str = OWNER) -> str:
             "user": {"uid": PRINCIPAL, "roles": []},
             "agent_uid": PRINCIPAL,
             "account_uid": owner,
-            "app_uid": "01APP",
+            "agentspec_uid": "01APP",
             "task_id": f"deployment:{DEPLOYMENT}:01ULID",
             "task_grant_uid": "g-deployment",
             "authorization_details": [],
@@ -154,9 +153,9 @@ def iam(monkeypatch: pytest.MonkeyPatch) -> Iterator[Iam]:
 def kept(monkeypatch: pytest.MonkeyPatch) -> None:
     """An agent of this runtime serves the deployment, as the keeper made it."""
     monkeypatch.setitem(
-        models._APP_INSTANCES,
+        models._AGENTSPEC_INSTANCES,
         AGENT,
-        {"app_uid": "01APP", "deployment_uid": DEPLOYMENT},
+        {"agentspec_uid": "01APP", "deployment_uid": DEPLOYMENT},
     )
 
 
@@ -359,7 +358,7 @@ class TestThePushSocket:
     def test_the_url_is_read_now_and_never_carries_an_expired_token(
         self, iam: Iam, kept: None, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.test")
+        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.test")
         policies = runtime_policies()
         lasting = owners_key(exp=time.time() + 3600)
         iam.taken = {lasting}
@@ -382,7 +381,7 @@ class TestThePushSocket:
         self, iam: Iam, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         policies = runtime_policies()
-        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.test")
+        monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.test")
         assert policies.socket_url() is None
         monkeypatch.delenv("DATALAYER_AI_AGENTS_URL")
         key = owners_key()

@@ -14,7 +14,7 @@
  * executor and restorer for it. Neither reaches the editors here:
  *
  * - the executor is built once, on the settings of THE Jupyter server of the
- *   application. The SaaS has none (it is serverless); the kernel of a
+ *   agent. The SaaS has none (it is serverless); the kernel of a
  *   notebook lives on a sandbox pod the browser talks to directly, and the
  *   REST endpoint it must post to is the pod's;
  * - the restorer walks the notebook tracker of JupyterLab, which never sees a
@@ -108,7 +108,7 @@ const executors = new Map<string, INotebookCellExecutor>();
  *
  * Bound to the server of the session's KERNEL — the sandbox pod — which is
  * where the REST endpoint lives and where the request is then kept; the
- * executor of the lab extension is bound to the application's own server,
+ * executor of the lab extension is bound to the agent's own server,
  * which is not that one and, on the SaaS, is not at all.
  *
  * `null` when the session has no kernel yet, or its server does not run
@@ -328,7 +328,7 @@ export async function resumeServerExecutions(
    * A request lives on the server of the kernel that runs it — the sandbox
    * pod — and is read back from there. An editor that has not bound its
    * sandbox yet stands on a placeholder service manager pointing at the
-   * application's own origin; a sweep that polled THAT would ask the wrong
+   * agent's own origin; a sweep that polled THAT would ask the wrong
    * server, get a 404, and — because a request is attempted once — never
    * ask the right one. So nothing is swept until the kernel is here, and
    * everything is asked of the kernel's own server.

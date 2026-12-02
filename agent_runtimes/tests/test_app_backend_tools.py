@@ -1,13 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's own backend tools reach its agent on a runtime.
+"""An agent's own backend tools reach its agent on a runtime.
 
-A local process refuses an application with backend tools and sends it to a
-runtime; the runtime's create route gives the agent the application's tools
-beside its agent's, each once. Found shipping the Online Shop on r1: its agent,
-`blank`, brings no tools, and without the application's
-`online-shop-*` tools it answered its operations with products it made up.
+A local process refuses an agent with backend tools and sends it to a
+runtime; the runtime's create route gives the agent the agent's tools
+beside its agent's, each once.
 """
 
 from pathlib import Path
@@ -23,7 +21,7 @@ from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401
 
 agentspecs = pytest.importorskip("agentspecs")
 
-DEMO_SHOP = Path(agentspecs.__file__).parent / "apps" / "online-shop.yaml"
+DEMO_SHOP = Path(agentspecs.__file__).parent / "agents" / "online-shop.yaml"
 
 
 def _demo_shop() -> dict:
@@ -36,7 +34,7 @@ async def test_the_runtime_gives_the_agent_the_application_s_backend_tools(
 ) -> None:
     spec = _demo_shop()
     request = CreateAgentRequest(
-        name="online-shop", agent_spec_id="blank", app_spec=spec
+        name="online-shop", agent_spec_id="blank", agentspec=spec
     )
     await create_agent(request, _DummyRequest())
     tool_ids = list(creation_spy["tool_ids"] or [])
@@ -52,7 +50,7 @@ async def test_a_tool_both_the_request_and_the_application_name_is_given_once(
     request = CreateAgentRequest(
         name="online-shop",
         agent_spec_id="blank",
-        app_spec=spec,
+        agentspec=spec,
         backend_tools=["online-shop-find-products:0.0.1"],
     )
     await create_agent(request, _DummyRequest())

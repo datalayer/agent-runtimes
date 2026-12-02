@@ -127,7 +127,7 @@ def generate_python_code(specs: list[dict[str, Any]]) -> str:
                 f"    description={json.dumps(spec.get('description', ''), ensure_ascii=False)},",
                 f"    tags={_fmt_list(spec.get('tags', []))},",
                 f"    enabled={spec.get('enabled', True)},",
-                # The UI plugins it brings to the chat (agentspecs 0.0.196).
+                # The UI plugins it brings to the chat.
                 *(
                     [f"    ui={json.dumps(list(spec['ui']), ensure_ascii=False)},"]
                     if spec.get("ui")

@@ -2,7 +2,7 @@
 # Distributed under the terms of the Modified BSD License.
 
 """Tests of record_recommendation: a recommendation kept with its evidence, in the
-session's list and the application's record; one without evidence, without
+session's list and the agent's record; one without evidence, without
 its estimate's method or without a reviewable fix refused and never kept.
 """
 
@@ -14,7 +14,7 @@ from typing import Any, Dict
 
 import pytest
 
-from agent_runtimes.apps import record
+from agent_runtimes.agents import record
 from agent_runtimes.tools import recommendations
 
 
@@ -330,7 +330,7 @@ async def test_a_resumed_session_holds_its_recommendations_as_decided(
 async def test_the_record_keeps_the_press_before_the_agent_reads_the_turn(
     session: _Recorder,
 ) -> None:
-    """The application's record capability reads the person's turn as a run
+    """The agent's record capability reads the person's turn as a run
     starts: a press on a card is kept then, whatever the agent does after."""
     from types import SimpleNamespace
 
@@ -338,15 +338,19 @@ async def test_the_record_keeps_the_press_before_the_agent_reads_the_turn(
     session.added.clear()
 
     class Recorder(_Recorder):
-        app = SimpleNamespace(id="aws-steward-agent")
+        app = SimpleNamespace(id="aws-steward-agent", agent="steward-aws:0.0.1")
 
-        def start(self, uid: str) -> None:
+        def start(self, uid: str, **_: object) -> None:
             pass
+
+        def facts_of(self, uid: str) -> Dict[str, Any]:
+            # What a session's start names when nothing said it (its agent).
+            return {"agent": "steward-aws"}
 
         def ran(self, uid: str) -> None:
             pass
 
-    capability = record.AppRecordCapability(recorder=Recorder())  # type: ignore[arg-type]
+    capability = record.AgentRecordCapability(recorder=Recorder())  # type: ignore[arg-type]
     ctx = SimpleNamespace(
         conversation_id="session-1",
         run_id="run-1",
@@ -360,7 +364,7 @@ async def test_the_record_keeps_the_press_before_the_agent_reads_the_turn(
 
 
 def test_the_page_fixture_is_the_card_this_tool_draws() -> None:
-    """`src/apps/__tests__/recommendation-card.test.ts` reads this card: kept
+    """`src/agents/__tests__/recommendation-card.test.ts` reads this card: kept
     to what `recommendation_card` writes."""
     import json
     from pathlib import Path
@@ -368,7 +372,7 @@ def test_the_page_fixture_is_the_card_this_tool_draws() -> None:
     fixture = json.loads(
         (
             Path(__file__).resolve().parents[2]
-            / "src/apps/__tests__/fixtures/recommendationCard.json"
+            / "src/agents/__tests__/fixtures/recommendationCard.json"
         ).read_text()
     )
     card = recommendations.recommendation_card(fixture["recommendation"])
@@ -379,23 +383,23 @@ def test_the_page_fixture_is_the_card_this_tool_draws() -> None:
 
 
 class _AppRecorder(_Recorder):
-    """A recorder of a deployed application that names its notifications."""
+    """A recorder of a deployed agent that names its notifications."""
 
     def __init__(self) -> None:
         super().__init__()
-        from agent_runtimes.types import AppSpec
+        from agent_runtimes.types import AgentSpec
 
-        self.app = AppSpec.model_validate(
+        self.app = AgentSpec.model_validate(
             {
                 "id": "aws-steward-agent",
-                "name": "Cloud Steward",
+                "name": "Clouder",
                 "kind": "worker",
-                "agent": "worker-steward-aws:0.0.1",
+                "extends": "steward-aws:0.0.1",
                 "emoji": "☁️",
                 "notifications": ["email"],
             }
         )
-        self.app_uid = "app-1"
+        self.agentspec_uid = "app-1"
         self.deployment_uid = "dep-1"
         #: What woke the session; empty when a person opened it.
         self.woken_by: Dict[str, Any] = {}
@@ -416,7 +420,7 @@ class _AppRecorder(_Recorder):
 @pytest.fixture
 def deployed(monkeypatch: pytest.MonkeyPatch) -> dict:
     """A deployment's session: its recorder, the token it writes with, ai-agents' answers."""
-    from agent_runtimes.apps import notifications
+    from agent_runtimes.agents import notifications
     from agent_runtimes.routes import tool_approvals
 
     world: dict = {"recorder": _AppRecorder(), "forwarded": [], "sent": []}
@@ -644,7 +648,7 @@ def _example() -> Dict[str, Any]:
     return json.loads(
         (
             Path(__file__).resolve().parents[2]
-            / "src/apps/__tests__/fixtures/stewardReport.json"
+            / "src/agents/__tests__/fixtures/stewardReport.json"
         ).read_text()
     )
 
@@ -720,7 +724,7 @@ def test_the_report_document_is_the_editors_nodes_in_reading_order() -> None:
     assert closing["type"] == "paragraph" and last["format"] == 2
     assert last["text"] == (
         "Approving hands you the change to apply; nothing was changed in your "
-        "account. Written by ☁️ Cloud Steward, on its own."
+        "account. Written by ☁️ Clouder, on its own."
     )
     # Nobody's blocks are locked: the page is its readers' to edit.
     assert all("$" not in block for block in (title, summary, table, bullets, closing))
@@ -824,7 +828,7 @@ class _Spacer:
         *,
         token: str,
     ) -> Dict[str, Any]:
-        from agent_runtimes.apps.saving import NotSaved
+        from agent_runtimes.agents.saving import NotSaved
 
         self.calls.append(
             {
@@ -850,12 +854,12 @@ def reporting(deployed: dict, monkeypatch: pytest.MonkeyPatch) -> dict:
     """A deployment granted a Space to write, a week of recommendations, Spacer."""
     import datetime as dt
 
-    from agent_runtimes.apps import saving
-    from agent_runtimes.types import AppSpaceGrantSpec
+    from agent_runtimes.agents import saving
+    from agent_runtimes.types import AgentSpaceGrantSpec
 
     deployed["recorder"].app.permissions.spaces = [
-        AppSpaceGrantSpec(space="sp-wiki", access="read"),
-        AppSpaceGrantSpec(space="sp-finops", access="write"),
+        AgentSpaceGrantSpec(space="sp-wiki", access="read"),
+        AgentSpaceGrantSpec(space="sp-finops", access="write"),
     ]
     deployed["recorder"].woken_by = {"kind": "schedule"}
     deployed["spacer"] = _Spacer()
@@ -887,10 +891,10 @@ async def test_the_weeks_report_is_written_as_a_page_of_the_space_it_may_write(
     assert written["space"] == "sp-finops" and written["token"] == "principal-token"
     assert written["title"] == "Your AWS account: the week of 9 November"
     assert written["state"] == _example()["document"]
-    # Who wrote it: the application, on its own, for nobody — and which report.
+    # Who wrote it: the agent, on its own, for nobody — and which report.
     about = written["about"]
     assert (
-        about["saved_by"] == "agent.app" and about["app"]["id"] == "aws-steward-agent"
+        about["saved_by"] == "agent" and about["agentspec"]["id"] == "aws-steward-agent"
     )
     assert (about["deployment"], about["on_its_own"], about["for"]) == (
         "dep-1",
@@ -942,7 +946,7 @@ async def test_opened_by_a_person_the_report_is_signed_for_them(
         "user-1",
     )
     closing = written["state"]["root"]["children"][-1]
-    assert _words(closing).endswith("Written by ☁️ Cloud Steward, for Ana Lopez.")
+    assert _words(closing).endswith("Written by ☁️ Clouder, for Ana Lopez.")
 
 
 @pytest.mark.asyncio
@@ -996,33 +1000,33 @@ def test_writing_the_report_is_what_the_tool_says_it_does_and_its_rule_decides()
     """The report's page is written without asking only by the tool that says
     it writes, under a rule naming it; `save_to_space` is asked whatever the
     rules say, as before."""
-    from agent_runtimes.apps.plugins import rules_for
-    from agent_runtimes.apps.rules import (
+    from agent_runtimes.agents.plugins import rules_for
+    from agent_runtimes.agents.rules import (
         ASK_FIRST,
         DO_IT,
         LEAVE_TO_ME,
         RULE_ON_TOOL,
         classes_of,
     )
-    from agent_runtimes.apps.saving import APPROVE_AND_SAVE, SAVE_TOOL
-    from agent_runtimes.specs.apps import get_app
-    from agent_runtimes.types import AppSpec
+    from agent_runtimes.agents.saving import APPROVE_AND_SAVE, SAVE_TOOL
+    from agent_runtimes.specs.catalogue import get_catalogue_agent
+    from agent_runtimes.types import AgentSpec
 
     assert classes_of("recommendations-report") == ["read", "write"]
     # The Steward's own rule names the tool: done alone, by that rule.
-    steward = get_app("aws-steward-agent")
+    steward = get_catalogue_agent("aws-steward-agent")
     assert steward is not None
     decided = rules_for(steward).decide("recommendations_report", {}).decision
     assert (decided.behaviour, decided.because) == (DO_IT, RULE_ON_TOOL)
     assert "write" in decided.classes
 
-    def app(rules: list) -> AppSpec:
-        return AppSpec.model_validate(
+    def app(rules: list) -> AgentSpec:
+        return AgentSpec.model_validate(
             {
                 "id": "another",
                 "name": "Another",
                 "kind": "worker",
-                "agent": "worker-steward-aws:0.0.1",
+                "extends": "steward-aws:0.0.1",
                 "permissions": {"spaces": [{"space": "sp-1", "access": "write"}]},
                 "rules": rules,
             }

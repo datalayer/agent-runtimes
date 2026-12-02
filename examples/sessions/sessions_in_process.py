@@ -2,23 +2,24 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A session's life, on an in-process runtime: open, swap, clone, export, import.
+"""A session's life, on an in-process runtime: open, swap, fork, export,
+delete, import, resume.
 
-The runtime's own routes, in this process, on an application whose agent is
-a model that answers what it was told (no key, nothing running); the
-sessions kept in a file store of this run's own. What a person does on the
-web or with `agent sessions` is done here over the session API::
+The runtime's own routes, in this process, on an agent whose model answers
+what it was told (no key, nothing running); its sessions kept by its
+`SessionsCapability` in files under a folder of this run's own. What a
+person does on the web or with `agent sessions` is done here over the
+session API, under the agent's ULID::
 
     python sessions_in_process.py
 
-Against Datalayer, the same verbs are `agent sessions … --cloud --server <the
-deployment's runtime>`; the session id is the same in both because the record
-is one.
+Every session is addressed ``<AGENT_ULID>:<SESSION_ULID>``. Against a
+runtime on Datalayer, the same verbs are `agent sessions … <address>`.
 
-The swap binds another agent to the session's agent through
-`configure-from-spec` on a real runtime; here, with no model, a stand-in
-re-registers the agent with a second answering model, so the swap's own
-work — the refusals, the sentence, the record's row — is the runtime's.
+The swap binds another agent to the session through `configure-from-spec`
+on a real runtime; here, with no model, a stand-in registers the agent again
+with a second answering model, so the swap's own work — the refusals, the
+sentence, the record's row — is the runtime's.
 """
 
 from __future__ import annotations
@@ -29,7 +30,6 @@ import tempfile
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List
 
-os.environ.setdefault("AGENT_RUNTIMES_SESSION_STORE", "file")
 os.environ.setdefault(
     "AGENT_RUNTIMES_SESSIONS_PATH", tempfile.mkdtemp(prefix="sessions-example-")
 )
@@ -45,32 +45,27 @@ from pydantic_ai.messages import (  # noqa: E402
 from pydantic_ai.models.function import AgentInfo, FunctionModel  # noqa: E402
 
 from agent_runtimes.adapters.pydantic_ai_adapter import PydanticAIAdapter  # noqa: E402
-from agent_runtimes.app import create_app  # noqa: E402
-from agent_runtimes.apps import (  # noqa: E402
-    opening,
-    plugins,
-    principal,
-    sessions,
-)
-from agent_runtimes.apps.agent import app_capabilities  # noqa: E402
-from agent_runtimes.apps.loading import load_app  # noqa: E402
-from agent_runtimes.apps.record import (
-    AppRecorder,
+from agent_runtimes.agents import opening, plugins, principal, sessions  # noqa: E402
+from agent_runtimes.agents.agent import app_capabilities  # noqa: E402
+from agent_runtimes.agents.loading import load_agent  # noqa: E402
+from agent_runtimes.agents.record import (  # noqa: E402
+    AgentRecorder,
     keep_agent_recorder,
-    send_to_store,
-)  # noqa: E402
+)
+from agent_runtimes.app import create_app  # noqa: E402
 from agent_runtimes.routes import agents as agent_routes  # noqa: E402
-from agent_runtimes.routes import apps as app_routes  # noqa: E402
+from agent_runtimes.routes import agentspecs as app_routes  # noqa: E402
 from agent_runtimes.routes.agui import register_agui_agent  # noqa: E402
+from agent_runtimes.sessions import new_sessions, sessions_of  # noqa: E402
 from agent_runtimes.transports import AGUITransport  # noqa: E402
 
-#: The application: a chat, its conversations kept.
+#: The agent: a chat, its conversations kept.
 NOTES: Dict[str, Any] = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "notes",
     "name": "Notes",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "record": {
         "keep_for": "30_days",
         "include": ["conversations", "actions", "outputs"],
@@ -114,22 +109,26 @@ class Answers:
 
 
 def bind(voice: str, spec_id: str) -> None:
-    """Register the application's agent with a model, as the create route does."""
-    app = load_app(NOTES)
+    """Register the agent with a model and its sessions, as the create route does."""
+    app = load_agent(NOTES)
     plugins.register_app(app)
-    recorder = AppRecorder(app=app, app_uid="app-notes", version=1, send=send_to_store)
+    recorder = AgentRecorder(app=app, agentspec_uid="app-notes", version=1)
+    # Its sessions: one capability, the same across a swap.
+    kept = sessions_of(AGENT) or new_sessions(AGENT, NOTES["id"])
     model = Answers(voice)
     agent = Agent(
         FunctionModel(model, stream_function=model.stream),
-        capabilities=app_capabilities(app, recorder=recorder, agent_id=AGENT),
+        capabilities=app_capabilities(
+            app, recorder=recorder, agent_id=AGENT, given=[kept]
+        ),
     )
     register_agui_agent(
         AGENT, AGUITransport(PydanticAIAdapter(agent, agent_id=AGENT), agent_id=AGENT)
     )
     agent_routes._agentspecs[AGENT] = {
         "agent_spec_id": spec_id,
-        "app_spec": NOTES,
-        "app_instance": {"app_uid": "app-notes", "version": 1},
+        "agentspec": NOTES,
+        "agentspec_instance": {"agentspec_uid": "app-notes", "version": 1},
     }
     keep_agent_recorder(AGENT, recorder)
 
@@ -137,8 +136,8 @@ def bind(voice: str, spec_id: str) -> None:
 class Verifier:
     """Every token is the person it names."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Any:
-        from agent_runtimes.apps.callers import Caller
+    async def verify(self, token: str, agentspec_uid: str = "") -> Any:
+        from agent_runtimes.agents.callers import Caller
 
         return Caller(kind="person", uid=token)
 
@@ -147,7 +146,9 @@ async def _everybody(deployment: str, bearer: str) -> Any:
     return 200, ""
 
 
-async def _preview_token(app_uid: str, grants: Any, bearer: Any) -> Dict[str, Any]:
+async def _preview_token(
+    agentspec_uid: str, grants: Any, bearer: Any
+) -> Dict[str, Any]:
     """A Preview's own token, narrowed by the platform on a real runtime; nothing to narrow here."""
     return {"access_token": "ada-preview", "expires_in": 3600}
 
@@ -187,26 +188,30 @@ def answer_of(text: str) -> str:
     )
 
 
+def turns(count: int) -> str:
+    return f"{count} turn{'s' if count != 1 else ''}"
+
+
 def main() -> int:
     app_routes.VERIFIER = Verifier()  # type: ignore[assignment]
     opening.use_opener(_everybody)
     principal.use_preview_asker(_preview_token)
     sessions.use_rebinder(_rebind)
     bind("Claude", "notes-claude")
+    base = f"/api/v1/agents/{sessions_of(AGENT).agent_uid}/sessions"
     with TestClient(create_app(), client=("10.0.0.4", 50000)) as client:
-        base = "/api/v1/apps/sessions"
         opened = client.post(
             base,
             headers=HEADERS,
             json={
-                "agent": AGENT,
-                "app_uid": "app-notes",
+                "agentspec_uid": "app-notes",
                 "version": 1,
                 "opener": "Plan the refactor",
             },
         )
-        uid = events_of(opened.text)[0]["value"]["uid"]
-        print(f"opened     {uid}: {answer_of(opened.text)}")
+        session = events_of(opened.text)[0]["value"]
+        uid, address = session["uid"], session["address"]
+        print(f"opened     {address}: {answer_of(opened.text)}")
         second = client.post(
             f"{base}/{uid}/messages",
             headers=HEADERS,
@@ -214,52 +219,48 @@ def main() -> int:
         )
         print(f"turn 2     {answer_of(second.text)}")
 
-        target = another_agent()
         swapped = client.post(
-            f"{base}/{uid}/agent", headers=HEADERS, json={"agent": target}
+            f"{base}/{uid}/agent", headers=HEADERS, json={"agent": another_agent()}
         )
         if swapped.status_code != 200:
             print(f"refused    {swapped.json().get('detail')}")
             return 1
-        swapped = swapped.json()
-        print(f'swapped    {swapped["agent"]} is told: "{swapped["said"]}"')
+        print(
+            f'swapped    {swapped.json()["agent"]} is told: "{swapped.json()["said"]}"'
+        )
         third = client.post(
             f"{base}/{uid}/messages", headers=HEADERS, json={"text": "Go on"}
         )
         print(f"turn 3     {answer_of(third.text)}")
 
-        clone = client.post(
-            f"{base}/{uid}/clone",
+        fork = client.post(
+            f"{base}/{uid}/fork",
             headers=HEADERS,
-            json={"up_to_turn": 1, "title": "Before the tests"},
+            json={"at": 2, "title": "Before the tests"},
         ).json()
         print(
-            f"cloned     {clone['uid']} ({clone['state']}, {clone['turns']} turn, from {clone['lineage']['forked_from']['uid']} at turn 1)"
-        )
-        refused = client.post(
-            f"{base}/{uid}/clone", headers=HEADERS, json={"up_to_turn": 9}
-        ).json()
-        print(f"refused    {refused['detail']}")
-
-        exported = client.get(f"{base}/{uid}/export", headers=HEADERS)
-        head = json.loads(exported.text.split("\n", 1)[0])
-        out = Path(os.environ["AGENT_RUNTIMES_SESSIONS_PATH"]) / f"{uid}.session.jsonl"
-        out.write_text(exported.text, encoding="utf-8")
-        print(
-            f"exported   {head['turns']} turns, {head['entries']} entries, {head['redactions']} redactions → {out.name}"
+            f"forked     {fork['address']} ({turns(fork['turns'])}, from {fork['forked_from']})"
         )
 
-        imported = client.post(
-            f"{base}/import?agent={AGENT}",
-            headers={**HEADERS, "Content-Type": "application/x-ndjson"},
-            content=exported.text,
+        exported = client.get(f"{base}/{uid}/conversation", headers=HEADERS).json()
+        out = Path(os.environ["AGENT_RUNTIMES_SESSIONS_PATH"]) / f"{uid}.session.json"
+        out.write_text(json.dumps(exported), encoding="utf-8")
+        print(f"exported   {len(exported['messages'])} messages → {out.name}")
+
+        # Deleted for good: its export answered, nothing of it kept.
+        deleted = client.delete(f"{base}/{uid}", headers=HEADERS)
+        gone = client.get(f"{base}/{uid}", headers=HEADERS).status_code
+        print(f"deleted    {deleted.json()['address']} (then {gone})")
+
+        imported = client.put(
+            f"{base}/{uid}/conversation",
+            headers=HEADERS,
+            json=json.loads(out.read_text(encoding="utf-8")),
         ).json()
         print(
-            f"imported   {imported['uid']} ({imported['state']}, {imported['turns']} turns, from {imported['lineage']['imported_from']['digest'][:19]}…)"
+            f"imported   {imported['address']} ({imported['state']}, {turns(imported['turns'])})"
         )
-        resumed = client.post(
-            f"{base}/{imported['uid']}/resume", headers=HEADERS, json={"agent": AGENT}
-        )
+        resumed = client.post(f"{base}/{uid}/resume", headers=HEADERS, json={})
         replayed = sum(
             1
             for e in events_of(resumed.text)
@@ -267,23 +268,14 @@ def main() -> int:
             for m in e["messages"]
             if m["role"] == "user"
         )
-        print(f"resumed    {imported['uid']}: {replayed} turns replayed")
+        print(f"resumed    {address}: {turns(replayed)} replayed")
 
-        listed = client.get(f"{base}?limit=10", headers=HEADERS).json()
-        for session in listed["sessions"]:
-            lineage = session.get("lineage") or {}
-            said = (
-                f"cloned from {lineage['forked_from']['uid']}"
-                if lineage.get("forked_from")
-                else "imported"
-                if lineage.get("imported_from")
-                else ""
-            )
+        for listed in client.get(base, headers=HEADERS).json()["sessions"]:
+            forked = listed.get("forked_from")
             print(
-                f"listed     {session['uid']}  {session['state']:<6} {session['agent']}  {session['turns']} turns  {said}"
+                f"listed     {listed['address']}  {listed['state']:<6}  {turns(listed['turns'])}"
+                + (f"  forked from {forked}" if forked else "")
             )
-        ended = client.post(f"{base}/{uid}/end", headers=HEADERS).json()
-        print(f"ended      {ended['uid']} ({ended['state']})")
     return 0
 
 

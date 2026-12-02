@@ -349,7 +349,7 @@ class ResponseRecorder {
     // An `append` chunk adds to what came; one that is not says the artifact
     // whole — the runtime's last chunk carries the whole answer again. Added
     // to it, an answer said in one chunk (a visitor's refusal) was written
-    // twice in the transcript (2026-10-10).
+    // twice in the transcript.
     chunk.text = update.append ? chunk.text + text : text;
     chunk.events.push(message);
     if (update.append && !update.lastChunk) {

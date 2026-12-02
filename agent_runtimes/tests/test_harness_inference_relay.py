@@ -29,9 +29,9 @@ from fastapi.testclient import TestClient
 
 from agent_runtimes.adapters import harness_inference
 from agent_runtimes.adapters.acp_agent import ACPAgent, harness_environment
-from agent_runtimes.apps import principal
-from agent_runtimes.apps.principal import OWN_ROUTES_ONLY
-from agent_runtimes.apps.visitors import OwnRoutesOnly
+from agent_runtimes.agents import principal
+from agent_runtimes.agents.anonymous_shared import OwnRoutesOnly
+from agent_runtimes.agents.principal import OWN_ROUTES_ONLY
 from agent_runtimes.models import offered
 from agent_runtimes.routes import inference_relay, mcp_lent
 from agent_runtimes.specs.harnesses import get_harness
@@ -144,7 +144,7 @@ def test_the_call_reaches_ai_inference_with_the_token_in_the_handles_place(
         headers=_as_the_harness(
             **{
                 "anthropic-version": "2023-06-01",
-                "X-Datalayer-App-Uid": "app-1",
+                "X-Datalayer-Agentspec-Uid": "app-1",
                 "Cookie": "a=b",
             }
         ),
@@ -161,7 +161,7 @@ def test_the_call_reaches_ai_inference_with_the_token_in_the_handles_place(
     )
     assert call.headers["authorization"] == f"Bearer {TOKEN}"
     assert call.headers["anthropic-version"] == "2023-06-01"
-    assert call.headers["x-datalayer-app-uid"] == "app-1"
+    assert call.headers["x-datalayer-agentspec-uid"] == "app-1"
     assert "cookie" not in call.headers
     assert call.content == b'{"model": "m"}'
     # Passed on raw: what would come compressed nothing here would decode.

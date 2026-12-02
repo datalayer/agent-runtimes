@@ -72,7 +72,7 @@ async def startup_info(request: Request) -> dict[str, Any]:
     sandbox section is always enriched with the **current** state from
     the :class:`CodeSandboxManager` so that it reflects any
     reconfiguration performed after startup (e.g. via the
-    ``/api/v1/agents/mcp-servers/start`` endpoint).
+    ``/api/v1/runtime-agents/mcp-servers/start`` endpoint).
 
     This is consumed by CLI tools such as *agent-runtimes chat* to display runtime
     and sandbox information to the user.
@@ -116,7 +116,7 @@ async def startup_info(request: Request) -> dict[str, Any]:
 
     # The sandbox's own credentials are said only to a caller that proved the
     # runtime is theirs; the probe of whatever keeps it reads everything else.
-    from agent_runtimes.apps.callers import sandbox_answer
+    from agent_runtimes.agents.callers import sandbox_answer
 
     return {
         "status": "ok",

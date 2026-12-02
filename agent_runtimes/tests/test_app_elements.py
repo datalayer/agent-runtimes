@@ -11,9 +11,9 @@ from typing import Any, Dict, List
 import pytest
 from rich.console import Console
 
-from agent_runtimes.apps import (
-    AppHost,
-    Application,
+from agent_runtimes.agents import (
+    Agent,
+    AgentspecHost,
     Closed,
     MemoryChannel,
     Message,
@@ -21,27 +21,25 @@ from agent_runtimes.apps import (
     Shown,
     sessions,
 )
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.terminal import TerminalChannel
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.record import AgentRecorder
+from agent_runtimes.agents.terminal import TerminalChannel
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
+from agent_runtimes.tests.test_app_sessions import uid
 
-pytest.importorskip("agentspecs.apps")
-
-
-async def _nothing(_body: Any = None) -> None:
-    return None
+pytest.importorskip("agentspecs.agents")
 
 
-def runs_app() -> Application:
-    return Application(id="runs-desk", kind="chat", agent="chat-agent")
+def runs_app() -> Agent:
+    return Agent(id="runs-desk", kind="chat", extends="chat-agent")
 
 
 async def opened(channel: Any) -> Any:
     application = runs_app()
-    host = AppHost(
+    host = AgentspecHost(
         application,
         channel,
-        recorder=AppRecorder(app=application.spec, send=_nothing),
+        recorder=AgentRecorder(app=application.spec),
     )
     return await host.open()
 
@@ -127,7 +125,7 @@ async def test_what_cannot_be_shown_is_refused() -> None:
 
 async def test_the_terminal_says_what_it_cannot_open() -> None:
     console = Console(record=True, width=120)
-    session = await opened(TerminalChannel(console=console, app_name="Runs desk"))
+    session = await opened(TerminalChannel(console=console, agentspec_name="Runs desk"))
     panel = await session.show(
         session.ui.table("runs", columns=["model"], title="Last runs"),
         where="panel",
@@ -161,16 +159,16 @@ async def test_over_the_session_api_an_element_is_a_display_with_where_it_shows(
 ):
     application = runs_app()
     app = application.spec
-    live = sessions.LiveSession(
-        uid="session-0018",
+    new_sessions("runs-desk", app.id, store=MemoryConversationStore())
+    live = await sessions.new_session(
         agent_id="runs-desk",
         app=app,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=app, send=_nothing),
+        uid=uid("session-0018"),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     queue = live._open_stream()
     session = live.session

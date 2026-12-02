@@ -36,7 +36,7 @@ export const getRunningAgents = async (
 ): Promise<RunningAgent[]> => {
   validateToken(token);
   return requestDatalayerAPI<RunningAgent[]>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents`,
     method: 'GET',
     token,
   });
@@ -59,7 +59,7 @@ export const getAgentStatus = async (
   validateToken(token);
   const query = agentId ? `?agent_id=${encodeURIComponent(agentId)}` : '';
   return requestDatalayerAPI<RunningAgent>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(runtimeName)}${query}`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(runtimeName)}${query}`,
     method: 'GET',
     token,
   });
@@ -78,7 +78,7 @@ export const pauseAgent = async (
 ): Promise<void> => {
   validateToken(token);
   await requestDatalayerAPI<void>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(runtimeName)}/pause`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(runtimeName)}/pause`,
     method: 'POST',
     token,
   });
@@ -97,7 +97,7 @@ export const resumeAgent = async (
 ): Promise<void> => {
   validateToken(token);
   await requestDatalayerAPI<void>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(runtimeName)}/resume`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(runtimeName)}/resume`,
     method: 'POST',
     token,
   });
@@ -119,7 +119,7 @@ export const getAgentCheckpoints = async (
   validateToken(token);
   const query = agentId ? `?agent_id=${encodeURIComponent(agentId)}` : '';
   return requestDatalayerAPI<ConversationCheckpoint[]>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(runtimeName)}/checkpoints${query}`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(runtimeName)}/checkpoints${query}`,
     method: 'GET',
     token,
   });
@@ -141,7 +141,7 @@ export const getAgentUsage = async (
   validateToken(token);
   const query = agentId ? `?agent_id=${encodeURIComponent(agentId)}` : '';
   return requestDatalayerAPI<AgentUsageSummary>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(runtimeName)}/usage${query}`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(runtimeName)}/usage${query}`,
     method: 'GET',
     token,
   });

@@ -20,8 +20,8 @@ from typing import Any, Iterator
 import httpx
 import pytest
 
-from agent_runtimes.apps import callers, principal
-from agent_runtimes.apps.callers import Caller, CallerRefused
+from agent_runtimes.agents import callers, principal
+from agent_runtimes.agents.callers import Caller, CallerRefused
 
 RUNTIME = "01m8c4f8r89ar40pamvbtjxj4h"
 OWNER = "01OWNER"
@@ -30,12 +30,12 @@ IAM = "https://iam.example.com"
 TOKENS: dict[str, Any] = {
     "owner-token": Caller(kind="person", uid=OWNER),
     "another-token": Caller(kind="person", uid="01SOMEBODYELSE"),
-    "principal-token": Caller(kind="principal", uid="01AGENT", app_uid="app"),
+    "principal-token": Caller(kind="principal", uid="01AGENT", agentspec_uid="app"),
 }
 
 
 class _Verifier:
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         said = TOKENS.get(token)
         if said is None:
             raise CallerRefused(401, "The platform does not accept this token.")
@@ -172,7 +172,7 @@ def test_a_proof_held_is_not_replaced_by_a_later_failure(
     scope = {
         "type": "http",
         "method": "GET",
-        "path": "/api/v1/agents",
+        "path": "/api/v1/runtime-agents",
         "client": ("203.0.113.9", 1),
         "headers": [(b"authorization", b"Bearer owner-token")],
         "query_string": b"",
@@ -269,7 +269,7 @@ def _owner_scope() -> dict[str, Any]:
     return {
         "type": "http",
         "method": "GET",
-        "path": "/api/v1/agents",
+        "path": "/api/v1/runtime-agents",
         "client": ("203.0.113.9", 1),
         "headers": [(b"authorization", b"Bearer owner-token")],
         "query_string": b"",

@@ -124,23 +124,23 @@ def toolsets_for_the_run(
     token : str
         The run's own token.
     in_users_name : frozenset[str]
-        The gateway's servers an application reaches in the name of each
+        The gateway's servers an agent reaches in the name of each
         person who uses it: reached with `users_token`, never
         with the run's.
     users_token : str
-        The token of the person talking to it, naming the application;
+        The token of the person talking to it, naming the agent;
         `""` when they have not let it act in their name, or nobody signed in
         to Datalayer is talking to it: those servers are then left out of the
         run, which goes on without them (never reached with an empty Bearer).
     companies : tuple[tuple[str, str], ...]
-        The companies its application works with as a personal agent
+        The companies its agent works with as a personal agent
         (ADR-1), as `(server id, in whose name)`: each the
         gateway's `pap` toolset for that company, its tools named with the
         server id, reached in the person's name unless it says `owner`.
     company_tools : frozenset[str] | None
         The only tools of a company's toolset the run is offered, by the
         gateway's own names (`pap_read`); every tool when unsaid. A visitor's
-        run is offered three (`visitors_pap.VISITOR_COMPANY_TOOLS`): the model
+        run is offered three (`visitors_poppy.VISITOR_COMPANY_TOOLS`): the model
         never sees the others, so it cannot reach a company's operation
         around the approval the gateway records.
     renew : Callable[[str], Awaitable[str]] | None
@@ -178,7 +178,7 @@ def toolsets_for_the_run(
         bearer = users_token if server_id in in_users_name else token
         # A catalogue Battle's run on the books reaches them with the books
         # key; a server started with it is left out of any other run.
-        from agent_runtimes.apps.battle_books import books_bearer
+        from agent_runtimes.agents.battle_books import books_bearer
 
         books = books_bearer(server_id, owners_books)
         if books is not None:
@@ -199,10 +199,10 @@ def toolsets_for_the_run(
                 renew_token=renews,
             )
         )
-    from agent_runtimes.apps.pap_connections import (
+    from agent_runtimes.agents.poppy_connections import (
         gateway_query as company_query,
     )
-    from agent_runtimes.apps.pap_connections import (
+    from agent_runtimes.agents.poppy_connections import (
         tool_prefix,
     )
 

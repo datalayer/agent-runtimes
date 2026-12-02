@@ -3,7 +3,7 @@
 
 """Who the user is, when it matters.
 
-An embedded application whose Appspec says `deployment.embedded.host.user:
+An embedded agent whose agent spec says `deployment.embedded.host.user:
 signed` opens a session only for a user the host's server signed: a token,
 HS256 with the deployment's secret, naming `sub`, `name` and `exp` at most an
 hour away. Verified where the session opens, with the secret given to the
@@ -21,8 +21,8 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import host_user, principal, sessions
-from agent_runtimes.apps.host_user import (
+from agent_runtimes.agents import host_user, principal, sessions
+from agent_runtimes.agents.host_user import (
     HostUser,
     UserNotSigned,
     secret_variable,
@@ -30,16 +30,18 @@ from agent_runtimes.apps.host_user import (
     use_user_secret,
     verify_host_user,
 )
-from agent_runtimes.apps.saving import authorship, byline
-from agent_runtimes.routes.apps import NOT_WOKEN_BY_THEM
+from agent_runtimes.agents.saving import authorship, byline
+from agent_runtimes.routes.agentspecs import NOT_WOKEN_BY_THEM
 from agent_runtimes.tests import test_app_embed_sessions as embeds
 from agent_runtimes.tests import test_app_sessions as base
 from agent_runtimes.tests.test_app_sessions import (
     ASSISTANT,
     Runtime,
+    S,
     as_,
     events_of,
     principal_token_of,
+    uid,
 )
 
 runtime = base.runtime
@@ -133,7 +135,7 @@ def test_a_token_that_is_not_one_is_refused_in_a_sentence(
 def test_the_secret_arrives_in_a_variable_named_by_its_deployment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert secret_variable("01jz-dep.1") == "DATALAYER_APP_USER_SECRET_01JZ_DEP_1"
+    assert secret_variable("01jz-dep.1") == "DATALAYER_AGENT_USER_SECRET_01JZ_DEP_1"
     with pytest.raises(ValueError):
         secret_variable(" ")
     monkeypatch.setenv(secret_variable("dep-9"), SECRET)
@@ -192,12 +194,12 @@ def test_host_context_answers_the_signed_user_whoever_the_page_says() -> None:
 
 
 def test_what_it_saves_says_the_signed_user_it_wrote_for() -> None:
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
-    app = load_app(SIGNED_APP)
+    app = load_agent(SIGNED_APP)
     about = authorship(
         app,
-        app_uid="app-1",
+        agentspec_uid="app-1",
         deployment_uid="dep-1",
         person_uid="",
         on_its_own=False,
@@ -207,7 +209,7 @@ def test_what_it_saves_says_the_signed_user_it_wrote_for() -> None:
     assert about["for_user"] == {"sub": "cust-42", "name": "Ana Lopez"}
     assert "for_user" not in authorship(
         app,
-        app_uid="app-1",
+        agentspec_uid="app-1",
         deployment_uid="dep-1",
         person_uid="",
         on_its_own=False,
@@ -250,8 +252,8 @@ def test_without_a_signed_user_no_session_is_opened(
     )
     assert bad.status_code == 403
     assert "not signed with this deployment's secret" in bad.json()["detail"]
-    assert sessions.session_of("session-none") is None
-    assert sessions.session_of("session-bad") is None
+    assert sessions.session_of(uid("session-none")) is None
+    assert sessions.session_of(uid("session-bad")) is None
 
 
 def test_a_runtime_not_given_the_secret_says_so(
@@ -260,7 +262,7 @@ def test_a_runtime_not_given_the_secret_says_so(
     runtime.make("notes-assistant", SIGNED_APP, DEPLOYED)
     refused = start(remote, "session-nosecret", user_token=signed())
     assert refused.status_code == 503
-    assert "DATALAYER_APP_USER_SECRET_DEP_1" in refused.json()["detail"]
+    assert "DATALAYER_AGENT_USER_SECRET_DEP_1" in refused.json()["detail"]
     # The secret is named, never said.
     assert SECRET not in refused.text
 
@@ -275,16 +277,14 @@ def test_the_signed_user_is_the_sessions(
         "name": "Ana Lopez",
         "signed": True,
     }
-    live = sessions.session_of("session-ana1")
+    live = sessions.session_of(uid("session-ana1"))
     assert live is not None and live.user_id == "cust-42"
-    assert live.recorder.signed_user("session-ana1") == {
+    assert live.recorder.signed_user(uid("session-ana1")) == {
         "sub": "cust-42",
         "name": "Ana Lopez",
     }
     # Verified as it opened: the same visit goes on with it.
-    described = remote.get(
-        "/api/v1/apps/sessions/session-ana1", headers=as_("embed:visit-a")
-    )
+    described = remote.get(f"{S()}/{uid('session-ana1')}", headers=as_("embed:visit-a"))
     assert described.json()["user"]["name"] == "Ana Lopez"
 
 
@@ -313,7 +313,7 @@ def test_over_ag_ui_the_token_goes_with_the_run_and_host_context_says_its_user(
 
     monkeypatch.setattr(sessions.LiveSession, "forward", forward)
     run: Dict[str, Any] = {
-        "threadId": "thread-ana-0001",
+        "threadId": uid("thread-ana-0001"),
         "runId": "run-1",
         "state": None,
         "messages": _answered(json.dumps({"values": {"user": "admin"}})),
@@ -321,7 +321,7 @@ def test_over_ag_ui_the_token_goes_with_the_run_and_host_context_says_its_user(
         "context": [],
         "forwardedProps": {"agent": {}},
     }
-    url = "/api/v1/apps/agents/notes-assistant/ag-ui/"
+    url = "/api/v1/agents/agents/notes-assistant/ag-ui/"
     refused = remote.post(url, headers=as_("embed:visit-a"), json=run)
     assert refused.status_code == 401
     run["forwardedProps"] = {"agent": {"user_token": signed()}}
@@ -340,7 +340,7 @@ def test_over_ag_ui_the_token_goes_with_the_run_and_host_context_says_its_user(
         headers=as_("embed:visit-a"),
         json={
             **run,
-            "threadId": "thread-ana-0002",
+            "threadId": uid("thread-ana-0002"),
             "forwardedProps": {"agent": {"user_token": 7}},
         },
     )
@@ -350,12 +350,12 @@ def test_over_ag_ui_the_token_goes_with_the_run_and_host_context_says_its_user(
 def test_a_session_woken_by_a_schedule_or_a_preview_has_nobody_to_sign(
     secret: str,
 ) -> None:
-    from agent_runtimes.apps.loading import load_app
+    from agent_runtimes.agents.loading import load_agent
 
-    app = load_app(SIGNED_APP)
+    app = load_agent(SIGNED_APP)
     assert host_user.host_user_of(app, DEPLOYED, "", woken=True) is None
     # A Preview is its owner's: nobody signs for it.
-    assert host_user.host_user_of(app, {"app_uid": "app-1"}, "") is None
+    assert host_user.host_user_of(app, {"agentspec_uid": "app-1"}, "") is None
     with pytest.raises(UserNotSigned):
         host_user.host_user_of(app, DEPLOYED, "")
 
@@ -379,10 +379,9 @@ def test_saying_a_schedule_woke_it_does_not_open_it_unsigned(
     principal.use_memberships_asker(administers_nothing)
     try:
         answered = remote.post(
-            "/api/v1/apps/sessions",
+            S(),
             headers=as_("somebody-on-the-page"),
             json={
-                "agent": "notes-assistant",
                 **DEPLOYED,
                 "opener": "hello",
                 "woken_by": {"kind": "schedule"},
@@ -402,4 +401,4 @@ def test_nothing_of_the_token_is_kept(
     token = signed()
     events_of(start(remote, "session-ana2", user_token=token))
     assert token not in json.dumps(runtime.records)
-    assert token not in json.dumps(sessions.session_of("session-ana2").describe())  # type: ignore[union-attr]
+    assert token not in json.dumps(sessions.session_of(uid("session-ana2")).describe())  # type: ignore[union-attr]

@@ -4,11 +4,12 @@
 
 """The two packages' contributions, as `agent plugins` would list them.
 
-Without installing anything: each package's `extension()` is registered on a
-fresh platform the way discovery registers an installed one, then the
-session's points are read — the `aider` harness beside the catalogue's, the
-`omnigent-jsonl/1` format beside `datalayer-session/1` — and a yaml missing
-its terms is refused, naming the plugin::
+Without installing anything: the harness package's `extension()` is
+registered on a fresh platform the way discovery registers an installed one,
+then the session's points are read — the `aider` harness beside the
+catalogue's, what a swap carries, the hooks, the runtime targets and the
+identity providers — and a yaml missing its terms is refused, naming the
+plugin::
 
     python show_contributed.py
 """
@@ -22,12 +23,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "aider-harness"))
-sys.path.insert(0, str(HERE / "omnigent-format"))
 
 
 def main() -> int:
     import aider_harness
-    import omnigent_session_format
     from reactor import PluginPlatform
 
     from agent_runtimes.plugins.host import (
@@ -37,15 +36,25 @@ def main() -> int:
         refusals,
         session_platform,
     )
-    from agent_runtimes.plugins.points import HARNESSES, SESSION_FORMATS
+    from agent_runtimes.plugins.points import (
+        HARNESSES,
+        IDENTITY_PROVIDERS,
+        RUNTIME_TARGETS,
+        SESSION_CARRY,
+        SESSION_HOOKS,
+    )
 
     platform = PluginPlatform(extension_group="examples.plugins")
     session_platform(platform, discover_installed=False)
     platform.register_extension_object(aider_harness.extension())
-    platform.register_extension_object(omnigent_session_format.extension())
-    harnesses = [c.id for c in accepted(platform, HARNESSES)]
-    print("harnesses  " + ", ".join(harnesses))
-    print("formats    " + ", ".join(c.id for c in accepted(platform, SESSION_FORMATS)))
+    for label, point in (
+        ("harnesses ", HARNESSES),
+        ("carry     ", SESSION_CARRY),
+        ("hooks     ", SESSION_HOOKS),
+        ("targets   ", RUNTIME_TARGETS),
+        ("identity  ", IDENTITY_PROVIDERS),
+    ):
+        print(f"{label} " + ", ".join(c.id for c in accepted(platform, point)))
     for line in plugins_lines(describe_plugins(platform, "aider-harness")):
         print(f"plugins    {line}")
 

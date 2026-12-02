@@ -104,14 +104,14 @@ __all__ = [
 # `CHECKPOINT_FIELD`, `PAUSED_FIELD`, `PAUSE_FIELD` and `STEER_METHOD` are
 # imported above, from the standalone package this runtime's own delegation
 # metadata is checked against, rather than declared here — a rename
-# on either side is now a real import error, not a silent drift between two
+# on either side is a real import error, not a silent drift between two
 # hand-maintained copies of the same strings. What has no equivalent in that
 # package — held credentials, the current run's `ContextVar`,
 # `SteerCapability`'s pydantic-ai integration — stays here, since it is this
 # runtime's own state, not part of the wire protocol. This module is the one
 # place the runtime imports that package at module level: importing
 # `agent_teams` registers this runtime's reactor extension, whose built-in
-# plugin imports the applications and the adapters, so nothing they import
+# plugin imports the agents and the adapters, so nothing they import
 # at module level may import this module (`guardrails.model_budget` is a
 # leaf for that reason; `tests/test_sessions_plugin_import_order.py` holds it).
 EXTENSION_URI = ORCHESTRATION_EXTENSION_URI
@@ -131,7 +131,7 @@ WITHHELD = "withheld"
 DELEGATED_CREDENTIAL = "delegated_credential"
 
 #: A team seat's facts on a delegation: which seat of which team the
-#: worker is, and the seat's apps session to go on with — ``{team, seat}``
+#: worker is, and the seat's agent session to go on with — ``{team, seat}``
 #: and ``{uid}`` under the ``datalayer`` entry.
 SEAT_FIELD = "seat"
 SESSION_FIELD = "session"
@@ -337,7 +337,7 @@ def seat_of(meta: Any) -> dict[str, str] | None:
 
 def session_of_meta(meta: Any) -> str | None:
     """
-    The seat's apps session the control plane hands a task (MH-P05):
+    The seat's agent session the control plane hands a task (MH-P05):
     the uid the seat's earlier task answered, which this one resumes.
 
     Parameters
@@ -363,7 +363,7 @@ def session_meta(uid: str, seat: str, execution_id: str) -> dict[str, Any]:
     Parameters
     ----------
     uid : str
-        The seat's apps session.
+        The seat's agent session.
     seat : str
         The seat.
     execution_id : str

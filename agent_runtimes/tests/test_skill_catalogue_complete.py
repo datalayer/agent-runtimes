@@ -1,20 +1,17 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Every skill a generated agent or cog spec names is in the skills catalogue.
+"""Every skill a generated agent spec names is in the skills catalogue.
 
 The chat's Skills menu draws a skill's icon, its display name and its
-description from the catalogue. A skill an agent named with no entry of its
-own was listed as its bare id, with nothing under it (``datalayer-memory-add``
-and its three siblings, on the visitors' page, 25 November 2026): the
-equipment route answered the id as the name. No skill ships without them.
+description from the catalogue: a skill with no entry of its own would be
+listed as its bare id, with nothing under it. No skill ships without them.
 """
 
 import re
 
-from agent_runtimes.apps.equipment import _skill_row
+from agent_runtimes.agents.equipment import _skill_row
 from agent_runtimes.specs.agents import AGENTSPECS
-from agent_runtimes.specs.cogs import COG_CATALOGUE
 from agent_runtimes.specs.skills import SKILLS_CATALOG, get_skill_spec
 
 #: An icon reference, as agentspecs.marks says it: ``<package>:<kebab-case name>``.
@@ -30,14 +27,11 @@ def _ref(skill: object) -> str:
 def _named() -> dict[str, list[str]]:
     """Each skill reference a generated spec names, with the specs that name it."""
     named: dict[str, list[str]] = {}
-    for kind, catalogue in (("agent", AGENTSPECS), ("cog", COG_CATALOGUE)):
-        for spec_id, spec in catalogue.items():
-            # A cog's skills are its agent spec's (``CogSpec.spec``), not the cog's own.
-            agent = spec.spec if kind == "cog" else spec
-            for skill in _skills_of(agent):
-                ref = _ref(skill)
-                if ref:
-                    named.setdefault(ref, []).append(f"{kind} {spec_id}")
+    for spec_id, spec in AGENTSPECS.items():
+        for skill in _skills_of(spec):
+            ref = _ref(skill)
+            if ref:
+                named.setdefault(ref, []).append(f"agent {spec_id}")
     return named
 
 
@@ -72,18 +66,7 @@ def test_an_optional_skill_reference_is_read_too() -> None:
         assert _ref(ref) in _named()
 
 
-def test_the_cogs_skills_are_read() -> None:
-    named = _named()
-    by_cogs = {
-        ref for ref, where in named.items() if any(w.startswith("cog ") for w in where)
-    }
-    assert "datalayer-memory-add:0.0.1" in by_cogs, sorted(by_cogs)
-    for cog_id, cog in COG_CATALOGUE.items():
-        for skill in cog.spec.skills or []:
-            assert f"cog {cog_id}" in named[_ref(skill)]
-
-
-def test_the_agents_and_the_cogs_name_skills() -> None:
+def test_the_agents_name_skills() -> None:
     named = _named()
     assert len(named) > 10
     assert "datalayer-memory-add:0.0.1" in named

@@ -1,12 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an application's agent is equipped with, said to its page.
+"""What the agent an agent extends is equipped with, said to its page.
 
 Every MCP server and skill its agent declares is listed, running or not,
 with its state and why one is off — by the names of the variables it needs,
-never by a value (the user, 18 November 2026: "those selectors should
-indicate all the available (enabled or disabled)").
+never by a value.
 """
 
 from __future__ import annotations
@@ -14,7 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict
 
-from agent_runtimes.apps.equipment import MCP_STATES, SKILL_STATES, equipment
+from agent_runtimes.agents.equipment import MCP_STATES, SKILL_STATES, equipment
 from agent_runtimes.guardrails.declared_secrets import declared_secrets
 from agent_runtimes.specs.agents import get_agent_spec
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
@@ -30,7 +29,7 @@ KEYS = ["FREEPIK_API_KEY", "PEXELS_API_KEY", "PIXABAY_API_KEY", "UNSPLASH_ACCESS
 
 
 def _marketer(having: set[str], status: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    spec = get_agent_spec("worker-marketer")
+    spec = get_agent_spec("marketer")
     declared = declared_secrets(spec)
     prefix = "the skill "
     return equipment(
@@ -46,7 +45,7 @@ def _by_id(rows: list[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
 
 
 def test_every_server_and_skill_the_spec_declares_is_listed_in_its_order() -> None:
-    spec = get_agent_spec("worker-marketer")
+    spec = get_agent_spec("marketer")
     assert spec is not None
     said = _marketer(set())
     assert [row["id"] for row in said["mcp_servers"]] == [
@@ -80,8 +79,8 @@ def test_what_is_off_says_why_by_variable_name() -> None:
     assert skills["image-stock"]["optional"] is True
     assert skills["image-stock"]["one_of_env_vars"] == KEYS
     assert skills["image-stock"]["reason"].startswith("needs one of FREEPIK_API_KEY")
-    # Nothing to set up: active, and nothing to say. Crawling a page asks no key
-    # (agentspecs, 25 November 2026), and it is not something the Marketer starts without.
+    # Nothing to set up: active, and nothing to say. Crawling a page asks no key,
+    # and it is not something the Marketer starts without.
     assert skills["crawl"]["state"] == "active"
     assert skills["crawl"]["reason"] is None
     assert skills["crawl"]["optional"] is False
@@ -150,12 +149,12 @@ def test_the_page_of_an_application_reads_it(
     runtime: Runtime,  # noqa: F811 - the fixture
     local: Any,  # noqa: F811 - the fixture
 ) -> None:
-    """``GET /api/v1/apps/agents/{agent}/equipment``: for whoever may talk to the application."""
+    """``GET /api/v1/agents/agents/{agent}/equipment``: for whoever may talk to the agent."""
     from agent_runtimes.routes import agents
 
-    runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
-    agents._agentspecs["notes-assistant"]["agent_spec_id"] = "worker-marketer"
-    answer = local.get("/api/v1/apps/agents/notes-assistant/equipment")
+    runtime.make("notes-assistant", dict(ASSISTANT), {"agentspec_uid": "app-1"})
+    agents._agentspecs["notes-assistant"]["agent_spec_id"] = "marketer"
+    answer = local.get("/api/v1/agents/agents/notes-assistant/equipment")
     assert answer.status_code == 200, answer.text
     said = answer.json()
     assert said["agent"] == "notes-assistant"
@@ -163,22 +162,22 @@ def test_the_page_of_an_application_reads_it(
     assert "image-stock" in _by_id(said["skills"])
     for row in said["skills"]:
         assert row["state"] in SKILL_STATES
-    # An application whose agent names no library spec declares nothing.
-    runtime.make("plain", {**ASSISTANT, "id": "plain"}, {"app_uid": "app-2"})
-    plain = local.get("/api/v1/apps/agents/plain/equipment").json()
+    # An agent whose agent names no library spec declares nothing.
+    runtime.make("plain", {**ASSISTANT, "id": "plain"}, {"agentspec_uid": "app-2"})
+    plain = local.get("/api/v1/agents/agents/plain/equipment").json()
     assert plain == {"agent": "plain", "mcp_servers": [], "skills": []}
     # No such agent.
-    assert local.get("/api/v1/apps/agents/nobody/equipment").status_code == 404
+    assert local.get("/api/v1/agents/agents/nobody/equipment").status_code == 404
 
 
 def test_it_only_reads(
     runtime: Runtime,  # noqa: F811 - the fixture
     local: Any,  # noqa: F811 - the fixture
 ) -> None:
-    runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
+    runtime.make("notes-assistant", dict(ASSISTANT), {"agentspec_uid": "app-1"})
     for method in ("post", "put", "delete", "patch"):
         refused = getattr(local, method)(
-            "/api/v1/apps/agents/notes-assistant/equipment"
+            "/api/v1/agents/agents/notes-assistant/equipment"
         )
         assert refused.status_code == 405, method
 
@@ -187,9 +186,9 @@ def test_from_elsewhere_it_takes_who_the_application_takes(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: Any,  # noqa: F811 - the fixture
 ) -> None:
-    """Not this machine: nobody unnamed reads it, as nobody unnamed talks to the application."""
-    runtime.make("notes-assistant", dict(ASSISTANT), {"app_uid": "app-1"})
-    url = "/api/v1/apps/agents/notes-assistant/equipment"
+    """Not this machine: nobody unnamed reads it, as nobody unnamed talks to the agent."""
+    runtime.make("notes-assistant", dict(ASSISTANT), {"agentspec_uid": "app-1"})
+    url = "/api/v1/agents/agents/notes-assistant/equipment"
     assert remote.get(url).status_code == 401
     assert remote.get(url, headers=as_("expired")).status_code == 401
     assert remote.get(url, headers=as_("ada")).status_code == 200

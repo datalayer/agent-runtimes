@@ -3,8 +3,7 @@
 
 """LinkedIn's server, sign-in browser and session in the Pod's Jupyter container.
 
-The user, 15 November 2026: "OK in the jupyter which is not a sidecar, but a
-container as such - no new sidecar/container, reuse the existing jupyter one."
+No sidecar: the existing Jupyter container is reused.
 """
 
 from __future__ import annotations
@@ -23,8 +22,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from agent_runtimes.apps import browser as browsers
-from agent_runtimes.apps.browser import (
+from agent_runtimes.agents import browser as browsers
+from agent_runtimes.agents.browser import (
     CHROMIUM_FLAGS,
     SIGNIN_FLAGS,
     ChromiumBrowser,
@@ -294,9 +293,9 @@ class FakeBrowser:
 
 @pytest.fixture
 def alpine_with_jupyter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    monkeypatch.delenv("AGENT_RUNTIMES_VISITORS", raising=False)
+    monkeypatch.delenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", raising=False)
     monkeypatch.setenv(
-        "AGENT_RUNTIMES_JUPYTER_SANDBOX", "http://127.0.0.1:2300/jupyter?token=t"
+        "AGENT_RUNTIMES_JUPYTER_SANDBOX", "http://127.0.0.1:2300/jupyter"
     )
     monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / "local" / "profile"))
     monkeypatch.setattr(sessions, "on_musl", lambda: True)

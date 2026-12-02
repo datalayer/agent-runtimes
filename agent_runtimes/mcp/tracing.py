@@ -89,11 +89,10 @@ async def _inject_on_request(request: Any) -> None:
 
 #: How long an MCP server's HTTP exchange may take, in seconds: the default of
 #: :func:`tracing_client`. httpx's own default is 5 s for every phase, which
-#: cut an MCP session in two ways (PAP browser pass, 2026-10-12): a tool whose
-#: answer takes longer than 5 s (`pap_ask` waits 10 s for the company) came
-#: back "Connection closed", and the session's idle GET stream timed out every
-#: 5 s and reconnected into the gateway's 409 "Only one SSE stream is allowed
-#: per session". A read waits as long as an MCP request may (pydantic-ai's
+#: cuts an MCP session in two ways: a tool whose answer takes longer than 5 s
+#: (`pap_ask` waits 10 s for the company) comes back "Connection closed", and
+#: the session's idle GET stream times out every 5 s and reconnects into the
+#: gateway's 409 "Only one SSE stream is allowed per session". A read waits as long as an MCP request may (pydantic-ai's
 #: `read_timeout`, 5 minutes); connecting, writing and the pool, 30 s.
 MCP_HTTP_READ_TIMEOUT = 300.0
 MCP_HTTP_TIMEOUT_SECONDS = 30.0

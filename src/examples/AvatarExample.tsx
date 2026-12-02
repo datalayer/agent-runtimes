@@ -28,7 +28,7 @@ import {
   AssistantCharactersPlugin,
   assistantCharacterNamed,
   assistantCharactersOf,
-} from '../apps/plugins/assistant-characters';
+} from '../agents/plugins/assistant-characters';
 import { OwlCharacterPlugin } from './utils/owlCharacterPlugin';
 import { readTestSpriteCharacter } from './utils/testSpriteCharacter';
 import {
@@ -65,7 +65,7 @@ const AGENT_ID = 'assistant';
  * protocol.
  */
 async function ensureAssistantAgent(): Promise<void> {
-  const found = await fetch(`${SERVER}/api/v1/agents/${AGENT_ID}`);
+  const found = await fetch(`${SERVER}/api/v1/runtime-agents/${AGENT_ID}`);
   if (found.ok) {
     return;
   }
@@ -74,7 +74,7 @@ async function ensureAssistantAgent(): Promise<void> {
       `The server could not say whether the ${AGENT_ID} agent exists (${found.status}).`,
     );
   }
-  const created = await fetch(`${SERVER}/api/v1/agents`, {
+  const created = await fetch(`${SERVER}/api/v1/runtime-agents`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({

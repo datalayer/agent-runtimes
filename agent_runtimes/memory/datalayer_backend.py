@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 MEMORIES_PATH = "/api/runtimes/v1/memories"
 
 #: Where the runtimes service is when ``DATALAYER_RUNTIMES_URL`` does not say.
-DEFAULT_RUNTIMES_URL = "https://r1.datalayer.run"
+DEFAULT_RUNTIMES_URL = "https://run1.datalayer.run"
 
 
 def datalayer_api_key() -> str:

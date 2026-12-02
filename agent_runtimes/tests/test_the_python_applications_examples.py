@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The three Python applications of ``examples/python-applications``, run.
+"""The three Python agents of ``examples/python-agents``, run.
 
 Each script is run here as its README runs it — its own process, from its
 folder, no key, no network — and what its README says it prints is asserted,
@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "python-applications"
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples" / "python-agents"
 
 
 def run(script: str) -> str:

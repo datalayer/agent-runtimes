@@ -24,11 +24,12 @@ import pytest
 from pydantic import BaseModel
 from reactor.ui import UiAction, UiActionError
 
-from agent_runtimes.apps import AppHost, Application, sessions
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.components import ANSWER_DISPLAY_TYPE, AnswerShows
-from agent_runtimes.apps.record import AppRecorder
-from agent_runtimes.apps.session import Session
+from agent_runtimes.agents import Agent, AgentspecHost, sessions
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.components import ANSWER_DISPLAY_TYPE, AnswerShows
+from agent_runtimes.agents.session import Session
+from agent_runtimes.sessions import MemoryConversationStore, new_sessions
+from agent_runtimes.tests.test_app_sessions import uid
 
 
 class Row(BaseModel):
@@ -37,12 +38,8 @@ class Row(BaseModel):
     row: int = 0
 
 
-async def _ignore(body: Dict[str, Any]) -> None:
-    return None
-
-
-async def hosted(uid: str) -> tuple[sessions.LiveSession, List[Any]]:
-    application = Application(id="notes-assistant", agent="chat-agent")
+async def hosted(name: str) -> tuple[sessions.LiveSession, List[Any]]:
+    application = Agent(id="notes-assistant", extends="chat-agent")
     pressed: List[Any] = []
 
     @application.action("again", payload=Row)
@@ -50,16 +47,18 @@ async def hosted(uid: str) -> tuple[sessions.LiveSession, List[Any]]:
         pressed.append(payload.model_dump())
         await session.send("Again.")
 
-    live = sessions.LiveSession(
-        uid=uid,
+    new_sessions(
+        "notes-assistant", application.spec.id, store=MemoryConversationStore()
+    )
+    live = await sessions.new_session(
         agent_id="notes-assistant",
         app=application.spec,
         instance={},
         opened_by=Caller(kind="person", uid="ada"),
         acts_as={"kind": "person", "uid": "ada"},
-        recorder=AppRecorder(app=application.spec, send=_ignore),
+        uid=uid(name),
     )
-    live.host = AppHost(application, live, recorder=live.recorder)
+    live.host = AgentspecHost(application, live, recorder=live.recorder)
     live.session = await live.host.open(uid=live.uid)
     return live, pressed
 

@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A local runtime's personal agent: PapPersonalAgentCapability with the host's PAP reactor.
+"""A local runtime's personal agent: PoppyPersonalAgentCapability with the host's PAP reactor.
 
 The capability opens a pairwise Session at Manzanita (the SDK's demo company),
 talks in one conversation, signs Ada in with Device Sign-In on the company's
@@ -32,20 +32,20 @@ from personal_agent_protocol.demo.kit import (
 from personal_agent_protocol.demo.manzanita import CONFIG, manzanita
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
-from agent_runtimes.pap import PapPersonalAgentCapability
+from agent_runtimes.agents import Agent
+from agent_runtimes.poppy import PoppyPersonalAgentCapability
 
 DOMAIN = "manzanita.example"
 
-app = Application(
+app = Agent(
     id="pap-local-personal-agent",
     name="PAP Local Personal Agent",
     description="A local runtime's personal agent at a PAP company: Session, Device Sign-In, conversation, an operation approved by the person.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions=(
+    extends="blank:0.0.1",
+    system_prompt_append=(
         "Use walk_through. A chat message is never an approval: the person "
         "approves an operation on the host's own surface."
     ),
@@ -95,7 +95,7 @@ async def walk_through() -> dict[str, Any]:
                 http_client=http,
                 plugins=[(PluginManifest(name="local-host", version="1"), host)],
             )
-            pap = PapPersonalAgentCapability(
+            pap = PoppyPersonalAgentCapability(
                 reactor=reactor,
                 http_client=http,
                 client_id=atlas.client_id,

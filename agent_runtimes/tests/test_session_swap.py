@@ -1,15 +1,14 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""The swap, the old route gone, the Shield on a swap.
+"""The swap, and the Shield on a swap.
 
-`POST /sessions/{uid}/agent` swaps a session's agent in place: refused while
+`POST /{agent_uid}/sessions/{session_uid}/agent` swaps a session's agent in place: refused while
 a turn runs or the harness loads, the new agent bound through the one way
 to reconfigure a running agent, the conversation carried with the sentence
 of what carries appended to it and in the record, the files still listed, a
-harness → framework swap and back; the old `agent/sessions/{id}/agent`
-answers 410 naming the session route and `AgentSession.with_agent` goes
-through the new one; the session's Rules carry, the organization's policy
+harness → framework swap and back; `AgentSession.with_agent` goes
+through it; the session's Rules carry, the organization's policy
 for the new harness is pulled before its first turn, fail closed.
 """
 
@@ -19,17 +18,21 @@ from typing import Any, Dict, List
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic_ai.messages import ModelRequest
 
 from agent_runtimes.agent.session import AgentRefused, AgentSession
-from agent_runtimes.apps import sessions
+from agent_runtimes.agents import sessions
+from agent_runtimes.sessions import agent_uid_of
 from agent_runtimes.specs.agents.agents import list_agentspecs
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
+    S,
     as_,
     events_of,
     remote,
     runtime,
+    uid,
 )
 
 HARNESS_AGENT = "coding-agent-codex"
@@ -69,24 +72,25 @@ def rebinder() -> Any:
         managed_policies.use_source(None)
 
 
-def _open(client: TestClient, uid: str) -> None:
+def _open(client: TestClient, name: str) -> None:
     events_of(
         client.post(
-            "/api/v1/apps/sessions",
+            S(),
             headers=as_("ada"),
             json={
-                "agent": "notes-assistant",
-                "app_uid": "app-1",
+                "agentspec_uid": "app-1",
                 "version": 3,
                 "opener": "One",
-                "session": uid,
+                "session_uid": uid(name),
             },
         )
     )
 
 
-def _swapped(made: Runtime, uid: str) -> List[Dict[str, Any]]:
-    return [e["payload"] for e in made.entries("swapped") if e["session_uid"] == uid]
+def _swapped(made: Runtime, name: str) -> List[Dict[str, Any]]:
+    return [
+        e["payload"] for e in made.entries("swapped") if e["session_uid"] == uid(name)
+    ]
 
 
 def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
@@ -94,25 +98,25 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
     remote: TestClient,  # noqa: F811 - the fixture
     rebinder: Any,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w001")
-    live = sessions.session_of("session-w001")
+    live = sessions.session_of(uid("session-w001"))
     assert live is not None
     live.turn = "running"
     refused = remote.post(
-        "/api/v1/apps/sessions/session-w001/agent",
+        f"{S()}/{uid('session-w001')}/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
     assert (refused.status_code, refused.json()["detail"]) == (
         409,
-        "Session session-w001 is answering turn 1: swap it when the turn is over, or interrupt it first.",
+        f"Session {uid('session-w001')} is answering turn 1: swap it when the turn is over, or interrupt it first.",
     )
     live.turn = "waiting"
     assert (
         "waiting for an answer to turn 1"
         in remote.post(
-            "/api/v1/apps/sessions/session-w001/agent",
+            f"{S()}/{uid('session-w001')}/agent",
             headers=as_("ada"),
             json={"agent": HARNESS_AGENT},
         ).json()["detail"]
@@ -120,25 +124,25 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
     live.turn = "idle"
 
     class Loading:
-        loading = {"session-w001"}
+        loading = {uid("session-w001")}
         harness = type("H", (), {"name": "Claude Code", "id": "claude-code"})()
         _acp_of: Dict[str, str] = {}
         sessions: Dict[str, Any] = {}
 
     live._shield = lambda: Loading()  # type: ignore[method-assign]
     refused = remote.post(
-        "/api/v1/apps/sessions/session-w001/agent",
+        f"{S()}/{uid('session-w001')}/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
     assert (
         refused.json()["detail"]
-        == "Session session-w001: Claude Code is still loading its session; swap it once it is loaded."
+        == f"Session {uid('session-w001')}: Claude Code is still loading its session; swap it once it is loaded."
     )
     del live._shield
     assert rebinder == []
     unknown = remote.post(
-        "/api/v1/apps/sessions/session-w001/agent",
+        f"{S()}/{uid('session-w001')}/agent",
         headers=as_("ada"),
         json={"agent": "nope"},
     )
@@ -148,7 +152,7 @@ def test_a_swap_is_refused_while_a_turn_runs_or_the_harness_loads(
     )
     assert (
         remote.post(
-            "/api/v1/apps/sessions/session-w001/agent",
+            f"{S()}/{uid('session-w001')}/agent",
             headers=as_("bob"),
             json={"agent": HARNESS_AGENT},
         ).status_code
@@ -161,9 +165,9 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     remote: TestClient,  # noqa: F811 - the fixture
     rebinder: Any,
 ) -> None:
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w002")
-    live = sessions.session_of("session-w002")
+    live = sessions.session_of(uid("session-w002"))
     assert live is not None
     live.files.append(
         {
@@ -175,19 +179,19 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
         }
     )
     remote.post(
-        "/api/v1/apps/sessions/session-w002/rules",
+        f"{S()}/{uid('session-w002')}/rules",
         headers=as_("ada"),
         json={"name": "no-delete", "decision": "deny", "classes": ["delete"]},
     )
     answer = remote.post(
-        "/api/v1/apps/sessions/session-w002/agent",
+        f"{S()}/{uid('session-w002')}/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
     assert answer.status_code == 200, answer.text
     said = answer.json()
     assert (said["uid"], said["agent"], said["harness"], said["state"]) == (
-        "session-w002",
+        uid("session-w002"),
         HARNESS_AGENT,
         "codex",
         "open",
@@ -207,15 +211,14 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
         said["dropped"]["allow_always"] == 0
         and said["dropped"]["harness_state"] == "gone"
     )
-    assert rebinder == [("session-w002", HARNESS_AGENT)]
+    assert rebinder == [(uid("session-w002"), HARNESS_AGENT)]
     # The sentence is in the thread, read by the new agent with its first turn; the files are still listed.
+    told = live.messages[-1]
     assert (
-        live.messages[-1]["content"] == said["said"]
-        and live.messages[-1]["agent"] == HARNESS_AGENT
+        sessions._words_of(told) == said["said"]
+        and told.metadata["agent"] == HARNESS_AGENT
     )
-    described = remote.get(
-        "/api/v1/apps/sessions/session-w002", headers=as_("ada")
-    ).json()
+    described = remote.get(f"{S()}/{uid('session-w002')}", headers=as_("ada")).json()
     assert described["agent"] == HARNESS_AGENT and [
         f["name"] for f in described["files"]
     ] == ["a.csv"]
@@ -223,7 +226,7 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     assert [
         r["name"]
         for r in remote.get(
-            "/api/v1/apps/sessions/session-w002/rules", headers=as_("ada")
+            f"{S()}/{uid('session-w002')}/rules", headers=as_("ada")
         ).json()["session_rules"]
     ] == ["no-delete"]
     # In the record: `swapped` with what was said, carried and dropped.
@@ -238,17 +241,17 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     assert row["carried"]["files"] == 1 and row["agent"] == HARNESS_AGENT
     # The same agent again: refused.
     again = remote.post(
-        "/api/v1/apps/sessions/session-w002/agent",
+        f"{S()}/{uid('session-w002')}/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
     assert (again.status_code, again.json()["detail"]) == (
         409,
-        f"Session session-w002 is with {HARNESS_AGENT} already.",
+        f"Session {uid('session-w002')} is with {HARNESS_AGENT} already.",
     )
     # A harness → framework swap, and the record's second row.
     back = remote.post(
-        "/api/v1/apps/sessions/session-w002/agent",
+        f"{S()}/{uid('session-w002')}/agent",
         headers=as_("ada"),
         json={"agent": FRAMEWORK_AGENT},
     ).json()
@@ -260,31 +263,28 @@ def test_the_swap_carries_the_conversation_tells_the_new_agent_and_is_in_the_rec
     # The person's turns are tagged with the agent that had them.
     events_of(
         remote.post(
-            "/api/v1/apps/sessions/session-w002/messages",
+            f"{S()}/{uid('session-w002')}/messages",
             headers=as_("ada"),
             json={"text": "Two"},
         )
     )
-    assert [m.get("agent") for m in live.messages if m["role"] == "user"] == [
+    assert [
+        (m.metadata or {}).get("agent")
+        for m in live.messages
+        if isinstance(m, ModelRequest) and sessions._words_of(m)
+    ] == [
         "notes-assistant",
         FRAMEWORK_AGENT,
     ]
 
 
-def test_the_old_agent_route_is_gone_and_the_agent_session_swaps_through_the_new_one(
+def test_the_agent_session_swaps_through_the_session_route(
     runtime: Runtime,  # noqa: F811 - the fixture
     remote: TestClient,  # noqa: F811 - the fixture
     rebinder: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    gone = remote.post(
-        "/api/v1/agent/sessions/session-w003/agent", json={"agent_id": HARNESS_AGENT}
-    )
-    assert (gone.status_code, gone.json()["detail"]) == (
-        410,
-        "A session's agent is swapped at POST /api/v1/apps/sessions/session-w003/agent; this route is gone.",
-    )
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w003")
     import httpx
 
@@ -297,9 +297,10 @@ def test_the_old_agent_route_is_gone_and_the_agent_session_swaps_through_the_new
     agent_session = AgentSession(
         server_url="http://runtime", agent_id="notes-assistant"
     )
-    with pytest.raises(AgentRefused, match="not an application session: resume one"):
+    agent_session.agent_uid = agent_uid_of("notes-assistant")
+    with pytest.raises(AgentRefused, match="not an agent session: resume one"):
         agent_session.with_agent(HARNESS_AGENT)
-    agent_session.session_uid = "session-w003"
+    agent_session.session_uid = uid("session-w003")
     agent_session.token = "ada"
     assert agent_session.with_agent(HARNESS_AGENT) is agent_session
     assert agent_session.agent_id == HARNESS_AGENT and agent_session.said.startswith(
@@ -319,7 +320,7 @@ def test_a_harness_whose_policy_cannot_be_read_is_refused_and_nothing_is_swapped
 
     from agent_runtimes.guardrails import shield_policy
 
-    runtime.make("notes-assistant", ASSISTANT, {"app_uid": "app-1", "version": 3})
+    runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1", "version": 3})
     _open(remote, "session-w004")
 
     def unreadable(*args: Any, **kwargs: Any) -> Any:
@@ -327,7 +328,7 @@ def test_a_harness_whose_policy_cannot_be_read_is_refused_and_nothing_is_swapped
 
     monkeypatch.setattr(shield_policy, "policies_in_force", unreadable)
     refused = remote.post(
-        "/api/v1/apps/sessions/session-w004/agent",
+        f"{S()}/{uid('session-w004')}/agent",
         headers=as_("ada"),
         json={"agent": HARNESS_AGENT},
     )
@@ -337,15 +338,13 @@ def test_a_harness_whose_policy_cannot_be_read_is_refused_and_nothing_is_swapped
     )
     assert rebinder == []
     assert (
-        remote.get("/api/v1/apps/sessions/session-w004", headers=as_("ada")).json()[
-            "agent"
-        ]
+        remote.get(f"{S()}/{uid('session-w004')}", headers=as_("ada")).json()["agent"]
         == "notes-assistant"
     )
 
 
 def test_always_answers_are_counted_from_the_harness_and_dropped() -> None:
-    from agent_runtimes.apps.session_carry import DEFAULT_CARRY
+    from agent_runtimes.agents.session_carry import DEFAULT_CARRY
 
     class State:
         session_rules = ["r1", "r2"]

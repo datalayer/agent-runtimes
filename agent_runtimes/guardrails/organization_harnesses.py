@@ -11,7 +11,7 @@ as for any harness (agentspecs' ``organization_harness`` validates the two
 together). It is served through the same adapter and the same Shield as the
 catalogue's, and only:
 
-- for an application of **that** organization (its ``app_instance``'s
+- for an agent of **that** organization (its ``agentspec_instance``'s
   ``organization_uid``), read with the caller's token: another organization's
   member reads nothing there, and a runtime with no organization has none;
 - once an administrator **reviewed its command**: the organization's policy
@@ -21,7 +21,7 @@ catalogue's, and only:
   that lists no harness (unlike the catalogue's, which the register admits).
 
 Everywhere else — the shared catalogue, the standalone ``agent-shield``, an
-application of no organization — it is refused in a sentence. Fail closed:
+agent of no organization — it is refused in a sentence. Fail closed:
 IAM unreachable is a refusal, not a fallback.
 """
 
@@ -105,7 +105,7 @@ def organization_harness(
     harness_id : str
         ``org-…``.
     organization_uid : str
-        The organization of the application it serves; none refuses.
+        The organization of the agent it serves; none refuses.
     read : callable
         ``organization_uid → {id: {"spec": …, "register": …}}``, IAM's answer.
 
@@ -126,8 +126,8 @@ def organization_harness(
         )
     if not organization_uid:
         raise OrganizationHarnessRefused(
-            f"The harness {harness_id!r} is an organization's own, and this application "
-            "belongs to no organization: it is served only for its organization's applications."
+            f"The harness {harness_id!r} is an organization's own, and this agent "
+            "belongs to no organization: it is served only for its organization's agents."
         )
     kept = dict(read(organization_uid)).get(harness_id)
     if not isinstance(kept, Mapping):
@@ -211,7 +211,7 @@ _CONTRIBUTED: Dict[str, list] = {}
 
 class OrganizationHarnessesPlugin:
     """Contributes nothing at start: an organization's harnesses are read from IAM
-    with the caller's token when one of its applications asks for one
+    with the caller's token when one of its agents asks for one
     (:func:`admit_organization`), never ahead of time and never for another.
     """
 
@@ -251,7 +251,7 @@ def admit_organization(
 
     if not organization_uid:
         raise OrganizationHarnessRefused(
-            "An organization's own harnesses are read for an organization: this application belongs to none."
+            "An organization's own harnesses are read for an organization: this agent belongs to none."
         )
     kept = dict(read(organization_uid))
     for dispose in _CONTRIBUTED.pop(organization_uid, []):

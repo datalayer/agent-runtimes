@@ -1,21 +1,18 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""Tavily is a local process again, and optional for the agents that name it.
+"""Tavily is a local process, and optional for the agents that name it.
 
-agentspecs 0.1.22 made the catalogue's ``tavily`` Tavily's hosted server
-(Streamable HTTP, the key in a header). Codemode's registry takes a server's
-address only for ``transport == "http"`` and agent-codemode's server config
-carries no headers, so every codemode agent saw Tavily with no tool
-(``worker-crawler``, ``web-researcher-codemode``). agentspecs 0.1.24 puts back
-``npx -y tavily-mcp`` with ``TAVILY_API_KEY`` in its environment (the user,
-26 November 2026), and every agent that names it lists it optional: started
+Codemode's registry takes a server's address only for ``transport == "http"``
+and agent-codemode's server config carries no headers, so the catalogue's
+``tavily`` is ``npx -y tavily-mcp`` with ``TAVILY_API_KEY`` in its
+environment, and every agent that names it lists it optional: started
 whenever the key is there, left out without it, never refused.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, List
 
 import pytest
 
@@ -62,7 +59,7 @@ def test_its_tools_are_the_ones_the_specs_and_the_approvals_name() -> None:
 async def test_a_codemode_registry_has_tavily_s_tools_when_the_key_is_there(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    """The regression of 1.8.8: the registry's client for Tavily must reach a server.
+    """The registry's client for Tavily must reach a server.
 
     agent-codemode's MCPClient is replaced by one that answers like the
     package when it is started as the catalogue says (``npx -y tavily-mcp``
@@ -114,7 +111,7 @@ async def test_a_codemode_registry_has_tavily_s_tools_when_the_key_is_there(
     ]
 
 
-@pytest.mark.parametrize("agent_id", ["worker-crawler", "web-researcher-codemode"])
+@pytest.mark.parametrize("agent_id", ["crawler", "web-researcher-codemode"])
 def test_an_agent_that_names_it_starts_it_with_the_key_and_without_it_otherwise(
     agent_id: str,
 ) -> None:
@@ -147,7 +144,7 @@ def test_every_catalogue_agent_that_names_tavily_may_start_without_it() -> None:
         if "tavily"
         in [getattr(server, "id", server) for server in spec.mcp_servers or []]
     ]
-    assert len(naming) >= 35
+    assert len(naming) >= 30
     for spec in naming:
         assert spec.optional is not None and "tavily" in spec.optional.mcp_servers, (
             spec.id
@@ -160,7 +157,7 @@ async def test_a_tavily_only_codemode_agent_without_the_key_reaches_no_server(
     creation_spy: dict[str, object],  # noqa: F811
 ) -> None:
     """Left out, Tavily empties the selection: codemode is built with no MCP
-    server, never with every server the runtime knows (review of 1.8.10)."""
+    server, never with every server the runtime knows."""
     from agent_runtimes.routes import agents as agents_route
     from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
 
@@ -200,7 +197,7 @@ def test_serve_with_an_agent_leaves_tavily_out_without_the_key_and_says_so(
 
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     monkeypatch.setenv("GITHUB_TOKEN", "a-token")
-    spec = get_agent_spec("worker-crawler")
+    spec = get_agent_spec("crawler")
     assert spec is not None
     left_out, skills, sentence = startup_left_out(spec, list(spec.skills))
     assert left_out.servers == {"tavily": ["TAVILY_API_KEY"]}
@@ -215,23 +212,36 @@ def test_serve_with_an_agent_keeps_tavily_with_the_key(
 
     monkeypatch.setenv("TAVILY_API_KEY", KEY)
     monkeypatch.setenv("GITHUB_TOKEN", "a-token")
-    spec = get_agent_spec("worker-crawler")
+    spec = get_agent_spec("crawler")
     assert spec is not None
     left_out, _, sentence = startup_left_out(spec, list(spec.skills))
     assert not left_out and sentence == ""
 
 
-def test_the_crawler_cog_leaves_tavily_out_without_the_key(
+def test_an_agent_that_extends_the_crawler_leaves_tavily_out_without_the_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """An application's cog reaches the runtime as its agent's spec: its optional Tavily is left out the same way."""
-    from agent_runtimes.specs.cogs import get_cog
+    """An agent that extends the crawler (a Cog's dependent, before) reaches the
+    runtime flat: its optional Tavily is left out the same way."""
+    from agentspecs.agents import load_raw_agents
 
-    crawler = get_cog("cog-crawler")
-    assert crawler is not None
-    cog = crawler.spec
-    assert cog.optional is not None and cog.optional.mcp_servers == ["tavily"]
-    declared = declared_secrets(cog)
+    from agent_runtimes.specs.agents import get_agent_spec
+
+    def servers_of(agent_id: str) -> List[str]:
+        found = get_agent_spec(agent_id)
+        assert found is not None
+        return [server.id for server in found.mcp_servers]
+
+    dependent = next(
+        agent_id
+        for agent_id, raw in sorted(load_raw_agents().items())
+        if str(raw.get("extends") or "").startswith("crawler:")
+        and "tavily" in servers_of(agent_id)
+    )
+    spec = get_agent_spec(dependent)
+    assert spec is not None
+    assert spec.optional is not None and "tavily" in spec.optional.mcp_servers
+    declared = declared_secrets(spec)
     assert declared.left_out(_having()).servers["tavily"] == ["TAVILY_API_KEY"]
-    assert not [s for s in declared.missing(_having(), who="cog") if "TAVILY" in s]
+    assert not [s for s in declared.missing(_having(), who="agent") if "TAVILY" in s]
     assert "tavily" not in declared.left_out(_having("TAVILY_API_KEY")).servers

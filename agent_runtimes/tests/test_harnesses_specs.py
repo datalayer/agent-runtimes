@@ -3,7 +3,7 @@
 
 """The harnesses catalogue as agent-runtimes reads it.
 
-An agent program driven over ACP, generated from agentspecs 0.0.100. An
+An agent program driven over ACP, generated from agentspecs. An
 agent spec names one with `harness:` beside `pydantic-ai` and `vercel-ai`;
 what the harness cannot honour is refused at load, in a sentence; and an
 agent on a catalogue harness is served by the ACP adapter
@@ -52,7 +52,7 @@ class TestTheHarnessCatalogue:
         assert all(isinstance(spec, HarnessSpec) for spec in list_harnesses())
 
     def test_four_are_offered_and_the_others_say_why_not(self) -> None:
-        """The restriction to four (28 October 2026): Claude Code,
+        """The restriction to four: Claude Code,
         Codex, OpenCode and pi are offered; Gemini CLI, fast-agent, goose and
         OpenHands are described, not offered, each with its reason; `custom`
         is the organization's own."""
@@ -125,12 +125,14 @@ class TestTheHarnessCatalogue:
 
         assert harness("claude-code").terms.served_to_third_parties == "api_key_only"
         assert harness("codex").terms.served_to_third_parties == "api_key_only"
-        assert "18 June 2026" in (harness("gemini-cli").terms.tier_restrictions or "")
+        assert "individuals tier is not served" in (
+            harness("gemini-cli").terms.tier_restrictions or ""
+        )
         assert harness("custom").terms.served_to_third_parties == "organizations_own"
 
     def test_every_catalogue_agent_names_a_harness_the_catalogue_knows(self) -> None:
         """A built-in one (pydantic-ai, vercel-ai) or a harness of the catalogue
-        (agentspecs 0.0.101's coding-agent-claude-code names claude-code)."""
+        (coding-agent-claude-code names claude-code)."""
         for spec in list_agentspecs():
             assert spec.harness in ("pydantic-ai", "vercel-ai", *HARNESS_CATALOGUE), (
                 spec.id
@@ -203,7 +205,7 @@ class TestWhatAHarnessRunsUnasked:
     def test_claude_code_lists_its_read_only_allowlist_and_the_others_nothing(
         self,
     ) -> None:
-        """`capabilities.auto_run` (agentspecs 0.0.123): the commands a harness runs
+        """`capabilities.auto_run`: the commands a harness runs
         without asking its client, as data; the platform reads it from the
         deployed spec so a `cat` Claude Code ran unasked is never an incident."""
         import re

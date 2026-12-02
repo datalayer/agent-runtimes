@@ -25,8 +25,8 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { useExampleAgentRuntimesUrl } from './utils/useExampleAgentRuntimesUrl';
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { AgentEmbed } from '../apps';
-import { createAgentInferencePlugin } from '../apps/plugins/agent-inference';
+import { AgentEmbed } from '../agents';
+import { createAgentInferencePlugin } from '../agents/plugins/agent-inference';
 import { useAIAgentsWebSocket } from '../hooks';
 
 const AGENTSPEC_ID = 'provider-switcher';
@@ -136,9 +136,12 @@ const AgentInferenceProviderExampleInner: React.FC = () => {
 
   const deleteAgent = useCallback(
     async (id: string) => {
-      await authFetch(`${baseUrl}/api/v1/agents/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      }).catch(() => {
+      await authFetch(
+        `${baseUrl}/api/v1/runtime-agents/${encodeURIComponent(id)}`,
+        {
+          method: 'DELETE',
+        },
+      ).catch(() => {
         // Best-effort cleanup in example mode.
       });
     },

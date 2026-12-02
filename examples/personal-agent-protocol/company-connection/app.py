@@ -1,17 +1,17 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A company the application works with as a personal agent: one gateway server, given what its level gives."""
+"""A company the agent works with as a personal agent: one gateway server, given what its level gives."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from agentspecs.apps import parse_app
+from agentspecs.agents import parse_agent
 
-from agent_runtimes.apps import Application
-from agent_runtimes.apps.enforcement import AppRulesCapability
-from agent_runtimes.apps.pap_connections import (
+from agent_runtimes.agents import Agent
+from agent_runtimes.agents.enforcement import AgentRulesCapability
+from agent_runtimes.agents.poppy_connections import (
     TOOL_CLASSES,
     connection_actions,
     gateway_query,
@@ -19,19 +19,19 @@ from agent_runtimes.apps.pap_connections import (
     server_id,
 )
 
-app = Application(
+app = Agent(
     "pap-company-connection",
     "chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
-    ui=[{"plugin": "chat"}, {"plugin": "pap-sign-in"}],
-    agent="blank:0.0.1",
+    ui=[{"plugin": "chat"}, {"plugin": "poppy-sign-in"}],
+    extends="blank:0.0.1",
     name="PAP Company Connection",
     description=(
         "A company reached as a personal agent through Datalayer's gateway: "
         "its tools prefixed with its domain, given only what the connection's "
         "level gives, its sign-in asking only the scopes the connection names."
     ),
-    instructions=(
+    system_prompt_append=(
         "Use explain_company_connection. Never ask the person for a password "
         "or a code in the conversation: a sign-in happens at the company."
     ),
@@ -45,7 +45,7 @@ app.company_connection(
     "manzanita.example",
     access="read",
     acts_as="user",
-    # The fewest scopes the application needs. The gateway's sign-in asks only
+    # The fewest scopes the agent needs. The gateway's sign-in asks only
     # these, of what the company offers, and never a `:write` one on a `read`
     # connection.
     scopes=["orders:read"],
@@ -58,10 +58,10 @@ app.company_connection(
 async def explain_company_connection() -> dict[str, Any]:
     """Show how the runtime reaches the company and which of its tools the model is given."""
 
-    [connection] = parse_app(app.document).pap.connections
+    [connection] = parse_agent(app.document).pap.connections
     spec = app.spec
     [sid] = remember(spec)
-    rules = AppRulesCapability(app=spec)
+    rules = AgentRulesCapability(app=spec)
     given = {tool: rules.given(f"{sid}_{tool}") for tool in sorted(TOOL_CLASSES)}
     return {
         "company": connection.company,

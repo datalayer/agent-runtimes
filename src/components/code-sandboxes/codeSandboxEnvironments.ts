@@ -120,9 +120,9 @@ export function environmentVersionHref(uid: string, version?: number): string {
  * defined (`disabled`, Kaggle and Daytona GPU among them). A user environment can once a version is
  * promoted AND that version has a Datalayer artifact: without one the Operator
  * refuses the launch with `DL_ENV_ARTIFACT_MISSING`, so offering it would be
- * offering a failure. A listing that does not say which variants are built —
- * an older Runtimes — is believed rather than doubted: the entry stays
- * offered, and the refusal, if any, comes from the platform as it did before.
+ * offering a failure. A listing that does not say which variants are built is
+ * believed rather than doubted: the entry stays offered, and the refusal, if
+ * any, comes from the platform.
  */
 export function isCodeSandboxEnvironmentLaunchable(
   environment: Pick<
@@ -174,8 +174,8 @@ export function codeSandboxEnvironmentBuildHref(
   /*
    * Only where a BUILD is the thing that is missing. An entry that has its
    * artifact and cannot be launched for another reason — an unpriced size
-   * class — is not made better by building it again, and an older Runtimes,
-   * which says nothing about artifacts, is not second-guessed.
+   * class — is not made better by building it again, and a listing that says
+   * nothing about artifacts is not second-guessed.
    */
   if (available === undefined || available.includes(DATALAYER_LAUNCH_VARIANT)) {
     return undefined;

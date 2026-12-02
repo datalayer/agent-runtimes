@@ -46,7 +46,7 @@ export const SCENE_RECORDINGS: Record<string, SceneRecordingFile> = {
       },
     ],
     taken: '2026-10-30',
-    note: 'Rehearsed on Datalayer on 30 October 2026: OpenCode read README.md and explained the repository; asked to edit it, the Shield refused the edit under the rule Change a file, and README.md was unchanged.',
+    note: 'Rehearsed on Datalayer: OpenCode read README.md and explained the repository; asked to edit it, the Shield refused the edit under the rule Change a file, and README.md was unchanged.',
     lines: [
       {
         key: 'd15bb5cdec7b4b96:asked',
@@ -145,7 +145,7 @@ export const SCENE_RECORDINGS: Record<string, SceneRecordingFile> = {
         from: 'Code Explainer',
         to: 'You',
         kind: 'said',
-        text: "[Shield] edit: leave it to me — team rule 'Change a file' (the application's rule)",
+        text: "[Shield] edit: leave it to me — team rule 'Change a file' (the agent's rule)",
       },
     ],
   },
@@ -194,7 +194,7 @@ export const SCENE_RECORDINGS: Record<string, SceneRecordingFile> = {
       },
     ],
     taken: '2026-10-29',
-    note: 'Rehearsed on Datalayer, under the demo account.',
+    note: 'Rehearsed on Datalayer, under the platform account.',
     lines: [
       {
         key: '289ef7f7ba62494c:asked',
@@ -403,7 +403,7 @@ export const SCENE_RECORDINGS: Record<string, SceneRecordingFile> = {
       },
     ],
     taken: '2026-10-29',
-    note: 'Rehearsed on Datalayer, under the demo account.',
+    note: 'Rehearsed on Datalayer, under the platform account.',
     lines: [
       {
         key: '2364eb0faf2b4961:asked',
@@ -714,7 +714,7 @@ export const SCENE_RECORDINGS: Record<string, SceneRecordingFile> = {
       },
     ],
     taken: '2026-10-29',
-    note: 'Rehearsed on Datalayer, under the demo account.',
+    note: 'Rehearsed on Datalayer, under the platform account.',
     lines: [
       {
         key: 'd5c3d1d5e2264386:asked',
@@ -1091,7 +1091,7 @@ export const SCENE_RECORDINGS: Record<string, SceneRecordingFile> = {
       },
     ],
     taken: '2026-10-29',
-    note: 'Rehearsed on Datalayer, under the demo account.',
+    note: 'Rehearsed on Datalayer, under the platform account.',
     lines: [
       {
         key: 'cd8e2b7ce87745f5:asked',

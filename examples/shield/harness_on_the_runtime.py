@@ -194,7 +194,7 @@ async def main(argv: list[str] | None = None) -> int:
                         print(said)
                     finished = finished or event.get("type") == "RUN_FINISHED"
             # Ending the agent ends the harness's process (DELETE /agents/{id}).
-            await client.delete(f"{base}/agents/chat")
+            await client.delete(f"{base}/runtime-agents/chat")
     finally:
         server.should_exit = True
         await serving

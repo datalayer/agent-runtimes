@@ -261,8 +261,8 @@ async def get_mcp_toolsets_status(
 
     The agent answers with its model as soon as it is registered; its MCP
     servers start in the background, each said ``starting``, ``started`` (its
-    tools with it) or ``failed`` with ``reason``, a sentence a page shows
-    (the user, 8 November 2026). The same as a snapshot's ``mcpStatus``.
+    tools with it) or ``failed`` with ``reason``, a sentence a page shows.
+    The same as a snapshot's ``mcpStatus``.
     """
     from agent_runtimes.mcp import get_config_mcp_toolsets_status
     from agent_runtimes.routes.acp import _agents
@@ -333,7 +333,7 @@ async def give_inference_token_endpoint(
     ai-inference serves is asked again with it, so the models offered are
     those it serves rather than the sentence a pooled runtime started with.
     """
-    from agent_runtimes.apps.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
     from agent_runtimes.models.offered import (
         give_inference_token,
         load_inference_models,
@@ -364,7 +364,7 @@ async def give_inference_token_endpoint(
 
 
 class SocialTokenRequest(BaseModel):
-    """The runtime's social token, as the companion gives it (14 November 2026)."""
+    """The runtime's social token, as the companion gives it."""
 
     token: str
 
@@ -381,7 +381,7 @@ async def give_social_token_endpoint(
     accounts are read with it at once: an optional posting tool counts in its
     group when its account is linked.
     """
-    from agent_runtimes.apps.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
     from agent_runtimes.tools.social import (
         give_social_token,
         refresh_linked_accounts,
@@ -416,7 +416,7 @@ async def give_social_token_endpoint(
 
 
 class MailToMeRequest(BaseModel):
-    """A mail to the person this runtime runs for (the email skill, 15 November 2026)."""
+    """A mail to the person this runtime runs for (the email skill)."""
 
     subject: str
     text: str
@@ -432,7 +432,7 @@ async def mail_me_endpoint(request: Request, body: MailToMeRequest) -> dict[str,
     the runtime or the sandbox. A runtime given no social token (a visitor's, a
     deployment's) sends none.
     """
-    from agent_runtimes.apps.callers import refuse_a_browsers_page
+    from agent_runtimes.agents.callers import refuse_a_browsers_page
     from agent_runtimes.routes.owner import mail_place_refusal
     from agent_runtimes.tools.social import send_mail
 
@@ -440,7 +440,7 @@ async def mail_me_endpoint(request: Request, body: MailToMeRequest) -> dict[str,
     # reaches the runtime's loopback on their own machine, does not.
     refuse_a_browsers_page(request, "Only a skill of this runtime mails its person.")
     # Where a mail may be sent from is one predicate, the skill's readiness
-    # reads it too: never from a runtime that serves an application or
+    # reads it too: never from a runtime that serves an agent or
     # visitors, whoever reaches this route there.
     refusal = mail_place_refusal()
     if refusal:
@@ -470,7 +470,7 @@ async def give_agentcore_workload_token_endpoint(
     inference token. Only the pod itself may. A later call replaces it.
     """
     from agent_runtimes.agentcore.identity import give_workload_token
-    from agent_runtimes.apps.callers import POD_SECRET_HEADER, is_the_pod
+    from agent_runtimes.agents.callers import POD_SECRET_HEADER, is_the_pod
 
     if not is_the_pod(
         request.client.host if request.client else None,
@@ -771,7 +771,7 @@ async def list_catalog_skills(agent_id: str | None = None) -> dict[str, Any]:
         # the part before the colon.
         required = [ref.split(":")[0] for ref in (spec.envvars or [])]
         # Given when the account has them, never required; of `any_of`, one at
-        # least must be set for the skill to be activated (agentspecs 0.0.218).
+        # least must be set for the skill to be activated.
         optional = [
             str(ref).split(":")[0]
             for ref in (getattr(spec, "optional_env_vars", None) or [])
@@ -1077,7 +1077,6 @@ async def export_agent_context_csv(
         ...,
         description="Agent ID to export context for",
     ),
-    truncate_message_chars: int = 200,
 ) -> dict[str, Any]:
     """
     Export per-step usage data as CSV text.
@@ -1087,7 +1086,6 @@ async def export_agent_context_csv(
 
     Args:
         agent_id: The unique identifier of the agent.
-        truncate_message_chars: Unused, kept for backward compatibility.
 
     Returns:
         Dict containing filename and CSV content.
@@ -1197,7 +1195,7 @@ async def get_agent_spec_endpoint(
     sandbox_status = _get_sandbox_status()
 
     refused = set_up_refused(agent_id)
-    from agent_runtimes.apps.callers import sandbox_answer
+    from agent_runtimes.agents.callers import sandbox_answer
 
     return {
         **spec,
@@ -1524,10 +1522,8 @@ def _sandbox_to_interrupt(agent_id: str | None) -> Any:
     """The sandbox a person's interrupt should reach.
 
     The agent's own sandbox first — the one its code runs in — then the one
-    its codemode toolset holds, then the global sandbox. It used to start at
-    the toolset, whose proxy may resolve to the global sandbox: an interrupt
-    pressed while the agent's sandbox ran a loop was answered with "nothing
-    is executing".
+    its codemode toolset holds, then the global sandbox: the toolset's proxy
+    may resolve to the global sandbox while the agent's own runs the code.
     """
     from agent_runtimes.services.code_sandbox_manager import get_code_sandbox_manager
 
@@ -1634,8 +1630,7 @@ def _build_sandbox_ws_status(agent_id: str | None = None) -> dict[str, Any]:
                         )
                 sandbox_cls = type(agent_sandbox).__name__.lower()
                 # The agent's own sandbox says which variant it runs — an
-                # eval sandbox beside a global Jupyter one used to be reported
-                # as Jupyter. Not asked of the managed proxy: its attributes
+                # eval sandbox beside a global Jupyter one is no Jupyter. Not asked of the managed proxy: its attributes
                 # reach through to the global sandbox, creating it if need be.
                 own_variant = (
                     getattr(agent_sandbox, "variant", None)
@@ -1719,7 +1714,7 @@ async def sandbox_status_ws(websocket: WebSocket, agent_id: str | None = None) -
     (`callers.reads_the_sandbox_token`: the ``token`` query parameter of the
     owner or of the runtime); for anybody else the key is not there.
     """
-    from agent_runtimes.apps.callers import (
+    from agent_runtimes.agents.callers import (
         reads_the_sandbox_token,
         without_sandbox_credentials,
     )
@@ -1949,7 +1944,7 @@ async def get_codemode_status_endpoint(
     The sandbox's own credentials are said only to a caller that proved the
     runtime is theirs (`callers.sandbox_answer`).
     """
-    from agent_runtimes.apps.callers import sandbox_answer
+    from agent_runtimes.agents.callers import sandbox_answer
     from agent_runtimes.streams.pubsub import build_codemode_status
 
     status = build_codemode_status(agent_id=agent_id, with_credentials=True)

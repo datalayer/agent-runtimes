@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { APP_CATALOGUE } from '../apps';
+import { AGENT_CATALOGUE } from '../agentCatalogue';
 import { BATTLE_CATALOGUE, getBattle, listBattles } from '../battles';
 import { GUARD_CATALOGUE } from '../guards';
 import { SCENE_CATALOGUE } from '../scenes';
@@ -49,17 +49,17 @@ describe('the Battle catalogue', () => {
     }
   });
 
-  it('names scenes, apps and a Guard the catalogues hold', () => {
+  it('names scenes, agents and a Guard the catalogues hold', () => {
     const id = (ref: string) => ref.split(':')[0];
     for (const battle of listBattles()) {
       for (const contestant of battle.contestants) {
-        expect(Boolean(contestant.scene) !== Boolean(contestant.app)).toBe(
+        expect(Boolean(contestant.scene) !== Boolean(contestant.agent)).toBe(
           true,
         );
         if (contestant.scene) {
           expect(SCENE_CATALOGUE[id(contestant.scene)]).toBeDefined();
         } else {
-          expect(APP_CATALOGUE[id(contestant.app)]).toBeDefined();
+          expect(AGENT_CATALOGUE[id(contestant.agent)]).toBeDefined();
         }
       }
       if (battle.referee.measure) {

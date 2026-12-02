@@ -10,7 +10,7 @@ recorded, and checks that the secret is in neither: the payment token (UCP,
 ACP), the seller's bearer (ACP), the device code, the user code and the
 delegation token (PACT), the private key (Web Bot Auth). MCP's and A2A's
 credentials are held to the same by ``test_credentials_never_shown.py`` and
-``test_delegated_credential.py``; PAP's by ``test_protocols_pap_and_pact.py``
+``test_delegated_credential.py``; PAP's by ``test_protocols_poppy_and_pact.py``
 and the PAP SDK's own security tests.
 """
 

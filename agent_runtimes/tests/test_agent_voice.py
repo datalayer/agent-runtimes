@@ -145,7 +145,10 @@ def test_heard_on_the_machine_when_the_model_is_here_else_on_the_servers(
         return Answer(200, {"text": " Open the notebook. ", "language": "en"})
 
     hearing = voice.Hearing(
-        models_dir=tmp_path, token="t0k", ai_agents_url="https://r1.example/", post=post
+        models_dir=tmp_path,
+        token="t0k",
+        ai_agents_url="https://run1.example/",
+        post=post,
     )
     heard = hearing.hear(b"\x10\x00" * voice.RATE, "en-US")
     assert heard == voice.Heard(
@@ -153,7 +156,7 @@ def test_heard_on_the_machine_when_the_model_is_here_else_on_the_servers(
     )
     assert (
         asked[0]["url"]
-        == "https://r1.example/api/ai-agents/v1/speech/transcriptions?language=en-US"
+        == "https://run1.example/api/ai-agents/v1/speech/transcriptions?language=en-US"
     )
     assert asked[0]["headers"] == {
         "Authorization": "Bearer t0k",
@@ -614,14 +617,14 @@ def test_on_datalayer_what_is_said_is_heard_and_said_there_whatever_is_here(
     hearing = voice.Hearing(
         models_dir=tmp_path,
         token="t0k",
-        ai_agents_url="https://r1.example",
+        ai_agents_url="https://run1.example",
         post=post,
         on_datalayer=True,
     )
     speaker = voice.Speaker(
         models_dir=tmp_path,
         token="t0k",
-        ai_agents_url="https://r1.example",
+        ai_agents_url="https://run1.example",
         post=post,
         play=lambda pcm, rate: None,
         kokoro=StandInKokoro,
@@ -631,8 +634,8 @@ def test_on_datalayer_what_is_said_is_heard_and_said_there_whatever_is_here(
     assert hearing.hear(b"\x10\x00" * voice.RATE).where == "server"
     speaker.say("Hello there.")
     assert asked == [
-        "https://r1.example/api/ai-agents/v1/speech/transcriptions",
-        "https://r1.example/api/ai-agents/v1/speech/syntheses",
+        "https://run1.example/api/ai-agents/v1/speech/transcriptions",
+        "https://run1.example/api/ai-agents/v1/speech/syntheses",
     ]
     # Signed out, on Datalayer: one sentence that says why and how.
     signed_out = voice.Hearing(models_dir=tmp_path, token="", on_datalayer=True)

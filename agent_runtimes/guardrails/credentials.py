@@ -19,7 +19,7 @@ Two things are withheld, each as :data:`WITHHELD`:
   user secret;
 - **what looks like a credential**, by its shape (:data:`CREDENTIALS`): a
   private key, an AWS key, a GitHub or Slack token, an API key, a signed
-  token — the built-in check of every application.
+  token — the built-in check of every agent.
 
 :class:`CredentialsWithheldCapability` is given to every agent the runtime
 makes; :func:`redact` is what everything else said or kept goes through.
@@ -50,7 +50,7 @@ from pydantic_ai.exceptions import (
 from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
-    RetryPromptPart,
+    RetryFeedbackPart,
     SystemPromptPart,
     TextPart,
     ToolReturnPart,
@@ -84,7 +84,7 @@ _PRIVATE_KEY_BLOCK = re.compile(
 )
 
 #: The words of a variable's name that make it a secret: one of them as a
-#: part of the name (``EARTHDATA_TOKEN``, ``DATALAYER_APP_USER_SECRET_<UID>``)…
+#: part of the name (``EARTHDATA_TOKEN``, ``DATALAYER_AGENT_USER_SECRET_<UID>``)…
 _SECRET_WORDS = frozenset(
     {
         "KEY",
@@ -137,7 +137,7 @@ _NOT_THE_SECRET = frozenset(
 )
 
 #: Secrets whose names no word above gives away: LinkedIn's session cookie,
-#: pasted in Settings › LinkedIn (15 November 2026), is named after the cookie.
+#: pasted in Settings › LinkedIn, is named after the cookie.
 _SECRET_NAMES = frozenset({"LINKEDIN_LI_AT"})
 
 #: A value shorter than this is never withheld by its value: ``true``, a port,
@@ -320,7 +320,9 @@ def _redact_part(part: Any) -> None:
             ]
     elif isinstance(part, ToolReturnPart):
         part.content = redacted(part.content)
-    elif isinstance(part, RetryPromptPart):
+    elif isinstance(part, RetryFeedbackPart):
+        # What a retry tells the model of an answer it could not use; a tool
+        # asked again is its ToolReturnPart, redacted above.
         part.content = redacted(part.content)
 
 

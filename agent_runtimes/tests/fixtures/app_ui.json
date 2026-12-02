@@ -94,7 +94,7 @@
           "plugin": "chat"
         },
         {
-          "plugin": "pap-sign-in"
+          "plugin": "poppy-sign-in"
         }
       ]
     },
@@ -173,7 +173,7 @@
           "renderer": "a2ui"
         },
         {
-          "plugin": "pap-sign-in"
+          "plugin": "poppy-sign-in"
         },
         {
           "plugin": "page-layout"

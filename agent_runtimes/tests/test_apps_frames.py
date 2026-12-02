@@ -1,11 +1,11 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""An application's agent keeps to its organization's contexts.
+"""An agent's agent keeps to its organization's contexts.
 
 The organization's version of a catalogue Frame replaces the catalogue's,
 its own Frames are given beside them, both read from IAM with the caller's
-token; what cannot be read refuses the application, in a sentence.
+token; what cannot be read refuses the agent, in a sentence.
 """
 
 from typing import Any
@@ -14,8 +14,8 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from agent_runtimes.apps.agent import local_agent
-from agent_runtimes.apps.frames import (
+from agent_runtimes.agents.agent import local_agent
+from agent_runtimes.agents.frames import (
     NO_ORGANIZATION,
     FramesUnread,
     OrganizationFrames,
@@ -23,7 +23,7 @@ from agent_runtimes.apps.frames import (
     frames_left_out,
     read_organization_frames,
 )
-from agent_runtimes.apps.loading import AppNotRunnable, load_app
+from agent_runtimes.agents.loading import AgentNotRunnable, load_agent
 from agent_runtimes.routes.agents import CreateAgentRequest, create_agent
 from agent_runtimes.tests.test_agents_create_integration import (  # noqa: F401
     _DummyRequest,
@@ -48,12 +48,12 @@ OWN = {
 ACME = OrganizationFrames("01ORG", {"board-reporting": VERSION, "org-house-style": OWN})
 
 APP = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "board-pack",
     "name": "Board pack",
     "kind": "chat",
-    "agent": "writer-a2a",
-    "instructions": "Write short.",
+    "extends": "writer-a2a",
+    "system_prompt_append": "Write short.",
     "context": ["board-reporting", "org-house-style"],
 }
 
@@ -133,22 +133,22 @@ class TestWhatTheAgentIsTold:
         assert "Sign every answer Acme." in told
 
     def test_an_own_context_its_organization_does_not_have_is_refused(self):
-        with pytest.raises(AppNotRunnable, match="no context named 'org-gone'"):
+        with pytest.raises(AgentNotRunnable, match="no context named 'org-gone'"):
             frames_instructions(["org-gone"], ACME)
 
     def test_an_own_context_with_no_organization_is_refused(self):
-        with pytest.raises(AppNotRunnable, match="belongs to no organization"):
+        with pytest.raises(AgentNotRunnable, match="belongs to no organization"):
             frames_instructions(["org-house-style"], NO_ORGANIZATION)
 
 
 def test_the_loader_leaves_an_own_context_to_where_its_organization_is_known():
-    assert load_app(APP).context == ["board-reporting", "org-house-style"]
-    with pytest.raises(AppNotRunnable, match="no Frame named 'gone'"):
-        load_app({**APP, "context": ["gone"]})
+    assert load_agent(APP).context == ["board-reporting", "org-house-style"]
+    with pytest.raises(AgentNotRunnable, match="no Frame named 'gone'"):
+        load_agent({**APP, "context": ["gone"]})
 
 
 def test_the_local_agent_is_told_its_contexts_between_its_prompt_and_the_application_s():
-    app = load_app(APP)
+    app = load_agent(APP)
     agent = local_agent(app, ACME)
     written = "".join(
         part.instruction
@@ -158,7 +158,7 @@ def test_the_local_agent_is_told_its_contexts_between_its_prompt_and_the_applica
     assert written.startswith("You are a concise writing specialist")
     assert "## Frames" in written and "Sign every answer Acme." in written
     assert written.endswith("\n\nWrite short.")
-    with pytest.raises(AppNotRunnable, match="belongs to no organization"):
+    with pytest.raises(AgentNotRunnable, match="belongs to no organization"):
         local_agent(app)
 
 
@@ -172,8 +172,8 @@ async def test_the_runtime_gives_its_agent_the_organization_s_contexts(
     request = CreateAgentRequest(
         name="board-pack",
         agent_spec_id="writer-a2a",
-        app_spec=APP,
-        app_instance={"app_uid": "app-1", "organization_uid": "01ORG"},
+        agentspec=APP,
+        agentspec_instance={"agentspec_uid": "app-1", "organization_uid": "01ORG"},
     )
     await create_agent(request, http)
     told = str(creation_spy["pydantic_kwargs"]["instructions"])
@@ -193,8 +193,8 @@ async def test_the_runtime_refuses_it_when_its_organization_s_contexts_cannot_be
     request = CreateAgentRequest(
         name="board-pack",
         agent_spec_id="writer-a2a",
-        app_spec={**APP, "context": ["board-reporting"]},
-        app_instance={"app_uid": "app-1", "organization_uid": "01ORG"},
+        agentspec={**APP, "context": ["board-reporting"]},
+        agentspec_instance={"agentspec_uid": "app-1", "organization_uid": "01ORG"},
     )
     with pytest.raises(HTTPException) as refused:
         await create_agent(request, http)
@@ -204,14 +204,14 @@ async def test_the_runtime_refuses_it_when_its_organization_s_contexts_cannot_be
 
 
 class TestAgentAppsValidate:
-    """`agent apps validate --organization` checks an organization's own context."""
+    """`agent specs validate --organization` checks an organization's own context."""
 
     @staticmethod
     def _write(tmp_path) -> Any:
         import yaml
 
         path = tmp_path / "app.yaml"
-        path.write_text(yaml.safe_dump({**APP, "agent": "cog-crawler:0.0.1"}))
+        path.write_text(yaml.safe_dump({**APP, "extends": "crawler:0.0.1"}))
         return path
 
     @staticmethod
@@ -233,7 +233,7 @@ class TestAgentAppsValidate:
     def test_with_no_organization_an_own_context_is_not_ready(self, tmp_path):
         from typer.testing import CliRunner
 
-        from agent_runtimes.commands.apps import app
+        from agent_runtimes.commands.agentspecs import app
 
         result = CliRunner().invoke(app, ["validate", str(self._write(tmp_path))])
         assert result.exit_code == 1
@@ -242,7 +242,7 @@ class TestAgentAppsValidate:
     def test_it_is_checked_against_the_organization_s(self, tmp_path, monkeypatch):
         from typer.testing import CliRunner
 
-        from agent_runtimes.commands.apps import app
+        from agent_runtimes.commands.agentspecs import app
 
         path = str(self._write(tmp_path))
         self._signed_in(monkeypatch, ACME.versions)
@@ -261,7 +261,7 @@ class TestAgentAppsValidate:
         from typer.testing import CliRunner
 
         from agent_runtimes.agent import launch
-        from agent_runtimes.commands.apps import app
+        from agent_runtimes.commands.agentspecs import app
 
         def signed_out():
             raise launch.NotSignedIn("No Datalayer credentials were found.")
@@ -275,7 +275,7 @@ class TestAgentAppsValidate:
 
 
 class TestADisabledContext:
-    """An organization's owners disable a context: its applications run without it."""
+    """An organization's owners disable a context: its agents run without it."""
 
     DISABLED = {
         "board-reporting": {
@@ -310,12 +310,12 @@ class TestADisabledContext:
 
     def test_it_runs_without_it_keeping_the_rest(self, monkeypatch, caplog):
         read = self._read(monkeypatch, self.ANSWER)
-        with caplog.at_level("WARNING", logger="agent_runtimes.apps.frames"):
+        with caplog.at_level("WARNING", logger="agent_runtimes.agents.frames"):
             told = frames_instructions(["board-reporting", "org-house-style"], read)
         assert "Sign every answer Acme." in told
         assert "Say the quarter of every figure." not in told
         assert "Board Reporting" not in told
-        assert "'board-reporting': the application runs without it" in caplog.text
+        assert "'board-reporting': the agent runs without it" in caplog.text
 
     def test_a_reference_with_its_version_is_left_out_too(self, monkeypatch):
         read = self._read(monkeypatch, self.ANSWER)
@@ -348,7 +348,7 @@ class TestADisabledContext:
         assert "Sales Pipeline" in told
         assert frames_left_out(["sales-pipeline"], read) == [
             "Its organization disabled the context 'datalayer', which "
-            "'sales-pipeline' builds on: the application runs without what "
+            "'sales-pipeline' builds on: the agent runs without what "
             "that one brings."
         ]
 
@@ -366,12 +366,12 @@ class TestADisabledContext:
 
     def test_one_it_does_not_have_is_still_refused(self, monkeypatch):
         read = self._read(monkeypatch, self.ANSWER)
-        with pytest.raises(AppNotRunnable, match="no context named 'org-gone'"):
+        with pytest.raises(AgentNotRunnable, match="no context named 'org-gone'"):
             frames_instructions(["board-reporting", "org-gone"], read)
 
     def test_its_agent_is_made_without_it(self, monkeypatch):
         read = self._read(monkeypatch, self.ANSWER)
-        agent = local_agent(load_app(APP), read)
+        agent = local_agent(load_agent(APP), read)
         written = "".join(
             part.instruction
             for part in agent._instructions
@@ -381,16 +381,16 @@ class TestADisabledContext:
         assert "Say the quarter of every figure." not in written
 
     def test_the_required_frame_guard_passes_and_the_record_says_it(self, monkeypatch):
-        from agent_runtimes.apps.guards import AppChecks
+        from agent_runtimes.agents.guards import AgentChecks
 
         read = self._read(monkeypatch, self.ANSWER)
-        spec = load_app(
+        spec = load_agent(
             {
                 **APP,
                 "checks": {"guards": ["required-frame-guard"]},
             }
         )
-        verdicts = AppChecks.of(spec).preflight({"organization": read})
+        verdicts = AgentChecks.of(spec).preflight({"organization": read})
         assert all(verdict.action == "proceed" for verdict in verdicts)
         said = [v for v in verdicts if "disabled the context" in v.sentence]
         assert len(said) == 1
@@ -400,12 +400,12 @@ class TestADisabledContext:
 
     @pytest.mark.asyncio
     async def test_each_session_keeps_it_in_its_record(self, monkeypatch):
-        from agent_runtimes.apps.guards import AppChecks, AppChecksCapability
+        from agent_runtimes.agents.guards import AgentChecks, AgentChecksCapability
 
         read = self._read(monkeypatch, self.ANSWER)
         recorded: list = []
-        capability = AppChecksCapability(
-            checks=AppChecks.of(load_app(APP)),
+        capability = AgentChecksCapability(
+            checks=AgentChecks.of(load_agent(APP)),
             record=lambda stage, verdict: recorded.append((stage, verdict)),
             organization=read,
         )
@@ -414,9 +414,9 @@ class TestADisabledContext:
         assert "disabled the context" in recorded[0][1].sentence
 
     def test_no_session_says_anything_when_nothing_is_disabled(self):
-        from agent_runtimes.apps.guards import AppChecks
+        from agent_runtimes.agents.guards import AgentChecks
 
-        verdicts = AppChecks.of(load_app(APP)).preflight({"organization": ACME})
+        verdicts = AgentChecks.of(load_agent(APP)).preflight({"organization": ACME})
         assert not [v for v in verdicts if "disabled the context" in v.sentence]
 
     @pytest.mark.asyncio
@@ -431,8 +431,8 @@ class TestADisabledContext:
         request = CreateAgentRequest(
             name="board-pack",
             agent_spec_id="writer-a2a",
-            app_spec=APP,
-            app_instance={"app_uid": "app-1", "organization_uid": "01ORG"},
+            agentspec=APP,
+            agentspec_instance={"agentspec_uid": "app-1", "organization_uid": "01ORG"},
         )
         await create_agent(request, http)
         told = str(creation_spy["pydantic_kwargs"]["instructions"])
@@ -451,8 +451,8 @@ class TestADisabledContext:
         request = CreateAgentRequest(
             name="board-pack",
             agent_spec_id="writer-a2a",
-            app_spec=APP,
-            app_instance={"app_uid": "app-1", "organization_uid": "01ORG"},
+            agentspec=APP,
+            agentspec_instance={"agentspec_uid": "app-1", "organization_uid": "01ORG"},
         )
         with pytest.raises(HTTPException) as refused:
             await create_agent(request, http)
@@ -466,10 +466,10 @@ class TestADisabledContext:
         from typer.testing import CliRunner
 
         from agent_runtimes.agent import launch
-        from agent_runtimes.commands.apps import app
+        from agent_runtimes.commands.agentspecs import app
 
         path = tmp_path / "app.yaml"
-        path.write_text(yaml.safe_dump({**APP, "agent": "cog-crawler:0.0.1"}))
+        path.write_text(yaml.safe_dump({**APP, "extends": "crawler:0.0.1"}))
         client = SimpleNamespace(urls=SimpleNamespace(iam_url="https://iam.test"))
         monkeypatch.setattr(launch, "make_client", lambda: (client, "t"))
 

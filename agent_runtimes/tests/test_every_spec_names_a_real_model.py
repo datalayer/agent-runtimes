@@ -3,17 +3,8 @@
 
 """Every model a spec names is one that can be built.
 
-Found on prod1 on 2026-09-12 by delegating to a team. The root failed:
-
-    the agentspec 'team:analyze-support-tickets/supervisor' could not be
-    served on its worker's runtime: Agent bootstrap failed (500):
-    Unknown model: openai-gpt-4-1. Did you mean 'openai:gpt-4.1'?
-
-Forty-three of the forty-seven model references across the team catalogue
-were written without the provider separator — `openai-gpt-4-1` rather than
-`openai:gpt-4.1` — so **no team naming one could be run at all**. The
-agentspec catalogue had none of it, which is why nothing else had noticed:
-teams are the only specs whose models were never exercised.
+A model reference is written with the provider separator —
+`openai:gpt-4.1`, not `openai-gpt-4-1` — or no team naming it can run.
 
 Nothing catches this before a runtime is launched, and by then a sandbox has
 been bought and a person is watching a failure. A model id is a string in

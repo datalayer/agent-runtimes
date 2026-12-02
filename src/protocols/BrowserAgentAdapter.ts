@@ -33,7 +33,7 @@ import type { ProtocolAdapterConfig } from '../types/protocol';
 import type { ChatMessage } from '../types/messages';
 import { createAssistantMessage, generateMessageId } from '../types/messages';
 import type { FrontendToolDefinition } from '../types/tools';
-import type { AppModeEffect } from '../types/agentspecs';
+import type { AgentModeEffect } from '../types/agentspecs';
 import type { AgentStreamSubagentPayload } from '../types/stream';
 import { BaseProtocolAdapter } from './BaseProtocolAdapter';
 import type { TeamContextSharing } from '../types/teams';
@@ -83,14 +83,14 @@ export interface BrowserAgentAdapterConfig
   onSubagentEvent?: (event: AgentStreamSubagentPayload) => void;
   /**
    * What the modes a run is sent in (`forwardedProps.agent.modes`)
-   * tell it, and the model it runs on: an application's, by agentspecs'
+   * tell it, and the model it runs on: an agent's, by agentspecs'
    * rules. Unsaid for an agent with no modes, which refuses a run sent in
    * some.
    */
   modeEffect?: (
     chosen: Record<string, string>,
     profile?: string,
-  ) => AppModeEffect;
+  ) => AgentModeEffect;
 }
 
 /** The text of a chat message, whatever shape it arrived in. */
@@ -225,12 +225,12 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
    *
    * Refused, in a sentence, rather than run without them: modes or a profile
    * sent to an agent that has none, modes or a profile that are not the
-   * application's, and a model chosen for an agent whose model is the host's
+   * agent's, and a model chosen for an agent whose model is the host's
    * own.
    */
   private runModes(
     forwardedProps?: Record<string, unknown>,
-  ): AppModeEffect | undefined {
+  ): AgentModeEffect | undefined {
     const agentProps = forwardedProps?.agent as
       { modes?: Record<string, string>; profile?: string } | undefined;
     const chosen = agentProps?.modes ?? {};
@@ -419,10 +419,8 @@ export class BrowserAgentAdapter extends BaseProtocolAdapter {
              * Whatever the provider counted, summed when it did not total.
              *
              * The SDK's `totalUsage` fields are all optional, and a
-             * provider that reports the parts but not the sum used to leave
-             * `totalTokens` undefined — which is the one field the chat's
-             * local accounting keys on, so the usage bar read 0 for turns
-             * that were counted perfectly well.
+             * provider may report the parts but not the sum: `totalTokens`
+             * is the one field the chat's local accounting keys on.
              */
             const counted = part.totalUsage;
             const promptTokens = counted?.inputTokens ?? 0;

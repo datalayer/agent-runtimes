@@ -28,7 +28,7 @@ from agent_runtimes.mcp.lifecycle import get_mcp_lifecycle_manager
 
 logger = logging.getLogger(__name__)
 
-# Re-export constants for backward compatibility
+# How long an MCP server is given to start, to answer its handshake, and how often it is tried.
 MCP_SERVER_STARTUP_TIMEOUT = 300  # 5 minutes
 MCP_SERVER_HANDSHAKE_TIMEOUT = 180
 MCP_SERVER_MAX_ATTEMPTS = 3

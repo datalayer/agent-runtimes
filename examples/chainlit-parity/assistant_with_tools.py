@@ -9,8 +9,8 @@ calculator — streams each answer, runs a tool in a ``tool`` step when the
 model asks for one, and loops until the model stops asking, keeping the
 history in the user session.
 
-Here: each tool is an ``@app.tool``, declared in the Appspec, its parameters
-from its typed arguments, and **decided by the application's rules** on
+Here: each tool is an ``@app.tool``, declared in the agent spec, its parameters
+from its typed arguments, and **decided by the agent's rules** on
 every call (both only read); the agent loops, streams and keeps the history
 itself, and each call is a ``tool`` step of the conversation — in this
 process as on a runtime — and an entry of the record. Nothing of
@@ -20,16 +20,16 @@ Chainlit's loop is the developer's to write.
 import json
 from typing import Literal, Optional
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 AGENT = "blank:0.0.1"
 
-app = Application(
+app = Agent(
     id="assistant-with-tools",
     name="Assistant with Tools",
-    agent=AGENT,
+    extends=AGENT,
     description="A helpful assistant with a weather and a calculator.",
-    instructions="You are a helpful assistant. Use your tools for the weather and for arithmetic.",
+    system_prompt_append="You are a helpful assistant. Use your tools for the weather and for arithmetic.",
     # Its interface (R8): the conversation.
     ui=[{"plugin": "chat"}],
 )

@@ -6,10 +6,9 @@
 /**
  * A page tool always answers: what its handler returned, or why it failed.
  *
- * A handler that threw used to leave its call without a result, so the run
- * never went on and the runtime could not count the failure (its guard ends
- * a turn whose page tool failed twice). It now answers a failed result, the
- * tool and what failed in a sentence.
+ * A handler that throws answers a failed result, the tool and what failed in
+ * a sentence, so the run goes on and the runtime counts the failure (its
+ * guard ends a turn whose page tool failed twice).
  *
  * @module chat/base/__tests__/pageTool
  */

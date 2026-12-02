@@ -43,22 +43,30 @@ from agent_runtimes.agentcore.session_ids import (
     session_uid_to_agentcore,
 )
 from agent_runtimes.agentcore.settings import AGENT_ID, agentcore_settings
-from agent_runtimes.apps import plugins, sessions
-from agent_runtimes.apps.agent import app_capabilities
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.record import AppRecorder, keep_agent_recorder
+from agent_runtimes.agents import plugins, sessions
+from agent_runtimes.agents.agent import app_capabilities
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.record import AgentRecorder, keep_agent_recorder
 from agent_runtimes.routes import agents
 from agent_runtimes.routes.agui import register_agui_agent, unregister_agui_agent
+from agent_runtimes.sessions import (
+    MemoryConversationStore,
+    forget_sessions,
+    new_sessions,
+)
+from agent_runtimes.utils.ulid import new_ulid
 
-UID = "session-0001"
+UID = new_ulid()
+#: Another session: not the invocation's.
+OTHER = new_ulid()
 SID = session_uid_to_agentcore(UID)
 
 ASSISTANT: Dict[str, Any] = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "notes-assistant",
     "name": "Notes Assistant",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "record": {"keep_for": "30_days", "include": ["conversations", "outputs"]},
 }
 
@@ -133,6 +141,7 @@ def _fresh() -> Iterator[None]:
     unregister_agui_agent(AGENT_ID)
     agents._agentspecs.pop(AGENT_ID, None)
     keep_agent_recorder(AGENT_ID, None)
+    forget_sessions(AGENT_ID)
     sessions.forget_sessions()
     contract.forget_held()
     LIVENESS.reset()
@@ -175,9 +184,7 @@ def run_input(text: str, thread: str = UID) -> Dict[str, Any]:
 # --- The padding rule ------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "uid", ["abcd1234", UID, "a" * 25, "a" * 33, "x_Y-9" * 25 + "abc"]
-)
+@pytest.mark.parametrize("uid", [UID, OTHER])
 def test_a_session_uid_goes_to_agentcore_and_back_whole(uid: str) -> None:
     sid = session_uid_to_agentcore(uid)
     assert AGENTCORE_MIN <= len(sid) <= AGENTCORE_MAX
@@ -185,11 +192,13 @@ def test_a_session_uid_goes_to_agentcore_and_back_whole(uid: str) -> None:
     assert agentcore_to_session_uid(sid) == uid
 
 
-def test_the_shortest_uid_is_exactly_agentcores_shortest_id() -> None:
-    assert len(session_uid_to_agentcore("abcd1234")) == AGENTCORE_MIN
+def test_every_session_id_is_51_characters() -> None:
+    assert len(session_uid_to_agentcore(UID)) == len(PADDING) + 26 == 51
 
 
-@pytest.mark.parametrize("uid", ["", "short", "has space x", "a" * 129, "dots.are.not"])
+@pytest.mark.parametrize(
+    "uid", ["", "short", "session-0001", "has space x", "a" * 129, "dots.are.not"]
+)
 def test_what_is_not_a_session_uid_is_refused(uid: str) -> None:
     with pytest.raises(ValueError, match="is not a session uid"):
         session_uid_to_agentcore(uid)
@@ -341,7 +350,7 @@ def test_a_sessions_prompts_carry_its_earlier_turns(
     client: TestClient, model: Said
 ) -> None:
     # A {"prompt"} caller sends only its new message: the session's earlier
-    # turns, kept in this process, go before it (10 November 2026).
+    # turns, kept in this process, go before it.
     first = client.post(
         "/invocations",
         headers={SESSION_HEADER: SID},
@@ -373,7 +382,7 @@ def test_a_streamed_prompt_is_remembered_too_and_sessions_stay_apart(
 
     alone = client.post(
         "/invocations",
-        headers={SESSION_HEADER: session_uid_to_agentcore("session-0002")},
+        headers={SESSION_HEADER: session_uid_to_agentcore(OTHER)},
         json={"prompt": "Fresh"},
     )
     assert alone.json()["response"] == "Heard 1: Fresh"
@@ -395,8 +404,7 @@ def test_a_prompt_after_ag_ui_runs_carries_their_conversation(
     client: TestClient, model: Said
 ) -> None:
     # The Studio's turns (AG-UI, through ai-agents), then a `agent` prompt on the
-    # same session: the prompt goes after the conversation the last run had
-    # (the drill's step 2, 10 November 2026).
+    # same session: the prompt goes after the conversation the last run had.
     events_of(
         client.post(
             "/invocations",
@@ -424,17 +432,17 @@ def test_a_run_naming_another_thread_is_refused_in_a_sentence(
     refused = client.post(
         "/invocations",
         headers={SESSION_HEADER: SID},
-        json=run_input("Hi", "session-0002"),
+        json=run_input("Hi", OTHER),
     )
     assert refused.status_code == 400
     assert refused.json()["detail"] == (
-        f"The run names thread session-0002, but the invocation is session {UID} "
+        f"The run names thread {OTHER}, but the invocation is session {UID} "
         f"({SESSION_HEADER}): one session per invocation."
     )
     other = client.post(
         "/invocations",
         headers={SESSION_HEADER: SID},
-        json={"prompt": "Hi", "session_id": "session-0002"},
+        json={"prompt": "Hi", "session_id": OTHER},
     )
     assert other.status_code == 400
     assert model.prompts == []
@@ -492,19 +500,19 @@ def test_the_websocket_runs_the_same_turn(client: TestClient, model: Said) -> No
             "status": "success",
             "session_id": UID,
         }
-        socket.send_text(json.dumps({"prompt": "Again", "session_id": "session-0002"}))
+        socket.send_text(json.dumps({"prompt": "Again", "session_id": OTHER}))
         refused = json.loads(socket.receive_text())
         assert refused["status"] == "error"
         assert "one session per invocation" in refused["error"]
 
 
-# --- A session unknown to the process, resumed from its record ------------------
+# --- A session unknown to the process, resumed from its store -------------------
 
 
 @pytest.fixture()
 def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Said]:
     """
-    An agent running an application whose record is the test's file store.
+    An agent running an agent whose sessions are kept in memory, as a cloud runtime's.
 
     Yields
     ------
@@ -513,17 +521,23 @@ def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Said]:
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(plugins, "PLATFORM", PluginPlatform())
-    app = load_app(ASSISTANT)
+    app = load_agent(ASSISTANT)
     plugins.register_app(app)
-    instance = {"app_uid": "app-1"}
-    recorder = AppRecorder(app=app, app_uid="app-1")
+    instance = {"agentspec_uid": "app-1"}
+    recorder = AgentRecorder(app=app, agentspec_uid="app-1")
+    kept = new_sessions(AGENT_ID, app.id, store=MemoryConversationStore())
     said = Said()
     agent = Agent(
         FunctionModel(said, stream_function=said.stream),
-        capabilities=app_capabilities(app, recorder=recorder, agent_id=AGENT_ID),
+        capabilities=app_capabilities(
+            app, recorder=recorder, agent_id=AGENT_ID, given=[kept]
+        ),
     )
     _register(agent)
-    agents._agentspecs[AGENT_ID] = {"app_spec": ASSISTANT, "app_instance": instance}
+    agents._agentspecs[AGENT_ID] = {
+        "agentspec": ASSISTANT,
+        "agentspec_instance": instance,
+    }
     keep_agent_recorder(AGENT_ID, recorder)
     yield said
 
@@ -531,15 +545,16 @@ def recorded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Said]:
 def test_a_session_unknown_here_is_resumed_from_its_record(
     client: TestClient, recorded: Said
 ) -> None:
-    uid = "session-resume-0001"
+    from agent_runtimes.sessions import sessions_of
+
+    uid = new_ulid()
     sid = session_uid_to_agentcore(uid)
-    first = client.post(
-        "/invocations", headers={SESSION_HEADER: sid}, json={"prompt": "Remember"}
-    )
-    assert first.json() == {"response": "Heard 1: Remember", "status": "success"}
-    # Another microVM: nothing held, the record alone knows the session.
-    contract.forget_held()
-    sessions.forget_sessions()
+    # Kept by the agent's sessions, never held by this process.
+    kept = sessions_of(AGENT_ID)
+    assert kept is not None
+    asyncio.run(kept.open(scope="ada", session_uid=uid))
+    asyncio.run(kept.run(uid, "Remember"))
+    assert recorded.prompts[-1] == ["Remember"]
     second = client.post(
         "/invocations", headers={SESSION_HEADER: sid}, json={"prompt": "Again"}
     )
@@ -567,17 +582,12 @@ def test_each_invocation_is_recorded_with_its_wall_time(
 ) -> None:
     """The run's end in the record carries its invocation: what the usage sums
     as invocation hours, measured from the invocation's arrival to the run's end."""
-    from agent_runtimes.apps.record import agent_recorder
+    from agent_runtimes.agents.record import agent_recorder
 
     recorder = agent_recorder(AGENT_ID)
     assert recorder is not None
-    bodies: List[Dict[str, Any]] = []
-
-    async def kept(body: Dict[str, Any]) -> None:
-        bodies.append(body)
-
-    recorder.send = kept
-    sid = session_uid_to_agentcore("session-invoked-0001")
+    invoked = new_ulid()
+    sid = session_uid_to_agentcore(invoked)
     before = time.time()
     for prompt in ("One", "Two"):
         answer = client.post(
@@ -588,15 +598,10 @@ def test_each_invocation_is_recorded_with_its_wall_time(
     streamed = client.post(
         "/invocations",
         headers={SESSION_HEADER: sid},
-        json=run_input("Three", "session-invoked-0001"),
+        json=run_input("Three", invoked),
     )
     assert streamed.status_code == 200
-    ends = [
-        entry["payload"]
-        for body in bodies
-        for entry in body["entries"]
-        if entry["kind"] == "output"
-    ]
+    ends = [entry["payload"] for entry in recorder.entries if entry["kind"] == "output"]
     assert len(ends) == 3
     for end in ends:
         invocation = end["invocation"]
@@ -612,7 +617,7 @@ def test_each_invocation_is_recorded_with_its_wall_time(
 
 
 def test_a_first_session_is_run_as_it_comes(client: TestClient, recorded: Said) -> None:
-    sid = session_uid_to_agentcore("session-new-0001")
+    sid = session_uid_to_agentcore(new_ulid())
     answer = client.post(
         "/invocations", headers={SESSION_HEADER: sid}, json={"prompt": "Hi"}
     )

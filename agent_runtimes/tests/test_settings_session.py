@@ -3,10 +3,10 @@
 
 """LinkedIn's session pasted in Settings, written as the server's on the runtime.
 
-The user, 15 November 2026: LinkedIn's reCAPTCHA loops forever on the sign-in
-made from the runtime's browser (an AWS address); "Keep it in Vault per person —
-paste once in Settings › LinkedIn; stored encrypted in your Vault secrets and
-handed to each new Marketer runtime automatically." The interactive sign-in
+LinkedIn's reCAPTCHA loops forever on the sign-in made from the runtime's
+browser (an AWS address), so the session is kept in the person's Vault: pasted
+once in Settings › LinkedIn, stored encrypted in their Vault secrets and handed
+to each new Marketer runtime. The interactive sign-in
 stays beside it. Every value here is a fake: never a real session.
 """
 
@@ -55,7 +55,7 @@ def fresh(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sessions, "_TRIED", set())
     monkeypatch.setattr(sessions, "_SIGNED_OUT", set())
     monkeypatch.setattr(sessions, "_HELD", {})
-    monkeypatch.delenv("AGENT_RUNTIMES_VISITORS", raising=False)
+    monkeypatch.delenv("AGENT_RUNTIMES_ANONYMOUS_SHARED", raising=False)
     monkeypatch.delenv(sessions.LINKEDIN.settings_secret, raising=False)
 
 
@@ -212,7 +212,7 @@ class _Answer:
         return b""
 
 
-#: What LinkedIn answered a fake li_at, 15 November 2026: the feed again, the session deleted.
+#: What LinkedIn answers a fake li_at: the feed again, the session deleted.
 DELETED = (
     "li_at=delete me; Version=1; Path=/; Domain=.www.linkedin.com; "
     "Expires=Thu, 01-Jan-1970 00:00:00 GMT; Max-Age=0; Secure; SameSite=None; HttpOnly",
@@ -272,7 +272,7 @@ def test_a_value_that_is_no_cookie_is_refused_without_asking() -> None:
 @pytest.fixture
 def alpine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setenv(
-        "AGENT_RUNTIMES_JUPYTER_SANDBOX", "http://127.0.0.1:2300/jupyter?token=t"
+        "AGENT_RUNTIMES_JUPYTER_SANDBOX", "http://127.0.0.1:2300/jupyter"
     )
     monkeypatch.setenv("USER_DATA_DIR", str(tmp_path / "local" / "profile"))
     monkeypatch.setattr(sessions, "on_musl", lambda: True)
@@ -376,12 +376,14 @@ def test_sign_out_forgets_the_runtimes_copy_alone(
     assert sessions.settings_cookie(sessions.LINKEDIN) == ""
 
 
-def test_a_visitors_runtime_is_never_given_it(
+def test_an_anonymous_shared_runtime_is_never_given_it(
     alpine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls, _, _ = alpine
     monkeypatch.setenv("LINKEDIN_LI_AT", FAKE)
-    monkeypatch.setattr("agent_runtimes.apps.visitors.visitors_runtime", lambda: True)
+    monkeypatch.setattr(
+        "agent_runtimes.agents.anonymous_shared.anonymous_shared_runtime", lambda: True
+    )
     assert asyncio.run(sessions.seed(sessions.LINKEDIN)) == ""
     assert calls == []
 
@@ -421,7 +423,7 @@ def test_the_catalogue_gives_it_when_there_never_requires_it() -> None:
 def test_a_deployment_is_never_given_it() -> None:
     declared = declared_secrets(
         {"id": "a", "mcp_servers": ["linkedin"]},
-        app_instance={"deployment_uid": "01DEPLOYMENT"},
+        agentspec_instance={"deployment_uid": "01DEPLOYMENT"},
     )
     assert "LINKEDIN_LI_AT" not in declared.runtime
 

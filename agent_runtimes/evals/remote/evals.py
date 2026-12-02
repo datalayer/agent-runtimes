@@ -49,7 +49,6 @@ def merge_dicts(*parts: dict[str, Any]) -> dict[str, Any]:
 
 def make_client(
     token: Optional[str] = None,
-    api_key: Optional[str] = None,
     *,
     iam_url: Optional[str] = None,
     runtimes_url: Optional[str] = None,
@@ -66,7 +65,7 @@ def make_client(
         runtimes_url=runtimes_url or None,
         ai_agents_url=ai_agents_url or None,
     )
-    return AgentClient(urls=urls, api_key=(token or api_key))
+    return AgentClient(urls=urls, api_key=token)
 
 
 def load_evalset_spec(

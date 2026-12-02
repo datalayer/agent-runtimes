@@ -78,20 +78,20 @@ export async function createRuntime(
     );
   }
   /*
-   * An application's launch carries its Appspec, as
+   * An agent's launch carries its Agentspec, as
    * `RuntimesClient.create` does in Python: the Operator hands it to the
    * companion, which gives the runtime the secrets its connections declare
    * before its agent is made. Refused here, before any request, as the
    * Operator would refuse it (422).
    */
-  if (options.deploymentUid && !options.appUid) {
+  if (options.deploymentUid && !options.agentspecUid) {
     throw new Error(
-      `Deployment ${options.deploymentUid} is named without its application: give appUid.`,
+      `Deployment ${options.deploymentUid} is named without its agent: give agentspecUid.`,
     );
   }
-  if (options.appUid && !options.appSpec) {
+  if (options.agentspecUid && !options.agentspec) {
     throw new Error(
-      `Application ${options.appUid} is launched without its Appspec: give appSpec, ` +
+      `Agent ${options.agentspecUid} is launched without its Agentspec: give agentspec, ` +
         'so its runtime is given the secrets its connections declare.',
     );
   }
@@ -123,8 +123,8 @@ export async function createRuntime(
   if (options.snapshot) {
     body['from'] = options.snapshot;
   }
-  if (options.appUid) {
-    body['app_uid'] = options.appUid;
+  if (options.agentspecUid) {
+    body['agentspec_uid'] = options.agentspecUid;
   }
   if (options.deploymentUid) {
     body['deployment_uid'] = options.deploymentUid;
@@ -135,8 +135,8 @@ export async function createRuntime(
     // reaches Kagent only when its launch says so.
     body['runtime_engine'] = options.runtimeEngine;
   }
-  if (options.appSpec) {
-    body['app_spec'] = options.appSpec;
+  if (options.agentspec) {
+    body['agentspec'] = options.agentspec;
   }
   const data = await requestDatalayerAPI<{
     success: boolean;

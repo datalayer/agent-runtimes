@@ -58,7 +58,7 @@ EVALSET: dict[str, Any] = {
     ],
     "report_evaluators": [],
     "tags": ["reference"],
-    "metadata": {"agentspec_ids": ["worker-data-analyst", "text-normalizer"]},
+    "metadata": {"agentspec_ids": ["data-analyst", "text-normalizer"]},
     "cases": [
         {
             "id": f"case-{index}",
@@ -173,13 +173,13 @@ def _run(
     }
 
 
-EXPERIMENTS = [_experiment(1, "worker-data-analyst"), _experiment(2, "text-normalizer")]
+EXPERIMENTS = [_experiment(1, "data-analyst"), _experiment(2, "text-normalizer")]
 RUNS: dict[str, list[dict[str, Any]]] = {
     # Newest first, the way the store lists them.
     "experiment-1": [
-        _run(1, 3, [True, True, False, True, True, True], "worker-data-analyst"),
-        _run(1, 2, [True, True, False, False, True, True], "worker-data-analyst"),
-        _run(1, 1, [True, True, False, False, True, False], "worker-data-analyst"),
+        _run(1, 3, [True, True, False, True, True, True], "data-analyst"),
+        _run(1, 2, [True, True, False, False, True, True], "data-analyst"),
+        _run(1, 1, [True, True, False, False, True, False], "data-analyst"),
     ],
     "experiment-2": [
         _run(2, 2, [True, False, False, False, True, False], "text-normalizer"),
@@ -208,12 +208,8 @@ class FakeStoreClient:
 
 
 def test_the_latest_run_is_the_newest_one_and_drift_points_the_right_way():
-    """The service answers runs newest first, and so does this fixture.
-
-    This used to take the last rate as the latest and the first slice as the
-    baseline, which is the opposite way round: a benchmark that improved
-    reported its oldest rate and a negative drift. Only an experiment with more
-    than one run has a drift to be wrong about, which is why it survived.
+    """The service answers runs newest first, and so does this fixture: the
+    first rate is the latest, the last slice the baseline.
     """
     newest_first = [
         {"metrics": {"pass_rate": 0.9}},

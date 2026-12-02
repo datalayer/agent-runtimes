@@ -64,7 +64,7 @@ async def _checkpoint_or_404(
     return checkpoint
 
 
-@router.get("/agents/{agent_id}/checkpoints")
+@router.get("/runtime-agents/{agent_id}/checkpoints")
 async def list_conversation_checkpoints(agent_id: str) -> dict[str, Any]:
     """The agent's checkpoint configuration and its checkpoints, newest first.
 
@@ -88,7 +88,9 @@ async def list_conversation_checkpoints(agent_id: str) -> dict[str, Any]:
     }
 
 
-@router.post("/agents/{agent_id}/checkpoints", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/runtime-agents/{agent_id}/checkpoints", status_code=status.HTTP_201_CREATED
+)
 async def save_conversation_checkpoint(
     agent_id: str, body: SaveCheckpointRequest
 ) -> dict[str, Any]:
@@ -107,7 +109,7 @@ async def save_conversation_checkpoint(
     return _summary(checkpoint)
 
 
-@router.get("/agents/{agent_id}/checkpoints/{checkpoint_id}")
+@router.get("/runtime-agents/{agent_id}/checkpoints/{checkpoint_id}")
 async def get_conversation_checkpoint(
     agent_id: str, checkpoint_id: str
 ) -> dict[str, Any]:
@@ -118,7 +120,7 @@ async def get_conversation_checkpoint(
     return {**_summary(checkpoint), "messages": checkpoint.messages}
 
 
-@router.post("/agents/{agent_id}/checkpoints/{checkpoint_id}/rewind")
+@router.post("/runtime-agents/{agent_id}/checkpoints/{checkpoint_id}/rewind")
 async def rewind_conversation_to_checkpoint(
     agent_id: str, checkpoint_id: str
 ) -> dict[str, Any]:
@@ -135,7 +137,7 @@ async def rewind_conversation_to_checkpoint(
     }
 
 
-@router.delete("/agents/{agent_id}/checkpoints/{checkpoint_id}")
+@router.delete("/runtime-agents/{agent_id}/checkpoints/{checkpoint_id}")
 async def delete_conversation_checkpoint(
     agent_id: str, checkpoint_id: str
 ) -> dict[str, Any]:

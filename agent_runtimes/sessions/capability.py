@@ -1,0 +1,688 @@
+# Copyright (c) 2025-2026 Datalayer, Inc.
+# Distributed under the terms of the Modified BSD License.
+
+"""Sessions as a Pydantic AI capability on one `Agent`.
+
+``Agent(capabilities=[SessionsCapability(agent_uid=..., store=...)])`` gives
+an agent its sessions: each is a Pydantic AI `Conversation` kept in the
+capability's `ConversationStore` under the session's ULID, with the
+session's details — its locality, scope (who it belongs to), title, state,
+turns, when it opened and was last active — on the conversation's record.
+
+Running a session is one call::
+
+    sessions = SessionsCapability(agent_uid=agent_uid, store=FileConversationStore(folder))
+    agent = Agent("openai:gpt-4o", capabilities=[sessions])
+    opened = await sessions.open(scope="ada")
+    result = await sessions.run(opened.address, "Hello")
+
+or two: ``agent.run(prompt, conversation=await sessions.conversation(address))``,
+and the capability saves the run's conversation as the run ends
+(`after_run`). A caller that saves itself — `run` here, the AG-UI transport
+whose adapter holds the history — says so (`saving_elsewhere`), and the hook
+leaves it to them.
+
+A save that lost a race, or a session opened twice, is Pydantic AI's
+`ConversationConflict`, surfaced as a `SessionsRefused` (409) in a sentence.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import contextvars
+from dataclasses import KW_ONLY, dataclass, field
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence
+
+from pydantic import TypeAdapter
+from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.conversation import Conversation
+from pydantic_ai.conversation_store import (
+    ConversationConflict,
+    ConversationRecord,
+    ConversationStore,
+)
+from pydantic_ai.exceptions import UserError
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelMessagesTypeAdapter,
+    ModelRequest,
+    UserPromptPart,
+)
+from pydantic_ai.usage import RunUsage
+
+from agent_runtimes.sessions.addresses import (
+    CLOUD,
+    LOCAL,
+    LOCALITIES,
+    Address,
+    NotAnAddress,
+    address_of,
+    new_session_uid,
+    parse_address,
+    ulid_of,
+)
+from agent_runtimes.sessions.stores import MemoryConversationStore, now_iso
+
+_USAGE = TypeAdapter(RunUsage)
+
+#: A session's states: ``open`` (a turn may run) or ``paused`` (nothing runs
+#: until it is resumed). An ended session is deleted: it has no state.
+STATES = ("open", "paused")
+
+#: A title is at most this long.
+TITLE_LIMIT = 200
+
+#: Set by a caller that saves the run's conversation itself.
+_SAVING_ELSEWHERE: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "agent_runtimes_sessions_saving_elsewhere", default=False
+)
+
+
+@contextlib.contextmanager
+def saving_elsewhere() -> Iterator[None]:
+    """Inside, the capability's `after_run` saves nothing: the caller does."""
+    token = _SAVING_ELSEWHERE.set(True)
+    try:
+        yield
+    finally:
+        _SAVING_ELSEWHERE.reset(token)
+
+
+class SessionsRefused(Exception):
+    """Why a session operation did not happen, in a sentence, with the HTTP status to say it with."""
+
+    def __init__(self, status: int, reason: str):
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
+
+
+def turns_of(messages: Sequence[ModelMessage]) -> int:
+    """How many turns a conversation holds: its requests with a user prompt."""
+    return sum(
+        1
+        for message in messages
+        if isinstance(message, ModelRequest)
+        and any(isinstance(part, UserPromptPart) for part in message.parts)
+    )
+
+
+def usage_of(usage: RunUsage) -> Dict[str, Any]:
+    """A run usage as JSON."""
+    return dict(_USAGE.dump_python(usage, mode="json"))
+
+
+#: The keys of a record's metadata the details are: the rest is the
+#: session's own (its files, rules, settings, opener…), kept as given.
+DETAIL_KEYS = (
+    "locality",
+    "state",
+    "opened_at",
+    "last_activity_at",
+    "turns",
+    "agent_spec_id",
+)
+
+
+@dataclass(frozen=True)
+class SessionInfo:
+    """A session as it is listed and answered."""
+
+    agent_uid: str
+    session_uid: str
+    locality: str
+    scope: str
+    title: str
+    state: str
+    turns: int
+    usage: Dict[str, Any]
+    opened_at: str
+    last_activity_at: str
+    agent_spec_id: str = ""
+    forked_from: Optional[str] = None
+    revision: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)
+    """The record's whole metadata: the details above, and what the session keeps besides."""
+
+    @property
+    def address(self) -> str:
+        return address_of(self.agent_uid, self.session_uid)
+
+    def as_dict(self) -> Dict[str, Any]:
+        """The session as the routes answer it."""
+        return {
+            "address": self.address,
+            "agent_uid": self.agent_uid,
+            "session_uid": self.session_uid,
+            "locality": self.locality,
+            "scope": self.scope,
+            "title": self.title,
+            "state": self.state,
+            "turns": self.turns,
+            "usage": dict(self.usage),
+            "opened_at": self.opened_at,
+            "last_activity_at": self.last_activity_at,
+            "agent_spec_id": self.agent_spec_id,
+            "forked_from": self.forked_from,
+        }
+
+    @classmethod
+    def of(cls, agent_uid: str, record: ConversationRecord) -> "SessionInfo":
+        metadata = dict(record.metadata or {})
+        return cls(
+            agent_uid=agent_uid,
+            session_uid=record.conversation_id,
+            locality=str(metadata.get("locality") or LOCAL),
+            scope=str(record.scope or ""),
+            title=str(record.title or ""),
+            state=str(metadata.get("state") or "open"),
+            turns=int(metadata.get("turns") or 0),
+            usage=usage_of(record.usage),
+            opened_at=str(metadata.get("opened_at") or ""),
+            last_activity_at=str(metadata.get("last_activity_at") or ""),
+            agent_spec_id=str(metadata.get("agent_spec_id") or ""),
+            forked_from=record.forked_from,
+            revision=record.revision,
+            metadata=metadata,
+        )
+
+
+def _conflict(error: ConversationConflict, what: str) -> SessionsRefused:
+    return SessionsRefused(409, f"{what}: {error}")
+
+
+@dataclass
+class SessionsCapability(AbstractCapability[Any]):
+    """An agent's sessions: one per agent, holding its ULID and its store."""
+
+    agent_uid: str
+    _: KW_ONLY
+    store: ConversationStore = field(default_factory=MemoryConversationStore)
+    locality: str = LOCAL
+    """What a session opened here is unless said otherwise: ``local`` or ``cloud``."""
+    agent_spec_id: str = ""
+    """The agentspec the agent runs, said on each session; ``""`` for none."""
+    _agent: Any = field(default=None, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.agent_uid = ulid_of(self.agent_uid, "An agent's uid")
+        if self.locality not in LOCALITIES:
+            raise ValueError(
+                f"A session's locality is one of {', '.join(LOCALITIES)}, not {self.locality!r}."
+            )
+
+    # --- the capability on its agent -------------------------------------------
+
+    def for_agent(self, agent: Any) -> "SessionsCapability":
+        """Bound once: the agent `run` runs when none is given."""
+        self._agent = agent
+        return self
+
+    async def after_run(self, ctx: Any, *, result: Any) -> Any:
+        """Save a run's conversation when it is a session of this agent that
+        was loaded from the store, unless the caller saves it (`saving_elsewhere`).
+        """
+        if _SAVING_ELSEWHERE.get():
+            return result
+        conversation = result.conversation
+        if conversation.revision is None:
+            # Not loaded from a store: nothing to continue, nothing is saved.
+            return result
+        if await self.store.read_record(conversation.conversation_id) is None:
+            return result
+        await self.save(result)
+        return result
+
+    # --- addresses --------------------------------------------------------------
+
+    def address_of(self, session_uid: str) -> str:
+        return address_of(self.agent_uid, session_uid)
+
+    def session_uid_of(self, address_or_uid: str) -> str:
+        """The session uid an address names, when the address is this agent's;
+        a bare uid is taken as one of this agent's sessions.
+
+        Raises
+        ------
+        SessionsRefused
+            For another agent's address (404), or something that is neither (422).
+        """
+        given = str(address_or_uid or "").strip()
+        if ":" in given:
+            try:
+                address = parse_address(given)
+            except NotAnAddress as wrong:
+                raise SessionsRefused(422, str(wrong)) from None
+            if address.agent_uid != self.agent_uid:
+                raise SessionsRefused(
+                    404,
+                    f"Session {address} is not a session of agent {self.agent_uid}.",
+                )
+            return address.session_uid
+        try:
+            return ulid_of(given, "A session's uid")
+        except NotAnAddress as wrong:
+            raise SessionsRefused(422, str(wrong)) from None
+
+    # --- what is kept -------------------------------------------------------------
+
+    async def _record(
+        self, session_uid: str, scope: Optional[str]
+    ) -> ConversationRecord:
+        record = await self.store.read_record(session_uid)
+        if record is None or (scope is not None and record.scope != scope):
+            raise SessionsRefused(
+                404, f"No session {self.address_of(session_uid)} is kept here."
+            )
+        return record
+
+    async def get(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> SessionInfo:
+        """One session's details.
+
+        Raises
+        ------
+        SessionsRefused
+            404 for a session not kept here, or not ``scope``'s.
+        """
+        uid = self.session_uid_of(address_or_uid)
+        return SessionInfo.of(self.agent_uid, await self._record(uid, scope))
+
+    async def find(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> Optional[SessionInfo]:
+        """One session's details, or ``None`` when it is not kept here."""
+        try:
+            return await self.get(address_or_uid, scope=scope)
+        except SessionsRefused as refused:
+            if refused.status == 404:
+                return None
+            raise
+
+    async def list(
+        self,
+        *,
+        scope: Optional[str] = None,
+        locality: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> List[SessionInfo]:
+        """The sessions kept here, most recently active first; ``scope``'s
+        alone when one is named, of one ``locality`` when one is.
+        """
+        listed = [
+            SessionInfo.of(self.agent_uid, record)
+            for record in await self.store.read_records(scope=scope)
+        ]
+        if locality:
+            listed = [one for one in listed if one.locality == locality]
+        listed.sort(key=lambda one: one.last_activity_at or one.opened_at, reverse=True)
+        return listed[:limit] if limit else listed
+
+    async def open(
+        self,
+        *,
+        scope: str,
+        title: str = "",
+        session_uid: str = "",
+        locality: Optional[str] = None,
+        details: Optional[Mapping[str, Any]] = None,
+    ) -> SessionInfo:
+        """Open a session: a new ULID unless one is given, nothing said yet.
+
+        Raises
+        ------
+        SessionsRefused
+            422 for a uid that is not a ULID, a title too long or a locality
+            that is none; 409 for a uid kept already.
+        """
+        uid = ulid_or_refused(session_uid) if session_uid else new_session_uid()
+        title = check_title(title)
+        locality = locality or self.locality
+        if locality not in LOCALITIES:
+            raise SessionsRefused(
+                422,
+                f"A session's locality is one of {', '.join(LOCALITIES)}, not {locality!r}.",
+            )
+        now = now_iso()
+        metadata: Dict[str, Any] = {
+            **dict(details or {}),
+            "locality": locality,
+            "state": "open",
+            "opened_at": now,
+            "last_activity_at": now,
+            "turns": 0,
+            "agent_spec_id": self.agent_spec_id,
+        }
+        try:
+            await self.store.save(Conversation(conversation_id=uid), scope=scope)
+        except ConversationConflict:
+            raise SessionsRefused(
+                409,
+                f"Session {self.address_of(uid)} is kept already: a new session is a new uid.",
+            ) from None
+        record = await self.store.update(uid, title=title or None, metadata=metadata)
+        return SessionInfo.of(self.agent_uid, record)
+
+    async def conversation(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> Conversation:
+        """A session's conversation, loaded to be run and saved.
+
+        Raises
+        ------
+        SessionsRefused
+            404 for a session not kept here, or not ``scope``'s.
+        """
+        uid = self.session_uid_of(address_or_uid)
+        await self._record(uid, scope)
+        loaded = await self.store.load(uid, scope=scope)
+        if loaded is None:
+            raise SessionsRefused(
+                404, f"No session {self.address_of(uid)} is kept here."
+            )
+        return loaded
+
+    async def save(
+        self, conversation: Any, *, scope: Optional[str] = None
+    ) -> SessionInfo:
+        """Save a conversation, or a run's result: the messages the store
+        lacks are appended, the details' activity and turns brought up to date.
+
+        Raises
+        ------
+        SessionsRefused
+            409 when the session was saved by somebody else meanwhile, so this
+            save would lose their turn: load it again before saving.
+        """
+        whole = (
+            conversation.conversation
+            if hasattr(conversation, "all_messages")
+            else conversation
+        )
+        uid = whole.conversation_id
+        try:
+            await self.store.save(conversation, scope=scope)
+        except ConversationConflict as conflict:
+            raise _conflict(
+                conflict, f"Session {self.address_of(uid)} was not saved"
+            ) from None
+        return await self.touch(uid, turns=turns_of(whole.messages))
+
+    async def touch(self, session_uid: str, **changes: Any) -> SessionInfo:
+        """The details brought up to date: ``last_activity_at`` now, and ``changes``."""
+        record = await self._record(session_uid, None)
+        metadata = {
+            **dict(record.metadata or {}),
+            **changes,
+            "last_activity_at": now_iso(),
+        }
+        record = await self.store.update(session_uid, metadata=metadata)
+        return SessionInfo.of(self.agent_uid, record)
+
+    async def set_details(self, address_or_uid: str, **changes: Any) -> SessionInfo:
+        """Change what the session keeps besides its messages: its ``state``
+        (``open`` or ``paused``), its files, rules, settings — any key.
+        """
+        uid = self.session_uid_of(address_or_uid)
+        state = changes.get("state")
+        if state is not None and state not in STATES:
+            raise SessionsRefused(
+                422, f"A session is {' or '.join(STATES)}, not {state!r}."
+            )
+        record = await self._record(uid, None)
+        record = await self.store.update(
+            uid, metadata={**dict(record.metadata or {}), **changes}
+        )
+        return SessionInfo.of(self.agent_uid, record)
+
+    async def run(
+        self,
+        address_or_uid: str,
+        prompt: Any,
+        *,
+        scope: Optional[str] = None,
+        agent: Any = None,
+        **kwargs: Any,
+    ) -> Any:
+        """Run the agent on a session: its conversation loaded, the prompt
+        answered, the result saved. The one call for a turn of a session.
+
+        Raises
+        ------
+        SessionsRefused
+            404 for a session not kept here; 409 for a save that lost a race;
+            and whatever the run raises.
+        """
+        runner = agent if agent is not None else self._agent
+        if runner is None:
+            raise SessionsRefused(
+                409,
+                "The sessions capability is on no agent yet: give it to Agent(capabilities=[...]), or pass agent=.",
+            )
+        conversation = await self.conversation(address_or_uid, scope=scope)
+        with saving_elsewhere():
+            result = await runner.run(prompt, conversation=conversation, **kwargs)
+        await self.save(result, scope=scope)
+        return result
+
+    async def rename(
+        self, address_or_uid: str, title: str, *, scope: Optional[str] = None
+    ) -> SessionInfo:
+        """The session's title: at most `TITLE_LIMIT` characters, ``""`` takes it back."""
+        uid = self.session_uid_of(address_or_uid)
+        title = check_title(title)
+        await self._record(uid, scope)
+        try:
+            record = await self.store.update(uid, title=title or None, scope=scope)
+        except UserError as refused:
+            raise SessionsRefused(404, str(refused)) from None
+        return SessionInfo.of(self.agent_uid, record)
+
+    async def delete(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Delete a session for good, answering its export: whoever ends a
+        session gets its conversation in the same call.
+        """
+        uid = self.session_uid_of(address_or_uid)
+        exported = await self.export(uid, scope=scope)
+        await self.store.delete(uid, scope=scope)
+        return exported
+
+    async def fork(
+        self,
+        address_or_uid: str,
+        *,
+        at: Optional[int] = None,
+        title: str = "",
+        scope: Optional[str] = None,
+        session_uid: str = "",
+    ) -> SessionInfo:
+        """A new session from this one's history — all of it, or its first
+        ``at`` messages — sharing the entries rather than copying them;
+        ``session_uid`` names the fork's uid, a new one unsaid.
+        """
+        uid = self.session_uid_of(address_or_uid)
+        source = await self._record(uid, scope)
+        forked_uid = ulid_or_refused(session_uid) if session_uid else new_session_uid()
+        title = check_title(title)
+        try:
+            forked = await self.store.fork(
+                uid, at=at, new_conversation_id=forked_uid, source_scope=scope
+            )
+        except ConversationConflict as conflict:
+            raise _conflict(
+                conflict, f"Session {self.address_of(uid)} was not forked"
+            ) from None
+        except UserError as wrong:
+            raise SessionsRefused(422, str(wrong)) from None
+        now = now_iso()
+        metadata = {
+            **{
+                key: value
+                for key, value in dict(source.metadata or {}).items()
+                if key not in ("state", "opened_at", "last_activity_at", "turns")
+            },
+            "state": "open",
+            "opened_at": now,
+            "last_activity_at": now,
+            "turns": turns_of(forked.messages),
+        }
+        record = await self.store.update(
+            forked.conversation_id, title=title or source.title, metadata=metadata
+        )
+        return SessionInfo.of(self.agent_uid, record)
+
+    async def export(
+        self, address_or_uid: str, *, scope: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """A session whole, as JSON: its address, details, revision, messages
+        (`ModelMessagesTypeAdapter`'s shape) and usage. What a pause writes
+        down, a transfer carries and an import reads.
+        """
+        uid = self.session_uid_of(address_or_uid)
+        record = await self._record(uid, scope)
+        conversation = await self.store.load(uid, scope=scope)
+        messages = list(conversation.messages) if conversation is not None else []
+        info = SessionInfo.of(self.agent_uid, record)
+        return {
+            "address": info.address,
+            "agent_uid": self.agent_uid,
+            "session_uid": uid,
+            "details": {
+                "scope": info.scope,
+                "title": info.title,
+                "forked_from": info.forked_from,
+                **info.metadata,
+            },
+            "revision": record.revision,
+            "messages": ModelMessagesTypeAdapter.dump_python(messages, mode="json"),
+            "usage": usage_of(record.usage),
+        }
+
+    async def import_(
+        self,
+        exported: Mapping[str, Any],
+        *,
+        scope: Optional[str] = None,
+        locality: Optional[str] = None,
+        replace: bool = False,
+    ) -> SessionInfo:
+        """A session from its export, under its own uid, as a session of this
+        agent: the Operator resuming a runtime, a transfer landing.
+
+        ``scope`` names whose it is here when the export's is not kept;
+        ``locality`` what it is here (a transferred cloud session stays
+        ``cloud`` on a local agent unless said). One kept already is refused
+        (409) unless ``replace`` says to write over it.
+
+        Raises
+        ------
+        SessionsRefused
+            422 for an export that is not one; 409 for a session kept already.
+        """
+        try:
+            uid = ulid_or_refused(str(exported.get("session_uid") or ""))
+            messages = ModelMessagesTypeAdapter.validate_python(
+                list(exported.get("messages") or [])
+            )
+            usage = _USAGE.validate_python(dict(exported.get("usage") or {}))
+        except SessionsRefused:
+            raise
+        except Exception as wrong:  # noqa: BLE001 - said: the file is untrusted data
+            raise SessionsRefused(
+                422, f"The export is not a session's: {wrong}"
+            ) from None
+        details = dict(exported.get("details") or {})
+        owner = scope if scope is not None else str(details.pop("scope", "") or "")
+        title = check_title(str(details.pop("title", "") or ""))
+        details.pop("forked_from", None)
+        # The export's rules were its exporter's, on their session: an
+        # imported session starts from its agent's own; the process that held
+        # it there is nobody here.
+        details.pop("rules", None)
+        details.pop("held_by", None)
+        if await self.store.read_record(uid) is not None:
+            if not replace:
+                raise SessionsRefused(
+                    409,
+                    f"Session {self.address_of(uid)} is kept here already: delete it first, or import with replace.",
+                )
+            await self.store.delete(uid)
+        conversation = Conversation(messages=messages, usage=usage, conversation_id=uid)
+        try:
+            await self.store.save(conversation, scope=owner)
+        except ConversationConflict as conflict:
+            raise _conflict(
+                conflict, f"Session {self.address_of(uid)} was not imported"
+            ) from None
+        now = now_iso()
+        metadata = {
+            **details,
+            "locality": locality or str(details.get("locality") or self.locality),
+            "state": str(details.get("state") or "open"),
+            "opened_at": str(details.get("opened_at") or now),
+            "last_activity_at": str(details.get("last_activity_at") or now),
+            "turns": turns_of(messages),
+            "agent_spec_id": str(details.get("agent_spec_id") or self.agent_spec_id),
+        }
+        record = await self.store.update(uid, title=title or None, metadata=metadata)
+        return SessionInfo.of(self.agent_uid, record)
+
+    async def export_all(self, *, scope: Optional[str] = None) -> Dict[str, Any]:
+        """Every session of the agent, exported: what a pause takes."""
+        return {
+            "agent_uid": self.agent_uid,
+            "agent_spec_id": self.agent_spec_id,
+            "conversations": [
+                await self.export(one.session_uid, scope=scope)
+                for one in await self.list(scope=scope)
+            ],
+        }
+
+    async def import_all(
+        self, exported: Mapping[str, Any], *, replace: bool = False
+    ) -> List[SessionInfo]:
+        """Every session of an export, imported: what a resume gives back."""
+        imported = []
+        for one in exported.get("conversations") or []:
+            imported.append(await self.import_(one, replace=replace))
+        return imported
+
+
+def check_title(title: str) -> str:
+    """A title, stripped, within `TITLE_LIMIT`; 422 over it."""
+    title = str(title or "").strip()
+    if len(title) > TITLE_LIMIT:
+        raise SessionsRefused(
+            422,
+            f"A session's title is at most {TITLE_LIMIT} characters; this one has {len(title)}.",
+        )
+    return title
+
+
+def ulid_or_refused(value: str) -> str:
+    """A session uid as a ULID; 422 in a sentence otherwise."""
+    try:
+        return ulid_of(value, "A session's uid")
+    except NotAnAddress as wrong:
+        raise SessionsRefused(422, str(wrong)) from None
+
+
+__all__ = [
+    "CLOUD",
+    "DETAIL_KEYS",
+    "LOCAL",
+    "STATES",
+    "TITLE_LIMIT",
+    "Address",
+    "SessionInfo",
+    "SessionsCapability",
+    "SessionsRefused",
+    "check_title",
+    "saving_elsewhere",
+    "turns_of",
+    "ulid_or_refused",
+    "usage_of",
+]

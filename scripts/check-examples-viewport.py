@@ -24,7 +24,7 @@ several window sizes and zoom levels, and asserts, once the example has settled:
   the card).
 
 Sign-in: set ``DATALAYER_API_KEY`` (and optionally ``DATALAYER_IAM_URL``,
-default https://prod1.datalayer.run) in the environment, e.g. by sourcing your
+default https://core1.datalayer.run) in the environment, e.g. by sourcing your
 datalayer rc file. The key is exchanged for a token at
 ``/api/iam/v1/login``; neither is printed. Every example runs on the ``local``
 runtime target.
@@ -234,7 +234,7 @@ def example_ids() -> list[str]:
 
 
 def sign_in() -> tuple[str, dict]:
-    iam = os.environ.get("DATALAYER_IAM_URL") or "https://prod1.datalayer.run"
+    iam = os.environ.get("DATALAYER_IAM_URL") or "https://core1.datalayer.run"
     key = os.environ.get("DATALAYER_API_KEY")
     if not key:
         sys.exit("DATALAYER_API_KEY is not set (source your datalayer rc file).")

@@ -34,7 +34,7 @@ export const getAgentOutputs = async (
 ): Promise<OutputArtifact[]> => {
   validateToken(token);
   return requestDatalayerAPI<OutputArtifact[]>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/output`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/output`,
     method: 'GET',
     token,
   });
@@ -56,7 +56,7 @@ export const getAgentOutput = async (
 ): Promise<OutputArtifact> => {
   validateToken(token);
   return requestDatalayerAPI<OutputArtifact>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/output/${encodeURIComponent(artifactId)}`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/output/${encodeURIComponent(artifactId)}`,
     method: 'GET',
     token,
   });
@@ -80,7 +80,7 @@ export const generateAgentOutput = async (
 ): Promise<OutputArtifact> => {
   validateToken(token);
   return requestDatalayerAPI<OutputArtifact>({
-    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/agents/${encodeURIComponent(agentId)}/output/generate`,
+    url: `${baseUrl}${API_BASE_PATHS.AI_AGENTS}/runtime-agents/${encodeURIComponent(agentId)}/output/generate`,
     method: 'POST',
     token,
     body: { format, ...options },

@@ -62,7 +62,7 @@ class BaseInvoker(ABC):
         agent_id: str,
         agent_spec_id: str,
         token: str,
-        base_url: str = "https://r1.datalayer.run",
+        base_url: str = "https://run1.datalayer.run",
         runtime_base_url: str | None = None,
         runtime_id: str | None = None,
     ) -> None:
@@ -73,7 +73,7 @@ class BaseInvoker(ABC):
         self.runtime_base_url = (
             runtime_base_url
             or os.environ.get("DATALAYER_RUNTIMES_URL")
-            or "https://r1.datalayer.run"
+            or "https://run1.datalayer.run"
         )
         self.runtime_id = runtime_id or agent_id
         logger.info(

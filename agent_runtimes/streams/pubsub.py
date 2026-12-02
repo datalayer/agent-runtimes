@@ -75,7 +75,7 @@ def enqueue_stream_message(agent_id: str | None, message: AgentStreamMessage) ->
     Never an agent's that serves a deployment: its events are every visitor's
     (`serves_a_deployment`), and anybody reaches this stream.
     """
-    from agent_runtimes.apps.principal import serves_a_deployment
+    from agent_runtimes.agents.principal import serves_a_deployment
 
     if serves_a_deployment(agent_id):
         return
@@ -278,9 +278,9 @@ def _get_agent_mcp_enabled_tools_by_server(
     """Get effective enabled MCP tools per server for an agent.
 
     During a conversation's turn, as that conversation switched them
-    (``apps.switches``): never written to the agent's state.
+    (``agents.switches``): never written to the agent's state.
     """
-    from agent_runtimes.apps.switches import enabled_tools_in_force
+    from agent_runtimes.agents.switches import enabled_tools_in_force
 
     return enabled_tools_in_force(agent_id, _agent_mcp_enabled_tools(agent_id))
 
@@ -325,7 +325,7 @@ def _get_agent_mcp_approved_tools_by_server(
     its class. The same with nobody in the conversation: an always-on
     runtime's scheduled run follows the same rule.
     """
-    from agent_runtimes.apps.switches import approved_tools_in_force
+    from agent_runtimes.agents.switches import approved_tools_in_force
     from agent_runtimes.guardrails.read_only_tools import read_only_tools_by_server
 
     key = _stream_key(agent_id)
@@ -543,7 +543,7 @@ def get_agent_enabled_skill_ids(agent_id: str | None) -> set[str]:
 
     During a conversation's turn, as that conversation switched them.
     """
-    from agent_runtimes.apps.switches import skills_in_force
+    from agent_runtimes.agents.switches import skills_in_force
 
     _seed_agent_skills(agent_id)
     enabled: set[str] = set()
@@ -625,7 +625,7 @@ def get_agent_approved_skill_ids(agent_id: str | None) -> set[str]:
 
     During a conversation's turn, as that conversation switched them.
     """
-    from agent_runtimes.apps.switches import skills_in_force
+    from agent_runtimes.agents.switches import skills_in_force
 
     _seed_agent_skills(agent_id)
     approved: set[str] = set()
@@ -880,7 +880,7 @@ def build_codemode_status(
                 pass
 
         # 3. Last resort: pick the first available AG-UI adapter. Only used
-        #    when no agent_id is provided (legacy behaviour).
+        #    when no agent_id is provided.
         if not resolved and not agent_id and adapters:
             for _agent_id, agui_transport in adapters.items():
                 try:
@@ -895,7 +895,7 @@ def build_codemode_status(
 
         sandbox = sandbox_status.model_dump() if sandbox_status else None
         if sandbox is not None and not with_credentials:
-            from agent_runtimes.apps.callers import without_sandbox_credentials
+            from agent_runtimes.agents.callers import without_sandbox_credentials
 
             sandbox = without_sandbox_credentials(sandbox)
         return {
@@ -955,7 +955,7 @@ async def build_monitoring_snapshot_payload(
         are left empty (useful when the caller does not have access to the
         approval store).
     """
-    from agent_runtimes.apps.principal import serves_a_deployment
+    from agent_runtimes.agents.principal import serves_a_deployment
 
     approvals: list[dict[str, Any]] = []
     if list_approvals is not None:
@@ -1048,7 +1048,7 @@ async def _flush_otel_service(auth_token: str | None = None) -> None:
     otel_url = (
         os.environ.get("DATALAYER_OTEL_URL")
         or os.environ.get("DATALAYER_OTEL_RUN_URL")
-        or "https://prod1.datalayer.run"
+        or "https://core1.datalayer.run"
     )
     token = auth_token or os.environ.get("DATALAYER_API_KEY")
 
@@ -1242,7 +1242,7 @@ async def stream_loop(
     Accepts the connection, streams an initial snapshot, then pushes
     periodic diffs and reactive messages until the client disconnects.
     """
-    from agent_runtimes.apps.principal import serves_a_deployment
+    from agent_runtimes.agents.principal import serves_a_deployment
 
     await websocket.accept()
     logger.info("[ws:connect] agent_id=%s", agent_id)

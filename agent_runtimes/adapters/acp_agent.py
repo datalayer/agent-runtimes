@@ -15,7 +15,7 @@ The engine is the ``agent-shield`` package's, hosted and never copied:
 this class **is** a :class:`agent_shield.acp.proxy.ShieldProxy`
 whose outer face is a Datalayer agent instead of an ACP client — the same
 inner client classes the harness's tool calls, decides them by the policies
-(the application's Rules, then the platform's default), answers ``fs/*`` and
+(the agent's Rules, then the platform's default), answers ``fs/*`` and
 ``terminal/*`` against the workspace, counts the limits, and turns
 ``allow_always`` into a session rule. What agent-runtimes adds:
 
@@ -24,7 +24,7 @@ inner client classes the harness's tool calls, decides them by the policies
   (Waiting for you, ai-agents ``/ws``, ``GET /tool-approvals/{id}``), the
   person's answer handed back to the harness; a turn cancelled
   while it waits answers ``cancelled``;
-- the Shield's audit written to the application's record;
+- the Shield's audit written to the agent's record;
 - ``session/load`` when the harness advertises it, the replay compared with
   the record; otherwise a start-over said in a sentence, never pretended.
 
@@ -403,7 +403,7 @@ def advertised_problems(harness: HarnessSpec, answer: InitializeResponse) -> lis
 
 @dataclass(frozen=True)
 class LentToolset:
-    """A toolset of the Datalayer MCP gateway an application connects, lent to its harness."""
+    """A toolset of the Datalayer MCP gateway an agent connects, lent to its harness."""
 
     #: The connection's server id: what the harness sees the server named,
     #: and what the policy's ``mcp.allow`` lists.
@@ -422,7 +422,7 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
 
     ``lend`` lends each connection that is a toolset of the gateway, with the
     execution credential at session time; ``own`` leaves the agent its native
-    tools and lends none; ``none`` lends none and refuses an application that
+    tools and lends none; ``none`` lends none and refuses an agent that
     connects any. A connection to a server that is not the gateway is refused:
     a harness is lent the gateway's toolsets only, never a server of its own,
     so the gateway's policy, approvals, custody and audit apply to every tool
@@ -432,13 +432,13 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
     ----------
     harness : HarnessSpec
         The catalogue's spec.
-    app : AppSpec, optional
-        The application; none for an agent run outside one.
+    app : AgentSpec, optional
+        The agent; none for an agent run outside one.
 
     Returns
     -------
     list[LentToolset]
-        The toolsets, in the order the application connects them, each once.
+        The toolsets, in the order the agent connects them, each once.
     """
     mode = harness.acp.mcp if harness.acp is not None else "none"
     if mode not in MCP_MODES:
@@ -447,7 +447,7 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
             f"{', '.join(MCP_MODES)}."
         )
     connected: list[str] = []
-    for connection in getattr(app, "connections", None) or []:
+    for connection in getattr(app, "mcp_servers", None) or []:
         server_id = str(getattr(connection, "server", "") or "").partition(":")[0]
         if server_id and server_id not in connected:
             connected.append(server_id)
@@ -455,7 +455,7 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
         if connected:
             raise HarnessRefused(
                 f"{harness.name} is lent no MCP (its spec says acp.mcp: none), and the "
-                f"application connects {', '.join(connected)}: drop the connections, or "
+                f"agent connects {', '.join(connected)}: drop the connections, or "
                 "run it on a harness that takes them."
             )
         return []
@@ -475,17 +475,17 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
                 url=f"{gateway_url()}?{query}" if query else gateway_url(),
             )
         )
-    # The companies the application works with as a personal agent:
+    # The companies the agent works with as a personal agent:
     # each a gateway toolset of its protocol at that company
     # (``?only=pap&pap-company=<domain>``), reached with the execution credential
     # as any other — the harness calls pap_sign_in, pap_ask, pap_propose as tools
     # and never speaks PAP; custody, identity and the record are the gateway's.
-    from agent_runtimes.apps import pap_connections  # noqa: PLC0415
+    from agent_runtimes.agents import poppy_connections  # noqa: PLC0415
 
-    for sid in pap_connections.remember(app) if app is not None else []:
+    for sid in poppy_connections.remember(app) if app is not None else []:
         if sid in {item.name for item in lent}:
             continue
-        query = pap_connections.gateway_query(sid)
+        query = poppy_connections.gateway_query(sid)
         if query:
             lent.append(LentToolset(name=sid, url=f"{gateway_url()}?{query}"))
     return lent
@@ -495,11 +495,11 @@ def lent_toolsets(harness: HarnessSpec, app: Any = None) -> list[LentToolset]:
 
 
 class RecordAudit:
-    """The Shield's audit rows as the application's record.
+    """The Shield's audit rows as the agent's record.
 
     The proxy writes one row per decision, action and answer, in the
     package's vocabulary (the record's, with ACP's kinds); here each becomes an
-    entry of the record the session API, Activity and ``/apps/activity``
+    entry of the record the session API, Activity and ``/agents/activity``
     read — a ``decision`` for what a policy or a limit decided, a
     ``tool_call`` for what was done (its kind, path or command, diff or
     terminal), an ``approval`` for what the person answered, a ``step`` for
@@ -510,7 +510,7 @@ class RecordAudit:
     row is redacted at the row (``agent_shield.audit.redacted_row``) before
     it is kept here, logged, recorded, or counted over OTEL
     (``agent_shield.tracing.observe``). Without a recorder (``agent
-    --harness`` outside an application) the rows are logged and kept here
+    --harness`` outside an agent) the rows are logged and kept here
     for the terminal.
     """
 
@@ -559,7 +559,7 @@ class RecordAudit:
         session = self.runtime_session_of(str(row.get("session") or ""))
         if not session:
             return row
-        from agent_runtimes.apps.record import _SESSION
+        from agent_runtimes.agents.record import _SESSION
 
         token = _SESSION.set(session)
         try:
@@ -835,13 +835,13 @@ class ACPAgent(BaseAgent, ShieldProxy):
         #: The turns since this agent was swapped away, by ACP session: replayed
         #: as text with the first prompt after a swap back.
         self._since: dict[str, str] = {}
-        #: The harness's sessions whose first prompt still owes the application's
+        #: The harness's sessions whose first prompt still owes the agent's
         #: instructions: the folder's own instructions file was kept.
         self._preface_due: set[str] = set()
         self.harness = harness
         self._name = name or harness.name
         self._description = description or harness.description
-        #: The gateway toolsets the application connects, lent at each
+        #: The gateway toolsets the agent connects, lent at each
         #: session with the run's credential; nothing without one.
         self.lent = list(lent)
         #: The caller's token, kept for a run that carries none of its own.
@@ -857,6 +857,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         self._queues: dict[str, asyncio.Queue[Any]] = {}
         self._acp_of: dict[str, str] = {}
         self._runtime_of: dict[str, str] = {}
+        #: The session each runtime session's turns are recorded under
+        #: (`_recorded_session`), ``""`` for a run of no session.
+        self._recorded_of: dict[str, str] = {}
         self._titles: dict[str, str] = {}
         self._kinds: dict[str, str] = {}
         #: What each call said it runs, and the displays it carried so far:
@@ -898,7 +901,12 @@ class ACPAgent(BaseAgent, ShieldProxy):
             self,
             list(command),
             policies=loaded,
-            audit=RecordAudit(recorder, self._runtime_of.get),
+            audit=RecordAudit(
+                recorder,
+                lambda acp: (
+                    self._recorded_of.get(self._runtime_of.get(acp) or "") or None
+                ),
+            ),
             workspace=workspace,
             agent_env=dict(environment or {}),
             connect_url=connect_url,
@@ -921,12 +929,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
         The Shield copies it into each session as the session opens, and
         IAM answers only a token asking about itself. An agent built before
         the keeper hands the deployment's principal token — a kept
-        application loads its agent first — kept the subject bound at
-        creation, the creator's account, while ``_decision_credential``
-        moved on to the principal token: every decision answered *403, a
-        principal asks what it may do itself* (found on r1, 21 October
-        2026, the first turn on image 0.0.59). The subject follows the
-        credential now, as the credential follows the keeper.
+        agent loads its agent first — would otherwise ask as the creator's
+        account while ``_decision_credential`` holds the principal token. The
+        subject follows the credential, as the credential follows the keeper.
         """
         from agent_runtimes.guardrails import shield_authorizer  # noqa: PLC0415
 
@@ -942,11 +947,11 @@ class ACPAgent(BaseAgent, ShieldProxy):
         return None
 
     def _deployment_served(self) -> str:
-        """The deployment this agent serves, or ``""`` (a Preview, a test, no application)."""
-        from agent_runtimes.apps.principal import deployment_of
-        from agent_runtimes.models.models import app_instance_of
+        """The deployment this agent serves, or ``""`` (a Preview, a test, no agent)."""
+        from agent_runtimes.agents.principal import deployment_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
-        return deployment_of(app_instance_of(self._agent_id))
+        return deployment_of(agentspec_instance_of(self._agent_id))
 
     def _decision_credential(self) -> str:
         """The credential the Shield's authorizer asks IAM with, read at each decision.
@@ -954,12 +959,10 @@ class ACPAgent(BaseAgent, ShieldProxy):
         The deployment's principal token the runtime holds now — renewed by
         its keeper while the deployment is kept on — else the run's own. A
         harness the keeper relaunched starts under the owner's minted key,
-        which lives fifteen minutes: bound at creation it outlived nothing,
-        and every decision after that answered *the authorizer answered 401*
-        (found on r1, 21 October 2026). As ``_bearer_of`` does for
+        which lives fifteen minutes. As ``_bearer_of`` does for
         the gateway, the token is read when it is needed.
         """
-        from agent_runtimes.apps.principal import principal_token
+        from agent_runtimes.agents.principal import principal_token
 
         deployment = self._deployment_served()
         if deployment:
@@ -1118,10 +1121,8 @@ class ACPAgent(BaseAgent, ShieldProxy):
     async def _await_routed_token(self) -> float:
         """Wait, bounded, for the runtime's token when a routed harness has none yet.
 
-        A kept deployment's first keep on a fresh runtime starts its harness
-        as the companion is still giving the runtime its token (r1, 28
-        October 2026: an OpenCode application's keep refused "This runtime
-        has no ai-inference token yet", and fine on the next try): the start
+        An always-on deployment's first keep on a fresh runtime starts its harness
+        as the companion is still giving the runtime its token: the start
         waits `INFERENCE_TOKEN_WAIT` for it rather than refusing. An expired
         token is not waited on — a new one is not coming.
 
@@ -1159,15 +1160,15 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 f"{self.harness.name} calls its model through ai-inference with this runtime's token: {refusal}{after}"
             )
         from agent_runtimes.models.models import (
-            app_instance_of,
+            agentspec_instance_of,
             inference_usage_headers,
         )
 
         handle = harness_inference.relay_handle()
         self.agent_env[route.token_variable] = handle
-        # Each call metered under the application and deployment served, and
+        # Each call metered under the agent and deployment served, and
         # the engine this runtime runs on.
-        headers = inference_usage_headers(app_instance_of(self._agent_id))
+        headers = inference_usage_headers(agentspec_instance_of(self._agent_id))
         base_url = self.agent_env[route.base_url_variable]
         if route.config_variable:
             self.agent_env[route.config_variable] = harness_inference.inline_config(
@@ -1303,6 +1304,8 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if not self.started:
             await self.initialize()
         runtime_session = context.session_id
+        recorded = self._recorded_session(context)
+        self._recorded_of[runtime_session] = recorded
         queue: asyncio.Queue[Any] = asyncio.Queue()
         said: list[str] = []
         status = "answered"
@@ -1318,9 +1321,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
             self._approvals_of[acp_session] = (
                 context.metadata.get("approvals") or self.approvals
             )
-            if self.recorder is not None:
-                self.recorder.start(runtime_session)
-                self.recorder.ran(runtime_session)
+            if self.recorder is not None and recorded:
+                self.recorder.start(recorded)
+                self.recorder.ran(recorded)
             for event in opening:
                 yield event
             turn = asyncio.create_task(
@@ -1366,9 +1369,9 @@ class ACPAgent(BaseAgent, ShieldProxy):
             self._queues.pop(acp_session, None)
             self._cancelled.pop(acp_session, None)
             self._approvals_of.pop(acp_session, None)
-            if self.recorder is not None:
+            if self.recorder is not None and recorded:
                 await self._record_end(
-                    runtime_session, prompt, "".join(said) or refusal, status
+                    recorded, prompt, "".join(said) or refusal, status
                 )
 
     def _prompt_with_since(self, prompt: str, acp_session: str) -> str:
@@ -1378,7 +1381,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
 
     def _prompt_blocks(self, prompt: str, acp_session: str) -> list[Any]:
         """
-        The blocks of a turn's prompt: the application's instructions first, once per
+        The blocks of a turn's prompt: the agent's instructions first, once per
         harness session, when the folder's own instructions file was kept;
         then the prompt with the turns since a swap.
         """
@@ -1531,7 +1534,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
         native = native_session_id_of(self.harness, getattr(answer, "field_meta", None))
         await self._keep_session(runtime_session, acp_session, native)
         # The folder's own instructions file kept: said first, and the
-        # application's instructions owed to the harness with its first prompt.
+        # agent's instructions owed to the harness with its first prompt.
         self._preface_due.add(acp_session)
         kept_line = kept_said(self.lent_files, self.harness, self.workspace)
         opening = [_said(kept_line)] if kept_line else []
@@ -1555,7 +1558,7 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 verdict="deny",
                 sentence=(
                     f"{action.title}: leave it to me — {action.path} was written by "
-                    "Datalayer from the application (its skills and its instructions) "
+                    "Datalayer from the agent (its skills and its instructions) "
                     "and is read-only to the agent; a skill of your own goes in a "
                     "folder of its own."
                 ),
@@ -1584,14 +1587,14 @@ class ACPAgent(BaseAgent, ShieldProxy):
         to that execution's manifest at the gateway.
         Else a deployment's principal, else the run's, else the caller's.
         """
-        from agent_runtimes.apps.principal import deployment_of, principal_token
+        from agent_runtimes.agents.principal import deployment_of, principal_token
         from agent_runtimes.context.delegation import DELEGATED_CREDENTIAL
-        from agent_runtimes.models.models import app_instance_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
         delegated = str(context.metadata.get(DELEGATED_CREDENTIAL) or "")
         if delegated:
             return delegated
-        deployment = deployment_of(app_instance_of(self._agent_id))
+        deployment = deployment_of(agentspec_instance_of(self._agent_id))
         if deployment:
             held = principal_token(deployment)
             if held:
@@ -1629,10 +1632,10 @@ class ACPAgent(BaseAgent, ShieldProxy):
                 f"{self.harness.name} is lent {names}, and this run carries no credential "
                 "to reach the gateway with: nothing is lent without one."
             )
-        from agent_runtimes.apps.principal import _keep_from_this_user, deployment_of
-        from agent_runtimes.models.models import app_instance_of
+        from agent_runtimes.agents.principal import _keep_from_this_user, deployment_of
+        from agent_runtimes.models.models import agentspec_instance_of
 
-        if deployment_of(app_instance_of(self._agent_id)):
+        if deployment_of(agentspec_instance_of(self._agent_id)):
             _keep_from_this_user()
         servers: list[Any] = []
         for item in self.lent:
@@ -1752,12 +1755,29 @@ class ACPAgent(BaseAgent, ShieldProxy):
         if turn is not None and not turn.done():
             turn.cancel()
 
+    @staticmethod
+    def _recorded_session(context: AgentContext) -> str:
+        """The session a turn is recorded under: the run's session (the
+        session API's, a ULID), else the context's when it is a session —
+        a ULID, or one this runtime recorded — and ``""`` for a run of no
+        session: a thread id a page or an ACP client made up (a UUID) is
+        never a session, and ai-agents refuses a record keyed by one.
+        """
+        from agent_runtimes.agents.record import current_session, recorder_of
+        from agent_runtimes.utils.ulid import is_ulid
+
+        session = current_session()
+        if session:
+            return session
+        said = str(context.session_id or "")
+        return said if is_ulid(said) or recorder_of(said) is not None else ""
+
     async def _record_end(
         self, runtime_session: str, asked: str, answered: str, status: str
     ) -> None:
         """Keep the turn and the run's end in the record, and send it; never fails the run."""
         recorder = self.recorder
-        from agent_runtimes.apps.record import _SESSION
+        from agent_runtimes.agents.record import _SESSION
 
         token = _SESSION.set(runtime_session)
         try:
@@ -2143,11 +2163,7 @@ def _message_of(exc: RequestError) -> str:
 
 def _origin_of(policy: Policy) -> str:
     """Where a policy came from, for the audit."""
-    return (
-        "the application's Rules"
-        if policy.scope == "team"
-        else "the platform's default"
-    )
+    return "the agent's Rules" if policy.scope == "team" else "the platform's default"
 
 
 def _role_of(message: Any) -> str:
@@ -2264,8 +2280,8 @@ def harness_agent(
 
         if not organization_uid:
             raise HarnessRefused(
-                f"The harness {harness_id!r} is an organization's own, and this application "
-                "belongs to no organization: it is served only for its organization's applications."
+                f"The harness {harness_id!r} is an organization's own, and this agent "
+                "belongs to no organization: it is served only for its organization's agents."
             )
         try:
             admitted = admit_organization(platform, organization_uid, read_organization)
@@ -2333,7 +2349,7 @@ def acp_harness_agent(
     """An ``ACPAgent`` on a harness spec: the adapter every ACP harness contribution names.
 
     The policies in force admit it — an organization's own by its
-    reviewed command's digest — the application's skills and instructions are
+    reviewed command's digest — the agent's skills and instructions are
     written for it, and the sidecar bridge runs it when the
     pod has one.
 
@@ -2357,7 +2373,7 @@ def acp_harness_agent(
     lent_names = [item.name for item in lent]
     # The policies in force: IAM's documents for the account —
     # fail closed, in a sentence naming IAM, when none can be read —, the
-    # application's Rules, the platform's default; the harness admitted by them.
+    # agent's Rules, the platform's default; the harness admitted by them.
     try:
         policies = policies_in_force(app, lent_names, token=credential or None)
     except PolicyUnavailable as unavailable:
@@ -2373,7 +2389,7 @@ def acp_harness_agent(
         refused = harness_refusal(policies, admitted_as)
     if refused is not None:
         raise HarnessRefused(refused)
-    # The repository the application is lent, checked out as the workspace,
+    # The repository the agent is lent, checked out as the workspace,
     # then its skills and instructions, in the harness's format, before it
     # starts.
     lent_repository = lend_repository(root, app)

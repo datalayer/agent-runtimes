@@ -88,7 +88,7 @@ def speech(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
             return httpx.Response(200, json={"text": f" {SAID} ", "language": "en"})
 
         kwargs["client"] = httpx.AsyncClient(transport=httpx.MockTransport(answer))
-        kwargs["ai_agents_url"] = "https://r1.example"
+        kwargs["ai_agents_url"] = "https://run1.example"
         return await real(sound, content_type, **kwargs)
 
     monkeypatch.setattr(protocol_audio, "hear_audio", hear_audio)

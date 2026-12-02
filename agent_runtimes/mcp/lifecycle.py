@@ -64,10 +64,8 @@ def start_deadline() -> float:
     A start that has not ended by then — its handshake hung past its own
     timeout, the client not ending on the cancellation that timeout sends
     it — is ended and failed (`MCPLifecycleManager.start_server`), so that
-    the server is never "starting" for good: on r1 (28 October 2026) a
-    runtime's `odoo-accounting` logged its creation and nothing after, and
-    an hour later every turn still answered without its tools, none
-    starting it again. ``AGENT_RUNTIMES_MCP_START_DEADLINE`` when set; else
+    the server is never "starting" for good, and the next turn that needs it
+    starts it again. ``AGENT_RUNTIMES_MCP_START_DEADLINE`` when set; else
     every attempt's handshake and tool listing at their timeout, the
     backoff between attempts, and the grace.
 
@@ -87,7 +85,7 @@ def start_deadline() -> float:
 
 
 #: How long a server started in the background — while the agent already
-#: answers with its model (the user, 8 November 2026) — is given to start, in
+#: answers with its model — is given to start, in
 #: seconds: ``AGENT_RUNTIMES_MCP_BACKGROUND_START_TIMEOUT``, else 30.
 def background_start_timeout() -> float:
     """
@@ -269,7 +267,7 @@ class MCPLifecycleManager:
         self._starting_servers: set[str] = set()  # server_ids currently starting
         # Servers whose start in the background is asked for and not begun:
         # said "starting" from the moment a configure answers, never
-        # "not started" while the page waits (the user, 8 November 2026).
+        # "not started" while the page waits.
         self._announced: set[str] = set()
         # Why each failed server failed, in a sentence (`failure_sentence`).
         self._failure_reasons: dict[str, str] = {}
@@ -750,18 +748,16 @@ class MCPLifecycleManager:
             # This ordering lets config.env reference extra_env values via ${VAR}.
             # Without the secrets a configure gave for other servers.
             env = env_for_server(os.environ, config)
-            # A deployment's agent acts as its principal (`apps/principal`):
+            # A deployment's agent acts as its principal (`agents/principal`):
             # a server of the catalogue asking for `${DATALAYER_API_KEY}` on a
             # runtime launched without one — a pool runtime a hosted page or
-            # the keeper gave an application — sends the principal's token,
+            # the keeper gave an agent — sends the principal's token,
             # which the gateway reads as a run with an identity of its own.
-            # Seen 6 November 2026: the home page's Accounting could not open
-            # `odoo-accounting`, its runtime holding no key at all.
-            # On the visitors' runtime, the gateway's Odoo servers start with
+            # On the Anonymous Shared Runtime, the gateway's Odoo servers start with
             # the demo books' key, for a catalogue Battle's runs alone.
             principal = self._principal_key(server_id, config, env)
             if not principal and self._asks_for_datalayer_key(config):
-                from agent_runtimes.apps.battle_books import books_start_key
+                from agent_runtimes.agents.battle_books import books_start_key
 
                 principal = books_start_key(server_id, env)
             if principal:
@@ -1003,10 +999,9 @@ class MCPLifecycleManager:
                     raise
                 except Exception as e:
                     # A server that answered the handshake and then did not
-                    # list its tools is not started: kept as running it
-                    # showed "Running, 0 tools" for the runtime's life (run1,
-                    # 25 November 2026: the gateway was rolling, the listing
-                    # got "Connection closed"). The connection is closed and
+                    # list its tools is not started: kept as running it would
+                    # show "Running, 0 tools" for the runtime's life. The
+                    # connection is closed and
                     # the attempt made again; the last one fails the start,
                     # so the next turn that needs the server starts it again.
                     raise _ToolsNotListed(self._format_exception(e)) from e
@@ -1174,7 +1169,7 @@ class MCPLifecycleManager:
         if not MCPLifecycleManager._asks_for_datalayer_key(config):
             return ""
         try:
-            from agent_runtimes.apps.principal import (  # noqa: PLC0415
+            from agent_runtimes.agents.principal import (  # noqa: PLC0415
                 deployments_served,
                 principal_token,
             )
@@ -1235,8 +1230,7 @@ class MCPLifecycleManager:
         Write the person's session pasted in Settings as the server's, before its first start.
 
         A server read through a browser session (LinkedIn's): its session from
-        ``LINKEDIN_LI_AT`` when the runtime was given it (the user, 15 November
-        2026). What fails is said by its name alone, and the server starts
+        ``LINKEDIN_LI_AT`` when the runtime was given it. What fails is said by its name alone, and the server starts
         anyway: the chat's Sign in stays.
 
         Returns
@@ -1373,11 +1367,8 @@ class MCPLifecycleManager:
         Start a server that is not running again, in the background, at most
         once every :data:`RETRY_SECONDS`, the way it was first started.
 
-        A server that failed at a runtime's start was otherwise skipped by
-        every turn after: Disaster Assessment's `earthdata` started 11 ms
-        before the runtime's key was in its environment, its header expanded
-        empty, and the deployment answered without its tools for hours
-        (2026-10-10). The turn that finds it stopped goes on
+        A server that failed at a runtime's start is otherwise skipped by
+        every turn after. The turn that finds it stopped goes on
         without it; the next one finds it running.
 
         Returns

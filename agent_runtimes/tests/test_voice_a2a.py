@@ -93,11 +93,11 @@ async def test_an_audio_file_part_is_heard_with_the_caller_s_token_and_marked_sp
     heard, spoken = await hear_a2a_message(
         sent,
         token="person-token",
-        ai_agents_url="https://r1.example/",
+        ai_agents_url="https://run1.example/",
         client=service(asked),
     )
     (request,) = asked
-    assert str(request.url) == f"https://r1.example{TRANSCRIPTIONS_PATH}"
+    assert str(request.url) == f"https://run1.example{TRANSCRIPTIONS_PATH}"
     assert request.headers["authorization"] == "Bearer person-token"
     assert request.headers["content-type"] == "audio/wav"
     assert request.content == SOUND
@@ -151,7 +151,7 @@ async def test_audio_that_cannot_be_heard_is_refused_in_a_sentence(
         await hear_a2a_message(
             message(part),
             token=token,
-            ai_agents_url="https://r1.example",
+            ai_agents_url="https://run1.example",
             client=service(asked, status=status, said=sentence),
         )
 
@@ -184,7 +184,7 @@ async def test_the_middleware_hears_a_message_before_the_task_is_made():
     asked: list[httpx.Request] = []
     downstream = Downstream()
     app = HearA2AAudio(
-        downstream, ai_agents_url="https://r1.example", client=service(asked)
+        downstream, ai_agents_url="https://run1.example", client=service(asked)
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://a2a"
@@ -227,7 +227,7 @@ async def test_the_middleware_hears_a_message_before_the_task_is_made():
 async def test_the_middleware_refuses_what_it_cannot_hear_as_a_json_rpc_error():
     downstream = Downstream()
     app = HearA2AAudio(
-        downstream, ai_agents_url="https://r1.example", client=service([])
+        downstream, ai_agents_url="https://run1.example", client=service([])
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://a2a"
@@ -383,7 +383,7 @@ async def test_a_task_says_its_voice_and_its_line_and_its_spoken_message_is_mark
 async def test_a_card_that_names_what_it_is_asked_in_keeps_it_and_hears_no_audio(
     monkeypatch,
 ):
-    """An application's card says text: it is not given audio to hear."""
+    """An agent's card says text: it is not given audio to hear."""
     from fasta2a.broker import InMemoryBroker
     from fasta2a.storage import InMemoryStorage
 

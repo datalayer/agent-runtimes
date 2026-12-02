@@ -24,7 +24,7 @@ on:
       - 'html/pictures.html'
       - 'src/stories/agent/**'
       - 'src/chat/**'
-      - 'src/apps/plugins/assistant*/**'
+      - 'src/agents/plugins/assistant*/**'
       - 'style/**'
       - 'vite*.ts'
       - 'package.json'

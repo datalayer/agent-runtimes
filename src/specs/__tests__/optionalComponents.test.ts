@@ -4,8 +4,7 @@
  */
 
 /**
- * What an agent starts without (agentspecs 0.0.188, the user, 14 November
- * 2026): the catalogue's `optional`, carried into the TypeScript catalogue,
+ * What an agent starts without (agentspecs 0.0.188): the catalogue's `optional`, carried into the TypeScript catalogue,
  * keeps those servers' and skills' secrets out of what an agent requires, and
  * says which groups want one member set up.
  */
@@ -18,7 +17,7 @@ import {
 import { getAgentspecRequiredEnvVars, getAgentspecs } from '../agents';
 
 describe('an agent’s optional servers and skills', () => {
-  const marketer = getAgentspecs('worker-marketer')!;
+  const marketer = getAgentspecs('marketer')!;
 
   it('are the catalogue’s: one network at least, neither search nor the repositories', () => {
     expect(marketer.optional).toEqual({
@@ -27,7 +26,7 @@ describe('an agent’s optional servers and skills', () => {
       // no x server either (agentspecs 0.0.194).
       mcpServers: ['discord', 'linkedin'],
       // Stock photos, set up by any one provider's key (agentspecs 0.0.218).
-      // Crawling a page asks no key (25 November 2026): never optional.
+      // Crawling a page asks no key: never optional.
       skills: ['github', 'datalayer-email', 'image-stock'],
       // Set up by an X, Bluesky or LinkedIn account linked in Settings
       // (agentspecs 0.0.189, LinkedIn 0.0.190).
@@ -68,11 +67,11 @@ describe('an agent’s optional servers and skills', () => {
     expect(marketer.mcpServers.map(server => server.id)).not.toContain('x');
     expect(isAgentspecComponentOptional(marketer, 'skill', 'pdf')).toBe(false);
     // Nothing of the Shopper's is optional since its crawl skill asks no key.
-    expect(getAgentspecs('worker-shopper')!.optional).toBeUndefined();
+    expect(getAgentspecs('shopper')!.optional).toBeUndefined();
     expect(isAgentspecComponentOptional(marketer, 'skill', 'crawl')).toBe(
       false,
     );
-    expect(getAgentspecs('worker-terra')!.optional).toBeUndefined();
+    expect(getAgentspecs('terra')!.optional).toBeUndefined();
   });
 
   it('keep their secrets out of what the agent requires', () => {
@@ -87,7 +86,7 @@ describe('an agent’s optional servers and skills', () => {
       expect(required).not.toContain(name);
     }
     expect(
-      getAgentspecRequiredEnvVars(getAgentspecs('worker-shopper')!),
+      getAgentspecRequiredEnvVars(getAgentspecs('shopper')!),
     ).not.toContain('TAVILY_API_KEY');
   });
 

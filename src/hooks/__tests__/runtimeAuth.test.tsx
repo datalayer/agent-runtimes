@@ -6,10 +6,7 @@
 /**
  * The browser clients send a runtime the token as it stands now.
  *
- * Review of 1.8.8: a read made with a caller's token was cached as if the
- * token did not matter, a socket's retry sent the token of the render that
- * opened it, and a token getter was resolved at render. A read is keyed by
- * the token's fingerprint (never the token), a socket and a callback read it
+ * A read is keyed by the token's fingerprint (never the token), a socket and a callback read it
  * when they send, and a guard over the sources fails when a read that sends
  * a token is keyed without it.
  */
@@ -28,7 +25,7 @@ import {
 } from '../runtimeAuth';
 import { useAcp } from '../useAcp';
 import { useA2A } from '../useA2A';
-import { useServerToken } from '../../apps/plugins/agents/useSandboxService';
+import { useServerToken } from '../../agents/plugins/agents/useSandboxService';
 
 const reactorMock = vi.hoisted(() => ({
   platform: undefined as unknown,
@@ -338,7 +335,7 @@ describe('the sources', () => {
 
   it("send a Local or Jupyter workspace's chat with the host's token, and the approvals stream the person's alone", () => {
     const view = readFileSync(
-      join(SRC, 'apps/plugins/chat/ChatView.tsx'),
+      join(SRC, 'agents/plugins/chat/ChatView.tsx'),
       'utf8',
     );
     expect(view).toMatch(
@@ -364,7 +361,7 @@ describe('the sources', () => {
 
   it('resolve a server token getter when they send, not at render', () => {
     const hook = readFileSync(
-      join(SRC, 'apps/plugins/agents/useSandboxService.ts'),
+      join(SRC, 'agents/plugins/agents/useSandboxService.ts'),
       'utf8',
     );
     expect(hook).toMatch(

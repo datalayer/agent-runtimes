@@ -25,7 +25,7 @@ from versioning import ensure_spec_version, version_suffix
 def _suggestion_fields(item: Any) -> Dict[str, Any]:
     """A suggestion's fields, from either shape it may be written in.
 
-    A bare string is still read as a suggestion with no marks — see the same
+    A bare string is a suggestion with no marks — see the same
     helper in `generate_agents.py`.
     """
     if isinstance(item, str):
@@ -147,10 +147,10 @@ def _generate_team_agent_py(agent: Dict[str, Any]) -> str:
     # The reference into the agent catalogue. Emitted before the overrides
     # because it is what the member *is*; the rest says how it differs here.
     lines.append(f'            ref="{agent.get("ref", "")}",')
-    # A member that is an application, where it runs and whom it asks:
+    # A member that is an agent, where it runs and whom it asks:
     # emitted only when said, as a team of agents says none of them.
-    if agent.get("app"):
-        lines.append(f'            app="{agent["app"]}",')
+    if agent.get("agent"):
+        lines.append(f'            agent="{agent["agent"]}",')
     if agent.get("server"):
         lines.append(f'            server="{agent["server"]}",')
     if agent.get("harness"):
@@ -223,7 +223,7 @@ def _generate_team_agent_ts(agent: Dict[str, Any]) -> str:
     )
     links = agent.get("talks_to") or []
     application = (
-        (f"\n      app: '{agent['app']}'," if agent.get("app") else "")
+        (f"\n      agent: '{agent['agent']}'," if agent.get("agent") else "")
         + (f"\n      server: '{agent['server']}'," if agent.get("server") else "")
         + (f"\n      harness: '{agent['harness']}'," if agent.get("harness") else "")
         + (f"\n      runsIn: '{agent['runs_in']}'," if agent.get("runs_in") else "")
@@ -350,7 +350,9 @@ from agent_runtimes.types import (
                     .strip()
                 )
                 sup_app = (
-                    f'app="{supervisor["app"]}", ' if supervisor.get("app") else ""
+                    f'agent="{supervisor["agent"]}", '
+                    if supervisor.get("agent")
+                    else ""
                 )
                 supervisor_code = (
                     f'TeamSupervisorSpec(name="{sup_name}", ref="{sup_ref}", {sup_app}'
@@ -641,7 +643,9 @@ import type {{ TeamSpec }} from '{types_import_path}';
                     .strip()
                 )
                 sup_app_ts = (
-                    f"app: '{supervisor['app']}', " if supervisor.get("app") else ""
+                    f"agent: '{supervisor['agent']}', "
+                    if supervisor.get("agent")
+                    else ""
                 )
                 supervisor_ts = (
                     f"{{ name: '{sup_name}', ref: '{sup_ref}', {sup_app_ts}"

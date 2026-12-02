@@ -135,7 +135,7 @@ kept for the next delegations; every delegation to it from one orchestrator
 shares one A2A context, so it keeps the thread.
 
 Serving side, every agent registered with the `a2a` transport is mounted at
-`/api/v1/a2a/agents/{agent_id}` by a FastA2A application whose worker runs the
+`/api/v1/a2a/agents/{agent_id}` by a FastA2A agent whose worker runs the
 agent *adapter* — MCP servers, skills, codemode, guardrails and approvals apply
 as over the other transports — and streams the run over `message/stream`:
 each text delta as an artifact chunk, each tool call and result as a `working`

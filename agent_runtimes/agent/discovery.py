@@ -19,8 +19,7 @@ plugin must never be the reason a prompt refuses to open.
 from __future__ import annotations
 
 from reactor.repl import discover_slash_commands as _discover
-
-from agent_runtimes.agent.commands import SlashCommandRegistry
+from reactor.slash import SlashCommandRegistry
 
 #: Entry point group advertising interactive command plugins.
 ENTRY_POINT_GROUP = "agent.plugins"

@@ -3,8 +3,8 @@
 
 """LLM context usage tracking capability for pydantic-ai lifecycle hooks.
 
-Centralises per-run token usage collection that was previously duplicated
-across every adapter (PydanticAI, Vercel AI, AG-UI).  The capability hooks
+Centralises per-run token usage collection for every adapter (PydanticAI,
+Vercel AI, AG-UI).  The capability hooks
 into ``before_run`` / ``after_run`` so usage is recorded consistently
 regardless of which transport or adapter is in use.
 

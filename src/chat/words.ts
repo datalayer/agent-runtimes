@@ -7,19 +7,19 @@
  * The chat's own words in the person's language: the composer's
  * placeholder and buttons, its error sentences, the tool lines and the tool
  * cards, the approvals, and the assistant's balloon — said in the six
- * languages the application's composer is said in (`interfaceWords`).
+ * languages the agent's composer is said in (`interfaceWords`).
  *
  * The chat reads them in the language its host says (`ChatLanguage`, which
- * `AppRenderer` and the embed set from their `language`), else in the first
- * the browser prefers that is here, else in English: as an application's own
- * words are picked (`apps/apps/language`).
+ * `AgentRenderer` and the embed set from their `language`), else in the first
+ * the browser prefers that is here, else in English: as an agent's own
+ * words are picked (`agents/agents/language`).
  *
  * Pure: no React ({@link useChatWords} is in `ChatLanguage`).
  *
  * @module chat/words
  */
 
-import { pickLanguage } from '../apps/apps/language';
+import { pickLanguage } from '../agents/agents/language';
 
 /** A tool line's words around the tool's name: "Using " list_invoices "…". */
 export type AroundName = { before: string; after: string };
@@ -160,7 +160,7 @@ export const CHAT_WORDS: Record<string, ChatWords> = {
     demoKeyExpired:
       'This demo runs on a shared key, and its time is up. Sign in to keep going.',
     keyExpired: 'Your key has expired. Sign in to keep going.',
-    // Short (the user, 19 November 2026): "Can’t send." and why.
+    // Short: "Can’t send." and why.
     noRuntime: reason =>
       reason
         ? `Can’t send. ${reason}`

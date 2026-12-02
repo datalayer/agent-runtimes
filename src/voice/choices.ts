@@ -92,7 +92,7 @@ export const VOLUME_CHOICES: VoiceChoice<number>[] = [
   { value: 1, label: 'Full' },
 ];
 
-/** When answers are heard: what a person may choose where the application speaks. */
+/** When answers are heard: what a person may choose where the agent speaks. */
 export const OUTPUT_CHOICES: VoiceChoice<NonNullable<ChatVoice['output']>>[] = [
   { value: 'off', label: 'Never' },
   { value: 'on_request', label: 'When I ask (Read aloud)' },

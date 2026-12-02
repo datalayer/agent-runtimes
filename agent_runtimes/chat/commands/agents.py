@@ -14,7 +14,7 @@ from ..runtime_auth import runtime_headers
 if TYPE_CHECKING:
     from ..tux import CliTux
 
-from agent_runtimes.agent.commands import CommandArgSpec
+from reactor.slash import CommandArgSpec
 
 from .decisions import header_value
 
@@ -85,7 +85,7 @@ async def _list(tux: "CliTux") -> Optional[str]:
 
     try:
         async with httpx.AsyncClient(headers=runtime_headers()) as client:
-            url = f"{tux.server_url}/api/v1/agents"
+            url = f"{tux.server_url}/api/v1/runtime-agents"
             response = await client.get(url, timeout=10.0)
             response.raise_for_status()
             data = response.json()

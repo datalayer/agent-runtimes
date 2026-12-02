@@ -5,8 +5,8 @@
 
 /**
  * What an application is doing, as ai-agents answers
- * `/api/ai-agents/v1/apps/activity`, its record's entries (`/apps/records`)
- * and its sessions as the record lists them (`/apps/sessions`: state,
+ * `/api/ai-agents/v1/agents/activity`, its record's entries (`/agents/records`)
+ * and its sessions as the record lists them (`/agents/sessions`: state,
  * agent, title, lineage, where each runs — the row a runtime describes a
  * held session with too): read and said the same by the Studio, the chat
  * and Datalayer Mobile. Pure: each client fetches with its own
@@ -37,7 +37,7 @@ export type RecordKind =
 /** One entry of an application's record. */
 export type RecordEntry = {
   uid: string;
-  appUid: string;
+  agentspecUid: string;
   sessionUid: string;
   deploymentUid: string;
   version: number;
@@ -62,7 +62,7 @@ const said = (value: unknown): string =>
 export function entryOf(raw: Record<string, unknown>): RecordEntry {
   return {
     uid: said(raw.uid),
-    appUid: said(raw.app_uid),
+    agentspecUid: said(raw.agentspec_uid),
     sessionUid: said(raw.session_uid),
     deploymentUid: said(raw.deployment_uid),
     version: Number(raw.version) || 0,
@@ -116,9 +116,9 @@ export function sessionSentence(entries: readonly RecordEntry[]): string {
 /** A run its schedule plans, as the scheduler says. */
 export type ScheduledRun = {
   deploymentUid: string;
-  appUid: string;
+  agentspecUid: string;
   version: number;
-  /** Which of its triggers, by position in its Appspec. */
+  /** Which of its triggers, by position in its agent spec. */
   position: number;
   cron: string;
   description: string;
@@ -159,14 +159,19 @@ export type SessionLineage = {
 };
 
 /**
- * One session, as `GET /api/ai-agents/v1/apps/sessions` lists it and as a
- * runtime describes one it holds (`GET /api/v1/apps/sessions/{uid}`): the
- * same shape on the Studio, the chat and the phone. `turn` and `held` are
- * the runtime's and empty from the record.
+ * One session, as `GET /api/ai-agents/v1/agents/sessions` lists it and as a
+ * runtime describes one it holds (`GET /api/v1/agents/{agent_uid}/sessions/{session_uid}`):
+ * the same shape on the Studio, the chat and the phone. `turn` and `held`
+ * are the runtime's and empty from the platform.
  */
 export type SessionRow = {
+  /** The session's ULID: its AG-UI thread id. */
   uid: string;
-  appUid: string;
+  /** Its agent's ULID, under which it is addressed; `''` when the row names none. */
+  agentUid: string;
+  /** `<AGENT_ULID>:<SESSION_ULID>`; `''` without the agent's ULID. */
+  address: string;
+  agentspecUid: string;
   deploymentUid: string;
   version: number;
   /** `test` for a session its tests ran; empty for real use. */
@@ -176,9 +181,9 @@ export type SessionRow = {
   openedBy: string;
   wokenBy: string;
   state: SessionState;
-  /** The runtime's turn phase of an open session; `''` from the record. */
+  /** The runtime's turn phase of an open session; `''` from the platform. */
   turn: SessionTurn | '';
-  /** Whether the runtime asked holds it; `null` from the record. */
+  /** Whether the runtime asked holds it; `null` from the platform. */
   held: boolean | null;
   /** The agentspec bound to it now. */
   agent: string;
@@ -191,6 +196,8 @@ export type SessionRow = {
   /** The person's turns so far. */
   turns: number;
   startedAt: string;
+  /** When it last changed; `''` when the row does not say. */
+  lastActivityAt: string;
   keptUntil: string;
 };
 
@@ -216,9 +223,14 @@ const runsOnOf = (raw: unknown): SessionRunsOn => {
   );
 };
 
-const lineageOf = (raw: unknown): SessionLineage => {
+const lineageOf = (raw: unknown, forkedFrom: unknown): SessionLineage => {
   const lineage = isRecord(raw) ? raw : {};
-  const forked = isRecord(lineage.forked_from) ? lineage.forked_from : null;
+  // The runtime says `forked_from` as the source's uid; the platform's rows as `lineage.forked_from`.
+  const forked = isRecord(lineage.forked_from)
+    ? lineage.forked_from
+    : forkedFrom
+      ? { uid: forkedFrom, at_turn: 0 }
+      : null;
   const imported = isRecord(lineage.imported_from)
     ? lineage.imported_from
     : null;
@@ -237,12 +249,12 @@ const lineageOf = (raw: unknown): SessionLineage => {
 };
 
 /**
- * A session row as the record or a runtime answers it. A row without a uid,
- * or whose state is not one of the three, is refused in a sentence: the
- * reader never guesses a state (an older opening is re-indexed, not read).
+ * A session row as the platform or a runtime answers it. A row without a
+ * uid, or whose state is not one of the three, is refused in a sentence: the
+ * reader never guesses a state.
  */
 export function sessionRowOf(raw: Record<string, unknown>): SessionRow {
-  const uid = said(raw.uid);
+  const uid = said(raw.uid) || said(raw.session_uid);
   if (!uid) {
     throw new Error('A session row names its uid; this one does not.');
   }
@@ -258,27 +270,37 @@ export function sessionRowOf(raw: Record<string, unknown>): SessionRow {
       `There is no turn phase ${JSON.stringify(turn)} (session ${uid}): one of ${SESSION_TURNS.join(', ')}.`,
     );
   }
+  const agentUid = said(raw.agent_uid);
+  // A runtime describes the instance it runs as; the platform names them flat.
+  const instance = isRecord(raw.instance) ? raw.instance : {};
+  // Who opened it: the runtime says `{kind, uid}`, the platform a uid.
+  const opener = isRecord(raw.opened_by)
+    ? said(raw.opened_by.uid)
+    : said(raw.opened_by);
   return {
     uid,
-    appUid: said(raw.app_uid),
-    deploymentUid: said(raw.deployment_uid),
-    version: Number(raw.version) || 0,
+    agentUid,
+    address: said(raw.address) || (agentUid ? `${agentUid}:${uid}` : ''),
+    agentspecUid: said(raw.agentspec_uid) || said(instance.agentspec_uid),
+    deploymentUid: said(raw.deployment_uid) || said(instance.deployment_uid),
+    version: Number(raw.version ?? instance.version) || 0,
     purpose: said(raw.purpose),
     launchUid: said(raw.launch_uid),
-    ownerUid: said(raw.owner_uid),
-    openedBy: said(raw.opened_by),
+    ownerUid: said(raw.owner_uid) || said(raw.scope),
+    openedBy: opener || said(raw.scope),
     wokenBy: said(raw.woken_by),
     state: state as SessionState,
     turn: turn as SessionTurn | '',
     held: typeof raw.held === 'boolean' ? raw.held : null,
-    agent: said(raw.agent),
+    agent: said(raw.agent) || said(raw.agent_spec_id),
     harness: said(raw.harness),
     title: said(raw.title),
     archived: raw.archived === true,
     runsOn: runsOnOf(raw.runs_on),
-    lineage: lineageOf(raw.lineage),
+    lineage: lineageOf(raw.lineage, raw.forked_from),
     turns: Number(raw.turns) || 0,
-    startedAt: said(raw.started_at),
+    startedAt: said(raw.started_at) || said(raw.opened_at),
+    lastActivityAt: said(raw.last_activity_at),
     keptUntil: said(raw.kept_until),
   };
 }
@@ -371,13 +393,13 @@ export type AppActivity = {
   nextOffset: number | null;
 };
 
-/** `/apps/activity`'s answer, read. */
+/** `/agents/activity`'s answer, read. */
 export function activityOf(body: Record<string, unknown>): AppActivity {
   return {
     inProgress: records(body.in_progress).map(entryOf),
     scheduled: records(body.scheduled).map(raw => ({
       deploymentUid: said(raw.deployment_uid),
-      appUid: said(raw.app_uid),
+      agentspecUid: said(raw.agentspec_uid),
       version: Number(raw.version) || 0,
       position: Number(raw.position) || 0,
       cron: said(raw.cron),

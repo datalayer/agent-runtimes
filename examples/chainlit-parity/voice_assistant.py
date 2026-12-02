@@ -4,7 +4,7 @@
 """A voice assistant — Chainlit's cookbook ``openai-whisper``, rebuilt with
 Agent's API as far as Agent goes.
 
-Chainlit streams the microphone to the application (``on_audio_start``,
+Chainlit streams the microphone to the agent (``on_audio_start``,
 ``on_audio_chunk``: 16-bit PCM, a turn ended by 1.3 s of silence), writes the
 turn as a WAV, transcribes it with Whisper in a ``tool`` step, shows it as the
 user's message with its audio, answers with a model, speaks the answer with
@@ -13,9 +13,9 @@ ElevenLabs, and plays it.
 **The gap.** Agent has no live microphone: the composer takes no audio stream,
 and no handler hears one (voice is set aside). What Agent does
 take is a **voice note** — an audio file sent with a message (``@app.file``,
-``audio/*`` in the Appspec's uploads) — and that is what this rebuild
+``audio/*`` in the agent spec's uploads) — and that is what this rebuild
 answers: transcribed with Whisper in a ``tool`` step as Chainlit does,
-answered by the application's agent, spoken with OpenAI's speech (Chainlit's
+answered by the agent it extends, spoken with OpenAI's speech (Chainlit's
 example uses ElevenLabs), and played in the answer with the catalog's
 AudioPlayer. Needs ``OPENAI_API_KEY``.
 """
@@ -23,21 +23,21 @@ AudioPlayer. Needs ``OPENAI_API_KEY``.
 import base64
 from typing import List
 
-from agent_runtimes.apps import Application, Session, UploadedFile
+from agent_runtimes.agents import Agent, Session, UploadedFile
 
 AGENT = "writer-a2a:0.0.1"
 
-app = Application.from_spec(
+app = Agent.from_spec(
     {
-        "schema": "agent.app/v1",
+        "schema": "agent/v1",
         "id": "voice-assistant",
         "name": "Voice Assistant",
         "kind": "chat",
         # Its interface (R8): the conversation.
         "ui": [{"plugin": "chat"}],
-        "agent": AGENT,
+        "extends": AGENT,
         "description": "Send a voice note: it is transcribed, answered, and the answer spoken back.",
-        "instructions": "You are a voice assistant: answer in two short spoken sentences, no markdown.",
+        "system_prompt_append": "You are a voice assistant: answer in two short spoken sentences, no markdown.",
         "interface": {"uploads": {"kinds": [{"type": "audio/*", "max_mb": 10}]}},
     }
 )

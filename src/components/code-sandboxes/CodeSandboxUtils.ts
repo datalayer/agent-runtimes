@@ -63,7 +63,7 @@ export function getGroupedCodeSandboxDescs(
   const specs = multiServiceManager.local.kernelspecs.specs;
   /*
    * The kernels of a Jupyter Server belong to the page that talks to one —
-   * inside JupyterLab. The web application's "local" manager points at
+   * inside JupyterLab. The web agent's "local" manager points at
    * whatever server its configuration names, and offering those kernels
    * there lists sandboxes the user never started and cannot reason about.
    * One rule for the whole file: the provider registry answers it, for the
@@ -255,7 +255,7 @@ export function getGroupedCodeSandboxDescs(
    *
    * A provider is a place a sandbox runs — the platform, this Jupyter Server,
    * the browser — and each is offered when it is REACHABLE, not according to
-   * which application is asking. Withholding the platform inside JupyterLab
+   * which agent is asking. Withholding the platform inside JupyterLab
    * took `ai-agents-env` off the list and left no way to launch a remote
    * sandbox from there at all; the rule that was wanted is the other one, and
    * it is stated where the Jupyter Server is read below.

@@ -4,7 +4,7 @@
  */
 
 /**
- * The person's yes to the microphone, asked once per application before the
+ * The person's yes to the microphone, asked once per agent before the
  * browser's own prompt, and remembered where the page keeps
  * its preferences. A page without storage asks again next time.
  *
@@ -13,7 +13,7 @@
 
 const KEY = 'datalayer-voice-consent';
 
-/** Whether the person said yes for this application. */
+/** Whether the person said yes for this agent. */
 export function consented(app: string): boolean {
   try {
     const kept = JSON.parse(window.localStorage.getItem(KEY) || '{}');
@@ -23,7 +23,7 @@ export function consented(app: string): boolean {
   }
 }
 
-/** Remember the person's yes for this application. */
+/** Remember the person's yes for this agent. */
 export function consent(app: string): void {
   try {
     const kept = JSON.parse(window.localStorage.getItem(KEY) || '{}');
@@ -46,7 +46,7 @@ export const SERVER_CONSENT_SENTENCE =
   'What you say is sent to Datalayer’s servers to be transcribed: the sound and the words are not kept there. The words go in the message box, for you to send.';
 
 /**
- * Whose consent is remembered for hearing in a place: the application's,
+ * Whose consent is remembered for hearing in a place: the agent's,
  * apart for the server, and apart again when what is said is kept as sound
  * — a yes to being heard is not a yes to being kept.
  */

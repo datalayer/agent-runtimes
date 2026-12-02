@@ -4,13 +4,15 @@
  */
 
 /**
- * A person's conversation with an application, read again: the person-facing
- * projection of a session's thread, and the thread opened from the runtime
- * that holds it — or resumed from its record.
+ * A person's conversation with an agent, read again: the person-facing
+ * projection of a session's thread, the thread opened from the runtime
+ * that holds it — or held again from its store — and a kept conversation
+ * (an export, paused or ended) read as a transcript.
  *
- * The web chat (`ChatView`, an embed after its page reloads) and Datalayer
- * Mobile open a thread with these, so that what a person reads of their own
- * conversation is the same on each. Pure: the network is the `fetch` given.
+ * The web chat (`ChatView`, an embed after its page reloads), the sessions
+ * pane and Datalayer Mobile open a thread with these, so that what a person
+ * reads of their own conversation is the same on each. Pure: the network is
+ * the `fetch` given.
  *
  * @module portable/thread
  */
@@ -28,10 +30,10 @@ export const THREAD_WORDS = {
 
 /**
  * A session's conversation as a person reads it, from the AG-UI messages the
- * runtime says (`GET …/sessions/{uid}/messages`, a `MESSAGES_SNAPSHOT`): what
+ * runtime says (`GET …/sessions/{session_uid}/messages`, a `MESSAGES_SNAPSHOT`): what
  * was said and answered, in words. A turn a personal agent asked is shown
  * without what the runtime told the application before the person's words
- * (`askedOf`, decided 2026-10-14). What its messages showed comes on the
+ * (`askedOf`). What its messages showed comes on the
  * conversation's ui socket (RU-W), never here: a `reactor.ui`
  * activity in a thread is refused.
  */
@@ -72,6 +74,72 @@ export function messagesOfThread(messages: unknown): ChatMessage[] {
   return drawn;
 }
 
+/**
+ * A conversation exported whole, as a person reads it: Pydantic AI's
+ * messages (`ModelMessagesTypeAdapter`'s JSON, `kind: request|response`
+ * with their `parts`) drawn as what was said (`user-prompt` parts) and
+ * answered (`text` parts). Tool calls, their returns and the system prompt
+ * are not words of the conversation and are not drawn. What a kept
+ * conversation — paused or ended — shows as a read-only transcript.
+ */
+export function messagesOfExport(messages: unknown): ChatMessage[] {
+  if (!Array.isArray(messages)) {
+    return [];
+  }
+  const drawn: ChatMessage[] = [];
+  messages.forEach((message, index) => {
+    if (!message || typeof message !== 'object') {
+      return;
+    }
+    const { kind, parts, timestamp } = message as {
+      kind?: unknown;
+      parts?: unknown;
+      timestamp?: unknown;
+    };
+    if (!Array.isArray(parts)) {
+      return;
+    }
+    const when =
+      typeof timestamp === 'string' && timestamp
+        ? new Date(timestamp)
+        : new Date();
+    parts.forEach((part, at) => {
+      if (!part || typeof part !== 'object') {
+        return;
+      }
+      const { part_kind: partKind, content } = part as {
+        part_kind?: unknown;
+        content?: unknown;
+      };
+      const text =
+        typeof content === 'string'
+          ? content
+          : Array.isArray(content)
+            ? content.filter(item => typeof item === 'string').join('\n')
+            : '';
+      if (!text.trim()) {
+        return;
+      }
+      if (kind === 'request' && partKind === 'user-prompt') {
+        drawn.push({
+          id: `m${index}-${at}`,
+          role: 'user',
+          content: askedOf(text),
+          createdAt: when,
+        });
+      } else if (kind === 'response' && partKind === 'text') {
+        drawn.push({
+          id: `m${index}-${at}`,
+          role: 'assistant',
+          content: text,
+          createdAt: when,
+        });
+      }
+    });
+  });
+  return drawn;
+}
+
 /** The AG-UI messages a session-API stream's `MESSAGES_SNAPSHOT` carries, if one does. */
 export function snapshotOfStream(text: string): unknown[] | undefined {
   let found: unknown[] | undefined;
@@ -96,24 +164,31 @@ async function detailOf(response: Response): Promise<string> {
 }
 
 /**
- * A thread's conversation, read from the runtime its application runs on:
- * held there, or resumed from its record. Throws the runtime's sentence when
- * neither answers.
+ * A thread's conversation, read from the runtime its agent runs on: held
+ * there (`GET …/sessions/{session_uid}/messages`), else held again from its
+ * store (`POST …/resume`, whose stream replays it as a `MESSAGES_SNAPSHOT`).
+ * Throws the runtime's sentence when neither answers.
  */
 export async function openThread({
   agentBaseUrl,
-  agentId,
+  agentUid,
   uid,
   token,
   fetcher = fetch,
 }: {
   agentBaseUrl: string;
-  agentId: string;
+  /** The agent's ULID, under which the session is addressed. */
+  agentUid: string;
   uid: string;
   token?: string | null;
   fetcher?: typeof fetch;
 }): Promise<ChatMessage[]> {
-  const base = `${agentBaseUrl.replace(/\/+$/, '')}/api/v1/apps/sessions/${encodeURIComponent(uid)}`;
+  if (!agentUid) {
+    throw new Error(
+      `Session ${uid} cannot be opened: its agent's uid is not known.`,
+    );
+  }
+  const base = `${agentBaseUrl.replace(/\/+$/, '')}/api/v1/agents/${encodeURIComponent(agentUid)}/sessions/${encodeURIComponent(uid)}`;
   const authorization: Record<string, string> = token
     ? { Authorization: `Bearer ${token}` }
     : {};
@@ -125,11 +200,11 @@ export async function openThread({
   if (held.status !== 404) {
     throw new Error(await detailOf(held));
   }
-  // Not held here: resumed from its record, under the same uid.
+  // Not held here: held again from its store, under the same uid.
   const resumed = await fetcher(`${base}/resume`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authorization },
-    body: JSON.stringify({ agent: agentId }),
+    body: JSON.stringify({}),
   });
   if (!resumed.ok) {
     throw new Error(await detailOf(resumed));

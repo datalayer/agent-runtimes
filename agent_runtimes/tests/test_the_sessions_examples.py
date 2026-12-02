@@ -47,7 +47,13 @@ def test_every_script_is_in_its_readme() -> None:
 
 def test_a_sessions_life_in_process() -> None:
     out = run("sessions", "sessions_in_process.py")
-    assert "opened     " in out and ": Claude: Plan the refactor" in out
+    [address] = [
+        line.split()[1].rstrip(":")
+        for line in out.splitlines()
+        if line.startswith("opened     ")
+    ]
+    agent_uid, session_uid = address.split(":")
+    assert f"opened     {address}: Claude: Plan the refactor" in out
     assert "turn 2     Claude: Start with the tests" in out
     assert (
         'is told: "This conversation was with notes-claude until turn 2; from here it is with '
@@ -55,13 +61,13 @@ def test_a_sessions_life_in_process() -> None:
     )
     assert "what notes-claude kept for itself is gone." in out
     assert "turn 3     Second: Go on" in out
-    assert "(paused, 1 turn, from " in out and " at turn 1)" in out
-    assert "there is no turn 9 to clone it at." in out
-    assert "exported   3 turns, " in out and " 0 redactions → " in out
-    assert "imported   " in out and "(paused, 3 turns, from sha256:" in out
-    assert ": 3 turns replayed" in out
-    assert out.count("listed     ") == 3
-    assert "ended      " in out and "(ended)" in out
+    assert f"forked     {agent_uid}:" in out and f"(1 turn, from {session_uid})" in out
+    assert "exported   " in out and f" messages → {session_uid}.session.json" in out
+    assert f"deleted    {address} (then 404)" in out
+    assert f"imported   {address} (" in out and ", 3 turns)" in out
+    assert f"resumed    {address}: 3 turns replayed" in out
+    assert out.count("listed     ") == 2
+    assert f"forked from {session_uid}" in out
 
 
 def test_the_two_packages_contribute_and_a_yaml_without_terms_is_refused() -> None:
@@ -70,7 +76,7 @@ def test_the_two_packages_contribute_and_a_yaml_without_terms_is_refused() -> No
         "harnesses  claude-code, codex, custom, fast-agent, gemini-cli, goose, opencode, openhands, pi, aider"
         in out
     )
-    assert "formats    datalayer-session/1, omnigent-jsonl/1" in out
+    assert "carry      default" in out
     assert "plugins      aider-harness: harness (aider)" in out
     assert (
         "refused    aider-harness: harness 'aider' refused — aider-harness contributes harness 'aider' without terms: a harness whose terms are unknown is not served."

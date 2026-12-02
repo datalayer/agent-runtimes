@@ -14,17 +14,17 @@ import pytest
 from pydantic_ai import Agent
 from pydantic_ai.models.test import TestModel
 
-from agent_runtimes.apps import (
-    AppHost,
+from agent_runtimes.agents import (
+    AgentspecHost,
     InvalidAnswer,
     MemoryChannel,
     UploadedFile,
-    load_application,
+    load_agent_file,
 )
-from agent_runtimes.apps.build import build
-from agent_runtimes.apps.record import AppRecorder
+from agent_runtimes.agents.build import build
+from agent_runtimes.agents.record import AgentRecorder
 
-CATALOGUE = Path(pytest.importorskip("agentspecs.apps").__file__).parent
+CATALOGUE = Path(pytest.importorskip("agentspecs.agents").__file__).parent
 
 PYTHON_EXAMPLES = sorted(path.parent.name for path in CATALOGUE.glob("*/app.py"))
 
@@ -40,12 +40,12 @@ def test_the_catalogue_has_its_three_python_examples() -> None:
 def test_the_catalogue_says_how_each_example_was_built() -> None:
     """Python where an `app.py` sits beside the spec, the Canvas where
     the page says it was composed there, written otherwise."""
-    from agent_runtimes.specs.apps import APP_BUILT, APP_CATALOGUE
+    from agent_runtimes.specs.catalogue import AGENT_BUILT, AGENT_CATALOGUE
 
-    assert set(APP_BUILT) == set(APP_CATALOGUE)
-    assert sorted(i for i, b in APP_BUILT.items() if b == "python") == PYTHON_EXAMPLES
-    assert [i for i, b in APP_BUILT.items() if b == "canvas"] == ["support-desk"]
-    assert set(APP_BUILT.values()) == {"python", "canvas", "written"}
+    assert set(AGENT_BUILT) == set(AGENT_CATALOGUE)
+    assert sorted(i for i, b in AGENT_BUILT.items() if b == "python") == PYTHON_EXAMPLES
+    assert [i for i, b in AGENT_BUILT.items() if b == "canvas"] == ["support-desk"]
+    assert set(AGENT_BUILT.values()) == {"python", "canvas", "written"}
 
 
 @pytest.mark.parametrize("identity", PYTHON_EXAMPLES)
@@ -55,18 +55,14 @@ def test_an_example_s_app_py_builds_the_spec_committed_beside_it(identity: str) 
     assert built.text == (CATALOGUE / f"{identity}.yaml").read_text()
 
 
-def _host(identity: str, says: str, records: List[Any]) -> tuple:
-    application = load_application(CATALOGUE / identity / "app.py")
+def _host(identity: str, says: str) -> tuple:
+    application = load_agent_file(CATALOGUE / identity / "app.py")
     channel = MemoryChannel()
-
-    async def send(body: Any) -> None:
-        records.append(body)
-
-    host = AppHost(
+    host = AgentspecHost(
         application,
         channel,
         agent=lambda spec: Agent(TestModel(custom_output_text=says)),
-        recorder=AppRecorder(app=application.spec, send=send),
+        recorder=AgentRecorder(app=application.spec),
     )
     return host, channel
 
@@ -75,10 +71,7 @@ def test_the_customer_interview_asks_consent_then_interviews_and_keeps_its_resul
     None
 ):
     async def scenario() -> None:
-        records: List[Any] = []
-        host, channel = _host(
-            "customer-interview", "What happened in week one?", records
-        )
+        host, channel = _host("customer-interview", "What happened in week one?")
         channel.reply("Yes")
         channel.reply("why people leave after the trial")
         session = await host.open(opened_by="ada")
@@ -92,9 +85,9 @@ def test_the_customer_interview_asks_consent_then_interviews_and_keeps_its_resul
         assert session.state["insights"] == [
             {"insight": "setup is slow", "quote": "a week"}
         ]
-        assert records
+        assert host.recorder.entries
 
-        declined, channel = _host("customer-interview", "unused", [])
+        declined, channel = _host("customer-interview", "unused")
         channel.reply("No")
         session = await declined.open(opened_by="bob")
         await declined.message(session, "Hello")
@@ -106,13 +99,13 @@ def test_the_customer_interview_asks_consent_then_interviews_and_keeps_its_resul
 
 def test_the_report_from_a_file_takes_a_csv_and_refuses_anything_else() -> None:
     async def scenario() -> None:
-        host, channel = _host("report-from-a-file", "3 rows, 2 columns.", [])
+        host, channel = _host("report-from-a-file", "3 rows, 2 columns.")
         session = await host.open(opened_by="ada", settings={"report": "Full"})
         channel.reply(UploadedFile("orders.csv", "text/csv", b"a,b\n1,2\n3,4\n5,6\n"))
         await host.message(session, "Run")
         assert channel.messages[-1].text == "3 rows, 2 columns."
 
-        host, channel = _host("report-from-a-file", "unused", [])
+        host, channel = _host("report-from-a-file", "unused")
         session = await host.open()
         channel.reply(UploadedFile("a.pdf", "application/pdf", b"%PDF"))
         with pytest.raises(InvalidAnswer):
@@ -124,17 +117,17 @@ def test_the_report_from_a_file_takes_a_csv_and_refuses_anything_else() -> None:
 def test_the_exchange_desk_exchanges_at_manzanita_once_per_confirmed_operation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Decided 2026-10-13: its exchange_order exchanges
+    """Its exchange_order exchanges
     against the hosted Manzanita's back office, keyed by the confirmed
     operation's ticket; a stand-in answers as Manzanita does."""
     import importlib.util
 
     import httpx
 
-    from agent_runtimes.apps.pap_company import (
-        PapTurn,
-        enter_pap_turn,
-        leave_pap_turn,
+    from agent_runtimes.agents.poppy_company import (
+        PoppyTurn,
+        enter_poppy_turn,
+        leave_poppy_turn,
     )
 
     loaded = importlib.util.spec_from_file_location(
@@ -173,14 +166,14 @@ def test_the_exchange_desk_exchanges_at_manzanita_once_per_confirmed_operation(
     )
 
     async def scenario() -> tuple:
-        token = enter_pap_turn(PapTurn(ticket="ticket-1"))
+        token = enter_poppy_turn(PoppyTurn(ticket="ticket-1"))
         try:
             first = await module.exchange_order("ord_7Hk2", "L")
             again = await module.exchange_order("ord_7Hk2", "L")
             with pytest.raises(ValueError, match="no such order"):
                 await module.exchange_order("ord_0000", "L")
         finally:
-            leave_pap_turn(token)
+            leave_poppy_turn(token)
         return first, again
 
     first, again = asyncio.run(scenario())

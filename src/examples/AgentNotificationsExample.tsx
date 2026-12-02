@@ -46,9 +46,9 @@ import { ThemedProvider } from './utils/themedProvider';
 import { uniqueAgentId } from './utils/agentId';
 import { useExampleAgentRuntime } from './hooks/useExampleAgentRuntime';
 import { useSimpleAuthStore } from '@datalayer/core/lib/views/otel';
-import { AgentEmbed } from '../apps';
+import { AgentEmbed } from '../agents';
 import { useAgentRuntimeStore } from '../stores';
-import { AgentNotificationsPlugin } from '../apps/plugins/agent-notifications';
+import { AgentNotificationsPlugin } from '../agents/plugins/agent-notifications';
 
 const queryClient = new QueryClient();
 
@@ -158,7 +158,7 @@ const AgentNotificationsInner: React.FC<{ onLogout: () => void }> = ({
     const poll = async () => {
       try {
         const res = await authFetch(
-          `${agentBaseUrl}/api/v1/agents/${agentId}/notifications`,
+          `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/notifications`,
         );
         if (res.ok) {
           const d = await res.json();
@@ -170,7 +170,7 @@ const AgentNotificationsInner: React.FC<{ onLogout: () => void }> = ({
 
       try {
         const res = await authFetch(
-          `${agentBaseUrl}/api/v1/agents/${agentId}/notifications/channels`,
+          `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/notifications/channels`,
         );
         if (res.ok) {
           const d = await res.json();
@@ -197,7 +197,7 @@ const AgentNotificationsInner: React.FC<{ onLogout: () => void }> = ({
       setIsSaving(true);
       try {
         const res = await authFetch(
-          `${agentBaseUrl}/api/v1/agents/${agentId}/notifications/channels`,
+          `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/notifications/channels`,
           {
             method: 'PUT',
             body: JSON.stringify({
@@ -235,7 +235,7 @@ const AgentNotificationsInner: React.FC<{ onLogout: () => void }> = ({
       if (!agentBaseUrl) return;
       try {
         const res = await authFetch(
-          `${agentBaseUrl}/api/v1/agents/${agentId}/notifications/${id}/read`,
+          `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/notifications/${id}/read`,
           { method: 'POST' },
         );
         if (res.ok) {
@@ -257,7 +257,7 @@ const AgentNotificationsInner: React.FC<{ onLogout: () => void }> = ({
     setFlash(null);
     try {
       const res = await authFetch(
-        `${agentBaseUrl}/api/v1/agents/${agentId}/notifications/test`,
+        `${agentBaseUrl}/api/v1/runtime-agents/${agentId}/notifications/test`,
         { method: 'POST' },
       );
       if (res.ok) {

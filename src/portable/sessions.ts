@@ -4,14 +4,22 @@
  */
 
 /**
- * The clients a native app talks to a runtime with: an application's
- * sessions (`/api/v1/apps/sessions`, the Session API) and a standalone agent's
- * AG-UI mount (`/api/v1/ag-ui/{agent}/`). Each streaming route's events are
- * handed to `onEvent` as they arrive (`readRunStream`); a refusal is thrown
- * as a `RuntimeRefusal` with its status and the runtime's own sentence.
+ * The clients a native app talks to a runtime with: an agent's sessions
+ * under the agent's ULID (`/api/v1/agents/{agent_uid}/sessions…`, the
+ * Session API) and a standalone agent's AG-UI mount (`/api/v1/ag-ui/{agent}/`).
+ * Each streaming route's events are handed to `onEvent` as they arrive
+ * (`readRunStream`); a refusal is thrown as a `RuntimeRefusal` with its
+ * status and the runtime's own sentence.
  *
- * Nothing is read from a page: the runtime's address, the token and a
- * `fetch` that streams are given (`{ baseUrl, getAccessToken, fetch }`).
+ * A session is addressed `<AGENT_ULID>:<SESSION_ULID>`: the agent's ULID
+ * (`agent_uid`, what `GET /api/v1/runtime-agents` answers for each agent)
+ * and the session's (its AG-UI thread id). ULIDs are 26 characters of
+ * Crockford's base32, minted uppercase and compared without regard to case.
+ *
+ * Nothing is read from a page: the runtime's address, the agent's ULID, the
+ * token and a `fetch` that streams are given
+ * (`{ baseUrl, agentUid, getAccessToken, fetch }`). Ended sessions are not
+ * the runtime's: `endedSessionsClient` reads them from ai-agents.
  *
  * @module portable/sessions
  */
@@ -19,7 +27,7 @@
 import type { ChatMessage } from '../types/messages';
 import { readRunStream, type AgUiEvent } from './agui';
 import { agUiRefusal, refusalBody } from './agUiRefusal';
-import { messagesOfThread } from './thread';
+import { messagesOfExport, messagesOfThread } from './thread';
 import { sessionRowOf, type SessionRow } from './activity';
 
 /** Where a runtime is, and as whom it is asked. */
@@ -48,22 +56,162 @@ export class RuntimeRefusal extends Error {
   }
 }
 
-/** What starting a session names: the application's agent and what it runs. */
+// ─── Addresses ─────────────────────────────────────────────────────────────
+
+// The address and its ULIDs live in `./addresses`, which imports nothing: the hosts entry reads them there.
+import { addressOf, parseAddress, sessionsPathOf } from './addresses';
+
+export {
+  addressOf,
+  isAddress,
+  isUlid,
+  parseAddress,
+  sessionsPathOf,
+  ulidOf,
+  type SessionAddress,
+} from './addresses';
+
+// ─── What a session is ─────────────────────────────────────────────────────
+
+/** Where a session is kept: in files on the machine that runs its agent, or by its runtime on Datalayer. */
+export const SESSION_LOCALITIES = ['local', 'cloud'] as const;
+export type SessionLocality = (typeof SESSION_LOCALITIES)[number];
+
+/** The states the runtime keeps: `open` (a turn may run) or `paused`; an ended session is deleted there. */
+export const AGENT_SESSION_STATES = ['open', 'paused'] as const;
+export type AgentSessionState = (typeof AGENT_SESSION_STATES)[number];
+
+/**
+ * One session of an agent, as the runtime lists and describes it
+ * (`GET …/sessions`, `GET …/sessions/{session_uid}`, a fork's and an
+ * import's answer).
+ */
+export type AgentSessionInfo = {
+  address: string;
+  agentUid: string;
+  sessionUid: string;
+  locality: SessionLocality;
+  /** Whose it is: the person who opened it. */
+  scope: string;
+  /** The person's title, else the first turn's first line; `''` until one is. */
+  title: string;
+  state: AgentSessionState;
+  /** The person's turns so far. */
+  turns: number;
+  /** What the conversation has cost so far, Pydantic AI's `RunUsage` as JSON. */
+  usage: Record<string, unknown>;
+  openedAt: string;
+  lastActivityAt: string;
+  agentSpecId: string;
+  /** The session this one was forked from, or `null`. */
+  forkedFrom: string | null;
+  /** Whether the runtime asked holds it now. */
+  held: boolean;
+  /** While held: `idle`, `running` or `waiting` (a question asked); `''` otherwise. */
+  turn: string;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const said = (value: unknown): string =>
+  value === undefined || value === null ? '' : String(value);
+
+/** A session as the runtime says it; a sentence when it names no session or an unknown state. */
+export function agentSessionInfoOf(raw: unknown): AgentSessionInfo {
+  if (!isRecord(raw)) {
+    throw new Error('The runtime answered a session that is not an object.');
+  }
+  const sessionUid = said(raw.session_uid) || said(raw.uid);
+  const agentUid = said(raw.agent_uid);
+  if (!sessionUid || !agentUid) {
+    throw new Error(
+      'The runtime answered a session without its agent_uid and session_uid.',
+    );
+  }
+  const state = said(raw.state);
+  if (!(AGENT_SESSION_STATES as readonly string[]).includes(state)) {
+    throw new Error(
+      `There is no session state ${JSON.stringify(state)} (session ${agentUid}:${sessionUid}): one of ${AGENT_SESSION_STATES.join(', ')}.`,
+    );
+  }
+  const locality = said(raw.locality) || 'cloud';
+  if (!(SESSION_LOCALITIES as readonly string[]).includes(locality)) {
+    throw new Error(
+      `There is no session locality ${JSON.stringify(locality)}: one of ${SESSION_LOCALITIES.join(', ')}.`,
+    );
+  }
+  return {
+    address: said(raw.address) || `${agentUid}:${sessionUid}`,
+    agentUid,
+    sessionUid,
+    locality: locality as SessionLocality,
+    scope: said(raw.scope),
+    title: said(raw.title),
+    state: state as AgentSessionState,
+    turns: Number(raw.turns) || 0,
+    usage: isRecord(raw.usage) ? raw.usage : {},
+    openedAt: said(raw.opened_at) || said(raw.started_at),
+    lastActivityAt: said(raw.last_activity_at) || said(raw.opened_at),
+    agentSpecId: said(raw.agent_spec_id) || said(raw.agent),
+    forkedFrom: raw.forked_from ? said(raw.forked_from) : null,
+    held: raw.held === true,
+    turn: said(raw.turn),
+  };
+}
+
+/**
+ * A conversation exported whole (`GET …/conversation`, a `DELETE`'s answer):
+ * its address, details, revision, messages as Pydantic AI's
+ * `ModelMessagesTypeAdapter` writes them, and usage. The same body imports it.
+ */
+export type ConversationExport = {
+  address: string;
+  agent_uid: string;
+  session_uid: string;
+  details: Record<string, unknown>;
+  revision: string;
+  messages: unknown[];
+  usage: Record<string, unknown>;
+};
+
+/** An export as the runtime or ai-agents answers it; a sentence when it is not one. */
+export function conversationExportOf(raw: unknown): ConversationExport {
+  if (!isRecord(raw) || !Array.isArray(raw.messages)) {
+    throw new Error(
+      'The answer is not a conversation export: it has no messages.',
+    );
+  }
+  return {
+    address: said(raw.address),
+    agent_uid: said(raw.agent_uid),
+    session_uid: said(raw.session_uid),
+    details: isRecord(raw.details) ? raw.details : {},
+    revision: said(raw.revision),
+    messages: raw.messages,
+    usage: isRecord(raw.usage) ? raw.usage : {},
+  };
+}
+
+/** What starting a session names: its first message, and what the caller chooses of it. */
 export type SessionStart = {
-  /** The agent the runtime made for the application. */
-  agent: string;
-  deploymentUid?: string;
-  appUid?: string;
-  version?: number;
-  /** The first message. */
+  /** The first message, answered at once; `''` opens the session silent. */
   opener: string;
-  /** The session's uid, when the client chose it. */
-  session?: string;
+  /** The session's ULID, when the client chose it. */
+  sessionUid?: string;
+  /** Its title, when the caller gives one. */
+  title?: string;
+  /** The instance it runs as, checked against the agent's. */
+  deploymentUid?: string;
+  agentspecUid?: string;
+  version?: number;
+  settings?: Record<string, unknown>;
+  profile?: string;
 };
 
 /**
  * One switch of a conversation, as the session API takes it
- * (`PUT /api/v1/apps/sessions/{uid}/switches`): for that conversation alone.
+ * (`PUT …/sessions/{session_uid}/switches`): for that conversation alone.
  */
 export type ConversationSwitch =
   | { kind: 'server'; server: string; enabled: boolean }
@@ -156,124 +304,155 @@ function clientOf({
   return { json, stream, refused, headers, root, fetcher };
 }
 
-const at = (uid: string): string =>
-  `/api/v1/apps/sessions/${encodeURIComponent(uid)}`;
+const query = (
+  params: Record<string, string | number | boolean | undefined>,
+): string => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== '' && value !== undefined && value !== false) {
+      search.set(key, String(value));
+    }
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
+};
+
+/** Where an agent's sessions are, and as whom they are asked. */
+export type AgentSessionsClientOptions = RuntimeClientOptions & {
+  /** The agent's ULID, under which its sessions are addressed. */
+  agentUid: string;
+};
 
 /**
- * An application's sessions on the runtime that runs it: start, message,
- * settings, resume (streamed), and stop, end, read (JSON).
+ * An agent's sessions on the runtime that runs it, under the agent's ULID:
+ * start, message, settings, resume (streamed), and stop, list, describe,
+ * rename, fork, export, import, delete (JSON).
  */
-export function appSessionsClient(options: RuntimeClientOptions) {
-  const { json, stream, fetcher, headers, refused, root } = clientOf(options);
+export function agentSessionsClient(options: AgentSessionsClientOptions) {
+  const { json, stream, root } = clientOf(options);
+  // Checked when a route is asked, not when the client is made: a chat makes
+  // its client before the runtime has said the agent's ULID.
+  const sessions = (): string => {
+    if (!options.agentUid) {
+      throw new Error(
+        "The agent's uid is not known yet: nothing of its sessions can be asked.",
+      );
+    }
+    return sessionsPathOf(options.agentUid);
+  };
+  const at = (uid: string): string =>
+    `${sessions()}/${encodeURIComponent(uid)}`;
   return {
     /** The runtime's agent-runtimes address this client speaks to. */
     serverUrl: root,
+    /** The agent's ULID. */
+    agentUid: options.agentUid,
     /** The token it calls with now, or `undefined`. */
     accessToken: (): string | undefined => options.getAccessToken(),
-    /** Start a session with its first message. */
+    /** The address of one of its sessions. */
+    addressOf: (uid: string): string => addressOf(options.agentUid, uid),
+    /** Start a session: its opening streamed (the `agent.session` event first, then the opener's turn when there is one). */
     start: (start: SessionStart, streaming: StreamOptions) =>
       stream(
-        '/api/v1/apps/sessions',
+        sessions(),
         {
-          agent: start.agent,
+          opener: start.opener,
+          ...(start.sessionUid ? { session_uid: start.sessionUid } : {}),
+          ...(start.title ? { title: start.title } : {}),
           ...(start.deploymentUid
             ? { deployment_uid: start.deploymentUid }
             : {}),
-          ...(start.appUid ? { app_uid: start.appUid } : {}),
+          ...(start.agentspecUid ? { agentspec_uid: start.agentspecUid } : {}),
           ...(start.version ? { version: start.version } : {}),
-          ...(start.session ? { session: start.session } : {}),
-          opener: start.opener,
+          ...(start.settings ? { settings: start.settings } : {}),
+          ...(start.profile ? { profile: start.profile } : {}),
         },
         streaming,
       ),
-    /** The next turn, or the answer to what the application asked (text, a choice). */
+    /** The next turn, or the answer to what the agent asked (text, a choice). */
     message: (uid: string, text: string, streaming: StreamOptions) =>
       stream(`${at(uid)}/messages`, { text }, streaming),
-    /** A settings change: also what answers a form the application asked. */
+    /** A settings change: also what answers a form the agent asked. */
     changeSettings: (
       uid: string,
       values: Record<string, unknown>,
       streaming: StreamOptions,
     ) => stream(`${at(uid)}/settings`, { values }, streaming, 'PUT'),
-    /** Resume a stopped session — or, with its agent, one the runtime no longer holds, from its record. */
-    resume: (uid: string, agent: string, streaming: StreamOptions) =>
-      stream(`${at(uid)}/resume`, { agent }, streaming),
-    /** Stop: what runs is cancelled; the session waits to be resumed. */
+    /** Resume a paused session: held here, or held again from its store; its conversation so far as a `MESSAGES_SNAPSHOT`. */
+    resume: (
+      uid: string,
+      streaming: StreamOptions,
+      options: { userToken?: string } = {},
+    ) =>
+      stream(
+        `${at(uid)}/resume`,
+        options.userToken ? { user_token: options.userToken } : {},
+        streaming,
+      ),
+    /** Pause: what runs is cancelled; the session waits to be resumed. */
     stop: (uid: string) => json(`${at(uid)}/stop`, 'POST'),
-    /** End the conversation for good; its record stays. */
-    end: (uid: string) => json(`${at(uid)}/end`, 'POST'),
-    /** What the session is: its state (`open`, `paused`, `ended`), its turn phase, what it asks. */
+    /** What the session is, as the runtime says it: every field, raw. */
     describe: (uid: string) => json(at(uid)),
-    /** The session as a row (`sessionRowOf`): its state refused when it is none of the three. */
+    /** The session as a row (`sessionRowOf`). */
     described: async (uid: string): Promise<SessionRow> =>
       sessionRowOf(await json(at(uid))),
-    /** The caller's sessions, held and recorded, paged and filtered (`?app=`, `?agent=`, `?state=`, `?q=`, `?archived=true` includes the archived, `?after=`, `?limit=`). */
-    list: (params: Record<string, string | number | boolean> = {}) => {
-      const query = new URLSearchParams();
-      for (const [key, value] of Object.entries(params)) {
-        if (value !== '' && value !== undefined && value !== false) {
-          query.set(key, String(value));
-        }
-      }
-      const search = query.toString();
-      return json(`/api/v1/apps/sessions${search ? `?${search}` : ''}`);
+    /** The session's details (`agentSessionInfoOf`). */
+    info: async (uid: string): Promise<AgentSessionInfo> =>
+      agentSessionInfoOf(await json(at(uid))),
+    /** The caller's sessions of the agent, most recently active first (`?state=open|paused`, `?locality=`, `?q=`, `?limit=`). */
+    list: async (
+      params: {
+        state?: AgentSessionState | '';
+        locality?: SessionLocality | '';
+        q?: string;
+        limit?: number;
+      } = {},
+    ): Promise<AgentSessionInfo[]> => {
+      const body = await json(`${sessions()}${query(params)}`);
+      return Array.isArray(body.sessions)
+        ? body.sessions.map(agentSessionInfoOf)
+        : [];
     },
+    /** Rename the session (at most 200 characters; `''` takes the title back). */
+    rename: async (uid: string, title: string): Promise<AgentSessionInfo> =>
+      agentSessionInfoOf(await json(at(uid), 'PUT', { title })),
+    /** Fork: a new session of the same agent sharing the history so far (its first `at` messages), open. */
+    fork: async (
+      uid: string,
+      options: { at?: number; title?: string } = {},
+    ): Promise<AgentSessionInfo> =>
+      agentSessionInfoOf(
+        await json(`${at(uid)}/fork`, 'POST', {
+          ...(options.at === undefined ? {} : { at: options.at }),
+          title: options.title ?? '',
+        }),
+      ),
+    /** The conversation exported whole. */
+    exportConversation: async (uid: string): Promise<ConversationExport> =>
+      conversationExportOf(await json(`${at(uid)}/conversation`)),
+    /**
+     * Import a conversation under `uid`, as the caller's session: a new
+     * session with the exported history (an ended one forked, a transfer
+     * landing). One kept already is refused unless `replace`.
+     */
+    importConversation: async (
+      uid: string,
+      exported: ConversationExport,
+      options: { replace?: boolean } = {},
+    ): Promise<AgentSessionInfo> =>
+      agentSessionInfoOf(
+        await json(
+          `${at(uid)}/conversation${query({ replace: options.replace })}`,
+          'PUT',
+          { ...exported, session_uid: uid },
+        ),
+      ),
+    /** End the session and delete it for good; the answer is its export, so nothing of it is lost. */
+    remove: async (uid: string): Promise<ConversationExport> =>
+      conversationExportOf(await json(at(uid), 'DELETE')),
     /** Swap the session's agent in place: the new agent is told in a sentence, said back. */
     swap: (uid: string, agent: string) =>
       json(`${at(uid)}/agent`, 'POST', { agent }),
-    /** Clone from a turn: a new session, paused, the same or another agent. */
-    clone: (
-      uid: string,
-      options: { upToTurn?: number; agent?: string; title?: string } = {},
-    ) =>
-      json(`${at(uid)}/clone`, 'POST', {
-        up_to_turn: options.upToTurn ?? null,
-        agent: options.agent ?? null,
-        title: options.title ?? '',
-      }),
-    /** The session as a `datalayer-session/1` file (JSONL text). */
-    exportFile: async (uid: string, format = ''): Promise<string> => {
-      const response = await fetcher(
-        `${root}${at(uid)}/export${format ? `?format=${encodeURIComponent(format)}` : ''}`,
-        { method: 'GET', headers: headers() },
-      );
-      if (!response.ok) {
-        return refused(response);
-      }
-      return response.text();
-    },
-    /** Import a session file: a new session, paused, the importer its author. */
-    importFile: async (
-      text: string,
-      options: { agent?: string; format?: string } = {},
-    ): Promise<Record<string, unknown>> => {
-      const query = new URLSearchParams();
-      if (options.agent) {
-        query.set('agent', options.agent);
-      }
-      if (options.format) {
-        query.set('format', options.format);
-      }
-      const search = query.toString();
-      const response = await fetcher(
-        `${root}/api/v1/apps/sessions/import${search ? `?${search}` : ''}`,
-        {
-          method: 'POST',
-          headers: headers({ 'Content-Type': 'application/x-ndjson' }),
-          body: text,
-        },
-      );
-      if (!response.ok) {
-        return refused(response);
-      }
-      return (await response.json()) as Record<string, unknown>;
-    },
-    /** Rename the session (at most 200 characters). */
-    rename: (uid: string, title: string) =>
-      json(`${at(uid)}/title`, 'PUT', { title }),
-    /** Archive it (hidden from the list unless asked for), or bring it back. */
-    archive: (uid: string, archived: boolean) =>
-      json(`${at(uid)}/archived`, 'PUT', { archived }),
     /** What the conversation switched of its agent's MCP tools and skills. */
     switches: async (uid: string): Promise<ConversationSwitchesState> =>
       (await json(`${at(uid)}/switches`)) as ConversationSwitchesState,
@@ -296,7 +475,131 @@ export function appSessionsClient(options: RuntimeClientOptions) {
   };
 }
 
-export type AppSessionsClient = ReturnType<typeof appSessionsClient>;
+export type AgentSessionsClient = ReturnType<typeof agentSessionsClient>;
+
+// ─── Ended sessions, kept by the platform ──────────────────────────────────
+
+/** Where ai-agents lists sessions and answers a kept conversation. */
+export const AI_AGENTS_SESSIONS_PATH = '/api/ai-agents/v1/agents/sessions';
+
+/**
+ * One session that ended, as ai-agents lists it (`?state=ended`): its
+ * conversation is kept for a while, readable, never resumable.
+ */
+export type EndedSession = {
+  address: string;
+  agentUid: string;
+  sessionUid: string;
+  /** The agentspec it ran. */
+  agentSpecId: string;
+  agentspecUid: string;
+  title: string;
+  turns: number;
+  endedAt: string;
+  /** Why it ended, in a sentence. */
+  why: string;
+  runtimeUid: string;
+};
+
+/** An ended session as ai-agents lists it; a sentence when it names no address. */
+export function endedSessionOf(raw: unknown): EndedSession {
+  if (!isRecord(raw)) {
+    throw new Error(
+      'ai-agents answered an ended session that is not an object.',
+    );
+  }
+  const agentUid = said(raw.agent_uid);
+  const sessionUid = said(raw.session_uid) || said(raw.uid);
+  const address =
+    said(raw.address) ||
+    (agentUid && sessionUid ? `${agentUid}:${sessionUid}` : '');
+  if (!address) {
+    throw new Error('ai-agents answered an ended session without its address.');
+  }
+  const parsed = parseAddress(address);
+  return {
+    address: `${parsed.agentUid}:${parsed.sessionUid}`,
+    agentUid: parsed.agentUid,
+    sessionUid: parsed.sessionUid,
+    agentSpecId: said(raw.agent_spec_id) || said(raw.agent),
+    agentspecUid: said(raw.agentspec_uid),
+    title: said(raw.title),
+    turns: Number(raw.turns) || 0,
+    endedAt: said(raw.ended_at),
+    why: said(raw.why),
+    runtimeUid: said(raw.runtime_uid),
+  };
+}
+
+/** Where ai-agents is, and as whom it is asked. */
+export type EndedSessionsClientOptions = {
+  /** ai-agents' base URL (the platform's host). */
+  aiAgentsUrl: string;
+  getAccessToken: () => string | undefined;
+  fetch: typeof fetch;
+};
+
+/**
+ * The person's ended sessions, kept by the platform for a while after they
+ * end (`GET /api/ai-agents/v1/agents/sessions?state=ended[&agent_uid=]`),
+ * and one kept conversation, paused or ended
+ * (`GET …/sessions/{address}/conversation`): read-only, forked into a live
+ * session by importing it on the agent's runtime.
+ */
+export function endedSessionsClient(options: EndedSessionsClientOptions) {
+  const { json } = clientOf({
+    baseUrl: options.aiAgentsUrl,
+    getAccessToken: options.getAccessToken,
+    fetch: options.fetch,
+  });
+  return {
+    /** The ended sessions, newest first; one agent's with its ULID. */
+    list: async (
+      params: { agentUid?: string; limit?: number; offset?: number } = {},
+    ): Promise<EndedSession[]> => {
+      const body = await json(
+        `${AI_AGENTS_SESSIONS_PATH}${query({
+          state: 'ended',
+          agent_uid: params.agentUid,
+          limit: params.limit,
+          offset: params.offset,
+        })}`,
+      );
+      return Array.isArray(body.sessions)
+        ? body.sessions.map(endedSessionOf)
+        : [];
+    },
+    /** A kept conversation, by its address: the export, and whether it is `paused` or `ended`. */
+    conversation: async (
+      address: string,
+    ): Promise<ConversationExport & { kind: 'paused' | 'ended' }> => {
+      const parsed = parseAddress(address);
+      const body = await json(
+        `${AI_AGENTS_SESSIONS_PATH}/${encodeURIComponent(`${parsed.agentUid}:${parsed.sessionUid}`)}/conversation`,
+      );
+      const kind = said(body.kind);
+      if (kind !== 'paused' && kind !== 'ended') {
+        throw new Error(
+          `ai-agents keeps paused and ended conversations, not ${JSON.stringify(kind)} (${address}).`,
+        );
+      }
+      return { ...conversationExportOf(body), kind };
+    },
+    /** A kept conversation as a person reads it. */
+    transcript: async (address: string): Promise<ChatMessage[]> =>
+      messagesOfExport(
+        (
+          await json(
+            `${AI_AGENTS_SESSIONS_PATH}/${encodeURIComponent(address)}/conversation`,
+          )
+        ).messages,
+      ),
+  };
+}
+
+export type EndedSessionsClient = ReturnType<typeof endedSessionsClient>;
+
+// ─── A standalone agent over AG-UI ─────────────────────────────────────────
 
 /** One turn of a conversation, as an agent's AG-UI run is sent it. */
 export type AgentTurn = {

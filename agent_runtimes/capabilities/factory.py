@@ -114,6 +114,33 @@ def build_usage_limits_from_agent_spec(agent_spec: Any) -> UsageLimits | None:
     )
 
 
+def model_settings_from(
+    model_configuration: dict[str, Any] | None, model_id: str | None
+) -> dict[str, Any] | None:
+    """The model settings an agent's spec asks for: its ``max_tokens`` and ``temperature``.
+
+    ``max_tokens`` is the most one answer may take, thinking included. Unsaid, a
+    provider applies its own default (Bedrock's is small), and an answer that thinks
+    long ends as *Model token limit (provider default) exceeded before any response
+    was generated*: the model's own output capacity (its spec's ``tokens_limit``) is then asked for instead.
+    """
+    settings: dict[str, Any] = {}
+    config = model_configuration or {}
+    asked = config.get("max_tokens") or config.get("maxTokens")
+    if asked:
+        settings["max_tokens"] = int(asked)
+    elif model_id:
+        from ..specs.models import get_model
+
+        spec = get_model(model_id)
+        tokens_limit = getattr(spec, "tokens_limit", None) if spec is not None else None
+        if tokens_limit:
+            settings["max_tokens"] = int(tokens_limit)
+    if config.get("temperature") is not None:
+        settings["temperature"] = float(config["temperature"])
+    return settings or None
+
+
 def apply_model_output_tokens_limit(
     usage_limits: UsageLimits | None, model_id: str | None
 ) -> UsageLimits | None:
@@ -214,8 +241,7 @@ def build_capabilities_from_agent_spec(
             )
 
         # What a paid API costs Datalayer, held to budgets per person and for
-        # the platform (the user, 15 November 2026: the X budget of the
-        # Marketer, "an agent guardrail, not a iam cap").
+        # the platform: an agent guardrail, not an IAM cap.
         api_budget = entry.get("api_budget") or {}
         if isinstance(api_budget, dict) and api_budget:
             budgets = api_budget.get("budgets") or {}
@@ -441,12 +467,12 @@ def build_capabilities_from_agent_spec(
             datalayer_overrides = memory_config.get("datalayer")
             if isinstance(datalayer_overrides, dict):
                 override = datalayer_overrides.get("memory_agent_id")
-                # An application's memory: per person, shared as they allow.
+                # An agent's memory: per person, shared as they allow.
                 if datalayer_overrides.get("app_memory"):
                     app_memory_key = str(override or "").strip()
                     if not app_memory_key:
                         raise ValueError(
-                            "An application's memory is kept under its key: none was given."
+                            "An agent's memory is kept under its key: none was given."
                         )
             if override is None:
                 override = memory_config.get("memory_agent_id")
@@ -462,7 +488,7 @@ def build_capabilities_from_agent_spec(
 
         memory_capability: MemoryCapability | None
         if app_memory_key:
-            from ..apps.memory import app_memory_capability
+            from ..agents.memory import app_memory_capability
 
             memory_capability = app_memory_capability(app_memory_key)
         else:
@@ -566,7 +592,7 @@ def build_capabilities_from_agent_spec(
         )
 
     # Answers that may be heard are written for the ear too: an agent spec's
-    # own voice; an application's is joined by
+    # own voice; an agent's is joined by
     # app_capabilities.
     from ..voice import agent_voice_capability
 
@@ -603,7 +629,7 @@ def order_before_approvals(capabilities: list[Any]) -> list[Any]:
 
     A capability whose class says ``CHECKS_BEFORE_APPROVAL`` (the API budget
     guardrail) refuses a call before the person is asked to approve it, so a
-    call is never approved and then refused (15 November 2026). Its
+    call is never approved and then refused. Its
     ``before_tool_execute`` must then run before the approval guardrail's:
     pydantic-ai runs them in the capabilities' order. Every other capability
     keeps its place.

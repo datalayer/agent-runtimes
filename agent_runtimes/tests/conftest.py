@@ -67,7 +67,7 @@ def _records_changed(before: Dict[str, int], after: Dict[str, int]) -> List[str]
 
 @pytest.fixture(autouse=True)
 def _no_test_leaves_the_worker_transports_patched() -> Iterator[None]:
-    """No test leaves httpx instrumented for the next one (26 November 2026).
+    """No test leaves httpx instrumented for the next one.
 
     `monitoring.otel.instrument_worker_transports` patches httpx globally the
     first time an orchestration attempt's span records, and remembers it in a
@@ -96,7 +96,7 @@ def _no_test_leaves_the_worker_transports_patched() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _environment_prices_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
-    """Each test keeps the environment prices it lists in a file of its own (21 November 2026).
+    """Each test keeps the environment prices it lists in a file of its own.
 
     `AgentClient.create_runtime` prices a launch from a listing of the last
     hour, kept under the user's cache directory: a test must neither read the
@@ -112,8 +112,18 @@ def _environment_prices_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> No
 
 
 @pytest.fixture(autouse=True)
+def _agent_preferences_of_the_test_s_own(tmp_path: Any, monkeypatch: Any) -> None:
+    """Each test keeps `agent`'s preferences (the default agentspec) in a file
+    of its own: never the person's ``~/.datalayer/agent.json``, read or written.
+    """
+    from agent_runtimes.agent import launch
+
+    monkeypatch.setattr(launch, "PREFERENCES", tmp_path / "agent-preferences.json")
+
+
+@pytest.fixture(autouse=True)
 def _no_test_writes_a_scene_s_rehearsal() -> Iterator[None]:
-    """No test writes a scene's kept rehearsal in the installed agentspecs (20 November 2026).
+    """No test writes a scene's kept rehearsal in the installed agentspecs.
 
     A test run wrote its fake model's transcript into the agentspecs checkout
     beside this one as sales-and-accounting's last rehearsal three times (17
@@ -149,7 +159,7 @@ def _a_ui_hub_per_test(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """
     from reactor.ui.ws import UiHub
 
-    from agent_runtimes.apps import sessions
+    from agent_runtimes.agents import sessions
 
     monkeypatch.setattr(sessions, "UI_HUB", UiHub())
     yield
@@ -168,18 +178,18 @@ def _a_recorder_per_session_per_test(monkeypatch: pytest.MonkeyPatch) -> Iterato
     None
         Control to the test, with the recorders' sessions empty.
     """
-    from agent_runtimes.apps import record
+    from agent_runtimes.agents import record
 
     monkeypatch.setattr(record, "_RECORDERS", {})
     yield
 
 
 @pytest.fixture(autouse=True)
-def _app_instances_kept() -> Iterator[None]:
-    """Each test leaves the application instances its runtime serves as it found them.
+def _agentspec_instances_kept() -> Iterator[None]:
+    """Each test leaves the agent instances its runtime serves as it found them.
 
     A runtime one of whose agents serves a deployment answers only the
-    application's own routes (`principal.a_deployment_is_served`): a test that
+    agent's own routes (`principal.a_deployment_is_served`): a test that
     configured a deployment and left it remembered would have every later
     test's other routes answer 404.
 
@@ -190,10 +200,10 @@ def _app_instances_kept() -> Iterator[None]:
     """
     from agent_runtimes.models import models
 
-    kept = dict(models._APP_INSTANCES)
+    kept = dict(models._AGENTSPEC_INSTANCES)
     yield
-    models._APP_INSTANCES.clear()
-    models._APP_INSTANCES.update(kept)
+    models._AGENTSPEC_INSTANCES.clear()
+    models._AGENTSPEC_INSTANCES.update(kept)
 
 
 @pytest.fixture(autouse=True)
@@ -269,7 +279,7 @@ def _ai_agents_not_asked_for_previews() -> Iterator[None]:
     """No test asks the real ai-agents for a Preview's token.
 
     A Preview a person opens runs with their token narrowed to the Spaces its
-    application is granted, asked of ai-agents; without this, a test opening
+    agent is granted, asked of ai-agents; without this, a test opening
     one would ask whatever ``DATALAYER_AI_AGENTS_URL`` names. Here the answer
     is ``preview:<app>:<the person's token>``, naming the Spaces asked for; a
     test about the token itself installs its own asker.
@@ -279,17 +289,17 @@ def _ai_agents_not_asked_for_previews() -> Iterator[None]:
     None
         While the test runs with this asker.
     """
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     async def answer(
-        app_uid: str, grants: Mapping[str, Any], bearer: str
+        agentspec_uid: str, grants: Mapping[str, Any], bearer: str
     ) -> Dict[str, Any]:
         spaces = [
             {"space": grant.get("space"), "access": grant.get("access")}
             for grant in (grants.get("permissions") or {}).get("spaces") or []
         ]
         return {
-            "access_token": f"preview:{app_uid}:{bearer}",
+            "access_token": f"preview:{agentspec_uid}:{bearer}",
             "expires_in": 3600,
             "spaces": spaces,
         }
@@ -306,7 +316,7 @@ def _ai_agents_not_asked_for_code() -> Iterator[None]:
     """No test asks the real ai-agents for a deployment's code.
 
     The agent of a deployment is made with the code of the version it runs,
-    read from ai-agents (`GET /apps/deployments/{uid}/code`); without this, a
+    read from ai-agents (`GET /agents/deployments/{uid}/code`); without this, a
     test making one would ask whatever ``DATALAYER_AI_AGENTS_URL`` names.
     Here every version is written as a spec (no code); a test about the code
     installs its own reader with `principal.use_code_reader`.
@@ -316,7 +326,7 @@ def _ai_agents_not_asked_for_code() -> Iterator[None]:
     None
         While the test runs with this reader.
     """
-    from agent_runtimes.apps import principal
+    from agent_runtimes.agents import principal
 
     async def none(
         deployment_uid: str, version: int, bearer: Optional[str]

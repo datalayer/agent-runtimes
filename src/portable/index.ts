@@ -78,6 +78,7 @@ export {
 // The record's words, and a person's conversation read again.
 export { ASKED_FOR_TAG, askedOf, RUN_END_WORDS } from './records';
 export {
+  messagesOfExport,
   messagesOfThread,
   openThread,
   snapshotOfStream,
@@ -313,16 +314,38 @@ export {
 
 // The runtime's routes a native client drives.
 export {
+  addressOf,
   agentRunClient,
   agentRuntimesUrlOf,
-  appSessionsClient,
+  agentSessionInfoOf,
+  agentSessionsClient,
+  AGENT_SESSION_STATES,
+  AI_AGENTS_SESSIONS_PATH,
+  conversationExportOf,
+  endedSessionOf,
+  endedSessionsClient,
+  isAddress,
+  isUlid,
+  parseAddress,
   RuntimeRefusal,
+  SESSION_LOCALITIES,
+  sessionsPathOf,
+  ulidOf,
   type AgentRunClient,
+  type AgentSessionInfo,
+  type AgentSessionsClient,
+  type AgentSessionsClientOptions,
+  type AgentSessionState,
   type AgentTurn,
-  type AppSessionsClient,
+  type ConversationExport,
   type ConversationSwitch,
   type ConversationSwitchesState,
+  type EndedSession,
+  type EndedSessionsClient,
+  type EndedSessionsClientOptions,
   type RuntimeClientOptions,
+  type SessionAddress,
+  type SessionLocality,
   type SessionStart,
   type StreamOptions,
 } from './sessions';

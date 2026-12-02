@@ -155,7 +155,7 @@ export const FREEPIK_API_KEY_SPEC_0_0_1: EnvvarSpec = {
   version: '0.0.1',
   name: 'Freepik API Key',
   description:
-    "API key for Freepik's stock content (its API is now served as Magnific's, with the same key), for the stock image skill to search and download its photos. Optional, as one stock image provider's key is enough.",
+    "API key for Freepik's stock content (its API is served as Magnific's, with the same key), for the stock image skill to search and download its photos. Optional, as one stock image provider's key is enough.",
   registrationUrl: 'https://www.magnific.com/api',
   tags: ['authentication', 'api-key', 'images', 'stock', 'skill'],
   icon: 'key',

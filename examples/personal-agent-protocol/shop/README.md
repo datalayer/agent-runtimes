@@ -1,16 +1,16 @@
 # PAP Shop
 
 A shop and a person's own agent, both in a local runtime: the Online Shop
-(the catalogue's `online-shop` application) published as a PAP company by
-`PapCompanyCapability`, and Ada's personal agent buying from it with
-`PapPersonalAgentCapability`.
+(the catalogue's `online-shop` agent) published as a PAP company by
+`PoppyCompanyCapability`, and Ada's personal agent buying from it with
+`PoppyPersonalAgentCapability`.
 
 - the company's scopes and its one operation, `orders.place`, are the
-  Appspec's: the operation is derived from its `openapi` (`placeOrder`,
+  agent spec's: the operation is derived from its `openapi` (`placeOrder`,
   `x-pap`);
 - its A2A route answers from the shop's own tools
   (`agent_runtimes.tools.online_shop`), which read the catalogue bundled with
-  the application — 24 products, their photos at `images.datalayer.io` — as
+  the agent — 24 products, their photos at `images.datalayer.io` — as
   the shop's agent does on a runtime, with no model here;
 - before signing in, the personal agent asks for tennis gear under 60 USD and
   is told each product with its price, stock and photo;
@@ -25,7 +25,7 @@ A local company offers its `agent` interface alone. On Datalayer the same
 shop also answers at its MCP, API and web addresses.
 
 ```bash
-agent apps run examples/personal-agent-protocol/shop/app.py
+agent specs run examples/personal-agent-protocol/shop/app.py
 ```
 
 Read the [Operations guide](https://personalagentprotocol.org/docs/guides/operations).

@@ -4,7 +4,7 @@
  */
 
 /**
- * A team of applications over A2A, as a page runs it: the entry's loop
+ * A team of agents over A2A, as a page runs it: the entry's loop
  * turns in the page and asks each of its peers over A2A with a tool of its
  * own.
  *
@@ -13,7 +13,7 @@
  * with whatever `inference` holds — a signed-in person's token, or a
  * visitor's trial key. Its tools ask its peers (Accounting; Disaster
  * assessment and Change detection), one `ask_<peer>` tool per peer, with
- * {@link a2aPeerTool}. A team of two names its peer as `peerApp`; a team of
+ * {@link a2aPeerTool}. A team of two names its peer as `peerAgent`; a team of
  * N names them as `peers`. An entry that runs on a runtime
  * itself (a scene of one member: Month-end Close, Crop Monitoring) is asked
  * over A2A from the page, with no agent in the browser: `entryPeer`.
@@ -62,7 +62,8 @@ import {
   type A2APeerArtifact,
   type A2APeerEvent,
 } from '../../runtimes/browser/a2aPeer';
-import type { AppSpec } from '../../types/agentspecs';
+import { ownPromptOf } from '../../agents/agents/agent';
+import type { AgentSpec } from '../../types/agentspecs';
 import type { FrontendToolDefinition } from '../../types/tools';
 import { useToolEventLoop } from './toolEventLoop';
 import {
@@ -233,7 +234,7 @@ export function balloonLine(text: string, length = 120): string {
  * The entry's words with a new block of text added: a block that starts
  * after another (the words before a tool, then the words after it) begins a
  * paragraph of its own. Appended as they streamed, the blocks ran together —
- * Orca read *…right away.Accounting looked up…* (2026-10-11).
+ * Orca read *…right away.Accounting looked up…*.
  */
 export function joinBlock(said: string, block: string): string {
   if (!said || !block || /\s$/.test(said) || /^\s/.test(block)) {
@@ -267,27 +268,30 @@ export function askedLine(connections: readonly A2ATeamConnection[]): string {
  * entry's instructions as they are.
  */
 export function teamInstructions(
-  entry: Pick<AppSpec, 'instructions'>,
-  peers: readonly { app: Pick<AppSpec, 'name'>; askTool: string }[],
+  entry: Pick<
+    AgentSpec,
+    'id' | 'extends' | 'systemPrompt' | 'systemPromptAppend'
+  >,
+  peers: readonly { app: Pick<AgentSpec, 'name'>; askTool: string }[],
 ): string {
   if (peers.length < 2) {
-    return entry.instructions;
+    return ownPromptOf(entry);
   }
   const who = peers
     .map(peer => `${peer.app.name} with \`${peer.askTool}\``)
     .join(', ');
-  return `${entry.instructions}\n\nYour team, over A2A: ask ${who}. Each answers one request on its own.`;
+  return `${ownPromptOf(entry)}\n\nYour team, over A2A: ask ${who}. Each answers one request on its own.`;
 }
 
 /** A member the entry asks over A2A. */
 export type A2ATeamPeerOptions = {
   /** The member asked. */
-  app: AppSpec;
+  app: AgentSpec;
   /** The peer, once its card is read; `null` until then. */
   peer: A2APeer | null;
   /** The name of the entry's tool for it; `ask_<its id>` unsaid. */
   askTool?: string;
-  /** Its connections (`teamConnectionsOf(app)`): the calls to them are kept. */
+  /** Its connections (`teamConnectionsOf(agent)`): the calls to them are kept. */
   connections?: A2ATeamConnection[];
   /**
    * What its balloon says before it is asked (a scene's `opens_first`, its
@@ -298,14 +302,14 @@ export type A2ATeamPeerOptions = {
 
 export type UseA2ATeamOptions = {
   /** The member that talks to the person and asks: it runs in this page. */
-  entry: AppSpec;
+  entry: AgentSpec;
   /** A team of two: the member it asks over A2A. */
-  peerApp?: AppSpec;
+  peerAgent?: AgentSpec;
   /** A team of two: the peer, once its card is read; `null` until then. */
   peer?: A2APeer | null;
   /** A team of two: the name of the entry's tool, as its instructions call it: `ask_<peer id>`. */
   askTool?: string;
-  /** A team of two: the peer's connections (`teamConnectionsOf(peerApp)`). */
+  /** A team of two: the peer's connections (`teamConnectionsOf(peerAgent)`). */
   peerConnections?: A2ATeamConnection[];
   /**
    * A team of N: the members the entry asks, in the order its tools are
@@ -347,9 +351,9 @@ export type UseA2ATeamOptions = {
 
 /** One peer of the team, as the team keeps it. */
 export type A2ATeamPeer = {
-  /** Its id: its application's. */
+  /** Its id: its agent's. */
   id: string;
-  app: AppSpec;
+  app: AgentSpec;
   /** The name of the entry's tool for it. */
   askTool: string;
   connections: A2ATeamConnection[];
@@ -425,7 +429,7 @@ export type A2ATeam = {
 
 type ResolvedPeer = {
   id: string;
-  app: AppSpec;
+  app: AgentSpec;
   peer: A2APeer | null;
   askTool: string;
   connections: A2ATeamConnection[];
@@ -449,7 +453,7 @@ function restingPersona(greeting: string | undefined): A2ATeamPersona {
 export function useA2ATeam(options: UseA2ATeamOptions): A2ATeam {
   const {
     entry,
-    peerApp,
+    peerAgent,
     peer = null,
     peerConnections = NO_CONNECTIONS,
     peers: given = NO_PEERS,
@@ -467,15 +471,15 @@ export function useA2ATeam(options: UseA2ATeamOptions): A2ATeam {
     () => (acceptKey ? acceptKey.split('\n') : undefined),
     [acceptKey],
   );
-  const askTool = options.askTool ?? (peerApp ? askToolOf(peerApp.id) : '');
+  const askTool = options.askTool ?? (peerAgent ? askToolOf(peerAgent.id) : '');
   // The peers, resolved: the one of a team of two, then those of a team of N.
   const peerList = useMemo<ResolvedPeer[]>(
     () => [
-      ...(peerApp
+      ...(peerAgent
         ? [
             {
-              id: peerApp.id,
-              app: peerApp,
+              id: peerAgent.id,
+              app: peerAgent,
               peer,
               askTool,
               connections: peerConnections,
@@ -491,7 +495,7 @@ export function useA2ATeam(options: UseA2ATeamOptions): A2ATeam {
         ...(one.greeting ? { greeting: one.greeting } : {}),
       })),
     ],
-    [peerApp, peer, askTool, peerConnections, given],
+    [peerAgent, peer, askTool, peerConnections, given],
   );
   // Read by the event handlers, so that they need not be made again when
   // a peer connects.
@@ -505,9 +509,9 @@ export function useA2ATeam(options: UseA2ATeamOptions): A2ATeam {
   const [entryPersona, setEntryPersona] = useState<A2ATeamPersona>(() => ({
     ...AT_REST,
     state: 'greeting',
-    saying: balloonLine(entry.interface.welcome ?? ''),
-    full: entry.interface.welcome ?? '',
-    insist: Boolean(entry.interface.welcome),
+    saying: balloonLine(entry.welcomeMessage ?? ''),
+    full: entry.welcomeMessage ?? '',
+    insist: Boolean(entry.welcomeMessage),
   }));
   const [personas, setPersonas] = useState<Record<string, A2ATeamPersona>>(() =>
     Object.fromEntries(

@@ -39,7 +39,7 @@ RED = "\033[38;2;231;76;60m"  # 0xE74C3C - Error / missing
 GRAY = "\033[38;2;89;89;92m"  # 0x59595C - Secondary text
 WHITE = "\033[38;2;255;255;255m"  # 0xFFFFFF - Primary text (dark mode)
 
-# Legacy color codes for compatibility
+# Basic ANSI codes
 BLUE = "\033[0;34m"
 CYAN = "\033[0;36m"
 GREEN = "\033[0;32m"

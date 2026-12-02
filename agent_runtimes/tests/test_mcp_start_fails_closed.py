@@ -3,7 +3,7 @@
 
 """An MCP server start that never ends is failed, and started again later.
 
-On r1 (28 October 2026) a runtime's ``odoo-accounting`` logged *Creating MCP
+On r1 a runtime's ``odoo-accounting`` logged *Creating MCP
 server* and nothing after — no attempt, no failure — and an hour later every
 turn still answered "the Odoo MCP server is not available in this session",
 none starting it again: a start that ended without a result (its task

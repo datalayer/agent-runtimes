@@ -147,14 +147,13 @@ def start_local_agent_runtime(
     command = [
         "agent-runtimes",
         "serve",
+        f"local:{agent_spec_id}",
         "--host",
         host,
         "--port",
         str(resolved_port),
         "--protocol",
         protocol,
-        "--agent-id",
-        agent_spec_id,
         "--agent-name",
         agent_name,
         "--log-level",
@@ -216,13 +215,8 @@ def terminate_local_agent_runtime(runtime: LocalAgentRuntime) -> None:
 
 
 def _agent_transport(agent: dict[str, Any]) -> str:
-    """The transport an agent listing says an agent answers on.
-
-    The listing calls it ``protocol``; older servers and the create request
-    call it ``transport``. Read both, or an agent is torn down and recreated
-    on every check because its transport read as unknown.
-    """
-    value = agent.get("transport") or agent.get("protocol") or ""
+    """The transport an agent listing says an agent answers on."""
+    value = agent.get("transport") or ""
     return str(value).strip().lower().replace("_", "-")
 
 
@@ -254,7 +248,9 @@ def ensure_local_agent(
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     wanted_transport = str(transport or "").strip().lower().replace("_", "-")
     try:
-        response = requests.get(f"{base}/api/v1/agents", headers=headers, timeout=30)
+        response = requests.get(
+            f"{base}/api/v1/runtime-agents", headers=headers, timeout=30
+        )
         payload = response.json() if response.content else {}
     except Exception:
         payload = {}
@@ -273,7 +269,7 @@ def ensure_local_agent(
             delete_target = existing_id or agent_name
             try:
                 requests.delete(
-                    f"{base}/api/v1/agents/{delete_target}",
+                    f"{base}/api/v1/runtime-agents/{delete_target}",
                     headers=headers,
                     timeout=30,
                 )
@@ -298,7 +294,7 @@ def ensure_local_agent(
     }
     try:
         response = requests.post(
-            f"{base}/api/v1/agents",
+            f"{base}/api/v1/runtime-agents",
             json=body,
             headers=headers,
             timeout=timeout,
@@ -311,7 +307,7 @@ def ensure_local_agent(
         raise RuntimeError(
             "Agent bootstrap request failed: "
             f"{exc}. Start agent-runtimes first, for example: "
-            f"agent-runtimes serve --host {host} --port {port} "
+            f"agent-runtimes serve local: --host {host} --port {port} "
             f"--agent-id {agent_spec_id} --agent-name {agent_name} "
             f"(base URL: {scheme}://{host}:{port})."
         ) from exc
@@ -336,7 +332,9 @@ def delete_local_agents(*, base_url: str, token: str) -> tuple[int, int]:
     base = base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        response = requests.get(f"{base}/api/v1/agents", headers=headers, timeout=30)
+        response = requests.get(
+            f"{base}/api/v1/runtime-agents", headers=headers, timeout=30
+        )
         payload = response.json() if response.content else {}
     except Exception as exc:
         logger.warning("Unable to list local agents for cleanup: %s", exc)
@@ -355,7 +353,7 @@ def delete_local_agents(*, base_url: str, token: str) -> tuple[int, int]:
             continue
         try:
             requests.delete(
-                f"{base}/api/v1/agents/{agent_id}",
+                f"{base}/api/v1/runtime-agents/{agent_id}",
                 headers=headers,
                 timeout=30,
             )
@@ -375,7 +373,9 @@ def delete_local_agent(*, base_url: str, token: str, agent_name: str) -> bool:
     base = base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {token}"}
     try:
-        response = requests.get(f"{base}/api/v1/agents", headers=headers, timeout=30)
+        response = requests.get(
+            f"{base}/api/v1/runtime-agents", headers=headers, timeout=30
+        )
         payload = response.json() if response.content else {}
     except Exception as exc:
         logger.warning("Unable to list local agents for cleanup: %s", exc)
@@ -395,7 +395,7 @@ def delete_local_agent(*, base_url: str, token: str, agent_name: str) -> bool:
         delete_target = agent_id or target_name
         try:
             response = requests.delete(
-                f"{base}/api/v1/agents/{delete_target}",
+                f"{base}/api/v1/runtime-agents/{delete_target}",
                 headers=headers,
                 timeout=30,
             )
@@ -556,7 +556,7 @@ def _post_vercel_ai_chat(
     """POST a single prompt to a Vercel AI chat endpoint.
 
     ``chat_id`` is the chat's id, the conversation the runtime records the
-    turn under (an application's session): a caller that reads
+    turn under (an agent's session): a caller that reads
     the record afterwards (the Evals engine) names it; one is
     made up otherwise.
     """
@@ -693,7 +693,7 @@ def run_cloud_agent_chat(
 ) -> dict[str, Any]:
     """Send a single prompt to a cloud runtime agent via Vercel AI.
 
-    ``chat_id`` names the chat — the session an application records the
+    ``chat_id`` names the chat — the session an agent records the
     turn under — for a caller that reads that record afterwards.
     """
     base_url = build_agent_runtimes_base_url(ingress)
@@ -805,15 +805,15 @@ def run_cloud_app_conversation(
     turns: list[Any],
     timeout: int = 300,
 ) -> dict[str, Any]:
-    """Play a test that is a conversation on an application's
+    """Play a test that is a conversation on an agent's
     session, as its page has it: the session opened on the session API
-    (``/api/v1/apps/sessions``, named ``session`` — the record it is kept
-    under), then each turn sent once the one before was answered — a message
+    (``/api/v1/agents/{agent_uid}/sessions``, under the agent's ULID, named
+    ``session_uid``), then each turn sent once the one before was answered — a message
     for what the person says, the option's words for a choice they pick (as
     the chat answers a choice), and for what they press the action the
     session offered under that name, its token and its payload
     (``/sessions/{uid}/press``) — an action it did not offer
-    is a failure. ``agent`` is the application's agent on the runtime, made on
+    is a failure. ``agent`` is the agent it extends on the runtime, made on
     AG-UI, which the session API runs on.
 
     Answers ``status`` ``completed`` with the whole conversation in words
@@ -821,17 +821,40 @@ def run_cloud_app_conversation(
     ``failed`` with ``failure_cause`` when a request was refused or a turn
     failed — a question left waiting is an answer, not a failure.
     """
-    from agent_runtimes.apps.deployments import UNFINISHED, session_result
+    from agent_runtimes.agents.deployments import UNFINISHED, session_result
 
     played = [_conversation_turn(raw) for raw in turns]
     if not played:
         raise ValueError("A test's conversation has at least one turn.")
-    base = build_agent_runtimes_base_url(ingress).rstrip("/") + "/api/v1/apps/sessions"
+    from agent_runtimes.sessions.remote import AgentNotFound, agent_uid_at, sessions_url
+
+    runtime = build_agent_runtimes_base_url(ingress).rstrip("/")
     headers = {
         "Content-Type": "application/json",
         "Accept": "text/event-stream",
         "Authorization": f"Bearer {token}",
     }
+    try:
+        agent_uid = agent_uid_at(
+            runtime,
+            agent,
+            headers={"Authorization": f"Bearer {token}"},
+            get=requests.get,
+        )
+    except AgentNotFound as missing:
+        return {
+            "status": "failed",
+            "output": {"text": "", "raw_stream_excerpt": ""},
+            "turns": [],
+            "failure_cause": {
+                "stage": "runtime_execution",
+                "type": "agent_not_found",
+                "message": str(missing),
+                "detail_excerpt": str(missing),
+                "execution_url": runtime,
+            },
+        }
+    base = sessions_url(runtime, agent_uid)
     lines: list[str] = []
     said: list[dict[str, Any]] = []
     # What the session offers of its code's actions, with their tokens: each
@@ -860,7 +883,7 @@ def run_cloud_app_conversation(
                 url, json=body, headers=headers, timeout=timeout, stream=True
             )
         except requests.exceptions.RequestException as exc:
-            message = f"The application's session could not be reached: {exc}"
+            message = f"The agent's session could not be reached: {exc}"
             return failed("runtime_unreachable", message, message, url)
         with response:
             if response.status_code >= 300:
@@ -882,7 +905,7 @@ def run_cloud_app_conversation(
             lines.append(f"It says: {answer}")
         said.append({"turn": words, "answer": answer, "status": result["status"]})
         cause = str(result.get("failure_cause") or "")
-        # An opening with nothing to say runs nothing of an application
+        # An opening with nothing to say runs nothing of an agent
         # without code: no run frames it, and it is not a failure.
         if result["status"] == "failed" and (framed or cause != UNFINISHED):
             return failed("turn_failed", cause or "The turn failed.", cause, url)
@@ -897,7 +920,7 @@ def run_cloud_app_conversation(
         played = played[1:]
     stopped = send(
         base,
-        {"agent": agent, "session": session, "opener": opener},
+        {"session_uid": session, "opener": opener},
         _turn_in_words(first) if opener else "",
         framed=bool(opener),
     )
@@ -1097,7 +1120,7 @@ class AgentClient(
         from_snapshot_uid: Optional[str] = None,
         parent_reservation_uid: Optional[str] = None,
         version: Optional[Union[int, str]] = None,
-        app_spec: Optional[dict[str, Any]] = None,
+        agentspec: Optional[dict[str, Any]] = None,
         agent_setup: Optional[dict[str, Any]] = None,
         client_id: Optional[str] = None,
         agent_uid: Optional[str] = None,
@@ -1135,10 +1158,10 @@ class AgentClient(
         parent_reservation_uid : Optional[str], optional
             The execution tree the runtime is metered against:
             its reservation gets no more than the tree has left.
-        app_spec : Optional[dict[str, Any]], optional
-            The Appspec of the application the runtime is launched for: its
+        agentspec : Optional[dict[str, Any]], optional
+            The agent spec of the agent the runtime is launched for: its
             connections' secrets are given to it before its agent is made,
-            as `agent apps run --cloud` launches one.
+            as `agent specs run --cloud` launches one.
         agent_setup : Optional[dict[str, Any]], optional
             How its agent is configured at launch: ``without_mcp_servers``,
             ``without_skills`` (``agent --without-mcp-servers``).
@@ -1242,7 +1265,7 @@ class AgentClient(
                 runtime_name=runtime_name,
                 content_attachment_uids=content_attachment_uids,
                 parent_reservation_uid=parent_reservation_uid,
-                app_spec=app_spec or None,
+                agentspec=agentspec or None,
                 **setup,
             )
         else:
@@ -1260,7 +1283,7 @@ class AgentClient(
                 runtime_name=runtime_name,
                 content_attachment_uids=content_attachment_uids,
                 parent_reservation_uid=parent_reservation_uid,
-                app_spec=app_spec or None,
+                agentspec=agentspec or None,
                 **setup,
             )
 
@@ -1362,6 +1385,7 @@ class AgentClient(
                     unmetered=bool(runtime.get("unmetered", False)),
                     deployment_uid=str(runtime.get("deployment_uid") or ""),
                     egress=list(runtime.get("egress") or []),
+                    kind=str(runtime.get("kind") or ""),
                 )
             )
         return runtime_services

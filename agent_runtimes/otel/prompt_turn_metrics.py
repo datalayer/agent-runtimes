@@ -179,7 +179,7 @@ def _token_cache_key(user_jwt_token: str | None) -> str:
 
 def _resolve_otlp_endpoint() -> str:
     # Rely solely on the Datalayer OTEL base URL for cluster/environment routing.
-    otel_url = os.environ.get("DATALAYER_OTEL_URL") or "https://prod1.datalayer.run"
+    otel_url = os.environ.get("DATALAYER_OTEL_URL") or "https://core1.datalayer.run"
     return f"{otel_url.rstrip('/')}/api/otel/v1/otlp"
 
 
@@ -188,7 +188,7 @@ def _resolve_otel_url_source() -> tuple[str, str]:
     otel_url = os.environ.get("DATALAYER_OTEL_URL")
     if otel_url:
         return "DATALAYER_OTEL_URL", otel_url
-    return "default", "https://prod1.datalayer.run"
+    return "default", "https://core1.datalayer.run"
 
 
 def _resolve_otlp_metrics_endpoint() -> str | None:

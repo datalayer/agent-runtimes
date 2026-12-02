@@ -100,7 +100,7 @@ const LOCAL_JUPYTER_SANDBOX = (() => {
   }
 })();
 
-const DEFAULT_DATALAYER_SERVICE_URL = 'https://prod1.datalayer.run';
+const DEFAULT_DATALAYER_SERVICE_URL = 'https://core1.datalayer.run';
 
 /**
  * localStorage key recording that the user explicitly signed out. When set, the
@@ -716,7 +716,7 @@ export function AgentNode() {
   // display name and welcome message, and the empty state offers the spec's
   // suggested prompts. The node-local agent is launched from a library spec
   // whose id is used as the agent id (see AgentNodeGallery `launch`), so the
-  // spec is looked up by that same id via `GET /api/v1/agents/library/{id}`.
+  // spec is looked up by that same id via `GET /api/v1/runtime-agents/library/{id}`.
   const [agentSpecInfo, setAgentSpecInfo] = useState<{
     name?: string;
     description?: string;
@@ -733,7 +733,7 @@ export function AgentNode() {
     (async () => {
       try {
         const resp = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents/library/${encodeURIComponent(agentId)}`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents/library/${encodeURIComponent(agentId)}`,
           {
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           },
@@ -863,8 +863,7 @@ export function AgentNode() {
   // The billing entity selector reads the signed-in user from the core IAM
   // store, which this page fills by asking IAM `whoami` with the node's token.
   // When that call fails the core store logs its user out while the node's own
-  // token stays — and the page used to sit there "loading" a user that was
-  // never coming. A token past its `exp` is signed out at once; one that IAM
+  // token stays. A token past its `exp` is signed out at once; one that IAM
   // rejects is retried briefly (a plane still starting), then signed out too.
   const [identityAttempt, setIdentityAttempt] = useState(0);
   const expireSession = useCallback(
@@ -1138,11 +1137,11 @@ export function AgentNode() {
       const aiInferenceUrl =
         getConfigUrlFromDocument('aiInferenceUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_AI_INFERENCE_URL ||
-        'https://r1.datalayer.run';
+        'https://run1.datalayer.run';
       const aiAgentsUrl =
         getConfigUrlFromDocument('aiAgentsUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_AI_AGENTS_URL ||
-        'https://r1.datalayer.run';
+        'https://run1.datalayer.run';
       const datalayerMcpServerUrl =
         getConfigUrlFromDocument('datalayerMcpServerUrl') ||
         (import.meta as any).env?.VITE_DATALAYER_MCP_SERVER_URL ||
@@ -1211,7 +1210,7 @@ export function AgentNode() {
     (async () => {
       try {
         const response = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -1262,9 +1261,8 @@ export function AgentNode() {
   // The restore effect above decides that once, when the page loads, so that
   // it can send the reader to the chat once and not on every tick. But the
   // answer changes: an agent launched later from the gallery, by another tab,
-  // or through the API (the SaaS, say) used to leave the header's Chat
-  // disabled for as long as the page stayed open, while the gallery — which
-  // refetches — plainly showed the agent as active.
+  // or through the API (the SaaS, say) enables the header's Chat, as the
+  // gallery — which refetches — shows the agent as active.
   useEffect(() => {
     if (!token || !configurationLoaded) {
       return;
@@ -1278,7 +1276,7 @@ export function AgentNode() {
     const check = async () => {
       try {
         const response = await fetch(
-          `${AGENT_RUNTIMES_BASE_URL}/api/v1/agents`,
+          `${AGENT_RUNTIMES_BASE_URL}/api/v1/runtime-agents`,
           { headers: { Authorization: `Bearer ${token}` } },
         );
         if (!response.ok || cancelled) {
@@ -1297,9 +1295,7 @@ export function AgentNode() {
         });
         setIsActiveAgentRunning(Boolean(active));
         if (active) {
-          setActiveAgentProtocol(
-            normalizeChatProtocol(active.protocol ?? active.transport),
-          );
+          setActiveAgentProtocol(normalizeChatProtocol(active.transport));
         }
       } catch {
         // Leave the last known answer; the next tick asks again.

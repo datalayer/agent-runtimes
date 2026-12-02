@@ -7,7 +7,7 @@
     agent scenes build scene.py --out scene.yaml   # the scene spec, agent.scene/v1
     agent scenes push scene.py --space <space id>  # kept in your Space: the Studio opens it
 
-Two applications of the catalogue: the support desk takes the audience's
+Two agents of the catalogue: the support desk takes the audience's
 question and asks Sales, over A2A, which answers.
 """
 
@@ -22,10 +22,10 @@ scene = agent.scene(
     tags=["example", "scene", "python"],
 )
 
-# The cast: two applications of the catalogue, one asking the other.
+# The cast: two agents of the catalogue, one asking the other.
 scene.player(
     "desk",
-    app="support-desk",
+    agent="support-desk",
     role="initiator",
     talks_to=["sales"],
     name="Desk",
@@ -38,7 +38,7 @@ scene.player(
 )
 scene.player(
     "sales",
-    app="sales",
+    agent="sales",
     name="Sales",
     line="I know how a pipeline is run.",
     brief="Answer the desk in two sentences at most, in plain words.",

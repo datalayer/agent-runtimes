@@ -356,7 +356,7 @@ class TestTheRuntimeStartedWithAHarness:
         try:
             agent, info = agents_route._agents["chat"]
             assert isinstance(agent, ACPAgent) and agent.started
-            assert info.protocol == "ag-ui"
+            assert info.transport == "ag-ui"
             process = agent.channel.process
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://runtime"

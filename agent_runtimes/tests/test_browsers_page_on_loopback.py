@@ -5,12 +5,12 @@
 
 On a person's own machine a page they opened in a browser reaches the
 runtime's loopback, where the address alone stood for a skill. What these
-tests hold, with one check for every route (`apps.callers`):
+tests hold, with one check for every route (`agents.callers`):
 
 - a route only a skill calls (who the runtime runs for and its events, the
   Library publication, a file kept in a Space, the mail to its person)
   refuses a request a browser made, whatever its origin, and serves a script;
-- a route the runtime's own pages call too (what an agent or an application
+- a route the runtime's own pages call too (what an agent or an agent
   remembers) refuses, on the loopback, a page that is neither this machine's
   nor the platform's, and serves every caller it served before;
 - the server's CORS answers no credentialed request.
@@ -25,7 +25,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from agent_runtimes.apps import callers
+from agent_runtimes.agents import callers
 
 LOOPBACK = ("127.0.0.1", 40000)
 OUTSIDE = ("203.0.113.9", 50000)
@@ -228,11 +228,11 @@ def test_a_skills_script_still_mails_its_person(
 # --- the routes the runtime's own pages call too ----------------------------------
 
 AGENT_MEMORY = (
-    ("GET", "/api/v1/agents/crawler/memory", None),
-    ("POST", "/api/v1/agents/crawler/memory/search", {"query": "tea"}),
-    ("POST", "/api/v1/agents/crawler/memory", {"content": "Likes tea."}),
-    ("DELETE", "/api/v1/agents/crawler/memory/m-1", None),
-    ("DELETE", "/api/v1/agents/crawler/memory?count=0", None),
+    ("GET", "/api/v1/runtime-agents/crawler/memory", None),
+    ("POST", "/api/v1/runtime-agents/crawler/memory/search", {"query": "tea"}),
+    ("POST", "/api/v1/runtime-agents/crawler/memory", {"content": "Likes tea."}),
+    ("DELETE", "/api/v1/runtime-agents/crawler/memory/m-1", None),
+    ("DELETE", "/api/v1/runtime-agents/crawler/memory?count=0", None),
 )
 
 
@@ -314,14 +314,14 @@ def test_a_call_from_elsewhere_is_judged_by_its_token_as_before(
     stranger = {"Origin": "https://evil.example"}
     assert (
         _served(agents.router, OUTSIDE)
-        .get("/api/v1/agents/crawler/memory", headers=stranger)
+        .get("/api/v1/runtime-agents/crawler/memory", headers=stranger)
         .status_code
         == 200
     )
     assert (
         _served(agents.router)
         .get(
-            "/api/v1/agents/crawler/memory",
+            "/api/v1/runtime-agents/crawler/memory",
             headers={**stranger, "X-Forwarded-For": "203.0.113.9"},
         )
         .status_code
@@ -333,7 +333,7 @@ def test_a_call_from_elsewhere_is_judged_by_its_token_as_before(
 def test_a_strangers_page_reaches_nothing_an_application_remembers(
     headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_runtimes.routes import apps
+    from agent_runtimes.routes import agentspecs as apps
 
     asked: list[str] = []
 
@@ -344,10 +344,10 @@ def test_a_strangers_page_reaches_nothing_an_application_remembers(
     monkeypatch.setattr(apps, "_whose", whose)
     page = _served(apps.router)
     for method, route, body in (
-        ("GET", "/api/v1/apps/memories/app-1", None),
-        ("DELETE", "/api/v1/apps/memories/app-1/m-1", None),
-        ("PATCH", "/api/v1/apps/memories/app-1/m-1", {"memory": "Likes tea."}),
-        ("DELETE", "/api/v1/apps/memories/app-1?count=0", None),
+        ("GET", "/api/v1/agents/memories/app-1", None),
+        ("DELETE", "/api/v1/agents/memories/app-1/m-1", None),
+        ("PATCH", "/api/v1/agents/memories/app-1/m-1", {"memory": "Likes tea."}),
+        ("DELETE", "/api/v1/agents/memories/app-1?count=0", None),
     ):
         refused = page.request(method, route, json=body, headers=headers)
         assert refused.status_code == 403, (method, route, refused.text)
@@ -358,7 +358,7 @@ def test_a_strangers_page_reaches_nothing_an_application_remembers(
 def test_a_script_still_reaches_what_an_application_remembers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from agent_runtimes.routes import apps
+    from agent_runtimes.routes import agentspecs as apps
 
     class Remembered:
         async def list_all(self, **_: Any) -> list[dict[str, Any]]:
@@ -371,7 +371,7 @@ def test_a_script_still_reaches_what_an_application_remembers(
     monkeypatch.setattr(apps, "_memory_of", lambda app, user: Remembered())
     for headers in [{}, *OUR_OWN]:
         answered = _served(apps.router).get(
-            "/api/v1/apps/memories/app-1", headers=headers
+            "/api/v1/agents/memories/app-1", headers=headers
         )
         assert answered.status_code == 200 and answered.json()["count"] == 0
 

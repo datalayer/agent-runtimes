@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""What an application remembers, forgetting it, correcting it
+"""What an agent remembers, forgetting it, correcting it
 in place, each person apart, and what another
 remembers, read when the person allows it.
 
@@ -9,7 +9,7 @@ On a real mem0, its store a FAISS index in a temporary directory: the
 memories are put in its vector store as mem0 keeps them — what it learned,
 whose, of which agent, and when — since learning one asks a model. Then
 read, corrected, and forgotten one by one or all at once, through
-`Mem0Backend` and the runtime's routes, as the application's owner. A
+`Mem0Backend` and the runtime's routes, as the agent's owner. A
 correction is embedded again: the embedder answers a fixed vector here.
 """
 
@@ -26,14 +26,14 @@ from fastapi.testclient import TestClient
 from pydantic_ai.toolsets import FunctionToolset
 from reactor import PluginPlatform
 
-from agent_runtimes.apps import memory as app_memories
-from agent_runtimes.apps import plugins
-from agent_runtimes.apps.callers import Caller
-from agent_runtimes.apps.loading import load_app
-from agent_runtimes.apps.memory import (
+from agent_runtimes.agents import memory as app_memories
+from agent_runtimes.agents import plugins
+from agent_runtimes.agents.callers import Caller
+from agent_runtimes.agents.loading import load_agent
+from agent_runtimes.agents.memory import (
     EMBEDDED,
     NOT_SIGNED_IN,
-    AppMemory,
+    AgentMemory,
     SharesUnread,
     agent_memory,
     app_memory,
@@ -47,19 +47,19 @@ from agent_runtimes.apps.memory import (
 from agent_runtimes.capabilities.factory import build_capabilities_from_agent_spec
 from agent_runtimes.memory import EphemeralMemory, MemoryCapability, get_memory_backend
 from agent_runtimes.memory.mem0_backend import Mem0Backend
-from agent_runtimes.routes import apps as routes
+from agent_runtimes.routes import agentspecs as routes
 
 mem0 = pytest.importorskip("mem0")
-pytest.importorskip("agentspecs.apps")
+pytest.importorskip("agentspecs.agents")
 
 DIMS = 4
 
 TRIAGE = {
-    "schema": "agent.app/v1",
+    "schema": "agent/v1",
     "id": "inbox-triage",
     "name": "Inbox triage",
     "kind": "chat",
-    "agent": "cog-crawler:0.0.1",
+    "extends": "crawler:0.0.1",
     "memory": "mem0",
 }
 
@@ -116,7 +116,7 @@ def learned(
 
 @pytest.fixture()
 def remembered(store: Dict[str, Any]) -> Dict[str, str]:
-    """Keep Ada's memories of two applications, and Bob's of the first."""
+    """Keep Ada's memories of two agents, and Bob's of the first."""
     backend = app_memory(key_of("app-1"), "ada")
     return {
         "tone": learned(
@@ -154,21 +154,21 @@ def what(memories: List[Dict[str, Any]]) -> List[str]:
     return [str(entry.get("memory", entry.get("content"))) for entry in memories]
 
 
-# --- Where an application remembers --------------------------------------------
+# --- Where an agent remembers --------------------------------------------
 
 
 def test_an_application_remembers_with_mem0_when_its_appspec_says_so() -> None:
-    assert remembers_with(load_app(TRIAGE)) == "mem0"
-    assert remembers_with(load_app({**TRIAGE, "memory": "mem0:0.0.1"})) == "mem0"
+    assert remembers_with(load_agent(TRIAGE)) == "mem0"
+    assert remembers_with(load_agent({**TRIAGE, "memory": "mem0:0.0.1"})) == "mem0"
     # Its agent's memory is not its own; one not enabled is not had.
-    assert remembers_with(load_app({**TRIAGE, "memory": ""})) == ""
-    assert remembers_with(load_app({**TRIAGE, "memory": "ephemeral"})) == ""
+    assert remembers_with(load_agent({**TRIAGE, "memory": None})) == ""
+    assert remembers_with(load_agent({**TRIAGE, "memory": "ephemeral"})) == ""
 
 
 def test_its_memories_are_kept_per_application_not_per_deployment() -> None:
-    app = load_app(TRIAGE)
-    preview = {"app_uid": "app-1"}
-    deployment = {"app_uid": "app-1", "deployment_uid": "dep-9", "version": 3}
+    app = load_agent(TRIAGE)
+    preview = {"agentspec_uid": "app-1"}
+    deployment = {"agentspec_uid": "app-1", "deployment_uid": "dep-9", "version": 3}
     assert memory_key(app, preview) == memory_key(app, deployment) == "app:app-1"
     # Run from its file, it has no item: its id.
     assert memory_key(app, None) == "app:inbox-triage"
@@ -176,7 +176,7 @@ def test_its_memories_are_kept_per_application_not_per_deployment() -> None:
         "mem0",
         {"datalayer": {"memory_agent_id": "app:app-1", "app_memory": True}},
     )
-    assert agent_memory(load_app({**TRIAGE, "memory": ""}), deployment) == (
+    assert agent_memory(load_agent({**TRIAGE, "memory": None}), deployment) == (
         "ephemeral",
         None,
     )
@@ -187,7 +187,7 @@ def test_its_memories_are_kept_per_application_not_per_deployment() -> None:
 def test_its_agent_remembers_under_its_key_for_whoever_the_turn_is_of(
     store: Dict[str, Any],
 ) -> None:
-    memory, config = agent_memory(load_app(TRIAGE), {"app_uid": "app-1"})
+    memory, config = agent_memory(load_agent(TRIAGE), {"agentspec_uid": "app-1"})
     spec = type(
         "Spec",
         (),
@@ -205,7 +205,7 @@ def test_its_agent_remembers_under_its_key_for_whoever_the_turn_is_of(
     capabilities = build_capabilities_from_agent_spec(spec, agent_id="inbox-triage")
     assert any(isinstance(c, MemoryCapability) for c in capabilities)
     backend = get_memory_backend("app:app-1")
-    assert isinstance(backend, AppMemory)
+    assert isinstance(backend, AgentMemory)
     assert backend.key == "app:app-1"
     [capability] = [c for c in capabilities if isinstance(c, MemoryCapability)]
     # Whether the turn remembers is asked at each run.
@@ -241,7 +241,9 @@ def test_it_remembers_each_person_apart_and_never_a_visitor_as_its_owner(
         NOT_SIGNED_IN,
     )
     assert _in_a_turn_opened_by(Caller(kind="person", uid="")) == ("", NOT_SIGNED_IN)
-    assert _in_a_turn_opened_by(Caller(kind="embed", uid="ada", app_uid="app-1")) == (
+    assert _in_a_turn_opened_by(
+        Caller(kind="embed", uid="ada", agentspec_uid="app-1")
+    ) == (
         "",
         EMBEDDED,
     )
@@ -312,7 +314,7 @@ def test_it_lists_what_it_remembers_of_its_owner_newest_first(
 
 def test_forgetting_one_reaches_only_its_own(remembered: Dict[str, str]) -> None:
     backend = app_memory(key_of("app-1"), "ada")
-    # Bob's, and another application's, are not found by their id.
+    # Bob's, and another agent's, are not found by their id.
     assert asyncio.run(backend.forget(remembered["bob"])) is False
     assert asyncio.run(backend.forget(remembered["other_app"])) is False
     assert asyncio.run(backend.forget(str(uuid.uuid4()))) is False
@@ -357,7 +359,7 @@ def test_correcting_one_changes_its_words_and_keeps_who_and_when(
 ) -> None:
     backend = app_memory(key_of("app-1"), "ada")
     asked = embeds_corrections(backend)
-    # Bob's, and another application's, are not found by their id.
+    # Bob's, and another agent's, are not found by their id.
     assert asyncio.run(backend.correct(remembered["bob"], "x", "ada")) is None
     assert asyncio.run(backend.correct(remembered["other_app"], "x", "ada")) is None
     corrected = asyncio.run(
@@ -384,7 +386,7 @@ def test_correcting_one_changes_its_words_and_keeps_who_and_when(
 class Verifier:
     """Each token is the person it names."""
 
-    async def verify(self, token: str, app_uid: str = "") -> Caller:
+    async def verify(self, token: str, agentspec_uid: str = "") -> Caller:
         return Caller(kind="person", uid=token)
 
 
@@ -407,10 +409,10 @@ def as_(person: str) -> Dict[str, str]:
 def test_its_owner_reads_what_it_remembers(
     remote: TestClient, remembered: Dict[str, str]
 ) -> None:
-    answer = remote.get("/api/v1/apps/memories/app-1", headers=as_("ada"))
+    answer = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada"))
     assert answer.status_code == 200, answer.text
     body = answer.json()
-    assert (body["app"], body["count"]) == ("app-1", 2)
+    assert (body["agentspec"], body["count"]) == ("app-1", 2)
     assert body["memories"][0] == {
         "id": remembered["boss"],
         "memory": "Mail from Grace is urgent",
@@ -424,29 +426,29 @@ def test_its_owner_reads_what_it_remembers(
 def test_a_visitor_reads_and_forgets_only_their_own(
     remote: TestClient, remembered: Dict[str, str]
 ) -> None:
-    assert remote.get("/api/v1/apps/memories/app-1").status_code == 401
+    assert remote.get("/api/v1/agents/memories/app-1").status_code == 401
     # Bob, a visitor, reads what it remembers of him — not of its owner.
-    his = remote.get("/api/v1/apps/memories/app-1", headers=as_("bob"))
+    his = remote.get("/api/v1/agents/memories/app-1", headers=as_("bob"))
     assert his.status_code == 200, his.text
     assert what(his.json()["memories"]) == ["Bob reads in French"]
     assert (
         remote.delete(
-            f"/api/v1/apps/memories/app-1/{remembered['tone']}", headers=as_("bob")
+            f"/api/v1/agents/memories/app-1/{remembered['tone']}", headers=as_("bob")
         ).status_code
         == 404
     )
     assert (
         remote.patch(
-            f"/api/v1/apps/memories/app-1/{remembered['tone']}",
+            f"/api/v1/agents/memories/app-1/{remembered['tone']}",
             json={"memory": "x"},
             headers=as_("bob"),
         ).status_code
         == 404
     )
     # Forgetting everything, he forgets his own: one thing.
-    gone = remote.delete("/api/v1/apps/memories/app-1?count=1", headers=as_("bob"))
+    gone = remote.delete("/api/v1/agents/memories/app-1?count=1", headers=as_("bob"))
     assert (gone.status_code, gone.json()) == (200, {"forgotten": 1})
-    still = remote.get("/api/v1/apps/memories/app-1", headers=as_("ada")).json()
+    still = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()
     assert still["count"] == 2
 
 
@@ -454,37 +456,37 @@ def test_its_owner_forgets_one_thing(
     remote: TestClient, remembered: Dict[str, str]
 ) -> None:
     gone = remote.delete(
-        f"/api/v1/apps/memories/app-1/{remembered['tone']}", headers=as_("ada")
+        f"/api/v1/agents/memories/app-1/{remembered['tone']}", headers=as_("ada")
     )
     assert (gone.status_code, gone.json()) == (200, {"forgotten": 1})
-    # Another application's is not this one's to forget.
+    # Another agent's is not this one's to forget.
     other = remote.delete(
-        f"/api/v1/apps/memories/app-1/{remembered['other_app']}", headers=as_("ada")
+        f"/api/v1/agents/memories/app-1/{remembered['other_app']}", headers=as_("ada")
     )
     assert other.status_code == 404
-    left = remote.get("/api/v1/apps/memories/app-1", headers=as_("ada")).json()
+    left = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()
     assert what(left["memories"]) == ["Mail from Grace is urgent"]
 
 
 def test_forgetting_everything_forgets_no_more_than_was_confirmed(
     remote: TestClient, remembered: Dict[str, str]
 ) -> None:
-    more = remote.delete("/api/v1/apps/memories/app-1?count=1", headers=as_("ada"))
+    more = remote.delete("/api/v1/agents/memories/app-1?count=1", headers=as_("ada"))
     assert more.status_code == 409
     assert "Nothing was forgotten" in more.json()["detail"]
     assert (
-        remote.get("/api/v1/apps/memories/app-1", headers=as_("ada")).json()["count"]
+        remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()["count"]
         == 2
     )
-    done = remote.delete("/api/v1/apps/memories/app-1?count=2", headers=as_("ada"))
+    done = remote.delete("/api/v1/agents/memories/app-1?count=2", headers=as_("ada"))
     assert (done.status_code, done.json()) == (200, {"forgotten": 2})
     assert (
-        remote.get("/api/v1/apps/memories/app-1", headers=as_("ada")).json()["count"]
+        remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()["count"]
         == 0
     )
-    # The other application remembers what it did.
+    # The other agent remembers what it did.
     assert (
-        remote.get("/api/v1/apps/memories/app-2", headers=as_("ada")).json()["count"]
+        remote.get("/api/v1/agents/memories/app-2", headers=as_("ada")).json()["count"]
         == 1
     )
 
@@ -498,7 +500,7 @@ def test_its_owner_corrects_one_thing_and_nobody_else_does(
     monkeypatch.setattr(
         OpenAIEmbedding, "embed", lambda self, text, action=None: CORRECTED_VECTOR
     )
-    url = f"/api/v1/apps/memories/app-1/{remembered['tone']}"
+    url = f"/api/v1/agents/memories/app-1/{remembered['tone']}"
     assert (
         remote.patch(url, json={"memory": "x"}, headers=as_("bob")).status_code == 404
     )
@@ -506,7 +508,7 @@ def test_its_owner_corrects_one_thing_and_nobody_else_does(
     assert empty.status_code == 422
     assert "it is empty" in empty.json()["detail"]
     other = remote.patch(
-        f"/api/v1/apps/memories/app-1/{remembered['other_app']}",
+        f"/api/v1/agents/memories/app-1/{remembered['other_app']}",
         json={"memory": "x"},
         headers=as_("ada"),
     )
@@ -519,7 +521,7 @@ def test_its_owner_corrects_one_thing_and_nobody_else_does(
     assert body["corrected"] == 1
     assert body["memory"]["memory"] == "Prefers long replies"
     assert body["memory"]["corrected_by"] == "ada"
-    listed = remote.get("/api/v1/apps/memories/app-1", headers=as_("ada")).json()
+    listed = remote.get("/api/v1/agents/memories/app-1", headers=as_("ada")).json()
     [tone] = [
         entry for entry in listed["memories"] if entry["id"] == remembered["tone"]
     ]
@@ -542,11 +544,11 @@ def embeds(monkeypatch: pytest.MonkeyPatch) -> None:
 def found_by(
     caller: Caller, token: str = "", key: str = "app:app-1"
 ) -> List[Dict[str, Any]]:
-    """What the agent of an application finds in a turn of a session ``caller`` opened."""
+    """What the agent of an agent finds in a turn of a session ``caller`` opened."""
 
     async def turn() -> List[Dict[str, Any]]:
         remember_for(caller, token)
-        return await AppMemory(key).search("What do you know of me?", limit=10)
+        return await AgentMemory(key).search("What do you know of me?", limit=10)
 
     return asyncio.run(turn())
 
@@ -575,7 +577,7 @@ def test_what_it_learns_of_a_visitor_is_kept_under_the_visitor(
 
     async def turn(caller: Caller) -> None:
         remember_for(caller, "")
-        await AppMemory("app:app-1").add([{"role": "user", "content": "Call me Bo"}])
+        await AgentMemory("app:app-1").add([{"role": "user", "content": "Call me Bo"}])
 
     asyncio.run(turn(Caller(kind="person", uid="bob")))
     asyncio.run(turn(Caller(kind="local")))
@@ -601,7 +603,9 @@ def test_a_visitor_nobody_knows_has_nothing_remembered_nor_read(
         NOT_SIGNED_IN,
         NOT_SIGNED_IN,
     )
-    assert asyncio.run(turn(Caller(kind="embed", uid="ada", app_uid="app-1"))) == (
+    assert asyncio.run(
+        turn(Caller(kind="embed", uid="ada", agentspec_uid="app-1"))
+    ) == (
         EMBEDDED,
         EMBEDDED,
     )
@@ -640,10 +644,10 @@ def test_it_reads_another_application_only_when_the_person_allows_it(
     # Not allowed: its own only.
     assert "Reports go out on Fridays" not in what(found_by(ada, "ada"))
     _allow(shares, "ada", "app:app-2", "app:app-1")
-    # Allowed by somebody else, or for another application: not Ada's allowance.
+    # Allowed by somebody else, or for another agent: not Ada's allowance.
     _allow(shares, "bob", "app:app-3", "app:app-1")
     found = found_by(ada, "ada")
-    # Its own first, then what the application allowed remembers of Ada.
+    # Its own first, then what the agent allowed remembers of Ada.
     assert sorted(what(found[:2])) == [
         "Mail from Grace is urgent",
         "Prefers short replies",
@@ -655,7 +659,7 @@ def test_it_reads_another_application_only_when_the_person_allows_it(
         "https://runtimes.example/api/runtimes/v1/memory-shares?reader=app%3Aapp-1",
         "ada",
     )
-    # Another application Ada allowed nothing reads only its own.
+    # Another agent Ada allowed nothing reads only its own.
     assert what(found_by(ada, "ada", key="app:app-2")) == ["Reports go out on Fridays"]
     # Bob's allowance reads Bob's memories, never Ada's.
     assert what(found_by(Caller(kind="person", uid="bob"), "bob")) == [

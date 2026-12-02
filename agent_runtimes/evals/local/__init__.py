@@ -9,7 +9,7 @@ formatting helpers, and the agentspec-to-dataset adapter.
 "Local" here means the evaluation runs entirely in-process against an async
 ``agent_fn`` callable: no runtime is launched and no platform
 evalset/experiment/run records are created. It is used by the FastAPI route
-``POST /api/v1/agents/{id}/evals/run``.
+``POST /api/v1/runtime-agents/{id}/evals/run``.
 
 For the remote (platform) orchestrator that launches runtimes and persists
 runs via the evals API see

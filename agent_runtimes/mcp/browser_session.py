@@ -3,16 +3,15 @@
 
 """A person's own browser session, for an MCP server that reads through one.
 
-The user, 15 November 2026: "for linkedin, we need to use the embedded browser
-with the mcp server to allow full access". The catalogue's ``linkedin`` server
+The catalogue's ``linkedin`` server
 (stickerdaniel's ``mcp-server-linkedin``) acts on a signed-in LinkedIn session,
 not a key: it reads the feed, posts, comments and the inbox as the person.
 
 How a session is made, on the person's own runtime:
 
 1. *Sign in to LinkedIn*, in the chat (the ``browser-session`` reactor plugin),
-   starts the runtime's own headless Chromium — the one an application's
-   computer browses with (``agent_runtimes.apps.browser``); on a cloud runtime,
+   starts the runtime's own headless Chromium — the one an agent's
+   computer browses with (``agent_runtimes.agents.browser``); on a cloud runtime,
    one headful on the Jupyter container's virtual display — at LinkedIn's
    login page, and the chat draws it: its screenshot, and the person's clicks,
    typing and keys sent back (:func:`start`, :func:`step`).
@@ -25,8 +24,8 @@ How a session is made, on the person's own runtime:
    under ``~/.linkedin-mcp`` — closes the browser, and starts the server again,
    which signs in from them.
 
-Or pasted once, in Settings › LinkedIn (the user, 15 November 2026: LinkedIn's
-reCAPTCHA loops forever on a sign-in made from an AWS address): the ``li_at``
+Or pasted once, in Settings › LinkedIn (LinkedIn's reCAPTCHA loops forever
+on a sign-in made from an AWS address): the ``li_at``
 cookie of the person's own browser, kept in their Vault secrets as
 ``LINKEDIN_LI_AT``, given to each new runtime of theirs whose agent uses the
 server (the catalogue's ``optional_envvars``: never required, never to a
@@ -42,12 +41,11 @@ runtime).
 What keeps it the person's: the files are the runtime's own, mode 0600 in a
 0700 directory of its home, on the pod's own disk — a runtime is one person's,
 never shared, and its disk is gone when it ends; nothing is logged but the
-session's state, never a cookie; a visitors' runtime refuses it outright, and
-so does a deployment's (its routes are its application's alone). The platform
+session's state, never a cookie; an Anonymous Shared Runtime refuses it outright, and
+so does a deployment's (its routes are its agent's alone). The platform
 keeps no browser profile per person, so a new runtime asks again.
 
-On a cloud runtime (15 November 2026, the user: "reuse the existing jupyter
-one") the server, the sign-in browser and the session are all in the Pod's
+On a cloud runtime the server, the sign-in browser and the session are all in the Pod's
 Jupyter container, the agent-runtimes image (Alpine) running none of them
 (:mod:`agent_runtimes.mcp.jupyter_host`): the browser is driven from here over
 its DevTools port on the Pod's 127.0.0.1, and Done has the Jupyter container read
@@ -72,7 +70,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
-from agent_runtimes.apps.browser import (
+from agent_runtimes.agents.browser import (
     Browser,
     PageSeen,
     browser_of,
@@ -222,7 +220,7 @@ def probe_li_at(value: str, timeout: float = 15.0) -> str:
 
     One read of the feed, its redirect not followed: LinkedIn answers a live
     session with the page, and a dead one by deleting it (``Set-Cookie:
-    li_at=delete me``, ``Max-Age=0``; seen 15 November 2026 with a fake value)
+    li_at=delete me``, ``Max-Age=0``)
     or with its login or a checkpoint (``refused``). Anything
     else — its bot wall (999), no network — is ``unchecked``, and
     the session is kept: the server says more when it reads. Its standard
@@ -419,9 +417,9 @@ def forget(provider: SessionProvider, environ: Optional[Dict[str, str]] = None) 
 
 def refuse_here() -> None:
     """Refuse a browser session on a runtime that is nobody's own."""
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
 
-    if visitors_runtime():
+    if anonymous_shared_runtime():
         raise SessionRefused(
             403, "Without an account there is no browser session: sign in to use it."
         )
@@ -564,16 +562,16 @@ def settings_cookie(provider: SessionProvider) -> str:
     """
     The person's session pasted in Settings, as this runtime was given it; ``""`` when none here.
 
-    Never on a visitors' runtime nor a deployment's (the catalogue gives it to
+    Never on an Anonymous Shared Runtime nor a deployment's (the catalogue gives it to
     neither: a person's own runtime alone), nor once the person signed out here.
     """
     if not provider.settings_secret or provider.id in _SIGNED_OUT:
         return ""
-    from agent_runtimes.apps.visitors import visitors_runtime
+    from agent_runtimes.agents.anonymous_shared import anonymous_shared_runtime
     from agent_runtimes.guardrails.declared_secrets import on_a_deployment
 
     try:
-        if visitors_runtime() or on_a_deployment():
+        if anonymous_shared_runtime() or on_a_deployment():
             return ""
     except Exception:
         return ""
@@ -659,13 +657,13 @@ def _factory(provider: SessionProvider) -> Optional[Any]:
     """Where the sign-in browser starts: the Jupyter container, or here."""
     if not in_jupyter(provider):
         return None
-    from agent_runtimes.apps.browser import SIGNIN_FLAGS, ChromiumBrowser
+    from agent_runtimes.agents.browser import SIGNIN_FLAGS, ChromiumBrowser
     from agent_runtimes.mcp import jupyter_host
 
     async def launch() -> Browser:
         # Headful on the Jupyter container's virtual display, clicked and
         # typed as a hand would: reCAPTCHA Enterprise scored the headless one,
-        # clicked in an instant and typed with no key, a bot (r1, 15 November 2026).
+        # clicked in an instant and typed with no key, a bot.
         port = await jupyter_host.start_browser(provider.id, list(SIGNIN_FLAGS))
 
         async def stop() -> None:

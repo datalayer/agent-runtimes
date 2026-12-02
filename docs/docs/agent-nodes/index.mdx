@@ -39,7 +39,7 @@ If you are operating a Dockerized node, the local entrypoint is typically
 ## Architecture Decisions
 
 1. **Datalayer Runtimes is the system of record** for Agent Nodes;
-   `datalayer-operator` is no longer involved in Agent Node lifecycle.
+   `datalayer-operator` is not involved in Agent Node lifecycle.
 2. **The central service mints node identity** (ULID) on first register.
    The local node persists whatever id the service returns and reuses it on
    subsequent calls.
@@ -365,7 +365,7 @@ The `src/AgentNode.tsx` app exposes these steps:
    as `/api/v1/configure/inference/models` returns them, read-only — or the
    runtime's sentence saying why there are none.
 3. **Agents** — an agent **gallery** built from the library
-   (`GET /api/v1/agents/library`) and running agents (`GET /api/v1/agents`).
+   (`GET /api/v1/runtime-agents/library`) and running agents (`GET /api/v1/runtime-agents`).
    Launching a card starts (or reuses) the agent and calls
    `POST /api/v1/agent-node/active-agent` to mark it active. The active agent
    is what chat targets; an **Active** badge shows the current selection.

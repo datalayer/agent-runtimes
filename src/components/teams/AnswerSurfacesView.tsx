@@ -22,8 +22,8 @@ import type { A2uiClientAction } from '@a2ui/web_core/v0_9';
 import {
   InlineSurface,
   SURFACE_CATALOG_ID,
-} from '../../apps/plugins/a2ui-surface/InlineSurface';
-import { readA2uiToolResult } from '../../apps/plugins/a2ui-surface/toolResult';
+} from '../../agents/plugins/a2ui-surface/InlineSurface';
+import { readA2uiToolResult } from '../../agents/plugins/a2ui-surface/toolResult';
 import { pressedOf, type AnswerSurfacesProps } from './AnswerSurfaces';
 import type { A2ATeamSurface } from './useA2ATeam';
 import { plainWords } from '../../voice/sentences';
@@ -40,7 +40,7 @@ type Answered = {
  * What a screen reader hears of a press, as one sentence: the choice, then
  * that the member is asked, then its reply. The lines drawn were the live
  * region, and Orca read them run together with the spinner's own words —
- * *You chose: Not nowLoading Asking Accounting…* (2026-10-11). The
+ * *You chose: Not nowLoading Asking Accounting…*. The
  * reply is said in plain words, without Markdown's signs (its backticks).
  */
 export function answerSaid(

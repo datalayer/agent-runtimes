@@ -1,10 +1,10 @@
 # Copyright (c) 2025-2026 Datalayer, Inc.
 # Distributed under the terms of the Modified BSD License.
 
-"""A narrowed token's approvals (a Preview's, held to its application) are read
-at ai-agents one by one: its ``/ws`` takes no narrowed token (fail closed,
-the release gates), and a Preview's tool call waited on an approval
-the person had already given until it timed out (round 23, on r1).
+"""A narrowed token's approvals (a Preview's, held to its agent) are read
+at ai-agents one by one: its ``/ws`` takes no narrowed token (fail closed),
+and a Preview's tool call would wait on an approval the person had already
+given until it timed out.
 """
 
 from __future__ import annotations
@@ -38,7 +38,9 @@ def _jwt(claims: dict) -> str:
 PREVIEW = _jwt(
     {
         "sub": "person",
-        "authorization_details": [{"type": "datalayer_preview", "app_uid": "APP"}],
+        "authorization_details": [
+            {"type": "datalayer_preview", "agentspec_uid": "APP"}
+        ],
     }
 )
 RUN = _jwt({"sub": "person", "task_grant_uid": "tg-1"})
@@ -83,7 +85,7 @@ async def test_a_narrowed_tokens_approval_is_read_until_decided(monkeypatch):
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
     watch = asyncio.create_task(
-        listener._watch_approvals(PREVIEW, "https://r1.test/api/ai-agents/v1", client)
+        listener._watch_approvals(PREVIEW, "https://run1.test/api/ai-agents/v1", client)
     )
     try:
         for _ in range(200):
@@ -127,7 +129,7 @@ async def test_a_narrowed_token_never_opens_the_websocket(monkeypatch):
         opened.append(url)
         raise asyncio.CancelledError
 
-    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://r1.test")
+    monkeypatch.setenv("DATALAYER_AI_AGENTS_URL", "https://run1.test")
     monkeypatch.setattr(listener, "_watch_approvals", watch)
     monkeypatch.setattr("websockets.asyncio.client.connect", connect)
     with pytest.raises(asyncio.CancelledError):

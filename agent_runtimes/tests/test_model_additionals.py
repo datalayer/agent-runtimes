@@ -64,7 +64,7 @@ def _serve(monkeypatch: pytest.MonkeyPatch, handler: Any) -> list[httpx.Request]
 
 
 def _load(
-    monkeypatch: pytest.MonkeyPatch, url: str | None = "https://r1.example"
+    monkeypatch: pytest.MonkeyPatch, url: str | None = "https://run1.example"
 ) -> InferenceModels:
     if url is None:
         monkeypatch.delenv("DATALAYER_AI_INFERENCE_URL", raising=False)
@@ -114,10 +114,10 @@ class TestWhatAiInferenceServes:
 
         assert state.served == (SONNET,)
         assert state.note == (
-            f"ai-inference at https://r1.example/api/ai-inference/v1 serves {SONNET}."
+            f"ai-inference at https://run1.example/api/ai-inference/v1 serves {SONNET}."
         )
         assert len(seen) == 1
-        assert str(seen[0].url) == "https://r1.example/api/ai-inference/v1/models"
+        assert str(seen[0].url) == "https://run1.example/api/ai-inference/v1/models"
         assert seen[0].headers["authorization"] == "Bearer the-key"
         assert offered.models_source("datalayer") == ("ai-inference", state.note)
 
@@ -129,7 +129,7 @@ class TestWhatAiInferenceServes:
 
         assert state.served is None
         assert state.note.startswith(
-            "ai-inference at https://r1.example/api/ai-inference/v1 did not list its models ("
+            "ai-inference at https://run1.example/api/ai-inference/v1 did not list its models ("
         )
         assert state.note.endswith(
             "the models offered are only those this runtime is configured for, "

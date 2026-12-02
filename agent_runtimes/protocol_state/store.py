@@ -123,8 +123,8 @@ class ProtocolStateStore(ABC):
         Add to whole-number counters of a record at once, making it when missing.
 
         Two runtimes counting under one key at the same moment both count: the
-        sum is made by the database, never read back and written (15 November
-        2026, the X budget guardrail's counters).
+        sum is made by the database, never read back and written (the X budget
+        guardrail's counters).
 
         Parameters
         ----------

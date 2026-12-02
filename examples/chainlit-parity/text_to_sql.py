@@ -9,7 +9,7 @@ result to a support operator; the explanation carries a *Take action* button,
 whose callback answers *Contacting shipping carrier...*.
 
 Here: three ``tool`` steps inside a ``run`` step (``session.step``, nested),
-the application's agent for both model calls, the result shown as the
+the agent it extends for both model calls, the result shown as the
 catalog's Table, and the button an ``@app.action``. The table is SQLite in
 this process rather than BigQuery — the warehouse is the developer's, in
 Chainlit's example as here. As in Chainlit, the SQL is written into its step
@@ -21,16 +21,16 @@ import re
 import sqlite3
 from datetime import date
 
-from agent_runtimes.apps import Application, Session
+from agent_runtimes.agents import Agent, Session
 
 AGENT = "blank:0.0.1"
 
-app = Application(
+app = Agent(
     id="text-to-sql",
     name="Text to SQL",
-    agent=AGENT,
+    extends=AGENT,
     description="Writes the SQL for a question about orders, runs it, and explains the result.",
-    instructions="You write SQLite queries and explain query results to customer support, briefly.",
+    system_prompt_append="You write SQLite queries and explain query results to customer support, briefly.",
     # Its interface (R8): the conversation.
     ui=[{"plugin": "chat"}],
 )

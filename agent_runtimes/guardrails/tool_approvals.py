@@ -485,11 +485,9 @@ class ToolApprovalManager:
         self.config = config
 
     async def close(self) -> None:
-        """Compatibility no-op for adapter cleanup paths.
+        """Nothing to release: this manager owns no external resources.
 
-        Some adapter flows call ``await approval_manager.close()`` after
-        approval rounds. This manager currently owns no external resources,
-        so shutdown is intentionally a no-op.
+        Adapters call ``await approval_manager.close()`` after approval rounds.
         """
         return None
 
@@ -1127,8 +1125,11 @@ class ToolsGuardrailCapability(AbstractCapability[Any]):
         # is refused in the visitor's sentence and the run goes on — deferred,
         # it ended an A2A task whose run takes no `DeferredToolRequests`
         # (Disaster Assessment's *Storm* on the home page).
-        from agent_runtimes.apps.rules import ASK_FIRST
-        from agent_runtimes.apps.visitors import in_visitor_turn, visitor_refusal
+        from agent_runtimes.agents.anonymous_shared import (
+            in_visitor_turn,
+            visitor_refusal,
+        )
+        from agent_runtimes.agents.rules import ASK_FIRST
 
         if in_visitor_turn():
             refused: dict[str, bool | ToolDenied] = {

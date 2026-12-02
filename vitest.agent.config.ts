@@ -17,7 +17,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['src/apps/__tests__/**/*.test.{ts,tsx}'],
+    include: ['src/agents/__tests__/**/*.test.{ts,tsx}'],
     // jsdom for every suite, the plain ones included: a `.ts` test that
     // reaches `@lumino/domutils` or `@jupyterlab/notebook` through what it
     // imports needs `document` and `window` at module scope, and the

@@ -17,17 +17,22 @@ import { getAgentspecs } from '../agents';
 
 describe('the agents’ presentations', () => {
   it('are the seed agents’, each with a tagline and a Markdown document', () => {
-    expect(Object.keys(AGENT_PRESENTATIONS).sort()).toEqual([
-      'worker-accountant',
-      'worker-data-analyst',
-      'worker-functional-analyst',
-      'worker-marketer',
-      'worker-shopper',
-      'worker-steward-aws',
-      'worker-terra',
-      'worker-traveller',
-    ]);
-    for (const one of Object.values(AGENT_PRESENTATIONS)) {
+    const seeds = [
+      'accountant',
+      'belgian-federal',
+      'data-analyst',
+      'functional-analyst',
+      'marketer',
+      'shopper',
+      'steward-aws',
+      'terra',
+      'traveller',
+    ];
+    // And the agents that extend them, which present themselves as they do.
+    expect(Object.keys(AGENT_PRESENTATIONS)).toEqual(
+      expect.arrayContaining(seeds),
+    );
+    for (const one of seeds.map(id => AGENT_PRESENTATIONS[id])) {
       expect(one.tagline).not.toBe('');
       expect(one.tagline).not.toContain('\n');
       // A paragraph (its description), a list, a link: no heading, no HTML.
@@ -48,7 +53,7 @@ describe('the agents’ presentations', () => {
   });
 
   it('are read by id, with or without a version', () => {
-    expect(getAgentPresentation('worker-marketer:0.0.1')?.tagline).toBe(
+    expect(getAgentPresentation('marketer:0.0.1')?.tagline).toBe(
       'Plans, drafts, reads the replies',
     );
     expect(getAgentPresentation('chat-agent')).toBeUndefined();

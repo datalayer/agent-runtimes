@@ -186,8 +186,8 @@ class EnvironmentVersionRecord(_RegistryRecord):
     promoted_at: Optional[str] = None
     deprecated_at: Optional[str] = None
     #: The promotion that last made this version the promoted one, kept after a
-    #: later one is promoted; None for a version never promoted, and from a
-    #: an older Runtimes.
+    #: later one is promoted; None for a version never promoted, or when
+    #: Runtimes does not say it.
     promotion: Optional[EnvironmentPromotionRecord] = None
     #: What a conditional write names in ``if_match``.
     etag: str = ""

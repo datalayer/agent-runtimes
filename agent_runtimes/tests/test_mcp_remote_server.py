@@ -3,18 +3,16 @@
 
 """A remote MCP server is reached at its url with its headers, no process.
 
-The home page's demo scenes on r1 ran and their tools failed (28 October
-2026): five catalogue servers reached the Datalayer MCP gateway through
-``npx -y mcp-remote …``, which a runtime pod cannot fetch — its egress
-boundary allows the gateway and no package registry, and the image carries no
-``mcp-remote``. The runtime now connects to such a server itself: a spec with
+A runtime pod cannot fetch ``npx -y mcp-remote …`` — its egress boundary
+allows the gateway and no package registry, and the image carries no
+``mcp-remote``. The runtime connects to such a server itself: a spec with
 ``transport: streamable-http``, a ``url`` and no ``command``, its ``headers``
 sent with every request, their ``${VAR}`` expanded the way arguments are.
 
 Replayed here against a fake gateway in-process: the ``mcp`` package's server
 mounted on a Starlette app behind a gate that answers as the real gateway
 does — a wrong key refused in a sentence, as a JSON-RPC error with no id at
-HTTP 200 (``mcp.datalayer.run``, probed 28 October 2026) or at a 401 with a
+HTTP 200 (``mcp.datalayer.run``) or at a 401 with a
 ``detail``. Nothing here reaches the network.
 """
 

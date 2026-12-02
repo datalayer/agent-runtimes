@@ -110,7 +110,7 @@ class _Inference:
                         "path": self.path,
                         "authorization": self.headers.get("Authorization"),
                         "model": body["model"],
-                        "app": self.headers.get("X-Datalayer-App-Uid"),
+                        "app": self.headers.get("X-Datalayer-Agentspec-Uid"),
                         "deployment": self.headers.get("X-Datalayer-Deployment-Uid"),
                     }
                 )
@@ -805,7 +805,7 @@ class TestTheRealInspect:
                     url=inference.url,
                     token="narrowed-token",
                     headers={
-                        "X-Datalayer-App-Uid": "app-1",
+                        "X-Datalayer-Agentspec-Uid": "app-1",
                         "X-Datalayer-Deployment-Uid": "dep-1",
                     },
                 ),

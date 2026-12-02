@@ -416,16 +416,16 @@ describe('an agent decides only when its agentspec names decisions', () => {
         calls.push({ url, init });
         const json = (body: unknown, status = 200) =>
           new Response(JSON.stringify(body), { status });
-        if (url === `${SERVER}/api/v1/agents/decider`) {
+        if (url === `${SERVER}/api/v1/runtime-agents/decider`) {
           return json({ id: 'decider', decisions: JEV });
         }
-        if (url === `${SERVER}/api/v1/agents/plain`) {
+        if (url === `${SERVER}/api/v1/runtime-agents/plain`) {
           return json({ id: 'plain', decisions: null });
         }
-        if (url === `${SERVER}/api/v1/agents/older`) {
+        if (url === `${SERVER}/api/v1/runtime-agents/older`) {
           return json({ id: 'older' });
         }
-        if (url === `${SERVER}/api/v1/agents`) {
+        if (url === `${SERVER}/api/v1/runtime-agents`) {
           return json({ agents: [{ id: 'decider', decisions: JEV }] });
         }
         if (url === ROUTE) {
@@ -493,7 +493,7 @@ describe('an agent decides only when its agentspec names decisions', () => {
     expect(
       await agentDecisionsAt({ serverUrl: SERVER, agentId: 'plain' }),
     ).toBeNull();
-    // An older runtime does not say; one that cannot be read neither.
+    // A runtime that does not say; one that cannot be read neither.
     expect(
       await agentDecisionsAt({ serverUrl: SERVER, agentId: 'older' }),
     ).toBeUndefined();
@@ -533,7 +533,7 @@ describe('an agent decides only when its agentspec names decisions', () => {
     expect(container.querySelector('[data-speech-balloon]')).not.toBeNull();
     expect(container.querySelector('[data-balloon-ask-decision]')).toBeNull();
     expect(calls.map(call => call.url)).toEqual([
-      `${SERVER}/api/v1/agents/plain`,
+      `${SERVER}/api/v1/runtime-agents/plain`,
     ]);
   });
 });

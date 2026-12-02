@@ -17,7 +17,7 @@ from personal_agent_protocol import (
 from pydantic import SecretStr
 from reactor import PluginManifest
 
-from agent_runtimes.apps import Application
+from agent_runtimes.agents import Agent
 
 
 class SessionJwts:
@@ -32,15 +32,15 @@ class Plugin:
         )
 
 
-app = Application(
+app = Agent(
     id="pap-conversation-events",
     name="PAP Conversation Events",
     description="Follow ordered events with cursor recovery and duplicate suppression.",
     kind="chat",
     # Its interface: the Reactor plugins of agentspecs/ui it is drawn with.
     ui=[{"plugin": "chat"}],
-    agent="blank:0.0.1",
-    instructions="Use follow_conversation. Never expose PAP credentials or identity.",
+    extends="blank:0.0.1",
+    system_prompt_append="Use follow_conversation. Never expose PAP credentials or identity.",
 )
 
 

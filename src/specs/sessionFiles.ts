@@ -63,7 +63,7 @@ export const SESSION_REDACTION_RULES: Record<string, string> = {
   bearer_token:
     'A value that reads `Bearer …`, `Basic …` or `token …`, or a key, secret or password field.',
   declared_secret:
-    "The value of a secret the application or its harness declares (`requires.secrets`, the Appspec's env), by name.",
+    "The value of a secret the agent or its harness declares (`requires.secrets`, its agent spec's env), by name.",
   url_userinfo:
     'A URL with userinfo (`https://user:pass@host`): the userinfo is dropped.',
   signed_user:
@@ -269,7 +269,7 @@ export const SESSION_FILE_SCHEMA: Record<string, unknown> = {
     ImportedFrom: {
       additionalProperties: false,
       description:
-        "An import's source: the file's digest, when and by whom it was exported.\n\n``exported_by`` is the exporter's uid, a string — the shape the record's\n``imported`` entry and the services' listing say it in (one shape, no\nsecond one for older readers).",
+        "An import's source: the file's digest, when and by whom it was exported.\n\n``exported_by`` is the exporter's uid, a string — the shape the record's\n``imported`` entry and the services' listing say it in.",
       properties: {
         digest: {
           pattern: '^sha256:[0-9a-f]{64}$',
@@ -337,10 +337,10 @@ export const SESSION_FILE_SCHEMA: Record<string, unknown> = {
       title: 'Owner',
       type: 'object',
     },
-    SessionApp: {
+    SessionAgentspec: {
       additionalProperties: false,
       description:
-        'The application a session is of, and the version it was had on.',
+        "The agent a session is of (its agent spec's id), and the version it was had on.",
       properties: {
         id: {
           minLength: 1,
@@ -354,7 +354,7 @@ export const SESSION_FILE_SCHEMA: Record<string, unknown> = {
         },
       },
       required: ['id', 'version'],
-      title: 'SessionApp',
+      title: 'SessionAgentspec',
       type: 'object',
     },
     SessionLine: {
@@ -362,13 +362,13 @@ export const SESSION_FILE_SCHEMA: Record<string, unknown> = {
       description: 'The first line: the session.',
       properties: {
         agent: {
-          description: 'The agentspec bound to it when exported',
+          description: 'The catalogue agent bound to it when exported',
           minLength: 1,
           title: 'Agent',
           type: 'string',
         },
-        app: {
-          $ref: '#/$defs/SessionApp',
+        agentspec: {
+          $ref: '#/$defs/SessionAgentspec',
         },
         archived: {
           title: 'Archived',
@@ -407,7 +407,7 @@ export const SESSION_FILE_SCHEMA: Record<string, unknown> = {
         },
         kinds: {
           description:
-            "The kinds the application's record keeps: what is in the file",
+            "The kinds the agent's record keeps: what is in the file",
           items: {
             enum: [
               'session',
@@ -482,7 +482,7 @@ export const SESSION_FILE_SCHEMA: Record<string, unknown> = {
         'record_type',
         'format',
         'uid',
-        'app',
+        'agentspec',
         'agent',
         'harness',
         'owner',

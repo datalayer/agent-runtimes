@@ -12,7 +12,7 @@ never names it.
 
 ## In the browser
 
-The [Agent Web](/apps) workspace is built entirely from reactor plugins: the
+The [Agent Web](/agents) workspace is built entirely from reactor plugins: the
 chat, the editors, the command palette, even the theme arrive as
 contributions into declared extension points (`AgentViewType`,
 `AgentEditorView`, `AgentFrontendTool`, `AgentCommand`, the slots). A host
@@ -64,7 +64,7 @@ answers with the PAP SDK's `PapSignIn` display
 (`application/vnd.datalayer.pap.sign-in+json`, version 1), whose `open` (the
 company's page) and `code` are for the page alone; the model reads only where
 to sign in, how, and until when. The plugin
-`@datalayer/agent-plugin-pap-sign-in` (`src/apps/plugins/pap-sign-in`) contributes
+`@datalayer/agent-plugin-poppy-sign-in` (`src/agents/plugins/poppy-sign-in`) contributes
 its renderer and binds the tool, so an older result without the display is
 drawn by the same card. The card draws the display's three modes: `direct`
 (the company's page), `device` (its page and a code, with a QR) and
@@ -82,17 +82,17 @@ import { defineRenderer } from '@datalayer/reactor/ui/react';
 const PAP_SIGN_IN_TYPE = 'application/vnd.datalayer.pap.sign-in+json';
 
 export const PapSignInPlugin = definePlugin({
-  name: '@datalayer/agent-plugin-pap-sign-in',
+  name: '@datalayer/agent-plugin-poppy-sign-in',
   contributes: [
     contribution(
       Renderers,
       defineRenderer({ type: PAP_SIGN_IN_TYPE, component: SignIn }),
-      { id: 'pap-sign-in' },
+      { id: 'poppy-sign-in' },
     ),
     contribution(
       ToolBindings,
       { tool: 'pap_sign_in', type: PAP_SIGN_IN_TYPE },
-      { id: 'pap-sign-in' },
+      { id: 'poppy-sign-in' },
     ),
   ],
 });

@@ -7,11 +7,9 @@ import { ChatMessage } from './messages';
 
 /**
  * A protocol extension an agent card advertises supporting
- * (https://a2a-protocol.org/latest/topics/extensions/): a URI, not the
- * bare string this codebase's `capabilities.extensions` used to be typed
- * as. A real card's entries are objects — `{ uri, description?, required?
- * }` — and a `string[]` type made `.includes(uri)` silently false against
- * one, even though nothing read the field yet to notice.
+ * (https://a2a-protocol.org/latest/topics/extensions/): a real card's
+ * entries are objects — `{ uri, description?, required? }` — not bare
+ * strings.
  */
 export interface AgentExtension {
   uri: string;

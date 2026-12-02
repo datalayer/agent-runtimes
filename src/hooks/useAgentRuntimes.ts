@@ -40,6 +40,7 @@ import { DEFAULT_AGENT_CONFIG } from '../types/config';
 import type { AgentConfig } from '../types/config';
 import type { AgentConnection } from '../types/connection';
 import type { AgentStatus, AgentRuntimeData } from '../types/agents';
+import type { IRuntimeKind } from '../models/Runtime';
 import type {
   CreateAgentRuntimeRequest,
   AgentLifecycleRecord,
@@ -56,15 +57,13 @@ import {
 import { runtimeUrl, runtimesUrl } from '../runtimes/lifecycle';
 
 import {
-  legacyTargetOf,
   locationOf,
   runsInBrowser,
   toAgentRuntimeVariant,
   type AgentRuntimeVariant,
-  type RuntimeCreationTarget,
 } from '../runtimes/variants';
 
-export type { AgentRuntimeVariant, RuntimeCreationTarget };
+export type { AgentRuntimeVariant };
 
 /** Existing runtime connection used by connect-mode consumers. */
 export interface AgentRuntimeConnectionOptions {
@@ -97,12 +96,6 @@ export interface UseAgentOptions {
    * - `browser-vercelai`: the page itself — no runtime is created at all
    */
   variant?: AgentRuntimeVariant;
-  /**
-   * @deprecated Pass {@link UseAgentOptions.variant} instead.
-   * `backend-services` is `cloud-pydanticai`, `local-agent-runtimes` is
-   * `local-pydanticai`.
-   */
-  runtimeCreationTarget?: RuntimeCreationTarget;
   /** Explicit base URL for runtime create/list operations. */
   runtimeCreationBaseUrl?: string;
   /**
@@ -111,28 +104,28 @@ export interface UseAgentOptions {
    */
   runtimeConnection?: AgentRuntimeConnectionOptions;
   /**
-   * The application the runtime is launched for: its Appspec,
-   * and the saved application and deployment it runs for. Sent with the
+   * The agent the runtime is launched for: its Agentspec,
+   * and the saved agent and deployment it runs for. Sent with the
    * launch, as `RuntimesClient.create` sends it in Python, so the runtime is
    * given the secrets its connections declare before its agent is made.
    *
-   * An application's runtime is always its own: a running runtime is never
-   * looked up and reused for it, since one not launched for the application
+   * An agent's runtime is always its own: a running runtime is never
+   * looked up and reused for it, since one not launched for the agent
    * was not given its secrets.
    */
-  appLaunch?: AppLaunch;
+  agentLaunch?: AgentLaunch;
 }
 
-/** What an application's launch carries besides its environment. */
-export type AppLaunch = Required<Pick<IRuntimeOptions, 'appSpec'>> &
-  Pick<IRuntimeOptions, 'appUid' | 'deploymentUid' | 'runtimeEngine'>;
+/** What an agent's launch carries besides its environment. */
+export type AgentLaunch = Required<Pick<IRuntimeOptions, 'agentspec'>> &
+  Pick<IRuntimeOptions, 'agentspecUid' | 'deploymentUid' | 'runtimeEngine'>;
 
 /**
- * Whether a listed runtime is one an application's deployment goes on with:
+ * Whether a listed runtime is one an agent's deployment goes on with:
  * launched for that deployment (its secrets given at launch) and not
  * expired. One per visitor: the listing is the caller's own runtimes.
  */
-export function reusesAppRuntime(
+export function reusesAgentRuntime(
   runtime: {
     deployment_uid?: string | null;
     expired_at?: string | number | null;
@@ -190,8 +183,6 @@ export interface UseAgentReturn {
   error: string | null;
   /** Effective variant: where the loop runs, and what runs it. */
   variant: AgentRuntimeVariant;
-  /** @deprecated Read {@link UseAgentReturn.variant}. */
-  runtimeCreationTarget: RuntimeCreationTarget;
   /** Effective base URL used for runtime create/list operations. */
   runtimeCreationBaseUrl: string;
 }
@@ -326,7 +317,7 @@ export interface AgentSandboxConnectionInfo {
   agentBaseUrl?: string;
   runtimeEnvironment?: RuntimeEnvironmentDetails;
   /**
-   * The runtime answers only the application's own routes (OwnRoutesOnly):
+   * The runtime answers only the agent's own routes (OwnRoutesOnly):
    * its agent's status is not asked, and the ingress given is used.
    */
   ownRoutesOnly?: boolean;
@@ -655,18 +646,15 @@ export function useAgentRuntimes(
     autoStart = false,
     agentSpec,
     variant: variantOption,
-    runtimeCreationTarget,
     runtimeCreationBaseUrl,
     runtimeConnection,
-    appLaunch,
+    agentLaunch,
   } = options;
 
-  // Both vocabularies funnel into one value here, so no branch below has to
-  // remember that the old names exist.
-  const variant = toAgentRuntimeVariant(variantOption ?? runtimeCreationTarget);
-  // Launched for a deployment, its runtime answers only the application's
+  const variant = toAgentRuntimeVariant(variantOption);
+  // Launched for a deployment, its runtime answers only the agent's
   // own routes (OwnRoutesOnly): nothing else is asked of it.
-  const ownRoutesOnly = launchesOwnRoutesOnly(appLaunch);
+  const ownRoutesOnly = launchesOwnRoutesOnly(agentLaunch);
 
   const { configuration } = useCoreStore();
 
@@ -735,7 +723,7 @@ export function useAgentRuntimes(
     return (
       configuration?.runtimesUrl ||
       import.meta.env.VITE_DATALAYER_AGENT_RUNTIMES_URL ||
-      'https://r1.datalayer.run'
+      'https://run1.datalayer.run'
     );
   }, [configuration?.runtimesUrl, runtimeCreationBaseUrl, variant]);
 
@@ -808,14 +796,14 @@ export function useAgentRuntimes(
             runtimeOptions
               ? {
                   ...runtimeOptions,
-                  ...appLaunch,
+                  ...agentLaunch,
                   runtimesUrl: resolvedRuntimeCreationBaseUrl,
                 }
               : {
                   environmentName: 'ai-agents-env',
                   creditsLimit: 10,
                   givenName: safeName,
-                  ...appLaunch,
+                  ...agentLaunch,
                   runtimesUrl: resolvedRuntimeCreationBaseUrl,
                 },
           );
@@ -841,7 +829,7 @@ export function useAgentRuntimes(
       agentConfig?.name,
       agentSpec?.name,
       agentSpecId,
-      appLaunch,
+      agentLaunch,
       hasSpec,
       resolvedRuntimeCreationBaseUrl,
       storeLaunchAgent,
@@ -865,9 +853,9 @@ export function useAgentRuntimes(
         const specDefaults: Partial<AgentConfig> = {};
         if (agentSpec) {
           if (agentSpec.model) specDefaults.model = agentSpec.model;
-          if (agentSpec.protocol)
+          if (agentSpec.transport)
             specDefaults.protocol =
-              agentSpec.protocol as AgentConfig['protocol'];
+              agentSpec.transport as AgentConfig['protocol'];
           if (agentSpec.systemPrompt)
             specDefaults.systemPrompt = agentSpec.systemPrompt;
           if (agentSpec.description)
@@ -992,26 +980,20 @@ export function useAgentRuntimes(
     /*
      * Runs whether or not this host asked for an auto-start.
      *
-     * `autoStart` used to short-circuit it, which made looking and launching
-     * mutually exclusive when they are meant to be sequential: a host that
-     * wanted a runtime always got a *new* one, and an agent for the same spec
-     * already running in the cloud was ignored and paid for twice. Switching
-     * examples showed it as an error — the launch had not landed yet, and
-     * nothing had thought to reuse the runtime that was right there.
-     *
+     * Looking and launching are sequential: an agent for the same spec
+     * already running in the cloud is gone on with, not paid for twice.
      * The auto-start below waits for this to finish, so the order is: look,
      * then launch if there was nothing to find.
      */
     if (!hasSpec || runtime || lifecycleStatus !== 'idle') {
       return;
     }
-    // An application's runtime is launched for it, given its
+    // An agent's runtime is launched for it, given its
     // connections' secrets: a running one launched for another spec was not,
-    // so only one launched for the same deployment is gone on with. Each
-    // visit used to launch its own, and a reload while the first was still
-    // being assigned paid for two (13 November 2026).
-    const deploymentUid = appLaunch?.deploymentUid;
-    if (appLaunch && !deploymentUid) {
+    // so only one launched for the same deployment is gone on with, by each
+    // visit and by a reload while the first is still being assigned.
+    const deploymentUid = agentLaunch?.deploymentUid;
+    if (agentLaunch && !deploymentUid) {
       setLookedForExisting(true);
       return;
     }
@@ -1024,15 +1006,18 @@ export function useAgentRuntimes(
           return;
         }
         const { listRuntimes } = await import('../api/runtimes/runtimes');
-        const runtimesResponse = await listRuntimes(token, runtimesUrl);
+        // An agent's runtime is reused for its deployment or its agent
+        // spec: the Operator lists either as an agent runtime (`?kind=agent`).
+        const runtimesResponse = await listRuntimes(
+          token,
+          runtimesUrl,
+          'agent',
+        );
         const runtimes = runtimesResponse.runtimes || [];
         const nowSeconds = Date.now() / 1000;
         const aiAgentRuntimes = runtimes.filter(rt => {
-          if (rt.environment?.name !== 'ai-agents-env') {
-            return false;
-          }
           if (deploymentUid) {
-            return reusesAppRuntime(rt, deploymentUid, nowSeconds);
+            return reusesAgentRuntime(rt, deploymentUid, nowSeconds);
           }
           if (!agentSpecId) {
             return true;
@@ -1109,7 +1094,7 @@ export function useAgentRuntimes(
     lifecycleStatus,
     getAuthHeaders,
     agentSpecId,
-    appLaunch,
+    agentLaunch,
     storeConnectAgent,
   ]);
 
@@ -1205,10 +1190,6 @@ export function useAgentRuntimes(
     isReady,
     error,
     variant,
-    // Derived rather than passed through: a caller that gave neither option
-    // still gets a truthful legacy value, and one that gave a variant gets its
-    // nearest old name instead of `undefined`.
-    runtimeCreationTarget: legacyTargetOf(variant),
     runtimeCreationBaseUrl: resolvedRuntimeCreationBaseUrl,
   };
 }
@@ -1218,10 +1199,14 @@ export function useAgentRuntimes(
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * Hook to fetch user's agent runtimes (running agent instances).
+ * Hook to fetch the user's runtimes, of one kind or of every kind.
  *
- * The backend returns active runtimes from the operator **plus** paused
- * runtimes synthesised from Solr checkpoint records (with ``status="paused"``).
+ * The runtimes service passes the Operator's records on untouched: each one
+ * carries its `kind` (`agent`, `agent`, `sandbox`), decided at launch.
+ * `scope.kind` asks the Operator for that kind alone (`?kind=`); without it
+ * every runtime is listed, the rows a remote runtimes service announces
+ * included (`location: 'remote'`, no kind). Nothing here classifies a
+ * runtime.
  */
 export function useAgentRuntimesQuery(
   scope?: {
@@ -1229,6 +1214,8 @@ export function useAgentRuntimesQuery(
     selectedOrganizationUid?: string;
     selectedTeamUid?: string;
     selectedAgentUid?: string;
+    /** Only the runtimes of this kind, as the Operator says it. */
+    kind?: IRuntimeKind;
   },
   queryOptions?: {
     enabled?: boolean;
@@ -1247,9 +1234,13 @@ export function useAgentRuntimesQuery(
       scope?.selectedOrganizationUid || '',
       scope?.selectedTeamUid || '',
       scope?.selectedAgentUid || '',
+      scope?.kind || '',
     ],
     queryFn: async () => {
       const params = new URLSearchParams();
+      if (scope?.kind) {
+        params.set('kind', scope.kind);
+      }
       if (scope?.selectedUserUid) {
         params.set('selected_user_uid', scope.selectedUserUid);
       }
@@ -1269,7 +1260,6 @@ export function useAgentRuntimesQuery(
       });
       if (resp.success && resp.runtimes) {
         const agentRuntimes = (resp.runtimes as Record<string, any>[])
-          .filter(rt => rt.environment?.name === 'ai-agents-env')
           .map(toAgentRuntimeData)
           // Drop stale echoes of pods deleted from this client so consumers
           // never reconnect a ServiceManager to a dead ingress (CORS spam).
@@ -1633,6 +1623,8 @@ export function useAgentsRuntimes(
     selectedOrganizationUid?: string;
     selectedTeamUid?: string;
     selectedAgentUid?: string;
+    /** Only the runtimes of this kind, as the Operator says it (`?kind=`). */
+    kind?: IRuntimeKind;
   },
   queryOptions?: {
     enabled?: boolean;

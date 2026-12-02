@@ -482,7 +482,6 @@ export const CLOUDFLARE_WRK_GOOGLE_GEMMA_4_26B_A4B_IT_0_0_1: AIModel = {
   billing: 'standard',
   route: 'workers-ai',
   contextWindow: 256000,
-  aliases: ['cloudflare:google/gemma-4-26b-a4b-it'],
   pricing: { inputUsdPerMillion: 0.1, outputUsdPerMillion: 0.3 },
 };
 
@@ -502,7 +501,6 @@ export const CLOUDFLARE_WRK_ZAI_ORG_GLM_5_2_0_0_1: AIModel = {
   billing: 'credits',
   route: 'workers-ai',
   contextWindow: 262144,
-  aliases: ['cloudflare:zai-org/glm-5.2'],
   pricing: { inputUsdPerMillion: 1.4, outputUsdPerMillion: 4.4 },
 };
 
@@ -523,7 +521,6 @@ export const CLOUDFLARE_WRK_OPENAI_GPT_OSS_120B_0_0_1: AIModel = {
   billing: 'standard',
   route: 'workers-ai',
   contextWindow: 128000,
-  aliases: ['cloudflare:openai/gpt-oss-120b'],
   pricing: { inputUsdPerMillion: 0.35, outputUsdPerMillion: 0.75 },
 };
 
@@ -543,7 +540,6 @@ export const CLOUDFLARE_WRK_MOONSHOTAI_KIMI_K2_6_0_0_1: AIModel = {
   billing: 'credits',
   route: 'workers-ai',
   contextWindow: 262144,
-  aliases: ['cloudflare:moonshotai/kimi-k2.6'],
   pricing: { inputUsdPerMillion: 0.95, outputUsdPerMillion: 4.0 },
 };
 
@@ -565,7 +561,6 @@ export const CLOUDFLARE_WRK_META_LLAMA_3_3_70B_INSTRUCT_FP8_FAST_0_0_1: AIModel 
     billing: 'standard',
     route: 'workers-ai',
     contextWindow: 24000,
-    aliases: ['cloudflare:meta/llama-3.3-70b-instruct-fp8-fast'],
     pricing: { inputUsdPerMillion: 0.293, outputUsdPerMillion: 2.253 },
   };
 
@@ -586,7 +581,6 @@ export const CLOUDFLARE_WRK_QWEN_QWEN3_8_27B_0_0_1: AIModel = {
   billing: 'standard',
   route: 'workers-ai',
   contextWindow: 262144,
-  aliases: ['cloudflare:qwen/qwen3.8-27b'],
   pricing: { inputUsdPerMillion: 0.45, outputUsdPerMillion: 3.2 },
 };
 
@@ -823,24 +817,9 @@ export const AI_MODEL_CATALOGUE: Record<string, AIModel> = {
     OPENROUTER_ANTHROPIC_CLAUDE_OPUS_5_5_0_0_1,
 };
 
-/**
- * The ids a model answered to before its id moved, to the id it has now.
- * Kept apart from the catalogue, which lists each model once.
- */
-export const AI_MODEL_ALIASES: Record<string, string> = {
-  'cloudflare:google/gemma-4-26b-a4b-it':
-    'cloudflare:wrk/google/gemma-4-26b-a4b-it',
-  'cloudflare:zai-org/glm-5.2': 'cloudflare:wrk/zai-org/glm-5.2',
-  'cloudflare:openai/gpt-oss-120b': 'cloudflare:wrk/openai/gpt-oss-120b',
-  'cloudflare:moonshotai/kimi-k2.6': 'cloudflare:wrk/moonshotai/kimi-k2.6',
-  'cloudflare:meta/llama-3.3-70b-instruct-fp8-fast':
-    'cloudflare:wrk/meta/llama-3.3-70b-instruct-fp8-fast',
-  'cloudflare:qwen/qwen3.8-27b': 'cloudflare:wrk/qwen/qwen3.8-27b',
-};
-
-/** A model by its id, or by an id it had before; undefined when the catalogue has neither. */
+/** A model by its id; undefined when the catalogue has none. */
 export function getModel(modelId: string): AIModel | undefined {
-  return AI_MODEL_CATALOGUE[AI_MODEL_ALIASES[modelId] ?? modelId];
+  return AI_MODEL_CATALOGUE[modelId];
 }
 
 /** A typed-decision model (Jev): answers typed questions about a state. */
