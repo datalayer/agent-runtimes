@@ -15,7 +15,7 @@ the guardrails and pydantic_ai under them when the agent CLI's groups register.
 from __future__ import annotations
 
 from importlib import import_module
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 #: Where each exported name lives.
 _EXPORTS: dict[str, str] = {
@@ -92,3 +92,179 @@ def __getattr__(name: str) -> Any:
 
 def __dir__() -> list[str]:
     return sorted(set(globals()) | set(_EXPORTS))
+
+
+# The names, for type checkers and readers of the source (the docs' checks):
+# loaded at runtime by `__getattr__` above, on first use.
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from .catalog_mcp_servers import (
+        MCP_SERVER_CATALOG as MCP_SERVER_CATALOG,
+    )
+    from .catalog_mcp_servers import (
+        check_env_vars_available as check_env_vars_available,
+    )
+    from .catalog_mcp_servers import (
+        get_catalog_server as get_catalog_server,
+    )
+    from .catalog_mcp_servers import (
+        list_catalog_servers as list_catalog_servers,
+    )
+    from .client import (
+        MCPClient as MCPClient,
+    )
+    from .client import (
+        MCPToolManager as MCPToolManager,
+    )
+    from .config_mcp_servers import (
+        create_mcp_servers_with_tools as create_mcp_servers_with_tools,
+    )
+    from .config_mcp_servers import (
+        discover_mcp_server_tools as discover_mcp_server_tools,
+    )
+    from .config_mcp_servers import (
+        expand_config_env_vars as expand_config_env_vars,
+    )
+    from .config_mcp_servers import (
+        expand_env_vars as expand_env_vars,
+    )
+    from .config_mcp_servers import (
+        get_config_mcp_servers as get_config_mcp_servers,
+    )
+    from .config_mcp_servers import (
+        get_config_mcp_servers_sync as get_config_mcp_servers_sync,
+    )
+    from .config_mcp_servers import (
+        get_mcp_config_path as get_mcp_config_path,
+    )
+    from .config_mcp_servers import (
+        get_mcp_servers_from_config as get_mcp_servers_from_config,
+    )
+    from .config_mcp_servers import (
+        initialize_config_mcp_servers as initialize_config_mcp_servers,
+    )
+    from .config_mcp_servers import (
+        load_mcp_config as load_mcp_config,
+    )
+    from .hosted_client import (
+        HostedMCPClient as HostedMCPClient,
+    )
+    from .hosted_client import (
+        MCPConnectError as MCPConnectError,
+    )
+    from .hosted_client import (
+        MCPToolError as MCPToolError,
+    )
+    from .hosted_client import (
+        connect as connect,
+    )
+    from .lifecycle import (
+        MCPLifecycleManager as MCPLifecycleManager,
+    )
+    from .lifecycle import (
+        MCPServerInstance as MCPServerInstance,
+    )
+    from .lifecycle import (
+        get_mcp_lifecycle_manager as get_mcp_lifecycle_manager,
+    )
+    from .lifecycle import (
+        set_mcp_lifecycle_manager as set_mcp_lifecycle_manager,
+    )
+    from .manager import (
+        MCPManager as MCPManager,
+    )
+    from .manager import (
+        get_mcp_manager as get_mcp_manager,
+    )
+    from .manager import (
+        set_mcp_manager as set_mcp_manager,
+    )
+    from .tasks import (
+        TASKS_EXTENSION as TASKS_EXTENSION,
+    )
+    from .tasks import (
+        TaskCancelled as TaskCancelled,
+    )
+    from .tasks import (
+        TaskFailed as TaskFailed,
+    )
+    from .tasks import (
+        TaskHandle as TaskHandle,
+    )
+    from .tasks import (
+        TaskTimeout as TaskTimeout,
+    )
+    from .tasks import (
+        TaskUnsupported as TaskUnsupported,
+    )
+    from .tasks import (
+        TaskWatcher as TaskWatcher,
+    )
+    from .tasks import (
+        await_task as await_task,
+    )
+    from .tasks import (
+        call_tool_and_wait as call_tool_and_wait,
+    )
+    from .tasks import (
+        call_tool_as_task as call_tool_as_task,
+    )
+    from .tasks import (
+        cancel_task as cancel_task,
+    )
+    from .tasks import (
+        client_extensions as client_extensions,
+    )
+    from .tasks import (
+        durable_call_tool as durable_call_tool,
+    )
+    from .tasks import (
+        get_task as get_task,
+    )
+    from .tasks import (
+        list_tasks as list_tasks,
+    )
+    from .tasks import (
+        task_result as task_result,
+    )
+    from .tools import (
+        create_mcp_server as create_mcp_server,
+    )
+    from .tools import (
+        extract_tool_names as extract_tool_names,
+    )
+    from .tools import (
+        generate_name_from_id as generate_name_from_id,
+    )
+    from .tools import (
+        get_available_tools as get_available_tools,
+    )
+    from .tools import (
+        get_tools_from_mcp as get_tools_from_mcp,
+    )
+    from .tools import (
+        tools_to_builtin_list as tools_to_builtin_list,
+    )
+    from .toolsets import (
+        ensure_config_mcp_toolsets_event as ensure_config_mcp_toolsets_event,
+    )
+    from .toolsets import (
+        get_config_mcp_toolsets as get_config_mcp_toolsets,
+    )
+    from .toolsets import (
+        get_config_mcp_toolsets_info as get_config_mcp_toolsets_info,
+    )
+    from .toolsets import (
+        get_config_mcp_toolsets_status as get_config_mcp_toolsets_status,
+    )
+    from .toolsets import (
+        initialize_config_mcp_toolsets as initialize_config_mcp_toolsets,
+    )
+    from .toolsets import (
+        is_config_mcp_toolsets_initialized as is_config_mcp_toolsets_initialized,
+    )
+    from .toolsets import (
+        shutdown_config_mcp_toolsets as shutdown_config_mcp_toolsets,
+    )
+    from .toolsets import (
+        wait_for_config_mcp_toolsets as wait_for_config_mcp_toolsets,
+    )

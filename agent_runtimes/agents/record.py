@@ -142,6 +142,7 @@ RUNTIME_AGENT_PREFIX = "agent:"
 #: runtime without one, run as the person with their own token, no Preview).
 SESSION_KINDS_OF = ("agent", "runtime-agent")
 
+
 #: How a listing's Kind column says each, short enough for a column.
 def agentspec_uid_of_runtime_agent(agent_spec: str) -> str:
     """The agent uid the sessions of a runtime agent are recorded under."""
