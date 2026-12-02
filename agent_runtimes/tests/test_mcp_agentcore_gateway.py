@@ -388,6 +388,7 @@ def test_an_invocation_names_the_policy_session(
 ) -> None:
     from agent_runtimes.agentcore import contract
     from agent_runtimes.agentcore.session_ids import session_uid_to_agentcore
+    from agent_runtimes.utils.ulid import new_ulid
 
     async def no_tokens(headers: Any) -> None:
         return None
@@ -398,7 +399,7 @@ def test_an_invocation_names_the_policy_session(
     monkeypatch.setattr(contract, "tokens_of", no_tokens)
     monkeypatch.setattr(contract, "resumed", as_is)
     monkeypatch.setattr(contract, "_agent_app", lambda: object())
-    uid = "0123456789abcdef0123456789abcdef"
+    uid = new_ulid()
     headers = {contract.SESSION_HEADER: session_uid_to_agentcore(uid)}
     asyncio.run(contract._prepared({"prompt": "hello"}, headers))
     assert policy_session().id == uid

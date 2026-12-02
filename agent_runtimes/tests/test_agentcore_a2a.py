@@ -33,6 +33,7 @@ from agent_runtimes.tests.test_a2a_harness_worker import (  # noqa: F401 - fixtu
     state,
 )
 from agent_runtimes.tests.test_agentcore_exchange import IAM, RUNTIME, FakeIAM
+from agent_runtimes.utils.ulid import new_ulid
 
 URL = (
     "https://bedrock-agentcore.us-east-1.amazonaws.com/runtimes/"
@@ -219,7 +220,7 @@ async def test_before_the_seat_is_registered_it_says_so() -> None:
 # --- a seat as AgentCore routes a team run's task to it -----------------------------------
 
 #: The team run's root execution: the seat's A2A context and AgentCore session.
-RUN = "exec_01K9SEATRUN0000000000000"
+RUN = new_ulid()
 
 
 def _called(method: str, params: dict[str, Any], number: int) -> dict[str, Any]:
@@ -281,7 +282,7 @@ async def test_a_seat_answers_a_task_routed_by_agentcore_on_the_runs_session(
         # A message of another context than the session AgentCore routed is refused.
         other = {
             **_message("And this."),
-            "contextId": "exec_01K9ANOTHERRUN000000000000",
+            "contextId": new_ulid(),
         }
         refused = await client.post(
             "/", json=_called("message/send", {"message": other}, 999)
@@ -329,7 +330,6 @@ def test_a_deployments_runtime_created_as_a_seat_configures_its_agentspec_at_sta
     monkeypatch.setattr(agents, "configure_from_spec_endpoint", configure)
     monkeypatch.setenv("AGENT_SPEC_ID", "crawler")
     monkeypatch.setenv("AGENTCORE_DEPLOYMENT_UID", "01K9DEPLOYMENT00000000000000")
-    monkeypatch.setenv("AGENT_RUNTIMES_SESSION_STORE", "record")
     monkeypatch.setenv("AGENTCORE_RUNTIME_ARN", "")
     monkeypatch.setenv("AGENTCORE_PROTOCOL", "A2A")
     exchange.forget_exchange()
@@ -340,12 +340,6 @@ def test_a_deployments_runtime_created_as_a_seat_configures_its_agentspec_at_sta
     monkeypatch.setenv("AGENTCORE_PROTOCOL", "")
     asyncio.run(contract.configure_at_start(FastAPI(), "/api/v1"))
     assert len(asked) == 1
-
-    # A seat keeps its turns in the record too: a microVM's files go with it.
-    monkeypatch.setenv("AGENTCORE_PROTOCOL", "A2A")
-    monkeypatch.setenv("AGENT_RUNTIMES_SESSION_STORE", "file")
-    with pytest.raises(RuntimeError, match="DATALAYER_AI_AGENTS_URL"):
-        asyncio.run(contract.configure_at_start(FastAPI(), "/api/v1"))
 
     monkeypatch.setenv("AGENTCORE_PROTOCOL", "MCP")
     with pytest.raises(ValueError, match="AGENTCORE_PROTOCOL is A2A"):
@@ -369,11 +363,24 @@ async def test_a_team_seat_on_agentcore_records_its_task_as_a_turn_of_a_seat_ses
     import jwt
 
     from agent_runtimes.agents import sessions
-    from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
     from agent_runtimes.context.delegation import EXTENSION_URI
+    from agent_runtimes.sessions import (
+        MemoryConversationStore,
+        forget_sessions,
+        new_sessions,
+    )
 
-    store = FileSessionStore(root=tmp_path / "sessions")
-    use_session_store(store)
+    kept_here = new_sessions(AGENT_ID, "crawler", store=MemoryConversationStore())
+
+    async def entries() -> list[dict[str, Any]]:
+        """The record of each session the seat's agent keeps and this runtime holds."""
+        return [
+            entry
+            for one in await kept_here.list()
+            if (live := sessions.session_of(one.session_uid)) is not None
+            for entry in live.recorder.entries_of(one.session_uid)
+        ]
+
     exchange.use_exchange(None)
     seat.register_seat({"AGENTCORE_RUNTIME_URL": URL})
     served = a2a_routes._a2a_agents[AGENT_ID].app
@@ -424,11 +431,7 @@ async def test_a_team_seat_on_agentcore_records_its_task_as_a_turn_of_a_seat_ses
             # to the record, and leaving this block stops the worker: the
             # turn is waited for here, while the worker still runs.
             for _ in range(200):
-                kept = [
-                    entry
-                    for one in store.described()
-                    for entry in await store.entries(one["uid"])
-                ]
+                kept = await entries()
                 if any(entry["kind"] == "turn" for entry in kept):
                     break
                 await asyncio.sleep(0.02)
@@ -437,18 +440,18 @@ async def test_a_team_seat_on_agentcore_records_its_task_as_a_turn_of_a_seat_ses
         extensions = [e["uri"] for e in card["capabilities"].get("extensions") or []]
         assert EXTENSION_URI in extensions
         # One session, the seat's, in the record.
-        [described] = store.described()
-        entries = await store.entries(described["uid"])
-        [head] = [entry for entry in entries if entry["kind"] == "session"]
+        [described] = await kept_here.list()
+        kept = await entries()
+        [head] = [entry for entry in kept if entry["kind"] == "session"]
         assert head["payload"]["runs_on"] == {
             "kind": "team_run",
             "execution_id": RUN,
             "seat": "reviewer",
         }
         assert head["opened_by"] == "ada"
-        [turn] = [entry["payload"] for entry in entries if entry["kind"] == "turn"]
+        [turn] = [entry["payload"] for entry in kept if entry["kind"] == "turn"]
         assert turn["asked"].startswith("Review the benchmark.")
         assert turn["answered"] == "The seat did the task."
     finally:
-        use_session_store(None)
+        forget_sessions(AGENT_ID)
         sessions.forget_sessions()

@@ -8,9 +8,9 @@ The runtime's A2A worker, serving the Coder of the catalogue's
 plane delegates to the seat is a turn of an agent session opened at the
 seat's first task with ``runs_on: {kind: team_run, execution_id, seat}``,
 its uid answered in the task result's metadata; the seat's next task, handed
-that uid, resumes it — the session held here, or rebuilt from the record
-when a new worker (a restarted runtime) is asked — and the harness loads its
-own session again; the record holds both turns and the tool rows. A session
+that uid, resumes it — the session held here, or held again from the agent's
+store when a worker that does not hold it is asked — and the harness loads its
+own session again; the record holds the turns and the tool rows. A session
 handed for another run, and a seat of a team the catalogue lacks, are
 refused in a sentence.
 """
@@ -25,11 +25,16 @@ import pytest
 
 from agent_runtimes.adapters.acp_agent import ACPAgent
 from agent_runtimes.agents import sessions
-from agent_runtimes.agents.session_store import FileSessionStore, use_session_store
 from agent_runtimes.context.delegation import hold
 from agent_runtimes.guardrails.shield_policy import policies_of
 from agent_runtimes.protocol_state.a2a import DurableStorage
 from agent_runtimes.routes import a2a as a2a_routes
+from agent_runtimes.sessions import (
+    MemoryConversationStore,
+    SessionsCapability,
+    forget_sessions,
+    new_sessions,
+)
 from agent_runtimes.tests.test_a2a_harness_worker import (  # noqa: F401 - fixtures
     _statuses,
     _text,
@@ -41,6 +46,8 @@ from agent_runtimes.transports.a2a import A2AWorker, TaskCancellation
 
 ROOT = "exec_team_1"
 TEAM = "coding-agents"
+#: The id the seat's agent is served under by the worker.
+AGENT_ID = "a2a-team-coding-agents-coder"
 
 
 def harness_agent(workspace: Path, state: Any) -> ACPAgent:
@@ -65,19 +72,25 @@ CREDENTIAL = jwt.encode(
 
 
 @pytest.fixture
-def store(tmp_path: Path) -> Iterator[FileSessionStore]:
-    """The file session store, in the test's folder: what the seat's record is written to.
+def kept() -> Iterator[SessionsCapability]:
+    """The seat agent's sessions, kept in memory as a cloud runtime's.
 
     Yields
     ------
-    FileSessionStore
-        The store, active for the test.
+    SessionsCapability
+        The agent's sessions, for the test.
     """
-    kept = FileSessionStore(root=tmp_path / "sessions")
-    use_session_store(kept)
-    yield kept
-    use_session_store(None)
+    made = new_sessions(AGENT_ID, f"team-{TEAM}", store=MemoryConversationStore())
+    yield made
+    forget_sessions(AGENT_ID)
     sessions.forget_sessions()
+
+
+def _entries(uid: str) -> list[dict[str, Any]]:
+    """The record of the session held here."""
+    live = sessions.session_of(uid)
+    assert live is not None
+    return live.recorder.entries_of(uid)
 
 
 def _delegated(
@@ -121,7 +134,7 @@ async def _tasks(
         broker=broker,
         storage=storage,
         agent=agent,
-        agent_id="a2a-team-coding-agents-coder",
+        agent_id=AGENT_ID,
         cancellation=TaskCancellation(
             register=a2a_routes.register_task,
             unregister=a2a_routes.unregister_task,
@@ -158,7 +171,7 @@ def _session_of(status: dict[str, Any]) -> dict[str, Any]:
 
 @pytest.mark.asyncio
 async def test_two_tasks_of_one_seat_share_a_session_and_its_record_holds_both_turns(
-    state: Any, workspace: Path, store: FileSessionStore
+    state: Any, workspace: Path, kept: SessionsCapability
 ) -> None:
     agent = harness_agent(workspace, state)
     [first] = await _tasks(
@@ -179,7 +192,7 @@ async def test_two_tasks_of_one_seat_share_a_session_and_its_record_holds_both_t
     )
     assert second["state"] == "completed", _text(second.get("message"))
     assert _session_of(second)["uid"] == uid
-    entries = await store.entries(uid)
+    entries = _entries(uid)
     kinds = [entry["kind"] for entry in entries]
     [head] = [entry for entry in entries if entry["kind"] == "session"]
     assert head["payload"]["runs_on"] == {
@@ -205,8 +218,8 @@ async def test_two_tasks_of_one_seat_share_a_session_and_its_record_holds_both_t
 
 
 @pytest.mark.asyncio
-async def test_a_harness_seats_second_task_on_a_new_worker_loads_its_session_from_the_record(
-    state: Any, workspace: Path, store: FileSessionStore
+async def test_a_harness_seats_second_task_on_a_new_worker_loads_its_session_from_the_store(
+    state: Any, workspace: Path, kept: SessionsCapability
 ) -> None:
     first_agent = harness_agent(workspace, state)
     [first] = await _tasks(
@@ -229,20 +242,20 @@ async def test_a_harness_seats_second_task_on_a_new_worker_loads_its_session_fro
     # The harness loaded its own session again (session/load), under the same uid.
     assert second_agent._acp_of.get(uid) == acp_before
     await second_agent.cleanup()
-    entries = await store.entries(uid)
+    # Held again from the store: its conversation is both tasks', its
+    # record here says it resumed and holds the turn this worker ran.
+    assert (await kept.get(uid)).turns == 2
+    entries = _entries(uid)
     heads = [entry["payload"] for entry in entries if entry["kind"] == "session"]
-    assert len(heads) == 2 and heads[1].get("resumed") is True
-    assert [
-        entry["payload"]["asked"] for entry in entries if entry["kind"] == "turn"
-    ] == [
-        "plan edit",
-        "say hello again",
-    ]
+    assert heads and heads[-1].get("resumed") is True
+    assert [entry["payload"]["asked"] for entry in entries if entry["kind"] == "turn"][
+        -1
+    ] == "say hello again"
 
 
 @pytest.mark.asyncio
 async def test_a_session_of_another_run_and_an_unknown_team_are_refused(
-    state: Any, workspace: Path, store: FileSessionStore
+    state: Any, workspace: Path, kept: SessionsCapability
 ) -> None:
     agent = harness_agent(workspace, state)
     [first] = await _tasks(state, agent, [_delegated("plan edit")], cleanup=False)
@@ -295,6 +308,9 @@ async def test_a_seats_stopped_task_keeps_its_turn() -> None:
         uid = "s1"
         turn = "running"
         recorder = Recorder()
+
+        async def _sync(self) -> None:
+            pass
 
     live = Live()
     seat = SeatRun(

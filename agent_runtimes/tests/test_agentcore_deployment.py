@@ -8,9 +8,8 @@ The server in process, started as AgentCore starts it for a deployment
 deployment's agent made at the first invocation from what ai-agents answers
 (`deployment_runtime_payload`), each invocation run through the agent's session
 routes, the session recorded under the deployment where it runs
-(``{kind: agentcore, arn}``), and resumed from its record on a new microVM —
-the person's earlier turns in context, whether they talk in AG-UI runs or in
-``{"prompt"}``s.
+(``{kind: agentcore, arn}``), the person's earlier turns in context, whether
+they talk in AG-UI runs or in ``{"prompt"}``s.
 """
 
 import os
@@ -34,13 +33,14 @@ from agent_runtimes.tests.test_app_sessions import (
     answer_of,
     events_of,
 )
+from agent_runtimes.utils.ulid import new_ulid
 
 #: The secrets the assistant's agent (crawler) declares.
 DECLARED = ("TAVILY_API_KEY", "GITHUB_TOKEN")
 
 ARN = "arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/chat_check-Ab12Cd34Ef"
 DEPLOYMENT = "dep-ac-1"
-UID = "0123456789abcdef0123456789abcdef"
+UID = new_ulid()
 SID = session_uid_to_agentcore(UID)
 
 
@@ -62,7 +62,6 @@ def deployed(
     monkeypatch.setenv("AGENT_SPEC_ID", "crawler")
     monkeypatch.setenv("AGENTCORE_DEPLOYMENT_UID", DEPLOYMENT)
     monkeypatch.setenv("AGENTCORE_RUNTIME_ARN", ARN)
-    monkeypatch.setenv("AGENT_RUNTIMES_SESSION_STORE", "record")
     monkeypatch.setattr(plugins, "PLATFORM", PluginPlatform())
     monkeypatch.setattr(routes, "VERIFIER", Verifier())
     monkeypatch.setattr(contract, "runtime_exchange", lambda: Exchange())
@@ -116,20 +115,6 @@ def deployed(
         monkeypatch.delenv(name, raising=False)
     agent_secrets.use_secrets_reader(from_iam)
 
-    async def reader(uid: str, bearer: str) -> List[Dict[str, Any]]:
-        return [
-            {
-                **entry,
-                "agentspec_uid": body["agentspec_uid"],
-                "session_uid": body["session_uid"],
-                "opened_by": body.get("opened_by"),
-            }
-            for body in runtime.records
-            for entry in body["entries"]
-            if body["session_uid"] == uid
-        ]
-
-    sessions.use_record_reader(reader)
     yield runtime, made
     agent_secrets.use_secrets_reader(None)
     forget_given(DECLARED)
@@ -144,7 +129,6 @@ def deployed(
         agents._agentspecs.pop(agent_id, None)
         keep_agent_recorder(agent_id, None)
     sessions.forget_sessions()
-    sessions.use_record_reader(None)
     principal.use_asker(None)
     principal.forget_principal_token(DEPLOYMENT)
     opening.use_opener(None)
@@ -230,29 +214,6 @@ def test_the_deployments_agent_is_made_at_the_first_invocation_and_its_session_r
     assert ends and all(e["invocation"]["target"] == "agentcore" for e in ends)
 
 
-def test_a_session_is_resumed_from_its_record_on_a_new_microvm(
-    deployed: Any, agentcore: TestClient
-) -> None:
-    runtime, made = deployed
-    for text in ("Remember PELICAN", "And this"):
-        said = agentcore.post("/invocations", headers=as_("ada"), json={"prompt": text})
-        assert said.json()["status"] == "success"
-    # A new microVM: nothing of the session or the agent held in this process.
-    sessions.forget_sessions()
-    contract.forget_held()
-    contract.forget_deployment_agent()
-    fourth = agentcore.post("/invocations", headers=as_("ada"), json={"prompt": "Four"})
-    assert fourth.json() == {"response": "Heard 3: Four", "status": "success"}
-    model = runtime.models["notes-assistant"]
-    assert model.prompts[-1] == "Four"
-    # The record says it resumed, where it runs now.
-    resumed = [e for e in runtime.entries("session") if e["payload"].get("resumed")]
-    assert len(resumed) == 1
-    assert resumed[0]["payload"]["runs_on"] == {"kind": "agentcore", "arn": ARN}
-    assert resumed[0]["payload"]["state"] == "open"
-    assert resumed[0]["payload"]["agent"] == "notes-assistant"
-
-
 def test_another_person_is_not_given_a_recorded_session(
     deployed: Any, agentcore: TestClient
 ) -> None:
@@ -260,9 +221,12 @@ def test_another_person_is_not_given_a_recorded_session(
     assert said.json()["status"] == "success"
     sessions.forget_sessions()
     contract.forget_held()
-    # Not told the session exists: run as a session of their own, nothing of ada's in it.
+    # Not given it: its uid is kept, and nothing of ada's is in the answer.
     other = agentcore.post("/invocations", headers=as_("bob"), json={"prompt": "Mine?"})
-    assert other.json() == {"response": "Heard 1: Mine?", "status": "success"}
+    assert other.status_code == 409
+    assert other.json()["detail"].endswith(
+        "is kept already: a new session is a new uid."
+    )
 
 
 def test_a_deployments_runtime_is_invoked_with_a_token(
@@ -273,22 +237,6 @@ def test_a_deployments_runtime_is_invoked_with_a_token(
     )
     assert refused.status_code == 401
     assert f"runs deployment {DEPLOYMENT}" in refused.json()["detail"]
-
-
-def test_a_deployments_runtime_refuses_to_keep_sessions_in_its_files(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A microVM's files go with it: the record store, or the runtime does not start."""
-    import asyncio
-
-    from fastapi import FastAPI
-
-    monkeypatch.setenv("AGENT_SPEC_ID", "crawler")
-    monkeypatch.setenv("AGENTCORE_DEPLOYMENT_UID", DEPLOYMENT)
-    monkeypatch.setenv("AGENT_RUNTIMES_SESSION_STORE", "file")
-    with pytest.raises(RuntimeError) as refused:
-        asyncio.run(contract.configure_at_start(FastAPI(), "/api/v1"))
-    assert "DATALAYER_AI_AGENTS_URL" in str(refused.value)
 
 
 # --- the secrets the agent needs, read at IAM as the caller ------------------------------

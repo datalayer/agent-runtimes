@@ -39,6 +39,7 @@ from agent_runtimes.agentcore.target import (  # noqa: E402
 )
 from agent_runtimes.commands import agentcore as agentcore_cli  # noqa: E402
 from agent_runtimes.plugins.points import Deployment  # noqa: E402
+from agent_runtimes.utils.ulid import new_ulid  # noqa: E402
 
 REGION = "us-east-1"
 ARN = "arn:aws:bedrock-agentcore:us-east-1:111122223333:runtime/datalayer_crawler-AbCdEf1234"
@@ -46,7 +47,7 @@ RUNTIME_ID = "datalayer_crawler-AbCdEf1234"
 IMAGE = "111122223333.dkr.ecr.us-east-1.amazonaws.com/agent-runtimes:1.5.128"
 ROLE = "arn:aws:iam::111122223333:role/AgentCoreRuntime"
 WORKLOAD = "arn:aws:bedrock-agentcore:us-east-1:111122223333:workload-identity-directory/default/workload-identity/datalayer_crawler"
-SESSION = "0123456789abcdef0123456789abcdef"
+SESSION = new_ulid()
 NOW = datetime(2026, 11, 9, tzinfo=timezone.utc)
 
 
@@ -772,7 +773,7 @@ def test_invoke_with_a_bearer_calls_https_with_it_and_reads_the_stream(
         return [
             e
             async for e in AgentCoreTarget().invoke(
-                deployment, "session-0001", {"prompt": "Hi"}, bearer="rs256"
+                deployment, SESSION, {"prompt": "Hi"}, bearer="rs256"
             )
         ]
 
