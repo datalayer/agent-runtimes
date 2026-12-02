@@ -4,9 +4,8 @@
 """The `session.carry` point and its default policy.
 
 What a swap carries and drops, with the sentence whose last clause follows
-the old harness's `resume` capability; what a clone carries, its mode reset
-and its `allow_always` answers left behind; a stricter policy contributed
-first is the one read.
+the old harness's `resume` capability; a stricter policy contributed first
+is the one read.
 """
 
 from __future__ import annotations
@@ -34,12 +33,7 @@ class Fake:
     capabilities: Dict[str, Any] = field(
         default_factory=lambda: {"resume": "load", "fork_history": "replay"}
     )
-    messages: List[Dict[str, Any]] = field(
-        default_factory=lambda: (
-            [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}]
-            * 4
-        )
-    )
+    turns: int = 4
     files: List[Dict[str, Any]] = field(default_factory=lambda: [{"name": "a.csv"}])
     settings: Dict[str, Any] = field(default_factory=lambda: {"tone": "Warm"})
     model: str = "anthropic:claude-sonnet-4-6"
@@ -109,39 +103,6 @@ def test_the_default_policy_says_what_a_swap_carries_and_drops(
     )
 
 
-def test_the_default_policy_resets_a_clones_mode_and_tells_a_start_over() -> None:
-    session = Fake()
-    same = DEFAULT_CARRY.clone(
-        session,
-        {
-            "agent": session.agent_spec,
-            "name": "Claude Code",
-            "at_turn": 2,
-            "capabilities": {"fork_history": "replay"},
-        },
-    )
-    assert same.said == "" and same.mode == "" and same.carried["turns"] == 2
-    assert same.dropped == {
-        "allow_always": 0,
-        "mode": "reset to the agent's default",
-        "harness_state": "gone",
-    }
-    other = DEFAULT_CARRY.clone(
-        session,
-        {
-            "agent": "shield-mvp-codex",
-            "name": "Codex",
-            "at_turn": 2,
-            "capabilities": {"fork_history": "none"},
-        },
-    )
-    assert other.said == (
-        "This conversation was with Claude Code until turn 2; from here, cloned, it is with Codex. "
-        "What was said stays; nothing of what the harness kept for itself carries into a clone. "
-        "Codex carries no history into a clone: it starts over, and the earlier turns were not replayed to it."
-    )
-
-
 def test_a_policy_contributed_first_is_the_one_swap_reads() -> None:
     platform = PluginPlatform(extension_group="agent-runtimes.tests.extensions")
 
@@ -153,9 +114,6 @@ def test_a_policy_contributed_first_is_the_one_swap_reads() -> None:
                 dropped={**carried.dropped, "files": carried.carried["files"]},
                 said=carried.said,
             )
-
-        def clone(self, session: Any, target: Any) -> Carried:
-            return DEFAULT_CARRY.clone(session, target)
 
     class Contributing:
         @hookimpl

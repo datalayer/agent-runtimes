@@ -79,8 +79,6 @@ def test_the_sessions_plugin_contributes_on_agent_teams_platform(first: str) -> 
     counts = __import__("json").loads(done.stdout.strip().splitlines()[-1])
     assert set(counts) == {
         "harness",
-        "session.store",
-        "session.format",
         "session.carry",
         "session.hook",
         "runtime.target",
