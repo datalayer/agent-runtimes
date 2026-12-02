@@ -3653,6 +3653,11 @@ async def new_session(
     _SESSIONS[uid] = live
     # Its details in the store from the start: a listing says what it is.
     await live._sync()
+    # On Datalayer, the Operator's AgentSession object, before the first run
+    # (`sessions.platform`): a local runtime does nothing here.
+    from agent_runtimes.sessions.platform import open_on_platform
+
+    await open_on_platform(live, get_request_user_jwt() or "")
     return live
 
 

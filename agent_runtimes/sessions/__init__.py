@@ -22,6 +22,7 @@ from agent_runtimes.sessions.addresses import (
     is_address,
     new_session_uid,
     parse_address,
+    ulid_of,
 )
 from agent_runtimes.sessions.agents import (
     agent_id_of,
@@ -82,4 +83,5 @@ __all__ = [
     "sessions_of",
     "sessions_root",
     "turns_of",
+    "ulid_of",
 ]

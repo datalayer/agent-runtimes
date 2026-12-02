@@ -45,13 +45,13 @@ and the Operator exports a paused runtime's conversations whole.
 | --- | --- | --- |
 | **open** | `POST /api/v1/agents/{agent_uid}/sessions`, `agent sessions new <agent>`, `/sessions new`, the first message of a chat | A new session of the agent, the caller's, with a new ULID unless the body names one. |
 | **turn** | the session's `messages`, `press`, `audio` routes, the agent's AG-UI endpoint | The conversation grows by what was asked and answered; the store saves it as the turn ends. |
-| **pause** | `POST …/stop`, `/pause` | What runs is cancelled; the conversation is given to the agent's memory when it has one; the session is `paused` until resumed. |
+| **pause** | `POST …/stop`, `/pause` | What runs is cancelled; the conversation is given to the agent's memory when it has one; the session is `paused` until resumed. On Datalayer, a person's pause is reported to the platform. |
 | **resume** | `POST …/resume`, `/resume <address>`, `agent --resume <address>` | The conversation so far replayed as a `MESSAGES_SNAPSHOT`, a Python agent's `resume` run, the session open again — on this runtime, or on a new one that holds it again from its store. |
 | **rename** | `PUT …/sessions/{session_uid}`, `agent sessions rename`, `/sessions rename <title>` | Its title, at most 200 characters. |
 | **fork** | `POST …/fork`, `agent sessions fork`, `/sessions fork` | A new session of the same agent sharing the history so far (or its first `at` messages) — the entries are shared, not copied — open, going its own way. |
 | **export** | `GET …/conversation`, `agent sessions export`, `/sessions export` | The conversation whole as JSON: `{address, agent_uid, session_uid, details, revision, messages, usage}`. |
 | **import** | `PUT …/conversation`, `agent sessions import` | The same JSON, read under the address's session uid as the caller's session; a transfer landing, the Operator resuming one session. |
-| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions delete`, `/sessions delete` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays. |
+| **delete** | `DELETE …/sessions/{session_uid}`, `agent sessions delete`, `/sessions delete` | Ends the session (its code's `end` runs when it is held) and deletes it for good; the answer is its export, so whoever ends a session gets its conversation in one call. Nothing of it stays here. On Datalayer, a person's delete goes through the platform, which keeps the conversation as an ended one, readable, and answers the person; the platform's own call is what deletes on the runtime. |
 | **swap** | `POST …/agent`, `/swap <agent>` | Another agentspec bound to the session's agent in place; the conversation carried, the new agent told in a sentence. |
 | **transfer** | `/transfer` | The conversation exported from where it is, imported into the other place under the same session uid, deleted where it was. |
 
@@ -84,12 +84,20 @@ it.
 
 **On Datalayer.** A runtime keeps its agents' sessions in its process
 (`MemoryConversationStore`). The Operator's `AgentSession` objects say which
-sessions exist and where they run; when a runtime pauses, the Operator reads
-each agent's conversations whole (`GET /api/v1/agents/{agent_uid}/conversations`)
-and keeps them; when it resumes the runtime, it creates the agents with their
-recorded ULIDs and puts the conversations back (`PUT …/conversations`). A
-session ended on Datalayer is answered to the Operator as its export and kept
-there as an ended conversation.
+sessions exist and where they run: the runtime opens one, as the person,
+through Runtimes' sessions API before a session's first run, and reports a
+person's pause and resume the same way (`agent_runtimes.sessions.platform`).
+When a runtime pauses, the Operator reads each agent's conversations whole
+(`GET /api/v1/agents/{agent_uid}/conversations`, with the runtime's own
+token) and keeps them; when it resumes the runtime, it creates the agents
+with their recorded ULIDs (`POST /api/v1/runtime-agents {name, agent_spec_id,
+agent_uid}`: an agent the runtime made already, holding no session, is
+answered under that ULID) and puts the conversations back
+(`PUT …/conversations`). A person's delete on Datalayer goes through
+Runtimes to the Operator, which ends the session, asks this runtime for the
+export (`DELETE …/sessions/{session_uid}`, the runtime's own token) and keeps
+it as an ended conversation; the person is answered what the Operator
+answered.
 
 A save that lost a race — the same session saved by somebody else meanwhile
 — is Pydantic AI's `ConversationConflict`, answered as a 409 in a sentence:
@@ -99,7 +107,8 @@ nothing is lost, the session is loaded again before it is saved.
 
 The person who opened a session, for every operation; the machine itself on
 a local runtime; the platform, with the runtime's own token, for the
-whole-agent export and import. An embed's visitor and a visitor not signed
+whole-agent export and import, and for the deletion of a session on Datalayer
+(a person's delete there goes through the platform). An embed's visitor and a visitor not signed
 in drive their own session and nothing else: they fork, export and import
 nothing. A stranger's session — an organization's administrator included —
 is a 404.

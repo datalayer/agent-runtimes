@@ -1657,6 +1657,50 @@ async def _harness_agent_of(
     return agent
 
 
+async def _under_its_recorded_uid(
+    agent_id: str, request: "CreateAgentRequest"
+) -> CreateAgentResponse | None:
+    """The agent already here, answered under the ULID the create names.
+
+    The Operator resuming a paused runtime creates each recorded agent with
+    its recorded ``agent_uid``, so the sessions it gives back keep their
+    addresses; the pod's setup made the agent already, under a ULID of its
+    own, holding no session yet. The agent is then the one made, re-keyed to
+    the recorded ULID — nothing of it is remade. ``None`` when the create is
+    not that: no ``agent_uid`` named, or the agent holds sessions already
+    (its addresses are in use: the create is a conflict, as before).
+    """
+    from agent_runtimes.sessions import NotAnAddress, sessions_of, ulid_of
+
+    given = str(request.agent_uid or "").strip()
+    sessions = sessions_of(agent_id)
+    if not given or sessions is None:
+        return None
+    try:
+        wanted = ulid_of(given, "An agent's uid")
+    except NotAnAddress as wrong:
+        raise HTTPException(status_code=422, detail=str(wrong)) from None
+    if sessions.agent_uid != wanted:
+        if await sessions.list(limit=1):
+            return None
+        logger.info(
+            "Agent %s is now addressed under %s, the ULID recorded for it (was %s).",
+            agent_id,
+            wanted,
+            sessions.agent_uid,
+        )
+        sessions.agent_uid = wanted
+    _, info = _agents[agent_id]
+    return CreateAgentResponse(
+        id=agent_id,
+        name=info.name,
+        description=info.description,
+        transport=info.transport,
+        status="running",
+        agent_uid=wanted,
+    )
+
+
 @router.post("", response_model=CreateAgentResponse)
 async def create_agent(
     request: CreateAgentRequest, http_request: Request
@@ -1700,6 +1744,9 @@ async def create_agent(
 
     # Check if agent already exists
     if agent_id in _agents:
+        rekeyed = await _under_its_recorded_uid(agent_id, request)
+        if rekeyed is not None:
+            return rekeyed
         raise HTTPException(
             status_code=409, detail=f"Agent with ID '{agent_id}' already exists"
         )

@@ -1449,7 +1449,7 @@ one that is not is a 422.
 | `POST /api/v1/agents/{agent_uid}/sessions` | Open one: `{session_uid?, title?, opener?, settings?, profile?, agentspec_uid?, version?, deployment_uid?, woken_by?, user_token?, external_event_id?, provenance?}`; streams AG-UI events, the first a `CUSTOM` `agent.session` saying what the session is, then the opener's turn when there is one. |
 | `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}` | One session's details (as the runtime holds it, or as its store keeps it). |
 | `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}` | Rename: `{title}` (at most 200 characters; `""` takes it back). |
-| `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}` | End and delete it for good; the answer is its export (the same JSON as `GET …/conversation`). |
+| `DELETE /api/v1/agents/{agent_uid}/sessions/{session_uid}` | End and delete it for good; the answer is its export (the same JSON as `GET …/conversation`). On a cloud runtime a person's `DELETE` goes through the platform instead (below): the answer is the platform's, and the platform's own call deletes here. |
 | `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/fork` | `{at?, title?}` → 201, the new session: the same agent, sharing the history so far (its first `at` messages). |
 | `GET /api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation` | Export: `{address, agent_uid, session_uid, details, revision, messages, usage}`, `messages` as `ModelMessagesTypeAdapter` writes them. |
 | `PUT /api/v1/agents/{agent_uid}/sessions/{session_uid}/conversation?replace=` | Import the same body under the address's session uid, as the caller's session → 201; kept already, 409 unless `replace=true`; a body of another session, 422. |
@@ -1465,8 +1465,8 @@ one that is not is a 422.
 | `POST …/sessions/{session_uid}/window` | A message from the page the agent sits in; streams. |
 | `POST …/sessions/{session_uid}/audio?language=` | The turn's sound as the body (WAV, FLAC, Ogg Opus, WebM; a minute at most), heard first; streams. Nothing of the sound is kept. |
 | `POST …/sessions/{session_uid}/interrupt` | The person spoke over the agent: what runs is cancelled, the session stays open. |
-| `POST …/sessions/{session_uid}/stop` | Pause: what runs is cancelled; `{…, remembered}` says what the agent's memory was given. |
-| `POST …/sessions/{session_uid}/resume` | Resume (`{user_token?}`): the conversation so far as a `MESSAGES_SNAPSHOT`, the session open again; one the runtime no longer holds is held again from its store. |
+| `POST …/sessions/{session_uid}/stop` | Pause: what runs is cancelled; `{…, remembered}` says what the agent's memory was given. On a cloud runtime a person's pause is reported to the platform, fire-and-forget. |
+| `POST …/sessions/{session_uid}/resume` | Resume (`{user_token?}`): the conversation so far as a `MESSAGES_SNAPSHOT`, the session open again; one the runtime no longer holds is held again from its store. On a cloud runtime a person's resume is reported to the platform, fire-and-forget. |
 | `POST …/sessions/{session_uid}/agent` | Swap the session's agent in place (`{agent}`); the new agent is told in a sentence. |
 | `POST /api/v1/agents/{agent_uid}/sessions/logout` | The caller signed out: each of their sessions of the agent ends. |
 | `POST /api/v1/agents/agents/{agent}/ag-ui/` | The agent's AG-UI endpoint: each thread a session (the thread id a ULID). |
@@ -1483,6 +1483,26 @@ The platform is the machine itself: it reaches every session of the runtime
 and, importing one session, keeps whose the export says it is. The
 whole-agent `GET`/`PUT …/conversations` routes accept the platform alone; a
 person is refused (403) and pointed at their own session's `…/conversation`.
+
+**On a cloud runtime, the platform's sessions.** A runtime on Datalayer
+(`DATALAYER_RUNTIME_ID` names it, `DATALAYER_RUNTIMES_URL` names the
+platform's Runtimes service) tells the platform of a person's sessions
+through Runtimes' sessions API, as the person, with their bearer
+(`agent_runtimes.sessions.platform`): a session a person or a host opens is
+posted (`POST {DATALAYER_RUNTIMES_URL}/api/runtimes/v1/sessions` with
+`{session_uid, agent_uid, runs: {kind: agent, agentSpecId, agentspecUid?,
+deploymentUid?, harness?}, placement: {engine: datalayer, runtimeUid},
+opened_by, purpose, title?}`) before its first run, so the platform knows it
+before any event of it arrives — a refusal is one warning, the session runs
+anyway; a person's pause and resume are reported (`PATCH …/sessions/{session_uid}
+{state: paused | open}`), fire-and-forget; a person's `DELETE` is forwarded
+(`PATCH … {state: ended, why}`), awaited, and answered as the platform
+answered: the platform ends the session, exports its conversation from this
+runtime by calling the `DELETE` route with the runtime's own token, and keeps
+it. So a person's `DELETE` on a cloud runtime deletes nothing here itself,
+and the ended conversation has one writer. A visitor's, an embed's or a
+principal's session is the runtime's alone; a local runtime tells the
+platform nothing.
 
 An export:
 
