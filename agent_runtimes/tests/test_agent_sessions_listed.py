@@ -228,7 +228,8 @@ ALONE = "01M75JVX5C26R21YXGM1Q0W204"
 
 def _mixed() -> List[List[str]]:
     """ULIDs, a 32-character hexadecimal uid, one long scheduled uid, and a
-    session whose agent is not known."""
+    session whose agent is not known.
+    """
     rows = [
         _row(
             UID,
@@ -251,7 +252,8 @@ def _column(lines: List[str], name: str) -> List[str]:
 def _uids_are_whole(lines: List[str]) -> None:
     """The agent's ULID and the session's are whole, wherever they are drawn;
     a uid longer than 32 (a scheduled run's) is cut in its middle, its start
-    and its end kept."""
+    and its end kept.
+    """
     agents, sessions = _column(lines, "Agent UID"), _column(lines, "Session UID")
     assert agents == [AGENT, AGENT, AGENT, ""]
     assert sessions[0] == UID and sessions[1] == HEX and sessions[3] == ALONE
