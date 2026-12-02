@@ -31,7 +31,6 @@ Most API endpoints should be called **without trailing slashes**. However, **mou
 **Protocol endpoints (trailing slash required):**
 - ✅ `/api/v1/ag-ui/{agent_id}/` - AG-UI protocol (mounted Starlette apps)
 - ✅ `/api/v1/a2a/agents/{agent_id}/` - A2A protocol (FastA2A compatibility)
-- ✅ `/api/v1/examples/{example_name}/` - AG-UI example agents
 
 Without the trailing slash, mounted apps return a 307 redirect which may break streaming clients.
 :::
@@ -116,15 +115,6 @@ that is not a ULID is refused (422).
 
 `GET /api/v1/runtime-agents` lists each agent with its `agent_uid` and
 `agent_spec_id`; `?agent_spec_id=<id>` lists the agents of one agentspec.
-
-### Update Agent
-
-```http
-PUT /api/v1/runtime-agents/{agent_id}
-Content-Type: application/json
-```
-
-Update an existing agent configuration.
 
 ### Update Agent MCP Servers (Runtime)
 
@@ -610,57 +600,17 @@ Remove an agent from the system.
 
 ## Prompts
 
-Execute prompts against agents and manage conversations.
+A prompt reaches an agent as a turn of one of its sessions, or over one of
+its protocol endpoints:
 
-### Send Prompt (Streaming)
-
-```http
-POST /api/v1/runtime-agents/{agent_id}/prompt
-Content-Type: application/json
-```
-
-Send a prompt to an agent and receive a streaming response.
-
-**Request Body:**
-
-```json
-{
-  "message": "What is the weather in Paris?",
-  "conversation_id": "optional-conversation-id"
-}
-```
-
-**Response:** Server-Sent Events (SSE) stream
-
-```
-data: {"type": "text", "content": "Based on "}
-data: {"type": "text", "content": "the current weather..."}
-data: {"type": "tool_call", "name": "get_weather", "args": {...}}
-data: {"type": "tool_result", "result": {...}}
-data: {"type": "done"}
-```
-
-### Send Prompt (Non-Streaming)
-
-```http
-POST /api/v1/runtime-agents/{agent_id}/prompt/sync
-Content-Type: application/json
-```
-
-Send a prompt and wait for the complete response.
-
-**Response:**
-
-```json
-{
-  "response": "Based on the current weather data...",
-  "tool_calls": [...],
-  "usage": {
-    "prompt_tokens": 150,
-    "completion_tokens": 200
-  }
-}
-```
+- **A session's turn.** `POST /api/v1/agents/{agent_uid}/sessions` opens a
+  session on an opener, and
+  `POST /api/v1/agents/{agent_uid}/sessions/{session_uid}/messages` is its
+  next turn; both stream AG-UI events ([Sessions](#sessions)).
+- **AG-UI.** `POST /api/v1/ag-ui/{agent_id}/` takes a `RunAgentInput` and
+  streams the run ([AG-UI Protocol](#ag-ui-protocol)).
+- **Vercel AI, ACP and A2A**, each at its own endpoint
+  ([Protocols](../protocols/index.mdx)).
 
 ## Configuration
 
@@ -1494,8 +1444,9 @@ posted (`POST {DATALAYER_RUNTIMES_URL}/api/runtimes/v1/sessions` with
 deploymentUid?, harness?}, placement: {engine: datalayer, runtimeUid},
 opened_by, purpose, title?}`) before its first run, so the platform knows it
 before any event of it arrives — a refusal is one warning, the session runs
-anyway; a person's pause and resume are reported (`PATCH …/sessions/{session_uid}
-{state: paused | open}`), fire-and-forget; a person's `DELETE` is forwarded
+anyway; a person's pause and resume are reported
+(`PATCH …/sessions/{session_uid} {state: paused | open}`), fire-and-forget; a
+person's `DELETE` is forwarded
 (`PATCH … {state: ended, why}`), awaited, and answered as the platform
 answered: the platform ends the session, exports its conversation from this
 runtime by calling the `DELETE` route with the runtime's own token, and keeps
@@ -1558,40 +1509,58 @@ deployment, the proof of that launch in `X-Datalayer-Runtime-Proof` — the
 same header the runtime proves itself with on every other call to ai-agents.
 Module: `agent_runtimes.sessions.events`.
 
-## Conversations
+## History
 
-Manage conversation history and context.
+The message history of an agent as the chat components read it, by the
+agent's id (`?agent_id=`, `default` when unsaid: the runtime's first agent
+with a history). A session's own conversation is read from its session
+([Sessions](#sessions)).
 
-### Get Conversation
-
-```http
-GET /api/v1/conversations/{conversation_id}
-```
-
-Retrieve a conversation by ID.
-
-### List Conversations
+### Get History
 
 ```http
-GET /api/v1/conversations
+GET /api/v1/history?agent_id={agent_id}
 ```
 
-List all conversations, optionally filtered by agent.
+**Response:** `{"messages": [...]}`, each message in the chat's shape
+(`role`, `content`, `createdAt`, `toolCalls`).
 
-### Delete Conversation
+### Restore History
 
 ```http
-DELETE /api/v1/conversations/{conversation_id}
+POST /api/v1/history?agent_id={agent_id}
+Content-Type: application/json
 ```
 
-Delete a conversation and its history.
+**Request Body:**
+
+```json
+{
+  "messages": [{"role": "user", "content": "My name is Ada."}],
+  "replace": true
+}
+```
+
+`replace: false` appends to the history instead. The answer is
+`{"success": true, "agent_id": "...", "messages": 1, "replace": true}`; a
+payload over the size limit is a `413`.
+
+### Clear History
+
+```http
+DELETE /api/v1/history?agent_id={agent_id}
+```
+
+Clears the agent's message history; its usage statistics are kept.
 
 ## Health & Status
+
+The health routes are served at the server's root, outside `/api/v1`.
 
 ### Health Check
 
 ```http
-GET /api/v1/health
+GET /health
 ```
 
 **Response:**
@@ -1599,17 +1568,36 @@ GET /api/v1/health
 ```json
 {
   "status": "healthy",
-  "version": "0.4.5"
+  "timestamp": "2026-01-01T00:00:00+00:00",
+  "service": "agent-runtimes"
 }
 ```
 
 ### Readiness Check
 
 ```http
-GET /api/v1/ready
+GET /health/ready
 ```
 
-Returns 200 when the service is ready to accept requests.
+Returns 200 with `{"status": "ready", "timestamp": "...", "components": {"api": "ready", "websocket": "ready"}}`
+when the service is ready to accept requests.
+
+### Liveness Check
+
+```http
+GET /health/live
+```
+
+Returns 200 with `{"status": "alive", "timestamp": "..."}`.
+
+### Startup Information
+
+```http
+GET /health/startup
+```
+
+The runtime's host and port, and the agent and sandbox created when the
+server started (`--agent-id`), the sandbox as it is now.
 
 ## Error Responses
 

@@ -663,7 +663,7 @@ An agent's computer is the sandbox its agent runs on. Its
 Agentspec's `permissions.computer` turns on three parts, each off until it is
 turned on, and a part that is off gives its agent no tool — it is never shown
 one, where its connections' tools are filtered (`AgentRulesCapability.prepare_tools`,
-`apps/computer.py`):
+`agents/computer.py`):
 
 | Part     | The tools its agent is given                                                                   |
 | -------- | ---------------------------------------------------------------------------------------------- |
@@ -675,7 +675,7 @@ one, where its connections' tools are filtered (`AgentRulesCapability.prepare_to
 
 With `browse` on, its agent has a browser: a headless Chromium in the
 runtime's own container, started on its first page and kept until the
-runtime stops or its agent is deleted (`apps/browser.py`, driven over
+runtime stops or its agent is deleted (`agents/browser.py`, driven over
 the DevTools protocol). Its agent opens an `http` or `https` address and is
 told the page's title and text; it reads the page again, takes a screenshot
 — a 1280×800 PNG shown to its model — and clicks or types where a CSS

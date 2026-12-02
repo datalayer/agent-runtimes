@@ -72,7 +72,7 @@ token naming the agent from the grant — as its mail watch does to read
 the mailbox — and gives it with the session request alone, in
 `X-Datalayer-Acting-Token` (`deployments.start_session(acting_token=)`).
 The route holds it where a person's own session's token would be
-(`apps.acting.given`, keyed on the request's bearer), so every run of
+(`agents.acting.given`, keyed on the request's bearer), so every run of
 the session finds it through `acting_token` as any session does — the Gmail
 toolset and the gateway's servers in the person's name alike: one path. It
 is the only token that session acts with: ended, nothing more is reached in

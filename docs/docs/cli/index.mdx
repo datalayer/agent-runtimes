@@ -434,18 +434,13 @@ agent specs eject app.yaml --yes           # app.py, which builds it the same
 agent specs push app.py --agent <id>         # the next version; the versions so far are kept
 ```
 
-Your conversations with an agent, and what was said of their answers:
-
+Your conversations with an agent are its sessions, listed, shown, exported and
+deleted by their addresses with `agent sessions` ([Sessions from the terminal](../sessions/cli.mdx)):
 
 ```bash
-agent specs threads [<id>] [--search words] [--tag tag] [--limit 50]   # newest first: title, turns, tags, session id
-agent specs feedback <session>                                        # each thumb, the answer, who, the comment
+agent sessions ls --agent <id>            # your sessions of the agent, newest first, each by its address
+agent sessions export <agent>:<session>   # one conversation as JSON
 ```
-
-`threads` lists every agent's conversations when no id is given;
-`--search` (`-s`) keeps those whose title or questions say the words, `--tag`
-those that carry the tag, `--limit` how many (50 by default, 1000 at most).
-`feedback` takes the conversation's session id, as `threads` prints it.
 
 ### An agent's safety set
 

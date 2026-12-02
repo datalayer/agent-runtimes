@@ -16,9 +16,12 @@ import { useDocsSidebar } from '@docusaurus/plugin-content-docs/client';
 ## Quick start
 
 ```bash
-pip install agent-runtimes        # Python 3.11 or later
-agent --local -a chat-agent    # a local server and a chat in the terminal, on your own model keys
+pip install agent-runtimes              # Python 3.11 or later: the server and the `agent` CLI
+npm install @datalayer/agent-runtimes   # the React components
+agent --local -a chat-agent             # a local server and a chat in the terminal, on your own model keys
 ```
+
+`agent --local -a chat-agent` needs a model key in the environment (for example `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or AWS Bedrock credentials). `agent` alone starts your default agentspec on Datalayer (`agent specs default` shows and sets it), and `agents` lists your sessions to join one or start one. `agent-runtimes serve local: --port 8765` starts the server on its own, for the web components. See the [CLI](/cli/).
 
 ![The agent CLI: a question, a code execution, the answer](https://images.datalayer.io/products/agent-runtimes/agent-runtimes-agent-cli.gif)
 

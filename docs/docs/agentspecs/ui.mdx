@@ -30,7 +30,7 @@ A renderer named as a UI — `ui: a2ui` — is refused by agentspecs, by
 `checkAgentspec` (`uiProblems`) and by `make specs`.
 
 **An agent lists what it is drawn with.** Every agent of the
-catalogue lists the plugins `appPreset` (`src/agents/agents/AgentRenderer.tsx`) mounts for
+catalogue lists the plugins `agentPreset` (`src/agents/agents/AgentRenderer.tsx`) mounts for
 its kind and layout, beyond those every conversation has: `chat` for a conversation —
 it stands for the conversation base the runtime mounts, its header, composer and the
 plugins every conversation comes with, not only the message list —
@@ -42,7 +42,7 @@ its own. What a host adds — the Preview's rules, activity and computer, a wind
 not the agent's. The mapping is one function, `uiFor` (`uiOf` reads it off a
 spec) in `src/agents/agents/agentspec.ts`, and agentspecs' `ui_for` is the same: both are held
 to `agent_runtimes/tests/fixtures/app_ui.json` (`src/agents/__tests__/app-ui.test.ts`,
-`agent_runtimes/tests/test_app_ui.py`). `emptyAppspec(kind)` — the Studio's *Start
+`agent_runtimes/tests/test_app_ui.py`). `emptyAgentspec(kind)` — the Studio's *Start
 blank* — and `agent specs init` seed a new agent's `ui` with it.
 `src/agents/__tests__/app-preset.test.tsx` holds each catalogue agent's `ui` to
 what its preset mounts, and agentspecs' `test_ui.py` to what its spec says.
@@ -132,12 +132,12 @@ listComponents().filter(c => !c.standard).map(c => c.id);
 ## Where they are read
 
 - **The agent checks** (`src/agents/agents/checks.ts`): `componentNamed` is
-  `getComponent`, and `checkApp` says an agent is not ready when its
+  `getComponent`, and `checkAgent` says an agent is not ready when its
   `interface.components`, or a node of its `surface`, names a component the catalog does
   not have — the same sentences as `app_problems` in Agentspecs.
 - **Python** (`Agent.component`, and `app.ui`, below): every component placed
   from Python is checked against its schema, a standard one too.
-- **Forms**: `checkApp` refuses a `Form` whose `schema` is not an object of
+- **Forms**: `checkAgent` refuses a `Form` whose `schema` is not an object of
   named fields, or that requires a field it does not ask (`formProblems`, agentspecs'
   `form_problems`); and when an action arrives, the runtime checks the values a `Form`
   sends with it against the same schema (`agent_runtimes.agents.forms.form_values_refused`):

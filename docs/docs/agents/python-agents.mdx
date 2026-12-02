@@ -255,7 +255,7 @@ the agent runs: its code and its agent spec are of different versions.* Code of
 another agent is refused whatever its version.
 
 Or attach code to an agent spec that already exists — read from its YAML, or as
-an `AppSpec`:
+an `AgentSpec`:
 
 ```python
 app = Agent.from_spec(spec)
@@ -553,7 +553,7 @@ def gives_the_status(conversation: Conversation) -> bool | str:
 | Decorator | Declares in the spec | Runs |
 | --- | --- | --- |
 | `@app.tool(does=…, description="")` | `tools`: its name (the function's), its description (the docstring's when unsaid), its `parameters` — the JSON Schema of its arguments, from their types — and what it `does`, by class of action. | Its agent is given it beside its own tools; sync or async, called with its arguments, what it returns is what the agent reads. Every call is decided by the rules, as any tool's: by a rule that names it by its name alone (`applies_to="refund"`), else by what it does — reading needs no rule, anything that acts asks first. |
-| `@app.check(on, description="")` | `checks.code`: its name, its stage, what it checks in words (the docstring's first line when unsaid). | At its stage, after the built-in checks and before the record: `answer`, `handler(text)` before the answer is given — refused, the agent is asked again with why; `tool_call`, `handler(tool, arguments)` once the rules let the call through — refused, the call is stopped (`AppCheckBlockedError`). `None` or `True` lets it pass, `False` or a sentence refuses; anything else raises. Each refusal is a `check` entry of the record. |
+| `@app.check(on, description="")` | `checks.code`: its name, its stage, what it checks in words (the docstring's first line when unsaid). | At its stage, after the built-in checks and before the record: `answer`, `handler(text)` before the answer is given — refused, the agent is asked again with why; `tool_call`, `handler(tool, arguments)` once the rules let the call through — refused, the call is stopped (`AgentCheckBlockedError`). `None` or `True` lets it pass, `False` or a sentence refuses; anything else raises. Each refusal is a `check` entry of the record. |
 | `@app.test(expect, *, ask)` | A case of `tests.cases`, its `code` the function's name. | `agent specs validate app.py --tests --local`: the case asked of the agent in this process, a session of its own, and its `Conversation` — `ask`, `answer` (its messages, one after the other), `messages`, `steps`, `asked` (what it stopped to ask the person, when it did) — handed to the function, which returns `True`, `False` or a sentence saying why it failed. `None` is not a pass: it is said, and the test is not run. Without the file — on Datalayer, through the Evals engine — the case is judged by its words. |
 
 `@app.tool` without `does` raises `TypeError`; a tool or a check that says
@@ -1458,12 +1458,12 @@ the conversation. Feedback is kept on the conversation's agent —
 the one whose agent recorded it on that runtime, an always-on
 deployment's (whose agent runs the version's `app.py`) as much as a configured one; a
 conversation the runtime did not record is refused (404, *This runtime runs
-no agent.* when it runs none). Its owner lists a thread's feedback
-from the terminal:
+no agent.* when it runs none). The conversations themselves are listed
+from the terminal, each by its address:
 
 ```bash
-agent specs threads <app> --search export --tag csv   # your threads, newest first, each with its id
-agent specs feedback <session>                       # 👎 on answer-2 by bob: Too long.
+agent sessions ls --agent <id>            # your sessions of the agent, newest first
+agent sessions export <agent>:<session>   # one conversation as JSON
 ```
 
 A thread is opened again from the history: the chat reads its conversation
