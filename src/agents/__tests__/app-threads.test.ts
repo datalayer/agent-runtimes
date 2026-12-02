@@ -166,7 +166,7 @@ describe('a turn a personal agent asked', () => {
 });
 
 describe("a deployment's visit", () => {
-  it('opens a new thread of its own, never the runtime agent of every visitor', () => {
+  it('opens a new thread of its own, never the one agent every visitor would share', () => {
     expect(threadOfVisit(undefined, 'dep-7', 'visit-1')).toEqual({
       id: 'visit-1',
       messages: [],

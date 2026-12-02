@@ -629,7 +629,7 @@ describe('the runtime clients', () => {
     ).toEqual({ thread_id: 'th' });
   });
 
-  it('reaches a runtime agents from its ingress, and refuses none', () => {
+  it('reaches a runtime from its ingress, and refuses none', () => {
     expect(agentRuntimesUrlOf('https://h/jupyter/server/rt-1/')).toBe(
       'https://h/agent-runtimes/rt-1',
     );
