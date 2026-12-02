@@ -1065,6 +1065,23 @@ export class VercelAIAdapter extends BaseProtocolAdapter {
   }
 
   /**
+   * The chat was cleared: a new conversation. The id kept for the one
+   * before is let go of — the next message mints a new ULID, a new session
+   * of the agent — with what was held for its continuations; a host that
+   * names its thread names the new one itself.
+   */
+  resetConversation(): void {
+    this.stopGeneration();
+    this.currentRequestId = null;
+    this.messageHistory = [];
+    this.pendingToolCalls.clear();
+    this.collectedToolResults.clear();
+    this.deferredToolMeta.clear();
+    this.lastAssistantText = '';
+    this.isContinuation = false;
+  }
+
+  /**
    * Stop generation
    */
   stopGeneration(): void {

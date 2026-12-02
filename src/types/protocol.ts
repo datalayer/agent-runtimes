@@ -260,6 +260,14 @@ export interface ProtocolAdapter {
   getAgentCard?(): Promise<AgentCard | null>;
 
   /**
+   * The chat was cleared: what the adapter holds of the conversation is let
+   * go of, the id it named it with included, so the next message opens a new
+   * conversation — a new session of the agent — where the old id would go
+   * on with the one the runtime keeps, behind an empty chat.
+   */
+  resetConversation?(): void;
+
+  /**
    * Check if protocol supports a specific feature
    */
   supportsFeature(feature: string): boolean;

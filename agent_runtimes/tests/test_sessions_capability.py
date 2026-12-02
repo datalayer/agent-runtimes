@@ -16,6 +16,7 @@ from typing import Any, List
 
 import pytest
 from pydantic_ai import Agent
+from pydantic_ai.conversation_store import ConversationConflict
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
@@ -174,6 +175,62 @@ def test_a_local_session_is_written_from_its_first_turn_not_as_it_opens(
     # The CLI's own store writes what it is asked to open at once (`agent sessions new`).
     asked = _run(another.open(scope="local", title="Asked for"))
     assert asked.session_uid in (folder / RECORDS_FILE).read_text()
+
+
+def test_a_session_two_stores_opened_unsaid_is_whose_wrote_it_first(
+    folder: Path,
+) -> None:
+    # Two runtimes over one folder: neither writes a session before its first turn, so
+    # both can open the same one. What the files hold is the truth from then on.
+    one = SessionsCapability(
+        AGENT,
+        store=FileConversationStore(folder, from_first_message=True),
+        locality=LOCAL,
+    )
+    two = SessionsCapability(
+        AGENT,
+        store=FileConversationStore(folder, from_first_message=True),
+        locality=LOCAL,
+    )
+    agent_one, _ = _agent(one)
+    agent_two, _ = _agent(two)
+    opened = _run(one.open(scope="ada", title="Mine"))
+    _run(two.open(scope="ada", session_uid=opened.session_uid, title="Theirs"))
+    unsaid = _run(two.conversation(opened.address))
+    _run(one.run(opened.address, "One"))
+    # A save from the copy the other still held is a conflict, not the head's overwrite.
+    with pytest.raises(SessionsRefused) as refused:
+        _run(two.save(_run(agent_two.run("Two", conversation=unsaid))))
+    assert refused.value.status == 409
+    for sessions in (one, two):
+        kept = _run(sessions.get(opened.address))
+        assert (kept.turns, kept.title) == (1, "Mine")
+        said = _run(sessions.conversation(opened.address)).messages
+        assert len(said) == 2 and said[0].parts[0].content == "One"
+        assert [s.session_uid for s in _run(sessions.list())] == [opened.session_uid]
+    # Its copy is gone from every read and change: the other goes on from what is written,
+    # and neither a rename nor a delete acts on what it held.
+    assert two.store._unsaid == {}
+    _run(two.run(opened.address, "Two"))
+    assert _run(one.get(opened.address)).turns == 2
+    assert len(_run(one.conversation(opened.address)).messages) == 4
+    # Opened unsaid again in a third, written meanwhile: its details and its delete conflict.
+    three = FileConversationStore(folder, from_first_message=True)
+    other = new_ulid()
+    stale = SessionsCapability(AGENT, store=three, locality=LOCAL)
+    held = _run(stale.open(scope="ada", session_uid=other))
+    _run(one.open(scope="ada", session_uid=other))
+    _run(one.run(held.address, "First"))
+    record = three._unsaid[other]
+    for change in (
+        three.write_details(
+            other, {"title": "Stale"}, expected_revision=record.revision
+        ),
+        three.delete_record(other, expected_revision=record.revision),
+    ):
+        with pytest.raises(ConversationConflict):
+            _run(change)
+    assert _run(one.get(held.address)).turns == 1
 
 
 def test_a_save_that_lost_a_race_is_a_conflict_in_a_sentence(folder: Path) -> None:

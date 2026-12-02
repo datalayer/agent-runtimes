@@ -343,6 +343,164 @@ def test_an_ag_ui_run_at_the_agents_own_address_is_a_session(
     }
 
 
+def _agui(web: TestClient, thread: str, said: List[str]) -> Any:
+    """An AG-UI run at the agent's own address, its thread and what was said."""
+    return web.post(
+        AGUI,
+        headers=as_("ada"),
+        json={
+            "threadId": thread,
+            "runId": f"run-{len(said)}",
+            "messages": [
+                {"id": f"u{index}", "role": "user", "content": text}
+                for index, text in enumerate(said)
+            ],
+            "tools": [],
+            "context": [],
+            "state": None,
+            "forwardedProps": None,
+        },
+    )
+
+
+def test_an_ag_ui_chat_going_on_with_a_paused_session_resumes_it(
+    steward: Said, web: TestClient
+) -> None:
+    thread = uid("agui-paused")
+    assert answer_of(events_of(_agui(web, thread, ["Hello"]))) == "Heard 1: Hello"
+    stopped = web.post(f"{S(AGENT)}/{thread}/stop", headers=as_("ada"), json={})
+    assert stopped.status_code == 200, stopped.text
+    assert _listed(web)[0]["state"] == "paused"
+    again = _agui(web, thread, ["Hello", "Still there?"])
+    assert again.status_code == 200, again.text
+    assert "Still there?" in answer_of(events_of(again))
+    [one] = _listed(web)
+    assert (one["state"], one["turns"]) == ("open", 2)
+
+
+def test_an_ag_ui_chat_goes_on_with_a_session_its_runtime_no_longer_holds(
+    steward: Said, web: TestClient
+) -> None:
+    from agent_runtimes.agents import sessions as held
+
+    thread = uid("agui-kept")
+    assert answer_of(events_of(_agui(web, thread, ["Hello"]))) == "Heard 1: Hello"
+    # Kept in the store, held by no runtime: what a resumed runtime starts with.
+    assert held._SESSIONS.pop(thread, None) is not None
+    again = _agui(web, thread, ["Hello", "Back?"])
+    assert again.status_code == 200, again.text
+    assert "Back?" in answer_of(events_of(again))
+    [one] = _listed(web)
+    assert (one["session_uid"], one["state"], one["turns"]) == (thread, "open", 2)
+    # Nobody else's thread is held again for them.
+    held._SESSIONS.pop(thread, None)
+    theirs = web.post(
+        AGUI,
+        headers=as_("bob"),
+        json={
+            "threadId": thread,
+            "runId": "run-b",
+            "messages": [{"id": "u0", "role": "user", "content": "Mine"}],
+            "tools": [],
+            "context": [],
+            "state": None,
+            "forwardedProps": None,
+        },
+    )
+    assert theirs.status_code in (404, 409), theirs.text
+    assert _listed(web)[0]["turns"] == 2
+
+
+def test_a_vercel_ai_request_is_refused_while_a_turn_of_its_session_runs(
+    steward: Said, web: TestClient
+) -> None:
+    from agent_runtimes.agents.sessions import session_of
+
+    chat = uid("vercel-busy")
+    first = _text_of(_vercel(web, chat, ["Hello"], []))
+    live = session_of(chat)
+    # A turn of the chat runs: another request for the same conversation is not run.
+    turn = live.chat_turn("Slow one", "ada")
+    heard = len(steward.prompts)
+    busy = _vercel(web, chat, ["Hello", "Me too"], [first])
+    assert busy.status_code == 409, busy.text
+    assert "answering" in busy.json()["detail"]
+    assert len(steward.prompts) == heard and len(live._chat_runs) == 1
+    # Once it ended, the chat goes on.
+    web.portal.call(turn.ended)
+    assert _text_of(_vercel(web, chat, ["Hello", "Now?"], [first])) == "Heard 2: Now?"
+
+
+@pytest.mark.parametrize("how", ["stop", "interrupt", "end", "logout"])
+def test_a_vercel_ai_run_is_cancelled_and_waited_for_as_its_session_closes(
+    steward: Said, web: TestClient, how: str
+) -> None:
+    import asyncio
+
+    from agent_runtimes.agents.sessions import session_of
+
+    chat = uid(f"vercel-{how}")
+    _text_of(_vercel(web, chat, ["Hello"], []))
+    live = session_of(chat)
+    seen: Dict[str, Any] = {}
+
+    async def body() -> Any:
+        """An adapter's run that says one chunk, then works until cancelled."""
+        try:
+            yield "data: {}\n\n"
+            await asyncio.Event().wait()
+        finally:
+            # What is still held when the run is let go of.
+            seen["state_as_cancelled"] = live.state
+            seen["cancelled"] = True
+
+    async def closes() -> None:
+        turn = live.chat_turn("Work for a long time", "ada")
+        stream = turn.stream(body())
+        assert await stream.__anext__() == "data: {}\n\n"
+        assert live.turn == "running"
+        await getattr(live, how)()
+        # The run was cancelled, and waited for, before the session went on.
+        seen["cancelled_before_it_returned"] = seen.get("cancelled", False)
+        seen["stopped"] = turn.stopped
+        seen["runs"] = dict(live._chat_runs)
+        with pytest.raises(StopAsyncIteration):
+            await stream.__anext__()
+
+    web.portal.call(closes)
+    assert seen["cancelled_before_it_returned"] is True
+    assert seen["state_as_cancelled"] == "open"
+    assert seen["stopped"] is True and seen["runs"] == {}
+    assert live.turn == "idle"
+    if how in ("end", "logout"):
+        assert session_of(chat) is None and _listed(web) == []
+    else:
+        assert _listed(web)[0]["state"] == ("paused" if how == "stop" else "open")
+
+
+def test_a_vercel_ai_turn_stopped_before_its_run_starts_is_not_run(
+    steward: Said, web: TestClient
+) -> None:
+    from agent_runtimes.agents.sessions import session_of
+
+    chat = uid("vercel-early")
+    _text_of(_vercel(web, chat, ["Hello"], []))
+    live = session_of(chat)
+    ran: List[str] = []
+
+    async def body() -> Any:
+        ran.append("ran")
+        yield "data: {}\n\n"
+
+    async def stopped_first() -> List[Any]:
+        turn = live.chat_turn("Never run", "ada")
+        await live.stop()
+        return [chunk async for chunk in turn.stream(body())]
+
+    assert web.portal.call(stopped_first) == []
+    assert ran == [] and live._chat_runs == {} and live.state == "paused"
+
+
 def test_an_agent_registered_without_sessions_is_run_as_before(
     runtime: Runtime,  # noqa: F811 - the fixture
 ) -> None:

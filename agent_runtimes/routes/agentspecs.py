@@ -3181,10 +3181,26 @@ def _session_of_chat(agent: str, chat_id: str) -> str:
         raise HTTPException(status_code=422, detail=str(none)) from None
 
 
-async def chat_session(agent: str, chat_id: str, request: Request) -> Tuple[Any, str]:
+async def chat_session(
+    agent: str,
+    chat_id: str,
+    request: Request,
+    *,
+    opens: bool = True,
+    signs_user: bool = False,
+    user_token: Any = None,
+) -> Tuple[Any, str]:
     """The session a chat over a protocol route runs in, and the caller's
-    token: the conversation the protocol names (the Vercel AI chat id) is one
-    session of the agent (`sessions.chats.session_uid_of_chat`).
+    token: the conversation the protocol names (the Vercel AI chat id, the
+    AG-UI thread id) is one session of the agent
+    (`sessions.chats.session_uid_of_chat`).
+
+    ``opens`` false is for a route that opens a session itself, with what
+    its own run carries (an AG-UI run: `agui_chat`): a chat that names no
+    session yet is answered ``None`` for it, and only one that exists is
+    held again and resumed. ``signs_user``: a session held again from the
+    store has its user signed again from ``user_token``, when its agent
+    takes only one its host signed (as `resume_session` does).
 
     Opened by the chat's first message — as the caller's, in the agent's
     store, the Operator told as for any session (`sessions.platform`: a
@@ -3241,11 +3257,14 @@ async def chat_session(agent: str, chat_id: str, request: Request) -> Tuple[Any,
                 acts_as=acts_as,
                 uid=uid,
             )
-            live = (
-                await held_from_store(**opening)
-                if found is not None
-                else await new_session(**opening)
-            )
+            if found is None:
+                if not opens:
+                    return None, token
+                live = await new_session(**opening)
+            else:
+                if signs_user:
+                    opening["user"] = _signed_user(app, instance, user_token)
+                live = await held_from_store(**opening)
         elif live.agent_id != agent or not live.answers_to(caller):
             raise SessionRefused(404, f"No session {uid} of {agent} is held here.")
         else:
@@ -3271,6 +3290,22 @@ async def agui_chat(agent: str, request: Request) -> Any:
     """
     body = await _agui_run_of(request)
     body["threadId"] = _session_of_chat(agent, str(body.get("threadId") or ""))
+    # A thread that is a session already — paused, or kept in the store and
+    # not held here (its runtime a new one) — is held again and resumed
+    # before its run, as a Vercel AI chat's is; one that is none yet is
+    # opened by the run.
+    forwarded = body.get("forwardedProps")
+    agent_props = forwarded.get("agent") if isinstance(forwarded, dict) else None
+    await chat_session(
+        agent,
+        body["threadId"],
+        request,
+        opens=False,
+        signs_user=True,
+        user_token=agent_props.get("user_token")
+        if isinstance(agent_props, dict)
+        else None,
+    )
     return await _agui_session_run(agent, request, body, _chat_credential(request))
 
 

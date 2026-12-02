@@ -651,6 +651,24 @@ export class AGUIAdapter extends BaseProtocolAdapter {
   }
 
   /**
+   * The chat was cleared: a new conversation. The thread kept for the one
+   * before is let go of — the next message mints a new ULID, a new session
+   * of the agent — with what was held for its continuations; a host that
+   * names its thread names the new one itself.
+   */
+  resetConversation(): void {
+    this.stopGeneration();
+    this.currentThreadId = null;
+    this.messageHistory = [];
+    this.pendingToolCalls.clear();
+    this.collectedToolResults.clear();
+    this.runServerCalls = [];
+    this.lastAssistantContent = '';
+    this.lastTurnContent = '';
+    this.isContinuation = false;
+  }
+
+  /**
    * Stop generation / abort the in-flight SSE stream without tearing down
    * the adapter connection.
    */

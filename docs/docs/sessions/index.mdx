@@ -110,13 +110,26 @@ turns, usage and last activity are kept as the session API keeps them, and
 it is listed, renamed, forked, exported, paused, resumed and ended like any
 other. The adapter holds the history in the session's conversation: it
 takes the client's new turn and saves what the run added, so the store's
-conversation is the truth and a client's copy of it is not read. Two things
-follow:
+conversation is the truth and a client's copy of it is not read. What
+follows:
 
-- a chat that goes on with a **paused** session resumes it;
+- a chat that goes on with a **paused** session resumes it, over Vercel AI
+  and AG-UI alike, and one whose session is kept and held by no runtime (a
+  resumed runtime) has it held again first;
 - a chat that comes **with a past** and names a session nobody holds yet (a
   page reloaded under a new id) opens its session with the messages it
-  holds, once.
+  holds, once;
+- **one turn at a time**: a message sent while a turn of the session runs
+  is refused (409, "… is answering: wait, or stop it."), never run beside
+  it from the same history;
+- stopping, interrupting or ending the session **cancels the run** of the
+  chat's turn — its model call, its tools — and waits for it, before the
+  session is paused or deleted;
+- a **cleared chat is a new session**: the React adapters keep one id per
+  conversation and let go of it when the chat is cleared
+  (`useChat().clearMessages()`, the store's `clearMessages`, an adapter's
+  `resetConversation()`), so the next message opens a new session where
+  the old id would go on with the history the runtime keeps.
 
 Who is told (`agent_runtimes.sessions.platform`): a signed-in person's chat
 is the Operator's `AgentSession` object, opened with their bearer — the

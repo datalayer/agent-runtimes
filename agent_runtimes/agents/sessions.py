@@ -797,7 +797,11 @@ class LiveSession:
     """The stored message behind each one `_stamped` with the agent that had its turn, by id."""
     _forwarded: bool = field(default=False, init=False, repr=False)
     """Whether an agent's run saved the conversation through the store: `history` is loaded again as the turn ends."""
-    _chat_turns: int = field(default=0, init=False, repr=False)
+    #: The turns a protocol's own adapter runs now (`chat_turn`), by their
+    #: run: what `_close` cancels and waits for, as it does `_task`.
+    _chat_runs: Dict[str, "ChatTurn"] = field(
+        default_factory=dict, init=False, repr=False
+    )
     """How many turns a protocol's own adapter runs now (`chat_turn`)."""
 
     # --- what the session is -----------------------------------------------------
@@ -2718,11 +2722,17 @@ class LiveSession:
         return exported
 
     async def _close(self) -> None:
-        """Cancel the turn and the question waited on, and end the stream."""
+        """Cancel the turn and the question waited on, and end the stream.
+        A turn a protocol's own adapter runs (`chat_turn`) is cancelled and
+        waited for as the session's own is: nothing of it runs on — a model
+        call, a tool — once the session is stopped, interrupted or ended.
+        """
         task = self._task
         if task is not None and not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+        for turn in list(self._chat_runs.values()):
+            await turn.stop()
         if self._answer is not None and not self._answer.done():
             self._answer.cancel()
         self._question = None
@@ -2851,15 +2861,14 @@ class LiveSession:
         Raises
         ------
         SessionRefused
-            409 for a session that is paused (the route resumes it first) or
-            waits for an answer.
+            409 for a session that is paused (the route resumes it first),
+            ended, waits for an answer, or whose turn runs: two runs of one
+            conversation would each act from the same history, and only one
+            of them be kept.
         """
-        if self.state != "open":
-            raise SessionRefused(
-                409, f"Session {self.uid} is paused: resume it before going on."
-            )
         if self.turn == "waiting":
             raise SessionRefused(409, self._waiting_for())
+        self._may_go_on()
         turn = ChatTurn(
             live=self,
             asked=asked,
@@ -2868,7 +2877,7 @@ class LiveSession:
             run_id=_new_id(),
         )
         self._title_from_turn(asked)
-        self._chat_turns += 1
+        self._chat_runs[turn.run_id] = turn
         self.turn = "running"
         self._run_id = turn.run_id
         return turn
@@ -2896,17 +2905,22 @@ class LiveSession:
         """What `_start_turn` does as a turn ends, for one a protocol's
         adapter ran: the conversation loaded again from the store, the title
         and the details written, the turn kept in the record of an agent run
-        as such, the platform told.
+        as such, the platform told. A turn the session's stop, interrupt or
+        end cancelled (`ChatTurn.stop`) is only let go of, as a cancelled turn
+        of the session's own is: what cancelled it brings the session up to
+        date, and says what happened.
         """
-        self._chat_turns = max(0, self._chat_turns - 1)
+        self._chat_runs.pop(turn.run_id, None)
+        # The adapter saved the run to the store: `history` is stale.
+        self._forwarded = True
+        if turn.stopped:
+            return
         if (
-            not self._chat_turns
+            not self._chat_runs
             and self.turn == "running"
             and (self._task is None or self._task.done())
         ):
             self.turn = "idle"
-        # The adapter saved the run to the store: `history` is stale.
-        self._forwarded = True
         try:
             await self._sync()
         except SessionRefused as refused:
@@ -3341,7 +3355,11 @@ class ChatTurn:
     bearer: str
     turns_before: int
     run_id: str
+    #: Whether the session cancelled it (`stop`): stopped, interrupted, ended.
+    stopped: bool = field(default=False, init=False)
     _ended: bool = field(default=False, init=False, repr=False)
+    #: The task the adapter's run is read in (`stream`), while it runs.
+    _run: Optional["asyncio.Task[None]"] = field(default=None, init=False, repr=False)
 
     @property
     def conversation(self) -> Tuple[Any, str, str]:
@@ -3370,39 +3388,107 @@ class ChatTurn:
         _CHAT_ENDINGS.add(ending)
         ending.add_done_callback(_CHAT_ENDINGS.discard)
 
+    async def stop(self) -> None:
+        """The session cancels the turn (`LiveSession._close`): the adapter's
+        run — its model call, its tools — is cancelled and waited for, so
+        nothing of it runs or saves after what cancelled it goes on; its
+        stream ends there. A turn whose run has not started is not run.
+        """
+        self.stopped = True
+        run = self._run
+        if run is not None and not run.done() and run is not asyncio.current_task():
+            run.cancel()
+            await asyncio.gather(run, return_exceptions=True)
+
     async def stream(self, body: AsyncIterator[Any]) -> AsyncIterator[Any]:
         """The adapter's stream, passed on; as it ends the session is brought
         up to date before the response does, so a client that has the whole
         answer finds its turn in the session. A client gone before the end
         leaves the turn to end on its own.
+
+        The adapter's run is read in a task of the turn's own, which the
+        session cancels and waits for when it is stopped, interrupted or
+        ended (`stop`): the response only passes on what that task read.
         """
         from agent_runtimes.sessions.capability import _SAVING_ELSEWHERE
 
-        failed = ""
-        left = False
-        # The adapter saves the run to the store: the capability's own hook
-        # leaves it to it.
-        saving = _SAVING_ELSEWHERE.set(True)
-        try:
-            async for chunk in body:
-                failed = failed or _stream_error(chunk)
-                yield chunk
-        except (asyncio.CancelledError, GeneratorExit):
-            left = True
-            raise
-        except Exception as error:  # noqa: BLE001 - said in the turn's event, raised as it was
-            failed = f"The turn failed: {redact(str(error))}"
-            raise
-        finally:
+        if self.stopped:
+            # The session was stopped before the run started: it is not run.
+            await _closed(body)
+            await self.ended()
+            return
+        said: "asyncio.Queue[Any]" = asyncio.Queue(maxsize=_CHAT_CHUNKS_AHEAD)
+        reading = True
+
+        async def run() -> None:
+            """The adapter's run, read to its end; the turn ended with it."""
+            failed = ""
+            raised: Optional[BaseException] = None
+            cancelled = False
+            # The adapter saves the run to the store: the capability's own
+            # hook leaves it to it.
+            _SAVING_ELSEWHERE.set(True)
             try:
-                _SAVING_ELSEWHERE.reset(saving)
-            except ValueError:
-                # Closed from another context than it was started in.
-                pass
-            if left:
-                self.left(failed)
-            else:
+                async for chunk in body:
+                    failed = failed or _stream_error(chunk)
+                    await said.put(chunk)
+            except asyncio.CancelledError:
+                cancelled = True
+            except Exception as error:  # noqa: BLE001 - said in the turn's event, raised to the response as it was
+                failed = f"The turn failed: {redact(str(error))}"
+                raised = error
+            finally:
+                await _closed(body)
                 await self.ended(failed)
+                if reading:
+                    if cancelled:
+                        # Cut: what was read and not passed on is not said.
+                        while not said.empty():
+                            said.get_nowait()
+                        said.put_nowait(_ChatEnd(None))
+                    else:
+                        await said.put(_ChatEnd(raised))
+
+        self._run = asyncio.get_running_loop().create_task(run())
+        _CHAT_ENDINGS.add(self._run)
+        self._run.add_done_callback(_CHAT_ENDINGS.discard)
+        try:
+            while True:
+                chunk = await said.get()
+                if isinstance(chunk, _ChatEnd):
+                    if chunk.raised is not None:
+                        raise chunk.raised
+                    return
+                yield chunk
+        finally:
+            reading = False
+            if not self._ended and not self._run.done():
+                # The client went before the end: the run is cancelled, and
+                # the turn ends in its own task, which what cancels the
+                # request does not reach.
+                self._run.cancel()
+
+
+#: How many chunks of a chat's stream are read ahead of the response.
+_CHAT_CHUNKS_AHEAD = 64
+
+
+@dataclass(frozen=True)
+class _ChatEnd:
+    """The end of a chat turn's stream, and what its run raised."""
+
+    raised: Optional[BaseException]
+
+
+async def _closed(body: AsyncIterator[Any]) -> None:
+    """Close an adapter's stream, so nothing of its run is left going."""
+    close = getattr(body, "aclose", None)
+    if close is None:
+        return
+    try:
+        await close()
+    except Exception as error:  # noqa: BLE001 - closing says nothing of the turn
+        logger.debug("A chat's stream did not close: %s", redact(str(error)))
 
 
 def scope_of(caller: Caller) -> str:

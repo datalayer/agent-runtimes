@@ -8,13 +8,15 @@
  * conversation, and the runtime keeps the session it is under that id. The
  * adapter sends the thread its host names — a ULID, the session's uid — and,
  * for a host that names none, one ULID minted with the first message and
- * kept for every message after it.
+ * kept for every message after it — until the chat is cleared, which is a
+ * new conversation: a new ULID, a new session.
  *
  * @module protocols/__tests__/vercelChatIsASession
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VercelAIAdapter } from '../VercelAIAdapter';
+import { useChatStore } from '../../stores';
 import { createUserMessage, generateSessionUid } from '../../types/messages';
 
 const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
@@ -77,5 +79,37 @@ describe('A Vercel AI chat is a session', () => {
     await other.sendMessage(createUserMessage('Hello'));
     expect(sent.ids[2]).toMatch(ULID);
     expect(sent.ids[2]).not.toBe(sent.ids[0]);
+  });
+
+  it('opens a new session once its conversation is reset', async () => {
+    const sent = chatIds();
+    const chat = adapter();
+    await chat.sendMessage(createUserMessage('Hello'));
+    chat.resetConversation();
+    await chat.sendMessage(createUserMessage('Anew'));
+    await chat.sendMessage(createUserMessage('Again'));
+    expect(sent.ids[1]).toMatch(ULID);
+    expect(sent.ids[1]).not.toBe(sent.ids[0]);
+    // The new conversation keeps its own id in turn.
+    expect(sent.ids[2]).toBe(sent.ids[1]);
+  });
+
+  it('is a new session after the chat is cleared (useChat().clearMessages)', async () => {
+    const sent = chatIds();
+    const chat = adapter();
+    const store = useChatStore.getState();
+    store.setProtocolAdapter(chat);
+    try {
+      await chat.sendMessage(createUserMessage('Hello'));
+      // What `useChat().clearMessages` is: the store's own.
+      useChatStore.getState().clearMessages();
+      expect(useChatStore.getState().messages).toEqual([]);
+      await chat.sendMessage(createUserMessage('Anew'));
+      expect(sent.ids).toHaveLength(2);
+      expect(sent.ids[1]).toMatch(ULID);
+      expect(sent.ids[1]).not.toBe(sent.ids[0]);
+    } finally {
+      useChatStore.getState().setProtocolAdapter(null);
+    }
   });
 });

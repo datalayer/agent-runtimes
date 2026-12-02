@@ -442,14 +442,14 @@ export function useChat(): UseChatReturn {
       // Remove messages from the found index onwards
       const previousMessages = messages.slice(0, lastUserMessageIndex);
 
-      // Clear and restore messages
-      clearMessages();
-      previousMessages.forEach(msg => addMessage(msg));
+      // The conversation up to that message: the same one, not a cleared
+      // chat (which opens a new conversation, `clearMessages`).
+      setMessages(previousMessages);
 
       // Resend the user message
       await sendMessage(userContent);
     },
-    [messages, clearMessages, addMessage, sendMessage],
+    [messages, setMessages, sendMessage],
   );
 
   /**
