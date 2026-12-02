@@ -134,11 +134,15 @@ dependencies = [
     # tasks and ACP sessions in (`protocol_state`); the runtime image installs
     # only these dependencies.
     "psycopg[binary]>=3.2.8",
-    # Below 2.60: it records an answer asked again as a RetryFeedbackPart and a
-    # tool asked again as a ToolReturnPart (outcome="retried"), not the
-    # RetryPromptPart the session, the guardrails and the adapter read.
-    "pydantic-ai-slim[mcp]>=2.35.0,<2.60",
-    "pydantic-graph>=2.35.0,<3",
+    # 2.77 and later: `Conversation` and `ConversationStore` (the sessions
+    # package keeps every session as one), `AbstractCapability.after_run`
+    # (the sessions capability saves there), and the UI adapters' server-held
+    # history (`conversation_store`). From 2.60 an answer asked again is a
+    # RetryFeedbackPart and a tool asked again a ToolReturnPart
+    # (outcome="retried"), which the session, the guardrails and the adapter
+    # read through `is_retry`.
+    "pydantic-ai-slim[mcp]>=2.77,<3",
+    "pydantic-graph>=2.77,<3",
     "pydantic-settings>=2.14.2",
     "pydantic[email]>=2.13.3",
     "tiktoken>=0.5.0",
@@ -159,10 +163,10 @@ Changelog = "https://github.com/datalayer/agent-runtimes/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 anthropic = [
-    # pydantic-ai 2.34+ builds on the anthropic SDK 1.x; nothing here calls
-    # the SDK directly, so the floor follows pydantic-ai`s.
-    "anthropic>=1.0.0,<2.0.0",
-    "pydantic-ai-slim[anthropic]>=2.35.0,<2.60",
+    # pydantic-ai 2.77 asks for anthropic>=1.15,<3; nothing here calls the
+    # SDK directly, so the range follows pydantic-ai's.
+    "anthropic>=1.15.0,<3.0.0",
+    "pydantic-ai-slim[anthropic]>=2.77,<3",
 ]
 openai = [
     # The ceiling is the next MAJOR of the SDK, not the current one:
@@ -170,18 +174,18 @@ openai = [
     # thing taken from the SDK directly is `AsyncAzureOpenAI`, whose arguments
     # are the same in 3.x.
     "openai>=2.29.0,<4.0.0",
-    "pydantic-ai-slim[openai]>=2.35.0,<2.60",
+    "pydantic-ai-slim[openai]>=2.77,<3",
 ]
 google = [
     "google-auth>=2.52.0",
     "google-api-core>=2.30.3",
-    "pydantic-ai-slim[google]>=2.35.0,<2.60",
+    "pydantic-ai-slim[google]>=2.77,<3",
 ]
 aws = [
     # pydantic-ai-slim[bedrock] asks for boto3>=1.42.63; the minor is not
     # capped, so a shared environment (litellm asks boto3>=1.43.1) resolves.
     "boto3>=1.42.96,<2",
-    "pydantic-ai-slim[bedrock]>=2.35.0,<2.60",
+    "pydantic-ai-slim[bedrock]>=2.77,<3",
 ]
 a2a = [
     "a2a-sdk[all]>=0.3.0,<0.4.0",
@@ -240,7 +244,7 @@ memory = [
 ]
 durable = [
     "dbos",
-    "pydantic-ai-slim[dbos]>=2.35.0,<2.60",
+    "pydantic-ai-slim[dbos]>=2.77,<3",
 ]
 # Opt-in and out of `all`: every logfire release up to 5.1.1 caps
 # `opentelemetry-sdk<1.45`, so this extra cannot resolve against the OTEL floor

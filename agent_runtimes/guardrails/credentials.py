@@ -50,7 +50,7 @@ from pydantic_ai.exceptions import (
 from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
-    RetryPromptPart,
+    RetryFeedbackPart,
     SystemPromptPart,
     TextPart,
     ToolReturnPart,
@@ -320,7 +320,9 @@ def _redact_part(part: Any) -> None:
             ]
     elif isinstance(part, ToolReturnPart):
         part.content = redacted(part.content)
-    elif isinstance(part, RetryPromptPart):
+    elif isinstance(part, RetryFeedbackPart):
+        # What a retry tells the model of an answer it could not use; a tool
+        # asked again is its ToolReturnPart, redacted above.
         part.content = redacted(part.content)
 
 

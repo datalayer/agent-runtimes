@@ -113,10 +113,14 @@ def _tool_call_of(event: Any) -> dict[str, Any]:
     return {"id": part.tool_call_id, "name": part.tool_name, "arguments": arguments}
 
 
-def _tool_result_of(event: Any, retry_part: type) -> dict[str, Any]:
-    """A tool call's end as the stream tells it: what it returned, or why it is retried."""
+def _tool_result_of(event: Any) -> dict[str, Any]:
+    """A tool call's end as the stream tells it: what it returned, or why it
+    is retried (its return's ``outcome`` is ``retried``).
+    """
+    from pydantic_ai.messages import is_retry
+
     part = event.part
-    retried = isinstance(part, retry_part)
+    retried = is_retry(part)
     return {
         "id": part.tool_call_id,
         "name": part.tool_name,
@@ -953,7 +957,6 @@ class PydanticAIAdapter(BaseAgent):
             FunctionToolResultEvent,
             PartDeltaEvent,
             PartStartEvent,
-            RetryPromptPart,
             TextPartDelta,
         )
 
@@ -1026,7 +1029,7 @@ class PydanticAIAdapter(BaseAgent):
                             await text_queue.put(
                                 StreamEvent(
                                     type="tool_result",
-                                    data=_tool_result_of(ev, RetryPromptPart),
+                                    data=_tool_result_of(ev),
                                 )
                             )
 

@@ -50,7 +50,8 @@ from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
     FunctionToolResultEvent,
-    RetryPromptPart,
+    RetryFeedbackPart,
+    is_retry,
 )
 
 from agent_runtimes.agents.agent import AgentFactory, SessionAgent, app_capabilities
@@ -721,9 +722,14 @@ class ToolCallSteps(AbstractCapability[Any]):
                     await self.session.channel.deliver(shown_step(step))
                 elif isinstance(event, FunctionToolResultEvent):
                     result = event.part
-                    if isinstance(result, RetryPromptPart):
+                    if is_retry(result):
+                        # A call asked again: its own return, `outcome="retried"`,
+                        # or the feedback on an answer the run could not use.
                         await self._ended(
-                            event.tool_call_id, error=result.model_response()
+                            event.tool_call_id,
+                            error=result.model_response()
+                            if isinstance(result, RetryFeedbackPart)
+                            else result.model_response_str(),
                         )
                     else:
                         await self._ended(event.tool_call_id, output=result.content)
