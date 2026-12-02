@@ -229,6 +229,8 @@ def test_only_the_application_routes_answer_anybody_but_itself(
     assert path_answered("GET", "/health/ready")
     assert not path_answered("PUT", "/api/v1/configure/inference/provider")
     assert not path_answered("POST", "/api/v1/runtime-agents")
+    # Its agents are read (a session is addressed under its agent's ULID), never made.
+    assert path_answered("GET", "/api/v1/runtime-agents")
     made = anonymous_shared_runtime.post(
         "/api/v1/runtime-agents", json={"name": "mine"}
     )

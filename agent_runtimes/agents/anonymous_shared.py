@@ -441,8 +441,9 @@ def admit_turn(
 
 # --- reach -----------------------------------------------------------------------
 
-#: The chat's reads of the runtime's models: answered to an agent's page.
-_READS = ("/api/v1/configure", "/api/v1/configure/models")
+#: The chat's reads of its models, and the runtime's agents (their ids and ULIDs: a session is addressed
+#: under its agent's ULID).
+_READS = ("/api/v1/configure", "/api/v1/configure/models", "/api/v1/runtime-agents")
 
 #: Under the agent routes, and not the agent's own: what makes the
 #: runtime's agent another agent (the companion's, at launch) and the
