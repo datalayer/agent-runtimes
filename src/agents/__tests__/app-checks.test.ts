@@ -112,7 +112,7 @@ describe('the instant checks', () => {
       }).problems,
     ).toContain('deployment.hosted.avatar_alone: is true or false.');
     expect(checkAgentspec({ ...BASE, team: 'jupyter' }).problems).toContain(
-      'an agent is one agent: a team of them is a team spec (`agentspecs.teams`).',
+      '`team` is not a field of the spec.',
     );
     expect(checkAgentspec({ ...BASE, id: 'Desk Top' }).problems[0]).toContain(
       'as an id',

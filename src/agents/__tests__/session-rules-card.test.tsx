@@ -28,8 +28,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The agent's ULID and the session's: what its rules are addressed under. */
+const AGENT_UID = '01M8TC4K0Q6V0Z3S7F6YQ4W1AH';
+const SESSION_UID = '01M9TC4K0Q6V0Z3S7F6YQ4W1AJ';
+
 const inForce = (rules: unknown[]) => ({
-  uid: 'session-0001',
+  uid: SESSION_UID,
   harness: null,
   policies: [{ scope: 'session', rules: [] }],
   session_rules: rules,
@@ -60,7 +64,8 @@ const draw = () =>
   render(
     <SessionRules
       agentServerUrl="http://runtime.test"
-      sessionUid="session-0001"
+      agentUid={AGENT_UID}
+      sessionUid={SESSION_UID}
       token="t"
     />,
   );
@@ -73,7 +78,9 @@ describe('the Rules card, this session', () => {
     expect(view.getByText(SESSION_RULES_WORDS.title)).toBeTruthy();
     expect(calls).toHaveLength(1);
     expect(calls[0].method).toBe('GET');
-    expect(calls[0].url).toContain('session-0001');
+    expect(calls[0].url).toContain(
+      `/api/v1/agents/${AGENT_UID}/sessions/${SESSION_UID}/rules`,
+    );
     expect(view.getByText(SESSION_RULES_WORDS.goneWithSession)).toBeTruthy();
   });
 
