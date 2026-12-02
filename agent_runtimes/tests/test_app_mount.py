@@ -25,11 +25,13 @@ from agent_runtimes.agents.session import MemoryChannel
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
+    S,
     answer_of,
     events_of,
     local,
     runtime,
     types_of,
+    uid,
 )
 
 pytest.importorskip("agentspecs.agents")
@@ -74,7 +76,9 @@ def mounted(
     async def create(app: Any, payload: Dict[str, Any], api_prefix: str) -> None:
         made.append({"payload": payload, "prefix": api_prefix})
         runtime.make(
-            payload["name"], payload["agentspec"], payload.get("agentspec_instance") or {}
+            payload["name"],
+            payload["agentspec"],
+            payload.get("agentspec_instance") or {},
         )
 
     monkeypatch.setattr(mounting, "create_agent", create)
@@ -129,8 +133,8 @@ def test_the_mount_serves_the_page_the_session_api_and_the_developers_own_routes
     # The session API under the same path, its code reacting.
     started = events_of(
         client.post(
-            "/assistant/api/v1/agents/sessions",
-            json={"agent": "help-desk", "session": "session-m-001", "opener": "Hi"},
+            f"/assistant{S('help-desk')}",
+            json={"session_uid": uid("session-m-001"), "opener": "Hi"},
         )
     )
     assert answer_of(started) == "You said Hi."
@@ -139,7 +143,7 @@ def test_the_mount_serves_the_page_the_session_api_and_the_developers_own_routes
     assert not [e for e in started if e.get("name") == "reactor.ui"]
     [window] = [
         frame.op
-        for frame in sessions.UI_HUB.ops("session-m-001")
+        for frame in sessions.UI_HUB.ops(uid("session-m-001"))
         if frame.op.op == "window"
     ]
     assert window.body.model_dump() == {
@@ -148,7 +152,9 @@ def test_the_mount_serves_the_page_the_session_api_and_the_developers_own_routes
     }
     # And the runtime's own routes, its status among them.
     assert (
-        client.get("/assistant/api/v1/agents/sessions/session-m-001").json()["python"]
+        client.get(f"/assistant{S('help-desk')}/{uid('session-m-001')}").json()[
+            "python"
+        ]
         is True
     )
 
@@ -159,13 +165,13 @@ def test_the_page_posts_a_window_message_that_its_code_answers(
     client: TestClient = mounted["client"]
     events_of(
         client.post(
-            "/assistant/api/v1/agents/sessions",
-            json={"agent": "help-desk", "session": "session-m-002"},
+            f"/assistant{S('help-desk')}",
+            json={"session_uid": uid("session-m-002")},
         )
     )
     answered = events_of(
         client.post(
-            "/assistant/api/v1/agents/sessions/session-m-002/window",
+            f"/assistant{S('help-desk')}/{uid('session-m-002')}/window",
             json={"data": {"page": "/checkout"}},
         )
     )
@@ -175,16 +181,18 @@ def test_the_page_posts_a_window_message_that_its_code_answers(
         "RUN_FINISHED",
     ]
     # What its code answers goes to the page on the session's ui socket.
-    [told] = sessions.UI_HUB.ops("session-m-002")
+    [told] = sessions.UI_HUB.ops(uid("session-m-002"))
     assert told.op.model_dump(mode="json") == {
         "v": 1,
         "op": "window",
-        "scope": "session-m-002",
+        "scope": uid("session-m-002"),
         "id": None,
         "body": {"name": "message", "args": {"data": {"seen": "/checkout"}}},
     }
     # A message the page posts is not one of the conversation's.
-    turns = client.get("/assistant/api/v1/agents/sessions/session-m-002").json()["turns"]
+    turns = client.get(f"/assistant{S('help-desk')}/{uid('session-m-002')}").json()[
+        "turns"
+    ]
     assert turns == 0
 
 
@@ -195,12 +203,12 @@ def test_a_window_message_to_an_application_whose_code_reads_none_is_refused(
     runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
     events_of(
         local.post(
-            "/api/v1/agents/sessions",
-            json={"agent": "notes-assistant", "session": "session-m-003"},
+            S(),
+            json={"session_uid": uid("session-m-003")},
         )
     )
     refused = local.post(
-        "/api/v1/agents/sessions/session-m-003/window", json={"data": {"page": "/"}}
+        f"{S()}/{uid('session-m-003')}/window", json={"data": {"page": "/"}}
     )
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
@@ -212,13 +220,10 @@ async def test_a_window_message_is_what_json_writes() -> None:
     from agent_runtimes.agents import AgentspecHost
     from agent_runtimes.agents.record import AgentRecorder
 
-    async def nothing(_body: Any = None) -> None:
-        return None
-
     application = helpdesk()
     channel = MemoryChannel()
     host = AgentspecHost(
-        application, channel, recorder=AgentRecorder(app=application.spec, send=nothing)
+        application, channel, recorder=AgentRecorder(app=application.spec)
     )
     session = await host.open()
     await host.window(session, {"page": "/cart"})
@@ -227,7 +232,7 @@ async def test_a_window_message_is_what_json_writes() -> None:
         await session.send_window_message({"when": object()})
     plain = Agent(id="plain", kind="chat", extends="chat-agent")
     plain_host = AgentspecHost(
-        plain, MemoryChannel(), recorder=AgentRecorder(app=plain.spec, send=nothing)
+        plain, MemoryChannel(), recorder=AgentRecorder(app=plain.spec)
     )
     with pytest.raises(KeyError, match="no @app.window"):
         await plain_host.window(await plain_host.open(), {})

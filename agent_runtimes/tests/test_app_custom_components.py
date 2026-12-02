@@ -33,9 +33,6 @@ GAUGE: Dict[str, Any] = {
 }
 
 
-async def _nothing(_body: Any = None) -> None:
-    return None
-
 
 def gauge_app(kind: str = "chat") -> Agent:
     app = Agent(id="load-desk", kind=kind, extends="chat-agent")
@@ -47,7 +44,7 @@ async def opened(application: Agent, channel: Any) -> Any:
     host = AgentspecHost(
         application,
         channel,
-        recorder=AgentRecorder(app=application.spec, send=_nothing),
+        recorder=AgentRecorder(app=application.spec),
     )
     return await host.open()
 
@@ -150,7 +147,7 @@ async def test_a_widgets_page_shows_an_output_with_it() -> None:
     output = page.outputs[0]
     assert (output.component, output.props) == ("Gauge", {"label": "Load"})
     host = AgentspecHost(
-        app, MemoryChannel(), recorder=AgentRecorder(app=app.spec, send=_nothing)
+        app, MemoryChannel(), recorder=AgentRecorder(app=app.spec)
     )
     session = await host.open()
     assert await host.page(session, {"seats": 30}) == {"load": {"used": 30, "of": 100}}

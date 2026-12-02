@@ -23,26 +23,29 @@ from agent_runtimes.agents import sessions
 from agent_runtimes.tests.test_app_sessions import (  # noqa: F401 - fixtures
     ASSISTANT,
     Runtime,
+    S,
     events_of,
     local,
     runtime,
     types_of,
+    uid,
 )
 
-SESSIONS = "/api/v1/agents/sessions"
+CUSTOMER_INTERVIEW = "customer-interview"
 
 
-def _opened(local: Any, uid: str) -> Dict[str, Any]:  # noqa: F811
+def _opened(local: Any, session: str) -> Dict[str, Any]:  # noqa: F811
     """Open customer-interview, consent and tell its goal: what it is now."""
     from agentspecs.agents import dump_agent, get_agent
 
-    events = events_of(
-        local.post(SESSIONS, json={"agent": "customer-interview", "session": uid})
+    events = events_of(local.post(S(CUSTOMER_INTERVIEW), json={"session_uid": session}))
+    events_of(
+        local.post(f"{S(CUSTOMER_INTERVIEW)}/{session}/messages", json={"text": "Yes"})
     )
-    events_of(local.post(f"{SESSIONS}/{uid}/messages", json={"text": "Yes"}))
     events_of(
         local.post(
-            f"{SESSIONS}/{uid}/messages", json={"text": "Why people leave the trial."}
+            f"{S(CUSTOMER_INTERVIEW)}/{session}/messages",
+            json={"text": "Why people leave the trial."},
         )
     )
     assert dump_agent(get_agent("customer-interview"))["interface"]["actions"]
@@ -72,11 +75,11 @@ def test_the_session_offers_what_its_code_declares_and_runs_it_typed(
         dump_agent(get_agent("customer-interview")),
         {"agentspec_uid": "app-ci"},
     )
-    said = _opened(local, "typed-0001")
+    said = _opened(local, uid("typed-0001"))
     offered = {offer["name"]: offer for offer in said["actions"]}
     assert sorted(offered) == ["finish", "save"]
     assert {offer["display_id"] for offer in offered.values()} == {"agent"}
-    url = f"{SESSIONS}/typed-0001/press"
+    url = f"{S(CUSTOMER_INTERVIEW)}/{uid('typed-0001')}/press"
     insight = {"insight": "Setup held them back.", "quote": "It took a week."}
 
     events = events_of(local.post(url, json=_press(offered["save"], insight)))
@@ -85,7 +88,7 @@ def test_the_session_offers_what_its_code_declares_and_runs_it_typed(
     [kept] = [
         entry["payload"]
         for entry in runtime.entries("feedback")
-        if entry["session_uid"] == "typed-0001"
+        if entry["session_uid"] == uid("typed-0001")
     ]
     assert kept == insight
     # Nothing pressed is said to the model.
@@ -117,12 +120,10 @@ def test_a_run_carries_no_action_and_an_application_without_code_offers_none(
     local: Any,  # noqa: F811 - the fixture
 ) -> None:
     model = runtime.make("notes-assistant", ASSISTANT, {"agentspec_uid": "app-1"})
-    events = events_of(
-        local.post(SESSIONS, json={"agent": "notes-assistant", "session": "typed-0002"})
-    )
+    events = events_of(local.post(S(), json={"session_uid": uid("typed-0002")}))
     assert events[0]["value"]["actions"] == []
     pressed = local.post(
-        f"{SESSIONS}/typed-0002/press",
+        f"{S()}/{uid('typed-0002')}/press",
         json={"action": "select", "display_id": "agent", "token": "t", "payload": {}},
     )
     assert pressed.status_code == 422
@@ -130,7 +131,7 @@ def test_a_run_carries_no_action_and_an_application_without_code_offers_none(
     run = local.post(
         "/api/v1/agents/agents/notes-assistant/ag-ui/",
         json={
-            "threadId": "typed-0002",
+            "threadId": uid("typed-0002"),
             "runId": "run-1",
             "messages": [{"id": "m1", "role": "user", "content": "Chosen."}],
             "forwardedProps": {
@@ -141,7 +142,7 @@ def test_a_run_carries_no_action_and_an_application_without_code_offers_none(
     assert run.status_code == 422
     assert run.json()["detail"].startswith("A run carries no action")
     assert model.prompts == []
-    assert local.post(f"{SESSIONS}/typed-0002/actions", json={}).status_code in (
+    assert local.post(f"{S()}/{uid('typed-0002')}/actions", json={}).status_code in (
         404,
         405,
     )
@@ -161,9 +162,9 @@ def test_what_the_session_offers_is_pressed_up_the_ui_socket(
         dump_agent(get_agent("customer-interview")),
         {"agentspec_uid": "app-ci"},
     )
-    said = _opened(local, "typed-0003")
+    said = _opened(local, uid("typed-0003"))
     offered = {offer["name"]: offer for offer in said["actions"]}
-    live = sessions.session_of("typed-0003")
+    live = sessions.session_of(uid("typed-0003"))
     assert live is not None
     caller = Caller(kind="local", uid="")
     key = live.press_up(
@@ -191,6 +192,6 @@ def test_what_the_session_offers_is_pressed_up_the_ui_socket(
     [result] = [
         entry["payload"]
         for entry in runtime.entries("output")
-        if entry["session_uid"] == "typed-0003" and "goal" in entry["payload"]
+        if entry["session_uid"] == uid("typed-0003") and "goal" in entry["payload"]
     ]
     assert result["goal"] == "Why people leave the trial."

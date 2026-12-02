@@ -97,14 +97,7 @@ def ai_agents(monkeypatch):
 
 def _notifier(deployment: str = "") -> tuple[AgentNotifier, AgentRecorder]:
     app = load_agent(APP)
-    sent: list[dict] = []
-
-    async def keep(body: dict) -> None:
-        sent.append(body)
-
-    recorder = AgentRecorder(
-        app=app, agentspec_uid="app-1", deployment_uid=deployment, send=keep
-    )
+    recorder = AgentRecorder(app=app, agentspec_uid="app-1", deployment_uid=deployment)
     recorder.start("s-1")
     notifier = AgentNotifier(
         app=app, recorder=recorder, agentspec_uid="app-1", deployment_uid=deployment
@@ -258,7 +251,9 @@ def test_a_gate_that_asks_tells_the_channels(approvals):
     async def notify(tool: str, sentence: str) -> None:
         told.append((tool, sentence))
 
-    checks = AgentChecksCapability(checks=AgentChecks.of(load_agent(APP)), notify=notify)
+    checks = AgentChecksCapability(
+        checks=AgentChecks.of(load_agent(APP)), notify=notify
+    )
     asyncio.run(checks._ask("gmail_send", {}, "A person reads it first."))
     assert told == [("gmail_send", "A person reads it first.")]
     assert approvals == ["gmail_send"]
