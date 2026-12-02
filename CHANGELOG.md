@@ -9,6 +9,7 @@ say them) and links the page that documents them, at <https://agent-runtimes.dat
 
 ## Unreleased
 
+- **1.12.8** (2 December 2026): a session that came through a deployment — its principal's (a schedule, an event) or a host's (a channel) — is the platform's too: its runtime tells Runtimes with its own proof of the deployment, and the Operator keeps it as the deployment's owner's, so it is listed on the web, by `agent sessions ls --cloud` and on `agent runtimes get` ([the session API](https://agent-runtimes.datalayer.tech/agents/session-api)); a visitor's stays untold. A session a runtime on your machine opens is written from its first turn: a prompt opened and closed with nothing said leaves nothing in `agent sessions ls`. Tagged on 1.12.7 with this change alone (`v1.12.8`, commit 91d17c59): the CLI work on this branch since 1.12.7 is not in it.
 - **1.12.7** (2 December 2026): the sessions release as merged (#176): a runtime held to its agent's routes lists its agents (`GET /api/v1/runtime-agents`), its tests updated; the code-style, docs and README pass.
 - **1.12.6** (2 December 2026): a runtime held to its agent's routes (the Anonymous Shared Runtimes, a deployment's runtime) answers `GET /api/v1/runtime-agents`, so a page reads the agent's ULID its sessions are addressed under.
 - **1.12.5** (2 December 2026): a session opened with nothing to say (New in a sessions pane, `agent sessions new`) streams a whole run, started and finished, so a client no longer reads it as cut short.
