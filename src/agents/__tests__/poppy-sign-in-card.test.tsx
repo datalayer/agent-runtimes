@@ -71,7 +71,7 @@ describe('the sign-in card', () => {
         context={contextOf('pap_manzanita_example_pap_sign_in', {
           status: 'waiting_for_the_person',
           mode: 'direct',
-          open: 'https://core1.datalayer.run/api/iam/v1/pap/start?ticket=t_1',
+          open: 'https://core1.datalayer.run/api/iam/v1/poppy/start?ticket=t_1',
           company: 'manzanita.example',
         })}
         send={message => {
@@ -85,7 +85,7 @@ describe('the sign-in card', () => {
       PAP_SIGN_IN_WORDS.title('manzanita.example'),
     );
     expect(view.getByRole('link').getAttribute('href')).toBe(
-      'https://core1.datalayer.run/api/iam/v1/pap/start?ticket=t_1',
+      'https://core1.datalayer.run/api/iam/v1/poppy/start?ticket=t_1',
     );
     // Another company's return is not this card's.
     const page = new BroadcastChannel(PAP_SIGN_IN_CHANNEL);
@@ -111,7 +111,7 @@ describe('the sign-in card', () => {
         context={contextOf('pap_manzanita_example_pap_sign_in', {
           status: 'waiting_for_the_person',
           mode: 'direct',
-          open: `https://core1.datalayer.run/api/iam/v1/pap/start?ticket=${ticket}`,
+          open: `https://core1.datalayer.run/api/iam/v1/poppy/start?ticket=${ticket}`,
           company: 'manzanita.example',
         })}
         send={message => {

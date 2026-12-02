@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { extractChatMessagesFromFullContext } from './fullContextMessages';
 
 const PREAMBLE =
-  '<asked-for>Asked over PAP by the personal agent https://core1.datalayer.run/api/iam/v1/pap/agents/01M4/agent.json for a person signed in here, their account 01JV, who granted it: orders:read, orders:write.</asked-for>';
+  '<asked-for>Asked over PAP by the personal agent https://core1.datalayer.run/api/iam/v1/poppy/agents/01M4/agent.json for a person signed in here, their account 01JV, who granted it: orders:read, orders:write.</asked-for>';
 
 const drawn = (messages: Array<Record<string, unknown>>) =>
   extractChatMessagesFromFullContext({ messages }).map(m => [

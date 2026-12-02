@@ -31,7 +31,7 @@ const json = (body: unknown, status = 200) =>
 describe('a Direct Conversation', () => {
   it('asks a one-use ticket, sends the words with it, and reads replies from the cursor', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/api/iam/v1/pap/my/direct'))
+      if (url.endsWith('/api/iam/v1/poppy/my/direct'))
         return json({ ticket: 'tk-1' });
       if (init?.method === 'POST') {
         return json({

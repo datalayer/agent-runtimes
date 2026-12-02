@@ -1249,17 +1249,17 @@ Datalayer's IAM in Vault transit: no runtime, gateway or model ever holds one.
 ### Its stable `client_id`
 
 When an agent is shipped, ai-agents names its identity at IAM
-(`POST /api/iam/v1/pap/agents/<app>`, the service scope
+(`POST /api/iam/v1/poppy/agents/<app>`, the service scope
 `pap-agents:register`). From then on two public documents answer, cached five
 minutes:
 
 | Address | What it is |
 | --- | --- |
-| `<IAM>/api/iam/v1/pap/agents/<app>/agent.json` | its client metadata (PAP §4.1); this URL is its `client_id` |
-| `<IAM>/api/iam/v1/pap/agents/<app>/jwks.json` | its client key's public versions (ES256, Vault transit), every live one |
+| `<IAM>/api/iam/v1/poppy/agents/<app>/agent.json` | its client metadata (PAP §4.1); this URL is its `client_id` |
+| `<IAM>/api/iam/v1/poppy/agents/<app>/jwks.json` | its client key's public versions (ES256, Vault transit), every live one |
 
 The same key signs its PACT personal-agent JWT (issuer
-`<IAM>/api/iam/v1/pap/agents/<app>`, `sub` per person, `exp` at most 300
+`<IAM>/api/iam/v1/poppy/agents/<app>`, `sub` per person, `exp` at most 300
 seconds; [PACT](../protocols/pact)). Its owner rotates it (a new version signs
 from then on; `jwks.json` lists every version still live) or
 withdraws it through ai-agents (`POST /api/ai-agents/v1/pap/agents/<app>/rotate`,

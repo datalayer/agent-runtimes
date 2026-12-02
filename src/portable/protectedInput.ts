@@ -9,7 +9,7 @@
  * name and a password, or a code the company sent them. The person types it
  * on a page of their own Datalayer client, signed in to Datalayer; it goes
  * to IAM with the one-use protected ticket the sign-in named
- * (`/pap/my/protected/{ticket}`), which passes it to the company once. The
+ * (`/poppy/my/protected/{ticket}`), which passes it to the company once. The
  * agent never sees it. The Studio's `/pap/sign-in` and Datalayer Mobile use
  * this one module.
  *
@@ -234,7 +234,7 @@ export function protectedInputClient({
     if (!iamUrl) {
       throw new Error('Datalayer’s sign-in service is not configured.');
     }
-    return `${iamUrl.replace(/\/+$/, '')}/api/iam/v1/pap/my/protected/${encodeURIComponent(ticket.trim())}`;
+    return `${iamUrl.replace(/\/+$/, '')}/api/iam/v1/poppy/my/protected/${encodeURIComponent(ticket.trim())}`;
   };
   const headers = (): Record<string, string> => {
     const token = getAccessToken();
