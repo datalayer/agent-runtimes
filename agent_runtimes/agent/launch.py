@@ -424,11 +424,11 @@ class CloudRefused(Exception):
 
 
 def runtime_said(*, cloud: bool, app: bool) -> str:
-    """What `agent` runs, said with where and what: ``cloud agent runtime``,
-    ``cloud app runtime``, ``local agent runtime``, ``local app runtime``.
+    """What `agent` runs, said with where and what: ``cloud agent``,
+    ``cloud app``, ``local agent``, ``local app``.
     Every message about stopping it, or having stopped it, says it so.
     """
-    return f"{'cloud' if cloud else 'local'} {'app' if app else 'agent'} runtime"
+    return f"{'cloud' if cloud else 'local'} {'app' if app else 'agent'}"
 
 
 def stopping_said(*, cloud: bool, app: bool) -> str:
@@ -470,7 +470,7 @@ class CloudLaunch:
 
     @property
     def said(self) -> str:
-        """What it is, in words: ``cloud agent runtime`` or ``cloud app runtime``."""
+        """What it is, in words: ``cloud agent`` or ``cloud app``."""
         return runtime_said(cloud=True, app=self.app)
 
     @property
@@ -663,10 +663,10 @@ def offer_lines(offer: CloudOffer) -> list[str]:
         )
     running = offer.agent_runtimes
     if running:
-        lines.append("Running agent runtimes:")
+        lines.append("Running agents:")
         lines.extend(f"  ● {runtime_line(runtime)}" for runtime in running)
     else:
-        lines.append("Running agent runtimes: none.")
+        lines.append("Running agents: none.")
     lines.append("Models: /models lists them once connected.")
     return lines
 
@@ -903,9 +903,9 @@ def choose_running(
     choices = []
     for runtime in agents:
         choices.append((f"Reconnect to {runtime_line(runtime)}", runtime.runtime_name))
-    choices.append(("Launch a new runtime", new))
+    choices.append(("Launch a new agent", new))
     answer = (ask or _select)(
-        "You have agent runtimes running on Datalayer.", choices, choices[0][1]
+        "You have agents running on Datalayer.", choices, choices[0][1]
     )
     if answer is None:
         raise KeyboardInterrupt
@@ -1085,7 +1085,7 @@ def find_running(offer: CloudOffer, name: str) -> Any:
             return runtime
     listed = ", ".join(str(r.runtime_name) for r in offer.agent_runtimes) or "none"
     raise CloudRefused(
-        f"No agent runtime named {name} is running on Datalayer (running: {listed})."
+        f"No agent named {name} is running on Datalayer (running: {listed})."
     )
 
 
@@ -1227,7 +1227,7 @@ def launch_cloud(
             )
             if back is not None:
                 return back
-            status(f"{again.runtime_name} does not answer: launching a new runtime.")
+            status(f"{again.runtime_name} does not answer: launching a new agent.")
     chosen = choose_environment(
         offer.environments, environment=environment, can_ask=asking
     )
@@ -1379,7 +1379,7 @@ def finish_cloud(
     if not stop:
         launch.relay.stop()
         say(
-            f"Kept: reach it again with `agent connect {build_url(launch)}`; stop it with `agent runtimes terminate {launch.runtime_name}`."
+            f"Left running: reach it again with `agent connect {build_url(launch)}`; stop it with `agent runtimes terminate {launch.runtime_name}`."
         )
         return
     if launch.stop():

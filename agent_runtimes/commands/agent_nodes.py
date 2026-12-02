@@ -14,7 +14,7 @@ from rich.console import Console
 from agent_runtimes.displays.agent_nodes import display_agent_nodes
 
 app = typer.Typer(
-    name="agent-nodes",
+    name="nodes",
     help="Manage agent nodes.",
     invoke_without_command=True,
     pretty_exceptions_show_locals=False,

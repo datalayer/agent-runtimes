@@ -619,7 +619,7 @@ def main(
         help="Output report filename/path. Defaults to <input-name>.out.json next to the input file.",
     ),
 ) -> None:
-    """Execute a Python file or Jupyter notebook on a Datalayer code sandbox."""
+    """Execute a Python file or Jupyter notebook on a Datalayer sandbox."""
 
     auth_token = token
 

@@ -29,7 +29,7 @@ dependencies = [
     # model view for the model and its wire for the page, and the ui channel's
     # WebSocket (`reactor.ui.ws`). A manifest's `package`, `config_schema` and
     # `metadata`, which the protocol and harness plugins fill from their specs.
-    "datalayer_reactor>=1.4.0",
+    "datalayer_reactor>=1.5.1",
     # An agent's MCP server at its address (`agent_runtimes.addresses.mcp`): one tool
     # per operation of its openapi, contributed to Reactor's MCP server.
     "reactor_mcp_server>=1.3.9",

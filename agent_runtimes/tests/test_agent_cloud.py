@@ -276,7 +276,7 @@ def test_attaching_launches_nothing_and_makes_the_agent_the_chosen_one(
     finally:
         back.relay.stop()
 
-    with pytest.raises(CloudRefused, match="No agent runtime named runtime-0"):
+    with pytest.raises(CloudRefused, match="No agent named runtime-0"):
         launch.launch_cloud("crawler", runtime="runtime-0", can_ask=False)
 
 

@@ -445,12 +445,46 @@ def ls(
     token: Optional[str] = _API_KEY,
     iam_url: Optional[str] = _IAM_URL,
     runtimes_url: Optional[str] = _RUNTIMES_URL,
+    local: bool = typer.Option(
+        False,
+        "--local",
+        help="List the agents of a server on this machine (--host, --port) instead.",
+    ),
+    host: str = typer.Option(
+        "127.0.0.1",
+        "--host",
+        envvar="AGENT_RUNTIMES_HOST",
+        help="With --local: the server's host.",
+    ),
+    port: int = typer.Option(
+        8000,
+        "--port",
+        envvar="AGENT_RUNTIMES_PORT",
+        help="With --local: the server's port.",
+    ),
 ) -> None:
     """Your runtimes on Datalayer: phase, kind, agentspec, sessions.
 
     The phase is the Operator's (pending, starting, running, pausing, paused,
-    resuming, stopping), the sessions how many are on the runtime.
+    resuming, stopping), the sessions how many are on the runtime. With
+    ``--local``, the agents running on a server on this machine instead.
     """
+    if local:
+        from agent_runtimes.commands.list_agents import (
+            ListAgentsError,
+            OutputFormat,
+            list_agents_from_server,
+        )
+
+        try:
+            list_agents_from_server(
+                host=host,
+                port=port,
+                output=OutputFormat.json if as_json else OutputFormat.table,
+            )
+        except ListAgentsError as error:
+            _refuse(str(error))
+        return
     try:
         client = _make_client(token=token, iam_url=iam_url, runtimes_url=runtimes_url)
         answer = client.runtimes.list()

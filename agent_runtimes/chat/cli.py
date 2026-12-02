@@ -47,7 +47,7 @@ def _cleanup_subprocess() -> None:
 
 def _cleanup_subprocess_with_spinner(app: bool = False) -> None:
     """Stop the local runtime, saying where and what it is while it stops
-    and once it has: a local agent runtime, or a local app runtime.
+    and once it has: a local agent, or a local app.
     """
     from agent_runtimes.agent.launch import stopped_said, stopping_said
 
@@ -525,9 +525,9 @@ def _format_startup_info(
 
     if where:
         # On Datalayer: the runtime, and the relay on this machine reaching it.
-        add_row("Agent Runtime", f"{where}  {GRAY}(via http://{host}:{port}){RESET}")
+        add_row("Agent", f"{where}  {GRAY}(via http://{host}:{port}){RESET}")
     else:
-        add_row("Agent Runtime", f"http://{host}:{port}")
+        add_row("Agent", f"http://{host}:{port}")
 
     if info:
         agent_info = info.get("agent", {})
@@ -1028,7 +1028,7 @@ def _launch_on_datalayer(
     """A cloud runtime for the agent, or None to run it on this machine instead.
 
     What Datalayer offers is read through the SDK and shown first — the
-    credits left and the agent runtimes already running — then a running
+    credits left and the agents already running — then a running
     one is attached to (``runtime``, or chosen) or a new one is launched in
     an environment picked from the SDK's list, only those that can launch an
     agent selectable. No agentspec list: the runtime's agent is ``agent_id``
@@ -1194,7 +1194,7 @@ def run_prompts(
     minutes : int or None
         How long to reserve a new cloud runtime for (``--minutes``).
     keep : bool
-        Leave the cloud runtime running at the end (``--keep``).
+        Leave the cloud agent running at the end (``--keep``).
     port : int
         The local server's port, 0 for any free one.
     codemode : bool
@@ -1288,7 +1288,7 @@ def run_prompts(
             )
             _subprocess_ref = process
             if not _wait_for_server("127.0.0.1", actual_port, timeout=60.0):
-                _say(f"The agent runtime for {agent_id} did not start on this machine.")
+                _say(f"The agent {agent_id} did not start on this machine.")
                 return 1
             server_url = f"http://127.0.0.1:{actual_port}"
             agent_name = DEFAULT_RUNTIME_AGENT_NAME
@@ -1427,13 +1427,13 @@ def main_callback(
     keep: bool = typer.Option(
         False,
         "--keep",
-        help="Leave the cloud runtime running when the session ends (with --cloud).",
+        help="Leave the cloud agent running when the session ends (with --cloud).",
     ),
     without_mcp_servers: bool = typer.Option(
         False,
         "--without-mcp-servers",
         help=(
-            "Configure the cloud runtime's agent with none of its MCP servers: "
+            "Configure the cloud agent with none of its MCP servers: "
             "their secrets are not asked for (with --cloud and --prompt)."
         ),
     ),
@@ -1450,7 +1450,7 @@ def main_callback(
         "--runtime",
         "-r",
         help=(
-            "Attach to an agent runtime already running on Datalayer, by its name "
+            "Attach to an agent already running on Datalayer, by its name "
             "(implies --cloud; nothing is launched). With --agentspec-id, its agent "
             "is made that agentspec's."
         ),
@@ -1523,7 +1523,7 @@ def main_callback(
 
         agent -a crawler             # On Datalayer: a cloud runtime, billed by the second
 
-        agent --runtime <name>       # Back to an agent runtime running on Datalayer
+        agent --runtime <name>       # Back to an agent running on Datalayer
 
         agent -a chat-agent --prompt "/models" --prompt "Hello"
 
@@ -1807,7 +1807,7 @@ def main_callback(
                     with Live(
                         Spinner(
                             "dots",
-                            text="[bold cyan]Starting agent runtime...[/bold cyan]",
+                            text="[bold cyan]Starting agent...[/bold cyan]",
                             style="cyan",
                         ),
                         console=console,
@@ -1827,7 +1827,7 @@ def main_callback(
                         live.update(
                             Spinner(
                                 "dots",
-                                text=f"[bold cyan]Waiting for agent runtime '{agent_id}' on port {actual_port}...[/bold cyan]",
+                                text=f"[bold cyan]Waiting for agent '{agent_id}' on port {actual_port}...[/bold cyan]",
                                 style="cyan",
                             )
                         )
@@ -1856,7 +1856,7 @@ def main_callback(
                         live.update(
                             Spinner(
                                 "dots",
-                                text="[bold green]Agent runtime ready![/bold green]",
+                                text="[bold green]Agent ready![/bold green]",
                                 style="green",
                             )
                         )

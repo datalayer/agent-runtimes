@@ -4,7 +4,7 @@
 """
 MCP servers config command for the Agent Runtimes CLI.
 
-This module provides the mcp-servers-config command that displays MCP servers
+This module provides `agent mcp-servers config`, which displays MCP servers
 configured in the user's ~/.datalayer/mcp.json file. It can be used directly
 by other libraries or through the CLI.
 
@@ -100,7 +100,7 @@ def list_mcp_servers_config(
     """
     List MCP servers from the user's config file.
 
-    This is the core logic of the mcp-servers-config command, usable by other libraries.
+    This is the core logic of `agent mcp-servers config`, usable by other libraries.
 
     Args:
         output: Output format (table or json). Controls how results are printed.

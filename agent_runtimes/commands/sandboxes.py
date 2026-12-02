@@ -124,6 +124,11 @@ providers_app = typer.Typer(
 )
 app.add_typer(providers_app)
 
+# `sandboxes exec`: a file or a notebook run on a sandbox (`commands.exec`).
+from agent_runtimes.commands.exec import main as _exec_main  # noqa: E402
+
+app.command("exec")(_exec_main)
+
 
 @providers_app.callback()
 def providers_callback(ctx: typer.Context) -> None:

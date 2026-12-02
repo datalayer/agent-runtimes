@@ -1402,7 +1402,7 @@ def apps_run(
         help="How long to reserve the cloud runtime (with --cloud).",
     ),
     keep: bool = typer.Option(
-        False, "--keep", help="Leave the cloud runtime running when the session ends."
+        False, "--keep", help="Leave the cloud agent running when the session ends."
     ),
     ask: str = typer.Option(
         None, "--ask", help="Ask one question, print the answer and stop."

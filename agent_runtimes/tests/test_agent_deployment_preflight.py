@@ -138,7 +138,7 @@ def test_a_refusal_is_a_sentence_not_the_raw_answer() -> None:
 
 
 class Launch:
-    said = "cloud app runtime"
+    said = "cloud app"
     runtime_name = "01m77xgtbjr5t8q8647ehnpeh4"
     attached = False
 
@@ -167,7 +167,7 @@ def test_a_runtime_the_application_never_ran_on_is_stopped_without_asking(
     command.stop_or_finish(launch, started=False, say=said.append)
     assert launch.stopped == 1 and finished == []
     assert said == [
-        "Stopped cloud app runtime 01m77xgtbjr5t8q8647ehnpeh4: the agent never ran on it."
+        "Stopped cloud app 01m77xgtbjr5t8q8647ehnpeh4: the agent never ran on it."
     ]
     # One the agent ran on, one asked to be kept, one that was running before: finished as usual, asked.
     for facts in ({"started": True}, {"started": False, "keep": True}):

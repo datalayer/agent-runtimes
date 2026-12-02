@@ -296,7 +296,7 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     client = FakeClient()
     finish_cloud(_launched(client), can_ask=False, say=said.append)
     assert client.stopped == ["runtime-1"]
-    assert said[-1] == "Stopped cloud agent runtime runtime-1."
+    assert said[-1] == "Stopped cloud agent runtime-1."
 
     client = FakeClient()
     finish_cloud(_launched(client), keep=True, say=said.append)
@@ -316,7 +316,7 @@ def test_the_end_of_a_session_stops_the_runtime_unless_it_is_kept() -> None:
     finish_cloud(
         _launched(client), can_ask=True, ask=lambda q, d: True, say=said.append
     )
-    assert said[-1].startswith("Could not stop cloud agent runtime runtime-1")
+    assert said[-1].startswith("Could not stop cloud agent runtime-1")
 
 
 def test_an_application_is_configured_on_the_runtime_or_refused_in_sentences(
@@ -493,16 +493,14 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
         for cloud in (True, False)
         for app in (False, True)
     ] == [
-        "cloud agent runtime",
-        "cloud app runtime",
-        "local agent runtime",
-        "local app runtime",
+        "cloud agent",
+        "cloud app",
+        "local agent",
+        "local app",
     ]
-    assert stopping_said(cloud=False, app=True) == "Stopping local app runtime…"
-    assert stopped_said(cloud=False, app=False) == "Stopped local agent runtime."
-    assert stopped_said(cloud=True, app=True, name="r-1") == (
-        "Stopped cloud app runtime r-1."
-    )
+    assert stopping_said(cloud=False, app=True) == "Stopping local app…"
+    assert stopped_said(cloud=False, app=False) == "Stopped local agent."
+    assert stopped_said(cloud=True, app=True, name="r-1") == "Stopped cloud app r-1."
 
     # Asked before a cloud runtime is stopped: an agent's, billed.
     asked: List[str] = []
@@ -513,10 +511,8 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
 
     said: List[str] = []
     finish_cloud(_launched(FakeClient()), can_ask=True, ask=ask, say=said.append)
-    assert asked == [
-        "Stop the cloud agent runtime runtime-1? It is billed until you do."
-    ]
-    assert said == ["Stopped cloud agent runtime runtime-1."]
+    assert asked == ["Stop the cloud agent runtime-1? It is billed until you do."]
+    assert said == ["Stopped cloud agent runtime-1."]
     # An agent's, unmetered: billed until its reservation ends.
     launch = _launched(FakeClient())
     launch.app, launch.unmetered = True, True
@@ -524,12 +520,12 @@ def test_a_stop_says_where_and_what_it_stops() -> None:
     said.clear()
     finish_cloud(launch, can_ask=True, ask=ask, say=said.append)
     assert asked == [
-        "Stop the cloud app runtime runtime-1? It is billed and runs until its reservation ends."
+        "Stop the cloud app runtime-1? It is billed and runs until its reservation ends."
     ]
-    assert said == ["Stopped cloud app runtime runtime-1."]
+    assert said == ["Stopped cloud app runtime-1."]
     # Kept, and given back after a pause: the same words.
     kept: List[str] = []
     finish_cloud(launch, keep=True, say=kept.append)
     assert kept[0].startswith(
-        "The cloud app runtime runtime-1 keeps running until its reservation ends."
+        "The cloud app runtime-1 keeps running until its reservation ends."
     )

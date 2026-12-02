@@ -4,7 +4,7 @@
 """
 List agents command for the Agent Runtimes CLI.
 
-This module provides the list-agents command that queries running agents
+This module provides `agent runtimes ls --local`, which queries running agents
 from an agent-runtimes server. It can be used directly by other libraries
 or through the CLI.
 
@@ -43,7 +43,7 @@ class OutputFormat(str, Enum):
 
 
 class ListAgentsError(Exception):
-    """Error raised during list-agents command execution."""
+    """Error raised while listing a server's agents."""
 
     pass
 
@@ -56,7 +56,7 @@ def list_agents_from_server(
     """
     Query running agents from an agent-runtimes server.
 
-    This is the core logic of the list-agents command, usable by other libraries.
+    This is the core logic of `agent runtimes ls --local`, usable by other libraries.
 
     Args:
         host: Server host to query

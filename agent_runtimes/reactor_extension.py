@@ -45,7 +45,7 @@ manifest = PluginManifest(
 #: Named rather than imported: a group is loaded when the CLI starts, and one
 #: that cannot load — a missing optional dependency, a broken provider — must
 #: cost the host a warning, not the whole command line. A group under a name
-#: the host has already (`mcp`, `agent-works`) joins it, the host's own commands
+#: the host has already (`mcp`, `works`) joins it, the host's own commands
 #: kept. `commands.agents` is not a group: it is the `agents` program.
 COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.agent_nodes",
@@ -59,6 +59,7 @@ COMMAND_GROUPS: tuple[str, ...] = (
     "agent_runtimes.commands.executions",
     "agent_runtimes.commands.kagent",
     "agent_runtimes.commands.mcp",
+    "agent_runtimes.commands.mcp_servers",
     "agent_runtimes.commands.memory",
     "agent_runtimes.commands.plugins",
     "agent_runtimes.commands.pools",

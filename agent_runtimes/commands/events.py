@@ -90,7 +90,7 @@ def _print_events(events: list[dict[str, Any]]) -> None:
 @app.command(name="ls")
 def events_list(
     agent_id: Optional[str] = typer.Option(
-        None, "--agent-id", help="Filter events by agent runtime ID."
+        None, "--agent-id", help="Filter events by agent ID."
     ),
     kind: Optional[str] = typer.Option(None, "--kind", help="Filter events by kind."),
     token: Optional[str] = typer.Option(
@@ -128,7 +128,7 @@ def events_list(
 def events_get(
     event_id: str = typer.Argument(..., help="ID of the event to retrieve."),
     agent_id: Optional[str] = typer.Option(
-        None, "--agent-id", help="Agent runtime ID owning the event (recommended)."
+        None, "--agent-id", help="Agent ID owning the event (recommended)."
     ),
     token: Optional[str] = typer.Option(
         None, "--api-key", help="API key (Bearer token for API requests)."
@@ -160,7 +160,7 @@ def events_get(
 
 @app.command(name="create")
 def events_create(
-    agent_id: str = typer.Argument(..., help="Agent runtime ID."),
+    agent_id: str = typer.Argument(..., help="Agent ID."),
     title: str = typer.Argument(..., help="Event title."),
     kind: str = typer.Option("generic", "--kind", help="Event kind."),
     status: str = typer.Option("pending", "--status", help="Event status."),
@@ -191,7 +191,7 @@ def events_create(
 def events_delete(
     event_id: str = typer.Argument(..., help="ID of the event to delete."),
     agent_id: Optional[str] = typer.Option(
-        None, "--agent-id", help="Agent runtime ID owning the event (recommended)."
+        None, "--agent-id", help="Agent ID owning the event (recommended)."
     ),
     token: Optional[str] = typer.Option(
         None, "--api-key", help="API key (Bearer token for API requests)."
@@ -225,7 +225,7 @@ def events_delete(
 def events_mark_read(
     event_id: str = typer.Argument(..., help="ID of the event to mark as read."),
     agent_id: Optional[str] = typer.Option(
-        None, "--agent-id", help="Agent runtime ID owning the event (recommended)."
+        None, "--agent-id", help="Agent ID owning the event (recommended)."
     ),
     token: Optional[str] = typer.Option(
         None, "--api-key", help="API key (Bearer token for API requests)."
@@ -259,7 +259,7 @@ def events_mark_read(
 def events_mark_unread(
     event_id: str = typer.Argument(..., help="ID of the event to mark as unread."),
     agent_id: Optional[str] = typer.Option(
-        None, "--agent-id", help="Agent runtime ID owning the event (recommended)."
+        None, "--agent-id", help="Agent ID owning the event (recommended)."
     ),
     token: Optional[str] = typer.Option(
         None, "--api-key", help="API key (Bearer token for API requests)."

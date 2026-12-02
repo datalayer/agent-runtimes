@@ -71,7 +71,7 @@ $ agent
 
 Credits: 12,808.98 left.
 31 of your environments say nothing about agents and are not listed: --environment <name> to try one.
-Running agent runtimes: none.
+Running agents: none.
 Models: the runtime's own, through Datalayer — not this machine's keys; /models lists them once connected.
 
 ? In which environment? (only those that can launch an agent can be picked)
@@ -87,10 +87,10 @@ Launching chat-agent on Datalayer (ai-agents-env, 30 min, at most 1.44 credits)�
 
 - **Environments**: every environment that declares its capabilities is listed, with its description and its cost per minute. Only those with the `agent` capability (`ai-agents-env` today) can be picked; the others are greyed out with the reason. The default is the first that can launch an agent. Without anybody to ask, `ai-agents-env` is taken, or the only environment that can hold an agent; when several others could, `agent` asks you to name one with `--environment`. Your own environments declare no capabilities, so they are not listed, but you can still name one with `--environment`. Naming one that says it cannot hold an agent is refused.
 - **The agent**: the platform configures a runtime's agent only from an agentspec. Without `-a`, it is your default agentspec (`chat-agent` until you set another), and one grey line says so. `-a <agentspec>` picks another; your local API keys never filter it.
-- **Running runtimes**: if you already have an agent runtime running, `agent` offers to go back to it before launching a new one, so you do not pay twice. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
+- **Running agents**: if you already have an agent running, `agent` offers to go back to it before launching a new one, so you do not pay twice. `--runtime <name>` attaches without asking. If you also pass `-a`, the runtime's agent is reconfigured from that agentspec.
 - **Cost**: a minute costs the environment's burning rate. The reservation (`--minutes`, 30 by default) caps what the runtime can cost, and it is checked against the credits you have left before the launch.
 - **Unmetered**: with `DATALAYER_MAGIC_API_KEY` set in the environment (the platform's magic key, a secret), every runtime the client creates is sent it (`magic_api_key` on `POST /runtimes`), and the platform starts it unmetered: it consumes no credits and never expires. No minutes are asked and no credit is checked; `--minutes` is still validated and sent, and ignored. Unset, nothing is sent. The key is never printed or logged.
-- **At the end**: `agent` asks whether to stop the runtime, because it is billed until it is stopped or its reservation ends. `--keep` leaves it running, and `agent` prints how to reconnect (`agent connect <url>`, which goes back to it as `agent --runtime <name>` does) and how to stop it (`agent runtimes terminate <name>`). A one-shot query (`agent -a crawler "…"`) stops the runtime it launched once the query is answered. A runtime you attached to without a terminal is left as it was found. Every such line says where it runs and what it is: `Stop the cloud agent runtime <name>? It is billed until you do.`, then `Stopped cloud agent runtime <name>.`; `cloud app runtime` when `agent` runs an agent; an unmetered runtime is said not billed. A runtime on this machine says `Stopped local agent runtime.`, or `Stopped local app runtime.` for an agent.
+- **At the end**: `agent` asks whether to stop the agent, because its runtime is billed until it is stopped or its reservation ends. `--keep` leaves it running, and `agent` prints how to reconnect (`agent connect <url>`, which goes back to it as `agent --runtime <name>` does) and how to stop it (`agent runtimes terminate <name>`). A one-shot query (`agent -a crawler "…"`) stops the agent it launched once the query is answered. An agent you attached to without a terminal is left as it was found. Every such line says where it runs and what it is: `Stop the cloud agent <name>? It is billed until you do.`, then `Stopped cloud agent <name>.`; `cloud app` when it runs an app (`agent specs run --cloud`, a deployment); an unmetered runtime is said not billed. An agent on this machine says `Stopped local agent.`, or `Stopped local app.` for an app.
 
 Each refusal is one sentence, and nothing is launched: not signed in, no credits (or not enough for the reservation), an environment that cannot hold an agent, a runtime that is not running, the launch refused by the platform, or an agentspec the runtime's library does not have.
 
@@ -99,7 +99,7 @@ agent                                  # on Datalayer: your default agentspec, a
 agent --local                          # on this machine: the agentspec picked among those your keys allow
 agent -a crawler                       # on Datalayer, a new runtime for the crawler agent
 agent -a crawler -m 15 --keep          # reserved for 15 minutes, left running at the end
-agent --runtime 01k…                   # back to a running agent runtime
+agent --runtime 01k…                   # back to a running agent
 agent -a crawler "Summarize the news"  # one query, then the runtime is stopped
 ```
 
@@ -156,8 +156,8 @@ agent --local -a chat-agent --no-codemode \
 The terminal reaches a cloud runtime through a relay on your machine that adds your Datalayer token to every request. Every slash command reads the session's one server address, so on Datalayer `/models`, `/skills`, `/tools`, `/mcp`, `/status`, `/context` and the others query and act on the **cloud runtime**, exactly as they do on a local one:
 
 - `/models` lists the models the cloud runtime offers its agent, under `Models on RUNTIME on Datalayer`: those of the agentspec's `model` and `model_additionals` that ai-inference serves, under **Cloud**, and Jev under **Decisions**, and below the title who decided — on Datalayer, `ai-inference at … serves …`, the list the runtime asked datalayer-ai-inference for when it was assigned to you. `/models <id>` switches the runtime's agent to a model only if the runtime offers it to this agent and can use it. The switch recreates the agent the session talks to from its agentspec, on that model — its `model_additionals` stay its models, so it can be switched back. Otherwise the switch is refused in a sentence, with what ai-inference serves (`RUNTIME on Datalayer does not offer … to this agent: nothing was switched. ai-inference at … serves ….`), and the sandbox never moves to this machine. Asked directly (`POST /api/v1/runtime-agents/configure-from-spec`), the runtime refuses a model ai-inference does not serve before it touches the agent in place.
-- `/skills`, `/tools` and `/mcp` list and change the skills, tools and MCP servers of the cloud runtime's agent.
-- `/status` shows `Agent Runtime  RUNTIME on Datalayer (ENVIRONMENT)` and the relay it goes through.
+- `/skills`, `/tools` and `/mcp` list and change the skills, tools and MCP servers of the cloud agent.
+- `/status` shows `Agent  RUNTIME on Datalayer (ENVIRONMENT)` and the relay it goes through.
 - `/suggestions` lists the agentspec's suggestions, each as its summary and the text it sends, and asks which one to send.
 - `/notebook` and `/document` open the agent's notebook and document pages in your browser, served by the cloud runtime through the relay (`http://127.0.0.1:<port>/static/agent-notebook.html?agentId=default&jupyterBaseUrl=…&jupyterToken=…`). The relay adds your Datalayer token to every request the page makes, so your token is not in the URL; the page works while `agent` runs. The page runs its code on the runtime's Jupyter server, at the runtime's address on Datalayer, with the runtime's own Jupyter token, as the Datalayer UI does. That token is in the URL, and so in your browser history, until the runtime stops. The same holds after `agent --runtime <name>` and `agent connect <url>`.
 
@@ -941,10 +941,10 @@ agent-runtimes chat --eggs
 | `--cloud` | | on | Run the agent on Datalayer, in a new or running cloud runtime: what `agent` does unless `--local` |
 | `--continue` | `-c` | | Go on with your most recent session that is not ended, without asking |
 | `--resume` | | | Go on with the session of the uid given, where it lives; alone, pick one (`agent sessions`) |
-| `--runtime` | `-r` | | Attach to an agent runtime running on Datalayer, by name (implies `--cloud`) |
+| `--runtime` | `-r` | | Attach to an agent running on Datalayer, by name (implies `--cloud`) |
 | `--environment` | `-e` | first agent-capable | Environment of a new cloud runtime, without asking |
 | `--minutes` | `-m` | `30` | How long to reserve a new cloud runtime for |
-| `--keep` | | off | Leave the cloud runtime running when the session ends |
+| `--keep` | | off | Leave the cloud agent running when the session ends |
 | `--prompt` | `-q` | | Run this line (a slash command or a message) without interaction, then stop; repeatable, see [Run without interaction](#run-without-interaction) |
 | `--version` | `-v` | | Show version info |
 
@@ -1048,25 +1048,25 @@ The CLI includes server/control commands plus runtime-management command groups.
 | Command | Description |
 |---------|-------------|
 | `serve` | Serve an agent: `local:<spec>` (or `local:`, no agent) on this machine, `cloud:<spec>` or a spec alone on Datalayer, nothing at all your default agentspec on Datalayer (see [`serve` Command](#serve-command)) |
-| `list-agents` | Query running agents from a server |
-| `list-specs` | List available agent specs from the library |
-| `mcp-servers-catalog` | Display MCP servers from the catalog |
-| `mcp-servers-config` | Display MCP servers from the user's config |
-| `start-mcp-servers` | Start MCP servers for a running agent |
-| `stop-mcp-servers` | Stop MCP servers for a running agent |
+| `runtimes ls --local` | Query running agents from a server on this machine |
+| `specs ls` | List the agent specs of the catalogue |
+| `mcp-servers catalog` | Display MCP servers from the catalog |
+| `mcp-servers config` | Display MCP servers from the user's config |
+| `mcp-servers start` | Start MCP servers for a running agent |
+| `mcp-servers stop` | Stop MCP servers for a running agent |
 | `mcp` | Talk to the Datalayer MCP gateway, or any MCP server: `toolsets`, `tools`, `describe`, `call`, `run` (see below) |
 | `apps` | Agents: `init`, `build`, `eject`, `validate`, `run`, `deploy`, `pull`, `push`, `threads`, `feedback` (see above) |
 | `scenes` | Scenes: `ls` the catalogue, `rehearse` a scene (see above) |
 | `specs` | Agent specs: `ls` the catalogue, the enabled first, `search` it for every word given, or show and set your `default` (see above) |
 | `runtimes` | Agent runtimes: `ls`, `create`, `get`, `update`, `terminate` (`delete`), `inspect`, `health` |
-| `agent-nodes` | Agent Node commands |
+| `nodes` | Agent Node commands |
 | `benchmarks` | Benchmarking commands |
 | `sessions` | Alone, the picker of `agents`: your sessions on this machine and on Datalayer, or a new one. A session's verbs, each by its address: `ls`, `show`, `new`, `rename`, `delete`, `fork`, `export`, `import`; `--server` for a runtime to act on directly. See [`agent sessions`](../sessions/cli.mdx) |
 | `checkpoints` | Runtime checkpoint commands. Checkpoints are switched off on Datalayer: an agent is paused and resumed through its session (`sessions pause`, `sessions resume`) |
 | `console` | Runtime console commands |
 | `envs` | Environment management commands |
 | `evals` | Benchmarks: `evals run <spec\|evalset_id> --agent-spec-ids … [--models …] [--budget …]` imports, validates, launches and follows a benchmark on the platform — a line per change, a heartbeat while nothing changes, and a launch still `queued` with no task after 3 minutes is given up on naming the executor rather than waited on for an hour; `evals launches ls\|get\|cancel`, `evals subjects`, and the evalset, experiment, run and report commands |
-| `exec` | Execute Python files or notebooks on a runtime |
+| `sandboxes exec` | Execute Python files or notebooks on a sandbox |
 | `pools` | Runtime pool administration commands |
 | `sandboxes` | Code sandboxes: `providers`, `environments`, `ls`, `get`, `create`, `update`, `rm` (see below) |
 | `sandbox-snapshots` | Runtime snapshot commands |
@@ -1488,12 +1488,12 @@ agent-runtimes serve local: -h 0.0.0.0 -p 8000 -w 4 -l warning
 
 ---
 
-## `list-agents` Command
+## `runtimes ls --local` Command
 
 Query running agents from an agent-runtimes server.
 
 ```bash
-agent-runtimes list-agents [OPTIONS]
+agent-runtimes runtimes ls --local [OPTIONS]
 ```
 
 ### Options
@@ -1508,19 +1508,19 @@ agent-runtimes list-agents [OPTIONS]
 
 ```bash
 # List agents on default server (localhost:8000)
-agent-runtimes list-agents
+agent-runtimes runtimes ls --local
 
 # List agents on a specific server
-agent-runtimes list-agents --host 0.0.0.0 --port 8080
+agent-runtimes runtimes ls --local --host 0.0.0.0 --port 8080
 
 # Output as JSON
-agent-runtimes list-agents --output json
+agent-runtimes runtimes ls --local --json
 
 # Using short options
-agent-runtimes list-agents -h 0.0.0.0 -p 8080 -o json
+agent-runtimes runtimes ls --local -h 0.0.0.0 -p 8080 -o json
 
 # Using environment variables
-AGENT_RUNTIMES_HOST=0.0.0.0 AGENT_RUNTIMES_PORT=8080 agent-runtimes list-agents
+AGENT_RUNTIMES_HOST=0.0.0.0 AGENT_RUNTIMES_PORT=8080 agent-runtimes runtimes ls --local
 ```
 
 ### Output Formats
@@ -1591,12 +1591,12 @@ except ListAgentsError as e:
 
 ---
 
-## `list-specs` Command
+## `specs ls` Command
 
 List available agent specs from the library. Agent specs are predefined agent configurations that `agent-runtimes serve local:<spec>` starts the server with.
 
 ```bash
-agent-runtimes list-specs [OPTIONS]
+agent-runtimes specs ls [OPTIONS]
 ```
 
 ### Options
@@ -1609,13 +1609,13 @@ agent-runtimes list-specs [OPTIONS]
 
 ```bash
 # List available agent specs
-agent-runtimes list-specs
+agent-runtimes specs ls
 
 # Output as JSON
-agent-runtimes list-specs --output json
+agent-runtimes specs ls --json
 
 # Using short option
-agent-runtimes list-specs -o json
+agent-runtimes specs ls -o json
 ```
 
 ### Output Formats
@@ -1679,12 +1679,12 @@ list_agentspecs(output=OutputFormat.table)
 
 ---
 
-## `mcp-servers-catalog` Command
+## `mcp-servers catalog` Command
 
 List MCP servers from the catalog. These are predefined MCP server configurations that can be used with `--mcp-servers` when starting the server.
 
 ```bash
-agent-runtimes mcp-servers-catalog [OPTIONS]
+agent-runtimes mcp-servers catalog [OPTIONS]
 ```
 
 ### Options
@@ -1697,13 +1697,13 @@ agent-runtimes mcp-servers-catalog [OPTIONS]
 
 ```bash
 # List catalog MCP servers
-agent-runtimes mcp-servers-catalog
+agent-runtimes mcp-servers catalog
 
 # Output as JSON
-agent-runtimes mcp-servers-catalog --output json
+agent-runtimes mcp-servers catalog --output json
 
 # Using short option
-agent-runtimes mcp-servers-catalog -o json
+agent-runtimes mcp-servers catalog -o json
 ```
 
 ### Output Formats
@@ -1777,12 +1777,12 @@ list_mcp_servers_catalog(output=OutputFormat.table)
 
 ---
 
-## `mcp-servers-config` Command
+## `mcp-servers config` Command
 
 List MCP servers from the user's config file. These are custom MCP server configurations defined in `~/.datalayer/mcp.json`.
 
 ```bash
-agent-runtimes mcp-servers-config [OPTIONS]
+agent-runtimes mcp-servers config [OPTIONS]
 ```
 
 ### Options
@@ -1795,13 +1795,13 @@ agent-runtimes mcp-servers-config [OPTIONS]
 
 ```bash
 # List config MCP servers
-agent-runtimes mcp-servers-config
+agent-runtimes mcp-servers config
 
 # Output as JSON
-agent-runtimes mcp-servers-config --output json
+agent-runtimes mcp-servers config --output json
 
 # Using short option
-agent-runtimes mcp-servers-config -o json
+agent-runtimes mcp-servers config -o json
 ```
 
 ### Config File Format
@@ -1888,12 +1888,12 @@ list_mcp_servers_config(output=OutputFormat.table)
 
 ---
 
-## `start-mcp-servers` Command
+## `mcp-servers start` Command
 
 Start MCP servers for running agents. This command starts the catalog MCP servers configured for the specified agent, or for all running agents if no agent ID is provided.
 
 ```bash
-agent-runtimes start-mcp-servers [OPTIONS]
+agent-runtimes mcp-servers start [OPTIONS]
 ```
 
 ### Options
@@ -1909,25 +1909,25 @@ agent-runtimes start-mcp-servers [OPTIONS]
 
 ```bash
 # Start MCP servers for all running agents
-agent-runtimes start-mcp-servers
+agent-runtimes mcp-servers start
 
 # Start MCP servers for a specific agent
-agent-runtimes start-mcp-servers --agent-id my-agent
+agent-runtimes mcp-servers start --agent-id my-agent
 
 # Start with environment variables (e.g., API keys)
-agent-runtimes start-mcp-servers --agent-id my-agent \
+agent-runtimes mcp-servers start --agent-id my-agent \
     --env-vars "TAVILY_API_KEY:xxx;GITHUB_TOKEN:yyy"
 
 # Start MCP servers for all agents with environment variables
-agent-runtimes start-mcp-servers \
+agent-runtimes mcp-servers start \
     --env-vars "TAVILY_API_KEY:xxx;GITHUB_TOKEN:yyy"
 
 # Connect to a different server
-agent-runtimes start-mcp-servers --agent-id my-agent \
+agent-runtimes mcp-servers start --agent-id my-agent \
     --host 0.0.0.0 --port 8080
 
 # Using short options
-agent-runtimes start-mcp-servers -a my-agent -e "TAVILY_API_KEY:xxx"
+agent-runtimes mcp-servers start -a my-agent -e "TAVILY_API_KEY:xxx"
 ```
 
 ### Output
@@ -2012,12 +2012,12 @@ except AgentMcpServersError as e:
 
 ---
 
-## `stop-mcp-servers` Command
+## `mcp-servers stop` Command
 
 Stop MCP servers for running agents. This command stops the catalog MCP servers configured for the specified agent, or for all running agents if no agent ID is provided.
 
 ```bash
-agent-runtimes stop-mcp-servers [OPTIONS]
+agent-runtimes mcp-servers stop [OPTIONS]
 ```
 
 ### Options
@@ -2032,17 +2032,17 @@ agent-runtimes stop-mcp-servers [OPTIONS]
 
 ```bash
 # Stop MCP servers for all running agents
-agent-runtimes stop-mcp-servers
+agent-runtimes mcp-servers stop
 
 # Stop MCP servers for a specific agent
-agent-runtimes stop-mcp-servers --agent-id my-agent
+agent-runtimes mcp-servers stop --agent-id my-agent
 
 # Connect to a different server
-agent-runtimes stop-mcp-servers --agent-id my-agent \
+agent-runtimes mcp-servers stop --agent-id my-agent \
     --host 0.0.0.0 --port 8080
 
 # Using short options
-agent-runtimes stop-mcp-servers -a my-agent -h 0.0.0.0 -p 8080
+agent-runtimes mcp-servers stop -a my-agent -h 0.0.0.0 -p 8080
 ```
 
 ### Output

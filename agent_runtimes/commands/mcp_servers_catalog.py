@@ -4,7 +4,7 @@
 """
 MCP servers catalog command for the Agent Runtimes CLI.
 
-This module provides the mcp-servers-catalog command that displays the catalog
+This module provides `agent mcp-servers catalog`, which displays the catalog
 of available MCP servers. It can be used directly by other libraries or through
 the CLI.
 
@@ -87,7 +87,7 @@ def list_mcp_servers_catalog(
     """
     List MCP servers from the catalog with availability status.
 
-    This is the core logic of the mcp-servers-catalog command, usable by other libraries.
+    This is the core logic of `agent mcp-servers catalog`, usable by other libraries.
 
     Args:
         output: Output format (table or json). Controls how results are printed.

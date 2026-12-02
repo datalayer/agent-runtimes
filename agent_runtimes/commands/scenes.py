@@ -502,7 +502,7 @@ def scenes_rehearse(
     keep: bool = typer.Option(
         False,
         "--keep",
-        help="Leave the cloud runtimes running when the rehearsal ends.",
+        help="Leave the cloud agents running when the rehearsal ends.",
     ),
     as_json: bool = typer.Option(False, "--json", help="Print the verdict as JSON."),
     transcript: Path = typer.Option(
