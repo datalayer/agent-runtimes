@@ -17,7 +17,7 @@
  */
 
 import { z } from 'zod';
-import { sessionsPathOf } from '../sessions';
+import { sessionsPathOf } from '../addresses';
 
 import { AgUiFrames, type AgUiEvent } from '../agui';
 import type { SemanticEvent } from '../semantic';
