@@ -267,7 +267,7 @@ REPORT_CHALLENGE_BATTLE_0_0_1 = BattleSpec.model_validate(
         "id": "report-challenge",
         "version": "0.0.1",
         "name": "The month-end report challenge",
-        "description": "Two Month-end Close agents draft last month's summary from the same Odoo books, three minutes each. A Guard scores each draft for completeness and grounding; the higher measure wins.",
+        "description": "Two Month-end Closers draft last month's summary from the same Odoo books, three minutes each. A Guard scores each draft for completeness and grounding; the higher measure wins.",
         "variant": "challenge",
         "goal": "Write last month's month-end summary: where the close stands, what is to book, what is still open, every figure read from the books.",
         "clock_seconds": 180,

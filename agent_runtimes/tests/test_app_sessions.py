@@ -1292,7 +1292,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
     assert local.post(
         f"{S('report-from-a-file')}/{uid('session-0007')}/messages", json={"text": "hm"}
     ).json()["detail"] == (
-        "Report from a File is waiting for an answer: Which file? (a file: .csv)"
+        "File Reporter is waiting for an answer: Which file? (a file: .csv)"
     )
     [ref] = uploaded(local, "report-from-a-file", uid("session-0007"), [file])
     # Attached to a run, it answers nothing: the question is pressed.
@@ -1354,7 +1354,7 @@ def test_report_from_a_file_takes_its_file_from_the_page(
     )
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
-        "a.pdf is not a kind of file Report from a File's page asks for: it asks for .csv.",
+        "a.pdf is not a kind of file File Reporter's page asks for: it asks for .csv.",
     )
 
 

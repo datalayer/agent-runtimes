@@ -5,11 +5,11 @@
 
 /**
  * The Sales side of the team `sales-and-accounting`: `@a2a-js/sdk`'s client
- * asking Accounting over A2A, against a faked endpoint.
+ * asking Bookkeeper over A2A, against a faked endpoint.
  *
  * The endpoint answers with what the runtime serves: the agent card is
  * `fixtures/accounting-agent-card.json` and the stream
- * `fixtures/accounting-stream.sse`, both recorded from Accounting served with
+ * `fixtures/accounting-stream.sse`, both recorded from Bookkeeper served with
  * fasta2a in process (`agent_runtimes/tests/test_apps_a2a.py`, which also
  * fails when the card drifts from the fixture).
  */
@@ -37,7 +37,7 @@ const KEY = 'a-key-granted-to-the-route';
 const REPORT = 'Open invoices: INV/2026/0007, 1,200.00 EUR due.';
 const CARD = readFileSync(join(FIXTURES, 'accounting-agent-card.json'), 'utf8');
 const STREAM = readFileSync(join(FIXTURES, 'accounting-stream.sse'), 'utf8');
-/** Accounting's answer to a request that accepts a notebook: the text, and the notebook. */
+/** Bookkeeper's answer to a request that accepts a notebook: the text, and the notebook. */
 const NOTEBOOK_STREAM = readFileSync(
   join(FIXTURES, 'accounting-notebook-stream.sse'),
   'utf8',
@@ -46,7 +46,7 @@ const ACCEPT = [NOTEBOOK_MEDIA_TYPE, 'text/markdown'];
 
 type Seen = { url: string; method: string; headers: Headers; body?: any };
 
-/** Accounting, as the runtime serves it, and what it was sent. */
+/** Bookkeeper, as the runtime serves it, and what it was sent. */
 function accounting(options: { refuse?: number; stream?: string } = {}): {
   fetch: typeof globalThis.fetch;
   seen: Seen[];
@@ -84,11 +84,11 @@ function accounting(options: { refuse?: number; stream?: string } = {}): {
   return { fetch, seen };
 }
 
-describe('Sales asks Accounting over A2A', () => {
+describe('Sales asks Bookkeeper over A2A', () => {
   it('reads the card: one skill, text in and out, a key asked for', async () => {
     const { fetch, seen } = accounting();
     const peer = await connectA2APeer({ url: `${URL}/`, key: KEY, fetch });
-    expect(peer.card.name).toBe('Accounting');
+    expect(peer.card.name).toBe('Bookkeeper');
     // Its face rides the face extension; its name stays plain.
     expect(peer.face).toEqual({ emoji: '🧾' });
     expect(peer.skill.id).toBe('accounting');
@@ -99,7 +99,7 @@ describe('Sales asks Accounting over A2A', () => {
     expect(Object.keys(peer.card.securitySchemes)).toEqual(['datalayer']);
     expect(seen[0].headers.get('Authorization')).toBe(`Bearer ${KEY}`);
     const description = peerToolDescription(peer);
-    expect(description).toContain('Ask Accounting, over A2A');
+    expect(description).toContain('Ask Bookkeeper, over A2A');
     expect(description).toContain('Give the trial balance for last month.');
   });
 
@@ -189,7 +189,7 @@ describe('Sales asks Accounting over A2A', () => {
     const { fetch } = accounting({ stream: failed });
     const peer = await connectA2APeer({ url: URL, key: KEY, fetch });
     await expect(askA2APeer(peer, 'Open invoices?')).rejects.toThrow(
-      'Accounting failed: The odoo tools were refused.',
+      'Bookkeeper failed: The odoo tools were refused.',
     );
   });
 
@@ -202,12 +202,12 @@ describe('Sales asks Accounting over A2A', () => {
       { toolCallId: 'call-1', messages: [] },
     );
     expect(result).toEqual({
-      error: 'A request to Accounting says what it asks.',
+      error: 'A request to Bookkeeper says what it asks.',
     });
     expect(seen.filter(entry => entry.method === 'POST')).toEqual([]);
   });
 
-  it('reads on the card the formats Accounting gives besides words', async () => {
+  it('reads on the card the formats Bookkeeper gives besides words', async () => {
     const { fetch } = accounting();
     const peer = await connectA2APeer({ url: URL, key: KEY, fetch });
     expect(peer.skill.outputModes).toEqual([
@@ -353,16 +353,16 @@ describe('peerRefusalOf', () => {
   it("says a refusing route's sentence, not the client's HTTP error", () => {
     const thrown = new Error(
       'HTTP error establishing stream for SendStreamingMessage: 429 . Response: ' +
-        '{"detail":"You have asked Accounting 3 times today without an account: sign in to keep going, or come back tomorrow."}',
+        '{"detail":"You have asked Bookkeeper 3 times today without an account: sign in to keep going, or come back tomorrow."}',
     );
     expect(peerRefusalOf(thrown)).toBe(
-      'You have asked Accounting 3 times today without an account: sign in to keep going, or come back tomorrow.',
+      'You have asked Bookkeeper 3 times today without an account: sign in to keep going, or come back tomorrow.',
     );
   });
 
   it('keeps any other message as it came', () => {
-    expect(peerRefusalOf(new Error('Accounting failed: no books.'))).toBe(
-      'Accounting failed: no books.',
+    expect(peerRefusalOf(new Error('Bookkeeper failed: no books.'))).toBe(
+      'Bookkeeper failed: no books.',
     );
     expect(
       peerRefusalOf(new Error('HTTP error: 502 . Response: {not json}')),

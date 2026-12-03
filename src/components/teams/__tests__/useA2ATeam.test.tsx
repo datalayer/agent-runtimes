@@ -119,12 +119,12 @@ describe('a team of three', () => {
     const peers = [
       {
         app: AGENT_CATALOGUE['disaster-assessment'],
-        peer: peerNamed('Disaster Assessment'),
+        peer: peerNamed('Disaster Assessor'),
         connections: [EARTHDATA],
       },
       {
         app: AGENT_CATALOGUE['change-detection'],
-        peer: peerNamed('Change detection'),
+        peer: peerNamed('Change Detector'),
         connections: [EARTHDATA],
       },
     ];
@@ -150,7 +150,7 @@ describe('a team of three', () => {
       instructions.startsWith(ownPromptOf(AGENT_CATALOGUE['event-response'])),
     ).toBe(true);
     expect(instructions).toContain(
-      'ask Disaster Assessment with `ask_disaster_assessment`, Change detection with `ask_change_detection`',
+      'ask Disaster Assessor with `ask_disaster_assessment`, Change Detector with `ask_change_detection`',
     );
     // A team of two keeps the entry's instructions as they are.
     expect(
@@ -168,7 +168,7 @@ describe('a team of three', () => {
         peers: [
           {
             app: AGENT_CATALOGUE['disaster-assessment'],
-            peer: peerNamed('Disaster Assessment'),
+            peer: peerNamed('Disaster Assessor'),
           },
           { app: AGENT_CATALOGUE['change-detection'], peer: null },
         ],
@@ -187,12 +187,12 @@ describe('a team of three', () => {
     const peers = [
       {
         app: AGENT_CATALOGUE['disaster-assessment'],
-        peer: peerNamed('Disaster Assessment'),
+        peer: peerNamed('Disaster Assessor'),
         connections: [EARTHDATA],
       },
       {
         app: AGENT_CATALOGUE['change-detection'],
-        peer: peerNamed('Change detection'),
+        peer: peerNamed('Change Detector'),
         connections: [EARTHDATA],
         greeting: 'I compare before and after.',
       },
@@ -211,8 +211,8 @@ describe('a team of three', () => {
       saying: 'I compare before and after.',
       insist: true,
     });
-    const assessor = told.tools.get('Disaster Assessment');
-    const detector = told.tools.get('Change detection');
+    const assessor = told.tools.get('Disaster Assessor');
+    const detector = told.tools.get('Change Detector');
     expect(assessor && detector).toBeTruthy();
     act(() => {
       assessor?.({ phase: 'asked', request: 'Valencia, 29 October 2024?' });
@@ -366,7 +366,7 @@ describe('a button pressed on what a peer showed', () => {
       useA2ATeam({
         entry: AGENT_CATALOGUE['sales'],
         peerAgent: AGENT_CATALOGUE['accounting'],
-        peer: peerNamed('Accounting'),
+        peer: peerNamed('Bookkeeper'),
         inference: {} as never,
       }),
     );
@@ -381,17 +381,17 @@ describe('a button pressed on what a peer showed', () => {
     // Asked directly, the button's action beside its words.
     expect(told.asked).toEqual([
       {
-        peer: 'Accounting',
+        peer: 'Bookkeeper',
         request: 'Send the reminders',
         action: PRESSED.action,
       },
     ]);
-    const member = { id: AGENT_CATALOGUE['accounting'].id, name: 'Accounting' };
+    const member = { id: AGENT_CATALOGUE['accounting'].id, name: 'Bookkeeper' };
     expect(result.current.turns).toEqual([
       { role: 'user', text: 'Send the reminders', member },
       { role: 'assistant', text: told.answer, member },
     ]);
-    // In the entry's history: the person to Accounting, then Accounting.
+    // In the entry's history: the person to Bookkeeper, then Bookkeeper.
     expect(result.current.entryHistory).toMatchObject([
       {
         role: 'user',
@@ -430,7 +430,7 @@ describe('a button pressed on what a peer showed', () => {
     );
     await expect(
       result.current.pressAction(AGENT_CATALOGUE['accounting'].id, PRESSED),
-    ).rejects.toThrow('Accounting is not reached');
+    ).rejects.toThrow('Bookkeeper is not reached');
     expect(told.asked).toEqual([]);
     expect(result.current.turns).toEqual([]);
   });
@@ -467,7 +467,7 @@ describe('a button pressed on what a peer showed', () => {
           }),
           { headers: { 'content-type': 'application/json' } },
         ),
-      { tracer, asker: 'Sales', peer: 'Accounting', pressedBy: PERSON },
+      { tracer, asker: 'Sales', peer: 'Bookkeeper', pressedBy: PERSON },
     );
     const send = (text: string, metadata?: unknown) =>
       traced('http://peer/', {
@@ -488,13 +488,13 @@ describe('a button pressed on what a peer showed', () => {
     await flush();
     const lines = transcriptOfSpans(tracer.spans(), [
       { id: 'sales', name: 'Sales' },
-      { id: 'accounting', name: 'Accounting' },
+      { id: 'accounting', name: 'Bookkeeper' },
     ]).map(lineText);
     expect(lines).toEqual([
-      'Sales → Accounting: Which invoices are open?',
-      'Accounting: Two are open.',
-      'You → Accounting: Send the reminders',
-      'Accounting: It only reads: nothing sent.',
+      'Sales → Bookkeeper: Which invoices are open?',
+      'Bookkeeper: Two are open.',
+      'You → Bookkeeper: Send the reminders',
+      'Bookkeeper: It only reads: nothing sent.',
     ]);
   });
 });

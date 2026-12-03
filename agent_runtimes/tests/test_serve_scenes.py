@@ -100,5 +100,5 @@ def test_a_member_refused_is_said_not_raised(serve_scenes, monkeypatch, capsys) 
     monkeypatch.setattr(apps, "configure_on", refuse)
     assert serve_scenes.serve("http://127.0.0.1:8770", "change-detection") is False
     out = capsys.readouterr().out
-    assert "Change detection is not served on http://127.0.0.1:8770" in out
+    assert "Change Detector is not served on http://127.0.0.1:8770" in out
     assert "earthdata did not start" in out

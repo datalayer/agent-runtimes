@@ -246,9 +246,7 @@ describe('the Scenes example', () => {
     }
     expect(
       container.querySelector('.react-flow')?.getAttribute('aria-label'),
-    ).toBe(
-      'Event response and Disaster Assessment, Change detection, over A2A',
-    );
+    ).toBe('Event Responder and Disaster Assessor, Change Detector, over A2A');
     // Earthdata under each specialist.
     expect(
       container.querySelectorAll('[data-team-connection="earthdata"]'),
@@ -272,7 +270,7 @@ describe('the Scenes example', () => {
       'change-detection',
     ]);
     expect(needs[0].textContent).toContain(
-      'Disaster Assessment is not reachable at http://127.0.0.1:8771/api/v1/a2a/agents/disaster-assessment: fetch failed',
+      'Disaster Assessor is not reachable at http://127.0.0.1:8771/api/v1/a2a/agents/disaster-assessment: fetch failed',
     );
     expect(needs[0].textContent).toContain('serve_scenes.py');
     // The composer offers the first cue.

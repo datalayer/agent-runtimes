@@ -148,7 +148,7 @@ def test_a_run_starts_in_the_record_at_once() -> None:
     recorder.ran("s-2")
     kept = recorder.entries_of("s-2")
     assert [e["kind"] for e in kept] == ["session", "run"]
-    assert kept[1]["summary"] == "Inbox Triage is working"
+    assert kept[1]["summary"] == "Inbox Triager is working"
 
 
 def test_a_start_that_names_no_agent_names_its_applications() -> None:

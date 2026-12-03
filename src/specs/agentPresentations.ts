@@ -53,8 +53,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   accounting: {
     id: 'accounting',
-    version: '0.0.2',
-    name: 'Accounting',
+    version: '0.0.3',
+    name: 'Bookkeeper',
     emoji: '🧾',
     description:
       "Answers requests for financial reports, such as open invoices, aged balances, a trial balance or a customer's ledger, from the Odoo books, which it only reads.",
@@ -119,8 +119,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'data-quality': {
     id: 'data-quality',
-    version: '0.0.3',
-    name: 'Data Quality Investigation',
+    version: '0.0.4',
+    name: 'Data Quality Investigator',
     emoji: '🧹',
     description:
       'Which anomalies in this dataset should we fix first? For a data team, before a dataset is used for a decision.',
@@ -152,7 +152,7 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   marketer: {
     id: 'marketer',
-    version: '0.0.1',
+    version: '0.0.2',
     name: 'Marketer',
     emoji: '📣',
     description:
@@ -161,20 +161,9 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
     presentation:
       "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
   },
-  'marketer-campaigns': {
-    id: 'marketer-campaigns',
-    version: '0.0.1',
-    name: 'Marketer',
-    emoji: '📣',
-    description:
-      "Plans a campaign and drafts the posts for X, Bluesky, LinkedIn and Discord in your brand's voice, reads what comes back where the network allows it, remembers what worked, and publishes only what you approved.",
-    tagline: 'Plans, drafts, reads the replies',
-    presentation:
-      "Plans and drafts social posts for X, Bluesky, LinkedIn and Discord in the\nbrand's voice, reads what comes back (on LinkedIn once signed in there from\nthe chat), remembers what worked, and publishes only with approval.\n\n- Plans a campaign around the goal you give it\n- Drafts each post for its network, in your brand’s voice\n- Reads what the audience says back\n- Remembers the voice, what was posted and what worked\n- Publishes nothing until you approve the exact text\n\n[Poppy agents, in slides](/visitors/decks/agents/poppy-agents)",
-  },
   'marketer-demo': {
     id: 'marketer-demo',
-    version: '0.0.11',
+    version: '0.0.12',
     name: 'Marketer Demo',
     emoji: '📣',
     description:
@@ -185,8 +174,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'model-choice': {
     id: 'model-choice',
-    version: '0.0.3',
-    name: 'Model Choice',
+    version: '0.0.4',
+    name: 'Model Chooser',
     emoji: '🧠',
     description:
       'Which chat model should this use case run on? For a team choosing a model for one job — a summarizer, a classifier, an agent — from what a benchmark run measured and what a decision model reads in the answers.',
@@ -207,8 +196,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'report-from-a-file': {
     id: 'report-from-a-file',
-    version: '0.0.5',
-    name: 'Report from a File',
+    version: '0.0.6',
+    name: 'File Reporter',
     emoji: '📑',
     description:
       'Takes a CSV file, analyses it in the sandbox, and gives back a report: what the data holds, what stands out, and what is missing.',
@@ -218,8 +207,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'ship-or-fix': {
     id: 'ship-or-fix',
-    version: '0.0.3',
-    name: 'Ship or Fix',
+    version: '0.0.4',
+    name: 'Ship-or-Fix Judge',
     emoji: '🚢',
     description:
       'Which agent configuration should we ship, on the evidence of a benchmark run? For an AI platform team, after every run.',
@@ -273,8 +262,8 @@ export const AGENT_PRESENTATIONS: Record<string, AgentPresentation> = {
   },
   'supplier-comparison': {
     id: 'supplier-comparison',
-    version: '0.0.3',
-    name: 'Supplier Comparison',
+    version: '0.0.4',
+    name: 'Supplier Comparer',
     emoji: '🚚',
     description:
       'Which supplier should we choose for these orders? For an operations or procurement lead, at each sourcing round.',

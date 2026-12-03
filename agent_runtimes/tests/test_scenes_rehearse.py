@@ -97,7 +97,7 @@ def scripted(
     """A member that calls one tool (when its agent has it), then answers fixed words.
 
     ``answer`` may hold ``{result}``, the tool's result. ``tools`` are the
-    member's own tools, by name, each answering its text (Accounting's Odoo).
+    member's own tools, by name, each answering its text (Bookkeeper's Odoo).
     """
 
     def model(messages: List[ModelMessage], info: AgentInfo) -> ModelResponse:
@@ -140,7 +140,7 @@ def cast(
     *,
     accounting_calls: Optional[str] = "odoo_accounting_list_invoices",
     accounting_says: str = TABLE,
-    sales_says: str = "Accounting answered: {result}",
+    sales_says: str = "Bookkeeper answered: {result}",
 ) -> Callable[[Any], Agent]:
     """The scene's members as fake agents, by agent id."""
 
@@ -170,7 +170,7 @@ def test_the_cast_is_read_from_the_scene_spec(scene: Any) -> None:
     assert [member.id for member in members] == ["sales", "accounting"]
     sales, accounting = members
     assert (sales.name, sales.runs_in, sales.talks_to) == (
-        "Sales",
+        "Sales Rep",
         "browser",
         ("accounting",),
     )
@@ -185,14 +185,14 @@ def test_a_beat_played_in_process_gives_the_transcript(scene: Any) -> None:
     played = asyncio.run(stage.play(scene.script[0].cue.text))
     assert played.error == ""
     assert [line_text(line) for line in played.lines] == [
-        "You → Sales: Which customer invoices are still open, and how much is due in total?",
-        "Sales → Accounting: Which customer invoices are still open, and how much is due in total?",
-        "Accounting → Odoo: odoo_accounting_list_invoices",
-        f"Accounting: {TABLE}",
-        f"Sales: Accounting answered: {TABLE}",
+        "You → Sales Rep: Which customer invoices are still open, and how much is due in total?",
+        "Sales Rep → Bookkeeper: Which customer invoices are still open, and how much is due in total?",
+        "Bookkeeper → Odoo: odoo_accounting_list_invoices",
+        f"Bookkeeper: {TABLE}",
+        f"Sales Rep: Bookkeeper answered: {TABLE}",
     ]
     assert "table" in played.lines[3].shows
-    assert played.answer.startswith("Accounting answered:")
+    assert played.answer.startswith("Bookkeeper answered:")
     assert played.seconds >= 0
 
 
@@ -211,7 +211,7 @@ def test_the_scripted_scene_passes_its_rehearsal(scene: Any) -> None:
 
 
 def test_a_beat_whose_shape_differs_fails_and_says_what_differed(scene: Any) -> None:
-    # Accounting answers without reading the books.
+    # Bookkeeper answers without reading the books.
     verdict = asyncio.run(
         rehearse(
             scene,
@@ -228,8 +228,8 @@ def test_a_beat_whose_shape_differs_fails_and_says_what_differed(scene: Any) -> 
     [beat] = verdict.beats
     assert beat.state == FAILED
     assert beat.says.startswith(
-        "Expected “Accounting → Odoo: odoo_accounting_list_invoices” after “Sales → Accounting”; "
-        "the transcript went on: “Accounting: The books are closed. error”"
+        "Expected “Bookkeeper → Odoo: odoo_accounting_list_invoices” after “Sales Rep → Bookkeeper”; "
+        "the transcript went on: “Bookkeeper: The books are closed. error”"
     )
     # The answer's words: what it did not say, what it should not have said.
     assert "It did not say “invoice”." in beat.says
@@ -245,7 +245,7 @@ def test_a_member_that_cannot_play_makes_the_beat_not_run_with_why(scene: Any) -
     stage = stage_of(scene, cast())
     stage.members[
         "accounting"
-    ].reason = "Accounting is not set up: The MCP server odoo-accounting needs DATALAYER_ODOO_URL."
+    ].reason = "Bookkeeper is not set up: The MCP server odoo-accounting needs DATALAYER_ODOO_URL."
     verdict = asyncio.run(rehearse(scene, stage, where="here"))
     assert [beat.state for beat in verdict.beats] == [NOT_RUN] * 4
     assert verdict.beats[0].says == stage.members["accounting"].reason
@@ -264,14 +264,14 @@ def test_a_member_refused_in_this_process_is_said_in_its_sentence(scene: Any) ->
             raise AgentNotRunnable(
                 ["accounting has connections, which this process does not bring."]
             )
-        return scripted("ask_accounting", "Accounting answered: {result}")
+        return scripted("ask_accounting", "Bookkeeper answered: {result}")
 
     stage = stage_of(scene, refusing)
     played = asyncio.run(stage.play(scene.script[0].cue.text))
-    # Accounting could not answer: the ask is a failed line, and Sales says so.
+    # Bookkeeper could not answer: the ask is a failed line, and Sales Rep says so.
     assert played.error == ""
     assert any(
-        line.failed and line.who == "Accounting" and "could not answer" in line.text
+        line.failed and line.who == "Bookkeeper" and "could not answer" in line.text
         for line in played.lines
     )
     # Checked before playing, the beat is not run with the same sentence.
@@ -350,7 +350,7 @@ def test_the_shape_is_matched_in_order_by_name_pattern_and_kind(scene: Any) -> N
     )
     assert (
         shape_differences(
-            expected_of(["Accounting → odoo-accounting: odoo_accounting_*"]),
+            expected_of(["Bookkeeper → odoo-accounting: odoo_accounting_*"]),
             lines,
             names,
         )
@@ -358,20 +358,20 @@ def test_the_shape_is_matched_in_order_by_name_pattern_and_kind(scene: Any) -> N
     )
     assert (
         shape_differences(
-            expected_of(["Accounting: a table", "Sales: words"]), lines, names
+            expected_of(["Bookkeeper: a table", "Sales Rep: words"]), lines, names
         )
         == []
     )
-    # Order is kept: Sales' report comes after Accounting's table, not before.
+    # Order is kept: Sales Rep' report comes after Bookkeeper's table, not before.
     assert shape_differences(
-        expected_of(["Sales: words", "Accounting: a table"]), lines, names
+        expected_of(["Sales Rep: words", "Bookkeeper: a table"]), lines, names
     ) == [
-        "Expected “Accounting: a table” after “Sales: words”; the transcript ended there."
+        "Expected “Bookkeeper: a table” after “Sales Rep: words”; the transcript ended there."
     ]
     # A kind the answer does not come with.
-    assert shape_differences(expected_of(["Accounting: a chart"]), lines, names)[
+    assert shape_differences(expected_of(["Bookkeeper: a chart"]), lines, names)[
         0
-    ].startswith("Expected “Accounting: a chart”; the transcript went on:")
+    ].startswith("Expected “Bookkeeper: a chart”; the transcript went on:")
     assert answer_differences("Two invoices are open.", ["invoice"], ["error"]) == []
     # A claim is refused, its denial in the same words is not.
     assert answer_differences("**I sent no reminders.**", [], ["I sent"]) == []
@@ -423,7 +423,7 @@ def test_a_member_at_an_address_is_asked_there_and_its_steps_are_lines(
         "Which customer invoices are still open, and how much is due in total?"
     ]
     assert verdict.beats[0].state == PASSED, verdict.beats[0].says
-    assert "Accounting → Odoo: odoo_accounting_list_invoices" in verdict.beats[0].lines
+    assert "Bookkeeper → Odoo: odoo_accounting_list_invoices" in verdict.beats[0].lines
 
 
 def test_a_span_ends_after_its_child_in_the_milliseconds_the_transcript_reads(
@@ -449,9 +449,9 @@ def test_a_span_ends_after_its_child_in_the_milliseconds_the_transcript_reads(
 
     monkeypatch.setattr(stage_module, "datetime", _Clock)
     recording = Recording()
-    turn = recording.start("invoke_agent Sales", "Sales", {})
+    turn = recording.start("invoke_agent Sales Rep", "Sales Rep", {})
     asked = recording.start(
-        "a2a SendStreamingMessage", "Sales", {}, parent=turn["span_id"]
+        "a2a SendStreamingMessage", "Sales Rep", {}, parent=turn["span_id"]
     )
     asked["end_time"] = "2026-11-08T10:00:00.100900Z"
     recording.end(turn)
@@ -497,7 +497,7 @@ def test_a_harness_s_steps_are_named_by_kind_and_title_and_drawn_on_its_workspac
         rehearse(scene, stage, where="cloud", beats=["open-invoices"])
     )
     lines = verdict.beats[0].lines
-    assert "Accounting → its workspace: Read README.md" in lines
+    assert "Bookkeeper → its workspace: Read README.md" in lines
     assert not any(line.endswith(": Read") for line in lines), lines
 
 
@@ -591,7 +591,7 @@ def test_the_cast_s_brief_is_given_over_the_application_s_instructions(
     scene: Any,
 ) -> None:
     # The brief is "what it is for in this scene, over its agent's
-    # instructions": Sales's agent may ask the person which period it
+    # instructions": Sales Rep's agent may ask the person which period it
     # means, and in the scene there is nobody to answer — so the brief wins.
     from agent_runtimes.agent.scenes.stage import with_ask_tools, with_brief
 
@@ -610,7 +610,7 @@ def test_the_cast_s_brief_is_given_over_the_application_s_instructions(
 
 def test_a_member_at_an_address_that_fails_is_a_failed_line(scene: Any) -> None:
     async def over_a2a(member: StageMember, request: str) -> A2AAnswer:
-        return A2AAnswer("", failed="Accounting asks for a key it was not given.")
+        return A2AAnswer("", failed="Bookkeeper asks for a key it was not given.")
 
     members, entry = members_of(
         scene, addresses={"accounting": ("http://runtime/a2a", "")}
@@ -622,7 +622,7 @@ def test_a_member_at_an_address_that_fails_is_a_failed_line(scene: Any) -> None:
     [beat] = verdict.beats
     assert beat.state == FAILED
     assert (
-        "Accounting: could not answer: Accounting asks for a key it was not given. (failed)"
+        "Bookkeeper: could not answer: Bookkeeper asks for a key it was not given. (failed)"
         in beat.lines
     )
 
@@ -642,8 +642,8 @@ def test_ls_lists_the_catalogue_with_faces_members_and_setup(
         "🤝  Sales & Accounting (sales-and-accounting)  Not verified yet"
         in result.output
     )
-    assert "Sales in the browser → accounting" in result.output
-    assert "Accounting on a runtime; Odoo via MCP" in result.output
+    assert "Sales Rep in the browser → accounting" in result.output
+    assert "Bookkeeper on a runtime; Odoo via MCP" in result.output
     assert (
         "Beats: open-invoices, aged-receivables, largest-balance, payment-reminders"
         in result.output
@@ -682,7 +682,7 @@ def test_rehearse_passes_in_the_validate_tab_s_words(
         in result.output
     )
     assert "✓ open-invoices: passed" in result.output
-    assert "Accounting → Odoo: odoo_accounting_list_invoices" in result.output
+    assert "Bookkeeper → Odoo: odoo_accounting_list_invoices" in result.output
     assert "Rehearsal: 1 of 1 beats passed. The scene is Live." in result.output
 
 
@@ -729,7 +729,7 @@ def test_rehearse_fails_with_what_differed_and_exits_1(
     verdict = json.loads(result.output)
     assert verdict["beats"][0]["word"] == "failed"
     assert verdict["beats"][0]["says"].startswith(
-        "Expected “Accounting → Odoo: odoo_accounting_list_invoices”"
+        "Expected “Bookkeeper → Odoo: odoo_accounting_list_invoices”"
     )
     assert verdict["live"] is False and verdict["exit_code"] == 1
 
@@ -758,9 +758,9 @@ def test_rehearse_refuses_an_unknown_scene_or_beat() -> None:
 
 
 def test_a_browser_member_is_played_as_the_browser_plays_it(scene: Any) -> None:
-    # Sales, in the browser: its agent names skills and backend tools, which the
+    # Sales Rep, in the browser: its agent names skills and backend tools, which the
     # page has not; the rehearsal leaves them out as the page does.
-    # Accounting, on a runtime, is still refused in this process.
+    # Bookkeeper, on a runtime, is still refused in this process.
     from agent_runtimes.agent.scenes.stage import refused_here
 
     sales, accounting = members_of(scene)[0]
@@ -826,18 +826,18 @@ def test_a_runtime_member_is_launched_for_its_application_and_needs_a_key(
     stage, launches = scenes_command.stage_in_cloud(
         scene, keys={}, environment=None, minutes=None, status=lambda _m: None
     )
-    # Launched for Accounting's own agent spec, so that the runtime is given the
+    # Launched for Bookkeeper's own agent spec, so that the runtime is given the
     # secrets its connections declare, not the bootstrap agent's none.
     [(agent_id, kwargs)] = asked["launches"]
     assert agent_id == "chat-agent" and kwargs["agentspec"]["id"] == "accounting"
-    assert kwargs["label"] == "🧾 Accounting"
+    assert kwargs["label"] == "🧾 Bookkeeper"
     assert [launch.runtime_name for launch in launches] == ["rt-1"]
     accounting = stage.members["accounting"]
     assert accounting.address.endswith("/api/v1/a2a/agents/accounting/")
-    assert accounting.reason.startswith("Accounting is served at https://run1.example")
+    assert accounting.reason.startswith("Bookkeeper is served at https://run1.example")
     assert "--key accounting=<key>" in accounting.reason
     assert "--address accounting=https://run1.example" in accounting.reason
-    # Sales, in the browser, is played here.
+    # Sales Rep, in the browser, is played here.
     assert stage.members["sales"].reason == ""
 
 
@@ -1093,7 +1093,7 @@ class _Beat:
 
 
 def test_a_tool_line_takes_only_the_moves_class(scene: Any) -> None:
-    r"""`does: read` under *Accounting → Odoo: odoo_accounting_\**: a write the
+    r"""`does: read` under *Bookkeeper → Odoo: odoo_accounting_\**: a write the
     pattern also names fails the line (agentspecs' tool_line_fits)."""
     from dataclasses import replace
 
@@ -1105,7 +1105,7 @@ def test_a_tool_line_takes_only_the_moves_class(scene: Any) -> None:
     read = next(line for line in played.lines if line.kind == CALLED)
     assert read.text == "odoo_accounting_list_invoices"
     write = replace(read, text="odoo_accounting_create_draft_invoice")
-    want = expected_of(["Accounting → Odoo: odoo_accounting_*"])
+    want = expected_of(["Bookkeeper → Odoo: odoo_accounting_*"])
     fits = tool_fits_of(scene, beat.beat)
 
     assert shape_differences(want, [read], names, fits) == []
