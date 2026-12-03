@@ -72,7 +72,7 @@ import {
 | `speech` | Where its voice runs, when its Agentspec has one. |
 | `host` | What the page gives the agent and what it is told: values, functions, events ([the page and the agent, talking](./embedding.mdx#the-page-and-the-agent-talking)). |
 | `plugins` | The host's plugins for the assistant mode's characters. |
-| `instance` | What it runs on Datalayer: the saved agent spec, the deployment, the version. |
+| `instance` | What it runs on Datalayer: the agent spec saved in the space, the deployment, the version. |
 | `renderer` | What the host's own page adds to its workspace: `plugins` (cards, panels, menu actions; a [left panel](./agent-renderer#the-left-panel-what-a-host-says-about-it) that presents the agent), `pluginsOff` (UI plugins its organization turned off), `computer`, `sidebar`, `autoFocusPrompt`. Datalayer's page at an agent's address (`/agents/<slug>`) passes these. |
 | `resume` | On a host's server with an embed token: keep the visit's session in the page's storage (on by default). |
 | `ownPortal` | Draw overlays inside its own root. Only for a component mounted in a root of its own, such as the element's shadow root. |

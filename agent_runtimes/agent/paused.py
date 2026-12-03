@@ -133,7 +133,7 @@ class ResumePlan:
     """The session's address, what the prompt resumes."""
     agentspec_uid: str = ""
     """For an agent's session, the agent to start (its uid);
-    ``""`` for a runtime agent's, whose catalogue agentspec is started."""
+    ``""`` for an agent made in the runtime's, whose catalogue agentspec is started."""
     deployment: str = ""
     """For a deployment's session, the deployment a runtime is launched for."""
     team_run: str = ""

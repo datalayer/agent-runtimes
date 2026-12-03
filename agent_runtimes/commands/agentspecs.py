@@ -397,7 +397,7 @@ def apps_validate(
         raise typer.BadParameter("--agent goes with --cloud or --attach.")
     if attach and not agentspec_uid:
         raise typer.BadParameter(
-            "The report is attached to a saved agent: name it with --agent."
+            "The report is attached to an agent on Datalayer: name it with --agent."
         )
     if tests and cloud:
         raise typer.BadParameter(
@@ -411,7 +411,7 @@ def apps_validate(
         )
     if cloud and not agentspec_uid:
         raise typer.BadParameter(
-            "On Datalayer the engine runs a saved agent: name it with --agent."
+            "On Datalayer the engine runs one of your agents: name it with --agent."
         )
     plugins_off = organization_plugins_off(organization)
     frames = organization_frames(organization)
@@ -962,7 +962,7 @@ def _safety_in_cloud(
     yes: bool,
     quiet: bool,
 ) -> bool:
-    """The safety set run by the Evals engine on the saved agent (its `app` subject)."""
+    """The safety set run by the Evals engine on the agent (its `app` subject)."""
     import httpx
 
     from agent_runtimes.agent.launch import NotSignedIn, interactive, make_client

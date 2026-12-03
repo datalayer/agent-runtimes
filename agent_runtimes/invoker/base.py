@@ -40,7 +40,7 @@ class BaseInvoker(ABC):
     Parameters
     ----------
     agent_id : str
-        The runtime agent identifier (used for local agent registry).
+        The agent's identifier on the runtime (used for local agent registry).
     agent_spec_id : str
         The agent spec identifier.
     token : str

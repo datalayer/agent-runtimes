@@ -691,7 +691,7 @@ def run_cloud_agent_chat(
     timeout: int = 300,
     chat_id: str = "",
 ) -> dict[str, Any]:
-    """Send a single prompt to a cloud runtime agent via Vercel AI.
+    """Send a single prompt to an agent on a cloud runtime via Vercel AI.
 
     ``chat_id`` names the chat — the session an agent records the
     turn under — for a caller that reads that record afterwards.
@@ -2034,7 +2034,7 @@ class AgentClient(
         token: Optional[str] = None,
         timeout: int = 300,
     ) -> dict[str, Any]:
-        """Send a single prompt to a cloud runtime agent via Vercel AI.
+        """Send a single prompt to an agent on a cloud runtime via Vercel AI.
 
         Parameters
         ----------
