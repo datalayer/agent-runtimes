@@ -57,6 +57,7 @@ _BUILTIN_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "help",
             "status",
+            "whoami",
             "clear",
             "cls",
             "exit",
@@ -169,6 +170,7 @@ def build_registry(
         tools_last,
         transfer,
         voice,
+        whoami,
     )
 
     # Core commands always registered
@@ -177,6 +179,7 @@ def build_registry(
         clear,
         help,
         status,
+        whoami,
         exit,
         agents,
         tools,

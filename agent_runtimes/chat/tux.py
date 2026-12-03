@@ -471,9 +471,9 @@ class CliTux:
 
     @staticmethod
     def _welcome_lines(display_name: str) -> list[str]:
-        """Who the terminal greets, and with which key: signed out, a sign-in
-        to run agents on Datalayer (this machine's alone run until then); a
-        key from the environment says so, since a sign-out leaves it in use.
+        """Who the terminal greets: signed out, a sign-in to run agents on
+        Datalayer (this machine's alone run until then); signed in, by name
+        (`/whoami` says where the key comes from).
         """
         from agent_runtimes.agent.launch import key_source
 
@@ -484,9 +484,8 @@ class CliTux:
                 "Run `datalayer sign in` to authenticate;",
                 "until then, agents run on this machine.",
             ]
-        if source == "sign-in":
-            return [f"Welcome back {display_name}!"]
-        return [f"Welcome back {display_name}!", f"(key from {source})"]
+        # Where the key comes from is /whoami's to say.
+        return [f"Welcome back {display_name}!"]
 
     def _get_display_name(self) -> str:
         """Resolve a friendly display name for the welcome banner.
@@ -655,7 +654,7 @@ class CliTux:
         )
 
         # Footer row beneath the two inner panels.
-        footer = Text(" Cheaper • Faster • Collaborative", style=STYLE_MUTED)
+        footer = Text(" Always-on AI Agents for your Business", style=STYLE_MUTED)
 
         # Create the main panel
         # The mark is measured as this terminal draws it: where the tables

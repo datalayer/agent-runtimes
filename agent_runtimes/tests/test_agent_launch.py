@@ -85,11 +85,36 @@ def test_the_welcome_says_who_and_with_which_key(
     assert not any("Eric" in line for line in out)
     monkeypatch.setattr(launch, "key_source", lambda: "sign-in")
     assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]
-    monkeypatch.setattr(launch, "key_source", lambda: "DATALAYER_API_KEY")
-    assert CliTux._welcome_lines("Eric Charles") == [
-        "Welcome back Eric Charles!",
-        "(key from DATALAYER_API_KEY)",
+    monkeypatch.setattr(launch, "key_source", lambda: "TEST_DATALAYER_API_KEY")
+    assert CliTux._welcome_lines("Eric Charles") == ["Welcome back Eric Charles!"]
+
+
+def test_whoami_says_who_and_where_the_key_comes_from() -> None:
+    from agent_runtimes.chat.commands import whoami
+
+    assert whoami.key_words(None).startswith("none: run `datalayer sign in`")
+    assert "your sign-in" in whoami.key_words("sign-in")
+    assert "TEST_DATALAYER_API_KEY environment variable" in whoami.key_words(
+        "TEST_DATALAYER_API_KEY"
+    )
+    lines = whoami.profile_lines(
+        {
+            "first_name_t": "Eric",
+            "last_name_t": "Charles",
+            "handle_s": "eric",
+            "uid": "U1",
+            "roles_ss": ["platform_member"],
+        }
+    )
+    assert lines == [
+        "  Name:   Eric Charles",
+        "  Handle: eric",
+        "  UID:    U1",
+        "  Roles:  platform_member",
     ]
+    from agent_runtimes.chat.commands import _BUILTIN_GROUPS
+
+    assert "whoami" in dict(_BUILTIN_GROUPS)["Session"]
 
 
 def test_an_application_is_asked_where_and_nothing_is_remembered(
