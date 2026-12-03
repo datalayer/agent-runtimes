@@ -214,6 +214,20 @@ async def test_looking_for_tools_is_reading() -> None:
 
 
 @pytest.mark.asyncio
+async def test_searching_memory_reads_and_remembering_writes() -> None:
+    """The memory capability's tools are classed: a search was left to the person
+    and refused in a run nobody watched (the Month-end Close stage, run1)."""
+    harness = Harness(TRIAGE)
+    await harness.call("search_memory", {"query": "accruals"})
+    assert harness.recorded[-1].decision.classes == ("read",)
+    assert harness.recorded[-1].decision.behaviour == "do_it"
+    await harness.call("remember", {"content": "Closes on the 5th."})
+    assert harness.recorded[-1].decision.classes == ("write",)
+    assert harness.recorded[-1].decision.behaviour == "ask_first"
+    assert [tool for tool, _ in harness.asked] == ["remember"]
+
+
+@pytest.mark.asyncio
 async def test_a_tool_nobody_classed_is_left_to_the_person_unless_the_session_says() -> (
     None
 ):

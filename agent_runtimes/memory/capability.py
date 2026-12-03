@@ -32,6 +32,15 @@ from .config import MemoryNotConfigured
 from .ephemeral import EphemeralMemory
 from .registry import create_memory_backend, register_memory_backend
 
+#: What the memory tools do, as the rules class a tool (`agents.rules`): a search of
+#: the memories kept reads, a fact remembered writes. Unclassed, a call of either was
+#: left to the person and refused in a run nobody watches ("Nobody has said what
+#: `search_memory` does", the Month-end Close stage on run1, 3 December 2026).
+MEMORY_TOOL_CLASSES: dict[str, list[str]] = {
+    "search_memory": ["read"],
+    "remember": ["write"],
+}
+
 if TYPE_CHECKING:
     from pydantic_ai.messages import UserContent
     from pydantic_ai.run import AgentRunResult

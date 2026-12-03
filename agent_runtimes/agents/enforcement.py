@@ -143,6 +143,7 @@ from agent_runtimes.agents.saving import (
 )
 from agent_runtimes.agents.saving import signature as sentence_for
 from agent_runtimes.guardrails.common import GuardrailBlockedError
+from agent_runtimes.memory.capability import MEMORY_TOOL_CLASSES
 from agent_runtimes.output.formats import OUTPUT_TOOLS, outputs_toolset, tool_given
 from agent_runtimes.specs.actions import BACKEND_TOOL_ACTIONS, SERVER_ACTIONS
 from agent_runtimes.types import AgentSpec
@@ -619,6 +620,12 @@ class AgentRulesCapability(AbstractCapability[Any]):
             )
         if tool_name in COMPUTER_CLASSES:
             classes = list(COMPUTER_CLASSES[tool_name])
+            return Enforced(
+                tool_name, decision_for(self.app, tool_name, classes=classes)
+            )
+        if tool_name in MEMORY_TOOL_CLASSES:
+            # The memory capability's own tools: searching reads, remembering writes.
+            classes = list(MEMORY_TOOL_CLASSES[tool_name])
             return Enforced(
                 tool_name, decision_for(self.app, tool_name, classes=classes)
             )
