@@ -324,6 +324,55 @@ describe('what a key is for', () => {
     expect(session('scene:sales-and-accounting').status).toBe('active');
   });
 
+  it('is asked as the tab’s visitor, kept from the answer: a page load is not a new visitor (run1, 3 December 2026)', async () => {
+    window.sessionStorage.removeItem('datalayer-agent-visitor');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        minted += 1;
+        const issuedAt = Math.floor(Date.now() / 1000);
+        return {
+          ok: true,
+          json: async () => ({
+            token: jwt({
+              sub: 'anonymous:v',
+              iat: issuedAt,
+              exp: issuedAt + KEY_TTL_S,
+            }),
+            expires_in: KEY_TTL_S,
+            visitor: 'visitor-kept-by-the-tab',
+          }),
+        };
+      }),
+    );
+    try {
+      useAnonymousSessionStore.getState().start(URL, 'battle:pong');
+      await settle();
+      const calls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock
+        .calls as [string, RequestInit][];
+      // The first key of a tab names no visitor: ai-inference makes one, and the tab keeps it.
+      expect(JSON.parse(String(calls[0][1].body))).toEqual({ battle: 'pong' });
+      expect(window.sessionStorage.getItem('datalayer-agent-visitor')).toBe(
+        'visitor-kept-by-the-tab',
+      );
+      // Every key after it, and the Battle's play token (`fetchBattleToken`), is asked as that visitor.
+      expect(anonymousTokenRequest('battle:pong')).toEqual({
+        battle: 'pong',
+        visitor: 'visitor-kept-by-the-tab',
+      });
+      expect(anonymousTokenRequest('team:jupyter')).toEqual({
+        agent: 'team:jupyter',
+        visitor: 'visitor-kept-by-the-tab',
+      });
+      // An id ai-inference would refuse is never sent.
+      expect(anonymousTokenRequest('team:jupyter', 'short')).toEqual({
+        agent: 'team:jupyter',
+      });
+    } finally {
+      window.sessionStorage.removeItem('datalayer-agent-visitor');
+    }
+  });
+
   it('asks for none for nothing', () => {
     useAnonymousSessionStore.getState().start(URL, '');
     expect(session('').status).toBe('idle');

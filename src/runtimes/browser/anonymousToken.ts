@@ -55,7 +55,35 @@ import { create } from 'zustand';
 type AnonymousTokenResponse = {
   token?: string;
   expires_in?: number;
+  visitor?: string;
 };
+
+/** The id this tab keeps for its visitor. */
+const VISITOR_KEY = 'datalayer-agent-visitor';
+
+/** A visitor's id: what ai-inference accepts (8 to 64 letters, digits or dashes). */
+export function isVisitorId(value: string | null | undefined): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(value);
+}
+
+/** The id this tab keeps for its visitor, or `''` until ai-inference made one. */
+export function keptVisitorId(): string {
+  try {
+    const kept = window.sessionStorage.getItem(VISITOR_KEY);
+    return isVisitorId(kept) ? kept : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Keep the visitor ai-inference named, for the tab's next key. */
+export function keepVisitorId(visitor: string): void {
+  try {
+    window.sessionStorage.setItem(VISITOR_KEY, visitor);
+  } catch {
+    // A tab that keeps nothing is a new visitor at each token.
+  }
+}
 
 /** A minted token and the moment it stops being worth sending. */
 export type AnonymousToken = {
@@ -232,15 +260,24 @@ export function tokenLifetimeMs(
  * What a key is asked for with: what it is for. A team, a
  * scene, an agent — an example's id, `at:<slug>`, `library:<uid>` —
  * is the service's `agent`; `battle:<id>` is the catalogue Battle it is played
- * for, its `battle`.
+ * for, its `battle`. It names the tab's visitor once there is one: ai-inference
+ * counts the new visitors an address starts a day, and a key asked with no
+ * visitor is a new one at every page load (run1, 3 December 2026).
  */
-export function anonymousTokenRequest(visitorFor: string): {
+export function anonymousTokenRequest(
+  visitorFor: string,
+  visitor = keptVisitorId(),
+): {
   agent?: string;
   battle?: string;
+  visitor?: string;
 } {
-  return visitorFor.startsWith(BATTLE_PREFIX)
-    ? { battle: visitorFor.slice(BATTLE_PREFIX.length) }
-    : { agent: visitorFor };
+  return {
+    ...(visitorFor.startsWith(BATTLE_PREFIX)
+      ? { battle: visitorFor.slice(BATTLE_PREFIX.length) }
+      : { agent: visitorFor }),
+    ...(isVisitorId(visitor) ? { visitor } : {}),
+  };
 }
 
 /** What `visitorFor` says to name a Battle. */
@@ -274,6 +311,9 @@ export async function fetchAnonymousToken(
   const body = (await response.json()) as AnonymousTokenResponse;
   if (!body.token) {
     throw new Error(`No token in the reply from ${base}`);
+  }
+  if (isVisitorId(body.visitor)) {
+    keepVisitorId(body.visitor);
   }
   const lifetimeMs = tokenLifetimeMs(body.token, body.expires_in);
   return {

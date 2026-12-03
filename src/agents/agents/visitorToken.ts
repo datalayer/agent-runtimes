@@ -26,7 +26,14 @@
 
 import { useEffect, useState } from 'react';
 
-import { tokenLifetimeMs } from '../../runtimes/browser/anonymousToken';
+import {
+  isVisitorId,
+  keepVisitorId,
+  keptVisitorId,
+  tokenLifetimeMs,
+} from '../../runtimes/browser/anonymousToken';
+
+export { isVisitorId, keptVisitorId };
 
 /** Where a conversation without an account runs: the Anonymous Shared Runtime, and what it is for. */
 export type DatalayerVisitors = {
@@ -40,34 +47,8 @@ export type DatalayerVisitors = {
   battle?: string;
 };
 
-/** The id this tab keeps for its visitor. */
-const VISITOR_KEY = 'datalayer-agent-visitor';
-
 /** Minted again this long before the token runs out. */
 const MARGIN_MS = 30_000;
-
-/** A visitor's id: what ai-inference accepts (8 to 64 letters, digits or dashes). */
-export function isVisitorId(value: string | null | undefined): value is string {
-  return typeof value === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(value);
-}
-
-/** The id this tab keeps for its visitor, or `''` until ai-inference made one. */
-export function keptVisitorId(): string {
-  try {
-    const kept = window.sessionStorage.getItem(VISITOR_KEY);
-    return isVisitorId(kept) ? kept : '';
-  } catch {
-    return '';
-  }
-}
-
-function keepVisitorId(visitor: string): void {
-  try {
-    window.sessionStorage.setItem(VISITOR_KEY, visitor);
-  } catch {
-    // A tab that keeps nothing is a new visitor at each token.
-  }
-}
 
 /** A visitor's token, and when it is to be minted again. */
 export type VisitorToken = {
