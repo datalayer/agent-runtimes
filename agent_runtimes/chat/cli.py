@@ -1050,7 +1050,7 @@ def _launch_on_datalayer(
     try:
         client, _ = make_client()
         offer = read_offer(client)
-        console.print()
+        # The welcome above ends with its own blank line: one line between.
         for line in offer_lines(offer):
             console.print(f"[dim]{line}[/dim]")
         console.print()
