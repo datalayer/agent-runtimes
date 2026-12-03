@@ -77,7 +77,7 @@ def checkpoints_list(
         None,
         "--agent",
         "-a",
-        help="Filter checkpoints by agent UID (pod name). If omitted, lists all checkpoints.",
+        help="Only this agent runtime's checkpoints, by its uid; all of them when omitted.",
     ),
     token: Optional[str] = typer.Option(
         None,
@@ -114,7 +114,7 @@ def checkpoints_ls(
         None,
         "--agent",
         "-a",
-        help="Filter checkpoints by agent UID (pod name). If omitted, lists all checkpoints.",
+        help="Only this agent runtime's checkpoints, by its uid; all of them when omitted.",
     ),
     token: Optional[str] = typer.Option(
         None,

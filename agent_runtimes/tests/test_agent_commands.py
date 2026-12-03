@@ -338,6 +338,21 @@ class TestPrograms:
         assert "agent_runtimes.commands.sessions" in COMMAND_GROUPS
         assert "agent_runtimes.commands.agents" not in COMMAND_GROUPS
 
+    def test_snapshots_holds_sandboxes_and_agents(self) -> None:
+        from typer.main import get_command
+
+        from agent_runtimes.commands.snapshots import app as snapshots
+        from agent_runtimes.reactor_extension import COMMAND_GROUPS
+
+        assert "agent_runtimes.commands.snapshots" in COMMAND_GROUPS
+        # No group of their own left: they are `snapshots sandboxes|agents`.
+        assert "agent_runtimes.commands.sandbox_snapshots" not in COMMAND_GROUPS
+        assert "agent_runtimes.commands.checkpoints" not in COMMAND_GROUPS
+        group = get_command(snapshots)
+        assert sorted(group.commands) == ["agents", "sandboxes"]
+        assert sorted(group.commands["sandboxes"].commands) == ["create", "delete", "ls"]
+        assert sorted(group.commands["agents"].commands) == ["delete", "ls"]
+
     def test_the_datalayer_cli_carries_every_group_of_the_agent_cli(self) -> None:
         from typer.main import get_command
 
