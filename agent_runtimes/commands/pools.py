@@ -126,6 +126,114 @@ def show_pools(
     except Exception as exc:
         console.print(f"[red]Error listing pools: {exc}[/red]")
         raise typer.Exit(1)
+    try:
+        assigned = _api_get(
+            "/admin/assigned-runtimes",
+            token=token,
+            runtimes_url=runtimes_url,
+        )
+    except Exception as exc:  # noqa: BLE001 - the pools are still said
+        console.print(
+            f"[yellow]The assigned runtimes could not be read: {exc}[/yellow]"
+        )
+        return
+    rows = assigned.get("runtimes", []) if isinstance(assigned, dict) else []
+    console.print(assigned_table(rows))
+    for line in warnings_of(rows):
+        console.print(line)
+
+
+def warnings_of(rows: list[dict[str, Any]]) -> list[str]:
+    """What a deployment's record warns of (the ⚠ of the table), one line each."""
+    lines = []
+    for row in rows:
+        deployment = row.get("deployment") or {}
+        why = str((deployment.get("record") or {}).get("why") or "").strip()
+        if why:
+            name = (
+                deployment.get("slug")
+                or row.get("given_name")
+                or row.get("runtime_uid")
+            )
+            lines.append(f"[yellow]⚠ {name}[/yellow]: {why}")
+    return lines
+
+
+def _age(started_at: Any, now: float) -> str:
+    """How long ago a runtime started, as 3d 4h, 5h 12m or 7m."""
+    try:
+        seconds = max(0, int(now - float(started_at)))
+    except (TypeError, ValueError):
+        return "-"
+    days, rest = divmod(seconds, 86400)
+    hours, rest = divmod(rest, 3600)
+    minutes = rest // 60
+    if days:
+        return f"{days}d {hours}h"
+    if hours:
+        return f"{hours}h {minutes}m"
+    return f"{minutes}m"
+
+
+def assigned_table(rows: list[dict[str, Any]], now: Optional[float] = None) -> Table:
+    """The assigned runtimes, the always-on first: each one's deployment, agent,
+    state (and why, when its record says one), runtime, age and spend today
+    against its limit.
+    """
+    import time
+
+    now = time.time() if now is None else now
+
+    def always_on(row: dict[str, Any]) -> bool:
+        return bool((row.get("deployment") or {}).get("always_on"))
+
+    always = sum(1 for row in rows if always_on(row))
+    table = Table(
+        title=f"Assigned runtimes ({len(rows)}, {always} always-on)",
+        show_lines=False,
+    )
+    table.add_column("Deployment", style="bold")
+    table.add_column("Agent")
+    table.add_column("Kind")
+    table.add_column("State")
+    table.add_column("Runtime", no_wrap=True)
+    table.add_column("Up", justify="right")
+    table.add_column("Spent today", justify="right")
+    for row in sorted(
+        rows,
+        key=lambda r: (
+            not always_on(r),
+            str((r.get("deployment") or {}).get("slug") or r.get("given_name") or ""),
+        ),
+    ):
+        deployment = row.get("deployment") or {}
+        record = deployment.get("record") or {}
+        name = deployment.get("slug") or row.get("given_name") or "-"
+        kind = "always-on" if always_on(row) else (row.get("kind") or "-")
+        state = str(record.get("state") or deployment.get("state") or "-")
+        why = str(record.get("why") or "")
+        if why:
+            state = f"{state} [yellow]⚠[/yellow]"
+        limit = deployment.get("limit")
+        spent = deployment.get("spent_today")
+        if spent is None:
+            spend = "-"
+        elif limit:
+            over = float(spent) >= float(limit)
+            spend = f"{float(spent):,.0f} / {float(limit):,.0f}"
+            spend = f"[red]{spend}[/red]" if over else spend
+        else:
+            spend = f"{float(spent):,.0f}"
+        table.add_row(
+            str(name),
+            str(row.get("agent_spec_id") or "-"),
+            kind,
+            state,
+            str(row.get("runtime_uid") or row.get("runtime_name") or "-"),
+            _age(row.get("started_at"), now),
+            spend,
+        )
+    return table
 
 
 @app.command(name="set-size")
