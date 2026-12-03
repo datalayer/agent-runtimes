@@ -103,8 +103,8 @@ class TestTerminalConstruction:
 
 
 class TestWordmark:
-    def test_the_terminal_writes_the_agent_with_eyes(self) -> None:
-        assert AGENT_WORDMARK == "AGENT \U0001f440"
+    def test_the_terminal_writes_the_librarys_name(self) -> None:
+        assert AGENT_WORDMARK == "AGENT RUNTIMES"
         assert AGENT_WORDMARK in BANNER
 
     def test_the_wordmark_is_written_in_one_place(self) -> None:
@@ -112,8 +112,8 @@ class TestWordmark:
             assert "AGENT ⟳" not in path.read_text(), path
 
     def test_the_banner_box_stays_square(self) -> None:
-        # The eyes take two terminal columns; the padding beside them counts
-        # on it, so a box that lines up is the proof the count is right.
+        # A wide character takes two terminal columns; a box that lines up is
+        # the proof the padding beside the wordmark is right.
         def columns(line: str) -> int:
             bare = re.sub(r"\x1b\[[0-9;]*m", "", line)
             return sum(2 if ord(char) > 0x1F000 else 1 for char in bare)

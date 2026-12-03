@@ -54,11 +54,10 @@ RESET = "\033[0m"
 # via ``print_goodbye`` so the message stays consistent.
 GOODBYE_URL = "https://datalayer.ai"
 
-#: The Agent's wordmark, as the terminal writes it — the name, then its eyes;
-#: it is one string so the banner, the panel title and the about screen cannot
-#: drift apart. The emoji is two columns wide in a terminal, so the banner's
-#: own padding counts it as two.
-AGENT_WORDMARK = "AGENT \U0001f440"
+#: The wordmark the terminal writes: the library's name, AGENT RUNTIMES; one
+#: string so the banner, the panel title and the about screen cannot drift
+#: apart.
+AGENT_WORDMARK = "AGENT RUNTIMES"
 #: What the goodbye line wishes, for a line that reads as a sentence.
 AGENT_WORDMARK_VERB = "GOING"
 #: The version the terminal shows: the library's own, so it cannot drift from
@@ -160,7 +159,7 @@ def print_goodbye(console: Any = None) -> None:
 BANNER = f"""
 {GREEN_MEDIUM}{BOLD}╔═══════════════════════════════════════════════════════════════╗
 ║                                                               ║
-║   {GREEN_LIGHT}{BOLD}{AGENT_WORDMARK}{WHITE}                                                    {GREEN_MEDIUM}║
+║   {GREEN_LIGHT}{BOLD}{AGENT_WORDMARK}{WHITE}                                              {GREEN_MEDIUM}║
 ║                                                               ║
 ║   {GREEN_MEDIUM}AI-Powered Data Assistant                                   {GREEN_MEDIUM}║
 ║                                                               ║
